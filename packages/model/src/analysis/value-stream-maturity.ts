@@ -189,6 +189,20 @@ export interface MaturityDimension {
 }
 
 /**
+ * A dimension's score in whole percent, from its criteria's counts: `score` is rounded to three
+ * decimals, and rounding that again can be one off (13 of 23 is 56.52 %, but 0.565 × 100 rounds
+ * to 56), so every reader takes the percent from here (#422).
+ */
+export function maturityDimensionPercent(
+  dimension: Pick<MaturityDimension, "score" | "criteria">,
+): number {
+  const counting = dimension.criteria.filter((entry) => entry.total > 0);
+  if (counting.length === 0) return Math.round(dimension.score * 100);
+  const mean = counting.reduce((sum, entry) => sum + entry.met / entry.total, 0) / counting.length;
+  return Math.round(mean * 100);
+}
+
+/**
  * A dimension's share of the score in whole percent: its weight over the weights of the
  * dimensions present (100 without the target fit, 115 with it), so the readers show what each
  * dimension counts for: 20 % without a target, 17 % with one.

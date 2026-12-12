@@ -1,6 +1,7 @@
 import type { Locale } from "@c4visual/i18n";
 import {
   type CompanyModel,
+  maturityDimensionPercent,
   maturityWeightPercent,
   type ValueStreamMaturity,
   valueStreamMaturities,
@@ -101,7 +102,7 @@ export function maturityLines(
       (dimension) =>
         `  ${messages.text("cli.assess.dimension", {
           dimension: messages.ui(`explore.processMap.maturity.dimension.${dimension.dimension}`),
-          percent: Math.round(dimension.score * 100),
+          percent: maturityDimensionPercent(dimension),
           weight: maturityWeightPercent(maturity.dimensions, dimension),
         })}`,
     ),

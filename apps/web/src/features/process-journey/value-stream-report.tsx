@@ -43,7 +43,7 @@ import { dslPath, nameOf } from "../views/text";
 import { formatScore } from "./maturity";
 import { ReportScheduleControl } from "./report-schedule";
 import { ScoreTrend } from "./score-trend";
-import { IdeaDraft } from "./value-stream-idea-draft";
+import { IdeaDraft, IdeaProposal } from "./value-stream-idea-draft";
 
 /** The reports of one value stream: the newest whole, the list, `main`'s commit, the start state. */
 export function valueStreamReportsQuery(valueStream: ValueStreamKey) {
@@ -143,7 +143,9 @@ export function ValueStreamReviewSection(props: {
         body: { valueStream: props.valueStream, locale },
       }),
     onSuccess: (answer: CreateValueStreamReportResponse) => {
-      setChosen(undefined);
+      // The answer is the report to show: a cached one of this locale and model need not be the
+      // stream's newest, which may be another locale's (#422).
+      setChosen(answer.report.id);
       client.setQueryData(["valueStreamReport", answer.report.id], answer.report);
       void client.invalidateQueries({ queryKey: ["valueStreamReports", props.valueStream] });
     },
@@ -161,10 +163,21 @@ export function ValueStreamReviewSection(props: {
     session !== undefined &&
     session.visitor !== true &&
     roleAllows(ROUTES.setValueStreamReportSchedule.role, session.role);
+  // Only an Expert's or admin's edit entries, never in Management mode (#422).
+  const actions = canStart && props.details;
   const data = reports.data;
   const block = data === undefined ? undefined : startBlock(data.start);
+  const byId = chosen !== undefined && chosen !== latestId;
+  // A report of another value stream (an old address) is not this stream's: the newest instead.
+  const chosenReport =
+    earlier.data !== undefined && earlier.data.valueStream === props.valueStream
+      ? earlier.data
+      : undefined;
+  // A report the address names that cannot be loaded says so, with the newest beside it (#422).
+  const chosenFailed =
+    byId && (earlier.isError || (earlier.data !== undefined && chosenReport === undefined));
   const shown: ValueStreamReport | null | undefined =
-    chosen === undefined || chosen === latestId ? data?.latest : earlier.data;
+    !byId || chosenFailed ? data?.latest : chosenReport;
   const failure = create.isError ? reportErrorText(create.error) : undefined;
   return (
     <section
@@ -230,20 +243,28 @@ export function ValueStreamReviewSection(props: {
           {t("explore.processMap.report.none")}
         </p>
       )}
+      {chosenFailed && (
+        <p className="m-0 text-[13px] text-text-2" data-report-not-found="">
+          {t("explore.processMap.report.notFound")}
+        </p>
+      )}
       {shown != null && (
         <ReportView
+          // Every idea's draft state belongs to its report: another report starts afresh (#422).
+          key={shown.id}
           model={props.model}
           report={shown}
-          stale={data?.mainCommit !== shown.commit}
+          // Unknown until the list says which commit main is on (#422).
+          stale={data !== undefined && data.mainCommit !== shown.commit}
           currentRef={props.currentRef}
           details={props.details}
           technical={props.technical}
-          interviews={canStart && props.details && session?.aiAvailable === true}
-          drafts={canStart}
+          interviews={actions && session?.aiAvailable === true}
+          drafts={actions}
           blocked={block !== undefined}
         />
       )}
-      {chosen !== undefined && chosen !== latestId && earlier.isPending && (
+      {byId && earlier.isPending && (
         <p className="m-0 text-[13px] text-text-3">{t("explore.processMap.report.loading")}</p>
       )}
       {data !== undefined && <ScoreTrend reports={data.reports} />}
@@ -254,12 +275,12 @@ export function ValueStreamReviewSection(props: {
           </summary>
           <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0 pl-4">
             {data.reports.map((report) => {
-              const current = (chosen ?? latestId) === report.id;
+              const current = (shown?.id ?? latestId) === report.id;
               return (
                 <li key={report.id}>
                   <button
                     type="button"
-                    className="cursor-pointer text-left text-text-link underline-offset-2 hover:underline aria-[current=true]:font-semibold"
+                    className="cursor-pointer text-left text-accent underline-offset-2 hover:text-accent-hover hover:underline aria-[current=true]:font-semibold"
                     aria-current={current ? true : undefined}
                     onClick={() => setChosen(report.id)}
                     data-report-choice={report.id}
@@ -297,7 +318,7 @@ function ReportView(props: {
   readonly technical: boolean;
   /** Experts and admins: „Interview zu diesem Prozess“ on weaknesses and ideas. */
   readonly interviews: boolean;
-  /** Experts and admins: „Als Vorschlag entwerfen“ on ideas (#399). */
+  /** Experts and admins outside Management mode: „Als Vorschlag entwerfen“ on ideas (#399). */
   readonly drafts: boolean;
   /** A new AI call cannot start now (AI off, no key, a limit). */
   readonly blocked: boolean;
@@ -355,13 +376,15 @@ function ReportView(props: {
                   interviewLinks={props.interviews && section !== "strengths"}
                   interviews={report.interviews}
                   draft={
-                    props.drafts && section === "ideas"
+                    section === "ideas"
                       ? {
                           reportId: report.id,
                           valueStream: report.valueStream,
                           idea: index,
                           state: report.drafts.find((entry) => entry.idea === index),
                           blocked: props.blocked,
+                          // Every reader sees an idea's proposal and its state (#422).
+                          actions: props.drafts,
                         }
                       : undefined
                   }
@@ -385,7 +408,7 @@ function PointItem(props: {
   readonly technical: boolean;
   readonly interviewLinks: boolean;
   readonly interviews: ValueStreamReport["interviews"];
-  /** An idea's draft actions, for Experts and admins. */
+  /** An idea's proposal; its draft actions for Experts and admins (`actions`). */
   readonly draft?:
     | {
         readonly reportId: string;
@@ -393,6 +416,7 @@ function PointItem(props: {
         readonly idea: number;
         readonly state: ValueStreamReport["drafts"][number] | undefined;
         readonly blocked: boolean;
+        readonly actions: boolean;
       }
     | undefined;
 }) {
@@ -462,7 +486,10 @@ function PointItem(props: {
           </span>
         );
       })}
-      {props.draft !== undefined && (
+      {props.draft !== undefined && !props.draft.actions && (
+        <IdeaProposal proposal={props.draft.state?.proposal ?? null} />
+      )}
+      {props.draft?.actions === true && (
         <IdeaDraft
           model={model}
           reportId={props.draft.reportId}

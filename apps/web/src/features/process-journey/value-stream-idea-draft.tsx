@@ -12,6 +12,7 @@ import {
   AiUnavailableDetails,
   type CreateValueStreamDraftProposalResponse,
   type CreateValueStreamIdeaDraftResponse,
+  type InvalidEditDetails,
   ROUTES,
   ValueStreamDraftChangedDetails,
   type ValueStreamIdeaDraft,
@@ -29,7 +30,9 @@ import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, callApi } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
+import { invalidProblem } from "../edit/errors";
 import { summaryText } from "../edit/preview-text";
+import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { nameOf } from "../views/text";
 import { formatScore } from "./maturity";
 
@@ -110,22 +113,20 @@ export function IdeaDraft(props: {
     // As the report: a proxy may give up while the server still stores the draft (#430).
     onError: refresh,
   });
-  const draft = shown ?? stored.data;
-  const proposal = draft?.proposal ?? props.state?.proposal ?? null;
+  // Only this idea's draft: a draft of another report or idea never shows here (#422).
+  const mine = (value: ValueStreamIdeaDraft | undefined) =>
+    value !== undefined && value.report === props.reportId && value.idea === props.idea
+      ? value
+      : undefined;
+  const draft = mine(shown) ?? mine(stored.data);
+  // The report, read again on every change, knows the proposal's current state; a cached
+  // draft's may be older (#422).
+  const proposal = props.state?.proposal ?? draft?.proposal ?? null;
   return (
     <div className="flex flex-col gap-1" data-idea-draft={props.idea}>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {proposal !== null ? (
-          <Link
-            to="/r/$ref/review/proposals/$number"
-            params={{ ref: "main", number: String(proposal.number) }}
-            data-idea-proposal={proposal.number}
-          >
-            {t("explore.processMap.report.draft.proposal", {
-              number: proposal.number,
-              status: t(`explore.processMap.report.draft.status.${proposal.status}`),
-            })}
-          </Link>
+          <ProposalLink proposal={proposal} />
         ) : (
           <Button
             onClick={() => create.mutate()}
@@ -152,7 +153,7 @@ export function IdeaDraft(props: {
         {(props.state !== undefined || draft !== undefined) && (
           <button
             type="button"
-            className="cursor-pointer text-text-link underline-offset-2 hover:underline"
+            className="cursor-pointer text-accent underline-offset-2 hover:text-accent-hover hover:underline"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
             data-idea-draft-toggle=""
@@ -176,6 +177,16 @@ export function IdeaDraft(props: {
             {draftErrorText(t, create.error)}
           </p>
         )}
+        {open && draft === undefined && stored.isPending && stored.fetchStatus !== "idle" && (
+          <p className="m-0 text-text-3" data-idea-draft-loading="">
+            {t("explore.processMap.report.draft.loading")}
+          </p>
+        )}
+        {open && draft === undefined && stored.isError && (
+          <p className="m-0 text-error-text" data-idea-draft-load-error="">
+            {t("explore.processMap.report.draft.loadError")}
+          </p>
+        )}
       </div>
       {open && draft !== undefined && (
         <DraftView
@@ -191,6 +202,49 @@ export function IdeaDraft(props: {
   );
 }
 
+/** A planner's refusal of a draft's operation, worded as the edit forms word it. */
+function refusalText(
+  t: TFunction,
+  edit: InvalidEditDetails | undefined,
+  technical: boolean,
+): string {
+  if (edit === undefined) return "";
+  const text = invalidProblem(edit, { ref: "main", operations: [], technical });
+  return t(text.key, text.params);
+}
+
+/** The proposal made from an idea, with its state: for every reader of the report (#422). */
+function ProposalLink(props: {
+  readonly proposal: NonNullable<ValueStreamReportIdeaDraftState["proposal"]>;
+}) {
+  const { t } = useTranslation();
+  const { proposal } = props;
+  return (
+    <Link
+      to="/r/$ref/review/proposals/$number"
+      params={{ ref: "main", number: String(proposal.number) }}
+      data-idea-proposal={proposal.number}
+    >
+      {t("explore.processMap.report.draft.proposal", {
+        number: proposal.number,
+        status: t(`explore.processMap.report.draft.status.${proposal.status}`),
+      })}
+    </Link>
+  );
+}
+
+/** An idea's proposal for a reader without the draft actions; nothing before there is one. */
+export function IdeaProposal(props: {
+  readonly proposal: ValueStreamReportIdeaDraftState["proposal"] | null;
+}) {
+  if (props.proposal === null) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-3" data-idea-proposal-only="">
+      <ProposalLink proposal={props.proposal} />
+    </span>
+  );
+}
+
 /** A draft: the AI's explanation, the operations or why it was refused, the impact, the action. */
 function DraftView(props: {
   readonly model: CompanyModel;
@@ -200,6 +254,7 @@ function DraftView(props: {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { audience } = useAudience();
+  const client = useQueryClient();
   const { draft, model } = props;
   const propose = useMutation({
     mutationFn: () =>
@@ -207,7 +262,11 @@ function DraftView(props: {
         params: { id: draft.id },
         body: { planHash: draft.preview?.planHash ?? "" },
       }),
-    onSuccess: (answer: CreateValueStreamDraftProposalResponse) => props.onChange(answer.draft),
+    onSuccess: (answer: CreateValueStreamDraftProposalResponse) => {
+      // Prüfung and its badge list the new proposal at once (#422).
+      void client.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
+      props.onChange(answer.draft);
+    },
     onError: (error) => {
       // main moved and the plan or impact changed: show the new draft to confirm.
       if (error instanceof ApiRequestError && error.code === "ref_changed") {
@@ -237,7 +296,8 @@ function DraftView(props: {
           {t(`explore.processMap.report.draft.refusal.${refusal.reason}`, {
             op: refusal.op ?? "",
             key: refusal.key === undefined ? "" : nameOf(model, refusal.key as never),
-            reason: refusal.edit?.reason ?? "",
+            // The planner's refusal in words, as every edit says it, never its code (#422).
+            reason: refusalText(t, refusal.edit, audience === "expert"),
           })}
           {refusal.introduced !== undefined && refusal.introduced.length > 0 && (
             <span className="ml-1 font-mono text-[12px]">

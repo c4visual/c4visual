@@ -4014,6 +4014,7 @@
           "notAssessable": "In {{ref}} noch nicht bewertbar.",
           "summary": "{{base}}: {{before}} → dieser Stand: {{after}}"
         },
+        "comparedOnly": "nur im verglichenen Stand gewertet",
         "count": "{{met}} von {{total}}",
         "criterion": {
           "coreProcessesPlaced": "Kernprozesse der beteiligten Abteilungen auf einem Wertstrom",
@@ -4137,6 +4138,8 @@
           "hintsRemoved": "Entfallende Übergabehinweise",
           "impact": "Auswirkung auf die Wertströme",
           "introduced": "Neue Hinweise",
+          "loadError": "Der Entwurf konnte nicht geladen werden.",
+          "loading": "Der Entwurf wird geladen …",
           "noFlowChange": "Folgeprozesse und Übergabehinweise bleiben gleich.",
           "noScore": "nicht bewertbar",
           "operations": "Änderungen",
@@ -4146,7 +4149,7 @@
           "readyState": "Entwurf bereit",
           "refusal": {
             "compile_errors": "Die Änderungen der KI brächten neue Fehler in das Modell.",
-            "invalid_edit": "Eine Änderung der KI lässt sich nicht anwenden ({{reason}}).",
+            "invalid_edit": "Eine Änderung der KI lässt sich nicht anwenden: {{reason}}",
             "invalid_operation": "Eine Änderung der KI war unvollständig oder fehlerhaft.",
             "no_changes": "Die Änderungen der KI ändern nichts am Modell.",
             "no_operations": "Die KI fand keine erlaubte Änderung für diese Idee.",
@@ -4199,6 +4202,7 @@
         "loading": "Bewertungen werden geladen …",
         "noScore": "nicht bewertbar",
         "none": "Noch keine KI-Bewertung dieses Wertstroms.",
+        "notFound": "Diese Bewertung ließ sich nicht laden; hier steht die neueste des Wertstroms.",
         "progress": "Die KI bewertet den Wertstrom. Das kann bis zu zwei Minuten dauern.",
         "running": "Wird erstellt …",
         "schedule": {

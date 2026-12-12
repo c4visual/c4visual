@@ -12,7 +12,7 @@ import type {
 } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { describe, expect, test } from "vitest";
@@ -801,4 +801,443 @@ test("every text of the report section comes from @c4visual/i18n, the report's o
     if (/\p{L}/u.test(text) && !text.includes("⟦") && !data.has(text)) unmarked.push(text);
   }
   expect(unmarked).toEqual([]);
+});
+
+describe("the panel across stream and report switches, links and loads (#422)", () => {
+  const SERVICE_LIST: ValueStreamReportsResponse = {
+    valueStream: "valueStream:service",
+    mainCommit: MAIN,
+    reports: [],
+    latest: null,
+    start: { availability: "available", blocked: null },
+  };
+  const UNKNOWN = "6f1c2a3b-0000-4000-8000-0000000000ff";
+  /** The reports by stream; the extra routes answer first. */
+  function streams(
+    extra: (request: ApiRequest) => Promise<Response | undefined> | undefined = () => undefined,
+    list: ValueStreamReportsResponse = reports(),
+  ) {
+    const requests: ApiRequest[] = [];
+    return {
+      requests,
+      routes: (request: ApiRequest): Promise<Response | undefined> | undefined => {
+        if (!request.url.startsWith("/api/v1/value-stream-report")) return undefined;
+        requests.push(request);
+        const answered = extra(request);
+        if (answered !== undefined) return answered;
+        if (request.url.startsWith("/api/v1/value-stream-reports?"))
+          return Promise.resolve(json(200, request.url.includes("service") ? SERVICE_LIST : list));
+        if (request.url === `/api/v1/value-stream-reports/${FIRST.id}`)
+          return Promise.resolve(json(200, FIRST));
+        if (request.url === `/api/v1/value-stream-reports/${UNKNOWN}`)
+          return Promise.resolve(apiErrorResponse(404, "not_found"));
+        return undefined;
+      },
+    };
+  }
+  /** The Prozesse page at an address that opens the panel itself (`report=`). */
+  async function openAt(url: string, role: Session["role"], api: Server) {
+    const app = await renderApp({
+      url,
+      workspace: await workspace(),
+      session: session({ role, aiAvailable: true }),
+      routes: api.routes,
+    });
+    const panel = await screen.findByRole("region", { name: /^Reifegrad · / });
+    const section = await waitFor(() => {
+      const found = panel.querySelector("[data-value-stream-report]") as HTMLElement | null;
+      if (found === null) throw new Error("no section yet");
+      return found;
+    });
+    return { ...app, panel, section };
+  }
+  const report = (id: string) => document.querySelector(`[data-report="${id}"]`);
+  const pickStream = async (
+    app: { user: { selectOptions: (element: Element, value: string) => Promise<unknown> } },
+    value: string,
+  ) => {
+    const select = document.querySelector("[data-process-map-stream]") as HTMLSelectElement;
+    await app.user.selectOptions(select, value);
+  };
+
+  test("a report the address names leaves with its stream: the other stream's panel shows none", async () => {
+    const app = await openAt(`/r/main/process?stream=o2c&report=${FIRST.id}`, "expert", streams());
+    await waitFor(() => expect(report(FIRST.id)).not.toBeNull());
+    await pickStream(app, "service");
+    await screen.findByRole("region", { name: "Reifegrad · Service" });
+    await waitFor(() => expect(document.querySelector("[data-report-none]")).not.toBeNull());
+    expect(report(FIRST.id)).toBeNull();
+    expect(report(LATEST.id)).toBeNull();
+    expect((app.router.state.location.search as { report?: string }).report).toBeUndefined();
+  });
+
+  test("a running review and its error stay with their stream", async () => {
+    let fail = () => {};
+    const api = streams((request) =>
+      request.method === "POST"
+        ? new Promise<Response>((resolve) => {
+            fail = () => resolve(apiErrorResponse(502, "ai_report_failed", { reason: "refused" }));
+          })
+        : undefined,
+    );
+    const app = await openAt(`/r/main/process?stream=o2c&report=${LATEST.id}`, "expert", api);
+    await waitFor(() => expect(report(LATEST.id)).not.toBeNull());
+    await app.user.click(
+      within(app.section).getByRole("button", { name: "KI-Bewertung erstellen" }),
+    );
+    await waitFor(() => expect(document.querySelector("[data-report-progress]")).not.toBeNull());
+    await pickStream(app, "service");
+    const service = await screen.findByRole("region", { name: "Reifegrad · Service" });
+    const start = await within(service).findByRole("button", { name: "KI-Bewertung erstellen" });
+    expect((start as HTMLButtonElement).disabled).toBe(false);
+    expect(document.querySelector("[data-report-progress]")).toBeNull();
+    fail();
+    await waitFor(() =>
+      expect(
+        api.requests.filter((request) => request.url.includes("service")).length,
+      ).toBeGreaterThan(0),
+    );
+    expect(document.querySelector("[data-report-error]")).toBeNull();
+  });
+
+  test("an idea's draft stays with its report: another report's idea starts afresh", async () => {
+    const draft = { ...DRAFT, report: FIRST.id, explanation: "Der Entwurf der ersten Bewertung." };
+    const api = streams((request) =>
+      request.url === `/api/v1/value-stream-reports/${FIRST.id}/drafts`
+        ? Promise.resolve(json(200, { draft, cached: false }))
+        : undefined,
+    );
+    const app = await openAt(`/r/main/process?stream=o2c&report=${FIRST.id}`, "expert", api);
+    const first = await waitFor(() => {
+      const found = report(FIRST.id) as HTMLElement | null;
+      if (found === null) throw new Error("no report yet");
+      return found;
+    });
+    await app.user.click(within(first).getByRole("button", { name: "Als Vorschlag entwerfen" }));
+    await waitFor(() => expect(first.querySelector("[data-idea-draft-view]")).not.toBeNull());
+    const list = app.section.querySelector("[data-report-list]") as HTMLDetailsElement;
+    list.open = true;
+    await app.user.click(list.querySelector(`[data-report-choice="${LATEST.id}"]`) as HTMLElement);
+    const latest = await waitFor(() => {
+      const found = report(LATEST.id) as HTMLElement | null;
+      if (found === null) throw new Error("no report yet");
+      return found;
+    });
+    expect(latest.querySelector("[data-idea-draft-view]")).toBeNull();
+    expect(latest.textContent).not.toContain("Der Entwurf der ersten Bewertung.");
+    expect(latest.querySelector("[data-idea-draft-start]")).not.toBeNull();
+    expect(latest.querySelector("[data-idea-draft-toggle]")).toBeNull();
+  });
+
+  test("„KI-Bewertung erstellen“ shows the report the server answers, also a cached older one", async () => {
+    const api = streams((request) =>
+      request.method === "POST"
+        ? Promise.resolve(json(200, { report: FIRST, cached: true }))
+        : undefined,
+    );
+    const { section, user } = await openPanel("expert", api);
+    await user.click(within(section).getByRole("button", { name: "KI-Bewertung erstellen" }));
+    await waitFor(() => expect(report(FIRST.id)).not.toBeNull());
+    expect(report(LATEST.id)).toBeNull();
+  });
+
+  test.each(["stored", "narrow"] as const)(
+    "a report's link opens the map with its panel when the map would start hidden (%s)",
+    async (why) => {
+      const width = window.innerWidth;
+      if (why === "stored") localStorage.setItem("c4v.processMap.open", "false");
+      else Object.defineProperty(window, "innerWidth", { configurable: true, value: 800 });
+      try {
+        await openAt(`/r/main/process?stream=o2c&report=${FIRST.id}`, "expert", streams());
+        await waitFor(() => expect(report(FIRST.id)).not.toBeNull());
+        expect(document.querySelector("[data-maturity-panel]")).not.toBeNull();
+        // The stored choice is the user's: the link does not change it.
+        expect(localStorage.getItem("c4v.processMap.open")).toBe(why === "stored" ? "false" : null);
+      } finally {
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+      }
+    },
+  );
+
+  test("a value stream the ref does not have falls back to the first, with its picker", async () => {
+    const app = await renderApp({
+      url: "/r/main/process?stream=gibt_es_nicht",
+      workspace: await workspace(),
+      session: session({ role: "expert" }),
+      routes: streams().routes,
+    });
+    await waitFor(() => expect(document.querySelector("[data-process-map-stream]")).not.toBeNull());
+    expect((document.querySelector("[data-process-map-stream]") as HTMLSelectElement).value).toBe(
+      "o2c",
+    );
+    await waitFor(() =>
+      expect((app.router.state.location.search as { stream?: string }).stream).toBeUndefined(),
+    );
+    expect(await screen.findByRole("button", { name: /^Reifegrad/ })).toBeTruthy();
+  });
+
+  test("a report that cannot be loaded says so and shows the newest", async () => {
+    await openAt(`/r/main/process?stream=o2c&report=${UNKNOWN}`, "expert", streams());
+    await waitFor(() =>
+      expect(document.querySelector("[data-report-not-found]")?.textContent).toBe(
+        "Diese Bewertung ließ sich nicht laden; hier steht die neueste des Wertstroms.",
+      ),
+    );
+    expect(report(LATEST.id)).not.toBeNull();
+  });
+
+  test("„veraltet“ waits for the list: a report read first is not marked", async () => {
+    const api = streams((request) =>
+      request.url.startsWith("/api/v1/value-stream-reports?") ? new Promise(() => {}) : undefined,
+    );
+    await openAt(`/r/main/process?stream=o2c&report=${FIRST.id}`, "expert", api);
+    await waitFor(() => expect(report(FIRST.id)).not.toBeNull());
+    expect(document.querySelector("[data-report-stale]")).toBeNull();
+  });
+
+  test("Management mode shows an idea's proposal but no draft action, also to an admin", async () => {
+    const answer = {
+      ...reports(),
+      latest: {
+        ...LATEST,
+        drafts: [
+          {
+            idea: 0,
+            draft: DRAFT.id,
+            status: "ready" as const,
+            proposal: { number: 7, status: "open" as const },
+          },
+        ],
+      },
+    };
+    const { section } = await openPanel("admin", streams(undefined, answer));
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    expect(within(idea).getByRole("link", { name: "Vorschlag #7 · in Prüfung" })).toBeTruthy();
+    expect(idea.querySelector("[data-idea-draft-start]")).toBeNull();
+    expect(idea.querySelector("[data-idea-draft-toggle]")).toBeNull();
+  });
+
+  test("an admin in Management mode gets no „Als Vorschlag entwerfen“", async () => {
+    const { section } = await openPanel("admin", server(reports()));
+    expect(section.querySelector("[data-idea-draft-start]")).toBeNull();
+  });
+
+  test.each(["viewer", "keyuser"] as const)(
+    "a %s sees an idea's proposal and its state, without draft actions",
+    async (role) => {
+      const answer = {
+        ...reports(),
+        latest: {
+          ...LATEST,
+          drafts: [
+            {
+              idea: 0,
+              draft: DRAFT.id,
+              status: "ready" as const,
+              proposal: { number: 7, status: "merged" as const },
+            },
+          ],
+        },
+      };
+      const { section } = await openPanel(role, streams(undefined, answer));
+      const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+      expect(within(idea).getByRole("link", { name: "Vorschlag #7 · übernommen" })).toBeTruthy();
+      expect(idea.querySelector("[data-idea-draft-start]")).toBeNull();
+      expect(idea.querySelector("[data-idea-draft-toggle]")).toBeNull();
+    },
+  );
+
+  test("the report's proposal state wins over a cached draft's older one", async () => {
+    const answer = {
+      ...reports(),
+      latest: {
+        ...LATEST,
+        drafts: [
+          {
+            idea: 0,
+            draft: DRAFT.id,
+            status: "ready" as const,
+            proposal: { number: 12, status: "merged" as const },
+          },
+        ],
+      },
+    };
+    const api = streams(
+      (request) =>
+        request.url === `/api/v1/value-stream-report-drafts/${DRAFT.id}`
+          ? Promise.resolve(json(200, { ...DRAFT, proposal: { number: 12, status: "open" } }))
+          : undefined,
+      answer,
+    );
+    const { section, user } = await openPanel("expert", api);
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    await user.click(within(idea).getByRole("button", { name: "Entwurf ansehen" }));
+    await waitFor(() => expect(idea.querySelector("[data-idea-draft-view]")).not.toBeNull());
+    expect(within(idea).getByRole("link", { name: "Vorschlag #12 · übernommen" })).toBeTruthy();
+  });
+
+  test("a draft that cannot be loaded says so", async () => {
+    const answer = {
+      ...reports(),
+      latest: {
+        ...LATEST,
+        drafts: [{ idea: 0, draft: DRAFT.id, status: "ready" as const, proposal: null }],
+      },
+    };
+    const api = streams(
+      (request) =>
+        request.url === `/api/v1/value-stream-report-drafts/${DRAFT.id}`
+          ? Promise.resolve(apiErrorResponse(404, "not_found"))
+          : undefined,
+      answer,
+    );
+    const { section, user } = await openPanel("expert", api);
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    await user.click(within(idea).getByRole("button", { name: "Entwurf ansehen" }));
+    await waitFor(() =>
+      expect(idea.querySelector("[data-idea-draft-load-error]")?.textContent).toBe(
+        "Der Entwurf konnte nicht geladen werden.",
+      ),
+    );
+  });
+
+  test("a planner's refusal of a draft is worded, never its code", async () => {
+    const answer = {
+      ...reports(),
+      latest: {
+        ...LATEST,
+        drafts: [{ idea: 0, draft: DRAFT.id, status: "refused" as const, proposal: null }],
+      },
+    };
+    const refused: ValueStreamIdeaDraft = {
+      ...DRAFT,
+      status: "refused",
+      operations: [],
+      preview: null,
+      impact: [],
+      refusal: {
+        reason: "invalid_edit",
+        index: 0,
+        op: "linkStep",
+        edit: { index: 0, reason: "not_found", params: { step: "Task_9" } },
+      },
+    };
+    const api = streams(
+      (request) =>
+        request.url === `/api/v1/value-stream-report-drafts/${DRAFT.id}`
+          ? Promise.resolve(json(200, refused))
+          : undefined,
+      answer,
+    );
+    const { section, user, i18n } = await openPanel("expert", api);
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    await user.click(within(idea).getByRole("button", { name: "Entwurf ansehen" }));
+    const text = await waitFor(() => {
+      const found = idea.querySelector('[data-idea-draft-refusal="invalid_edit"]');
+      if (found === null) throw new Error("no refusal yet");
+      return found.textContent ?? "";
+    });
+    expect(text).not.toContain("not_found");
+    expect(text).toContain(i18n.t("edit.errors.invalid.not_found_step", { step: "Task_9" }));
+  });
+
+  test("a proposal made from a draft refreshes Prüfung's proposals", async () => {
+    const api = streams((request) => {
+      if (request.url === `/api/v1/value-stream-reports/${LATEST.id}/drafts`)
+        return Promise.resolve(json(200, { draft: DRAFT, cached: false }));
+      if (request.url === `/api/v1/value-stream-report-drafts/${DRAFT.id}/proposal`)
+        return Promise.resolve(
+          json(200, {
+            proposal: { number: 12, status: "open" },
+            draft: { ...DRAFT, proposal: { number: 12, status: "open" } },
+          }),
+        );
+      return undefined;
+    });
+    const { section, user, queryClient } = await openPanel("expert", api);
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    await user.click(within(idea).getByRole("button", { name: "Als Vorschlag entwerfen" }));
+    const view = await waitFor(() => {
+      const found = idea.querySelector("[data-idea-draft-view]") as HTMLElement | null;
+      if (found === null) throw new Error("no draft yet");
+      return found;
+    });
+    queryClient.setQueryData(["proposals", "probe"], 1);
+    await user.click(within(view).getByRole("button", { name: "Vorschlag erstellen" }));
+    await within(idea).findByRole("link", { name: "Vorschlag #12 · in Prüfung" });
+    expect(queryClient.getQueryState(["proposals", "probe"])?.isInvalidated).toBe(true);
+  });
+
+  test("the schedule select shows the choice being saved and stays usable", async () => {
+    let release = () => {};
+    const routes = (request: ApiRequest): Promise<Response | undefined> | undefined => {
+      if (request.url === "/api/v1/admin/value-stream-report-schedules" && request.method === "PUT")
+        return new Promise((resolve) => {
+          release = () =>
+            resolve(
+              json(200, {
+                schedule: {
+                  valueStream: "valueStream:o2c",
+                  weekday: 4,
+                  updatedAt: "2026-12-12T12:00:00.000Z",
+                  nextRunAt: "2026-12-17T00:00:00.000Z",
+                  lastRun: null,
+                },
+              }),
+            );
+        });
+      return server(reports()).routes(request);
+    };
+    const { section, user } = await openPanel("admin", { requests: [], routes });
+    const select = (await waitFor(() => {
+      const found = section.querySelector("[data-report-schedule-select]");
+      if (found === null) throw new Error("no select yet");
+      return found;
+    })) as HTMLSelectElement;
+    await user.selectOptions(select, "4");
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe("4");
+    release();
+  });
+
+  test("a schedule's save error stays with its stream", async () => {
+    const routes = (request: ApiRequest): Promise<Response | undefined> | undefined => {
+      if (request.url === "/api/v1/admin/value-stream-report-schedules" && request.method === "PUT")
+        return Promise.resolve(apiErrorResponse(500, "internal_error"));
+      if (
+        request.url.startsWith("/api/v1/value-stream-reports?") &&
+        request.url.includes("service")
+      )
+        return Promise.resolve(json(200, SERVICE_LIST));
+      return server(reports()).routes(request);
+    };
+    const app = await openPanel("admin", { requests: [], routes });
+    const select = (await waitFor(() => {
+      const found = app.section.querySelector("[data-report-schedule-select]");
+      if (found === null) throw new Error("no select yet");
+      return found;
+    })) as HTMLSelectElement;
+    await app.user.selectOptions(select, "1");
+    await waitFor(() =>
+      expect(document.querySelector("[data-report-schedule-error]")).not.toBeNull(),
+    );
+    await pickStream(app, "service");
+    await screen.findByRole("region", { name: "Reifegrad · Service" });
+    await waitFor(() =>
+      expect(document.querySelector("[data-report-schedule-select]")).not.toBeNull(),
+    );
+    expect(document.querySelector("[data-report-schedule-error]")).toBeNull();
+  });
+
+  test("the trend chart leaves Alt+Left and Alt+Right to the browser; its tooltip keeps one line", async () => {
+    const { section, user } = await openPanel("viewer", server(reports()));
+    const figure = section.querySelector("[data-report-trend]") as HTMLElement;
+    const group = within(figure).getByRole("group", { name: "Verlauf des Reifegrads" });
+    group.focus();
+    expect(fireEvent.keyDown(group, { key: "ArrowLeft", altKey: true })).toBe(true);
+    expect(fireEvent.keyDown(group, { key: "ArrowRight", metaKey: true })).toBe(true);
+    expect(figure.querySelector("[data-trend-tooltip]")).toBeNull();
+    await user.keyboard("{End}");
+    expect(figure.querySelector("[data-trend-tooltip]")?.className).toContain("whitespace-nowrap");
+  });
 });

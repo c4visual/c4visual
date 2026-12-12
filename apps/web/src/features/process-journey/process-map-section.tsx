@@ -48,7 +48,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { type ReactNode, useId, useLayoutEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
@@ -119,11 +119,23 @@ export function ProcessMapSection(props: {
   const model = compiled.model;
   const streams = useMemo(() => valueStreamsInOrder(model), [model]);
   const first = streams[0]?.valueStream.key;
-  const keys = processMapKeys(search, first);
+  // A stream the ref does not have (renamed, removed, or a ref switch from one that has it) falls
+  // back to the first: never a map that waits forever without a picker (#422).
+  const unknownStream =
+    search.stream !== undefined &&
+    !streams.some((entry) => entry.valueStream.key === `valueStream:${search.stream}`);
+  const keys = processMapKeys(
+    unknownStream ? { ...search, stream: undefined, stage: undefined, process: undefined } : search,
+    first,
+  );
   const stream = streams.find((entry) => entry.valueStream.key === keys.valueStream);
   const management = audience === "management";
-  const [open, setOpen] = useState(() =>
-    initiallyOpen(typeof window === "undefined" ? undefined : window.innerWidth),
+  // A report's link (a mail, an AI proposal) opens the map with its panel, whatever the width or
+  // the stored choice, without changing that choice (#422).
+  const [open, setOpen] = useState(
+    () =>
+      search.report !== undefined ||
+      initiallyOpen(typeof window === "undefined" ? undefined : window.innerWidth),
   );
   const toggle = () => {
     writePreference(OPEN_PREFERENCE, String(!open));
@@ -173,7 +185,8 @@ export function ProcessMapSection(props: {
     open && cardWidth !== undefined ? request : undefined,
     cardWidth?.canvas === undefined ? {} : { width: cardWidth.canvas },
   );
-  const graph = view.error === null ? view.data : undefined;
+  // No request, no map: a placeholder of another request is never drawn without one (#422).
+  const graph = view.error === null && request !== undefined ? view.data : undefined;
   const selection =
     keys.process !== undefined && graph?.nodes.some((node) => node.id === keys.process) === true
       ? keys.process
@@ -189,6 +202,11 @@ export function ProcessMapSection(props: {
       replace,
     );
   };
+  useEffect(() => {
+    if (!unknownStream || streams.length === 0) return;
+    const { stream: _stream, stage: _stage, process: _process, ...rest } = search;
+    onSearch(rest, true);
+  }, [unknownStream, streams.length, search, onSearch]);
   const onSelect = (id: string | null) => {
     if (id?.startsWith("group:stage:") === true) {
       const stage = id.slice(id.lastIndexOf(".") + 1);
@@ -279,7 +297,14 @@ export function ProcessMapSection(props: {
       }))}
       stream={stream?.valueStream.key.slice("valueStream:".length)}
       onStream={(value) =>
-        set({ stream: value, stage: undefined, process: undefined, area: search.area })
+        // A report belongs to one stream: another stream's never shows under this one (#422).
+        set({
+          stream: value,
+          stage: undefined,
+          process: undefined,
+          report: undefined,
+          area: search.area,
+        })
       }
     />
   );

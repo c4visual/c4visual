@@ -203,6 +203,27 @@ describe("the process page's status chip", () => {
     expect(sets[1]).toEqual({ status: "draft" });
   });
 
+  test("a status set on main marks the value streams' AI reviews „veraltet“ (#422)", async () => {
+    const { sets, routes } = recording();
+    const { user, queryClient } = await render({
+      url: "/r/main/process/angebot",
+      role: "keyuser",
+      routes,
+    });
+    queryClient.setQueryData(["valueStreamReports", "valueStream:o2c"], { probe: true });
+    const chip = await shown(() =>
+      screen.queryByRole("button", { name: "Status ändern, jetzt: Entwurf" }),
+    );
+    await user.click(chip);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Abgestimmt" }));
+    await holds(() => sets.length === 1);
+    await holds(
+      () =>
+        queryClient.getQueryState(["valueStreamReports", "valueStream:o2c"])?.isInvalidated ===
+        true,
+    );
+  });
+
   test("„Abgestimmt“ with open comments asks first (#401)", async () => {
     const { sets, routes } = recording();
     const withComments = (request: ApiRequest): Response | undefined =>

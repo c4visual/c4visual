@@ -94,6 +94,8 @@ export function ScoreTrend(props: { readonly reports: readonly ValueStreamReport
     setActive(best);
   };
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Alt+Left and Alt+Right (Cmd on macOS) are the browser's Back and Forward (#422).
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const end = points.length - 1;
     const next =
       event.key === "ArrowLeft"
@@ -225,7 +227,7 @@ export function ScoreTrend(props: { readonly reports: readonly ValueStreamReport
         {shown !== undefined && shownAt !== undefined && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 z-10 rounded-sm border border-border bg-surface px-2 py-1 text-[12px] text-text shadow-sm"
+            className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-sm border border-border bg-surface px-2 py-1 text-[12px] text-text shadow-sm"
             style={{
               left: `${(shownAt.x / WIDTH) * 100}%`,
               transform:

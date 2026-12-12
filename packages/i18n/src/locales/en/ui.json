@@ -4014,6 +4014,7 @@
           "notAssessable": "Not assessable yet in {{ref}}.",
           "summary": "{{base}}: {{before}} → this version: {{after}}"
         },
+        "comparedOnly": "weighed only in the compared version",
         "count": "{{met}} of {{total}}",
         "criterion": {
           "coreProcessesPlaced": "Core processes of the departments involved on a value stream",
@@ -4137,6 +4138,8 @@
           "hintsRemoved": "Hand-off hints resolved",
           "impact": "Impact on the value streams",
           "introduced": "New findings",
+          "loadError": "The draft could not be loaded.",
+          "loading": "Loading the draft …",
           "noFlowChange": "Follow-ups and hand-off hints stay the same.",
           "noScore": "not assessable",
           "operations": "Changes",
@@ -4146,7 +4149,7 @@
           "readyState": "Draft ready",
           "refusal": {
             "compile_errors": "The AI's changes would introduce new errors into the model.",
-            "invalid_edit": "A change of the AI cannot be applied ({{reason}}).",
+            "invalid_edit": "A change of the AI cannot be applied: {{reason}}",
             "invalid_operation": "A change of the AI was incomplete or malformed.",
             "no_changes": "The AI's changes change nothing in the model.",
             "no_operations": "The AI found no allowed change for this idea.",
@@ -4199,6 +4202,7 @@
         "loading": "Loading reviews …",
         "noScore": "not assessable",
         "none": "No AI review of this value stream yet.",
+        "notFound": "This review could not be loaded; shown here is the value stream's newest.",
         "progress": "The AI is reviewing the value stream. This can take up to two minutes.",
         "running": "Creating …",
         "schedule": {

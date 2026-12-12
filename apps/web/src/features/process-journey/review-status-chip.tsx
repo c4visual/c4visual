@@ -94,6 +94,9 @@ export function ReviewStatusChip(props: {
       if (answer.commit !== null) {
         void queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) });
         void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
+        // A value stream's AI reviews judge `main`: its move marks them „veraltet“ (#422).
+        if (currentRef === "main")
+          void queryClient.invalidateQueries({ queryKey: ["valueStreamReports"] });
       }
     },
     onError: () => setChanged(undefined),

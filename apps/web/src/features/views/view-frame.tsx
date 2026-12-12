@@ -84,7 +84,7 @@ export function StateMessage(props: {
               to="/r/$ref/landscape"
               params={{ ref: "main" }}
               search={{ compare: undefined }}
-              className="text-accent-text underline"
+              className="text-accent underline"
             >
               {t("editor.readOnly.toMain")}
             </Link>
