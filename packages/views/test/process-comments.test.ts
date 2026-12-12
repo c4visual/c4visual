@@ -122,6 +122,15 @@ describe("process comment overview", () => {
     ]);
   });
 
+  test("the day is the UTC day unless the caller passes its own (#425)", () => {
+    const utc = deriveProcessCommentOverview(MODEL, COMMENTS).rows.map((row) => row.day);
+    const own = deriveProcessCommentOverview(MODEL, COMMENTS, (at) => `day of ${at}`).rows;
+    expect(own.map((row) => row.day)).toEqual(
+      COMMENTS.map((comment) => `day of ${comment.createdAt}`),
+    );
+    expect(utc).toEqual(COMMENTS.map((comment) => comment.createdAt.slice(0, 10)));
+  });
+
   test("counts per process and per stage, all and open", () => {
     const { rows } = deriveProcessCommentOverview(MODEL, [
       ...COMMENTS,

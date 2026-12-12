@@ -39,6 +39,7 @@ import { ArchitectureTabs } from "../catalog/architecture-tabs";
 import { TableExportMenu } from "../export/export-menu";
 import { CELL, FIRST, HEAD, LAST, labelTexts, MIDDLE } from "../kpis/kpi-table";
 import { type ActiveFilter, FilterMenu } from "../landscape/filter-menu";
+import { localIsoDate } from "../portfolio/today";
 import { FilterSelect } from "../proposals/proposal-list-page";
 import { useCompiled } from "../views/compiled";
 import { dslPath, nameOf, usePlainT } from "../views/text";
@@ -70,7 +71,10 @@ export function CommentsPage(props: {
     () =>
       model === undefined || comments.data === undefined
         ? undefined
-        : deriveProcessCommentOverview(model, comments.data.comments),
+        : // The viewer's local day, as the threads show their times (#425).
+          deriveProcessCommentOverview(model, comments.data.comments, (createdAt) =>
+            localIsoDate(new Date(createdAt)),
+          ),
     [model, comments.data],
   );
   const shown = useMemo(

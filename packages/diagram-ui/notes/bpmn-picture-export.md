@@ -29,6 +29,10 @@ attributes, escaped CSS and styles) are refused. Local IDs are canonicalized wit
 rewrites. Raw SVG is bounded before DOM allocation to 16 MiB and 200,000 opening tags, with the
 constructed tree checked against the same element cap; frame/decoration coordinates must be finite
 and within 10 million units, and a wrapped text node is bounded to 20,000 UTF-16 units; invalid XML or missing/uncommitted/zero-size badge geometry yields an error, not partial output.
+Elements marked `data-export-skip` (the open comments chip and its legend entry, ADR-0044) are left
+out as if never drawn (#425): the shown siblings after one on its line move left by its room up to
+the next sibling (gap included), the row's clip reaches that much further and a truncated label
+among them takes back as much of it as its text needs.
 Chosen canonical tokens plus only the five validated existing branding accent keys set colors;
 severity colors are never branding overrides.
 

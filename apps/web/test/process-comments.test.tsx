@@ -340,6 +340,28 @@ describe("the overview „Kommentare“", () => {
     expect(screen.getByRole("checkbox", { name: "Nur seither geänderte Prozesse" })).toBeTruthy();
   });
 
+  test("the date column and filter use the viewer's local day (#425)", async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "Europe/Berlin";
+    try {
+      // 00:30 on 12.12. in Berlin: still the 11th in UTC.
+      const { routes } = commentRoutes([comment("1", { createdAt: "2026-12-11T23:30:00.000Z" })]);
+      const { queryClient } = await renderApp({
+        url: "/r/main/e/comments?from=2026-12-12",
+        workspace: await workspace(),
+        routes,
+        session: session({ role: "expert" }),
+      });
+      await queriesSettled(queryClient);
+      await waitFor(() => expect(document.querySelector('[data-comment-row="1"]')).toBeTruthy());
+      const row = document.querySelector('[data-comment-row="1"]') as HTMLElement;
+      expect(within(row).getByText("2026-12-12")).toBeTruthy();
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
   test("other roles are told it is for Experts and admins", async () => {
     const { routes } = commentRoutes();
     const { queryClient } = await renderApp({

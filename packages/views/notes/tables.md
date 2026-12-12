@@ -230,7 +230,9 @@ the page fetched (`ProcessCommentInput`, the API's `ProcessComment` fits; views 
 value streams (`stage:<stream>.<stage>` → `valueStream:<stream>`), and the status `active`,
 `archived` (`isArchivedProcess`) or `removed` (the key no longer resolves). Rows keep the
 comments' order. `filterProcessComments` combines value stream, stage, department, process, kinds,
-states, author (user id), from/to (the UTC day `YYYY-MM-DD`) and changed;
+states, author (user id), from/to (the row's `day`, `YYYY-MM-DD`: the UTC day unless the caller
+passes `deriveProcessCommentOverview` its own `dayOf`, as the web app passes the viewer's local
+day, #425) and changed;
 `processCommentCounts` counts per process and stage (a process on two stages counts on both), most
 first; `processCommentLabels` gives the download rows (`views.table.processComments.*`), whose
 comment text `tableCsv` guards like every cell.

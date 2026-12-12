@@ -17,7 +17,9 @@
   was chosen on the diagram).
 - `comments-page.tsx` and `comments-search.ts`: the overview tab „Kommentare“ of Architektur
   (`/r/$ref/e/comments`): Experts and admins by role (others read a notice), always `main`'s model
-  and comments; rows, filters, counts and the download from `@c4visual/views`.
+  and comments; rows, filters, counts and the download from `@c4visual/views`. The „Datum“
+  column, the date filters and the download use the viewer's local day (`localIsoDate` as
+  `dayOf`), as the threads show local times (#425).
 - The process map passes `processCommentCountsQuery` to `DiagramPanel`'s `processComments` in
   KeyUser and Expert mode on `main`.
 - The audit page names `process-comment-delete` events (`processCommentDeleted`,

@@ -29,8 +29,10 @@ export function vectorDecoration(
   if (scale <= 0) throw new Error("BPMN badges have no rendered scale");
   let bounds: ExportBounds | undefined;
   let clipId = 0;
-  const local = (rect: DOMRect): ExportBounds => ({
-    x: finite(origin.x + (rect.x - base.x) / scale),
+  // `shift`: how far left the content of a row moves in the export, in screen pixels: the room of
+  // the skipped elements before it on its line (#425).
+  const local = (rect: DOMRect, shift = 0): ExportBounds => ({
+    x: finite(origin.x + (rect.x - shift - base.x) / scale),
     y: finite(origin.y + (rect.y - base.y) / scale),
     width: finite(rect.width / scale),
     height: finite(rect.height / scale),
@@ -39,16 +41,20 @@ export function vectorDecoration(
     if (box.width > 0 && box.height > 0) bounds = union(bounds, box);
   };
   const root = svgElement(doc, "g");
-  const visit = (element: Element, parent: SVGElement, clipped?: ExportBounds) => {
-    if (
-      element.localName === "button" ||
-      element.hasAttribute("hidden") ||
-      // App data beside the model (open comments, ADR-0044): never in an export.
-      element.hasAttribute("data-export-skip") ||
-      element.classList.contains("sr-only")
-    )
-      return;
-    const rect = local(element.getBoundingClientRect());
+  const visit = (
+    element: Element,
+    parent: SVGElement,
+    clipped?: ExportBounds,
+    shift = 0,
+    freed = 0,
+  ) => {
+    if (skipped(element)) return;
+    const rect = local(element.getBoundingClientRect(), shift);
+    // A truncated label after a skipped chip takes back the room it lost to it, as far as its
+    // text needs (`freed`: that room in screen pixels).
+    if (freed > 0 && element.classList.contains("truncate")) {
+      rect.width += Math.min(freed / scale, overflowOf(element, rect));
+    }
     if (element !== source && (rect.width <= 0 || rect.height <= 0)) return;
     const group = svgElement(doc, "g");
     parent.append(group);
@@ -92,13 +98,33 @@ export function vectorDecoration(
       );
       add(intersect(clip, rect));
     }
+    // The room of a skipped child (app data such as the open comments chip, ADR-0044) up to the
+    // next shown sibling on its line, gap included: the siblings after it on that line move left
+    // by it, so the export looks as if the chip had never been there.
+    let room = 0;
+    let line: number | undefined;
+    const children = [...element.children];
     for (const child of element.childNodes) {
-      if (child.nodeType === Node.ELEMENT_NODE) visit(child as Element, group, clip);
-      else if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) {
+      if (child.nodeType === Node.ELEMENT_NODE) {
+        const box = (child as Element).getBoundingClientRect();
+        if (line !== undefined && box.y !== line) room = 0;
+        if (skipped(child as Element)) {
+          const next = children
+            .slice(children.indexOf(child as Element) + 1)
+            .find((sibling) => !skipped(sibling));
+          const nextBox = next?.getBoundingClientRect();
+          if (nextBox !== undefined && nextBox.y === box.y && nextBox.x > box.x) {
+            room += nextBox.x - box.x;
+            line = box.y;
+          }
+          continue;
+        }
+        visit(child as Element, group, widen(clip, room / scale), shift + room, freed + room);
+      } else if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) {
         const range = source.ownerDocument.createRange();
         range.selectNodeContents(child);
         for (const run of textRuns(child as Text, range)) {
-          const textRect = local(run.rect);
+          const textRect = local(run.rect, shift);
           if (textRect.width <= 0 || textRect.height <= 0) continue;
           const style = getComputedStyle(element);
           const fontSize = Number.parseFloat(style.fontSize) || 12;
@@ -229,4 +255,35 @@ function textRuns(node: Text, range: Range): Array<{ text: string; rect: DOMRect
     } else runs.push({ text: glyph, rect });
   }
   return runs;
+}
+
+/** An element the export leaves out: buttons, hidden and screen-reader-only text, app data. */
+function skipped(element: Element): boolean {
+  return (
+    element.localName === "button" ||
+    element.hasAttribute("hidden") ||
+    // App data beside the model (open comments, ADR-0044): never in an export.
+    element.hasAttribute("data-export-skip") ||
+    element.classList.contains("sr-only")
+  );
+}
+
+/** `clip` reaching `extra` further right (a row whose skipped chip freed that room). */
+function widen(clip: ExportBounds | undefined, extra: number): ExportBounds | undefined {
+  return clip === undefined || extra <= 0 ? clip : { ...clip, width: clip.width + extra };
+}
+
+/**
+ * How much wider a truncated element `rect` (export units) would be to show its whole text, with
+ * the padding on its right as on its left: 0 when its text fits.
+ */
+function overflowOf(element: Element, rect: ExportBounds): number {
+  const range = element.ownerDocument.createRange();
+  range.selectNodeContents(element);
+  const text = range.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  if (box.width <= 0 || text.width <= 0) return 0;
+  const ratio = rect.width / box.width;
+  const padding = Math.max(0, text.x - box.x);
+  return Math.max(0, (text.width + 2 * padding - box.width) * ratio);
 }

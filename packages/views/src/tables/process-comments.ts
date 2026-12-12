@@ -58,7 +58,10 @@ export interface ProcessCommentRow {
   readonly authorId: string;
   readonly authorName: string | null;
   readonly createdAt: string;
-  /** The day it was written (`YYYY-MM-DD`, UTC): the date column and filter. */
+  /**
+   * The day it was written (`YYYY-MM-DD`): the date column and filter, by the overview's `dayOf`
+   * (the UTC day unless the caller passes one; the web app passes the viewer's local day).
+   */
   readonly day: string;
   readonly changedSince: boolean;
   readonly status: ProcessCommentStatus;
@@ -107,10 +110,14 @@ function processOf(model: CompanyModel, process: string): Process | undefined {
   return element?.kind === "process" ? element : undefined;
 }
 
-/** The overview of `comments` on `model` (the head of `main` the comments were answered with). */
+/**
+ * The overview of `comments` on `model` (the head of `main` the comments were answered with).
+ * `dayOf` turns a comment's `createdAt` into its `day` (default: the UTC day, deterministic).
+ */
 export function deriveProcessCommentOverview(
   model: CompanyModel,
   comments: readonly ProcessCommentInput[],
+  dayOf: (createdAt: string) => string = (createdAt) => createdAt.slice(0, 10),
 ): ProcessCommentOverview {
   const rows = comments.map((comment): ProcessCommentRow => {
     const process = processOf(model, comment.process);
@@ -130,7 +137,7 @@ export function deriveProcessCommentOverview(
       authorId: comment.author.id,
       authorName: comment.author.displayName,
       createdAt: comment.createdAt,
-      day: comment.createdAt.slice(0, 10),
+      day: dayOf(comment.createdAt),
       changedSince: comment.changedSince,
       status:
         process === undefined

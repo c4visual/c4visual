@@ -338,3 +338,63 @@ test("refuses excessive SVG nodes before allocating a DOM tree", () => {
   expect(() => parseExportSvg(wrap("<g/>".repeat(200_000)))).toThrow("too many elements");
   expect(parse).not.toHaveBeenCalled();
 });
+
+test("a skipped comment chip leaves no room in the export: the row reads as without it (#425)", () => {
+  /** A findings row of 100 px: with the comment chip first, or without it. */
+  const capture = (comments: boolean) => {
+    const source = document.createElement("div");
+    const row = document.createElement("div");
+    row.className = "flex overflow-hidden";
+    const finding = document.createElement("span");
+    finding.className = "bg-accent-tint text-accent truncate";
+    finding.dataset.severity = "warning";
+    finding.style.fontSize = "12px";
+    finding.textContent = "Medienbruch";
+    const boxes = new Map<Element, DOMRect>([
+      [source, DOMRect.fromRect({ x: 0, y: 0, width: 100, height: 16 })],
+      [row, DOMRect.fromRect({ x: 0, y: 0, width: 100, height: 16 })],
+    ]);
+    // The label is 80 px with 6 px padding: it fits in 92 px, not in the 70 px beside the chip.
+    let label = DOMRect.fromRect({ x: 6, y: 0, width: 80, height: 16 });
+    if (comments) {
+      const chip = document.createElement("span");
+      chip.className = "bg-accent-tint";
+      chip.dataset.exportSkip = "";
+      chip.textContent = "2";
+      row.append(chip);
+      boxes.set(chip, DOMRect.fromRect({ x: 0, y: 0, width: 26, height: 16 }));
+      boxes.set(finding, DOMRect.fromRect({ x: 30, y: 0, width: 70, height: 16 }));
+      label = DOMRect.fromRect({ x: 36, y: 0, width: 80, height: 16 });
+    } else boxes.set(finding, DOMRect.fromRect({ x: 0, y: 0, width: 92, height: 16 }));
+    row.append(finding);
+    source.append(row);
+    document.body.append(source);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return boxes.get(this) ?? DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 });
+    });
+    Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value: () => label,
+    });
+    try {
+      const { node } = vectorDecoration(
+        source,
+        parseExportSvg(wrap("")).ownerDocument,
+        EXPORT_THEMES.light,
+        { x: 0, y: 0, scale: 1 },
+        "row",
+      );
+      const badge = node.querySelector('[data-badge="warning"] > rect');
+      const text = node.querySelector("text");
+      return [badge?.getAttribute("x"), badge?.getAttribute("width"), text?.getAttribute("x")];
+    } finally {
+      source.remove();
+      vi.restoreAllMocks();
+    }
+  };
+  const without = capture(false);
+  expect(without).toEqual(["0", "92", "6"]);
+  expect(capture(true)).toEqual(without);
+});
