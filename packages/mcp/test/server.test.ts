@@ -56,6 +56,7 @@ describe("tool listing", () => {
       list_diagnostics: [],
       get_process_journey: ["process"],
       get_process_map: [],
+      get_value_stream_maturity: [],
       get_masterdata_lineage: [],
       get_capability_coverage: [],
       validate_dsl: ["files"],

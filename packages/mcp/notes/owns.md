@@ -4,7 +4,7 @@
   the host: refs, compiled models, overlay compiles, workspace files, permission checks and the
   locale.
 - **Read tools:** `list_refs`, `search_elements`, `get_element`, `list_diagnostics`,
-  `get_process_journey`, `get_process_map`, `get_masterdata_lineage`, `get_capability_coverage`, `validate_dsl`;
+  `get_process_journey`, `get_process_map`, `get_value_stream_maturity`, `get_masterdata_lineage`, `get_capability_coverage`, `validate_dsl`;
   **:** `list_files`, `get_file` (the exact file text, for targeted edits);
   **:** `explain_measure`, `get_data_object`, `get_fact` (the KPIs and the business
   data model, over `semanticModel` of `@c4visual/model`), served by the server and the CLI; `get_context_pack` (the AI context pack of

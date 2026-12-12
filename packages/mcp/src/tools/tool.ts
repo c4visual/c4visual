@@ -14,7 +14,8 @@ import { McpToolError, renderMcpMessage } from "../errors";
 import type { Answer } from "./output";
 
 /**
- * The names of the read tools (ADR-0013; with the file tools `list_files` and `get_file`, the KPI
+ * The names of the read tools (ADR-0013; with the value stream tools `get_process_map` and
+ * `get_value_stream_maturity`, the file tools `list_files` and `get_file`, the KPI
  * and data-model tools `explain_measure`, `get_data_object` and `get_fact`, the AI context pack
  * `get_context_pack` and the physical tools `get_join_path` and `find_source`), in registration
  * order.
@@ -26,6 +27,7 @@ export const READ_TOOL_NAMES = [
   "list_diagnostics",
   "get_process_journey",
   "get_process_map",
+  "get_value_stream_maturity",
   "get_masterdata_lineage",
   "get_capability_coverage",
   "validate_dsl",

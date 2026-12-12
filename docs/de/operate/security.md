@@ -126,7 +126,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
   Landkarte oder einen Teil davon außerhalb der Rollen und des Audit-Logs von C4visual. Ein Klon
   enthält `main`, die Szenarien, die offenen Vorschläge und die Snapshots mit ihrer Historie; ein
   MCP-Client liest mit den Rechten seiner Person
-  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
+  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`) und deren Reifegrad (`get_value_stream_maturity`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
   Codelisten und die abgeleiteten Fakten und Dimensionen sowie die physischen Namen der Datenbanken
   des Unternehmens: Schemas, Tabellen und Spalten mit ihren Datentypen und Schlüsseln, wo jedes Feld
   gespeichert ist und woher es geladen wird, und die Join-Bedingungen, die C4visual ableitet

@@ -78,6 +78,10 @@ export {
 } from "./tools/get-process-journey";
 export { type GetProcessMapOutput, GetProcessMapOutputSchema } from "./tools/get-process-map";
 export { type GetProposalOutput, GetProposalOutputSchema } from "./tools/get-proposal";
+export {
+  type GetValueStreamMaturityOutput,
+  GetValueStreamMaturityOutputSchema,
+} from "./tools/get-value-stream-maturity";
 export { type ListDiagnosticsOutput, ListDiagnosticsOutputSchema } from "./tools/list-diagnostics";
 export { type ListFilesOutput, ListFilesOutputSchema } from "./tools/list-files";
 export { type ListProposalsOutput, ListProposalsOutputSchema } from "./tools/list-proposals";
