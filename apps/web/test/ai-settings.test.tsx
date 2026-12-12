@@ -31,6 +31,8 @@ function settings(options: { enabled?: boolean; key?: boolean } = {}): AiSetting
       effort: "high",
       interviewTokenLimit: 43210,
       monthlyTokenLimit: 765432,
+      reportTokenLimit: 200000,
+      reportMonthlyTokenLimit: 500000,
       maxOutputTokens: 2048,
       retention,
     },
@@ -628,4 +630,33 @@ test("without interviews near their limit no such panel shows", async () => {
   await renderApp({ url: URL, session: api.auth, routes: api.routes });
   await screen.findByRole("heading", { level: 1, name: "KI-Assistent" });
   expect(screen.queryByRole("heading", { name: "Interviews nahe am Limit" })).toBeNull();
+});
+
+test("the value stream reviews' limits are edited and saved, and their month's use shows (ADR-0044)", async () => {
+  const initial = settings({ enabled: true, key: true });
+  const api = server({
+    ...initial,
+    usage: { ...initial.usage, reportConsumedTokens: 52000, reportReservedTokens: 3000 },
+  });
+  const { user } = await renderApp({ url: URL, session: api.auth, routes: api.routes });
+  const perReport = (await screen.findByRole("spinbutton", {
+    name: "Grenze je Wertstrom-Bewertung · Tokens",
+  })) as HTMLInputElement;
+  expect(perReport.value).toBe("200000");
+  const monthly = screen.getByRole("spinbutton", {
+    name: "Monatsgrenze Wertstrom-Bewertungen · Tokens",
+  }) as HTMLInputElement;
+  expect(monthly.value).toBe("500000");
+  const usage = document.querySelector("[data-report-usage]") as HTMLElement;
+  expect(usage.textContent).toContain("Wertstrom-Bewertungen in diesem Monat · Tokens");
+  expect(usage.textContent).toContain("55.000");
+  await user.clear(perReport);
+  await user.type(perReport, "300000");
+  await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+  await screen.findByText("Einstellungen gespeichert.");
+  const put = api.requests.find((request) => request.method === "PUT")?.body as
+    | UpdateAiSettingsRequest
+    | undefined;
+  expect(put?.reportTokenLimit).toBe(300000);
+  expect(put?.reportMonthlyTokenLimit).toBe(500000);
 });

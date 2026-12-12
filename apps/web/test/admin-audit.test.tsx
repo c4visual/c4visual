@@ -252,6 +252,33 @@ describe("audit log page", () => {
     },
   );
   test.each([
+    ["de", "hat eine KI-Bewertung des Wertstroms o2c erstellt (Stand 0123456)"],
+    ["en", "created an AI review of the value stream o2c (commit 0123456)"],
+  ] as const)(
+    "an AI value stream review's audit sentence in %s names the stream and commit (ADR-0044)",
+    async (locale, sentence) => {
+      await openPage({
+        locale,
+        server: auditServer([
+          entry(1, {
+            type: "value-stream-report",
+            origin: null,
+            ref: null,
+            old: null,
+            new: null,
+            valueStreamReport: {
+              id: "6f1c2a3b-0000-4000-8000-000000000001",
+              valueStream: "valueStream:o2c",
+              commit: "0123456789abcdef0123456789abcdef01234567",
+            },
+          }),
+        ]),
+      });
+      await screen.findByRole("table");
+      expect(screen.getByText(sentence)).toBeTruthy();
+    },
+  );
+  test.each([
     [
       "de",
       [

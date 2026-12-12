@@ -209,6 +209,11 @@ export type AuditWhat =
       readonly version: number;
       readonly restoredFrom: number | null;
     }
+  /**
+   * The AI made a value stream's review report (ADR-0044): which value stream, on which commit of
+   * `main`; the log has no text of it.
+   */
+  | { readonly key: "valueStreamReportMade"; readonly valueStream: string; readonly commit: string }
   /** An admin pressed "Jetzt spiegeln"; the log has no URL, token or error. */
   | { readonly key: "mirrorSynced" }
   /** The actor signed in: with the local admin's password, or with single sign-on. */
@@ -391,6 +396,14 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
     }
     case "mirror-sync":
       return { key: "mirrorSynced" };
+    case "value-stream-report":
+      return entry.valueStreamReport == null
+        ? { key: "unknown" }
+        : {
+            key: "valueStreamReportMade",
+            valueStream: entry.valueStreamReport.valueStream,
+            commit: entry.valueStreamReport.commit,
+          };
     case "login":
       if (entry.login == null) return { key: "unknown" };
       return { key: entry.login.method === "local" ? "signedInLocal" : "signedInOidc" };

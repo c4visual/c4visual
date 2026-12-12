@@ -34,6 +34,8 @@ function fixture(): AiSettingsResponse {
       maxOutputTokens: 2048,
       interviewTokenLimit: 43210,
       monthlyTokenLimit: 765432,
+      reportTokenLimit: 200000,
+      reportMonthlyTokenLimit: 500000,
       retention,
     },
     keyConfigured: true,

@@ -267,6 +267,11 @@ function SettingsForm({
               {field("monthlyTokenLimit")}
             </div>
             <p className="text-sm text-text-2">{t("admin.aiSettings.limitsHint")}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {field("reportTokenLimit")}
+              {field("reportMonthlyTokenLimit")}
+            </div>
+            <p className="text-sm text-text-2">{t("admin.aiSettings.reportLimitsHint")}</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 ref={saveButton}
@@ -366,6 +371,24 @@ function SettingsForm({
               </p>
               <p className="text-text-2">{t("admin.aiSettings.lastFailureHint")}</p>
             </div>
+          )}
+          {data.usage.reportConsumedTokens !== undefined && (
+            <dl className="grid gap-3 sm:grid-cols-3" data-report-usage="">
+              {(
+                [
+                  [
+                    "reportUsed",
+                    data.usage.reportConsumedTokens + (data.usage.reportReservedTokens ?? 0),
+                  ],
+                  ["reportMonthlyLimit", data.settings.reportMonthlyTokenLimit],
+                ] as const
+              ).map(([key, value]) => (
+                <div key={key}>
+                  <dt className="text-text-2">{t(`admin.aiSettings.${key}`)}</dt>
+                  <dd className="font-semibold">{number.format(value)}</dd>
+                </div>
+              ))}
+            </dl>
           )}
           <p className="text-text-2">{t("admin.aiSettings.usageHint")}</p>
         </Panel>

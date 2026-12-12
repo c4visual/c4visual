@@ -543,6 +543,12 @@ function whatValues(
       return { version: what.version, from: what.restoredFrom ?? 0 };
     case "signInFailed":
       return { count: what.count };
+    case "valueStreamReportMade":
+      // The value stream's id as the DSL writes it, the commit short: the log has no names.
+      return {
+        stream: what.valueStream.replace(/^valueStream:/, ""),
+        commit: what.commit.slice(0, 7),
+      };
     case "localAccountCreated":
     case "localAccountPasswordReset":
     case "localAccountDisabled":

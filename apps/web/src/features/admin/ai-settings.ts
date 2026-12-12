@@ -3,6 +3,8 @@ import { AiSettings, type AiSettings as Settings } from "@c4visual/api-contract"
 export const EDITABLE_NUMBERS = [
   "interviewTokenLimit",
   "monthlyTokenLimit",
+  "reportTokenLimit",
+  "reportMonthlyTokenLimit",
   "invitationExpiryDays",
   "closedProposalTranscriptDays",
 ] as const;
@@ -17,6 +19,8 @@ export function settingsDraft(settings: Settings): SettingsDraft {
     model: settings.model,
     interviewTokenLimit: String(settings.interviewTokenLimit),
     monthlyTokenLimit: String(settings.monthlyTokenLimit),
+    reportTokenLimit: String(settings.reportTokenLimit),
+    reportMonthlyTokenLimit: String(settings.reportMonthlyTokenLimit),
     invitationExpiryDays: String(settings.retention.invitationExpiryDays),
     closedProposalTranscriptDays: String(settings.retention.closedProposalTranscriptDays),
   };
@@ -63,6 +67,8 @@ export function settingsRequest(
     model: draft.model,
     interviewTokenLimit: Number(draft.interviewTokenLimit),
     monthlyTokenLimit: Number(draft.monthlyTokenLimit),
+    reportTokenLimit: Number(draft.reportTokenLimit),
+    reportMonthlyTokenLimit: Number(draft.reportMonthlyTokenLimit),
     retention: {
       ...base.retention,
       invitationExpiryDays: Number(draft.invitationExpiryDays),

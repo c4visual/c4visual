@@ -72,5 +72,23 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   component state, not the address; the compared ref's model is `compiledQuery(ref)`, the
   server's compile, as the scenario comparison of a system's dependents reads it. The change per
   dimension is the difference of the shown percents. Tests: `test/process-map-maturity.test.tsx`.
+- **AI review report** (#397, ADR-0044, `value-stream-report.tsx`): a section „KI-Bewertung“ at
+  the end of the maturity panel, on every ref (a report always judges `main`; off `main` the intro
+  says so). `GET valueStreamReports` (key `["valueStreamReports", stream]`) gives the newest report
+  whole, the list, `main`'s commit and the start state; an earlier one loads by id
+  (`["valueStreamReport", id]`). „KI-Bewertung erstellen“ shows for Experts and admins
+  (`roleAllows(createValueStreamReport.role)`, never a visitor), disabled with the reason
+  (`report.blocked.*`: AI off, no key, a token limit) and described by it; pressing posts
+  `{ valueStream, locale }` (the UI language) and holds a `role="status"` progress line while the
+  synchronous request runs, then the error by code and details (`report.error.*`) or the new
+  report (the list reloads). The report: when and on which commit it judged, the score then,
+  „veraltet“ when `main` moved, the overall comment, Stärken, Schwächen, Ideen; each point its
+  text (plain text, `lang` of the report), dimension (the maturity texts), severity and linked
+  elements (a process to its journey, others to their page, an unknown key as text; Experts read
+  the keys), „betrifft auch: …“ for `alsoAffects`, and on weaknesses and ideas for Experts and
+  admins (KeyUser/Expert audience) „Interview zu diesem Prozess: …“ (`processInterviewSearch`) with
+  „Interview gestartet am …“ from `report.interviews`. KeyUser and Expert audiences also get
+  „Alle Bewertungen (n)“, a `<details>` list (date, score, author) that switches the shown report.
+  Tests: `test/value-stream-report.test.tsx`.
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).
