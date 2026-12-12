@@ -1130,6 +1130,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     await proposals.reconcile().catch((error: unknown) => {
       app.log.error({ err: error }, "proposal reconcile failed");
     });
+    // Comments a rename left behind when the process stopped before it moved them (#425).
+    await processComments.followMissedRenames().catch((error: unknown) => {
+      app.log.error({ err: error }, "process comment renames not followed");
+    });
     // A turn or a replan a killed process left claimed would lock its interview while the tab's
     // lease lives.
     await interviewSessions

@@ -411,6 +411,7 @@ test("the package exports exactly the documented runtime API", () => {
     "PASSWORD_PROBLEMS",
     "PENDING_INVITATION_CONFLICTS",
     "PROCESS_COMMENT_KINDS",
+    "PROCESS_COMMENT_LIMITS",
     "PROCESS_COMMENT_STATES",
     "PROPOSALS_PAGE_MAX",
     "PROPOSAL_EDITABLE_FIELDS",

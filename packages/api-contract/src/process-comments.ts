@@ -23,6 +23,13 @@ export type ProcessCommentKind = z.infer<typeof ProcessCommentKind>;
 export const DEFAULT_PROCESS_COMMENT_KIND: ProcessCommentKind = "note";
 
 /** Where a comment stands: offen, erledigt, verworfen. Append only. */
+/**
+ * The most live comments one process and live replies one comment hold (#425): a write past
+ * either is `conflict` with `details.limit` (`"comments"` or `"replies"`), so no one account
+ * pushes a process past what its page and the list show.
+ */
+export const PROCESS_COMMENT_LIMITS = { comments: 500, replies: 100 } as const;
+
 export const PROCESS_COMMENT_STATES = ["open", "done", "rejected"] as const;
 
 export const ProcessCommentState = z.enum(PROCESS_COMMENT_STATES);

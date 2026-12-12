@@ -4,7 +4,8 @@ import type { Process } from "@c4visual/model";
 // The content fingerprint of a process (ADR-0044): what a comment remembers of the process it was
 // written on, so the analysis can say „Prozess seither geändert“ without compiling the old commit.
 // It covers the declaration (everything but where it stands in its file and its own key and id,
-// so moving lines or renaming it is no change) and the text of its BPMN file.
+// so moving lines or renaming it is no change) and the text of its BPMN file. The review status
+// (`review_status`, ADR-0046) is left out: setting it during a review changes no remark's subject.
 
 /** `value` with every `provenance` left out and object keys sorted: a stable JSON text. */
 function stableJson(value: unknown): string {
@@ -24,8 +25,9 @@ function stableJson(value: unknown): string {
  */
 export function processFingerprint(process: Process, bpmn: string | null): string {
   const { key: _key, id: _id, ...content } = process;
+  const { review_status: _status, ...properties } = content.properties;
   return createHash("sha256")
-    .update(stableJson(content))
+    .update(stableJson({ ...content, properties }))
     .update("\n")
     .update(bpmn ?? "")
     .digest("hex");

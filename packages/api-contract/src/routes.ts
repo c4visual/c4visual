@@ -2537,7 +2537,8 @@ export const ROUTES = {
   /**
    * Writes a comment on a process of `main`'s head, or on one of its steps. `ref_not_found`:
    * `main` has no commit yet; `element_not_found`: no such process on `main`, or the process has
-   * no such step (a DSL step or a flow node of its BPMN file).
+   * no such step (a DSL step or a flow node of its BPMN file); `conflict`: the process holds
+   * `PROCESS_COMMENT_LIMITS.comments` live comments.
    */
   createProcessComment: {
     method: "POST",
@@ -2547,9 +2548,12 @@ export const ROUTES = {
     status: 201,
     request: { body: CreateProcessCommentRequest },
     response: ProcessComment,
-    errors: ["ref_not_found", "element_not_found"],
+    errors: ["ref_not_found", "element_not_found", "conflict"],
   },
-  /** Adds a reply to a comment's thread; answers the comment with its replies. */
+  /**
+   * Adds a reply to a comment's thread; answers the comment with its replies. `conflict`: the
+   * comment holds `PROCESS_COMMENT_LIMITS.replies` live replies.
+   */
   replyToProcessComment: {
     method: "POST",
     path: "/api/v1/process-comments/:id/replies",
@@ -2558,7 +2562,7 @@ export const ROUTES = {
     status: 201,
     request: { params: ProcessCommentParams, body: CreateProcessCommentReplyRequest },
     response: ProcessComment,
-    errors: ["comment_not_found"],
+    errors: ["comment_not_found", "conflict"],
   },
   /**
    * Sets a comment's state (offen, erledigt, verworfen): Experts, admins and KeyUsers of the

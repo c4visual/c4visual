@@ -512,6 +512,7 @@ export {
   CreateProcessCommentRequest,
   DEFAULT_PROCESS_COMMENT_KIND,
   PROCESS_COMMENT_KINDS,
+  PROCESS_COMMENT_LIMITS,
   PROCESS_COMMENT_STATES,
   ProcessComment,
   ProcessCommentBody,

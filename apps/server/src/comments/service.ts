@@ -1,5 +1,6 @@
 import {
   DEFAULT_PROCESS_COMMENT_KIND,
+  PROCESS_COMMENT_LIMITS,
   type ProcessComment,
   type ProcessCommentKind,
   type ProcessCommentReply,
@@ -7,13 +8,20 @@ import {
   type ProcessCommentsResponse,
 } from "@c4visual/api-contract";
 import { parseBpmn } from "@c4visual/bpmn";
-import type { CompanyModel, Process, ProcessKey, RenamedKeys } from "@c4visual/model";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  type CompanyModel,
+  type Process,
+  type ProcessKey,
+  RENAMED_KEY_TRAILER,
+  type RenamedKeys,
+} from "@c4visual/model";
+import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import { elementCommentReplies, elementComments, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
+import { appWrittenCommits } from "../model/app-commits.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { processFingerprint } from "./fingerprint.ts";
@@ -25,6 +33,8 @@ import { processFingerprint } from "./fingerprint.ts";
 // (`followRenames`, registered on `ModelService`). Comment text is never logged.
 
 type CommentRow = typeof elementComments.$inferSelect;
+/** A transaction of {@link Database}. */
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type ReplyRow = typeof elementCommentReplies.$inferSelect;
 
 /** Where failures and writes are logged (Fastify's logger fits). Ids only, never text. */
@@ -49,6 +59,12 @@ interface MainState {
 }
 
 const MAIN = "main";
+
+/**
+ * The transaction-scoped advisory lock a comment's insert and `followRenames` take, so a comment
+ * written while its process is renamed is either moved by the rename or checked on the new head.
+ */
+const RENAME_LOCK = sql`select pg_advisory_xact_lock(hashtextextended('c4v:process-comments', 0))`;
 
 /** The API id of a stored comment or reply. */
 function idOf(id: number): string {
@@ -201,25 +217,59 @@ export class ProcessCommentService {
     if (process === undefined) {
       throw new ApiProblem("element_not_found", "No such process on main");
     }
-    if (input.step !== undefined && !(await this.hasStep(state, process, input.step))) {
-      throw new ApiProblem("element_not_found", "The process has no such step");
-    }
-    const [inserted] = await this.db
-      .insert(elementComments)
-      .values({
-        elementKey: input.process,
-        step: input.step ?? null,
-        kind: input.kind ?? DEFAULT_PROCESS_COMMENT_KIND,
-        body: input.body,
-        author: principal.userId,
-        commit: state.commit,
-        fingerprint: await this.fingerprintOn(state, process),
-        createdAt: this.now(),
-      })
-      .returning({ id: elementComments.id });
+    await this.requireStep(state, process, input.step);
+    const inserted = await this.db.transaction(async (tx) => {
+      // Under the rename lock, on the head as it is now: a rename that moved `main` meanwhile has
+      // either moved the comments already (its key is gone) or waits for this insert.
+      await tx.execute(RENAME_LOCK);
+      const now = await this.mainState();
+      if (now === null) throw new ApiProblem("ref_not_found", "main has no commit yet");
+      const anchor = now.commit === state.commit ? process : processOf(now.model, input.process);
+      if (anchor === undefined) {
+        throw new ApiProblem("element_not_found", "No such process on main");
+      }
+      if (now.commit !== state.commit) await this.requireStep(now, anchor, input.step);
+      const [held] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(elementComments)
+        .where(
+          and(eq(elementComments.elementKey, input.process), isNull(elementComments.deletedAt)),
+        );
+      if (Number(held?.count ?? 0) >= PROCESS_COMMENT_LIMITS.comments) {
+        throw new ApiProblem("conflict", "The process holds the most comments", {
+          limit: "comments",
+          max: PROCESS_COMMENT_LIMITS.comments,
+        });
+      }
+      const [row] = await tx
+        .insert(elementComments)
+        .values({
+          elementKey: input.process,
+          step: input.step ?? null,
+          kind: input.kind ?? DEFAULT_PROCESS_COMMENT_KIND,
+          body: input.body,
+          author: principal.userId,
+          commit: now.commit,
+          fingerprint: await this.fingerprintOn(now, anchor),
+          createdAt: this.now(),
+        })
+        .returning({ id: elementComments.id });
+      return row;
+    });
     if (inserted === undefined) throw new Error("insert returned no comment");
     this.log.info({ comment: inserted.id }, "process comment written");
     return this.answer(principal, inserted.id);
+  }
+
+  /** `element_not_found` unless `step` is absent or a step of `process` ({@link hasStep}). */
+  private async requireStep(
+    state: MainState,
+    process: Process,
+    step: string | undefined,
+  ): Promise<void> {
+    if (step !== undefined && !(await this.hasStep(state, process, step))) {
+      throw new ApiProblem("element_not_found", "The process has no such step");
+    }
   }
 
   /** A DSL step of `process`, or a flow node of its BPMN file on `main`'s head. */
@@ -231,14 +281,33 @@ export class ProcessCommentService {
     return parsed.ok && parsed.document.flowNodes.some((node) => node.id === step);
   }
 
-  /** Adds a reply to a live comment (`comment_not_found` otherwise). */
+  /**
+   * Adds a reply to a live comment (`comment_not_found` otherwise; `conflict` past
+   * `PROCESS_COMMENT_LIMITS.replies`). The comment's row is locked first, as its author's delete
+   * locks it, so a reply never lands under a comment deleted meanwhile.
+   */
   async reply(principal: Principal, id: string, body: string): Promise<ProcessComment> {
-    const comment = await this.liveComment(id);
-    await this.db.insert(elementCommentReplies).values({
-      comment: comment.id,
-      body,
-      author: principal.userId,
-      createdAt: this.now(),
+    const comment = await this.db.transaction(async (tx) => {
+      const live = await this.lockedComment(tx, id);
+      const [held] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(elementCommentReplies)
+        .where(
+          and(eq(elementCommentReplies.comment, live.id), isNull(elementCommentReplies.deletedAt)),
+        );
+      if (Number(held?.count ?? 0) >= PROCESS_COMMENT_LIMITS.replies) {
+        throw new ApiProblem("conflict", "The comment holds the most replies", {
+          limit: "replies",
+          max: PROCESS_COMMENT_LIMITS.replies,
+        });
+      }
+      await tx.insert(elementCommentReplies).values({
+        comment: live.id,
+        body,
+        author: principal.userId,
+        createdAt: this.now(),
+      });
+      return live;
     });
     this.log.info({ comment: comment.id }, "process comment answered");
     return this.answer(principal, comment.id);
@@ -271,23 +340,11 @@ export class ProcessCommentService {
 
   /**
    * Soft-deletes a comment: its author while it has no live reply (`conflict` once one exists),
-   * admins always (`forbidden` otherwise). Its text is emptied; one `process-comment-delete`
+   * admins always (`forbidden` otherwise). Its text and its replies' are emptied; one `process-comment-delete`
    * audit event in the delete's transaction, never the text.
    */
   async delete(principal: Principal, transport: Transport, id: string): Promise<void> {
-    const comment = await this.liveComment(id);
-    const admin = principal.role === "admin";
-    if (!admin) {
-      if (comment.author !== principal.userId) {
-        throw new ApiProblem("forbidden", "Only the author or an admin deletes a comment", {
-          reason: "role",
-        });
-      }
-      if ((await this.liveReplies([comment.id])).length > 0) {
-        throw new ApiProblem("conflict", "A comment with replies is deleted by an admin only");
-      }
-    }
-    await this.softDelete(principal, transport, comment, null);
+    await this.softDelete(principal, transport, id, null);
   }
 
   /** Soft-deletes a reply: its author or an admin (`forbidden` otherwise); audited. */
@@ -314,22 +371,57 @@ export class ProcessCommentService {
         reason: "role",
       });
     }
-    await this.softDelete(principal, transport, comment, reply);
+    await this.softDelete(principal, transport, id, reply);
   }
 
+  /**
+   * Soft-deletes the comment `id` (`reply` `null`) or one of its replies, on the comment's locked
+   * row. A comment: its author while it has no live reply (`conflict` once one exists), admins
+   * always (`forbidden` otherwise), and an admin's delete empties its live replies with it.
+   */
   private async softDelete(
     principal: Principal,
     transport: Transport,
-    comment: CommentRow,
+    id: string,
     reply: ReplyRow | null,
   ): Promise<void> {
     const now = this.now();
-    await this.db.transaction(async (tx) => {
+    const comment = await this.db.transaction(async (tx) => {
+      const comment = await this.lockedComment(tx, id);
       if (reply === null) {
+        if (principal.role !== "admin") {
+          if (comment.author !== principal.userId) {
+            throw new ApiProblem("forbidden", "Only the author or an admin deletes a comment", {
+              reason: "role",
+            });
+          }
+          const [held] = await tx
+            .select({ id: elementCommentReplies.id })
+            .from(elementCommentReplies)
+            .where(
+              and(
+                eq(elementCommentReplies.comment, comment.id),
+                isNull(elementCommentReplies.deletedAt),
+              ),
+            )
+            .limit(1);
+          if (held !== undefined) {
+            throw new ApiProblem("conflict", "A comment with replies is deleted by an admin only");
+          }
+        }
         await tx
           .update(elementComments)
           .set({ body: "", deletedAt: now, deletedBy: principal.userId })
           .where(eq(elementComments.id, comment.id));
+        await tx
+          .update(elementCommentReplies)
+          .set({ body: "", deletedAt: now, deletedBy: principal.userId })
+          .where(
+            and(
+              eq(elementCommentReplies.comment, comment.id),
+              isNull(elementCommentReplies.deletedAt),
+            ),
+          );
       } else {
         await tx
           .update(elementCommentReplies)
@@ -348,6 +440,7 @@ export class ProcessCommentService {
         this.log,
         { comment: comment.id },
       );
+      return comment;
     });
     this.log.info(
       { comment: comment.id, ...(reply === null ? {} : { reply: reply.id }) },
@@ -367,6 +460,7 @@ export class ProcessCommentService {
     );
     if (pairs.length === 0) return;
     await this.db.transaction(async (tx) => {
+      await tx.execute(RENAME_LOCK);
       const rows = await tx
         .select({ id: elementComments.id, key: elementComments.elementKey })
         .from(elementComments)
@@ -391,6 +485,56 @@ export class ProcessCommentService {
     });
   }
 
+  /**
+   * Moves the comments a rename left behind (#425): a process stopped after a commit or merge
+   * moved `main` and before {@link followRenames} ran. Each comment whose key is no process on
+   * `main` follows the `C4visual-Renamed-Key` trailers of the app's own commits between the
+   * commit it was written on and the head, oldest first; it moves when that ends on a process of
+   * `main`. A removed process's comments stay. Run once at startup; answers how many moved.
+   */
+  async followMissedRenames(): Promise<number> {
+    const state = await this.mainState();
+    if (state === null) return 0;
+    const anchors = await this.db
+      .selectDistinct({ key: elementComments.elementKey, commit: elementComments.commit })
+      .from(elementComments)
+      .where(sql`${elementComments.elementKey} like 'process:%'`)
+      .orderBy(elementComments.elementKey, elementComments.commit);
+    let moved = 0;
+    for (const anchor of anchors) {
+      if (processOf(state.model, anchor.key) !== undefined) continue;
+      const renames = await this.models.trailersBetween(
+        anchor.commit,
+        state.commit,
+        RENAMED_KEY_TRAILER,
+      );
+      const own = await appWrittenCommits(this.db, [
+        ...new Set(renames.map((entry) => entry.commit)),
+      ]);
+      let key = anchor.key;
+      for (const { commit, values } of renames) {
+        if (own.has(commit)) key = laterOf(values, key);
+      }
+      if (key === anchor.key || processOf(state.model, key) === undefined) continue;
+      const rows = await this.db.transaction(async (tx) => {
+        await tx.execute(RENAME_LOCK);
+        return tx
+          .update(elementComments)
+          .set({ elementKey: key })
+          .where(
+            and(
+              eq(elementComments.elementKey, anchor.key),
+              eq(elementComments.commit, anchor.commit),
+            ),
+          )
+          .returning({ id: elementComments.id });
+      });
+      moved += rows.length;
+    }
+    if (moved > 0) this.log.info({ count: moved }, "process comments followed a missed rename");
+    return moved;
+  }
+
   /** A comment that is not deleted, or `comment_not_found`. */
   private async liveComment(id: string): Promise<CommentRow> {
     const [row] = await this.db
@@ -401,18 +545,34 @@ export class ProcessCommentService {
     return row;
   }
 
-  /** The live replies of the comments, oldest first, with their authors' names. */
+  /** A live comment's row, locked for the transaction `tx`, or `comment_not_found`. */
+  private async lockedComment(tx: Transaction, id: string): Promise<CommentRow> {
+    const [row] = await tx
+      .select()
+      .from(elementComments)
+      .where(and(eq(elementComments.id, storedId(id)), isNull(elementComments.deletedAt)))
+      .for("update");
+    if (row === undefined || !row.elementKey.startsWith("process:")) throw notFound();
+    return row;
+  }
+
+  /**
+   * The live replies of the comments matching `where`, oldest first, with their authors' names:
+   * one subquery, never a parameter per comment.
+   */
   private async liveReplies(
-    comments: readonly number[],
+    where: SQL | undefined,
   ): Promise<{ readonly row: ReplyRow; readonly authorName: string | null }[]> {
-    if (comments.length === 0) return [];
     return this.db
       .select({ row: elementCommentReplies, authorName: users.displayName })
       .from(elementCommentReplies)
       .innerJoin(users, eq(users.id, elementCommentReplies.author))
       .where(
         and(
-          inArray(elementCommentReplies.comment, [...comments]),
+          inArray(
+            elementCommentReplies.comment,
+            this.db.select({ id: elementComments.id }).from(elementComments).where(where),
+          ),
           isNull(elementCommentReplies.deletedAt),
         ),
       )
@@ -420,7 +580,7 @@ export class ProcessCommentService {
   }
 
   /** The comments matching `where`, oldest first, with authors and replies. */
-  private async loadRows(where: ReturnType<typeof and>): Promise<StoredComment[]> {
+  private async loadRows(where: SQL | undefined): Promise<StoredComment[]> {
     const author = alias(users, "comment_author");
     const changer = alias(users, "state_changer");
     const rows = await this.db
@@ -434,7 +594,7 @@ export class ProcessCommentService {
       .leftJoin(changer, eq(changer.id, elementComments.stateChangedBy))
       .where(where)
       .orderBy(asc(elementComments.id));
-    const replies = await this.liveReplies(rows.map((entry) => entry.row.id));
+    const replies = rows.length === 0 ? [] : await this.liveReplies(where);
     const byComment = new Map<number, (typeof replies)[number][]>();
     for (const reply of replies) {
       const list = byComment.get(reply.row.comment) ?? [];
@@ -492,6 +652,15 @@ export class ProcessCommentService {
       canDelete: admin || (row.author === principal.userId && replies.length === 0),
     };
   }
+}
+
+/** The `<to>` of a trailer value `<key> -> <to>`, else `key` itself. */
+function laterOf(values: readonly string[], key: string): string {
+  for (const value of values) {
+    const match = /^(\S+) -> (\S+)$/.exec(value);
+    if (match !== null && match[1] === key) return match[2] as string;
+  }
+  return key;
 }
 
 interface StoredComment {
