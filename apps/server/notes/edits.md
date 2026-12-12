@@ -235,7 +235,7 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   a lost one re-plans (`EDIT_COMMIT_ATTEMPTS`, then `ref_changed`). The same status answers
   `commit: null` and writes nothing. Every change is one audit event `process-review-status`
   (`write/review-status-log.ts`: process key, old and new status, the actor's role, ref, commit;
-  kind `review-status`; migration 0055 adds the type to the check constraint): here, in
+  kind `review-status`; migration 0056 adds the type to the check constraint): here, in
   `commitEdits` for a batch that holds the operation (an Expert's form commit), and in
   `ProposalService.merge` for the stored operations of the merged proposal (the merger as actor,
   the proposal's channel from its origin, `channelOfOrigin`). Operation proposals, the editor,
