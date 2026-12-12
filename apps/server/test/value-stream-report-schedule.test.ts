@@ -433,7 +433,7 @@ describe("the hourly check", () => {
       "C4visual: Bericht übersprungen: Budget erschöpft",
     ]);
     expect(sent[0]?.text).toContain("„Order-to-Cash“ wurde übersprungen");
-    expect(sent[0]?.text).toContain("das Monatslimit der Berichte ist ausgeschöpft");
+    expect(sent[0]?.text).toContain("die Monatsgrenze der Wertstrom-Bewertungen ist aufgebraucht");
     expect(sent[0]?.text).toContain("http://c4visual.example.com/admin/ai-settings");
     // An hour later: skipped again, no second mail within the week.
     expect(await schedulerOf(server, anthropic, new Date("2026-12-14T10:00:00Z")).runDue()).toBe(1);
@@ -513,7 +513,7 @@ describe("the mail texts", () => {
       url: "http://c4visual.example.com/admin/ai-settings",
     });
     expect(skipped.subject).toBe("C4visual: Report skipped: budget exhausted");
-    expect(skipped.text).toContain("was skipped: the AI's monthly limit is used up.");
+    expect(skipped.text).toContain("was skipped: the AI assistant's monthly limit is used up.");
     expect(skipped.text).toContain("at most once a week");
   });
 });

@@ -76,3 +76,18 @@ excerpt, expiry in UTC, `/interviews` link; the account's locale, else the works
 the row is deleted once sent or when the invitation no longer qualifies (a bound, revoked or
 expired invitation's row goes by cascade). A failure backs off as a notification does and ends
 the round. Tests: `test/interview-pending-invitations.test.ts` (the mail tests at its end).
+
+**Scheduled value stream reports (ADR-0036, update 2026-12-12, #398).** The schedule's check calls
+`queueValueStreamReport` (a report made) and `queueValueStreamReportSkipped` (a budget skip);
+nothing while mail is off. `mail/value-stream-report-mails.ts`: `reportMailRecipient` (address,
+not paused, `mail_activity` not `false`, role Expert+ for `report-available`, admin for
+`report-skipped`), `reportMailRecipients` (`accountsWithRole` of `recipients.ts`, then that
+check), `queueReportSkipped` (no row of that kind for the person within
+`REPORT_SKIP_MAIL_WINDOW_MS`, 7 days). Rows in `value_stream_report_mails`: kind, user, value
+stream key and name, report (cascade), score, previous score, reason; no address, no text.
+`tick` runs `deliverReportMails` after the invitations: drop unsent after `dropAfterMs`, delete
+sent after `REPORT_MAIL_KEEP_MS` (8 days, the skip mark), claim each due row, check the recipient
+again (else delete), render (`renderValueStreamReportAvailable`: name, score and its change as
+the app rounds them, `/r/main/process?stream=<id>`; `renderValueStreamReportSkipped`: the limit,
+`/admin/ai-settings`), send, set `sent_at`. No `mail-queue` audit event. Tests:
+`test/value-stream-report-schedule.test.ts`.

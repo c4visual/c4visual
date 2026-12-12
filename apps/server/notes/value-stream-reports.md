@@ -44,9 +44,27 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   text. A cached answer records nothing.
 - **MCP:** `serverMcpContext`'s `reports` gives `valueStreamReport` (`latest`, `report`), so
   `/mcp` lists `get_value_stream_report`.
+- **Weekly schedule** (#398, `ai/value-stream-report-schedule.ts`, ADR-0045 update 2026-12-12):
+  `value_stream_report_schedules` (migration `0054`), one row per scheduled stream (no row: off),
+  `weekday` 1–7 (ISO). Routes `valueStreamReportSchedules` / `setValueStreamReportSchedule`
+  (`/api/v1/admin/value-stream-report-schedules`, admin, `tokenScope: none`); turning one on needs
+  the stream on `main` (`element_not_found`); one `value-stream-report-schedule` audit event
+  (value stream, weekday). `scheduleValueStreamReports` runs `runDue` at ready (not awaited) and
+  hourly (`deps.valueStreamReportScheduleIntervalMs`). Due from `nextRunAt(weekday, max(lastRunAt,
+  updatedAt))`: the weekday's 00:00 UTC after it. `runOne` claims the row (`lease_owner`,
+  `lease_until`, `VALUE_STREAM_REPORT_LEASE_MS` 15 min) with one `update … where lease free`,
+  re-checks due on the claimed row, decides and releases with the outcome. `decide`: no main / no
+  stream → consumed `skipped`; the stream's latest report on main's head → consumed `unchanged`
+  (before the AI switch: nothing sent); AI off / no key → `skipped`, not consumed; else
+  `create({ actor: null })` (author `schedule`, audit actor `null`, `defaultLocale`):
+  `ai_budget_exhausted` → `skipped` with the scope, not consumed, `queueValueStreamReportSkipped`;
+  `ai_report_failed` → consumed `failed` with the reason; `cached` → `unchanged`; else `created`
+  and `queueValueStreamReport` (score and the previous report's score).
 - **Tests:** `test/value-stream-reports.test.ts` (scripted provider: validation, cache, roles,
   refusals before sending, failures, interviews, audit), `test/ai-budget-report.test.ts` (the
-  ledger's report limits).
+  ledger's report limits), `test/value-stream-report-schedule.test.ts` (the setting's access and
+  audit, `nextRunAt`, the decision: moved, unchanged, AI off, budget; the lease with two
+  schedulers, the mails and their texts).
 
 ## Drafts from an idea (#399, ADR-0045 update 2026-12-12)
 

@@ -91,7 +91,7 @@
     "eyebrow": "Account · {{name}}",
     "notifications": {
       "activity": "Activity on my proposals",
-      "activityHint": "Requested changes, a comment, the acceptance, the decline or an update of your proposal.",
+      "activityHint": "Requested changes, a comment, the acceptance, the decline or an update of your proposal; for Experts and admins also scheduled value stream reviews.",
       "activityHintInterview": "Requested changes on your proposal from the interview.",
       "address": "Emails go to <b>{{address}}</b>, the address from your sign-in.",
       "group": "What you get emails about",
@@ -592,7 +592,9 @@
         "tokenRevoked": "revoked {{token}}",
         "tokenRevokedOf": "revoked {{token}} of {{owner}}",
         "unknown": "made a change",
-        "valueStreamReportMade": "created an AI review of the value stream {{stream}} (commit {{commit}})"
+        "valueStreamReportMade": "created an AI review of the value stream {{stream}} (commit {{commit}})",
+        "valueStreamScheduleOff": "turned off the scheduled AI review of the value stream {{stream}}",
+        "valueStreamScheduleSet": "scheduled the AI review of the value stream {{stream}} weekly on {{weekday}}"
       }
     },
     "colours": {
@@ -4152,13 +4154,53 @@
         "intro": "Strengths, weaknesses and ideas on the process design, each with the elements it is about. The AI reads the value stream's model, no records; the maturity score above comes from fixed rules, never from the AI.",
         "judged": "Reviewed on {{date}} · commit {{commit}} of main",
         "judgesMain": "A review always judges main.",
-        "listItem": "{{date}} · maturity {{score}} · {{author}}",
+        "listItem": "{{date}} · commit {{commit}} · maturity {{score}} · {{author}}",
         "loadError": "The reviews could not be loaded.",
         "loading": "Loading reviews …",
         "noScore": "not assessable",
         "none": "No AI review of this value stream yet.",
         "progress": "The AI is reviewing the value stream. This can take up to two minutes.",
         "running": "Creating …",
+        "schedule": {
+          "inactive": "The schedule rests while the AI assistant is switched off or has no key.",
+          "label": "Review automatically",
+          "last": "Last check on {{date}}: {{outcome}}",
+          "next": "Next check from {{date}}; a new review is made only when main changed since the last one.",
+          "noMail": "Email is not set up: Experts and admins learn of new reviews only here.",
+          "off": "Off",
+          "outcome": {
+            "created": "review created",
+            "failed": "failed",
+            "skipped": "skipped",
+            "unchanged": "main unchanged, nothing sent"
+          },
+          "outcomeWithReason": "{{outcome}} ({{reason}})",
+          "reason": {
+            "disabled": "AI assistant switched off",
+            "invalid_response": "the AI's answer was unusable",
+            "max_tokens": "the AI's answer was cut off",
+            "missing_key": "no key set up",
+            "month": "the AI assistant's monthly limit is used up",
+            "no_main": "main has no commit yet",
+            "no_valid_points": "no valid point",
+            "no_value_stream": "main has no such value stream",
+            "provider": "AI provider unreachable",
+            "refusal": "declined by the AI",
+            "report": "the limit per review is too small",
+            "report_month": "the reviews' monthly limit is used up"
+          },
+          "saveError": "The schedule could not be saved.",
+          "weekday": {
+            "1": "Monday",
+            "2": "Tuesday",
+            "3": "Wednesday",
+            "4": "Thursday",
+            "5": "Friday",
+            "6": "Saturday",
+            "7": "Sunday"
+          },
+          "weekly": "Weekly on {{weekday}}"
+        },
         "scoreThen": "maturity then {{score}}",
         "section": {
           "ideas": "Ideas",
@@ -4173,6 +4215,11 @@
         "stale": "outdated",
         "start": "Create AI review",
         "title": "AI review",
+        "trend": {
+          "label": "Maturity of {{count}} reviews between {{first}} and {{last}}, last {{score}} of 10",
+          "point": "{{date}} · commit {{commit}} · maturity {{score}}",
+          "title": "Maturity over time"
+        },
         "unknownAuthor": "unknown"
       },
       "show": "Show map",
@@ -5393,7 +5440,7 @@
     "valueStreamReport": {
       "available": {
         "footer": "You receive this email because you review proposals in {{product}} and notifications about activity are on. Unsubscribe under Account → Notifications:",
-        "intro": "the weekly AI report on the value stream “{{name}}” is available.",
+        "intro": "the weekly AI review of the value stream “{{name}}” is available.",
         "link": "Open value stream",
         "noScore": "Maturity: not yet assessable",
         "score": "Maturity: {{score}} / 10 ({{trend}})",
@@ -5404,13 +5451,13 @@
       },
       "skipped": {
         "footer": "You receive this email because you administer {{product}} and notifications about activity are on. Unsubscribe under Account → Notifications:",
-        "intro": "the scheduled AI report on the value stream “{{name}}” was skipped: {{reason}}.",
+        "intro": "the scheduled AI review of the value stream “{{name}}” was skipped: {{reason}}.",
         "link": "Open AI assistant",
-        "more": "Scheduled reports are skipped until the budget suffices again. The limits are under Administration → AI assistant. This email comes at most once a week.",
+        "more": "Scheduled reviews are skipped until the budget suffices again. The limits are under Administration → AI assistant. This email comes at most once a week.",
         "reason": {
-          "month": "the AI's monthly limit is used up",
-          "report": "the limit per report is too small for a report",
-          "report_month": "the reports' monthly limit is used up"
+          "month": "the AI assistant's monthly limit is used up",
+          "report": "the limit per review is smaller than a review needs",
+          "report_month": "the monthly limit of value stream reviews is used up"
         },
         "subject": "{{product}}: Report skipped: budget exhausted"
       }

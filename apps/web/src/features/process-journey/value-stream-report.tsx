@@ -34,6 +34,8 @@ import { formatDate, formatDateTime } from "../account/api-tokens";
 import { processInterviewSearch } from "../interviews/invite-link";
 import { dslPath, nameOf } from "../views/text";
 import { formatScore } from "./maturity";
+import { ReportScheduleControl } from "./report-schedule";
+import { ScoreTrend } from "./score-trend";
 import { IdeaDraft } from "./value-stream-idea-draft";
 
 /** The reports of one value stream: the newest whole, the list, `main`'s commit, the start state. */
@@ -143,6 +145,10 @@ export function ValueStreamReviewSection(props: {
     session !== undefined &&
     session.visitor !== true &&
     roleAllows(ROUTES.createValueStreamReport.role, session.role);
+  const canSchedule =
+    session !== undefined &&
+    session.visitor !== true &&
+    roleAllows(ROUTES.setValueStreamReportSchedule.role, session.role);
   const data = reports.data;
   const block = data === undefined ? undefined : startBlock(data.start);
   const shown: ValueStreamReport | null | undefined =
@@ -179,6 +185,7 @@ export function ValueStreamReviewSection(props: {
         {t("explore.processMap.report.intro")}
         {props.currentRef !== "main" && ` ${t("explore.processMap.report.judgesMain")}`}
       </p>
+      {canSchedule && <ReportScheduleControl valueStream={props.valueStream} />}
       {canStart && block !== undefined && (
         <p
           id={`${props.valueStream}-report-block`}
@@ -227,6 +234,7 @@ export function ValueStreamReviewSection(props: {
       {chosen !== undefined && chosen !== latestId && earlier.isPending && (
         <p className="m-0 text-[13px] text-text-3">{t("explore.processMap.report.loading")}</p>
       )}
+      {data !== undefined && <ScoreTrend reports={data.reports} />}
       {props.details && data !== undefined && data.reports.length > 1 && (
         <details className="text-[13px]" data-report-list="">
           <summary className="cursor-pointer text-text-2">
@@ -246,6 +254,7 @@ export function ValueStreamReviewSection(props: {
                   >
                     {t("explore.processMap.report.listItem", {
                       date: formatDateTime(locale, report.createdAt),
+                      commit: report.commit.slice(0, 7),
                       score:
                         report.score === null
                           ? t("explore.processMap.report.noScore")

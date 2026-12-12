@@ -91,7 +91,7 @@
     "eyebrow": "Konto · {{name}}",
     "notifications": {
       "activity": "Aktivität zu meinen Vorschlägen",
-      "activityHint": "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags.",
+      "activityHint": "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags; für Experten und Admins auch geplante Wertstrom-Bewertungen.",
       "activityHintInterview": "Eine Rückfrage zu Ihrem Vorschlag aus dem Interview.",
       "address": "E-Mails gehen an <b>{{address}}</b>, die Adresse aus Ihrer Anmeldung.",
       "group": "Wozu Sie E-Mails erhalten",
@@ -592,7 +592,9 @@
         "tokenRevoked": "hat {{token}} widerrufen",
         "tokenRevokedOf": "hat {{token}} von {{owner}} widerrufen",
         "unknown": "hat etwas geändert",
-        "valueStreamReportMade": "hat eine KI-Bewertung des Wertstroms {{stream}} erstellt (Stand {{commit}})"
+        "valueStreamReportMade": "hat eine KI-Bewertung des Wertstroms {{stream}} erstellt (Stand {{commit}})",
+        "valueStreamScheduleOff": "hat die geplante KI-Bewertung des Wertstroms {{stream}} ausgeschaltet",
+        "valueStreamScheduleSet": "hat die KI-Bewertung des Wertstroms {{stream}} wöchentlich am {{weekday}} geplant"
       }
     },
     "colours": {
@@ -4152,13 +4154,53 @@
         "intro": "Stärken, Schwächen und Ideen zum Prozessdesign, jeweils mit den Elementen, um die es geht. Die KI liest das Modell des Wertstroms, keine Datensätze; der Reifegrad oben stammt aus festen Regeln, nie von der KI.",
         "judged": "Bewertet am {{date}} · Stand {{commit}} von main",
         "judgesMain": "Eine Bewertung beurteilt immer den Stand von main.",
-        "listItem": "{{date}} · Reifegrad {{score}} · {{author}}",
+        "listItem": "{{date}} · Stand {{commit}} · Reifegrad {{score}} · {{author}}",
         "loadError": "Die Bewertungen konnten nicht geladen werden.",
         "loading": "Bewertungen werden geladen …",
         "noScore": "nicht bewertbar",
         "none": "Noch keine KI-Bewertung dieses Wertstroms.",
         "progress": "Die KI bewertet den Wertstrom. Das kann bis zu zwei Minuten dauern.",
         "running": "Wird erstellt …",
+        "schedule": {
+          "inactive": "Der Zeitplan ruht, solange der KI-Assistent ausgeschaltet ist oder kein Schlüssel eingerichtet ist.",
+          "label": "Automatisch bewerten",
+          "last": "Letzte Prüfung am {{date}}: {{outcome}}",
+          "next": "Nächste Prüfung ab {{date}}; eine neue Bewertung entsteht nur, wenn sich main seit der letzten geändert hat.",
+          "noMail": "E-Mail ist nicht eingerichtet: Expertinnen, Experten und Admins erfahren von neuen Bewertungen nur hier.",
+          "off": "Aus",
+          "outcome": {
+            "created": "Bewertung erstellt",
+            "failed": "fehlgeschlagen",
+            "skipped": "übersprungen",
+            "unchanged": "main unverändert, nichts gesendet"
+          },
+          "outcomeWithReason": "{{outcome}} ({{reason}})",
+          "reason": {
+            "disabled": "KI-Assistent ausgeschaltet",
+            "invalid_response": "Antwort der KI unbrauchbar",
+            "max_tokens": "Antwort der KI abgeschnitten",
+            "missing_key": "kein Schlüssel eingerichtet",
+            "month": "Monatsgrenze des KI-Assistenten aufgebraucht",
+            "no_main": "main hat noch keinen Stand",
+            "no_valid_points": "kein gültiger Punkt",
+            "no_value_stream": "main hat diesen Wertstrom nicht",
+            "provider": "KI-Anbieter nicht erreichbar",
+            "refusal": "von der KI abgelehnt",
+            "report": "Grenze je Bewertung zu klein",
+            "report_month": "Monatsgrenze der Bewertungen aufgebraucht"
+          },
+          "saveError": "Der Zeitplan konnte nicht gespeichert werden.",
+          "weekday": {
+            "1": "Montag",
+            "2": "Dienstag",
+            "3": "Mittwoch",
+            "4": "Donnerstag",
+            "5": "Freitag",
+            "6": "Samstag",
+            "7": "Sonntag"
+          },
+          "weekly": "Wöchentlich am {{weekday}}"
+        },
         "scoreThen": "Reifegrad damals {{score}}",
         "section": {
           "ideas": "Ideen",
@@ -4173,6 +4215,11 @@
         "stale": "veraltet",
         "start": "KI-Bewertung erstellen",
         "title": "KI-Bewertung",
+        "trend": {
+          "label": "Reifegrad von {{count}} Bewertungen zwischen {{first}} und {{last}}, zuletzt {{score}} von 10",
+          "point": "{{date}} · Stand {{commit}} · Reifegrad {{score}}",
+          "title": "Verlauf des Reifegrads"
+        },
         "unknownAuthor": "unbekannt"
       },
       "show": "Karte zeigen",
@@ -5393,7 +5440,7 @@
     "valueStreamReport": {
       "available": {
         "footer": "Sie erhalten diese E-Mail, weil Sie in {{product}} Vorschläge prüfen und Benachrichtigungen zu Aktivitäten eingeschaltet sind. Abbestellen unter Konto → Benachrichtigungen:",
-        "intro": "der wöchentliche KI-Bericht zum Wertstrom „{{name}}“ ist verfügbar.",
+        "intro": "die wöchentliche KI-Bewertung des Wertstroms „{{name}}“ ist verfügbar.",
         "link": "Wertstrom öffnen",
         "noScore": "Reifegrad: noch nicht bewertbar",
         "score": "Reifegrad: {{score}} / 10 ({{trend}})",
@@ -5404,13 +5451,13 @@
       },
       "skipped": {
         "footer": "Sie erhalten diese E-Mail, weil Sie {{product}} verwalten und Benachrichtigungen zu Aktivitäten eingeschaltet sind. Abbestellen unter Konto → Benachrichtigungen:",
-        "intro": "der geplante KI-Bericht zum Wertstrom „{{name}}“ wurde übersprungen: {{reason}}.",
+        "intro": "die geplante KI-Bewertung des Wertstroms „{{name}}“ wurde übersprungen: {{reason}}.",
         "link": "KI-Assistent öffnen",
-        "more": "Geplante Berichte werden übersprungen, bis das Budget wieder reicht. Die Limits stehen in der Administration unter KI-Assistent. Diese E-Mail kommt höchstens einmal pro Woche.",
+        "more": "Geplante Bewertungen werden übersprungen, bis das Budget wieder reicht. Die Grenzen stehen in der Administration unter KI-Assistent. Diese E-Mail kommt höchstens einmal pro Woche.",
         "reason": {
-          "month": "das Monatslimit der KI ist ausgeschöpft",
-          "report": "das Limit pro Bericht reicht für keinen Bericht",
-          "report_month": "das Monatslimit der Berichte ist ausgeschöpft"
+          "month": "die Monatsgrenze des KI-Assistenten ist aufgebraucht",
+          "report": "die Grenze je Bewertung ist kleiner als eine Bewertung braucht",
+          "report_month": "die Monatsgrenze der Wertstrom-Bewertungen ist aufgebraucht"
         },
         "subject": "{{product}}: Bericht übersprungen: Budget erschöpft"
       }

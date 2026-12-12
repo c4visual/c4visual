@@ -71,6 +71,10 @@ const INPUT_BORDER_USES: Record<string, { readonly uses: number; readonly what: 
     uses: 1,
     what: "the process map's value stream picker",
   },
+  "apps/web/src/features/process-journey/report-schedule.tsx": {
+    uses: 1,
+    what: "the weekly review schedule's picker",
+  },
   "apps/web/src/features/process-journey/step-link-edit.tsx": { uses: 1, what: "role picker" },
   "apps/web/src/features/proposals/conflict-text-editor.tsx": {
     uses: 2,

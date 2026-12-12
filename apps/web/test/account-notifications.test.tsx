@@ -152,7 +152,7 @@ describe("Konto · Benachrichtigungen", () => {
     await openPage({ role: "keyuser" });
     const describedBy = box("Aktivität zu meinen Vorschlägen").getAttribute("aria-describedby");
     expect(document.getElementById(describedBy ?? "")?.textContent).toBe(
-      "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags.",
+      "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags; für Experten und Admins auch geplante Wertstrom-Bewertungen.",
     );
   });
 
