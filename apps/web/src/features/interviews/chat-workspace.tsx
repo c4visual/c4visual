@@ -18,7 +18,11 @@ import { Button } from "../../components/ui/button";
 import { ApiRequestError, callApi } from "../../lib/api";
 import { DialogNote } from "../account/dialog-parts";
 import { Panel, PanelMessage } from "../views/ui/panel";
-import { InterviewConfirmationPanel, InterviewSubmissionStatus } from "./confirmation-panel";
+import {
+  InterviewConfirmationPanel,
+  type InterviewReadOnly,
+  InterviewSubmissionStatus,
+} from "./confirmation-panel";
 import { InterviewDraftCards } from "./draft-cards";
 import { DraftCorrection, type DraftCorrectionSelection } from "./draft-correction";
 import { InterviewDraftFindings } from "./draft-findings";
@@ -74,6 +78,8 @@ export function InterviewChatWorkspace(props: {
   readonly children: (controls: { readonly showDraft: () => void }) => ReactNode;
   readonly onForbidden: () => void;
   readonly onReviewMode: (value: boolean) => void;
+  /** Why this tab cannot write, and its „Fortsetzen“: shown again beside the review's consent. */
+  readonly readOnly?: InterviewReadOnly | null;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -192,6 +198,7 @@ export function InterviewChatWorkspace(props: {
           review={review}
           writable={props.writable && !busy}
           revision={props.session.revision}
+          readOnly={props.readOnly ?? null}
         />
       ) : (
         <>
@@ -335,7 +342,12 @@ export function InterviewChatWorkspace(props: {
                   </div>
                 </Panel>
               </section>
-              <Panel title={t("interview.confirmation.review")}>
+              {/* Stays at the foot of the draft column while the cards scroll under it (#394). */}
+              <Panel
+                title={t("interview.confirmation.review")}
+                className="lg:sticky lg:bottom-0 lg:z-10 lg:shadow-[0_-8px_24px_var(--c4v-shadow)]"
+                data-interview-review-action=""
+              >
                 <div className="space-y-3 p-[18px]">
                   <p className="text-[13px] text-text-3">{t("interview.confirmation.source")}</p>
                   {props.unsent && (

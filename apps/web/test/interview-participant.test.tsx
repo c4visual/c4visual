@@ -53,7 +53,8 @@ async function setup(
     outdatedNotice?: boolean;
     blocked?: boolean;
     otherWriter?: boolean;
-    heartbeatError?: boolean;
+    /** The heartbeat fails: an outage (503) or a refused writer (another tab took over). */
+    heartbeatError?: boolean | "writer_lost";
     writerFailure?: "writer_lost";
     /** The first resume is refused while a reply runs, after the acquire renewed the lease. */
     resumeBusy?: boolean;
@@ -105,8 +106,15 @@ async function setup(
             });
       if (request.method === "POST") {
         actions.push({ url: path, body: request.body });
+        if (path.endsWith("/heartbeat") && options.heartbeatError === "writer_lost")
+          return json(409, {
+            code: "conflict",
+            message: "private server reason",
+            details: { reason: "writer_lost" },
+          });
         if (path.endsWith("/heartbeat") && options.heartbeatError)
           return json(503, { code: "service_unavailable", message: "unavailable" });
+        if (path.endsWith("/heartbeat")) return json(200, { leaseExpiresAt: AT });
         if (path.endsWith("/begin")) {
           // Accepting the current notice again leaves a started session's status to resume.
           if (row.status === "invited") row = { ...row, status: "active" };
@@ -451,7 +459,7 @@ test("last activity displays the actual participant time, independent of updated
   expect(app.actions).toEqual([]);
 });
 
-test("an unclassified heartbeat outage never invents another tab's ownership", async () => {
+test("an unclassified heartbeat outage keeps the tab writable and never invents another tab's ownership (#394)", async () => {
   const intervals = vi.spyOn(globalThis, "setInterval");
   try {
     const app = await setup({
@@ -466,18 +474,71 @@ test("an unclassified heartbeat outage never invents another tab's ownership", a
     await act(async () => {
       if (typeof heartbeat === "function") heartbeat();
     });
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Pausieren" })).toBeNull());
-    expect(screen.queryByText(/Ein anderes Fenster bearbeitet/)).toBeNull();
-    expect(screen.getByText(/Dieses Interview ist nur lesbar/)).toBeTruthy();
-    await app.user.click(screen.getByRole("button", { name: "Fortsetzen" }));
-    await screen.findByRole("button", { name: "Pausieren" });
-    expect(app.actions.filter((call) => call.url.endsWith("/writer")).at(-1)?.body).toMatchObject({
-      takeover: false,
-      writer: { token: "a".repeat(43), generation: 2 },
+    await waitFor(() =>
+      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(1),
+    );
+    // The outage proves nothing about the lease: the next renewal tries again, still writable.
+    await act(async () => {
+      if (typeof heartbeat === "function") heartbeat();
     });
+    await waitFor(() =>
+      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(2),
+    );
+    expect(screen.getByRole("button", { name: "Pausieren" })).toBeTruthy();
+    expect(screen.queryByText(/Ein anderes Fenster bearbeitet/)).toBeNull();
+    expect(screen.queryByText(/Dieses Interview ist nur lesbar/)).toBeNull();
+    expect(app.actions.filter((call) => call.url.endsWith("/writer"))).toHaveLength(1);
   } finally {
     intervals.mockRestore();
   }
+});
+
+test("the tab renews its lease when it becomes visible again or back online, with its own writer (#394)", async () => {
+  const app = await setup({ started: true, row: { ...ROW, status: "active" } });
+  await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
+  await screen.findByRole("button", { name: "Pausieren" });
+  const beats = () => app.actions.filter((call) => call.url.endsWith("/heartbeat"));
+  const visibility = vi.spyOn(document, "visibilityState", "get");
+  try {
+    // Hidden: a background tab's timers sleep, and hiding it renews nothing.
+    visibility.mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(beats()).toHaveLength(0);
+    visibility.mockReturnValue("visible");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(beats()).toHaveLength(1));
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(beats()).toHaveLength(2));
+  } finally {
+    visibility.mockRestore();
+  }
+  for (const beat of beats())
+    expect(beat.body).toEqual({ writer: { token: "a".repeat(43), generation: 2 } });
+  // A renewal never takes the interview over: one acquisition, the one of „Fortsetzen“.
+  expect(app.actions.filter((call) => call.url.endsWith("/writer"))).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Pausieren" })).toBeTruthy();
+});
+
+test("a renewal refused because another tab took over makes this tab read-only and says so (#394)", async () => {
+  const app = await setup({
+    started: true,
+    row: { ...ROW, status: "active" },
+    heartbeatError: "writer_lost",
+  });
+  await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
+  await screen.findByRole("button", { name: "Pausieren" });
+  act(() => {
+    window.dispatchEvent(new Event("online"));
+  });
+  await screen.findByText(/Ein anderes Fenster bearbeitet/);
+  expect(screen.queryByRole("button", { name: "Pausieren" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Hier übernehmen" })).toBeTruthy();
 });
 
 test("a malformed participant deep link offers the permitted My Interviews destination", async () => {

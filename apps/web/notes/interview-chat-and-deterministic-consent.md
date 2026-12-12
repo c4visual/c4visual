@@ -73,6 +73,20 @@ consent and late responses; it also drops a `reconfirmation_required` or `refuse
 so the workspace returns to the conversation instead of showing neither it nor a review. The
 server remains authority for every revision/hash/lease check.
 
+**Lease renewal and the send bar (#394).** The participant page renews its writer lease every
+20 s and at once on `visibilitychange` to visible and on `online` (a background tab's timers
+sleep; the server renews a lapsed lease of the same writer and keeps the confirmation). Only a
+refusal of the writer (`writer_lost`: another tab took it over or paused it; `not_active`;
+403) makes the tab read-only; an outage keeps it writable and the next renewal tries again.
+While read-only, the confirmation panel repeats the reason (`interview.participant.otherTab` or
+`interview.confirmation.readonly`) and the page's „Fortsetzen“ (and „Hier übernehmen“) right
+above the consent box (`readOnly` from the page through the workspace). The consent box, „Zurück
+zum Gespräch“ and „Vorschlag senden“ stand in one `sticky bottom-0` region
+(`interview.confirmation.sendBar`, `data-interview-send-bar`) after the whole summary, with
+`interview.confirmation.consentFirst` beside the disabled send action (its `aria-describedby`)
+while the box is unticked and the panel not locked. „Zusammenfassung prüfen“ is `lg:sticky
+bottom-0` in the scrolling draft column (`data-interview-review-action`).
+
 An uncertain submit retains its state and offers GET status for the same interview, never another
 POST/create. `submission-recovery.tsx` provides that same capability after reload without a browser
 writer token; canonical metadata determines the pending/verified outcome. Only the verified receipt

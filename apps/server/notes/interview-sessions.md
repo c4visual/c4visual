@@ -12,8 +12,16 @@ provider loop.
   random 32-byte token; only its SHA-256 hash is stored. The 60-second SQL lease and generation
   work across server processes. A second tab receives `writable:false`, no token and the current
   lease expiry until explicit takeover or lease expiry. Takeover rotates token/generation,
-  aborts claimed turns and invalidates stale replay callbacks. Heartbeat renews only a live
-  writer lease. Best-effort local compiler cancellation runs after durable invalidation; its
+  aborts claimed turns and invalidates stale replay callbacks. Heartbeat and `acquire` with the
+  tab's own writer (same generation and token hash, `sameWriter`) renew its lease, also one that
+  lapsed while a background tab's timers slept (#394): only a takeover, pause, submission or
+  ended lifetime changes the writer, so no other tab can own it meanwhile. The renewal keeps the
+  confirmation and `needsReconfirmation`; a lapse that fenced a claimed turn or replan claim ends
+  them on renewal (`renewLease`: the turn `aborted`, `replanning` back to `replan_required`,
+  `cancelLocal(id, "writer")`), so a renewal never revives either. Every other writer action
+  still needs a live lease (`requireWriter`). After a lapse another tab acquires without explicit
+  takeover (new generation, the confirmation dropped), and the old token is then refused
+  (`writer_lost`). Best-effort local compiler cancellation runs after durable invalidation; its
   failure cannot undo the SQL fence or hide an acquired token. `cancelLocal(id, scope)`: a
   takeover or pause passes `writer` (the turn and the writer's pool slot stop; a participant's
   read-only preview keeps its own slot), materialized expiry passes `session` (the preview stops

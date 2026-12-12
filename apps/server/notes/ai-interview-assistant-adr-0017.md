@@ -245,8 +245,8 @@ the detail here. The engineering detail:
   immutable request UUID and reloads the authoritative history, never resends the notes as a new
   answer.
 - **Sessions, leases, expiry, cleanup, reads and resume** (writer token hash, 60-second SQL lease,
-  generation/revision fences, second tab read-only until takeover or lease expiry, heartbeat not
-  activity, logical deadlines, the daily sweep in UUID pages of 100, pruning and what it keeps,
+  generation/revision fences, second tab read-only until takeover or lease expiry, the same
+  writer renewing a lapsed lease, heartbeat not activity, logical deadlines, the daily sweep in UUID pages of 100, pruning and what it keeps,
   owner-filtered reads, pinned-main replay): [Interview sessions](interview-sessions.md).
   Keep the database, with lifecycle and budget records, in the regular backup beside its matching
   git backup.

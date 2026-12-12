@@ -185,15 +185,152 @@ test("heartbeat extends only the write lease, never participant activity, first 
   );
 });
 
-test("an expired lease cannot be silently renewed; reacquisition rotates the generation", async () => {
+/** A session with one accepted operation and its prepared confirmation, under a live login. */
+async function prepared(s: Awaited<ReturnType<typeof setup>>) {
+  await s.begin();
+  await s.db
+    .update(interviewSessions)
+    .set({
+      content: {
+        ...emptySessionContent(),
+        operations: [
+          {
+            op: "writeDepartmentText" as const,
+            path: "departments/vertrieb/notes.c4v",
+            mode: "create" as const,
+            text: "department vertrieb {}",
+          },
+        ],
+        planHash: "e".repeat(64),
+        draft: { preview: {}, processes: [], processSummaries: [] } as unknown as NonNullable<
+          InterviewSessionContent["draft"]
+        >,
+      },
+    })
+    .where(eq(interviewSessions.interviewId, s.id));
+  const login = "c".repeat(64);
+  await s.db
+    .insert(sessions)
+    .values({ tokenHash: login, userId: s.owner, expiresAt: new Date(START.getTime() + DAY) });
+  const writer = await s.acquire();
+  const review = await s.store.readForReview(s.id, s.owner, writer, login);
+  const confirmation = await s.store.prepareConfirmation(
+    s.id,
+    s.owner,
+    writer,
+    {
+      revision: review.session.revision,
+      originalBaseCommit: review.session.originalBaseCommit,
+      intentHash: draftIntentHash(freezeInterviewIntent(review.session.content)),
+      baseCommit: BASE,
+      content: review.session.content,
+    },
+    login,
+  );
+  return { writer, login, confirmation };
+}
+
+test("a lapsed lease of the same writer renews and keeps the prepared confirmation (#394)", async () => {
+  const s = await setup();
+  const { writer, login, confirmation } = await prepared(s);
+  await s.db
+    .update(interviewSessions)
+    .set({ needsReconfirmation: true })
+    .where(eq(interviewSessions.interviewId, s.id));
+  s.cancelLocal.mockClear();
+  // The tab slept: no heartbeat for two lease periods, and no other tab took over.
+  const woke = new Date(START.getTime() + 2 * INTERVIEW_LEASE_MS);
+  s.time(woke);
+  expect(await s.store.heartbeat(s.id, s.owner, writer)).toEqual({
+    leaseExpiresAt: new Date(woke.getTime() + INTERVIEW_LEASE_MS),
+  });
+  const renewed = (await s.store.read(s.id, s.owner)).session;
+  expect(renewed).toMatchObject({
+    generation: writer.generation,
+    confirmation,
+    needsReconfirmation: true,
+  });
+  // „Fortsetzen“ (or the review's acquisition) with the same writer renews it as well.
+  const later = new Date(woke.getTime() + 2 * INTERVIEW_LEASE_MS);
+  s.time(later);
+  expect(await s.store.acquire(s.id, s.owner, { takeover: false, writer }, login)).toEqual({
+    writable: true,
+    writer,
+    leaseExpiresAt: new Date(later.getTime() + INTERVIEW_LEASE_MS),
+  });
+  expect((await s.store.read(s.id, s.owner)).session).toMatchObject({
+    generation: writer.generation,
+    confirmation,
+    needsReconfirmation: true,
+  });
+  expect(s.cancelLocal).not.toHaveBeenCalled();
+});
+
+test("after a lapsed lease another tab still takes over, and the old writer is refused (#394)", async () => {
+  const s = await setup();
+  const { writer } = await prepared(s);
+  s.time(new Date(START.getTime() + 2 * INTERVIEW_LEASE_MS));
+  const other = s.makeStore();
+  // A lapsed lease is no other tab's: the second tab gets the writer without an explicit takeover.
+  const taken = await other.acquire(s.id, s.owner, { takeover: false });
+  expect(taken).toMatchObject({ writable: true, writer: { generation: writer.generation + 1 } });
+  expect((await other.read(s.id, s.owner)).session).toMatchObject({
+    confirmation: null,
+    needsReconfirmation: false,
+  });
+  await expect(s.store.heartbeat(s.id, s.owner, writer)).rejects.toMatchObject({
+    code: "conflict",
+    details: { reason: "writer_lost" },
+  });
+  // The old tab presenting its writer gets no write access while the new lease lives.
+  expect(await s.store.acquire(s.id, s.owner, { takeover: false, writer })).toMatchObject({
+    writable: false,
+    writer: null,
+  });
+  // A pause replaces the writer too: its old token never renews afterwards.
+  if (!taken.writer) throw new Error("Missing new writer");
+  await other.pause(s.id, s.owner, taken.writer);
+  await expect(other.heartbeat(s.id, s.owner, taken.writer)).rejects.toMatchObject({
+    details: { reason: "writer_lost" },
+  });
+});
+
+test("renewing a lapsed lease never revives the turn the lapse ended (#394)", async () => {
   const s = await setup();
   await s.begin();
   const writer = await s.acquire();
-  s.time(new Date(START.getTime() + INTERVIEW_LEASE_MS));
-  await expect(s.store.heartbeat(s.id, s.owner, writer)).rejects.toMatchObject({
+  const requestId = randomUUID();
+  const turn = await s.store.claimTurn(s.id, s.owner, writer, {
+    requestId,
+    inputHash: INPUT,
+    revision: 0,
+  });
+  if (!turn.fence) throw new Error("Missing turn");
+  s.cancelLocal.mockClear();
+  s.time(new Date(START.getTime() + 2 * INTERVIEW_LEASE_MS));
+  await s.store.heartbeat(s.id, s.owner, writer);
+  expect(s.cancelLocal).toHaveBeenCalledExactlyOnceWith(s.id, "writer");
+  expect((await s.store.read(s.id, s.owner)).session).toMatchObject({
+    generation: writer.generation,
+    activeTurnId: null,
+  });
+  await expect(s.store.publishTurn(turn.fence, emptySessionContent())).rejects.toMatchObject({
     code: "conflict",
   });
-  expect((await s.acquire()).generation).toBe(writer.generation + 1);
+  expect(await s.store.finishTurn(turn.fence, "complete")).toBe(false);
+  expect(
+    await s.store.claimTurn(s.id, s.owner, writer, { requestId, inputHash: INPUT, revision: 0 }),
+  ).toMatchObject({ launch: false, turn: { status: "aborted" } });
+  // A heartbeat within the lease leaves a running turn alone, and the writer answers again.
+  const fresh = await s.store.claimTurn(s.id, s.owner, writer, {
+    requestId: randomUUID(),
+    inputHash: INPUT,
+    revision: 0,
+  });
+  if (!fresh.fence) throw new Error("Missing fresh turn");
+  await s.store.heartbeat(s.id, s.owner, writer);
+  expect((await s.store.read(s.id, s.owner)).session?.activeTurnId).toBe(fresh.fence.turnId);
+  expect(await s.store.finishTurn(fresh.fence, "complete")).toBe(true);
 });
 
 test("durable turn requests launch once; changed retry input and a second active turn are refused", async () => {

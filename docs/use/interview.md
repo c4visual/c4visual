@@ -207,7 +207,14 @@ When you are done, **Review summary** opens the summary.
    change fitted. **Read the actual technical text** shows it. You need not understand it; IT checks
    it line by line.
 5. Tick the box that you have reviewed the changes and open points, and choose **Send proposal**. To
-   change something first, **Back to conversation** takes you back.
+   change something first, **Back to conversation** takes you back. The box and both buttons stay
+   at the foot of the window while you scroll through the summary.
+
+::: tip The summary left open in the background
+You can leave the summary open while you work in another tab or window: when you come back, tick
+the box and send. Only if the interview was taken over in another window does the summary say so
+above the box; **Take over here** brings it back, and you review the summary again.
+:::
 
 Sending ends the interview: afterwards you no longer change the draft.
 
