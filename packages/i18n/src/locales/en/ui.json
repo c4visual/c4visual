@@ -3606,7 +3606,8 @@
       "bpmnLabel": "BPMN diagram {{name}}",
       "chip": {
         "dataAccess": "Check data access",
-        "medienbruch": "Manual handover"
+        "medienbruch": "Manual handover",
+        "target": "Outside the target"
       },
       "coverage": "{{mapped}} of {{total}} steps linked",
       "flow": "Flow",
@@ -6416,6 +6417,8 @@
       "field": {
         "aggregation": "Aggregation",
         "aliases": "Other names",
+        "avoidsCategories": "Avoided categories",
+        "avoidsSystems": "Avoided systems",
         "bidirectional": "Both directions",
         "by": "Breakdowns",
         "caveats": "Caveats",
@@ -6424,11 +6427,14 @@
         "dbt": "dbt model",
         "description": "Description",
         "direction": "Direction",
+        "expectsCategories": "Expected categories",
+        "expectsSystems": "Expected systems",
         "external": "External",
         "formula": "Formula",
         "from": "Computed from",
         "grain": "Grain",
         "group": "Group",
+        "guidelines": "Guidelines",
         "history": "Validity",
         "holds": "Holds",
         "holdsOrg": "Holds org dimension",

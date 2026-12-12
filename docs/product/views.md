@@ -549,7 +549,9 @@ beside them.
 - **Maturity** (#396): a badge at the start of the filter row, „Reifegrad 6,4 / 10“ („noch nicht
   bewertbar“ without stages or placed core processes), opens a panel below the map: the score, a
   bar with percent and weight per dimension (Abdeckung 20, Durchgängigkeit 20,
-  Systemunterstützung 20, Daten 15, Steuerung 10, Konsistenz 15) and the counts of its criteria.
+  Systemunterstützung 20, Daten 15, Steuerung 10, Konsistenz 15; with a value stream target,
+  spec 1.4, also Zielbild 15, every weight then shown as its share of 115) and the counts of its
+  criteria; a target miss reads „<System> statt <Erwartetes>“.
   Key-User and Expert also see „Was Punkte kostet“ per dimension, each element linked to its page
   (Experts read the keys); Management sees the score and the dimensions. „Vergleichen mit …“ picks
   `main`, a snapshot or a scenario and shows both scores and the change per dimension. The score
@@ -573,8 +575,11 @@ beside them.
   „Vorschlag #n · <Zustand>“. The proposal (origin „KI-Entwurf“) is an ordinary one; its
   description links the report (`/r/main/process?stream=…&report=…` opens the maturity panel
   with it).
-- **Data:** value streams and stages, process `stage`, `triggers`, `notTriggers`, the hand-off
-  analysis, the maturity analysis.
+- **Target** (spec 1.4): a stage head's tooltip names what the stage expects and avoids and its
+  guidelines; a step outside the target carries the info C4V-VS-010 like every VS finding (card
+  badge, process page, „Auffälligkeiten“).
+- **Data:** value streams and stages with their targets, process `stage`, `triggers`,
+  `notTriggers`, the hand-off analysis, the maturity analysis.
 
 ## Editing screens
 

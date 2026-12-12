@@ -696,10 +696,12 @@ describe("Neues Werkzeug…", () => {
       document.activeElement,
     );
     await workingCopyShown();
+    // A spreadsheet on the Auftrag stage, whose value stream avoids spreadsheets (spec 1.4).
     expect(modeler().tasks?.Task_Auftragsbestaetigung).toEqual({
       systems: [{ label: "Messe-App" }],
       data: [],
       mapped: true,
+      findings: [{ code: "C4V-VS-010", label: "Abweichung vom Zielbild", severity: "info" }],
     });
 
     // One apply: the local system of the process's department, then the step's link to it.
@@ -712,8 +714,12 @@ describe("Neues Werkzeug…", () => {
         '  local system messe_app "Messe-App" {\n    category spreadsheet\n  }\n\n  // A process with BPMN',
       ).replace(CONFIRMATION_STEP, SYSTEM_ONLY_STEP.replace("erp.vertrieb", "messe_app")),
     );
-    // It enters the shadow-IT review: C4V-LOC-001 is the only new finding.
-    expect(applied?.introduced.map((diagnostic) => diagnostic.code)).toEqual(["C4V-LOC-001"]);
+    // It enters the shadow-IT review (C4V-LOC-001), and the step leaves the value stream's
+    // target (C4V-VS-010: the stream avoids spreadsheets).
+    expect(applied?.introduced.map((diagnostic) => diagnostic.code)).toEqual([
+      "C4V-LOC-001",
+      "C4V-VS-010",
+    ]);
     expect(applied?.introduced[0]?.target).toBe("element:vertrieb.messe_app");
 
     // The local badge, the finding in the panel and the live check in the save bar.
@@ -727,7 +733,7 @@ describe("Neues Werkzeug…", () => {
     );
     expect(within(panel()).getByText("verknüpft").getAttribute("data-tone")).toBe("ok");
     expect(saveBar().textContent).toContain("0 neue Fehler");
-    expect(saveBar().textContent).toContain("1 neu");
+    expect(saveBar().textContent).toContain("2 neu");
     expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
     expect(apiCalls(fetchMock)).toHaveLength(calls);
 

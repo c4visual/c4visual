@@ -18,7 +18,9 @@ reads this breakdown and never sets the number).
   when none counts anything (a stream whose processes have no steps or data: nothing supports it
   yet). The stream's score is `1 + 9 × Σ(weight × unrounded score) / Σ weight`, rounded to one
   decimal: 1.0 to 10.0.
-- **The table** `MATURITY_DIMENSIONS` (weights add up to 100) and one counter per criterion in
+- **The table** `MATURITY_DIMENSIONS` (the six always present add up to 100; `targetFit` carries
+  `onlyWithTarget` and is left out of a stream that states no `expects`/`avoids`, so its score is
+  unchanged) and one counter per criterion in
   `COUNTERS`. Adding a criterion (#402's share of approved processes in Coverage) is one id in
   the table, one counter, its reason in `MATURITY_LOSS_REASONS`, the i18n texts
   (`explore.processMap.maturity.criterion.*`, `.reason.*`) and the docs; the demo company's pinned
@@ -32,6 +34,12 @@ reads this breakdown and never sets the number).
 | `data` | 15 | `dataReadLater` (transaction data written on the stream that another process of it reads at the same or a later stage; header and lines count as one; data written only at the last stage with a process is not counted), `groupsWithOneLeadingSystem` (group read; an object read counts each group, an object without groups itself), `fieldsDescribed` (field of the written transaction data and of the Stammdaten read, with a `description`; an object without fields is one unmet unit) |
 | `steering` | 10 | `dataWithMeasure` (written transaction data a `measure` aggregates through `from` or its formula's operands; header and lines count as one), `processesWithOwner` (a non-blank `business_owner` property), `processesWithLifecycle` (a non-blank `lifecycle`) |
 | `consistency` | 15 | `withoutFindings` (the stream, its stages and processes without a C4V-VS-001, -002, -003, -007 or -008 finding, the rules run inside the analysis) |
+| `targetFit` („Zielbild“, spec 1.4, only with a target) | 15 beside the 100 | `stepsOnTarget` (step with a system of a stream's process on a stage whose `stageTarget` expects or avoids anything; met: `targetFit` is `expected` or `free`; misses `stepOutsideTarget`, `stepOnAvoidedSystem`, `stepOnLocalSystem`, `related` = stage, system, then the expected or avoided systems, `categories` the expected or avoided categories) |
+
+- **Weights as shares:** the score divides by the weights present (100 or 115), so the readers
+  (web panel, `c4visual assess`) show `maturityWeightPercent` (17 %, 13 % with a target), MCP and
+  `--json` the fixed weights. The target analysis (`stageTarget`, `targetFit`,
+  `valueStreamHasTarget`) is `analysis/value-stream-targets.ts`, shared with C4V-VS-010.
 
 - **Losses:** one `MaturityLoss` per unmet unit (`reason`, `key`, and `step`, `related` or
   `code` where the reason has them, see the type), sorted per criterion by key, step, related,

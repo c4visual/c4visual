@@ -38,6 +38,8 @@ as Stammdaten or Medienbruch also appear in the English pages.
 | Nachfolger | follow-up process | `triggers` | A process that starts when this one hands over; `notTriggers` declines one for good |
 | Vorgänger | predecessor | derived from `triggers` | A process whose `triggers` names this one |
 | Übergabehinweis | hand-off hint | C4V-VS-004 | A process that reads transaction data this one writes but is not declared as its follow-up |
+| Zielbild | target | `expects`, `avoids` | Systems or system categories a value stream's or a stage's steps should run in, and those they should avoid; measured as the maturity score's „Zielbild“ dimension (C4V-VS-010) |
+| Leitlinie | guideline | `guideline` | A value stream's or a stage's rule in plain words, for readers and the AI; never measured |
 | Fähigkeit | business capability | `capability` | What the company must be able to do |
 | Fähigkeitenlandkarte | capability map | capability heatmap | Capabilities × supporting systems |
 | Werteskala | value scale | `propertyScale` | Declared order of a property's values, lowest first; the capability heatmap grades by it |

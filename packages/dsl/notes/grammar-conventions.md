@@ -138,9 +138,19 @@
   `NotTriggersStatement` (`targets+=[Process:QualifiedName]` lists; positions accept `process`,
   any department, so the edit API's `ReferenceType` now has `Process` and `Stage`). The same
   keyword `stage` declares a stage in a value stream and places a process in a process block.
+- **Value stream targets** (spec 1.4, ADR-0043 update 2026-12-12): `ValueStream` and `Stage`
+  also hold `StreamTargetStatement`s: `ExpectsStatement` and `AvoidsStatement` (`'expects'` /
+  `'avoids'` then `'category' values+=Value (',' …)*` or `'system' targets+=[ArchitectureElement:
+  QualifiedName] (',' …)*`; positions accept `system` only) and `GuidelineStatement` (`'guideline'
+  value=(STRING | TEXT_BLOCK)`), all list statements (repeated ones add). The categories get the
+  system category's C4V-VAL-002 check (`targetCategoryFindings`) and its completion
+  (`openValueSet`); the hover of a value stream or a stage lists its own `expects` and `avoids`.
+  The builder keeps each entry once in written order (`expectsCategories`, `expectsSystems`,
+  `avoidsCategories`, `avoidsSystems`, `guidelines`); the inheritance is the model's
+  `stageTarget`.
 - **BPMN ids:** `step` and `lane` take `name=BpmnId` (`Id | STRING`), so `step "sid-4F2A-91C3"`
   parses; the value is the id without quotes.
-- **Reserved words** (57, spec 1.0, unchanged by spec 1.1, 1.2 and 1.3): `actor asset attributes bpmn capabilities capability carries category
+- **Reserved words** (57, spec 1.0, unchanged by spec 1.1 to 1.4): `actor asset attributes bpmn capabilities capability carries category
   city company component consumers container count department description external format group
   interface key kind lane leading legalEntity level local maintainedBy manual masterData
   middleware module origin owner partOf process properties propertyScale protocol reads role schedule site sites

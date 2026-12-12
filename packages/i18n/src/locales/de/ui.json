@@ -3606,7 +3606,8 @@
       "bpmnLabel": "BPMN-Diagramm {{name}}",
       "chip": {
         "dataAccess": "Datenzugriff prüfen",
-        "medienbruch": "Medienbruch"
+        "medienbruch": "Medienbruch",
+        "target": "Abweichung vom Zielbild"
       },
       "coverage": "{{mapped}} von {{total}} Schritten verknüpft",
       "flow": "Ablauf",
@@ -6416,6 +6417,8 @@
       "field": {
         "aggregation": "Aggregation",
         "aliases": "Andere Namen",
+        "avoidsCategories": "Gemiedene Kategorien",
+        "avoidsSystems": "Gemiedene Systeme",
         "bidirectional": "In beide Richtungen",
         "by": "Aufgliederungen",
         "caveats": "Hinweise",
@@ -6424,11 +6427,14 @@
         "dbt": "dbt-Modell",
         "description": "Beschreibung",
         "direction": "Richtung",
+        "expectsCategories": "Erwartete Kategorien",
+        "expectsSystems": "Erwartete Systeme",
         "external": "Extern",
         "formula": "Formel",
         "from": "Berechnet aus",
         "grain": "Körnung",
         "group": "Gruppe",
+        "guidelines": "Leitlinien",
         "history": "Gültigkeit",
         "holds": "Hält",
         "holdsOrg": "Hält Organisationsebene",

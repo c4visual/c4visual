@@ -197,6 +197,24 @@ describe("get_process_journey", () => {
 
     expect(json.diagnostics).toEqual([
       {
+        code: "C4V-VS-010",
+        severity: "info",
+        message: expect.stringMatching(
+          /^The step “Task_Angebot” of the process “Order-to-Cash” .*\(expected: ERP, /,
+        ),
+        target: "process:o2c",
+        file: "departments/vertrieb/vertrieb.c4v",
+        line: expect.any(Number),
+        params: {
+          process: "process:o2c",
+          step: "Task_Angebot",
+          stage: "stage:auftragsabwicklung.auftrag",
+          system: "element:crm",
+          targetMiss: "outside",
+          targets: ["element:erp", "element:wms"],
+        },
+      },
+      {
         code: "C4V-PR-003",
         severity: "warning",
         message: expect.stringMatching(
@@ -330,7 +348,8 @@ describe("get_process_journey", () => {
     const german = await connect(exampleContext({ locale: "de" }));
     const { json } = await german.call("get_process_journey", { process: "o2c" });
     await german.close();
-    expect(json.diagnostics[0].message).toMatch(/^Medienbruch im Prozess „Order-to-Cash“/);
+    const medienbruch = json.diagnostics.find((d: { code: string }) => d.code === "C4V-PR-003");
+    expect(medienbruch.message).toMatch(/^Medienbruch im Prozess „Order-to-Cash“/);
   });
 
   // A writer in a pool drawn below the reader's counts along a message flow. The steps keep

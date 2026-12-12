@@ -198,7 +198,7 @@ describe("init --example", () => {
     const document = JSON.parse(validated.stdout) as ValidationJson;
     expect(document).toMatchObject({
       workspace: root,
-      counts: { error: 0, warning: 15, info: 12 },
+      counts: { error: 0, warning: 15, info: 13 },
     });
     expect(
       document.diagnostics

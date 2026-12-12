@@ -1,6 +1,6 @@
 # Wertströme und Übergaben
 
-<p class="lead">Wie Sie die Prozesse des Unternehmens entlang seiner Wertströme aufreihen: einen Wertstrom mit seinen Abschnitten anlegen, jeden Prozess einem Abschnitt zuordnen, die nachfolgenden Prozesse eintragen und die Hinweise beantworten, die C4visual aus den Datenflüssen ableitet, in .c4v und in den Formularen.</p>
+<p class="lead">Wie Sie die Prozesse des Unternehmens entlang seiner Wertströme aufreihen: einen Wertstrom mit seinen Abschnitten anlegen, jeden Prozess einem Abschnitt zuordnen, die nachfolgenden Prozesse eintragen, die Hinweise beantworten, die C4visual aus den Datenflüssen ableitet, und festhalten, wohin der Wertstrom sich entwickeln soll, in .c4v und in den Formularen.</p>
 
 Ein **Wertstrom** ist ein Ablauf durch das ganze Unternehmen, etwa Order-to-Cash, in geordnete
 **Abschnitte** geteilt. Drei Anweisungen in den Prozessen einer Abteilung stellen die Prozesse
@@ -175,6 +175,64 @@ es nie.
 Für die Zuordnung zu einem Abschnitt gibt es noch kein Formular: Schreiben Sie die Zeile `stage`
 im Editor, in VS Code oder über Git ([Editor, Git, VS Code und MCP](expert-tools.md)).
 
+## Das Zielbild festhalten
+
+Ein Wertstrom kann sein **Zielbild** nennen: in welchen Systemen oder Systemkategorien seine
+Schritte laufen sollen, welche sie meiden sollen, und **Leitlinien** in Worten (Spec 1.4). Das
+Zielbild gibt die Richtung vor, es ist keine Regel: C4visual vergleicht jeden Schritt damit,
+meldet einen Schritt, der davon abweicht, als Info und misst die Übereinstimmung im
+[Reifegrad](#der-reifegrad). Wie der Wertstrom gehört das Zielbild der IT und steht im Katalog;
+ein Soll-Szenario kann es verschärfen.
+
+```c4v
+// catalog/value-streams.c4v
+valueStream maschinenauftrag "Maschinenauftrag" {
+  expects category erp, crm
+  avoids category spreadsheet
+  guideline "Kundendaten, Anfragen und Verkaufschancen werden nur im CRM gepflegt, Aufträge, Bestellungen und Rechnungen nur im ERP."
+
+  stage anfrage "Anfrage" {
+    expects category crm
+    expects system marketing_automation
+  }
+  stage konstruktion "Konstruktion" { expects category plm, cad, erp }
+  stage versand "Versand" {
+    expects category erp, wms
+    expects system zollsoftware
+  }
+}
+```
+
+| Anweisung | In | Sagt |
+|---|---|---|
+| `expects category <category>, …` | Einem Wertstrom oder Abschnitt | Die Schritte dort sollen in einem System einer dieser Kategorien laufen (die `category` eines Systems) |
+| `expects system <system>, …` | Einem Wertstrom oder Abschnitt | … oder in einem dieser Systeme |
+| `avoids category <category>, …`, `avoids system <system>, …` | Einem Wertstrom oder Abschnitt | Die Schritte dort sollen nicht in diesen laufen |
+| `guideline "<text>"` | Einem Wertstrom oder Abschnitt | Eine Leitlinie in Worten, für Leser und die KI; wird nie gemessen |
+
+- **Ein Abschnitt erbt das Zielbild seines Wertstroms.** Ein eigenes `expects` des Abschnitts
+  ersetzt das des Wertstroms für diesen Abschnitt; so erwartet etwa die Konstruktion PLM und CAD
+  statt ERP und CRM. `avoids` und die Leitlinien addieren sich: Was der Wertstrom meidet, meidet
+  jeder Abschnitt.
+- Wiederholte Zeilen addieren sich; ein System zählt mit seinen Modulen (ein Schritt auf
+  `erp.vertrieb` läuft im ERP).
+- Eine Kategorie ist jede Systemkategorie; eine, die einer bekannten nahekommt, ohne eine zu sein
+  (`scda`), bekommt wie bei einem System die Info C4V-VAL-002. Ein System muss ein `system` sein,
+  kein Modul.
+- Was gemieden wird, weicht ab, auch wenn es zugleich erwartet wird. Ein Abschnitt, der nur
+  meidet, akzeptiert jedes andere System.
+
+**C4V-VS-010** (Info) markiert jeden Schritt eines aktiven Prozesses auf einem Abschnitt, der vom
+Zielbild des Abschnitts abweicht, am Prozess, mit dem Schritt, dem System und dem, was der
+Abschnitt erwartet (oder dem gemiedenen System oder der gemiedenen Kategorie). Ein Wertstrom ohne
+`expects` oder `avoids` bekommt keinen, ein Arbeitsbereich behält also seine Befunde, bis er ein
+Zielbild nennt. Im Beispielunternehmen erwartet der Maschinenauftrag CRM und ERP, meidet
+Tabellenkalkulationen und nennt je Abschnitt die Systeme, die er braucht; sechs Schritte weichen
+ab: vier Excel-Dateien und zwei Schritte in der eigenen Projektplanung.
+
+Um eine Abweichung zu schließen, verknüpfen Sie den Schritt mit einem erwarteten System oder
+ändern das Zielbild, wenn es nicht mehr gilt: Beides ist eine geprüfte Änderung in Git.
+
 ## Was C4visual prüft
 
 Die Prüfungen zu Zuordnung und Hinweisen beginnen, sobald der Arbeitsbereich seinen ersten
@@ -191,6 +249,7 @@ Wertstrom anlegt. Ein Arbeitsbereich ohne Wertstrom bekommt keinen neuen Befund.
 | C4V-VS-007 | Warnung | Ein Prozess nennt denselben Prozess in `triggers` und `notTriggers`; `triggers` zählt |
 | C4V-VS-008 | Warnung | Ein Wertstrom ohne Abschnitte |
 | C4V-VS-009 | Warnung | Ein Prozess nennt bei `triggers` einen archivierten Prozess; die Übergabe endet dort |
+| C4V-VS-010 | Info | Ein Schritt läuft außerhalb des Zielbilds seines Abschnitts (Spec 1.4); nur bei einem Wertstrom, der eines nennt |
 
 Ein archivierter Prozess (`lifecycle "end_of_life"`, [Die Sprache .c4v](language.md#prozesse-und-bpmn))
 liegt auf keinem Abschnitt, ist kein Folge- oder Vorgängerprozess und kein Hinweis und bekommt keinen
@@ -204,7 +263,8 @@ Jeder Wertstrom bekommt einen Reifegrad von 1,0 bis 10,0. C4visual berechnet ihn
 Regeln aus dem Modell: Derselbe Stand ergibt dieselbe Zahl, und keine KI legt sie fest. Er zeigt,
 wie vollständig und stimmig der Wertstrom beschrieben ist: ob jeder Abschnitt Prozesse hat, ob die
 Übergaben eingetragen sind, ob Systeme die Schritte unterstützen, ob die Daten beschrieben und
-gesteuert sind und ob die Angaben zueinander passen. Die Prozesslandkarte zeigt ihn als Abzeichen
+gesteuert sind, ob die Angaben zueinander passen und, wenn der Wertstrom ein Zielbild nennt, ob
+seine Schritte dort laufen, wo das Zielbild es sagt. Die Prozesslandkarte zeigt ihn als Abzeichen
 neben der Wertstrom-Auswahl ([Die Prozesslandkarte lesen](../use/process-map.md#den-reifegrad-lesen)),
 `c4visual assess` gibt ihn aus ([CLI](../../reference/cli.md#c4visual-assess)), und KI-Clients lesen
 ihn mit `get_value_stream_maturity`.
@@ -217,7 +277,11 @@ keine Zahl.
 Jede Dimension zählt ihre Kriterien als *erfüllt von gesamt* und bekommt den Mittelwert der
 Kriterien, die etwas zählen, von 0 bis 100 %. Eine Dimension, in der nichts zählt (Prozesse ohne
 Schritte, keine gelesenen oder geschriebenen Daten), bekommt 0. Der Reifegrad ist 1 plus 9 mal
-der gewichtete Mittelwert der Dimensionen, auf eine Nachkommastelle gerundet.
+der gewichtete Mittelwert der Dimensionen, auf eine Nachkommastelle gerundet. Die ersten sechs
+Dimensionen gibt es immer, zusammen wiegen sie 100. Die siebte, das **Zielbild**, gibt es nur, wenn
+der Wertstrom ein Zielbild nennt; sie wiegt 15 neben den 100 der anderen, so sinkt der Anteil jeder
+Dimension um denselben Faktor (Abdeckung 17 %, Zielbild 13 %). Ein Wertstrom ohne Zielbild wird
+bewertet, als gäbe es die Dimension nicht.
 
 | Dimension | Gewicht | Was zählt |
 |---|---|---|
@@ -227,9 +291,12 @@ der gewichtete Mittelwert der Dimensionen, auf eine Nachkommastelle gerundet.
 | Daten | 15 % | Die im Wertstrom geschriebenen Bewegungsdaten, die ein anderer seiner Prozesse im selben oder einem späteren Abschnitt liest (nur im letzten Abschnitt geschriebene Daten zählen nicht); die gelesenen Datengruppen der Stammdaten mit genau einem führenden System; die Felder dieser Daten mit Beschreibung (Daten ohne Felder zählen als ein Feld ohne Beschreibung) |
 | Steuerung | 10 % | Die im Wertstrom geschriebenen Bewegungsdaten, die eine Kennzahl auswertet (`from` oder über eine `formula`); die Prozesse mit Verantwortlichen (die Eigenschaft `business_owner`); die Prozesse mit `lifecycle` |
 | Konsistenz | 15 % | Der Wertstrom, seine Abschnitte und Prozesse ohne einen Befund von C4V-VS-001, -002, -003, -007 oder -008 |
+| Zielbild | 15 von 115, nur mit Zielbild | Die Schritte mit System auf den Abschnitten mit Zielbild, die in einem erwarteten System oder einer erwarteten Kategorie laufen; ein Schritt auf einem gemiedenen System oder einer gemiedenen Kategorie, außerhalb der erwarteten oder auf einem `local`-System weicht ab ([Das Zielbild festhalten](#das-zielbild-festhalten)) |
 
 Der Reifegrad ist kein Befund: Er fügt keine Meldung hinzu und ändert keine. Im
-Beispielunternehmen hat der Maschinenauftrag 8,2 und der Aftermarket-Auftrag 8,1; beide verlieren
+Beispielunternehmen hat der Maschinenauftrag 8,4 (8,2 ohne sein Zielbild: 110 von 116 Schritten
+laufen dort, wo das Zielbild es sagt, Zielbild 95 %) und der Aftermarket-Auftrag, der kein
+Zielbild nennt, 8,1; beide verlieren
 am meisten bei der Steuerung (noch kein Prozess hat Verantwortliche oder einen Lebenszyklus) und bei
 den Daten (die meisten Felder haben keine Beschreibung).
 
@@ -246,6 +313,8 @@ den Daten (die meisten Felder haben keine Beschreibung).
   Datengruppe der Stammdaten genau ein führendes System.
 - Legen Sie Kennzahlen über die Bewegungsdaten des Wertstroms an; setzen Sie `business_owner` und
   `lifecycle` an den Prozessen.
+- Verlagern Sie die Schritte, die vom Zielbild abweichen, in ein erwartetes System, oder halten
+  Sie das Zielbild so fest, wie das Unternehmen es wirklich will.
 
 ## Der KI-Bewertungsbericht
 
@@ -300,9 +369,11 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
   Prozessseite.
 - Die Kommandozeile exportiert die Karte: `c4visual export process-map --stream maschinenauftrag
   --area vertrieb` ([CLI](../../reference/cli.md)).
-- KI-Clients lesen sie über MCP mit `get_process_map`; `get_element` und `get_process_journey`
-  nennen Vorgänger, Nachfolger und Hinweise eines Prozesses
-  ([Editor, Git, VS Code und MCP](expert-tools.md)).
+- KI-Clients lesen sie über MCP mit `get_process_map`, samt dem Zielbild je Abschnitt;
+  `get_element` und `get_process_journey` nennen Vorgänger, Nachfolger und Hinweise eines
+  Prozesses ([Editor, Git, VS Code und MCP](expert-tools.md)).
+- Das Zielbild: der Tooltip der Abschnittsköpfe auf der Prozesslandkarte, die Dimension „Zielbild“
+  des Reifegrads und die Befunde C4V-VS-010.
 - Der Reifegrad: das Abzeichen auf der Prozesslandkarte, `c4visual assess` und das MCP-Werkzeug
   `get_value_stream_maturity`.
 - Der KI-Bewertungsbericht: das Reifegrad-Panel der Prozesslandkarte und das MCP-Werkzeug

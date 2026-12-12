@@ -53,7 +53,7 @@ maintainer's to decide.
 | [0040](0040-business-data-model.md) | The business data model: KPIs, reports and fields in the DSL (soft keywords, namespaces, paths, formula, additivity, the MetricFlow mapping) | Accepted |
 | [0041](0041-keyuser-fields-of-department-data.md) | KeyUser proposals may add and describe the fields of their department's data | Accepted |
 | [0042](0042-physical-sources-and-dwh.md) | Physical sources and the declared DWH: schemas, tables and columns in the DSL (keys, joins, history, org and date dimensions, loads and lineage, dialects, the SRC checks, the dbt and MetricFlow export) | Accepted |
-| [0043](0043-value-streams-and-process-hand-offs.md) | Value streams and process hand-offs: catalog value streams with ordered stages, `stage`, `triggers` and `notTriggers` on processes, hand-off hints from the data flows, the VS checks (spec 1.3) | Accepted |
+| [0043](0043-value-streams-and-process-hand-offs.md) | Value streams and process hand-offs: catalog value streams with ordered stages, `stage`, `triggers` and `notTriggers` on processes, hand-off hints from the data flows, the VS checks (spec 1.3); value stream targets `expects`, `avoids`, `guideline` and C4V-VS-010 (spec 1.4, update 2026-12-12) | Accepted |
 | [0044](0044-comments-on-processes-are-app-data.md) | Comments on processes and steps are app data: anchored by key, follow renames on `main`, resolved by Experts, admins and the department's KeyUsers, the overview „Kommentare“ and `list_process_comments` | Accepted |
 | [0045](0045-value-stream-ai-review-report.md) | The AI review report of a value stream: on demand by Experts and admins, the stream's model context only, structured and checked, stored as app data, the score stays rule-based | Accepted |
 

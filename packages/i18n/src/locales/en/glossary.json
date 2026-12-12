@@ -177,6 +177,10 @@
       "description": "A process that starts when this one hands over; “notTriggers” declines one",
       "term": "Follow-up process"
     },
+    "guideline": {
+      "description": "A value stream's or a stage's rule in plain words, for readers and the AI; never measured",
+      "term": "Guideline"
+    },
     "handOffHint": {
       "description": "A process that reads data this one writes but is not declared as its follow-up",
       "term": "Hand-off hint"
@@ -268,6 +272,10 @@
     "system": {
       "description": "Application or platform",
       "term": "System"
+    },
+    "target": {
+      "description": "Systems or system categories a value stream's or a stage's steps should run in, and those they should avoid",
+      "term": "Target"
     },
     "transactionData": {
       "description": "Business records (orders, deliveries, invoices)",

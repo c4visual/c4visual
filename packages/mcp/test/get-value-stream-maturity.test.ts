@@ -27,6 +27,7 @@ interface MaturityAnswer {
     readonly losses?: readonly { reason: string; key: string; step?: string }[];
     readonly lossCount?: number;
   }[];
+  readonly targets?: readonly Readonly<Record<string, unknown>>[];
   readonly names: Readonly<Record<string, string>>;
 }
 
@@ -56,6 +57,34 @@ describe("get_value_stream_maturity", () => {
       if (dimension.lossCount === undefined) expect(dimension).not.toHaveProperty("losses");
     }
     expect(answer.names["valueStream:auftragsabwicklung"]).toBe("Auftragsabwicklung");
+  });
+
+  test("the target (spec 1.4): the seventh dimension, its miss and the target per stage", async () => {
+    const answer = (await session.call("get_value_stream_maturity", {})).json as MaturityAnswer;
+    const fit = answer.dimensions?.find((entry) => entry.dimension === "targetFit");
+    expect(fit?.weight).toBe(15);
+    expect(fit?.losses).toEqual([
+      {
+        reason: "stepOutsideTarget",
+        key: "process:o2c",
+        step: "Task_Angebot",
+        related: ["stage:auftragsabwicklung.auftrag", "element:crm", "element:erp", "element:wms"],
+      },
+    ]);
+    expect(answer.targets?.[0]).toEqual({
+      stage: "stage:auftragsabwicklung.auftrag",
+      expectsSystems: ["element:erp", "element:wms"],
+      avoidsCategories: ["spreadsheet"],
+      guidelines: [
+        "Aufträge, Bestellungen und Fertigungsaufträge entstehen im ERP; Excel-Listen ersetzen kein System.",
+        "Der Kundenauftrag wird direkt im ERP erfasst, nicht aus dem CRM abgetippt.",
+      ],
+    });
+    expect(answer.targets?.[1]).toMatchObject({
+      stage: "stage:auftragsabwicklung.beschaffung",
+      expectsCategories: ["erp", "mes", "wms", "edi"],
+    });
+    expect(answer.names["element:wms"]).toBeDefined();
   });
 
   test("by id or key, at a ref", async () => {

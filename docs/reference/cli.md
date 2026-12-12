@@ -120,7 +120,7 @@ no check: the exit code is `0` also when the workspace has errors, `2` for a usa
 |---|---|
 | `--ref <rev>` | Reads the commit `<rev>` instead of the folder's files: compare a snapshot or a scenario with today. |
 | `--stream <id>` | Only this value stream, by id (`maschinenauftrag`) or key (`valueStream:maschinenauftrag`). Default: every value stream. An unknown one exits with code `2`. |
-| `--json` | Prints JSON on stdout: per value stream its score, each dimension's score, weight and counts, and the elements that lost points with a reason. |
+| `--json` | Prints JSON on stdout: per value stream its score, each dimension's score, weight (the fixed weight, not the share) and counts, and the elements that lost points with a reason. |
 
 ```sh
 c4visual assess .
@@ -129,14 +129,20 @@ c4visual assess . --json > maturity.json
 ```
 
 ```text
-Maschinenauftrag: maturity 8.2 / 10
-  Coverage: 93 % (weight 20 %)
-  Flow continuity: 93 % (weight 20 %)
-  System support: 91 % (weight 20 %)
-  Data: 59 % (weight 15 %)
-  Steering: 10 % (weight 10 %)
-  Consistency: 100 % (weight 15 %)
+Maschinenauftrag: maturity 8.4 / 10
+  Coverage: 93 % (weight 17 %)
+  Flow continuity: 93 % (weight 17 %)
+  System support: 91 % (weight 17 %)
+  Data: 59 % (weight 13 %)
+  Steering: 10 % (weight 9 %)
+  Consistency: 100 % (weight 13 %)
+  Target fit: 95 % (weight 13 %)
 ```
+
+A value stream that states a target (spec 1.4) gets the seventh dimension **Target fit**; each
+weight is then the dimension's share of the weights present (the target fit's 15 beside the
+others' 100). Without a target the six dimensions keep their weights of 20, 20, 20, 15, 10 and
+15 %.
 
 ## c4visual export
 
