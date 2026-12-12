@@ -208,6 +208,7 @@ describe("the target fit („Zielbild“, spec 1.4)", () => {
       "Steuerung Gewicht 9 %",
       "Konsistenz Gewicht 13 %",
       "Zielbild Gewicht 13 %",
+      "KI-Bewertung",
     ]);
     const fit = panel.querySelector('[data-maturity-dimension="targetFit"]') as HTMLElement;
     expect(fit.textContent).toContain("Schritte in einem System des Zielbilds: 0 von 1");

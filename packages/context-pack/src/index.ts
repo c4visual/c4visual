@@ -68,6 +68,8 @@ export {
   type ReviewProcess,
   type ReviewStep,
   type ReviewSystem,
+  type ReviewTarget,
+  type ReviewTargets,
   VALUE_STREAM_REVIEW_FORMAT,
   VALUE_STREAM_REVIEW_LIMITS,
   type ValueStreamReviewContext,
