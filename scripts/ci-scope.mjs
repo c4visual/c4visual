@@ -23,6 +23,12 @@
 //   `server`, `docker` and `e2e` skip every step after `Scope` and end green, so the PR stays
 //   mergeable.
 //
+// Beside the scope, `kubernetes=true|false` says whether the job `kubernetes` (scripts/k8s-smoke.mjs:
+// the Kubernetes base rendered, validated and applied to a kind cluster) runs: on every run that is
+// not a pull request, and on a pull request that changes the base (`deploy/kubernetes/`), the
+// image (the Dockerfile, `.dockerignore`), a compose file, the job's tools, its scripts or the
+// job's own lines in ci.yml. If the script fails, the output stays empty and the job runs.
+//
 // A pull request's checkout is GitHub's merge commit, whose first parent is the base the PR is
 // tested against; every job checks out two commits deep for it and runs this script in its own
 // first step, so no job waits for another one. Tests: scripts/ci-scope.test.mjs.
@@ -205,6 +211,45 @@ export function readersOf(files, { readers }) {
   return [...names].sort();
 }
 
+/**
+ * The files whose change runs the job `kubernetes` on a pull request: the base, the image and the
+ * compose files it mirrors (compose.yaml's variables, the PostgreSQL digest), the CI-only tools'
+ * Dockerfiles and the scripts the job runs (`compose-stack.mjs` builds its image).
+ */
+export const KUBERNETES_FILES = [
+  "deploy/kubernetes/**",
+  "Dockerfile",
+  ".dockerignore",
+  "compose*.yaml",
+  ".github/kustomize/**",
+  ".github/kubeconform/**",
+  "scripts/k8s-smoke.mjs",
+  "scripts/compose-stack.mjs",
+];
+
+/** The lines of one job of a workflow: from its key up to the next job, comment or top-level key. */
+export function jobLines(workflow, id) {
+  const lines = workflow.replaceAll("\r\n", "\n").split("\n");
+  const start = lines.indexOf(`  ${id}:`);
+  if (start === -1) return "";
+  const end = lines.findIndex((line, i) => i > start && /^ {0,2}\S/.test(line));
+  return lines
+    .slice(start, end === -1 ? undefined : end)
+    .join("\n")
+    .trimEnd();
+}
+
+/**
+ * Whether a pull request that changes `files` runs the job `kubernetes`: a file of
+ * KUBERNETES_FILES, or `jobChanged`, the job's own lines in ci.yml.
+ */
+export function runsKubernetes(files, { jobChanged = false } = {}) {
+  return (
+    jobChanged ||
+    files.some((file) => KUBERNETES_FILES.some((glob) => path.posix.matchesGlob(file, glob)))
+  );
+}
+
 /** The turbo filters that select exactly these packages: `--filter=<name>` each. */
 export const filterOf = (names) => names.map((name) => `--filter=${name}`).join(" ");
 
@@ -238,6 +283,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   if (event !== "pull_request") {
     console.log("scope=full");
+    console.log("kubernetes=true");
   } else {
     const root = fileURLToPath(new URL("..", import.meta.url));
     const git = (...args) =>
@@ -256,8 +302,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const scope = scopeOf(files, reads);
     const readers = scope === "affected" ? readersOf(files, reads) : [];
     console.error(`ci-scope: ${files.length} changed file(s) against ${base}: ${scope}`);
+    const workflow = ".github/workflows/ci.yml";
+    const atBase = baseFiles.includes(workflow) ? git("show", `${base}:${workflow}`) : "";
+    const atHead = existsSync(path.join(root, workflow))
+      ? readFileSync(path.join(root, workflow), "utf8")
+      : "";
+    const jobChanged = jobLines(atBase, "kubernetes") !== jobLines(atHead, "kubernetes");
     console.log(`scope=${scope}`);
     console.log(`base=${base}`);
     if (readers.length > 0) console.log(`filter=${filterOf(readers)}`);
+    console.log(`kubernetes=${runsKubernetes(files, { jobChanged })}`);
   }
 }

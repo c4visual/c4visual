@@ -91,11 +91,17 @@ export function changelogProblems(changelog) {
   }
   return problems;
 }
+/**
+ * The CI jobs a release needs green on its exact commit. The Kubernetes job (deploy/kubernetes,
+ * ADR-0001) runs its smoke test on every run that is not a pull request (scripts/ci-scope.mjs),
+ * so on `main` and a `v*` tag its success is a real run, never a skipped step.
+ */
 export const REQUIRED_CI = [
   "Lint, typecheck, test, licenses",
   "Server tests",
   "Docker image and compose smoke test",
   "E2E (Playwright against compose)",
+  "Kubernetes manifests and kind smoke test",
 ];
 
 /** Validate inputs before a workflow can obtain write permissions. A manual run is always dry. */

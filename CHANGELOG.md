@@ -119,6 +119,17 @@ existing files.
   choice is remembered per browser. Colour profiles override the colours value by value. The
   presentation, the SVG, PNG and PDF exports and `c4visual export process-map --color-by`
   draw the same (#402).
+- Kubernetes reference manifests: a kustomize base in `deploy/kubernetes/base`, versioned with
+  each release, runs the same image, settings and single instance as `compose.yaml`: the server
+  as a Deployment with one replica and the `Recreate` strategy, its repository volume and Service
+  on port 3000, PostgreSQL 17 as a StatefulSet with `compose.yaml`'s image digest, a ConfigMap
+  with every variable of `compose.yaml` and a Secret template with its secret keys; both pods
+  meet the Pod Security Standard `restricted`. An install keeps an overlay of its own
+  (hostname, Secret, storage class, CA bundle, ingress, resources): the install guide's new
+  section **Kubernetes** shows one, with an ingress example. CI renders the base with kustomize,
+  validates it with kubeconform and applies it to a kind cluster (health, a sign-in, an upload, a
+  git clone over `/git` and a restart); `pnpm k8s-smoke` runs the same locally. A later change to
+  the base is named in this changelog. Compose installs need no step (#382).
 
 ### Changed
 

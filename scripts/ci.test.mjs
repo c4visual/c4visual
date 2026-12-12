@@ -20,6 +20,9 @@
 //   trims to the size of the daemon's own garbage collection;
 // - `docker` also runs `dbt parse` on the dbt export's fixture project in the CI-only image of
 //   .github/dbt (scripts/dbt-parse.mjs, ADR-0016);
+// - `kubernetes` renders, validates and smoke-tests the Kubernetes base in a kind cluster
+//   (scripts/k8s-smoke.mjs) on `main` and on the pull requests scripts/ci-scope.mjs names
+//   (`kubernetes`), and ends by deleting the cluster and trimming the build cache;
 // - on `main`, `verify` builds the VS Code extension and uploads its `.vsix` as the artifact
 //   `c4visual-vscode`, then the command line with its notices and npm
 //   inventory as the artifact `c4visual-cli`;
@@ -32,6 +35,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { expect, test } from "vitest";
+import { DEFAULTS as K8S } from "./k8s-smoke.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -55,7 +59,7 @@ const jobIds = block("jobs")
   .filter(Boolean);
 
 /** The jobs that test the scope of a run on Linux; `windows` and `dco` are extra checks. */
-const LINUX_JOBS = ["verify", "server", "docker", "e2e"];
+const LINUX_JOBS = ["verify", "server", "docker", "e2e", "kubernetes"];
 
 /** The lines of one job: from its key up to the next job or comment. */
 function job(id) {
@@ -409,6 +413,37 @@ test("docker parses the dbt fixture project after the smoke test, through the ro
   expect(parse).toBeLessThan(docker.indexOf("- name: Trim the Docker build cache"));
   // The other jobs run no dbt.
   for (const id of ["verify", "server", "e2e"]) expect(job(id), id).not.toContain("dbt-parse");
+});
+
+test("kubernetes smoke-tests the base through the root script, when the scope says so", () => {
+  const kubernetes = job("kubernetes");
+  const name = "Render, validate and smoke-test the Kubernetes base in kind";
+  expect(run(kubernetes, name)).toBe("node scripts/k8s-smoke.mjs");
+  expect(root.scripts["k8s-smoke"]).toBe("node scripts/k8s-smoke.mjs");
+  // Every run but a pull request that leaves the base, the image, the compose files and the job
+  // alone; when the scope step fails, the output is empty and the job runs.
+  const RUNS = "steps.scope.outputs.kubernetes != 'false'";
+  expect(condition(kubernetes, name)).toBe(RUNS);
+  expect(step(kubernetes, name)).not.toContain("continue-on-error");
+  // The steps in order: checkout, Node, scope, the smoke test, the clean-up.
+  const names = [...kubernetes.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+  expect(names).toEqual(["Scope", name, "Delete the kind cluster and trim the Docker build cache"]);
+  // The clean-up also after a failed or cancelled run: the script's default cluster (its one
+  // node container) and image, then the build cache as in docker and e2e. Never fails the job.
+  const cleanUp = "Delete the kind cluster and trim the Docker build cache";
+  expect(run(kubernetes, cleanUp)).toBe(
+    `docker rm --force ${K8S.cluster}-control-plane; docker image rm --force ${K8S.image}; docker builder prune --force --reserved-space 15GB`,
+  );
+  expect(condition(kubernetes, cleanUp)).toBe(`always() && ${RUNS}`);
+  expect(step(kubernetes, cleanUp)).toMatch(/^ {8}continue-on-error: true$/m);
+  expect(kubernetes.trimEnd().endsWith(step(kubernetes, cleanUp).trimEnd())).toBe(true);
+  expect(kubernetes).toMatch(/^ {4}timeout-minutes: 25$/m);
+  // No pnpm: the script needs only Node, git and Docker.
+  expect(kubernetes).not.toContain("pnpm");
+  // The other jobs run no cluster.
+  for (const id of ["verify", "server", "docker", "e2e"]) {
+    expect(job(id), id).not.toContain("k8s-smoke");
+  }
 });
 
 test("docker and e2e end by trimming the build cache, also after a failed or cancelled run", () => {

@@ -6,6 +6,8 @@
   (see [Update 2026-11-29](#update-2026-11-29-ci-only-tools-the-dbt-parse-image)).
   2026-11-30: the `dbt parse` image is dbt Labs' dbt-core image plus one pinned adapter install
   (see [Update 2026-11-30](#update-2026-11-30-the-dbt-parse-image-dbt-core-plus-a-pinned-adapter)).
+  2026-12-12: the Kubernetes tools kustomize, kubeconform and kind (see
+  [Update 2026-12-12](#update-2026-12-12-the-kubernetes-tools-kustomize-kubeconform-and-kind)).
 - **Amends:** [ADR-0014](0014-mit-license-dependency-policy.md)
 
 ## Context
@@ -167,3 +169,39 @@ Skopeo precedent (`.github/skopeo/Dockerfile`, an isolated, digest-pinned CI too
 hash, `--no-deps`, `pip check` and `--network none` following the same
 update's "every licence of the closure is known" and invariant 2 (the same files give the same
 image).
+
+## Update 2026-12-12 (the Kubernetes tools: kustomize, kubeconform and kind)
+
+Issue #382 and [ADR-0001](0001-self-hosted-single-tenant.md)'s update of 2026-12-12. CI's job
+`kubernetes` (`scripts/k8s-smoke.mjs`, `pnpm k8s-smoke`) renders the Kubernetes base, validates
+it and applies it to a throwaway cluster. Three CI-only tools, none of them an npm package, under
+the rule of the update of 2026-11-29:
+
+| Tool | How it is pinned | Licence |
+|---|---|---|
+| kustomize 5.8 | The Kubernetes project's official image `registry.k8s.io/kustomize/kustomize`, by version and digest in `.github/kustomize/Dockerfile` (Dependabot's `docker` entry) | Apache-2.0 |
+| kubeconform 0.8 | Its author's official image `ghcr.io/yannh/kubeconform`, by version and digest in `.github/kubeconform/Dockerfile` (Dependabot's `docker` entry) | Apache-2.0 |
+| kind 0.33 | Its **release binary** for the machine's platform, checked against the SHA-256 of the release's asset before every use (`KIND` in `scripts/k8s-smoke.mjs`), with the node image `kindest/node` by the version and digest that kind release names | Apache-2.0 (kind); the node image holds Kubernetes (Apache-2.0), containerd and runc (Apache-2.0) on a Debian base whose packages follow the update of 2026-11-29 |
+
+**The exception: a release binary.** kind publishes no image of its command line (it drives the
+host's Docker to create the node container, so it runs on the host), and `pnpm k8s-smoke` runs it
+on Windows too. The rule's "its own container" therefore gives way, for kind alone, to: the
+publisher's unmodified release binary, its SHA-256 per platform pinned in the script, downloaded
+from the GitHub release over HTTPS and checked before every run, kept only in the system's
+temporary folder, never in the workspace, the image or a release asset. The node image is pinned
+by the digest the kind release names, because an image of the same tag built for another kind
+release may differ; kind, its checksums and the node image are bumped by hand together
+(Dependabot reads none of them), and kubeconform validates against the node's Kubernetes version.
+
+**Unchanged:** kustomize and kubeconform run unmodified as `docker run` of their Dockerfile's
+`FROM` image (nothing installed on top), kustomize with `--network none`; kubeconform downloads
+the JSON schemas of that Kubernetes version from `github.com/yannh/kubernetes-json-schema`
+(Apache-2.0). None of the three has usage reporting. Nothing of them is shipped or bundled: they
+read the base and the throwaway overlay, and the cluster is deleted after the run.
+
+**Alternatives considered.** kubectl's built-in kustomize: the job would then need a kubectl
+binary pinned the same way, and the rendered base would depend on that kubectl's kustomize
+version; the smoke test uses the node's kubectl only to apply what the pinned kustomize rendered.
+k3d instead of kind: also a release binary, plus the k3s image, a distribution of its own;
+kind is the Kubernetes project's own tool (SIG Testing), and its node image runs upstream
+Kubernetes.

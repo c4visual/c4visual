@@ -2,8 +2,11 @@
 // - the Dockerfile's Node image and compose.yaml's PostgreSQL image are pinned by digest, and the
 //   Trivy image of the weekly scan, the Skopeo image of the release and the dbt-core image of
 //   CI's `dbt parse` too (.github/trivy, .github/skopeo, .github/dbt; the dbt image's adapter is
-//   pinned by wheel hash, ADR-0016's update of 2026-11-30); the quick start's two pins
-//   (compose.quickstart.yaml) are held to compose.yaml's digest by scripts/quick-start.test.mjs;
+//   pinned by wheel hash, ADR-0016's update of 2026-11-30), and the kustomize and kubeconform
+//   images of CI's job `kubernetes` (.github/kustomize, .github/kubeconform, ADR-0016's update of
+//   2026-12-12); the quick start's two pins (compose.quickstart.yaml) are held to compose.yaml's
+//   digest by scripts/quick-start.test.mjs, the Kubernetes base's PostgreSQL here: Dependabot has
+//   no Kubernetes entry, so this test is what keeps it on compose.yaml's digest;
 // - Dependabot's `docker` and `docker-compose` entries propose their new digests and ignore majors,
 //   which are bumped by hand (a PostgreSQL major needs a dump and restore);
 // - the images that keep only the tag (compose.dev.yaml, ci.yml's postgres service, the E2E's mock
@@ -53,6 +56,8 @@ test("no Dockerfile pulls a frontend image: the pinned BuildKit's built-in one b
     ".github/dbt/Dockerfile",
     ".github/skopeo/Dockerfile",
     ".github/trivy/Dockerfile",
+    ".github/kustomize/Dockerfile",
+    ".github/kubeconform/Dockerfile",
   ]) {
     // A parser directive stands before the first instruction or comment line of its own.
     expect(read(file), file).not.toMatch(/^#\s*syntax\s*=/im);
@@ -65,6 +70,25 @@ test("compose.yaml pins PostgreSQL by digest; the C4visual image is the release'
   expect(composeImages()).toEqual([
     expect.stringMatching(/^\$\{C4V_IMAGE:-ghcr\.io\/c4visual\/c4visual:[0-9][^}]*\}$/),
     expect.stringMatching(new RegExp(`^${POSTGRES}${DIGEST}$`)),
+  ]);
+});
+
+test("the Kubernetes base runs compose.yaml's PostgreSQL, by the same digest", () => {
+  const postgres = composeImages().find((image) => image.startsWith(`${POSTGRES}@`));
+  const base = read("deploy/kubernetes/base/postgres.yaml");
+  expect([...base.matchAll(/^ {10}image: (.+)$/gm)].map(([, image]) => image)).toEqual([postgres]);
+});
+
+test("the Kubernetes tools are their publishers' official images, pinned by version and digest", () => {
+  expect(froms(read(".github/kustomize/Dockerfile"))).toEqual([
+    expect.stringMatching(
+      new RegExp(`^FROM registry\\.k8s\\.io/kustomize/kustomize:v\\d+\\.\\d+\\.\\d+${DIGEST}$`),
+    ),
+  ]);
+  expect(froms(read(".github/kubeconform/Dockerfile"))).toEqual([
+    expect.stringMatching(
+      new RegExp(`^FROM ghcr\\.io/yannh/kubeconform:v\\d+\\.\\d+\\.\\d+${DIGEST}$`),
+    ),
   ]);
 });
 
@@ -145,7 +169,7 @@ test("Dependabot refreshes the digests weekly and leaves majors to a person", ()
   ].join("\n");
   const docker = update("docker");
   expect(docker).toContain(
-    "    directories:\n      - /\n      - /.github/trivy\n      - /.github/skopeo\n      - /.github/dbt\n",
+    "    directories:\n      - /\n      - /.github/trivy\n      - /.github/skopeo\n      - /.github/dbt\n      - /.github/kustomize\n      - /.github/kubeconform\n",
   );
   const compose = update("docker-compose");
   expect(compose).toContain("    directory: /\n");

@@ -3,12 +3,12 @@
 // files outside them select.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
-import { filterOf, readersOf, scopeOf, testReads } from "./ci-scope.mjs";
+import { filterOf, jobLines, readersOf, runsKubernetes, scopeOf, testReads } from "./ci-scope.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const reads = testReads(root);
@@ -188,7 +188,70 @@ test("every run that is not a pull request runs everything", () => {
   for (const event of ["push", "workflow_dispatch"]) {
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
     expect(result.status, event).toBe(0);
-    expect(result.stdout, event).toBe("scope=full\n");
+    expect(result.stdout, event).toBe("scope=full\nkubernetes=true\n");
   }
   expect(spawnSync(process.execPath, [script], { encoding: "utf8" }).status).toBe(2);
+});
+
+test("a pull request runs the job kubernetes when it changes the base, the image, compose or the job", () => {
+  for (const file of [
+    "deploy/kubernetes/base/c4visual.yaml",
+    "deploy/kubernetes/base/config.env",
+    "Dockerfile",
+    ".dockerignore",
+    "compose.yaml",
+    "compose.quickstart.yaml",
+    "compose.build.yaml",
+    ".github/kustomize/Dockerfile",
+    ".github/kubeconform/Dockerfile",
+    "scripts/k8s-smoke.mjs",
+    "scripts/compose-stack.mjs",
+  ]) {
+    expect(runsKubernetes(["packages/model/src/index.ts", file]), file).toBe(true);
+  }
+  for (const file of [
+    "packages/model/src/index.ts",
+    "apps/server/src/main.ts",
+    "docs/operate/install.md",
+    "scripts/docker-smoke.mjs",
+    ".github/workflows/ci.yml",
+    "apps/web/e2e/compose.oidc.yaml",
+  ]) {
+    expect(runsKubernetes([file]), file).toBe(false);
+  }
+  // ci.yml counts only when the job's own lines change.
+  expect(runsKubernetes([".github/workflows/ci.yml"], { jobChanged: true })).toBe(true);
+});
+
+test("the job's own lines: from its key to the next job or comment, line endings aside", () => {
+  const workflow = [
+    "jobs:",
+    "  e2e:",
+    "    runs-on: x",
+    "",
+    "  # The Kubernetes job.",
+    "  kubernetes:",
+    "    name: K",
+    "    steps:",
+    "      - run: a",
+    "",
+    "  # Windows.",
+    "  windows:",
+    "    runs-on: y",
+    "",
+  ].join("\n");
+  expect(jobLines(workflow, "kubernetes")).toBe(
+    "  kubernetes:\n    name: K\n    steps:\n      - run: a",
+  );
+  expect(jobLines(workflow.replaceAll("\n", "\r\n"), "kubernetes")).toBe(
+    jobLines(workflow, "kubernetes"),
+  );
+  // A changed comment of another job is no change of this one; a missing job has no lines.
+  expect(jobLines(workflow.replace("# Windows.", "# Windows, changed."), "kubernetes")).toBe(
+    jobLines(workflow, "kubernetes"),
+  );
+  expect(jobLines(workflow, "missing")).toBe("");
+  // The real workflow has the job.
+  const ci = readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8");
+  expect(jobLines(ci, "kubernetes")).toMatch(/^ {2}kubernetes:\n {4}name: /);
 });

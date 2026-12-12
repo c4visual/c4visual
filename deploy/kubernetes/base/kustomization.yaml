@@ -1,0 +1,33 @@
+# C4visual's Kubernetes reference manifests: a kustomize base for one install, beside compose.yaml
+# and with the same single instance (ADR-0001, update 2026-12-12). Guide:
+# docs/operate/install.md, "Kubernetes". An install keeps an overlay of its own (namespace,
+# hostname, the Secret, storage class, ingress, CA bundle, resources) that names this base of the
+# release it runs; an upgrade is the base of the new release.
+#
+#   kubectl kustomize deploy/kubernetes/base      # what the base renders
+#
+# What it holds:
+#   c4visual.yaml   the server (Deployment, exactly one replica, Recreate), its Service on port
+#                   3000 and the PersistentVolumeClaim of the company repository
+#   postgres.yaml   PostgreSQL 17 (StatefulSet with its volume claim), its headless Service and a
+#                   NetworkPolicy that lets only the server reach it
+#   config.env      the ConfigMap c4visual-config: every non-secret variable of compose.yaml,
+#                   empty (empty counts as unset); an overlay merges its values
+# The Secret c4visual-secrets is not part of the base: secret.example.yaml names its keys, and
+# the install creates it (kubectl, Sealed Secrets, External Secrets, SOPS).
+#
+# CI renders this base with kustomize, validates it with kubeconform and applies it to a kind
+# cluster (scripts/k8s-smoke.mjs, `pnpm k8s-smoke`); scripts/kubernetes.test.mjs holds it to
+# compose.yaml and .env.example.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - c4visual.yaml
+  - postgres.yaml
+
+# A changed value gives the ConfigMap a new name, so the server restarts with it.
+configMapGenerator:
+  - name: c4visual-config
+    envs:
+      - config.env

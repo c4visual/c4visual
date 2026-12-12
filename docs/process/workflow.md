@@ -87,6 +87,9 @@ lock:**
   mock OIDC provider, and with `--interview-mock` the port above for its stand-in AI.
   `pnpm docker-smoke` then runs the quick start on the same image and port as the compose
   project `<project>-quickstart` (`scripts/quick-start-smoke.mjs`).
+  `pnpm k8s-smoke` (the Kubernetes base in a kind cluster) defaults to the cluster
+  `c4visual-k8s`, image `c4visual:k8s-smoke` and port 3990; a parallel session passes its own
+  `--cluster`, `--image` and `--port`.
   `pnpm demo` (`c4visual-demo`) holds ports 4100 and 4101 while it runs, so pick a
   `--port` whose own port and the ones beside it stay clear of them.
 - Local tests share one machine with the other sessions and the CI runners: at most one full

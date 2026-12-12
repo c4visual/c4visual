@@ -7,11 +7,15 @@
 # `docker` and `docker-compose` refresh the base images, which are pinned by digest: the
 # Dockerfile's `node:24-trixie-slim` and compose.yaml's `postgres:17`, plus the Trivy image of the
 # weekly scan (.github/trivy/Dockerfile, .github/workflows/images.yml), the Skopeo image of the
-# release (.github/skopeo) and the dbt-core image of CI's `dbt parse` (.github/dbt; its adapter in
-# .github/dbt/requirements.txt is pinned by hash and bumped by hand, ADR-0016). When an image's
+# release (.github/skopeo), the dbt-core image of CI's `dbt parse` (.github/dbt; its adapter in
+# .github/dbt/requirements.txt is pinned by hash and bumped by hand, ADR-0016) and the kustomize
+# and kubeconform images of CI's job `kubernetes` (.github/kustomize, .github/kubeconform; kind
+# and its node image are pinned in scripts/k8s-smoke.mjs and bumped by hand). When an image's
 # tag is rebuilt with Debian, Node or PostgreSQL fixes, Dependabot proposes its new digest. The
 # quick start (compose.quickstart.yaml) pins the same `postgres:17` digest twice (its services
-# `quickstart` and `postgres`), and scripts/quick-start.test.mjs holds both to compose.yaml's. The
+# `quickstart` and `postgres`), and scripts/quick-start.test.mjs holds both to compose.yaml's; the
+# Kubernetes base (deploy/kubernetes/base/postgres.yaml) pins it too, which Dependabot does not
+# read: scripts/base-images.test.mjs fails until the same PR copies the new digest there. The
 # `docker-compose` entry reads every root file named like `compose*.yaml` and rewrites each
 # `image:` line of the old digest, so one PR moves all three pins (dependabot-core's docker_compose
 # fetcher and updater, read on 2026-11-15; the test holds the names and lines to that form).
@@ -76,6 +80,8 @@ updates:
       - /.github/trivy
       - /.github/skopeo
       - /.github/dbt
+      - /.github/kustomize
+      - /.github/kubeconform
     schedule:
       interval: weekly
     commit-message:

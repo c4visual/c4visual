@@ -98,7 +98,9 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
   Drosselung der lokalen Passwortanmeldung und für die Grenzen der öffentlichen Demo, nie für die
   Rollen oder Rechte einer Person.
 - **Container → PostgreSQL und das Volume `repo`.** PostgreSQL ist nur innerhalb des
-  Compose-Netzwerks erreichbar und wird nicht veröffentlicht. Die Verbindung ist nicht verschlüsselt
+  Compose-Netzwerks erreichbar und wird nicht veröffentlicht; auf [Kubernetes](install.md#kubernetes)
+  ist sein Service clusterintern, und eine NetworkPolicy lässt nur den Pod des Servers zu, wo das
+  Netzwerk-Plugin Policies durchsetzt. Die Verbindung ist nicht verschlüsselt
   und verlässt den Host nicht. Wer den Host (oder seine Sicherungen) hat, hat alles: Die App
   verschlüsselt ruhende Daten nicht ([Bekannte Grenzen](#bekannte-grenzen)).
 - **Server → außen.** Nur die vier optionalen Verbindungen aus
@@ -645,7 +647,10 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
 
 - [ ] Die Einstellungen von `compose.yaml` beibehalten: nicht privilegierter Benutzer,
   schreibgeschütztes Root-Dateisystem, alle Capabilities entzogen, `no-new-privileges`
-  ([Härtung](running.md#härtung)).
+  ([Härtung](running.md#härtung)). Auf Kubernetes setzt die Basis dasselbe in den
+  Security Contexts beider Pods, die den Pod Security Standard `restricted` erfüllen: Behalten Sie
+  sie bei, und kennzeichnen Sie den Namespace so, dass er ihn durchsetzt
+  ([Kubernetes](install.md#kubernetes)).
 - [ ] Ressourcengrenzen: `compose.yaml` setzt keine. Geben Sie beiden Diensten in einem Override eine
   CPU- und eine Speichergrenze, und passen Sie `C4V_COMPILE_WORKERS` und
   `C4V_COMPILE_WORKER_MEMORY_MB` daran an ([Dimensionierung](install.md#dimensionierung)).
@@ -690,9 +695,13 @@ und welche Versionen Korrekturen erhalten.
 
 Was C4visual heute nicht tut. Planen Sie damit.
 
-- **Eine Instanz.** Genau ein Anwendungscontainer je Installation; kein Clustering und kein Failover.
-  Kubernetes, eine externe PostgreSQL-Datenbank und ein nativer arm64-Host sind ungetestet; arm64
-  wurde nur in Emulation erprobt ([Plattformen](install.md#plattformen)).
+- **Eine Instanz.** Genau ein Anwendungscontainer je Installation; kein Clustering und kein Failover,
+  auch auf Kubernetes nicht (ein Replica, `Recreate`). Die Kubernetes-Basis ist in der CI auf einem
+  kind-Cluster getestet (Kubernetes 1.37: Health, eine Anmeldung, ein Upload, ein git clone über
+  `/git` und ein Neustart unter dem Pod Security Standard `restricted`); ein Ingress-Controller,
+  andere Distributionen sowie Sicherung und Wiederherstellung dort nicht. Eine externe
+  PostgreSQL-Datenbank und ein nativer arm64-Host sind ungetestet; arm64 wurde nur in Emulation
+  erprobt ([Plattformen](install.md#plattformen)).
 - **Keine Leseeinschränkung nach Abteilung, keine Berechtigungen auf Feldebene.** Alle mit einer
   Rolle lesen das ganze Modell, jedes Szenario und jeden Vorschlag. Wer die Landkarte nicht sehen
   darf, erhält keine Rolle.

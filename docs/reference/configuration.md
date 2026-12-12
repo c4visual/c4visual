@@ -4,13 +4,17 @@
 
 C4visual reads its configuration from the environment at startup. With the reference
 `compose.yaml`, you write the variables into a file `.env` beside it; the
-[`.env.example`](../../.env.example) in the repository is the commented template. How to install:
+[`.env.example`](../../.env.example) in the repository is the commented template. On Kubernetes,
+the same variables go into the ConfigMap `c4visual-config` and the Secret `c4visual-secrets` of
+the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to install:
 [Install and upgrade](../operate/install.md).
 
 ## How the values work
 
 - **Empty is unset.** `C4V_LOG_LEVEL=` means the default applies.
-- **A restart applies a change:** `docker compose up -d` after editing `.env`.
+- **A restart applies a change:** `docker compose up -d` after editing `.env`; on Kubernetes,
+  `kubectl apply -k` restarts the server for a changed ConfigMap, and a changed Secret needs
+  `kubectl rollout restart deployment/c4visual`.
 - **A wrong value stops the server** at startup, with a message that names the variable. It never
   starts with a setting it could not read.
 - **Secrets** (passwords, `C4V_SESSION_SECRET`) contain no spaces or quotes. Generate one with

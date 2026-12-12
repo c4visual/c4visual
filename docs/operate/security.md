@@ -90,7 +90,9 @@ install through git or an upload, like any other change.
   ([Install, step 6](install.md#install)). Network access restrictions belong to that firewall; client addresses also key the
   local password throttle and the public demo limits, never a person's roles or rights.
 - **Container → PostgreSQL and the `repo` volume.** PostgreSQL is reachable only inside the
-  compose network and is not published. The connection is not encrypted and does not leave the
+  compose network and is not published; on [Kubernetes](install.md#kubernetes) its Service is
+  internal to the cluster and a NetworkPolicy admits only the server's pod, where the network
+  plugin enforces policies. The connection is not encrypted and does not leave the
   host. Whoever has the host (or its backups) has everything: the app does not encrypt data at
   rest ([Known limits](#known-limits)).
 - **Server → outside.** Only the four optional connections of
@@ -600,7 +602,10 @@ For a production install, beyond the defaults of `compose.yaml`.
 **Host and container**
 
 - [ ] `compose.yaml`'s settings kept: unprivileged user, read-only root file system, all
-  capabilities dropped, `no-new-privileges` ([Hardening](running.md#hardening)).
+  capabilities dropped, `no-new-privileges` ([Hardening](running.md#hardening)). On Kubernetes
+  the base sets the same in both pods' security contexts, which meet the Pod Security Standard
+  `restricted`: keep them, and label the namespace to enforce it
+  ([Kubernetes](install.md#kubernetes)).
 - [ ] Resource limits: `compose.yaml` sets none. Give both services a CPU and a memory limit in
   an override, and fit `C4V_COMPILE_WORKERS` and `C4V_COMPILE_WORKER_MEMORY_MB` to them
   ([Sizing](install.md#sizing)).
@@ -643,9 +648,12 @@ which versions receive fixes.
 
 What C4visual does not do today. Plan around these.
 
-- **One instance.** Exactly one application container per install; no clustering or failover.
-  Kubernetes, an external PostgreSQL and a native arm64 host are untested; arm64 was tried under
-  emulation only ([Platforms](install.md#platforms)).
+- **One instance.** Exactly one application container per install; no clustering or failover,
+  also on Kubernetes (one replica, `Recreate`). The Kubernetes base is tested in CI on a kind
+  cluster (Kubernetes 1.37: health, a sign-in, an upload, a git clone over `/git` and a restart
+  under the Pod Security Standard `restricted`); an ingress controller, other distributions and
+  backup and restore there are not. An external PostgreSQL and a native arm64 host are untested;
+  arm64 was tried under emulation only ([Platforms](install.md#platforms)).
 - **No read restriction by department, no field-level permissions.** Everyone with a role reads
   the whole model, every scenario and every proposal. Who must not see the map gets no role.
 - **No second factor of its own.** Multi-factor sign-in comes from your IdP. The local admin
