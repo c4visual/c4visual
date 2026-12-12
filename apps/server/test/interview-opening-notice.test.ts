@@ -77,8 +77,12 @@ const NAMED: Readonly<Record<Exclude<Field, "answers" | "pasted-notes">, [string
     "ihre Kennzahlnamen mit deren weiteren Bezeichnungen",
   ],
   "project-briefing": [
-    "the project briefing and the focus of your invitation",
-    "das Projektbriefing und der Schwerpunkt Ihrer Einladung",
+    "the project briefing, the focus of your invitation",
+    "das Projektbriefing, der Schwerpunkt Ihrer Einladung",
+  ],
+  "process-context": [
+    "for an interview about one process, that process with its steps, links, hand-offs and findings",
+    "bei einem Interview zu einem Prozess dieser Prozess mit seinen Schritten, Verknüpfungen, Übergaben und Befunden",
   ],
 };
 
@@ -88,14 +92,26 @@ function sentFields(body: MessageCreateParamsStreaming): Set<Field> {
   const system = body.system as TextBlockParam[];
   // The fixed instructions (and the tools' descriptions) carry nothing of the install.
   expect(system[0]?.text).toMatch(/^You are C4visual's department interview assistant/);
+  expect(system.length).toBeLessThanOrEqual(2);
   for (const block of system.slice(1)) {
-    const [lead, json] = block.text.split("\n");
-    expect(lead).toMatch(/^INTERVIEW CONTEXT/);
-    const context = JSON.parse(json ?? "") as Record<string, unknown>;
-    expect(["projectBriefing", "departmentNote", "focus"]).toEqual(
-      expect.arrayContaining(Object.keys(context)),
-    );
-    fields.add("project-briefing");
+    // Parts of a lead line and one JSON line each: what people of the company wrote, then a
+    // process interview's process.
+    const lines = block.text.split("\n");
+    expect(lines.length % 2).toBe(0);
+    for (let index = 0; index < lines.length; index += 2) {
+      const lead = lines[index] ?? "";
+      const value = JSON.parse(lines[index + 1] ?? "") as Record<string, unknown>;
+      if (lead.startsWith("INTERVIEW PROCESS")) {
+        expect(value.key).toBe("process:order");
+        fields.add("process-context");
+        continue;
+      }
+      expect(lead).toMatch(/^INTERVIEW CONTEXT/);
+      expect(["projectBriefing", "departmentNote", "focus"]).toEqual(
+        expect.arrayContaining(Object.keys(value)),
+      );
+      fields.add("project-briefing");
+    }
   }
   expect(body.messages).toHaveLength(1);
   const [message] = body.messages;
@@ -158,7 +174,7 @@ test("the opening call sends exactly the notice's fields but answers and notes, 
   expect(saved.statusCode, saved.body).toBe(200);
   await s.server.db
     .update(interviews)
-    .set({ focusAreas: ["kpis-and-reports"], focusNote: "Berichte" })
+    .set({ focusAreas: ["kpis-and-reports"], focusNote: "Berichte", process: "process:order" })
     .where(eq(interviews.id, s.id));
   expect((await s.turn({ opening: true, locale: "de" })).kind).toBe("complete");
   const generation = s.provider.requests.filter((request) => request.path === "/v1/messages");
@@ -173,7 +189,8 @@ test("the opening call sends exactly the notice's fields but answers and notes, 
   const request = JSON.stringify(body);
   expect(request).not.toContain("OTHER_PRIVATE_DETAIL");
   expect(request).not.toContain("OTHER_KPI_DEFINITION");
-  // Of its process the key, name and stage only: no description, step or diagram.
+  // Of its process the key, name and stage only: no description, step or diagram (also beside
+  // the interview's own process, whose steps reach the provider in full).
   expect(request).not.toContain("OTHER_PROCESS_DETAIL");
   expect(request).not.toContain("OTHER_STEP_NAME");
   // The token count before the call carries the same content.

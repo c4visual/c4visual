@@ -64,6 +64,7 @@ export const AI_DATA_NOTICE_FIELDS = [
   "other-department-names",
   "value-streams",
   "other-department-processes",
+  "process-context",
 ] as const;
 /**
  * The data notice a participant accepts before an interview's first answer. A new version names
@@ -73,9 +74,10 @@ export const AI_DATA_NOTICE_FIELDS = [
  * aliases and the fields of the department's data; version 5: other departments' names, so a
  * report names a department it goes to; version 6: the value streams with their stages and other
  * departments' process names with their stages, so a process is placed and names its follow-ups;
+ * version 7: the process of a process interview in full, its steps, links, hand-offs and findings;
  * ADR-0017).
  */
-export const INTERVIEW_NOTICE_VERSION = "6";
+export const INTERVIEW_NOTICE_VERSION = "7";
 /** The UI translates these stable disclosure fields before consent; reading settings makes no provider call. */
 /**
  * An interview's token use against its limit (ADR-0017, 2026-11-17). `usedTokens` counts

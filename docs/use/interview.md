@@ -16,7 +16,9 @@ until then nothing in the company architecture changes.
 2. Sign in. If you have no other role in C4visual, **My Interviews** opens straight away. Otherwise
    you find the page under your initials at the top right.
 3. **My Interviews** lists your invitations with **Department**, **Status**, **Invitation expires**
-   and **Last activity**.
+   and **Last activity**. An invitation about one process of your department names it under the
+   department ("Interview about the process …"); see
+   [An interview about one process](#an-interview-about-one-process).
 4. Each row has one action, by its state, as the table below shows. Opening it sends nothing to the
    AI yet.
 
@@ -121,6 +123,25 @@ The **Draft** shows your KPIs, reports and field descriptions in cards of their 
 ([Check the draft](#check-the-draft)). **Findings** shows, for example, a KPI without a definition,
 and **What will be sent as a proposal** lists each of them before you send
 ([Review and send](#review-and-send)).
+
+## An interview about one process
+
+IT can invite you to talk about one process of your department, often after a review found gaps
+in it. The start screen then says which process ("Interview about the process …") and that the
+assistant works in two passes:
+
+1. Checking: the assistant walks through the process as C4visual holds it today, step by step
+   and in its order: who does the step, in which system, with which data. For each step it asks
+   whether that is still right. Say what has changed; the assistant puts the correction straight
+   into the draft.
+2. Filling in: then it asks about what is missing, the most important first: steps without a
+   system, data a step reads or writes, data typed in again by hand between systems, what comes
+   before and after the process, the KPIs that measure it, and who owns it.
+
+If you mention another process of your department on the way, the assistant records that too, and
+the review marks it as outside the interview's process. If the process has a diagram drawn by IT,
+the assistant does not redraw it: a missing step or another order becomes an open point
+(**Redraw in the process editor**) that IT draws in afterwards.
 
 ## Check the draft
 
@@ -236,6 +257,9 @@ The interview sends to the AI provider Anthropic:
 - the value streams and their stages, plus the keys, names and stage assignments of other
   departments’ processes, so you can identify the process that receives a hand-off,
 - the fields of the data your department maintains or creates, as part of the catalog summary,
+- in an interview about one process: that process in full, with its steps, lanes, systems and
+  data, its place on the value stream, what comes before and after it, open hand-off hints and
+  the check's findings about it,
 - the project briefing that IT may have written for the interviews, and the focus of your
   invitation: they guide which questions come first, they are not taken as facts about your
   department. You see the focus, not the briefing.
@@ -283,7 +307,9 @@ Experts and admins invite; an admin must first have switched on the AI assistant
      their company sign-in**. It must be the address the company sign-in reports for them; if it
      belongs to an account that has signed in, the dialog switches to that account.
 
-   Then choose the department under **Department** (**Choose department**) and **Invite**.
+   Then choose the department under **Department** (**Choose department**). For an interview about
+   one process, choose it under **Process (optional)**: the list offers the department's processes
+   that are not archived; **Whole department** keeps the ordinary interview. Then **Invite**.
 3. Optionally set a **Focus**: the assistant asks about these areas first and goes deeper there,
    then checks other big gaps only briefly. Choose any of the focuses in the table below.
    **Note on the focus (optional)** takes up to 500 characters, for example *Above all the
@@ -298,6 +324,11 @@ Experts and admins invite; an admin must first have switched on the AI assistant
    invitation. It expires like any other invitation, and so does the stored address.
 6. **Revoke** ends the access of an invitation that is no longer needed, or deletes one that is
    still waiting. The person's other roles stay.
+
+To invite someone about the process you are looking at, open its page under **Processes**, choose
+**More actions** and **Interview about this process**: the dialog opens with the
+department and the process filled in. The list then shows the process under the department, and
+the proposal's review names it and marks changes to other processes.
 
 | Focus | What the assistant asks about |
 |---|---|

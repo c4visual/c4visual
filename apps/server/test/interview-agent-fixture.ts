@@ -106,7 +106,7 @@ async function arrange(server: TestServer): Promise<Arranged> {
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: owner.cookie },
-    payload: { noticeVersion: "6" },
+    payload: { noticeVersion: "7" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const acquired = await server.app.inject({

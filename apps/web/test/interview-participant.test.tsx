@@ -1,5 +1,5 @@
 import type { InterviewInvitation, InterviewSessionResponse } from "@c4visual/api-contract";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { participantKey } from "../src/features/interviews/participant-queries";
 import { sessionQuery } from "../src/lib/api";
@@ -273,7 +273,7 @@ test("the mail choice beside the notice is off by default and sent with Begin (A
   await waitFor(() =>
     expect(app.actions[0]).toEqual({
       url: `${PREFIX}/begin`,
-      body: { noticeVersion: "6", mailNotifications: true },
+      body: { noticeVersion: "7", mailNotifications: true },
     }),
   );
 });
@@ -283,7 +283,7 @@ test("left unticked, Begin says no to the mail; without mail on the server there
   await consent(offered);
   await offered.user.click(await screen.findByRole("button", { name: "Interview beginnen" }));
   await waitFor(() =>
-    expect(offered.actions[0]?.body).toEqual({ noticeVersion: "6", mailNotifications: false }),
+    expect(offered.actions[0]?.body).toEqual({ noticeVersion: "7", mailNotifications: false }),
   );
   offered.unmount();
 
@@ -292,7 +292,7 @@ test("left unticked, Begin says no to the mail; without mail on the server there
   expect(screen.queryByRole("checkbox", { name: /Per E-Mail Bescheid geben/ })).toBeNull();
   await consent(none);
   await none.user.click(screen.getByRole("button", { name: "Interview beginnen" }));
-  await waitFor(() => expect(none.actions[0]?.body).toEqual({ noticeVersion: "6" }));
+  await waitFor(() => expect(none.actions[0]?.body).toEqual({ noticeVersion: "7" }));
 });
 
 test("ordinary viewer retains company navigation on My Interviews", async () => {
@@ -322,7 +322,7 @@ test("opening an invitation makes no mutation; notice uses configured retention 
   await app.user.click(begin);
   await screen.findByText("Nur meine gespeicherten Antworten");
   await waitFor(() => expect(screen.getByRole("button", { name: "Pausieren" })).toBeTruthy());
-  expect(app.actions[0]).toEqual({ url: `${PREFIX}/begin`, body: { noticeVersion: "6" } });
+  expect(app.actions[0]).toEqual({ url: `${PREFIX}/begin`, body: { noticeVersion: "7" } });
   expect(app.actions[1]?.url).toBe(`${PREFIX}/writer`);
   await app.user.click(screen.getByRole("button", { name: "Pausieren" }));
   await waitFor(() => expect(currentPath(app.router)).toBe("/interviews"));
@@ -374,7 +374,7 @@ test.each([
       `${PREFIX}/writer`,
       `${PREFIX}/resume`,
     ]);
-    expect(app.actions[0]?.body).toEqual({ noticeVersion: "6" });
+    expect(app.actions[0]?.body).toEqual({ noticeVersion: "7" });
   },
 );
 
@@ -857,4 +857,24 @@ test("a session that has begun is live while the slower metadata still says invi
   expect(screen.queryByText(/Dieses Interview ist beendet/)).toBeNull();
   expect(screen.getByRole("button", { name: "Fortsetzen" })).toBeTruthy();
   expect(screen.getByText("Nur meine gespeicherten Antworten")).toBeTruthy();
+});
+
+test("a process interview's start screen names the process and its two passes; the notice and My Interviews name it too (ADR-0017, 2026-12-12)", async () => {
+  const process = { process: "process:o2c" as const, processName: "Order-to-Cash" };
+  await setup({ row: { ...ROW, ...process } });
+  await screen.findByRole("button", { name: "Interview beginnen" });
+  expect(screen.getByRole("heading", { name: "Interview zum Prozess Order-to-Cash" })).toBeTruthy();
+  expect(screen.getByText(/zuerst Schritt für Schritt mit Ihnen durch/)).toBeTruthy();
+  expect(
+    screen.getByText(/bei einem Interview zu einem Prozess: dieser Prozess vollständig/),
+  ).toBeTruthy();
+  cleanup();
+  await setup({ url: "/interviews", rows: [{ ...ROW, ...process }] });
+  expect(await screen.findByText("Interview zum Prozess Order-to-Cash")).toBeTruthy();
+});
+
+test("a department interview's start screen names no process", async () => {
+  await setup();
+  await screen.findByRole("button", { name: "Interview beginnen" });
+  expect(screen.queryByText(/Interview zum Prozess/)).toBeNull();
 });

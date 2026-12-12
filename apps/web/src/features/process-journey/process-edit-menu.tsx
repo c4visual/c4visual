@@ -4,10 +4,20 @@
  * opens `ArchiveProcessDialog`, and „Prozess löschen“, which opens `RemoveProcessDialog`. Shown to
  * who may change the process here, as „Vorher / Nachher“'s guided edits (`editPanelAccess` for its
  * department, never on an interview's proposal, never in Management mode); the server decides
- * (invariant 8).
+ * (invariant 8). „Interview zu diesem Prozess“ (ADR-0017, 2026-12-12) opens the invite dialog
+ * filled in through its deep link (`invite-link.ts`): for Experts and admins with the assistant
+ * on, at main, for a process that is not archived, in every audience mode (invitation management
+ * is no architecture edit).
  */
 import { isArchivedProcess, type ProcessKey } from "@c4visual/model";
-import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  EllipsisIcon,
+  MessagesSquareIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -21,6 +31,8 @@ import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { editPanelAccess } from "../edit/panel-access";
 import type { EditSubmitModes } from "../edit/submit";
+import { canManageInvitations } from "../interviews/invitations";
+import { processInterviewSearch } from "../interviews/invite-link";
 import { useProposalAuthor } from "../process-edit/proposal-author";
 import type { Compiled } from "../views/compiled";
 import { ArchiveProcessDialog } from "./archive-process-dialog";
@@ -34,6 +46,7 @@ export function ProcessEditMenu(props: {
   const { t } = useTranslation();
   const menuLabel = t("explore.removeProcess.menu");
   const { audience } = useAudience();
+  const navigate = useNavigate();
   const session = useSession().data;
   const proposal = useProposalAuthor(session, props.currentRef);
   // The dialog's submit modes, fixed when it opens: once the delete is saved here the process is
@@ -57,9 +70,18 @@ export function ProcessEditMenu(props: {
           audience,
           ownProposal: proposal.author !== undefined && proposal.author === session?.user.id,
         });
+  const interview =
+    element?.kind === "process" &&
+    !archived &&
+    !proposal.interview &&
+    props.currentRef === "main" &&
+    session?.aiAvailable === true &&
+    canManageInvitations(session)
+      ? processInterviewSearch(element.key, element.department)
+      : undefined;
   return (
     <>
-      {modes !== undefined && (
+      {(modes !== undefined || interview !== undefined) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" aria-label={menuLabel} title={menuLabel} data-process-edit-menu="">
@@ -67,29 +89,56 @@ export function ProcessEditMenu(props: {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              data-process-action={archived ? "restore" : "archive"}
-              onSelect={() => setArchiving({ modes, restore: archived })}
-            >
-              {archived ? (
-                <ArchiveRestoreIcon
+            {interview !== undefined && (
+              <DropdownMenuItem
+                data-process-action="interview"
+                onSelect={() =>
+                  void navigate({
+                    to: "/r/$ref/review/interviews",
+                    params: { ref: "main" },
+                    search: interview,
+                  })
+                }
+              >
+                <MessagesSquareIcon
                   aria-hidden="true"
                   className="size-4 text-text-2"
                   strokeWidth={1.8}
                 />
-              ) : (
-                <ArchiveIcon aria-hidden="true" className="size-4 text-text-2" strokeWidth={1.8} />
-              )}
-              {t(
-                archived
-                  ? "explore.archiveProcess.restore.action"
-                  : "explore.archiveProcess.archive.action",
-              )}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setRemoving(modes)}>
-              <Trash2Icon aria-hidden="true" className="size-4 text-text-2" strokeWidth={1.8} />
-              {t("explore.removeProcess.action")}
-            </DropdownMenuItem>
+                {t("explore.processInterview.action")}
+              </DropdownMenuItem>
+            )}
+            {modes !== undefined && (
+              <>
+                <DropdownMenuItem
+                  data-process-action={archived ? "restore" : "archive"}
+                  onSelect={() => setArchiving({ modes, restore: archived })}
+                >
+                  {archived ? (
+                    <ArchiveRestoreIcon
+                      aria-hidden="true"
+                      className="size-4 text-text-2"
+                      strokeWidth={1.8}
+                    />
+                  ) : (
+                    <ArchiveIcon
+                      aria-hidden="true"
+                      className="size-4 text-text-2"
+                      strokeWidth={1.8}
+                    />
+                  )}
+                  {t(
+                    archived
+                      ? "explore.archiveProcess.restore.action"
+                      : "explore.archiveProcess.archive.action",
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setRemoving(modes)}>
+                  <Trash2Icon aria-hidden="true" className="size-4 text-text-2" strokeWidth={1.8} />
+                  {t("explore.removeProcess.action")}
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

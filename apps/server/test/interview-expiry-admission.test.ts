@@ -39,7 +39,7 @@ async function setup(status: "active" | "paused" | "confirmed" = "active") {
   const first = await createInvitation(db, input);
   const store = new InterviewSessionStore({ db, keyConfigured: true, now: clock });
   const id = first.row.id;
-  await store.begin(id, userId, "6", "a".repeat(40));
+  await store.begin(id, userId, "7", "a".repeat(40));
   const writer = (await store.acquire(id, userId, { takeover: false })).writer;
   if (!writer) throw new Error("Writer missing");
   const turn = await store.claimTurn(id, userId, writer, {

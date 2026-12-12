@@ -302,6 +302,8 @@ interview carries:
 - other departments' names;
 - the value streams with their stages;
 - other departments' process names with the stages they sit on;
+- in an interview about one process, that process in full (its steps, links, hand-offs and
+  findings);
 - the project briefing with the department's note, and the interview's focus, when an admin or
   the inviter set them;
 - what the assistant looked up while answering: text from the department's own files and the

@@ -414,7 +414,7 @@ describe("the switches, the audit log and the interview's consent", () => {
         url: `/api/v1/interviews/${id}/begin`,
         headers: { cookie: invitee.cookie },
         payload: {
-          noticeVersion: "6",
+          noticeVersion: "7",
           ...(mailNotifications === undefined ? {} : { mailNotifications }),
         },
       });

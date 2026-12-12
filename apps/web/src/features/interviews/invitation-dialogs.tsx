@@ -3,6 +3,7 @@ import {
   type InterviewInvitationResponse,
   InterviewInviteEmail,
   type InterviewKnownUsersResponse,
+  type InterviewProcess,
   type PendingInterviewInvitation,
 } from "@c4visual/api-contract";
 import { type FormEvent, useId, useRef, useState } from "react";
@@ -18,7 +19,12 @@ import {
   focusRequest,
   NO_FOCUS,
 } from "./interview-focus";
-import { invitationProblem, knownAccountLabels, pendingConflictOf } from "./invitations";
+import {
+  invitationProblem,
+  knownAccountLabels,
+  pendingConflictOf,
+  processRefusalOf,
+} from "./invitations";
 import {
   useCancelInvitation,
   useCreateInvitation,
@@ -29,6 +35,12 @@ import {
 export interface InterviewDepartmentChoice {
   readonly key: `org:${string}`;
   readonly name: string;
+}
+/** A process of a department on `main` the dialog offers (ADR-0017, 2026-12-12). */
+export interface InterviewProcessChoice {
+  readonly key: InterviewProcess;
+  readonly name: string;
+  readonly department: `org:${string}`;
 }
 export function InviteDialog(props: {
   readonly open: boolean;
@@ -53,6 +65,14 @@ export function InviteDialog(props: {
   readonly onPendingCreated: (value: PendingInterviewInvitation) => void;
   /** Email notifications are on: the invitation goes out by mail (ADR-0036, 2026-12-11). */
   readonly mail: boolean;
+  /**
+   * The departments' processes on `main` that are not archived, sorted by name: the „Prozess“
+   * select offers those of the chosen department (ADR-0017, 2026-12-12).
+   */
+  readonly processes?: readonly InterviewProcessChoice[];
+  /** What the dialog opens with: the deep link's department and process (`invite-link.ts`). */
+  readonly initialDepartment?: string | undefined;
+  readonly initialProcess?: string | undefined;
 }) {
   const { t } = useTranslation();
   const known = useCreateInvitation(props.viewer, props.onForbidden);
@@ -65,7 +85,10 @@ export function InviteDialog(props: {
   const [mode, setMode] = useState<"account" | "email">("account");
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
-  const [department, setDepartment] = useState("");
+  const [department, setDepartment] = useState(props.initialDepartment ?? "");
+  const [process, setProcess] = useState(props.initialProcess ?? "");
+  const processSelect = useRef<HTMLSelectElement>(null);
+  const processes = (props.processes ?? []).filter((item) => item.department === department);
   const [focus, setFocus] = useState<FocusDraft>(NO_FOCUS);
   const [submitted, setSubmitted] = useState(false);
   /** The address belonged to a known account: the form switched to it. */
@@ -88,6 +111,9 @@ export function InviteDialog(props: {
       ? props.users.some((user) => user.id === userId)
       : InterviewInviteEmail.safeParse(email).success;
   const departmentValid = props.departments.some((item) => item.key === department);
+  // The deep link's process may be gone from main meanwhile: then it is not offered, and sending
+  // waits for a choice. „Ganze Abteilung“ (empty) is always valid.
+  const processValid = process === "" || processes.some((item) => item.key === process);
   const pendingConflict = pendingConflictOf(pending.error);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -95,6 +121,7 @@ export function InviteDialog(props: {
     if (!personValid)
       return (mode === "account" ? personSelect.current : emailInput.current)?.focus();
     if (!departmentValid) return departmentSelect.current?.focus();
+    if (!processValid) return processSelect.current?.focus();
     if (focusNoteTooLong(focus))
       return document.querySelector<HTMLTextAreaElement>(`[id="${id}-focus"] textarea`)?.focus();
     if (!props.enabled || isPending) return;
@@ -102,6 +129,7 @@ export function InviteDialog(props: {
     const common = {
       department: department as `org:${string}`,
       ...(chosen === undefined ? {} : { focus: chosen }),
+      ...(process === "" ? {} : { process: process as InterviewProcess }),
     };
     if (mode === "account") {
       known.mutate({ userId, ...common }, { onSuccess: props.onCreated });
@@ -124,6 +152,7 @@ export function InviteDialog(props: {
     );
   };
   const failure = known.isError ? known.error : pending.isError ? pending.error : null;
+  const processRefusal = processRefusalOf(failure);
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
       <DialogContent
@@ -260,6 +289,8 @@ export function InviteDialog(props: {
                 onChange={(event) => {
                   reset();
                   setDepartment(event.currentTarget.value);
+                  // Another department's processes are never offered.
+                  setProcess("");
                 }}
               >
                 <option value="">{t("interview.invitations.chooseDepartment")}</option>
@@ -270,6 +301,41 @@ export function InviteDialog(props: {
                 ))}
               </select>
             </label>
+            {departmentValid && (
+              <div className="flex flex-col gap-1.5">
+                <label className="font-semibold text-xs" htmlFor={`${id}-process`}>
+                  {t("interview.invitations.process")}
+                </label>
+                <select
+                  ref={processSelect}
+                  id={`${id}-process`}
+                  className={INPUT}
+                  value={process}
+                  disabled={isPending || processes.length === 0}
+                  aria-invalid={submitted && !processValid}
+                  aria-describedby={`${id}-process-hint`}
+                  data-invite-process=""
+                  onChange={(event) => {
+                    reset();
+                    setProcess(event.currentTarget.value);
+                  }}
+                >
+                  <option value="">{t("interview.invitations.chooseProcess")}</option>
+                  {processes.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <span id={`${id}-process-hint`} className="text-sm text-text-3">
+                  {t(
+                    processes.length === 0
+                      ? "interview.invitations.noProcesses"
+                      : "interview.invitations.processHint",
+                  )}
+                </span>
+              </div>
+            )}
             {props.departmentsError != null && (
               <DialogNote role="alert">
                 {t("interview.invitations.namesFailed")}{" "}
@@ -289,6 +355,11 @@ export function InviteDialog(props: {
                 }}
               />
             </div>
+            {submitted && departmentValid && !processValid && (
+              <DialogNote role="alert">
+                {t("interview.invitations.error.processNotInDepartment")}
+              </DialogNote>
+            )}
             {submitted && (!personValid || !departmentValid) && (
               <DialogNote role="alert">
                 {t(
@@ -307,7 +378,11 @@ export function InviteDialog(props: {
                 {t(
                   pendingConflict?.reason === "pending_exists"
                     ? "interview.invitations.error.pendingExists"
-                    : invitationProblem(failure),
+                    : processRefusal === "process_archived"
+                      ? "interview.invitations.error.processArchived"
+                      : processRefusal === "process_not_in_department"
+                        ? "interview.invitations.error.processNotInDepartment"
+                        : invitationProblem(failure),
                 )}
                 <Button
                   onClick={() => {

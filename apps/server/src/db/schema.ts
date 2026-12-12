@@ -14,6 +14,7 @@ import {
   INTERVIEW_FOCUS_AREAS,
   INTERVIEW_FOCUS_NOTE_MAX,
   INTERVIEW_INVITE_EMAIL_MAX,
+  INTERVIEW_PROCESS_KEY_MAX,
   INTERVIEW_STATUSES,
   type InterviewProposalEvidenceRecord,
   MAIL_KINDS,
@@ -908,9 +909,19 @@ export const interviews = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     focusNote: text("focus_note"),
+    /**
+     * The process of a process interview (ADR-0017, update 2026-12-12): `process:<id>`, checked
+     * on `main` to be the department's when the invitation was made; `null`: the department
+     * interview. Guidance for the interviewer, never a grant.
+     */
+    process: text("process"),
   },
   (table) => [
     check("interviews_status_check", sql`${table.status} in (${sqlList(INTERVIEW_STATUSES)})`),
+    check(
+      "interviews_process_check",
+      sql`${table.process} is null or (${table.process} ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length(${table.process}) <= ${sql.raw(String(INTERVIEW_PROCESS_KEY_MAX))})`,
+    ),
     check(
       "interviews_focus_areas_check",
       sql`${table.focusAreas} <@ array[${sqlList(INTERVIEW_FOCUS_AREAS)}]::text[]`,
@@ -952,8 +963,14 @@ export const interviewPendingInvitations = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     focusNote: text("focus_note"),
+    /** The process of a process interview, as `interviews.process` (ADR-0017, 2026-12-12). */
+    process: text("process"),
   },
   (table) => [
+    check(
+      "interview_pending_invitations_process_check",
+      sql`${table.process} is null or (${table.process} ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length(${table.process}) <= ${sql.raw(String(INTERVIEW_PROCESS_KEY_MAX))})`,
+    ),
     check(
       "interview_pending_invitations_email_check",
       sql`${table.email} = lower(btrim(${table.email})) and char_length(${table.email}) between 3 and ${sql.raw(String(INTERVIEW_INVITE_EMAIL_MAX))}`,

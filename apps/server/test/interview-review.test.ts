@@ -37,7 +37,8 @@ const BASE = {
   "c4visual.json": '{"dslVersion":"0"}',
   "catalog/org.c4v": 'company demo "Demo" {}',
   "catalog/data.c4v": 'transactionData order "Order" {} masterData customer "Customer" {}',
-  [DSL]: 'department sales "Sales" { role clerk "Clerk" {} }',
+  [DSL]:
+    'department sales "Sales" { role clerk "Clerk" {} process anfrage "Anfrage bearbeiten" { step a "A" { manual } } }',
 };
 const seeded = useSeededRepository([{ ref: "main", parent: null, files: BASE }], {
   answerRepeats: true,
@@ -88,6 +89,7 @@ async function arrange(server: TestServer): Promise<Arranged> {
       userId: owner.userId,
       department: "org:sales",
       focus: { areas: ["process-review"], note: "Angebote zuerst" },
+      process: "process:anfrage",
     },
   });
   expect(invitation.statusCode, invitation.body).toBe(201);
@@ -96,7 +98,7 @@ async function arrange(server: TestServer): Promise<Arranged> {
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: owner.cookie },
-    payload: { noticeVersion: "6" },
+    payload: { noticeVersion: "7" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const acquire = await server.app.inject({
@@ -406,6 +408,9 @@ test("real generated XOR, exact authored unsupported statement and committed fal
   const data = response.json();
   // The inviter's focus shows how the conversation was steered (ADR-0017, 2026-11-17).
   expect(data.focus).toEqual({ areas: ["process-review"], note: "Angebote zuerst" });
+  // A process interview's process, named from the initial commit (ADR-0017, 2026-12-12).
+  expect(data.process).toBe("process:anfrage");
+  expect(data.names["process:anfrage"]).toBe("Anfrage bearbeiten");
   expect(data.evidence.processSummaries[0]).toMatchObject({
     approximate: false,
     openPoints: [{ kind: "unsupported", reason: "loop", statement: "Repeat after approval" }],

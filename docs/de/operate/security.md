@@ -330,6 +330,10 @@ Anfrage eines Interviews:
 - die Rollennamen anderer Abteilungen;
 - die Kennzahlnamen anderer Abteilungen und deren andere Namen (Aliase);
 - die Namen anderer Abteilungen;
+- die Wertströme mit ihren Abschnitten;
+- die Prozessnamen anderer Abteilungen mit den Abschnitten, in denen sie stehen;
+- bei einem Interview zu einem Prozess dieser Prozess vollständig (seine Schritte, Verknüpfungen,
+  Übergaben und Befunde);
 - das Projektbriefing mit dem Hinweis zur Abteilung und den Schwerpunkt des Interviews, wenn ein Admin
   oder die einladende Person sie gesetzt hat;
 - was der Assistent beim Antworten nachgeschlagen hat: Text aus den eigenen Dateien der Abteilung und

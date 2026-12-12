@@ -635,6 +635,59 @@ Following ADR-0008 (identities come from the IdP; an address is never an identit
 one match) and the original decision (an invitation grants one department, through the interview
 only, for a bounded time).
 
+## Update 2026-12-12 — a process interview: validate and enrich one process
+
+Once a value stream has its processes, the next need is to check one process with the people who
+run it: walk through what is modelled, confirm or correct each step and fill the gaps. An
+invitation may now name **one process** of the invited department (story #400).
+
+- **The invitation:** an optional process key (`process:<id>`) beside the department, for a known
+  account and for a pending address alike. The server checks it when the invitation is made: a
+  process of that department on `main` that is not archived; another department's process, an
+  unknown one and an archived one are refused (404 `not_found`, reasons
+  `process_not_in_department`, `process_archived`). A later change on `main` does not touch the
+  invitation; an interview whose process has gone says so and continues as a department
+  interview. The one-open-interview-per-person-and-department rule stays: a process interview is
+  a department interview with a process, never a second slot. A KeyUser's own start names none.
+- **Entry points:** the invite dialog's optional „Prozess“ select; „Interview zu diesem Prozess“
+  in the process page's „…“ menu (Experts and admins, the assistant on, at `main`, not archived),
+  which opens the dialog filled in through a stable deep link
+  (`/r/main/review/interviews?inviteDepartment=org:<id>&inviteProcess=process:<id>`; the process
+  alone fills its department) that other pages, such as the AI review report, use too.
+- **What the provider receives in addition:** the process in full as `main` held it when the
+  interview began (the session's accepted base): its steps in the diagram's order with lane,
+  performer, system, data read and written and interfaces; its lanes; its unlinked steps, unmapped
+  BPMN tasks and Medienbrüche; its stages, follow-ups, predecessors, declined follow-ups and open
+  hand-off hints; its findings (the compile's diagnostics about it, worded in the participant's
+  locale); the points the value stream maturity score takes off it once that score exists; the
+  names of every key named. Of other departments it holds only what the notice already names
+  (names of roles, processes, departments). It is built once at the first call and frozen in the
+  prompt prefix, beside the briefing and the focus, as its own part of the context block; the
+  department excerpt is sent as before.
+- **Agent behaviour (the fixed instructions):** with a process, two passes. First validate: the
+  steps in order, one or two at a time, „Stimmt das so noch?“, corrections drafted at once as
+  operations. Then enrich: the gaps, most important first (unlinked steps and tasks, missing data,
+  Medienbrüche, follow-ups, predecessors and hints, KPIs, the owner). The opening names the process
+  and the two passes. The focus is soft: what the participant says about another process of the
+  department is drafted as usual, and the review marks those operations „außerhalb des
+  Interviewprozesses“.
+- **Operations:** unchanged, those of this ADR and ADR-0022 for the own department. A diagram
+  drawn before the interview stays untouched (ADR-0025, update of 2026-11-17): its step links
+  change in the DSL only, and a change to the drawing (a missing step, another order) becomes an
+  open point for the Expert, listed in the review as „Im Prozesseditor nachzeichnen“. A diagram
+  the interview generated itself may be regenerated as before.
+- **The data notice** names the new data (`process-context`) and its version goes from 6 to 7;
+  the sentence on Begin names it, and the start screen of a process interview names the process
+  and the two passes.
+- **Tests** are the acceptance, with a scripted provider (no live run): the invitation with and
+  without a process and its refusals, the deep link, the context builder (order, findings, score
+  points), the opening's process part and the fixed block's process mode, the soft focus, a drawn
+  diagram never rewritten, the review's marks and the notice version.
+
+Following the original decision (an invitation grants one department, through the interview only,
+for a bounded time); following ADR-0025 for drawn diagrams; following the updates of 2026-11-16
+and 2026-11-17 for the prompt's frozen context block and the notice version.
+
 ## Consequences
 
 - Department heads and KeyUsers contribute by talking; Experts review instead of typing.

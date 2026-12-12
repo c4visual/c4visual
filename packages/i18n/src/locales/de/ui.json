@@ -315,6 +315,7 @@
         "other-department-processes": "Die Prozessnamen anderer Abteilungen und die Abschnitte, in denen sie stehen",
         "other-department-role-names": "Die Rollennamen anderer Abteilungen",
         "pasted-notes": "Von Ihnen eingefügte Notizen",
+        "process-context": "Bei einem Interview zu einem Prozess: dieser Prozess mit seinen Schritten, Verknüpfungen, Übergaben und Befunden",
         "project-briefing": "Ein Projektbriefing der Administration und der Schwerpunkt der Einladung (falls festgelegt), die die Fragen lenken",
         "value-streams": "Die Wertströme des Unternehmens und ihre Abschnitte"
       },
@@ -3815,6 +3816,9 @@
       "legend": "Legende",
       "start": "Präsentieren"
     },
+    "processInterview": {
+      "action": "Interview zu diesem Prozess"
+    },
     "processMap": {
       "area": "Bereich",
       "areaAll": "Alle",
@@ -4755,7 +4759,7 @@
       "unresolved": "Die Übermittlung konnte nicht bestätigt werden. Die IT muss diesen Versuch prüfen. Ein erfolgreicher Versand ist nicht bestätigt."
     },
     "dataNotice": {
-      "counting": "Sobald Sie eine Antwort senden, geht sie an Anthropic – auch wenn danach keine Antwort kommt, etwa weil ein Limit erreicht ist. Das Öffnen der Einladung sendet nichts. Mit „Interview beginnen“ eröffnet der Assistent das Gespräch: Dafür gehen der Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten sowie, falls vorhanden, das Projektbriefing und der Schwerpunkt Ihrer Einladung an Anthropic, noch keine Antworten oder Notizen."
+      "counting": "Sobald Sie eine Antwort senden, geht sie an Anthropic – auch wenn danach keine Antwort kommt, etwa weil ein Limit erreicht ist. Das Öffnen der Einladung sendet nichts. Mit „Interview beginnen“ eröffnet der Assistent das Gespräch: Dafür gehen der Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten sowie, falls vorhanden, das Projektbriefing, der Schwerpunkt Ihrer Einladung und bei einem Interview zu einem Prozess dieser Prozess mit seinen Schritten, Verknüpfungen, Übergaben und Befunden an Anthropic, noch keine Antworten oder Notizen."
     },
     "evidence": {
       "approximate": "Datenübergaben bitte mit der IT prüfen",
@@ -4779,6 +4783,7 @@
       "noApproximation": "Keine solche Näherung erkannt",
       "noPoints": "Keine offenen Punkte gespeichert.",
       "operation": "Änderung {{number}}.",
+      "outsideProcess": "außerhalb des Interviewprozesses",
       "tasks_one": "{{count}} Aufgabe",
       "tasks_other": "{{count}} Aufgaben",
       "unnamedElement": "Element ohne verfügbaren Namen",
@@ -4786,7 +4791,7 @@
       "unsupported": {
         "clarification": "Offene Frage für die Durchsicht",
         "data_object": "Offene Frage zu den Daten",
-        "drawn_diagram": "Änderung am gezeichneten Ablaufdiagramm",
+        "drawn_diagram": "Im Prozesseditor nachzeichnen",
         "loop": "Offene Frage zu einer Wiederholung",
         "message_flow": "Offene Frage zum Austausch zwischen Beteiligten",
         "multiple_pools": "Offene Frage zu den beteiligten Bereichen",
@@ -4826,6 +4831,7 @@
       "byEmail": "E-Mail-Adresse",
       "chooseDepartment": "Abteilung wählen",
       "choosePerson": "Bekanntes Konto wählen",
+      "chooseProcess": "Ganze Abteilung",
       "copied": "Kopiert.",
       "copy": "Text kopieren",
       "created": "Einladung für {{name}} in {{department}} erstellt.",
@@ -4842,6 +4848,8 @@
         "knownAccount": "Diese Adresse gehört zu einem Konto, das sich bereits angemeldet hat. Es ist jetzt unter Bekanntes Konto gewählt; laden Sie es dort ein.",
         "notFound": "Das Konto, die Abteilung oder das Interview ist nicht mehr verfügbar. Laden Sie den Stand erneut.",
         "pendingExists": "Für diese Adresse wartet in dieser Abteilung bereits eine Einladung.",
+        "processArchived": "Der Prozess ist archiviert. Zu ihm wird kein Interview angelegt.",
+        "processNotInDepartment": "Der Prozess gehört im Hauptstand nicht zu dieser Abteilung. Wählen Sie ihn erneut.",
         "stateChanged": "Der Interviewstatus hat sich geändert. Der Zugang wurde nicht widerrufen. Laden Sie den aktuellen Stand erneut.",
         "unavailable": "Der Interview-Assistent ist derzeit nicht verfügbar. Es wurde kein Interview gestartet."
       },
@@ -4859,6 +4867,7 @@
       "moreAccounts": "Weitere Konten laden",
       "namesFailed": "Namen oder Abteilungen konnten nicht vollständig geladen werden.",
       "noMail": "C4visual versendet keine E-Mail.",
+      "noProcesses": "Diese Abteilung hat im Hauptstand keine aktiven Prozesse.",
       "notApplicable": "Entfällt",
       "onlyExperts": "Einladungen verwalten nur Experten und Administratoren.",
       "otherOpen_one": "Für diese Abteilung läuft {{count}} weiteres Interview. Jede Person reicht ihren eigenen Vorschlag ein; die IT gleicht die Angaben ab.",
@@ -4873,6 +4882,9 @@
       "pendingTitle": "Warten auf erste Anmeldung",
       "perInstallationPolicy": "Laut Installationsfrist",
       "person": "Person",
+      "process": "Prozess (optional)",
+      "processHint": "Mit einem Prozess prüft das Interview diesen einen Prozess Schritt für Schritt mit den Personen, die ihn ausführen, und ergänzt danach, was fehlt.",
+      "processLine": "Interview zum Prozess {{name}}",
       "retry": "Erneut versuchen",
       "revoke": "Widerrufen",
       "revokeDescription": "{{name}} verliert den Zugang zu diesem Interview. Unabhängig vergebene Rollen bleiben bestehen.",
@@ -4885,6 +4897,7 @@
       "title": "Interviews",
       "unavailableManage": "Der KI-Assistent ist derzeit nicht verfügbar. Bestehende Einladungen können Sie weiterhin verwalten.",
       "unknownDepartment": "Nicht mehr im Hauptstand: {{id}}",
+      "unknownProcess": "Interview zu einem Prozess, der nicht mehr im Hauptstand ist",
       "unnamedAccount": "Unbenanntes Konto",
       "unresolvedAccount": "Konto (Name nicht geladen)",
       "unresolvedDepartment": "Abteilung ({{id}})",
@@ -4937,6 +4950,7 @@
       "noticeChanged": "Der Datenhinweis hat sich geändert. Lesen Sie den aktuellen Hinweis, bevor Sie erneut beginnen.",
       "noticeConfirm": "Ohne Ihre Bestätigung kommt nichts ins Architekturmodell: Erst wenn Sie den Entwurf bestätigen, wird er ein Vorschlag, und die IT prüft ihn, bevor er übernommen wird.",
       "noticeContext": "ein Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten",
+      "noticeProcess": "bei einem Interview zu einem Prozess: dieser Prozess vollständig, mit seinen Schritten, Lanes, Systemen und Daten, seinem Platz im Wertstrom, seinen Vorgängern und Nachfolgern, offenen Übergabehinweisen und Befunden",
       "noticeTitle": "Bevor Sie beginnen",
       "open": "Interview öffnen",
       "openingNotice": "Das Öffnen startet noch keine KI-Anfrage. Vor der ersten Antwort sehen Sie den Datenhinweis.",
@@ -4946,6 +4960,7 @@
       "pauseTitle": "Antwort beenden und pausieren?",
       "paused": "Das Interview ist pausiert.",
       "pausedRetention": "Ein pausiertes Interview läuft nach {{idle}} Tagen ohne Ihre Aktivität ab, spätestens {{absolute}} Tage nach dem Beginn.",
+      "processPasses": "Der Assistent geht diesen Prozess zuerst Schritt für Schritt mit Ihnen durch und fragt, ob alles noch stimmt. Danach ergänzt er, was fehlt.",
       "proposal": "Vorschlag #{{number}}",
       "proposalUnavailable": "Das Gespräch ist hier nicht verfügbar. Die Inhalte werden nicht mehr angezeigt.",
       "purpose": "Im Interview beschreiben Sie die Arbeit Ihrer Abteilung; eine KI stellt die Fragen. Daraus entsteht ein Vorschlag, den die IT prüft.",

@@ -68,3 +68,30 @@ test("pending invitations are listed with their address; the audit carries no ad
   expect(Object.keys(API.AuditPendingInvitation.shape)).not.toContain("email");
   expect(API.AUDIT_EVENT_TYPES).toContain("interview-pending");
 });
+
+test("a process interview names one process key; a department start names none (ADR-0017, 2026-12-12)", () => {
+  const schema = API.CreateInterviewInvitationRequest;
+  const base = { userId: person, department: "org:vertrieb" };
+  expect(schema.parse({ ...base, process: "process:o2c" }).process).toBe("process:o2c");
+  expect(schema.parse({ ...base, process: null }).process).toBeNull();
+  for (const process of [
+    "o2c",
+    "org:vertrieb",
+    "process:a.b",
+    "process:",
+    `process:${"a".repeat(200)}`,
+  ])
+    expect(schema.safeParse({ ...base, process }).success, process).toBe(false);
+  expect(
+    API.CreatePendingInterviewInvitationRequest.safeParse({
+      email: "person@example.test",
+      department: "org:vertrieb",
+      process: "process:o2c",
+    }).success,
+  ).toBe(true);
+  expect(
+    API.StartOwnInterviewRequest.safeParse({ department: "org:vertrieb", process: "process:o2c" })
+      .success,
+  ).toBe(false);
+  expect(API.INTERVIEW_PROCESS_REFUSALS).toEqual(["process_not_in_department", "process_archived"]);
+});

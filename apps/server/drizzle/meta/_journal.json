@@ -358,6 +358,13 @@
       "when": 1796967082343,
       "tag": "0050_interview_invitation_mails",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797079057862,
+      "tag": "0051_interview_process",
+      "breakpoints": true
     }
   ]
 }

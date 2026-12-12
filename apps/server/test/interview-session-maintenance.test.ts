@@ -51,7 +51,7 @@ async function fixture() {
     updatedAt: START,
   });
   const store = new InterviewSessionStore({ db, keyConfigured: true, now: () => clock });
-  await store.begin(id, owner, "6", "a".repeat(40));
+  await store.begin(id, owner, "7", "a".repeat(40));
   const content = {
     ...emptySessionContent(),
     transcript: [

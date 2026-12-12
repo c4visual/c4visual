@@ -92,6 +92,11 @@ Jede Anfrage enthält:
 - die Prozessnamen anderer Abteilungen mit den Abschnitten, in denen sie stehen, damit ein Prozess
   einen vorhandenen Prozess einer anderen Abteilung als Nachfolger nennen kann: kein Schritt, kein
   Diagramm, keine Daten und kein Befund davon;
+- bei einem Interview zu einem Prozess dieser Prozess vollständig, wie `main` ihn zu Beginn des
+  Interviews kannte: seine Schritte in ihrer Reihenfolge mit Lanes, Ausführenden, Systemen und
+  Daten, sein Platz in den Wertströmen, seine Vorgänger und Nachfolger, offene Übergabehinweise und
+  die Befunde der Prüfung dazu, damit der Assistent ihn mit den Personen durchgehen kann, die ihn
+  ausführen;
 - das Projektbriefing mit dem Hinweis zur Abteilung und den Schwerpunkt des Interviews, wenn ein
   Admin oder die einladende Person sie festgelegt hat ([unten](#projektbriefing-und-schwerpunkt)):
   Hintergrund für die Fragen;

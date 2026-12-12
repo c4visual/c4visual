@@ -41,8 +41,14 @@ const repository = useSharedRepository(async (workspace, repoPath) => {
       parent: null,
       files: {
         "c4visual.json": '{"dslVersion":"0"}',
-        "departments/vertrieb/department.c4v": 'department vertrieb "Vertrieb" {}',
-        "departments/einkauf/department.c4v": 'department einkauf "Einkauf" {}',
+        "departments/vertrieb/department.c4v": [
+          'department vertrieb "Vertrieb" {',
+          '  process angebot "Angebot erstellen" { step pruefen "Anfrage prüfen" { manual } }',
+          '  process fax "Auftrag per Fax" { properties { lifecycle "end_of_life" } step x "X" { manual } }',
+          "}",
+        ].join("\n"),
+        "departments/einkauf/department.c4v":
+          'department einkauf "Einkauf" { process bestellung "Bestellung" { step b "B" { manual } } }',
       },
     },
   ]);
@@ -568,7 +574,7 @@ test("the session response reads its budget before the final disclosure read, wh
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "6" },
+    payload: { noticeVersion: "7" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   // Calls through: only counts the statements started after the disclosure read.
@@ -643,7 +649,7 @@ test("a poll before the start and after the end runs no budget query; a started 
       method: "POST",
       url: `/api/v1/interviews/${id}/begin`,
       headers: { cookie: invitee.cookie },
-      payload: { noticeVersion: "6" },
+      payload: { noticeVersion: "7" },
     });
     expect(begin.statusCode, begin.body).toBe(200);
     const started = await poll();
@@ -672,13 +678,13 @@ test("session lifecycle exposes the notice before start and never exposes a writ
   expect(response.headers["cache-control"]).toBe("no-store");
   expect(InterviewSessionResponse.parse(response.json())).toMatchObject({
     session: null,
-    dataNotice: { provider: "Anthropic", version: "6" },
+    dataNotice: { provider: "Anthropic", version: "7" },
   });
   const begin = await server.app.inject({
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "6" },
+    payload: { noticeVersion: "7" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const writer = await server.app.inject({
@@ -765,7 +771,7 @@ test("a session that accepted an older notice shows the current notice until beg
       headers: { cookie: invitee.cookie },
       payload: { noticeVersion },
     });
-  const started = await begin("6");
+  const started = await begin("7");
   expect(started.statusCode, started.body).toBe(200);
   expect(InterviewSessionResponse.parse(started.json()).session?.noticeAccepted).toBe(true);
   // A participant who began before the project briefing accepted a notice without it.
@@ -779,12 +785,12 @@ test("a session that accepted an older notice shows the current notice until beg
     headers: { cookie: invitee.cookie },
   });
   expect(InterviewSessionResponse.parse(read.json())).toMatchObject({
-    dataNotice: { version: "6" },
+    dataNotice: { version: "7" },
     session: { noticeAccepted: false },
   });
   expect((await begin("2")).statusCode).toBe(400);
   clock = new Date(NOW.getTime() + 3_600_000);
-  const accepted = await begin("6");
+  const accepted = await begin("7");
   expect(accepted.statusCode, accepted.body).toBe(200);
   expect(InterviewSessionResponse.parse(accepted.json())).toMatchObject({
     invitation: { status: "active" },
@@ -794,7 +800,7 @@ test("a session that accepted an older notice shows the current notice until beg
     .select()
     .from(interviewSessions)
     .where(eq(interviewSessions.interviewId, id));
-  expect(row).toMatchObject({ noticeVersion: "6", noticeAcceptedAt: clock, firstStartedAt: NOW });
+  expect(row).toMatchObject({ noticeVersion: "7", noticeAcceptedAt: clock, firstStartedAt: NOW });
 });
 
 test.each(["cancelled", "expired", "abandoned"] as const)(
@@ -815,7 +821,7 @@ test.each(["cancelled", "expired", "abandoned"] as const)(
       method: "POST",
       url: `/api/v1/interviews/${id}/begin`,
       headers: { cookie: invitee.cookie },
-      payload: { noticeVersion: "6" },
+      payload: { noticeVersion: "7" },
     });
     expect(begin.statusCode, begin.body).toBe(200);
     const [row] = await server.db
@@ -912,7 +918,7 @@ test("disconnect after a complete request body aborts pending resume and never p
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "6" },
+    payload: { noticeVersion: "7" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const acquired = await server.app.inject({
@@ -975,7 +981,7 @@ test("a cancellation SQL failure cannot log private retained session data throug
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "6" },
+    payload: { noticeVersion: "7" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const [row] = await server.db
@@ -1026,7 +1032,7 @@ test("an expired submitting lifetime hides retained contents without blindly cha
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "6" },
+    payload: { noticeVersion: "7" },
   });
   expect(begun.statusCode, begun.body).toBe(200);
   const [row] = await server.db
@@ -1128,4 +1134,84 @@ test("an invitation carries the inviter's focus to the list, the participant's s
   const other = await person(server);
   const general = await invite(server, admin, other.userId);
   expect(InterviewInvitationResponse.parse(general.json()).invitation.focus).toBeNull();
+});
+
+test("a process interview names one process of the department on main, refused for another department's or an archived one (ADR-0017 2026-12-12)", async () => {
+  const { server, admin } = await setup();
+  const invitee = await person(server);
+  const send = (userId: string, process: unknown) =>
+    server.app.inject({
+      method: "POST",
+      url: ROUTES.createInterviewInvitation.path,
+      headers: { cookie: admin },
+      payload: { userId, department: "org:vertrieb", process },
+    });
+  for (const [process, reason] of [
+    ["process:bestellung", "process_not_in_department"],
+    ["process:gibt_es_nicht", "process_not_in_department"],
+    ["process:fax", "process_archived"],
+  ] as const) {
+    const refused = await send(invitee.userId, process);
+    expect(refused.statusCode, process).toBe(404);
+    expect(refused.json()).toMatchObject({ code: "not_found", details: { reason } });
+  }
+  expect((await send(invitee.userId, "angebot")).statusCode).toBe(400);
+  expect(await server.db.select().from(interviews)).toEqual([]);
+  const created = await send(invitee.userId, "process:angebot");
+  expect(created.statusCode, created.body).toBe(201);
+  const { invitation } = InterviewInvitationResponse.parse(created.json());
+  expect(invitation.process).toBe("process:angebot");
+  const [row] = await server.db.select().from(interviews).where(eq(interviews.id, invitation.id));
+  expect(row?.process).toBe("process:angebot");
+  // The lists name the process by its name on main.
+  const listed = await server.app.inject({
+    method: "GET",
+    url: ROUTES.listInterviewInvitations.path,
+    headers: { cookie: admin },
+  });
+  expect(listed.json().items[0]).toMatchObject({
+    process: "process:angebot",
+    processName: "Angebot erstellen",
+  });
+  expect((await mine(server, invitee.cookie)).json().items[0]).toMatchObject({
+    process: "process:angebot",
+    processName: "Angebot erstellen",
+  });
+  // Without a process: the department interview, and no process name in the list.
+  const other = await person(server);
+  const general = await invite(server, admin, other.userId);
+  expect(InterviewInvitationResponse.parse(general.json()).invitation.process).toBeNull();
+  const own = (await mine(server, other.cookie)).json().items[0];
+  expect(own.process).toBeNull();
+  expect(own).not.toHaveProperty("processName");
+});
+
+test("a pending invitation keeps its process and hands it to the invitation (ADR-0017 2026-12-12)", async () => {
+  const { server, admin } = await setup();
+  const send = (process: unknown) =>
+    server.app.inject({
+      method: "POST",
+      url: ROUTES.createPendingInterviewInvitation.path,
+      headers: { cookie: admin },
+      payload: { email: "neu@example.test", department: "org:vertrieb", process },
+    });
+  expect((await send("process:fax")).json()).toMatchObject({
+    code: "not_found",
+    details: { reason: "process_archived" },
+  });
+  const created = await send("process:angebot");
+  expect(created.statusCode, created.body).toBe(201);
+  expect(created.json().invitation).toMatchObject({
+    process: "process:angebot",
+    processName: "Angebot erstellen",
+  });
+  const listed = await server.app.inject({
+    method: "GET",
+    url: ROUTES.listPendingInterviewInvitations.path,
+    headers: { cookie: admin },
+  });
+  expect(listed.json().items[0]).toMatchObject({
+    process: "process:angebot",
+    processName: "Angebot erstellen",
+  });
 });

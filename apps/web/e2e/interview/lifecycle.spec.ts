@@ -568,7 +568,7 @@ test("revocation refuses an existing live invitation without starting another pr
   expect(
     (
       await owner.request.post(`/api/v1/interviews/${revoked.id}/begin`, {
-        data: { noticeVersion: "6" },
+        data: { noticeVersion: "7" },
       })
     ).status(),
   ).toBe(403);

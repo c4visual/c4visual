@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { InterviewProposalEvidenceRecord } from "./interview-submit";
-import { InterviewFocus } from "./interviews";
+import { InterviewFocus, InterviewProcess } from "./interviews";
 import { CommitId, IsoDateTime, SafeRelativePath } from "./primitives";
 import { ElementNames, ElementParents, StepNames } from "./upload";
 
@@ -9,6 +9,11 @@ export const InterviewProposalReview = z.strictObject({
   initialCommit: CommitId.nullable(),
   /** The inviter's focus of the interview (ADR-0017, 2026-11-17); left out by older servers. */
   focus: InterviewFocus.nullable().optional(),
+  /**
+   * The process of a process interview (ADR-0017, 2026-12-12), its name in `names`; `null` or
+   * left out: a department interview. The review marks operations on other processes.
+   */
+  process: InterviewProcess.nullable().optional(),
   evidence: InterviewProposalEvidenceRecord.nullable(),
   names: ElementNames,
   parents: ElementParents,

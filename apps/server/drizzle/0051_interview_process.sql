@@ -1,0 +1,4 @@
+ALTER TABLE "interview_pending_invitations" ADD COLUMN "process" text;--> statement-breakpoint
+ALTER TABLE "interviews" ADD COLUMN "process" text;--> statement-breakpoint
+ALTER TABLE "interview_pending_invitations" ADD CONSTRAINT "interview_pending_invitations_process_check" CHECK ("interview_pending_invitations"."process" is null or ("interview_pending_invitations"."process" ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length("interview_pending_invitations"."process") <= 200));--> statement-breakpoint
+ALTER TABLE "interviews" ADD CONSTRAINT "interviews_process_check" CHECK ("interviews"."process" is null or ("interviews"."process" ~ '^process:[A-Za-z_][A-Za-z0-9_]*$' and char_length("interviews"."process") <= 200));

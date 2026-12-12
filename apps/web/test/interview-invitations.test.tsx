@@ -1003,3 +1003,84 @@ test("with email notifications on, the dialog and the note say an invitation ema
   await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
   expect(await screen.findByText(/Sie können diesen Text auch selbst schicken/)).toBeTruthy();
 });
+
+test("a process interview: the „Prozess“ select offers the department's active processes, sends the key and the list names it (ADR-0017, 2026-12-12)", async () => {
+  const app = await setup({
+    rows: [
+      { ...invitation(), process: "process:o2c", processName: "Order-to-Cash" },
+      { ...invitation(11, UUID(2)), process: "process:weg", processName: null },
+    ],
+  });
+  const row = await screen.findByRole("row", { name: /Anna Weber/ });
+  expect(within(row).getByText("Interview zum Prozess Order-to-Cash")).toBeTruthy();
+  expect(
+    screen.getByText("Interview zu einem Prozess, der nicht mehr im Hauptstand ist"),
+  ).toBeTruthy();
+  await app.user.click(screen.getByRole("button", { name: "Einladen" }));
+  const dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  // No department, no process select.
+  expect(within(dialog).queryByLabelText("Prozess (optional)")).toBeNull();
+  await app.user.selectOptions(within(dialog).getByLabelText("Person"), UUID(1));
+  await app.user.selectOptions(within(dialog).getByLabelText("Abteilung"), "org:vertrieb");
+  const select = within(dialog).getByLabelText("Prozess (optional)");
+  // The archived „Auftragsannahme per Fax“ is not offered.
+  expect(
+    within(select)
+      .getAllByRole("option")
+      .map((item) => item.textContent),
+  ).toEqual(["Ganze Abteilung", "Order-to-Cash"]);
+  await app.user.selectOptions(select, "process:o2c");
+  // Another department leaves no process of the first chosen.
+  await app.user.selectOptions(within(dialog).getByLabelText("Abteilung"), "org:einkauf");
+  expect((within(dialog).getByLabelText("Prozess (optional)") as HTMLSelectElement).value).toBe("");
+  await app.user.selectOptions(within(dialog).getByLabelText("Abteilung"), "org:vertrieb");
+  await app.user.selectOptions(within(dialog).getByLabelText("Prozess (optional)"), "process:o2c");
+  await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  await waitFor(() =>
+    expect(
+      app.calls.filter(
+        (call) => call.method === "POST" && call.url.endsWith("interview-invitations"),
+      ),
+    ).toHaveLength(1),
+  );
+  expect(
+    app.calls.find((call) => call.method === "POST" && call.url.endsWith("interview-invitations"))
+      ?.body,
+  ).toEqual({ userId: UUID(1), department: "org:vertrieb", process: "process:o2c" });
+});
+
+test("the deep link opens the invite dialog with the department and the process filled in (ADR-0017, 2026-12-12)", async () => {
+  const app = await setup({ url: `${PAGE}?inviteProcess=process%3Ao2c` });
+  const dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  // The process alone names its department.
+  expect((within(dialog).getByLabelText("Abteilung") as HTMLSelectElement).value).toBe(
+    "org:vertrieb",
+  );
+  expect((within(dialog).getByLabelText("Prozess (optional)") as HTMLSelectElement).value).toBe(
+    "process:o2c",
+  );
+  // The address no longer opens it: a reload or Back does not invite twice.
+  await waitFor(() => expect(app.router.state.location.search).toEqual({}));
+  await app.user.click(within(dialog).getByRole("button", { name: "Zurück" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("a refused process names why: archived or not the department's (ADR-0017, 2026-12-12)", async () => {
+  const app = await setup({
+    url: `${PAGE}?inviteDepartment=org%3Avertrieb&inviteProcess=process%3Ao2c`,
+    reply: async (request) =>
+      request.method === "POST" && request.url.endsWith("/api/v1/interview-invitations")
+        ? json(404, {
+            code: "not_found",
+            message: "internal detail must not be shown",
+            details: { reason: "process_archived" },
+          })
+        : undefined,
+  });
+  const dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  await app.user.selectOptions(within(dialog).getByLabelText("Person"), UUID(1));
+  await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  expect(
+    await within(dialog).findByText(/Der Prozess ist archiviert. Zu ihm wird kein Interview/),
+  ).toBeTruthy();
+});

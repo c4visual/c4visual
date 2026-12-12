@@ -315,6 +315,7 @@
         "other-department-processes": "Other departments' process names and the stages they sit on",
         "other-department-role-names": "Other departments' role names",
         "pasted-notes": "Notes you paste",
+        "process-context": "For an interview about one process: that process with its steps, links, hand-offs and findings",
         "project-briefing": "A project briefing by the administration and the focus of the invitation (if set) that guide the questions",
         "value-streams": "The company's value streams and their stages"
       },
@@ -3815,6 +3816,9 @@
       "legend": "Legend",
       "start": "Present"
     },
+    "processInterview": {
+      "action": "Interview about this process"
+    },
     "processMap": {
       "area": "Area",
       "areaAll": "All",
@@ -4755,7 +4759,7 @@
       "unresolved": "The submission could not be verified. IT must check this attempt. No successful submission is claimed."
     },
     "dataNotice": {
-      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing and the focus of your invitation go to Anthropic then, no answers or notes yet."
+      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing, the focus of your invitation and, for an interview about one process, that process with its steps, links, hand-offs and findings go to Anthropic then, no answers or notes yet."
     },
     "evidence": {
       "approximate": "Review data handovers with IT",
@@ -4779,6 +4783,7 @@
       "noApproximation": "No such approximation detected",
       "noPoints": "No stored open points.",
       "operation": "Change {{number}}.",
+      "outsideProcess": "outside the interview’s process",
       "tasks_one": "{{count}} task",
       "tasks_other": "{{count}} tasks",
       "unnamedElement": "Element without an available name",
@@ -4786,7 +4791,7 @@
       "unsupported": {
         "clarification": "Open question for the review",
         "data_object": "Open question about data",
-        "drawn_diagram": "Change to the drawn process diagram",
+        "drawn_diagram": "Redraw in the process editor",
         "loop": "Open question about repetition",
         "message_flow": "Open question about communication between participants",
         "multiple_pools": "Open question about the participants",
@@ -4826,6 +4831,7 @@
       "byEmail": "Email address",
       "chooseDepartment": "Choose department",
       "choosePerson": "Choose known account",
+      "chooseProcess": "Whole department",
       "copied": "Copied.",
       "copy": "Copy text",
       "created": "Invitation created for {{name}} in {{department}}.",
@@ -4842,6 +4848,8 @@
         "knownAccount": "This address belongs to an account that has already signed in. It is now chosen under Known account; invite it there.",
         "notFound": "The account, department or interview is no longer available. Reload the current state.",
         "pendingExists": "An invitation already waits for this address in this department.",
+        "processArchived": "The process is archived. No interview is created for it.",
+        "processNotInDepartment": "On main, the process does not belong to this department. Choose it again.",
         "stateChanged": "The interview status changed. Access was not revoked. Reload the current state.",
         "unavailable": "The interview assistant is currently unavailable. No interview was started."
       },
@@ -4859,6 +4867,7 @@
       "moreAccounts": "Load more accounts",
       "namesFailed": "Names or departments could not be loaded completely.",
       "noMail": "C4visual sends no email.",
+      "noProcesses": "This department has no active processes on main.",
       "notApplicable": "Not applicable",
       "onlyExperts": "Only Experts and administrators manage invitations.",
       "otherOpen_one": "There is {{count}} other open interview for this department. Each person submits a separate proposal; IT reconciles their input.",
@@ -4873,6 +4882,9 @@
       "pendingTitle": "Awaiting first sign-in",
       "perInstallationPolicy": "Per installation policy",
       "person": "Person",
+      "process": "Process (optional)",
+      "processHint": "With a process, the interview checks this one process step by step with the people who run it, then fills in what is missing.",
+      "processLine": "Interview about the process {{name}}",
       "retry": "Try again",
       "revoke": "Revoke",
       "revokeDescription": "{{name}} will lose access to this interview. Independently assigned roles remain in place.",
@@ -4885,6 +4897,7 @@
       "title": "Interviews",
       "unavailableManage": "The AI assistant is currently unavailable. You can still manage existing invitations.",
       "unknownDepartment": "No longer in the main model: {{id}}",
+      "unknownProcess": "Interview about a process no longer on main",
       "unnamedAccount": "Unnamed account",
       "unresolvedAccount": "Account (name not loaded)",
       "unresolvedDepartment": "Department ({{id}})",
@@ -4937,6 +4950,7 @@
       "noticeChanged": "The data notice has changed. Read the current notice before beginning again.",
       "noticeConfirm": "Nothing goes into the architecture model without your confirmation: only when you confirm the draft does it become a proposal, and IT reviews it before it is adopted.",
       "noticeContext": "an excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages",
+      "noticeProcess": "for an interview about one process: that process in full, with its steps, lanes, systems and data, its place on the value stream, its predecessors and follow-ups, open hand-off hints and findings",
       "noticeTitle": "Before you begin",
       "open": "Open interview",
       "openingNotice": "Opening the invitation does not start an AI request. You will see the data notice before your first answer.",
@@ -4946,6 +4960,7 @@
       "pauseTitle": "Stop the response and pause?",
       "paused": "The interview is paused.",
       "pausedRetention": "A paused interview expires after {{idle}} days without your activity, at the latest {{absolute}} days after it began.",
+      "processPasses": "The assistant first walks through this process with you step by step and asks whether everything is still right. Then it fills in what is missing.",
       "proposal": "Proposal #{{number}}",
       "proposalUnavailable": "This conversation is unavailable here. Its content is no longer displayed.",
       "purpose": "In the interview you describe the work of your department; an AI asks the questions. This becomes a proposal for IT to review.",

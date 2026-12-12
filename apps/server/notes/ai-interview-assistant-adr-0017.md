@@ -122,11 +122,11 @@
   original first start, never resume/pause. Sensitive contents of cancelled, expired and abandoned
   interviews are each pruned after 30 days from their logical terminal timestamp independently of
   a proposal closing; canonical identity and accounting records remain. Every period is configurable
-  from 1 to 3,650 days, never zero/forever. The data-notice contract (version 6)
+  from 1 to 3,650 days, never zero/forever. The data-notice contract (version 7)
   identifies answers, pasted notes, department excerpts, required catalog summaries, other
   departments' role names, other departments' KPI names and the department's data fields,
   the value streams with their stages, other departments' process names with their stages,
- other departments' names and the project briefing ([briefing and focus](interview-briefing-and-focus.md)) sent to Anthropic,
+ other departments' names, a process interview's process in full and the project briefing ([briefing and focus](interview-briefing-and-focus.md)) sent to Anthropic,
   plus the actual configured periods persists consent and enforces session deadlines/cleanup.
   `test/interview-opening-notice.test.ts` sorts every part of the opening call after
   Begin (and its token count) into one of `AI_DATA_NOTICE_FIELDS` (the briefing's field carries the

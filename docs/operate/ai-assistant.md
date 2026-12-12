@@ -80,6 +80,10 @@ Each request carries:
 - the value streams with their stages, so the assistant can ask where a process sits along them;
 - other departments' process names with the stages they sit on, so a process can name an existing
   process of another department as its follow-up: no step, diagram, data or finding of it;
+- in an interview about one process, that process in full as `main` held it when the interview
+  began: its steps in order with lanes, performers, systems and data, its place on the value
+  streams, its predecessors and follow-ups, open hand-off hints and the check's findings about it,
+  so the assistant can walk through it with the people who run it;
 - the project briefing with the department's note, and the interview's focus, when an admin or
   the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
 - what the assistant looked up while answering: text from the department's own files and the

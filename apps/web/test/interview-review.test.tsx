@@ -566,3 +566,42 @@ test("a review opened again after access was revoked never renders the transcrip
   expect(document.body.textContent).not.toContain("Schwerpunkt: Prozesse prüfen.");
   expect(cachedReview(app)?.state.data).toBeUndefined();
 });
+
+test("a process interview's review names its process and marks operations on another process (ADR-0017, 2026-12-12)", async () => {
+  const base = interviewEvidence();
+  const evidence = base.evidence;
+  if (evidence === null || "state" in evidence) throw new Error("No evidence");
+  const data: InterviewProposalReview = {
+    ...base,
+    process: "process:choice",
+    evidence: {
+      ...evidence,
+      summaries: [
+        {
+          op: "linkStep",
+          params: { process: "process:choice", step: "A", system: "element:erp" },
+        },
+        {
+          op: "linkStep",
+          params: { process: "process:independent", step: "C", system: "element:erp" },
+        },
+        {
+          op: "addRole",
+          params: { department: "org:vertrieb", id: "clerk", name: "Sachbearbeitung" },
+        },
+      ],
+    },
+  };
+  await open({ data });
+  const region = await screen.findByRole("region", { name: "Aus dem Interview" });
+  expect(await within(region).findByText("Interview zum Prozess Bestellung prüfen")).toBeTruthy();
+  const items = within(region)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent ?? "");
+  // The operation on another process is marked; the own process's and a role's are not.
+  const marked = items.filter((text) => text.endsWith("(außerhalb des Interviewprozesses)"));
+  expect(marked).toEqual([
+    "Schritt C in independent mit erp verknüpfen (außerhalb des Interviewprozesses)",
+  ]);
+  expect(items).toContain("Schritt A in choice mit erp verknüpfen");
+});

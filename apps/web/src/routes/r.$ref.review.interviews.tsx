@@ -1,14 +1,30 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { InterviewInvitationsPage } from "../features/interviews/invitation-page";
+import { parseInviteSearch } from "../features/interviews/invite-link";
+
+/**
+ * Expert/admin invitation management, always at main. `inviteDepartment` and `inviteProcess`
+ * open the invite dialog filled in (`features/interviews/invite-link.ts`, ADR-0017 2026-12-12).
+ */
 export const Route = createFileRoute("/r/$ref/review/interviews")({
-  beforeLoad: ({ params }) => {
+  validateSearch: parseInviteSearch,
+  beforeLoad: ({ params, search }) => {
     if (params.ref !== "main")
       // Another ref: a direct comparison stays with the ref it was picked on.
       throw redirect({
         to: "/r/$ref/review/interviews",
         params: { ref: "main" },
-        search: { compare: undefined },
+        search: {
+          compare: undefined,
+          inviteDepartment: search.inviteDepartment,
+          inviteProcess: search.inviteProcess,
+        },
       });
   },
-  component: InterviewInvitationsPage,
+  component: InterviewsRoute,
 });
+
+function InterviewsRoute() {
+  const { inviteDepartment, inviteProcess } = Route.useSearch();
+  return <InterviewInvitationsPage invite={{ inviteDepartment, inviteProcess }} />;
+}
