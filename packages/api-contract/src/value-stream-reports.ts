@@ -245,7 +245,9 @@ export const VALUE_STREAM_DRAFT_LIMITS = {
  * shape (`invalid_operation`); a process or value stream the operation changes is none of the
  * report context's keys (`unknown_target`); a planner refused an operation (`invalid_edit`); the
  * operations change nothing (`no_changes`); or they introduce errors (`compile_errors`, the "no
- * new errors" gate of ADR-0021).
+ * new errors" gate of ADR-0021); or a `removeStep` names a process without a BPMN diagram
+ * (`step_without_bpmn`: there it would delete the step itself, not only its links; owner's
+ * decision of 2026-12-12).
  */
 export const VALUE_STREAM_DRAFT_REFUSALS = [
   "no_operations",
@@ -256,6 +258,7 @@ export const VALUE_STREAM_DRAFT_REFUSALS = [
   "invalid_edit",
   "no_changes",
   "compile_errors",
+  "step_without_bpmn",
 ] as const;
 export const ValueStreamDraftRefusalReason = z.enum(VALUE_STREAM_DRAFT_REFUSALS);
 export type ValueStreamDraftRefusalReason = z.infer<typeof ValueStreamDraftRefusalReason>;
@@ -266,7 +269,7 @@ export const ValueStreamDraftRefusal = z.strictObject({
   index: z.int().min(0).optional(),
   /** Its `op` as the AI wrote it (at most 64 characters). */
   op: z.string().max(64).optional(),
-  /** `unknown_target`: the key it named. */
+  /** `unknown_target`: the key it named; `step_without_bpmn`: the process. */
   key: z.string().max(400).optional(),
   /** `invalid_edit`: the planner's refusal. */
   edit: InvalidEditDetails.optional(),

@@ -190,8 +190,10 @@ Benutzerkonto. API-Tokens und MCP-Clients können keinen Entwurf starten.
 Das Modell darf nur mit diesen Änderungen antworten: einen Prozess einem Abschnitt zuordnen, einen
 Abschnitt anlegen, einen Folgeprozess eintragen oder entfernen, eine Übergabe ablehnen und die
 Verknüpfungen eines Schritts (System, Daten, Schnittstellen, Ausführende) oder die Ausführenden
-einer Lane. Jede andere Änderung in der Antwort lehnt den ganzen Entwurf ab, ebenso eine Änderung an
-einem Prozess, den der Kontext der Bewertung nicht enthielt. Danach plant C4visual die Änderungen
+einer Lane und die Verknüpfungen eines Schritts entfernen, wenn sein Prozess ein BPMN-Diagramm hat
+(die gezeichnete Aufgabe bleibt). Jede andere Änderung in der Antwort lehnt den ganzen Entwurf ab,
+ebenso eine Änderung an einem Prozess, den der Kontext der Bewertung nicht enthielt, oder das
+Entfernen eines Schritts aus einem Prozess ohne Diagramm, das den Schritt selbst löschen würde. Danach plant C4visual die Änderungen
 auf `main`, wie es ein Formular tut, und prüft sie wie immer: Eine Änderung, die sich nicht anwenden
 lässt, nichts ändert oder neue Fehler bringt, lehnt den Entwurf ab, und der Experte liest, warum.
 Nichts wird in git geschrieben.

@@ -183,6 +183,12 @@ and admins, and the affected departments' KeyUsers read and comment on it as on 
   is not the vocabulary's shape, a `process` or a value stream it changes that is none of the
   context's keys, no operation or more than 40 refuses the **whole** draft. No new, removed or
   renamed processes, no free text, no catalog or physical operations.
+- **`removeStep` only on a drawn process** (owner's decision of 2026-12-12, after #414): on a
+  process with a BPMN diagram it removes the step's links and the drawn task stays; on a process
+  without one it would delete the step itself, so the whole draft is refused with the reason
+  `step_without_bpmn` (the process named), stored like every refused draft. Whether the process has
+  a diagram is read on the commit the draft is planned on; the instructions say so too
+  (`VALUE_STREAM_DRAFT_PROMPT_VERSION` 3).
 - **The write path:** the operations are planned on `main`'s head with `planEdits`
   ([ADR-0021](0021-one-write-path.md)): a planner's refusal, a plan that changes nothing and a plan
   the "no new errors" gate refuses are refused drafts that show why; nothing is written.

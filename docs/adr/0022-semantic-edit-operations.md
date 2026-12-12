@@ -554,7 +554,8 @@ new variant.
   `removeFollowUp`, `declineHandOff` and the step-link operations of the BPMN panel (`linkStep`,
   `setLanePerformer`, `removeStep`): `VALUE_STREAM_DRAFT_OPERATIONS` in `packages/api-contract`.
   One operation outside it refuses the whole draft; so does one whose `process` or value stream is
-  none of the report context's keys.
+  none of the report context's keys, and a `removeStep` on a process without a BPMN diagram
+  (owner, 2026-12-12: without a drawing it deletes the step itself, not only its links).
 - **Planned path, as every channel:** the operations are planned with `planEdits` on `main`'s head
   and gated; the proposal is `proposeOperations` with the Expert as principal, so the paths are
   authorized and the operations and their summaries stored with the proposal

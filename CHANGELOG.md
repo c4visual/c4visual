@@ -74,7 +74,8 @@ existing files.
 - An idea of a value stream's AI review as a draft change proposal: Experts and admins choose
   **Draft as proposal** on an idea, and the AI drafts the changes for it, limited to placing
   processes on stages, adding a stage, follow-ups, declined hand-offs and the links of steps and
-  lanes. C4visual checks them on `main` and shows their impact on every value stream a changed
+  lanes (a step's links are removed only from a process with a BPMN diagram, never the step
+  itself). C4visual checks them on `main` and shows their impact on every value stream a changed
   process stands on (the maturity score before and after, the follow-ups and hand-off hints that
   appear or disappear, „also affects“ on the others); **Create proposal** makes an ordinary change
   proposal of origin „AI draft“ that Experts and admins review, its description quoting the idea,
