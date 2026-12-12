@@ -318,19 +318,18 @@ Eine Bewertung ist ein Aufruf: die Anweisungen von C4visual (etwa 2.000 Tokens),
 des Wertstroms und der Bericht, bis zur Antwortgrenze von 16.000 Tokens einschließlich des
 Nachdenkens des Modells. Der Kontext wächst mit den Prozessen und Schritten auf dem Wertstrom:
 
-| Wertstrom | Anfrage (gemessen) | Tokens (Schätzung) |
-|---|---|---|
-| Der Aftermarket-Strom der Demo-Firma, 9 Prozesse | etwa 33 KB | etwa 15.000 gesendet, bis zu 16.000 empfangen |
-| Der Maschinenauftrag-Strom der Demo-Firma, 23 Prozesse | etwa 82 KB | etwa 35.000 gesendet, bis zu 16.000 empfangen |
+| Wertstrom | Anfrage | Tokens (gemessen) | Kosten (Listenpreis) |
+|---|---|---|---|
+| Der Aftermarket-Strom der Demo-Firma, 9 Prozesse | etwa 33 KB | 17.288 gesendet, 5.143 empfangen | etwa 0,17 USD |
+| Der Maschinenauftrag-Strom der Demo-Firma, 23 Prozesse | etwa 82 KB | 40.549 gesendet, 5.409 empfangen | etwa 0,27 USD |
 
-Die Schätzung zählt ein Token je 2,5 Bytes der Anfrage, mehr als echter deutscher oder englischer
-Text braucht; die echte Zahl liegt meist darunter. Vor dem Aufruf reserviert C4visual die gezählte
-Größe, eine Sicherheitsmarge und die volle Antwortgrenze, für den größeren Strom etwa 55.000
-Tokens: Der Standard je Bewertung lässt Platz für einen Wertstrom, der etwa dreieinhalbmal so groß
-ist (die Bewertung liest höchstens 60 Prozesse und je 80 Schritte). Der Monatsstandard reicht für
-etwa 90 Bewertungen des größeren Stroms. Zu den Listenpreisen von `claude-opus-5-5` kostet eine
-Bewertung davon etwa 0,30 USD. Das sind Schätzungen aus der Größe der Anfrage; prüfen Sie sie nach
-den ersten Bewertungen im Nutzungsbericht Ihres Anbieters und passen Sie die Grenzen an.
+Gemessen am 12.12.2026 mit `claude-opus-5-5` bei Aufwand mittel; eine Bewertung dauerte etwa 45
+Sekunden. Vor dem Aufruf reserviert C4visual die gezählte Größe, eine Sicherheitsmarge und die
+volle Antwortgrenze, für den größeren Strom etwa 61.000 Tokens, und berechnet danach, was der
+Anbieter meldet. Der Standard je Bewertung lässt Platz für einen mehr als doppelt so großen
+Wertstrom (die Bewertung liest höchstens 60 Prozesse und je 80 Schritte). Der Monatsstandard reicht
+für etwa 100 Bewertungen des größeren Stroms. Preise und Modelle ändern sich: Prüfen Sie die Zahlen
+nach den ersten Bewertungen im Nutzungsbericht Ihres Anbieters und passen Sie die Grenzen an.
 
 Es gelten dieselben Grenzen wie für Interviews: Der Aufruf wird abgelehnt, bevor etwas gesendet
 wird, wenn die kleinstmögliche Bewertung nicht mehr in eine Grenze passt (die Schaltfläche sagt

@@ -282,19 +282,18 @@ A review is one call: C4visual's instructions (about 2,000 tokens), the value st
 context and the report, up to the reply allowance of 16,000 tokens including the model's
 thinking. The context grows with the processes and steps on the value stream:
 
-| Value stream | Request (measured) | Tokens (estimate) |
-|---|---|---|
-| The demo company's after-sales stream, 9 processes | about 33 KB | about 15,000 sent, up to 16,000 received |
-| The demo company's machine order stream, 23 processes | about 82 KB | about 35,000 sent, up to 16,000 received |
+| Value stream | Request | Tokens (measured) | Cost (list price) |
+|---|---|---|---|
+| The demo company's after-sales stream, 9 processes | about 33 KB | 17,288 sent, 5,143 received | about USD 0.17 |
+| The demo company's machine order stream, 23 processes | about 82 KB | 40,549 sent, 5,409 received | about USD 0.27 |
 
-The estimate counts one token per 2.5 bytes of the request, more than real German or English text
-needs, so the real count is usually lower. Before the call C4visual reserves the counted size, a
-safety margin and the full reply allowance, about 55,000 tokens for the larger stream: the
-per-review default leaves room for a value stream about three and a half times as large (the
-review reads at most 60 processes and 80 steps of each). The monthly default is about 90 reviews of
-the larger stream. At the list prices of `claude-opus-5-5` one review of it costs about USD 0.30.
-These are estimates from the size of the request; check them on your provider's usage report after
-the first reviews and adjust the limits.
+Measured on 2026-12-12 with `claude-opus-5-5` at effort medium; a review took about 45 seconds.
+Before the call C4visual reserves the counted size, a safety margin and the full reply allowance,
+about 61,000 tokens for the larger stream, and charges what the provider reports afterwards. The
+per-review default leaves room for a value stream more than twice as large (the review reads at
+most 60 processes and 80 steps of each). The monthly default is about 100 reviews of the larger
+stream. Prices and models change: check the numbers on your provider's usage report after the
+first reviews and adjust the limits.
 
 The same limits hold as for interviews: the call is refused before anything is sent when the
 smallest possible review no longer fits a limit (the button then says why), the count before the

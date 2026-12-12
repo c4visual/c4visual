@@ -381,7 +381,7 @@
       },
       "provider": "Bei einem Interview werden die folgenden Daten an {{provider}} übermittelt:",
       "reloadError": "Die Einstellungen konnten nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
-      "reportLimitsHint": "Eine KI-Bewertung eines Wertstroms ist ein Modellaufruf mit dem Modell des Wertstroms (Prozesse, Schritte, Systeme, Daten, Befunde, Reifegrad). Der größere Wertstrom des Beispielunternehmens braucht geschätzt etwa 55.000 Tokens. Die Monatsgrenze der Bewertungen gilt innerhalb der Monatsgrenze oben.",
+      "reportLimitsHint": "Eine KI-Bewertung eines Wertstroms ist ein Modellaufruf mit dem Modell des Wertstroms (Prozesse, Schritte, Systeme, Daten, Befunde, Reifegrad). Eine Bewertung des größeren Wertstroms des Beispielunternehmens hat gemessen etwa 46.000 Tokens verbraucht. Die Monatsgrenze der Bewertungen gilt innerhalb der Monatsgrenze oben.",
       "reportMonthlyLimit": "Monatsgrenze Wertstrom-Bewertungen · Tokens",
       "reportUsed": "Wertstrom-Bewertungen in diesem Monat · Tokens",
       "reserved": "Reservierte Tokens",

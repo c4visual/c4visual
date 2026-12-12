@@ -213,9 +213,10 @@ describe("the demo company", () => {
     for (const stream of streams) {
       const context = valueStreamReviewContext(demo, stream.valueStream.key, { locale: "de" });
       const bytes = new TextEncoder().encode(valueStreamReviewJson(context as never)).length;
-      // ADR-0045's sizing: at most one token per 2.5 bytes of JSON, the 10 % and 256-token count
-      // margin, and the 16,000-token output allowance fit the default per report with room.
-      const reservation = Math.ceil((bytes / 2.5) * 1.1) + 256 + 16_000 + 3_000;
+      // ADR-0045's sizing, measured on a live run (2026-12-12): about one token per 2.1 bytes of
+      // the context, so 2.0 here; the instructions (about 2,000 tokens), the 10 % and 256-token
+      // count margin and the 16,000-token output allowance fit the default per report with room.
+      const reservation = Math.ceil((bytes / 2.0 + 2_000) * 1.1) + 256 + 16_000;
       // `AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit` of `@c4visual/api-contract`: 200,000.
       expect(reservation, stream.valueStream.key).toBeLessThan(200_000 / 2);
     }
