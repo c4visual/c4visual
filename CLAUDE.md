@@ -62,7 +62,7 @@ silently.
 
 | ADR | Decision |
 |---|---|
-| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one install per company (Docker image + PostgreSQL + git volume) |
+| [0001](docs/adr/0001-self-hosted-single-tenant.md) | Self-hosted, one install per company (Docker image + PostgreSQL + git volume); Kubernetes reference manifests beside `compose.yaml` (`deploy/kubernetes/base`, kustomize): the same single instance (one replica, `Recreate`), image, hardening and variables, no ingress or Secret values in the base, tested in CI on kind (2026-12-12) |
 | [0002](docs/adr/0002-own-dsl-with-langium.md) | Own DSL (`.c4v`) built with Langium; English keywords; spec 1.0 at the first release: minor versions only add, a breaking change needs a new major version, a raised `dslVersion` and a migration note |
 | [0003](docs/adr/0003-catalog-departments-local-elements.md) | `catalog/` (IT) + `departments/<id>/` (department-owned); `local` elements for shadow IT; the namespaces `schema:` (schemas, tables, columns), `valueStream:` and `stage:` in `catalog/` only, never in a department, never `local` |
 | [0004](docs/adr/0004-app-managed-git-repository.md) | App-managed git is the source of truth; tags = snapshots; branches = Ist/Soll scenarios + change proposals |
@@ -77,7 +77,7 @@ silently.
 | [0013](docs/adr/0013-mcp-server-and-ai-assistance.md) | MCP server + opt-in AI drafting (always as proposals); an admin's connection check may send one token count without install data also while AI is off; KPI and data-model read tools `explain_measure`, `get_data_object`, `get_fact`, `get_context_pack` (whole pack or one chunk) for every reading role, and the AI context pack in `packages/context-pack` (model, i18n only): Markdown and JSON, a header chunk (currency, fiscal year) and one per Stammdaten object, fact and KPI, byte-identical per commit and locale, no records; it leaves the install only when a user downloads it or an MCP client asks; the physical read tools `get_join_path`, `find_source`, storage, joins and lineage in `explain_measure`, `get_fact`, `get_data_object`, and a physical chunk per fact and system, under the same leaving rule; the read tool `get_process_map` (a value stream's map as data) and a process's `handOffs` in `get_element` and `get_process_journey` (ADR-0043), the context pack unchanged; the read tool `get_value_stream_maturity` (a value stream's rule-based maturity score 1.0–10.0, its dimensions and the elements that lost points, per ref, #396), the context pack unchanged; a second AI use, the value stream review report (ADR-0045), and its read tool `get_value_stream_report` (`REPORT_TOOL_NAMES`, server only; no MCP tool starts one) |
 | [0014](docs/adr/0014-mit-license-dependency-policy.md) | MIT; permissive dependencies only |
 | [0015](docs/adr/0015-derived-views.md) | Views are derived from the model, not declared in the DSL |
-| [0016](docs/adr/0016-mpl-build-time-tools.md) | MPL-2.0 allowed for unmodified build/test-time tools (`lightningcss` via Vite); CC0-1.0 allowed; a CI-only tool runs as its publisher's official image pinned by digest, unmodified, telemetry off, never shipped or bundled, its licence closure recorded (the `dbt parse` image, the Skopeo and Trivy precedents); the `dbt parse` image is dbt Labs' dbt-core 1.12 image by digest plus one hash-pinned `dbt-postgres` install (`.github/dbt`, `pnpm dbt-parse`, `--network none`) |
+| [0016](docs/adr/0016-mpl-build-time-tools.md) | MPL-2.0 allowed for unmodified build/test-time tools (`lightningcss` via Vite); CC0-1.0 allowed; a CI-only tool runs as its publisher's official image pinned by digest, unmodified, telemetry off, never shipped or bundled, its licence closure recorded (the `dbt parse` image, the Skopeo and Trivy precedents); the `dbt parse` image is dbt Labs' dbt-core 1.12 image by digest plus one hash-pinned `dbt-postgres` install (`.github/dbt`, `pnpm dbt-parse`, `--network none`); the Kubernetes tools: kustomize and kubeconform as official images by digest (`.github/kustomize`, `.github/kubeconform`), kind as its release binary by SHA-256 with its node image by digest (`KIND` in `scripts/k8s-smoke.mjs`, bumped by hand) (2026-12-12) |
 | [0017](docs/adr/0017-interview-assistant.md) | Interview assistant: one department proposal; its own layout, scoped post-submit comments, server-only settings and bounded lifecycle/budgets; limits sized from measured cost (18 M per interview, 200 M per month, cache reads at full weight), refused before anything is sent, and the assistant opens after Begin; one draft step per answer (`draft_operations`), later answers send only what changed; an admin's versioned project briefing with department notes and the inviter's focus steer the questions as a delimited second system block, data, never facts; the notice names them, consent is an explicit checkbox; the focus `kpis-and-reports` „Kennzahlen und Berichte“: KPI and report operations in the own department (no data links), fields per ADR-0041, other departments' KPIs reach the provider as key, name and aliases only, accepted on scripted tests, live runs only with the maintainer's explicit cost approval; another department as a read-only report recipient, other departments as key and name, notice version 5; a department's own KPI is drafted also beside another department's similar one, which C4V-KPI-008 flags; the interview places its processes on the value streams and names their follow-ups (`setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff`, own processes only, a follow-up an existing process of any department), value streams and other departments' processes (key, name, stage) reach the provider, the focus `value-stream` „Prozesskette und Übergaben“, notice version 6 (2026-12-06); an invitation for an email address that has not signed in waits apart from `interviews` and becomes an ordinary one at the first single sign-on whose `email` claim equals it (never an unverified one), the audit never holds the address (2026-12-10); a process interview: an invitation names one process of the department (`process:<id>`, checked on `main` at invitation time, never archived), the provider receives that process in full (steps, links, hand-offs, findings, the maturity score's points once they exist), the prompt validates then enriches it, the focus is soft (the review marks operations on other processes), a drawn diagram's change an open point; notice version 7; the deep link `/r/main/review/interviews?inviteDepartment=…&inviteProcess=…` (2026-12-12); a process it creates is `review_status "draft"`, it proposes `in_review` at most, never `approved` (2026-12-12); the briefing's notes on any org element of `main`, an interview receiving its ancestors', sites', legal entities', the company's and its own note with their origins (≤ 8 KB, the farthest ancestors dropped first), only `main`'s departments briefed or invited, said on the page and in the invite dialog (2026-12-12) |
 | [0018](docs/adr/0018-more-permissive-licenses.md) | MIT-0, Unlicense, BlueOak-1.0.0 allowed; CC-BY-4.0 only for build-time data (`caniuse-lite`; the codicon font file per ADR-0027) |
 | [0019](docs/adr/0019-ofl-font-files.md) | OFL-1.1 allowed for unmodified font files bundled with the SPA and the VS Code extension (IBM Plex; bpmn-js's BPMN icon font as named files); not for code |
@@ -229,6 +229,7 @@ pnpm e2e               # Playwright E2E against compose.yaml, then down (CI job 
                        # both end by removing their stack, volumes and the image they built
                        # (--keep-image leaves the image for a run with --no-build)
 pnpm dbt-parse          # dbt parse on the dbt export's fixture project in the CI-only image of .github/dbt (ADR-0016)
+pnpm k8s-smoke [--cluster <name>] [--port <n>] [--image <tag>] [--render-only]   # the Kubernetes base: kustomize + kubeconform, then a kind cluster with the built image (CI job kubernetes); parallel sessions pass their own
 pnpm ci-runner up|status|prune|down|remove   # CI's self-hosted runners in Docker (ADR-0020); status shows each daemon's disk usage, prune trims the build caches
 pnpm eval-interview --help   # explicit cost acknowledgement + model/token/turn/time caps; live runs refuse CI
 node scripts/compile-loop.mjs [--runs 20] [--compiles 400] [--node-flag F]   # machine check, no API call: native crashes of Node in the server's compile worker (in the image too)
@@ -299,7 +300,7 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   `.github/workflows/ci.yml` and `.github/runner/compose.yaml`: change them together. The build
   cache each runner daemon keeps (15 GB) stands in four places that
   `scripts/ci-runner.test.mjs` holds together: the daemons' `daemon.json` in the runner's
-  `compose.yaml`, `job-completed.sh`, the last step of the jobs `docker` and `e2e`, and
+  `compose.yaml`, `job-completed.sh`, the last step of the jobs `docker`, `e2e` and `kubernetes`, and
   `pnpm ci-runner prune` ([docs/process/ci-runner.md](docs/process/ci-runner.md), "Disk space").
 - `scripts/claude-md.test.mjs` pins the architecture map's `packages/mcp ──► packages/api-contract`
   line, the e2e/docker-smoke options in Commands and the matching bullet in
@@ -346,7 +347,11 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   `.github/runner/compose.yaml` (the scan's `DOCKER_HOST`) and the majors of the tag-only images
   (`compose.dev.yaml`, `ci.yml`'s service, the E2E mocks, the runner, `.node-version`), and
   `.github/workflows/release.yml`'s pins (every action by commit SHA with a version comment, the
-  QEMU and BuildKit images by version and digest): change them together.
+  QEMU and BuildKit images by version and digest), the Kubernetes base's postgres image (the same
+  digest as `compose.yaml`'s) and the kustomize and kubeconform images: change them together.
+- `scripts/kubernetes.test.mjs` holds `deploy/kubernetes/base` to `compose.yaml` and
+  `.env.example` (the ConfigMap's and Secret's keys, the hardening, one replica): a new
+  deployment variable adds its key to `config.env` or `secret.example.yaml` in the same change.
 - `scripts/release.test.mjs` pins lines of `.github/workflows/release.yml` (the dry run's
   missing writes, the publisher's order: push by digest, sign, add the version tag, create the
   release; the copy and its digest checks; the `release-publication` artifact) and
@@ -421,7 +426,8 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   holds both to `compose.yaml`'s, so they move in the same PR. Dependabot's `docker-compose`
   entry reads every root `compose*.yaml` and rewrites each `image:` line of the old digest, so its
   PR moves all three (per dependabot-core's source): should one leave the file behind, copy the
-  digest by hand.
+  digest by hand. `deploy/kubernetes/base/postgres.yaml` pins it too; Dependabot does not read it,
+  so `scripts/base-images.test.mjs` fails until the same PR copies the digest there.
   `.github/workflows/images.yml` rebuilds the image without cache every Monday and scans it with
   Trivy. A Playwright bump also needs `pnpm ci-runner up` (the runner image installs
   Chromium's system packages for that version), and a Chromium or runner-image change may need

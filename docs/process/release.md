@@ -74,7 +74,8 @@ partial result, suppress the finding or increase a budget to make it pass.
    side effects of a rehearsal.
 2. **Version and notes.** The root `package.json` version is canonical. Use its version
    consistently in package manifests and the `.vsix`, and as the default image tag of
-   `compose.yaml` and `compose.quickstart.yaml` (`ghcr.io/c4visual/c4visual:<version>`, which the
+   `compose.yaml`, `compose.quickstart.yaml` and the Kubernetes base
+   (`deploy/kubernetes/base/c4visual.yaml`) (`ghcr.io/c4visual/c4visual:<version>`, which the
    quick start's readers download from `main`); keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
    steps and language compatibility notes. It opens with the `### Upgrade notes` block (database
