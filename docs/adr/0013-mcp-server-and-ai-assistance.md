@@ -267,6 +267,11 @@ stays the rules'; the AI never sets it. It is started over REST from a login ses
   others for every role from `viewer` on; registered only for a host that holds reports (the
   server: `REPORT_TOOL_NAMES`), not over the CLI's stdio. **No MCP tool starts a report.**
 - **The AI context pack is unchanged**; the review's context is its own export of the package.
+- **Update 2026-12-12 (#399):** an idea of a report becomes a draft change proposal: the AI
+  drafts operations of a fixed subset, the one write path plans and gates them, and only an
+  Expert's click makes a proposal (origin `ai`). AI drafting stays proposals only
+  ([ADR-0045](0045-value-stream-ai-review-report.md#update-2026-12-12--from-an-idea-to-a-draft-proposal)).
+  No MCP tool drafts one.
 
 ## Consequences
 

@@ -4049,6 +4049,73 @@
           "report_month": "The token limit for value stream reviews is used up this month."
         },
         "bySchedule": "schedule",
+        "draft": {
+          "action": "Draft as proposal",
+          "alsoAffects": "also affects: {{stream}}",
+          "create": "Create proposal",
+          "createHint": "An ordinary change proposal for main that Experts and admins review. The AI merges nothing itself.",
+          "creating": "Creating …",
+          "cut": "and {{count}} more",
+          "error": {
+            "aiFailed": {
+              "invalid_response": "No draft: the AI's answer was unusable. Try again.",
+              "max_tokens": "No draft: the AI's answer was too long and was cut off.",
+              "no_valid_points": "No draft: the AI's answer was unusable.",
+              "provider": "No draft: the AI provider did not answer. Try again later.",
+              "refusal": "No draft: the AI declined the request."
+            },
+            "budget": {
+              "month": "No draft: it would exceed the AI assistant's monthly limit. Nothing was sent.",
+              "report": "No draft: it would exceed the token limit per value stream review. Nothing was sent.",
+              "report_month": "No draft: it would exceed the monthly limit of value stream reviews. Nothing was sent."
+            },
+            "changed": "main has changed since the draft; it was planned again. Check the impact, then create the proposal.",
+            "compileErrors": "No proposal: on main's current state the draft would introduce new errors.",
+            "failed": "That did not work. Try again.",
+            "invalidEdit": "No proposal: on main's current state the draft cannot be applied.",
+            "noChanges": "No proposal: on main's current state the draft no longer changes anything.",
+            "unavailable": {
+              "disabled": "No draft: the AI assistant is switched off.",
+              "missing_key": "No draft: no key is configured for the AI assistant."
+            }
+          },
+          "followUpsAdded": "New follow-ups",
+          "followUpsRemoved": "Follow-ups removed",
+          "hide": "Hide draft",
+          "hintsAdded": "New hand-off hints",
+          "hintsRemoved": "Hand-off hints resolved",
+          "impact": "Impact on the value streams",
+          "introduced": "New findings",
+          "noFlowChange": "Follow-ups and hand-off hints stay the same.",
+          "noScore": "not assessable",
+          "operations": "Changes",
+          "planned": "Planned on {{commit}} of main",
+          "progress": "The AI drafts changes for this idea and checks them on main. This can take up to two minutes.",
+          "proposal": "Proposal #{{number}} · {{status}}",
+          "readyState": "Draft ready",
+          "refusal": {
+            "compile_errors": "The AI's changes would introduce new errors into the model.",
+            "invalid_edit": "A change of the AI cannot be applied ({{reason}}).",
+            "invalid_operation": "A change of the AI was incomplete or malformed.",
+            "no_changes": "The AI's changes change nothing in the model.",
+            "no_operations": "The AI found no allowed change for this idea.",
+            "operation_not_allowed": "The AI suggested a change a draft may not contain ({{op}}). Only stages, follow-ups, declined hand-offs and step links are allowed.",
+            "too_many_operations": "The AI suggested more changes than a draft may hold.",
+            "unknown_target": "A change of the AI concerns an element outside this value stream ({{key}})."
+          },
+          "refused": "This idea yields no proposal:",
+          "refusedState": "No draft possible",
+          "running": "Drafting …",
+          "score": "Maturity {{before}} → {{after}}",
+          "show": "Show draft",
+          "status": {
+            "declined": "declined",
+            "merged": "merged",
+            "open": "in review",
+            "withdrawn": "withdrawn"
+          },
+          "title": "Draft change proposal"
+        },
         "earlier": "All reviews ({{count}})",
         "error": {
           "budget": {
@@ -6046,6 +6113,7 @@
     },
     "nav": "Review",
     "origin": {
+      "ai": "AI draft",
       "bpmn": "Process editor",
       "editor": "Editor",
       "form": "Form",
@@ -7219,6 +7287,23 @@
     "minutes_other": "{{count}} min ago",
     "today": "today {{time}}",
     "yesterday": "yesterday"
+  },
+  "valueStreamDraft": {
+    "proposal": {
+      "alsoAffects": "also affects: {{stream}}",
+      "cut": "(further impact cut)",
+      "followUpsAdded": "New follow-ups",
+      "followUpsRemoved": "Follow-ups removed",
+      "hintsAdded": "New hand-off hints",
+      "hintsRemoved": "Hand-off hints resolved",
+      "impact": "Impact on the value streams:",
+      "intro": "Drafted by the AI from an idea of the AI review of the value stream “{{stream}}”:",
+      "noFlowChange": "Follow-ups and hand-off hints stay the same",
+      "noScore": "not assessable",
+      "report": "AI review: {{link}}",
+      "score": "maturity {{before}} → {{after}}",
+      "title": "AI idea: {{idea}}"
+    }
   },
   "views": {
     "badge": {

@@ -157,6 +157,17 @@ an: Es öffnet die Einladung zu einem Prozess-Interview mit dem Prozess und sein
 ausgefüllt ([Das Abteilungsinterview](interview.md)). Wurde seitdem ein Interview zu diesem
 Prozess begonnen, sagt der Punkt das.
 
+Eine Idee bietet Experten und Admins **Als Vorschlag entwerfen** an: Die KI entwirft die Änderungen
+für die Idee (nur Abschnitte, Folgeprozesse, abgelehnte Übergaben und die Verknüpfungen von
+Schritten und Lanes), C4visual prüft sie auf dem aktuellen Modell und zeigt sie mit ihrer
+Auswirkung auf jeden Wertstrom, auf dem ein geänderter Prozess steht: den Reifegrad vorher und
+nachher und die Folgeprozesse und Übergabehinweise, die hinzukommen oder entfallen. Ein anderer
+Wertstrom als der bewertete ist als ebenfalls betroffen markiert. **Vorschlag erstellen** macht aus
+dem Entwurf einen gewöhnlichen Änderungsvorschlag, den Experten und Admins wie jeden anderen prüfen;
+die KI übernimmt nie selbst eine Änderung. Ein Entwurf, den die KI mit den erlaubten Änderungen
+nicht machen konnte oder den die Prüfung abgelehnt hat, sagt, warum, und bietet keinen Vorschlag an.
+Danach verlinkt die Idee ihren Vorschlag und zeigt seinen Zustand.
+
 ## Die Nachbarn eines Prozesses auf seiner Seite sehen
 
 Die Prozessseite zeigt dieselben Nachbarn unter **Vorher / Nachher**: seine Vorgänger, den Prozess

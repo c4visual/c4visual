@@ -281,6 +281,11 @@ describe("route table", () => {
       valueStreamReports: "read",
       valueStreamReport: "read",
       createValueStreamReport: "none",
+      // #399: drafting spends the report budget and proposing from a draft is the AI's
+      // proposal, so both need an Expert's session; reading a draft is Expert-only too.
+      createValueStreamIdeaDraft: "none",
+      valueStreamIdeaDraft: "read",
+      createValueStreamDraftProposal: "none",
     };
     for (const [name, route] of routes) {
       expect(route.tokenScope, name).toBe(expected[name]);

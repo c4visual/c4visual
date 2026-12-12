@@ -9,6 +9,7 @@ import {
   AUDIENCES,
   AUDIT_EVENT_TYPES,
   AUDIT_TRANSPORTS,
+  type EditPreview,
   INTERVIEW_BRIEFING_ACTIONS,
   INTERVIEW_BRIEFING_MAX_BYTES,
   INTERVIEW_FOCUS_AREAS,
@@ -30,10 +31,17 @@ import {
   type ProfileColours,
   THEME_PREFERENCES,
   UI_LOCALES,
+  type ValueStreamDraftRefusal,
+  type ValueStreamImpact,
   type ValueStreamReportPoint,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
-import type { DiffSummary, InterviewOperation, OperationSummary } from "@c4visual/model";
+import type {
+  DiffSummary,
+  EditOperation,
+  InterviewOperation,
+  OperationSummary,
+} from "@c4visual/model";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -1011,6 +1019,60 @@ export const valueStreamReports = pgTable(
     check(
       "value_stream_reports_score",
       sql`${table.score} is null or ${table.score} between 1 and 10`,
+    ),
+  ],
+);
+
+/**
+ * The draft change proposals the AI made from ideas of value stream reports (#399): app data like
+ * the reports, never in git. `draft` is `json` (not `jsonb`): the operations keep their key order,
+ * so a re-plan gives the stored `planHash`. One row per „Als Vorschlag entwerfen“; the report lists
+ * the newest of each idea. `proposalNumber`: the proposal an Expert made from it.
+ */
+export const valueStreamReportDrafts = pgTable(
+  "value_stream_report_drafts",
+  {
+    id: uuid("id").primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => valueStreamReports.id, { onDelete: "cascade" }),
+    idea: integer("idea").notNull(),
+    valueStream: text("value_stream").notNull(),
+    baseCommit: text("base_commit").notNull(),
+    locale: text("locale", { enum: UI_LOCALES }).notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    model: text("model").notNull(),
+    status: text("status", { enum: ["ready", "refused"] }).notNull(),
+    draft: json("draft")
+      .$type<{
+        readonly explanation: string;
+        readonly operations: readonly EditOperation[];
+        readonly refusal: ValueStreamDraftRefusal | null;
+        readonly preview: EditPreview | null;
+        readonly impact: readonly ValueStreamImpact[];
+      }>()
+      .notNull(),
+    planHash: text("plan_hash"),
+    authorId: uuid("author_id").notNull(),
+    createdAt: timestamptz("created_at").notNull(),
+    inputTokens: bigint("input_tokens", { mode: "number" }).notNull(),
+    outputTokens: bigint("output_tokens", { mode: "number" }).notNull(),
+    proposalNumber: bigint("proposal_number", { mode: "number" }),
+  },
+  (table) => [
+    index("value_stream_report_drafts_idea").on(table.reportId, table.idea, table.createdAt),
+    uniqueIndex("value_stream_report_drafts_proposal")
+      .on(table.proposalNumber)
+      .where(sql`${table.proposalNumber} is not null`),
+    check("value_stream_report_drafts_locale", sql`${table.locale} in (${sqlList(UI_LOCALES)})`),
+    check(
+      "value_stream_report_drafts_status",
+      sql`(${table.status} = 'ready' and ${table.planHash} is not null) or (${table.status} = 'refused' and ${table.planHash} is null and ${table.proposalNumber} is null)`,
+    ),
+    check("value_stream_report_drafts_idea_check", sql`${table.idea} between 0 and 1000`),
+    check(
+      "value_stream_report_drafts_tokens",
+      sql`${table.inputTokens} between 0 and 9007199254740991 and ${table.outputTokens} between 0 and 9007199254740991`,
     ),
   ],
 );

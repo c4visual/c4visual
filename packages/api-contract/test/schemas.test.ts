@@ -977,6 +977,7 @@ describe("file changes", () => {
       "ref",
       "scenario",
       "import",
+      "ai",
     ]);
     expect(CLIENT_ORIGINS).toEqual(["editor", "form", "bpmn", "review", "upload"]);
     for (const origin of ORIGINS) {

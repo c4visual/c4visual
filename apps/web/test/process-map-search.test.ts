@@ -31,6 +31,7 @@ describe("the address", () => {
         hints: "off",
         process: "auftrag_erfassen",
         list: "archived",
+        report: "6f1c2a3b-0000-4000-8000-000000000002",
       }),
     ).toEqual({
       stream: "o2c",
@@ -39,6 +40,7 @@ describe("the address", () => {
       hints: "off",
       process: "auftrag_erfassen",
       list: "archived",
+      report: "6f1c2a3b-0000-4000-8000-000000000002",
     });
     expect(
       parseProcessMapSearch({
@@ -47,6 +49,7 @@ describe("the address", () => {
         hints: "on",
         process: 3,
         list: "all",
+        report: "not-a-report",
       }),
     ).toEqual({});
   });

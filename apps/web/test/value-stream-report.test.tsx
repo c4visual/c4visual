@@ -1,8 +1,11 @@
 // The AI review report of a value stream in the maturity panel (#397, ADR-0045): who sees
 // „KI-Bewertung erstellen“, why it is disabled, the report with its sections, linked elements,
-// „veraltet“, „betrifft auch“ and the process interview link, the earlier reports, and a start.
+// „veraltet“, „betrifft auch“ and the process interview link, the earlier reports, and a start;
+// „Als Vorschlag entwerfen“ on an idea, its draft with the impact on every value stream, and the
+// proposal made from it (#399).
 import type {
   Session,
+  ValueStreamIdeaDraft,
   ValueStreamReport,
   ValueStreamReportsResponse,
 } from "@c4visual/api-contract";
@@ -100,6 +103,7 @@ const LATEST: ValueStreamReport = {
   ],
   tokens: { input: 30000, output: 4000 },
   interviews: [{ process: "process:liefern", startedAt: "2026-12-13T09:00:00.000Z" }],
+  drafts: [],
 };
 
 const FIRST: ValueStreamReport = {
@@ -120,6 +124,7 @@ function summary(report: ValueStreamReport) {
     ideas: _i,
     tokens: _t,
     interviews: _n,
+    drafts: _d,
     ...rest
   } = report;
   return rest;
@@ -317,6 +322,195 @@ describe("the AI review report of a value stream", () => {
     await waitFor(() => expect(section.textContent).toContain("Die neue Bewertung."));
     // Judged on main's commit: not outdated.
     await waitFor(() => expect(section.querySelector("[data-report-stale]")).toBeNull());
+  });
+});
+
+const DRAFT: ValueStreamIdeaDraft = {
+  id: "6f1c2a3b-0000-4000-8000-0000000000d1",
+  report: LATEST.id,
+  idea: 0,
+  valueStream: "valueStream:o2c",
+  baseCommit: MAIN,
+  locale: "de",
+  promptVersion: "1",
+  model: "claude-opus-5-5",
+  author: { kind: "user", id: "6f1c2a3b-0000-4000-8000-0000000000aa", name: "Erik Experte" },
+  createdAt: "2026-12-12T11:00:00.000Z",
+  status: "ready",
+  explanation: "Liefern folgt auf Auftrag erfassen.",
+  operations: [{ op: "addFollowUp", process: "process:erfassen", followUp: "process:liefern" }],
+  refusal: null,
+  preview: {
+    baseCommit: MAIN,
+    planHash: "plan-hash-0001",
+    files: [{ path: "departments/vertrieb/vertrieb.c4v", change: "modified" }],
+    changes: { added: [], removed: [], changed: [] },
+    renamedKeys: {},
+    introduced: [],
+    resolved: [],
+    names: { "process:erfassen": "Auftrag erfassen", "process:liefern": "Liefern" },
+    parents: {},
+    steps: {},
+    summaries: [
+      { op: "addFollowUp", params: { process: "process:erfassen", followUp: "process:liefern" } },
+    ],
+    canSubmit: true,
+  },
+  impact: [
+    {
+      valueStream: "valueStream:o2c",
+      primary: true,
+      before: 6.7,
+      after: 7.2,
+      followUps: { added: [], removed: [], cut: 0 },
+      hints: {
+        added: [],
+        removed: [{ from: "process:erfassen", to: "process:liefern", data: [] }],
+        cut: 0,
+      },
+    },
+    {
+      valueStream: "valueStream:service",
+      primary: false,
+      before: null,
+      after: null,
+      followUps: {
+        added: [{ from: "process:erfassen", to: "process:liefern" }],
+        removed: [],
+        cut: 0,
+      },
+      hints: { added: [], removed: [], cut: 0 },
+    },
+  ],
+  proposal: null,
+  tokens: { input: 30000, output: 1000 },
+};
+
+describe("„Als Vorschlag entwerfen“ on an idea (#399)", () => {
+  test("an Expert drafts an idea, reads its impact on every value stream and creates the proposal", async () => {
+    const list = reports();
+    const requests: ApiRequest[] = [];
+    const routes = (request: ApiRequest): Promise<Response | undefined> | undefined => {
+      if (!request.url.startsWith("/api/v1/value-stream-report")) return undefined;
+      requests.push(request);
+      if (request.method === "GET") return Promise.resolve(json(200, list));
+      if (request.url === `/api/v1/value-stream-reports/${LATEST.id}/drafts`)
+        return Promise.resolve(json(200, { draft: DRAFT, cached: false }));
+      if (request.url === `/api/v1/value-stream-report-drafts/${DRAFT.id}/proposal`)
+        return Promise.resolve(
+          json(200, {
+            proposal: { number: 12, status: "open" },
+            draft: { ...DRAFT, proposal: { number: 12, status: "open" } },
+          }),
+        );
+      return undefined;
+    };
+    const { section, user } = await openPanel("expert", { requests, routes });
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    // Only ideas offer a draft.
+    expect(section.querySelectorAll("[data-idea-draft-start]")).toHaveLength(1);
+    await user.click(within(idea).getByRole("button", { name: "Als Vorschlag entwerfen" }));
+    const view = await waitFor(() => {
+      const found = idea.querySelector('[data-idea-draft-view="ready"]') as HTMLElement | null;
+      if (found === null) throw new Error("no draft yet");
+      return found;
+    });
+    expect(requests.find((request) => request.method === "POST")?.body).toEqual({
+      idea: 0,
+      locale: "de",
+    });
+    expect(view.textContent).toContain("Liefern folgt auf Auftrag erfassen.");
+    // Experts read the operations with the DSL ids, as on the review page.
+    expect(view.querySelector("[data-idea-draft-operations]")?.textContent).toBe(
+      "liefern als Nachfolger von Prozess erfassen eintragen",
+    );
+    const o2c = view.querySelector('[data-impact="valueStream:o2c"]') as HTMLElement;
+    expect(o2c.textContent).toContain("Reifegrad 6,7 → 7,2");
+    expect(o2c.querySelector('[data-impact-edges="hintsRemoved"]')?.textContent).toBe(
+      "Entfallende Übergabehinweise: Auftrag erfassen → Liefern",
+    );
+    expect(o2c.querySelector("[data-impact-also-affects]")).toBeNull();
+    const service = view.querySelector('[data-impact="valueStream:service"]') as HTMLElement;
+    expect(service.querySelector("[data-impact-also-affects]")?.textContent).toBe(
+      "betrifft auch: Service",
+    );
+    expect(service.textContent).toContain("Reifegrad nicht bewertbar → nicht bewertbar");
+    expect(service.querySelector('[data-impact-edges="followUpsAdded"]')?.textContent).toBe(
+      "Neue Folgeprozesse: Auftrag erfassen → Liefern",
+    );
+    await user.click(within(view).getByRole("button", { name: "Vorschlag erstellen" }));
+    const link = await within(idea).findByRole("link", { name: "Vorschlag #12 · in Prüfung" });
+    expect(link.getAttribute("href")).toBe("/r/main/review/proposals/12");
+    expect(requests.find((request) => request.url.endsWith("/proposal"))?.body).toEqual({
+      planHash: "plan-hash-0001",
+    });
+  });
+
+  test("a refused draft says why and offers no proposal", async () => {
+    const refused: ValueStreamIdeaDraft = {
+      ...DRAFT,
+      status: "refused",
+      operations: [],
+      preview: null,
+      impact: [],
+      refusal: { reason: "operation_not_allowed", index: 0, op: "addProcess" },
+    };
+    const list = reports();
+    const withState = (state: ValueStreamReport["drafts"]) => ({
+      ...list,
+      latest: { ...LATEST, drafts: state },
+    });
+    const answer = withState([{ idea: 0, draft: DRAFT.id, status: "refused", proposal: null }]);
+    const routes = (request: ApiRequest): Promise<Response | undefined> | undefined => {
+      if (!request.url.startsWith("/api/v1/value-stream-report")) return undefined;
+      if (request.url === `/api/v1/value-stream-report-drafts/${DRAFT.id}`)
+        return Promise.resolve(json(200, refused));
+      return Promise.resolve(json(200, answer));
+    };
+    const { section, user } = await openPanel("expert", { requests: [], routes });
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    expect(idea.querySelector('[data-idea-draft-state="refused"]')?.textContent).toBe(
+      "Entwurf nicht möglich",
+    );
+    await user.click(within(idea).getByRole("button", { name: "Entwurf ansehen" }));
+    await waitFor(() =>
+      expect(
+        idea.querySelector('[data-idea-draft-refusal="operation_not_allowed"]')?.textContent,
+      ).toContain("(addProcess)"),
+    );
+    expect(within(idea).queryByRole("button", { name: "Vorschlag erstellen" })).toBeNull();
+  });
+
+  test("an idea with a proposal links it with its state instead of drafting anew", async () => {
+    const answer = {
+      ...reports(),
+      latest: {
+        ...LATEST,
+        drafts: [
+          {
+            idea: 0,
+            draft: DRAFT.id,
+            status: "ready" as const,
+            proposal: { number: 7, status: "merged" as const },
+          },
+        ],
+      },
+    };
+    const routes = (request: ApiRequest): Promise<Response | undefined> | undefined =>
+      request.url.startsWith("/api/v1/value-stream-report")
+        ? Promise.resolve(json(200, answer))
+        : undefined;
+    const merged = await openPanel("admin", { requests: [], routes });
+    const mergedIdea = merged.section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    expect(
+      within(mergedIdea).getByRole("link", { name: "Vorschlag #7 · übernommen" }),
+    ).toBeTruthy();
+    expect(mergedIdea.querySelector("[data-idea-draft-start]")).toBeNull();
+  });
+
+  test.each(["viewer", "keyuser"] as const)("a %s gets no draft action", async (role) => {
+    const { section } = await openPanel(role, server(reports()));
+    expect(section.querySelector("[data-idea-draft]")).toBeNull();
   });
 });
 

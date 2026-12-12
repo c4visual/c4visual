@@ -13,7 +13,7 @@ Append only; `test/errors.test.ts` pins that every code has a status.
 | `ref_not_found` | 404 | the `:ref` does not exist | |
 | `element_not_found` | 404 | the element key does not exist at that ref | |
 | `upload_not_found` | 404 | upload id unknown, expired, committed or for another ref | |
-| `ref_changed` | 409 | the target ref moved (compare-and-swap failed); `archiveScenario`: the scenario moved or vanished while it was archived | `commitEdits`: `EditsChangedDetails { preview }`; uploads, `commitChanges`, `archiveScenario`: `{ expected, actual }` |
+| `ref_changed` | 409 | the target ref moved (compare-and-swap failed); `archiveScenario`: the scenario moved or vanished while it was archived; `createValueStreamDraftProposal`: `main` moved and the draft's plan or impact changed | `commitEdits`: `EditsChangedDetails { preview }`; uploads, `commitChanges`, `archiveScenario`: `{ expected, actual }`; `createValueStreamDraftProposal`: `ValueStreamDraftChangedDetails { draft }` |
 | `payload_too_large` | 413 | body, upload or change set too large; an import of more than 500 operations | `PayloadTooLargeDetails` from a size check; `ImportOperationLimitDetails` from an import submit |
 | `unsupported_media_type` | 415 | body is not JSON | |
 | `invalid_upload` | 422 | unusable upload | `{ reason, path? }` (server's `InvalidUploadReason`) |
@@ -43,6 +43,6 @@ Append only; `test/errors.test.ts` pins that every code has a status.
 | `local_accounts_disabled` | 409 | a write to local accounts while `C4V_LOCAL_ACCOUNTS` is off (`listLocalAccounts` still answers, `enabled: false`) | |
 | `rate_limited` | 429 | the public demo's request limits (ADR-0037): more new visitor sessions (`publicDemoSession`) or more requests of visitor sessions or more sign-in attempts of the local admin (`login`) from one address than a minute allows; the answer carries `Retry-After` | |
 | `too_many_attempts` | 429 | Local password sign-ins and current-password checks, or password-hash queue overflow: too many failed attempts from the caller's address in the window, or more logins at once than the server checks and queues; no password was checked; the answer carries `Retry-After` | `TooManyAttemptsDetails { retryAfterSeconds }` |
-| `ai_unavailable` | 409 | an AI use (`createValueStreamReport`) while AI is switched off or no key is configured; nothing was sent | `AiUnavailableDetails { availability }` |
-| `ai_budget_exhausted` | 409 | `createValueStreamReport`: a token limit (per report, the reports' month, the install's month) would be exceeded; refused before generation | `AiBudgetExhaustedDetails { scope }` |
-| `ai_report_failed` | 502 | `createValueStreamReport`: no usable report (declined, cut off, not the agreed JSON, no point with a valid element, provider failure); nothing stored | `AiReportFailedDetails { reason }`, reason in `VALUE_STREAM_REPORT_FAILURES` |
+| `ai_unavailable` | 409 | an AI use (`createValueStreamReport`, `createValueStreamIdeaDraft`) while AI is switched off or no key is configured; nothing was sent | `AiUnavailableDetails { availability }` |
+| `ai_budget_exhausted` | 409 | `createValueStreamReport`, `createValueStreamIdeaDraft`: a token limit (per report, the reports' month, the install's month) would be exceeded; refused before generation | `AiBudgetExhaustedDetails { scope }` |
+| `ai_report_failed` | 502 | `createValueStreamReport`, `createValueStreamIdeaDraft`: no usable report or draft answer (declined, cut off, not the agreed JSON, no point with a valid element, provider failure); nothing stored | `AiReportFailedDetails { reason }`, reason in `VALUE_STREAM_REPORT_FAILURES` |

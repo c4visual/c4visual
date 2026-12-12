@@ -4049,6 +4049,73 @@
           "report_month": "Die Token-Grenze für Wertstrom-Bewertungen ist in diesem Monat aufgebraucht."
         },
         "bySchedule": "Zeitplan",
+        "draft": {
+          "action": "Als Vorschlag entwerfen",
+          "alsoAffects": "betrifft auch: {{stream}}",
+          "create": "Vorschlag erstellen",
+          "createHint": "Ein gewöhnlicher Änderungsvorschlag für main, den Experten und Admins prüfen. Die KI übernimmt nichts selbst.",
+          "creating": "Wird erstellt …",
+          "cut": "und {{count}} weitere",
+          "error": {
+            "aiFailed": {
+              "invalid_response": "Kein Entwurf: Die Antwort der KI war unbrauchbar. Versuchen Sie es erneut.",
+              "max_tokens": "Kein Entwurf: Die Antwort der KI war zu lang und wurde abgeschnitten.",
+              "no_valid_points": "Kein Entwurf: Die Antwort der KI war unbrauchbar.",
+              "provider": "Kein Entwurf: Der KI-Anbieter hat nicht geantwortet. Versuchen Sie es später erneut.",
+              "refusal": "Kein Entwurf: Die KI hat die Anfrage abgelehnt."
+            },
+            "budget": {
+              "month": "Kein Entwurf: Er würde die Monatsgrenze des KI-Assistenten überschreiten. Nichts wurde gesendet.",
+              "report": "Kein Entwurf: Er würde die Token-Grenze je Wertstrom-Bewertung überschreiten. Nichts wurde gesendet.",
+              "report_month": "Kein Entwurf: Er würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten. Nichts wurde gesendet."
+            },
+            "changed": "main hat sich seit dem Entwurf geändert; er wurde neu geplant. Prüfen Sie die Auswirkung und erstellen Sie den Vorschlag dann.",
+            "compileErrors": "Kein Vorschlag: Auf dem aktuellen Stand von main brächte der Entwurf neue Fehler.",
+            "failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
+            "invalidEdit": "Kein Vorschlag: Auf dem aktuellen Stand von main lässt sich der Entwurf nicht anwenden.",
+            "noChanges": "Kein Vorschlag: Auf dem aktuellen Stand von main ändert der Entwurf nichts mehr.",
+            "unavailable": {
+              "disabled": "Kein Entwurf: Der KI-Assistent ist ausgeschaltet.",
+              "missing_key": "Kein Entwurf: Für den KI-Assistenten ist kein Schlüssel eingerichtet."
+            }
+          },
+          "followUpsAdded": "Neue Folgeprozesse",
+          "followUpsRemoved": "Entfallende Folgeprozesse",
+          "hide": "Entwurf ausblenden",
+          "hintsAdded": "Neue Übergabehinweise",
+          "hintsRemoved": "Entfallende Übergabehinweise",
+          "impact": "Auswirkung auf die Wertströme",
+          "introduced": "Neue Hinweise",
+          "noFlowChange": "Folgeprozesse und Übergabehinweise bleiben gleich.",
+          "noScore": "nicht bewertbar",
+          "operations": "Änderungen",
+          "planned": "Geplant auf Stand {{commit}} von main",
+          "progress": "Die KI entwirft Änderungen für diese Idee und prüft sie auf main. Das kann bis zu zwei Minuten dauern.",
+          "proposal": "Vorschlag #{{number}} · {{status}}",
+          "readyState": "Entwurf bereit",
+          "refusal": {
+            "compile_errors": "Die Änderungen der KI brächten neue Fehler in das Modell.",
+            "invalid_edit": "Eine Änderung der KI lässt sich nicht anwenden ({{reason}}).",
+            "invalid_operation": "Eine Änderung der KI war unvollständig oder fehlerhaft.",
+            "no_changes": "Die Änderungen der KI ändern nichts am Modell.",
+            "no_operations": "Die KI fand keine erlaubte Änderung für diese Idee.",
+            "operation_not_allowed": "Die KI schlug eine Änderung vor, die ein Entwurf nicht enthalten darf ({{op}}). Erlaubt sind nur Abschnitte, Folgeprozesse, abgelehnte Übergaben und Schritt-Verknüpfungen.",
+            "too_many_operations": "Die KI schlug mehr Änderungen vor, als ein Entwurf haben darf.",
+            "unknown_target": "Eine Änderung der KI betrifft ein Element außerhalb dieses Wertstroms ({{key}})."
+          },
+          "refused": "Aus dieser Idee entsteht kein Vorschlag:",
+          "refusedState": "Entwurf nicht möglich",
+          "running": "Wird entworfen …",
+          "score": "Reifegrad {{before}} → {{after}}",
+          "show": "Entwurf ansehen",
+          "status": {
+            "declined": "abgelehnt",
+            "merged": "übernommen",
+            "open": "in Prüfung",
+            "withdrawn": "zurückgezogen"
+          },
+          "title": "Entwurf eines Änderungsvorschlags"
+        },
         "earlier": "Alle Bewertungen ({{count}})",
         "error": {
           "budget": {
@@ -6046,6 +6113,7 @@
     },
     "nav": "Prüfung",
     "origin": {
+      "ai": "KI-Entwurf",
       "bpmn": "Prozess-Editor",
       "editor": "Editor",
       "form": "Formular",
@@ -7219,6 +7287,23 @@
     "minutes_other": "vor {{count}} Min.",
     "today": "heute {{time}}",
     "yesterday": "gestern"
+  },
+  "valueStreamDraft": {
+    "proposal": {
+      "alsoAffects": "betrifft auch: {{stream}}",
+      "cut": "(weitere Auswirkungen gekürzt)",
+      "followUpsAdded": "Neue Folgeprozesse",
+      "followUpsRemoved": "Entfallende Folgeprozesse",
+      "hintsAdded": "Neue Übergabehinweise",
+      "hintsRemoved": "Entfallende Übergabehinweise",
+      "impact": "Auswirkung auf die Wertströme:",
+      "intro": "Entwurf der KI aus einer Idee der KI-Bewertung des Wertstroms „{{stream}}“:",
+      "noFlowChange": "Folgeprozesse und Übergabehinweise bleiben gleich",
+      "noScore": "nicht bewertbar",
+      "report": "KI-Bewertung: {{link}}",
+      "score": "Reifegrad {{before}} → {{after}}",
+      "title": "KI-Idee: {{idea}}"
+    }
   },
   "views": {
     "badge": {

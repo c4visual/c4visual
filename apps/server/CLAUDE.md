@@ -125,7 +125,7 @@ src/upload/          extract, staged uploads, commit/propose
 src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
 src/mcp/             McpContext of a request
 src/ai/              interview assistant: settings, budgets, invitations, sessions, drafts, agent,
-                     submit, recovery, eval; the value stream reports (ADR-0045)
+                     submit, recovery, eval; the value stream reports and their idea drafts (ADR-0045)
 src/audit/           audit_events store and prune
 src/mirror/          push mirror service
 src/mail/            email notifications
@@ -172,7 +172,7 @@ vite.config.ts       the bundles (pnpm build → dist/)
 - [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): read before changing the health probes or `model/repository-health.ts`.
 - [Token setup availability metadata](notes/token-setup-availability-metadata.md): read before changing `describeSession`'s `mcpOAuth`/`gitHttp`.
 - [AI: interview assistant (ADR-0013, ADR-0017)](notes/ai-interview-assistant-adr-0017.md): read before changing anything in `ai/` or the AI settings routes.
-- [Value stream reports (ADR-0045)](notes/value-stream-reports.md): read before changing `ai/value-stream-report.ts`, its routes, `value_stream_reports` or the ledger's report counters.
+- [Value stream reports (ADR-0045)](notes/value-stream-reports.md): read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts` (an idea → a draft proposal, #399), their routes, `value_stream_reports`, `value_stream_report_drafts` or the ledger's report counters.
 - [Interview project briefing and focus (ADR-0017, 2026-11-16/17)](notes/interview-briefing-and-focus.md): read before changing `ai/briefing.ts`, the briefing routes, the interview focus or the prompt's context block.
 - [Concrete interview SDK boundary](notes/concrete-interview-sdk-boundary.md): read before changing `ai/interview-anthropic.ts`.
 - [Interview provider coordinator](notes/interview-provider-coordinator.md): read before changing `ai/interview-agent.ts`.

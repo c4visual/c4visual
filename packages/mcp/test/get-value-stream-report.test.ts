@@ -36,6 +36,7 @@ const REPORT: ValueStreamReport = {
   ideas: [],
   tokens: { input: 30_000, output: 4_000 },
   interviews: [],
+  drafts: [],
 };
 
 beforeAll(async () => {

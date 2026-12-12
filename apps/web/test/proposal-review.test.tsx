@@ -387,6 +387,33 @@ describe("the review page of a proposal", () => {
     expect(screen.getByText(/^#10 · von Sabine Krüger · Interview · /)).toBeTruthy();
   });
 
+  test("an AI proposal (#399): origin „KI-Entwurf“, the description as text with the report linked", async () => {
+    const report = "6f1c2a3b-0000-4000-8000-000000000002";
+    await open({
+      session: EXPERT,
+      detail: proposalDetail({
+        origin: "ai",
+        description: [
+          "Entwurf der KI aus einer Idee der KI-Bewertung des Wertstroms „Order-to-Cash“:",
+          "",
+          "> <b>Die Übergabe</b> automatisieren.",
+          "",
+          `KI-Bewertung: /r/main/process?stream=o2c&report=${report}`,
+        ].join("\n"),
+      }),
+    });
+    const link = await screen.findByRole("link", {
+      name: `/r/main/process?stream=o2c&report=${report}`,
+    });
+    expect(link.getAttribute("href")).toBe(`/r/main/process?stream=o2c&report=${report}`);
+    expect(link.parentElement?.textContent).toBe(
+      `KI-Bewertung: /r/main/process?stream=o2c&report=${report}`,
+    );
+    // Plain text, never HTML.
+    expect(screen.getByText("> <b>Die Übergabe</b> automatisieren.")).toBeTruthy();
+    expect(screen.getByText(/^#10 · von Sabine Krüger · KI-Entwurf · /)).toBeTruthy();
+  });
+
   test("an unknown proposal, a broken number and a failed review", async () => {
     const missing = await open({
       session: EXPERT,

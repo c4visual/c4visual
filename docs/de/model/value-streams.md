@@ -281,6 +281,16 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
   Admins „Interview zu diesem Prozess“ an, ein [Prozess-Interview](../use/interview.md) mit dem
   Prozess und seiner Abteilung ausgefüllt; der Bericht zeigt dann, wann ein solches Interview nach
   ihm begonnen wurde.
+- **Von der Idee zum Vorschlagsentwurf:** Eine Idee bietet Experten und Admins „Als Vorschlag
+  entwerfen“ an. Die KI entwirft die Änderungen dafür, beschränkt auf die Zuordnung von Prozessen
+  zu Abschnitten, einen neuen Abschnitt, `triggers` und `notTriggers` und die Verknüpfungen von
+  Schritten und Lanes; C4visual plant sie auf `main` mit der üblichen Prüfung und zeigt die
+  Auswirkung auf jeden Wertstrom, auf dem ein geänderter Prozess steht: den Reifegrad vorher und
+  nachher und die Folgeprozesse und Hinweise, die hinzukommen oder entfallen; die anderen
+  Wertströme sind als ebenfalls betroffen markiert. „Vorschlag erstellen“ macht daraus einen gewöhnlichen
+  Änderungsvorschlag, den Experten und Admins prüfen; der Bericht zeigt zu jeder Idee ihren
+  Vorschlag und seinen Zustand
+  ([KI-Assistent](../operate/ai-assistant.md#von-der-idee-zum-vorschlagsentwurf)).
 - **Wer ihn liest:** jeder, der den Wertstrom lesen darf, im Panel und über MCP mit
   `get_value_stream_report` (der neueste Bericht eines Wertstroms oder einer über seine ID).
 

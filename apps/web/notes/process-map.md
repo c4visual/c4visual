@@ -89,6 +89,20 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   admins (KeyUser/Expert audience) „Interview zu diesem Prozess: …“ (`processInterviewSearch`) with
   „Interview gestartet am …“ from `report.interviews`. KeyUser and Expert audiences also get
   „Alle Bewertungen (n)“, a `<details>` list (date, score, author) that switches the shown report.
+  `?report=<id>` in the address (`process-map-search.ts`, a UUID only) opens the maturity panel
+  with that report (the link of an AI proposal's description).
   Tests: `test/value-stream-report.test.tsx`.
+- **Idea → draft proposal** (#399, `value-stream-idea-draft.tsx`): for Experts and admins (the same
+  rule as the start button) every idea has „Als Vorschlag entwerfen“ (disabled while a new AI call
+  is blocked), posting `{ idea, locale }`; the answer opens the draft: the plan's commit, the AI's
+  explanation (plain text, `lang`), the refusal by reason (`draft.refusal.*`), the operations as
+  `summaryText` of the preview, the impact per value stream (score before → after, follow-ups and
+  hints added and removed, „betrifft auch“ chip on every stream but the report's) and „Vorschlag
+  erstellen“ with the `planHash`; a 409 `ref_changed` shows the re-planned draft from its details.
+  An idea with a stored draft shows its state and „Entwurf ansehen“ (`GET valueStreamIdeaDraft`);
+  one with a proposal links „Vorschlag #n · <Zustand>“ instead of drafting. The proposal review
+  renders an `ai` proposal's description line by line with the report's path as a link
+  (`AiDescription` in `features/proposals/description-text.tsx`).
+  Tests: `test/value-stream-report.test.tsx`, `test/proposal-review.test.tsx`.
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

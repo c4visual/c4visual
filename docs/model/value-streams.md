@@ -269,6 +269,14 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
 - **From a point to an interview:** a weakness or idea about a process offers „Interview zu diesem
   Prozess“ to Experts and admins, a [process interview](../use/interview.md) with the process and
   its department filled in; the report then shows when such an interview was started after it.
+- **From an idea to a draft proposal:** an idea offers „Als Vorschlag entwerfen“ to Experts and
+  admins. The AI drafts the changes for it, limited to placing processes on stages, adding a
+  stage, `triggers` and `notTriggers` and the links of steps and lanes; C4visual plans them on
+  `main` with the usual check and shows the impact on every value stream a changed process stands
+  on: the score before and after and the follow-ups and hints that appear or disappear, with
+  „betrifft auch“ on the other streams. „Vorschlag erstellen“ makes an ordinary change proposal of
+  it, which Experts and admins review; the report shows each idea's proposal and its state
+  ([AI assistant](../operate/ai-assistant.md#from-an-idea-to-a-draft-proposal)).
 - **Who reads it:** everyone who can read the value stream, in the panel and over MCP with
   `get_value_stream_report` (the latest report of a value stream, or one by its id).
 
