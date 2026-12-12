@@ -60,6 +60,14 @@ export const COMPARE_TOOL_NAMES = ["compare_refs"] as const;
 export type CompareToolName = (typeof COMPARE_TOOL_NAMES)[number];
 
 /**
+ * The names of the comment read tools (ADR-0044), in registration order, after the comparison
+ * tools. A host gets them only when it implements `McpContext.listProcessComments`.
+ */
+export const COMMENT_TOOL_NAMES = ["list_process_comments"] as const;
+
+export type CommentToolName = (typeof COMMENT_TOOL_NAMES)[number];
+
+/**
  * The names of the write tools, in registration order. A host gets each only when it
  * implements its write (`McpContext.propose`, `McpContext.commentOnProposal`); they never commit
  * (invariant 10).
@@ -68,7 +76,12 @@ export const WRITE_TOOL_NAMES = ["propose_change", "comment_on_proposal"] as con
 
 export type WriteToolName = (typeof WRITE_TOOL_NAMES)[number];
 
-export type ToolName = ReadToolName | ProposalToolName | CompareToolName | WriteToolName;
+export type ToolName =
+  | ReadToolName
+  | ProposalToolName
+  | CompareToolName
+  | CommentToolName
+  | WriteToolName;
 
 /** The `ref` argument every per-ref tool accepts. */
 export const refArgument = z

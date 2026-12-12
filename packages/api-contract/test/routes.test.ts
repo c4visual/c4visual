@@ -268,6 +268,14 @@ describe("route table", () => {
       updateColourProfile: "none",
       deleteColourProfile: "none",
       setDefaultColourProfile: "none",
+      // ADR-0044: process comments are read as every read and written as proposal comments.
+      listProcessComments: "read",
+      processCommentCounts: "read",
+      createProcessComment: "propose",
+      replyToProcessComment: "propose",
+      setProcessCommentState: "propose",
+      deleteProcessComment: "propose",
+      deleteProcessCommentReply: "propose",
     };
     for (const [name, route] of routes) {
       expect(route.tokenScope, name).toBe(expected[name]);

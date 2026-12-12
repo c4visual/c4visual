@@ -18,6 +18,7 @@ import { getProposalTool } from "./tools/get-proposal";
 import { getValueStreamMaturityTool } from "./tools/get-value-stream-maturity";
 import { listDiagnosticsTool } from "./tools/list-diagnostics";
 import { listFilesTool } from "./tools/list-files";
+import { listProcessCommentsTool } from "./tools/list-process-comments";
 import { listProposalsTool } from "./tools/list-proposals";
 import { listRefsTool } from "./tools/list-refs";
 import { proposeChangeTool } from "./tools/propose-change";
@@ -57,6 +58,12 @@ const PROPOSAL_TOOLS: readonly RegistrableTool[] = [listProposalsTool, getPropos
 const COMPARE_TOOLS: readonly RegistrableTool[] = [compareRefsTool];
 
 /**
+ * The comment read tools, in `COMMENT_TOOL_NAMES` order: only for a host with
+ * `listProcessComments` (ADR-0044).
+ */
+const COMMENT_TOOLS: readonly RegistrableTool[] = [listProcessCommentsTool];
+
+/**
  * The write tools, in `WRITE_TOOL_NAMES` order, each with the host method it needs: registered
  * only for a host that implements it.
  */
@@ -75,6 +82,7 @@ export const SERVER_INSTRUCTIONS = [
   "Answers are compact JSON: absent lists are empty and absent flags are false. Diagnostic and error messages are already in the user's language. Errors come as {error:{code,message,candidates?,diagnostics?}}; branch on code, which never changes with the language.",
   "Nothing here changes the model directly. To draft a change, read the exact text of a workspace file with get_file (paths from list_files or get_element's source.file), edit only what has to change and check the edited files with validate_dsl, which saves nothing. Where the server lists propose_change, it submits the change as a proposal that an Expert reviews and merges; it is never applied to main or a scenario directly. Pass it the `commit` get_file answered as `base`, so a file someone changed since you read it is refused (ref_changed) instead of overwritten.",
   "Where the server lists compare_refs, it shows what a scenario, proposal or snapshot changes against another ref (`base`, the default ref unless you pass one): the elements added, removed and changed, field by field, the value scales that differ, and the findings that brings or resolves; mode fork (the default) counts only the head's changes since the branch point, mode direct compares the two as they are.",
+  "Where the server lists list_process_comments, it lists the remarks people noted on processes and their steps while reviewing them (change requests, questions, notes, problems; open, done or rejected), filtered by value stream, stage, department, process, kind, state, author or date: what is still open, where, of which kind. They are notes about the model, not part of it.",
   "Where the server lists list_proposals and get_proposal, follow up on proposals: list_proposals (mine, changesRequested) finds yours, get_proposal shows the reviewers' comments (a 'Rückfrage' asks you for changes) and the files the proposal changes, and propose_change with `proposal` answers them with a commit on that proposal instead of opening a new one; where the server lists comment_on_proposal, it answers them in words.",
 ].join("\n\n");
 
@@ -88,7 +96,8 @@ export interface McpServerOptions {
 /**
  * An MCP server with the read tools of ADR-0013, bound to `ctx`, plus the proposal read tools
  * (`list_proposals`, `get_proposal`) when `ctx` implements `listProposals` and `getProposal`,
- * `compare_refs` when it implements `compareRefs`, and the write tools when `ctx`
+ * `compare_refs` when it implements `compareRefs`, `list_process_comments` when it implements
+ * `listProcessComments`, and the write tools when `ctx`
  * implements their write: `propose_change` for `propose`, `comment_on_proposal` for
  * `commentOnProposal`. Transport-agnostic: the host
  * connects it (`await server.connect(transport)`), e.g. to a Streamable HTTP transport in
@@ -105,6 +114,9 @@ export function createMcpServer(ctx: McpContext, options: McpServerOptions = {})
   }
   if (typeof ctx.compareRefs === "function") {
     for (const tool of COMPARE_TOOLS) tool.register(server, ctx);
+  }
+  if (typeof ctx.listProcessComments === "function") {
+    for (const tool of COMMENT_TOOLS) tool.register(server, ctx);
   }
   for (const [tool, hosted] of WRITE_TOOLS) {
     if (hosted(ctx)) tool.register(server, ctx);

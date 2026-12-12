@@ -6,6 +6,7 @@ import { InterviewBriefingAction, InterviewBriefingVersionNumber } from "./inter
 import { LocalAccountAction } from "./local-accounts";
 import { MailKind } from "./mail";
 import { IsoDateTime, queryList } from "./primitives";
+import { ProcessCommentId, ProcessKeySchema } from "./process-comments";
 import {
   CommentId,
   ProposalEditableField,
@@ -36,8 +37,9 @@ import { TokenScope } from "./scopes";
  * (`interview-briefing-change`: action and version, never a text) and invitations that wait for
  * a person's first sign-in (`interview-pending`: action, pending id, department, and on a bind the
  * person and interview; never the address) and invitation mails queued (`interview-mail`: the
- * invitation's id, department and person when known; never the address or the text). One event
- * per action except collapsed failed sign-ins.
+ * invitation's id, department and person when known; never the address or the text) and deleted
+ * process comments (`process-comment-delete`, ADR-0044: the comment's id, its process and the
+ * reply's id; never the text). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -66,6 +68,7 @@ export const AUDIT_EVENT_TYPES = [
   "interview-briefing-change",
   "interview-pending",
   "interview-mail",
+  "process-comment-delete",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -79,7 +82,8 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `role-assignments` and `api-tokens` = their create/delete/revoke events;
  * `sessions` = `sessions-end`, `login` and `login-failed`; `mirror` = `mirror-sync`;
  * `mail` = `mail-queue` and `mail-test` (ADR-0036); `local-accounts` = `local-account` (ADR-0038);
- * `colour-profiles` = `colour-profile` (ADR-0039).
+ * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
+ * (ADR-0044).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -94,6 +98,7 @@ export const AUDIT_KINDS = [
   "mail",
   "local-accounts",
   "colour-profiles",
+  "process-comments",
 ] as const;
 
 export const AuditKind = z.enum(AUDIT_KINDS);
@@ -274,6 +279,18 @@ export const AuditComment = z.object({
 export type AuditComment = z.infer<typeof AuditComment>;
 
 /**
+ * What a `process-comment-delete` event deleted (ADR-0044): the comment's id, its process, and
+ * the reply's id when a reply was deleted. Never the text.
+ */
+export const AuditProcessComment = z.object({
+  id: ProcessCommentId,
+  process: ProcessKeySchema,
+  reply: ProcessCommentId.nullable(),
+});
+
+export type AuditProcessComment = z.infer<typeof AuditProcessComment>;
+
+/**
  * What an `ai-connection-check` event found: the check's outcome, never `throttled` (such
  * a press checks nothing and is not recorded), the key, the model or a provider text.
  */
@@ -396,7 +413,8 @@ export type AuditColourProfile = z.infer<typeof AuditColourProfile>;
  * `ai-connection-check` event `aiCheck`, `login` and `login-failed` events `login`,
  * `mail-queue` events `proposal` and `mail`, `local-account` events `account`,
  * `colour-profile` events `colourProfile`, `interview-briefing-change` events `briefing` and
- * `interview-pending` events `pendingInvitation` and `interview-mail` events `invitationMail`.
+ * `interview-pending` events `pendingInvitation`, `interview-mail` events `invitationMail` and
+ * `process-comment-delete` events `processComment`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -442,6 +460,8 @@ export const AuditEntry = z.object({
   pendingInvitation: AuditPendingInvitation.nullable().optional(),
   /** Set on an `interview-mail` event only; left out on every other event. */
   invitationMail: AuditInvitationMail.nullable().optional(),
+  /** Set on a `process-comment-delete` event only (ADR-0044); left out on every other event. */
+  processComment: AuditProcessComment.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

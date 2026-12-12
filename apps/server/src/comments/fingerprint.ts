@@ -1,0 +1,32 @@
+import { createHash } from "node:crypto";
+import type { Process } from "@c4visual/model";
+
+// The content fingerprint of a process (ADR-0044): what a comment remembers of the process it was
+// written on, so the analysis can say „Prozess seither geändert“ without compiling the old commit.
+// It covers the declaration (everything but where it stands in its file and its own key and id,
+// so moving lines or renaming it is no change) and the text of its BPMN file.
+
+/** `value` with every `provenance` left out and object keys sorted: a stable JSON text. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([key, entry]) => key !== "provenance" && entry !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${stableJson(entry)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * The fingerprint of `process` with the text of its BPMN file (`null`: none, or not readable): a
+ * SHA-256 in hex. Equal for the same declaration and drawing, whatever the process's key.
+ */
+export function processFingerprint(process: Process, bpmn: string | null): string {
+  const { key: _key, id: _id, ...content } = process;
+  return createHash("sha256")
+    .update(stableJson(content))
+    .update("\n")
+    .update(bpmn ?? "")
+    .digest("hex");
+}

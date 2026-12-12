@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 test("the package exports exactly the documented runtime API", () => {
   expect(Object.keys(mcp).sort()).toEqual(
     [
+      "COMMENT_TOOL_NAMES",
       "COMPARE_TOOL_NAMES",
       "CompareRefsOutputSchema",
       "MCP_ERROR_CODES",
@@ -36,12 +37,17 @@ test("the package exports exactly the documented runtime API", () => {
       "GetValueStreamMaturityOutputSchema",
       "ListDiagnosticsOutputSchema",
       "ListFilesOutputSchema",
+      "ListProcessCommentsOutputSchema",
       "ListProposalsOutputSchema",
       "ListRefsOutputSchema",
       "SearchElementsOutputSchema",
       "ValidateDslOutputSchema",
     ].sort(),
   );
+});
+
+test("the comment read tool is list_process_comments (ADR-0044)", () => {
+  expect([...mcp.COMMENT_TOOL_NAMES]).toEqual(["list_process_comments"]);
 });
 
 test("the proposal read tools are list_proposals and get_proposal", () => {

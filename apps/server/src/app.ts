@@ -40,6 +40,7 @@ import {
 } from "./auth/public-demo.ts";
 import { revokeStaleApiTokens, revokeStaleSessions } from "./auth/sessions.ts";
 import { scheduleTokenPrune, TOKEN_PRUNE_INTERVAL_MS } from "./auth/token-prune.ts";
+import { ProcessCommentService } from "./comments/service.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
@@ -103,6 +104,7 @@ import { registerModelRoutes } from "./routes/model.ts";
 import { oauthServer, registerOAuthRoutes } from "./routes/oauth.ts";
 import { registerOidcRoutes } from "./routes/oidc.ts";
 import { registerPreferenceRoutes } from "./routes/preferences.ts";
+import { registerProcessCommentRoutes } from "./routes/process-comments.ts";
 import { registerProposalRoutes } from "./routes/proposals.ts";
 import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
@@ -550,6 +552,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("proposals", proposals);
+  // Comments on processes and steps (ADR-0044): app data that follows a rename onto `main`.
+  const processComments = new ProcessCommentService({
+    db,
+    models,
+    recordAudit,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  models.onKeysRenamedOnMain((renamed) => processComments.followRenames(renamed));
   // Email notifications (ADR-0036): reads the proposals' timeline, so no write path calls it.
   const mail = new MailService({
     config: config.mail,
@@ -955,7 +966,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     limits: config.upload,
     engineVersion: models.engineVersion,
   });
-  registerMcpRoutes(app, { db, models, proposals, workspace, publicUrl: config.publicUrl });
+  registerProcessCommentRoutes(app, { comments: processComments });
+  registerMcpRoutes(app, {
+    db,
+    models,
+    proposals,
+    processComments,
+    workspace,
+    publicUrl: config.publicUrl,
+  });
   // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
   if (config.mcpOAuth) {
     registerOAuthRoutes(app, {

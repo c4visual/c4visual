@@ -273,6 +273,22 @@ export interface ColourProfileEvent {
   readonly name: string;
 }
 
+/**
+ * A comment on a process (or one of its replies) was deleted (ADR-0044): by its author or an
+ * admin. Which comment, its process and, for a reply, the reply's id; never the text. Recorded
+ * in the soft delete's transaction (`RecordAudit`'s `tx`).
+ */
+export interface ProcessCommentDeleteEvent {
+  readonly type: "process-comment-delete";
+  readonly actor: AuditActor;
+  /** The comment's API id (`ProcessCommentId`). */
+  readonly comment: string;
+  /** The process key the comment pointed at when it was deleted. */
+  readonly process: string;
+  /** The deleted reply's API id; `null` when the comment itself was deleted. */
+  readonly reply: string | null;
+}
+
 export interface InterviewInvitationEvent {
   readonly type: "interview-invite" | "interview-cancel" | "interview-proposal-revoke";
   readonly actor: AuditActor;
@@ -332,7 +348,8 @@ export type AuditEvent =
   | MailQueueEvent
   | MailTestEvent
   | LocalAccountEvent
-  | ColourProfileEvent;
+  | ColourProfileEvent
+  | ProcessCommentDeleteEvent;
 
 /**
  * The audit port: every ref update, every token, role-mapping and role-assignment change, every
