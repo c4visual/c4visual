@@ -1279,7 +1279,7 @@ export const ROUTES = {
     status: 200,
     request: { body: UpdateInterviewBriefingRequest },
     response: InterviewBriefingResponse,
-    errors: [],
+    errors: ["conflict"],
   },
   /** Saves a copy of a kept version as the new current one (`restoredFrom`). */
   restoreInterviewBriefing: {

@@ -131,6 +131,9 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
       if (request.method === "GET") return json(200, state());
       if (request.method === "PUT") {
         const body = request.body as UpdateInterviewBriefingRequest;
+        // As the server: a save edited from another version than the current one is refused.
+        if (body.baseVersion !== undefined && body.baseVersion !== (current?.version ?? null))
+          return apiErrorResponse(409, "conflict");
         return add(body.briefing, body.departmentNotes, {});
       }
       if (request.method === "DELETE") return add("", [], { action: "reset" });
@@ -165,6 +168,8 @@ async function openPage(
     role?: "admin" | "expert";
     /** `main` is the empty repository. */
     readonly noMain?: boolean;
+    /** `main` cannot be read (500). */
+    readonly mainFails?: boolean;
   } = {},
 ) {
   const server = briefingServer(options);
@@ -174,7 +179,9 @@ async function openPage(
     session: session({ role: options.role ?? "admin" }),
     workspace: options.noMain
       ? "ref_not_found"
-      : { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      : options.mainFails
+        ? "internal_error"
+        : { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
     routes: server.routes,
   });
   await queriesSettled(app.queryClient);
@@ -256,6 +263,7 @@ describe("the project briefing on Administration · KI-Assistent", () => {
         method: "PUT",
         url: BRIEFING,
         body: {
+          baseVersion: 3,
           briefing: "# Projekt Nordlicht\nNeue Fassung.",
           departmentNotes: [
             { department: "org:einkauf", note: "Lieferantenbewertung und Excel-Listen" },
@@ -421,6 +429,7 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
     await shown(() => screen.queryByText("Projektbriefing gespeichert."));
     expect(server.writes().at(-1)?.body).toEqual({
+      baseVersion: 4,
       briefing: "# Projekt Nordlicht\nFassung der Kollegin.",
       departmentNotes: [
         { department: "org:einkauf", note: "Neue Einkaufsnotiz" },
@@ -591,6 +600,7 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
     await shown(() => screen.queryByText("Projektbriefing gespeichert."));
     expect(server.writes().at(-1)?.body).toEqual({
+      baseVersion: 3,
       briefing: V3.briefing,
       departmentNotes: [
         { department: "org:alt", note: "Abteilung aus dem alten Stand" },
@@ -609,9 +619,12 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     expect(field.value).toBe("Abteilung aus dem alten Stand");
     await user.click(within(group).getByRole("button", { name: "Entfernen: Hinweis für alt" }));
     await holds(() => screen.queryByRole("region", { name: "Nicht mehr im Hauptstand" }) === null);
+    // The entry is gone with its controls: the status line takes the focus and says so (#428).
+    await holds(() => document.activeElement?.textContent === "Hinweis für alt entfernt.");
     await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
     await shown(() => screen.queryByText("Projektbriefing gespeichert."));
     expect(server.writes().at(-1)?.body).toEqual({
+      baseVersion: 3,
       briefing: V3.briefing,
       departmentNotes: [
         { department: "org:einkauf", note: "Lieferantenbewertung und Excel-Listen" },
@@ -637,5 +650,81 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     const group = screen.getByRole("region", { name: "Nicht mehr im Hauptstand" });
     expect(within(group).getAllByRole("textbox")).toHaveLength(2);
     expect(document.querySelector("[data-org-rule]")).not.toBeNull();
+  });
+
+  test("a save from a page another admin saved over is refused, reloads and saves again (#428)", async () => {
+    const { user, server } = await openPage();
+    server.saveElsewhere(V3.briefing, [
+      ...V3.departmentNotes,
+      { department: "org:werk_a", note: "Zwei Schichten" },
+    ]);
+    await user.click(
+      screen.getByRole("button", { name: "Hinweis hinzufügen: Vertrieb (Abteilung)" }),
+    );
+    await user.paste("Angebote im CRM");
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await shown(() => screen.queryByText(/Ein anderer Admin hat das Projektbriefing inzwischen/));
+    // The reload brings the other admin's note; the own one stays.
+    await holds(
+      () =>
+        (
+          screen.queryByRole("textbox", {
+            name: "Hinweis für Werk A (Standort)",
+          }) as HTMLTextAreaElement | null
+        )?.value === "Zwei Schichten",
+    );
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await shown(() => screen.queryByText("Projektbriefing gespeichert."));
+    expect(server.writes().at(-1)?.body).toMatchObject({
+      baseVersion: 4,
+      departmentNotes: expect.arrayContaining([
+        { department: "org:vertrieb", note: "Angebote im CRM" },
+        { department: "org:werk_a", note: "Zwei Schichten" },
+      ]),
+    });
+  });
+
+  test("a refused note the filter hides is shown and takes the focus; nothing is sent (#428)", async () => {
+    const { user, server } = await openPage();
+    const einkauf = screen.getByRole("textbox", { name: "Hinweis für Einkauf (Abteilung)" });
+    await user.clear(einkauf);
+    await user.click(einkauf);
+    await user.paste("x".repeat(2001));
+    await user.type(screen.getByRole("searchbox", { name: "Organisation filtern" }), "Werk");
+    await user.click(screen.getByRole("button", { name: "Hinweis hinzufügen: Werk A (Standort)" }));
+    await user.paste("Zwei Schichten");
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await holds(
+      () =>
+        document.activeElement ===
+        screen.queryByRole("textbox", { name: "Hinweis für Einkauf (Abteilung)" }),
+    );
+    expect(document.activeElement?.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      (screen.getByRole("searchbox", { name: "Organisation filtern" }) as HTMLInputElement).value,
+    ).toBe("");
+    expect(server.writes()).toEqual([]);
+  });
+
+  test("the filter matches a note no longer on main by its id, not the org: prefix (#428)", async () => {
+    const { user } = await openPage();
+    const filter = screen.getByRole("searchbox", { name: "Organisation filtern" });
+    await user.type(filter, "or");
+    await holds(() => screen.queryByRole("region", { name: "Nicht mehr im Hauptstand" }) === null);
+    await user.clear(filter);
+    await user.type(filter, "alt");
+    await shown(() => screen.queryByRole("region", { name: "Nicht mehr im Hauptstand" }));
+  });
+
+  test("when main cannot be read, the stored notes stay listed by their ids, with a retry (#428)", async () => {
+    await openPage({ mainFails: true });
+    await shown(() => screen.queryByText(/Die Organisation des Hauptstands konnte nicht geladen/));
+    expect(screen.queryByText("Organisation wird geladen …")).toBeNull();
+    const group = screen.getByRole("region", { name: "Nicht mehr im Hauptstand" });
+    const einkauf = within(group).getByRole("textbox", {
+      name: "Hinweis für einkauf (nicht mehr im Hauptstand)",
+    }) as HTMLTextAreaElement;
+    expect(einkauf.value).toBe("Lieferantenbewertung und Excel-Listen");
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeTruthy();
   });
 });

@@ -250,3 +250,7 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   `test/interview-agent-briefing.test.ts` (the company's and the own note reach the provider in
   order, another department's never), `test/interview-briefing-routes.test.ts` (site, legal
   entity and company keys accepted, other namespaces refused), `test/interview-briefing-prompt.test.ts`.
+- **Concurrent saves (#428):** `updateInterviewBriefing` takes an optional `baseVersion`; inside
+  the locked transaction a save that changes texts and was edited from another version than the
+  current one is refused (409 `conflict`, reason `briefing_changed`), so a stale page never drops
+  another admin's notes. A site a department names twice is sent and counted once.

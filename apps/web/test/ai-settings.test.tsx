@@ -285,7 +285,13 @@ test("the saved notice follows the PUT answer, not the session reload behind it"
 
 test("failed save keeps the entered values visible and sends no secret fields", async () => {
   const api = server(settings({ key: true }), { failSave: true });
-  const { user } = await renderApp({ url: URL, session: api.auth, routes: api.routes });
+  // An empty `main`: the briefing's org list shows no error of its own beside the form's.
+  const { user } = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: api.routes,
+    workspace: "ref_not_found",
+  });
   const model = await screen.findByRole("textbox", { name: "Modell" });
   await user.clear(model);
   await user.type(model, "claude-not-saved");
@@ -426,6 +432,7 @@ test("loading, retry and pending saves remain visible and do not duplicate write
   const { user } = await renderApp({
     url: URL,
     session: api.auth,
+    workspace: "ref_not_found",
     routes: async (request) => {
       if (request.url !== API) return api.routes(request);
       if (request.method === "GET") {
