@@ -36,13 +36,23 @@ import {
   valueStreamsInOrder,
 } from "./process-handoffs";
 import { systemOf } from "./system-of";
+import {
+  declaresTarget,
+  stageTarget,
+  targetFit,
+  valueStreamHasTarget,
+} from "./value-stream-targets";
 
 /**
- * The dimensions in the order every reader shows them, each with its fixed weight (they add up to
- * 100) and its criteria. A dimension's score is the mean of its criteria that count anything
- * (`met / total`); the score of the value stream is `1 + 9 ×` the weighted mean of the
- * dimensions, to one decimal. A new criterion is one more id here and one more counter in
- * `COUNTERS`; weights are fixed (making them configurable is a later idea).
+ * The dimensions in the order every reader shows them, each with its fixed weight and its
+ * criteria. A dimension's score is the mean of its criteria that count anything (`met / total`);
+ * the score of the value stream is `1 + 9 ×` the weighted mean of the dimensions present, to one
+ * decimal. The first six are always present and their weights add up to 100. The seventh,
+ * `targetFit` („Zielbild“, spec 1.4), is present only on a value stream that declares a target
+ * (`expects` or `avoids`, on the stream or a stage: `onlyWithTarget`); then it weighs 15 beside
+ * the 100 of the others, so every other dimension's share shrinks by the same factor (100 / 115)
+ * and a stream without a target scores exactly as before. A new criterion is one more id here and
+ * one more counter in `COUNTERS`; weights are fixed (making them configurable is a later idea).
  */
 export const MATURITY_DIMENSIONS = [
   {
@@ -71,10 +81,12 @@ export const MATURITY_DIMENSIONS = [
     criteria: ["dataWithMeasure", "processesWithOwner", "processesWithLifecycle"],
   },
   { dimension: "consistency", weight: 15, criteria: ["withoutFindings"] },
+  { dimension: "targetFit", weight: 15, criteria: ["stepsOnTarget"], onlyWithTarget: true },
 ] as const satisfies readonly {
   readonly dimension: string;
   readonly weight: number;
   readonly criteria: readonly string[];
+  readonly onlyWithTarget?: true;
 }[];
 
 export type MaturityDimensionId = (typeof MATURITY_DIMENSIONS)[number]["dimension"];
@@ -102,6 +114,9 @@ export const MATURITY_LOSS_REASONS = [
   "processWithoutOwner",
   "processWithoutLifecycle",
   "finding",
+  "stepOutsideTarget",
+  "stepOnAvoidedSystem",
+  "stepOnLocalSystem",
 ] as const;
 
 export type MaturityLossReason = (typeof MATURITY_LOSS_REASONS)[number];
@@ -130,14 +145,24 @@ export interface MaturityLoss {
   readonly reason: MaturityLossReason;
   /** The element: a stage, process, data, field, system, interface or the value stream. */
   readonly key: ElementKey;
-  /** The step of the process `key` (`stepWithoutSystem`, `medienbruch`: the reading step). */
+  /**
+   * The step of the process `key` (`stepWithoutSystem`, `medienbruch`: the reading step; the
+   * target fit's losses: the step that misses).
+   */
   readonly step?: string;
   /**
    * What else the loss names: `openHandOffHint` the reading process, then the data;
    * `archivedFollowUp` the archived process; `medienbruch` the data, then the writing and the
-   * reading system; `groupWithSeveralLeadingSystems` the leading systems.
+   * reading system; `groupWithSeveralLeadingSystems` the leading systems. The target fit's
+   * losses: the step's stage, then its system, then (`stepOutsideTarget`) the expected systems or
+   * (`stepOnAvoidedSystem`) the avoided system it matches.
    */
   readonly related?: readonly ElementKey[];
+  /**
+   * The target fit's losses: `stepOutsideTarget` the expected categories, `stepOnAvoidedSystem`
+   * the avoided category the system matches; as written, in the target's order.
+   */
+  readonly categories?: readonly string[];
   /** `finding`: the diagnostic's code (C4V-VS-001, -002, -003, -007, -008). */
   readonly code?: DiagnosticCode;
 }
@@ -164,7 +189,10 @@ export type ValueStreamMaturity =
       readonly assessable: true;
       /** 1.0 to 10.0, one decimal. */
       readonly score: number;
-      /** One per dimension of `MATURITY_DIMENSIONS`, in its order. */
+      /**
+       * One per dimension of `MATURITY_DIMENSIONS`, in its order; `targetFit` only when the
+       * stream or one of its stages declares `expects` or `avoids` (spec 1.4).
+       */
       readonly dimensions: readonly MaturityDimension[];
     }
   | {
@@ -288,11 +316,15 @@ function assess(prepared: Prepared, stream: OrderedValueStream): ValueStreamMatu
   });
   if (processes.length === 0) return { valueStream, assessable: false, reason: "noProcesses" };
   const scope: Scope = { ...prepared, stream, processes, order };
+  const hasTarget = valueStreamHasTarget(stream);
 
   // The stream's score weighs the unrounded dimension scores; each dimension shows its rounded one.
   let weights = 0;
   let weighted = 0;
-  const dimensions = MATURITY_DIMENSIONS.map((spec): MaturityDimension => {
+  const present = MATURITY_DIMENSIONS.filter(
+    (spec) => hasTarget || !("onlyWithTarget" in spec && spec.onlyWithTarget),
+  );
+  const dimensions = present.map((spec): MaturityDimension => {
     const counted = spec.criteria.map((criterion) => ({
       criterion,
       ...COUNTERS[criterion](scope),
@@ -334,6 +366,7 @@ function compareLosses(a: MaturityLoss, b: MaturityLoss): number {
     compareElementKeys(a.key, b.key) ||
     compareText(a.step ?? "", b.step ?? "") ||
     compareText((a.related ?? []).join(" "), (b.related ?? []).join(" ")) ||
+    compareText((a.categories ?? []).join(" "), (b.categories ?? []).join(" ")) ||
     compareText(a.code ?? "", b.code ?? "")
   );
 }
@@ -672,7 +705,60 @@ const COUNTERS: Readonly<Record<MaturityCriterionId, (scope: Scope) => Counted>>
       [...units].map((unit) => ({ met: !losses.has(unit), losses: losses.get(unit) ?? [] })),
     );
   },
+
+  // Target fit (spec 1.4) ------------------------------------------------------------------------
+  /**
+   * The steps with a system of the stream's processes on a stage with a target (`stageTarget`)
+   * that run in an expected system or category (or, where the stage expects nothing, in no
+   * avoided one). A step on an avoided system or category, outside the expected ones, or on a
+   * `local` system misses. Steps on a stage without a target count nothing.
+   */
+  stepsOnTarget: (scope) => {
+    const units: Unit[] = [];
+    for (const process of scope.processes) {
+      const place = scope.handOffs[process.key]?.places.find(
+        (entry) => entry.valueStream === scope.stream.valueStream.key,
+      );
+      const stage = scope.stream.stages.find((entry) => entry.key === place?.stage);
+      if (stage === undefined) continue;
+      const target = stageTarget(scope.stream.valueStream, stage);
+      if (!declaresTarget(target)) continue;
+      for (const step of process.steps) {
+        if (step.system === undefined) continue;
+        const fit = targetFit(scope.model, target, step.system);
+        if (fit === undefined) continue;
+        if (fit.fit === "expected" || fit.fit === "free") {
+          units.push({ met: true });
+          continue;
+        }
+        const base = { key: process.key, step: step.id };
+        const loss: MaturityLoss =
+          fit.fit === "avoided"
+            ? {
+                reason: "stepOnAvoidedSystem",
+                ...base,
+                related: [stage.key, fit.system, ...fit.avoidedSystems],
+                ...categoriesOf(fit.avoidedCategories),
+              }
+            : fit.fit === "outside"
+              ? {
+                  reason: "stepOutsideTarget",
+                  ...base,
+                  related: [stage.key, fit.system, ...target.expectsSystems],
+                  ...categoriesOf(target.expectsCategories),
+                }
+              : { reason: "stepOnLocalSystem", ...base, related: [stage.key, fit.system] };
+        units.push({ met: false, losses: [loss] });
+      }
+    }
+    return tally(units);
+  },
 };
+
+/** A loss's `categories`, left out when there are none. */
+function categoriesOf(categories: readonly string[]): Pick<MaturityLoss, "categories"> {
+  return categories.length === 0 ? {} : { categories };
+}
 
 /** The transaction data the stream's steps write, with each writer's process and stage order. */
 function writtenOnStream(

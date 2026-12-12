@@ -72,6 +72,7 @@ import {
   type Trigger,
   type Usage,
   type ValueStream,
+  type ValueStreamTarget,
   type Zone,
 } from "@c4visual/model";
 import { type AstNode, type CstNode, CstUtils, GrammarUtils, type Reference } from "langium";
@@ -702,13 +703,47 @@ function capability(
 function valueStream(context: BuildContext, node: ast.ValueStream): ModelElement[] {
   const base = elementBase(context, node, "valueStream");
   if (base === undefined) return [];
-  const elements: ModelElement[] = [compact<ValueStream>({ kind: "valueStream", ...base })];
+  const elements: ModelElement[] = [
+    compact<ValueStream>({ kind: "valueStream", ...base, ...targetOf(node.statements) }),
+  ];
   node.stages.forEach((stage, order) => {
     const stageBase = elementBase(context, stage, "stage");
     if (stageBase === undefined) return;
-    elements.push(compact<Stage>({ kind: "stage", ...stageBase, parent: base.key, order }));
+    elements.push(
+      compact<Stage>({
+        kind: "stage",
+        ...stageBase,
+        parent: base.key,
+        order,
+        ...targetOf(stage.statements),
+      }),
+    );
   });
   return elements;
+}
+
+/**
+ * The target of a value stream or a stage (spec 1.4): `expects` and `avoids` by category and by
+ * system, and the `guideline`s; repeated lines add up, each entry once, in written order. A
+ * system reference that does not resolve is dropped (C4V-REF-001 reports it), as a step's.
+ */
+function targetOf(statements: readonly AstNode[]): ValueStreamTarget {
+  const expects = statements.filter(ast.isExpectsStatement);
+  const avoids = statements.filter(ast.isAvoidsStatement);
+  return {
+    expectsCategories: unique(strings(expects.flatMap((statement) => statement.values))),
+    expectsSystems: unique(listKeys(expects, ast.isExpectsStatement, "element")),
+    avoidsCategories: unique(strings(avoids.flatMap((statement) => statement.values))),
+    avoidsSystems: unique(listKeys(avoids, ast.isAvoidsStatement, "element")),
+    guidelines: strings(
+      statements.filter(ast.isGuidelineStatement).map((statement) => statement.value),
+    ),
+  };
+}
+
+/** Each entry once, at its first place. */
+function unique<T>(values: readonly T[]): T[] {
+  return [...new Set(values)];
 }
 
 // process (spec §13) -----------------------------------------------------------------------------

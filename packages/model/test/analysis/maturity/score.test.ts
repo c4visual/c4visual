@@ -48,7 +48,7 @@ function mature(): CompanyModel {
 }
 
 describe("maturity: the score", () => {
-  test("the weights add up to 100, six dimensions in a fixed order", () => {
+  test("the weights of the six dimensions add up to 100; the target fit weighs 15 beside them", () => {
     expect(MATURITY_DIMENSIONS.map((entry) => [entry.dimension, entry.weight])).toEqual([
       ["coverage", 20],
       ["flow", 20],
@@ -56,8 +56,11 @@ describe("maturity: the score", () => {
       ["data", 15],
       ["steering", 10],
       ["consistency", 15],
+      ["targetFit", 15],
     ]);
-    expect(MATURITY_DIMENSIONS.reduce((sum, entry) => sum + entry.weight, 0)).toBe(100);
+    const always = MATURITY_DIMENSIONS.filter((entry) => !("onlyWithTarget" in entry));
+    expect(always.reduce((sum, entry) => sum + entry.weight, 0)).toBe(100);
+    expect(MATURITY_DIMENSIONS.filter((entry) => "onlyWithTarget" in entry)).toHaveLength(1);
   });
 
   test("a stream that meets every criterion scores 10.0", () => {

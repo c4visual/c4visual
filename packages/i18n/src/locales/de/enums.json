@@ -209,6 +209,10 @@
     "fact": "Faktentabelle",
     "source": "Quelltabelle"
   },
+  "targetMiss": {
+    "avoided": "gemieden",
+    "outside": "erwartet"
+  },
   "trigger": {
     "event": "Ereignisgesteuert",
     "manual": "Manuell",

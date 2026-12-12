@@ -82,6 +82,7 @@ import {
   type Trigger,
   type Usage,
   type ValueStream,
+  type ValueStreamTarget,
   type Zone,
 } from "@c4visual/model";
 
@@ -727,19 +728,46 @@ export function capability(
   });
 }
 
-/** `valueStream` (spec 1.3): a catalog value stream. */
-export function valueStream(id: string, options: CommonOptions = {}): ValueStream {
-  return base("valueStream", "valueStream", id, options);
+/**
+ * The target of a value stream or a stage (spec 1.4): systems by id (`erp`), categories as
+ * written. Every list defaults to empty.
+ */
+export interface TargetOptions {
+  readonly expectsCategories?: readonly string[];
+  readonly expectsSystems?: readonly string[];
+  readonly avoidsCategories?: readonly string[];
+  readonly avoidsSystems?: readonly string[];
+  readonly guidelines?: readonly string[];
+}
+
+function targetOf(options: TargetOptions): ValueStreamTarget {
+  return {
+    expectsCategories: options.expectsCategories ?? [],
+    expectsSystems: (options.expectsSystems ?? []).map((id) => elementKey("element", id)),
+    avoidsCategories: options.avoidsCategories ?? [],
+    avoidsSystems: (options.avoidsSystems ?? []).map((id) => elementKey("element", id)),
+    guidelines: options.guidelines ?? [],
+  };
+}
+
+/** `valueStream` (spec 1.3): a catalog value stream, with its target (spec 1.4). */
+export function valueStream(id: string, options: CommonOptions & TargetOptions = {}): ValueStream {
+  return { ...base("valueStream", "valueStream", id, options), ...targetOf(options) };
 }
 
 /** `stage` (spec 1.3): `path` is `<stream>.<stage>`; `order` its position in the stream. */
-export function stage(path: string, order: number, options: CommonOptions = {}): Stage {
+export function stage(
+  path: string,
+  order: number,
+  options: CommonOptions & TargetOptions = {},
+): Stage {
   const dot = path.lastIndexOf(".");
   if (dot < 0) throw new Error(`A stage needs a dot path (<stream>.<stage>): "${path}"`);
   return {
     ...base("stage", "stage", path, options),
     parent: elementKey("valueStream", path.slice(0, dot)),
     order,
+    ...targetOf(options),
   };
 }
 

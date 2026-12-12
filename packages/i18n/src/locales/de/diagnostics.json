@@ -100,5 +100,6 @@
   "C4V-VS-006": "Der Kernprozess „{{process}}“ liegt auf keinem Wertstrom, daher zeigt ihn die Prozesslandkarte abseits der Abschnitte. Ihn mit „stage“ auf einen Abschnitt legen oder ihm die Kategorie support oder management geben.",
   "C4V-VS-007": "Der Prozess „{{process}}“ nennt „{{followUp}}“ sowohl bei „triggers“ als auch bei „notTriggers“. Es gilt „triggers“: einen der beiden Einträge entfernen.",
   "C4V-VS-008": "Der Wertstrom „{{valueStream}}“ hat keine Abschnitte, darum kann kein Prozess darauf liegen. Seine Abschnitte mit „stage“ in der Reihenfolge des Ablaufs ergänzen.",
-  "C4V-VS-009": "Der Prozess „{{process}}“ nennt bei „triggers“ den archivierten Prozess „{{followUp}}“. Ein archivierter Prozess ist kein Folgeprozess, die Übergabe endet hier. Den Eintrag entfernen, einen anderen Folgeprozess nennen oder „{{followUp}}“ wiederherstellen."
+  "C4V-VS-009": "Der Prozess „{{process}}“ nennt bei „triggers“ den archivierten Prozess „{{followUp}}“. Ein archivierter Prozess ist kein Folgeprozess, die Übergabe endet hier. Den Eintrag entfernen, einen anderen Folgeprozess nennen oder „{{followUp}}“ wiederherstellen.",
+  "C4V-VS-010": "Der Schritt „{{step}}“ des Prozesses „{{process}}“ auf dem Abschnitt „{{stage}}“ läuft in „{{system}}“, abweichend vom Zielbild des Wertstroms ({{targetMiss}}: {{targets}}). Den Schritt mit einem erwarteten System verknüpfen oder das Zielbild anpassen, wenn es nicht mehr gilt."
 }

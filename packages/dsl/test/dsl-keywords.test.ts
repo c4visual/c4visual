@@ -45,7 +45,7 @@ test("the grammar's Id rule is ID or exactly the soft keywords, in their order",
   expect(keywordsOf("Value")).toEqual(["manual", "count", "site", "legalEntity"]);
 });
 
-test("the soft keywords are spec 1.1's, frozen, and the words spec 1.2 and spec 1.3 add at once", () => {
+test("the soft keywords are spec 1.1's, frozen, and the words spec 1.2, 1.3 and 1.4 add at once", () => {
   // The statement words of spec 1.2 (ADR-0042, "Soft keywords"); closed values such as `to`,
   // `current`, `date` and the dialect names are `Value`s and add no soft keyword (`from` already
   // is one since spec 1.1).
@@ -66,7 +66,11 @@ test("the soft keywords are spec 1.1's, frozen, and the words spec 1.2 and spec 
   ];
   // Spec 1.3 (value streams, ADR-0043).
   const spec13 = ["notTriggers", "stage", "triggers", "valueStream"];
-  expect([...SOFT_KEYWORDS]).toEqual([...SOFT_KEYWORDS_1_1, ...spec12, ...spec13].sort());
+  // Spec 1.4 (value stream targets, ADR-0043 update 2026-12-12).
+  const spec14 = ["avoids", "expects", "guideline"];
+  expect([...SOFT_KEYWORDS]).toEqual(
+    [...SOFT_KEYWORDS_1_1, ...spec12, ...spec13, ...spec14].sort(),
+  );
   expect(SOFT_KEYWORDS_1_1).toHaveLength(25);
   expect([...SOFT_KEYWORDS_1_1]).toEqual([...SOFT_KEYWORDS_1_1].sort());
 });

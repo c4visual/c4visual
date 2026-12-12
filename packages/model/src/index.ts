@@ -162,6 +162,15 @@ export {
   valueStreamMaturity,
 } from "./analysis/value-stream-maturity";
 export {
+  declaresTarget,
+  type StageTarget,
+  stageTarget,
+  type TargetFit,
+  type TargetFitResult,
+  targetFit,
+  valueStreamHasTarget,
+} from "./analysis/value-stream-targets";
+export {
   compareDiagnostics,
   type Diagnostic,
   type DiagnosticCode,
@@ -566,7 +575,7 @@ export type {
   PhysicalTable,
   SchemaLanding,
 } from "./types/schema";
-export type { Stage, ValueStream } from "./types/value-stream";
+export type { Stage, ValueStream, ValueStreamTarget } from "./types/value-stream";
 export {
   ASSET_KINDS,
   type AssetKind,

@@ -163,10 +163,12 @@ interface ReferenceFields {
 const ELEMENT_REFERENCES: ReferenceFields = {
   keys: new Set([
     "by", // measure: field paths (spec 1.1), each a list of keys
+    "avoidsSystems", // value stream, stage (spec 1.4): the systems its steps should not run in
     "capabilities", // process
     "carries", // interface
     "consumers", // master data, attribute group
     "department", // process, role, measure, report
+    "expectsSystems", // value stream, stage (spec 1.4): the systems its steps should run in
     "from", // measure
     "group", // field
     "holds", // table (spec 1.2): what it stores

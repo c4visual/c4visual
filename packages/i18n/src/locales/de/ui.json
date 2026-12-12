@@ -2664,9 +2664,11 @@
     "hover": {
       "facts": {
         "aggregation": "Aggregation",
+        "avoids": "Gemieden",
         "datatype": "Datentyp",
         "dbt": "dbt-Modell",
         "dialect": "Dialekt",
+        "expects": "Erwartet",
         "history": "Gültigkeit",
         "holds": "Bildet ab",
         "keyColumn": "Schlüsselspalte",

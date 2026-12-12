@@ -289,22 +289,41 @@ Capability:
         (children+=Capability | statements+=CommonStatement)*
     '}')?;
 
-// ── Value streams (spec §13, spec 1.3, ADR-0043) ────────────────────────────────────────────
+// ── Value streams (spec §13, spec 1.3 and 1.4, ADR-0043) ────────────────────────────────────────────
 
 // An end-to-end flow of the company (Order-to-Cash) cut into ordered stages; the written order is
 // the stage order. Only in catalog files (C4V-FILE-002 elsewhere); never `local`, never in a
 // department block (C4V-SYN-001). Key `valueStream:<id>`.
 ValueStream:
     'valueStream' name=Id displayName=STRING '{'
-        (stages+=Stage | statements+=CommonStatement)*
+        (stages+=Stage | statements+=(StreamTargetStatement | CommonStatement))*
     '}';
 
 // A stage of a value stream; key `stage:<stream>.<stage>`, referenced only by that full path
 // (a process's `stage o2c.auftrag`). Stages do not nest.
 Stage:
     'stage' name=Id displayName=STRING ('{'
-        statements+=CommonStatement*
+        statements+=(StreamTargetStatement | CommonStatement)*
     '}')?;
+
+// The target of a value stream or a stage (spec 1.4): the systems or system categories its steps
+// should run in (`expects`), those they should not (`avoids`), and free-text guidelines for
+// readers and the AI (`guideline`, never measured). Repeated lines add up.
+StreamTargetStatement:
+    ExpectsStatement | AvoidsStatement | GuidelineStatement;
+
+ExpectsStatement:
+    'expects' ( 'category' values+=Value (',' values+=Value)*
+              | 'system' targets+=[ArchitectureElement:QualifiedName]
+                    (',' targets+=[ArchitectureElement:QualifiedName])* );
+
+AvoidsStatement:
+    'avoids' ( 'category' values+=Value (',' values+=Value)*
+             | 'system' targets+=[ArchitectureElement:QualifiedName]
+                   (',' targets+=[ArchitectureElement:QualifiedName])* );
+
+GuidelineStatement:
+    'guideline' value=(STRING | TEXT_BLOCK);
 
 // ── Shop floor (spec §11) ───────────────────────────────────────────────────────────────────
 
@@ -679,19 +698,19 @@ PropertyScale:
 
 // ── Names and values ────────────────────────────────────────────────────────────────────────
 
-// An identifier (spec §2): `ID` or a soft keyword. Soft keywords are the words spec 1.1, 1.2 and
-// 1.3 add (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
+// An identifier (spec §2): `ID` or a soft keyword. Soft keywords are the words spec 1.1, 1.2, 1.3
+// and 1.4 add (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
 // are keywords only where their statement starts, so every id position still accepts them and a
 // 1.0 or 1.1 workspace keeps compiling. Not reserved words (`reservedWords()`). Every `name=`,
 // path segment, BPMN id, `properties` key and `propertyScale` property is an `Id`, never a bare
 // `ID`.
 Id returns string:
-    ID | 'aggregation' | 'aliases' | 'by' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt'
-    | 'dialect' | 'direction' | 'field' | 'formula' | 'from' | 'grain' | 'history' | 'holds' | 'in'
-    | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers'
-    | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot'
-    | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value'
-    | 'valueStream' | 'where';
+    ID | 'aggregation' | 'aliases' | 'avoids' | 'by' | 'caveat' | 'column' | 'database'
+    | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'expects' | 'field' | 'formula' | 'from'
+    | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps'
+    | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients'
+    | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target'
+    | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where';
 
 // `id` or `id.id(.id)*`: parts (`erp.pps`) and department-scoped elements (`vertrieb.innendienst`).
 QualifiedName returns string:

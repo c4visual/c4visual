@@ -45,8 +45,9 @@ export interface DeclarationInfo {
    * KPIs, a field's type, key flag, reference and the leading system of its group (the origin of
    * transaction data). Spec 1.2: a schema's, table's or column's physical name, a schema's
    * system and dialect, a table's `holds`, `loadsFrom` and dbt model, a column's key and surrogate
-   * flags, datatype, mapped field with its meaning, foreign key and validity role. Absent when the
-   * declaration states none of them.
+   * flags, datatype, mapped field with its meaning, foreign key and validity role. Spec 1.4: a
+   * value stream's or a stage's own `expects` and `avoids`. Absent when the declaration states
+   * none of them.
    */
   readonly facts?: readonly HoverFact[];
   /** The workspace path of the declaring file (`catalog/systems.c4v`), else its document URI. */
@@ -79,6 +80,8 @@ export const HOVER_FACT_NAMES = [
   "maps",
   "meaning",
   "history",
+  "expects",
+  "avoids",
 ] as const;
 
 export type HoverFactName = (typeof HOVER_FACT_NAMES)[number];
@@ -128,6 +131,8 @@ const FACT_STATEMENT: Readonly<Record<HoverFactName, string>> = {
   maps: "maps",
   meaning: "description",
   history: "history",
+  expects: "expects",
+  avoids: "avoids",
 };
 
 /** Renders a declaration's hover as Markdown, e.g. with `hoverMarkdown` and i18n labels. */
@@ -252,7 +257,9 @@ export function declarationInfo(
  * The facts of a measure (unit, aggregation), a report (tool, KPIs) or a field (type, key flag,
  * reference, the leading systems of its group or the origin of its transaction data), in
  * `HOVER_FACT_NAMES` order, each from its first statement (the KPIs from every `measures`);
- * a fact without a value is left out. Schemas, tables and columns: `physicalFacts`.
+ * a fact without a value is left out. Schemas, tables and columns: `physicalFacts`. A value
+ * stream's or a stage's own target (spec 1.4): `expects` and `avoids`, categories then systems,
+ * from every line.
  */
 function kindFacts(node: AstNode, indexManager: IndexManager): HoverFact[] {
   const facts: HoverFact[] = [];
@@ -295,6 +302,21 @@ function kindFacts(node: AstNode, indexManager: IndexManager): HoverFact[] {
     }
   } else if (ast.isSchema(node) || ast.isTable(node) || ast.isColumn(node)) {
     facts.push(...physicalFacts(node, indexManager));
+  } else if (ast.isValueStream(node) || ast.isStage(node)) {
+    // The target (spec 1.4): the categories as written, then the systems, of every line.
+    const statements = node.statements as readonly AstNode[];
+    const target = (
+      name: "expects" | "avoids",
+      lines: readonly (ast.ExpectsStatement | ast.AvoidsStatement)[],
+    ): void =>
+      add(name, [
+        ...lines.flatMap((line) =>
+          line.values.filter((value) => value !== "").map((value) => ({ code: value })),
+        ),
+        ...declarations(lines.flatMap((line) => line.targets)),
+      ]);
+    target("expects", statements.filter(ast.isExpectsStatement));
+    target("avoids", statements.filter(ast.isAvoidsStatement));
   }
   return facts;
 }
