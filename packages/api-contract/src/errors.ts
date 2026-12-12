@@ -44,6 +44,9 @@ export const API_ERROR_CODES = [
   "invalid_password",
   "local_accounts_disabled",
   "too_many_attempts",
+  "ai_unavailable",
+  "ai_budget_exhausted",
+  "ai_report_failed",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -229,6 +232,24 @@ export const API_ERROR_STATUS = {
    * as `Retry-After`.
    */
   too_many_attempts: 429,
+  /**
+   * An AI use was asked for while an admin has the AI switched off or no key is configured
+   * (ADR-0013): nothing was sent to the provider. `details` is `AiUnavailableDetails`
+   * (`availability`).
+   */
+  ai_unavailable: 409,
+  /**
+   * A token limit of the AI settings would be exceeded (ADR-0044: per value stream report, the
+   * reports' month, the install's month): refused before the request was sent for generation.
+   * `details` is `AiBudgetExhaustedDetails` (`scope`).
+   */
+  ai_budget_exhausted: 409,
+  /**
+   * The AI produced no usable value stream report (ADR-0044): it declined, its answer was cut off
+   * or not the agreed JSON, no point named a valid element, or the provider failed. Nothing was
+   * stored; the tokens it used are counted. `details` is `AiReportFailedDetails` (`reason`).
+   */
+  ai_report_failed: 502,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

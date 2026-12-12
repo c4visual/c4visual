@@ -596,6 +596,9 @@ importers:
 
   packages/context-pack:
     dependencies:
+      '@c4visual/diagnostic-text':
+        specifier: workspace:*
+        version: link:../diagnostic-text
       '@c4visual/i18n':
         specifier: workspace:*
         version: link:../i18n

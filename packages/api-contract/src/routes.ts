@@ -209,6 +209,14 @@ import {
   UploadRequest,
   UploadTargetParams,
 } from "./upload";
+import {
+  CreateValueStreamReportRequest,
+  CreateValueStreamReportResponse,
+  ValueStreamReport,
+  ValueStreamReportParams,
+  ValueStreamReportsQuery,
+  ValueStreamReportsResponse,
+} from "./value-stream-reports";
 
 /**
  * Every route of the API. The server registers one handler per entry; the keys are stable names
@@ -2575,6 +2583,55 @@ export const ROUTES = {
     request: { params: ProcessCommentReplyParams },
     response: NoContent,
     errors: ["comment_not_found"],
+  /**
+   * A value stream's AI review reports (#397, ADR-0044): the newest whole, the list with their
+   * scores, `main`'s commit (a report of another is „veraltet“) and whether a new one could start.
+   * Everyone who reads the value stream reads its reports.
+   */
+  valueStreamReports: {
+    method: "GET",
+    path: "/api/v1/value-stream-reports",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { query: ValueStreamReportsQuery },
+    response: ValueStreamReportsResponse,
+    errors: [],
+  },
+  /** One report by its id; `not_found` for an unknown one. */
+  valueStreamReport: {
+    method: "GET",
+    path: "/api/v1/value-stream-reports/:id",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: ValueStreamReportParams },
+    response: ValueStreamReport,
+    errors: ["not_found"],
+  },
+  /**
+   * „KI-Bewertung erstellen“: an AI review of the value stream on `main`'s head, in `locale`.
+   * Experts and admins, session only (an API token never spends the AI budget). A stored report
+   * of the same commit, locale, prompt version and model is returned without a provider call
+   * (`cached`). `element_not_found`: `main` has no such value stream; `ai_unavailable`: AI is off
+   * or has no key; `ai_budget_exhausted`: a token limit refuses it before generation;
+   * `ai_report_failed`: no usable report. One `value-stream-report` audit event per report made.
+   */
+  createValueStreamReport: {
+    method: "POST",
+    path: "/api/v1/value-stream-reports",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { body: CreateValueStreamReportRequest },
+    response: CreateValueStreamReportResponse,
+    errors: [
+      "ref_not_found",
+      "element_not_found",
+      "ai_unavailable",
+      "ai_budget_exhausted",
+      "ai_report_failed",
+    ],
   },
 } as const satisfies Readonly<Record<string, RouteDescriptor>>;
 

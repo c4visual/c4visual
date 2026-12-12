@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@c4visual/diagnostic-text": "workspace:*",
     "@c4visual/i18n": "workspace:*",
     "@c4visual/model": "workspace:*"
   },

@@ -46,7 +46,9 @@ describe("the local login's throttle", () => {
     ]);
     expect(API_ERROR_STATUS.too_many_attempts).toBe(429);
     // Appended: codes are never renamed or reordered.
-    expect(API_ERROR_CODES.at(-1)).toBe("too_many_attempts");
+    expect(API_ERROR_CODES.indexOf("too_many_attempts")).toBe(
+      API_ERROR_CODES.indexOf("invalid_password") + 2,
+    );
   });
 
   test("its details name the wait in whole seconds, at least one", () => {
