@@ -27,7 +27,7 @@ import {
   type ViewJourneyStep,
 } from "@c4visual/views";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, MessageSquareIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
@@ -45,6 +45,13 @@ import { SectionSentLine } from "../edit/section-edit";
 import type { EditSubmitted } from "../edit/submit";
 import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
 import { isGhost } from "../landscape/drill-down";
+import { ProcessCommentsPanel } from "../process-comments/comments-panel";
+import {
+  PresentationComment,
+  StepComments,
+  useJourneyComments,
+  withComments,
+} from "../process-comments/journey-comments";
 // Only the diagram entry and the proposal author (the access rule lives in journey-access.ts): the
 // journey never imports the process editor's modeler (a source test).
 import { diagramEntry } from "../process-edit/new-diagram";
@@ -509,6 +516,8 @@ function Journey(props: {
   }, [compiled, graph, locale, exportHandle, onDrawing]);
   const session = useSession();
   const entry = useStepLinkEntry(currentRef, props.process);
+  // Comments on the process and its steps (ADR-0044), on `main` only.
+  const comments = useJourneyComments(currentRef, props.process.key);
   const marks = useFlowMarks(props.overlay, compiled, props.process, currentRef);
   const markLabels = useMemo(
     () => diagnosticLabels(compiled.model, audience, props.overlay.query.data),
@@ -560,8 +569,8 @@ function Journey(props: {
   );
 
   const tasks = useMemo(
-    () => bpmnTasks(journey, compiled.diagnostics, pt, technical),
-    [journey, compiled.diagnostics, pt, technical],
+    () => withComments(bpmnTasks(journey, compiled.diagnostics, pt, technical), comments.perStep),
+    [journey, compiled.diagnostics, pt, technical, comments.perStep],
   );
   const hovered = hoveredTask === null ? undefined : stepById(journey, hoveredTask);
   // A matrix cell selects its system in the journey pane (a system with modules: its own card).
@@ -626,6 +635,7 @@ function Journey(props: {
             highlighted={highlightedSteps}
             onSelect={setStep}
             technical={technical}
+            comments={comments.perStep}
           />
         ) : xml.data !== undefined ? (
           // Marked, the diagram keeps its height and the removed tasks and the legend's change line
@@ -652,7 +662,19 @@ function Journey(props: {
                     />
                   </p>
                 }
-                controls={systemNames}
+                controls={
+                  <>
+                    {systemNames}
+                    {comments.mayWrite && (
+                      <PresentationComment
+                        process={props.process.key}
+                        {...(chosenStep === undefined || step === undefined
+                          ? {}
+                          : { step: { id: step.id, name: step.name ?? step.id } })}
+                      />
+                    )}
+                  </>
+                }
                 zoom={flowHandle}
                 onHeight={setBarHeight}
               />
@@ -749,6 +771,18 @@ function Journey(props: {
                 />
               )
             }
+            comments={
+              comments.shown ? (
+                <StepComments
+                  key={step.id}
+                  process={props.process.key}
+                  step={step.id}
+                  stepName={step.name ?? step.id}
+                  open={comments.perStep[step.id] ?? 0}
+                  mayWrite={comments.mayWrite}
+                />
+              ) : undefined
+            }
             sent={
               sent?.step === step.id ? (
                 <SectionSentLine
@@ -771,6 +805,19 @@ function Journey(props: {
         className="flex-none"
         minHeight={240}
       />
+      {comments.shown && (
+        <ProcessCommentsPanel
+          process={props.process.key}
+          comments={comments.comments}
+          failed={comments.failed}
+          mayWrite={comments.mayWrite}
+          stepName={(id) => {
+            const found = stepById(journey, id);
+            return found === undefined ? undefined : (found.name ?? found.id);
+          }}
+          onSelectStep={(id) => selectTask(id)}
+        />
+      )}
       {dialog}
     </OneFormProvider>
   );
@@ -819,6 +866,8 @@ function StepList(props: {
   readonly highlighted: readonly number[];
   readonly onSelect: (step: number) => void;
   readonly technical: boolean;
+  /** Open comments per step id (ADR-0044). */
+  readonly comments: Readonly<Record<string, number>>;
 }) {
   const { t } = useTranslation();
   return (
@@ -849,6 +898,18 @@ function StepList(props: {
                 </span>
               )}
             </span>
+            {(props.comments[step.id] ?? 0) > 0 && (
+              <span
+                className="inline-flex items-center gap-1 rounded border border-border-control px-1.5 text-text-2 text-xs"
+                data-step-comment-count={props.comments[step.id]}
+              >
+                <MessageSquareIcon aria-hidden="true" className="size-3" />
+                <span aria-hidden="true">{props.comments[step.id]}</span>
+                <span className="sr-only">
+                  {t("bpmn.comments", { count: props.comments[step.id] ?? 0 })}
+                </span>
+              </span>
+            )}
             {step.severity !== undefined && (
               <span className="sr-only">{t(`diagnostics.severity.${step.severity}`)}</span>
             )}
@@ -911,6 +972,8 @@ function StepDetails(props: {
   readonly t: Translate;
   readonly edit?: ReactNode;
   readonly sent?: ReactNode;
+  /** The step's comments (ADR-0044): its open count and „Kommentar zum Schritt“. */
+  readonly comments?: ReactNode;
 }) {
   const { step, journey, technical, t } = props;
   const { locale } = useLocale();
@@ -968,6 +1031,7 @@ function StepDetails(props: {
             </div>
           ))}
         </dl>
+        {props.comments}
       </div>
       <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
         {findings.map((diagnostic, index) => (

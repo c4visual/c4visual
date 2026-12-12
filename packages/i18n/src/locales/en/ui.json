@@ -477,6 +477,7 @@
         "mail": "Email",
         "mirror": "Mirror",
         "model": "Model",
+        "processComments": "Process comments",
         "proposals": "Proposals",
         "roleAssignments": "Direct roles",
         "roleMappings": "Role mapping",
@@ -563,6 +564,8 @@
         "pendingBound": "signed in for the first time as {{person}}; the waiting invitation for {{department}} became their interview",
         "pendingInvited": "invited an address that has not signed in yet to an interview for {{department}}",
         "pendingRevoked": "revoked an interview invitation for {{department}} that was waiting for a first sign-in",
+        "processCommentDeleted": "deleted a comment on the process {{process}}",
+        "processCommentReplyDeleted": "deleted a reply to a comment on the process {{process}}",
         "proposalChanged": "changed proposal {{proposal}}",
         "proposalCreated": "created proposal {{proposal}}",
         "proposalDeleted": "deleted the branch of proposal {{proposal}}",
@@ -3077,11 +3080,96 @@
       },
       "subtitle": "Every element of the catalog and the departments",
       "tabs": {
+        "comments": "Comments",
         "dataSources": "Data sources",
         "interfaces": "Interfaces",
         "overview": "Overview",
         "processMatrix": "Processes × systems"
       }
+    },
+    "comments": {
+      "delete": "Delete",
+      "deleteReply": "Delete reply",
+      "empty": "No comments on this process yet.",
+      "emptyOpen": "No open comments.",
+      "entry": {
+        "cancel": "Cancel",
+        "kind": "Kind",
+        "label": "Comment on the process",
+        "labelStep": "Comment on “{{step}}”",
+        "placeholder": "What came up in the review?",
+        "sent": "Comment saved.",
+        "submit": "Add comment"
+      },
+      "error": "That did not work. Please try again.",
+      "hint": "Remarks from the review with the KeyUsers. They do not change the model.",
+      "loadError": "The comments could not be loaded.",
+      "onProcess": "On the process",
+      "onStep": "Step “{{step}}”",
+      "openCount": "{{count}} open",
+      "page": {
+        "byProcess": "Per process",
+        "byStage": "Per stage",
+        "countOf": "{{shown}} of {{count}}",
+        "count_one": "{{count}} comment",
+        "count_other": "{{count}} comments",
+        "empty": "No comments on processes yet.",
+        "emptyFiltered": "No comment matches the filters.",
+        "fileName": "comments",
+        "filter": {
+          "author": {
+            "all": "Everyone",
+            "label": "Author"
+          },
+          "changed": "Only processes changed since",
+          "from": "Written from",
+          "kind": {
+            "all": "All kinds",
+            "label": "Kind"
+          },
+          "process": {
+            "all": "All processes",
+            "label": "Process"
+          },
+          "stage": {
+            "all": "All stages",
+            "label": "Stage"
+          },
+          "state": {
+            "all": "All",
+            "label": "State"
+          },
+          "to": "Written until",
+          "valueStream": {
+            "all": "All value streams",
+            "label": "Value stream"
+          }
+        },
+        "forExperts": "The analysis of the comments is for Experts and admins.",
+        "onlyMain": "Comments exist on the processes on main.",
+        "open": "Open",
+        "openOf": "{{open}} open of {{total}}",
+        "subtitle": "What is still open from the reviews of the processes, where, and of which kind.",
+        "title": "Comments"
+      },
+      "presentButton": "Comment",
+      "replies": "Replies",
+      "reply": {
+        "label": "Your reply",
+        "open": "Reply",
+        "submit": "Send reply"
+      },
+      "show": {
+        "all": "All",
+        "label": "Show comments",
+        "open": "Open"
+      },
+      "stateChanged": "{{state}}, set by {{name}},",
+      "stateLabel": "State",
+      "stepButton": "Comment on the step",
+      "target": "About",
+      "title": "Comments",
+      "unknownUser": "Unknown"
     },
     "dataModel": {
       "breadcrumb": "Path in the data model",
@@ -6980,6 +7068,7 @@
         "landscape": "Systems, departments and interfaces",
         "masterData": "Master data × systems",
         "myArea": "Roles, systems and master data of your department",
+        "processComments": "Open remarks from the reviews of the processes",
         "processMatrix": "Which process uses which system",
         "processes": "Process steps and the systems involved",
         "reports": "Table of all reports",

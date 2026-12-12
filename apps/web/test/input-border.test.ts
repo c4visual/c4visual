@@ -51,6 +51,14 @@ const INPUT_BORDER_USES: Record<string, { readonly uses: number; readonly what: 
   "apps/web/src/features/interviews/participant-proposal.tsx": { uses: 1, what: "textarea" },
   "apps/web/src/features/kpis/kpi-table.tsx": { uses: 1, what: "catalogue search field" },
   "apps/web/src/features/my-area/my-area-page.tsx": { uses: 1, what: "department select" },
+  "apps/web/src/features/process-comments/comment-entry.tsx": {
+    uses: 2,
+    what: "comment field and kind select (ADR-0044)",
+  },
+  "apps/web/src/features/process-comments/comments-page.tsx": {
+    uses: 1,
+    what: "date filter of the comment overview",
+  },
   "apps/web/src/features/process-edit/link-panel.tsx": { uses: 1, what: "performer picker" },
   "apps/web/src/features/process-edit/new-tool-dialog.tsx": { uses: 1, what: "tool fields" },
   "apps/web/src/features/process-edit/save-dialog.tsx": { uses: 1, what: "save fields" },

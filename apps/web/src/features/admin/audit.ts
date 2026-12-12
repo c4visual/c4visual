@@ -174,6 +174,11 @@ export type AuditWhat =
    * when it is not stored or was redacted. Never the comment's text (the log has none).
    */
   | { readonly key: "commentDeleted"; readonly number: number; readonly title: string | null }
+  | {
+      readonly key: "processCommentDeleted" | "processCommentReplyDeleted";
+      /** The comment's process key (ADR-0044). */
+      readonly process: string;
+    }
   /** An event whose details are missing (none should be). */
   | {
       readonly key: "interviewInvited" | "interviewCancelled" | "interviewProposalRevoked";
@@ -406,6 +411,16 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
         title: proposal.title,
       };
     }
+    case "process-comment-delete":
+      return entry.processComment == null
+        ? { key: "unknown" }
+        : {
+            key:
+              entry.processComment.reply === null
+                ? "processCommentDeleted"
+                : "processCommentReplyDeleted",
+            process: entry.processComment.process,
+          };
     case "colour-profile":
       return entry.colourProfile == null
         ? { key: "unknown" }

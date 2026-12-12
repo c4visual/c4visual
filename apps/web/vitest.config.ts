@@ -30,6 +30,7 @@ const MOCKING = [
   "test/process-edit.test.tsx",
   "test/process-edit-save.test.tsx",
   "test/process-edit-save-pending.test.tsx",
+  "test/process-comments.test.tsx",
   "test/process-journey.test.tsx",
   "test/process-new-diagram.test.tsx",
   "test/process-generate-state.test.tsx",

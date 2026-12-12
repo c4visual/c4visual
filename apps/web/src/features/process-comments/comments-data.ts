@@ -1,0 +1,117 @@
+/**
+ * Comments on processes and steps (ADR-0044): the queries and writes of the process page, the
+ * process map and the overview „Kommentare“. App data the server keeps beside `main`: they are
+ * shown only on `main` (a scenario, proposal or snapshot has none of its own), and every write
+ * goes through `callApi` to the routes the server authorizes. The UI only hides what the answer
+ * says the caller may not do (`canResolve`, `canDelete`).
+ */
+import {
+  type ProcessComment,
+  type ProcessCommentKind,
+  type ProcessCommentState,
+  ROUTES,
+  type Session,
+} from "@c4visual/api-contract";
+import type { ProcessKey } from "@c4visual/model";
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { callApi } from "../../lib/api";
+
+/** The prefix of every comment query: a write invalidates it as a whole. */
+export const PROCESS_COMMENTS_KEY = ["process-comments"] as const;
+
+/** The ref the comments belong to. */
+export const COMMENTS_REF = "main";
+
+/** The comments of one process, oldest first (`undefined`: of every process). */
+export function processCommentsQuery(process?: ProcessKey) {
+  return queryOptions({
+    queryKey: [...PROCESS_COMMENTS_KEY, "list", process ?? null],
+    queryFn: ({ signal }) =>
+      callApi(ROUTES.listProcessComments, {
+        query: process === undefined ? {} : { process },
+        signal,
+      }),
+  });
+}
+
+/** The open comments per process key, for the process map's cards. */
+export const processCommentCountsQuery = queryOptions({
+  queryKey: [...PROCESS_COMMENTS_KEY, "open-counts"],
+  queryFn: ({ signal }) => callApi(ROUTES.processCommentCounts, { signal }),
+});
+
+/**
+ * Whether the session may write comments: every signed-in role (viewers included: they are the
+ * people in the review), never the public demo's visitor (ADR-0037). The server decides again.
+ */
+export function mayComment(session: Session | undefined): boolean {
+  return session !== undefined && session.role !== null && session.visitor !== true;
+}
+
+/** Open comments per step id. */
+export function openCommentsPerStep(
+  comments: readonly ProcessComment[],
+): Readonly<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const comment of comments) {
+    if (comment.state !== "open" || comment.step === undefined) continue;
+    counts[comment.step] = (counts[comment.step] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** The comment writes; each refreshes every comment query once it is done. */
+export function useCommentWrites() {
+  const client = useQueryClient();
+  const settled = () => client.invalidateQueries({ queryKey: PROCESS_COMMENTS_KEY });
+  const create = useMutation({
+    mutationFn: (input: {
+      readonly process: ProcessKey;
+      readonly step?: string | undefined;
+      readonly kind: ProcessCommentKind;
+      readonly body: string;
+    }) =>
+      callApi(ROUTES.createProcessComment, {
+        body: {
+          process: input.process,
+          ...(input.step === undefined ? {} : { step: input.step }),
+          kind: input.kind,
+          body: input.body,
+        },
+      }),
+    onSuccess: settled,
+  });
+  const reply = useMutation({
+    mutationFn: (input: { readonly id: string; readonly body: string }) =>
+      callApi(ROUTES.replyToProcessComment, {
+        params: { id: input.id },
+        body: { body: input.body },
+      }),
+    onSuccess: settled,
+  });
+  const setState = useMutation({
+    mutationFn: (input: { readonly id: string; readonly state: ProcessCommentState }) =>
+      callApi(ROUTES.setProcessCommentState, {
+        params: { id: input.id },
+        body: { state: input.state },
+      }),
+    onSuccess: settled,
+  });
+  const remove = useMutation({
+    mutationFn: (input: { readonly id: string; readonly replyId?: string }) =>
+      input.replyId === undefined
+        ? callApi(ROUTES.deleteProcessComment, { params: { id: input.id } })
+        : callApi(ROUTES.deleteProcessCommentReply, {
+            params: { id: input.id, replyId: input.replyId },
+          }),
+    onSuccess: settled,
+  });
+  return { create, reply, setState, remove };
+}
+
+/** A comment's text: what the contract accepts (not only whitespace, at most 2000 characters). */
+export function isCommentBody(text: string): boolean {
+  return text.trim() !== "" && text.length <= COMMENT_BODY_MAX;
+}
+
+export const COMMENT_BODY_MAX = 2000;

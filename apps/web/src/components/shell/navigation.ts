@@ -133,6 +133,15 @@ export const ARCHITECTURE_TABLES = [
     icon: Table2Icon,
     audiences: ["management", "keyuser", "expert"],
   },
+  {
+    // ADR-0044: the comments on the processes, an Expert's analysis of the reviews.
+    id: "processComments",
+    to: "/r/$ref/e/comments",
+    title: "explore.comments.page.title",
+    hint: "shell.palette.viewHints.processComments",
+    icon: Table2Icon,
+    audiences: ["expert"],
+  },
 ] as const satisfies readonly {
   readonly id: string;
   readonly to: string;
