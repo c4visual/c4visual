@@ -927,3 +927,62 @@ test("Präsentieren shows only the whole diagram, with its bar; Esc ends it", as
   await expect(page.locator('[data-focus-mode="true"]')).toHaveCount(0);
   await expect(kpi).toBeVisible();
 });
+
+test("Präsentieren on a process page shows only its BPMN diagram, whole below the bar", async ({
+  page,
+}) => {
+  // The Flow pane's focus mode: no header, hand-offs, step details or journey pane; the drawing
+  // fits the screen below the floating bar, the bpmn.io watermark stays; Esc ends it.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/r/main/process/o2c");
+  const flow = page.getByRole("region", { name: t("explore.journey.flow") });
+  await expect(flow.locator('.djs-element[data-element-id="Task_Angebot"]')).toBeVisible();
+  const heading = page.getByRole("heading", { level: 1, name: "Order-to-Cash" });
+  const details = page.getByRole("region", { name: t("explore.journey.step.label") });
+  await expect(details).toBeVisible();
+  const start = flow.getByRole("button", { name: t("explore.present.start"), exact: true });
+  await start.click();
+  const shown = '[data-focus-mode="true"]';
+  const focus = page.locator(shown);
+  await expect(focus).toHaveCount(1);
+  const bar = focus.getByRole("group", { name: t("explore.present.bar") });
+  await expect(
+    bar.getByRole("button", { name: t("explore.present.end"), exact: true }),
+  ).toBeFocused();
+  await expect(bar.getByRole("heading", { name: "Order-to-Cash" })).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: t("explore.journey.showSystemNames"), exact: true }),
+  ).toBeVisible();
+  await expect(heading).toBeHidden();
+  await expect(details).toBeHidden();
+  await expect(page.getByRole("region", { name: t("explore.journey.path") })).toBeHidden();
+  const size = page.viewportSize() ?? { width: 1920, height: 1080 };
+  await expect
+    .poll(() => focus.boundingBox())
+    .toEqual({ x: 0, y: 0, width: size.width, height: size.height });
+  await expect(focus.locator(".bjs-powered-by")).toBeVisible();
+  // The whole drawing on the screen, below the bar.
+  const shapes = `${shown} .djs-element.djs-shape`;
+  await expect.poll(() => outside(page, shown, shapes)).toBeLessThanOrEqual(1);
+  const barBottom = await bar.evaluate((element) => element.getBoundingClientRect().bottom);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (selector) =>
+          Math.min(
+            ...[...document.querySelectorAll(selector)]
+              .map((element) => element.getBoundingClientRect())
+              .filter((box) => box.width > 0 && box.height > 0)
+              .map((box) => box.top),
+          ),
+        shapes,
+      ),
+    )
+    .toBeGreaterThanOrEqual(barBottom);
+  // Esc ends it: the page is back and the focus on „Präsentieren“.
+  await page.keyboard.press("Escape");
+  await expect(focus).toHaveCount(0);
+  await expect(heading).toBeVisible();
+  await expect(details).toBeVisible();
+  await expect(start).toBeFocused();
+});

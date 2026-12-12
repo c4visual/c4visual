@@ -216,6 +216,13 @@ der Wertströme des Unternehmens auf ([Die Prozesslandkarte lesen](process-map.m
 3. Der **Systemweg** darunter zeigt, welche Systeme und Schnittstellen der Prozess nacheinander
    berührt. Ein Klick auf ein System hebt seine Schritte im Ablauf hervor.
 
+**Präsentieren** neben **Systemnamen anzeigen** zeigt nur den Ablauf, bildschirmfüllend und ganz,
+für einen Workshop: Seitenkopf, Schritt-Details und Systemweg sind ausgeblendet. Die kleine Leiste
+oben links nennt den Prozess und enthält die Zoomknöpfe, **Alles einpassen**,
+**Systemnamen anzeigen** und **Präsentation beenden**; <kbd>Esc</kbd> beendet sie auch. Ein Klick
+auf einen Schritt hebt ihn weiter hervor; seine Details zeigt die Seite wieder, wenn die
+Präsentation endet. Ein Prozess ohne BPMN-Diagramm hat kein **Präsentieren**.
+
 Ein **Medienbruch** heißt: Zwischen zwei Schritten gehen Daten ohne Schnittstelle von einem System
 ins andere, von Hand. Hier gehen Zeit und Qualität verloren, deshalb lohnt sich der Blick hierher
 zuerst.

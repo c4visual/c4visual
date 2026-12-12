@@ -342,6 +342,25 @@
   with `inert` and Esc, the browser's own exit), `test/findings.test.tsx` (the capability map's
   frame and its palette), `e2e/views.spec.ts` (at 1920×1080: KPI cards hidden, the sidebar
   covered, every card on screen below the readable zoom, the legend, Esc).
+- **The process page presents its BPMN diagram (#393):** `ProcessJourneyPage` is wrapped in
+  `PresentationFrame`; the Flow pane's actions hold `PresentButton` after „Systemnamen anzeigen“
+  (`SystemNamesToggle`), only once the process's `.bpmn` is loaded (never for the step list).
+  The journey pane's `DiagramPanel` passes `presentable={false}`, so it stays in the hidden page.
+  Presented, the Flow pane's box (`pane.ref`, `data-focus-mode`) turns `visible fixed inset-0
+  z-40` on `surface` without the `useBpmnPane` height and holds `PresentationBar` (exported from
+  `view-frame.tsx` with `PRESENTATION_BAR_HEIGHT` and `PRESENTATION_BAR_TOP`; it takes any
+  `PresentationZoom` and an optional `legend` node, so `DiagramPanel` passes its `ViewLegend`)
+  with the process name, `ProcessTrail` („Prozesse · <Bereich>“, shared with the page header's
+  eyebrow), the zoom through `BpmnViewHandle`'s `zoomIn`/`zoomOut`/`fit` (a stable callback ref
+  keeps it in `flowHandle` and publishes it to the export menu) and the same
+  `SystemNamesToggle`. The same `BpmnView` stays mounted (no re-import) and gets `fitTop` (24px
+  plus the bar's measured height), `fitMaxZoom={PRESENT_FIT_MAX_ZOOM}`, `refitOnResize`,
+  `wheel="zoom"` and `legend={false}`, no `controls` and no `minFitZoom`; the change marks stay,
+  the removed-task list (`details`) and its `diagramClassName` wait for the page. There is no
+  „Legende“ in this bar: the BPMN legend lives inside `BpmnView`. Tests:
+  `test/process-journey.test.tsx` („Präsentieren“ on the process page),
+  `test/journey-flow-changes.test.tsx` (the marks), `e2e/views.spec.ts` (Order-to-Cash at
+  1920×1080: the page hidden, the diagram inside the screen below the bar, Esc).
   Details hide technical facts (level, protocol, format, trigger, technology, files) outside
   Expert mode; Experts also see keys, codes and the `file:line` source, which links to that
   range (selected) in the editor of the ref (`SourceLink`, in `text-3` as on the designs),

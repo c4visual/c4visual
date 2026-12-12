@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { describe, expect, test, vi } from "vitest";
-import { BPMN_DETAIL_MIN_ZOOM } from "../src";
+import { BPMN_DETAIL_MIN_ZOOM, type BpmnViewHandle, PRESENT_FIT_MAX_ZOOM } from "../src";
 import {
   CONTROLS_ROOM,
   FIT_TOLERANCE,
@@ -164,6 +165,149 @@ describe("the whole fit keeps room for the controls and the overlays", () => {
     const start = fixture({ width: 1000, height: 500 });
     initialViewport(start.instance, 0.8, roomFor(true, true));
     expect(start.registry.filter).toHaveBeenCalled();
+  });
+});
+
+describe("a presented diagram: room at the top, a larger zoom", () => {
+  test("the top room keeps the diagram below an overlay, centred in the rest", () => {
+    expect(roomFor(false, false, 0)).toBeUndefined();
+    expect(roomFor(false, false, 82)).toEqual({ left: 0, top: 82, right: 0, bottom: 0 });
+    expect(roomFor(false, true, 82)?.top).toBe(OVERLAY_ROOM_TOP + 82);
+    // 4000 × 1500 in 1920 × 1080 below 100px: the width limits, 1920 / 4000.
+    const { canvas, viewbox } = fixture({ width: 1920, height: 1080 });
+    const room = { left: 0, top: 100, right: 0, bottom: 0 };
+    const scale = fitWhole(canvas as unknown as CanvasService, room, PRESENT_FIT_MAX_ZOOM);
+    expect(scale).toBeCloseTo(1920 / 4000);
+    const box = viewbox.mock.calls.at(-1)?.[0] as CanvasBounds;
+    // Centred in the 980px below the room.
+    const top = (50 - box.y) * scale;
+    const bottom = 1080 - (50 + 1500 - box.y) * scale;
+    expect(top - 100).toBeCloseTo(bottom);
+  });
+
+  test("a small diagram zooms in up to the maximum, never beyond", () => {
+    // 4000 × 1500 in 10000 × 6000: 2.5 would fill it; the fit stops at the maximum.
+    const { canvas } = fixture({ width: 10000, height: 6000 });
+    expect(
+      fitWhole(canvas as unknown as CanvasService, undefined, PRESENT_FIT_MAX_ZOOM),
+    ).toBeCloseTo(PRESENT_FIT_MAX_ZOOM);
+    expect(canvas.zoom).not.toHaveBeenCalled();
+    // Without a larger maximum it stays at 1, diagram-js's own fit.
+    const plain = fixture({ width: 10000, height: 6000 });
+    fitWhole(plain.canvas as unknown as CanvasService, undefined);
+    expect(plain.canvas.zoom).toHaveBeenCalledWith("fit-viewport", "auto");
+  });
+
+  test("presenting fits the whole diagram below the bar, again on resize until the user zooms", async () => {
+    let resize = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const ref = createRef<BpmnViewHandle>();
+    const page = { xml: orderToCashXml, tasks: o2cTasks, controls: true, minFitZoom: 0.8, ref };
+    const rendered = await renderBpmnView(page, { locale: "en" });
+    const canvas = rendered.viewer.get<CanvasService>("canvas");
+    let size = { width: 390, height: 420 };
+    vi.spyOn(canvas, "getSize").mockImplementation(() => size);
+    // jsdom measures no drawing: the viewbox reports an 800 × 300 diagram and the box last set.
+    const inner = { x: 100, y: 50, width: 800, height: 300 };
+    let box = { x: 0, y: 0, width: 390, height: 420 };
+    const setViewbox = canvas.viewbox.bind(canvas);
+    const fits = vi.spyOn(canvas, "viewbox").mockImplementation((next?: CanvasBounds) => {
+      if (next !== undefined) {
+        box = { x: next.x, y: next.y, width: next.width, height: next.height };
+        setViewbox(next);
+      }
+      return { ...box, scale: size.width / box.width, inner, outer: size };
+    });
+    const shown = () => {
+      const scale = size.width / box.width;
+      return {
+        scale,
+        left: (inner.x - box.x) * scale,
+        right: (inner.x + inner.width - box.x) * scale,
+        top: (inner.y - box.y) * scale,
+        bottom: (inner.y + inner.height - box.y) * scale,
+      };
+    };
+    await act(async () => resize());
+    // On the page the diagram starts at the readable minimum, at its first task.
+    expect(shown().scale).toBeCloseTo(0.8);
+
+    // Presented: the screen's size, the whole diagram below the bar, centred, zoomed in up to
+    // the presentations' maximum (it would fill 1920 px at 2.4).
+    size = { width: 1920, height: 1080 };
+    const presented = {
+      xml: orderToCashXml,
+      tasks: o2cTasks,
+      ref,
+      legend: false,
+      fitTop: 82,
+      fitMaxZoom: PRESENT_FIT_MAX_ZOOM,
+      refitOnResize: true,
+      wheel: "zoom" as const,
+    };
+    await rendered.rerender(presented);
+    const whole = shown();
+    expect(whole.scale).toBeCloseTo(PRESENT_FIT_MAX_ZOOM);
+    expect((whole.left + whole.right) / 2).toBeCloseTo(960);
+    expect(whole.top).toBeGreaterThanOrEqual(82 + OVERLAY_ROOM_TOP - 1e-6);
+    expect(whole.bottom).toBeLessThanOrEqual(1080 - OVERLAY_ROOM_BOTTOM + 1e-6);
+    // No zoom controls of its own (the bar has them), no legend; the watermark stays.
+    expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
+    expect(rendered.container.querySelector("figcaption")).toBeNull();
+    expect(rendered.container.querySelector(".bjs-powered-by")).not.toBeNull();
+
+    // The full screen arrives with another size: fitted again, 1280 px wide at 1.6.
+    size = { width: 1280, height: 720 };
+    await act(async () => resize());
+    expect(shown().scale).toBeCloseTo(1280 / 800);
+    expect(shown().right).toBeLessThanOrEqual(1280 + 1e-6);
+
+    // A plain wheel zooms at the pointer (the page under it cannot scroll).
+    const zoomScroll = rendered.viewer.get<ZoomScrollService>("zoomScroll");
+    const wheelZoom = vi.spyOn(zoomScroll, "zoom");
+    const area = rendered.container.querySelector(".djs-container")?.parentElement;
+    if (area == null) throw new Error("no diagram host");
+    const turn = new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true });
+    area.dispatchEvent(turn);
+    expect(turn.defaultPrevented).toBe(true);
+    expect(wheelZoom).toHaveBeenCalledOnce();
+    expect(wheelZoom.mock.calls[0]?.[0]).toBeGreaterThan(0);
+
+    // The bar's zoom goes through the handle; the user's zoom keeps its view on a resize.
+    const steps = vi.spyOn(zoomScroll, "stepZoom");
+    act(() => ref.current?.zoomIn());
+    expect(steps).toHaveBeenLastCalledWith(1);
+    act(() => ref.current?.zoomOut());
+    expect(steps).toHaveBeenLastCalledWith(-1);
+    fits.mockClear();
+    size = { width: 1920, height: 1080 };
+    await act(async () => resize());
+    expect(fits.mock.calls.filter(([next]) => next !== undefined)).toHaveLength(0);
+    // „Alles einpassen“ fits the whole diagram, and the next resize fits again.
+    act(() => ref.current?.fit());
+    expect(shown().scale).toBeCloseTo(PRESENT_FIT_MAX_ZOOM);
+    size = { width: 1280, height: 720 };
+    await act(async () => resize());
+    expect(shown().scale).toBeCloseTo(1280 / 800);
+
+    // Ended: the page's start view again, from the same viewer (no new import).
+    size = { width: 390, height: 420 };
+    const imports = vi.spyOn(rendered.viewer, "importXML");
+    const imported = imports.mock.calls.length;
+    await rendered.rerender(page);
+    expect(shown().scale).toBeCloseTo(0.8);
+    expect(imports.mock.calls.length).toBe(imported);
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeDefined();
   });
 });
 

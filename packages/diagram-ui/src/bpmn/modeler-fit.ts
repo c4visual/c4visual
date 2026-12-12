@@ -380,15 +380,16 @@ export function freeAreas(
 
 /**
  * The viewbox showing `inner` (the diagram's bounds, diagram coordinates) whole and centred in
- * `area` of a canvas of `size` pixels, at most at scale 1. For the whole canvas it is
- * diagram-js's centred `fit-viewport`.
+ * `area` of a canvas of `size` pixels, at most at scale `maxScale` (default 1). For the whole
+ * canvas it is diagram-js's centred `fit-viewport`.
  */
 export function fitViewbox(
   inner: CanvasBounds,
   size: { readonly width: number; readonly height: number },
   area: CanvasArea,
+  maxScale = 1,
 ): CanvasBounds {
-  const scale = Math.min(1, area.width / inner.width, area.height / inner.height);
+  const scale = Math.min(maxScale, area.width / inner.width, area.height / inner.height);
   return {
     x: inner.x + inner.width / 2 - (area.x + area.width / 2) / scale,
     y: inner.y + inner.height / 2 - (area.y + area.height / 2) / scale,

@@ -109,6 +109,17 @@ beside them.
   small one, such as the collapsed overview, zoomed in up to 1.75 so it fills the screen), and is fitted again after every expand or collapse; a small floating bar holds the view's title with its
   breadcrumb, + / − / „Alles einpassen“, „Legende“ (the legend as an overlay) and „Präsentation
   beenden“ (also Esc). A step-through is not built.
+  On a process page (`/processes/<id>`) the Flow pane's „Präsentieren“, beside „Systemnamen
+  anzeigen“ and only with a BPMN diagram (not for the step list), presents the BPMN diagram the
+  same way: the page header, its badges, „Vorher / Nachher“, the hand-offs, the step details and
+  the journey pane are hidden, and the diagram fills the screen below the bar, fitted in width and
+  height, centred, zoomed in up to the same 1.75, and fitted again when the window or the full
+  screen changes size. The bar holds the process name with „Prozesse · <Bereich>“, + / − /
+  „Alles einpassen“, „Systemnamen anzeigen“ and „Präsentation beenden“; there is no „Legende“.
+  The diagram keeps its system and data badges, findings, highlighted steps and, with
+  „Änderungen zeigen“, its change marks (the list of removed tasks waits for the page); a click on
+  a task still highlights it, its step details show once the presentation ends. The bpmn.io
+  watermark stays.
 - **Expanding a group** (the landscape's chevrons): the group stays where the pointer
   was, the view is fitted around all that opened (down to the readable zoom), and the page
   scrolls just far enough to show the whole diagram. „Alles einpassen“ / "Fit all" (four arrows

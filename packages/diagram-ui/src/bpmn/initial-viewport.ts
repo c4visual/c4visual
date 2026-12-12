@@ -22,12 +22,16 @@ export const CONTROLS_ROOM = 60;
 export const OVERLAY_ROOM_TOP = 16;
 export const OVERLAY_ROOM_BOTTOM = 32;
 
-/** The room of a view with or without zoom controls and task overlays; none without both. */
-export function roomFor(controls: boolean, overlays: boolean): FitRoom | undefined {
-  if (!controls && !overlays) return undefined;
+/**
+ * The room of a view with or without zoom controls and task overlays, plus `top` pixels kept
+ * free above the diagram for an overlay drawn there (apps/web's presentation bar); none without
+ * all three.
+ */
+export function roomFor(controls: boolean, overlays: boolean, top = 0): FitRoom | undefined {
+  if (!controls && !overlays && top <= 0) return undefined;
   return {
     left: controls ? CONTROLS_ROOM : 0,
-    top: overlays ? OVERLAY_ROOM_TOP : 0,
+    top: (overlays ? OVERLAY_ROOM_TOP : 0) + Math.max(0, top),
     right: 0,
     bottom: overlays ? OVERLAY_ROOM_BOTTOM : 0,
   };
@@ -51,19 +55,22 @@ function plainScale(
 
 /**
  * The whole fit, as diagram-js's `zoom("fit-viewport", "auto")` (centred, at most at scale 1), but
- * inside the canvas less `room`; without room diagram-js's own. Returns the scale.
+ * inside the canvas less `room` and at most at `maxZoom` (a presented diagram zooms in to fill the
+ * screen); without room and a larger maximum diagram-js's own. Returns the scale.
  */
-export function fitWhole(canvas: CanvasService, room?: FitRoom): number {
-  if (room === undefined) return canvas.zoom("fit-viewport", "auto");
+export function fitWhole(canvas: CanvasService, room?: FitRoom, maxZoom = 1): number {
+  const limit = Number.isFinite(maxZoom) && maxZoom > 0 ? maxZoom : 1;
+  if (room === undefined && limit === 1) return canvas.zoom("fit-viewport", "auto");
+  const free = room ?? { left: 0, top: 0, right: 0, bottom: 0 };
   const size = canvas.getSize();
   const area = {
-    x: room.left,
-    y: room.top,
-    width: size.width - room.left - room.right,
-    height: size.height - room.top - room.bottom,
+    x: free.left,
+    y: free.top,
+    width: size.width - free.left - free.right,
+    height: size.height - free.top - free.bottom,
   };
   if (area.width <= 0 || area.height <= 0) return canvas.zoom("fit-viewport", "auto");
-  const box = fitViewbox(canvas.viewbox().inner, size, area);
+  const box = fitViewbox(canvas.viewbox().inner, size, area, limit);
   canvas.viewbox(box);
   return size.width / box.width;
 }
@@ -77,11 +84,12 @@ export function initialViewport(
   instance: BpmnJsInstance,
   minFitZoom?: number,
   room?: FitRoom,
+  maxZoom?: number,
 ): boolean {
   const canvas = instance.get<CanvasService>("canvas");
   const { width, height } = canvas.getSize();
   if (width <= 0 || height <= 0) return false;
-  const whole = fitWhole(canvas, room);
+  const whole = fitWhole(canvas, room, maxZoom);
   const minimum = Number.isFinite(minFitZoom) ? Math.min(1, minFitZoom ?? 0) : 0;
   if (whole >= minimum * (1 - FIT_TOLERANCE)) return true;
 

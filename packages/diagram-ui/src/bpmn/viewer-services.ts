@@ -110,4 +110,6 @@ export interface CanvasViewbox extends CanvasBounds {
 /** Navigation already installed by bpmn-js NavigatedViewer. */
 export interface ZoomScrollService {
   stepZoom(delta: number): void;
+  /** Zooms by a wheel's `delta` around `position` (canvas pixels), as Ctrl + wheel does. */
+  zoom(delta: number, position: { readonly x: number; readonly y: number }): void;
 }

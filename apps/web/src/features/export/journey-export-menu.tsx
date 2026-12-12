@@ -15,7 +15,8 @@ export interface JourneyDrawing {
   readonly compiled: Compiled;
   readonly graph: ViewGraph;
   readonly locale: Locale;
-  readonly handle: BpmnViewHandle;
+  /** The Flow pane's picture export (its zoom is the presentation bar's). */
+  readonly handle: Pick<BpmnViewHandle, "saveSVG">;
 }
 
 /** The two visible journey diagrams keep their own marks; a pending Flow never falls back. */

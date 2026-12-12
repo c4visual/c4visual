@@ -206,6 +206,12 @@ streams ([Read the process map](process-map.md)).
 3. The **System path** below shows which systems and interfaces the process touches, one after the
    other. Clicking a system highlights its steps in the flow.
 
+**Present** beside **Show system names** shows only the flow, full screen and whole, for a
+workshop: the page header, the step details and the system path are hidden. The small bar at the
+top left names the process and holds the zoom buttons, **Fit all**, **Show system names** and
+**End presentation**; <kbd>Esc</kbd> ends it too. Clicking a step still highlights it; its details
+show again when the presentation ends. A process without a BPMN diagram has no **Present**.
+
 A **Manual handover** (Medienbruch) means that between two steps data passes from one system to
 another without an interface, by hand. This is where time and quality get lost, so these are the
 places to look first.
