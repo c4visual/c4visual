@@ -731,8 +731,26 @@ export interface ViewGroup {
   readonly collapsed?: ViewGroupCollapsed;
   /** Collapsed landscape group: highest ordered live system value plus counts. */
   readonly propertyFacet?: ViewPropertyFacet;
+  /**
+   * A process map's stage head (`valueStage`, spec 1.4): the stage's target for its tooltip;
+   * absent when the stage and its stream state none.
+   */
+  readonly stageTarget?: ViewStageTarget;
   /** Set by `layoutView`. */
   readonly layout?: ViewBox;
+}
+
+/**
+ * The target of a stage (spec 1.4, `stageTarget` of `@c4visual/model`): its own `expects` or its
+ * stream's, the `avoids` and guidelines of both. Categories as written (the host labels them),
+ * systems by display name, each list in the target's order.
+ */
+export interface ViewStageTarget {
+  readonly expectsCategories: readonly string[];
+  readonly expectsSystems: readonly string[];
+  readonly avoidsCategories: readonly string[];
+  readonly avoidsSystems: readonly string[];
+  readonly guidelines: readonly string[];
 }
 
 interface BadgeBase {

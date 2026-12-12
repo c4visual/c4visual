@@ -58,6 +58,7 @@ export {
   processMapEdges,
   processMapRoles,
 } from "./process-map";
+export { stageTargetTitle } from "./process-map-nodes";
 export { propertySwatchClass, propertyTextClass } from "./property";
 export {
   type CanvasEdgeData,

@@ -5,13 +5,14 @@ import {
   processHintCounts,
   processMapEdges,
   processMapRoles,
+  stageTargetTitle,
   ViewCanvas,
 } from "@c4visual/diagram-ui";
 import type { ViewEdge, ViewGraph, ViewGroup, ViewNode } from "@c4visual/views";
 import { createEvent, fireEvent } from "@testing-library/react";
 import { act } from "react";
 import { describe, expect, test } from "vitest";
-import { createI18n, renderWithI18n } from "./i18n";
+import { createI18n, renderWithI18n, translator } from "./i18n";
 
 const card = (key: string, label: string, parent: string, x: number, y: number): ViewNode => ({
   id: key,
@@ -164,6 +165,38 @@ describe("the process map on the canvas", () => {
     expect(commented.getAttribute("aria-label")).toContain("3 offene Kommentare");
     expect(nodeOf("process:angebot").querySelector("[data-process-comments]")).toBeNull();
     expect(document.querySelectorAll("[data-process-comments]")).toHaveLength(1);
+  });
+
+  test("a stage head's tooltip names the stage and its target (spec 1.4)", () => {
+    const target = {
+      expectsCategories: ["crm"],
+      expectsSystems: ["ERP"],
+      avoidsCategories: ["spreadsheet"],
+      avoidsSystems: [],
+      guidelines: ["Aufträge nur im ERP."],
+    };
+    const t = translator(i18n);
+    expect(stageTargetTitle("Angebot", target, t).split("\n")).toEqual([
+      "Angebot",
+      t("views.processMap.stageTarget.expects", {
+        targets: `${t("systemCategory.crm", { ns: "enums" })}, ERP`,
+      }),
+      t("views.processMap.stageTarget.avoids", {
+        targets: t("systemCategory.spreadsheet", { ns: "enums" }),
+      }),
+      "Aufträge nur im ERP.",
+    ]);
+    expect(stageTargetTitle("Angebot", undefined, t)).toBe("Angebot");
+    const graph: ViewGraph = {
+      ...GRAPH,
+      groups: GRAPH.groups.map((group) =>
+        group.id === "group:stage:o2c.angebot" ? { ...group, stageTarget: target } : group,
+      ),
+    };
+    renderWithI18n(<ViewCanvas graph={graph} />, i18n);
+    const head = nodeOf("group:stage:o2c.angebot").querySelector("[data-stage-target]");
+    expect(head?.getAttribute("title")).toBe(stageTargetTitle("Angebot", target, t));
+    expect(nodeOf("group:stage:o2c.auftrag").querySelector("[data-stage-target]")).toBeNull();
   });
 
   test("a selected process marks its predecessor and hint by tag and fades the rest", () => {

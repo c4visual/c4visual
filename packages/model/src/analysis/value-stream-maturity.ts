@@ -182,6 +182,19 @@ export interface MaturityDimension {
   readonly lossCount: number;
 }
 
+/**
+ * A dimension's share of the score in whole percent: its weight over the weights of the
+ * dimensions present (100 without the target fit, 115 with it), so the readers show what each
+ * dimension counts for: 20 % without a target, 17 % with one.
+ */
+export function maturityWeightPercent(
+  dimensions: readonly Pick<MaturityDimension, "weight">[],
+  dimension: Pick<MaturityDimension, "weight">,
+): number {
+  const total = dimensions.reduce((sum, entry) => sum + entry.weight, 0);
+  return total === 0 ? 0 : Math.round((dimension.weight * 100) / total);
+}
+
 /** The maturity of one value stream. */
 export type ValueStreamMaturity =
   | {

@@ -106,6 +106,35 @@ export function lossDetail(
   }
 }
 
+/**
+ * What a loss of the target fit (spec 1.4) names: the step's system, and the expected systems and
+ * categories (`stepOutsideTarget`) or the avoided ones it matches (`stepOnAvoidedSystem`), each
+ * as the reader sees it (systems by name, categories by their label). The panel reads it as
+ * „Excel statt CRM“; `undefined` for every other loss and for a local system's.
+ */
+export function targetLossParts(
+  loss: MaturityLoss,
+  name: (key: ElementKey) => string,
+  category: (value: string) => string,
+):
+  | { readonly kind: "instead" | "avoided"; readonly system: string; readonly targets: string }
+  | undefined {
+  if (loss.reason !== "stepOutsideTarget" && loss.reason !== "stepOnAvoidedSystem") {
+    return undefined;
+  }
+  // `related`: the stage, the system, then the expected or avoided systems.
+  const [, system, ...systems] = loss.related ?? [];
+  if (system === undefined) return undefined;
+  const targets = [...(loss.categories ?? []).map(category), ...systems.map(name)];
+  // An avoided system names itself: „Excel (gemieden: Tabellenkalkulation)“ only by category.
+  const shown = loss.reason === "stepOnAvoidedSystem" ? [...new Set(targets)] : targets;
+  return {
+    kind: loss.reason === "stepOutsideTarget" ? "instead" : "avoided",
+    system: name(system),
+    targets: shown.join(", "),
+  };
+}
+
 /** The step's name (or its id) of a process step a loss names. */
 export function stepName(model: CompanyModel, loss: MaturityLoss): string | undefined {
   if (loss.step === undefined) return undefined;

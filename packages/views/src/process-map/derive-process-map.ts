@@ -13,6 +13,7 @@ import {
   type Process,
   type ProcessHandOffs,
   processHandOffs,
+  stageTarget,
   valueStreamsInOrder,
 } from "@c4visual/model";
 import { AUDIENCE_PRESETS } from "../audience";
@@ -27,6 +28,7 @@ import type {
   ViewProcessMap,
   ViewProcessMapLane,
   ViewProcessRelations,
+  ViewStageTarget,
 } from "../types";
 
 /**
@@ -112,6 +114,7 @@ export function deriveProcessMap(
       ...(focusStage === undefined
         ? {}
         : { emphasis: stage.key === focusStage ? "focus" : "context" }),
+      ...targetOfStage(model, stream, stage),
     });
   }
   const lanes: ViewProcessMapLane[] = [];
@@ -311,6 +314,27 @@ function areaOf(model: CompanyModel, key: OrgKey | undefined): ReadonlySet<OrgKe
     }
   }
   return area;
+}
+
+/**
+ * The target of a stage head (spec 1.4) for its tooltip: its own `expects` or its stream's, the
+ * `avoids` and guidelines of both (`stageTarget`), systems by name; none when there is nothing.
+ */
+function targetOfStage(
+  model: CompanyModel,
+  stream: OrderedValueStream,
+  stage: OrderedValueStream["stages"][number],
+): { readonly stageTarget?: ViewStageTarget } {
+  const target = stageTarget(stream.valueStream, stage);
+  const name = (key: ElementKey) => model.elements[key]?.name ?? key.slice(key.indexOf(":") + 1);
+  const view: ViewStageTarget = {
+    expectsCategories: target.expectsCategories,
+    expectsSystems: target.expectsSystems.map(name),
+    avoidsCategories: target.avoidsCategories,
+    avoidsSystems: target.avoidsSystems.map(name),
+    guidelines: target.guidelines,
+  };
+  return Object.values(view).some((list) => list.length > 0) ? { stageTarget: view } : {};
 }
 
 /** The focus stage, which must be one of the drawn value stream's. */

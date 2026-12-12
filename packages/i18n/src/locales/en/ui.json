@@ -3959,6 +3959,7 @@
       "hintTitle": "Hint · not declared",
       "hints": "Hints from data flows",
       "maturity": {
+        "avoided": "{{system}} (avoided: {{targets}})",
         "badge": "Maturity {{score}} / 10",
         "badgeNone": "Maturity: not assessable yet",
         "close": "Close",
@@ -3988,6 +3989,7 @@
           "processesWithLifecycle": "Processes with a lifecycle",
           "processesWithOwner": "Processes with an owner",
           "stagesWithProcess": "Stages with a process",
+          "stepsOnTarget": "Steps in a system of the target",
           "stepsWithSystem": "Steps with a system",
           "systemsNotLocal": "Systems and interfaces without shadow IT",
           "withoutFindings": "Value stream, stages and processes without a finding"
@@ -3998,10 +4000,12 @@
           "data": "Data",
           "flow": "Flow continuity",
           "steering": "Steering",
-          "systemSupport": "System support"
+          "systemSupport": "System support",
+          "targetFit": "Target fit"
         },
         "empty": "Nothing recorded yet that supports this dimension: 0 points.",
-        "intro": "Computed by fixed rules from the model: the same version gives the same score. Six weighted dimensions, each from 0 to 100 %.",
+        "instead": "{{system}} instead of {{targets}}",
+        "intro": "Computed by fixed rules from the model: the same version gives the same score. Six weighted dimensions, a seventh (Target fit) when the value stream states a target, each from 0 to 100 %.",
         "lossesTitle": "What costs points",
         "more_one": "… and {{count}} more element",
         "more_other": "… and {{count}} more elements",
@@ -4031,6 +4035,9 @@
           "processWithoutOwner": "no owner (business_owner)",
           "processWithoutPredecessor": "no predecessor",
           "stageWithoutProcess": "stage without a process",
+          "stepOnAvoidedSystem": "avoided system",
+          "stepOnLocalSystem": "local system (shadow IT)",
+          "stepOutsideTarget": "outside the target",
           "stepWithoutSystem": "step without a system"
         },
         "step": "Step {{step}}",
@@ -7591,6 +7598,10 @@
       "hintCount_one": "{{count}} hint",
       "hintCount_other": "{{count}} hints",
       "partOf": "Part of {{department}}",
+      "stageTarget": {
+        "avoids": "Avoids: {{targets}}",
+        "expects": "Expects: {{targets}}"
+      },
       "unplacedMeta": "no stage"
     },
     "table": {

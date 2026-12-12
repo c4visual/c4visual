@@ -1,6 +1,7 @@
 import type { Locale } from "@c4visual/i18n";
 import {
   type CompanyModel,
+  maturityWeightPercent,
   type ValueStreamMaturity,
   valueStreamMaturities,
 } from "@c4visual/model";
@@ -77,7 +78,10 @@ function streamKey(value: string): string {
   return value.startsWith("valueStream:") ? value : `valueStream:${value}`;
 }
 
-/** The lines of one value stream: its score, then one line per dimension. */
+/**
+ * The lines of one value stream: its score, then one line per dimension with its share of the
+ * weights present (the target fit's 15 beside the others' 100 when the stream states a target).
+ */
 export function maturityLines(
   maturity: ValueStreamMaturity,
   model: CompanyModel,
@@ -98,7 +102,7 @@ export function maturityLines(
         `  ${messages.text("cli.assess.dimension", {
           dimension: messages.ui(`explore.processMap.maturity.dimension.${dimension.dimension}`),
           percent: Math.round(dimension.score * 100),
-          weight: dimension.weight,
+          weight: maturityWeightPercent(maturity.dimensions, dimension),
         })}`,
     ),
   ];

@@ -37,6 +37,13 @@ function groupHeadings(dialog: HTMLElement): string[] {
 function withValueStream(model: CompanyModel): CompanyModel {
   const provenance = { ...Object.values(model.elements)[0].provenance, file: "catalog/o2c.c4v" };
   const common = { tags: [], properties: {}, provenance };
+  const target = {
+    expectsCategories: [],
+    expectsSystems: [],
+    avoidsCategories: [],
+    avoidsSystems: [],
+    guidelines: [],
+  };
   return {
     ...model,
     elements: {
@@ -47,6 +54,7 @@ function withValueStream(model: CompanyModel): CompanyModel {
         id: "o2c",
         name: "Order-to-Cash",
         ...common,
+        ...target,
       },
       "stage:o2c.auftrag": {
         kind: "stage",
@@ -56,6 +64,7 @@ function withValueStream(model: CompanyModel): CompanyModel {
         parent: "valueStream:o2c",
         order: 0,
         ...common,
+        ...target,
       },
     },
   };

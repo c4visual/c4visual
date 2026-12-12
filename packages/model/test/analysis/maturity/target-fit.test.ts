@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { maturityWeightPercent } from "../../../src/analysis/value-stream-maturity";
 import type { CompanyModel, ModelElement } from "../../../src/model";
 import { model, process, stage, system, type TargetOptions, valueStream } from "../../builders";
 import { assessed, counts, DATA, dimensionOf } from "./fixture";
@@ -155,5 +156,16 @@ describe("maturity: the target fit („Zielbild“)", () => {
       ...processes(["excel", "crm"], ["erp", "vertrieb.liste"]),
     ];
     expect(assessed(built(...elements))).toEqual(assessed(built(...[...elements].reverse())));
+  });
+});
+
+describe("maturityWeightPercent", () => {
+  test("a dimension's share of the weights present: 20 % of 100, 17 % of 115", () => {
+    const six = [20, 20, 20, 15, 10, 15].map((weight) => ({ weight }));
+    const seven = [...six, { weight: 15 }];
+    expect(six.map((entry) => maturityWeightPercent(six, entry))).toEqual([20, 20, 20, 15, 10, 15]);
+    expect(seven.map((entry) => maturityWeightPercent(seven, entry))).toEqual([
+      17, 17, 17, 13, 9, 13, 13,
+    ]);
   });
 });

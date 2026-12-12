@@ -140,6 +140,7 @@ test("the package exports exactly the documented runtime API", () => {
     "keyUserFieldOperation",
     "lineageMatrix",
     "masterDataLineage",
+    "maturityWeightPercent",
     "measureAdditivity",
     "measureFact",
     "measureFacts",

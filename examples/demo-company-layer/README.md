@@ -117,7 +117,7 @@ and counts below, like the golden test.
 
 ### `snapshot/ist-2026-q3`
 
-0 errors, 31 warnings, 19 infos: the same findings as `main`. The predecessor differs from `main` by
+0 errors, 31 warnings, 25 infos: the same findings as `main`. The predecessor differs from `main` by
 the interface `wms_spedition` only, which no finding is about; the physical schemas
 (`catalog/schemas/`) are there already, with the same eight SRC findings (C4V-SRC-005 at
 `schema:bi_mart.dim_kunde`, C4V-SRC-020 at `schema:crm_dbo`, the five C4V-SRC-003 and the
@@ -126,11 +126,11 @@ C4V-SRC-009 of the ERP's copies and the stock value).
 ### `main`
 
 The demo company: exactly the expected diagnostics of
-[its README](../demo-company/README.md#expected-diagnostics) (0 errors, 31 warnings, 19 infos).
+[its README](../demo-company/README.md#expected-diagnostics) (0 errors, 31 warnings, 25 infos).
 
 ### `scenario/soll-2027`
 
-0 errors, 27 warnings, 19 infos. The scenario resolves these four findings of `main` and
+0 errors, 27 warnings, 25 infos. The scenario resolves these four findings of `main` and
 introduces none; the other findings of `main` stay as they are, the two SRC findings of the
 hosted service's DWH (C4V-SRC-005, C4V-SRC-020) and the stock value without a source column
 (C4V-SRC-009) among them. The five C4V-SRC-003 infos move with their tables: the own DWH loads
