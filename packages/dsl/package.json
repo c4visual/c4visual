@@ -21,11 +21,11 @@
   },
   "dependencies": {
     "@c4visual/model": "workspace:*",
-    "langium": "~4.4.2"
+    "langium": "~4.5.0"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
-    "langium-cli": "~4.4.1",
+    "langium-cli": "~4.5.0",
     "vscode-languageserver": "~10.1.2"
   }
 }
