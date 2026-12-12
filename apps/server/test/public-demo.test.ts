@@ -538,6 +538,9 @@ const VISITOR_READS = [
   "refs",
   "scenarioProposal",
   "session",
+  // ADR-0045: the visitor reads a value stream's AI review reports; the demo makes none.
+  "valueStreamReport",
+  "valueStreamReports",
   "workspace",
 ];
 

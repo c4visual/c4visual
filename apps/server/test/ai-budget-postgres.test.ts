@@ -152,7 +152,13 @@ describe.skipIf(!adminUrl)("real PostgreSQL independent-connection budget locks"
       results.filter((item) => item.kind === "budget_exhausted" && item.scope === "month"),
     ).toHaveLength(2);
     expect(await connection().db.select().from(aiMonthlyUsage)).toEqual([
-      { month: "2026-11", consumedTokens: 0, reservedTokens: RESERVE * 2 },
+      {
+        month: "2026-11",
+        consumedTokens: 0,
+        reservedTokens: RESERVE * 2,
+        reportConsumedTokens: 0,
+        reportReservedTokens: 0,
+      },
     ]);
     expect(await connection().db.select().from(aiBudgetCalls)).toHaveLength(2);
   });
@@ -216,7 +222,13 @@ describe.skipIf(!adminUrl)("real PostgreSQL independent-connection budget locks"
       3,
     );
     expect(await connection().db.select().from(aiMonthlyUsage)).toEqual([
-      { month: "2026-11", consumedTokens: 800, reservedTokens: 0 },
+      {
+        month: "2026-11",
+        consumedTokens: 800,
+        reservedTokens: 0,
+        reportConsumedTokens: 0,
+        reportReservedTokens: 0,
+      },
     ]);
     expect(await connection().db.select().from(aiInterviewUsage)).toEqual([
       { interviewId: call.interviewId, consumedTokens: 800, reservedTokens: 0 },
