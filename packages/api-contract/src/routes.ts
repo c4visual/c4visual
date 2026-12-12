@@ -2583,8 +2583,9 @@ export const ROUTES = {
     request: { params: ProcessCommentReplyParams },
     response: NoContent,
     errors: ["comment_not_found"],
+  },
   /**
-   * A value stream's AI review reports (#397, ADR-0044): the newest whole, the list with their
+   * A value stream's AI review reports (#397, ADR-0045): the newest whole, the list with their
    * scores, `main`'s commit (a report of another is „veraltet“) and whether a new one could start.
    * Everyone who reads the value stream reads its reports.
    */

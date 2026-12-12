@@ -357,13 +357,14 @@ gelesenen und geschriebenen Daten, Folgeprozessen, Übergabe-Hinweisen und den a
 auf denen jeder Prozess steht; die Systeme, Schnittstellen, Daten und Kennzahlen, die sie nutzen, und
 die Namen der Abteilungen; die Befunde der Prüfung dazu als Text; den regelbasierten Reifegrad mit
 seiner Aufschlüsselung; und die festen Anweisungen von C4visual mit dem Format der Antwort. Keine
-Datensätze, keine Dateien, kein Gespräch, kein Briefing, kein Benutzerkonto. Die Antwort wird auf
+Datensätze, keine Dateien, kein Gespräch, kein Briefing, keine Prozesskommentare, kein
+Benutzerkonto. Die Antwort wird auf
 dem Server geprüft (jedes Element, das sie nennt, muss eines sein, das die Anfrage enthielt) und als
 reiner Text gezeigt; das Modell setzt nie den Reifegrad. Der Bericht wird in der Datenbank
 aufbewahrt und von jedem gelesen, der den Wertstrom lesen darf; MCP-Clients lesen ihn mit
 `get_value_stream_report`
 ([Wertstrom-Bewertung](ai-assistant.md#wertstrom-bewertung),
-[ADR-0044](../../adr/0045-value-stream-ai-review-report.md)).
+[ADR-0045](../../adr/0045-value-stream-ai-review-report.md)).
 
 **Was die KI tun kann**, ist auf dem Server begrenzt, nicht durch den Prompt: Sie schlägt nur in den
 eigenen Dateien der Abteilung nach, entwirft nur in die Dateien dieser einen Abteilung (und, wie es

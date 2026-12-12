@@ -210,7 +210,7 @@ export type AuditWhat =
       readonly restoredFrom: number | null;
     }
   /**
-   * The AI made a value stream's review report (ADR-0044): which value stream, on which commit of
+   * The AI made a value stream's review report (ADR-0045): which value stream, on which commit of
    * `main`; the log has no text of it.
    */
   | { readonly key: "valueStreamReportMade"; readonly valueStream: string; readonly commit: string }

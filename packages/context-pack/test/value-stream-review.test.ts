@@ -9,7 +9,7 @@ import {
 } from "../src";
 import { readDemoCompany } from "./helpers";
 
-// The value stream review's context (#397, ADR-0044): what the AI reads, deterministic per commit
+// The value stream review's context (#397, ADR-0045): what the AI reads, deterministic per commit
 // and locale, with the keys a point may name; a process on two value streams says so.
 
 const FILES = new Map<string, string>([
@@ -213,7 +213,7 @@ describe("the demo company", () => {
     for (const stream of streams) {
       const context = valueStreamReviewContext(demo, stream.valueStream.key, { locale: "de" });
       const bytes = new TextEncoder().encode(valueStreamReviewJson(context as never)).length;
-      // ADR-0044's sizing: at most one token per 2.5 bytes of JSON, the 10 % and 256-token count
+      // ADR-0045's sizing: at most one token per 2.5 bytes of JSON, the 10 % and 256-token count
       // margin, and the 16,000-token output allowance fit the default per report with room.
       const reservation = Math.ceil((bytes / 2.5) * 1.1) + 256 + 16_000 + 3_000;
       // `AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit` of `@c4visual/api-contract`: 200,000.

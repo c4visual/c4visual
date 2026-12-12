@@ -632,7 +632,7 @@ test("without interviews near their limit no such panel shows", async () => {
   expect(screen.queryByRole("heading", { name: "Interviews nahe am Limit" })).toBeNull();
 });
 
-test("the value stream reviews' limits are edited and saved, and their month's use shows (ADR-0044)", async () => {
+test("the value stream reviews' limits are edited and saved, and their month's use shows (ADR-0045)", async () => {
   const initial = settings({ enabled: true, key: true });
   const api = server({
     ...initial,

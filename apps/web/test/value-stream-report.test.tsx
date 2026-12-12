@@ -1,4 +1,4 @@
-// The AI review report of a value stream in the maturity panel (#397, ADR-0044): who sees
+// The AI review report of a value stream in the maturity panel (#397, ADR-0045): who sees
 // „KI-Bewertung erstellen“, why it is disabled, the report with its sections, linked elements,
 // „veraltet“, „betrifft auch“ and the process interview link, the earlier reports, and a start.
 import type {

@@ -10,7 +10,7 @@ import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { aiBudgetCalls, aiMonthlyUsage, aiSettings } from "../src/db/schema.ts";
 import { useTestDatabases } from "./helpers.ts";
 
-// The value stream reports on the interview's ledger (ADR-0044): `purpose: "report"`, the report's
+// The value stream reports on the interview's ledger (ADR-0045): `purpose: "report"`, the report's
 // id as the accounting id, its own limit per report and per month, within the install's month.
 
 const database = useTestDatabases();

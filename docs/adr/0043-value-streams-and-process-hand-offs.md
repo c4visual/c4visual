@@ -210,7 +210,7 @@ Following the issue and the decisions above, these points of detail are settled:
 ## Update 2026-12-12 — the AI review report
 
 A value stream offers its readers, beside the rule-based maturity score (#396), an AI review report
-([ADR-0044](0045-value-stream-ai-review-report.md), #397): strengths, weaknesses and ideas about
+([ADR-0045](0045-value-stream-ai-review-report.md), #397): strengths, weaknesses and ideas about
 its process design, started by an Expert or admin on `main`'s head and kept as app data. Two
 points touch this decision:
 

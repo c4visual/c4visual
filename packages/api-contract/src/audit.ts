@@ -304,7 +304,7 @@ export const AuditAiCheck = z.object({
 export type AuditAiCheck = z.infer<typeof AuditAiCheck>;
 
 /**
- * A `value-stream-report` event (ADR-0044): the AI made the review report `id` of `valueStream`
+ * A `value-stream-report` event (ADR-0045): the AI made the review report `id` of `valueStream`
  * on `commit`. Never the report's text; a stored report returned again records nothing.
  */
 export const AuditValueStreamReport = z.object({
@@ -478,7 +478,7 @@ export const AuditEntry = z.object({
   invitationMail: AuditInvitationMail.nullable().optional(),
   /** Set on a `process-comment-delete` event only (ADR-0044); left out on every other event. */
   processComment: AuditProcessComment.nullable().optional(),
-  /** Set on a `value-stream-report` event only (ADR-0044); left out on every other event. */
+  /** Set on a `value-stream-report` event only (ADR-0045); left out on every other event. */
   valueStreamReport: AuditValueStreamReport.nullable().optional(),
 });
 

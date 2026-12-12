@@ -11,7 +11,7 @@ updates settings and confirmed `Session.aiAvailable`, then reloads session and a
 Future interview entry controls use that session flag; this page adds no interview entry point.
 
 The form edits enablement, model, both token limits, the value stream reviews' two limits
-(ADR-0044: per review, per month), invitation expiry and transcript retention
+(ADR-0045: per review, per month), invitation expiry and transcript retention
 following proposal closure. It **preserves loaded effort, maxOutputTokens and every other retention
 value** in the full replacement PUT. The other seven configured deadlines are read-only. Missing
 keys prevent fresh enablement, while a loaded enabled policy can still be restored after cancelling

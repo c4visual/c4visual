@@ -1,4 +1,4 @@
-# Value stream reports (ADR-0044, #397)
+# Value stream reports (ADR-0045, #397)
 
 Read before changing `ai/value-stream-report.ts`, `routes/value-stream-reports.ts` or the
 `value_stream_reports` table.
@@ -21,7 +21,7 @@ Read before changing `ai/value-stream-report.ts`, `routes/value-stream-reports.t
   database alone). Then the count request (it sends the context) and the locked reservation
   (`reserveBudgetCall` with `purpose: "report"`, the report's id as the accounting id).
 - **Ledger:** `ai_budget_calls.purpose` and `ai_monthly_usage.report_consumed_tokens` /
-  `report_reserved_tokens` (migration `0052_value_stream_reports`); `changeCharge` moves the report
+  `report_reserved_tokens` (migration `0053_value_stream_reports`); `changeCharge` moves the report
   counters with the month's for a report call; expiry and late settlement as for interviews.
   `interviewLimit` of a report call records `reportTokenLimit`. Admins see the month's report spend
   in `GET /api/v1/admin/ai` (`usage.reportConsumedTokens`, `reportReservedTokens`).

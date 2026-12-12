@@ -66,7 +66,7 @@ export interface McpRouteDependencies {
   /** The repository, for `compare_refs` (merge base, commit counts, trailers). */
   readonly workspace: () => Promise<GitWorkspace>;
   readonly publicUrl: string;
-  /** The value stream reports, for `get_value_stream_report` (ADR-0044). */
+  /** The value stream reports, for `get_value_stream_report` (ADR-0045). */
   readonly valueStreamReports?: ValueStreamReportService;
 }
 

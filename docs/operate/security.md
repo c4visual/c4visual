@@ -326,12 +326,13 @@ stages, the core processes on them with their steps, lanes, systems, data read a
 follow-ups, hand-off hints and the other value streams each process stands on; the systems,
 interfaces, data and KPIs they use and the departments' names; the check's findings about them as
 text; the rule-based maturity score with its breakdown; and C4visual's fixed instructions with the
-answer's format. No data records, no files, no conversation, no briefing, no user account. The
+answer's format. No data records, no files, no conversation, no briefing, no comments on processes, no user
+account. The
 answer is checked on the server (every element it names must be one the request carried) and
 shown as plain text; the model never sets the score. The report is kept in the database and read
 by everyone who can read the value stream; MCP clients read it with `get_value_stream_report`
 ([Value stream review](ai-assistant.md#value-stream-review),
-[ADR-0044](../adr/0045-value-stream-ai-review-report.md)).
+[ADR-0045](../adr/0045-value-stream-ai-review-report.md)).
 
 **What the AI can do** is bounded on the server, not by the prompt: it looks up only the
 department's own files, drafts only into that one department's files (and, as a KeyUser of the

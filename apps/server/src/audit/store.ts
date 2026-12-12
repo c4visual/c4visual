@@ -154,7 +154,7 @@ function rowOf(event: AuditEvent): NewAuditRow {
       // The outcome only: never the key, the model or a provider text.
       return { ...acting, details: { outcome: event.outcome } };
     case "value-stream-report":
-      // Which report of which value stream and commit: never its text (ADR-0044).
+      // Which report of which value stream and commit: never its text (ADR-0045).
       return {
         ...acting,
         details: {
@@ -602,7 +602,7 @@ function aiCheckOf(details: Record<string, unknown>): AuditEntry["aiCheck"] {
   return check.success ? check.data : null;
 }
 
-/** The report of a `value-stream-report` event (ADR-0044): never its text. */
+/** The report of a `value-stream-report` event (ADR-0045): never its text. */
 function valueStreamReportOf(details: Record<string, unknown>): AuditEntry["valueStreamReport"] {
   const report = AuditValueStreamReport.safeParse({
     id: details.reportId,

@@ -2,7 +2,7 @@ import type { ValueStreamReport } from "@c4visual/api-contract";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { compiledExample, connect, exampleContext, MAIN_COMMIT } from "./helpers";
 
-// get_value_stream_report (#397, ADR-0044): the AI review report a host stores, for every reading
+// get_value_stream_report (#397, ADR-0045): the AI review report a host stores, for every reading
 // role; registered only for a host with reports (the server, not the CLI).
 
 const REPORT: ValueStreamReport = {

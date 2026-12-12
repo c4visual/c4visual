@@ -4,7 +4,7 @@ import { AiAvailability } from "./ai-settings";
 import { CommitId, ElementKeySchema, IsoDateTime } from "./primitives";
 
 /**
- * The AI review report of a value stream (#397, ADR-0044): strengths, weaknesses and ideas, each
+ * The AI review report of a value stream (#397, ADR-0045): strengths, weaknesses and ideas, each
  * naming the elements it is about, judged on one commit of `main`. App data in PostgreSQL, never in
  * git; the maturity score beside it is the rule-based one of #396, never set by the AI.
  */

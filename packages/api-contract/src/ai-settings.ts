@@ -21,7 +21,7 @@ export const InterviewRetention = z.strictObject({
 });
 export type InterviewRetention = z.infer<typeof InterviewRetention>;
 /**
- * The token limits of the value stream review reports (ADR-0044), sized from the demo company's
+ * The token limits of the value stream review reports (ADR-0045), sized from the demo company's
  * value streams: per report and per UTC month for all reports together. A settings row saved
  * before the reports existed reads them as these defaults.
  */
@@ -40,7 +40,7 @@ export const AiSettings = z
     monthlyTokenLimit: z.int().min(1).max(1_000_000_000),
     maxOutputTokens: z.int().min(1).max(128_000),
     retention: InterviewRetention,
-    /** Tokens one value stream report may use (ADR-0044); its count, margin and output allowance. */
+    /** Tokens one value stream report may use (ADR-0045); its count, margin and output allowance. */
     reportTokenLimit: z
       .int()
       .min(1)
@@ -71,7 +71,7 @@ export const AiMonthlyUsage = z.object({
   month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
   consumedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
   reservedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
-  /** Of these, the value stream reports' (ADR-0044); left out by an older server. */
+  /** Of these, the value stream reports' (ADR-0045); left out by an older server. */
   reportConsumedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   reportReservedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 });

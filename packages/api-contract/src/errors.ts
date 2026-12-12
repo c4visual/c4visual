@@ -239,13 +239,13 @@ export const API_ERROR_STATUS = {
    */
   ai_unavailable: 409,
   /**
-   * A token limit of the AI settings would be exceeded (ADR-0044: per value stream report, the
+   * A token limit of the AI settings would be exceeded (ADR-0045: per value stream report, the
    * reports' month, the install's month): refused before the request was sent for generation.
    * `details` is `AiBudgetExhaustedDetails` (`scope`).
    */
   ai_budget_exhausted: 409,
   /**
-   * The AI produced no usable value stream report (ADR-0044): it declined, its answer was cut off
+   * The AI produced no usable value stream report (ADR-0045): it declined, its answer was cut off
    * or not the agreed JSON, no point named a valid element, or the provider failed. Nothing was
    * stored; the tokens it used are counted. `details` is `AiReportFailedDetails` (`reason`).
    */

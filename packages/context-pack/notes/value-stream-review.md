@@ -1,6 +1,6 @@
 # Value stream review context
 
-Read before changing `src/value-stream-review.ts` (#397, ADR-0044): the model context the AI review
+Read before changing `src/value-stream-review.ts` (#397, ADR-0045): the model context the AI review
 report of a value stream reads, and the only keys a report point may name.
 
 - **Input:** a compile (`model`, `diagnostics`, `stepSequences`), a value stream key, a locale.

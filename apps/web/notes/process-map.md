@@ -72,7 +72,7 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   component state, not the address; the compared ref's model is `compiledQuery(ref)`, the
   server's compile, as the scenario comparison of a system's dependents reads it. The change per
   dimension is the difference of the shown percents. Tests: `test/process-map-maturity.test.tsx`.
-- **AI review report** (#397, ADR-0044, `value-stream-report.tsx`): a section „KI-Bewertung“ at
+- **AI review report** (#397, ADR-0045, `value-stream-report.tsx`): a section „KI-Bewertung“ at
   the end of the maturity panel, on every ref (a report always judges `main`; off `main` the intro
   says so). `GET valueStreamReports` (key `["valueStreamReports", stream]`) gives the newest report
   whole, the list, `main`'s commit and the start state; an earlier one loads by id

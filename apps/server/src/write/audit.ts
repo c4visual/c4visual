@@ -327,7 +327,7 @@ export interface InvitationMailEvent {
 }
 
 /**
- * The AI made a value stream's review report (ADR-0044): its id, the value stream and the commit
+ * The AI made a value stream's review report (ADR-0045): its id, the value stream and the commit
  * of `main` it judged. Never the report's text; a stored report returned again records nothing.
  */
 export interface ValueStreamReportEvent {

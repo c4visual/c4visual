@@ -876,7 +876,7 @@ export const aiMonthlyUsage = pgTable(
     month: text("month").primaryKey(),
     consumedTokens: bigint("consumed_tokens", { mode: "number" }).notNull().default(0),
     reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull().default(0),
-    /** Of the two above, the value stream reports' (ADR-0044), checked against their own limit. */
+    /** Of the two above, the value stream reports' (ADR-0045), checked against their own limit. */
     reportConsumedTokens: bigint("report_consumed_tokens", { mode: "number" }).notNull().default(0),
     reportReservedTokens: bigint("report_reserved_tokens", { mode: "number" }).notNull().default(0),
   },
@@ -893,7 +893,7 @@ export const aiMonthlyUsage = pgTable(
 
 /**
  * Internal stable accounting ids: an interview's session UUID, or a value stream report's id
- * (ADR-0044, `ai_budget_calls.purpose` `report`). Not an authorization grant.
+ * (ADR-0045, `ai_budget_calls.purpose` `report`). Not an authorization grant.
  */
 export const aiInterviewUsage = pgTable(
   "ai_interview_usage",
@@ -925,7 +925,7 @@ export const aiBudgetCalls = pgTable(
       .notNull()
       .references(() => aiMonthlyUsage.month),
     model: text("model").notNull(),
-    /** What the call is for: an interview turn, or a value stream report (ADR-0044). */
+    /** What the call is for: an interview turn, or a value stream report (ADR-0045). */
     purpose: text("purpose", { enum: ["interview", "report"] })
       .notNull()
       .default("interview"),
@@ -960,7 +960,7 @@ export const aiBudgetCalls = pgTable(
 );
 
 /**
- * The AI review reports of value streams (ADR-0044, #397): app data, never in git. One per value
+ * The AI review reports of value streams (ADR-0045, #397): app data, never in git. One per value
  * stream, commit of `main`, locale, prompt version and model (a second request returns it). The
  * report holds the AI's text and the element keys it names, validated against the context it was
  * made from; `score` is the rule-based maturity score of #396 at that commit, never the AI's.

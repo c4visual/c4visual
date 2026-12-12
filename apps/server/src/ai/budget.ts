@@ -42,7 +42,7 @@ export type BudgetAdmission =
     };
 /**
  * What a call is for: an interview turn (its accounting id the session's UUID, its limit
- * `interviewTokenLimit`), or a value stream report (ADR-0044: its accounting id the report's id,
+ * `interviewTokenLimit`), or a value stream report (ADR-0045: its accounting id the report's id,
  * its limits `reportTokenLimit` and, for all reports of the month, `reportMonthlyTokenLimit`). Both
  * count against the install's `monthlyTokenLimit`.
  */

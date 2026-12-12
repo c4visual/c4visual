@@ -1,4 +1,4 @@
-# ADR-0044: AI review report for a value stream
+# ADR-0045: AI review report for a value stream
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
@@ -51,7 +51,9 @@ One provider request (and the token count before it, ADR-0017) carries:
   time, user or install address; **never records** (ADR-0040 §9): declared names, descriptions,
   properties, keys and finding messages only.
 
-Nothing else: no files, no interview conversation, no project briefing, no other value stream's
+Nothing else: no files, no interview conversation, no project briefing, no comments on
+processes ([ADR-0044](0044-comments-on-processes-are-app-data.md): sending them needs a notice
+change of their own), no other value stream's
 processes beyond the names its processes hand over to, no user account, no key.
 
 ### What comes back

@@ -718,7 +718,7 @@ describe("security and data-flow overview", () => {
 
   test("when the AI provider is contacted is the admin guide's account", () => {
     // The guide names the interview's occasions and two others (the admin's check and a value
-    // stream review, ADR-0044); a fourth one, or another wording, is a reason to read the page's
+    // stream review, ADR-0045); a fourth one, or another wording, is a reason to read the page's
     // three places again. Begin's opening reply is an interview request (2026-11-17).
     const guide = read("docs/operate/ai-assistant.md");
     const when = squash(

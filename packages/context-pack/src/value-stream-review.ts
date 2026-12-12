@@ -1,4 +1,4 @@
-// The model context of one value stream for its AI review report (#397, ADR-0044): what the AI
+// The model context of one value stream for its AI review report (#397, ADR-0045): what the AI
 // reads to name strengths, weaknesses and ideas, and the only keys a point may refer to. Pure and
 // deterministic: the same compile, value stream and locale give the same bytes (invariant 2). It
 // holds declared meaning, the derived hand-offs and handovers, the stream's findings and the

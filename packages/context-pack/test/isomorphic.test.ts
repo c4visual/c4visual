@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 // The context pack is built in the server, the CLI and the browser (root CLAUDE.md, ADR-0013
 // update 2026-11-28): `src` does no IO, imports no Node built-ins and only `@c4visual/model`,
-// `@c4visual/i18n` and `@c4visual/diagnostic-text` (the value stream review's findings, ADR-0044)
+// `@c4visual/i18n` and `@c4visual/diagnostic-text` (the value stream review's findings, ADR-0045)
 // of the workspace. `tsconfig.json` also leaves out the Node types.
 const src = new URL("../src/", import.meta.url);
 

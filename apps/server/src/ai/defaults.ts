@@ -28,7 +28,7 @@ export function defaultAiSettings(model: string = DEFAULT_AI_MODEL): AiSettings 
       abandonedCleanupDays: 30,
       closedProposalTranscriptDays: 90,
     },
-    // Value stream reports (ADR-0044): sized from the demo company's value streams.
+    // Value stream reports (ADR-0045): sized from the demo company's value streams.
     ...AI_REPORT_TOKEN_DEFAULTS,
   };
 }

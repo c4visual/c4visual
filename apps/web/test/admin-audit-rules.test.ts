@@ -423,7 +423,7 @@ test("an invitation mail names the person or an address, and the department, nev
   expect(auditWhat(entry({ type: "interview-mail" }))).toEqual({ key: "unknown" });
 });
 
-test("an AI value stream review names its value stream and commit, never its text (ADR-0044)", () => {
+test("an AI value stream review names its value stream and commit, never its text (ADR-0045)", () => {
   const made = {
     type: "value-stream-report",
     origin: null,

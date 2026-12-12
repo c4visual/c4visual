@@ -255,7 +255,7 @@ describe("audit log page", () => {
     ["de", "hat eine KI-Bewertung des Wertstroms o2c erstellt (Stand 0123456)"],
     ["en", "created an AI review of the value stream o2c (commit 0123456)"],
   ] as const)(
-    "an AI value stream review's audit sentence in %s names the stream and commit (ADR-0044)",
+    "an AI value stream review's audit sentence in %s names the stream and commit (ADR-0045)",
     async (locale, sentence) => {
       await openPage({
         locale,

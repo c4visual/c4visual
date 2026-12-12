@@ -20,7 +20,7 @@ IP addresses.
   `interview-mail` (an invitation mail was queued, ADR-0036 2026-12-11; kind `interviews`, the
   entry's optional `invitationMail` (`AuditInvitationMail { interviewId, pendingId, department,
   user }`, exactly one id, `user` `null` for an address), never the address or the text), and
-  `value-stream-report` (the AI made a value stream's review report, ADR-0044; kind `ai-settings`,
+  `value-stream-report` (the AI made a value stream's review report, ADR-0045; kind `ai-settings`,
   the entry's optional `valueStreamReport` (`AuditValueStreamReport { id, valueStream, commit }`),
   never the report's text; a stored report returned again records nothing). **Kinds**
   `AUDIT_KINDS` (the page's "Art" filter): `model` (ref updates outside `proposal/*`),

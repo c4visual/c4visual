@@ -1,4 +1,4 @@
-// The AI review reports of value streams (#397, ADR-0044): made by Experts and admins from a login
+// The AI review reports of value streams (#397, ADR-0045): made by Experts and admins from a login
 // session with the scripted provider (the real SDK over loopback HTTP), validated against the
 // stream's context, stored as app data, read by every reading role, cached per commit, locale,
 // prompt version and model, refused before anything is sent while AI is off or a limit is used.

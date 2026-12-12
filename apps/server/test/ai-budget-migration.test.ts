@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 test("budget migration preserves configured policy and existing monthly consumption", async () => {
   const { db } = database;
-  // Saved before the value stream reports (ADR-0044): without their two limits.
+  // Saved before the value stream reports (ADR-0045): without their two limits.
   const {
     reportTokenLimit: _,
     reportMonthlyTokenLimit: __,

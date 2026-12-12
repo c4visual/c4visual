@@ -6,7 +6,7 @@ import { ApiProblem } from "../errors.ts";
 import { addContractRoute } from "./descriptors.ts";
 
 /**
- * The AI review reports of value streams (#397, ADR-0044): read by every role that reads the
+ * The AI review reports of value streams (#397, ADR-0045): read by every role that reads the
  * value stream, made by Experts and admins from a login session (the descriptors say so; the
  * access hook enforces it).
  */

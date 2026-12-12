@@ -144,7 +144,7 @@ declare module "fastify" {
 export interface AppDependencies {
   /** Private concrete SDK injection for local scripted HTTP tests; never a provider/endpoint setting. */
   readonly interviewAnthropic?: InterviewAnthropic;
-  /** The same for the value stream reports (ADR-0044); default: a client with their timeout. */
+  /** The same for the value stream reports (ADR-0045); default: a client with their timeout. */
   readonly reportAnthropic?: InterviewAnthropic;
   /** Trusted moved-main worker/path/gate adapter; absent means nonempty draft remains stale. */
   readonly interviewReplan?: InterviewReplan;
@@ -726,7 +726,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     providerStatus: aiProviderStatus,
     ...(deps.now ? { now: deps.now } : {}),
   });
-  // The AI review reports of value streams (ADR-0044): their own client for a longer call.
+  // The AI review reports of value streams (ADR-0045): their own client for a longer call.
   const reportAnthropic =
     ai.apiKey === null
       ? null

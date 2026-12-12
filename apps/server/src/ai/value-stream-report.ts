@@ -1,4 +1,4 @@
-// The AI review report of a value stream (#397, ADR-0044): on demand, an Expert or admin asks for
+// The AI review report of a value stream (#397, ADR-0045): on demand, an Expert or admin asks for
 // strengths, weaknesses and ideas of a value stream on `main`'s head. One provider call with
 // structured output over the stream's model context (`valueStreamReviewContext`), budgeted on the
 // interview's ledger (`purpose: "report"`), validated against that context and stored as app data

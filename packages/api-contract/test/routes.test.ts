@@ -276,7 +276,7 @@ describe("route table", () => {
       setProcessCommentState: "propose",
       deleteProcessComment: "propose",
       deleteProcessCommentReply: "propose",
-      // ADR-0044: everyone who reads the value stream reads its reports; only a session (an
+      // ADR-0045: everyone who reads the value stream reads its reports; only a session (an
       // Expert's or admin's) starts one, so an API token never spends the AI budget.
       valueStreamReports: "read",
       valueStreamReport: "read",

@@ -1,5 +1,5 @@
 /**
- * The AI review report of a value stream (#397, ADR-0044), in the maturity panel: „KI-Bewertung
+ * The AI review report of a value stream (#397, ADR-0045), in the maturity panel: „KI-Bewertung
  * erstellen“ (Experts and admins, the server decides), the newest report or an earlier one with its
  * overall comment, strengths, weaknesses and ideas, each point with its dimension, severity and the
  * elements it names, the commit of `main` it judged („veraltet“ once `main` moved) and the list of

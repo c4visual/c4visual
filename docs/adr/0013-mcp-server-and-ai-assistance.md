@@ -10,7 +10,7 @@
 - **Date:** 2026-11-04
 - **Updated:** 2026-11-08: server-owned model configuration clarified for the interview assistant.
 - **Updated:** 2026-12-12: the AI review report of a value stream and its read tool
-  ([ADR-0044](0045-value-stream-ai-review-report.md)).
+  ([ADR-0045](0045-value-stream-ai-review-report.md)).
 - **Updated:** 2026-11-28: the KPI and data-model read tools and the AI context pack
   (`packages/context-pack`, `get_context_pack`).
 - **Updated:** 2026-11-29: the physical read tools `get_join_path` and `find_source`, storage,
@@ -254,7 +254,7 @@ never sets the number. This update adds read access to it and nothing else.
 
 ## Update 2026-12-12 — the AI review report of a value stream
 
-[ADR-0044](0045-value-stream-ai-review-report.md) adds a second AI use beside the interview (#397):
+[ADR-0045](0045-value-stream-ai-review-report.md) adds a second AI use beside the interview (#397):
 an Expert or admin asks for a review report of one value stream (strengths, weaknesses, ideas,
 each naming the elements it is about). It runs only while an admin has the AI enabled and a key is
 configured, sends the value stream's model context only (`valueStreamReviewContext` of

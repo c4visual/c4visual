@@ -24,7 +24,7 @@ test("invitation migration preserves identities, settings, audit and usage, and 
   };
   const settings = defaultAiSettings("claude-installation");
   await db.insert(aiSettings).values({ id: 1, settings });
-  // The columns of this migration's time (ADR-0044's report counters came later).
+  // The columns of this migration's time (ADR-0045's report counters came later).
   await db.execute(
     sql`insert into ai_monthly_usage (month, consumed_tokens, reserved_tokens) values ('2026-11', 111, 222)`,
   );
