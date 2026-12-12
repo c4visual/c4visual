@@ -32,7 +32,7 @@ export const noAppCommits: RecordAppCommit = async () => {};
  * The origins of the commits the app wrote (ADR-0021). Not `git` (a push: its commits, and
  * trailers, are the client's, ADR-0024) and not `ref` (a branch or tag set onto an existing
  * commit); an origin added later counts only once it is listed here. Migration 0030 names the
- * same list.
+ * list as it was then (its backfill); `ai` (#399) came later, with no earlier commits.
  */
 const WRITE_ORIGINS: ReadonlySet<Origin> = new Set<Origin>([
   "upload",
@@ -44,6 +44,7 @@ const WRITE_ORIGINS: ReadonlySet<Origin> = new Set<Origin>([
   "mcp",
   "interview",
   "import",
+  "ai",
 ]);
 
 /**

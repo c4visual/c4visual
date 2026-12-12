@@ -132,7 +132,7 @@ install through git or an upload, like any other change.
 | PostgreSQL: proposals | Title, description, timeline, comments, read markers, the stored edit operations and summaries. The content itself is in git | For good; an admin can redact texts and delete comments ([Personal data](running.md#personal-data)) |
 | PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
 | PostgreSQL: interviews | Invitations with the inviter's focus; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its department notes and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
-| PostgreSQL: value stream reviews | Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it, when, and its token counts | Until deleted from the database ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)) |
+| PostgreSQL: value stream reviews | Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it, when, and its token counts; each draft proposal made from one of its ideas: the drafted changes, the AI's explanation, the impact, why it was refused, who asked, when, its token counts and the proposal made from it | Until deleted from the database ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number and the kind of event; per waiting interview invitation mail: which invitation and the department's name. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day; a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any; the text is emptied at once, the row stays without it. No automatic expiry |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
@@ -332,7 +332,13 @@ answer is checked on the server (every element it names must be one the request 
 shown as plain text; the model never sets the score. The report is kept in the database and read
 by everyone who can read the value stream; MCP clients read it with `get_value_stream_report`
 ([Value stream review](ai-assistant.md#value-stream-review),
-[ADR-0045](../adr/0045-value-stream-ai-review-report.md)).
+[ADR-0045](../adr/0045-value-stream-ai-review-report.md)). „Draft as proposal“ on one of its ideas
+sends one more request of the same kind, from a login session of an Expert or admin: the value
+stream's context and the idea, nothing else. The answer may hold only a fixed set of changes
+(stages, follow-ups, declined hand-offs, step and lane links); anything else refuses the draft,
+which is then planned and checked like a guided form's edit and written nowhere. Only an Expert's
+„Create proposal“ turns it into an ordinary change proposal of origin „AI draft“ for review
+([From an idea to a draft proposal](ai-assistant.md#from-an-idea-to-a-draft-proposal)).
 
 **What the AI can do** is bounded on the server, not by the prompt: it looks up only the
 department's own files, drafts only into that one department's files (and, as a KeyUser of the
@@ -342,7 +348,8 @@ catalog, [ADR-0026](../adr/0026-keyuser-maintained-by.md) and
 and its result is a draft that the person confirms and that becomes one change proposal for an
 Expert. It never commits ([ADR-0017](../adr/0017-interview-assistant.md),
 [ADR-0013](../adr/0013-mcp-server-and-ai-assistance.md)). A value stream review has no tools at
-all and changes nothing. Token limits per interview, per review and per month cap the usage.
+all and changes nothing; a draft from its idea has no tools either and becomes a proposal only
+when an Expert creates it. Token limits per interview, per review and per month cap the usage.
 
 **The AI context pack** is not an AI feature of the server: it sends nothing to an AI provider.
 It is the company's business data model as one text (Markdown or JSON) for an AI assistant of

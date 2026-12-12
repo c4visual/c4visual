@@ -71,6 +71,15 @@ existing files.
   reads the value stream and by MCP clients (`get_value_stream_report`). Two new AI settings
   limit its tokens per review (200,000) and per month (5,000,000). The upgrade adds a table and two
   columns; no step of its own (#397).
+- An idea of a value stream's AI review as a draft change proposal: Experts and admins choose
+  **Draft as proposal** on an idea, and the AI drafts the changes for it, limited to placing
+  processes on stages, adding a stage, follow-ups, declined hand-offs and the links of steps and
+  lanes. C4visual checks them on `main` and shows their impact on every value stream a changed
+  process stands on (the maturity score before and after, the follow-ups and hand-off hints that
+  appear or disappear, „also affects“ on the others); **Create proposal** makes an ordinary change
+  proposal of origin „AI draft“ that Experts and admins review, its description quoting the idea,
+  linking the review and listing the impact. A draft uses the AI review's token limits. The
+  upgrade adds a table; no step of its own (#399).
 
 ### Changed
 

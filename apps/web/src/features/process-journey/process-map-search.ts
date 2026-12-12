@@ -4,7 +4,8 @@
  * discussion: the value stream, the area (a department with its sub-departments), the focused
  * stage, hints off and the selected process, each by its DSL id. Unknown ids are kept and shown
  * as nothing selected; the map's derivation refuses a wrong stream, area or stage. `list=archived`
- * shows the archived processes under the map instead of the active ones (#272).
+ * shows the archived processes under the map instead of the active ones (#272). `report=<id>`
+ * opens the maturity panel with that AI review report (#399: the link of an AI proposal).
  */
 import {
   type CompanyModel,
@@ -31,6 +32,8 @@ export interface ProcessMapSearch {
   readonly process?: string;
   /** `archived`: the cards under the map list the archived processes (#272). */
   readonly list?: "archived";
+  /** An AI review report's id: the maturity panel opens with it (#399). */
+  readonly report?: string;
 }
 
 /** The longest id the address carries. */
@@ -57,8 +60,14 @@ export function parseProcessMapSearch(search: Record<string, unknown>): ProcessM
     ...(search.hints === "off" ? { hints: "off" as const } : {}),
     ...(process === undefined ? {} : { process }),
     ...(search.list === "archived" ? { list: "archived" as const } : {}),
+    ...(typeof search.report === "string" && UUID.test(search.report)
+      ? { report: search.report }
+      : {}),
   };
 }
+
+/** A report id as the server makes them. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The keys the address names, for the view request and the selection. */
 export interface ProcessMapKeys {

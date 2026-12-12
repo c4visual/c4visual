@@ -565,6 +565,14 @@ beside them.
   earlier reports with their scores. A weakness or idea about a process offers „Interview zu
   diesem Prozess“ (the process interview's invitation link) and shows an interview about it started
   since. Every reader of the value stream reads the reports; the score beside them stays the rules'.
+- **Idea → draft proposal** (#399, [ADR-0045](../adr/0045-value-stream-ai-review-report.md)): an
+  idea offers Experts and admins „Als Vorschlag entwerfen“; the draft shows the AI's explanation,
+  its operations in words, why it was refused, or its impact on every value stream a changed
+  process stands on (score before → after, follow-ups and hand-off hints that appear or disappear,
+  „betrifft auch: …“ on the others) with „Vorschlag erstellen“; afterwards the idea links
+  „Vorschlag #n · <Zustand>“. The proposal (origin „KI-Entwurf“) is an ordinary one; its
+  description links the report (`/r/main/process?stream=…&report=…` opens the maturity panel
+  with it).
 - **Data:** value streams and stages, process `stage`, `triggers`, `notTriggers`, the hand-off
   analysis, the maturity analysis.
 

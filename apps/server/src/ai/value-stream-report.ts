@@ -30,7 +30,14 @@ import type { Locale } from "@c4visual/i18n";
 import type { ValueStreamKey } from "@c4visual/model";
 import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { aiMonthlyUsage, interviews, users, valueStreamReports } from "../db/schema.ts";
+import {
+  aiMonthlyUsage,
+  interviews,
+  proposals,
+  users,
+  valueStreamReportDrafts,
+  valueStreamReports,
+} from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { CompiledRef } from "../model/model-service.ts";
 import { type AuditActor, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
@@ -307,6 +314,25 @@ export class ValueStreamReportService {
               and(inArray(interviews.process, processes), gt(interviews.createdAt, row.createdAt)),
             )
             .orderBy(asc(interviews.createdAt), asc(interviews.id));
+    // The newest draft of each idea (#399) and the proposal made from it, with its state.
+    const drafts = await this.options.db
+      .select({
+        id: valueStreamReportDrafts.id,
+        idea: valueStreamReportDrafts.idea,
+        status: valueStreamReportDrafts.status,
+        proposalNumber: valueStreamReportDrafts.proposalNumber,
+        proposalStatus: proposals.status,
+      })
+      .from(valueStreamReportDrafts)
+      .leftJoin(proposals, eq(proposals.number, valueStreamReportDrafts.proposalNumber))
+      .where(eq(valueStreamReportDrafts.reportId, row.id))
+      .orderBy(
+        asc(valueStreamReportDrafts.idea),
+        desc(valueStreamReportDrafts.createdAt),
+        desc(valueStreamReportDrafts.id),
+      );
+    const newest = new Map<number, (typeof drafts)[number]>();
+    for (const draft of drafts) if (!newest.has(draft.idea)) newest.set(draft.idea, draft);
     const first = new Map<string, Date>();
     for (const entry of started)
       if (entry.process !== null && !first.has(entry.process))
@@ -324,6 +350,15 @@ export class ValueStreamReportService {
           process: process as ValueStreamReport["interviews"][number]["process"],
           startedAt: at.toISOString(),
         })),
+      drafts: [...newest.values()].map((draft) => ({
+        idea: draft.idea,
+        draft: draft.id,
+        status: draft.status,
+        proposal:
+          draft.proposalNumber === null || draft.proposalStatus === null
+            ? null
+            : { number: draft.proposalNumber, status: draft.proposalStatus },
+      })),
     };
   }
 

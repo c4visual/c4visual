@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
+- **Updated:** 2026-12-12: an idea of a report as a draft change proposal (#399, see
+  [Update 2026-12-12](#update-2026-12-12--from-an-idea-to-a-draft-proposal))
 - **Amends:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (a second AI use beside the
   interview, a read tool) and [ADR-0043](0043-value-streams-and-process-hand-offs.md) (what a
   value stream offers its readers); reuses the budget of
@@ -151,8 +153,70 @@ and a new maturity dimension joins the point's `dimension` values through `MATUR
 
 ### Not in this decision
 
-Scheduling reports (#398) and turning ideas into change proposals (#399). The report never
-changes the model: invariant 10 holds without a proposal at all.
+Scheduling reports (#398). Turning ideas into change proposals (#399) is the
+[update below](#update-2026-12-12--from-an-idea-to-a-draft-proposal). The report never changes
+the model: invariant 10 holds without a proposal at all.
+
+## Update 2026-12-12 — from an idea to a draft proposal
+
+A third AI use (#399; settled with the owner on 2026-12-12): an Expert or admin turns one idea of a
+report into a **draft change proposal**. The AI drafts edit operations for the idea; the one write
+path plans and checks them; an Expert's click makes an ordinary proposal of them. AI never commits
+(invariant 10); no extra KeyUser approval: the proposal goes through the normal review by Experts
+and admins, and the affected departments' KeyUsers read and comment on it as on any proposal.
+
+- **Who and when:** „Als Vorschlag entwerfen“ on an idea, Experts and admins, over REST from a
+  login session only (`POST /api/v1/value-stream-reports/:id/drafts`, `tokenScope: none`); only
+  while AI is on and a key is configured; refused before anything is sent by the same `blocked()`
+  check as a report. No MCP tool starts one.
+- **What it sends:** one provider request (and the token count before it): the report's value
+  stream context built anew by `valueStreamReviewContext` on `main`'s head in the reader's
+  language (the same builder and caps as a report), the idea as JSON (its text, dimension,
+  severity, `refs` and `alsoAffects`), fixed instructions (`VALUE_STREAM_DRAFT_PROMPT_VERSION`) and
+  the answer's JSON schema. Nothing else: no records, files, conversation, briefing, comments on
+  processes or user account.
+- **What may come back:** structured output `{ operations[], explanation }`, the operations
+  limited to the agreed subset of [ADR-0022](0022-semantic-edit-operations.md)
+  (`VALUE_STREAM_DRAFT_OPERATIONS`): `setProcessStage`, `addStage`, `addFollowUp`,
+  `removeFollowUp`, `declineHandOff` and the step-link operations of the BPMN panel (`linkStep`,
+  `setLanePerformer`, `removeStep`; not `setProcessBpmn`). Any other operation, an operation that
+  is not the vocabulary's shape, a `process` or a value stream it changes that is none of the
+  context's keys, no operation or more than 40 refuses the **whole** draft. No new, removed or
+  renamed processes, no free text, no catalog or physical operations.
+- **The write path:** the operations are planned on `main`'s head with `planEdits`
+  ([ADR-0021](0021-one-write-path.md)): a planner's refusal, a plan that changes nothing and a plan
+  the "no new errors" gate refuses are refused drafts that show why; nothing is written.
+- **The impact on every value stream:** processes are shared across value streams (`stage` is per
+  stream; `triggers`, `notTriggers` and step links are global). For every value stream a changed
+  process stands on before or after, or an operation names, the draft holds the maturity score of
+  #396 before and after (on the head's and the plan's compile) and the follow-ups and hand-off
+  hints that appear or disappear there; every stream but the report's is „betrifft auch“.
+- **Stored as app data:** `value_stream_report_drafts` (migration `0054`): the report and the
+  idea's position, the value stream, the commit planned on, locale, prompt version, model, ready or
+  refused, the operations (a `json` column, so their key order and the `planHash` survive), the
+  explanation, the refusal, the preview, the impact, the author, the time, the token counts and the
+  proposal's number. A ready draft of the same idea, commit, locale, prompt version and model is
+  answered again without a call (`cached`); a refused one is not, so asking again calls anew.
+- **The proposal:** „Vorschlag erstellen“ (`POST /api/v1/value-stream-report-drafts/:id/proposal`,
+  Experts and admins, session only) calls `proposeOperations` with origin **`ai`** (a new entry of
+  `ORIGINS`), transport `rest`, the Expert as principal and „C4visual AI on behalf of“ the Expert
+  as author: authorization, gate and `ProposalService.create` as for every operation proposal
+  ([ADR-0023](0023-change-proposal-workflow.md)). The title is the idea („KI-Idee: …“, at most 120
+  characters); the description quotes the idea, links the report
+  (`/r/main/process?stream=…&report=…`) and lists the impact. Before it, the draft is re-planned
+  when `main` moved: another `planHash` or impact stores the new plan and answers 409
+  `ref_changed` with it, so the Expert sees the impact the proposal is made from. A draft makes
+  one proposal; the report lists each idea's newest draft and its proposal with the state.
+- **Cost:** one call per draft, of about a report's size (the same context plus the idea's few
+  hundred bytes, a short answer), charged to the report budget above (`purpose: "report"`, the
+  per-report and the reports' monthly limit, the draft's id as the accounting id); admins see it in
+  the month's report spend. Its input is the measured report input above plus the idea (about
+  41,000 tokens for the demo's larger stream) and its output a short list of operations, so at the
+  list prices of `claude-opus-5-5` a draft costs at most about what the review cost (about USD
+  0.27 there) and reserves no more than it. No live provider run was made for drafts; the tests use
+  the scripted provider.
+- **Audit:** no event of its own for the draft; the proposal it makes is audited as every
+  proposal's ref writes are, with origin `ai`.
 
 ## Consequences
 

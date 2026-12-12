@@ -130,7 +130,9 @@ decides what reaches `main`.
 - **Origin** says what produced the change. It comes from **one `ORIGINS` list** in
   `packages/api-contract`: `upload`, `editor`, `form`, `bpmn`, `review`, `merge`, `mcp`, `git`,
   `interview`, `import` (the spreadsheet import, [ADR-0032](0032-spreadsheet-import.md); see
-  [Update 2026-11-12 (import channel)](#update-2026-11-12-import-channel)). Clients may send only `CLIENT_ORIGINS` (`editor`, `form`, `bpmn`, `review`,
+  [Update 2026-11-12 (import channel)](#update-2026-11-12-import-channel)), `ai` (a draft change
+  proposal from a value stream report's idea, see
+  [Update 2026-12-12 (AI drafts)](#update-2026-12-12-ai-drafts)). Clients may send only `CLIENT_ORIGINS` (`editor`, `form`, `bpmn`, `review`,
   `upload`); the server sets the others. The origin is written to the `C4visual-Origin` trailer,
   the audit event and the proposal.
 - **Commit trailers** (git trailer format, at the end of the message) on the commits the app
@@ -515,6 +517,21 @@ ADR.
 - Alternatives: refusing every promote or map of a local that a wrong-kind reference names (the
   reviewer would have to fix an unrelated finding first); a second mapping rule that guesses the
   new text (the delta has no scopes, and the text depends on the reference's place).
+
+## Update 2026-12-12 (AI drafts)
+
+Update 2026-12-12: **a draft change proposal from an idea of a value stream's AI review report**
+(#399, [ADR-0045](0045-value-stream-ai-review-report.md#update-2026-12-12--from-an-idea-to-a-draft-proposal))
+is an operation proposal like a form's. It changes no rule of this ADR.
+
+- **Origin:** `ORIGINS` gains **`ai`**, set by the server on the draft's proposal route and not in
+  `CLIENT_ORIGINS`; the transport is `rest`. It is written to the `C4visual-Origin` trailer, the
+  audit event and the proposal; `appCommitsOf` counts its commits as the app's (migration `0054`
+  adds it to the origin checks of `proposals` and `audit_events`).
+- **Proposals only:** the AI's operations are planned with `planEdits` and checked by the gate
+  when drafted; only an Expert's „Vorschlag erstellen“ creates a proposal, through
+  `proposeOperations` (`authorizeChange` on the planned paths, the gate, `ProposalService.create`).
+  No route commits a draft.
 
 ## Update 2026-12-02 (cycle findings)
 

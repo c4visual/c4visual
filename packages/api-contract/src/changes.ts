@@ -23,7 +23,9 @@ import { boundedRecord, ElementKeySchema, isWorkspaceFilePath } from "./primitiv
  * made from a scenario ("Als Vorschlag für main", ADR-0023 update 2026-11-12): its row, its
  * `created` event and the audit event of its branch; that create writes no commit, so no commit
  * trailer carries it. `import` names a spreadsheet import (ADR-0032): its commit trailer,
- * audit event and proposal. New origins are appended.
+ * audit event and proposal. `ai` names a draft change proposal the AI made from an idea of a value
+ * stream's review report (#399, ADR-0045): its proposal, commit trailer and audit event. New
+ * origins are appended.
  */
 export const ORIGINS = [
   "upload",
@@ -38,6 +40,7 @@ export const ORIGINS = [
   "ref",
   "scenario",
   "import",
+  "ai",
 ] as const;
 
 export const Origin = z.enum(ORIGINS);
@@ -59,7 +62,7 @@ export type ProposalOrigin = z.infer<typeof ProposalOrigin>;
 
 /**
  * The origins a client may send in a request body. `merge`, `mcp`, `git`, `interview`, `ref`,
- * `scenario` and `import` are set by the server from the endpoint that took the change.
+ * `scenario`, `import` and `ai` are set by the server from the endpoint that took the change.
  */
 export const CLIENT_ORIGINS = [
   "editor",

@@ -68,7 +68,9 @@ or Ctrl/Command + Enter). Begin stays disabled until the person ticks „I have 
 want to begin the interview“. Two other occasions send requests: an admin's „Check connection“
 ([below](#after-adding-a-key-or-changing-the-model)), which carries the model's name and a fixed
 sentence, nothing of your company; and a value stream review that an Expert or admin starts,
-which carries that value stream's model context ([Value stream review](#value-stream-review)).
+which carries that value stream's model context ([Value stream review](#value-stream-review)), as
+does a draft proposal an Expert or admin makes from one of its ideas
+([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)).
 The rest of this section is about interviews.
 
 Each request carries:
@@ -154,6 +156,34 @@ scores included.
 A weakness or idea about a process offers „Interview about this process“ to Experts and admins: an
 invitation to a process interview with the process and its department filled in. The report then
 shows when an interview about that process was started after it.
+
+### From an idea to a draft proposal
+
+Each idea of a report offers „Draft as proposal“ („Als Vorschlag entwerfen“) to Experts and admins.
+It sends one more request (and the token count before it): the same value stream context as the
+review, now from the current `main`, the idea itself (its text, the elements it names and the
+other value streams it affects) and C4visual's fixed instructions with the answer's format. Nothing
+else: no records, no files, no conversation, no briefing, no comments, no user account. API tokens
+and MCP clients cannot start one.
+
+The model may answer only with these changes: placing a process on a stage, adding a stage,
+adding or removing a follow-up, declining a hand-off, and the links of a step (its system, data,
+interfaces, performer) or a lane's performer. Any other change in the answer refuses the whole
+draft, and so does a change of a process the review's context did not hold. C4visual then plans the
+changes on `main` as a guided form would and runs its usual check: a change that cannot be applied,
+changes nothing or brings new errors refuses the draft, and the Expert reads why. Nothing is
+written to git.
+
+A ready draft shows its changes and their impact on every value stream a changed process stands
+on, with the maturity score before and after and the follow-ups and hand-off hints that appear or
+disappear there; a value stream other than the review's is marked „also affects“, because a
+process's follow-ups and step links are the same on all its value streams. „Create proposal“ then
+makes an ordinary change proposal for `main` with the origin „AI draft“: its title is the idea, its
+description quotes the idea, links the review and lists the same impact, and its author is
+„C4visual AI on behalf of“ the Expert. Experts and admins review it like any other proposal; the
+AI never commits. If `main` has moved since the draft and the changes or their impact differ,
+C4visual plans the draft again and shows the new impact before the proposal is made. The review
+shows for each idea whether it has a proposal and its state.
 
 ## Project briefing and focus
 
@@ -301,6 +331,14 @@ call is itself a request with the same content, an unknown usage counts the full
 „Usage“ on the admin page shows what the month's reviews used. A review waits at most 120 seconds
 for its answer.
 
+A draft from an idea is one more call of the same size: the value stream's context plus the
+idea's few hundred bytes, the instructions and a short answer of operations. It counts against
+the same limits as a review (per review, the reviews' month, the install's month) and appears in
+the same „Usage“; at the list prices of `claude-opus-5-5` a draft of the larger stream costs
+about as much as its review. A ready draft of the same idea on the same version of `main` is
+shown again without a call; a refused draft is not kept as an answer, so asking again sends a new
+request.
+
 The model is a setting („Model“, default `claude-opus-5-5`). A smaller model costs less per token,
 but the assistant's quality was measured for the default only: read
 [Switching to another or a newly released model](#switching-to-another-or-a-newly-released-model)
@@ -334,6 +372,9 @@ Value stream reviews are kept in the database with the version of `main` they ju
 language, the model, the score, who started them, when and their token counts. They stay until
 they are deleted from the database: no period applies to them in this version. They hold the
 report's text and element names, no conversation and no personal data beyond who started them.
+The drafts made from their ideas are kept with them in the same way: the changes the AI drafted,
+its short explanation, the impact, why a draft was refused, who asked, when, the token counts and
+the number of the proposal made from it.
 
 Database backups contain conversations until the backups themselves are rotated out. Back up the
 database together with its git volume, as [Backup and restore](backup.md)

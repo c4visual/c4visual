@@ -112,7 +112,7 @@ export function ProcessMapSection(props: {
         : valueStreamMaturity(model, stream.valueStream.key, compiled),
     [model, stream, compiled],
   );
-  const [maturityOpen, setMaturityOpen] = useState(false);
+  const [maturityOpen, setMaturityOpen] = useState(search.report !== undefined);
   // Open comments per process on the cards (ADR-0044): KeyUser and Expert modes, on `main`.
   const showsComments =
     !management && currentRef === COMMENTS_REF && session !== undefined && session.role !== null;
@@ -230,6 +230,7 @@ export function ProcessMapSection(props: {
         currentRef={currentRef}
         details={!management}
         technical={audience === "expert"}
+        report={search.report}
         onClose={() => setMaturityOpen(false)}
       />
     );

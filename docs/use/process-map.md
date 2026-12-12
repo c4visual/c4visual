@@ -151,6 +151,16 @@ opens the invitation to a process interview with the process and its department 
 ([The department interview](interview.md)). When an interview about that process has started
 since, the point says so.
 
+An idea offers Experts and admins **Draft as proposal**: the AI drafts the changes for the idea
+(only stages, follow-ups, declined hand-offs and the links of steps and lanes), C4visual checks
+them on the current model and shows them with their impact on every value stream a changed
+process stands on: the score before and after, and the follow-ups and hand-off hints that appear
+or disappear. A value stream other than the reviewed one is marked as also affected. **Create
+proposal** turns the draft into an ordinary change proposal that Experts and admins review like
+any other; the AI never applies a change itself. A draft that the AI could not make with the
+allowed changes, or that the check refused, says why and offers no proposal. Afterwards the idea
+links its proposal and shows its state.
+
 ## See a process's neighbours on its page
 
 The process page shows the same neighbours under **Before / After**: its predecessors, the

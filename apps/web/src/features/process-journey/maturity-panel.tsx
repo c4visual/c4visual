@@ -75,6 +75,8 @@ export function MaturityPanel(props: {
   readonly details: boolean;
   /** Expert: element keys beside their names. */
   readonly technical: boolean;
+  /** The AI review report the address names (`?report=`, #399). */
+  readonly report?: string | undefined;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -157,6 +159,7 @@ export function MaturityPanel(props: {
         currentRef={currentRef}
         details={props.details}
         technical={props.technical}
+        report={props.report}
       />
     </section>
   );

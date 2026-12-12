@@ -8,6 +8,7 @@ import type { BpmnDocument } from "@c4visual/bpmn";
 import type { Locale } from "@c4visual/i18n";
 import type { CompanyModel } from "@c4visual/model";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { callApi, useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
@@ -142,5 +143,45 @@ function laneNamesOf(document: BpmnDocument): ReadonlyMap<string, string> {
     [...document.participants, ...document.lanes].flatMap(({ id, name }) =>
       name === undefined || name.trim() === "" ? [] : [[id, name] as const],
     ),
+  );
+}
+
+/**
+ * The line of an AI proposal's description that links its value stream report (#399,
+ * `value-stream-draft.ts`): the text before the app path, the stream's id and the report's id.
+ */
+const AI_REPORT_LINK = /^(.*?)\/r\/main\/process\?stream=([A-Za-z0-9_-]+)&report=([0-9a-f-]{36})$/;
+
+/**
+ * An AI proposal's description (origin `ai`): plain text as written, line by line, with the
+ * report's app path as a link to the process map with that report open. Never HTML.
+ */
+export function AiDescription(props: { readonly description: string }) {
+  return (
+    <div className="flex flex-col text-sm leading-[21px]" data-ai-description="">
+      {props.description.split(/\r?\n/).map((line, index) => {
+        const link = AI_REPORT_LINK.exec(line);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the description's lines never move.
+          <p key={index} className="min-h-[21px] whitespace-pre-wrap">
+            {link === null ? (
+              line
+            ) : (
+              <>
+                {link[1]}
+                <Link
+                  to="/r/$ref/process"
+                  params={{ ref: "main" }}
+                  search={{ stream: link[2] as string, report: link[3] as string }}
+                  data-ai-report-link=""
+                >
+                  {line.slice((link[1] as string).length)}
+                </Link>
+              </>
+            )}
+          </p>
+        );
+      })}
+    </div>
   );
 }

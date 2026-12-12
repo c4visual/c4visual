@@ -21,6 +21,7 @@ export const ORIGIN_LABELS = {
   ref: "proposals.origin.ref",
   scenario: "proposals.origin.scenario",
   import: "proposals.origin.import",
+  ai: "proposals.origin.ai",
 } as const satisfies Record<Origin, string>;
 
 /**

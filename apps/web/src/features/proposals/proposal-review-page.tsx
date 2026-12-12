@@ -28,6 +28,7 @@ import { useCompiled } from "../views/compiled";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, SEVERITY_TEXT } from "../views/ui/panel";
 import {
+  AiDescription,
   InterviewDescription,
   interviewDescription,
   useOperationLaneNames,
@@ -480,6 +481,8 @@ function Description(props: {
             names={props.names}
             locale={locale}
           />
+        ) : props.proposal.origin === "ai" ? (
+          <AiDescription description={description} />
         ) : (
           // Plain text, never HTML; line breaks as written.
           <p className="whitespace-pre-line text-sm leading-[21px]">{description}</p>

@@ -542,6 +542,24 @@ round-trip tests (formatting and comments kept, invariant 4).
   löschen“ („Prozess wiederherstellen“ on an archived process); the process list's filter
   „Archiviert“ lists the archived processes, each with „Wiederherstellen“.
 
+## Update 2026-12-12 (AI drafts from a report's idea)
+
+An additive amendment (#399, owner's decision of 2026-12-12): a draft change proposal from an idea
+of a value stream's AI review report
+([ADR-0045](0045-value-stream-ai-review-report.md#update-2026-12-12--from-an-idea-to-a-draft-proposal))
+is a new channel of operation proposals with origin `ai` ([ADR-0021](0021-one-write-path.md)). No
+new variant.
+
+- **A fixed subset:** the AI answers only `setProcessStage`, `addStage`, `addFollowUp`,
+  `removeFollowUp`, `declineHandOff` and the step-link operations of the BPMN panel (`linkStep`,
+  `setLanePerformer`, `removeStep`): `VALUE_STREAM_DRAFT_OPERATIONS` in `packages/api-contract`.
+  One operation outside it refuses the whole draft; so does one whose `process` or value stream is
+  none of the report context's keys.
+- **Planned path, as every channel:** the operations are planned with `planEdits` on `main`'s head
+  and gated; the proposal is `proposeOperations` with the Expert as principal, so the paths are
+  authorized and the operations and their summaries stored with the proposal
+  (`proposal_operations`), as for a form's „Als Vorschlag senden“.
+
 ## Consequences
 
 - One contract for every UI-driven change: new features add variants instead of new shapes.

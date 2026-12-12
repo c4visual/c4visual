@@ -210,8 +210,14 @@ import {
   UploadTargetParams,
 } from "./upload";
 import {
+  CreateValueStreamDraftProposalRequest,
+  CreateValueStreamDraftProposalResponse,
+  CreateValueStreamIdeaDraftRequest,
+  CreateValueStreamIdeaDraftResponse,
   CreateValueStreamReportRequest,
   CreateValueStreamReportResponse,
+  ValueStreamIdeaDraft,
+  ValueStreamIdeaDraftParams,
   ValueStreamReport,
   ValueStreamReportParams,
   ValueStreamReportsQuery,
@@ -2632,6 +2638,71 @@ export const ROUTES = {
       "ai_unavailable",
       "ai_budget_exhausted",
       "ai_report_failed",
+    ],
+  },
+  /**
+   * „Als Vorschlag entwerfen“ (#399): the AI turns the idea at `idea` of the report into edit
+   * operations (`VALUE_STREAM_DRAFT_OPERATIONS` only), planned on `main`'s head through the one
+   * write path, with the impact on every value stream a changed process stands on. Experts and
+   * admins, session only; the report budget of ADR-0045. A refused draft is stored and answered
+   * (`status: "refused"`, nothing else made); a ready draft of the same idea, commit, prompt
+   * version and model is returned without a provider call (`cached`). `not_found`: no such report
+   * or idea; the rest as `createValueStreamReport`.
+   */
+  createValueStreamIdeaDraft: {
+    method: "POST",
+    path: "/api/v1/value-stream-reports/:id/drafts",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: ValueStreamReportParams, body: CreateValueStreamIdeaDraftRequest },
+    response: CreateValueStreamIdeaDraftResponse,
+    errors: [
+      "not_found",
+      "ref_not_found",
+      "element_not_found",
+      "ai_unavailable",
+      "ai_budget_exhausted",
+      "ai_report_failed",
+    ],
+  },
+  /** One draft by its id (Experts and admins); `not_found` for an unknown one. */
+  valueStreamIdeaDraft: {
+    method: "GET",
+    path: "/api/v1/value-stream-report-drafts/:id",
+    role: "expert",
+    tokenScope: "read",
+    status: 200,
+    request: { params: ValueStreamIdeaDraftParams },
+    response: ValueStreamIdeaDraft,
+    errors: ["not_found"],
+  },
+  /**
+   * „Vorschlag erstellen“ from a ready draft (#399): an ordinary change proposal onto `main` with
+   * origin `ai` (ADR-0023), titled from the idea, its description quoting the idea, linking the
+   * report and listing the impact; author „C4visual AI on behalf of“ the Expert. Re-planned on
+   * `main`'s head: a plan or impact other than `planHash`'s is `ref_changed`
+   * (`ValueStreamDraftChangedDetails`, the draft re-planned, no proposal); a refused re-plan is
+   * `invalid_edit` or `compile_errors`. A draft that already has a proposal answers it.
+   * `conflict`: the draft was refused.
+   */
+  createValueStreamDraftProposal: {
+    method: "POST",
+    path: "/api/v1/value-stream-report-drafts/:id/proposal",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: ValueStreamIdeaDraftParams, body: CreateValueStreamDraftProposalRequest },
+    response: CreateValueStreamDraftProposalResponse,
+    errors: [
+      "not_found",
+      "conflict",
+      "ref_not_found",
+      "ref_changed",
+      "invalid_edit",
+      "invalid_changes",
+      "compile_errors",
+      "payload_too_large",
     ],
   },
 } as const satisfies Readonly<Record<string, RouteDescriptor>>;

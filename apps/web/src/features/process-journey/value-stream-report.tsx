@@ -5,7 +5,8 @@
  * elements it names, the commit of `main` it judged („veraltet“ once `main` moved) and the list of
  * the stream's reports with their scores. Points are plain text, never HTML. A weakness or idea
  * that names a process offers „Interview zu diesem Prozess“ (the invite dialog of #400) and says
- * when one was started after the report.
+ * when one was started after the report. An idea offers „Als Vorschlag entwerfen“ (#399,
+ * `value-stream-idea-draft.tsx`) and shows the proposal made from it with its state.
  */
 import {
   AiBudgetExhaustedDetails,
@@ -33,6 +34,7 @@ import { formatDate, formatDateTime } from "../account/api-tokens";
 import { processInterviewSearch } from "../interviews/invite-link";
 import { dslPath, nameOf } from "../views/text";
 import { formatScore } from "./maturity";
+import { IdeaDraft } from "./value-stream-idea-draft";
 
 /** The reports of one value stream: the newest whole, the list, `main`'s commit, the start state. */
 export function valueStreamReportsQuery(valueStream: ValueStreamKey) {
@@ -112,13 +114,15 @@ export function ValueStreamReviewSection(props: {
   readonly details: boolean;
   /** Expert: element keys beside their names. */
   readonly technical: boolean;
+  /** The report the address names (`?report=`, the link of an AI proposal's description). */
+  readonly report?: string | undefined;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { data: session } = useSession();
   const client = useQueryClient();
   const reports = useQuery(valueStreamReportsQuery(props.valueStream));
-  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const [chosen, setChosen] = useState<string | undefined>(props.report);
   const latestId = reports.data?.latest?.id;
   const earlier = useQuery({
     ...valueStreamReportQuery(chosen ?? ""),
@@ -216,6 +220,8 @@ export function ValueStreamReviewSection(props: {
           details={props.details}
           technical={props.technical}
           interviews={canStart && props.details}
+          drafts={canStart}
+          blocked={block !== undefined}
         />
       )}
       {chosen !== undefined && chosen !== latestId && earlier.isPending && (
@@ -270,6 +276,10 @@ function ReportView(props: {
   readonly technical: boolean;
   /** Experts and admins: „Interview zu diesem Prozess“ on weaknesses and ideas. */
   readonly interviews: boolean;
+  /** Experts and admins: „Als Vorschlag entwerfen“ on ideas (#399). */
+  readonly drafts: boolean;
+  /** A new AI call cannot start now (AI off, no key, a limit). */
+  readonly blocked: boolean;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -323,6 +333,17 @@ function ReportView(props: {
                   technical={props.technical}
                   interviewLinks={props.interviews && section !== "strengths"}
                   interviews={report.interviews}
+                  draft={
+                    props.drafts && section === "ideas"
+                      ? {
+                          reportId: report.id,
+                          valueStream: report.valueStream,
+                          idea: index,
+                          state: report.drafts.find((entry) => entry.idea === index),
+                          blocked: props.blocked,
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </ul>
@@ -343,6 +364,16 @@ function PointItem(props: {
   readonly technical: boolean;
   readonly interviewLinks: boolean;
   readonly interviews: ValueStreamReport["interviews"];
+  /** An idea's draft actions, for Experts and admins. */
+  readonly draft?:
+    | {
+        readonly reportId: string;
+        readonly valueStream: string;
+        readonly idea: number;
+        readonly state: ValueStreamReport["drafts"][number] | undefined;
+        readonly blocked: boolean;
+      }
+    | undefined;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -409,6 +440,16 @@ function PointItem(props: {
           </span>
         );
       })}
+      {props.draft !== undefined && (
+        <IdeaDraft
+          model={model}
+          reportId={props.draft.reportId}
+          valueStream={props.draft.valueStream}
+          idea={props.draft.idea}
+          state={props.draft.state}
+          blocked={props.draft.blocked}
+        />
+      )}
     </li>
   );
 }

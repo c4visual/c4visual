@@ -79,7 +79,10 @@ Anfragen: „Verbindung prüfen“ durch einen Admin
 ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)), die den Namen des Modells und einen
 festen Satz trägt, nichts aus Ihrem Unternehmen; und eine Wertstrom-Bewertung, die ein Experte
 oder Admin startet und die den Modellkontext dieses Wertstroms trägt
-([Wertstrom-Bewertung](#wertstrom-bewertung)). Der Rest dieses Abschnitts gilt den Interviews.
+([Wertstrom-Bewertung](#wertstrom-bewertung)), ebenso ein Vorschlagsentwurf, den ein Experte oder
+Admin aus einer ihrer Ideen macht
+([Von der Idee zum Vorschlagsentwurf](#von-der-idee-zum-vorschlagsentwurf)). Der Rest dieses
+Abschnitts gilt den Interviews.
 
 Jede Anfrage enthält:
 
@@ -174,6 +177,37 @@ eingeschlossen.
 Eine Schwäche oder Idee zu einem Prozess bietet Experten und Admins „Interview zu diesem Prozess“
 an: eine Einladung zu einem Prozess-Interview mit dem Prozess und seiner Abteilung ausgefüllt. Der
 Bericht zeigt dann, wann ein Interview zu diesem Prozess nach ihm begonnen wurde.
+
+### Von der Idee zum Vorschlagsentwurf
+
+Jede Idee eines Berichts bietet Experten und Admins „Als Vorschlag entwerfen“ an. Das sendet eine
+weitere Anfrage (und die Zählung davor): denselben Kontext des Wertstroms wie die Bewertung, jetzt
+vom aktuellen `main`, die Idee selbst (ihr Text, die Elemente, die sie nennt, und die anderen
+Wertströme, die sie betrifft) und die festen Anweisungen von C4visual mit dem Format der Antwort.
+Sonst nichts: keine Datensätze, keine Dateien, kein Gespräch, kein Briefing, keine Kommentare, kein
+Benutzerkonto. API-Tokens und MCP-Clients können keinen Entwurf starten.
+
+Das Modell darf nur mit diesen Änderungen antworten: einen Prozess einem Abschnitt zuordnen, einen
+Abschnitt anlegen, einen Folgeprozess eintragen oder entfernen, eine Übergabe ablehnen und die
+Verknüpfungen eines Schritts (System, Daten, Schnittstellen, Ausführende) oder die Ausführenden
+einer Lane. Jede andere Änderung in der Antwort lehnt den ganzen Entwurf ab, ebenso eine Änderung an
+einem Prozess, den der Kontext der Bewertung nicht enthielt. Danach plant C4visual die Änderungen
+auf `main`, wie es ein Formular tut, und prüft sie wie immer: Eine Änderung, die sich nicht anwenden
+lässt, nichts ändert oder neue Fehler bringt, lehnt den Entwurf ab, und der Experte liest, warum.
+Nichts wird in git geschrieben.
+
+Ein fertiger Entwurf zeigt seine Änderungen und ihre Auswirkung auf jeden Wertstrom, auf dem ein
+geänderter Prozess steht: den Reifegrad vorher und nachher und die Folgeprozesse und
+Übergabehinweise, die dort hinzukommen oder entfallen. Ein anderer Wertstrom als der der Bewertung
+ist als ebenfalls betroffen markiert, denn die Folgeprozesse und Schritt-Verknüpfungen eines Prozesses
+gelten auf all seinen Wertströmen. „Vorschlag erstellen“ macht daraus einen gewöhnlichen
+Änderungsvorschlag für `main` mit der Herkunft „KI-Entwurf“: Sein Titel ist die Idee, seine
+Beschreibung zitiert die Idee, verlinkt die Bewertung und listet dieselbe Auswirkung, und sein
+Autor ist „C4visual AI on behalf of“ der Experte. Experten und Admins prüfen ihn wie jeden anderen
+Vorschlag; die KI übernimmt nie selbst. Hat sich `main` seit dem Entwurf bewegt und unterscheiden
+sich die Änderungen oder ihre Auswirkung, plant C4visual den Entwurf neu und zeigt die neue
+Auswirkung, bevor der Vorschlag entsteht. Die Bewertung zeigt zu jeder Idee, ob sie einen Vorschlag
+hat und in welchem Zustand er ist.
 
 ## Projektbriefing und Schwerpunkt
 
@@ -338,6 +372,15 @@ unbekannter Verbrauch zählt die volle Reservierung, und „Nutzung“ auf der A
 die Bewertungen des Monats verbraucht haben. Eine Bewertung wartet höchstens 120 Sekunden auf ihre
 Antwort.
 
+Ein Entwurf aus einer Idee ist ein weiterer Aufruf derselben Größe: der Kontext des Wertstroms und
+dazu die wenigen hundert Bytes der Idee, die Anweisungen und eine kurze Antwort aus Änderungen. Er
+zählt gegen dieselben Grenzen wie eine Bewertung (je Bewertung, der Monat der Bewertungen, der
+Monat der Installation) und erscheint in derselben „Nutzung“; zu den Listenpreisen von
+`claude-opus-5-5` kostet ein Entwurf für den größeren Wertstrom etwa so viel wie seine Bewertung.
+Ein fertiger Entwurf derselben Idee auf demselben Stand von `main` wird ohne Aufruf wieder
+gezeigt; ein abgelehnter Entwurf gilt nicht als Antwort, eine neue Anforderung sendet also eine neue
+Anfrage.
+
 Das Modell ist eine Einstellung („Modell“, Standard `claude-opus-5-5`). Ein kleineres Modell
 kostet weniger je Token, aber die Qualität des Assistenten wurde nur für den Standard gemessen:
 Lesen Sie
@@ -374,7 +417,10 @@ Wertstrom-Bewertungen werden in der Datenbank aufbewahrt, mit dem Stand von `mai
 bewertet haben, Sprache, Modell, Reifegrad, wer sie gestartet hat, wann und ihren Token-Zahlen. Sie
 bleiben, bis sie aus der Datenbank gelöscht werden: In dieser Version gilt für sie keine Frist.
 Sie enthalten den Text des Berichts und Elementnamen, kein Gespräch und keine personenbezogenen
-Daten außer, wer sie gestartet hat.
+Daten außer, wer sie gestartet hat. Die Entwürfe aus ihren Ideen werden genauso mit ihnen
+aufbewahrt: die Änderungen, die die KI entworfen hat, ihre kurze Erläuterung, die Auswirkung, warum
+ein Entwurf abgelehnt wurde, wer ihn angefordert hat, wann, die Token-Zahlen und die Nummer des
+Vorschlags, der daraus entstand.
 
 Datenbank-Backups enthalten Gespräche, bis die Backups selbst aussortiert werden. Sichern Sie die
 Datenbank zusammen mit ihrem git-Volume, wie [Backup und Wiederherstellung](backup.md)

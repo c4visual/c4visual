@@ -145,7 +145,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
 | PostgreSQL: Vorschläge | Titel, Beschreibung, Verlauf, Kommentare, Lesemarkierungen, die gespeicherten Bearbeitungsoperationen und Zusammenfassungen. Der Inhalt selbst liegt in Git | Dauerhaft; ein Admin kann Texte schwärzen und Kommentare löschen ([Personenbezogene Daten](running.md#personenbezogene-daten)) |
 | PostgreSQL: Audit-Log | Wer was wann über welchen Kanal geändert hat. Keine IP-Adressen, keine Dateiinhalte | Standardmäßig 365 Tage ([Audit-Log](#audit-log)) |
 | PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person; für eine Person, die sich noch nicht angemeldet hat, die E-Mail-Adresse, auf die die Einladung wartet; das Gespräch, der Entwurf, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Abteilungshinweisen und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Gespräch und Entwurf werden immer nach einer festgelegten Frist gelöscht, standardmäßig 90 Tage nach dem Schließen des Vorschlags ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
-| PostgreSQL: Wertstrom-Bewertungen | Jeder KI-Bewertungsbericht eines Wertstroms: der bewertete Stand von `main`, Sprache, Modell, der regelbasierte Reifegrad, der Text des Berichts mit den Elementschlüsseln, die er nennt, wer ihn gestartet hat, wann, und seine Token-Zahlen | Bis zur Löschung aus der Datenbank ([Was aufbewahrt wird](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
+| PostgreSQL: Wertstrom-Bewertungen | Jeder KI-Bewertungsbericht eines Wertstroms: der bewertete Stand von `main`, Sprache, Modell, der regelbasierte Reifegrad, der Text des Berichts mit den Elementschlüsseln, die er nennt, wer ihn gestartet hat, wann, und seine Token-Zahlen; jeder Vorschlagsentwurf aus einer seiner Ideen: die entworfenen Änderungen, die Erläuterung der KI, die Auswirkung, warum er abgelehnt wurde, wer ihn angefordert hat, wann, seine Token-Zahlen und der Vorschlag, der daraus entstand | Bis zur Löschung aus der Datenbank ([Was aufbewahrt wird](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Mail-Ausgang | Bei konfigurierter Mail je wartender Benachrichtigung: die Benutzer-ID der Person, die Nummer des Vorschlags und die Art des Ereignisses; je wartender Interview-Einladung per E-Mail: welche Einladung und der Name der Abteilung. Keine Adresse und kein Text. Die zwei Mail-Schalter jeder Person liegen bei ihren Einstellungen | Ein gesendeter Eintrag wird nach einem Tag gelöscht; ein wartender wird gesendet oder 24 Stunden nach seiner Fälligkeit verworfen ([E-Mail-Benachrichtigungen](email-notifications.md#personenbezogene-daten-und-das-protokoll)) |
 | PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden; der Text wird sofort geleert, die Zeile bleibt ohne ihn. Kein automatisches Ablaufen |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
@@ -364,7 +364,14 @@ reiner Text gezeigt; das Modell setzt nie den Reifegrad. Der Bericht wird in der
 aufbewahrt und von jedem gelesen, der den Wertstrom lesen darf; MCP-Clients lesen ihn mit
 `get_value_stream_report`
 ([Wertstrom-Bewertung](ai-assistant.md#wertstrom-bewertung),
-[ADR-0045](../../adr/0045-value-stream-ai-review-report.md)).
+[ADR-0045](../../adr/0045-value-stream-ai-review-report.md)). „Als Vorschlag entwerfen“ an einer ihrer Ideen
+sendet eine weitere Anfrage derselben Art, aus der Anmeldesitzung eines Experten oder Admins: den
+Kontext des Wertstroms und die Idee, sonst nichts. Die Antwort darf nur eine feste Menge von
+Änderungen enthalten (Abschnitte, Folgeprozesse, abgelehnte Übergaben, Schritt- und
+Lane-Verknüpfungen); alles andere lehnt den Entwurf ab, der dann wie die Änderung eines Formulars
+geplant und geprüft und nirgends geschrieben wird. Erst „Vorschlag erstellen“ durch einen Experten
+macht daraus einen gewöhnlichen Änderungsvorschlag der Herkunft „KI-Entwurf“ zur Prüfung
+([Von der Idee zum Vorschlagsentwurf](ai-assistant.md#von-der-idee-zum-vorschlagsentwurf)).
 
 **Was die KI tun kann**, ist auf dem Server begrenzt, nicht durch den Prompt: Sie schlägt nur in den
 eigenen Dateien der Abteilung nach, entwirft nur in die Dateien dieser einen Abteilung (und, wie es
@@ -375,7 +382,8 @@ Shell-Werkzeug, und ihr Ergebnis ist ein Entwurf, den die Person bestätigt und 
 Änderungsvorschlag für einen Experten wird. Sie committet nie
 ([ADR-0017](../../adr/0017-interview-assistant.md),
 [ADR-0013](../../adr/0013-mcp-server-and-ai-assistance.md)). Eine Wertstrom-Bewertung hat gar keine
-Werkzeuge und ändert nichts. Token-Grenzen je Interview, je Bewertung und je Monat begrenzen die
+Werkzeuge und ändert nichts; ein Entwurf aus ihrer Idee hat ebenfalls keine Werkzeuge und wird
+erst zum Vorschlag, wenn ein Experte ihn erstellt. Token-Grenzen je Interview, je Bewertung und je Monat begrenzen die
 Nutzung.
 
 **Das KI-Kontextpaket** ist keine KI-Funktion des Servers: Es sendet nichts an einen KI-Anbieter.

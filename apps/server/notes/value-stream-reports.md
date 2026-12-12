@@ -1,7 +1,8 @@
 # Value stream reports (ADR-0045, #397)
 
-Read before changing `ai/value-stream-report.ts`, `routes/value-stream-reports.ts` or the
-`value_stream_reports` table.
+Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
+`ai/value-stream-impact.ts`, `routes/value-stream-reports.ts` or the `value_stream_reports` and
+`value_stream_report_drafts` tables.
 
 - **Routes:** `GET /api/v1/value-stream-reports?valueStream=` (viewer, `read`: the list of at most
   50, the newest whole, `main`'s commit, whether a new one could start), `GET …/:id` (viewer,
@@ -46,3 +47,45 @@ Read before changing `ai/value-stream-report.ts`, `routes/value-stream-reports.t
 - **Tests:** `test/value-stream-reports.test.ts` (scripted provider: validation, cache, roles,
   refusals before sending, failures, interviews, audit), `test/ai-budget-report.test.ts` (the
   ledger's report limits).
+
+## Drafts from an idea (#399, ADR-0045 update 2026-12-12)
+
+- **Routes:** `POST /api/v1/value-stream-reports/:id/drafts` `{ idea, locale }` (expert, `none`),
+  `GET /api/v1/value-stream-report-drafts/:id` (expert, `read`),
+  `POST /api/v1/value-stream-report-drafts/:id/proposal` `{ planHash }` (expert, `none`). The
+  report's `drafts` lists the newest draft of each idea with its proposal's number and state
+  (`whole()`, a left join on `proposals`).
+- **Order of refusals before sending:** `not_found` (report or idea), `ref_not_found`,
+  `element_not_found`, a stored ready draft of the same report, idea, commit, locale, prompt
+  version (`VALUE_STREAM_DRAFT_PROMPT_VERSION`) and model (`cached`, no call), `ai_unavailable`,
+  `ai_budget_exhausted` from the report service's `blocked()`. The call is a report call on the
+  ledger (`purpose: "report"`, the draft's id as accounting id); provider failures are
+  `ai_report_failed` with the report's reasons.
+- **Checking the answer (`checkDraftAnswer`):** not the schema's JSON: `invalid_response` (502,
+  nothing stored). Otherwise a stored draft, refused on the first fault: no operation, more than
+  40, an `op` outside `VALUE_STREAM_DRAFT_OPERATIONS`, a shape `EditOperationSchema` refuses, a
+  `process` (or an `addStage`/`setProcessStage` value stream) that is no key of the context's
+  `names`. Then `planDraft`: `planEdits` on the commit of the context (`invalid_edit`, no paths:
+  `no_changes`, a failing gate: `compile_errors` with the introduced errors), the preview
+  (`editPreviewOf`) and `valueStreamImpact` (pure, `ai/value-stream-impact.ts`: the streams a
+  changed process stands on before or after, or `addStage`/`setProcessStage` names; scores of
+  `valueStreamMaturities` on both compiles; follow-ups and `handOffHintsOnStream` diffed per
+  stream, at most 50 per list, the rest counted).
+- **Stored:** `value_stream_report_drafts` (migration `0054`, also adding `ai` to the origin
+  checks of `proposals` and `audit_events`); `draft` is `json`, never `jsonb`, so a re-plan of the
+  stored operations gives the stored `planHash`. A check ties `status` to `planHash` and a
+  proposal.
+- **The proposal (`propose`):** one at a time per draft (`KeyedLock`); a draft with a proposal
+  answers it; a refused one is `conflict`. When `main` moved or the `planHash` differs, `planDraft`
+  on the head: a refusal is `compile_errors`, `invalid_edit` or `invalid_changes`; another
+  `planHash` or impact updates the row and answers 409 `ref_changed`
+  (`ValueStreamDraftChangedDetails`). Then `proposeOperations` (origin `ai`, transport from the
+  route, author „C4visual AI on behalf of“ `authorOf` the Expert, `originRef` the draft id, the
+  proposal request id the draft id), title `draftProposalTitle`, description
+  `draftProposalDescription` (i18n `ui.valueStreamDraft.proposal`, the draft's locale, ≤ 4000
+  characters, the report's path `/r/main/process?stream=…&report=…`).
+- **Tests:** `test/value-stream-drafts.test.ts` (scripted provider: a ready draft with its impact on
+  two streams, cache, the proposal's origin, title, description, author and idempotence; refused
+  drafts: an operation outside the list, the gate, an unknown target, a planner refusal, no
+  operation, broken and refused answers; the re-plan before a proposal; roles, session only, 404s,
+  AI off).

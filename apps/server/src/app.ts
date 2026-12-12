@@ -21,6 +21,7 @@ import {
 import { InterviewSessionStore } from "./ai/session-store.ts";
 import type { InterviewReplan } from "./ai/session-types.ts";
 import { describeAiSettings, readAiSettings } from "./ai/settings.ts";
+import { ValueStreamDraftService } from "./ai/value-stream-draft.ts";
 import {
   VALUE_STREAM_REPORT_TIMEOUT_MS,
   ValueStreamReportService,
@@ -746,7 +747,20 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
-  registerValueStreamReportRoutes(app, { reports: valueStreamReports });
+  // Ideas of the reports as draft change proposals (#399): the report budget, the one write path.
+  const valueStreamDrafts = new ValueStreamDraftService({
+    db,
+    edits: { models, proposals, limits: config.upload },
+    reports: valueStreamReports,
+    compiledMain: () => models.getCompiled("main"),
+    anthropic: reportAnthropic,
+    defaultModel: ai.defaultModel,
+    providerStatus: aiProviderStatus,
+    signal: reportsClosing.signal,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerValueStreamReportRoutes(app, { reports: valueStreamReports, drafts: valueStreamDrafts });
   // Administration → KI-Assistent → "Projektbriefing" (ADR-0017, update 2026-11-16).
   registerInterviewBriefingRoutes(app, { db, recordAudit });
   // Administration → "Spiegelung": the mirror's status and "Jetzt spiegeln".
