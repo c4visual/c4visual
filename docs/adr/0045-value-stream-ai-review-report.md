@@ -210,9 +210,11 @@ and admins, and the affected departments' KeyUsers read and comment on it as on 
 - **Cost:** one call per draft, of about a report's size (the same context plus the idea's few
   hundred bytes, a short answer), charged to the report budget above (`purpose: "report"`, the
   per-report and the reports' monthly limit, the draft's id as the accounting id); admins see it in
-  the month's report spend. At the list prices of `claude-opus-5-5` a draft of the demo's larger
-  stream costs about as much as its review, about USD 0.30. No live provider run was made; the
-  tests use the scripted provider.
+  the month's report spend. Its input is the measured report input above plus the idea (about
+  41,000 tokens for the demo's larger stream) and its output a short list of operations, so at the
+  list prices of `claude-opus-5-5` a draft costs at most about what the review cost (about USD
+  0.27 there) and reserves no more than it. No live provider run was made for drafts; the tests use
+  the scripted provider.
 - **Audit:** no event of its own for the draft; the proposal it makes is audited as every
   proposal's ref writes are, with origin `ai`.
 
