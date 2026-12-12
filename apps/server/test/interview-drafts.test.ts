@@ -974,7 +974,7 @@ test("real moved-main HTTP resume replays semantic and raw fallback intent on on
   expect(await s.server.app.models.resolve("main")).toBe(next);
 });
 
-test("moved-main refusal keeps all active intent and accepted preview visibly stale with its reported index", async () => {
+test("moved-main refusal drops the refused operation as an open point and replays the rest (#421)", async () => {
   const s = await setup();
   expect((await s.correction([role("collision"), role("later")], 0)).statusCode).toBe(200);
   const before = await s.current();
@@ -998,11 +998,13 @@ test("moved-main refusal keeps all active intent and accepted preview visibly st
   });
   expect(resumed.statusCode, resumed.body).toBe(200);
   const row = await s.current();
-  expect(row.replanState).toBe("refused");
-  expect(row.revision).toBe(1);
-  expect(row.content).toEqual(before.content);
-  expect(row.replanIssues).toEqual([{ kind: "planner", operationIndex: 0, reason: "id_taken" }]);
-  expect(InterviewDraftResponse.parse((await s.preview()).json()).stale).toBe(true);
+  // Not a dead end: the interview is ready again, the refused operation an open point.
+  expect(row.replanState).toBe("ready");
+  expect(row.replanIssues).toEqual([]);
+  expect(row.revision).toBe(before.revision + 1);
+  expect(row.content.operations).toEqual([role("later")]);
+  expect(row.content.openPoints).toContainEqual({ kind: "replan", reason: "id_taken" });
+  expect(InterviewDraftResponse.parse((await s.preview()).json()).stale).toBe(false);
 });
 
 test("original ownership is not weakened when a newer main deletes an original file", async () => {

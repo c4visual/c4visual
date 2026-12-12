@@ -51,8 +51,15 @@ export function useInterviewReview(input: {
   const current = useRef(input);
   current.current = input;
   const ownership = useRef(input.writer);
+  // Once a send went through the interview's grant is gone: a draft read would answer 403 and turn
+  // the sent page into „Zugriff geändert“, so the refresh then leaves the draft alone (#421).
+  const sent = useRef(false);
   const refresh = useCallback(
-    () => client.invalidateQueries({ queryKey: participantKey(input.viewer, input.id) }),
+    () =>
+      client.invalidateQueries({
+        queryKey: participantKey(input.viewer, input.id),
+        ...(sent.current ? { predicate: (query) => query.queryKey.at(-1) !== "draft" } : {}),
+      }),
     [client, input.viewer, input.id],
   );
   useEffect(() => {
@@ -73,10 +80,14 @@ export function useInterviewReview(input: {
   }, [input.discard]);
   useEffect(() => {
     const previous = ownership.current;
+    // A writer lost to another tab (null) keeps the frozen review on screen, locked, with the
+    // panel's „Ein anderes Fenster bearbeitet …“ and „Hier übernehmen“; only a writer of this
+    // tab's own, different from the one the review was made with, drops it (#421).
+    if (input.writer === null) return;
     ownership.current = input.writer;
     if (
       previous !== null &&
-      (input.writer?.token !== previous.token || input.writer?.generation !== previous.generation)
+      (input.writer.token !== previous.token || input.writer.generation !== previous.generation)
     ) {
       epoch.current++;
       setConfirmation(null);
@@ -90,6 +101,17 @@ export function useInterviewReview(input: {
       setError(undefined);
     }
   }, [input.writer]);
+  // The draft moved on under a kept review (a resume replanned on a newer main): the frozen
+  // summary no longer matches, so it goes, with the reason, instead of a locked panel (#421).
+  useEffect(() => {
+    if (busyRef.current || uncertain || !confirmation || input.revision <= confirmation.revision)
+      return;
+    if (submission !== null && submission.state !== "reconfirmation_required") return;
+    epoch.current++;
+    setConfirmation(null);
+    setSubmission(null);
+    setError(new ApiRequestError("conflict", 409, "The draft changed", {}));
+  }, [input.revision, confirmation, submission, uncertain]);
   const valid = (token: number) =>
     alive.current && epoch.current === token && !current.current.discard;
   const run = async (operation: (token: number) => Promise<void>) => {
@@ -128,6 +150,7 @@ export function useInterviewReview(input: {
   const acceptResult = (result: InterviewSubmission, token: number) => {
     if (!valid(token)) return;
     setUncertain(false);
+    if (result.state === "submitted" || result.state === "submitting") sent.current = true;
     setSubmission(result);
     if (result.state === "reconfirmation_required") setConfirmation(result.confirmation);
     else if (result.state === "refused") setConfirmation(null);

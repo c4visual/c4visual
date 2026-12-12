@@ -162,15 +162,24 @@ export function InterviewChatWorkspace(props: {
     return null;
   const draft = preview.data?.preview;
   const revisionMatches = preview.data?.revision === props.session.revision;
-  const locked =
+  // Stale only because main moved on (the replan is ready, nothing refused): the review pins
+  // main's head and replays the draft on it, so it stays open; corrections wait for a replan.
+  // Without this, any commit on main locked a running interview's review for good, and with AI
+  // off (no resume) there was no way out (#421).
+  const staleByBaseOnly =
+    preview.data?.stale === true &&
+    props.session.replanState === "ready" &&
+    props.session.replanIssues.length === 0;
+  const reviewLocked =
     !props.writable ||
     busy ||
     !revisionMatches ||
     props.session.replanState !== "ready" ||
-    preview.data?.stale === true ||
+    (preview.data?.stale === true && !staleByBaseOnly) ||
     preview.isError ||
     review.busy ||
     reviewing;
+  const locked = reviewLocked || preview.data?.stale === true;
   const names = draft ? interviewPreviewNames(draft) : { names: {}, parents: {}, steps: {} };
   const closeCorrection = () => {
     setSelected(null);
@@ -355,7 +364,7 @@ export function InterviewChatWorkspace(props: {
                   )}
                   <Button
                     variant="primary"
-                    disabled={locked || props.unsent || props.session.summaries.length === 0}
+                    disabled={reviewLocked || props.unsent || props.session.summaries.length === 0}
                     onClick={(event) => {
                       reviewOpener.current = event.currentTarget;
                       void review.prepare();

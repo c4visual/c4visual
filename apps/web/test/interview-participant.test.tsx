@@ -5,6 +5,7 @@ import { participantKey } from "../src/features/interviews/participant-queries";
 import { sessionQuery } from "../src/lib/api";
 import { apiCalls, currentPath, json, renderApp, session } from "./helpers";
 import { INTERVIEW_NOTICE as NOTICE, INTERVIEW_STARTED as STARTED } from "./interview-fixtures";
+import { macrotask } from "./settle";
 
 const ID = "00000000-0000-4000-8000-000000000010";
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -54,7 +55,7 @@ async function setup(
     blocked?: boolean;
     otherWriter?: boolean;
     /** The heartbeat fails: an outage (503) or a refused writer (another tab took over). */
-    heartbeatError?: boolean | "writer_lost";
+    heartbeatError?: boolean | "writer_lost" | "forbidden";
     writerFailure?: "writer_lost";
     /** The first resume is refused while a reply runs, after the acquire renewed the lease. */
     resumeBusy?: boolean;
@@ -70,6 +71,7 @@ async function setup(
   let blocked = !!options.blocked;
   let resumeBusy = !!options.resumeBusy;
   let metadataOverride: InterviewInvitation | undefined;
+  let failing = false;
   let delayedSession:
     | { promise: Promise<Response>; release: () => void; entered: boolean }
     | undefined;
@@ -90,6 +92,8 @@ async function setup(
       const path = new URL(request.url, "http://local").pathname;
       if (path === "/api/v1/interviews" && request.method === "GET")
         return json(200, { items: options.rows ?? [row], nextCursor: null });
+      if (failing && request.method === "GET" && path.startsWith(PREFIX))
+        return json(503, { code: "service_unavailable", message: "unavailable" });
       if (path === `${PREFIX}/participation`) return json(200, metadataOverride ?? row);
       if (path === PREFIX && request.method === "GET" && delayedSession) {
         delayedSession.entered = true;
@@ -112,6 +116,8 @@ async function setup(
             message: "private server reason",
             details: { reason: "writer_lost" },
           });
+        if (path.endsWith("/heartbeat") && options.heartbeatError === "forbidden")
+          return json(403, { code: "forbidden", message: "forbidden" });
         if (path.endsWith("/heartbeat") && options.heartbeatError)
           return json(503, { code: "service_unavailable", message: "unavailable" });
         if (path.endsWith("/heartbeat")) return json(200, { leaseExpiresAt: AT });
@@ -175,6 +181,8 @@ async function setup(
   return {
     ...app,
     actions,
+    /** The actions without the lease renewals, which run beside every writable workspace. */
+    writes: () => actions.filter((call) => !call.url.endsWith("/heartbeat")),
     metadataStatus: (status: InterviewInvitation["status"]) => {
       metadataOverride = { ...row, status };
     },
@@ -197,6 +205,13 @@ async function setup(
     },
     setBlocked: (value: boolean) => {
       blocked = value;
+    },
+    /** Every read of the interview answers 503 (a restart, a short outage). */
+    setFailing: (value: boolean) => {
+      failing = value;
+    },
+    setStatus: (status: InterviewInvitation["status"]) => {
+      row = { ...row, status };
     },
   };
 }
@@ -377,7 +392,7 @@ test.each([
     await app.user.click(screen.getByRole("button", { name: begin }));
     await screen.findByText("Nur meine gespeicherten Antworten");
     await waitFor(() => expect(screen.getByRole("button", { name: pause })).toBeTruthy());
-    expect(app.actions.map((action) => action.url)).toEqual([
+    expect(app.writes().map((action) => action.url)).toEqual([
       `${PREFIX}/begin`,
       `${PREFIX}/writer`,
       `${PREFIX}/resume`,
@@ -420,7 +435,7 @@ test("paused resume and takeover use the real writer contract with Escape focus 
   const dialog = await screen.findByRole("dialog");
   const { within } = await import("@testing-library/react");
   await app.user.click(within(dialog).getByRole("button", { name: "Hier übernehmen" }));
-  await waitFor(() => expect(app.actions.at(-1)?.url).toBe(`${PREFIX}/resume`));
+  await waitFor(() => expect(app.writes().at(-1)?.url).toBe(`${PREFIX}/resume`));
   expect(
     app.actions.find(
       (call) => call.url.endsWith("/writer") && (call.body as { takeover: boolean }).takeover,
@@ -471,18 +486,22 @@ test("an unclassified heartbeat outage keeps the tab writable and never invents 
     await screen.findByRole("button", { name: "Pausieren" });
     const heartbeat = intervals.mock.calls.find(([, delay]) => delay === 20_000)?.[0];
     expect(typeof heartbeat).toBe("function");
+    // One renewal at once (#421), the next from the interval.
+    await waitFor(() =>
+      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(1),
+    );
     await act(async () => {
       if (typeof heartbeat === "function") heartbeat();
     });
     await waitFor(() =>
-      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(1),
+      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(2),
     );
     // The outage proves nothing about the lease: the next renewal tries again, still writable.
     await act(async () => {
       if (typeof heartbeat === "function") heartbeat();
     });
     await waitFor(() =>
-      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(2),
+      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(3),
     );
     expect(screen.getByRole("button", { name: "Pausieren" })).toBeTruthy();
     expect(screen.queryByText(/Ein anderes Fenster bearbeitet/)).toBeNull();
@@ -498,6 +517,8 @@ test("the tab renews its lease when it becomes visible again or back online, wit
   await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
   await screen.findByRole("button", { name: "Pausieren" });
   const beats = () => app.actions.filter((call) => call.url.endsWith("/heartbeat"));
+  // The workspace renews at once when it arms (#421).
+  await waitFor(() => expect(beats()).toHaveLength(1));
   const visibility = vi.spyOn(document, "visibilityState", "get");
   try {
     // Hidden: a background tab's timers sleep, and hiding it renews nothing.
@@ -505,16 +526,16 @@ test("the tab renews its lease when it becomes visible again or back online, wit
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    expect(beats()).toHaveLength(0);
+    expect(beats()).toHaveLength(1);
     visibility.mockReturnValue("visible");
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await waitFor(() => expect(beats()).toHaveLength(1));
+    await waitFor(() => expect(beats()).toHaveLength(2));
     act(() => {
       window.dispatchEvent(new Event("online"));
     });
-    await waitFor(() => expect(beats()).toHaveLength(2));
+    await waitFor(() => expect(beats()).toHaveLength(3));
   } finally {
     visibility.mockRestore();
   }
@@ -539,6 +560,58 @@ test("a renewal refused because another tab took over makes this tab read-only a
   await screen.findByText(/Ein anderes Fenster bearbeitet/);
   expect(screen.queryByRole("button", { name: "Pausieren" })).toBeNull();
   expect(screen.getByRole("button", { name: "Hier übernehmen" })).toBeTruthy();
+});
+
+test("the workspace renews its lease as soon as it arms, without waiting for the interval (#421)", async () => {
+  const intervals = vi.spyOn(globalThis, "setInterval");
+  try {
+    const app = await setup({ started: true, row: { ...ROW, status: "active" } });
+    await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
+    await screen.findByRole("button", { name: "Pausieren" });
+    await waitFor(() =>
+      expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(1),
+    );
+    expect(intervals.mock.calls.some(([, delay]) => delay === 20_000)).toBe(true);
+  } finally {
+    intervals.mockRestore();
+  }
+});
+
+test("a renewal refused with 403 just after the send shows the outcome, not a lost access (#421)", async () => {
+  const app = await setup({
+    started: true,
+    row: { ...ROW, status: "active" },
+    heartbeatError: "forbidden",
+  });
+  await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
+  // The send went through elsewhere: the grant is gone, both reads say submitted.
+  app.setStatus("submitted");
+  await waitFor(() =>
+    expect(app.actions.filter((call) => call.url.endsWith("/heartbeat"))).toHaveLength(1),
+  );
+  await act(() => app.queryClient.refetchQueries({ queryKey: participantKey(USER, ID) }));
+  await screen.findByText(app.i18n.t("interview.participant.ended"));
+  expect(
+    screen.queryByRole("heading", { name: app.i18n.t("interview.participant.accessLost") }),
+  ).toBeNull();
+  expect(screen.queryByText(app.i18n.t("interview.participant.failed"))).toBeNull();
+});
+
+test("a short outage of the interview's reads keeps the workspace, never the error page (#421)", async () => {
+  const app = await setup({ started: true, row: { ...ROW, status: "active" } });
+  await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
+  await screen.findByRole("button", { name: "Pausieren" });
+  app.setFailing(true);
+  await act(() =>
+    app.queryClient.refetchQueries({ queryKey: participantKey(USER, ID) }).catch(() => {}),
+  );
+  // The failed reads reach the page in the next turn (React Query notifies in a macrotask).
+  await act(macrotask);
+  expect(screen.queryByText(app.i18n.t("interview.participant.failed"))).toBeNull();
+  expect(screen.getByRole("button", { name: "Pausieren" })).toBeTruthy();
+  app.setFailing(false);
+  await act(() => app.queryClient.refetchQueries({ queryKey: participantKey(USER, ID) }));
+  expect(screen.getByRole("button", { name: "Pausieren" })).toBeTruthy();
 });
 
 test("a malformed participant deep link offers the permitted My Interviews destination", async () => {
@@ -567,7 +640,7 @@ test("continuing an existing active session runs the actual moved-main resume ch
   const app = await setup({ started: true, row: { ...ROW, status: "active" } });
   await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
   await screen.findByRole("button", { name: "Pausieren" });
-  expect(app.actions.map((call) => call.url)).toEqual([`${PREFIX}/writer`, `${PREFIX}/resume`]);
+  expect(app.writes().map((call) => call.url)).toEqual([`${PREFIX}/writer`, `${PREFIX}/resume`]);
 });
 
 test("a writer conflict after Begin does not claim a duplicate invitation or undo the accepted start", async () => {
