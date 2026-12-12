@@ -93,7 +93,8 @@ processes beyond the names its processes hand over to, no user account, no key.
 - **From a point to an interview:** a weakness or idea whose refs name a process offers „Interview
   zu diesem Prozess“ to Experts and admins, the process interview's deep link of ADR-0017's update
   of 2026-12-12 with the process and its department filled in; the report lists the interviews
-  about a named process started after it (process and start time only).
+  about a named process started after it (process and the time the invitation was made: the
+  Expert starts a process interview by inviting).
 - **Audit:** one `value-stream-report` event per report made (kind `ai-settings`: the report's
   id, value stream and commit, never its text); a stored report returned again records nothing.
 - No retention period yet: reports stay until deleted with the database.
@@ -130,6 +131,14 @@ test in `packages/context-pack` keeps the demo's reservation below half the per-
 A live measurement on the demo company follows with the owner's approval; the defaults move with
 it.
 
+### Targets of a value stream (#407)
+
+The prompt already tells the model to judge a stream against the targets it or a stage declares
+(expected or avoided system categories or systems, guidelines) and to point ideas towards them.
+When #407 adds them to the model, the context gains them as one more section (`targets` on the
+value stream and its stages) and the prompt version rises; the other sections keep their bytes,
+and a new maturity dimension joins the point's `dimension` values through `MATURITY_DIMENSIONS`.
+
 ### Not in this decision
 
 Scheduling reports (#398) and turning ideas into change proposals (#399). The report never
@@ -139,8 +148,8 @@ changes the model: invariant 10 holds without a proposal at all.
 
 - Experts get a reviewer's reading of a value stream that names the elements it is about, beside a
   score that stays reproducible.
-- A second kind of company data leaves the install when an Expert or admin asks: the admin guide,
-  the security overview and the data notice name it; the switch and the key are the interview's.
+- A second kind of company data leaves the install when an Expert or admin asks: the admin guide
+  and the security overview name it; the switch and the key are the interview's.
 - `packages/context-pack` depends on `packages/diagnostic-text` (both isomorphic).
 - Reports can go stale; the „veraltet“ marker and the score at their commit keep that visible.
 - The ledger's accounting rows are no longer only interviews'; the budget code takes the kind of
