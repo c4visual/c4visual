@@ -859,9 +859,10 @@ ADR-0010's monaco-languageclient).
   (LGPL-2.1+, fails `pnpm check-licenses`) and twice the download.
 - **Packages:** `monaco-editor` (MIT), `vscode-languageserver-protocol` + `vscode-jsonrpc`
   (client, MIT) and `vscode-languageserver` (worker connection, MIT; declared). Use
-  the versions `langium` already brings (`vscode-languageserver` 10.1.2,
-  `vscode-languageserver-protocol` 3.18.5, `vscode-jsonrpc` 10), so no further copy enters the
-  lockfile.
+  the versions `langium` already brings (`vscode-languageserver` 11.0.2,
+  `vscode-languageserver-protocol` 3.18.7, `vscode-jsonrpc` 10), so no further copy enters the
+  lockfile: a second `vscode-languageserver` beside Langium's adds 8.3 KiB to the working-copy
+  worker.
 - **Lazy only:** Monaco, the client and the workers load from the editor route's chunk, never
   from the entry or its static imports (the bundle guard below enforces it). Import
   `monaco-editor/editor/editor.api` plus the features you need
@@ -951,7 +952,7 @@ ADR-0010's monaco-languageclient).
     |---|---|---|
     | Editor JS: every lazy chunk holding a module of `monaco-editor`, `vscode-languageserver-protocol`, `vscode-jsonrpc` or `src/features/editor/`, together | 1,100 KiB | 1,040 KiB |
     | Editor CSS: the stylesheets those chunks import | 32 KiB | 28 KiB |
-    | `working-copy.worker`: the engine's `createCompiler` (web-working-copy-worker) and `applyOperations` plus the language server (editor-language-worker) | 250 KiB (245.4 KiB with spec 1.3: the value-stream grammar, rules and edit operations, #228–#230; the same headroom as the raise before) | 245.4 KiB (spec 1.3, #230); 241.0 KiB (combined release fixes); 235.3 KiB (with the semantic tokens); 207 KiB (plus `applyOperations` and the planners, from 193 KiB before it); 189 KiB (`createCompiler`, the renderer, `@c4visual/dsl/lsp` and `vscode-languageserver/browser`); 205 KiB (`compile` + `langium/lsp` + `vscode-languageserver/browser`; `compile` alone 156 KiB); 141 KiB (`createCompiler` + the renderer, no i18next, no language server yet) |
+    | `working-copy.worker`: the engine's `createCompiler` (web-working-copy-worker) and `applyOperations` plus the language server (editor-language-worker) | 250 KiB (245.4 KiB with spec 1.3: the value-stream grammar, rules and edit operations, #228–#230; the same headroom as the raise before) | 244.3 KiB (Langium 4.5.0 and `vscode-languageserver` 11.0.2, one copy of each LSP package; 249.0 KiB before, with Langium 4.4.2 and two copies of `vscode-languageserver-types`); 245.4 KiB (spec 1.3, #230); 241.0 KiB (combined release fixes); 235.3 KiB (with the semantic tokens); 207 KiB (plus `applyOperations` and the planners, from 193 KiB before it); 189 KiB (`createCompiler`, the renderer, `@c4visual/dsl/lsp` and `vscode-languageserver/browser`); 205 KiB (`compile` + `langium/lsp` + `vscode-languageserver/browser`; `compile` alone 156 KiB); 141 KiB (`createCompiler` + the renderer, no i18next, no language server yet) |
     | `editor.worker` (Monaco's) | 100 KiB (Monaco 0.58 bundles the `@vscode/diff` backend into its editor worker) | 97.1 KiB (Monaco 0.58.0); 90.6 KiB (Monaco 0.57.0); 91 KiB |
 
     The spike's language-server worker (151 KiB) held only the dsl and Langium's LSP services, no
