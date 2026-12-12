@@ -106,7 +106,8 @@ export const ARCHITECTURE_ENTRY_ID = "architecture" satisfies ViewEntry["id"];
 /**
  * The tables of "Architektur": tabs of that page, so the sidebar has no entry for them,
  * but the command palette lists them after the Architektur entry, each only in its `audiences`
- * („Datenquellen“, in Expert mode: physical names).
+ * („Datenquellen“, in Expert mode: physical names) and, with `roles`, only for those roles, as
+ * the tab shows them („Kommentare“, Experts and admins in every mode, #425).
  */
 export const ARCHITECTURE_TABLES = [
   {
@@ -134,13 +135,14 @@ export const ARCHITECTURE_TABLES = [
     audiences: ["management", "keyuser", "expert"],
   },
   {
-    // ADR-0044: the comments on the processes, an Expert's analysis of the reviews.
+    // ADR-0044: the comments on the processes, the analysis of the reviews for Experts and admins.
     id: "processComments",
     to: "/r/$ref/e/comments",
     title: "explore.comments.page.title",
     hint: "shell.palette.viewHints.processComments",
     icon: Table2Icon,
-    audiences: ["expert"],
+    audiences: ["management", "keyuser", "expert"],
+    roles: ["expert", "admin"],
   },
 ] as const satisfies readonly {
   readonly id: string;
@@ -149,6 +151,8 @@ export const ARCHITECTURE_TABLES = [
   readonly hint: string;
   readonly icon: LucideIcon;
   readonly audiences: readonly Audience[];
+  /** Only for these roles (the page admits by role); absent: every role. */
+  readonly roles?: readonly string[];
 }[];
 
 /** The id of "Stammdaten", the entry the palette lists its tab "Bewegungsdaten" after. */

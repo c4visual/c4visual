@@ -60,7 +60,11 @@ export function openCommentsPerStep(
   return counts;
 }
 
-/** The comment writes; each refreshes every comment query once it is done. */
+/**
+ * The comment writes; each refreshes every comment query once it is done. A reply, a state and a
+ * delete refresh also when refused (`onSettled`): a refusal often means the shown thread is
+ * stale, as a reply another person wrote (#425).
+ */
 export function useCommentWrites() {
   const client = useQueryClient();
   const settled = () => client.invalidateQueries({ queryKey: PROCESS_COMMENTS_KEY });
@@ -87,7 +91,7 @@ export function useCommentWrites() {
         params: { id: input.id },
         body: { body: input.body },
       }),
-    onSuccess: settled,
+    onSettled: settled,
   });
   const setState = useMutation({
     mutationFn: (input: { readonly id: string; readonly state: ProcessCommentState }) =>
@@ -95,7 +99,7 @@ export function useCommentWrites() {
         params: { id: input.id },
         body: { state: input.state },
       }),
-    onSuccess: settled,
+    onSettled: settled,
   });
   const remove = useMutation({
     mutationFn: (input: { readonly id: string; readonly replyId?: string }) =>
@@ -104,7 +108,7 @@ export function useCommentWrites() {
         : callApi(ROUTES.deleteProcessCommentReply, {
             params: { id: input.id, replyId: input.replyId },
           }),
-    onSuccess: settled,
+    onSettled: settled,
   });
   return { create, reply, setState, remove };
 }

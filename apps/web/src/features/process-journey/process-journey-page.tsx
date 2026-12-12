@@ -570,8 +570,9 @@ function Journey(props: {
   // Another step closes the form, silently or after "Verwerfen"; the step shown keeps it open.
   const showStep = (number: number, then?: () => void) => {
     if (number === stepNumber) {
-      // Choosing the step shown ends the matrix cell's highlight of the other steps.
-      if (chosenStep === undefined && systemSteps.length > 0) setChosenStep(number);
+      // Choosing the step shown ends the matrix cell's highlight of the other steps, and makes it
+      // the chosen one, the target of the presentation's „Kommentar“ (#425).
+      if (chosenStep === undefined) setChosenStep(number);
       then?.();
       return;
     }

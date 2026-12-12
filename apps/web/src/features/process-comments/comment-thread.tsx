@@ -49,6 +49,12 @@ export function CommentThread(props: {
   useEffect(() => {
     if (replying) replyField.current?.focus();
   }, [replying]);
+  // One error line for the thread's last write: every write clears the others' (#425).
+  const clear = () => {
+    writes.setState.reset();
+    writes.remove.reset();
+    writes.reply.reset();
+  };
   const failed =
     writes.setState.isError || writes.remove.isError || writes.reply.isError ? (
       <p role="alert" className="m-0 text-[13px] text-error-text leading-[19px]">
@@ -103,8 +109,12 @@ export function CommentThread(props: {
                 {entry.canDelete && (
                   <button
                     type="button"
-                    className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-accent-hover"
-                    onClick={() => writes.remove.mutate({ id: comment.id, replyId: entry.id })}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-accent-hover disabled:cursor-default disabled:opacity-60"
+                    disabled={writes.remove.isPending}
+                    onClick={() => {
+                      clear();
+                      writes.remove.mutate({ id: comment.id, replyId: entry.id });
+                    }}
                   >
                     {t("explore.comments.deleteReply")}
                   </button>
@@ -127,7 +137,9 @@ export function CommentThread(props: {
               onChange={(event) => {
                 const value = event.currentTarget.value;
                 const state = PROCESS_COMMENT_STATES.find((entry) => entry === value);
-                if (state !== undefined) writes.setState.mutate({ id: comment.id, state });
+                if (state === undefined) return;
+                clear();
+                writes.setState.mutate({ id: comment.id, state });
               }}
               className={COMMENT_SELECT}
             >
@@ -149,7 +161,10 @@ export function CommentThread(props: {
             type="button"
             className="min-h-9"
             disabled={writes.remove.isPending}
-            onClick={() => writes.remove.mutate({ id: comment.id })}
+            onClick={() => {
+              clear();
+              writes.remove.mutate({ id: comment.id });
+            }}
           >
             {t("explore.comments.delete")}
           </Button>
@@ -161,6 +176,7 @@ export function CommentThread(props: {
           onSubmit={(event) => {
             event.preventDefault();
             if (!isCommentBody(reply)) return;
+            clear();
             writes.reply.mutate(
               { id: comment.id, body: reply },
               {

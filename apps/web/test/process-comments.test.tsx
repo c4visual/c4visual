@@ -280,6 +280,122 @@ describe("comments on the process page", () => {
     });
   });
 
+  /** Full screen as jsdom lacks it, and the presentation started on the process page. */
+  async function present(routes: (request: ApiRequest) => Promise<Response | undefined>) {
+    let shownElement: Element | null = null;
+    Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      get: () => shownElement,
+    });
+    HTMLElement.prototype.requestFullscreen = vi.fn(function (this: Element) {
+      shownElement = this;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      return Promise.resolve();
+    });
+    document.exitFullscreen = vi.fn(() => {
+      shownElement = null;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      return Promise.resolve();
+    });
+    bpmn.handle = { saveSVG: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), fit: vi.fn() };
+    const rendered = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      routes,
+    });
+    await shown(rendered.queryClient);
+    await rendered.user.click(screen.getByRole("button", { name: "Präsentieren" }));
+    return rendered;
+  }
+
+  test("presenting, the step shown first is a comment's target once clicked (#425)", async () => {
+    const { routes, writes } = commentRoutes();
+    const { user } = await present(routes);
+    const first = bpmn.props?.highlighted?.[0];
+    expect(first).toBeDefined();
+    await act(async () => bpmn.props?.onTaskSelect?.(first as string));
+    await user.click(await screen.findByRole("button", { name: "Kommentar" }));
+    const popover = await screen.findByRole("dialog", { name: "Kommentar" });
+    expect((within(popover).getByLabelText("Bezug") as HTMLSelectElement).value).toBe("step");
+    await user.paste("Hier fängt es an");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({ step: first });
+  });
+
+  test("changing „Bezug“ keeps the typed text and kind (#425)", async () => {
+    const { routes } = commentRoutes();
+    const { user } = await present(routes);
+    await act(async () => bpmn.props?.onTaskSelect?.("Task_Versand"));
+    await user.click(await screen.findByRole("button", { name: "Kommentar" }));
+    const popover = await screen.findByRole("dialog", { name: "Kommentar" });
+    await user.paste("Versand macht jetzt die Logistik");
+    await user.selectOptions(within(popover).getByLabelText("Art"), "problem");
+    await user.selectOptions(within(popover).getByLabelText("Bezug"), "process");
+    const field = within(popover).getByLabelText("Kommentar zum Prozess") as HTMLTextAreaElement;
+    expect(field.value).toBe("Versand macht jetzt die Logistik");
+    expect((within(popover).getByLabelText("Art") as HTMLSelectElement).value).toBe("problem");
+  });
+
+  test("text typed while a comment is saved stays in the field (#425)", async () => {
+    const server = commentRoutes();
+    let release = (): void => {};
+    let held: Promise<void> | undefined;
+    const routes = async (request: ApiRequest) => {
+      // The list's refresh after the save waits, as on a slow link.
+      if (request.method === "GET" && held !== undefined && request.url.includes("?process=")) {
+        await held;
+      }
+      const answer = await server.routes(request);
+      if (request.method === "POST") {
+        held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return answer;
+    };
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      routes,
+    });
+    await shown(queryClient);
+    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    const field = (await within(panel).findByLabelText(
+      "Kommentar zum Prozess",
+    )) as HTMLTextAreaElement;
+    await user.click(field);
+    await user.paste("Erste Bemerkung");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+    await user.paste(" Zweite");
+    release();
+    await waitFor(() => expect(within(panel).getByText("Kommentar gespeichert.")).toBeTruthy());
+    expect(field.value).toBe("Zweite");
+  });
+
+  test("a step comment being typed is not dropped unasked when another step is shown (#425)", async () => {
+    const { routes } = commentRoutes();
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      routes,
+    });
+    await shown(queryClient);
+    await act(async () => bpmn.props?.onTaskSelect?.("Task_Auftrag"));
+    const details = screen.getByRole("region", { name: "Schritt-Details" });
+    await user.click(await within(details).findByRole("button", { name: "Kommentar zum Schritt" }));
+    await user.paste("Freigabe per Mail");
+    await act(async () => bpmn.props?.onTaskSelect?.("Task_Versand"));
+    const asked = await screen.findByRole("dialog", { name: "Änderungen verwerfen?" });
+    await user.click(within(asked).getByRole("button", { name: "Weiter bearbeiten" }));
+    const field = within(details).getByLabelText(
+      "Kommentar zu „Auftrag erfassen“",
+    ) as HTMLTextAreaElement;
+    expect(field.value).toBe("Freigabe per Mail");
+  });
+
   test("on another ref, and for the public demo's visitor, nothing is written", async () => {
     const { routes } = commentRoutes();
     const first = await renderApp({
@@ -302,6 +418,130 @@ describe("comments on the process page", () => {
     await waitFor(() => expect(panel.querySelectorAll("[data-comment]")).toHaveLength(2));
     expect(within(panel).queryByLabelText("Kommentar zum Prozess")).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Antworten" })).toBeNull();
+  });
+});
+
+describe("a comment's thread (#425)", () => {
+  /** The process page with `stored`, the writes answered by `answer` first (else the server). */
+  async function thread(
+    stored: ProcessComment[],
+    answer: (request: ApiRequest) => Promise<Response | undefined> | Response | undefined,
+  ) {
+    const server = commentRoutes(stored);
+    const requests: ApiRequest[] = [];
+    const routes = async (request: ApiRequest) => {
+      if (request.url.startsWith("/api/v1/process-comments")) requests.push(request);
+      return (await answer(request)) ?? server.routes(request);
+    };
+    const rendered = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      routes,
+    });
+    await shown(rendered.queryClient);
+    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    return { ...rendered, panel, requests };
+  }
+
+  test("one failed write's error line clears with the next write", async () => {
+    const stored = [comment("2", { step: "Task_Angebot", canResolve: true })];
+    let failures = 1;
+    const { panel, user } = await thread(stored, (request) => {
+      if (request.method === "PUT" && failures > 0) {
+        failures -= 1;
+        return json(500, { code: "internal_error", message: "no" });
+      }
+      const replied = /\/process-comments\/(\d+)\/replies$/.exec(request.url);
+      if (request.method === "POST" && replied !== null) {
+        const next = {
+          ...(stored[0] as ProcessComment),
+          replies: [
+            {
+              id: "7",
+              author: { id: "u-dirk", displayName: "Dirk Mertens" },
+              body: (request.body as { body: string }).body,
+              createdAt: "2026-12-02T09:00:00.000Z",
+              canDelete: true,
+            },
+          ],
+        };
+        stored[0] = next;
+        return json(201, next);
+      }
+      return undefined;
+    });
+    const item = await waitFor(() => {
+      const found = panel.querySelector<HTMLElement>('[data-comment="2"]');
+      expect(found).toBeTruthy();
+      return found as HTMLElement;
+    });
+    await user.selectOptions(within(item).getByLabelText("Status"), "done");
+    expect(await within(item).findByRole("alert")).toBeTruthy();
+    await user.click(within(item).getByRole("button", { name: "Antworten" }));
+    await user.paste("Doch noch offen");
+    await user.click(within(item).getByRole("button", { name: "Antwort senden" }));
+    await waitFor(() => expect(within(item).getByText("Doch noch offen")).toBeTruthy());
+    expect(within(item).queryByRole("alert")).toBeNull();
+  });
+
+  test("„Antwort löschen“ sends one delete however often it is clicked", async () => {
+    const stored = [
+      comment("1", {
+        replies: [
+          {
+            id: "7",
+            author: { id: "u-dirk", displayName: "Dirk Mertens" },
+            body: "Meine Antwort",
+            createdAt: "2026-12-02T09:00:00.000Z",
+            canDelete: true,
+          },
+        ],
+      }),
+    ];
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let deletes = 0;
+    const { panel, user, requests } = await thread(stored, async (request) => {
+      if (request.method !== "DELETE") return undefined;
+      deletes += 1;
+      if (deletes > 1) return json(404, { code: "comment_not_found", message: "no" });
+      await held;
+      stored[0] = { ...(stored[0] as ProcessComment), replies: [] };
+      return new Response(null, { status: 204 });
+    });
+    const remove = await within(panel).findByRole("button", { name: "Antwort löschen" });
+    await user.click(remove);
+    await user.click(remove);
+    release();
+    await waitFor(() => expect(within(panel).queryByText("Meine Antwort")).toBeNull());
+    expect(requests.filter((request) => request.method === "DELETE")).toHaveLength(1);
+    expect(within(panel).queryByRole("alert")).toBeNull();
+  });
+
+  test("a write refused because the thread is stale refreshes it", async () => {
+    const stored = [comment("1", { canDelete: true })];
+    const { panel, user } = await thread(stored, (request) => {
+      if (request.method !== "DELETE") return undefined;
+      // Meanwhile someone replied: the author may no longer delete it.
+      stored[0] = {
+        ...(stored[0] as ProcessComment),
+        canDelete: false,
+        replies: [
+          {
+            id: "8",
+            author: { id: "u-jonas", displayName: "Jonas Weber" },
+            body: "Antwort von Jonas",
+            createdAt: "2026-12-02T09:00:00.000Z",
+            canDelete: false,
+          },
+        ],
+      };
+      return json(409, { code: "conflict", message: "replied" });
+    });
+    await user.click(await within(panel).findByRole("button", { name: "Löschen" }));
+    expect(await within(panel).findByText("Antwort von Jonas")).toBeTruthy();
   });
 });
 
@@ -361,6 +601,58 @@ describe("the overview „Kommentare“", () => {
       else process.env.TZ = zone;
     }
   });
+
+  test("a comment on a removed process is resolved and deleted in its row (#425)", async () => {
+    const { routes, writes } = commentRoutes([
+      comment("9", { process: "process:entfernt", canResolve: true, canDelete: true }),
+    ]);
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/e/comments",
+      workspace: await workspace(),
+      routes,
+      session: session({ role: "expert" }),
+    });
+    await queriesSettled(queryClient);
+    const row = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-comment-row="9"]');
+      expect(found).toBeTruthy();
+      return found as HTMLElement;
+    });
+    expect(within(row).queryByRole("link", { name: "Öffnen" })).toBeNull();
+    await user.selectOptions(within(row).getByLabelText("Status"), "done");
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({
+      method: "PUT",
+      url: "/api/v1/process-comments/9/state",
+      body: { state: "done" },
+    });
+    expect(within(row).getByRole("button", { name: "Löschen" })).toBeTruthy();
+  });
+
+  test.each([
+    ["keyuser", "expert", false],
+    ["viewer", "expert", false],
+    ["expert", "expert", true],
+    ["admin", "management", true],
+  ] as const)(
+    "the palette offers „Kommentare“ to a %s in %s mode: %s (#425)",
+    async (role, audience, offered) => {
+      const { routes } = commentRoutes();
+      const { user } = await renderApp({
+        url: "/r/main/landscape",
+        workspace: await workspace(),
+        routes,
+        session: session({ role }),
+        preferences: { audience },
+      });
+      await user.keyboard("{Control>}k{/Control}");
+      const palette = await screen.findByRole("dialog", { name: "Befehlspalette" });
+      await within(palette).findByRole("option", { name: /Architektur/ });
+      expect(within(palette).queryAllByRole("option", { name: /^Kommentare/ }).length > 0).toBe(
+        offered,
+      );
+    },
+  );
 
   test("other roles are told it is for Experts and admins", async () => {
     const { routes } = commentRoutes();

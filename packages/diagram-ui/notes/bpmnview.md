@@ -17,8 +17,9 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   assertions; waiting for font readiness does not correct this loaded-font defect.
 - **Props are presentation data.** `tasks: Record<bpmnId, BpmnTaskInfo>` with
   `{ systems: { label }[], data: { label, access: "read" | "write" }[], mapped }`, labels already
-  resolved for the audience. Tasks of the diagram without an entry, or with `mapped: false`, are
-  unmapped. Entries for events or gateways (steps may point at them) get badges too; ids not in the
+  resolved for the audience. Tasks of the diagram without an entry, or without `mapped` (an entry
+  that carries only comments), or with `mapped: false`, are unmapped; an event or a gateway only
+  with `mapped: false` (#425). Entries for events or gateways (steps may point at them) get badges too; ids not in the
   diagram are ignored. "Task" means what `@c4visual/bpmn` coverage counts: task types, call
   activities, sub-processes without flow nodes.
 - **Findings:** optional `findings: BpmnTaskFinding[]` per entry, each

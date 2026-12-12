@@ -153,8 +153,11 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
             // the modes that show it.
             const tabs =
               view.id === ARCHITECTURE_ENTRY_ID
-                ? ARCHITECTURE_TABLES.filter((tab) =>
-                    (tab.audiences as readonly string[]).includes(audience),
+                ? ARCHITECTURE_TABLES.filter(
+                    (tab) =>
+                      (tab.audiences as readonly string[]).includes(audience) &&
+                      (!("roles" in tab) ||
+                        (tab.roles as readonly string[]).includes(session?.role ?? "")),
                   )
                 : view.id === KPIS_ENTRY_ID
                   ? KPI_TABS

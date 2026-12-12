@@ -203,4 +203,18 @@ describe("taskOverlays findings", () => {
     expect(overlay?.findings).toEqual([]);
     expect(overlay).not.toHaveProperty("severity");
   });
+
+  test("an entry with only comments marks a task unlinked, never an event or a gateway (#425)", () => {
+    const overlays = taskOverlays(
+      [node("Task_A", 0), node("Gateway_1", 200, { task: false, kind: "gateway" })],
+      {
+        Task_A: { systems: [], data: [], comments: 1 },
+        Gateway_1: { systems: [], data: [], comments: 2 },
+      },
+    );
+    expect(overlays.map((overlay) => [overlay.id, overlay.unmapped, overlay.comments])).toEqual([
+      ["Task_A", true, 1],
+      ["Gateway_1", false, 2],
+    ]);
+  });
 });
