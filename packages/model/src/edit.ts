@@ -1598,6 +1598,11 @@ export const EDIT_FAILURE_REASONS = [
   "duplicate_declaration",
   /** The process is archived (`lifecycle "end_of_life"`): its review status is not set (#402). */
   "archived_process",
+  /**
+   * The workspace declares its own `propertyScale review_status`: the built-in statuses would be
+   * values outside it (C4V-VAL-003), so the status route refuses (#424).
+   */
+  "own_review_scale",
 ] as const;
 
 export type EditFailureReason = (typeof EDIT_FAILURE_REASONS)[number];

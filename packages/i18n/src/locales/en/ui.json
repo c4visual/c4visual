@@ -1760,6 +1760,7 @@
         "not_found_step": "The step {{step}} does not exist in {{process}} (any more).",
         "not_found_stepName": "Step {{number}} needs a name.",
         "not_found_usage": "{{element}} does not use {{target}}; there is nothing to remove.",
+        "own_review_scale": "This workspace declares its own statuses (propertyScale review_status). Change the status in the editor.",
         "part_references": "{{element}} cannot be mapped like this: {{part}} is still in use.",
         "shadowed_reference": "{{element}} cannot be named unambiguously here: another element has the same name.",
         "unsupported_operation": "This change is not possible here yet.",
@@ -4370,6 +4371,7 @@
       "cancel": "Cancel",
       "change": "Change the status, now: {{status}}",
       "chip": "Status: {{status}}",
+      "commentsUnknown": "Open comments could not be read – approve anyway?",
       "filter": {
         "all": "All",
         "empty": "No process in this area has this status.",

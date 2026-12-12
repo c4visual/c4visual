@@ -2753,9 +2753,10 @@ export const ROUTES = {
    * (`compile_errors`), compare-and-swap with re-planning (`ref_changed` after the last attempt),
    * the commit's author and origin trailer (`form`), the audit's `ref-update` and one
    * `process-review-status` event. An archived process is `invalid_edit` (`archived_process`), a
-   * process not declared in a department file `invalid_edit` too. The same status as before
-   * writes nothing (`commit` `null`). Token scope `commit`: KeyUsers, whose tokens carry no
-   * `commit`, set it from their session.
+   * process not declared in a department file `invalid_edit` too, and so is a workspace with its
+   * own `propertyScale review_status` (`own_review_scale`, #424). The same status as before
+   * writes nothing (`commit` `null`). Token scope `commit`: KeyUsers set it from their session
+   * only; a KeyUser's token is refused (`token-scope`) whatever its scopes (#424).
    */
   setProcessReviewStatus: {
     method: "POST",

@@ -58,9 +58,16 @@ process page shows its history.
   push, the editor) from the git history with the commit's author. The model holds no "approved
   by" or "approved on": the log and git answer that.
 - **Token scope `commit`.** KeyUsers' API tokens carry no `commit` scope (ADR-0024), so a KeyUser
-  sets the status from a session; Experts and admins also with a token that has it.
+  sets the status from a session; Experts and admins also with a token that has it. The exception
+  holds for a session only: a KeyUser's token is refused (`token-scope`) even when it kept
+  `commit` from an earlier Expert role (#424).
 - **Never on an archived process** (`archived_process`), and never in the public demo (its
   visitors are viewers and only read, ADR-0037).
+- **Not with an own scale.** A workspace that declares `propertyScale review_status` gets no
+  built-in value from the route (`invalid_edit` `own_review_scale`, #424): the value would be
+  outside its scale (C4V-VAL-003). The chip reads it only; the editor sets it.
+- **A status text** longer than 200 characters is cut to 200 in the answer, the „Statusverlauf“
+  and the audit event (#424).
 - **The interview** sets `draft` on every process it creates and may propose `draft` or
   `in_review` for its own department's processes, never `approved` or `rework`
   ([ADR-0017](0017-interview-assistant.md#update-2026-12-12--review-status)).

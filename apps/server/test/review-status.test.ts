@@ -58,6 +58,22 @@ const seeded = useSeededRepository([{ ref: "main", parent: null, files: BASE }],
   answerRepeats: true,
 });
 
+// A workspace with its own statuses (#424).
+const scaled = useSeededRepository(
+  [
+    {
+      ref: "main",
+      parent: null,
+      files: {
+        ...BASE,
+        "catalog/organization.c4v":
+          'company muster "Muster GmbH" {\n}\n\npropertyScale review_status "neu", "geprueft"\n',
+      },
+    },
+  ],
+  { answerRepeats: true },
+);
+
 interface Answer {
   readonly status: number;
   readonly body: Record<string, unknown> & { code?: string; details?: Record<string, unknown> };
@@ -113,6 +129,18 @@ const status = (process: string, value: string | null): EditOperation => ({
 });
 
 describe("setProcessReviewStatus", () => {
+  test("a workspace with its own propertyScale review_status refuses a built-in status (#424)", async () => {
+    const { repoPath, workspace } = await scaled().copy();
+    const server = await startServer({ config: { repoPath }, deps: { workspace } });
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const set = await setStatus(server.app, expert.cookie, "angebot", "approved");
+    expect(set.status, JSON.stringify(set.body)).toBe(422);
+    expect(set.body).toMatchObject({
+      code: "invalid_edit",
+      details: { reason: "own_review_scale" },
+    });
+  });
+
   test("a status text over 200 characters is cut in the answer, the history and the log (#424)", async () => {
     const { server } = await setup();
     const expert = await sessionFor(server, [{ role: "expert" }]);

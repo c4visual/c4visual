@@ -333,6 +333,7 @@ test("EDIT_FAILURE_REASONS is the closed list of ADR-0022", () => {
     "file_exists",
     "duplicate_declaration",
     "archived_process",
+    "own_review_scale",
   ]);
 });
 

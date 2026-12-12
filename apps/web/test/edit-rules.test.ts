@@ -1523,6 +1523,10 @@ describe("editProblem (errors of the edit routes)", () => {
       "Auftrag erfassen ist archiviert. Ein archivierter Prozess bekommt keinen Status; stellen Sie ihn zuerst wieder her.",
     ],
     [
+      { reason: "own_review_scale", params: { process: "process:auftrag" } },
+      "Dieser Arbeitsbereich legt eigene Status fest (propertyScale review_status). Ändern Sie den Status im Editor.",
+    ],
+    [
       { reason: "unsupported_operation", params: { op: "setDescription" } },
       "Diese Änderung ist hier noch nicht möglich.",
     ],

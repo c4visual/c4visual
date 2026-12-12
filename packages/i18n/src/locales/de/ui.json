@@ -1760,6 +1760,7 @@
         "not_found_step": "Den Schritt {{step}} gibt es in {{process}} nicht (mehr).",
         "not_found_stepName": "Schritt {{number}} braucht einen Namen.",
         "not_found_usage": "{{element}} nutzt {{target}} nicht; da gibt es nichts zu entfernen.",
+        "own_review_scale": "Dieser Arbeitsbereich legt eigene Status fest (propertyScale review_status). Ändern Sie den Status im Editor.",
         "part_references": "{{element}} lässt sich so nicht zuordnen: {{part}} wird noch verwendet.",
         "shadowed_reference": "{{element}} lässt sich hier nicht eindeutig benennen: Ein anderes Element heißt genauso.",
         "unsupported_operation": "Diese Änderung ist hier noch nicht möglich.",
@@ -4370,6 +4371,7 @@
       "cancel": "Abbrechen",
       "change": "Status ändern, jetzt: {{status}}",
       "chip": "Status: {{status}}",
+      "commentsUnknown": "Offene Kommentare konnten nicht gelesen werden – trotzdem abstimmen?",
       "filter": {
         "all": "Alle",
         "empty": "In diesem Bereich hat kein Prozess diesen Status.",

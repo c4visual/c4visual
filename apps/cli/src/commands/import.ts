@@ -556,6 +556,8 @@ export function refusalMessage(
       return { key: "edit.errors.invalid.shadowed_reference", params };
     case "archived_process":
       return { key: "edit.errors.invalid.archived_process", params };
+    case "own_review_scale":
+      return { key: "edit.errors.invalid.own_review_scale", params: {} };
     case "unsupported_operation":
       return { key: "edit.errors.invalid.unsupported_operation", params: {} };
   }
