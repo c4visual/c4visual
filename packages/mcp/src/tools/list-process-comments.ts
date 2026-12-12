@@ -93,7 +93,9 @@ export const listProcessCommentsTool = defineTool({
       .min(1)
       .max(300)
       .optional()
-      .describe("Stage key, e.g. 'stage:auftragsabwicklung.auftrag'."),
+      .describe(
+        "Stage key or id, e.g. 'stage:auftragsabwicklung.auftrag' or 'auftragsabwicklung.auftrag'.",
+      ),
     department: z
       .string()
       .trim()
@@ -152,6 +154,10 @@ export const listProcessCommentsTool = defineTool({
           ? args.process
           : resolveElement(model, args.process, { namespaces: ["process"], kinds: ["process"] })
               .key;
+    const stageKey =
+      args.stage === undefined
+        ? undefined
+        : resolveElement(model, args.stage, { namespaces: ["stage"], kinds: ["stage"] }).key;
     const author = args.author?.toLocaleLowerCase();
     const listed = await listProcessComments.call(ctx);
     const matching = listed.comments.filter((comment) => {
@@ -162,7 +168,7 @@ export const listProcessCommentsTool = defineTool({
       if (stream !== undefined && !stages.some((stage) => streamOf(stage) === stream)) {
         return false;
       }
-      if (args.stage !== undefined && !stages.includes(args.stage as (typeof stages)[number])) {
+      if (stageKey !== undefined && !stages.some((stage) => stage === stageKey)) {
         return false;
       }
       if (args.kind !== undefined && !args.kind.includes(comment.kind)) return false;
@@ -208,6 +214,7 @@ export const listProcessCommentsTool = defineTool({
         Object.keys(body.perProcess),
         Object.keys(body.perStage),
         stream,
+        stageKey,
       ]),
     };
   },

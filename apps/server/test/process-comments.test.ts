@@ -48,6 +48,7 @@ const BASE: Readonly<Record<string, string>> = {
     'department einkauf "Einkauf" {',
     '  process bestellung "Bestellung" {',
     '    step bestellen "Bestellen" { manual }',
+    '    step "prüfen" "Ware prüfen" { manual }',
     "  }",
     "}",
     "",
@@ -170,6 +171,19 @@ describe("process comments", () => {
     );
     // Nothing of a comment lands in git.
     expect(await server.app.models.resolve("main")).toBe(main);
+  });
+
+  test("a step id with a non-ASCII letter takes a comment, as a modeler may write it (#425)", async () => {
+    const { server } = await setup();
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    const umlaut = await comment(server.app, viewer.cookie, {
+      process: "process:bestellung",
+      step: "prüfen",
+      body: "Prüfung entfällt bei Rahmenverträgen",
+    });
+    expect(umlaut).toMatchObject({ step: "prüfen" });
+    const listed = await list(server.app, viewer.cookie, "?process=process:bestellung");
+    expect(listed.comments.map((entry) => entry.step)).toEqual(["prüfen"]);
   });
 
   test("Experts, admins and the department's KeyUsers resolve; others are refused", async () => {

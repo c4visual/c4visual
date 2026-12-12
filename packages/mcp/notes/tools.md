@@ -258,7 +258,7 @@ Registered after `compare_refs` (`COMMENT_TOOL_NAMES`) only for a host with
 `listProcessComments` (the server; not the CLI). It authorizes `read` on the default ref, compiles
 it, asks the host for every live comment (`McpProcessComments`: the head and the comments with
 `changedSince` and the reply count) and filters in the tool against that model: value stream and
-stage through the process's `stages`, department, process (a removed one by its key only), kinds,
+stage (each a key or id, resolved first, so an unknown one is `not_found`) through the process's `stages`, department, process (a removed one by its key only), kinds,
 states, author (part of the name), `mine` (`ctx.userId`), since/until (the UTC day) and changed.
 `perProcess` and `perStage` count all matches, the page holds `limit` of them (`paginate`).
 `processStatus` is `removed` or `archived`. No write tool: comments are written on the process

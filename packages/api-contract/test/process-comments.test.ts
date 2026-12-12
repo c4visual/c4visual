@@ -78,6 +78,11 @@ describe("process comments contract (ADR-0044)", () => {
     expect(
       CreateProcessCommentRequest.safeParse({ process: "process:x", body: "Hinweis" }).success,
     ).toBe(true);
+    // A BPMN id with a non-ASCII letter, as the edit contract takes it (#425).
+    expect(
+      CreateProcessCommentRequest.safeParse({ process: "process:o2c", step: "Task_Prüfung", body: "x" })
+        .success,
+    ).toBe(true);
     const refused = [
       { process: "element:erp", body: "x" },
       { process: "process:x", body: "   " },

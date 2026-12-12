@@ -43,12 +43,13 @@ export const ProcessKeySchema = z.custom<ProcessKey>(
 );
 
 /**
- * A step of a process: its BPMN element id (an XML name: letters, digits, `_`, `-`, `.`) or its
- * DSL step id. At most 200 characters.
+ * A step of a process: its BPMN element id (an XML name: Unicode letters and digits, `_`, `-`,
+ * `.`, as `Task_Prüfung`) or its DSL step id; the edit contract's step-id rule (#425). At most
+ * 200 characters. Whether the step exists is the server's check on `main`'s head.
  */
 export const ProcessStepId = z
   .string()
-  .regex(/^[A-Za-z_][A-Za-z0-9_.-]{0,199}$/, "Expected a BPMN element id or a step id");
+  .regex(/^[\p{L}_][\p{L}\p{N}_.-]{0,199}$/u, "Expected a BPMN element id or a step id");
 
 /**
  * A comment's or a reply's text: plain text, 1-2000 characters, not only whitespace, no NUL.
