@@ -25,6 +25,8 @@ address and gets no mail.
 | The proposal was accepted or declined | the author |
 | An Expert updated the proposal to the current state (a refresh) | the author |
 | An Expert or admin invited someone to an interview | the invited person: their account's address, or the address an invitation for someone who has not signed in yet waits for |
+| A value stream's weekly schedule made an AI review (subject *Value stream report available*) | every Expert and admin |
+| A value stream's weekly schedule skipped a review because a token limit refuses it (subject *Report skipped: budget exhausted*) | every admin, at most once a week |
 
 - **Never about one's own action**, and only to people who may open the proposal: their role is
   checked when the mail is queued and again when it is sent. A review request also goes out only
@@ -53,6 +55,15 @@ address and gets no mail.
   „My Interviews“ („Meine Interviews“). It is in the person's language, for an address that has
   not signed in yet in the workspace's. It has no switch: it is the invitation itself. Without
   mail, the invitation dialog gives a text to send instead.
+
+- **A scheduled value stream review** ([Weekly reviews](ai-assistant.md#weekly-reviews)) mails
+  the Experts and admins who keep „Activity on my proposals“ on: the value stream's name, its
+  maturity score and the change since the previous review, and one link to the value stream on
+  the process map. It never contains the review's text. A review the schedule skipped for the
+  budget mails the admins, each at most once a week, with the value stream, the limit that
+  refused it and a link to „AI assistant“. A review started by hand mails nobody, nor does a
+  quiet week (`main` unchanged) or a schedule that rests while the assistant is off. Both are in
+  the person's language, else the workspace's.
 
 The in-app notifications (the badge at „Review“, the unread markers, „My proposals“) work with or
 without mail.
@@ -146,7 +157,10 @@ The log lines are `mail sent`, `mail delivery failed` (with the server's answer,
   proposal's number and the kind; no address and no text. A sent entry is deleted after a day, a
   waiting one with its person or proposal. A waiting invitation mail holds only which invitation
   and the department's name; it is deleted once sent or with its invitation, and its queueing is
-  in the audit log (kind „Interviews“), without the address.
+  in the audit log (kind „Interviews“), without the address. A waiting mail about a scheduled
+  value stream review holds the person's user id, the value stream's key and name and the scores
+  (or the limit that skipped it); a sent one is kept eight days as the mark of the weekly skip
+  mail. The review it is about is in the audit log (kind „Interview AI settings“) without a person.
 - The mails themselves are in your mail system and the recipients' mailboxes, under your mail
   retention. Redacting a proposal's title or deleting a comment in C4visual
   ([Personal data](running.md#personal-data)) does not reach mails already sent.

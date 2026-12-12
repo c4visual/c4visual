@@ -3,7 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Updated:** 2026-12-12: an idea of a report as a draft change proposal (#399, see
-  [Update 2026-12-12](#update-2026-12-12--from-an-idea-to-a-draft-proposal))
+  [Update 2026-12-12](#update-2026-12-12--from-an-idea-to-a-draft-proposal)); 2026-12-12:
+  [the weekly schedule](#update-2026-12-12--the-weekly-schedule) (#398)
 - **Amends:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (a second AI use beside the
   interview, a read tool) and [ADR-0043](0043-value-streams-and-process-hand-offs.md) (what a
   value stream offers its readers); reuses the budget of
@@ -28,8 +29,9 @@ to a provider for it, as for the interview assistant.
   report of one value stream on `main`'s head, in the reader's language.
 - **Who starts one:** Experts and admins, over REST from a login session only
   (`POST /api/v1/value-stream-reports`, `tokenScope: none`): an API token never spends the AI
-  budget. No MCP tool starts a report. Scheduled reports are a later story (#398); the stored
-  author is a user or `schedule` already.
+  budget. No MCP tool starts a report. An admin's weekly schedule starts one as author `schedule`
+  ([update 2026-12-12](#update-2026-12-12--the-weekly-schedule)); the stored author is a user or
+  `schedule`.
 - **When it may run:** only while an admin has the AI enabled and a key is configured (the
   interview's switch and key, ADR-0017); otherwise `ai_unavailable` and nothing is sent.
 
@@ -153,9 +155,10 @@ and a new maturity dimension joins the point's `dimension` values through `MATUR
 
 ### Not in this decision
 
-Scheduling reports (#398). Turning ideas into change proposals (#399) is the
-[update below](#update-2026-12-12--from-an-idea-to-a-draft-proposal). The report never changes
-the model: invariant 10 holds without a proposal at all.
+Turning ideas into change proposals (#399) and scheduling reports (#398) are the updates
+below ([from an idea to a draft proposal](#update-2026-12-12--from-an-idea-to-a-draft-proposal),
+[the weekly schedule](#update-2026-12-12--the-weekly-schedule)). The report never changes the
+model: invariant 10 holds without a proposal at all.
 
 ## Update 2026-12-12 — from an idea to a draft proposal
 
@@ -217,6 +220,43 @@ and admins, and the affected departments' KeyUsers read and comment on it as on 
   the scripted provider.
 - **Audit:** no event of its own for the draft; the proposal it makes is audited as every
   proposal's ref writes are, with origin `ai`.
+
+## Update 2026-12-12 — the weekly schedule
+
+Interviews add processes to the value streams week by week. An admin lets the review run weekly
+per value stream, so Experts get a fresh report and the score's trend without anyone starting it
+(story #398).
+
+- **The setting:** per value stream off or weekly on an ISO weekday (1 Monday … 7 Sunday), app data
+  in PostgreSQL (`value_stream_report_schedules`, no row: off), never in git. Admins only, from a
+  login session (`GET`/`PUT /api/v1/admin/value-stream-report-schedules`, `tokenScope: none`); the
+  maturity panel's „Automatisch bewerten“. Turning one on needs the value stream on `main`. One
+  `value-stream-report-schedule` audit event per change (kind `ai-settings`): the value stream
+  and the weekday, nothing else.
+- **The job:** an in-process timer beside the maintenance jobs, checked hourly and once at startup.
+  A schedule is due from its weekday's 00:00 UTC after its last used run or its last save (saved
+  on its weekday, it runs the next week). A due check takes a database lease on its row (owner and
+  expiry, 15 minutes, beyond a report call): a second server process leaves it alone and finds it
+  no longer due once the first released it. One report runs at a time.
+- **The decision, in order, nothing sent before the last:** no `main` or no such value stream uses
+  the week's run (`skipped`); the stream's last report (any author, any locale) on `main`'s head:
+  `unchanged`, nothing sent, also while the AI is off, so a quiet week costs nothing; the AI off or
+  without a key: `skipped` (`disabled`, `missing_key`), the week's run not used, tried again next
+  hour; otherwise the report of this decision as author `schedule` (no actor) in the workspace's
+  `defaultLocale`, with the same budget, refusals and ledger. A refused budget is `skipped` with
+  its scope and is tried again next hour (nothing is sent: the database alone refuses it); a
+  failed report (`ai_report_failed`) uses the week's run, its tokens charged, so a failing
+  provider is not asked hourly. The schedule row keeps the last check (time, outcome, reason,
+  report) for the admins.
+- **Mail** ([ADR-0036, update 2026-12-12](0036-email-notifications.md#update-2026-12-12--the-scheduled-value-stream-review-by-mail)):
+  a report made mails the Experts and admins with the activity mails on (the name, the score and
+  its change, the link; never the text); a budget skip mails the admins at most once a week each.
+  Nothing while mail is off.
+- **Trend:** the report list draws the score per report as a small line chart over time (date,
+  commit and score per point), from the summaries the list already has; no new data.
+- **Cost:** at most one report per value stream and week, only in a week in which `main` changed;
+  the sizing above holds per report. Other intervals than weekly and reports of scenarios are not
+  part of it.
 
 ## Consequences
 

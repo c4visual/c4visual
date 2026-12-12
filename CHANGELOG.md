@@ -89,6 +89,15 @@ existing files.
   `get_value_stream_maturity` return it, and the AI review judges the value stream against it. `expects`, `avoids` and `guideline` are new soft
   keywords: files that use them as ids keep compiling. The demo company's Maschinenauftrag states
   a target (#407).
+- Weekly AI reviews of a value stream: an admin chooses **Review automatically** in the maturity
+  panel, off or weekly on a weekday. Once an hour the server checks the schedules and makes a
+  review from the weekday's 00:00 UTC on, only when `main` changed since the stream's last review,
+  only while the AI is on and within the reviews' token limits; a skip is recorded with its
+  reason. With email set up, Experts and admins with activity mails on get „Value stream report
+  available“ with the score and its change, never the review's text, and admins hear at most once
+  a week that a review was skipped for the budget. **Maturity over time** draws the score of each
+  review as a small line chart with its date and version. The upgrade adds two tables; no step of
+  its own (#398).
 
 ### Changed
 

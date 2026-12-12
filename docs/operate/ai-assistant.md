@@ -67,10 +67,10 @@ first question (no answers or notes yet), and then each time they explicitly sen
 or Ctrl/Command + Enter). Begin stays disabled until the person ticks „I have read the notice and
 want to begin the interview“. Two other occasions send requests: an admin's „Check connection“
 ([below](#after-adding-a-key-or-changing-the-model)), which carries the model's name and a fixed
-sentence, nothing of your company; and a value stream review that an Expert or admin starts,
-which carries that value stream's model context ([Value stream review](#value-stream-review)), as
-does a draft proposal an Expert or admin makes from one of its ideas
-([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)).
+sentence, nothing of your company; and a value stream review that an Expert or admin starts, or
+that an admin's weekly schedule starts, which carries that value stream's model context
+([Value stream review](#value-stream-review)), as does a draft proposal an Expert or admin makes
+from one of its ideas ([From an idea to a draft proposal](#from-an-idea-to-a-draft-proposal)).
 The rest of this section is about interviews.
 
 Each request carries:
@@ -116,9 +116,9 @@ On the process map, the maturity panel of a value stream has „Create AI review
 erstellen“) for Experts and admins. It sends one request (and the token count before it) to
 Anthropic and shows the report it gets back: a short overall comment, then strengths, weaknesses
 and ideas, each with its maturity dimension, how much it weighs and the elements it is about.
-Nothing is sent when someone opens the panel or reads a report, and nothing by itself: only
-when an Expert or admin presses the button, while you have the AI switched on and a key is
-configured. API tokens and MCP clients cannot start one.
+Nothing is sent when someone opens the panel or reads a report: only when an Expert or admin
+presses the button, or when an admin's [weekly schedule](#weekly-reviews) runs, while you have the
+AI switched on and a key is configured. API tokens and MCP clients cannot start one.
 
 A review request carries:
 
@@ -157,6 +157,10 @@ A weakness or idea about a process offers „Interview about this process“ to 
 invitation to a process interview with the process and its department filled in. The report then
 shows when an interview about that process was started after it.
 
+Once a value stream has two reviews with a score, the panel shows „Maturity over time“: the score
+of each review as a small line chart, with its date and version of `main` on hover or with the
+arrow keys; the list of all reviews below names the same.
+
 ### From an idea to a draft proposal
 
 Each idea of a report offers „Draft as proposal“ („Als Vorschlag entwerfen“) to Experts and admins.
@@ -184,6 +188,36 @@ description quotes the idea, links the review and lists the same impact, and its
 AI never commits. If `main` has moved since the draft and the changes or their impact differ,
 C4visual plans the draft again and shows the new impact before the proposal is made. The review
 shows for each idea whether it has a proposal and its state.
+
+### Weekly reviews
+
+An admin can have a value stream reviewed every week: „Review automatically“ („Automatisch
+bewerten“) in the same panel, off or weekly on a weekday. Only admins see and change it; each
+change is in the audit log (the value stream and the weekday). The schedule is kept in C4visual's
+database, not in the architecture files.
+
+Once an hour the server checks the schedules. From the weekday's 00:00 UTC a scheduled value
+stream is due once that week; a schedule saved on its weekday runs the next week. A due check:
+
+- makes **no request** when the stream's last review already judged the current version of
+  `main`: a quiet week costs nothing („main unchanged, nothing sent“);
+- makes **no request** while the assistant is switched off or has no key, or while a token limit
+  refuses the review; it records the reason and tries again at the next hourly check that week;
+- otherwise sends one review request, the same as „Create AI review“, in the language of
+  `defaultLocale` in `c4visual.json`, and keeps the report with the author „schedule“
+  („Zeitplan“). A review that fails (the AI declined or answered unusably, the provider failed)
+  is not retried that week; its tokens stay counted.
+
+The panel shows the admin from when the next check runs and the last check with its outcome and
+reason. A scheduled review counts against the same limits as one started by hand; a weekly
+review of every value stream is about four or five reviews per stream and month. Two server
+processes never run the same review: each check reserves its schedule in the database first.
+
+With [email notifications](email-notifications.md) set up, a scheduled review mails the Experts and
+admins who keep „Activity on my proposals“ on: the value stream's name, its maturity score and the change since
+the previous review, and a link to the process map, never the review's text. A review skipped for
+the budget mails the admins (subject *Report skipped: budget exhausted*), each at most once a week. Turning
+the assistant off pauses every schedule; the setting stays.
 
 ## Project briefing and focus
 
@@ -329,7 +363,7 @@ The same limits hold as for interviews: the call is refused before anything is s
 smallest possible review no longer fits a limit (the button then says why), the count before the
 call is itself a request with the same content, an unknown usage counts the full reservation, and
 „Usage“ on the admin page shows what the month's reviews used. A review waits at most 120 seconds
-for its answer.
+for its answer. [Weekly reviews](#weekly-reviews) cost only in a week in which `main` changed.
 
 A draft from an idea is one more call of the same size: the value stream's context plus the
 idea's few hundred bytes, the instructions and a short answer of operations. It counts against
@@ -529,8 +563,8 @@ same kind: measure it the same way (`--effort`).
 Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first. Running replies stop and
 no new AI call starts. Drafts are kept, people can still read their own interviews, and proposals
 already sent keep their review and comments. When you switch it on again, a stopped reply does not
-resume by itself; the person sends their answer again. No new value stream review can be started;
-the reports already made stay readable.
+resume by itself; the person sends their answer again. No new value stream review can be started, and the
+weekly schedules pause; the reports already made stay readable.
 
 Removing the key and restarting stops new calls as well; the page then shows the key as „Not
 configured“.

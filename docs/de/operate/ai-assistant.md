@@ -78,9 +78,9 @@ die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Zwei weitere 
 Anfragen: „Verbindung prüfen“ durch einen Admin
 ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)), die den Namen des Modells und einen
 festen Satz trägt, nichts aus Ihrem Unternehmen; und eine Wertstrom-Bewertung, die ein Experte
-oder Admin startet und die den Modellkontext dieses Wertstroms trägt
-([Wertstrom-Bewertung](#wertstrom-bewertung)), ebenso ein Vorschlagsentwurf, den ein Experte oder
-Admin aus einer ihrer Ideen macht
+oder Admin oder der Wochenplan eines Admins startet und die den Modellkontext dieses Wertstroms
+trägt ([Wertstrom-Bewertung](#wertstrom-bewertung)), ebenso ein Vorschlagsentwurf, den ein Experte
+oder Admin aus einer ihrer Ideen macht
 ([Von der Idee zum Vorschlagsentwurf](#von-der-idee-zum-vorschlagsentwurf)). Der Rest dieses
 Abschnitts gilt den Interviews.
 
@@ -133,9 +133,9 @@ Auf der Prozesslandkarte hat das Reifegrad-Panel eines Wertstroms für Experten 
 „KI-Bewertung erstellen“. Das sendet eine Anfrage (und die Token-Zählung davor) an Anthropic und
 zeigt den Bericht, der zurückkommt: einen kurzen Gesamtkommentar, dann Stärken, Schwächen und
 Ideen, jede mit ihrer Reifegrad-Dimension, ihrem Gewicht und den Elementen, um die es geht. Nichts
-wird gesendet, wenn jemand das Panel öffnet oder einen Bericht liest, und nichts von selbst: nur
-wenn ein Experte oder Admin die Schaltfläche drückt, während Sie die KI eingeschaltet haben und ein
-Schlüssel eingerichtet ist. API-Tokens und MCP-Clients können keine starten.
+wird gesendet, wenn jemand das Panel öffnet oder einen Bericht liest: nur wenn ein Experte oder
+Admin die Schaltfläche drückt oder der [Wochenplan](#wöchentliche-bewertungen) eines Admins läuft,
+während Sie die KI eingeschaltet haben und ein Schlüssel eingerichtet ist. API-Tokens und MCP-Clients können keine starten.
 
 Eine Bewertungsanfrage enthält:
 
@@ -178,6 +178,11 @@ Eine Schwäche oder Idee zu einem Prozess bietet Experten und Admins „Intervie
 an: eine Einladung zu einem Prozess-Interview mit dem Prozess und seiner Abteilung ausgefüllt. Der
 Bericht zeigt dann, wann ein Interview zu diesem Prozess nach ihm begonnen wurde.
 
+Sobald ein Wertstrom zwei Bewertungen mit Reifegrad hat, zeigt das Panel „Verlauf des
+Reifegrads“: den Reifegrad jeder Bewertung als kleines Liniendiagramm, mit Datum und Stand von
+`main` beim Überfahren oder mit den Pfeiltasten; die Liste aller Bewertungen darunter nennt
+dasselbe.
+
 ### Von der Idee zum Vorschlagsentwurf
 
 Jede Idee eines Berichts bietet Experten und Admins „Als Vorschlag entwerfen“ an. Das sendet eine
@@ -208,6 +213,40 @@ Vorschlag; die KI übernimmt nie selbst. Hat sich `main` seit dem Entwurf bewegt
 sich die Änderungen oder ihre Auswirkung, plant C4visual den Entwurf neu und zeigt die neue
 Auswirkung, bevor der Vorschlag entsteht. Die Bewertung zeigt zu jeder Idee, ob sie einen Vorschlag
 hat und in welchem Zustand er ist.
+
+### Wöchentliche Bewertungen
+
+Ein Admin kann einen Wertstrom jede Woche bewerten lassen: „Automatisch bewerten“ im selben Panel,
+aus oder wöchentlich an einem Wochentag. Nur Admins sehen und ändern das; jede Änderung steht im
+Protokoll (der Wertstrom und der Wochentag). Der Zeitplan liegt in der Datenbank von C4visual, nicht
+in den Architekturdateien.
+
+Einmal pro Stunde prüft der Server die Zeitpläne. Ab 0:00 Uhr UTC des Wochentags ist ein geplanter
+Wertstrom in dieser Woche einmal fällig; ein Zeitplan, der an seinem Wochentag gespeichert wird,
+läuft in der nächsten Woche. Eine fällige Prüfung:
+
+- sendet **keine Anfrage**, wenn die letzte Bewertung des Wertstroms schon den aktuellen Stand von
+  `main` beurteilt hat: Eine ruhige Woche kostet nichts („main unverändert, nichts gesendet“);
+- sendet **keine Anfrage**, solange der Assistent ausgeschaltet ist oder keinen Schlüssel hat oder
+  eine Token-Grenze die Bewertung ablehnt; sie hält den Grund fest und versucht es bei der nächsten
+  stündlichen Prüfung dieser Woche erneut;
+- sendet sonst eine Bewertungsanfrage, dieselbe wie „KI-Bewertung erstellen“, in der Sprache von
+  `defaultLocale` in `c4visual.json`, und bewahrt den Bericht mit dem Autor „Zeitplan“ auf. Eine
+  Bewertung, die scheitert (die KI hat abgelehnt oder unbrauchbar geantwortet, der Anbieter ist
+  ausgefallen), wird in dieser Woche nicht wiederholt; ihre Tokens bleiben gezählt.
+
+Das Panel zeigt dem Admin, ab wann die nächste Prüfung läuft, und die letzte Prüfung mit Ergebnis
+und Grund. Eine geplante Bewertung zählt gegen dieselben Grenzen wie eine von Hand gestartete; eine
+wöchentliche Bewertung jedes Wertstroms sind etwa vier bis fünf Bewertungen je Wertstrom und Monat.
+Zwei Serverprozesse führen nie dieselbe Bewertung aus: Jede Prüfung hält eine Sperre auf ihren
+Zeitplan in der Datenbank.
+
+Sind [E-Mail-Benachrichtigungen](email-notifications.md) eingerichtet, schickt eine geplante
+Bewertung den Experten und Admins, die „Aktivität zu meinen Vorschlägen“ eingeschaltet lassen, eine Mail: den Namen des
+Wertstroms, seinen Reifegrad und die Änderung seit der vorigen Bewertung und einen Link zur
+Prozesslandkarte, nie den Text der Bewertung. Eine wegen des Budgets übersprungene Bewertung
+schickt den Admins eine E-Mail (Betreff *Bericht übersprungen: Budget erschöpft*), jedem höchstens einmal pro Woche.
+Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt.
 
 ## Projektbriefing und Schwerpunkt
 
@@ -370,7 +409,8 @@ wird, wenn die kleinstmögliche Bewertung nicht mehr in eine Grenze passt (die S
 dann, warum), die Zählung vor dem Aufruf ist selbst eine Anfrage mit demselben Inhalt, ein
 unbekannter Verbrauch zählt die volle Reservierung, und „Nutzung“ auf der Admin-Seite zeigt, was
 die Bewertungen des Monats verbraucht haben. Eine Bewertung wartet höchstens 120 Sekunden auf ihre
-Antwort.
+Antwort. [Wöchentliche Bewertungen](#wöchentliche-bewertungen) kosten nur in einer Woche, in der
+sich `main` geändert hat.
 
 Ein Entwurf aus einer Idee ist ein weiterer Aufruf derselben Größe: der Kontext des Wertstroms und
 dazu die wenigen hundert Bytes der Idee, die Anweisungen und eine kurze Antwort aus Änderungen. Er
@@ -592,7 +632,8 @@ deaktivieren?“ fragt zuerst nach. Laufende Erwiderungen stoppen, und kein neue
 Entwürfe bleiben erhalten, die Menschen können ihre eigenen Interviews weiter lesen, und bereits
 gesendete Vorschläge behalten ihre Prüfung und ihre Kommentare. Schalten Sie ihn wieder ein, setzt
 eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut. Keine neue
-Wertstrom-Bewertung kann starten; die schon erstellten Berichte bleiben lesbar.
+Wertstrom-Bewertung kann starten, und die Wochenpläne pausieren; die schon erstellten Berichte
+bleiben lesbar.
 
 Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
 Schlüssel dann als „Nicht konfiguriert“.

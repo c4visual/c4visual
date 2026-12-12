@@ -25,6 +25,8 @@ keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Ma
 | Der Vorschlag wurde übernommen oder abgelehnt | der Verfasser |
 | Ein Experte hat den Vorschlag auf den aktuellen Stand gebracht (eine Aktualisierung) | der Verfasser |
 | Ein Experte oder Administrator hat jemanden zu einem Interview eingeladen | die eingeladene Person: die Adresse ihres Kontos oder die Adresse, auf die eine Einladung für jemanden wartet, der sich noch nicht angemeldet hat |
+| Der Wochenplan eines Wertstroms hat eine KI-Bewertung erstellt (Betreff *Wertstrom-Bericht verfügbar*) | jeder Experte und Administrator |
+| Der Wochenplan eines Wertstroms hat eine Bewertung übersprungen, weil eine Token-Grenze sie ablehnt (Betreff *Bericht übersprungen: Budget erschöpft*) | jeder Administrator, höchstens einmal pro Woche |
 
 - **Nie über die eigene Aktion**, und nur an Personen, die den Vorschlag öffnen dürfen: Ihre Rolle
   wird geprüft, wenn die E-Mail in die Warteschlange kommt, und noch einmal beim Versand. Eine
@@ -55,6 +57,17 @@ keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Ma
   Adresse, die sich noch nicht angemeldet hat, in der des Arbeitsbereichs. Sie hat keinen Schalter:
   Sie ist die Einladung selbst. Ohne E-Mail gibt der Einladungsdialog stattdessen einen Text zum
   Weitergeben.
+
+- **Eine geplante Wertstrom-Bewertung** ([Wöchentliche Bewertungen](ai-assistant.md#wöchentliche-bewertungen))
+  schickt den Experten und Administratoren, die „Aktivität zu meinen Vorschlägen“ eingeschaltet
+  lassen, eine E-Mail: den Namen des Wertstroms, seinen Reifegrad und die Änderung seit der vorigen
+  Bewertung und einen Link zum Wertstrom auf der Prozesslandkarte. Sie enthält nie den Text der
+  Bewertung. Eine Bewertung, die der Zeitplan wegen des Budgets übersprungen hat, schickt den
+  Administratoren eine E-Mail, jedem höchstens einmal pro Woche, mit dem Wertstrom, der Grenze, die
+  sie abgelehnt hat, und einem Link zu „KI-Assistent“. Eine von Hand gestartete Bewertung schickt
+  keine E-Mail, ebenso wenig eine ruhige Woche (`main` unverändert) oder ein Zeitplan, der ruht,
+  solange der Assistent aus ist. Beide sind in der Sprache der Person, sonst in der des
+  Arbeitsbereichs.
 
 Die Benachrichtigungen in der App (das Abzeichen an „Prüfung“, die Ungelesen-Markierungen, „Meine
 Vorschläge“) funktionieren mit und ohne E-Mail.
@@ -154,7 +167,11 @@ und `mail round failed`; keine enthält eine Adresse.
   Eintrag wird nach einem Tag gelöscht, ein wartender zusammen mit seiner Person oder seinem
   Vorschlag. Eine wartende Einladungs-E-Mail hält nur fest, zu welcher Einladung sie gehört, und
   den Namen der Abteilung; sie wird nach dem Versand oder mit ihrer Einladung gelöscht, und dass
-  sie in die Warteschlange kam, steht im Protokoll (Typ „Interviews“), ohne die Adresse.
+  sie in die Warteschlange kam, steht im Protokoll (Typ „Interviews“), ohne die Adresse. Eine
+  wartende E-Mail zu einer geplanten Wertstrom-Bewertung hält die Benutzer-ID der Person, Schlüssel
+  und Name des Wertstroms und die Reifegrade (oder die Grenze, die sie übersprungen hat); eine
+  gesendete bleibt acht Tage als Marke der wöchentlichen Mail über das Überspringen. Die Bewertung
+  selbst steht im Protokoll (Typ „Interview-KI-Einstellungen“) ohne Person.
 - Die E-Mails selbst liegen in Ihrem Mailsystem und in den Postfächern der Empfänger, unter Ihrer
   Aufbewahrung für E-Mails. Den Titel eines Vorschlags in C4visual zu schwärzen oder einen Kommentar
   zu löschen ([Personenbezogene Daten](running.md#personenbezogene-daten)) erreicht bereits

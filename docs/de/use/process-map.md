@@ -154,7 +154,8 @@ Ein Bericht zeigt:
 | Der Kommentar | Ein kurzes Gesamturteil über den Wertstrom |
 | **Stärken**, **Schwächen**, **Ideen** | Die Punkte des Berichts, jeder mit seiner Dimension, seinem Gewicht und den Elementen, um die es geht, verlinkt auf ihre Seiten |
 | Der Stand | Der Stand des Modells, den er bewertet hat, und sein Datum; **veraltet**, wenn sich das Modell seitdem geändert hat |
-| **Alle Bewertungen (n)** | Alle Berichte des Wertstroms mit dem Reifegrad, den jeder bewertet hat |
+| **Verlauf des Reifegrads** | Der Reifegrad jedes Berichts als kleines Liniendiagramm, sobald es zwei gibt; zeigen Sie darauf, oder fokussieren Sie es und nutzen Sie die Pfeiltasten, für Datum, Stand und Reifegrad eines Berichts |
+| **Alle Bewertungen (n)** | Alle Berichte des Wertstroms mit Datum, Stand, Reifegrad und Autor (eine Person oder **Zeitplan**) |
 
 Den Text schreibt die KI; der Reifegrad daneben ist immer der, den C4visual nach seinen Regeln für
 diesen Stand berechnet hat. Ein Prozess kann auf mehreren Wertströmen stehen: Ein Punkt, der eine
@@ -175,6 +176,12 @@ dem Entwurf einen gewöhnlichen Änderungsvorschlag, den Experten und Admins wie
 die KI übernimmt nie selbst eine Änderung. Ein Entwurf, den die KI mit den erlaubten Änderungen
 nicht machen konnte oder den die Prüfung abgelehnt hat, sagt, warum, und bietet keinen Vorschlag an.
 Danach verlinkt die Idee ihren Vorschlag und zeigt seinen Zustand.
+
+Ein Admin kann den Wertstrom jede Woche bewerten lassen: **Automatisch bewerten** im Panel, **Aus**
+oder ein Wochentag wie **Wöchentlich am Montag**. Ein neuer Bericht entsteht nur in einer Woche, in der sich
+das Modell auf `main` geändert hat; das Panel sagt, wann die nächste Prüfung läuft und was die
+letzte getan hat. Ist E-Mail eingerichtet, erfahren Experten und Admins per E-Mail von einem neuen
+wöchentlichen Bericht ([Wöchentliche Bewertungen](../operate/ai-assistant.md#wöchentliche-bewertungen)).
 
 ## Die Nachbarn eines Prozesses auf seiner Seite sehen
 

@@ -232,6 +232,30 @@ mail is on, the invitation now goes out by mail (story #386).
 Following this decision's rules (environment only, no workspace content, never an address in a
 log or the audit) and ADR-0017's (the invitation grants nothing the mail could widen).
 
+## Update 2026-12-12 — the scheduled value stream review by mail
+
+A value stream's weekly AI review ([ADR-0045, update 2026-12-12](0045-value-stream-ai-review-report.md#update-2026-12-12--the-weekly-schedule))
+is made by the server, not by a person who waits for it, so the Experts hear of it by mail
+(story #398). No other report mails: one started by hand is read where it was started.
+
+- **Two kinds**, outside the proposals' `MAIL_KINDS` (they concern no proposal) and queued in
+  `value_stream_report_mails` by the schedule's check, one row per recipient: *report available*
+  (the review, the value stream's key and display name then, the score and the previous review's
+  score) and *report skipped* (the value stream and the token limit that refused it). No address,
+  no text.
+- **Who, checked when queued and again when sent:** an address, the account not paused, the
+  activity switch (`mail_activity`) not off, and the role: Expert or admin for *report available*,
+  admin for *report skipped*. A skip mail goes to a person at most once in seven days; a sent row
+  is kept eight days as that mark.
+- **Content:** the stream's name, the score at the review's commit and its change against the
+  previous review (both rounded as the app shows them, „kein früherer Bericht zum Vergleich“ when
+  there is none), one link to the stream on the process map (`/r/main/process?stream=<id>`), for a
+  skip the limit and a link to Administration → KI-Assistent. Never the review's text. The
+  recipient's language, else the workspace's, else German; the same escaping as every mail.
+- **Delivery:** each round after the invitations: claim, backoff and the 24-hour drop of a
+  notification. **Audit:** no `mail-queue` event (it names a proposal); the review itself is the
+  `value-stream-report` event, with the server as its actor.
+
 ## Consequences
 
 - An install that sets no `C4V_SMTP_URL` behaves exactly as before: no outbound connection, no
