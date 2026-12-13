@@ -25,8 +25,8 @@ address and gets no mail.
 | The proposal was accepted or declined | the author |
 | An Expert updated the proposal to the current state (a refresh) | the author |
 | An Expert or admin invited someone to an interview | the invited person: their account's address, or the address an invitation for someone who has not signed in yet waits for |
-| A value stream's weekly schedule made an AI review (subject *Value stream report available*) | every Expert and admin |
-| A value stream's weekly schedule skipped a review because a token limit refuses it (subject *Report skipped: budget exhausted*) | every admin, at most once a week |
+| A value stream's weekly schedule made an AI review (subject *Value stream report available*) | every Expert and admin who keeps „Activity on my proposals“ on |
+| A value stream's weekly schedule skipped a review because a token limit refuses it (subject *Report skipped: budget exhausted*) | every admin who keeps „Activity on my proposals“ on, at most once a week |
 
 - **Never about one's own action**, and only to people who may open the proposal: their role is
   checked when the mail is queued and again when it is sent. A review request also goes out only
@@ -60,7 +60,7 @@ address and gets no mail.
   the Experts and admins who keep „Activity on my proposals“ on: the value stream's name, its
   maturity score and the change since the previous review, and one link that opens the review
   on the process map. It never contains the review's text. A review the schedule skipped for the
-  budget mails the admins, each at most once a week, with the value stream, the limit that
+  budget mails those of them who are admins, each at most once a week, with the value stream, the limit that
   refused it and a link to „AI assistant“. A review started by hand mails nobody, nor does a
   quiet week (`main` unchanged) or a schedule that rests while the assistant is off. Both are in
   the person's language, else the workspace's.
@@ -122,7 +122,8 @@ page names the missing variable and nothing is sent.
   `smtps://`, or a relay that needs no login. The exception is a server on the same machine
   (`localhost`, `127.0.0.1`).
 - A mail server whose certificate a company CA signed needs that CA in the container: mount the
-  PEM file and set `NODE_EXTRA_CA_CERTS` to its path with a Compose override.
+  PEM file and set `NODE_EXTRA_CA_CERTS` to its path in `compose.override.yaml`, as
+  [Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy) shows.
 - The login is read at startup and kept in memory. It is in no page, no API answer, no log line
   and no audit entry; an SMTP error is shown without it and without any mail address.
 

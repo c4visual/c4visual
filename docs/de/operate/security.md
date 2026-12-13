@@ -265,8 +265,9 @@ Installation gedacht: Anonyme Besucher lesen das Modell dann als ein gemeinsamer
 einstündigen Sitzung, und der Server verweigert ihnen jede Route für Änderungen, Tokens, MCP, Git,
 Interviews und Administration. Der Server startet in diesem Modus nur, wenn das Repository das
 mitgelieferte Beispielunternehmen und sonst nichts enthält und die Datenbank keinen
-Änderungsvorschlag enthält, und nie zusammen mit OIDC, einem Push-Mirror, einem KI-Schlüssel, einem
-Mailserver, Git über HTTPS oder der MCP-Anmeldung. Schalten Sie ihn nie in einer Installation mit
+Änderungsvorschlag, keinen Kommentar zu einem Prozess und keinen KI-Bewertungsbericht eines
+Wertstroms enthält, und nie zusammen mit OIDC, einem Push-Mirror, einem KI-Schlüssel, einem
+Mailserver, Git über HTTPS, der MCP-Anmeldung oder `C4V_LOCAL_ACCOUNTS=true`. Schalten Sie ihn nie in einer Installation mit
 Unternehmensdaten ein
 ([Öffentlicher Demo-Modus](public-demo.md), [ADR-0037](../../adr/0037-public-read-only-demo.md)).
 
@@ -660,9 +661,10 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
   Security Contexts beider Pods, die den Pod Security Standard `restricted` erfüllen: Behalten Sie
   sie bei, und kennzeichnen Sie den Namespace so, dass er ihn durchsetzt
   ([Kubernetes](install.md#kubernetes)).
-- [ ] Ressourcengrenzen: `compose.yaml` setzt keine. Geben Sie beiden Diensten in einem Override eine
-  CPU- und eine Speichergrenze, und passen Sie `C4V_COMPILE_WORKERS` und
-  `C4V_COMPILE_WORKER_MEMORY_MB` daran an ([Dimensionierung](install.md#dimensionierung)).
+- [ ] Ressourcengrenzen: `compose.yaml` setzt keine. Geben Sie beiden Diensten in
+  `compose.override.yaml` eine Speicher- und eine PID-Grenze, und passen Sie `C4V_COMPILE_WORKERS`
+  und `C4V_COMPILE_WORKER_MEMORY_MB` daran an ([Dimensionierung](install.md#dimensionierung)). Eine
+  CPU-Grenze (`cpus:`) senkt außerdem die Standardzahl der Compile-Worker.
 - [ ] Die Datenbank ausschließlich für C4visual. In der Referenzbereitstellung besitzt ihr einziger
   Benutzer die Datenbank und ist Superuser dieser PostgreSQL-Instanz, die nur der App-Container
   erreicht. Der Server selbst braucht kein Superuser-Recht: Er legt beim Start seine eigenen Tabellen

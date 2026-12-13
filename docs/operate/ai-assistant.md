@@ -222,13 +222,13 @@ stream is due once that week; a schedule saved on its weekday runs the next week
 
 The panel shows the admin from when the next check runs and the last check with its outcome and
 reason. A scheduled review counts against the same limits as one started by hand; a weekly
-review of every value stream is about four or five reviews per stream and month. Two server
-processes never run the same review: each check reserves its schedule in the database first.
+review of every value stream is about four or five reviews per stream and month. A scheduled
+review never runs twice: each check reserves its schedule in the database first.
 
 With [email notifications](email-notifications.md) set up, a scheduled review mails the Experts and
 admins who keep „Activity on my proposals“ on: the value stream's name, its maturity score and the change since
 the previous review, and a link that opens the review on the process map, never the review's text. A review skipped for
-the budget mails the admins (subject *Report skipped: budget exhausted*), each at most once a week. Turning
+the budget mails those of them who are admins (subject *Report skipped: budget exhausted*), each at most once a week. Turning
 the assistant off pauses every schedule; the setting stays.
 
 ## Project briefing and focus
@@ -244,7 +244,9 @@ know a company (a new owner's first 100 days, a reorganisation, an ERP selection
   products, sites, the project's goal, the words people use, known systems and what to watch for
   ([writing a good briefing](../getting-started/rollout.md#give-the-interviews-a-project-briefing)).
 - **Focus** of one interview (the invitation dialog): process review, master data, systems, tools
-  and spreadsheets, roles and people, capabilities, KPIs and reports, and a short note of at most 500 characters
+  and spreadsheets, roles and people, capabilities, KPIs and reports, process chain and hand-offs,
+  and a short note of at most 500 characters; an invitation may also name one process of the
+  department, for an interview about that process alone
   ([inviting with a focus](../use/interview.md#invite-to-an-interview-experts)).
 
 The assistant uses both as background and focus only: they decide which gaps it asks about first
@@ -466,8 +468,10 @@ configured. Set exactly one of these in `.env`:
 
 - `ANTHROPIC_API_KEY`: the key itself.
 - `ANTHROPIC_API_KEY_FILE`: the path of a file holding the key, **inside the container**. A host
-  path does not mount anything: add a read-only mount in your own override file, for example
-  `compose.ai.yaml`, and keep the key file outside the checkout:
+  path does not mount anything: add a read-only mount to `compose.override.yaml` next to
+  `compose.yaml`, the one override file of your install (Compose reads it automatically; if it
+  exists already, for example for a company CA, add the `volumes` entry to its `c4visual`
+  service), and keep the key file outside the checkout:
 
   ```yaml
   services:
@@ -481,7 +485,9 @@ configured. Set exactly one of these in `.env`:
 
   Set `ANTHROPIC_API_KEY_FILE=/run/secrets/anthropic_api_key`, leave `ANTHROPIC_API_KEY` empty,
   make the file readable by the image's `node` user (uid 1000) and start with
-  `docker compose -f compose.yaml -f compose.ai.yaml up -d`.
+  `docker compose up -d`. Do not start with `-f` options instead: they switch off reading
+  `compose.override.yaml`, and a later `docker compose up -d` (an
+  [upgrade](install.md#upgrade)) would start without the mount, so the server refuses to start.
 
 Restart the service after changing the key or its file. If both variables are set, the file cannot
 be read or the key is malformed, the server does not start and its log names the variable (never
@@ -500,6 +506,10 @@ start; after that the admin page's „Model“ setting wins.
 People who have never signed in are invited by their email address; the invitation waits for
 their first single sign-on, which must report that address in the `email` claim
 ([Invitations by email address](sign-in.md#the-four-roles)).
+
+An AI review of a value stream („Create AI review“) and a draft from one of its ideas are one
+request each that takes up to two minutes: your reverse proxy must wait at least 180 seconds for
+an answer, or it answers `504` ([Reverse proxy](install.md#reverse-proxy)).
 
 The reply allowance (`maxOutputTokens`, 16,000 tokens) and the model's effort (`effort`, `medium`;
 one of `low`, `medium`, `high`, `xhigh`, `max`) are not on the page; they can be changed through
@@ -545,8 +555,7 @@ and the provider's own error text is neither shown nor logged.
 **When an interview fails.** „Usage“ on the same page shows „Last provider failure of an
 interview“ with one of the answers above and its time, once a reply stopped because of the
 provider (after the retries described under [What it costs](#what-it-costs)). It is kept in the
-server's memory only: it is gone after a restart, and with several server processes each shows its
-own. The person interviewed never sees it. Press „Check connection“ to see whether the cause is
+server's memory only: it is gone after a restart. The person interviewed never sees it. Press „Check connection“ to see whether the cause is
 still there.
 
 ## Switching to another or a newly released model

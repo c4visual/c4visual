@@ -53,8 +53,10 @@ Zuordnung, Änderungsgrenze und Spalten.
 
 Wählen Sie den passenden Weg:
 
-- *Interview:* Die IT schaltet den Assistenten ein, die Person meldet sich einmal an und ein
-  Experte lädt dieses bekannte Konto für eine bereits erfasste Abteilung ein. Vor dem Beginn liest
+- *Interview:* Die IT schaltet den Assistenten ein, und ein Experte oder ein Admin lädt die Person
+  für eine bereits erfasste Abteilung ein: ein bekanntes Konto oder die E-Mail-Adresse ihrer
+  Firmenanmeldung, die unter **Warten auf erste Anmeldung** wartet, bis sie sich zum ersten Mal
+  anmeldet. Vor dem Beginn liest
   die Person den Datenhinweis. Siehe [Interview-Leitfaden](../use/interview.md), einschließlich
   des [Abschnitts zum Einladen](../use/interview.md#zum-interview-einladen-experten).
 - *Formulare:* Ein Key-User erfasst Rollen, Werkzeuge, Nutzung und Datenflüsse unter

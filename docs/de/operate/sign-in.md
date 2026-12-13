@@ -163,10 +163,10 @@ an, und die Zuordnungen in der App beziehen sich über den Namen auf sie.
 
 | Rolle | Darf | Typische Personen |
 |---|---|---|
-| `viewer` | Jede Ansicht, jede Diagnose und jeden Vorschlag lesen, auf jedem Zweig und jedem Snapshot | Geschäftsführung, alle, die nur lesen |
-| `keyuser` | Alles lesen; Änderungen an den Dateien **ihrer eigenen Abteilungen** (`departments/<id>/`) vorschlagen, per Formular, Prozess-Editor, Upload oder Interview | Ein oder zwei Personen je Abteilung, die deren Abläufe kennen |
+| `viewer` | Jede Ansicht, jede Diagnose und jeden Vorschlag lesen, auf jedem Zweig und jedem Snapshot; Vorschläge und Prozesse kommentieren | Geschäftsführung, alle, die nur lesen |
+| `keyuser` | Alles lesen; Änderungen an den Dateien **ihrer eigenen Abteilungen** (`departments/<id>/`) vorschlagen, per Formular, Prozess-Editor, Upload oder Interview, und die Felder der Daten ihrer Abteilungen hinzufügen und beschreiben ([ADR-0041](../../adr/0041-keyuser-fields-of-department-data.md)); den Status der Prozesse ihrer Abteilungen direkt setzen und den Status der Kommentare dazu | Ein oder zwei Personen je Abteilung, die deren Abläufe kennen |
 | `expert` | Das ganze Modell ändern: Editor, Uploads, Commits, Vorschläge übernehmen, Szenarien und Snapshots | IT-Architekten, die Menschen, die den Katalog pflegen |
-| `admin` | Alles, was ein Experte darf, dazu die Administration: Rollen-Zuordnung, direkte Rollen, die API-Tokens aller, das Protokoll, der KI-Assistent, der Spiegel | Zwei oder drei IT-Admins |
+| `admin` | Alles, was ein Experte darf, dazu die Administration: Rollen-Zuordnung, direkte Rollen, lokale Konten, die API-Tokens aller, das Protokoll, der KI-Assistent und seine wöchentlichen Bewertungen, E-Mail, Farbprofile, der Spiegel | Zwei oder drei IT-Admins |
 
 Jede angemeldete Person mit einer Rolle liest das ganze Unternehmensmodell; C4visual hat keine
 Leseeinschränkung je Abteilung. Die Ansichtsmodi (Management, KeyUser, Expert) in der oberen
@@ -482,8 +482,12 @@ services:
     environment:
       NODE_EXTRA_CA_CERTS: /etc/c4visual/company-ca.pem
     volumes:
-      - ./company-ca.pem:/etc/c4visual/company-ca.pem:ro
+      - /etc/c4visual/company-ca.pem:/etc/c4visual/company-ca.pem:ro
 ```
+
+Bewahren Sie die PEM-Datei außerhalb des Checkouts auf, wie
+[Hinter einem TLS-prüfenden Proxy](install.md#hinter-einem-tls-prüfenden-proxy) beschreibt; der
+Override dort enthält diese Zeilen schon.
 
 ### Die erste Anmeldung prüfen
 

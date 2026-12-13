@@ -53,8 +53,8 @@ label beside them. Switch the language top right (DE / EN).
 - **Two keys, not to be confused.** Your **C4visual API token** (`c4v_…`, above) is yours: you
   create it under „API tokens“ („API-Tokens“), and it signs your git and MCP clients in to
   C4visual. The **provider key** (`sk-ant-…`, Anthropic's) is the admin's: it is set on the server
-  and used only by the built-in interview assistant
-  ([AI assistant](../operate/ai-assistant.md#set-it-up)). You never need it, and no token or
+  and used only by the built-in AI features: the interview assistant and the value stream review
+  with its draft proposals ([AI assistant](../operate/ai-assistant.md#set-it-up)). You never need it, and no token or
   client of yours sees it. An MCP client's AI uses neither: it runs on your own AI provider or
   subscription ([MCP clients](#which-ai-an-mcp-client-uses)).
 
@@ -934,8 +934,8 @@ directly: a change they make is a proposal that an Expert reviews and merges.
 An MCP client brings its own AI. Claude Code, Claude Desktop, VS Code or any other client runs on
 the AI provider and subscription that you or your company set up for it, not on the server's
 provider key ([Before you start](#before-you-start)). The admin's „AI assistant“
-(„KI-Assistent“) switch and key cover only the built-in interview assistant: they neither allow
-nor stop an MCP client. What the client reads through MCP (files, elements, KPI definitions and
+(„KI-Assistent“) switch and key cover only the built-in AI features, the interview assistant and
+the value stream review with its draft proposals: they neither allow nor stop an MCP client. What the client reads through MCP (files, elements, KPI definitions and
 fields, findings, proposals, as far as your role reaches) becomes part of its conversation and
 may go to that provider, under the provider's terms and outside C4visual's roles and audit log.
 Use a client and a provider your company has approved for the architecture map
@@ -1024,7 +1024,8 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
   a folder inside a clone, the tools read that folder of each commit; a commit without the folder
   reads as an empty workspace.
 - Locally there are no proposals and no comparison: `list_proposals`, `get_proposal`,
-  `compare_refs`, `list_process_comments`, `propose_change` and `comment_on_proposal` are not offered (`c4visual diff`
+  `compare_refs`, `list_process_comments`, `get_value_stream_report`, `propose_change` and
+  `comment_on_proposal` are not offered (`c4visual diff`
   compares two revisions on the command line). Change the files yourself, check them with
   `validate_dsl` or `c4visual validate`, and commit and push with git.
 - The process runs as you and reads what you can read: there are no roles here.
@@ -1065,7 +1066,7 @@ there instead of guessing them.
 | `get_proposal` | One proposal with its history, the review comments and the files it changes (server only) |
 | `compare_refs` | What a scenario, proposal or snapshot changes against another ref (`main` by default): the elements (schemas, tables and columns included) added, removed and changed field by field, the value scales that differ, and the findings it brings or resolves; from the branch point (`fork`, the default) or as they are (`direct`) (server only) |
 | `list_process_comments` | The comments people noted on processes and their steps in reviews: change requests, questions, notes and problems, open, done or rejected, by value stream, stage, department, process, kind, state, author or date, with the counts per process and stage and whether the process changed since (server only) |
-| `get_value_stream_report` | A value stream's AI review report: the latest by default, or one by its id (`report`): the overall comment, the strengths, weaknesses and ideas with dimension, weight, the elements each names and the other value streams it also affects, the commit and date it judged, its language and model and the rule-based score of that commit ([the AI review report](value-streams.md#the-ai-review-report)). Reads only; no tool starts a report (server only) |
+| `get_value_stream_report` | A value stream's AI review report: the latest by default, or one by its id (`report`): the overall comment, the strengths, weaknesses and ideas with dimension, severity (low, medium, high), the elements each names and the other value streams it also affects, the commit and date it judged, its language and model and the rule-based score of that commit ([the AI review report](value-streams.md#the-ai-review-report)). Reads only; no tool starts a report (server only) |
 | `propose_change` | Creates a proposal, or adds a commit to one (server only, scope „Propose“) |
 | `comment_on_proposal` | Adds a comment to an open proposal, for example to answer a Rückfrage (server only, scope „Propose“) |
 

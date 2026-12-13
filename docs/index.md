@@ -34,7 +34,7 @@ title: C4visual documentation
   </div>
   <div class="path">
     <h3>Key users</h3>
-    <p>Keep your department's processes, tools and master data current. Every change goes to IT as a proposal.</p>
+    <p>Keep your department's processes, tools and master data current. Every change goes to IT as a proposal, except a process's review status.</p>
     <ul>
       <li><a href="use/keep-your-department-current">Keep your department current</a></li>
       <li><a href="use/interview">The department interview</a></li>

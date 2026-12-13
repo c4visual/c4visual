@@ -301,7 +301,7 @@ sagt das und bietet **Zu main wechseln**.
 |---|:-:|:-:|:-:|
 | Szenarien und Snapshots öffnen, Änderungen zeigen, vergleichen | ✓ | ✓ | ✓ |
 | In einem Szenario Änderungen vorschlagen | | Eigene Abteilung | ✓ |
-| Direkt in einem Szenario speichern | | | ✓ |
+| Direkt in einem Szenario speichern | | Nur den Status eines Prozesses, eigene Abteilung | ✓ |
 | Ein Szenario oder einen Snapshot anlegen, ein Szenario archivieren oder wiederherstellen | | | ✓ |
 | Aus `main` aktualisieren | | | ✓ (im Modus **Expert**) |
 | Aus einem anderen Szenario aktualisieren | | | ✓ |

@@ -425,6 +425,16 @@ abschließender Hinweis bietet „Personenbezogene Daten schwärzen:“ mit „T
   Text), und das Protokoll zeigt einen geschwärzten Titel nicht mehr.
 - Datenbanksicherungen von vorher enthalten den Text noch, bis sie ausrotiert sind.
 
+### In einem Kommentar zu einem Prozess
+
+Auf der Prozessseite „Löschen“ am Kommentar, oder „Antwort löschen“ an einer Antwort. Ein Admin
+löscht jeden Kommentar und jede Antwort, auch einen Kommentar mit Antworten; wer einen Kommentar
+schrieb, nur, solange niemand geantwortet hat, wer eine Antwort schrieb, jederzeit. Die Texte des Kommentars und seiner Antworten
+werden in der Datenbank geleert, und jedes Löschen ist ein Ereignis im Protokoll (wer und welcher
+Prozess, nie der Text). Diese Kommentare erreichen nie eine E-Mail oder den KI-Anbieter
+([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)). Datenbanksicherungen von vorher
+enthalten den Text noch, bis sie ausrotiert sind.
+
 ### Git behält seine Historie
 
 Die oben genannten Texte liegen in PostgreSQL, aber Commit-Nachrichten in Git lassen sich nicht

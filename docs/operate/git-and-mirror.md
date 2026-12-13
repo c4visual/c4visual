@@ -235,8 +235,9 @@ If the server reaches the git host only through your company's HTTP proxy, set
 A token with an expiry date needs a new token and a restart before it expires; otherwise the
 mirror turns to failing on that day.
 
-**Token as a Docker secret.** Keep the token out of `.env` with a Compose override next to
-`compose.yaml`, e.g. `compose.mirror.yaml` (the token file must be readable by the image's `node`
+**Token as a Docker secret.** Keep the token out of `.env` with `compose.override.yaml` next to
+`compose.yaml`, the one override file of your install, which Compose reads automatically (if it
+exists already, add these lines to it; the token file must be readable by the image's `node`
 user):
 
 ```yaml
@@ -245,7 +246,7 @@ services:
     secrets:
       - mirror_token
     volumes:
-      - ./company-ca.pem:/etc/c4visual/company-ca.pem:ro   # only for a company CA
+      - /etc/c4visual/company-ca.pem:/etc/c4visual/company-ca.pem:ro   # only for a company CA
 secrets:
   mirror_token:
     file: /absolute/private/path/mirror-token
@@ -253,7 +254,11 @@ secrets:
 
 Set `C4V_MIRROR_TOKEN_FILE=/run/secrets/mirror_token` (and, for a company CA,
 `C4V_MIRROR_CA_FILE=/etc/c4visual/company-ca.pem`) in `.env`, keep `C4V_MIRROR_TOKEN` empty, and
-start with `docker compose -f compose.yaml -f compose.mirror.yaml up -d`.
+start with `docker compose up -d`. The CA file stays outside the checkout
+([Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy); leave out its line here
+when the override mounts it already). Do not start with `-f` options instead: they switch off
+reading `compose.override.yaml`, and a later `docker compose up -d` (an
+[upgrade](install.md#upgrade)) would start without the token file, so the server refuses to start.
 
 ### Check it: Administration → „Mirror“
 

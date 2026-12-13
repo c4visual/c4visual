@@ -1,6 +1,6 @@
 # Den eigenen Bereich pflegen
 
-<p class="lead">Für Key-User: wie Sie Prozesse, Rollen, Werkzeuge und Stammdaten Ihrer Abteilung in C4visual aktuell halten, ohne Code und ohne Hilfe der IT. Jede Änderung geht als Vorschlag an die IT.</p>
+<p class="lead">Für Key-User: wie Sie Prozesse, Rollen, Werkzeuge und Stammdaten Ihrer Abteilung in C4visual aktuell halten, ohne Code und ohne Hilfe der IT. Jede Änderung geht als Vorschlag an die IT, außer dem Status eines Prozesses.</p>
 
 Wie Sie die Ansichten lesen, steht in [Die Unternehmensarchitektur lesen](read-the-architecture.md).
 Diese Seite beginnt dort, wo Sie etwas ändern.
@@ -36,7 +36,8 @@ Unter **Diagnosen** öffnet **Datenfluss erfassen** bei einem Medienbruch das Fo
 ## Wie eine Änderung zum Vorschlag wird
 
 Jede Änderung geht als Änderungsvorschlag an die IT. Der heutige Stand bleibt, wie er ist, bis ein
-Experte Ihren Vorschlag übernimmt.
+Experte Ihren Vorschlag übernimmt. Die eine Ausnahme ist der Status eines Prozesses, den Sie direkt
+speichern ([Festhalten, wie weit ein Prozess abgestimmt ist](#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
 
 1. Während Sie ein Formular ausfüllen, rechnet die **Vorschau** darunter mit. Unter **Änderungen**
    nennt sie, was sich ändert, und unter **Befunde**, welche Befunde **neu** sind, welcher **bleibt**

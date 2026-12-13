@@ -257,9 +257,10 @@ Erreicht der Server den Git-Host nur über den HTTP-Proxy Ihres Unternehmens, se
 Ein Token mit Ablaufdatum braucht vor seinem Ablauf ein neues Token und einen Neustart; sonst
 schlägt die Spiegelung ab diesem Tag fehl.
 
-**Das Token als Docker-Secret.** Halten Sie das Token aus `.env` heraus, mit einem Compose-Override
-neben `compose.yaml`, z. B. `compose.mirror.yaml` (die Token-Datei muss für den Benutzer `node` des
-Images lesbar sein):
+**Das Token als Docker-Secret.** Halten Sie das Token aus `.env` heraus, mit `compose.override.yaml`
+neben `compose.yaml`, der einen Override-Datei Ihrer Installation, die Compose automatisch liest
+(gibt es sie schon, ergänzen Sie diese Zeilen darin; die Token-Datei muss für den Benutzer `node`
+des Images lesbar sein):
 
 ```yaml
 services:
@@ -267,7 +268,7 @@ services:
     secrets:
       - mirror_token
     volumes:
-      - ./company-ca.pem:/etc/c4visual/company-ca.pem:ro   # only for a company CA
+      - /etc/c4visual/company-ca.pem:/etc/c4visual/company-ca.pem:ro   # only for a company CA
 secrets:
   mirror_token:
     file: /absolute/private/path/mirror-token
@@ -275,7 +276,12 @@ secrets:
 
 Setzen Sie `C4V_MIRROR_TOKEN_FILE=/run/secrets/mirror_token` (und, für eine Unternehmens-CA,
 `C4V_MIRROR_CA_FILE=/etc/c4visual/company-ca.pem`) in `.env`, lassen Sie `C4V_MIRROR_TOKEN` leer und
-starten Sie mit `docker compose -f compose.yaml -f compose.mirror.yaml up -d`.
+starten Sie mit `docker compose up -d`. Die CA-Datei liegt außerhalb des Checkouts
+([Hinter einem TLS-prüfenden Proxy](install.md#hinter-einem-tls-prüfenden-proxy); lassen Sie ihre
+Zeile hier weg, wenn der Override sie schon einbindet). Starten Sie nicht stattdessen mit Optionen
+`-f`: Sie schalten das Lesen von `compose.override.yaml` ab, und ein späteres
+`docker compose up -d` (eine [Aktualisierung](install.md#aktualisieren)) startete ohne die
+Token-Datei, sodass der Server den Start verweigert.
 
 ### Prüfen: Administration → „Spiegelung“
 

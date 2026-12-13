@@ -4,7 +4,8 @@
 
 Readers outside IT need the address and their accounts for the [tour](../getting-started/tour.md),
 not Node or pnpm. Choose one of these three setups; never run an exercise that writes over real
-company data.
+company data. For a look on one machine, the [quick start](../getting-started/quick-start.md) is
+enough: one file, the demo company and a login per role, without a checkout.
 
 ## A dedicated seeded demo from a checkout
 
@@ -53,7 +54,7 @@ It does not seed the dedicated demo's role accounts or prepared proposals/interv
 
 Create accounts or use the company identity provider as described in [sign-in and roles](sign-in.md).
 If this test install is to become a real company install, follow **Starting over** in
-[deployment](install.md), with a backup first for anything that matters. There is no
+[Install and upgrade](install.md#install), with a backup first for anything that matters. There is no
 remove-demo action that erases history.
 
 ## Read-only beside an existing company model

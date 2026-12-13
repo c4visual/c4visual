@@ -23,8 +23,8 @@ Die Navigation links führt zu den Hauptseiten. Jede beantwortet eine Frage:
 | **Diagnosen** | Was hat C4visual gefunden, das Aufmerksamkeit verdient? |
 | **Prüfung** | Welche Änderungen haben Fachbereiche vorgeschlagen? Alle dürfen sie lesen; die Experten der IT entscheiden. |
 
-Key-User sehen zusätzlich **Mein Bereich**, die Rollen, Systeme, Prozesse und Stammdaten ihres
-eigenen Fachbereichs. Im Modus **Expert** kommt der **Editor** hinzu.
+Alle sehen zusätzlich **Mein Bereich**: die Rollen, Systeme, Prozesse und Stammdaten eines
+Fachbereichs, für Key-User die ihres eigenen. Im Modus **Expert** kommt der **Editor** hinzu.
 
 Die Leiste oben enthält von links nach rechts: den Stand, den Sie gerade sehen (meist `main` ·
 **Ist-Stand**), das Suchfeld, den **Ansichtsmodus**, DE / EN, das Design und Ihre Initialen. Die

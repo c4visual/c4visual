@@ -4,7 +4,9 @@
 
 Leser außerhalb der IT brauchen für den [Rundgang](../getting-started/tour.md) die Adresse und
 ihre Konten, nicht Node oder pnpm. Wählen Sie eine dieser drei Varianten; führen Sie nie eine Übung
-durch, die über echte Unternehmensdaten schreibt.
+durch, die über echte Unternehmensdaten schreibt. Für einen Blick auf einem Rechner genügt der
+[Schnellstart](../getting-started/quick-start.md): eine Datei, das Beispielunternehmen und eine
+Anmeldung je Rolle, ohne Checkout.
 
 ## Eine eigene, vorbereitete Demo aus einem Checkout
 
@@ -58,8 +60,8 @@ weder die Rollenkonten der eigenen Demo noch deren vorbereitete Vorschläge und 
 
 Legen Sie Konten an oder verwenden Sie den Identity Provider des Unternehmens, wie unter
 [Anmeldung und Rollen](sign-in.md) beschrieben. Soll diese Testinstallation zu einer
-echten Unternehmensinstallation werden, folgen Sie **Starting over** in der
-[Installationsanleitung](install.md), mit einer vorherigen Sicherung für alles, was
+echten Unternehmensinstallation werden, folgen Sie **Neu beginnen** in
+[Installieren und aktualisieren](install.md#installieren), mit einer vorherigen Sicherung für alles, was
 wichtig ist. Es gibt keine Aktion zum Entfernen der Demo, die die Historie löscht.
 
 ## Schreibgeschützt neben einem bestehenden Unternehmensmodell

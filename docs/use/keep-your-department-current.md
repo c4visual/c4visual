@@ -1,6 +1,6 @@
 # Keep your department current
 
-<p class="lead">For key users: how to keep your department's processes, roles, tools and master data current in C4visual, without code and without help from IT. Every change goes to IT as a proposal.</p>
+<p class="lead">For key users: how to keep your department's processes, roles, tools and master data current in C4visual, without code and without help from IT. Every change goes to IT as a proposal, except a process's review status.</p>
 
 How to read the views is in [Read the company architecture](read-the-architecture.md). This page
 starts where you change something.
@@ -35,7 +35,8 @@ In **Diagnostics**, choose **Record data flow** on a manual handover to open you
 ## How a change becomes a proposal
 
 Every change you make goes to IT as a change proposal. Today's state stays as it is until an
-Expert merges your proposal.
+Expert merges your proposal. The one exception is a process's review status, which you save
+directly ([Mark how far a process is agreed](#mark-how-far-a-process-is-agreed)).
 
 1. While you fill in a form, the **Preview** below it keeps up. Under **Changes** it names what
    changes, and under **Findings** which findings are **new**, which one **remains** and which are

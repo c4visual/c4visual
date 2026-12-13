@@ -28,7 +28,7 @@ and [roles](../operate/sign-in.md#the-four-roles).
 | Who | Reads | Changes |
 |---|---|---|
 | A person with an app role | The company model | What the role allows |
-| A key user | The company model | Proposals for their own departments only |
+| A key user | The company model | Proposals for their own departments only; the review status of their departments' processes directly |
 | A person invited to an interview, without a role | Only their own interview | Only the proposal of that interview, as far as it is permitted |
 
 See [the key user guide](keep-your-department-current.md) and [the interview guide](interview.md).
@@ -56,10 +56,9 @@ its views from the resulting model. See [spreadsheet import](../model/import.md)
 
 ## Can we export PDF or PowerPoint?
 
-These views do not currently export PDF or PowerPoint. The architecture tables can download CSV; the
-spreadsheet import can download its template. Use the app's shared ref links to discuss the same
-model state. See [the tables](read-the-architecture.md#read-interfaces-and-processes-as-tables) and
-[the import guide](../model/import.md).
+PDF yes, PowerPoint not yet. **Export** in a view's header saves a diagram as SVG, PNG or PDF and a
+table as CSV or Excel; put an SVG or PNG on a slide. Use the app's shared ref links to discuss the
+same model state. See [Take a picture or a table into a report](read-the-architecture.md#take-a-picture-or-a-table-into-a-report).
 
 ## Can we remove the demo and start again?
 

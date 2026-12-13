@@ -15,7 +15,8 @@ plain words, [Diagnostics](diagnostics.md).
 | [16](#16-grammar-summary-informative) | The grammar in short |
 | [17](#17-example-kpis-reports-and-fields-spec-11)–[19](#19-example-value-streams-hand-offs-and-targets-spec-13-14) | Three complete examples |
 
-Status: **spec 1.0**, the language of the first release. The Langium grammar
+Status: **spec 1.4**, the language of release 0.4.0 and later; the first release (0.1.1) shipped
+spec 1.2. The Langium grammar
 `packages/dsl/src/c4visual.langium` is the normative syntax; this document describes the
 semantics. The executable reference is
 [examples/muster-fertigung](../../examples/muster-fertigung/README.md).
@@ -36,10 +37,9 @@ semantics. The executable reference is
   rewrites the `.c4v` and `.bpmn` files in git.
 
 **Version label (spec 1.1).** The additions for KPIs, reports and fields are written as
-**spec 1.1**, marked so in this reference; they start with the soft keywords of §2. If they land
-before the first release tag, the first released language is that spec and the release names it
-1.0; either way every workspace written before keeps compiling
-([ADR-0040](../adr/0040-business-data-model.md)). [§17](#17-example-kpis-reports-and-fields-spec-11)
+**spec 1.1**, marked so in this reference; they start with the soft keywords of §2. They landed
+before the first release tag, which shipped them as part of spec 1.2; every workspace written for
+spec 1.0 keeps compiling ([ADR-0040](../adr/0040-business-data-model.md)). [§17](#17-example-kpis-reports-and-fields-spec-11)
 is a complete example of them.
 
 **Version label (spec 1.2).** The additions for the physical layer (source tables and columns,
@@ -99,7 +99,7 @@ findings: C4V-VS-010 fires only on a value stream that states a target.
 
 **Keywords** are lowercase; compound keywords use camelCase (`masterData`, `transactionData`,
 `legalEntity`, `maintainedBy`, `partOf`). The keywords of spec 1.0 are reserved and cannot be used
-as identifiers; those spec 1.1 and spec 1.2 add are soft (below).
+as identifiers; those added since spec 1.1 are soft (below).
 A keyword written where only an identifier fits (`masterData vendor "…"`, `uses asset`, the
 `properties` key `owner`) is C4V-SYN-004, whose message says that the word is a keyword: choose
 another id (it proposes one made from the word, `vendor_id`, `master_data_id`), or write a
@@ -161,7 +161,7 @@ statement that takes one from the next line is C4V-SYN-001. The reserved words s
 keywords of spec 1.0.
 
 A value outside a **closed** set (asset `kind`, process `category`,
-interface and report `trigger`, measure `direction`, field `type`, transaction data `snapshot`) and a `level` outside 0–4 are C4V-VAL-001, at the value, with a "did you mean
+interface and report `trigger`, measure `direction`, `aggregation` and `overTime`, field `type`, transaction data `snapshot`, schema `dialect`, table `kind`, column `history`) and a `level` outside 0–4 are C4V-VAL-001, at the value, with a "did you mean
 …?" suggestion when an allowed value is close (`schedule "…"` for a trigger close to `schedule`);
 the value is ignored, so a default applies where one exists. Open sets (system `category`,
 `protocol`, `format`) accept any identifier. A system `category` that is no known value but close

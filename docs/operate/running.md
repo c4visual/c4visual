@@ -383,6 +383,16 @@ login session.
   text), and the audit log no longer shows a redacted title.
 - Database backups made before still hold the text until they are rotated out.
 
+### In a comment on a process
+
+On the process page, „Delete“ („Löschen“) on the comment, or „Delete reply“ („Antwort löschen“) on
+a reply. An admin deletes any comment and reply, also a comment with replies; a comment's author
+only while nobody replied, a reply's author always. The texts of the comment and its replies are emptied in the database, and
+each delete is one event in the audit log (who and which process, never the text). These
+comments never reach a mail or the AI provider
+([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)). Database backups made before
+still hold the text until they are rotated out.
+
 ### Git keeps its history
 
 The texts above live in PostgreSQL, but git commit messages cannot be redacted without rewriting

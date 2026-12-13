@@ -158,7 +158,9 @@ an seinem Namen oder seiner Position (Abschnitt 2).
   gespeichert hat, und ignoriert Zellformate.
 - **Geben Sie Datumswerte als Text ein**, etwa `2026-11-12`. Eine als Datum formatierte Zelle kommt
   in einer `.xlsx` oder `.xls` als ihre fortlaufende Zahl an (`46338`) und in einer `.ods` als ihr
-  ISO-Datum (`2026-11-12`), und würde als dieser Text gespeichert.
+  ISO-Datum (`2026-11-12`), und würde als dieser Text gespeichert. Die Datumsspalten des
+  Systemblatts („Vertragsende“, „Herstellersupport bis“, „Phase endet am“) sind die Ausnahme: Sie
+  lesen eine Datumszelle als das Datum ([Systeme](#systeme)).
 - **Grenzen:** höchstens 1000 Zeilen je Blatt und höchstens 5 Millionen Zellen über alle Blätter,
   die Datei innerhalb der Upload-Größe des Servers (20 MB, sofern der Admin sie nicht geändert hat),
   und je Zelle die Länge, die die Formulare erlauben (die Vorschau nennt sie). Eine Zelle einer
@@ -424,8 +426,8 @@ nur eine übergeordnete Fähigkeit nennen, die der Katalog hat oder eine Zeile w
   Zeile mit ihrer ID und einem anderen Namen benennt sie um, wie auf dem Systemblatt; die ID bleibt.
   Ihre Beschreibung, ihre Eigenschaften und ihre Unterstützer werden wie auf den anderen Blättern
   aktualisiert.
-- **Das Blatt wird zuletzt gelesen**, nach den Systemen, den Stammdaten und den Schnittstellen,
-  daher darf „Unterstützt durch“ ein System derselben Datei nennen.
+- **Das Blatt wird gelesen nach** den Systemen, den Stammdaten und den Schnittstellen, daher darf
+  „Unterstützt durch“ ein System derselben Datei nennen.
 
 ### Kennzahlen (das Kennzahlenhandbuch)
 
@@ -525,7 +527,7 @@ Feld der Stammdaten und Bewegungsdaten des Katalogs im geöffneten Stand; unver�
 - **Ein Code, der selbst `=` enthält**, lässt sich im Blatt nicht schreiben; deklarieren Sie ihn im
   Editor. Eine Codeliste enthält Codes, wie sie deklariert sind, nie Datensätze: keine Datenwerte,
   Stichproben oder Anzahlen.
-- **Das Blatt wird zuletzt gelesen**, nach dem Blatt „Stammdaten“, daher darf ein Feld zu
+- **Das Blatt wird gelesen nach** dem Blatt „Stammdaten“ und den Kennzahlen, daher darf ein Feld zu
   Stammdaten oder Bewegungsdaten gehören, die eine Zeile derselben Datei deklariert. Es legt kein
   Datenobjekt und keine Gruppe an.
 - **Der Import lokaler Werkzeuge einer Abteilung liest es nicht**: Felder gehören dem Katalog.
@@ -753,8 +755,8 @@ ein (`2028-12-31`). Auf dem Systemblatt wird eine Spalte `Property:` einer bekan
   Systemspalten, das führende System und die Konsumenten, übergeordnet, unterstützt durch) nennen
   ein Element über seine ID oder seinen ID-Pfad oder über seinen Namen. Sie dürfen ein Element
   nennen, das eine Zeile derselben Datei anlegt: Der Import liest zuerst die Systeme, dann die
-  Stammdaten, dann die Schnittstellen, dann die Fähigkeiten, sodass eine Schnittstelle zwei neue
-  Systeme aus derselben Arbeitsmappe verbinden kann.
+  Stammdaten, die Schnittstellen, die Fähigkeiten, die Kennzahlen, die Felder und zuletzt die
+  Tabellen, sodass eine Schnittstelle zwei neue Systeme aus derselben Arbeitsmappe verbinden kann.
 - **Bekannte Werte** von „Kategorie“, „Protokoll“, „Format“ und „Auslöser“ stehen auf dem Blatt
   „Anleitung“; IDs und Bezeichnungen auf Deutsch oder Englisch funktionieren beide, Groß- und
   Kleinschreibung spielt keine Rolle.
@@ -918,8 +920,9 @@ Spalte in der ersten Zeile, eine Datei über der Größengrenze oder eine Arbeit
 
 ## Mit einem API-Token
 
-Der Dialog nutzt vier REST-Routen, die ein Skript mit dem API-Token eines Experten oder Admins
-aufrufen kann ([API-Tokens](../operate/running.md#api-tokens)). Die Datei reist base64-codiert im
+Der Dialog nutzt vier REST-Routen, die ein Skript mit einem API-Token aufrufen kann
+([API-Tokens](../operate/running.md#api-tokens)): die Vorlage mit dem Token aller, die das Modell
+lesen dürfen, die Vorschau und beide Arten des Absendens mit dem eines Experten oder Admins. Die Datei reist base64-codiert im
 JSON-Body; Vorschau und Absenden schicken dieselbe Datei erneut.
 
 | Route | Tut | Token-Scope |
@@ -976,10 +979,13 @@ c4visual import schnittstellen.csv . --content interfaces --json
 - `--json` gibt die Zeilen, Blätter und Hinweise so aus, wie die Vorschau des Servers sie hat, dazu
   die geplanten `files`, die Befunde `introduced` und `resolved` und den `status`.
 - Exit-Codes: `0` die Vorschau oder die geschriebenen Dateien (auch wenn die Datei nichts ändert),
-  `1` der Import wird abgelehnt (ein neuer Fehler oder mehr als 500 Operationen; nichts wird
-  geschrieben), `2` der Befehl konnte nicht laufen (eine unbekannte Option oder eine Datei, die der
-  Import nicht lesen kann oder ablehnt: fehlend, unlesbar, keine bekannten Spalten, mehr als 1000
-  Zeilen in einem Blatt, mehr als 5 Millionen Zellen, zu groß).
+  `1` der Import wird abgelehnt (ein neuer Fehler, mehr als 500 Operationen oder ein Pfad, den die
+  App ablehnt; nichts wird geschrieben), `2` der Befehl konnte nicht laufen (eine unbekannte Option
+  oder eine Datei, die der Import nicht lesen kann oder ablehnt: fehlend, unlesbar, keine bekannten
+  Spalten, mehr als 1000 Zeilen in einem Blatt, mehr als 5 Millionen Zellen, zu groß; mit `--apply`
+  auch eine Datei, die sich seit der geplanten Vorschau geändert hat, eine anzulegende Datei, die
+  schon existiert, eine schreibgeschützte Datei, die sich ändern soll, oder ein gescheiterter
+  Schreibvorgang) ([die Befehlsreferenz](../../reference/cli.md#c4visual-import)).
 
 Die Kommandozeile hat keine Anmeldung: Sie schreibt den Ordner als Sie. Die Regeln des Servers
 gelten, wenn die Änderung ihn erreicht, per Push oder Upload.
@@ -988,7 +994,9 @@ gelten, wenn die Änderung ihn erreicht, per Push oder Upload.
 
 | Aktion | Betrachter | Key-User | Experte, Admin |
 |---|:-:|:-:|:-:|
-| Die Vorlage herunterladen, Vorschau | | | ✓ |
+| Die Vorlage herunterladen (auch über „Katalog exportieren“, das Kennzahlenhandbuch und die Tabellenliste) | ✓ | ✓ | ✓ |
+| Vorschau | | | ✓ |
+| Die lokalen Werkzeuge der eigenen Abteilung importieren (Blätter Systeme und Schnittstellen), immer als Vorschlag | | ✓ | |
 | Auf `main` oder ein Szenario importieren | | | ✓ |
 | Einen Import als Vorschlag speichern | | | ✓ |
 | Einen Import-Vorschlag prüfen und übernehmen | | | ✓ |

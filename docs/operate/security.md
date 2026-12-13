@@ -239,8 +239,9 @@ The public `/LICENSE.txt` and `/THIRD-PARTY-NOTICES.txt` are software licence te
 own: anonymous visitors then read the model as one shared `viewer` with a one-hour session, and
 the server refuses them every change, token, MCP, git, interview and Administration route. The
 server does not start in the mode unless the repository holds the bundled sample company and
-nothing else and the database holds no change proposal, nor together with OIDC, a push mirror,
-an AI key, a mail server, git over HTTPS or MCP sign-in. Never turn it on in an install with company data
+nothing else and the database holds no change proposal, comment on a process or AI value stream
+report, nor together with OIDC, a push mirror, an AI key, a mail server, git over HTTPS, MCP
+sign-in or `C4V_LOCAL_ACCOUNTS=true`. Never turn it on in an install with company data
 ([Public demo mode](public-demo.md), [ADR-0037](../adr/0037-public-read-only-demo.md)).
 
 ## Outbound connections
@@ -613,9 +614,10 @@ For a production install, beyond the defaults of `compose.yaml`.
   the base sets the same in both pods' security contexts, which meet the Pod Security Standard
   `restricted`: keep them, and label the namespace to enforce it
   ([Kubernetes](install.md#kubernetes)).
-- [ ] Resource limits: `compose.yaml` sets none. Give both services a CPU and a memory limit in
-  an override, and fit `C4V_COMPILE_WORKERS` and `C4V_COMPILE_WORKER_MEMORY_MB` to them
-  ([Sizing](install.md#sizing)).
+- [ ] Resource limits: `compose.yaml` sets none. Give both services a memory and a PID limit in
+  `compose.override.yaml`, and fit `C4V_COMPILE_WORKERS` and `C4V_COMPILE_WORKER_MEMORY_MB` to
+  them ([Sizing](install.md#sizing)). A CPU limit (`cpus:`) also lowers the default number of
+  compile workers.
 - [ ] The database dedicated to C4visual. In the reference deployment its one user owns the
   database and is the superuser of that PostgreSQL, which only the app container reaches. The
   server itself needs no superuser right: it creates its own tables at startup and uses no

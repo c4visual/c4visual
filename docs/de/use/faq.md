@@ -29,7 +29,7 @@ Ansicht zeigt. Rolle und Abteilungszuordnung bestimmen, was der Server erlaubt: 
 | Wer | Liest | Ändert |
 |---|---|---|
 | Eine Person mit einer App-Rolle | Das Unternehmensmodell | Was die Rolle erlaubt |
-| Ein Key-User | Das Unternehmensmodell | Vorschläge nur für die eigenen Abteilungen |
+| Ein Key-User | Das Unternehmensmodell | Vorschläge nur für die eigenen Abteilungen; den Status der Prozesse ihrer Abteilungen direkt |
 | Eine zum Interview eingeladene Person ohne Rolle | Nur ihr eigenes Interview | Nur den Vorschlag dieses Interviews, soweit erlaubt |
 
 Siehe [Key-User-Leitfaden](keep-your-department-current.md) und
@@ -59,10 +59,10 @@ Architekturdateien. C4visual leitet daraus die Ansichten ab. Siehe
 
 ## Können wir PDF oder PowerPoint exportieren?
 
-Diese Ansichten exportieren derzeit weder PDF noch PowerPoint. Die Architektur-Tabellen bieten CSV
-an, der Tabellen-Import seine Vorlage. Mit Links auf denselben Stand können Sie dasselbe Modell
-gemeinsam besprechen. Siehe [Tabellen](read-the-architecture.md#schnittstellen-und-prozesse-als-tabellen-lesen)
-und [Import](../model/import.md).
+PDF ja, PowerPoint noch nicht. **Exportieren** im Kopf einer Ansicht speichert ein Diagramm als SVG,
+PNG oder PDF und eine Tabelle als CSV oder Excel; ein SVG oder PNG setzen Sie auf eine Folie. Mit
+Links auf denselben Stand können Sie dasselbe Modell gemeinsam besprechen. Siehe
+[Ein Bild oder eine Tabelle in einen Bericht übernehmen](read-the-architecture.md#ein-bild-oder-eine-tabelle-in-einen-bericht-übernehmen).
 
 ## Können wir das Beispielunternehmen entfernen und neu beginnen?
 

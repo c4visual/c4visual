@@ -58,6 +58,17 @@ existing files.
   Expert tools, import, command line and configuration pages and the tutorial (which now starts
   with the release download of `c4visual.mjs`) name what 0.4.0 added (#457).
 
+### Fixed
+
+- The guides no longer contradict the app: a key user's review status of a process is saved
+  without a proposal, interview invitations by email address, PDF export, the AI review's
+  dimensions and severity, the import's sheets, order and template rights, the language
+  reference's status, and the role tables. For admins, an AI key file or mirror token now goes
+  into the one `compose.override.yaml`, so a plain `docker compose up -d` after an upgrade keeps
+  it; the reverse proxy guide names the 180-second read timeout the AI review needs, the backup
+  list names everything the database holds, and Kubernetes gets a backup pod that meets the Pod
+  Security Standard `restricted` (#456).
+
 ## [0.4.1] - 2026-12-13
 
 ### Upgrade notes

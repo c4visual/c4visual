@@ -5,14 +5,15 @@
 C4visual hält seine Daten an zwei Stellen: die Architektur des Unternehmens im git-Repository (das
 Volume `repo`) und alles andere in PostgreSQL. Sichern Sie beide im selben Wartungsfenster und
 stellen Sie beide wieder her. Diese Seite verwendet die Referenzinstallation aus
-[Installation und Upgrade](install.md).
+[Installation und Upgrade](install.md); auf Kubernetes nehmen Sie dasselbe Paar, wie
+[Auf Kubernetes betreiben](install.md#auf-kubernetes-betreiben) zeigt.
 
 ## Was gesichert wird
 
 | Was | Enthält | Ohne die Sicherung |
 |---|---|---|
 | Volume `repo`, als `git bundle` | Den gesamten Architekturinhalt mit seiner vollständigen Historie, jede Ref unter `refs/`: `main`, die Szenarien (`refs/heads/scenario/*`), die offenen Vorschläge (`refs/heads/proposal/<n>`), die Snapshot-Tags (`refs/tags/snapshot/*`), die Heads abgeschlossener Vorschläge (`refs/archive/proposal/<n>`) und die schreibgeschützte Demo neben echten Daten (`refs/demo/*`) | Nichts kann es ersetzen |
-| Datenbank, als `pg_dump` | Benutzer, Rollen, Sitzungen und API-Tokens; Ansichtsmodus, Sprache, Farbschema und Farbprofil jeder Person; die Farbprofile der Administratoren; das Protokoll (Audit-Log); die Commits, die die App geschrieben hat; Vorschläge mit ihren Ereignissen, Kommentaren und Änderungsübersichten; die KI-Einstellungen und der KI-Verbrauch; Interviews mit Einwilligung, Projektbriefing, Gesprächsschritten und Nachweisen der Übermittlung; die Compile- und Such-Caches (werden automatisch neu aufgebaut) | Die git-Historie bleibt, aber Personen, Berechtigungen, Vorschläge, Kommentare, Interviews und das Protokoll lassen sich daraus nicht wiederherstellen. Git allein wiederherzustellen stellt ein Interview nicht sicher wieder her. |
+| Datenbank, als `pg_dump` | Benutzer, Rollen, Sitzungen und API-Tokens; lokale Konten; MCP-Verbindungen; Ansichtsmodus, Sprache, Farbschema und Farbprofil jeder Person; die Farbprofile der Administratoren; das Protokoll (Audit-Log); die Commits, die die App geschrieben hat; Vorschläge mit ihren Ereignissen, Kommentaren und Änderungsübersichten; Kommentare zu Prozessen und ihre Antworten; die KI-Einstellungen und der KI-Verbrauch; Interviews mit Einwilligung, Projektbriefing (mit seinen Notizen zur Organisation), Gesprächsschritten und Nachweisen der Übermittlung; Interview-Einladungen, die auf eine erste Anmeldung warten; KI-Bewertungen von Wertströmen, ihre Vorschlagsentwürfe und wöchentlichen Zeitpläne; der Postausgang der E-Mails; die Compile- und Such-Caches (werden automatisch neu aufgebaut) | Die git-Historie bleibt, aber Personen, Konten, Berechtigungen, Vorschläge, Kommentare, Interviews, KI-Bewertungen und das Protokoll lassen sich daraus nicht wiederherstellen. Git allein wiederherzustellen stellt ein Interview nicht sicher wieder her. |
 | `.env` und jede Secret-Datei, die eine `_FILE`-Variable nennt | Die Secrets und Einstellungen der Installation. Ein `_FILE`-Pfad sichert das Secret, auf das er zeigt, nicht mit | Bewahren Sie Kopien im Passwortmanager oder Secret-Speicher des Unternehmens auf, getrennt von den Daten der App |
 
 ## Einmal vorbereiten
@@ -124,7 +125,10 @@ restore up -d --wait c4visual
 ```
 
 Die Befehle prüfen beide Dateien und stellen sie in einem neuen Compose-Projekt wieder her.
-Die bisherigen Volumes bleiben erhalten. Notieren Sie den ausgegebenen Projektnamen. Prüfen
+Die bisherigen Volumes bleiben erhalten. Notieren Sie den ausgegebenen Projektnamen. Das neue
+Projekt hat ein eigenes Netz (`<neues-projekt>_default`): Läuft der Reverse Proxy auf demselben
+Host, setzen Sie `C4V_TRUST_PROXY` auf dessen Gateway ([Reverse Proxy](install.md#reverse-proxy)).
+Prüfen
 Sie Zustand, Vorschlagshistorie und Anmeldung. Setzen Sie anschließend `COMPOSE_PROJECT_NAME`
 in der `.env` für künftige Befehle und Sicherungen auf den neuen Namen. Schlägt der Start bei
 der Umschaltung fehl, stoppen Sie die neue Anwendung mit

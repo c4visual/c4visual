@@ -51,7 +51,9 @@ and [the import](../model/import.md).
 ## The interview is unavailable or another tab owns it
 
 - IT must enable the assistant before a new interview can begin.
-- The department must exist, and an Expert invites a known account after its first sign-in.
+- The department must exist. An Expert or an admin invites a known account, or the email address
+  of the person's company sign-in: that invitation waits under **Awaiting first sign-in** until
+  the person signs in with that address for the first time.
 - Read the current data notice before starting.
 - When another tab owns an interview, use the choices shown to read along or to take it over; do
   not send the same answer repeatedly in both tabs.

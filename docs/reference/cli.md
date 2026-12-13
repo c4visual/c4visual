@@ -111,7 +111,8 @@ c4visual build . --out model.json
 c4visual assess [folder] [options]
 ```
 
-Prints the maturity score of each value stream, from 1.0 to 10.0, with its six dimensions, as the
+Prints the maturity score of each value stream, from 1.0 to 10.0, with its dimensions (six, seven
+with **Target fit** when the stream states a target), as the
 process map's badge shows it ([The maturity score](../model/value-streams.md#the-maturity-score)).
 The score is computed by fixed rules from the model: the same commit gives the same score. It is
 no check: the exit code is `0` also when the workspace has errors, `2` for a usage or IO failure.
