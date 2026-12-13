@@ -3201,6 +3201,11 @@
         "title": "Comments"
       },
       "presentButton": "Comment",
+      "rail": {
+        "collapse": "Collapse comments",
+        "expand": "Expand comments",
+        "expandCount": "Expand comments, {{count}} open"
+      },
       "replies": "Replies",
       "reply": {
         "label": "Your reply",

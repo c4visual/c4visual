@@ -234,19 +234,25 @@ der Prozessseite, auf `main`: Kommentieren darf jeder, der das Modell liest, auc
 Kommentar ist eine Anmerkung, keine Änderung: Das Modell bleibt, wie es ist, bis jemand die Änderung
 vorschlägt.
 
-![Die Kommentare zu Order-to-Cash nach einer Prüfung: ein Änderungswunsch zu einem Schritt mit einer Antwort, eine Frage zu einem anderen Schritt und ein Hinweis zum Prozess, jeweils mit ihrem Status, darunter das Feld für einen neuen Kommentar](../../img/process-comments-de.png "Kommentare zu Order-to-Cash, in einer Prüfung festgehalten.")
+![Die Kommentare zu Order-to-Cash nach einer Prüfung: ein Änderungswunsch zu einem Schritt mit einer Antwort, eine Frage zu einem anderen Schritt und ein Hinweis zum Prozess, jeweils mit ihrem Status, neben dem Ablauf, darüber das Feld für einen neuen Kommentar](../../img/process-comments-de.png "Kommentare zu Order-to-Cash, in einer Prüfung festgehalten.")
 
-1. **Kommentare** unter dem Systemweg listet die Kommentare zum Prozess und zu seinen Schritten; der
-   Chip neben der Überschrift zählt die offenen. **Offene** zeigt die offenen, **Alle** jeden. Der
-   Kommentar zu einem Schritt nennt seinen Schritt: Ein Klick zeigt diesen Schritt.
-2. Für einen Kommentar zum ganzen Prozess schreiben Sie in das Feld unten in **Kommentare**, wählen
-   die **Art** (**Hinweis**, wenn Sie nicht **Änderungswunsch**, **Frage** oder **Problem** wählen)
-   und wählen **Kommentieren**. <kbd>Strg</kbd>+<kbd>Enter</kbd> sendet ihn auch.
-3. Für einen Kommentar zu einem Schritt klicken Sie den Schritt an; **Kommentar zum Schritt** in
-   seinen Details öffnet dasselbe Feld für diesen Schritt. Ein Schritt mit offenen Kommentaren trägt
-   im Ablauf eine kleine Sprechblase mit ihrer Anzahl.
+1. **Kommentare** neben dem Ablauf listet die Kommentare zum Prozess und zu seinen Schritten; die
+   Zahl in der Überschrift zählt die offenen. **Offene** zeigt die offenen, **Alle** jeden. Der
+   Kommentar zu einem Schritt nennt seinen Schritt: Ein Klick zeigt diesen Schritt. In einem
+   schmalen Fenster steht **Kommentare** unter dem Ablauf.
+2. Zum Kommentieren schreiben Sie in das Feld oben in **Kommentare**, wählen die **Art**
+   (**Hinweis**, wenn Sie nicht **Änderungswunsch**, **Frage** oder **Problem** wählen) und wählen
+   **Kommentieren**. <kbd>Strg</kbd>+<kbd>Enter</kbd> sendet ihn auch. Ohne angeklickten Schritt
+   gilt der Kommentar dem ganzen Prozess; nachdem Sie einen Schritt im Ablauf angeklickt haben,
+   diesem Schritt, und **Bezug** stellt ihn wieder auf den Prozess.
+3. **Kommentar zum Schritt** in den Details eines Schritts öffnet dasselbe Feld für diesen Schritt.
+   Ein Schritt mit offenen Kommentaren trägt im Ablauf eine kleine Sprechblase mit ihrer Anzahl.
 4. Beim Präsentieren öffnet **Kommentar** in der Leiste das Feld, ohne die Präsentation zu verlassen:
    zum angeklickten Schritt oder zum Prozess (**Bezug**).
+
+**Kommentare einklappen** faltet **Kommentare** zu einem schmalen Streifen mit der Zahl der offenen
+Kommentare, sodass der Ablauf die ganze Breite bekommt; **Kommentare aufklappen** öffnet sie
+wieder. Ihr Browser merkt sich die Wahl.
 
 Unter einem Kommentar fügt **Antworten** eine kurze Antwort hinzu. Experten, Admins und die Key-User
 der Abteilung des Prozesses setzen den **Status**: **offen**, **erledigt** oder **verworfen**; der

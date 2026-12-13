@@ -53,6 +53,12 @@ existing files.
   come from**, the data model diagram) stand beside the diagram's frame instead of inside it: as
   tall as their content, so a report's KPI list no longer scrolls in a box, and in view while the
   page scrolls; a narrow window shows them below the diagram (#449).
+- A process's **Comments** stand in a rail beside the flow instead of at the bottom of the page,
+  so a remark is noted during a review without scrolling away from the diagram: the field for a
+  new comment on top (on the step clicked in the flow, else on the process; **About** switches),
+  then the comments with **Open** and **All**. **Collapse comments** folds the rail to a narrow
+  strip with the open count, and the browser remembers the choice; in a window narrower than
+  1280 pixels the rail sits below the flow (#450).
 
 ### Fixed
 

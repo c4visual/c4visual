@@ -3201,6 +3201,11 @@
         "title": "Kommentare"
       },
       "presentButton": "Kommentar",
+      "rail": {
+        "collapse": "Kommentare einklappen",
+        "expand": "Kommentare aufklappen",
+        "expandCount": "Kommentare aufklappen, {{count}} offen"
+      },
       "replies": "Antworten",
       "reply": {
         "label": "Ihre Antwort",

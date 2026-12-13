@@ -11,11 +11,22 @@
   Ctrl/⌘+Enter sends, the field keeps the focus for the next remark; a save that arrives later
   clears only the text it sent, what was typed meanwhile stays. With `openForm` it takes part in
   the page's one-form host (the step details' entry: typed text asks „Änderungen verwerfen?“
-  before another step shows, #425).
+  before another step shows, #425). The rail's entry has no `openForm`: it follows the chosen step
+  and keeps its text.
 - `comment-thread.tsx`: one comment, its replies and the caller's actions as the answer allows
   (`canResolve`, `canDelete`, replies' `canDelete`); one error line for the last write (every
   write resets the others), a reply's delete disabled while one runs.
-- `comments-panel.tsx`: „Kommentare“ on the process page, after the journey pane.
+- `comments-rail.tsx`: „Kommentare“ on the process page as a rail beside the Flow panel (#450):
+  `CommentsRow` puts the Flow panel and the rail in one row from a 1280px window on (a media
+  query, `min-[80rem]:`, never a container query: a query container would hold the presented
+  diagram, which is `position: fixed`), below it in a narrower one. Open, „Kommentare (n)“ (n the
+  open ones, „n offen“ for a screen reader), the quick entry on top, on the step chosen on the
+  diagram or in the step list (`step`; „Bezug“ turns it to the process until another step is
+  chosen; no key per target, so the typed text stays), then „Offene | Alle“ and the threads; beside
+  the flow the rail is as tall as the Flow panel (at least 440px) and its list scrolls. Collapsed,
+  a strip whose one button („Kommentare aufklappen, n offen“) opens it; both toggles carry
+  `aria-expanded` and hand the focus to the other. The choice is per browser,
+  `c4v.processComments.rail` (`open` | `collapsed`, open by default, `preferences/storage.ts`).
 - `journey-comments.tsx`: `useJourneyComments` (only on `main` with a role), `withComments` (the
   BPMN badges' `comments`), `StepComments` („Kommentar zum Schritt“ in the step details) and
   `PresentationComment` („Kommentar“ in the presentation bar, a popover; „Bezug“ only when a step
