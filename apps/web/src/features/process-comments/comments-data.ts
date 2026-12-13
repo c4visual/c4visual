@@ -48,11 +48,14 @@ export function mayComment(session: Session | undefined): boolean {
   return session !== undefined && session.role !== null && session.visitor !== true;
 }
 
-/** Open comments per step id. */
+/**
+ * Open comments per step id. A step id is any BPMN id, `constructor` and `toString` included
+ * (#442): the counts have no prototype, and {@link openCommentsOn} reads only own entries.
+ */
 export function openCommentsPerStep(
   comments: readonly ProcessComment[],
 ): Readonly<Record<string, number>> {
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number> = Object.create(null);
   for (const comment of comments) {
     if (comment.state !== "open" || comment.step === undefined) continue;
     counts[comment.step] = (counts[comment.step] ?? 0) + 1;
@@ -111,6 +114,11 @@ export function useCommentWrites() {
     onSettled: settled,
   });
   return { create, reply, setState, remove };
+}
+
+/** The open comments on `step` in `perStep` (0 for a step without any, whatever its id). */
+export function openCommentsOn(perStep: Readonly<Record<string, number>>, step: string): number {
+  return Object.hasOwn(perStep, step) ? (perStep[step] ?? 0) : 0;
 }
 
 /** A comment's text: what the contract accepts (not only whitespace, at most 2000 characters). */
