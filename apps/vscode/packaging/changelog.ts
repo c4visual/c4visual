@@ -23,7 +23,14 @@ function absoluteLink(target: string): string {
  * file gives the same text.
  */
 export function extensionChangelog(source: string): string {
-  const text = source.replaceAll("\r\n", "\n").replace(/<!--[\s\S]*?-->\n?/g, "");
+  // Comments are removed until none is left (a comment inside a comment leaves its own end
+  // behind after one pass); an unclosed one is refused rather than shipped.
+  let text = source.replaceAll("\r\n", "\n");
+  for (let previous = ""; previous !== text; ) {
+    previous = text;
+    text = text.replace(/<!--[\s\S]*?-->\n?/g, "");
+  }
+  if (text.includes("<!--")) throw new Error("CHANGELOG.md has an unclosed HTML comment");
   const start = text.search(RELEASE_HEADING);
   if (start === -1) throw new Error("CHANGELOG.md has no release section");
   const body = text

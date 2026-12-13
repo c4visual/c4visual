@@ -66,6 +66,14 @@ describe("the extension's CHANGELOG.md (the Marketplace's Changelog tab)", () =>
     ]);
   });
 
+  test("leaves no comment behind, also one inside another, and refuses an unclosed one", () => {
+    const release = "## [1.0.0] - 2026-01-01\n\n### Fixed\n\n- A fix.\n";
+    const nested = extensionChangelog(`${release}<!-- a <!-- b --> c -->\n<!<!---->--x-->\n`);
+    expect(nested).not.toContain("<!--");
+    expect(nested).toContain("- A fix.");
+    expect(() => extensionChangelog(`${release}<!-- open\n`)).toThrow(/unclosed HTML comment/);
+  });
+
   test("refuses a CHANGELOG.md without a release", () => {
     expect(() => extensionChangelog("# Changelog\n\n## Unreleased\n")).toThrow(/release section/);
   });
