@@ -49,8 +49,9 @@ eigene Deklaration, innerhalb seines Systems.
 - **Keine Semikolons.** Ein `;` am Ende einer Anweisung ist ein Fehler.
 
 Die Schlüsselwörter von Spezifikation 1.0, etwa `owner` oder `site`, können keine Kennungen sein.
-C4visual sagt es und schlägt eine andere vor (`owner_id`). Die später für Kennzahlen und die
-Datenschicht hinzugekommenen Wörter (`measure`, `field`, `schema`, ...) bleiben gültige Kennungen
+C4visual sagt es und schlägt eine andere vor (`owner_id`). Die später für Kennzahlen, die
+Datenschicht und Wertströme hinzugekommenen Wörter (`measure`, `field`, `schema`, `valueStream`,
+`stage`, `triggers`, ...) bleiben gültige Kennungen
 ([Spezifikation §2](../../reference/language-specification.md#2-lexical-structure)).
 
 ## Auf andere Elemente verweisen
@@ -74,6 +75,7 @@ catalog/systems.c4v
 catalog/masterdata.c4v
 catalog/interfaces.c4v
 catalog/capabilities.c4v
+catalog/value-streams.c4v
 ```
 
 ### Das Unternehmen und seine Standorte
@@ -291,6 +293,20 @@ zu Systemen und Daten stehen hier. Ein Prozess ohne Diagramm schreibt seine Schr
 Entlang des Ablaufs verfolgt C4visual die Daten: Wird `quote` im CRM geschrieben und im ERP gelesen,
 und keine Schnittstelle trägt es, ist das eine **manuelle Übergabe** (Medienbruch), der Befund, den
 Abteilungen zuerst ansehen.
+
+Ein Prozess kann auf einem **Abschnitt** eines Wertstroms stehen, den der Katalog deklariert, und die
+Prozesse nennen, die ihm folgen, in jeder Abteilung. `notTriggers` lehnt einen Übergabehinweis ab,
+den C4visual aus den Datenflüssen ableitet. Aus diesen Zeilen entsteht die Prozesslandkarte
+([Wertströme und Übergaben](value-streams.md)):
+
+```c4v
+process q2o "Quote-to-Order" {
+  category core
+  stage o2c.order
+  triggers delivery
+  notTriggers order_change
+}
+```
 
 Einen Prozess, den die Abteilung nicht mehr ausführt, können Sie **archivieren**, statt ihn zu
 löschen: Sein `lifecycle` ist `end_of_life`. Er behält seine Dateien und seine Geschichte und bleibt

@@ -14,6 +14,22 @@
       "description": "Ob eine Kennzahl summiert werden darf: additiv, semi-additiv (nie über die Zeit), nicht additiv (Durchschnitte, eindeutige Anzahlen, Formeln)",
       "term": "Additivität"
     },
+    "aliases": {
+      "description": "Andere Namen, die das Geschäft für ein Feld, ein Objekt, eine Kennzahl oder einen Bericht nutzt",
+      "term": "Andere Namen"
+    },
+    "caveat": {
+      "description": "Eine Falle beim Lesen eines Felds, eines Objekts, einer Kennzahl oder einer Datenquelle",
+      "term": "Vorsicht"
+    },
+    "codeList": {
+      "description": "Die festgelegten Codes eines Code-Felds, nie Datensätze",
+      "term": "Werteliste"
+    },
+    "contextPack": {
+      "description": "Das fachliche Datenmodell für einen KI-Assistenten, keine Datensätze",
+      "term": "KI-Kontextpaket"
+    },
     "dataModel": {
       "description": "Fakten × Dimensionen mit ihren Rollen, abgeleitet aus Feldern und Verweisen",
       "term": "Datenmodell"
@@ -30,6 +46,10 @@
       "description": "Ein Feld einer Stammdaten-Datengruppe oder von Bewegungsdaten, je Objekt eindeutig",
       "term": "Feld"
     },
+    "formula": {
+      "description": "Eine Kennzahl, aus anderen Kennzahlen berechnet",
+      "term": "Formel"
+    },
     "grain": {
       "description": "Was ein Datensatz der Bewegungsdaten ist („Eine Zeile je Rechnungsposition“)",
       "term": "Körnung"
@@ -41,6 +61,10 @@
     "kpiHandbook": {
       "description": "Alle Kennzahlen mit Verantwortung und Definition als Tabelle zum Herunterladen und Wiedereinlesen",
       "term": "Kennzahlenhandbuch"
+    },
+    "lineage": {
+      "description": "Woher die Zahlen einer Kennzahl oder eines Berichts kommen",
+      "term": "Herkunft der Zahlen"
     },
     "measure": {
       "description": "Eine Größe, nach der das Unternehmen steuert, mit einer verantwortlichen Abteilung und einer Definition",
@@ -87,6 +111,10 @@
       "description": "Die Tabellen eines Systems, die für das Berichtswesen aus Quelltabellen laden (Fakten und Dimensionen)",
       "term": "DWH"
     },
+    "dbt": {
+      "description": "Das dbt-Modell einer DWH-Tabelle; der dbt-Export schreibt Quellen, Exposures, Semantic Models und Metriken",
+      "term": "dbt, MetricFlow"
+    },
     "dialect": {
       "description": "Die SQL-Variante der Datenbank (tsql, postgres, …): wie Namen verglichen und in Anführungszeichen gesetzt werden",
       "term": "Dialekt"
@@ -124,6 +152,14 @@
     "actor": {
       "description": "Kunde, Lieferant, Spediteur und andere Externe",
       "term": "Externer Akteur"
+    },
+    "aiReview": {
+      "description": "Stärken, Schwächen und Ideen zum Prozessdesign eines Wertstroms, von der KI geschrieben",
+      "term": "KI-Bewertung"
+    },
+    "archivedProcess": {
+      "description": "Ein Prozess, den die Abteilung nicht mehr ausführt („lifecycle end_of_life“)",
+      "term": "Archivierter Prozess"
     },
     "asset": {
       "description": "Ausrüstung in der Fertigung (Maschine, SPS, …)",
@@ -169,12 +205,16 @@
       "description": "Objekte × Systeme mit Zellen für führend und nutzend",
       "term": "Datenhoheitsmatrix"
     },
+    "declinedHandOff": {
+      "description": "Lehnt einen Übergabehinweis dauerhaft ab: Der genannte Prozess ist kein Nachfolger",
+      "term": "Kein Nachfolger"
+    },
     "department": {
       "description": "Organisationseinheit mit eigenem Ordner unter „departments/“",
       "term": "Abteilung, Fachbereich"
     },
     "followUpProcess": {
-      "description": "Prozess, der startet, wenn dieser übergibt; „notTriggers“ lehnt einen ab",
+      "description": "Prozess, der startet, wenn dieser übergibt",
       "term": "Nachfolger"
     },
     "guideline": {
@@ -217,6 +257,10 @@
       "description": "Langlebige Referenzdaten (Material, Kunde, Lieferant)",
       "term": "Stammdaten"
     },
+    "maturityScore": {
+      "description": "Bewertung eines Wertstroms von 1,0 bis 10,0, nach festen Regeln aus dem Modell berechnet",
+      "term": "Reifegrad"
+    },
     "mediaDiscontinuity": {
       "description": "Daten wechseln im Prozess das System, ohne dass eine Schnittstelle sie überträgt",
       "term": "Medienbruch"
@@ -237,9 +281,17 @@
       "description": "Prozess, optional mit BPMN-Diagramm",
       "term": "Geschäftsprozess"
     },
+    "processComment": {
+      "description": "Eine Anmerkung zu einem Prozess oder Schritt, in der Datenbank gespeichert, nie in Git",
+      "term": "Kommentar"
+    },
     "processMap": {
       "description": "Abschnitte eines Wertstroms × Abteilungen mit ihren Prozessen; Management- und Unterstützungsprozesse in Bändern",
       "term": "Prozesslandkarte"
+    },
+    "reviewStatus": {
+      "description": "Wie weit die Modellierung eines Prozesses ist: Entwurf, In Abstimmung, Abgestimmt oder Überarbeitung nötig",
+      "term": "Status"
     },
     "role": {
       "description": "Interne Funktion, ohne Namen von Personen",
@@ -260,6 +312,10 @@
     "stage": {
       "description": "Abschnitt eines Wertstroms; ein Prozess nennt den Abschnitt, auf dem er liegt",
       "term": "Abschnitt"
+    },
+    "statusHistory": {
+      "description": "Die Änderungen am Status eines Prozesses",
+      "term": "Statusverlauf"
     },
     "step": {
       "description": "Tätigkeit, verknüpft mit System und Daten",
@@ -336,6 +392,10 @@
     "keyUser": {
       "description": "Prozessverantwortliche Person einer Abteilung (Rolle „keyuser“)",
       "term": "Key-User"
+    },
+    "localAccount": {
+      "description": "Eine Anmeldung von C4visual selbst für Installationen ohne Firmen-Login",
+      "term": "Lokales Konto"
     },
     "management": {
       "description": "Zielgruppe des Modus „Management“",

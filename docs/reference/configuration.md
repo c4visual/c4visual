@@ -98,7 +98,7 @@ off.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `C4V_LOCAL_ACCOUNTS` | `auto` | Accounts admins create in the app for people without a company login. `auto`: on while no company login is configured. `true`: on, also beside it. `false`: off. |
+| `C4V_LOCAL_ACCOUNTS` | `auto` | Accounts admins create in the app for people without a company login. `auto`: on while no company login is configured. `true`: on, also beside it. `false`: off. A public demo (`C4V_PUBLIC_DEMO=true`) never has them, whatever the value. |
 
 ### Company login (OpenID Connect)
 
@@ -116,7 +116,7 @@ and AD FS: [Sign-in](../operate/sign-in.md#connect-the-identity-provider).
 | `C4V_OIDC_POST_LOGOUT_REDIRECT_URL` | `<C4V_PUBLIC_URL>/login?signedOut=true` | Where the provider sends the browser after signing out. |
 | `C4V_OIDC_SCOPES` | `openid profile email` | Space- or comma-separated; must include `openid`. |
 | `C4V_OIDC_GROUPS_CLAIM` | `groups` | The claim with the user's groups or app roles, matched against the role mappings. A dotted path reaches a nested claim: `realm_access.roles` for Keycloak's realm roles. |
-| `NODE_EXTRA_CA_CERTS` | – | A PEM file inside the container with your company's CA, when the provider's or the mail server's certificate comes from it. See [an internal CA](../operate/sign-in.md#idp-with-an-internal-ca). |
+| `NODE_EXTRA_CA_CERTS` | – | A PEM file inside the container with your company's CA, trusted beside the public ones for the server's own connections: the identity provider, the mail server and the AI provider, also behind a TLS-inspecting proxy. Not for the push mirror (`C4V_MIRROR_CA_FILE`). See [an internal CA](../operate/sign-in.md#idp-with-an-internal-ca) and [a TLS-inspecting proxy](../operate/install.md#behind-a-tls-inspecting-proxy). |
 
 ## AI assistant
 

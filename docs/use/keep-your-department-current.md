@@ -271,6 +271,9 @@ A process without one shows **no status**; it never counts as approved.
    10 seconds. Choosing **Approved** while the process still has open comments first asks
    whether to approve it anyway (**Approve anyway** or **Cancel**).
 
+You set the status on `main` or on a scenario, in **Key user** or **Expert** mode. On a snapshot,
+on a proposal and in **Management** mode the chip only shows the status.
+
 This is the one change a key user saves without a proposal: it touches one value of one process
 of your own department, and it is logged. **Status history** on the process page lists every
 change with its date, the person and the old and new status, for everyone who can read the

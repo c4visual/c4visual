@@ -93,6 +93,12 @@ der folgenden Fragen; frühere Antworten bleiben, wie Sie sie geschrieben haben.
 Kann eine Antwort nicht fertig werden, etwa weil die Verbindung abbricht, sagt die App das und
 bietet den nächsten Schritt an. Ihr zuletzt geprüfter Entwurf bleibt in jedem Fall erhalten.
 
+Sobald ein Prozess Ihrer Abteilung klar ist, fragt der Assistent, wo er entlang der Wertströme des
+Unternehmens steht (in welchem Abschnitt, etwa beim Auftrag oder beim Versand) und welcher Prozess
+ihm folgt, auch einer in einer anderen Abteilung. Er hält nur Prozesse fest, die es gibt: Ein
+Nachfolger, den noch niemand beschrieben hat, wird ein offener Punkt für die IT. **Das wird als
+Vorschlag gesendet** listet diese Zuordnungen mit dem Übrigen.
+
 ### Wenn der Schwerpunkt Kennzahlen und Berichte ist
 
 Nennt die Einladung den Schwerpunkt **Kennzahlen und Berichte**, fragt der Assistent nach den
@@ -173,6 +179,11 @@ Stimmt etwas nicht, sagen Sie es dem Assistenten im Gespräch. Oder Sie korrigie
 selbst: **Bearbeiten** öffnet **Entwurfseintrag korrigieren**, **Korrektur prüfen und übernehmen**
 speichert ihn, **Zurück** bricht ab. Die Korrektur fragt die KI nicht. Bei einer Kennzahl
 korrigieren Sie Definition, Einheit und Ziel, bei einem Bericht und einem Feld die Beschreibung.
+
+Ein Prozess, den das Interview hinzufügt, kommt als **Entwurf**. Der Assistent setzt einen Prozess
+höchstens auf **In Abstimmung**, nie auf **Abgestimmt**: Ob er abgestimmt ist, entscheidet eine
+Prüfrunde, nachdem die IT den Vorschlag übernommen hat
+([Festhalten, wie weit ein Prozess abgestimmt ist](keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
 
 ## Offene Punkte
 

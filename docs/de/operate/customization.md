@@ -286,6 +286,12 @@ dieselben Farben ([ADR-0039](../../adr/0039-colour-profiles-are-app-settings.md)
   der Reihenfolge der Zeilen der Karte eine eigene Farbe gibt (Blau, Petrol, Violett, Bernstein,
   Grün, Pink, Indigo, Orange). Ein Profil überschreibt jede davon Wert für Wert; die Abteilungen
   stehen unter dem Schlüssel `processDepartment`.
+- Die Einfärbungen nach System im Datenmodell und im Herkunftsdiagramm (nach dem führenden System
+  oder dem System) färben jede Karte in „Standard“ nach der Art ihres Systems, so wie die
+  Landschaft ihre Ebenen zeichnet: Ebene 4 (Geschäft) Blau, Ebene 3 (Betrieb) Petrol, der
+  Shopfloor Grün, externe Systeme Grau; die Legende nennt die gezeigten Arten. Ein Profil gibt
+  einzelnen Systemen unter „Führendes System (Datenmodell)“ eine eigene Farbe, und die Legende nennt
+  sie.
 - Die Farben erscheinen in der Landschaft, in ihrer Legende, beim Präsentieren und in jedem Bild,
   das aus der App exportiert wird (SVG, PNG, PDF). `c4visual export` auf der Kommandozeile hat keine
   Datenbank und behält die Standardfarben.

@@ -14,6 +14,22 @@
       "description": "Whether a KPI may be summed: additive, semi-additive (never over time), non-additive (averages, distinct counts, formulas)",
       "term": "Additivity"
     },
+    "aliases": {
+      "description": "Other names the business uses for a field, an object, a KPI or a report",
+      "term": "Aliases"
+    },
+    "caveat": {
+      "description": "A pitfall of reading a field, an object, a KPI or a data source",
+      "term": "Caveat"
+    },
+    "codeList": {
+      "description": "The declared codes of a code field, never records",
+      "term": "Code list"
+    },
+    "contextPack": {
+      "description": "The business data model for an AI assistant, no records",
+      "term": "AI context pack"
+    },
     "dataModel": {
       "description": "Facts × dimensions with their roles, derived from fields and references",
       "term": "Data model"
@@ -30,6 +46,10 @@
       "description": "One field of a master-data group or of transaction data, unique per object",
       "term": "Field"
     },
+    "formula": {
+      "description": "A KPI computed from other KPIs",
+      "term": "Formula"
+    },
     "grain": {
       "description": "What one record of transaction data is (“one row per invoice line”)",
       "term": "Grain"
@@ -41,6 +61,10 @@
     "kpiHandbook": {
       "description": "Every KPI with owner and definition as a spreadsheet to download and import back",
       "term": "KPI handbook"
+    },
+    "lineage": {
+      "description": "Where a KPI's or a report's numbers come from",
+      "term": "Lineage"
     },
     "measure": {
       "description": "A figure the company steers by, owned by one department, with a definition",
@@ -87,6 +111,10 @@
       "description": "The tables of a system that load from source tables for reporting (the facts and dimensions)",
       "term": "Data warehouse (DWH)"
     },
+    "dbt": {
+      "description": "The dbt model of a DWH table; the dbt export writes sources, exposures, semantic models and metrics",
+      "term": "dbt, MetricFlow"
+    },
     "dialect": {
       "description": "The database's SQL flavour (tsql, postgres, …): how names are compared and quoted",
       "term": "SQL dialect"
@@ -124,6 +152,14 @@
     "actor": {
       "description": "Customer, supplier, carrier and other external parties",
       "term": "Actor"
+    },
+    "aiReview": {
+      "description": "Strengths, weaknesses and ideas on a value stream's process design, written by the AI",
+      "term": "AI review"
+    },
+    "archivedProcess": {
+      "description": "A process the department no longer runs (“lifecycle end_of_life”)",
+      "term": "Archived process"
     },
     "asset": {
       "description": "Shop-floor equipment (machine, PLC, …)",
@@ -169,12 +205,16 @@
       "description": "Objects × systems with leading and consumer cells",
       "term": "Data ownership matrix"
     },
+    "declinedHandOff": {
+      "description": "Declines a hand-off hint for good: the named process is no follow-up",
+      "term": "Not a follow-up"
+    },
     "department": {
       "description": "Organizational unit with its own folder under “departments/”",
       "term": "Department"
     },
     "followUpProcess": {
-      "description": "A process that starts when this one hands over; “notTriggers” declines one",
+      "description": "A process that starts when this one hands over",
       "term": "Follow-up process"
     },
     "guideline": {
@@ -217,6 +257,10 @@
       "description": "Long-lived reference data (material, customer, supplier)",
       "term": "Master data"
     },
+    "maturityScore": {
+      "description": "A value stream's score from 1.0 to 10.0, computed by fixed rules from the model",
+      "term": "Maturity score"
+    },
     "mediaDiscontinuity": {
       "description": "Data crosses systems in a process without an interface carrying it",
       "term": "Media discontinuity, manual handover"
@@ -237,9 +281,17 @@
       "description": "Process with an optional BPMN diagram",
       "term": "Business process"
     },
+    "processComment": {
+      "description": "A remark on a process or a step, kept in the database, never in git",
+      "term": "Process comment"
+    },
     "processMap": {
       "description": "Stages of a value stream × departments with their processes; management and support processes in bands",
       "term": "Process map"
+    },
+    "reviewStatus": {
+      "description": "How far a process's modelling has got: draft, in review, approved or needs rework",
+      "term": "Review status"
     },
     "role": {
       "description": "Internal job role, without personal names",
@@ -260,6 +312,10 @@
     "stage": {
       "description": "Part of a value stream; a process names the stage it sits on",
       "term": "Stage"
+    },
+    "statusHistory": {
+      "description": "The changes of a process's review status",
+      "term": "Status history"
     },
     "step": {
       "description": "Activity linked to a system and data",
@@ -336,6 +392,10 @@
     "keyUser": {
       "description": "Process owner of a department (role “keyuser”)",
       "term": "Key user"
+    },
+    "localAccount": {
+      "description": "A sign-in of C4visual itself for installs without a company login",
+      "term": "Local account"
     },
     "management": {
       "description": "Audience of the “Management” mode",

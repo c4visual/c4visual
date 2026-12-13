@@ -39,7 +39,8 @@ der Fachbereiche und die Prüfung der Vorschläge.
   ([Leitfaden zu Szenarien](../use/scenarios.md#ein-szenario-anlegen)) und schlagen das Szenario für
   `main` vor, sobald es stimmt.
 - **Wo.** **„Aus Tabelle übernehmen“** steht im Seitenkopf der Landschaft und der „Diagnosen“, neben
-  „Hochladen“, und in der Befehlspalette (Strg+K).
+  „Hochladen“, im Kopf des Kennzahlenkatalogs („Kennzahlen“) und der „Datenquellen“ und in der
+  Befehlspalette (Strg+K).
 - **Die Organisation.** Systeme nennen Abteilungen (verantwortlich, genutzt von) und Werke. Das
   Systemblatt legt die noch fehlenden an, wenn es sie mit ihrem Anzeigenamen nennt
   ([Abteilungen und Werke, die das Systemblatt nennt](#abteilungen-und-werke-die-das-systemblatt-nennt)).
@@ -166,9 +167,9 @@ an seinem Namen oder seiner Position (Abschnitt 2).
   nicht lesbare Datei abgelehnt. Die Vorschau zeigt einen langen Namen gekürzt und höchstens
   20 Gründe je übersprungener Zeile.
 - **Dateien:** `.xlsx` (Excel 2007 und neuer), `.xls` (Excel 97–2003) und `.ods` (LibreOffice,
-  OpenDocument), jeweils ohne Kennwort, und `.csv` mit `;`, `,` oder Tabulator als Trennzeichen, in
-  UTF-8 oder Windows-1252 (CSV (Trennzeichen-getrennt) aus deutschem Excel funktioniert so, wie es
-  ist). Die drei Arbeitsmappenformate lesen sich gleich: Dieselbe Arbeitsmappe als `.xlsx`, `.xls`
+  OpenDocument), jeweils ohne Kennwort, und CSV-Text (`.csv`, `.tsv` oder `.txt`) mit `;`, `,` oder
+  Tabulator als Trennzeichen, in UTF-8, Windows-1252 oder UTF-16 mit Byte-Order-Mark (CSV
+  (Trennzeichen-getrennt) und Unicode-Text aus deutschem Excel funktionieren so, wie sie sind). Die drei Arbeitsmappenformate lesen sich gleich: Dieselbe Arbeitsmappe als `.xlsx`, `.xls`
   oder `.ods` gespeichert ergibt dieselbe Vorschau, außer bei Datums- und Zeitzellen (oben) und
   Fehlerzellen (eine `.ods` liefert den Text, den LibreOffice zeigt, etwa `#WERT!`).
   Kennwortgeschützte Arbeitsmappen und Arbeitsmappen aus Excel 95 und älter werden abgelehnt:
@@ -184,7 +185,7 @@ Feldnamen; jede der drei funktioniert.
 <!-- import-guide: columns systems -->
 | Englisch | Deutsch | Feld | Inhalt |
 |---|---|---|---|
-| `ID` | `ID` | `id` | Die Kennung des Systems: Buchstaben, Ziffern und `_`, beginnend mit einem Buchstaben oder `_`, etwa `erp`. Leer für ein neues System: Eine ID wird aus dem Namen vorgeschlagen |
+| `ID` | `ID` | `id` | Die Kennung des Systems: Buchstaben, Ziffern und `_`, beginnend mit einem Buchstaben oder `_`, etwa `erp`, und kein Wort der Sprache (`site`, `owner`; [Kennungen](concepts.md#katalog-und-abteilungen)). Leer für ein neues System: Eine ID wird aus dem Namen vorgeschlagen |
 | `Name` | `Name` | `name` | Pflicht: der Anzeigename |
 | `Category` | `Kategorie` | `category` | Eine bekannte Kategorie über ihre ID oder Bezeichnung (`erp`, `ERP`, `Lagerverwaltung (WMS)`, `Warehouse management (WMS)`) oder eine eigene Kennung |
 | `Vendor` | `Hersteller` | `vendor` | Freitext |
@@ -587,7 +588,10 @@ spielt keine Rolle):
   „Spalten-ID“, sonst über den Namen innerhalb der Tabelle.
 - **Namen werden verglichen, wie die Datenbank es tut:** ohne Rücksicht auf Groß- und
   Kleinschreibung, außer bei PostgreSQL (`orders` und `ORDERS` sind dort zwei Tabellen). Der Dialekt
-  ergibt sich aus der `technology` des Containers (`Microsoft SQL Server`, `PostgreSQL 16`).
+  ist der `dialect` des Schemas, sonst der, den die `technology` des genannten Containers ergibt
+  (`Microsoft SQL Server`, `PostgreSQL 16`); ein neues Schema übernimmt den seines Containers. Ein
+  Schema auf einem System statt einem Container hat ohne `dialect` keinen, und seine Namen werden
+  ohne Rücksicht auf Groß- und Kleinschreibung verglichen.
 - **IDs entstehen aus den Namen**, in der Reihenfolge der Namen, unabhängig von der Reihenfolge der
   Zeilen: Dieselbe Liste ergibt dieselben IDs, auch wenn sie beim nächsten Mal anders sortiert ist.
 - **Eine bestehende Spalte** erhält einen abweichenden Datentyp, eine abweichende Beschreibung und
@@ -739,7 +743,8 @@ ein (`2028-12-31`). Auf dem Systemblatt wird eine Spalte `Property:` einer bekan
 | Nein | `nein`, `no`, `false`, `falsch`, `0`, `-` (oder die Zelle leer lassen) |
 
 - **Listen** („Werke“, „Genutzt von“, „Tags“, „Daten“, „Pflege“, „Attribute“, „Unterstützt
-  durch“): Einträge getrennt durch `,`, `;` oder einen Zeilenumbruch, etwa `werk_a, werk_b`. Eine
+  durch“, auf den Blättern der Kennzahlen und Felder „Andere Namen“, „Hinweise“, „Beispielfragen“
+  und „Codeliste“): Einträge getrennt durch `,`, `;` oder einen Zeilenumbruch, etwa `werk_a, werk_b`. Eine
   Listenzelle ergänzt nur: Das Element behält jeden Eintrag, den es hat, und erhält die fehlenden.
   Ein Eintrag, der selbst `,` oder `;` enthält, steht in geraden doppelten Anführungszeichen:
   `"Länge, Breite", Gewicht` sind zwei Einträge. Die Vorlage schreibt solche Einträge so; ein

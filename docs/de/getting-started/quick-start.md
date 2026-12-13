@@ -114,7 +114,7 @@ aber nichts vor.
 
 ## Zwei Minuten umsehen
 
-- *Die Landschaft.* Die Zahlen **Auf einen Blick** zählen, was auffällt: manuelle Schnittstellen,
+- *Die Landschaft.* Die Zahlen oben zählen, was auffällt: manuelle Schnittstellen,
   Schatten-IT zu prüfen, Medienbrüche. Ein Doppelklick auf ein System zeigt seinen Kontext.
 - *Drei Zielgruppen.* Wechseln Sie den **Ansichtsmodus** zwischen **Management**, **Key-User** und
   **Expert**: dasselbe Modell, für andere Lesende gezeichnet. DE / EN und das Design stehen daneben.

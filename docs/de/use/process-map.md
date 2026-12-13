@@ -16,7 +16,8 @@ Daten des Unternehmens und stehen so da, wie es sie geschrieben hat.
 
 **Prozesse** in der Navigation öffnet die Seite **Wertströme**: die **Prozesslandkarte** über der
 Liste der Abteilungen. Die Zeile unter dem Titel nennt den Wertstrom und zählt, was die Karte
-zeigt, etwa *Maschinenauftrag · 8 Abschnitte · 23 Prozesse · 14 Abteilungen · 1 Hinweis*. Die
+zeigt, etwa *Maschinenauftrag · 8 Abschnitte · 23 Prozesse · davon 19 abgestimmt · 14 Abteilungen ·
+1 Hinweis*; die abgestimmten zählt sie, sobald ein Prozess der Karte diesen Status hat. Die
 Karte ist so hoch, wie sie in ihrer ganzen Breite braucht, und die Seite rollt an ihr vorbei.
 
 - **Karte ausblenden** klappt die Karte weg, **Karte zeigen** holt sie zurück; der Browser merkt
@@ -54,6 +55,10 @@ zeigt, wie.
 Ein Prozess kann in mehreren Wertströmen stehen, in jedem in einem Abschnitt. Management- und
 Unterstützungsprozesse erscheinen in jedem Wertstrom, weil sie allen dienen.
 
+Im Modus **Key-User** und **Expert** auf `main` trägt eine Karte mit offenen Kommentaren eine kleine
+Sprechblase mit ihrer Zahl, so sieht eine Prüfrunde, wo Anmerkungen warten
+([Anmerkungen in der Prüfung festhalten](read-the-architecture.md#anmerkungen-in-der-prüfung-festhalten)).
+
 **Legende** am rechten Ende der Filterzeile blendet die Legende ein und aus. Die Fläche
 funktioniert wie jedes Diagramm: *Ziehen* verschiebt sie, **Vergrößern**, **Verkleinern** und
 **Alles einpassen** stehen unten rechts, und <kbd>Strg</kbd> mit dem Mausrad zoomt. Eine Karte, die
@@ -64,7 +69,7 @@ zu sehen.
 
 *Klicken Sie auf einen Prozess*: Die Karte markiert, an wen er übergibt und wer an ihn übergibt.
 
-![Angebot konfigurieren und kalkulieren ausgewählt: sein Vorgänger und sein Nachfolger markiert, der Hinweis zum Einkauf mit dem Fokus und seiner Linie und die Angaben unter der Karte](../../img/process-map-selected-de.png "Ein ausgewählter Prozess mit seinem Vorgänger, seinem Nachfolger und einem Hinweis.")
+![Angebot konfigurieren und kalkulieren ausgewählt: sein Vorgänger und sein Nachfolger markiert, alle anderen Prozesse treten zurück, eine Linie führt die Karte hinunter zu seinem Hinweis](../../img/process-map-selected-de.png "Ein ausgewählter Prozess mit seinem Vorgänger und seinem Nachfolger.")
 
 | Markierung | Bedeutet |
 |---|---|
@@ -227,8 +232,8 @@ Für einen Workshop mit einer Abteilung oder eine Besprechung zu einem Abschnitt
 
 1. Wählen Sie **Wertstrom** und **Bereich**, etwa Vertrieb.
 2. Klicken Sie oben auf der Seite auf **Präsentieren**. Die Karte füllt den Bildschirm, und die
-   **Präsentationsleiste** oben enthält den Bereich, **Hinweise aus Datenflüssen**, den Zoom,
-   **Legende** und **Präsentation beenden**.
+   **Präsentationsleiste** oben enthält den Bereich, **Hinweise aus Datenflüssen**, **Einfärben
+   nach**, den Zoom, **Legende** und **Präsentation beenden**.
 3. Wechseln Sie den Bereich in der Leiste, wenn die Besprechung weiterzieht; klicken Sie auf einen
    Prozess, um seine Nachbarn zu zeigen, auf einen Abschnitt, um bei ihm zu bleiben. In der
    Präsentation zoomt das Mausrad ohne Taste.

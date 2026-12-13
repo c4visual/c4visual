@@ -35,14 +35,21 @@ as Stammdaten or Medienbruch also appear in the English pages.
 | Prozesslandkarte | process map | derived view | Stages of a value stream × departments with their processes; management and support processes in bands |
 | Wertstrom | value stream | `valueStream` | End-to-end flow of the company in ordered stages, such as Order-to-Cash (catalog only) |
 | Abschnitt | stage | `stage` | Part of a value stream; a process names the stage it sits on (`stage o2c.auftrag`) |
-| Nachfolger | follow-up process | `triggers` | A process that starts when this one hands over; `notTriggers` declines one for good |
+| Nachfolger | follow-up process | `triggers` | A process that starts when this one hands over |
+| Kein Nachfolger | not a follow-up | `notTriggers` | Declines one hand-off hint for good: the named process is no follow-up, and C4V-VS-004 no longer suggests it |
 | Vorgänger | predecessor | derived from `triggers` | A process whose `triggers` names this one |
 | Übergabehinweis | hand-off hint | C4V-VS-004 | A process that reads transaction data this one writes but is not declared as its follow-up |
 | Zielbild | target | `expects`, `avoids` | Systems or system categories a value stream's or a stage's steps should run in, and those they should avoid; measured as the maturity score's „Zielbild“ dimension (C4V-VS-010) |
 | Leitlinie | guideline | `guideline` | A value stream's or a stage's rule in plain words, for readers and the AI; never measured |
+| Reifegrad | maturity score | derived | A value stream's score from 1.0 to 10.0, computed by fixed rules from the model (placement, links, hand-offs, findings and, with a target, „Zielbild“); never set by the AI |
+| KI-Bewertung | AI review | app data | Strengths, weaknesses and ideas on a value stream's process design, written by the AI on demand or weekly; stored in the database, never in git ([ADR-0045](../adr/0045-value-stream-ai-review-report.md)) |
+| Status | review status | `review_status` | How far a process's modelling has got: `draft` (Entwurf), `in_review` (In Abstimmung), `approved` (Abgestimmt) or `rework` (Überarbeitung nötig); a process without it has no status („ohne Status“) and never counts as approved ([spec §13](language-specification.md#review-status-spec-13)) |
+| Statusverlauf | status history | derived | The changes of a process's review status, from the audit log or else the git history |
+| Archivierter Prozess | archived process | `lifecycle "end_of_life"` on a process | A process the department no longer runs: out of the process list, the map and the hand-offs until restored ([spec §13](language-specification.md#archived-processes-spec-13)) |
+| Kommentar | process comment | app data | A remark on a process or a step (Änderungswunsch, Frage, Hinweis, Problem), offen, erledigt or verworfen; stored in the database, never in git ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)) |
 | Fähigkeit | business capability | `capability` | What the company must be able to do |
-| Fähigkeitenlandkarte | capability map | capability heatmap | Capabilities × supporting systems |
-| Werteskala | value scale | `propertyScale` | Declared order of a property's values, lowest first; the capability heatmap grades by it |
+| Fähigkeitenlandkarte | capability map | derived view (`capabilityHeatmap` in the CLI) | Capabilities × supporting systems |
+| Werteskala | value scale | `propertyScale` | Declared order of a property's values, lowest first; the capability map grades by it |
 | Fertigungsnetz, Zone | OT zone | `zone` | Network/security zone on the shop floor |
 | Anlage, Maschine | asset, machine | `asset` | Shop-floor equipment (`kind machine`, `plc`, …) |
 | SPS | PLC | `kind plc` | Programmable logic controller |
@@ -63,12 +70,18 @@ and the model derived from them.
 | Dimension | dimension | derived | Master data, site, legal entity or date by which a KPI is broken down or filtered |
 | Rolle (Dimension) | role (dimension) | `by` path | The path by which a fact reaches a dimension („Auftraggeber“, „Warenempfänger“); not the job role `role` |
 | Feld | field | `field` | One field of a master-data group or of transaction data, keyed per object |
+| Andere Namen | aliases | `aliases` | Other names the business uses for a field, an object, a KPI or a report |
+| Vorsicht | caveat | `caveat` | A pitfall of reading a field, an object, a KPI or a data source; repeated statements add |
+| Werteliste | code list | `value "<code>" "<label>"` | The declared codes of a `code` field, never records |
+| Formel | formula | `formula` | A KPI computed from other KPIs with `+ - * / ( )` |
 | Körnung | grain | `grain` | What one record of transaction data is („Eine Zeile je Rechnungsposition“); its key fields define it |
 | Kopf | header | `partOf` | The record a line belongs to (the invoice of an invoice line); a line reaches its header's dimensions |
 | Kennzahlenhandbuch | KPI handbook | `measures` sheet | Every KPI with owner and definition as a spreadsheet; downloads and imports back |
 | Kennzahl | KPI, measure | `measure` | A figure the company steers by, owned by one department, with a definition and optionally its data link |
 | Stichtag | periodic snapshot | `snapshot periodic` | Transaction data recorded per date (Bestand, offene Posten); its KPIs are never summed over time |
 | Bericht | report | `report` | A report with the tool it runs on, its KPIs, recipients and rhythm |
+| Herkunft der Zahlen | lineage | derived | Where a KPI's or a report's numbers come from: fact, fields, tables, loads and source systems |
+| KI-Kontextpaket | AI context pack | derived | The business data model as Markdown or JSON for an AI assistant (one chunk per object, fact and KPI), no records |
 
 ## Data sources and the DWH
 
@@ -89,6 +102,7 @@ their data reaches the KPIs and reports.
 | Ladestrecke | load path | `loadsFrom` | Which tables a table loads from; the interface that covers it gives the rhythm |
 | Landezone | landing zone | `landing` | The database and schema where a source schema's loads land, with the source's table names |
 | Dialekt | SQL dialect | `dialect` | The database's SQL flavour (`tsql`, `postgres`, …): how names are compared and quoted |
+| dbt, MetricFlow | dbt, MetricFlow | `dbt "<model>"` on a DWH table | The dbt model a DWH table is; `c4visual export dbt` writes a DWH system's `models/_c4visual.yml` with its sources and tests, the reports as exposures and the KPIs as MetricFlow semantic models and metrics |
 
 ## Operations and portfolio
 
@@ -100,7 +114,7 @@ Portfolio“.
 | Deutsch | English | DSL | Meaning |
 |---|---|---|---|
 | Betrieb und Portfolio | operations and portfolio | well-known `properties` | Section of the element panel, the element page and the Architektur overview with a system's well-known properties |
-| Lebenszyklus | lifecycle | `lifecycle` | Phase of a system: `planned` (Geplant), `active` (Aktiv), `phase_out` (Auslaufend), `end_of_life` (Abgekündigt); `lifecycle_until` is the planned end of the phase |
+| Lebenszyklus | lifecycle | `lifecycle` | Phase of a system: `planned` (Geplant), `active` (Aktiv), `phase_out` (Auslaufend), `end_of_life` (Abgekündigt); `lifecycle_until` is the planned end of the phase. Also on processes, where `end_of_life` archives the process |
 | Kritikalität | criticality | `criticality` | How much an outage hurts: `low`, `medium`, `high`, `critical`, or the words of the catalog's own `propertyScale` |
 | Herstellersupport | vendor support | `vendor_support_until` | The date until which the vendor supports the system („Herstellersupport bis“) |
 | Kündigungsfrist | notice period | `notice_period_months` | Months before the contract end (`contract_end`, Vertragsende) by which notice must be given |
@@ -139,6 +153,7 @@ Portfolio“.
 | Key-User | key user | Department process owner; role `keyuser` |
 | Geschäftsführung | management | Audience mode "Management" |
 | Prüfung, Review | review | Review queue for local elements and proposals |
+| Lokales Konto | local account | A sign-in of C4visual itself for installs without a company login (`C4V_LOCAL_ACCOUNTS`), managed by admins |
 
 ## Change proposals
 

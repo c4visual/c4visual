@@ -1,8 +1,9 @@
 # Roadmap
 
 C4visual merges the architecture files of a company's departments into one company architecture,
-finds the gaps between them and shows each audience the view it needs. This page says what the
-first public version covers and where it may go next. It is a direction, not a promise of dates.
+finds the gaps between them and shows each audience the view it needs. This page says what
+C4visual covers today (release 0.4.1, see the [changelog](../operate/changelog.md)) and where it may go
+next. It is a direction, not a promise of dates.
 
 ## What C4visual does today
 
@@ -15,12 +16,20 @@ first public version covers and where it may go next. It is a direction, not a p
   process map along the value streams with its hand-offs and hand-off hints, the Stammdaten map and the Datenhoheitsmatrix, the capability map, the data model and lineage
   diagrams, and the Architektur tables, each in Management, Key-User and Expert mode
   ([views](views.md)). Every view exports as SVG, PNG and PDF, tables as Excel and CSV.
+- **Value streams and process quality.** Value streams with ordered stages and targets in the
+  catalog, processes placed on them with their follow-ups, hand-off hints from the data they
+  share, a rule-based maturity score per value stream and an optional AI review with strengths,
+  weaknesses and ideas, an idea drafted as a change proposal ([value streams](../model/value-streams.md)).
+  Each process carries a review status from draft to approved, which key users set for their own
+  department without a proposal; comments on processes and steps collect what a review session
+  finds; a process the department no longer runs is archived.
 - **Editing and review.** Experts edit the DSL in the browser editor, in VS Code or over git;
   KeyUsers use guided forms and the process editor. Changes go through change proposals with
   review, comments and a Rückfrage; one write path checks every channel.
-- **Interview assistant.** An optional AI assistant interviews a department and drafts its
-  processes, roles, systems, KPIs and reports as one proposal; it is off until an admin turns it
-  on, and its output is always a proposal.
+- **Interview assistant.** An optional AI assistant interviews a department, or the people who
+  run one of its processes, and drafts its processes, roles, systems, KPIs, reports and their
+  places on the value streams as one proposal; it is off until an admin turns it on, and its
+  output is always a proposal.
 - **Scenarios and snapshots.** Experts plan target states in scenarios, compare them with `main`,
   refresh them and propose them back; snapshots freeze a state read-only.
 - **KPIs, reports and data.** KPIs and reports in the owning department, fields and record
@@ -31,24 +40,27 @@ first public version covers and where it may go next. It is a direction, not a p
   export.
 - **Import and tooling.** Spreadsheet import of system inventories, interface lists, Stammdaten
   matrices, KPI handbooks and table lists; the `c4visual` command line for CI; an MCP server for
-  AI clients; API tokens; a read-only demo company.
-- **Operations.** One Docker image with PostgreSQL and a git volume per company, sign-in with the
-  company login (OIDC) or local accounts, a push mirror, email notifications, audit, branding and
-  colour profiles ([deployment](../operate/install.md)).
+  AI clients; API tokens; the VS Code extension on the Visual Studio Marketplace; a read-only
+  demo company.
+- **Operations.** One Docker image with PostgreSQL and a git volume per company, run with Docker
+  Compose or the Kubernetes reference manifests, sign-in with the company login (OIDC) or local
+  accounts, a push mirror, email notifications, audit, branding and colour profiles
+  ([deployment](../operate/install.md)).
 
 ## Ideas for later
 
 - **Interop:** Structurizr DSL and JSON import; PlantUML, Mermaid, Structurizr JSON and
   ArchiMate export.
-- **More views:** OT zones and conduits; create, read and write of data per process step in the
-  process × system matrix.
+- **More views:** OT zones and conduits; an org chart with system usage; create, read and write
+  of data per process step in the process × system matrix.
 - **Portfolio and compliance:** GDPR and NIS2 attributes as well-known properties.
 - **Curated views** with pinned layouts: DSL `view` blocks or app data
   ([ADR-0015](../adr/0015-derived-views.md)).
 - **Permissions:** confidential data and field-level permissions (needs a new ADR).
 - **Templates:** reference departments for a typical manufacturing SME (Vertrieb, Einkauf,
   Produktion, Logistik, QM, Finanzen, HR, IT).
-- **Collaboration:** Microsoft Teams tab and notifications, comments on any element, department
+- **Collaboration:** Microsoft Teams tab and notifications, comments on elements other than
+  processes and steps, department
   renames, app data that follows renamed keys, server-side drafts, a four-eyes switch for `main`,
   service accounts.
 - **Language:** a `sameAs` alias for local elements, process hierarchies (BPMN call activities),

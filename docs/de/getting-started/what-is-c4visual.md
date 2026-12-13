@@ -18,6 +18,8 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
 | | |
 |---|---|
 | *Jeden Medienbruch in einem Prozess* | Jeder Prozess zeigt das System, in dem jeder Schritt arbeitet, und markiert, wo Daten von Hand das System wechseln: der Auftrag, der im ERP des Montagewerks neu eingetippt wird, die Preisliste, die jeden Monat in den Webshop exportiert wird. |
+| *Die Prozesskette über die Abteilungen* | Die Prozesslandkarte reiht die Prozesse aller Abteilungen entlang eines Wertstroms wie Order-to-Cash auf, Abschnitt für Abschnitt, mit wer an wen übergibt und den Übergaben, die die Datenflüsse nahelegen, die aber niemand eingetragen hat. Ein Reifegrad von 1 bis 10 sagt, wie vollständig die Kette beschrieben ist; eine optionale KI-Bewertung ergänzt Stärken, Schwächen und Ideen. |
+| *Prozesse, in Prüfrunden abgestimmt* | Jeder Prozess trägt seinen Status, vom Entwurf bis abgestimmt. Alle, die ihn lesen, halten Anmerkungen, Fragen und Änderungswünsche zum Prozess oder zu einem einzelnen Schritt fest, die Abteilung und IT dann klären. |
 | *Das führende System aller Stammdaten* | Material-, Kunden- und Lieferantenstamm, aufgeteilt in Attributgruppen, jede mit genau einem führenden System, den Abteilungen, die sie pflegen, und den Systemen, die sie nutzen. |
 | *Woher jede Zahl kommt* | Jede Kennzahl mit ihrem Eigentümer, ihrer Definition und dem Weg ihrer Zahl von der Quelltabelle über das Data Warehouse bis in den Bericht. |
 | *Fachbereiche halten ihren Teil selbst aktuell* | Ein Key-User schlägt eine Änderung in einem geführten Formular, im Prozess-Editor oder in einem Interview mit einem optionalen KI-Assistenten vor. Die IT sieht, was sie im Modell ändern würde, bevor sie sie übernimmt, wie bei einem Pull Request. |

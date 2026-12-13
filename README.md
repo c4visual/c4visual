@@ -33,6 +33,14 @@ builder.
   the assembly plant's ERP, the price list exported to the webshop every month.
   [Picture](docs/img/process-journey-en.png) ·
   [Follow a process](docs/use/read-the-architecture.md#follow-a-process)
+- **Walk the value streams with the people who run them.** The process map lines up every
+  department's processes along stages such as Order-to-Cash, with their hand-offs and the hints
+  where data changes hands without a declared follow-up. A maturity score from 1 to 10, computed
+  by fixed rules, shows how far a value stream is modelled; an optional AI review adds strengths,
+  weaknesses and ideas. Each process carries a review status from draft to approved, and comments
+  on a process or a step keep what a review session found.
+  [Picture](docs/img/process-map-status-en.png) ·
+  [Read the process map](docs/use/process-map.md)
 - **Know the leading system of every piece of master data.** Material, customer and supplier
   master split into attribute groups, each with exactly one leading system, the departments that
   maintain it and the systems that consume it.
@@ -88,7 +96,7 @@ the source code and how to remove it again.
    the gaps: manual handovers, master data without a leading system, shadow IT awaiting review,
    machines that write past the MES.
 3. **Show.** The same model, drawn for each reader: **Management** gets the landscape, the risks
-   and the capability heatmap; **Key user** mode a department's processes, systems and master
+   and the capability map; **Key user** mode a department's processes, systems and master
    data; **Expert** mode the interfaces, data lineage, diagnostics and the drill-down from a
    system's context to its modules.
 4. **Change, reviewed.** Changes come in through guided forms, the process editor, the
@@ -106,7 +114,7 @@ the test suite takes of the demo company and keeps current; none shows real data
 | | |
 |---|---|
 | [![The MES's system context: the master data it reads, the OT zone with its terminals and gateway, the tool management beside it, the ERP and the departments that use it](docs/img/readme/system-context.png)](docs/img/readme/system-context.png)<br>**What does the MES talk to?** One click from the landscape opens a system's context, the system in the middle. | [![The process journey of Order-to-Cash: the BPMN diagram with the systems of each step and a manual handover marked](docs/img/process-journey-en.png)](docs/img/process-journey-en.png)<br>**Where does Order-to-Cash change hands by hand?** The process journey marks the Medienbruch. |
-| [![The data ownership matrix showing only the leading systems: one row per master data object by system, with the leading system and the consumers of each](docs/img/readme/master-data-matrix.png)](docs/img/readme/master-data-matrix.png)<br>**Which system leads each piece of master data?** The data ownership matrix, its leading systems. | [![The capability map in German: capabilities coloured by how well systems support them, two gaps](docs/img/capability-map-de.png)](docs/img/capability-map-de.png)<br>**Where does no system support a capability?** The capability heatmap, here in German. |
+| [![The data ownership matrix showing only the leading systems: one row per master data object by system, with the leading system and the consumers of each](docs/img/readme/master-data-matrix.png)](docs/img/readme/master-data-matrix.png)<br>**Which system leads each piece of master data?** The data ownership matrix, its leading systems. | [![The capability map in German: capabilities coloured by how well systems support them, two gaps](docs/img/capability-map-de.png)](docs/img/capability-map-de.png)<br>**Where does no system support a capability?** The capability map, here in German. |
 | [![My area of the Vertrieb department in Key user mode: its processes, the systems its roles use, its data with their fields and the KPIs and reports it owns, and beside them the guided form for a missing tool with its preview above the findings to review](docs/img/readme/my-area-form.png)](docs/img/readme/my-area-form.png)<br>**How does a department report a tool IT does not know?** A guided form in My area, checked before it is sent. | [![The review page of Julia Schneider's change proposal: what it adds to the model, the merge check and the conversation](docs/img/readme/proposal-review.png)](docs/img/readme/proposal-review.png)<br>**What would this change do to the model?** The review page of a change proposal. |
 | [![The company landscape compared with the snapshot of Q3: the changes listed beside the diagram](docs/img/compare-snapshot-en.png)](docs/img/compare-snapshot-en.png)<br>**What changed since the last snapshot?** Compare, on the landscape. | [![The DSL editor in dark theme: the file tree with findings per file, a Medienbruch warning in the source](docs/img/readme/editor-dark.png)](docs/img/readme/editor-dark.png)<br>**What does the model say about this file?** The DSL editor with live findings, in dark theme. |
 

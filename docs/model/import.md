@@ -35,7 +35,8 @@ place this import before department input and proposal review.
   into a scenario ([scenarios guide](../use/scenarios.md#create-a-scenario)) and propose the scenario
   for `main` once it looks right.
 - **Where.** **„Import from spreadsheet“** („Aus Tabelle übernehmen“) sits in the page header of
-  the landscape and of „Diagnostics“, beside „Upload“, and in the command palette (Ctrl+K).
+  the landscape and of „Diagnostics“, beside „Upload“, in the headers of the KPI catalogue
+  („KPIs“) and of „Data sources“, and in the command palette (Ctrl+K).
 - **The organization.** Systems name departments (owner, used by) and sites. The systems sheet
   creates the ones that do not exist yet when it names them by their display name
   ([Departments and sites the systems sheet names](#departments-and-sites-the-systems-sheet-names)).
@@ -156,8 +157,9 @@ its name or position (section 2).
   50 million characters; a file beyond these is refused as one that cannot be read. The preview
   shows a long name shortened and at most 20 reasons per skipped row.
 - **Files:** `.xlsx` (Excel 2007 and later), `.xls` (Excel 97–2003) and `.ods` (LibreOffice,
-  OpenDocument), each without a password, and `.csv` with `;`, `,` or tab as the separator, in
-  UTF-8 or Windows-1252 (German Excel's CSV (Trennzeichen-getrennt) works as it is). The three
+  OpenDocument), each without a password, and CSV text (`.csv`, `.tsv` or `.txt`) with `;`, `,`
+  or tab as the separator, in UTF-8, Windows-1252 or UTF-16 with its byte order mark (German
+  Excel's CSV (Trennzeichen-getrennt) and Unicode-Text work as they are). The three
   workbook formats read the same: the same workbook saved as `.xlsx`, `.xls` or `.ods` gives the
   same preview, except date and time cells (above) and error cells (an `.ods` gives the text
   LibreOffice shows, such as `#WERT!`). Password-protected workbooks and workbooks from Excel 95 and older are refused:
@@ -173,7 +175,7 @@ three works.
 <!-- import-guide: columns systems -->
 | English | German | Field | Content |
 |---|---|---|---|
-| `ID` | `ID` | `id` | The system's identifier: letters, digits and `_`, starting with a letter or `_`, such as `erp`. Empty for a new system: an ID is suggested from the name |
+| `ID` | `ID` | `id` | The system's identifier: letters, digits and `_`, starting with a letter or `_`, such as `erp`, and no word of the language (`site`, `owner`; [Identifiers](concepts.md#catalog-and-departments)). Empty for a new system: an ID is suggested from the name |
 | `Name` | `Name` | `name` | Required: the display name |
 | `Category` | `Kategorie` | `category` | A known category by its ID or label (`erp`, `ERP`, `Lagerverwaltung (WMS)`, `Warehouse management (WMS)`), or an identifier of your own |
 | `Vendor` | `Hersteller` | `vendor` | Free text |
@@ -549,8 +551,10 @@ reads without renaming a column (capitals do not matter):
   `catalog/schemas/<system>.c4v` (`erp` for `erp.db`). It finds its table by „Table ID“, else by
   name within the schema, and its column by „Column ID“, else by name within the table.
 - **Names compare as the database does:** without regard to capitals, except on PostgreSQL
-  (`orders` and `ORDERS` are two tables there). The dialect comes from the container's
-  `technology` (`Microsoft SQL Server`, `PostgreSQL 16`).
+  (`orders` and `ORDERS` are two tables there). The dialect is the schema's `dialect`, else the
+  one the `technology` of the container it names gives (`Microsoft SQL Server`, `PostgreSQL 16`);
+  a new schema takes its container's. A schema on a system, not a container, without `dialect`
+  has none, and its names compare without regard to capitals.
 - **IDs come from the names**, in the order of the names, whatever the order of the rows: the
   same list gives the same IDs, also when it is sorted differently next time.
 - **An existing column** gets a data type that differs, a description that differs, and the key
@@ -699,7 +703,8 @@ own column above.
 | No | `nein`, `no`, `false`, `falsch`, `0`, `-` (or leave the cell empty) |
 
 - **Lists** („Sites“, „Used by“, „Tags“, „Data“, „Maintained by“, „Attributes“, „Supported
-  by“): items separated by `,`, `;`
+  by“, and on the KPI and field sheets „Other names“, „Caveats“, „Example questions“ and „Code
+  list“): items separated by `,`, `;`
   or a line break, such as `werk_a, werk_b`. A list cell only adds: the element keeps every item it
   has and gains the missing ones. An item that itself holds `,` or `;` goes in straight double
   quotes: `"Länge, Breite", Gewicht` is two items. The template writes such items that way; a

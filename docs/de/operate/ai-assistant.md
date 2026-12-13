@@ -701,6 +701,21 @@ klärt, und benennt einen Ablauf um, dessen Name nicht mehr passt; eine Rolle, d
 entfernen kann, weil Abläufe einer anderen Abteilung sie noch nennen, bleibt, mit einem offenen
 Punkt.
 
+Ein Ablauf, den das Interview anlegt, beginnt mit dem Status „Entwurf“ (`review_status "draft"`).
+Der Assistent darf einen Ablauf der Abteilung höchstens auf „In Abstimmung“ setzen, nie auf
+„Abgestimmt“ oder „Überarbeitung nötig“: Das ist das Urteil einer Prüfrunde
+([Festhalten, wie weit ein Prozess abgestimmt ist](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)). Er archiviert, stellt wieder
+her oder löscht keinen Ablauf; das bleibt bei der Prozessseite.
+
+Entlang der Wertströme ordnet der Assistent jeden Kernprozess der Abteilung einem Abschnitt je
+Wertstrom zu, nennt die Prozesse, die ihm folgen (der eigenen Abteilung oder einen vorhandenen
+Prozess einer anderen Abteilung), entfernt einen falschen Nachfolger und hält einen
+Übergabehinweis fest, den die Person ablehnt (`notTriggers`). Er legt nie einen Prozess einer
+anderen Abteilung oder einen Wertstrom an und ändert sie nie: Ein Nachfolger, den es noch nicht
+gibt, oder was einen Prozess aus einer anderen Abteilung anstößt, wird ein offener Punkt. Ohne
+Wertstrom im Katalog überspringt er die Abschnitte und fragt trotzdem, was folgt
+([Wertströme und Übergaben](../model/value-streams.md)).
+
 Kennzahlen und Berichte gehören der Abteilung selbst: Der Assistent entwirft sie mit ihrer
 Definition, Einheit, Richtung, ihrem Zielwert, anderen Namen, Fallstricken und Fragen, und einen
 Bericht mit seinem Werkzeug, seinen Kennzahlen, seinen Empfängern und seinem Rhythmus. Eine

@@ -173,7 +173,11 @@ Das Formular ändert nur den Prozess, auf dem es steht; den Prozess einer andere
 es nie.
 
 Für die Zuordnung zu einem Abschnitt gibt es noch kein Formular: Schreiben Sie die Zeile `stage`
-im Editor, in VS Code oder über Git ([Editor, Git, VS Code und MCP](expert-tools.md)).
+im Editor, in VS Code oder über Git ([Editor, Git, VS Code und MCP](expert-tools.md)). Zwei
+Vorschläge können sie ebenfalls setzen: Ein [Interview](../use/interview.md) ordnet die eigenen
+Prozesse der Abteilung zu, und eine Idee des [KI-Bewertungsberichts](#der-ki-bewertungsbericht),
+als Vorschlag entworfen, kann Prozesse zuordnen, Abschnitte ergänzen und Nachfolger ändern; beide
+werden wie jeder Vorschlag geprüft.
 
 ## Das Zielbild festhalten
 
@@ -211,8 +215,8 @@ valueStream maschinenauftrag "Maschinenauftrag" {
 | `guideline "<text>"` | Einem Wertstrom oder Abschnitt | Eine Leitlinie in Worten, für Leser und die KI; wird nie gemessen |
 
 - **Ein Abschnitt erbt das Zielbild seines Wertstroms.** Ein eigenes `expects` des Abschnitts
-  ersetzt das des Wertstroms für diesen Abschnitt; so erwartet etwa die Konstruktion PLM und CAD
-  statt ERP und CRM. `avoids` und die Leitlinien addieren sich: Was der Wertstrom meidet, meidet
+  ersetzt das des Wertstroms für diesen Abschnitt; so erwartet die Konstruktion im Beispiel PLM,
+  CAD und ERP, aber nicht mehr das CRM. `avoids` und die Leitlinien addieren sich: Was der Wertstrom meidet, meidet
   jeder Abschnitt.
 - Wiederholte Zeilen addieren sich; ein System zählt mit seinen Modulen (ein Schritt auf
   `erp.vertrieb` läuft im ERP).

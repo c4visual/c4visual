@@ -627,6 +627,20 @@ the Expert who maintains the drawing. The assistant resolves open points an answ
 renames a process whose name no longer fits; a role it cannot remove because another department's
 processes still name it stays, with an open point.
 
+A process the interview creates starts with the review status „Draft“ (`review_status "draft"`).
+The assistant may set a process of the department to „In review“ at most, never to „Approved“ or
+„Needs rework“: those are the verdict of a review session
+([Mark how far a process is agreed](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)). It does not archive, restore or
+delete a process; that stays on the process page.
+
+Along the value streams, the assistant places each core process of the department on one stage
+per value stream, names the processes that follow it (its own department's, or another
+department's existing process), removes a wrong follow-up and records a hand-off hint the person
+declines (`notTriggers`). It never creates or changes another department's process or a value
+stream: a follow-up that does not exist yet, or what starts a process from another department,
+becomes an open point. Without a value stream in the catalog it skips the stages and still asks
+what follows ([Value streams and hand-offs](../model/value-streams.md)).
+
 KPIs (Kennzahlen) and reports (Berichte) are the department's own: the assistant drafts them with
 their definition, unit, direction, target, other names, pitfalls and questions, and a report with
 its tool, its KPIs, its recipients and its rhythm. A KPI the person names as their department's own

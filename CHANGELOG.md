@@ -37,6 +37,27 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Changed
+
+- The documentation catches up with 0.4.0, in German and English: the glossary has the review
+  status, the maturity score, the AI review, process comments, archived processes, the context
+  pack, lineage, local accounts, dbt and the KPI field terms; the workspace guide and the language
+  introduction cover value streams, `stage`, `triggers`, `notTriggers`, `review_status` and
+  archiving; the rollout guide has a process round along the value streams and briefing notes on
+  any entry of the organization; the interview and AI assistant guides say that the interview
+  drafts processes as Entwurf and proposes „In Abstimmung“ at most, and that it places processes
+  on value streams; the process map guide names the open-comment counts and **Colour by** while
+  presenting; the roadmap, the documentation index, the README, the architecture overview, the
+  Expert tools, import, command line and configuration pages and the tutorial (which now starts
+  with the release download of `c4visual.mjs`) name what 0.4.0 added (#457).
+
 ## [0.4.1] - 2026-12-13
 
 ### Upgrade notes

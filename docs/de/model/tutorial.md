@@ -18,23 +18,19 @@ Sie hier sehen, ist also das, was Sie erhalten. Das Beispiel und seine Ausgaben 
 ## 1. Die Kommandozeile besorgen
 
 Die Kommandozeile `c4visual` prüft einen Arbeitsbereichsordner offline, ohne Server. Sie ist eine
-Datei, die mit Node 24 oder neuer läuft. Mit Lesezugriff auf das C4visual-Repository laden Sie sie
-aus einem CI-Lauf herunter, statt sie zu bauen, wie der
-[Leitfaden zu den Expertenwerkzeugen](expert-tools.md#die-kommandozeile-beschaffen) zeigt, und
-machen mit der Abkürzung unten weiter. Andernfalls bauen Sie sie aus einem Checkout des
-C4visual-Repositorys. Verwenden Sie die Repository-Adresse, die Sie für Ihre Installation erhalten
-haben, und ersetzen Sie damit `<repository-url>` unten. Aus einem passenden Quell-Checkout:
+Datei, `c4visual.mjs`, die mit Node 24 oder neuer läuft. Laden Sie sie aus dem
+[GitHub-Release](https://github.com/c4visual/c4visual/releases) der C4visual-Version, die Sie
+nutzen, mit `c4visual-cli-NOTICES.txt`, den Lizenzen der npm-Pakete, die sie enthält. Mit der
+GitHub-CLI:
 
 ```sh
-git clone <repository-url> c4visual
-cd c4visual
-corepack enable
-pnpm install
-pnpm --filter @c4visual/cli build
+gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual.mjs' --pattern 'c4visual-cli*'
 ```
 
-Das schreibt `apps/cli/dist/c4visual.mjs`, das überall mit Node läuft; kopieren Sie es, wohin Sie
-möchten. `THIRD-PARTY-NOTICES.txt` daneben listet die Lizenzen der npm-Pakete, die es enthält. Diese
+Kopieren Sie sie, wohin Sie möchten. Ein Stand von `main` zwischen zwei Releases kommt aus einem
+CI-Lauf oder aus einem Quell-Checkout (`pnpm --filter @c4visual/cli build` schreibt
+`apps/cli/dist/c4visual.mjs`), wie der
+[Leitfaden zu den Expertenwerkzeugen](expert-tools.md#die-kommandozeile-beschaffen) zeigt. Diese
 Seite schreibt `c4visual` für `node <path>/c4visual.mjs`. Um es so einzugeben, legen Sie eine
 Abkürzung an:
 

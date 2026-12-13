@@ -34,7 +34,7 @@ Wählen Sie einen Anfang:
 |---|---|---|
 | *Eine Tabelle* | Eine Liste der Systeme liegt vor | Ein Experte lädt die Systemvorlage herunter, trägt bekannte Systeme, verantwortliche Abteilungen, Standorte und nutzende Abteilungen ein und prüft die Vorschau. Der erste Import legt den Arbeitsbereich, das Unternehmen und die auf dem Systemblatt genannten Abteilungen und Standorte an. Er wird zum ersten Commit auf `main`, nicht zu einem Vorschlag ([Tabellen-Import](../model/import.md)). |
 | *Architekturdateien* | Die IT pflegt sie bereits | Ein Experte legt einen Arbeitsbereich nach dem [Tutorial](../model/tutorial.md) und dem [Dateiaufbau](../model/concepts.md) an und lädt ihn hoch. |
-| **Eigenes Unternehmen anlegen** | Keine Liste zur Hand | Legt in der leeren Landschaft das Unternehmen mit der Abteilung IT als ersten Commit an, standardmäßig mit dem Wertstrom Order-to-Cash; der Import ergänzt es danach. |
+| **Eigenes Unternehmen anlegen** | Keine Liste zur Hand | Ein Experte oder Admin legt in der leeren Landschaft das Unternehmen mit der Abteilung IT als ersten Commit an, standardmäßig mit dem Wertstrom Order-to-Cash; der Import ergänzt es danach. |
 
 Ein vorheriger Upload mit der Kommandozeile ist für die Tabelle *nicht* nötig.
 
@@ -86,6 +86,34 @@ Gruppe darin übereinstimmt, was das aktuelle Modell abbildet. Zeigen Sie der Ge
 Fragen. Weitere Änderungen können über Vorschläge und Szenarien folgen, ohne diese Ausgangsbasis zu
 verlieren.
 
+## Die Prozesse entlang der Wertströme durchgehen
+
+Sobald die Prozesse der Fachbereiche erfasst sind, besprechen Sie, wie sie zusammenhängen. Ein
+Experte legt die Wertströme im Katalog an, etwa Order-to-Cash, mit ihren Abschnitten; jede Abteilung
+ordnet ihre Kernprozesse einem Abschnitt zu und nennt ihre Nachfolger, in den Formularen oder in
+ihrem Interview ([Wertströme und Übergaben](../model/value-streams.md)).
+
+Dann halten Sie Prüfrunden entlang der **Prozesslandkarte**, einen Wertstrom oder einen Bereich
+nach dem anderen:
+
+1. Öffnen Sie einen Prozess und gehen Sie ihn mit seinen Key-Usern durch, mit **Präsentieren**,
+   wenn der Raum ein großes Bild braucht. Alle halten fest, was aufkommt, unter **Kommentare**, zum
+   Prozess oder zu einem seiner Schritte
+   ([Anmerkungen in der Prüfung festhalten](../use/read-the-architecture.md#anmerkungen-in-der-prüfung-festhalten)).
+2. Setzen Sie am Ende der Besprechung den Status des Prozesses: **In Abstimmung**, solange er
+   abgestimmt wird, **Abgestimmt**, sobald er der Arbeit der Abteilung entspricht,
+   **Überarbeitung nötig**, wenn sich etwas ändern muss
+   ([Festhalten, wie weit ein Prozess abgestimmt ist](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
+3. Färben Sie die Karte nach **Status** ein, um den Fortschritt zu sehen; Experten verfolgen die
+   offenen Kommentare unter **Architektur** › **Kommentare**.
+
+Der Reifegrad des Wertstroms, von 1,0 bis 10,0, zeigt, was noch fehlt, etwa Abschnitte ohne
+Prozess, Prozesse ohne Diagramm oder noch nicht abgestimmt und Übergabehinweise, die niemand
+beantwortet hat ([Den Reifegrad lesen](../use/process-map.md#den-reifegrad-lesen)). Solange der
+KI-Assistent eingeschaltet ist, holt ein Experte mit **KI-Bewertung erstellen** eine zweite
+Meinung ein und lädt die Leute, die einen schwachen Prozess ausführen, mit **Interview zu diesem
+Prozess** ein.
+
 ## Den Interviews ein Projektbriefing mitgeben
 
 Gehören die Interviews dazu, ein Unternehmen kennenzulernen, etwa in den ersten 100 Tagen eines
@@ -109,8 +137,11 @@ Keine Namen einzelner Personen, Gehälter, Zugangsdaten oder Kundendaten: Der Te
 Anfrage eines Interviews an den KI-Anbieter.
 :::
 
-Für eine Abteilung können Sie einen Hinweis mit höchstens 2.000 Bytes ergänzen, etwa für den
-Einkauf: Interesse an Lieferantenbewertung und den Excel-Listen neben dem ERP. Ein kurzes Beispiel
+Unter **Hinweise zur Organisation** können Sie jedem Eintrag der Organisation des Hauptstands einen
+Hinweis mit höchstens 2.000 Bytes geben: dem Unternehmen, einer Gesellschaft, einem Standort oder
+einer Abteilung, etwa für den Einkauf: Interesse an Lieferantenbewertung und den Excel-Listen neben
+dem ERP. Das Interview einer Abteilung erhält ihren eigenen Hinweis und die ihrer übergeordneten
+Abteilungen, ihrer Standorte, deren Gesellschaften und des Unternehmens. Ein kurzes Beispiel
 für ein erfundenes Unternehmen:
 
 ```markdown
@@ -211,6 +242,7 @@ weitere Runde brauchen, bevor der nächste sinnvoll ist.
 | Übergabe des Pilotbereichs | Ansprechpartner und Experte | Ein Interview oder eine Reihe von Formularen hat Rückfragen, Prüfung und Zusammenführen durchlaufen. Fehlende Erläuterungen sind bekannt. |
 | Runden der Fachbereiche | Ansprechpartner, Key-User und Experte | Jede Eingabe hat einen Verantwortlichen; doppelte und lokale Einträge sowie offene Fragen sind abgeglichen. Die Prüfung bestimmt das Tempo. |
 | Erste Besprechung mit der Geschäftsführung | Experte, Ansprechpartner und Geschäftsführung | Ein Snapshot hat einen Namen, wichtige Befunde sind verstanden und weitere Prüfungen sind zugeordnet. |
+| Prozessrunde | Key-User und Experte | Die Kernprozesse stehen mit ihren Nachfolgern in ihren Wertströmen, jeder war in einer Prüfrunde und hat seinen Status, und die offenen Kommentare sind zugeordnet. |
 | Kennzahlenrunde | Key-User des Controllings und Experte | Die Kennzahlen, die die Geschäftsführung liest, haben einen Verantwortlichen und eine Definition, Dubletten sind geklärt, und die Abdeckung zeigt, welche Kennzahlen noch Daten brauchen. |
 | Quellenrunde | IT oder BI-Partner und Experte | Die Tabellen und Spalten hinter diesen Kennzahlen sind übernommen und ihre Ladungen ins DWH erfasst; **Bis zur Quelle belegt** zeigt, welchen Kennzahlen noch eine Spalte im Quellsystem fehlt, und die Diagnosen haben Verantwortliche. |
 

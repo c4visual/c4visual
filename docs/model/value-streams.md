@@ -168,7 +168,10 @@ or as a proposal ([Keep your department current](../use/keep-your-department-cur
 form changes only the process it is on; it never touches another department's process.
 
 Placing a process on a stage has no form yet: write the `stage` line in the editor, in VS Code or
-over git ([Editor, git, VS Code and MCP](expert-tools.md)).
+over git ([Editor, git, VS Code and MCP](expert-tools.md)). Two proposals can place it as well:
+an [interview](../use/interview.md) places the department's own processes, and an idea of the
+[AI review report](#the-ai-review-report) drafted as a proposal may place processes, add stages and
+change follow-ups; both are reviewed like any proposal.
 
 ## State the target
 
@@ -205,7 +208,7 @@ valueStream maschinenauftrag "Maschinenauftrag" {
 | `guideline "<text>"` | A value stream or a stage | A rule in words, for readers and the AI; never measured |
 
 - **A stage inherits its stream's target.** A stage's own `expects` replaces the stream's for
-  that stage, so a stage like Konstruktion can expect the PLM and the CAD instead of the ERP and
+  that stage, so Konstruktion in the example expects the PLM, the CAD and the ERP, and no longer
   the CRM. `avoids` and the guidelines add up: what the stream avoids, every stage avoids.
 - Repeated lines add up; a system counts with its modules (a step on `erp.vertrieb` runs in the
   ERP).
