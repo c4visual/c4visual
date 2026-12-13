@@ -639,6 +639,11 @@ function Journey(props: {
     chosenStep === undefined || step === undefined
       ? undefined
       : { id: step.id, name: step.name ?? step.id };
+  // The rail opened or collapsed changes the Flow panel's width: the diagram is fitted to it, as
+  // „Alles einpassen“, two frames on, once the view has taken its new size (#450).
+  const refitFlow = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => flowHandle.current?.fit()));
+  };
   const flow = (
     <Panel
       aria-label={t("explore.journey.flow")}
@@ -780,6 +785,7 @@ function Journey(props: {
                 return found === undefined ? undefined : (found.name ?? found.id);
               }}
               onSelectStep={(id) => selectTask(id)}
+              onToggle={refitFlow}
             />
           }
         />

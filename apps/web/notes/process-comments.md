@@ -26,7 +26,10 @@
   the flow the rail is as tall as the Flow panel (at least 440px) and its list scrolls. Collapsed,
   a strip whose one button („Kommentare aufklappen, n offen“) opens it; both toggles carry
   `aria-expanded` and hand the focus to the other. The choice is per browser,
-  `c4v.processComments.rail` (`open` | `collapsed`, open by default, `preferences/storage.ts`).
+  `c4v.processComments.rail` (`open` | `collapsed`, `preferences/storage.ts`); without one the
+  rail starts collapsed, so the diagram fits on first view (owner, #450). A toggle calls the
+  page's `onToggle`, which fits the diagram („Alles einpassen“, the handle's `fit`) two frames
+  later, once the view has its new width. The guide screenshot opens the rail before its shot.
 - `journey-comments.tsx`: `useJourneyComments` (only on `main` with a role), `withComments` (the
   BPMN badges' `comments`), `StepComments` („Kommentar zum Schritt“ in the step details) and
   `PresentationComment` („Kommentar“ in the presentation bar, a popover; „Bezug“ only when a step

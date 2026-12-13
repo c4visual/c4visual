@@ -250,9 +250,10 @@ vorschlägt.
 4. Beim Präsentieren öffnet **Kommentar** in der Leiste das Feld, ohne die Präsentation zu verlassen:
    zum angeklickten Schritt oder zum Prozess (**Bezug**).
 
-**Kommentare einklappen** faltet **Kommentare** zu einem schmalen Streifen mit der Zahl der offenen
-Kommentare, sodass der Ablauf die ganze Breite bekommt; **Kommentare aufklappen** öffnet sie
-wieder. Ihr Browser merkt sich die Wahl.
+Zuerst ist **Kommentare** ein schmaler Streifen neben dem Ablauf mit der Zahl der offenen
+Kommentare, sodass das Diagramm die ganze Breite bekommt. **Kommentare aufklappen** öffnet sie und
+passt das Diagramm in den schmaleren Ablauf ein; **Kommentare einklappen** faltet sie wieder zu.
+Ihr Browser merkt sich die Wahl.
 
 Unter einem Kommentar fügt **Antworten** eine kurze Antwort hinzu. Experten, Admins und die Key-User
 der Abteilung des Prozesses setzen den **Status**: **offen**, **erledigt** oder **verworfen**; der

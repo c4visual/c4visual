@@ -4,7 +4,8 @@
  * quick entry on top (on the step clicked on the diagram, „Bezug“ switches to the process; else on
  * the process), then the comments with „Offene | Alle“. A step comment names its step as a button
  * that shows that step on the page. Collapsed, it is a narrow strip with the open count and the
- * button that opens it again; the choice is this browser's (`c4v.processComments.rail`). In a
+ * button that opens it; it starts so, and the diagram fits on first view, until this browser
+ * opened it (`c4v.processComments.rail`, the last choice wins). In a
  * window narrower than 1280px the rail wraps below the Flow panel (`CommentsRow`).
  * Shown on `main` only; the page passes the comments it loaded once for the rail, the step
  * markers and the step details.
@@ -21,14 +22,17 @@ import { CommentThread } from "./comment-thread";
 
 type Shown = "open" | "all";
 
-/** The rail's preference key (`c4v.processComments.rail`), per browser: open unless collapsed. */
+/**
+ * The rail's preference key (`c4v.processComments.rail`), per browser: collapsed unless opened,
+ * so the diagram has the Flow panel's whole width on first view (owner, #450).
+ */
 const RAIL_PREFERENCE = "processComments.rail";
 const COLLAPSED = "collapsed";
 const OPEN = "open";
 
-/** Whether the rail starts open: open unless this browser collapsed it. */
+/** Whether the rail starts open: only once this browser opened it (and left it open). */
 export function loadCommentsRailOpen(): boolean {
-  return readPreference(RAIL_PREFERENCE) !== COLLAPSED;
+  return readPreference(RAIL_PREFERENCE) === OPEN;
 }
 
 export function saveCommentsRailOpen(open: boolean): void {
@@ -67,6 +71,8 @@ export function ProcessCommentsRail(props: {
   /** Shows the step on the page (its details and highlight); absent: the anchor is text. */
   readonly onSelectStep?: (step: string) => void;
   readonly mayWrite: boolean;
+  /** After the rail opened or collapsed: the page fits the diagram to its new width. */
+  readonly onToggle?: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -85,6 +91,7 @@ export function ProcessCommentsRail(props: {
     toggled.current = true;
     saveCommentsRailOpen(!open);
     setOpen(!open);
+    props.onToggle?.(!open);
   };
 
   const comments = props.comments ?? [];

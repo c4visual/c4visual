@@ -235,8 +235,9 @@ change: the model stays as it is until someone proposes the change.
 4. While presenting, **Comment** in the bar opens the field without leaving the presentation: on
    the step you clicked, or on the process (**About**).
 
-**Collapse comments** folds **Comments** to a narrow strip with the number of open comments, so the
-flow gets the whole width; **Expand comments** opens it again. Your browser remembers the choice.
+At first **Comments** is a narrow strip beside the flow with the number of open comments, so the
+diagram gets the whole width. **Expand comments** opens it and fits the diagram to the narrower
+flow; **Collapse comments** folds it back. Your browser remembers the choice.
 
 Under a comment, **Reply** adds a short answer. Experts, admins and the key users of the process's
 department set the **State**: **open**, **done** or **rejected**; the comment then names who did

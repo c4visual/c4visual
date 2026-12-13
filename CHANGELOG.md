@@ -56,9 +56,10 @@ existing files.
 - A process's **Comments** stand in a rail beside the flow instead of at the bottom of the page,
   so a remark is noted during a review without scrolling away from the diagram: the field for a
   new comment on top (on the step clicked in the flow, else on the process; **About** switches),
-  then the comments with **Open** and **All**. **Collapse comments** folds the rail to a narrow
-  strip with the open count, and the browser remembers the choice; in a window narrower than
-  1280 pixels the rail sits below the flow (#450).
+  then the comments with **Open** and **All**. The rail starts as a narrow strip with the open
+  count, so the diagram fits on first view; **Expand comments** opens it and fits the diagram to
+  the narrower flow, and the browser remembers the choice. In a window narrower than 1280 pixels
+  the rail sits below the flow (#450).
 
 ### Fixed
 

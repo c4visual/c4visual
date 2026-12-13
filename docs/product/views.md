@@ -1072,10 +1072,11 @@ them on `main` only.
   „Offene | Alle“ and every comment with its kind and state as chips (never colour alone), its
   step (a link that shows the step), author and time, „Prozess seither geändert“, its replies and
   the actions the answer allows (state select, „Antworten“, „Löschen“); beside the diagram the
-  list scrolls inside the rail. „Kommentare einklappen“ leaves a narrow strip with the open count
-  and „Kommentare aufklappen“ (both buttons with `aria-expanded`); the choice is this browser's
-  (`c4v.processComments.rail`). In a window narrower than 1280px the rail sits below the Flow
-  pane.
+  list scrolls inside the rail. Collapsed, it is a narrow strip with the open count and
+  „Kommentare aufklappen“; open, „Kommentare einklappen“ (both buttons with `aria-expanded`). It
+  starts collapsed, so the diagram fits on first view; opening or collapsing it fits the diagram
+  to the Flow pane's new width, and the choice is this browser's (`c4v.processComments.rail`). In
+  a window narrower than 1280px the rail sits below the Flow pane.
 - **On a step:** the BPMN pane draws a neutral chip with a speech bubble and the number of open
   comments in the step's top row, before change chips and findings, and the legend names it; a
   process without BPMN shows the count in its step list. The step details carry „Kommentar zum
