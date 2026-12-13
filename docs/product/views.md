@@ -229,9 +229,10 @@ beside them.
     Experts), and the system its parts view is about (its details link "Systemkontext").
   - **Breadcrumb:** above the title, every step a link: "Landschaft › Vertrieb" (L1),
     "Landschaft › ERP" (L2), "Landschaft › ERP › Module" (L3; "Technik" for containers).
-  - **Details beside the diagram:** a click on a card opens its details as a sheet inside the
-    diagram panel, at its right edge (384px; below 768px under the diagram), never below the
-    panel. Its first button is the way deeper ("Systemkontext", else "Öffnen"). Escape closes it
+  - **Details beside the diagram:** a click on a card opens its details as a sheet beside the
+    diagram's frame, not inside it (#449): a 384px column as tall as its content, sticky while
+    the page scrolls, below the frame where the window is too narrow for both; the canvas keeps
+    its height and refits to its new width. Its first button is the way deeper ("Systemkontext", else "Öffnen"). Escape closes it
     and gives the focus back to the card.
   - **Hint** under the diagram: "Klick: Details · Pfeil oder Doppelklick: öffnen".
 - **Answers (the look from approved parts only):**

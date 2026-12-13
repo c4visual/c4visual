@@ -196,6 +196,46 @@ describe("DiagramPanel", () => {
     );
   }
 
+  test("the side sheet stands beside the frame, not inside it; the canvas stays mounted (#449)", () => {
+    const view = graph(1200, 700);
+    const row = (panel: ReactNode) => <div data-testid="row">{panel}</div>;
+    const { rerender } = renderPanel(view, row);
+    const frame = screen.getByRole("region", { name: "Landschaft" });
+    const canvas = frame.querySelector(".c4v-canvas");
+    const height = canvasBox().style.height;
+    expect(canvas).not.toBeNull();
+    expect(frame.nextElementSibling).toBeNull();
+    const i18n = createI18n("de");
+    const withSide = (side: ReactNode) => (
+      <I18nextProvider i18n={i18n}>
+        {row(
+          <DiagramPanel
+            graph={view}
+            label="Landschaft"
+            selection={null}
+            onSelect={() => {}}
+            minHeight={560}
+            minFitZoom={READABLE_ZOOM}
+            side={side}
+          />,
+        )}
+      </I18nextProvider>
+    );
+    rerender(withSide(<aside aria-label="Details">ERP</aside>));
+    const sheet = screen.getByRole("complementary", { name: "Details" });
+    // The panel's next sibling in the page's row, outside the frame; the frame and its canvas are
+    // the same elements, at the same height (the canvas only narrows and refits).
+    expect(screen.getByRole("region", { name: "Landschaft" })).toBe(frame);
+    expect(frame.contains(sheet)).toBe(false);
+    expect(frame.nextElementSibling).toBe(sheet);
+    expect(sheet.parentElement).toBe(screen.getByTestId("row"));
+    expect(frame.querySelector(".c4v-canvas")).toBe(canvas);
+    expect(canvasBox().style.height).toBe(height);
+    rerender(withSide(undefined));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(frame.querySelector(".c4v-canvas")).toBe(canvas);
+  });
+
   test("a canvas that follows its graph's height measures its legend row (#424)", () => {
     const callbacks: ResizeObserverCallback[] = [];
     vi.stubGlobal(

@@ -142,8 +142,9 @@ same colours.
 
 ### Open a system
 
-1. *Click a system* to see its details on the right, inside the diagram: **Usage**, **Findings**,
-   the button **System context** and the link **All details**. **Close details** or
+1. *Click a system* to see its details beside the diagram, on its right: **Usage**, **Findings**,
+   the button **System context** and the link **All details**. They stay in view while you scroll
+   down the page; in a narrow window they stand below the diagram. **Close details** or
    <kbd>Esc</kbd> closes them again.
 2. Where IT recorded them, **Operations and portfolio** shows the system's **Lifecycle**,
    **Criticality**, **Hosting**, **Business owner**, **IT owner**, **Vendor support until**,

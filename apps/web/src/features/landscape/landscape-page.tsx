@@ -5,7 +5,7 @@
  * Click-through: groups collapse and expand (`collapsed` in the URL; absent, the
  * audience's default: the overview of collapsed groups for Management), every item with a deeper
  * view has the open button, the header is a breadcrumb, and a selection's details open as a
- * sheet inside the diagram panel.
+ * sheet beside the diagram panel.
  * On a scenario, or with `compare`, the scenario diff view (Scenario design): "Änderungen
  * zeigen" draws the change overlay of the comparison, the chip's side list lists it. The filter bar
  * narrows the landscape (`filters.ts`), "Auffälligkeiten" lists the findings under L0, and
@@ -347,80 +347,83 @@ export function LandscapePage(props: {
           <div className="min-w-0 flex-[999_1_640px]">
             {states}
             {compiled.data !== undefined && (
-              <DiagramPanel
-                graph={view.error === null ? graph : undefined}
-                state={
-                  <StateMessage
-                    key={JSON.stringify(request)}
-                    loading={view.isPending}
-                    error={view.error}
-                    step="view"
-                  />
-                }
-                // The view before stays while the next one is computed; the header row says so.
-                computing={view.isPlaceholderData ? JSON.stringify(request) : undefined}
-                label={t("explore.landscape.diagram")}
-                selection={selection}
-                onSelect={onSelect}
-                onOpen={onOpen}
-                openable={openable}
-                onToggleGroup={onToggleGroup}
-                edgesFocusable
-                hint={t("explore.landscape.hint")}
-                presentation={heading}
-                toolbar={
-                  <>
-                    <LandscapeFilterBar
-                      model={compiled.data.model}
-                      search={search}
-                      onChange={setFilters}
+              // The details sheet stands beside the panel's frame, below it in a narrow row.
+              <div className="flex flex-wrap items-start gap-5">
+                <DiagramPanel
+                  graph={view.error === null ? graph : undefined}
+                  state={
+                    <StateMessage
+                      key={JSON.stringify(request)}
+                      loading={view.isPending}
+                      error={view.error}
+                      step="view"
                     />
-                    <LandscapeColorControl
-                      model={compiled.data.model}
-                      search={search}
-                      onChange={(next) => void setSearch(next)}
-                    />
-                    <ColourProfileControl model={compiled.data.model} search={search} />
-                    <NeighbourhoodControls
-                      search={search}
-                      graph={view.isPlaceholderData || view.error !== null ? undefined : graph}
-                      onChange={(next) => void setSearch(next)}
-                    />
-                    <CollapseButtons
-                      graph={view.isPlaceholderData || view.error !== null ? undefined : graph}
-                      onChange={(collapsed) => void setSearch({ ...search, collapsed })}
-                    />
-                  </>
-                }
-                minHeight={level === "L0" ? 560 : 420}
-                // The landscape starts with readable cards and is panned; Fit shows all of it.
-                minFitZoom={READABLE_ZOOM}
-                // The details beside the diagram, inside its panel: never below it.
-                side={
-                  listOpen || selection === null ? undefined : selectedEdge !== undefined ? (
-                    <EdgeSheet
-                      edge={selectedEdge}
-                      model={compiled.data.model}
-                      diagnostics={compiled.data.diagnostics}
-                      currentRef={currentRef}
-                      onClose={closePanel}
-                    />
-                  ) : (
-                    selectedKey !== undefined && (
-                      <ElementPanel
-                        elementKey={selectedKey}
+                  }
+                  // The view before stays while the next one is computed; the header row says so.
+                  computing={view.isPlaceholderData ? JSON.stringify(request) : undefined}
+                  label={t("explore.landscape.diagram")}
+                  selection={selection}
+                  onSelect={onSelect}
+                  onOpen={onOpen}
+                  openable={openable}
+                  onToggleGroup={onToggleGroup}
+                  edgesFocusable
+                  hint={t("explore.landscape.hint")}
+                  presentation={heading}
+                  toolbar={
+                    <>
+                      <LandscapeFilterBar
+                        model={compiled.data.model}
+                        search={search}
+                        onChange={setFilters}
+                      />
+                      <LandscapeColorControl
+                        model={compiled.data.model}
+                        search={search}
+                        onChange={(next) => void setSearch(next)}
+                      />
+                      <ColourProfileControl model={compiled.data.model} search={search} />
+                      <NeighbourhoodControls
+                        search={search}
+                        graph={view.isPlaceholderData || view.error !== null ? undefined : graph}
+                        onChange={(next) => void setSearch(next)}
+                      />
+                      <CollapseButtons
+                        graph={view.isPlaceholderData || view.error !== null ? undefined : graph}
+                        onChange={(collapsed) => void setSearch({ ...search, collapsed })}
+                      />
+                    </>
+                  }
+                  minHeight={level === "L0" ? 560 : 420}
+                  // The landscape starts with readable cards and is panned; Fit shows all of it.
+                  minFitZoom={READABLE_ZOOM}
+                  // The details beside the diagram's frame (#449), in the comparison list's place.
+                  side={
+                    listOpen || selection === null ? undefined : selectedEdge !== undefined ? (
+                      <EdgeSheet
+                        edge={selectedEdge}
                         model={compiled.data.model}
                         diagnostics={compiled.data.diagnostics}
                         currentRef={currentRef}
                         onClose={closePanel}
-                        sheet
-                        action={panelAction(selection)}
-                        secondaryAction={neighbourhoodAction(selection)}
                       />
+                    ) : (
+                      selectedKey !== undefined && (
+                        <ElementPanel
+                          elementKey={selectedKey}
+                          model={compiled.data.model}
+                          diagnostics={compiled.data.diagnostics}
+                          currentRef={currentRef}
+                          onClose={closePanel}
+                          sheet
+                          action={panelAction(selection)}
+                          secondaryAction={neighbourhoodAction(selection)}
+                        />
+                      )
                     )
-                  )
-                }
-              />
+                  }
+                />
+              </div>
             )}
           </div>
           {comparisonPanel}

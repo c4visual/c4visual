@@ -160,6 +160,15 @@ export const FINDING_CARD: Readonly<Record<Severity, string>> = {
   info: "border-info-card-border bg-info-card",
 };
 
+/**
+ * The box of a diagram's details sheet (`DiagramPanel`'s `side`: the element panel, the line's
+ * interfaces): its own card beside the diagram's frame, the comparison list's 384px column, as
+ * tall as its content and sticky 12px below the window's top while the page scrolls past the
+ * frame (#449). A row too narrow for both wraps it below the frame.
+ */
+export const SIDE_SHEET =
+  "box-border w-[384px] max-w-full flex-none self-start sticky top-3 rounded-xl border border-border bg-surface";
+
 /** The box of a KPI tile. */
 const KPI_TILE = "rounded-xl border border-border bg-surface p-4";
 

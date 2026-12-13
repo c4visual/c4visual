@@ -365,12 +365,18 @@ describe("landscape page", () => {
     });
     // The diagram stays mounted beside the panel: the canvas refits itself to its new width.
     expect(await node("element:einkauf.lieferantenbewertung")).toBe(system);
-    // The details are a sheet inside the diagram panel, never below it, with the way to
-    // the system's context as its primary button, first under the title.
+    // The details are a sheet beside the diagram's frame, not inside it (#449): a 384px column
+    // as tall as its content (no scroller of its own), sticky while the page scrolls, with the
+    // way to the system's context as its primary button, first under the title.
     const diagram = screen.getByRole("region", { name: "Landschaftsdiagramm" });
-    expect(diagram.contains(panel)).toBe(true);
+    expect(diagram.contains(panel)).toBe(false);
+    expect(diagram.nextElementSibling).toBe(panel);
+    expect(diagram.parentElement?.className).toContain("flex-wrap");
     expect(panel.hasAttribute("data-sheet")).toBe(true);
-    expect(panel.className).toContain("md:w-[384px]");
+    for (const name of ["w-[384px]", "sticky", "top-3", "self-start", "rounded-xl"]) {
+      expect(panel.classList.contains(name)).toBe(true);
+    }
+    expect(panel.className).not.toMatch(/overflow-y-auto|max-h-/u);
     const [close, primary] = within(panel).getAllByRole("button");
     expect(close?.getAttribute("aria-label")).toBe("Details schließen");
     expect(primary?.textContent).toBe("Systemkontext");

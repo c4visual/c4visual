@@ -173,13 +173,23 @@ test("click-through by single clicks: overview, department, system, modules and 
     await expect(diagram.locator(`${NODE("group:org:vertrieb")} [data-collapsed]`)).toBeVisible();
   });
 
-  await test.step("a click on a card shows its details beside the diagram, inside its panel", async () => {
+  await test.step("a click on a card shows its details beside the diagram's frame", async () => {
     await page.goto("/r/main/landscape?grouping=department&collapsed=none");
     await diagram.locator(NODE("element:crm")).click();
-    const details = diagram.getByRole("complementary", {
+    const details = page.getByRole("complementary", {
       name: t("explore.element.panel", { name: "CRM" }),
     });
     await expect(details).toBeVisible();
+    // A column right of the frame at 1440px, not above its top (sticky further down while the
+    // page scrolls), as tall as its content: no scroller of its own (#449).
+    const frame = await diagram.boundingBox();
+    const sheet = await details.boundingBox();
+    if (frame === null || sheet === null) throw new Error("no box");
+    expect(sheet.x).toBeGreaterThanOrEqual(frame.x + frame.width);
+    expect(sheet.y).toBeGreaterThanOrEqual(frame.y - 1);
+    expect(
+      await details.evaluate((element) => element.scrollHeight <= element.clientHeight + 1),
+    ).toBe(true);
     await expect(
       details.getByRole("button", { name: t("explore.element.links.systemContext"), exact: true }),
     ).toBeVisible();

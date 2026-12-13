@@ -49,6 +49,10 @@ existing files.
 - The user guides show three more screens of 0.4.0, in German and English: the process map
   coloured by review status, an AI review in a value stream's maturity panel, and the comments of
   a review session on a process (#443).
+- The details of a clicked card (the landscape's element and line details, **Where the numbers
+  come from**, the data model diagram) stand beside the diagram's frame instead of inside it: as
+  tall as their content, so a report's KPI list no longer scrolls in a box, and in view while the
+  page scrolls; a narrow window shows them below the diagram (#449).
 
 ### Fixed
 

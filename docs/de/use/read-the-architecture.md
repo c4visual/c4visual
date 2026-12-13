@@ -145,8 +145,10 @@ Farben.
 
 ### Ein System öffnen
 
-1. *Klicken Sie auf ein System*, um rechts im Diagramm seine Details zu sehen: **Nutzung**,
-   **Befunde**, den Knopf **Systemkontext** und den Link **Alle Details**. **Details schließen**
+1. *Klicken Sie auf ein System*, um rechts neben dem Diagramm seine Details zu sehen: **Nutzung**,
+   **Befunde**, den Knopf **Systemkontext** und den Link **Alle Details**. Sie bleiben im Blick,
+   während Sie die Seite weiter nach unten scrollen; in einem schmalen Fenster stehen sie unter
+   dem Diagramm. **Details schließen**
    oder <kbd>Esc</kbd> schließt sie wieder.
 2. Wo die IT sie erfasst hat, zeigt **Betrieb und Portfolio** den **Lebenszyklus**, die
    **Kritikalität**, das **Hosting**, **Fachlich verantwortlich**, **IT-verantwortlich**,

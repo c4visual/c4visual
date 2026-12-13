@@ -67,7 +67,10 @@ describe("landscape answers", () => {
       name: "Schnittstellen hinter dieser Linie",
     });
     const diagram = screen.getByRole("region", { name: "Landschaftsdiagramm" });
-    expect(diagram.contains(sheet)).toBe(true);
+    // Beside the diagram's frame, in the element panel's look (#449).
+    expect(diagram.contains(sheet)).toBe(false);
+    expect(diagram.nextElementSibling).toBe(sheet);
+    expect(sheet.classList.contains("sticky")).toBe(true);
     const names = [...sheet.querySelectorAll("[data-interface]")].map(
       (entry) => entry.getAttribute("data-interface") ?? "",
     );

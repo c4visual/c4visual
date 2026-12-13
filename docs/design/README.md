@@ -2173,9 +2173,11 @@ What it does is in [views.md](../product/views.md#1-company-landscape--drill-dow
   Editor design's "Vorschau" keeps its look).
 - **Breadcrumb:** in the eyebrow's place and style (13px `text-muted`), steps separated by "›";
   links without underline until hover, the page's own step in `text-2`.
-- **Details sheet:** inside the diagram panel, beside the canvas: 384px wide with a 1px `border`
-  on its left (the comparison list's column), 16px padding, scrolling on its own; below 768px
-  under the canvas with the border on top, at most 55 % of the diagram's height. Kind label,
+- **Details sheet:** beside the diagram panel's frame, not inside it (owner's decision
+  2026-12-13, #449): its own card (`rounded-xl`, 1px `border`, `surface`) in the comparison
+  list's 384px column, 16px padding, as tall as its content and sticky 12px below the window's
+  top while the page scrolls; below the frame where the window is too narrow for both. The
+  designs' excerpts below still draw it inside the panel. Kind label,
   name and "Details schließen" as before; then the primary button ("Systemkontext" for a way to
   a system's context, "Öffnen" for every other deeper view), then description, facts, usage and
   findings; at the bottom "Alle Details" (and "Im Editor öffnen" for Experts, secondary here:

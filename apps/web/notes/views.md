@@ -195,11 +195,16 @@
     the L2 link) › "Module" / "Technik" at L3 (`explore.landscape.breadcrumb.*`), each keeping
     grouping, collapsed groups, comparison and filters; `activeOptions={{ exact: true }}` so only
     the page's own step is `aria-current`. L0 keeps the plain eyebrow.
-  - **Details sheet:** `DiagramPanel` takes `side`, drawn beside the canvas inside the panel's
-    fixed height (a row from `md`, a column below it), so the canvas resizes and keeps the
-    selected card in view and the panel never wraps below the diagram. The landscape
-    passes `ElementPanel` with `sheet` (384px with a left border from `md`; under the canvas with
-    a top border and at most 55 % of the height below; scrolls on its own; `data-sheet`) and
+  - **Details sheet (#449):** `DiagramPanel` takes `side` and renders it beside its frame, not
+    inside it: always a fragment, the frame `section` then the side, so the page puts the panel
+    in a wrapping row (`flex flex-wrap items-start gap-5`; the landscape, „Herkunft der Zahlen“
+    and Datenmodell do) and the canvas is never remounted when a sheet opens or closes. The
+    sheet's box is `SIDE_SHEET` (`views/ui/panel.tsx`): its own card, the comparison list's
+    384px column, as tall as its content (no scroller of its own), `sticky top-3` while the page
+    scrolls past the frame, below the frame where the row is too narrow for both. The canvas
+    keeps its height (`canvasHeight`) and refits to its narrower width. Hidden while the page is
+    presented. The landscape
+    passes `ElementPanel` with `sheet` (`data-sheet`) and
     `action`: the primary button under the title that opens the selection's deeper view
     ("Systemkontext" when that is a system's context, else "Öffnen", `explore.landscape.open`),
     in which case the view link among the bottom buttons is left out and "Im Editor öffnen" is

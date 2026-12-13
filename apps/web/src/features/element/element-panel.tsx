@@ -40,7 +40,7 @@ import {
   type Translate,
   usePlainT,
 } from "../views/text";
-import { Chip, Label } from "../views/ui/panel";
+import { Chip, Label, SIDE_SHEET } from "../views/ui/panel";
 import { ElementViewLinks } from "./element-links";
 import { ELEMENT_CARD, ElementRail, ElementRow, FindingList } from "./element-rail";
 import { ExternalUrl } from "./external-url";
@@ -319,9 +319,10 @@ export interface ElementPanelAction {
 
 /**
  * The selection's side panel: everything about one element, a link to its page, close. As a
- * `sheet` (the landscape) it sits inside the diagram panel, at its right edge (384px, the
- * comparison list's column) or, below 768px, under the diagram as a bottom sheet, and scrolls on
- * its own; its `action` (the element's deeper view: "Systemkontext", else "Öffnen") is the
+ * `sheet` (`DiagramPanel`'s `side`: the landscape, „Herkunft der Zahlen“, Datenmodell) it is its
+ * own card beside the diagram's frame (`SIDE_SHEET`: 384px, the comparison list's column, as
+ * tall as its content and sticky while the page scrolls; below the frame in a narrow row); its
+ * `action` (the element's deeper view: "Systemkontext", else "Öffnen") is the
  * primary button under the title, and the view link among the buttons below is left out. Escape
  * inside it closes it (`onClose`, which also gives the focus back to the card).
  */
@@ -350,9 +351,7 @@ export function ElementPanel(props: {
       aria-label={t("explore.element.panel", { name: facts.element.name })}
       className={cn(
         "flex min-w-0 flex-col gap-3.5 bg-surface p-4 text-[13px] [--element-label-width:136px]",
-        sheet
-          ? "box-border max-h-[55%] flex-none overflow-y-auto border-border border-t md:max-h-none md:w-[384px] md:border-t-0 md:border-l"
-          : "flex-[1_1_280px] rounded-xl border border-border",
+        sheet ? SIDE_SHEET : "flex-[1_1_280px] rounded-xl border border-border",
         props.className,
       )}
       data-sheet={sheet ? "" : undefined}
