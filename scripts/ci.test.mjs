@@ -363,6 +363,13 @@ test("a failed guides step keeps its screenshots before the next browser run", (
       "data-sources",
       "lineage",
       "system-dependents",
+      // The process map (docs/use/process-map.md) and the 0.4.0 screens (#443).
+      "process-map",
+      "process-map-selected",
+      "process-map-present",
+      "process-map-status",
+      "value-stream-review",
+      "process-comments",
     ].flatMap((name) =>
       ["de", "en"].map((locale) => `apps/web/test-results/guides-*/${name}-${locale}-actual.png`),
     ),

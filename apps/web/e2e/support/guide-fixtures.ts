@@ -7,6 +7,7 @@
 import type {
   ProcessComment,
   ProcessCommentsResponse,
+  ProcessReviewHistory,
   ValueStreamReport,
   ValueStreamReportsResponse,
 } from "@c4visual/api-contract";
@@ -89,6 +90,44 @@ export async function fixProcessComments(page: Page) {
     (url) => url.pathname === "/api/v1/process-comments/open-counts",
     async (route) => {
       await route.fulfill({ json: { open: { "process:o2c": COMMENTS.length } } });
+    },
+  );
+}
+
+/**
+ * Answers Order-to-Cash's „Statusverlauf“ with a fixed history ending in its status on `main`
+ * (approved): the real one names the time the demo company was loaded and its commit, which
+ * change with every load.
+ */
+export async function fixReviewHistory(page: Page) {
+  const body: ProcessReviewHistory = {
+    process: "process:o2c",
+    entries: [
+      {
+        commit: "9a8b7c6d5e4f30211203f4e5d6c7b8a9f0e1d2c3",
+        at: "2026-11-12T16:20:00.000Z",
+        old: "in_review",
+        new: "approved",
+        person: ANNA.displayName,
+        channel: "rest",
+        source: "log",
+      },
+      {
+        commit: "1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e",
+        at: "2026-11-05T09:45:00.000Z",
+        old: "draft",
+        new: "in_review",
+        person: JONAS.displayName,
+        channel: "rest",
+        source: "log",
+      },
+    ],
+    complete: true,
+  };
+  await page.route(
+    (url) => url.pathname.endsWith("/review-history"),
+    async (route) => {
+      await route.fulfill({ json: body });
     },
   );
 }
@@ -196,7 +235,8 @@ export async function fixValueStreamReview(page: Page, locale: Locale) {
     mainCommit: COMMIT,
     reports: [latestSummary, earlier],
     latest,
-    start: { availability: "disabled", blocked: null },
+    // The AI on, as where reviews are made; the shot never starts one.
+    start: { availability: "available", blocked: null },
   };
   await page.route(
     (url) => url.pathname === "/api/v1/value-stream-reports",

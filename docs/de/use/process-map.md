@@ -206,6 +206,8 @@ lässt sie weiß; der Browser merkt sich Ihre Wahl.
 | **Lebenszyklus** | Ob er läuft: geplant, aktiv oder auslaufend |
 | **Abteilung** | Die Abteilung, die ihn ausführt, eine Farbe je Zeile |
 
+![Die Prozesslandkarte des Maschinenauftrags nach Status eingefärbt: abgestimmte Prozesse grün, die in Abstimmung bernsteinfarben, Entwürfe blau, darüber die Legende der Status](../../img/process-map-status-de.png "Der Maschinenauftrag, nach Status eingefärbt.")
+
 Die **Legende** nennt die Werte, die die Karte zeigt. Ein ausgewählter Prozess, seine Vorgänger,
 seine Nachfolger und die Karte eines Hinweises behalten ihre Markierungen über der Farbe; die
 Farbe verdeckt also nie, was eine Auswahl zeigt. Die Präsentation und **Exportieren** zeichnen

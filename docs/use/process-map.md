@@ -197,6 +197,8 @@ white; the browser remembers your choice.
 | **Lifecycle** | Whether it runs: planned, active or phasing out |
 | **Department** | The department that runs it, one colour per row |
 
+![The process map of the Maschinenauftrag coloured by review status: approved processes green, those in review amber, drafts blue, with the legend of the statuses above the map](../img/process-map-status-en.png "The Maschinenauftrag coloured by review status.")
+
 The **Legend** lists the values the map shows. A selected process, its predecessors, its
 follow-ups and a hint's card keep their marks on top of the colour, so the colour never hides what
 a selection shows. The presentation and the **Export** draw the same colours. An admin can change

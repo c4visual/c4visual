@@ -13,6 +13,7 @@ import type { Locale } from "@c4visual/i18n";
 import type { Page } from "@playwright/test";
 import {
   fixProcessComments,
+  fixReviewHistory,
   fixValueStreamReview,
   GUIDE_NOW,
   GUIDE_REPORT_ID,
@@ -259,15 +260,27 @@ for (const locale of LOCALES) {
       await fixValueStreamReview(page, locale);
       await page.goto(`/r/main/process?stream=maschinenauftrag&report=${GUIDE_REPORT_ID}`);
       const panel = page.locator("[data-maturity-panel]");
-      await expect(panel.locator(`[data-report="${GUIDE_REPORT_ID}"]`)).toBeVisible();
+      const report = panel.locator(`[data-report="${GUIDE_REPORT_ID}"]`);
+      await expect(report).toBeVisible();
       await expect(panel.locator('[data-report-section="ideas"]')).toBeVisible();
-      await panel.evaluate((section) => section.scrollIntoView({ block: "start" }));
+      await expect(
+        page.locator("[data-process-map]").getByRole("button", { name: /Angebot konfigurieren/ }),
+      ).toBeVisible();
+      // The review at the window's top, its points below: scrolled again until the map's
+      // layout above it has settled (one scroll before it can land elsewhere).
+      await expect(async () => {
+        await report.evaluate((element) => element.scrollIntoView({ block: "start" }));
+        const box = await report.boundingBox();
+        expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+        expect(box?.y ?? 999).toBeLessThan(40);
+      }).toPass();
       await shoot(page, "value-stream-review", locale);
     });
 
     test(`viewing: comments on Order-to-Cash (${locale})`, async ({ page }) => {
       await page.clock.setFixedTime(GUIDE_NOW);
       await fixProcessComments(page);
+      await fixReviewHistory(page);
       await page.goto("/r/main/process/o2c");
       await expect(page.getByRole("heading", { level: 1, name: "Order-to-Cash" })).toBeVisible();
       const panel = page.getByRole("region", { name: tr("explore.comments.title"), exact: true });
