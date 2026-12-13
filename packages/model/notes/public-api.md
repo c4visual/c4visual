@@ -694,7 +694,11 @@ change there is deliberate and updates this section.
   items as written first, then as they follow the renames), so a rename never adds
   a field change to a referencing element. The references of a `mapLocal` or a swap (no applied
   rename) stay field changes. `REFERENCE_FIELD_NAMES` exports the names of all of them,
-  sorted: the key fields of the three sets and their record lists (`relationships`, `uses`). It is
+  sorted: the key fields of the three sets and their record lists (`relationships`, `uses`).
+  `elementReferences(element)` lists an element's typed references by the same tables (`{ path,
+  key }`: a field, a record's key field such as a usage's `target`, a formula's measures, per step
+  and lane), never free text; the web's review queue and mapping preview read references with it
+  (#440). It is
   the one list of reference fields: the web's display set (`REFERENCE_FIELDS` in
   `apps/web/src/features/proposals/proposal-review.ts`, which shows a key in such a field as an
   element) is built from it, so a new reference field is added to its set in `diff.ts` only. The

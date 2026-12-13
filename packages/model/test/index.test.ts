@@ -103,6 +103,7 @@ test("the package exports exactly the documented runtime API", () => {
     "dwhSystems",
     "elementFieldKind",
     "elementKey",
+    "elementReferences",
     "elementsOfKind",
     "fieldHolderDepartments",
     "fieldOperationDepartments",

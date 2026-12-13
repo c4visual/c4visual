@@ -11,6 +11,7 @@ import {
   compareElementKeys,
   type Diagnostic,
   type ElementKey,
+  elementReferences,
   elementsOfKind,
   type ModelElement,
   type OrgKey,
@@ -93,24 +94,12 @@ export function ownerOf(element: ModelElement): string {
   return element.kind === "field" ? element.parent : element.key;
 }
 
-/** Every string inside an element's fields, except its own key and its provenance. */
+/**
+ * The keys an element's typed references name (`elementReferences`: reference fields, a usage's
+ * target, a step's system), never free text that happens to spell a key (#440).
+ */
 function referencedStrings(element: ModelElement): Set<string> {
-  const found = new Set<string>();
-  const walk = (value: unknown): void => {
-    if (typeof value === "string") {
-      found.add(value);
-    } else if (Array.isArray(value)) {
-      for (const item of value) walk(item);
-    } else if (typeof value === "object" && value !== null) {
-      for (const [name, field] of Object.entries(value)) {
-        if (name !== "provenance") walk(field);
-      }
-    }
-  };
-  for (const [name, field] of Object.entries(element)) {
-    if (name !== "key" && name !== "provenance") walk(field);
-  }
-  return found;
+  return new Set(elementReferences(element).map((reference) => reference.key));
 }
 
 /** The declaring department: the LOC-001 param, else the element's provenance. */

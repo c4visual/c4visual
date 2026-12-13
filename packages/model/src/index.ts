@@ -207,6 +207,8 @@ export {
   type DiffOptions,
   type DiffValue,
   diff,
+  type ElementReference,
+  elementReferences,
   type FieldChange,
   type FieldPath,
   type ItemsChange,
