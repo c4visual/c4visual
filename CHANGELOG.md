@@ -73,6 +73,9 @@ existing files.
   (#441).
 - A BPMN step whose id names a built-in property of JavaScript objects (`constructor`,
   `toString`) counts its open comments correctly (#442).
+- On **Where the number comes from**, the line between a KPI and its report beside it is
+  straight again when the report card is the taller one (coloured by system, it shows its
+  system's name as a fourth line) (#448).
 
 ## [0.4.0] - 2026-12-13
 
