@@ -110,7 +110,8 @@ for (const [locale, colorScheme] of [
         throw new Error("no point of the line can be clicked");
       });
       await page.mouse.click(point.x, point.y);
-      const sheet = diagram.getByRole("complementary", {
+      // The sheet stands beside the diagram's frame, not inside it (#449).
+      const sheet = page.getByRole("complementary", {
         name: tr("explore.landscape.edgeInterfaces"),
       });
       await expect(sheet).toBeVisible();
@@ -127,9 +128,7 @@ for (const [locale, colorScheme] of [
 
       // Umfeld zeigen keeps the CRM's neighbourhood; Alle zeigen shows everything again.
       await diagram.locator(NODE("element:crm")).click();
-      await diagram
-        .getByRole("button", { name: tr("explore.landscape.showNeighbourhood") })
-        .click();
+      await page.getByRole("button", { name: tr("explore.landscape.showNeighbourhood") }).click();
       await expect.poll(() => new URL(page.url()).searchParams.get("around")).toBe("element:crm");
       const hidden = diagram.getByRole("status").filter({ hasText: /ausgeblendet|hidden/ });
       await expect(hidden).toBeVisible();

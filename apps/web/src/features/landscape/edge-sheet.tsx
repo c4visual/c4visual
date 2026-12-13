@@ -33,7 +33,7 @@ import {
   triggerText,
 } from "../catalog/table-texts";
 import { nameOf, qualifiedName, type Translate, usePlainT } from "../views/text";
-import { Label, SEVERITY_TEXT } from "../views/ui/panel";
+import { Label, SEVERITY_TEXT, SIDE_SHEET } from "../views/ui/panel";
 
 /** The interface edge of `graph` with this id, a bundle included; else undefined. */
 export function interfaceEdge(graph: ViewGraph | undefined, id: string | null) {
@@ -111,7 +111,10 @@ export function EdgeSheet(props: {
       lang={locale}
       aria-label={title}
       data-sheet=""
-      className="box-border flex max-h-[55%] min-w-0 flex-none flex-col gap-3.5 overflow-y-auto border-border border-t bg-surface p-4 text-[13px] [--element-label-width:136px] md:max-h-none md:w-[384px] md:border-t-0 md:border-l"
+      className={cn(
+        SIDE_SHEET,
+        "flex min-w-0 flex-col gap-3.5 p-4 text-[13px] [--element-label-width:136px]",
+      )}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();

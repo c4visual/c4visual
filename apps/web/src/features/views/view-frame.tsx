@@ -263,7 +263,7 @@ export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}
  *
  * While the page is presented (`usePresenting`) the
  * panel is the focus mode: it covers the screen (`fixed inset-0`) with the canvas alone, without
- * its header row, hint, side sheet, legend row and zoom controls, and a floating bar
+ * its header row, hint, legend row and zoom controls (the side sheet beside it hides too), and a floating bar
  * (`PresentationBar`) holds the title, the zoom, the legend and the end. The canvas then starts
  * with the whole diagram in width and height (no `minFitZoom`), centred, zoomed in up to
  * `PRESENT_FIT_MAX_ZOOM` where it is small (a collapsed overview fills the screen, 2026-11-17),
@@ -288,10 +288,13 @@ export function DiagramPanel(props: {
   /** Lines join the cards' keyboard order (ViewCanvas `edgesFocusable`, the landscape). */
   readonly edgesFocusable?: boolean;
   /**
-   * A sheet beside the diagram, inside the panel (the landscape's element panel): at the
-   * right edge from 768px on, below the diagram (a bottom sheet) under it. The canvas keeps the
-   * rest of the panel's height and width, so it fits itself again and keeps the selected card in
-   * view; the sheet never wraps below the panel.
+   * The details of the selection beside the panel's frame, not inside it (#449): the landscape's
+   * element panel and line sheet, „Herkunft der Zahlen“, Datenmodell (`SIDE_SHEET`). It is the
+   * panel's next sibling, so the page puts the panel in a wrapping row (`flex flex-wrap
+   * items-start gap-5`): a column as tall as its content, sticky while the page scrolls, and
+   * below the frame where the row is too narrow for both. The canvas keeps the frame's height
+   * and its width less the sheet's, so it fits itself again when the sheet opens or closes.
+   * Hidden while the page is presented.
    */
   readonly side?: ReactNode;
   readonly hint?: string;
@@ -393,120 +396,124 @@ export function DiagramPanel(props: {
   const canvas = useRef<ViewCanvasHandle>(null);
   // The floating bar's height: the presented diagram is fitted below it.
   const [barHeight, setBarHeight] = useState(PRESENTATION_BAR_HEIGHT);
+  // Always a fragment: the frame keeps its place in the tree, so the canvas is never remounted
+  // when a sheet opens or closes.
   return (
-    <section
-      aria-label={props.label}
-      data-focus-mode={presenting ? "true" : undefined}
-      {...(hidden ? { inert: true } : {})}
-      className={cn(
-        "min-w-0 overflow-hidden bg-surface",
-        presenting
-          ? "visible fixed inset-0 z-40 flex flex-col"
-          : cn("rounded-xl border border-border", props.className ?? "flex-[999_1_640px]"),
-      )}
-    >
-      {presenting && (
-        <PresentationBar
-          title={props.presentation?.title ?? props.label}
-          trail={props.presentation?.trail}
-          controls={props.presentation?.controls}
-          legend={
-            props.graph !== undefined && hasLegend ? (
-              <ViewLegend
-                entries={props.graph.legend}
-                heatmap={props.graph.heatmap}
-                propertyColoring={props.graph.propertyColoring}
-                processMap={props.graph.processMap}
-                className="px-[18px] py-3.5"
-              />
-            ) : undefined
-          }
-          zoom={canvas}
-          onHeight={setBarHeight}
-        />
-      )}
-      {!presenting && props.title !== undefined && (
-        <div className="flex flex-wrap items-center gap-3 border-border border-b px-[18px] py-3.5">
-          <h2 className="font-semibold text-base">{props.title}</h2>
-          {props.hint !== undefined && (
-            <span className="text-[13px] text-text-3">{props.hint}</span>
-          )}
-        </div>
-      )}
-      {toolbarRow && (
-        <div className={TOOLBAR_ROW}>
-          {props.toolbar}
-          <span className="ml-auto flex flex-wrap items-center gap-3">
-            {props.computing !== undefined && (
-              <ComputingStatus key={props.computing} className="text-[13px] text-text-3" />
-            )}
-            {hasLegend && <LegendToggle collapsed={legendCollapsed} onToggle={toggleLegend} />}
-          </span>
-        </div>
-      )}
-      {/* The diagram fills this height, at most the window's; larger models pan inside it. */}
-      {props.graph === undefined ? (
-        props.state
-      ) : (
-        <div
-          ref={body}
-          style={presenting ? undefined : { height }}
-          className={cn("flex flex-col md:flex-row", presenting && "min-h-0 flex-1")}
-        >
-          <ViewCanvas
-            ref={canvas}
-            graph={props.graph}
-            selection={props.selection}
-            onSelect={props.onSelect}
-            onOpen={props.onOpen}
-            openable={props.openable}
-            onToggleGroup={props.onToggleGroup}
-            edgesFocusable={props.edgesFocusable}
-            minimap={!presenting && (props.minimap ?? false)}
-            legend={!presenting}
-            legendCollapsed={legendCollapsed}
-            onLegendToggle={toggleLegend}
-            controls={!presenting}
-            // A filter row holds the legend's button.
-            {...(toolbarRow ? { legendToggle: "page" as const } : {})}
-            {...(props.controlsPosition === undefined
-              ? {}
-              : { controlsPosition: props.controlsPosition })}
-            {...(props.processComments === undefined
-              ? {}
-              : { processComments: props.processComments })}
-            {...(props.processMapCorner === undefined
-              ? {}
-              : { processMapCorner: props.processMapCorner })}
-            {...(presenting
-              ? { fitAlign: "middle" as const }
-              : {
-                  minFitZoom: props.minFitZoom,
-                  ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
-                  ...(props.fitFill === undefined ? {} : { fitFill: props.fitFill }),
-                  ...(props.fitFrom === undefined ? {} : { fitFrom: props.fitFrom }),
-                })}
-            anchorToggles={!presenting}
-            {...(presenting
-              ? // A small overview zooms in to fill the screen, up to a readable maximum.
-                { fitTop: PRESENTATION_BAR_TOP + barHeight, fitMaxZoom: PRESENT_FIT_MAX_ZOOM }
-              : {})}
-            wheel={presenting ? "zoom" : "page"}
-            aria-label={props.label}
-            className="min-h-0 min-w-0 flex-1"
-          />
-          {!presenting && props.side}
-        </div>
-      )}
-      {!presenting &&
-        props.graph !== undefined &&
-        props.title === undefined &&
-        props.hint !== undefined && (
-          <p className="border-border border-t px-[18px] py-2.5 text-[13px] text-text-3">
-            {props.hint}
-          </p>
+    <>
+      <section
+        aria-label={props.label}
+        data-focus-mode={presenting ? "true" : undefined}
+        {...(hidden ? { inert: true } : {})}
+        className={cn(
+          "min-w-0 overflow-hidden bg-surface",
+          presenting
+            ? "visible fixed inset-0 z-40 flex flex-col"
+            : cn("rounded-xl border border-border", props.className ?? "flex-[999_1_640px]"),
         )}
-    </section>
+      >
+        {presenting && (
+          <PresentationBar
+            title={props.presentation?.title ?? props.label}
+            trail={props.presentation?.trail}
+            controls={props.presentation?.controls}
+            legend={
+              props.graph !== undefined && hasLegend ? (
+                <ViewLegend
+                  entries={props.graph.legend}
+                  heatmap={props.graph.heatmap}
+                  propertyColoring={props.graph.propertyColoring}
+                  processMap={props.graph.processMap}
+                  className="px-[18px] py-3.5"
+                />
+              ) : undefined
+            }
+            zoom={canvas}
+            onHeight={setBarHeight}
+          />
+        )}
+        {!presenting && props.title !== undefined && (
+          <div className="flex flex-wrap items-center gap-3 border-border border-b px-[18px] py-3.5">
+            <h2 className="font-semibold text-base">{props.title}</h2>
+            {props.hint !== undefined && (
+              <span className="text-[13px] text-text-3">{props.hint}</span>
+            )}
+          </div>
+        )}
+        {toolbarRow && (
+          <div className={TOOLBAR_ROW}>
+            {props.toolbar}
+            <span className="ml-auto flex flex-wrap items-center gap-3">
+              {props.computing !== undefined && (
+                <ComputingStatus key={props.computing} className="text-[13px] text-text-3" />
+              )}
+              {hasLegend && <LegendToggle collapsed={legendCollapsed} onToggle={toggleLegend} />}
+            </span>
+          </div>
+        )}
+        {/* The diagram fills this height, at most the window's; larger models pan inside it. */}
+        {props.graph === undefined ? (
+          props.state
+        ) : (
+          <div
+            ref={body}
+            style={presenting ? undefined : { height }}
+            className={cn("flex flex-col", presenting && "min-h-0 flex-1")}
+          >
+            <ViewCanvas
+              ref={canvas}
+              graph={props.graph}
+              selection={props.selection}
+              onSelect={props.onSelect}
+              onOpen={props.onOpen}
+              openable={props.openable}
+              onToggleGroup={props.onToggleGroup}
+              edgesFocusable={props.edgesFocusable}
+              minimap={!presenting && (props.minimap ?? false)}
+              legend={!presenting}
+              legendCollapsed={legendCollapsed}
+              onLegendToggle={toggleLegend}
+              controls={!presenting}
+              // A filter row holds the legend's button.
+              {...(toolbarRow ? { legendToggle: "page" as const } : {})}
+              {...(props.controlsPosition === undefined
+                ? {}
+                : { controlsPosition: props.controlsPosition })}
+              {...(props.processComments === undefined
+                ? {}
+                : { processComments: props.processComments })}
+              {...(props.processMapCorner === undefined
+                ? {}
+                : { processMapCorner: props.processMapCorner })}
+              {...(presenting
+                ? { fitAlign: "middle" as const }
+                : {
+                    minFitZoom: props.minFitZoom,
+                    ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
+                    ...(props.fitFill === undefined ? {} : { fitFill: props.fitFill }),
+                    ...(props.fitFrom === undefined ? {} : { fitFrom: props.fitFrom }),
+                  })}
+              anchorToggles={!presenting}
+              {...(presenting
+                ? // A small overview zooms in to fill the screen, up to a readable maximum.
+                  { fitTop: PRESENTATION_BAR_TOP + barHeight, fitMaxZoom: PRESENT_FIT_MAX_ZOOM }
+                : {})}
+              wheel={presenting ? "zoom" : "page"}
+              aria-label={props.label}
+              className="min-h-0 min-w-0 flex-1"
+            />
+          </div>
+        )}
+        {!presenting &&
+          props.graph !== undefined &&
+          props.title === undefined &&
+          props.hint !== undefined && (
+            <p className="border-border border-t px-[18px] py-2.5 text-[13px] text-text-3">
+              {props.hint}
+            </p>
+          )}
+      </section>
+      {!pagePresenting && props.side}
+    </>
   );
 }
 
