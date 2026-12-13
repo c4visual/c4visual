@@ -6,7 +6,7 @@
 import { type BpmnCoverage, ROUTES } from "@c4visual/api-contract";
 import { type BpmnDocument, parseBpmn } from "@c4visual/bpmn";
 import type { CompanyModel, Diagnostic, FileSet, StepSequences } from "@c4visual/model";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { ApiRequestError, callApi, refQueryKey, useRefs } from "../../lib/api";
 
 /** One compiled commit: the server's compile result without its stats. */
@@ -105,10 +105,19 @@ export function commitFilesQuery(commit: string) {
   });
 }
 
-/** The file's text; idle while `commit` or `path` is unknown. */
-export function useWorkspaceFile(commit: string | undefined, path: string | undefined) {
+/**
+ * The file's text; idle while `commit` or `path` is unknown. `keepPrevious`: while a new commit's
+ * text loads, the last one stays (a view that is keyed by its file, so a status change's commit
+ * does not unmount a presented diagram, #427).
+ */
+export function useWorkspaceFile(
+  commit: string | undefined,
+  path: string | undefined,
+  options: { readonly keepPrevious?: boolean } = {},
+) {
   return useQuery({
     ...workspaceFileQuery(commit ?? "", path ?? ""),
     enabled: commit !== undefined && path !== undefined,
+    ...(options.keepPrevious === true ? { placeholderData: keepPreviousData } : {}),
   });
 }

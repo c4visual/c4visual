@@ -2,10 +2,11 @@ import { compile } from "@c4visual/engine";
 import { valueStreamMaturity } from "@c4visual/model";
 import { expect, test } from "vitest";
 import {
+  bpmnTaskNames,
   interviewProcessContext,
   processScorePoints,
 } from "../src/ai/interview-process-context.ts";
-import { PROCESS_FILES } from "./interview-process-fixture.ts";
+import { ORDER_BPMN, PROCESS_FILES } from "./interview-process-fixture.ts";
 
 // The process context of a process interview (ADR-0017, update 2026-12-12): the process in full,
 // its steps in the diagram's order with lanes and links, its gaps, hand-offs and findings, the
@@ -19,7 +20,7 @@ const BASE = {
 const compiled = await compile(new Map(Object.entries({ ...BASE, ...PROCESS_FILES })));
 
 test("the steps follow the drawn order with their lanes, performers, systems and data", () => {
-  const context = interviewProcessContext(compiled, "process:order", "de");
+  const context = interviewProcessContext(compiled, "process:order", "org:sales", "de");
   expect(context).toMatchObject({
     key: "process:order",
     found: true,
@@ -61,9 +62,10 @@ test("the steps follow the drawn order with their lanes, performers, systems and
 });
 
 test("the gaps, hand-offs and findings are the enrich pass's list", () => {
-  const context = interviewProcessContext(compiled, "process:order", "en");
+  const context = interviewProcessContext(compiled, "process:order", "org:sales", "en");
   expect(context.unlinkedSteps).toEqual(["freigeben"]);
-  expect(context.unmappedTasks).toEqual(["archivieren"]);
+  // An unmapped task goes by id with its lane; its label comes from the drawing (#426).
+  expect(context.unmappedTasks).toEqual([{ id: "archivieren", lane: "Lane_clerk" }]);
   expect(context.medienbrueche).toEqual([
     {
       step: "erfassen",
@@ -96,9 +98,9 @@ test("the gaps, hand-offs and findings are the enrich pass's list", () => {
   expect(text).not.toContain("OTHER_PROCESS_DETAIL");
   expect(text).not.toContain("OTHER_STEP_NAME");
   // The follow-up sees its predecessor.
-  expect(interviewProcessContext(compiled, "process:quote", "en").predecessors).toEqual([
-    "process:order",
-  ]);
+  expect(
+    interviewProcessContext(compiled, "process:quote", "org:sales", "en").predecessors,
+  ).toEqual(["process:order"]);
 });
 
 test("the maturity score's points are the process's own losses on its value streams (#396)", () => {
@@ -129,25 +131,94 @@ test("the maturity score's points are the process's own losses on its value stre
     dimension.losses.filter((loss) => loss.key === "process:order"),
   );
   expect(points).toHaveLength(own.length);
-  expect(interviewProcessContext(compiled, "process:order", "de").scorePoints).toEqual(points);
+  expect(interviewProcessContext(compiled, "process:order", "org:sales", "de").scorePoints).toEqual(
+    points,
+  );
   // A process without a place on a value stream loses no points of its own.
   expect(processScorePoints(compiled, "process:gone")).toEqual([]);
 });
 
 test("the maturity score's points come along only when there are any; a missing process is said so", () => {
-  expect(interviewProcessContext(compiled, "process:order", "de", [])).not.toHaveProperty(
-    "scorePoints",
-  );
+  expect(
+    interviewProcessContext(compiled, "process:order", "org:sales", "de", []),
+  ).not.toHaveProperty("scorePoints");
   const points = [{ dimension: "systemSupport", reason: "unlinked_step", key: "process:order" }];
-  expect(interviewProcessContext(compiled, "process:order", "de", points).scorePoints).toEqual(
-    points,
-  );
-  expect(interviewProcessContext(compiled, "process:gone", "de")).toEqual({
+  expect(
+    interviewProcessContext(compiled, "process:order", "org:sales", "de", points).scorePoints,
+  ).toEqual(points);
+  expect(interviewProcessContext(compiled, "process:gone", "org:sales", "de")).toEqual({
     key: "process:gone",
     found: false,
   });
   // Deterministic: the same compile, the same context.
-  expect(JSON.stringify(interviewProcessContext(compiled, "process:order", "de"))).toBe(
-    JSON.stringify(interviewProcessContext(compiled, "process:order", "de")),
+  expect(
+    JSON.stringify(interviewProcessContext(compiled, "process:order", "org:sales", "de")),
+  ).toBe(JSON.stringify(interviewProcessContext(compiled, "process:order", "org:sales", "de")));
+});
+
+test("a process now in another department, or archived, is not found: nothing of it is sent (#426)", async () => {
+  // Invited for Sales; Other's process with the same lookup is never Sales's to walk.
+  expect(interviewProcessContext(compiled, "process:liefern", "org:sales", "de")).toEqual({
+    key: "process:liefern",
+    found: false,
+  });
+  const archived = await compile(
+    new Map(
+      Object.entries({
+        ...BASE,
+        ...PROCESS_FILES,
+        "departments/sales/sales.c4v": PROCESS_FILES["departments/sales/sales.c4v"]?.replace(
+          "    category core\n",
+          '    category core\n    properties { lifecycle "end_of_life" }\n',
+        ) as string,
+      }),
+    ),
   );
+  expect(interviewProcessContext(archived, "process:order", "org:sales", "de")).toEqual({
+    key: "process:order",
+    found: false,
+  });
+});
+
+test("every score point of the process counts, also beyond the panel's listed losses (#426)", async () => {
+  // 30 placed processes, 4 unlinked steps each: 120 losses in one dimension, more than it lists.
+  const processes = Array.from({ length: 30 }, (_, index) => {
+    const id = `p${String(index).padStart(2, "0")}`;
+    const steps = [1, 2, 3, 4].map((n) => `step s${n} {}`).join(" ");
+    return `  process ${id} "P ${id}" { category core stage o2c.auftrag ${steps} }`;
+  });
+  const many = await compile(
+    new Map(
+      Object.entries({
+        ...BASE,
+        "catalog/value-streams.c4v":
+          'valueStream o2c "Order-to-Cash" { stage auftrag "Auftrag" }\n',
+        "departments/sales/sales.c4v": ['department sales "Sales" {', ...processes, "}", ""].join(
+          "\n",
+        ),
+      }),
+    ),
+  );
+  const last = processScorePoints(many, "process:p29").filter(
+    (point) => point.reason === "stepWithoutSystem",
+  );
+  expect(last.map((point) => point.step)).toEqual(["s1", "s2", "s3", "s4"]);
+});
+
+test("an unmapped task carries its drawn label, so the interviewer can name it (#426)", async () => {
+  const names = await bpmnTaskNames(ORDER_BPMN);
+  expect(names).toMatchObject({ archivieren: "Ablegen", pruefen: "Anfrage prüfen" });
+  expect(await bpmnTaskNames(null)).toEqual({});
+  expect(await bpmnTaskNames("<not bpmn")).toEqual({});
+  const context = interviewProcessContext(
+    compiled,
+    "process:order",
+    "org:sales",
+    "de",
+    undefined,
+    names,
+  );
+  expect(context.unmappedTasks).toEqual([
+    { id: "archivieren", name: "Ablegen", lane: "Lane_clerk" },
+  ]);
 });

@@ -6,12 +6,13 @@
  */
 import type { RefInfo } from "@c4visual/api-contract";
 import { refKind } from "@c4visual/api-contract";
-import type {
-  CompanyModel,
-  ElementKey,
-  MaturityDimension,
-  MaturityLoss,
-  ValueStreamMaturity,
+import {
+  type CompanyModel,
+  type ElementKey,
+  type MaturityDimension,
+  type MaturityLoss,
+  maturityDimensionPercent,
+  type ValueStreamMaturity,
 } from "@c4visual/model";
 
 /** A score of 1.0 to 10.0 with its one decimal, in the page's language: „8,2“. */
@@ -22,9 +23,9 @@ export function formatScore(score: number, locale: string): string {
   }).format(score);
 }
 
-/** A dimension's score (0 to 1) as whole percent. */
-export function percentOf(dimension: Pick<MaturityDimension, "score">): number {
-  return Math.round(dimension.score * 100);
+/** A dimension's score as whole percent, from its counts (`maturityDimensionPercent`, #422). */
+export function percentOf(dimension: Pick<MaturityDimension, "score" | "criteria">): number {
+  return maturityDimensionPercent(dimension);
 }
 
 /** A change with its sign, „+0,3“, „−2“, „0“, in the page's language. */

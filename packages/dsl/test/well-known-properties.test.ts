@@ -185,6 +185,33 @@ asset presse "Presse" { properties { vendor_support_until "x" users "x" } }`,
     ).toEqual(["C4V-VAL-006 lifecycle process:p", "C4V-VAL-005 lifecycle_until process:p"]);
   });
 
+  test("a process's review status is checked (#402, #424); on a system it is free", async () => {
+    const found = await findings({
+      "departments/v/v.c4v": `department v "V" {
+  process p "P" { properties { review_status "abgestimmt" } }
+  process q "Q" { properties { review_status "in_review" } }
+}`,
+      "catalog/s.c4v": 'system s "S" { properties { review_status "abgestimmt" } }',
+    });
+    expect(
+      found.map((item) => {
+        const { code, params, target } = item as {
+          code: string;
+          params: { property: string; expected?: readonly string[] };
+          target: string;
+        };
+        return { code, property: params.property, target, expected: params.expected };
+      }),
+    ).toEqual([
+      {
+        code: "C4V-VAL-006",
+        property: "review_status",
+        target: "process:p",
+        expected: ["draft", "in_review", "approved", "rework"],
+      },
+    ]);
+  });
+
   test("only the first value of a key counts, as for scales", async () => {
     expect(
       await findings({ "catalog/s.c4v": system(`lifecycle "active" lifecycle "kaputt"`) }),

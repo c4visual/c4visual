@@ -4,11 +4,16 @@
  * `@c4visual/views` (`deriveProcessCommentOverview`): process, step, kind, state, text, author,
  * date, department, stages and „Prozess seither geändert“ (or „entfernt“/„archiviert“), the
  * filters in the URL (`comments-search.ts`), the counts per process and per stage of the shown
- * rows, a link to each comment's place, and the download of exactly the shown rows
+ * rows, a link to each comment's place (a removed process has none: its row offers the state
+ * and the delete the answer allows, #425), and the download of exactly the shown rows
  * (`TableExportMenu`: CSV with `tableCsv`'s formula guard, or `.xlsx`). Comments belong to
  * `main`: on another ref the page reads `main` all the same and says so.
  */
-import { PROCESS_COMMENT_KINDS, PROCESS_COMMENT_STATES } from "@c4visual/api-contract";
+import {
+  PROCESS_COMMENT_KINDS,
+  PROCESS_COMMENT_STATES,
+  type ProcessComment,
+} from "@c4visual/api-contract";
 import {
   type CompanyModel,
   isElementKey,
@@ -39,12 +44,14 @@ import { ArchitectureTabs } from "../catalog/architecture-tabs";
 import { TableExportMenu } from "../export/export-menu";
 import { CELL, FIRST, HEAD, LAST, labelTexts, MIDDLE } from "../kpis/kpi-table";
 import { type ActiveFilter, FilterMenu } from "../landscape/filter-menu";
+import { localIsoDate } from "../portfolio/today";
 import { FilterSelect } from "../proposals/proposal-list-page";
 import { useCompiled } from "../views/compiled";
 import { dslPath, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
-import { COMMENTS_REF, processCommentsQuery } from "./comments-data";
+import { COMMENT_SELECT } from "./comment-entry";
+import { COMMENTS_REF, processCommentsQuery, useCommentWrites } from "./comments-data";
 import { type CommentsSearch, commentsFilter, commentsSearch } from "./comments-search";
 
 /** Whether the session may see the overview: Experts and admins. */
@@ -70,7 +77,10 @@ export function CommentsPage(props: {
     () =>
       model === undefined || comments.data === undefined
         ? undefined
-        : deriveProcessCommentOverview(model, comments.data.comments),
+        : // The viewer's local day, as the threads show their times (#425).
+          deriveProcessCommentOverview(model, comments.data.comments, (createdAt) =>
+            localIsoDate(new Date(createdAt)),
+          ),
     [model, comments.data],
   );
   const shown = useMemo(
@@ -95,7 +105,14 @@ export function CommentsPage(props: {
         </PanelMessage>
       );
     } else {
-      body = <CommentTable overview={overview} rows={shown} model={model} />;
+      body = (
+        <CommentTable
+          overview={overview}
+          rows={shown}
+          model={model}
+          comments={comments.data?.comments ?? []}
+        />
+      );
     }
   }
 
@@ -184,9 +201,15 @@ function CommentTable(props: {
   readonly overview: ProcessCommentOverview;
   readonly rows: readonly ProcessCommentRow[];
   readonly model: CompanyModel;
+  /** The answer the rows were derived from: what the caller may do with each comment. */
+  readonly comments: readonly ProcessComment[];
 }) {
   const { t } = useTranslation();
   const pt = usePlainT();
+  const byId = useMemo(
+    () => new Map(props.comments.map((comment) => [comment.id, comment])),
+    [props.comments],
+  );
   const { refs } = props.overview;
   const label = (key: string) =>
     refs[key] === undefined ? dslPath(key as ProcessKey) : nameOf(props.model, key as ProcessKey);
@@ -249,7 +272,9 @@ function CommentTable(props: {
                 </td>
                 <td className={`${CELL} ${MIDDLE}`}>{row.replies}</td>
                 <td className={`${CELL} ${LAST}`}>
-                  {row.status !== "removed" && (
+                  {row.status === "removed" ? (
+                    <RemovedProcessActions comment={byId.get(row.id)} />
+                  ) : (
                     <Link
                       to="/r/$ref/process/$id"
                       params={{ ref: COMMENTS_REF, id: dslPath(row.process) }}
@@ -264,6 +289,70 @@ function CommentTable(props: {
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * The actions of a comment on a removed process, whose page no longer opens (#425): its state
+ * and its delete, as far as the answer allows them (`canResolve`, `canDelete`).
+ */
+function RemovedProcessActions(props: { readonly comment: ProcessComment | undefined }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const writes = useCommentWrites();
+  const { comment } = props;
+  if (comment === undefined || (!comment.canResolve && !comment.canDelete)) return null;
+  const clear = () => {
+    writes.setState.reset();
+    writes.remove.reset();
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {comment.canResolve && (
+        <>
+          <label htmlFor={`${id}-state`} className="sr-only">
+            {t("explore.comments.stateLabel")}
+          </label>
+          <select
+            id={`${id}-state`}
+            value={comment.state}
+            disabled={writes.setState.isPending}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              const state = PROCESS_COMMENT_STATES.find((entry) => entry === value);
+              if (state === undefined) return;
+              clear();
+              writes.setState.mutate({ id: comment.id, state });
+            }}
+            className={COMMENT_SELECT}
+          >
+            {PROCESS_COMMENT_STATES.map((state) => (
+              <option key={state} value={state}>
+                {t(`views.table.processComments.state.${state}`)}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      {comment.canDelete && (
+        <Button
+          type="button"
+          className="min-h-9"
+          disabled={writes.remove.isPending}
+          onClick={() => {
+            clear();
+            writes.remove.mutate({ id: comment.id });
+          }}
+        >
+          {t("explore.comments.delete")}
+        </Button>
+      )}
+      {(writes.setState.isError || writes.remove.isError) && (
+        <span role="alert" className="text-error-text">
+          {t("explore.comments.error")}
+        </span>
+      )}
     </div>
   );
 }

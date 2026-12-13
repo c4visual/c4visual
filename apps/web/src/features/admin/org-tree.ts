@@ -92,6 +92,14 @@ export function filterOrgTree(
   return narrow(tree);
 }
 
+/**
+ * Whether an org key (`org:<id>`) matches the filter by its id, as `filterOrgTree` matches an
+ * entry: the prefix never counts (#428).
+ */
+export function orgKeyMatches(key: string, query: string, locale: string): boolean {
+  return fold(key.slice("org:".length), locale).includes(fold(query.trim(), locale));
+}
+
 function fold(text: string, locale: string): string {
   return text.toLocaleLowerCase(locale).normalize("NFD").replace(/\p{M}/gu, "");
 }

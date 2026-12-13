@@ -157,6 +157,8 @@ export {
   type MaturityLoss,
   type MaturityLossReason,
   type MaturityNotAssessableReason,
+  type MaturityOptions,
+  maturityDimensionPercent,
   maturityWeightPercent,
   type ValueStreamMaturity,
   valueStreamMaturities,

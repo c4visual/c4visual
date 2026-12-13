@@ -579,6 +579,8 @@ in de and en and round-trip tests.
 
 - **Refused on an archived process** (`lifecycle "end_of_life"`): the new failure reason
   `archived_process` (`{ process }`); restore the process first.
+- **Refused by the status route with an own scale** (`propertyScale review_status`): the failure
+  reason `own_review_scale` (#424), so no built-in value lands outside the workspace's scale.
 - **Authorization is the planned path:** the process's department file only, so a KeyUser
   proposes it for the own department's processes and is refused on another department's.
 - **Committed directly:** a batch of exactly this one operation (`isReviewStatusBatch` in

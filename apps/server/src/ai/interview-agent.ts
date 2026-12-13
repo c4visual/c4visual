@@ -40,7 +40,7 @@ import {
   startInterviewHistory,
   withoutInterviewTurn,
 } from "./interview-history.ts";
-import { interviewProcessContext } from "./interview-process-context.ts";
+import { bpmnTaskNames, interviewProcessContext } from "./interview-process-context.ts";
 import {
   interviewPromptPrefix,
   interviewUserMessage,
@@ -108,6 +108,11 @@ export interface InterviewAgentOptions {
    * carries no process.
    */
   readonly compiledCommit?: (commit: string) => Promise<CompileResult>;
+  /**
+   * One file of a commit (`ModelService.readFile`): a process interview reads its drawn diagram
+   * there for the labels of the tasks without a step (#426). Without it they go by id.
+   */
+  readonly readFile?: (commit: string, path: string) => Promise<string | null>;
 }
 const TurnInput = z
   .strictObject({
@@ -224,17 +229,33 @@ export class InterviewAgent {
   /**
    * A process interview's process at `commit` (the session's accepted base, `main` when the
    * interview began), `null` for a department interview; `found: false` when the commit has it no
-   * longer (ADR-0017, update 2026-12-12).
+   * longer in the interview's `department`, archived or moved included (ADR-0017, update
+   * 2026-12-12; #426).
    */
   private async processContext(
     process: ReturnType<typeof processOf>,
+    department: string,
     commit: string | null,
     compiled: () => Promise<CompileResult>,
     locale: Locale,
   ) {
     if (process === null || this.options.compiledCommit === undefined) return null;
     if (commit === null) return { key: process, found: false };
-    return interviewProcessContext(await compiled(), process, locale);
+    const result = await compiled();
+    const element = result.model.elements[process];
+    const bpmnFile = element?.kind === "process" ? element.bpmnFile : undefined;
+    const taskNames =
+      bpmnFile === undefined || this.options.readFile === undefined
+        ? {}
+        : await bpmnTaskNames(await this.options.readFile(commit, bpmnFile));
+    return interviewProcessContext(
+      result,
+      process,
+      elementKey("org", department),
+      locale,
+      undefined,
+      taskNames,
+    );
   }
   /**
    * The org structure the briefing's org notes follow (ADR-0017, update 2026-12-12): the model
@@ -469,6 +490,7 @@ export class InterviewAgent {
               focus: focusOf(initial.interview),
               process: await this.processContext(
                 processOf(initial.interview),
+                initial.interview.department,
                 base,
                 compiledBase,
                 locale,

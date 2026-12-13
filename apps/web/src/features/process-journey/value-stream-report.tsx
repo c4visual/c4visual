@@ -20,7 +20,14 @@ import {
   type ValueStreamReportPoint,
   type ValueStreamReportsResponse,
 } from "@c4visual/api-contract";
-import type { CompanyModel, ElementKey, OrgKey, ProcessKey, ValueStreamKey } from "@c4visual/model";
+import {
+  type CompanyModel,
+  type ElementKey,
+  isArchivedProcess,
+  type OrgKey,
+  type ProcessKey,
+  type ValueStreamKey,
+} from "@c4visual/model";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
@@ -36,7 +43,7 @@ import { dslPath, nameOf } from "../views/text";
 import { formatScore } from "./maturity";
 import { ReportScheduleControl } from "./report-schedule";
 import { ScoreTrend } from "./score-trend";
-import { IdeaDraft } from "./value-stream-idea-draft";
+import { budgetSentText, IdeaDraft, IdeaProposal } from "./value-stream-idea-draft";
 
 /** The reports of one value stream: the newest whole, the list, `main`'s commit, the start state. */
 export function valueStreamReportsQuery(valueStream: ValueStreamKey) {
@@ -65,7 +72,12 @@ export function startBlock(
 /** The text key of a failed „KI-Bewertung erstellen“, by the API's error code and details. */
 export type ReportErrorText =
   | { readonly key: "unavailable"; readonly reason: AiUnavailableDetails["availability"] }
-  | { readonly key: "budget"; readonly reason: AiBudgetExhaustedDetails["scope"] }
+  | {
+      readonly key: "budget";
+      readonly reason: AiBudgetExhaustedDetails["scope"];
+      /** Refused after the token count: the context did go to the provider (#423). */
+      readonly sent: boolean;
+    }
   | { readonly key: "reportFailed"; readonly reason: AiReportFailedDetails["reason"] }
   | { readonly key: "noStream" | "failed" };
 
@@ -81,7 +93,11 @@ export function reportErrorText(error: unknown): ReportErrorText {
     }
     case "ai_budget_exhausted": {
       const details = AiBudgetExhaustedDetails.safeParse(error.details);
-      return { key: "budget", reason: details.success ? details.data.scope : "report" };
+      return {
+        key: "budget",
+        reason: details.success ? details.data.scope : "report",
+        sent: details.success && details.data.sent === true,
+      };
     }
     case "ai_report_failed": {
       const details = AiReportFailedDetails.safeParse(error.details);
@@ -94,13 +110,16 @@ export function reportErrorText(error: unknown): ReportErrorText {
   }
 }
 
+/** What a cut context left out, in the order the panel names it (#423). */
+const CUT_PARTS = ["processes", "processesWithStepsCut", "findings", "measures"] as const;
+
 /** The text of a failed start. */
 function errorMessage(t: TFunction, failure: ReportErrorText): string {
   switch (failure.key) {
     case "unavailable":
       return t(`explore.processMap.report.error.unavailable.${failure.reason}`);
     case "budget":
-      return t(`explore.processMap.report.error.budget.${failure.reason}`);
+      return `${t(`explore.processMap.report.error.budget.${failure.reason}`)} ${budgetSentText(t, failure.sent)}`;
     case "reportFailed":
       return t(`explore.processMap.report.error.reportFailed.${failure.reason}`);
     default:
@@ -136,8 +155,15 @@ export function ValueStreamReviewSection(props: {
         body: { valueStream: props.valueStream, locale },
       }),
     onSuccess: (answer: CreateValueStreamReportResponse) => {
-      setChosen(undefined);
+      // The answer is the report to show: a cached one of this locale and model need not be the
+      // stream's newest, which may be another locale's (#422).
+      setChosen(answer.report.id);
       client.setQueryData(["valueStreamReport", answer.report.id], answer.report);
+      void client.invalidateQueries({ queryKey: ["valueStreamReports", props.valueStream] });
+    },
+    // A proxy's timeout (504) can end the request while the server still finishes and stores
+    // the review: the list reloads, so a finished report shows without a reload (#430).
+    onError: () => {
       void client.invalidateQueries({ queryKey: ["valueStreamReports", props.valueStream] });
     },
   });
@@ -149,10 +175,21 @@ export function ValueStreamReviewSection(props: {
     session !== undefined &&
     session.visitor !== true &&
     roleAllows(ROUTES.setValueStreamReportSchedule.role, session.role);
+  // Only an Expert's or admin's edit entries, never in Management mode (#422).
+  const actions = canStart && props.details;
   const data = reports.data;
   const block = data === undefined ? undefined : startBlock(data.start);
+  const byId = chosen !== undefined && chosen !== latestId;
+  // A report of another value stream (an old address) is not this stream's: the newest instead.
+  const chosenReport =
+    earlier.data !== undefined && earlier.data.valueStream === props.valueStream
+      ? earlier.data
+      : undefined;
+  // A report the address names that cannot be loaded says so, with the newest beside it (#422).
+  const chosenFailed =
+    byId && (earlier.isError || (earlier.data !== undefined && chosenReport === undefined));
   const shown: ValueStreamReport | null | undefined =
-    chosen === undefined || chosen === latestId ? data?.latest : earlier.data;
+    !byId || chosenFailed ? data?.latest : chosenReport;
   const failure = create.isError ? reportErrorText(create.error) : undefined;
   return (
     <section
@@ -218,20 +255,28 @@ export function ValueStreamReviewSection(props: {
           {t("explore.processMap.report.none")}
         </p>
       )}
+      {chosenFailed && (
+        <p className="m-0 text-[13px] text-text-2" data-report-not-found="">
+          {t("explore.processMap.report.notFound")}
+        </p>
+      )}
       {shown != null && (
         <ReportView
+          // Every idea's draft state belongs to its report: another report starts afresh (#422).
+          key={shown.id}
           model={props.model}
           report={shown}
-          stale={data?.mainCommit !== shown.commit}
+          // Unknown until the list says which commit main is on (#422).
+          stale={data !== undefined && data.mainCommit !== shown.commit}
           currentRef={props.currentRef}
           details={props.details}
           technical={props.technical}
-          interviews={canStart && props.details}
-          drafts={canStart}
+          interviews={actions && session?.aiAvailable === true}
+          drafts={actions}
           blocked={block !== undefined}
         />
       )}
-      {chosen !== undefined && chosen !== latestId && earlier.isPending && (
+      {byId && earlier.isPending && (
         <p className="m-0 text-[13px] text-text-3">{t("explore.processMap.report.loading")}</p>
       )}
       {data !== undefined && <ScoreTrend reports={data.reports} />}
@@ -242,12 +287,12 @@ export function ValueStreamReviewSection(props: {
           </summary>
           <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0 pl-4">
             {data.reports.map((report) => {
-              const current = (chosen ?? latestId) === report.id;
+              const current = (shown?.id ?? latestId) === report.id;
               return (
                 <li key={report.id}>
                   <button
                     type="button"
-                    className="cursor-pointer text-left text-text-link underline-offset-2 hover:underline aria-[current=true]:font-semibold"
+                    className="cursor-pointer text-left text-accent underline-offset-2 hover:text-accent-hover hover:underline aria-[current=true]:font-semibold"
                     aria-current={current ? true : undefined}
                     onClick={() => setChosen(report.id)}
                     data-report-choice={report.id}
@@ -285,7 +330,7 @@ function ReportView(props: {
   readonly technical: boolean;
   /** Experts and admins: „Interview zu diesem Prozess“ on weaknesses and ideas. */
   readonly interviews: boolean;
-  /** Experts and admins: „Als Vorschlag entwerfen“ on ideas (#399). */
+  /** Experts and admins outside Management mode: „Als Vorschlag entwerfen“ on ideas (#399). */
   readonly drafts: boolean;
   /** A new AI call cannot start now (AI off, no key, a limit). */
   readonly blocked: boolean;
@@ -317,6 +362,17 @@ function ReportView(props: {
           </span>
         )}
       </p>
+      {report.cut !== undefined && (
+        <p className="m-0 text-[13px] text-text-2" data-report-cut="">
+          {t("explore.processMap.report.cut.title")}{" "}
+          {CUT_PARTS.flatMap((part) => {
+            const count = report.cut?.[part];
+            return count === undefined
+              ? []
+              : [t(`explore.processMap.report.cut.${part}`, { count })];
+          }).join(", ")}
+        </p>
+      )}
       {report.overall !== "" && (
         <p className="m-0 max-w-[720px] whitespace-pre-line text-[14px]" lang={report.locale}>
           {report.overall}
@@ -343,13 +399,15 @@ function ReportView(props: {
                   interviewLinks={props.interviews && section !== "strengths"}
                   interviews={report.interviews}
                   draft={
-                    props.drafts && section === "ideas"
+                    section === "ideas"
                       ? {
                           reportId: report.id,
                           valueStream: report.valueStream,
                           idea: index,
                           state: report.drafts.find((entry) => entry.idea === index),
                           blocked: props.blocked,
+                          // Every reader sees an idea's proposal and its state (#422).
+                          actions: props.drafts,
                         }
                       : undefined
                   }
@@ -373,7 +431,7 @@ function PointItem(props: {
   readonly technical: boolean;
   readonly interviewLinks: boolean;
   readonly interviews: ValueStreamReport["interviews"];
-  /** An idea's draft actions, for Experts and admins. */
+  /** An idea's proposal; its draft actions for Experts and admins (`actions`). */
   readonly draft?:
     | {
         readonly reportId: string;
@@ -381,6 +439,7 @@ function PointItem(props: {
         readonly idea: number;
         readonly state: ValueStreamReport["drafts"][number] | undefined;
         readonly blocked: boolean;
+        readonly actions: boolean;
       }
     | undefined;
 }) {
@@ -390,7 +449,8 @@ function PointItem(props: {
   const processes = props.interviewLinks
     ? point.refs.flatMap((key) => {
         const element = model.elements[key as ProcessKey];
-        return element?.kind === "process"
+        // An archived process cannot be invited to (#426).
+        return element?.kind === "process" && !isArchivedProcess(model, element)
           ? [{ key: element.key, department: element.department as OrgKey }]
           : [];
       })
@@ -449,7 +509,10 @@ function PointItem(props: {
           </span>
         );
       })}
-      {props.draft !== undefined && (
+      {props.draft !== undefined && !props.draft.actions && (
+        <IdeaProposal proposal={props.draft.state?.proposal ?? null} />
+      )}
+      {props.draft?.actions === true && (
         <IdeaDraft
           model={model}
           reportId={props.draft.reportId}

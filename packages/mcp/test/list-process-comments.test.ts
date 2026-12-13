@@ -211,6 +211,17 @@ describe("list_process_comments", () => {
     expect(await ids({ changed: false, state: ["open"], limit: 2 })).toEqual(["1", "3"]);
   });
 
+  test("the stage filter takes an id and refuses an unknown stage (#425)", async () => {
+    const { outcome } = await listed({ stage: "o2c.versand" });
+    expect(outcome.isError, outcome.text).toBe(false);
+    expect((outcome.json as { comments: { id: string }[] }).comments.map((c) => c.id)).toEqual([
+      "2",
+    ]);
+    const unknown = await listed({ stage: "stage:o2c.versnad" });
+    expect(unknown.outcome.isError).toBe(true);
+    expect((unknown.outcome.json as { error: { code: string } }).error.code).toBe("not_found");
+  });
+
   test("pages with a cursor; the totals cover every page", async () => {
     const { outcome } = await listed({ limit: 3 });
     expect(outcome.json).toMatchObject({ total: 4, nextCursor: "3" });

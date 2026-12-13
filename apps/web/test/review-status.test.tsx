@@ -152,6 +152,9 @@ function recording(history: ProcessReviewHistory["entries"] = []) {
       current = body.status;
       return json(200, answer);
     }
+    // No open comments unless a test says otherwise: „Abgestimmt“ reads them afresh (#424).
+    if (request.method === "GET" && request.url.endsWith("/process-comments/open-counts"))
+      return json(200, { open: {} });
     if (request.method === "GET" && request.url.endsWith("/review-history")) {
       const answer: ProcessReviewHistory = {
         process: "process:angebot",
@@ -201,6 +204,27 @@ describe("the process page's status chip", () => {
     await user.click(within(line).getByRole("button", { name: "Rückgängig" }));
     await holds(() => sets.length === 2);
     expect(sets[1]).toEqual({ status: "draft" });
+  });
+
+  test("a status set on main marks the value streams' AI reviews „veraltet“ (#422)", async () => {
+    const { sets, routes } = recording();
+    const { user, queryClient } = await render({
+      url: "/r/main/process/angebot",
+      role: "keyuser",
+      routes,
+    });
+    queryClient.setQueryData(["valueStreamReports", "valueStream:o2c"], { probe: true });
+    const chip = await shown(() =>
+      screen.queryByRole("button", { name: "Status ändern, jetzt: Entwurf" }),
+    );
+    await user.click(chip);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Abgestimmt" }));
+    await holds(() => sets.length === 1);
+    await holds(
+      () =>
+        queryClient.getQueryState(["valueStreamReports", "valueStream:o2c"])?.isInvalidated ===
+        true,
+    );
   });
 
   test("„Abgestimmt“ with open comments asks first (#401)", async () => {
@@ -296,6 +320,145 @@ describe("the process page's status chip", () => {
     expect(items[0]?.textContent).toContain("im Web");
     expect(items[1]?.textContent).toContain("ohne Status → Entwurf");
     expect(within(items[0] as HTMLElement).getByRole("link").textContent).toBe("3333333");
+  });
+});
+
+describe("the status chip after review (#424)", () => {
+  const counts =
+    (answer: () => Response, routes: (request: ApiRequest) => Response | undefined) =>
+    (request: ApiRequest): Response | undefined =>
+      request.method === "GET" && request.url.endsWith("/process-comments/open-counts")
+        ? answer()
+        : routes(request);
+  const chipOf = (status: string) =>
+    shown(() => screen.queryByRole("button", { name: `Status ändern, jetzt: ${status}` }));
+
+  test("another process starts afresh: no line, no „Rückgängig“ of the last one", async () => {
+    const { sets, routes } = recording();
+    const { user, router, queryClient } = await render({
+      url: "/r/main/process/angebot",
+      role: "keyuser",
+      routes,
+    });
+    await user.click(await chipOf("Entwurf"));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Abgestimmt" }));
+    await shown(() => document.querySelector("[data-review-status-line] button"));
+    // The commit's refresh is done: the page keeps its header while it moves.
+    await holds(() => queryClient.isFetching() === 0);
+    await router.navigate({ href: "/r/main/process/auftrag" });
+    await chipOf("Abgestimmt");
+    expect(document.querySelector("[data-review-status-line]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull();
+    expect(sets).toEqual([{ status: "approved" }]);
+  });
+
+  test("on a scenario „Abgestimmt“ asks nothing about main's comments", async () => {
+    const { sets, routes } = recording();
+    const { user } = await render({
+      url: "/r/scenario%2Ferp-2027/process/angebot",
+      role: "keyuser",
+      routes: counts(() => json(200, { open: { "process:angebot": 3 } }), routes),
+    });
+    await user.click(await chipOf("Entwurf"));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Abgestimmt" }));
+    await holds(() => sets.length === 1);
+    expect(document.querySelector("[data-review-status-confirm]")).toBeNull();
+  });
+
+  test("comments written since the page loaded count, and unread counts ask too", async () => {
+    let reads = 0;
+    const { sets, routes } = recording();
+    const { user } = await render({
+      url: "/r/main/process/angebot",
+      role: "keyuser",
+      routes: counts(() => {
+        reads += 1;
+        return json(200, { open: reads === 1 ? {} : { "process:angebot": 2 } });
+      }, routes),
+    });
+    await user.click(await chipOf("Entwurf"));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Abgestimmt" }));
+    const question = await screen.findByRole("alert");
+    expect(question.textContent).toContain("2 offene Kommentare – trotzdem abstimmen?");
+    expect(sets).toEqual([]);
+  });
+
+  test("counts that cannot be read ask before „Abgestimmt“", async () => {
+    const { sets, routes } = recording();
+    const { user } = await render({
+      url: "/r/main/process/angebot",
+      role: "keyuser",
+      routes: counts(() => json(500, { code: "internal" }), routes),
+    });
+    await user.click(await chipOf("Entwurf"));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Abgestimmt" }));
+    const question = await screen.findByRole("alert");
+    expect(question.textContent).toContain("Offene Kommentare konnten nicht gelesen werden");
+    expect(sets).toEqual([]);
+  });
+
+  test("an answer that nothing changed refreshes the ref and offers no „Rückgängig“", async () => {
+    const { routes } = recording();
+    const unchanged = (request: ApiRequest): Response | undefined =>
+      request.method === "POST" && request.url.endsWith("/review-status")
+        ? json(200, {
+            ref: "main",
+            commit: null,
+            parent: NEW,
+            old: "in_review",
+            new: "in_review",
+          } satisfies SetProcessReviewStatusResponse)
+        : routes(request);
+    const { user, queryClient } = await render({
+      url: "/r/main/process/angebot",
+      role: "keyuser",
+      routes: unchanged,
+    });
+    const invalidated: unknown[] = [];
+    const invalidate = queryClient.invalidateQueries.bind(queryClient);
+    queryClient.invalidateQueries = ((filters) => {
+      invalidated.push(filters?.queryKey);
+      return invalidate(filters);
+    }) as typeof queryClient.invalidateQueries;
+    await user.click(await chipOf("Entwurf"));
+    await user.click(await screen.findByRole("menuitemradio", { name: "In Abstimmung" }));
+    const line = await shown(() =>
+      document.querySelector("[data-review-status-line]")?.textContent?.includes("gesetzt")
+        ? document.querySelector("[data-review-status-line]")
+        : null,
+    );
+    expect(line.textContent).toContain("Status auf „In Abstimmung“ gesetzt.");
+    expect(within(line as HTMLElement).queryByRole("button", { name: "Rückgängig" })).toBeNull();
+    expect(invalidated).toContainEqual(["refs"]);
+  });
+
+  test("an own propertyScale review_status leaves the chip read-only", async () => {
+    const scaled = new Map(FILES);
+    scaled.set("catalog/scales.c4v", 'propertyScale review_status "neu", "draft", "geprueft"\n');
+    const result = await compile(scaled);
+    const app = await renderApp({
+      url: "/r/main/process/angebot",
+      session: session({ role: "expert", departments: [] }),
+      workspace: { result, files: scaled, commit: COMMIT },
+    });
+    await shown(() => screen.queryByRole("heading", { level: 1 }));
+    const chip = await shown(() => document.querySelector("[data-review-status]"));
+    expect(chip.tagName).toBe("SPAN");
+    expect(screen.queryByRole("button", { name: /Status ändern/ })).toBeNull();
+    app.unmount();
+  });
+});
+
+describe("„Statusverlauf“ cut by the server (#424)", () => {
+  test("no entry of a cut history never reads „noch nicht geändert“", async () => {
+    const cut = (request: ApiRequest): Response | undefined =>
+      request.method === "GET" && request.url.endsWith("/review-history")
+        ? json(200, { process: "process:angebot", entries: [], complete: false })
+        : undefined;
+    await render({ url: "/r/main/process/angebot", role: "viewer", routes: cut });
+    const section = await shown(() => document.querySelector("[data-review-history]"));
+    await shown(() => (section.textContent?.includes("nicht aufgeführt") ? section : null));
+    expect(section.textContent).not.toContain("wurde noch nicht geändert");
   });
 });
 

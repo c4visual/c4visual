@@ -11,6 +11,7 @@ import {
   changelogProblems,
   checksums,
   DATABASE_SCHEMA_VALUES,
+  demoCompanyChangedSinceLastTag,
   NOTE_HEADINGS,
   REQUIRED_CI,
   releaseMetadata,
@@ -630,4 +631,21 @@ test("the CHANGELOG lint: every release after 0.3.4 and a non-empty Unreleased s
   ]);
   const real = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
   expect(changelogProblems(real)).toEqual([]);
+});
+
+test("a changed demo company needs the public demo's step in the Unreleased manual steps (#420)", () => {
+  const changelog = (steps) =>
+    `# Changelog\n\n## Unreleased\n\n${UPGRADE.replace("Manual steps: none", `Manual steps: ${steps}`)}\n\n### Added\n\n- A.\n`;
+  const problem =
+    'Unreleased: the demo company changed, so "Manual steps" must name the public demo (docs/operate/public-demo.md#upgrades)';
+  expect(changelogProblems(changelog("none"))).toEqual([]);
+  expect(changelogProblems(changelog("none"), { demoCompanyChanged: true })).toEqual([problem]);
+  expect(
+    changelogProblems(changelog("a public demo starts over"), { demoCompanyChanged: true }),
+  ).toEqual([]);
+  // The real CHANGELOG against the history, where the tags are there (not in a shallow clone).
+  const changed = demoCompanyChangedSinceLastTag();
+  if (changed === null) return;
+  const real = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+  expect(changelogProblems(real, { demoCompanyChanged: changed })).toEqual([]);
 });

@@ -21,6 +21,7 @@ import {
 import { and, desc, eq, lt, notInArray, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { interviewBriefingVersions, users } from "../db/schema.ts";
+import { ApiProblem } from "../errors.ts";
 import type { AuditActor, RecordAudit } from "../write/audit.ts";
 
 // The interview's project briefing (ADR-0017, updates 2026-11-16 and 2026-12-12): app data in
@@ -123,6 +124,14 @@ export async function writeInterviewBriefing(
       ? current.briefing === input.content.briefing && sameNotes(current.departmentNotes, notes)
       : input.content.briefing === "" && Object.keys(notes).length === 0;
     if (unchanged) return;
+    // Edited from an older version: another admin saved meanwhile (#428).
+    if (
+      input.content.baseVersion !== undefined &&
+      input.content.baseVersion !== (current?.version ?? null)
+    )
+      throw new ApiProblem("conflict", "The briefing changed meanwhile", {
+        reason: "briefing_changed",
+      });
     const [saved] = await tx
       .insert(interviewBriefingVersions)
       .values({
@@ -224,7 +233,10 @@ export function inheritedOrgNotes(
     ancestors.push(parent);
     parent = at(parent.partOf);
   }
-  const sites = self.sites.map(at).filter((site): site is Site => site?.kind === "site");
+  // Each site once: a department may name one twice (#428), its note goes out and counts once.
+  const sites = [...new Set(self.sites)]
+    .map(at)
+    .filter((site): site is Site => site?.kind === "site");
   const entities: LegalEntity[] = [];
   for (const site of sites) {
     const entity = at(site.legalEntity);

@@ -13,6 +13,7 @@ import type { ProcessKey } from "@c4visual/model";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { useOpenForm } from "../edit/one-form";
 import { COMMENT_BODY_MAX, isCommentBody, useCommentWrites } from "./comments-data";
 
 export const COMMENT_TEXTAREA =
@@ -33,14 +34,32 @@ export function CommentEntry(props: {
   readonly onCancel?: () => void;
   /** After a comment was saved. */
   readonly onSent?: () => void;
+  /**
+   * The page's one-form host takes part (`useOpenForm`): typed text asks „Änderungen verwerfen?“
+   * before the page shows something else in its place (a step's entry, #425). `close` closes it.
+   */
+  readonly openForm?: { readonly id: string; readonly close: () => void };
 }) {
   const { t } = useTranslation();
   const id = useId();
   const [text, setText] = useState("");
   const [kind, setKind] = useState<ProcessCommentKind>(DEFAULT_PROCESS_COMMENT_KIND);
   const [sent, setSent] = useState(false);
+  // The text and kind as typed now: a save that arrives later clears only what it sent.
+  const current = useRef({ text, kind });
+  current.current = { text, kind };
   const field = useRef<HTMLTextAreaElement>(null);
   const { create } = useCommentWrites();
+  useOpenForm(
+    props.openForm?.id,
+    props.openForm && {
+      label: props.label,
+      hasInput: text.trim() !== "",
+      close: props.openForm.close,
+      focus: () => field.current?.focus(),
+      busy: create.isPending,
+    },
+  );
   const { autoFocus } = props;
   useEffect(() => {
     if (autoFocus) field.current?.focus();
@@ -48,12 +67,22 @@ export function CommentEntry(props: {
 
   const send = () => {
     if (!isCommentBody(text) || create.isPending) return;
+    const sentText = text;
     create.mutate(
       { process: props.process, step: props.step, kind, body: text },
       {
         onSuccess: () => {
-          setText("");
-          setKind(DEFAULT_PROCESS_COMMENT_KIND);
+          // What was typed after sending stays (#425): the sent text goes, the rest remains.
+          const now = current.current.text;
+          const untouched = now === sentText;
+          setText(
+            untouched
+              ? ""
+              : now.startsWith(sentText)
+                ? now.slice(sentText.length).trimStart()
+                : now,
+          );
+          if (untouched) setKind(DEFAULT_PROCESS_COMMENT_KIND);
           setSent(true);
           field.current?.focus();
           props.onSent?.();

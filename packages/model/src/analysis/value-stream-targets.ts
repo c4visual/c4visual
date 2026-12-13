@@ -79,7 +79,7 @@ export function stageTarget(stream: ValueStream, stage: Stage): StageTarget {
     expectsSystems: own ? stage.expectsSystems : stream.expectsSystems,
     avoidsCategories: unique([...stream.avoidsCategories, ...stage.avoidsCategories]),
     avoidsSystems: unique([...stream.avoidsSystems, ...stage.avoidsSystems]),
-    guidelines: [...stream.guidelines, ...stage.guidelines],
+    guidelines: unique([...stream.guidelines, ...stage.guidelines]),
   };
 }
 

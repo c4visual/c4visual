@@ -549,6 +549,7 @@ server {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 180s;   # an AI value stream review takes up to two minutes
   }
 
   location /git/ {
@@ -822,10 +823,10 @@ bundle, resources) that names the base of the release it runs. There is no Helm 
 
 | Part | What it is |
 |---|---|
-| Deployment `c4visual` | The server, **exactly one replica** with the `Recreate` strategy: the old pod stops before the new one starts. Runs as uid and gid 1000 with a read-only root file system, every capability dropped, no privilege escalation and the `RuntimeDefault` seccomp profile; `/tmp` is an `emptyDir`, and the pod's pause process is PID 1 (`shareProcessNamespace`, the `init: true` of `compose.yaml`), which reaps git's processes. Startup, readiness and liveness probes on `/api/v1/health`. Requests 500m CPU and 512 MiB, limited to 2 GiB |
+| Deployment `c4visual` | The server, **exactly one replica** with the `Recreate` strategy: the old pod stops before the new one starts. Runs as uid and gid 1000 with a read-only root file system, every capability dropped, no privilege escalation and the `RuntimeDefault` seccomp profile; `/tmp` is an `emptyDir`, and the pod's pause process is PID 1 (`shareProcessNamespace`, the `init: true` of `compose.yaml`), which reaps git's processes. Startup and readiness probes on `/api/v1/health`, a liveness probe on the port alone: a database outage takes the pod out of service and never restarts it. Requests 500m CPU and 512 MiB, limited to 2 GiB |
 | PersistentVolumeClaim `c4visual-repo` | `ReadWriteOnce`, 5 GiB, mounted at `/data`: the server creates the company repository in `/data/repo` at its first start |
 | Service `c4visual` | Port 3000 (`http`) inside the cluster |
-| StatefulSet `c4visual-postgres` | PostgreSQL 17, `compose.yaml`'s image by the same digest, as the image's user `postgres` (uid 999) under the same restrictions, its data in the volume claim `data` (10 GiB, `ReadWriteOnce`), stopped with a fast shutdown. Requests 250m CPU and 256 MiB, limited to 1 GiB |
+| StatefulSet `c4visual-postgres` | PostgreSQL 17, `compose.yaml`'s image by the same digest, as the image's user `postgres` (uid 999) under the same restrictions, its data in the volume claim `data` (10 GiB, `ReadWriteOnce`), stopped with a fast shutdown. A startup probe gives a first start or a crash recovery up to 30 minutes before the liveness probe counts. Requests 250m CPU and 256 MiB, limited to 1 GiB |
 | Service `c4visual-postgres` | Headless: the server reaches the database as `c4visual-postgres:5432` |
 | NetworkPolicy `c4visual-postgres` | Only the server's pod reaches PostgreSQL (where the cluster's network plugin enforces policies) |
 | ConfigMap `c4visual-config` | Every non-secret variable of `compose.yaml`, empty ([`config.env`](../../deploy/kubernetes/base/config.env)); empty counts as unset, as in `.env` |
@@ -933,9 +934,11 @@ distributions, the backup and restore below, OIDC and the push mirror on Kuberne
    Without network access to GitHub, copy `deploy/kubernetes/base` of the release tag's checkout
    beside the overlay and name it as `../base` instead. Every other variable goes into the
    `literals` the same way (OIDC: [Sign-in and roles](sign-in.md); `C4V_TRUST_PROXY`: the
-   ingress controller's pod range). `c4visual-patch.yaml` gives the server the company CA that
-   signed your identity provider's or git host's certificate, and other resources; leave out what
-   you do not need:
+   ingress controller's pod range). `c4visual-patch.yaml` gives the server's Node connections
+   (identity provider, AI provider, mail server) the company CA that signed their certificates,
+   and other resources; leave out what you do not need. The push mirror runs git, which does not
+   read `NODE_EXTRA_CA_CERTS`: for a git host behind the company CA also put
+   `C4V_MIRROR_CA_FILE=/etc/c4visual/ca/company-ca.pem` (the same mounted file) into `literals`:
 
    ```yaml
    apiVersion: apps/v1

@@ -21,11 +21,14 @@ export const SetProcessReviewStatusRequest = z.strictObject({
 
 export type SetProcessReviewStatusRequest = z.infer<typeof SetProcessReviewStatusRequest>;
 
+/** At most this many characters of a status's text: the server cuts a longer one (#424). */
+export const REVIEW_STATUS_TEXT_MAX = 200;
+
 /**
  * A status as the model writes it: a built-in value, or the text of an own `propertyScale` or a
- * value outside the list; `null` „ohne Status“.
+ * value outside the list, cut to `REVIEW_STATUS_TEXT_MAX`; `null` „ohne Status“.
  */
-export const ReviewStatusText = z.string().max(200).nullable();
+export const ReviewStatusText = z.string().max(REVIEW_STATUS_TEXT_MAX).nullable();
 
 /**
  * Answer of `setProcessReviewStatus`: the status before and after, and the commit that changed it

@@ -1279,7 +1279,7 @@ export const ROUTES = {
     status: 200,
     request: { body: UpdateInterviewBriefingRequest },
     response: InterviewBriefingResponse,
-    errors: [],
+    errors: ["conflict"],
   },
   /** Saves a copy of a kept version as the new current one (`restoredFrom`). */
   restoreInterviewBriefing: {
@@ -2537,7 +2537,8 @@ export const ROUTES = {
   /**
    * Writes a comment on a process of `main`'s head, or on one of its steps. `ref_not_found`:
    * `main` has no commit yet; `element_not_found`: no such process on `main`, or the process has
-   * no such step (a DSL step or a flow node of its BPMN file).
+   * no such step (a DSL step or a flow node of its BPMN file); `conflict`: the process holds
+   * `PROCESS_COMMENT_LIMITS.comments` live comments.
    */
   createProcessComment: {
     method: "POST",
@@ -2547,9 +2548,12 @@ export const ROUTES = {
     status: 201,
     request: { body: CreateProcessCommentRequest },
     response: ProcessComment,
-    errors: ["ref_not_found", "element_not_found"],
+    errors: ["ref_not_found", "element_not_found", "conflict"],
   },
-  /** Adds a reply to a comment's thread; answers the comment with its replies. */
+  /**
+   * Adds a reply to a comment's thread; answers the comment with its replies. `conflict`: the
+   * comment holds `PROCESS_COMMENT_LIMITS.replies` live replies.
+   */
   replyToProcessComment: {
     method: "POST",
     path: "/api/v1/process-comments/:id/replies",
@@ -2558,7 +2562,7 @@ export const ROUTES = {
     status: 201,
     request: { params: ProcessCommentParams, body: CreateProcessCommentReplyRequest },
     response: ProcessComment,
-    errors: ["comment_not_found"],
+    errors: ["comment_not_found", "conflict"],
   },
   /**
    * Sets a comment's state (offen, erledigt, verworfen): Experts, admins and KeyUsers of the
@@ -2753,9 +2757,10 @@ export const ROUTES = {
    * (`compile_errors`), compare-and-swap with re-planning (`ref_changed` after the last attempt),
    * the commit's author and origin trailer (`form`), the audit's `ref-update` and one
    * `process-review-status` event. An archived process is `invalid_edit` (`archived_process`), a
-   * process not declared in a department file `invalid_edit` too. The same status as before
-   * writes nothing (`commit` `null`). Token scope `commit`: KeyUsers, whose tokens carry no
-   * `commit`, set it from their session.
+   * process not declared in a department file `invalid_edit` too, and so is a workspace with its
+   * own `propertyScale review_status` (`own_review_scale`, #424). The same status as before
+   * writes nothing (`commit` `null`). Token scope `commit`: KeyUsers set it from their session
+   * only; a KeyUser's token is refused (`token-scope`) whatever its scopes (#424).
    */
   setProcessReviewStatus: {
     method: "POST",

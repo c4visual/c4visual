@@ -13,6 +13,7 @@ import type {
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
+import { colourProperties } from "../src/features/admin/colours";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
   type ApiRequest,
@@ -139,6 +140,35 @@ describe("Administration · Farben", () => {
       expect(document.querySelector(`[data-colour-property="${key}"]`), key).not.toBeNull();
     }
     expect(screen.queryByText("nicht angegeben")).toBeNull();
+  });
+
+  test("a department shows no Standard colour of its own: the map gives it by row (#424)", async () => {
+    const api = server({ defaultProfile: "standard", profiles: [] });
+    const { queryClient } = await renderApp({
+      url: "/admin/colours",
+      session: session({ role: "admin" }),
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: api.routes,
+    });
+    await screen.findByRole("heading", { level: 2, name: "Profile" });
+    await queriesSettled(queryClient);
+    const section = await waitFor(() => {
+      const found = document.querySelector('[data-colour-property="processDepartment"]');
+      expect(found).not.toBeNull();
+      return found;
+    });
+    expect(section).not.toBeNull();
+    const samples = section?.querySelectorAll<HTMLElement>("[data-colour-value]") ?? [];
+    expect(samples.length).toBeGreaterThan(0);
+    for (const sample of samples) expect(sample.dataset.palette).toBeUndefined();
+  });
+
+  test("an own propertyScale review_status is listed once (#424)", () => {
+    const properties = colourProperties(
+      { propertyScales: { review_status: { values: ["neu", "geprueft"] } } } as never,
+      {},
+    );
+    expect(properties.filter((property) => property.key === "review_status")).toHaveLength(1);
   });
 
   test("a colour per value, saved as the profile's whole set", async () => {

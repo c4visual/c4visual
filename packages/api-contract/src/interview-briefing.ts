@@ -98,9 +98,12 @@ export type InterviewDepartmentNote = z.infer<typeof InterviewDepartmentNote>;
 /**
  * Body of `updateInterviewBriefing`: the whole briefing (empty: none) and every org note (an
  * element left out has none), each org key at most once. A save that changes nothing
- * records no version.
+ * records no version. `baseVersion` is the version the texts were edited from (`null`: none
+ * saved yet); when another one is current by then, the save is refused (`conflict`, #428), so
+ * a page opened before another admin's save never drops that admin's texts.
  */
 export const UpdateInterviewBriefingRequest = z.strictObject({
+  baseVersion: z.int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional(),
   briefing: boundedText(INTERVIEW_BRIEFING_MAX_BYTES),
   departmentNotes: z
     .array(InterviewDepartmentNote)

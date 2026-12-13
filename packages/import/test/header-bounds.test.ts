@@ -1,7 +1,7 @@
 import { IMPORT_SHEET_KINDS } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { getResources, locales } from "@c4visual/i18n";
-import { WELL_KNOWN_PROPERTY_KEYS } from "@c4visual/model";
+import { WELL_KNOWN_PROPERTIES } from "@c4visual/model";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   columnOf,
@@ -174,7 +174,9 @@ describe("the headers the import knows", () => {
         }
       }
     }
-    for (const key of WELL_KNOWN_PROPERTY_KEYS) {
+    // The systems sheet's well-known columns: the keys well-known on a system (#424).
+    for (const { key, kinds } of WELL_KNOWN_PROPERTIES) {
+      if (!(kinds as readonly string[]).includes("system")) continue;
       for (const locale of locales) {
         const label = getResources(locale, "enums").wellKnownProperty[key];
         longest = Math.max(longest, label.length);

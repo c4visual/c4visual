@@ -290,6 +290,9 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
       if (submitted.kind !== "proposal") {
         void queryClient.invalidateQueries({ queryKey: refQueryKey(ref) });
+        // A value stream's AI reviews judge `main`: its move marks them „veraltet“ (#422).
+        if (ref === "main")
+          void queryClient.invalidateQueries({ queryKey: ["valueStreamReports"] });
       }
     },
     onError: async (error, request) => {

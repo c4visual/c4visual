@@ -49,8 +49,10 @@ details *following invariant 8*.
   answer names the verified commits and their roots (`kind: "demo"`, `commits`, `roots`). An empty
   repository passes only with `adminLogin`. A demo of an older image whose layer differs is
   refused: a public demo is upgraded by loading it again into empty volumes. Then
-  `requireNoProposals(db)`: any row in `proposals` refuses the start too. The visitor reads
-  proposals, comments and authors from PostgreSQL, the load creates none, and the reconcile
+  `requireNoForeignAppData(db)`: any row in `proposals`, `element_comments`,
+  `element_comment_replies`, `value_stream_reports` or `value_stream_report_drafts` refuses the
+  start too (#420). The visitor reads them and their authors from PostgreSQL, the load creates
+  none, and the reconcile
   that follows keeps closed rows of another install's database (only the repository replaced).
 - **Reads by commit id.** `ModelService` runs with `verifiedCommits` in the mode (app.ts, a
   `PublicDemoCommits` set in `onReady` from the content check and again after a demo load by

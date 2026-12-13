@@ -68,16 +68,26 @@ show the explicit unavailable explanation. Do not invent a zero comparison for o
 
 Human review uses `acquireInterviewReviewWriter` when AI is off or a session is confirmed, and
 keeps its lease heartbeating independently of provider availability. Its prepare/confirm/reopen/
-submit routes do not require a key or available token budget. Another writer invalidates local
-consent and late responses; it also drops a `reconfirmation_required` or `refused` submission,
-so the workspace returns to the conversation instead of showing neither it nor a review. The
-server remains authority for every revision/hash/lease check.
+submit routes do not require a key or available token budget. A writer lost to another tab (the
+page sets it to `null`) keeps the frozen review on screen, locked, with the reason and „Hier
+übernehmen“ beside the box; a new writer of this tab (a takeover) invalidates local consent and
+late responses and drops a `reconfirmation_required` or `refused` submission, so the workspace
+returns to the conversation. A revision past the review's (a resume replanned on a newer main)
+drops it with `interview.confirmation.changed` (#421). „Zusammenfassung prüfen“ stays open when
+the draft is stale only because main moved (`replanState` ready, no replan issue): prepare pins
+main's head and replays the draft, also with AI off (#421). The server remains authority for
+every revision/hash/lease check.
 
-**Lease renewal and the send bar (#394).** The participant page renews its writer lease every
-20 s and at once on `visibilitychange` to visible and on `online` (a background tab's timers
-sleep; the server renews a lapsed lease of the same writer and keeps the confirmation). Only a
-refusal of the writer (`writer_lost`: another tab took it over or paused it; `not_active`;
-403) makes the tab read-only; an outage keeps it writable and the next renewal tries again.
+**Lease renewal and the send bar (#394).** The participant page renews its writer lease when
+the workspace arms (also after an outage, #421), every 20 s and at once on `visibilitychange` to
+visible and on `online` (a background tab's timers sleep; the server renews a lapsed lease of the
+same writer and keeps the confirmation). Only a refusal of the writer (`writer_lost`: another tab
+took it over or paused it; `not_active`; 403) makes the tab read-only and reads the session and
+metadata again; an outage keeps it writable and the next renewal tries again. A 403 sets no
+denial of its own: the reads decide between the outcome (a send just ended the grant) and a lost
+access. An ended interview's outcome comes before the forbidden page, and once a send went through
+the review's refresh leaves the draft (403 then) alone (#421). A failed read with an earlier
+answer keeps that answer; only a read that never succeeded shows the error page (#421).
 While read-only, the confirmation panel repeats the reason (`interview.participant.otherTab` or
 `interview.confirmation.readonly`) and the page's „Fortsetzen“ (and „Hier übernehmen“) right
 above the consent box (`readOnly` from the page through the workspace). The consent box, „Zurück

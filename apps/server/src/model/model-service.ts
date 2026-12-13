@@ -31,6 +31,7 @@ import {
   type RefConflict,
   type RefHead,
   type Signature,
+  type TrailerCommit,
   toStoredText,
   type WorkspaceFileInfo,
 } from "@c4visual/workspace";
@@ -575,6 +576,29 @@ export class ModelService {
     limit: number,
   ): Promise<PathCommit[]> {
     return (await this.workspace()).commitsChanging(head, paths, pattern, limit);
+  }
+
+  /**
+   * The `key` trailers of the commits of `from..to` (`GitWorkspace.trailersBetween`, oldest
+   * first): the „Statusverlauf“ follows a process's renames and moves by them (#424). The caller
+   * keeps only the app's own commits.
+   */
+  async trailersBetween(from: string | null, to: string, key: string): Promise<TrailerCommit[]> {
+    return (await this.workspace()).trailersBetween(from, to, key);
+  }
+
+  /** Whether commit `a` is an ancestor of (or is) `b` (`GitWorkspace.isAncestor`). */
+  async isAncestor(a: string, b: string): Promise<boolean> {
+    return (await this.workspace()).isAncestor(a, b);
+  }
+
+  /**
+   * The compile of a file set that is no commit's, in the compile pool and never kept: the
+   * „Statusverlauf“ compiles one department file at a time this way, so it never displaces the
+   * models of the compile cache (#424).
+   */
+  compileUncached(files: FileSet): Promise<CompileResult> {
+    return this.compile(files);
   }
 
   /**

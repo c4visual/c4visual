@@ -5,7 +5,7 @@ loss reasons (#396, phase 1 of the value stream assessment; the AI review report
 reads this breakdown and never sets the number).
 
 - **API:** `valueStreamMaturity(model, valueStreamKey, context?)` (undefined for an unknown key)
-  and `valueStreamMaturities(model, context?)` (every stream, `valueStreamsInOrder`). `context` is
+  and `valueStreamMaturities(model, context?, options?)` (every stream, `valueStreamsInOrder`). `context` is
   a `ProcessRuleContext` (a `CompileResult` is one): the BPMN step order the Medienbrüche follow;
   without it written order, as in the rules. Not a diagnostic: no code, no finding, and it never
   changes a compile's diagnostics.
@@ -43,7 +43,7 @@ reads this breakdown and never sets the number).
 
 - **Losses:** one `MaturityLoss` per unmet unit (`reason`, `key`, and `step`, `related` or
   `code` where the reason has them, see the type), sorted per criterion by key, step, related,
-  code, in criterion order; at most `MAX_MATURITY_LOSSES` (100) per dimension, `lossCount` all.
+  code, in criterion order; at most `MAX_MATURITY_LOSSES` (100) per dimension, `lossCount` all; `valueStreamMaturities`' `options.maxLosses` lifts the cap for a reader that needs one element's every loss (the process interview's score points, #426).
 - **Tests:** `test/analysis/maturity/` holds one file per dimension with tiny fixtures and
   `score.test.ts` (weights, bounds, rounding, not assessable, archived, cap, determinism); the
   demo company's scores for its three refs are pinned in the engine's demo-layer test.

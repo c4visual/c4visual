@@ -36,6 +36,32 @@ async function after(text: string, operation: EditOperation): Promise<string> {
 }
 
 describe("setProcessReviewStatus", () => {
+  test("removing the only entry keeps a commented properties block and its comment (#424)", async () => {
+    const text = [
+      'department vertrieb "Vertrieb" {',
+      '  process angebot "Angebot erstellen" {',
+      "    properties {",
+      "      // TODO: lifecycle_until nach Go-live eintragen",
+      '      review_status "approved"',
+      "    }",
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+    expect(await after(text, op("angebot", null))).toBe(
+      [
+        'department vertrieb "Vertrieb" {',
+        '  process angebot "Angebot erstellen" {',
+        "    properties {",
+        "      // TODO: lifecycle_until nach Go-live eintragen",
+        "    }",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    );
+  });
+
   test("adds a properties block after the statements, before the steps", async () => {
     const text = [
       'department vertrieb "Vertrieb" {',

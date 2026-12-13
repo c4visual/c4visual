@@ -101,6 +101,19 @@ export const ValueStreamReportIdeaDraftState = z.strictObject({
 });
 export type ValueStreamReportIdeaDraftState = z.infer<typeof ValueStreamReportIdeaDraftState>;
 
+/**
+ * What the caps of the review context left out when the report was made (#423): processes of the
+ * stream, findings and KPIs beyond their caps, and the processes whose steps were cut. Absent
+ * when the AI read the whole value stream.
+ */
+export const ValueStreamReportCut = z.strictObject({
+  processes: z.int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
+  findings: z.int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
+  measures: z.int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
+  processesWithStepsCut: z.int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
+});
+export type ValueStreamReportCut = z.infer<typeof ValueStreamReportCut>;
+
 /** A whole report. */
 export const ValueStreamReport = ValueStreamReportSummary.extend({
   /** A short overall comment, plain text. */
@@ -123,6 +136,8 @@ export const ValueStreamReport = ValueStreamReportSummary.extend({
    * one, by the idea's position in `ideas`, and the proposal made from it with its state.
    */
   drafts: z.array(ValueStreamReportIdeaDraftState),
+  /** Made from a cut context: what was left out (#423); absent when nothing was. */
+  cut: ValueStreamReportCut.optional(),
 });
 export type ValueStreamReport = z.infer<typeof ValueStreamReport>;
 
@@ -203,8 +218,15 @@ export const AiUnavailableDetails = z.strictObject({
 });
 export type AiUnavailableDetails = z.infer<typeof AiUnavailableDetails>;
 
-/** `ai_budget_exhausted`'s details: the limit that refused it, before anything was sent. */
-export const AiBudgetExhaustedDetails = z.strictObject({ scope: ValueStreamReportBlock });
+/**
+ * `ai_budget_exhausted`'s details: the limit that refused it; `sent`: the refusal came after the
+ * token count, so the context did go to the provider (to be counted), though nothing was made.
+ * Absent: refused before anything was sent.
+ */
+export const AiBudgetExhaustedDetails = z.strictObject({
+  scope: ValueStreamReportBlock,
+  sent: z.literal(true).optional(),
+});
 export type AiBudgetExhaustedDetails = z.infer<typeof AiBudgetExhaustedDetails>;
 
 // --- „Als Vorschlag entwerfen“ (#399) -----------------------------------------------------------

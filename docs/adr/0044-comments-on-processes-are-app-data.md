@@ -44,7 +44,10 @@ covers processes and steps only.
 
 Kind: „Änderungswunsch“, „Frage“, „Hinweis“ (the default), „Problem“. State: offen, erledigt,
 verworfen, with who set it and when. Each comment has a short thread of replies. Texts are plain
-text, 1-2000 characters, never rendered as HTML, never logged, never in the audit log.
+text, 1-2000 characters, never rendered as HTML, never logged, never in the audit log. A process
+holds at most 500 live comments and a comment 100 live replies (`PROCESS_COMMENT_LIMITS`; a write
+past either is `conflict`, update 2026-12-12, #425), so no one account pushes a process past what
+its page shows.
 
 ### Who may write, read, resolve and delete
 
@@ -55,7 +58,9 @@ Enforced on the server (REST and MCP, invariant 8):
 - **Resolve** (set the state): Experts, admins, and KeyUsers of the process's department (the
   department on `main`'s head; a removed process: Experts and admins only).
 - **Delete:** the author while the comment has no reply, admins always; a reply its author or an
-  admin. A delete is soft: the text is emptied at once and the row kept; one
+  admin. A delete is soft: the text is emptied at once and the row kept, an admin's delete of a
+  comment empties its replies with it; a reply and its comment's delete lock the comment's row, so
+  no reply lands under a deleted comment (#425); one
   `process-comment-delete` audit event names the comment, its process and the reply, never the
   text.
 - **Public demo:** the visitor reads only; every write is refused (ADR-0037).
@@ -70,7 +75,11 @@ merged into `main` whose commits carry renamed keys (`proposalRenamedKeys`). `Mo
 tells its rename listeners after `commitFiles` and `commitMerge` on `main`; the comment service
 updates the rows in one transaction. A failed move is logged and the commit stands, as for the
 audit. A git push's trailers are never trusted (ADR-0021), so a rename pushed over git leaves the
-comments on the old key, shown as „Prozess entfernt“ until an Expert deals with them.
+comments on the old key, shown as „Prozess entfernt“ until an Expert deals with them. A comment
+written while its process is renamed is checked on the head under the same lock the move takes, so
+it never stays on the old key; at startup, a comment whose key is no process on `main` follows the
+renamed-key trailers of the app's own commits since it was written, for a process that stopped
+before it moved them (update 2026-12-12, #425).
 `renameProcess` (the interview's) changes the display name only, so the key and the comments stay.
 Steps have no rename refactoring (their ids are BPMN ids); a step that is gone keeps its comments,
 anchored to the old id. A removed process (`removeProcess`) or an archived one keeps its comments:
@@ -81,7 +90,9 @@ the overview shows „Prozess entfernt“ or „Prozess archiviert“.
 A comment records the commit of `main` it was written on and a fingerprint of the process then:
 SHA-256 of the process's declaration without its source positions, key and id, and of its BPMN
 file's text. The answer compares it with the process on `main`'s current head: a pure rename is no
-change, a new name, a moved step or a changed drawing is.
+change, a new name, a moved step or a changed drawing is. The review status (`review_status`,
+ADR-0046) is left out of the fingerprint: setting it during a review changes no remark's subject
+(update 2026-12-12, #425).
 
 ### MCP and AI
 

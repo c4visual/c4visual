@@ -249,6 +249,34 @@ describe("examples/demo-company: the demo's main", () => {
       report: 3,
     });
   });
+
+  test("the review statuses the README's process map line and its size table name (#430)", () => {
+    const statuses = new Map<string, Map<string, number>>();
+    const total = new Map<string, number>();
+    for (const element of Object.values(main.model.elements)) {
+      if (element.kind !== "process") continue;
+      const status = String(element.properties.review_status ?? "none");
+      const department = element.department.slice("org:".length);
+      const own = statuses.get(department) ?? new Map<string, number>();
+      own.set(status, (own.get(status) ?? 0) + 1);
+      statuses.set(department, own);
+      total.set(status, (total.get(status) ?? 0) + 1);
+    }
+    const of = (department: string) => Object.fromEntries(statuses.get(department) ?? []);
+    // „41 approved, 14 in review, 14 drafts, 3 to rework, 7 without a status“
+    expect(Object.fromEntries(total)).toEqual({
+      approved: 41,
+      in_review: 14,
+      draft: 14,
+      rework: 3,
+      none: 7,
+    });
+    // „Marketing's processes are drafts, Service's are mostly still open (three „In Abstimmung“,
+    // one draft, one to rework), Außendienst's are mixed (one of each)“
+    expect(of("marketing")).toEqual({ draft: 3 });
+    expect(of("service")).toMatchObject({ in_review: 3, draft: 1, rework: 1 });
+    expect(of("aussendienst")).toEqual({ approved: 1, in_review: 1, draft: 1 });
+  });
 });
 
 // The KPI story of the demo company: Controlling's management report

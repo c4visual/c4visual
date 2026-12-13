@@ -23,6 +23,7 @@ import type { InterviewReplan } from "./ai/session-types.ts";
 import { describeAiSettings, readAiSettings } from "./ai/settings.ts";
 import { ValueStreamDraftService } from "./ai/value-stream-draft.ts";
 import {
+  followValueStreamRenames,
   VALUE_STREAM_REPORT_TIMEOUT_MS,
   ValueStreamReportService,
 } from "./ai/value-stream-report.ts";
@@ -55,7 +56,7 @@ import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
 import {
   PublicDemoCommits,
-  requireNoProposals,
+  requireNoForeignAppData,
   requirePublicDemoContent,
 } from "./demo/public-demo-content.ts";
 import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
@@ -776,6 +777,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     keyConfigured: ai.apiKey !== null,
     defaultModel: ai.defaultModel,
     recordAudit,
+    signal: reportsClosing.signal,
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
@@ -787,6 +789,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       : { intervalMs: deps.valueStreamReportScheduleIntervalMs }),
   });
   app.addHook("onClose", () => valueStreamReportSchedule.stop());
+  models.onKeysRenamedOnMain((renamed) => followValueStreamRenames(db, renamed, app.log));
   registerValueStreamReportRoutes(app, {
     reports: valueStreamReports,
     drafts: valueStreamDrafts,
@@ -837,6 +840,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     anthropic: interviewAnthropic,
     providerFailed: (reason, at) => aiProviderStatus.recordFailure(reason, at),
     compiledCommit: (commit) => models.compiledCommit(commit),
+    readFile: (commit, path) => models.readFile(commit, path),
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
@@ -1089,8 +1093,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         config.demoDir,
         config.publicDemo.adminLogin,
       );
-      // Nor on a database with another install's change proposals, which a visitor would read.
-      await requireNoProposals(db);
+      // Nor on a database with another install's proposals, comments or AI reports, which a
+      // visitor would read (#420).
+      await requireNoForeignAppData(db);
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
       app.log.warn(
@@ -1124,6 +1129,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // Repairs proposals a crash or a partial restore left half written (ADR-0023).
     await proposals.reconcile().catch((error: unknown) => {
       app.log.error({ err: error }, "proposal reconcile failed");
+    });
+    // Comments a rename left behind when the process stopped before it moved them (#425).
+    await processComments.followMissedRenames().catch((error: unknown) => {
+      app.log.error({ err: error }, "process comment renames not followed");
     });
     // A turn or a replan a killed process left claimed would lock its interview while the tab's
     // lease lives.

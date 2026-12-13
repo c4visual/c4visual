@@ -588,6 +588,7 @@ server {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 180s;   # an AI value stream review takes up to two minutes
   }
 
   location /git/ {
@@ -876,10 +877,10 @@ betreibt. Ein Helm-Chart gibt es nicht.
 
 | Teil | Was es ist |
 |---|---|
-| Deployment `c4visual` | Der Server, **genau ein Replica** mit der Strategie `Recreate`: Der alte Pod endet, bevor der neue startet. Läuft als uid und gid 1000 mit schreibgeschütztem Root-Dateisystem, ohne jede Capability, ohne Rechteausweitung und mit dem Seccomp-Profil `RuntimeDefault`; `/tmp` ist ein `emptyDir`, und der Pause-Prozess des Pods ist PID 1 (`shareProcessNamespace`, das `init: true` aus `compose.yaml`), der die Prozesse von git einsammelt. Startup-, Readiness- und Liveness-Probe auf `/api/v1/health`. Fordert 500m CPU und 512 MiB an, begrenzt auf 2 GiB |
+| Deployment `c4visual` | Der Server, **genau ein Replica** mit der Strategie `Recreate`: Der alte Pod endet, bevor der neue startet. Läuft als uid und gid 1000 mit schreibgeschütztem Root-Dateisystem, ohne jede Capability, ohne Rechteausweitung und mit dem Seccomp-Profil `RuntimeDefault`; `/tmp` ist ein `emptyDir`, und der Pause-Prozess des Pods ist PID 1 (`shareProcessNamespace`, das `init: true` aus `compose.yaml`), der die Prozesse von git einsammelt. Startup- und Readiness-Probe auf `/api/v1/health`, die Liveness-Probe nur auf den Port: Ein Ausfall der Datenbank nimmt den Pod aus dem Dienst und startet ihn nie neu. Fordert 500m CPU und 512 MiB an, begrenzt auf 2 GiB |
 | PersistentVolumeClaim `c4visual-repo` | `ReadWriteOnce`, 5 GiB, eingehängt unter `/data`: Der Server legt das Unternehmens-Repository beim ersten Start in `/data/repo` an |
 | Service `c4visual` | Port 3000 (`http`) innerhalb des Clusters |
-| StatefulSet `c4visual-postgres` | PostgreSQL 17, das Image aus `compose.yaml` mit demselben Digest, als Benutzer `postgres` des Images (uid 999) unter denselben Einschränkungen, seine Daten im Volume Claim `data` (10 GiB, `ReadWriteOnce`), beendet mit einem schnellen Shutdown. Fordert 250m CPU und 256 MiB an, begrenzt auf 1 GiB |
+| StatefulSet `c4visual-postgres` | PostgreSQL 17, das Image aus `compose.yaml` mit demselben Digest, als Benutzer `postgres` des Images (uid 999) unter denselben Einschränkungen, seine Daten im Volume Claim `data` (10 GiB, `ReadWriteOnce`), beendet mit einem schnellen Shutdown. Eine Startup-Probe gibt einem ersten Start oder einer Wiederherstellung nach einem Absturz bis zu 30 Minuten, bevor die Liveness-Probe zählt. Fordert 250m CPU und 256 MiB an, begrenzt auf 1 GiB |
 | Service `c4visual-postgres` | Headless: Der Server erreicht die Datenbank als `c4visual-postgres:5432` |
 | NetworkPolicy `c4visual-postgres` | Nur der Pod des Servers erreicht PostgreSQL (wo das Netzwerk-Plugin des Clusters Policies durchsetzt) |
 | ConfigMap `c4visual-config` | Jede nicht geheime Variable aus `compose.yaml`, leer ([`config.env`](../../../deploy/kubernetes/base/config.env)); leer gilt als nicht gesetzt, wie in `.env` |
@@ -993,9 +994,13 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
    Ohne Netzzugang zu GitHub kopieren Sie `deploy/kubernetes/base` aus dem Checkout des
    Release-Tags neben das Overlay und nennen es stattdessen `../base`. Jede weitere Variable kommt
    auf dieselbe Weise in die `literals` (OIDC: [Anmeldung und Rollen](sign-in.md);
-   `C4V_TRUST_PROXY`: der Pod-Bereich des Ingress-Controllers). `c4visual-patch.yaml` gibt dem
-   Server die Unternehmens-CA, die das Zertifikat Ihres Identity Providers oder git-Hosts
-   signiert hat, und andere Ressourcen; lassen Sie weg, was Sie nicht brauchen:
+   `C4V_TRUST_PROXY`: der Pod-Bereich des Ingress-Controllers). `c4visual-patch.yaml` gibt den
+   Node-Verbindungen des Servers (Identity Provider, KI-Anbieter, Mailserver) die
+   Unternehmens-CA, die deren Zertifikate signiert hat, und andere Ressourcen; lassen Sie weg, was
+   Sie nicht brauchen. Der Push-Spiegel führt git aus, das `NODE_EXTRA_CA_CERTS` nicht liest: Für
+   einen Git-Host hinter der Unternehmens-CA kommt zusätzlich
+   `C4V_MIRROR_CA_FILE=/etc/c4visual/ca/company-ca.pem` (dieselbe eingehängte Datei) in die
+   `literals`:
 
    ```yaml
    apiVersion: apps/v1

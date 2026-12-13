@@ -425,7 +425,13 @@ function ProfileEditor(props: {
             key={property.key}
             property={property}
             colours={draft[property.key] ?? {}}
-            defaults={standardColours(property.key, property.values)}
+            // Standard colours the departments by their rows on the map (one per value stream), so
+            // the page names no colour of its own for them (#424).
+            defaults={
+              property.key === PROCESS_MAP_DEPARTMENT_PROPERTY
+                ? {}
+                : standardColours(property.key, property.values)
+            }
             readOnly={readOnly}
             onChange={(value, colour) => edit(withColour(draft, property.key, value, colour))}
             onReset={() => edit(withoutProperty(draft, property.key))}

@@ -33,7 +33,7 @@ import {
 } from "@c4visual/context-pack";
 import { getResources, type Locale, type LocaleResources } from "@c4visual/i18n";
 import type { CompanyModel, EditOperation, ElementKey, ValueStreamKey } from "@c4visual/model";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { authorOf } from "../auth/author.ts";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -58,7 +58,7 @@ import {
 import type { AiProviderStatus } from "./provider-status.ts";
 import { readAiSettings } from "./settings.ts";
 import { valueStreamImpact } from "./value-stream-impact.ts";
-import type { ValueStreamReportService } from "./value-stream-report.ts";
+import { reportCounter, type ValueStreamReportService } from "./value-stream-report.ts";
 
 /**
  * The draft prompt's version: part of a stored draft's identity (a ready draft of the same idea,
@@ -314,6 +314,18 @@ export async function planDraft(
       };
     throw error;
   }
+  // `removeStep` only on a process that has a diagram, also on a head the draft was not made on.
+  for (const [index, operation] of operations.entries()) {
+    if (operation.op !== "removeStep") continue;
+    const element = plan.base.model.elements[operation.process as ElementKey] as
+      | { readonly kind: string; readonly bpmnFile?: string }
+      | undefined;
+    if (element?.kind !== "process" || element.bpmnFile === undefined)
+      return {
+        kind: "refused",
+        refusal: { reason: "step_without_bpmn", index, op: operation.op, key: operation.process },
+      };
+  }
   if (plan.paths.length === 0) return { kind: "refused", refusal: { reason: "no_changes" } };
   if (!plan.gate.passes)
     return {
@@ -482,6 +494,27 @@ export class ValueStreamDraftService {
     return proposal === undefined ? null : { number: row.proposalNumber, status: proposal.status };
   }
 
+  /**
+   * A proposal made from the draft but not linked to it (the server stopped between the two
+   * writes): linked now, so nobody makes a second one (#423). `null` when there is none.
+   */
+  private async unlinkedProposal(row: DraftRow): Promise<ValueStreamDraftProposal | null> {
+    const [proposal] = await this.options.db
+      .select({ number: proposals.number, status: proposals.status })
+      .from(proposals)
+      .where(and(eq(proposals.origin, "ai"), eq(proposals.originRef, row.id)))
+      .orderBy(desc(proposals.number))
+      .limit(1);
+    if (proposal === undefined) return null;
+    await this.options.db
+      .update(valueStreamReportDrafts)
+      .set({ proposalNumber: proposal.number })
+      .where(
+        and(eq(valueStreamReportDrafts.id, row.id), isNull(valueStreamReportDrafts.proposalNumber)),
+      );
+    return { number: proposal.number, status: proposal.status };
+  }
+
   private async view(row: DraftRow): Promise<ValueStreamIdeaDraft> {
     const [author] = await this.options.db
       .select({ name: users.displayName })
@@ -624,12 +657,13 @@ export class ValueStreamDraftService {
       });
     const signal = this.options.signal ?? new AbortController().signal;
     const draftId = randomUUID();
+    const counter = reportCounter(anthropic, signal, this.options.providerStatus, () => this.now());
     const outcome = await runBudgetedCall<InterviewAnthropicResult>(db, {
       callId: randomUUID(),
       interviewId: draftId,
       purpose: "report",
       request: valueStreamDraftRequest(settings, context, work.idea),
-      count: (request: FrozenBudgetRequest) => anthropic.countTokens(request, signal),
+      count: counter.count,
       generate: async (request: FrozenBudgetRequest) => {
         const result = await anthropic.generate(request, { signal });
         return { value: result, ...(result.usage ? { usage: result.usage } : {}) };
@@ -642,6 +676,7 @@ export class ValueStreamDraftService {
     if (outcome.kind === "budget_exhausted")
       throw new ApiProblem("ai_budget_exhausted", "A token limit refuses the draft", {
         scope: outcome.scope === "interview" ? "report" : outcome.scope,
+        ...(counter.counted() ? { sent: true } : {}),
       });
     if (outcome.kind === "ai_disabled")
       throw new ApiProblem("ai_unavailable", "AI is switched off", { availability: "disabled" });
@@ -736,7 +771,7 @@ export class ValueStreamDraftService {
     return this.proposing.run(input.id, async () => {
       const row = await this.row(input.id);
       if (row === undefined) throw new ApiProblem("not_found", "No such draft");
-      const made = await this.proposalOf(row);
+      const made = (await this.proposalOf(row)) ?? (await this.unlinkedProposal(row));
       if (made !== null) return { proposal: made, draft: await this.view(row) };
       if (row.status !== "ready" || row.planHash === null)
         throw new ApiProblem("conflict", "The draft was refused", { reason: "draft_refused" });
@@ -754,6 +789,19 @@ export class ValueStreamDraftService {
         );
         if (planned.kind === "refused") {
           const { refusal } = planned;
+          if (refusal.reason === "step_without_bpmn") {
+            // The draft no longer holds on main: stored as refused, as a fresh one would be.
+            await this.options.db
+              .update(valueStreamReportDrafts)
+              .set({
+                status: "refused",
+                baseCommit: head,
+                planHash: null,
+                draft: { ...row.draft, refusal, preview: null, impact: [] },
+              })
+              .where(eq(valueStreamReportDrafts.id, row.id));
+            throw new ApiProblem("conflict", "The draft was refused", { reason: "draft_refused" });
+          }
           if (refusal.reason === "compile_errors")
             throw new ApiProblem("compile_errors", "The draft introduces errors on main's head", {
               introduced: refusal.introduced ?? [],

@@ -72,7 +72,8 @@ process interview, `null` for a department interview. `routes/interviews.ts`
 (`invitationProcessName`) checks it on `main` at invitation time, for a known account and a
 pending address alike: a process of the invited department that is not archived, else 404
 `not_found` with `details.reason` `process_not_in_department` or `process_archived`
-(`INTERVIEW_PROCESS_REFUSALS`); nothing is checked again later. `createInvitation` stores it only
+(`INTERVIEW_PROCESS_REFUSALS`); the invitation is not checked again, but the interview's process
+context treats a process archived or moved to another department since as not found (#426). `createInvitation` stores it only
 on a new row (an open interview kept keeps its own); a KeyUser's own start never names one; a
 pending invitation hands it on at its bind. `processOf(row)` reads it through the contract
 (`null` for a value it no longer reads); `invitationOut` and `pendingOut` send it as `process`,

@@ -174,8 +174,10 @@ export function ProcessJourneyPage(props: {
     );
 
   return (
-    // „Präsentieren“ shows the Flow pane's BPMN diagram alone (`Journey`).
-    <PresentationFrame>
+    // „Präsentieren“ shows the Flow pane's BPMN diagram alone (`Journey`). Another ref or process
+    // ends it: Back to a process without a diagram would show a blank page, and the menu's open
+    // dialogs would act on the new process while naming the old one (#427).
+    <PresentationFrame key={`${currentRef}\n${key}`}>
       <JourneyHeader
         compiled={compiled.data}
         currentRef={currentRef}
@@ -506,7 +508,9 @@ function Journey(props: {
   const pt = usePlainT();
   const { audience } = useAudience();
   const technical = audience === "expert";
-  const xml = useWorkspaceFile(compiled.commit, journey.bpmnFile);
+  // `Journey` is keyed by ref and process: a new commit of the same drawing keeps the last text
+  // while it loads, so a presented diagram, its bar and the status chip's line stay (#427).
+  const xml = useWorkspaceFile(compiled.commit, journey.bpmnFile, { keepPrevious: true });
   // The Flow pane follows the drawing's lanes (`useBpmnPane`): 400 px at least, as it was.
   const pane = useBpmnPane(xml.data, { min: FLOW_PANE_MIN, chrome: FLOW_PANE_CHROME });
   const { locale } = useLocale();
@@ -566,8 +570,9 @@ function Journey(props: {
   // Another step closes the form, silently or after "Verwerfen"; the step shown keeps it open.
   const showStep = (number: number, then?: () => void) => {
     if (number === stepNumber) {
-      // Choosing the step shown ends the matrix cell's highlight of the other steps.
-      if (chosenStep === undefined && systemSteps.length > 0) setChosenStep(number);
+      // Choosing the step shown ends the matrix cell's highlight of the other steps, and makes it
+      // the chosen one, the target of the presentation's „Kommentar“ (#425).
+      if (chosenStep === undefined) setChosenStep(number);
       then?.();
       return;
     }

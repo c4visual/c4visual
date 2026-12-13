@@ -9,7 +9,11 @@ mutation. Do not call the low-level legacy store publication without a login bin
 or provider loop. `actor.loginSessionHash` is required private authentication context, never input
 from a request DTO and never a logged/public field.
 `correct` claims a durable manual turn, `preview` returns the scoped accepted view, and `replan`
-is the real adapter for the existing resume coordinator. `correct` takes
+is the real adapter for the existing resume coordinator. A replan that main refuses at one
+operation (`invalid_edit` with its index, e.g. `archived_process`) drops that operation as an open
+point `{ kind: "replan", reason }` and replays the rest, so a stored operation main no longer
+accepts never leaves the interview without an exit; an operation inside a binding's range is not
+dropped (#421). `correct` takes
 `CorrectInterviewDraftRequest`'s 1–50 ordinary operations only (`InterviewDraftCorrection`): `writeDepartmentText` reaches the draft only through `bindTurn`'s draft tools, so a
 proposal's free text is never hand-typed text attributed to the AI. Tests seed free text and agent
 drafts with `test/interview-agent-draft.ts`. No provider call or Git commit occurs.

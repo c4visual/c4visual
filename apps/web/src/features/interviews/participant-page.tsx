@@ -166,7 +166,14 @@ function ParticipantProcess({ row }: { readonly row: InterviewInvitation }) {
           ? t("interview.invitations.processLine", { name: row.processName })
           : t("interview.invitations.unknownProcess")}
       </h3>
-      <p className="text-sm text-text-2">{t("interview.participant.processPasses")}</p>
+      {/* A process main no longer has is not walked: the interview covers the department (#426). */}
+      <p className="text-sm text-text-2">
+        {t(
+          row.processName
+            ? "interview.participant.processPasses"
+            : "interview.participant.processGone",
+        )}
+      </p>
     </section>
   );
 }
@@ -378,7 +385,8 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
   const mailConsentHint = useId();
   const mailOffered = identity?.mail === true;
   const pauseOpener = useRef<HTMLElement | null>(null);
-  const row = metadata.isError ? undefined : metadata.data;
+  const metadataFailed = metadata.isError && metadata.data === undefined;
+  const row = metadataFailed || isForbidden(metadata.error) ? undefined : metadata.data;
   const metadataStatus = row?.status;
   const sessionStatus = state.data?.invitation.status;
   // Either independently authoritative endpoint may already know the lifecycle ended. An older
@@ -391,9 +399,12 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
     : restrictedStatus(sessionStatus)
       ? sessionStatus
       : (sessionStatus ?? metadataStatus);
-  const session = denied || restricted || state.isError ? null : state.data?.session;
+  // A failed poll with an answer before keeps that answer (a short outage, a restart): only a
+  // read that never succeeded replaces the interview with the error page (#421).
+  const stateFailed = state.isError && state.data === undefined;
+  const session = denied || restricted || stateFailed ? null : state.data?.session;
   const writable =
-    writer !== null && session?.generation === writer.generation && !lost && !state.isError;
+    writer !== null && session?.generation === writer.generation && !lost && !stateFailed;
   const live = ["active", "paused", "confirmed"].includes(status ?? "") && !!session;
   const refresh = useCallback(
     () => client.invalidateQueries({ queryKey: participantKey(viewer, id) }),
@@ -578,14 +589,18 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
         signal: controller.signal,
       }).catch((error) => {
         if (!active) return;
-        if (isForbidden(error)) setDenied(true);
-        if (writerRefused(error)) {
+        // A 403 here may only mean the interview just ended (a send, its grant gone): like a
+        // refused writer, the session and metadata reads then decide between the outcome and a
+        // real loss of access (#421).
+        if (isForbidden(error) || writerRefused(error)) {
           setLost(true);
           setOtherTab(writerReplaced(error));
           void refresh();
         }
       });
     };
+    // At once as well: the effect re-arms after an outage, whose lease may have lapsed (#421).
+    renew();
     const visible = () => {
       if (document.visibilityState === "visible") renew();
     };
@@ -620,7 +635,19 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
       )}
     </>
   );
-  if (forbidden || metadata.isError || state.isError)
+  // An ended interview (sent, its grant gone) is the outcome, also after a late 403 of the draft
+  // or the heartbeat: the participant reads „Vorschlag gesendet“, not a lost access (#421).
+  if (row && restricted)
+    return withExit(
+      <ParticipantOutcome
+        row={row}
+        status={status ?? row.status}
+        focusTarget={explanation}
+        onRefresh={refresh}
+        onForbidden={() => setDenied(true)}
+      />,
+    );
+  if (forbidden || metadataFailed || stateFailed)
     return withExit(
       <>
         <Back />
@@ -648,16 +675,6 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
           </PanelMessage>
         </Panel>
       </>,
-    );
-  if (row && restricted)
-    return withExit(
-      <ParticipantOutcome
-        row={row}
-        status={status ?? row.status}
-        focusTarget={explanation}
-        onRefresh={refresh}
-        onForbidden={() => setDenied(true)}
-      />,
     );
   if (!row || !state.data)
     return withExit(

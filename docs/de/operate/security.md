@@ -100,9 +100,12 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
 - **Container → PostgreSQL und das Volume `repo`.** PostgreSQL ist nur innerhalb des
   Compose-Netzwerks erreichbar und wird nicht veröffentlicht; auf [Kubernetes](install.md#kubernetes)
   ist sein Service clusterintern, und eine NetworkPolicy lässt nur den Pod des Servers zu, wo das
-  Netzwerk-Plugin Policies durchsetzt. Die Verbindung ist nicht verschlüsselt
-  und verlässt den Host nicht. Wer den Host (oder seine Sicherungen) hat, hat alles: Die App
-  verschlüsselt ruhende Daten nicht ([Bekannte Grenzen](#bekannte-grenzen)).
+  Netzwerk-Plugin Policies durchsetzt. Die Verbindung ist nicht verschlüsselt.
+  Mit Compose verlässt sie den Host nicht; auf Kubernetes läuft sie über das Pod-Netz des Clusters
+  und geht zwischen Knoten, wenn die beiden Pods auf verschiedenen laufen, es sei denn, das
+  Netzwerk-Plugin verschlüsselt den Pod-Verkehr. Wer den Host oder auf Kubernetes die Knoten und
+  Volumes des Clusters (oder ihre Sicherungen) hat, hat alles: Die App verschlüsselt ruhende
+  Daten nicht ([Bekannte Grenzen](#bekannte-grenzen)).
 - **Server → außen.** Nur die vier optionalen Verbindungen aus
   [Ausgehende Verbindungen](#ausgehende-verbindungen), jede zu einem Ziel aus der Umgebung des Servers.
   Keine Einstellung in der App und keine Anfrage kann den Server auf einen anderen Host richten: Er
@@ -128,7 +131,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
   Landkarte oder einen Teil davon außerhalb der Rollen und des Audit-Logs von C4visual. Ein Klon
   enthält `main`, die Szenarien, die offenen Vorschläge und die Snapshots mit ihrer Historie; ein
   MCP-Client liest mit den Rechten seiner Person
-  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`) und deren Reifegrad (`get_value_stream_maturity`) mit den KI-Bewertungen (`get_value_stream_report`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
+  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`) und deren Reifegrad (`get_value_stream_maturity`) mit den KI-Bewertungen (`get_value_stream_report`), die Kommentare an Prozessen mit den Namen ihrer Verfasser (`list_process_comments`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
   Codelisten und die abgeleiteten Fakten und Dimensionen sowie die physischen Namen der Datenbanken
   des Unternehmens: Schemas, Tabellen und Spalten mit ihren Datentypen und Schlüsseln, wo jedes Feld
   gespeichert ist und woher es geladen wird, und die Join-Bedingungen, die C4visual ableitet
@@ -149,7 +152,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
 | PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person; für eine Person, die sich noch nicht angemeldet hat, die E-Mail-Adresse, auf die die Einladung wartet; das Gespräch, der Entwurf, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Hinweisen zur Organisation und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Gespräch und Entwurf werden immer nach einer festgelegten Frist gelöscht, standardmäßig 90 Tage nach dem Schließen des Vorschlags ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Wertstrom-Bewertungen | Jeder KI-Bewertungsbericht eines Wertstroms: der bewertete Stand von `main`, Sprache, Modell, der regelbasierte Reifegrad, der Text des Berichts mit den Elementschlüsseln, die er nennt, wer ihn gestartet hat (eine Person oder der Wochenplan), wann, und seine Token-Zahlen; jeder Vorschlagsentwurf aus einer seiner Ideen: die entworfenen Änderungen, die Erläuterung der KI, die Auswirkung, warum er abgelehnt wurde, wer ihn angefordert hat, wann, seine Token-Zahlen und der Vorschlag, der daraus entstand; je geplantem Wertstrom sein Wochentag und seine letzte Prüfung | Bis zur Löschung aus der Datenbank; ein Zeitplan, bis ein Admin ihn ausschaltet ([Was aufbewahrt wird](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Mail-Ausgang | Bei konfigurierter Mail je wartender Benachrichtigung: die Benutzer-ID der Person, die Nummer des Vorschlags und die Art des Ereignisses; je wartender Interview-Einladung per E-Mail: welche Einladung und der Name der Abteilung; je Mail zu einer geplanten Wertstrom-Bewertung: die Benutzer-ID der Person, Schlüssel und Name des Wertstroms, die Bewertung mit ihrem Reifegrad und dem davor oder die Budgetgrenze, die sie übersprungen hat. Keine Adresse und kein Text. Die zwei Mail-Schalter jeder Person liegen bei ihren Einstellungen | Ein gesendeter Eintrag wird nach einem Tag gelöscht (einer zu einer geplanten Bewertung nach acht Tagen); ein wartender wird gesendet oder 24 Stunden nach seiner Fälligkeit verworfen ([E-Mail-Benachrichtigungen](email-notifications.md#personenbezogene-daten-und-das-protokoll)) |
-| PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden; der Text wird sofort geleert, die Zeile bleibt ohne ihn. Kein automatisches Ablaufen |
+| PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden (mit seinen Antworten); der Text wird sofort geleert, die Zeile bleibt ohne ihn. Höchstens 500 Kommentare je Prozess und 100 Antworten je Kommentar. Kein automatisches Ablaufen |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
 | PostgreSQL: Caches | Kompilierte Modelle je Commit; bei Bedarf aus Git neu gebaut | Stündlich bereinigt ([Kompilieren](running.md#kompilieren)) |
 | Arbeitsspeicher des Servers | Uploads, die auf ihre Bestätigung warten, der Status des Mirrors und der Mail | Bis sie verwendet werden oder ablaufen, oder bis zum nächsten Neustart |
@@ -358,11 +361,14 @@ wenn der Wochenplan läuft, den ein Admin für diesen Wertstrom gesetzt hat (ab 
 Wochentags, nur bei aktiviertem Assistenten, nur wenn sich `main` seit der letzten Bewertung des
 Wertstroms geändert hat, im Budget der Bewertungen); API-Tokens und MCP-Clients können keine
 starten. Ihre Anfrage enthält den Modellkontext dieses
-Wertstroms und sonst nichts: seine Stufen, die Kernprozesse darauf mit Schritten, Bahnen, Systemen,
+Wertstroms und sonst nichts: seine Beschreibungen und Zielbilder (die erwarteten und vermiedenen
+Systeme und Kategorien, die Leitlinien-Texte) und die seiner Stufen, seine Stufen, die
+Kernprozesse darauf mit ihren Beschreibungen, Schritten, Bahnen, Systemen,
 gelesenen und geschriebenen Daten, Folgeprozessen, Übergabe-Hinweisen und den anderen Wertströmen,
 auf denen jeder Prozess steht; die Systeme, Schnittstellen, Daten und Kennzahlen, die sie nutzen, und
 die Namen der Abteilungen; die Befunde der Prüfung dazu als Text; den regelbasierten Reifegrad mit
-seiner Aufschlüsselung; und die festen Anweisungen von C4visual mit dem Format der Antwort. Keine
+seiner Aufschlüsselung (mit den Namen der Kernprozesse beteiligter Abteilungen auf keinem
+Wertstrom); und die festen Anweisungen von C4visual mit dem Format der Antwort. Keine
 Datensätze, keine Dateien, kein Gespräch, kein Briefing, keine Prozesskommentare, kein
 Benutzerkonto. Die Antwort wird auf
 dem Server geprüft (jedes Element, das sie nennt, muss eines sein, das die Anfrage enthielt) und als

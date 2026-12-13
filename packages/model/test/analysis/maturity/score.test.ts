@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   MATURITY_DIMENSIONS,
   MAX_MATURITY_LOSSES,
+  maturityDimensionPercent,
   valueStreamMaturities,
   valueStreamMaturity,
 } from "../../../src/analysis/value-stream-maturity";
@@ -159,5 +160,38 @@ describe("maturity: the score", () => {
     expect(
       valueStreamMaturities({ ...partial, elements: again as CompanyModel["elements"] }),
     ).toEqual(valueStreamMaturities(partial));
+  });
+});
+
+describe("a dimension's percent (#422)", () => {
+  const counted = (pairs: readonly (readonly [number, number])[]) => {
+    const criteria = pairs.map(([met, total], index) => ({
+      criterion: MATURITY_DIMENSIONS[0].criteria[index % MATURITY_DIMENSIONS[0].criteria.length]!,
+      met,
+      total,
+    }));
+    const counting = criteria.filter((entry) => entry.total > 0);
+    const mean =
+      counting.reduce((sum, entry) => sum + entry.met / entry.total, 0) / counting.length;
+    // The score as the analysis gives it: three decimals.
+    return { score: Math.round(mean * 1000) / 1000, criteria };
+  };
+
+  test.each([
+    [[[13, 23]], 57],
+    [[[5, 11]], 45],
+    [
+      [
+        [1, 2],
+        [0, 0],
+      ],
+      50,
+    ],
+  ] as const)("comes from the counts, never the rounded score: %j is %i %", (pairs, percent) => {
+    expect(maturityDimensionPercent(counted(pairs))).toBe(percent);
+  });
+
+  test("a dimension that counts nothing is its score's percent", () => {
+    expect(maturityDimensionPercent({ score: 0, criteria: [] })).toBe(0);
   });
 });

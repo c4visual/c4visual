@@ -42,7 +42,7 @@ existing files.
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: none
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades))
 
 ### Added
 
@@ -69,7 +69,7 @@ existing files.
   affects. It runs only while an admin has the AI switched on, sends only that value stream's
   model context, never sets the maturity score and is kept as app data, read by everyone who
   reads the value stream and by MCP clients (`get_value_stream_report`). Two new AI settings
-  limit its tokens per review (200,000) and per month (5,000,000). The upgrade adds a table and two
+  limit its tokens per review (200,000) and per month (5,000,000). The upgrade adds a table and three
   columns; no step of its own (#397).
 - An idea of a value stream's AI review as a draft change proposal: Experts and admins choose
   **Draft as proposal** on an idea, and the AI drafts the changes for it, limited to placing
@@ -124,7 +124,9 @@ existing files.
   as a Deployment with one replica and the `Recreate` strategy, its repository volume and Service
   on port 3000, PostgreSQL 17 as a StatefulSet with `compose.yaml`'s image digest, a ConfigMap
   with every variable of `compose.yaml` and a Secret template with its secret keys; both pods
-  meet the Pod Security Standard `restricted`. An install keeps an overlay of its own
+  meet the Pod Security Standard `restricted`. The server's liveness probe asks only its port,
+  so a database outage takes it out of service without restarting it, and PostgreSQL has a
+  startup probe of up to 30 minutes for a crash recovery. An install keeps an overlay of its own
   (hostname, Secret, storage class, CA bundle, ingress, resources): the install guide's new
   section **Kubernetes** shows one, with an ingress example. CI renders the base with kustomize,
   validates it with kubeconform and applies it to a kind cluster (health, a sign-in, an upload, a

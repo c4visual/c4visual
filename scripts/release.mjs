@@ -73,23 +73,54 @@ export function changelogSections(changelog) {
   }));
 }
 
+/** The folders of the demo company a public demo compares its repository with (ADR-0037). */
+export const DEMO_COMPANY_PATHS = ["examples/demo-company", "examples/demo-company-layer"];
+
 /**
  * The CHANGELOG lint (#383): every release section above `[UPGRADE_NOTES_SINCE]`, and the
- * Unreleased section once it has entries, starts with valid upgrade notes. Answers the problems.
+ * Unreleased section once it has entries, starts with valid upgrade notes. With
+ * `demoCompanyChanged` (the demo company differs from the last release's, #420) the Unreleased
+ * "Manual steps" must name the public demo: it refuses to start until it is reseeded. Answers
+ * the problems.
  */
-export function changelogProblems(changelog) {
+export function changelogProblems(changelog, { demoCompanyChanged = false } = {}) {
   const problems = [];
   for (const section of changelogSections(changelog)) {
     if (section.title === `[${UPGRADE_NOTES_SINCE}]`) break;
     if (section.title === "Unreleased" && section.notes === "") continue;
     try {
-      if (upgradeNotesOf(section.notes) === null)
+      const notes = upgradeNotesOf(section.notes);
+      if (notes === null)
         problems.push(`${section.title} does not start with ### ${UPGRADE_NOTES_HEADING}`);
+      else if (
+        section.title === "Unreleased" &&
+        demoCompanyChanged &&
+        !/public demo/i.test(notes.manualSteps)
+      )
+        problems.push(
+          'Unreleased: the demo company changed, so "Manual steps" must name the public demo (docs/operate/public-demo.md#upgrades)',
+        );
     } catch (error) {
       problems.push(`${section.title}: ${error.message}`);
     }
   }
   return problems;
+}
+
+/**
+ * Whether the demo company changed since the newest `v*` tag reachable from HEAD; `null` when
+ * the history holds no such tag (a shallow CI checkout).
+ */
+export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
+  const git = (...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  let tag;
+  try {
+    tag = git("describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD").trim();
+  } catch {
+    return null;
+  }
+  return git("diff", "--name-only", `${tag}..HEAD`, "--", ...DEMO_COMPANY_PATHS).trim() !== "";
 }
 /**
  * The CI jobs a release needs green on its exact commit. The Kubernetes job (deploy/kubernetes,

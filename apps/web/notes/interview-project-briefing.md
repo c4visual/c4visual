@@ -115,3 +115,11 @@ writes an old text back.
   `test/interview-invitations.test.tsx` (the dialog's sentence in de and en). E2E:
   `e2e/interview/briefing.spec.ts` adds the notes through „Hinweis hinzufügen“ and checks the
   provider's `orgNotes`.
+- **Concurrent saves and the notes panel (#428):** a save sends `baseVersion` (the version the
+  draft was edited from); a 409 `conflict` shows „Ein anderer Admin hat das Projektbriefing
+  inzwischen gespeichert …“ and reloads, so the rebase brings the other texts into untouched
+  fields. A refused note clears the filter before it takes the focus. Removing the last note of
+  „Nicht mehr im Hauptstand“ focuses the status line („Hinweis für … entfernt.“), else the next
+  one. When `main` cannot be read (`useMainOrgTreeState`'s `failed`), an alert with a retry
+  replaces „Organisation wird geladen …“ and every stored note is listed by its id. The orphan
+  group filters by id without the `org:` prefix (`orgKeyMatches`).

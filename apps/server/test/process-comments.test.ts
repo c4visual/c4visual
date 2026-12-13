@@ -1,7 +1,16 @@
-import { ProcessComment, ProcessCommentsResponse } from "@c4visual/api-contract";
+import {
+  PROCESS_COMMENT_LIMITS,
+  ProcessComment,
+  ProcessCommentsResponse,
+} from "@c4visual/api-contract";
+import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test, vi } from "vitest";
-import { auditEvents, elementComments } from "../src/db/schema.ts";
+import { principalFromAuth } from "../src/auth/permissions.ts";
+import { ProcessCommentService } from "../src/comments/service.ts";
+import type { Database } from "../src/db/client.ts";
+import { auditEvents, elementCommentReplies, elementComments } from "../src/db/schema.ts";
+import type { ModelService } from "../src/model/model-service.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -48,6 +57,7 @@ const BASE: Readonly<Record<string, string>> = {
     'department einkauf "Einkauf" {',
     '  process bestellung "Bestellung" {',
     '    step bestellen "Bestellen" { manual }',
+    '    step "prüfen" "Ware prüfen" { manual }',
     "  }",
     "}",
     "",
@@ -172,6 +182,19 @@ describe("process comments", () => {
     expect(await server.app.models.resolve("main")).toBe(main);
   });
 
+  test("a step id with a non-ASCII letter takes a comment, as a modeler may write it (#425)", async () => {
+    const { server } = await setup();
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    const umlaut = await comment(server.app, viewer.cookie, {
+      process: "process:bestellung",
+      step: "prüfen",
+      body: "Prüfung entfällt bei Rahmenverträgen",
+    });
+    expect(umlaut).toMatchObject({ step: "prüfen" });
+    const listed = await list(server.app, viewer.cookie, "?process=process:bestellung");
+    expect(listed.comments.map((entry) => entry.step)).toEqual(["prüfen"]);
+  });
+
   test("Experts, admins and the department's KeyUsers resolve; others are refused", async () => {
     const { server } = await setup();
     const viewer = await sessionFor(server, [{ role: "viewer" }]);
@@ -273,9 +296,15 @@ describe("process comments", () => {
     });
     expect([gone.status, gone.body.code]).toEqual([404, "comment_not_found"]);
 
-    // The text is gone from the database; the audit names ids and the process only.
+    // The text is gone from the database, the replies' with an admin's delete too (#425); the
+    // audit names ids and the process only.
     const rows = await server.db.select().from(elementComments);
     expect(rows.map((row) => [row.body, row.deletedAt !== null])).toEqual([
+      ["", true],
+      ["", true],
+    ]);
+    const replyRows = await server.db.select().from(elementCommentReplies);
+    expect(replyRows.map((row) => [row.body, row.deletedAt !== null])).toEqual([
       ["", true],
       ["", true],
     ]);
@@ -410,5 +439,247 @@ describe("process comments", () => {
       body: "C",
     });
     expect(refused.body.code).toBe("element_not_found");
+  });
+
+  test("setting the review status is no change of the process (#425)", async () => {
+    const { server, main } = await setup();
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    await comment(server.app, expert.cookie, { process: "process:auftrag", body: "Prüfen" });
+    const reviewed = await call(server.app, expert.cookie, "POST", "/api/v1/refs/main/commits", {
+      expectedParent: main,
+      changes: {
+        upsert: [
+          {
+            path: VERTRIEB,
+            content: vertrieb("auftrag", '\n    properties { review_status "rework" }'),
+          },
+        ],
+      },
+      origin: "editor",
+    });
+    expect(reviewed.status, JSON.stringify(reviewed.body)).toBe(201);
+    const [listed] = (await list(server.app, expert.cookie)).comments;
+    expect(listed).toMatchObject({ process: "process:auftrag", changedSince: false });
+  });
+
+  test("a process holds a bounded number of comments, a comment of replies (#425)", async () => {
+    const { server, main } = await setup();
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    await server.db.execute(sql`
+      insert into element_comments (element_key, kind, body, author, commit, fingerprint)
+      select 'process:auftrag', 'note', 'x', ${viewer.userId}, ${main}, 'f'
+      from generate_series(1, ${PROCESS_COMMENT_LIMITS.comments})`);
+    const refused = await call(server.app, viewer.cookie, "POST", URL, {
+      process: "process:auftrag",
+      body: "Noch einer",
+    });
+    expect([refused.status, refused.body.code, refused.body.details]).toEqual([
+      409,
+      "conflict",
+      { limit: "comments", max: PROCESS_COMMENT_LIMITS.comments },
+    ]);
+    // Another process still takes one.
+    const own = await comment(server.app, viewer.cookie, {
+      process: "process:bestellung",
+      body: "Hier",
+    });
+    await server.db.execute(sql`
+      insert into element_comment_replies (comment, body, author)
+      select ${Number(own.id)}, 'x', ${viewer.userId}
+      from generate_series(1, ${PROCESS_COMMENT_LIMITS.replies})`);
+    const late = await call(server.app, viewer.cookie, "POST", `${URL}/${own.id}/replies`, {
+      body: "Noch eine",
+    });
+    expect([late.status, late.body.code, late.body.details]).toEqual([
+      409,
+      "conflict",
+      { limit: "replies", max: PROCESS_COMMENT_LIMITS.replies },
+    ]);
+  });
+
+  test("a reply sent while its author deletes the comment is never stored under a deleted one (#425)", async () => {
+    const { server } = await setup();
+    const author = await sessionFor(server, [{ role: "viewer" }]);
+    const other = await sessionFor(server, [{ role: "viewer" }]);
+    const written = await comment(server.app, author.cookie, {
+      process: "process:auftrag",
+      body: "Gleich weg",
+    });
+    // The author's delete stops where it writes; the reply runs meanwhile.
+    let reached = (): void => {};
+    const arrived = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let release = (): void => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let first = true;
+    const db = new Proxy(server.db, {
+      get(target, property, receiver) {
+        if (property === "transaction" && first) {
+          return async (...args: Parameters<Database["transaction"]>) => {
+            first = false;
+            reached();
+            await released;
+            return target.transaction(...args);
+          };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as Database;
+    const service = new ProcessCommentService({
+      db,
+      models: server.app.models,
+      recordAudit: async () => {},
+      log: { info: () => {}, error: () => {} },
+    });
+    const principal = (userId: string) =>
+      principalFromAuth({ userId, role: "viewer", departments: [] }, "rest");
+    const deleting = service.delete(principal(author.userId), "rest", written.id).then(
+      () => "deleted",
+      (error: { code?: string }) => error.code,
+    );
+    await arrived;
+    first = false;
+    const replied = await service.reply(principal(other.userId), written.id, "Moment!");
+    expect(replied.replies).toHaveLength(1);
+    release();
+    expect(await deleting).toBe("conflict");
+    const [shown] = (await list(server.app, author.cookie)).comments;
+    expect(shown?.replies.map((entry) => entry.body)).toEqual(["Moment!"]);
+  });
+
+  test("a comment written while its process is renamed never stays on the old key (#425)", async () => {
+    const { server, main } = await setup();
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    let reached = (): void => {};
+    const arrived = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let release = (): void => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let first = true;
+    const models = new Proxy(server.app.models, {
+      get(target, property, receiver) {
+        if (property === "readFile") {
+          return async (commit: string, path: string) => {
+            if (first && path === BPMN_FILE) {
+              first = false;
+              reached();
+              await released;
+            }
+            return target.readFile(commit, path);
+          };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as ModelService;
+    const service = new ProcessCommentService({
+      db: server.db,
+      models,
+      recordAudit: async () => {},
+      log: { info: () => {}, error: () => {} },
+    });
+    // The step is in the BPMN file only, so the anchor check reads it: the rename lands then.
+    const writing = service
+      .create(
+        principalFromAuth({ userId: expert.userId, role: "expert", departments: [] }, "rest"),
+        {
+          process: "process:auftrag",
+          step: "pruefen",
+          body: "Mitten drin",
+        },
+      )
+      .then(
+        (created) => created.process as string,
+        (error: { code?: string }) => error.code,
+      );
+    await arrived;
+    const renamed = await call(server.app, expert.cookie, "POST", "/api/v1/refs/main/commits", {
+      expectedParent: main,
+      changes: { upsert: [{ path: VERTRIEB, content: vertrieb("kundenauftrag") }] },
+      origin: "editor",
+      renamedKeys: { "process:auftrag": "process:kundenauftrag" },
+    });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(201);
+    release();
+    expect(await writing).toBe("element_not_found");
+    const rows = await server.db.select().from(elementComments);
+    expect(rows.map((row) => row.elementKey)).not.toContain("process:auftrag");
+  });
+
+  test("the list reads replies by one subquery, never a parameter per comment (#425)", async () => {
+    const { server, main } = await setup();
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    // More comments than PostgreSQL's 65,535 bind parameters, on a key that is no process.
+    await server.db.execute(sql`
+      insert into element_comments (element_key, kind, body, author, commit, fingerprint)
+      select 'process:alt', 'note', '', ${viewer.userId}, ${main}, 'f'
+      from generate_series(1, 65536)`);
+    const service = new ProcessCommentService({
+      db: server.db,
+      models: server.app.models,
+      recordAudit: async () => {},
+      log: { info: () => {}, error: () => {} },
+    });
+    const principal = principalFromAuth(
+      { userId: viewer.userId, role: "viewer", departments: [] },
+      "rest",
+    );
+    const listed = await service.list(principal, { process: "process:alt" });
+    expect(listed.comments).toHaveLength(65536);
+  });
+
+  test("comments a stopped process left on a renamed key follow the rename at startup (#425)", async () => {
+    const { server, main } = await setup();
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const left = await comment(server.app, expert.cookie, {
+      process: "process:auftrag",
+      body: "A",
+    });
+    const kept = await comment(server.app, expert.cookie, {
+      process: "process:bestellung",
+      body: "B",
+    });
+    let parent = main;
+    for (const [from, to] of [
+      ["auftrag", "kundenauftrag"],
+      ["kundenauftrag", "eingang"],
+    ] as const) {
+      const renamed = await call(server.app, expert.cookie, "POST", "/api/v1/refs/main/commits", {
+        expectedParent: parent,
+        changes: {
+          upsert: [{ path: VERTRIEB, content: vertrieb(to) }],
+          ...(to === "eingang" ? { delete: [EINKAUF] } : {}),
+        },
+        origin: "editor",
+        renamedKeys: { [`process:${from}`]: `process:${to}` },
+      });
+      expect(renamed.status, JSON.stringify(renamed.body)).toBe(201);
+      parent = renamed.body.commit as string;
+    }
+    // As if the process had stopped before the rename listener ran.
+    await server.db.execute(
+      sql`update element_comments set element_key = 'process:auftrag' where id = ${Number(left.id)}`,
+    );
+    const service = new ProcessCommentService({
+      db: server.db,
+      models: server.app.models,
+      recordAudit: async () => {},
+      log: { info: () => {}, error: () => {} },
+    });
+    expect(await service.followMissedRenames()).toBe(1);
+    const listed = (await list(server.app, expert.cookie)).comments;
+    expect(listed.map((entry) => [entry.id, entry.process])).toEqual([
+      [left.id, "process:eingang"],
+      // A removed process keeps its comments.
+      [kept.id, "process:bestellung"],
+    ]);
+    expect(await service.followMissedRenames()).toBe(0);
   });
 });

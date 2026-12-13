@@ -49,6 +49,7 @@ test("lists the commits that changed a matching line of the paths, newest first"
     commits.map((entry) => Object.entries(ids).find(([, id]) => id === entry.commit)?.[0]),
   ).toEqual(["approved", "draft"]);
   expect(commits[0]?.parent).toBe(ids.other);
+  expect(commits[0]?.parents).toEqual([ids.other]);
   expect(commits[0]?.author.name).not.toBe("");
   expect(commits[0]?.date).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   expect(await workspace.commitsChanging(head, [FILE], "review_status", 1)).toHaveLength(1);

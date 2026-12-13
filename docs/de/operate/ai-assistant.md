@@ -140,6 +140,9 @@ während Sie die KI eingeschaltet haben und ein Schlüssel eingerichtet ist. API
 
 Eine Bewertungsanfrage enthält:
 
+- die Beschreibungen des Wertstroms, seiner Stufen und seiner Prozesse und die Zielbilder des
+  Wertstroms und seiner Stufen: die erwarteten und vermiedenen Systeme und Kategorien und die
+  Leitlinien-Texte;
 - die Stufen des Wertstroms und die Kernprozesse darauf: ihre Schritte in Reihenfolge mit
   Bahnen, Ausführenden, Systemen und den Daten, die sie lesen und schreiben, Folgeprozesse,
   Vorgänger und abgelehnte Übergaben, offene Übergabe-Hinweise, Daten, die zwischen Systemen von
@@ -149,11 +152,13 @@ Eine Bewertungsanfrage enthält:
   Stammdaten), die Kennzahlen über diesen Daten mit ihrer verantwortlichen Abteilung und die Namen
   der Abteilungen;
 - die Befunde der Prüfung von C4visual zum Wertstrom, seinen Stufen und Prozessen, als Text;
-- den Reifegrad des Wertstroms mit seinen Dimensionen und den Elementen, die Punkte verloren haben;
+- den Reifegrad des Wertstroms mit seinen Dimensionen und den Elementen, die Punkte verloren haben,
+  darunter die Namen der Kernprozesse der beteiligten Abteilungen, die auf keinem Wertstrom stehen;
 - die festen Anweisungen von C4visual für die Bewertung und das Format, das die Antwort haben muss.
 
 Nicht mit einer Bewertung gesendet: Datensätze jeder Art, die Architekturdateien selbst, Prozesse,
-die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben),
+die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben, und mit
+dem Reifegrad die der Kernprozesse beteiligter Abteilungen auf keinem Wertstrom),
 Interview-Gespräche, das Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
 auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
 
@@ -231,12 +236,16 @@ läuft in der nächsten Woche. Eine fällige Prüfung:
 - sendet **keine Anfrage**, wenn die letzte Bewertung des Wertstroms schon den aktuellen Stand von
   `main` beurteilt hat: Eine ruhige Woche kostet nichts („main unverändert, nichts gesendet“);
 - sendet **keine Anfrage**, solange der Assistent ausgeschaltet ist oder keinen Schlüssel hat oder
-  eine Token-Grenze die Bewertung ablehnt; sie hält den Grund fest und versucht es bei der nächsten
-  stündlichen Prüfung dieser Woche erneut;
+  eine Token-Grenze schon die kleinste Bewertung ablehnt; sie hält den Grund fest und versucht es
+  bei der nächsten stündlichen Prüfung dieser Woche erneut. Lehnt eine Grenze erst ab, wenn die
+  Tokens der Bewertung gezählt sind, ging der Kontext des Wertstroms zum Zählen hinaus: Diese
+  Prüfung verbraucht den Lauf der Woche, damit der Kontext nicht stündlich gesendet wird;
 - sendet sonst eine Bewertungsanfrage, dieselbe wie „KI-Bewertung erstellen“, in der Sprache von
   `defaultLocale` in `c4visual.json`, und bewahrt den Bericht mit dem Autor „Zeitplan“ auf. Eine
   Bewertung, die scheitert (die KI hat abgelehnt oder unbrauchbar geantwortet, der Anbieter ist
-  ausgefallen), wird in dieser Woche nicht wiederholt; ihre Tokens bleiben gezählt.
+  ausgefallen), wird in dieser Woche nicht wiederholt; ihre Tokens bleiben gezählt. Ein Herunterfahren
+  des Servers mitten in einer Prüfung hält nichts fest: Die Bewertung bleibt beim nächsten Start
+  fällig.
 
 Das Panel zeigt dem Admin, ab wann die nächste Prüfung läuft, und die letzte Prüfung mit Ergebnis
 und Grund. Eine geplante Bewertung zählt gegen dieselben Grenzen wie eine von Hand gestartete; eine

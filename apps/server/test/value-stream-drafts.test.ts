@@ -28,7 +28,12 @@ import {
   draftProposalTitle,
 } from "../src/ai/value-stream-draft.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
-import { aiSettings, valueStreamReportDrafts, valueStreamReports } from "../src/db/schema.ts";
+import {
+  aiSettings,
+  proposals,
+  valueStreamReportDrafts,
+  valueStreamReports,
+} from "../src/db/schema.ts";
 import { writeCommits } from "./git-seed.ts";
 import { sessionFor, type TestServer, useSharedRepository, useTestServer } from "./helpers.ts";
 import { anthropicEvents, scriptedAnthropic, scriptedEvents } from "./scripted-anthropic.ts";
@@ -99,6 +104,13 @@ const repository = useSharedRepository(async (_workspace, repoPath) => {
   ]);
   return { main: main as string };
 });
+/** The same workspace for a test whose commit moves its main. */
+const movedRepository = useSharedRepository(async (_workspace, repoPath) => {
+  const [main] = await writeCommits(repoPath, [
+    { ref: "main", parent: null, files: FILES, message: "initial" },
+  ]);
+  return { main: main as string };
+});
 const startServer = useTestServer({ warm: true, compiles: true });
 
 const IDEA =
@@ -152,14 +164,20 @@ async function configure(
 }
 
 /** A server with the key and the scripted provider, AI on, and a stored report of Order-to-Cash. */
-async function withProvider(generation: (response: ServerResponse) => void) {
+async function withProvider(
+  generation: (response: ServerResponse) => void,
+  shared: () => {
+    readonly repoPath: string;
+    readonly seeded: { readonly main: string };
+  } = repository,
+) {
   const provider = await scriptedAnthropic((request, response) =>
     request.path.endsWith("count_tokens") ? counted(response) : generation(response),
   );
   providers.push(provider);
   const server = await startServer({
     config: {
-      repoPath: repository().repoPath,
+      repoPath: shared().repoPath,
       ai: { apiKey: KEY, defaultModel: "claude-opus-5-5" },
     },
     deps: { reportAnthropic: new InterviewAnthropic({ apiKey: KEY, fetch: provider.fetch }) },
@@ -170,7 +188,7 @@ async function withProvider(generation: (response: ServerResponse) => void) {
   await server.db.insert(valueStreamReports).values({
     id: reportId,
     valueStream: "valueStream:o2c",
-    commit: repository().seeded.main,
+    commit: shared().seeded.main,
     locale: "de",
     promptVersion: "1",
     model: "claude-opus-5-5",
@@ -542,6 +560,121 @@ describe("drafts from a report's idea", () => {
       replanned.preview?.planHash ?? "",
     );
     expect(created.statusCode, created.body).toBe(200);
+  });
+
+  test("removeStep is checked again on main's head: a process that lost its diagram refuses (#423)", async () => {
+    const { server, expert, reportId } = await withProvider(
+      answer({
+        explanation: "Die Prüfung läuft nicht mehr im ERP.",
+        operations: [
+          { op: "removeStep", process: "process:rechnung_stellen", step: "rechnung_pruefen" },
+        ],
+      }),
+      movedRepository,
+    );
+    const { draft: made } = CreateValueStreamIdeaDraftResponse.parse(
+      (await draft(server, expert.cookie, reportId, 1)).json(),
+    );
+    expect(made.status).toBe("ready");
+    // main moves: the process's diagram link goes.
+    const moved = await server.app.inject({
+      method: "POST",
+      url: "/api/v1/refs/main/commits",
+      headers: { cookie: expert.cookie },
+      payload: {
+        expectedParent: movedRepository().seeded.main,
+        changes: {
+          upsert: [
+            {
+              path: "departments/vertrieb/vertrieb.c4v",
+              content: (FILES["departments/vertrieb/vertrieb.c4v"] ?? "")
+                .replace('    bpmn "processes/rechnung.bpmn"\n', "")
+                .replace("step rechnung_pruefen {", 'step rechnung_pruefen "Rechnung prüfen" {'),
+            },
+          ],
+        },
+        origin: "editor",
+      },
+    });
+    expect(moved.statusCode, moved.body).toBe(201);
+    const refused = await propose(server, expert.cookie, made.id, made.preview?.planHash ?? "");
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json()).toMatchObject({
+      code: "conflict",
+      details: { reason: "draft_refused" },
+    });
+    const [row] = await server.db
+      .select()
+      .from(valueStreamReportDrafts)
+      .where(eq(valueStreamReportDrafts.id, made.id));
+    expect(row).toMatchObject({ status: "refused", planHash: null, proposalNumber: null });
+    expect(row?.draft.refusal).toMatchObject({
+      reason: "step_without_bpmn",
+      key: "process:rechnung_stellen",
+    });
+    expect((await propose(server, expert.cookie, made.id, "x".repeat(16))).statusCode).toBe(409);
+    expect(
+      await server.db.select().from(proposals).where(eq(proposals.originRef, made.id)),
+    ).toEqual([]);
+  });
+
+  test("a proposal made but not linked to its draft is found, never made twice (#423)", async () => {
+    const { server, expert, reportId } = await withProvider(answer(FOLLOW_UP));
+    const { draft: made } = CreateValueStreamIdeaDraftResponse.parse(
+      (await draft(server, expert.cookie, reportId)).json(),
+    );
+    const first = CreateValueStreamDraftProposalResponse.parse(
+      (await propose(server, expert.cookie, made.id, made.preview?.planHash ?? "")).json(),
+    );
+    // The server stopped between the proposal and the draft's link.
+    await server.db
+      .update(valueStreamReportDrafts)
+      .set({ proposalNumber: null })
+      .where(eq(valueStreamReportDrafts.id, made.id));
+    const other = await sessionFor(server, [{ role: "expert" }]);
+    const second = await propose(server, other.cookie, made.id, made.preview?.planHash ?? "");
+    expect(second.statusCode, second.body).toBe(200);
+    expect(CreateValueStreamDraftProposalResponse.parse(second.json()).proposal.number).toBe(
+      first.proposal.number,
+    );
+    expect(
+      await server.db
+        .select({ number: proposals.number })
+        .from(proposals)
+        .where(eq(proposals.originRef, made.id)),
+    ).toEqual([{ number: first.proposal.number }]);
+    const [row] = await server.db
+      .select()
+      .from(valueStreamReportDrafts)
+      .where(eq(valueStreamReportDrafts.id, made.id));
+    expect(row?.proposalNumber).toBe(first.proposal.number);
+  });
+
+  test("a newer draft of an idea never hides the proposal made from an older one (#423)", async () => {
+    const { server, expert, reportId } = await withProvider(answer(FOLLOW_UP));
+    const { draft: older } = CreateValueStreamIdeaDraftResponse.parse(
+      (await draft(server, expert.cookie, reportId)).json(),
+    );
+    // Another Expert drafts the same idea in English: a draft of its own, made later.
+    const english = await server.app.inject({
+      method: "POST",
+      url: `/api/v1/value-stream-reports/${reportId}/drafts`,
+      headers: { cookie: (await sessionFor(server, [{ role: "expert" }])).cookie },
+      payload: { idea: 0, locale: "en" },
+    });
+    const { draft: newer } = CreateValueStreamIdeaDraftResponse.parse(english.json());
+    expect(newer.id).not.toBe(older.id);
+    const made = CreateValueStreamDraftProposalResponse.parse(
+      (await propose(server, expert.cookie, older.id, older.preview?.planHash ?? "")).json(),
+    );
+    expect((await report(server, expert.cookie, reportId)).drafts).toEqual([
+      {
+        idea: 0,
+        draft: older.id,
+        status: "ready",
+        proposal: { number: made.proposal.number, status: "open" },
+      },
+    ]);
   });
 
   test("only Experts and admins draft and propose, from a login session; unknown ids are 404", async () => {

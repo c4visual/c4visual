@@ -226,6 +226,7 @@
         "notesHint": "Optionally a short note per entry, up to {{max}} bytes, for example “interested in supplier ratings and Excel lists”. A department's interview receives the notes of its parent departments, its sites and their legal entities, the company and its own, up to {{total}} bytes together; beyond that the farthest parent departments are left out first.",
         "notesTitle": "Notes on the organization",
         "orgEmpty": "The main state has no company yet. Once it exists there with its departments, it appears here.",
+        "orgError": "The organization of the main state could not be loaded. The saved notes are listed below by their id.",
         "orgLoading": "Loading the organization …",
         "orgRule": "The list shows the organization of the main state (main). Only departments that exist there get a note and can be invited to an interview. A new department gets onto the main state through the role mapping (“Other department”), the spreadsheet import, the editor or git.",
         "orgRuleHelp": "More in the help",
@@ -236,6 +237,7 @@
         "reloadError": "The project briefing could not be reloaded. Your input is kept.",
         "removeNote": "Remove",
         "removeNoteNamed": "Remove: note for {{name}}",
+        "removedNote": "Note for {{name}} removed.",
         "reset": "Reset",
         "resetConfirm": "Reset",
         "resetDescription": "The briefing and every note on the organization are emptied. The earlier versions stay in the list and can be restored.",
@@ -248,6 +250,7 @@
         "restoring": "Restoring …",
         "save": "Save briefing",
         "saveError": "The project briefing could not be saved. Your input is kept.",
+        "saveStale": "Another admin saved the project briefing meanwhile. Their changes are now included; check your input and save again.",
         "saved": "Project briefing saved.",
         "saving": "Saving …",
         "size_one": "{{bytes}} bytes, {{count}} note",
@@ -1757,6 +1760,7 @@
         "not_found_step": "The step {{step}} does not exist in {{process}} (any more).",
         "not_found_stepName": "Step {{number}} needs a name.",
         "not_found_usage": "{{element}} does not use {{target}}; there is nothing to remove.",
+        "own_review_scale": "This workspace declares its own statuses (propertyScale review_status). Change the status in the editor.",
         "part_references": "{{element}} cannot be mapped like this: {{part}} is still in use.",
         "shadowed_reference": "{{element}} cannot be named unambiguously here: another element has the same name.",
         "unsupported_operation": "This change is not possible here yet.",
@@ -4011,6 +4015,7 @@
           "notAssessable": "Not assessable yet in {{ref}}.",
           "summary": "{{base}}: {{before}} → this version: {{after}}"
         },
+        "comparedOnly": "weighed only in the compared version",
         "count": "{{met}} of {{total}}",
         "criterion": {
           "coreProcessesPlaced": "Core processes of the departments involved on a value stream",
@@ -4097,6 +4102,13 @@
           "report_month": "The token limit for value stream reviews is used up this month."
         },
         "bySchedule": "schedule",
+        "cut": {
+          "findings": "findings {{count}}",
+          "measures": "KPIs {{count}}",
+          "processes": "processes {{count}}",
+          "processesWithStepsCut": "processes with cut steps {{count}}",
+          "title": "Reviewed from a cut context, left out:"
+        },
         "draft": {
           "action": "Draft as proposal",
           "alsoAffects": "also affects: {{stream}}",
@@ -4113,9 +4125,9 @@
               "refusal": "No draft: the AI declined the request."
             },
             "budget": {
-              "month": "No draft: it would exceed the AI assistant's monthly limit. Nothing was sent.",
-              "report": "No draft: it would exceed the token limit per value stream review. Nothing was sent.",
-              "report_month": "No draft: it would exceed the monthly limit of value stream reviews. Nothing was sent."
+              "month": "No draft: it would exceed the AI assistant's monthly limit.",
+              "report": "No draft: it would exceed the token limit per value stream review.",
+              "report_month": "No draft: it would exceed the monthly limit of value stream reviews."
             },
             "changed": "main has changed since the draft; it was planned again. Check the impact, then create the proposal.",
             "compileErrors": "No proposal: on main's current state the draft would introduce new errors.",
@@ -4134,6 +4146,8 @@
           "hintsRemoved": "Hand-off hints resolved",
           "impact": "Impact on the value streams",
           "introduced": "New findings",
+          "loadError": "The draft could not be loaded.",
+          "loading": "Loading the draft …",
           "noFlowChange": "Follow-ups and hand-off hints stay the same.",
           "noScore": "not assessable",
           "operations": "Changes",
@@ -4143,7 +4157,7 @@
           "readyState": "Draft ready",
           "refusal": {
             "compile_errors": "The AI's changes would introduce new errors into the model.",
-            "invalid_edit": "A change of the AI cannot be applied ({{reason}}).",
+            "invalid_edit": "A change of the AI cannot be applied: {{reason}}",
             "invalid_operation": "A change of the AI was incomplete or malformed.",
             "no_changes": "The AI's changes change nothing in the model.",
             "no_operations": "The AI found no allowed change for this idea.",
@@ -4168,12 +4182,13 @@
         "earlier": "All reviews ({{count}})",
         "error": {
           "budget": {
-            "month": "No review: it would exceed the AI assistant's monthly limit. Nothing was sent.",
-            "report": "No review: it would exceed the token limit per value stream review. Nothing was sent.",
-            "report_month": "No review: it would exceed the monthly limit of value stream reviews. Nothing was sent."
+            "month": "No review: it would exceed the AI assistant's monthly limit.",
+            "report": "No review: it would exceed the token limit per value stream review.",
+            "report_month": "No review: it would exceed the monthly limit of value stream reviews."
           },
           "failed": "The review failed. Please try again.",
           "noStream": "No review: main has no such value stream.",
+          "nothingSent": "Nothing was sent.",
           "reportFailed": {
             "invalid_response": "No review: the AI's answer was unusable. Please try again.",
             "max_tokens": "No review: the AI's answer was too long and was cut off.",
@@ -4181,6 +4196,7 @@
             "provider": "No review: the AI provider did not answer. Please try again later.",
             "refusal": "No review: the AI declined the request."
           },
+          "sentForCount": "The context went to the AI provider to count its tokens; nothing was made.",
           "unavailable": {
             "disabled": "No review: the AI assistant is switched off.",
             "missing_key": "No review: no key is set up for the AI assistant."
@@ -4196,6 +4212,7 @@
         "loading": "Loading reviews …",
         "noScore": "not assessable",
         "none": "No AI review of this value stream yet.",
+        "notFound": "This review could not be loaded; shown here is the value stream's newest.",
         "progress": "The AI is reviewing the value stream. This can take up to two minutes.",
         "running": "Creating …",
         "schedule": {
@@ -4354,6 +4371,7 @@
       "cancel": "Cancel",
       "change": "Change the status, now: {{status}}",
       "chip": "Status: {{status}}",
+      "commentsUnknown": "Open comments could not be read – approve anyway?",
       "filter": {
         "all": "All",
         "empty": "No process in this area has this status.",
@@ -4368,6 +4386,7 @@
           "rest": "on the web"
         },
         "empty": "The status of this process has not changed yet.",
+        "emptyCut": "The status of this process did not change in the part of the history that was read; older changes are not listed.",
         "error": "The status history cannot be loaded right now.",
         "loading": "Loading the status history …",
         "more": "Older changes are not listed.",
@@ -5335,6 +5354,7 @@
       "process": "Process (optional)",
       "processHint": "With a process, the interview checks this one process step by step with the people who run it, then fills in what is missing.",
       "processLine": "Interview about the process {{name}}",
+      "processNoLongerOffered": "The linked process is no longer offered: it is archived or no longer on main. The invitation covers the whole department, or you choose another process.",
       "retry": "Try again",
       "revoke": "Revoke",
       "revokeDescription": "{{name}} will lose access to this interview. Independently assigned roles remain in place.",
@@ -5410,6 +5430,7 @@
       "pauseTitle": "Stop the response and pause?",
       "paused": "The interview is paused.",
       "pausedRetention": "A paused interview expires after {{idle}} days without your activity, at the latest {{absolute}} days after it began.",
+      "processGone": "The interview covers the whole department instead.",
       "processPasses": "The assistant first walks through this process with you step by step and asks whether everything is still right. Then it fills in what is missing.",
       "proposal": "Proposal #{{number}}",
       "proposalUnavailable": "This conversation is unavailable here. Its content is no longer displayed.",

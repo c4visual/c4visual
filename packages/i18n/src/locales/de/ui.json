@@ -226,6 +226,7 @@
         "notesHint": "Optional ein kurzer Hinweis je Eintrag, bis {{max}} Bytes, zum Beispiel „Interesse an Lieferantenbewertung und Excel-Listen“. Das Interview einer Abteilung erhält die Hinweise ihrer übergeordneten Abteilungen, ihrer Standorte und deren Gesellschaften, des Unternehmens und ihren eigenen, zusammen bis {{total}} Bytes; darüber entfallen zuerst die entferntesten übergeordneten Abteilungen.",
         "notesTitle": "Hinweise zur Organisation",
         "orgEmpty": "Der Hauptstand hat noch kein Unternehmen. Sobald es dort mit seinen Abteilungen besteht, erscheint es hier.",
+        "orgError": "Die Organisation des Hauptstands konnte nicht geladen werden. Die gespeicherten Hinweise stehen unten nach ihrer Kennung.",
         "orgLoading": "Organisation wird geladen …",
         "orgRule": "Die Liste zeigt die Organisation des Hauptstands (main). Nur Abteilungen, die dort bestehen, erhalten einen Hinweis und lassen sich zum Interview einladen. In den Hauptstand kommt eine neue Abteilung über die Rollen-Zuordnung („Andere Abteilung“), den Tabellen-Import, den Editor oder git.",
         "orgRuleHelp": "Mehr dazu in der Hilfe",
@@ -236,6 +237,7 @@
         "reloadError": "Das Projektbriefing konnte nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
         "removeNote": "Entfernen",
         "removeNoteNamed": "Entfernen: Hinweis für {{name}}",
+        "removedNote": "Hinweis für {{name}} entfernt.",
         "reset": "Zurücksetzen",
         "resetConfirm": "Zurücksetzen",
         "resetDescription": "Briefing und alle Hinweise zur Organisation werden geleert. Die bisherigen Versionen bleiben in der Liste und lassen sich wiederherstellen.",
@@ -248,6 +250,7 @@
         "restoring": "Wird wiederhergestellt …",
         "save": "Briefing speichern",
         "saveError": "Das Projektbriefing konnte nicht gespeichert werden. Ihre Eingaben bleiben erhalten.",
+        "saveStale": "Ein anderer Admin hat das Projektbriefing inzwischen gespeichert. Seine Änderungen sind jetzt übernommen; prüfen Sie Ihre Eingaben und speichern Sie erneut.",
         "saved": "Projektbriefing gespeichert.",
         "saving": "Wird gespeichert …",
         "size_one": "{{bytes}} Bytes, {{count}} Hinweis",
@@ -1757,6 +1760,7 @@
         "not_found_step": "Den Schritt {{step}} gibt es in {{process}} nicht (mehr).",
         "not_found_stepName": "Schritt {{number}} braucht einen Namen.",
         "not_found_usage": "{{element}} nutzt {{target}} nicht; da gibt es nichts zu entfernen.",
+        "own_review_scale": "Dieser Arbeitsbereich legt eigene Status fest (propertyScale review_status). Ändern Sie den Status im Editor.",
         "part_references": "{{element}} lässt sich so nicht zuordnen: {{part}} wird noch verwendet.",
         "shadowed_reference": "{{element}} lässt sich hier nicht eindeutig benennen: Ein anderes Element heißt genauso.",
         "unsupported_operation": "Diese Änderung ist hier noch nicht möglich.",
@@ -4011,6 +4015,7 @@
           "notAssessable": "In {{ref}} noch nicht bewertbar.",
           "summary": "{{base}}: {{before}} → dieser Stand: {{after}}"
         },
+        "comparedOnly": "nur im verglichenen Stand gewertet",
         "count": "{{met}} von {{total}}",
         "criterion": {
           "coreProcessesPlaced": "Kernprozesse der beteiligten Abteilungen auf einem Wertstrom",
@@ -4097,6 +4102,13 @@
           "report_month": "Die Token-Grenze für Wertstrom-Bewertungen ist in diesem Monat aufgebraucht."
         },
         "bySchedule": "Zeitplan",
+        "cut": {
+          "findings": "Befunde {{count}}",
+          "measures": "Kennzahlen {{count}}",
+          "processes": "Prozesse {{count}}",
+          "processesWithStepsCut": "Prozesse mit gekürzten Schritten {{count}}",
+          "title": "Aus einem gekürzten Kontext bewertet, ausgelassen:"
+        },
         "draft": {
           "action": "Als Vorschlag entwerfen",
           "alsoAffects": "betrifft auch: {{stream}}",
@@ -4113,9 +4125,9 @@
               "refusal": "Kein Entwurf: Die KI hat die Anfrage abgelehnt."
             },
             "budget": {
-              "month": "Kein Entwurf: Er würde die Monatsgrenze des KI-Assistenten überschreiten. Nichts wurde gesendet.",
-              "report": "Kein Entwurf: Er würde die Token-Grenze je Wertstrom-Bewertung überschreiten. Nichts wurde gesendet.",
-              "report_month": "Kein Entwurf: Er würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten. Nichts wurde gesendet."
+              "month": "Kein Entwurf: Er würde die Monatsgrenze des KI-Assistenten überschreiten.",
+              "report": "Kein Entwurf: Er würde die Token-Grenze je Wertstrom-Bewertung überschreiten.",
+              "report_month": "Kein Entwurf: Er würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten."
             },
             "changed": "main hat sich seit dem Entwurf geändert; er wurde neu geplant. Prüfen Sie die Auswirkung und erstellen Sie den Vorschlag dann.",
             "compileErrors": "Kein Vorschlag: Auf dem aktuellen Stand von main brächte der Entwurf neue Fehler.",
@@ -4134,6 +4146,8 @@
           "hintsRemoved": "Entfallende Übergabehinweise",
           "impact": "Auswirkung auf die Wertströme",
           "introduced": "Neue Hinweise",
+          "loadError": "Der Entwurf konnte nicht geladen werden.",
+          "loading": "Der Entwurf wird geladen …",
           "noFlowChange": "Folgeprozesse und Übergabehinweise bleiben gleich.",
           "noScore": "nicht bewertbar",
           "operations": "Änderungen",
@@ -4143,7 +4157,7 @@
           "readyState": "Entwurf bereit",
           "refusal": {
             "compile_errors": "Die Änderungen der KI brächten neue Fehler in das Modell.",
-            "invalid_edit": "Eine Änderung der KI lässt sich nicht anwenden ({{reason}}).",
+            "invalid_edit": "Eine Änderung der KI lässt sich nicht anwenden: {{reason}}",
             "invalid_operation": "Eine Änderung der KI war unvollständig oder fehlerhaft.",
             "no_changes": "Die Änderungen der KI ändern nichts am Modell.",
             "no_operations": "Die KI fand keine erlaubte Änderung für diese Idee.",
@@ -4168,12 +4182,13 @@
         "earlier": "Alle Bewertungen ({{count}})",
         "error": {
           "budget": {
-            "month": "Keine Bewertung: Sie würde die Monatsgrenze des KI-Assistenten überschreiten. Nichts wurde gesendet.",
-            "report": "Keine Bewertung: Sie würde die Token-Grenze je Wertstrom-Bewertung überschreiten. Nichts wurde gesendet.",
-            "report_month": "Keine Bewertung: Sie würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten. Nichts wurde gesendet."
+            "month": "Keine Bewertung: Sie würde die Monatsgrenze des KI-Assistenten überschreiten.",
+            "report": "Keine Bewertung: Sie würde die Token-Grenze je Wertstrom-Bewertung überschreiten.",
+            "report_month": "Keine Bewertung: Sie würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten."
           },
           "failed": "Die Bewertung ist fehlgeschlagen. Versuchen Sie es erneut.",
           "noStream": "Keine Bewertung: main hat diesen Wertstrom nicht.",
+          "nothingSent": "Nichts wurde gesendet.",
           "reportFailed": {
             "invalid_response": "Keine Bewertung: Die Antwort der KI war unbrauchbar. Versuchen Sie es erneut.",
             "max_tokens": "Keine Bewertung: Die Antwort der KI war zu lang und wurde abgeschnitten.",
@@ -4181,6 +4196,7 @@
             "provider": "Keine Bewertung: Der KI-Anbieter hat nicht geantwortet. Versuchen Sie es später erneut.",
             "refusal": "Keine Bewertung: Die KI hat die Anfrage abgelehnt."
           },
+          "sentForCount": "Der Kontext ging zum Zählen der Token an den KI-Anbieter; erstellt wurde nichts.",
           "unavailable": {
             "disabled": "Keine Bewertung: Der KI-Assistent ist ausgeschaltet.",
             "missing_key": "Keine Bewertung: Für den KI-Assistenten ist kein Schlüssel eingerichtet."
@@ -4196,6 +4212,7 @@
         "loading": "Bewertungen werden geladen …",
         "noScore": "nicht bewertbar",
         "none": "Noch keine KI-Bewertung dieses Wertstroms.",
+        "notFound": "Diese Bewertung ließ sich nicht laden; hier steht die neueste des Wertstroms.",
         "progress": "Die KI bewertet den Wertstrom. Das kann bis zu zwei Minuten dauern.",
         "running": "Wird erstellt …",
         "schedule": {
@@ -4354,6 +4371,7 @@
       "cancel": "Abbrechen",
       "change": "Status ändern, jetzt: {{status}}",
       "chip": "Status: {{status}}",
+      "commentsUnknown": "Offene Kommentare konnten nicht gelesen werden – trotzdem abstimmen?",
       "filter": {
         "all": "Alle",
         "empty": "In diesem Bereich hat kein Prozess diesen Status.",
@@ -4368,6 +4386,7 @@
           "rest": "im Web"
         },
         "empty": "Der Status dieses Prozesses wurde noch nicht geändert.",
+        "emptyCut": "Im gelesenen Teil der Historie hat sich der Status dieses Prozesses nicht geändert; ältere Änderungen sind nicht aufgeführt.",
         "error": "Der Statusverlauf lässt sich gerade nicht laden.",
         "loading": "Statusverlauf wird geladen …",
         "more": "Ältere Änderungen sind nicht aufgeführt.",
@@ -5335,6 +5354,7 @@
       "process": "Prozess (optional)",
       "processHint": "Mit einem Prozess prüft das Interview diesen einen Prozess Schritt für Schritt mit den Personen, die ihn ausführen, und ergänzt danach, was fehlt.",
       "processLine": "Interview zum Prozess {{name}}",
+      "processNoLongerOffered": "Der verlinkte Prozess wird nicht mehr angeboten: Er ist archiviert oder nicht mehr im Hauptstand. Die Einladung gilt der ganzen Abteilung, oder Sie wählen einen anderen Prozess.",
       "retry": "Erneut versuchen",
       "revoke": "Widerrufen",
       "revokeDescription": "{{name}} verliert den Zugang zu diesem Interview. Unabhängig vergebene Rollen bleiben bestehen.",
@@ -5410,6 +5430,7 @@
       "pauseTitle": "Antwort beenden und pausieren?",
       "paused": "Das Interview ist pausiert.",
       "pausedRetention": "Ein pausiertes Interview läuft nach {{idle}} Tagen ohne Ihre Aktivität ab, spätestens {{absolute}} Tage nach dem Beginn.",
+      "processGone": "Das Interview umfasst stattdessen die ganze Abteilung.",
       "processPasses": "Der Assistent geht diesen Prozess zuerst Schritt für Schritt mit Ihnen durch und fragt, ob alles noch stimmt. Danach ergänzt er, was fehlt.",
       "proposal": "Vorschlag #{{number}}",
       "proposalUnavailable": "Das Gespräch ist hier nicht verfügbar. Die Inhalte werden nicht mehr angezeigt.",

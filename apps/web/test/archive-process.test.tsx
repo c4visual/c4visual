@@ -168,7 +168,12 @@ describe("Weitere Aktionen · „Prozess archivieren“", () => {
 
   test("an archived process's page says so; an Expert restores it from the menu", async () => {
     const { commits, routes } = recording();
-    const { user } = await render({ url: "/r/main/process/alt", role: "expert", routes });
+    const { user, queryClient } = await render({
+      url: "/r/main/process/alt",
+      role: "expert",
+      routes,
+    });
+    queryClient.setQueryData(["valueStreamReports", "valueStream:o2c"], { probe: true });
     await shown(() => screen.queryByRole("heading", { level: 1, name: /Alter Auftrag/ }));
     expect(screen.getByText("Archiviert", { selector: "span" })).toBeTruthy();
     expect(
@@ -187,6 +192,12 @@ describe("Weitere Aktionen · „Prozess archivieren“", () => {
       operations: [{ op: "restoreProcess", process: "process:alt" }],
       planHash: "planhash-272",
     });
+    // A commit on main marks the value streams' AI reviews „veraltet“ (#422).
+    await holds(
+      () =>
+        queryClient.getQueryState(["valueStreamReports", "valueStream:o2c"])?.isInvalidated ===
+        true,
+    );
   });
 });
 

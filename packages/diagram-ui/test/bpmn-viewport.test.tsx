@@ -300,6 +300,42 @@ describe("a presented diagram: room at the top, a larger zoom", () => {
     await act(async () => resize());
     expect(shown().scale).toBeCloseTo(1280 / 800);
 
+    // The breadcrumb of a sub-process sits below the bar (#427).
+    expect(
+      rendered.container.querySelector("figure")?.style.getPropertyValue("--bpmn-fit-top"),
+    ).toBe("82px");
+
+    // A status line grows the bar (`fitTop` alone): the presenter's zoom stays (#427).
+    act(() => ref.current?.zoomIn());
+    fits.mockClear();
+    await rendered.rerender({ ...presented, fitTop: 110 });
+    expect(fits.mock.calls.filter(([next]) => next !== undefined)).toHaveLength(0);
+    // While the diagram follows its fit, the new room fits it again.
+    act(() => ref.current?.fit());
+    fits.mockClear();
+    await rendered.rerender({ ...presented, fitTop: 82 });
+    expect(fits.mock.calls.filter(([next]) => next !== undefined).length).toBeGreaterThan(0);
+
+    // A highlight already in view: diagram-js announces a viewbox change without one; the
+    // diagram still refits on the next resize (#427).
+    const scroll = vi.spyOn(canvas, "scrollToElement").mockImplementation(() => {
+      rendered.viewer
+        .get<{ fire(event: string): void }>("eventBus")
+        .fire("canvas.viewbox.changing");
+    });
+    await rendered.rerender({
+      ...presented,
+      scrollToHighlighted: true,
+      highlighted: [Object.keys(o2cTasks)[0] as string],
+    });
+    expect(scroll).toHaveBeenCalled();
+    fits.mockClear();
+    size = { width: 1600, height: 900 };
+    await act(async () => resize());
+    expect(fits.mock.calls.filter(([next]) => next !== undefined).length).toBeGreaterThan(0);
+    scroll.mockRestore();
+    await rendered.rerender(presented);
+
     // Ended: the page's start view again, from the same viewer (no new import).
     size = { width: 390, height: 420 };
     const imports = vi.spyOn(rendered.viewer, "importXML");

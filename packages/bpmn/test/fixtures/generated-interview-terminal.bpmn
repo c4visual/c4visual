@@ -123,7 +123,7 @@
         <di:waypoint x="1668" y="255" />
         <di:waypoint x="2028" y="255" />
         <bpmndi:BPMNLabel id="Label_Draft_Branch_A_0_nested">
-          <dc:Bounds x="1708" y="181" width="280" height="60" />
+          <dc:Bounds x="1688" y="181" width="280" height="60" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Branch_B_0_nested" bpmnElement="Draft_Branch_B_0_nested">
@@ -132,7 +132,7 @@
         <di:waypoint x="1636" y="1035" />
         <di:waypoint x="2046" y="1035" />
         <bpmndi:BPMNLabel id="Label_Draft_Branch_B_0_nested">
-          <dc:Bounds x="1701" y="945" width="280" height="76" />
+          <dc:Bounds x="1688" y="945" width="280" height="76" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Flow_2" bpmnElement="Draft_Flow_2">
@@ -151,7 +151,7 @@
         <di:waypoint x="892" y="255" />
         <di:waypoint x="1367" y="255" />
         <bpmndi:BPMNLabel id="Label_Draft_Branch_A_0">
-          <dc:Bounds x="932" y="181" width="280" height="60" />
+          <dc:Bounds x="912" y="181" width="280" height="60" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Branch_B_0" bpmnElement="Draft_Branch_B_0">
@@ -160,7 +160,7 @@
         <di:waypoint x="860" y="1385" />
         <di:waypoint x="1296" y="1385" />
         <bpmndi:BPMNLabel id="Label_Draft_Branch_B_0">
-          <dc:Bounds x="938" y="1295" width="280" height="76" />
+          <dc:Bounds x="912" y="1295" width="280" height="76" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Flow_6" bpmnElement="Draft_Flow_6">

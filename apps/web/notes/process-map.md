@@ -71,7 +71,11 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   select (main unless shown, snapshots, scenarios, and on a demo ref the other demo refs), kept in
   component state, not the address; the compared ref's model is `compiledQuery(ref)`, the
   server's compile, as the scenario comparison of a system's dependents reads it. The change per
-  dimension is the difference of the shown percents. Tests: `test/process-map-maturity.test.tsx`.
+  dimension is the difference of the shown percents, each `maturityDimensionPercent` (from the
+  criteria's counts, never the three-decimal score rounded again; the CLI's too). The ref shown is
+  never compared with itself (a switch to the compared ref ends it), and a dimension only the
+  compared ref weighs (its Zielbild) gets a row of its own, „nur im verglichenen Stand gewertet“
+  (#422). Tests: `test/process-map-maturity.test.tsx`.
 - **AI review report** (#397, ADR-0045, `value-stream-report.tsx`): a section „KI-Bewertung“ at
   the end of the maturity panel, on every ref (a report always judges `main`; off `main` the intro
   says so). `GET valueStreamReports` (key `["valueStreamReports", stream]`) gives the newest report
@@ -92,6 +96,17 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   `?report=<id>` in the address (`process-map-search.ts`, a UUID only) opens the maturity panel
   with that report (the link of an AI proposal's description).
   The list item names the commit too („Stand 1234567“).
+  State belongs to one stream and one report (#422): `MaturityPanel` keys the section by the
+  stream (its chosen report, start state and schedule control start afresh), the picker drops
+  `report`, a by-id report of another stream is not shown, and `ReportView` is keyed by the
+  report's id (every idea's draft state with it); `IdeaDraft` also ignores a draft of another
+  report or idea. „KI-Bewertung erstellen“ shows the report it answers (a cached one need not be
+  the newest). A report the address names that does not load says so (`report.notFound`) beside
+  the newest. „veraltet“ shows only once the list says main's commit; a direct commit on `main`
+  (`useEditSubmit`, the status chip) reloads every stream's list. A `report=` link opens the map
+  whatever its stored or width default (the choice is not written). A `stream=` the ref lacks
+  falls back to the first stream and is replaced in the address; no graph is drawn without a
+  request.
   Tests: `test/value-stream-report.test.tsx`.
 - **Idea → draft proposal** (#399, `value-stream-idea-draft.tsx`): for Experts and admins (the same
   rule as the start button) every idea has „Als Vorschlag entwerfen“ (disabled while a new AI call
@@ -101,7 +116,11 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   hints added and removed, „betrifft auch“ chip on every stream but the report's) and „Vorschlag
   erstellen“ with the `planHash`; a 409 `ref_changed` shows the re-planned draft from its details.
   An idea with a stored draft shows its state and „Entwurf ansehen“ (`GET valueStreamIdeaDraft`);
-  one with a proposal links „Vorschlag #n · <Zustand>“ instead of drafting. The proposal review
+  one with a proposal links „Vorschlag #n · <Zustand>“ instead of drafting; the report's state of
+  the proposal wins over a cached draft's. The draft actions follow the edit-entry rule (never in
+  Management mode); the proposal link shows for every reader of the report (`IdeaProposal`). A
+  planner's refusal is worded through `invalidProblem`; a draft that does not load says so; a
+  proposal made from a draft invalidates `PROPOSALS_QUERY_KEY` (#422). The proposal review
   renders an `ai` proposal's description line by line with the report's path as a link
   (`AiDescription` in `features/proposals/description-text.tsx`).
   Tests: `test/value-stream-report.test.tsx`, `test/proposal-review.test.tsx`.
@@ -116,7 +135,8 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   „Wöchentlich am <Tag>“) below the start button, for admins only
   (`roleAllows(setValueStreamReportSchedule.role)`, never a visitor), so only an admin's browser
   asks `GET valueStreamReportSchedules` (key `["valueStreamReportSchedules"]`); a change `PUT`s
-  and invalidates it. Below: the next check (`nextRunAt`), the last check's outcome and reason
+  and invalidates it. The select is never disabled while saving and shows the choice being saved
+  until the read returns (#422). Below: the next check (`nextRunAt`), the last check's outcome and reason
   (`report.schedule.outcome.*`, `reason.*`), „ruht“ while `active` is false, a note while `mail`
   is false.
 - **Score trend** (#398, `score-trend.tsx`, the dataviz rules): „Verlauf des Reifegrads“ for every
@@ -124,7 +144,8 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   y 0–10 with hairline grid at 0, 5, 10), a 2px `--c4v-accent` line, 8px markers with a
   `--c4v-surface` ring, the newest score labelled at the end, the first and last date on the axis;
   one series, no legend. Hover snaps a crosshair and a tooltip (date, commit, score) to the nearest
-  report; the focusable group does the same with ←/→/Home/End (Escape clears) and speaks it through
+  report (one line, `whitespace-nowrap`); the focusable group does the same with ←/→/Home/End
+  (Escape clears; with Alt, Ctrl or Meta the keys stay the browser's, #422) and speaks it through
   a polite live region; the „Alle Bewertungen“ list is the table view. `trendPoints` and
   `trendLayout` are pure and tested.
 - **„Einfärben nach“** (#402): Standard, Status (`review_status`), Lebenszyklus, Abteilung
@@ -142,10 +163,14 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   Management mode, not on an archived process) through `setProcessReviewStatus`, never a
   proposal: a confirmation line with „Rückgängig“ for `UNDO_MS` (a second commit with the old
   status), refusals in the edit forms' words (`editProblem`); „Abgestimmt“ while the process has
-  open comments (#401, `processCommentCountsQuery`) first asks „n offene Kommentare – trotzdem
-  abstimmen?“ (`data-review-status-confirm`, „Trotzdem abstimmen“ or „Abbrechen“). „Statusverlauf“
+  open comments (#401, `processCommentCountsQuery`, read afresh with `fetchQuery`; on `main` only;
+  unreadable counts ask too) first asks „n offene Kommentare – trotzdem
+  abstimmen?“ (`data-review-status-confirm`, „Trotzdem abstimmen“ or „Abbrechen“). An answer
+  without a commit refreshes the ref and confirms without „Rückgängig“; with an own
+  `propertyScale review_status` the chip reads only (#424). „Statusverlauf“
   (`review-history-section.tsx`, `processReviewHistory` under `refQueryKey`) lists the changes
-  for every reader, each commit linked to its landscape as the audit log links them. Test
+  for every reader, each commit linked to its landscape as the audit log links them; a cut
+  history without entries says so (`history.emptyCut`), never „noch nicht geändert“. Test
   helpers answer the history route with no entries (`test/helpers.tsx`).
 - **Tests:** `test/review-status.test.tsx` (access, chip, undo, read-only, history, list filter,
   map colouring), `test/process-map-search.test.ts` (address, keys, areas, show or hide),

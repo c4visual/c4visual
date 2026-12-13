@@ -637,13 +637,13 @@ export class InterviewDraftService {
       return planned.compiled.model;
     };
     /**
-     * The model a drawn diagram's check of `process` reads: its element (whether it is drawn, its
+     * The compile a drawn diagram's check of `process` reads: its element (whether it is drawn, its
      * steps' ids and names). The operations of `diagramTarget` each change only the process they
      * name, so pending ones on other processes leave that element as it is and need no plan
      * first; any other pending operation (one that adds a process or points it at a diagram, or
      * changes a role) is planned before the check, as `model` does.
      */
-    const modelOf = async (process: ProcessKey) => {
+    const compiledOf = async (process: ProcessKey) => {
       if (
         pending?.operations.some((operation) => {
           const target = diagramTarget(operation);
@@ -652,7 +652,7 @@ export class InterviewDraftService {
       )
         await flush();
       planned ??= await run(undefined);
-      return planned.compiled.model;
+      return planned.compiled;
     };
     const describe = async (description: ProcessDescription, index: number) => {
       try {
@@ -791,7 +791,13 @@ export class InterviewDraftService {
         continue;
       }
       if (target !== undefined) {
-        const refusal = drawnDiagramRefusal(operation, await modelOf(target));
+        const compiled = await compiledOf(target);
+        const refusal = drawnDiagramRefusal(
+          operation,
+          compiled.model,
+          (process) =>
+            compiled.bpmnCoverage.find((coverage) => coverage.process === process)?.unmapped ?? [],
+        );
         if (refusal) throw new DraftRefusalError(refusal, index);
       }
       if (operation.op === "removeDeclaration" && operation.element.startsWith("role:")) {
@@ -1094,15 +1100,35 @@ export class InterviewDraftService {
           draftIntentHash(current.content) !== draftIntentHash(input.content)
         )
           throw conflict("replan_changed");
-        const planned = await this.plan(
-          snapshot,
-          check,
-          undefined,
-          signal,
-          input.candidateMainCommit,
-        );
-        await check();
-        return { ok: true, content: planned.content };
+        // A stored operation main no longer accepts (its process archived meanwhile, say) would
+        // refuse every replay, and the interview could then never be answered, corrected or
+        // sent (#421): it is dropped and recorded as an open point, and the rest replays.
+        let replayed = snapshot;
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const planned = await this.plan(
+              replayed,
+              check,
+              undefined,
+              signal,
+              input.candidateMainCommit,
+            );
+            await check();
+            return { ok: true, content: planned.content };
+          } catch (error) {
+            const content = requireSession(replayed).content;
+            const failed = refusedOperation(error);
+            const dropped =
+              failed === undefined || attempt >= content.operations.length || signal.aborted
+                ? undefined
+                : withoutOperation(content, failed.index, failed.reason);
+            if (dropped === undefined) throw error;
+            replayed = {
+              ...replayed,
+              session: { ...requireSession(replayed), content: dropped },
+            } as typeof replayed;
+          }
+        }
       } catch (error) {
         const issues: InterviewSessionOpenPoint[] = [];
         if (outsideInterview(error)) {
@@ -1146,4 +1172,54 @@ export class InterviewDraftService {
       }
     };
   }
+}
+
+/** The stored operation an invalid edit names, with the edit failure's reason. */
+function refusedOperation(error: unknown): { index: number; reason: string } | undefined {
+  if (
+    !(error instanceof ApiProblem) ||
+    error.code !== "invalid_edit" ||
+    typeof error.details !== "object" ||
+    error.details === null
+  )
+    return undefined;
+  const failure = EditFailureSchema.safeParse({
+    reason: Reflect.get(error.details, "reason"),
+    params: Reflect.get(error.details, "params"),
+  });
+  const index = Reflect.get(error.details, "index");
+  return failure.success && typeof index === "number" && Number.isSafeInteger(index) && index >= 0
+    ? { index, reason: failure.data.reason }
+    : undefined;
+}
+
+/**
+ * `content` without its operation at `index`, the refusal kept as an open point (#421); the
+ * operations of a generated process are never dropped one by one (`undefined`), and the
+ * processes drawn after it keep their own operations.
+ */
+export function withoutOperation(
+  content: InterviewSessionContent,
+  index: number,
+  reason: string,
+): InterviewSessionContent | undefined {
+  if (index >= content.operations.length) return undefined;
+  const bindings = content.draft?.processes ?? [];
+  if (bindings.some((binding) => binding.start <= index && index < binding.start + binding.count))
+    return undefined;
+  return {
+    ...content,
+    operations: content.operations.filter((_, at) => at !== index),
+    openPoints: [...content.openPoints, { kind: "replan", reason }],
+    ...(content.draft === undefined
+      ? {}
+      : {
+          draft: {
+            ...content.draft,
+            processes: bindings.map((binding) =>
+              binding.start > index ? { ...binding, start: binding.start - 1 } : binding,
+            ),
+          },
+        }),
+  };
 }

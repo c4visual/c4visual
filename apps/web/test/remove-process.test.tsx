@@ -10,7 +10,7 @@ import type {
 } from "@c4visual/api-contract";
 import { type CompileResult, compile, summarizeOperation } from "@c4visual/engine";
 import type { OrgKey, RemoveProcess } from "@c4visual/model";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
   removeProcessOperation,
@@ -187,6 +187,24 @@ describe("Weitere Aktionen · „Prozess löschen“", () => {
       expect(screen.queryByRole("button", { name: "Weitere Aktionen" }), role).toBeNull();
       app.unmount();
     }
+  });
+
+  test("the dialog closes when the page moves to another process, never acting on it (#427)", async () => {
+    const { previews, routes } = recording();
+    const { router, user } = await renderProcess({ role: "expert", routes });
+    await heading();
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Prozess löschen" }));
+    await screen.findByRole("dialog", { name: "Prozess löschen" });
+    await act(() =>
+      router.navigate({ to: "/r/$ref/process/$id", params: { ref: "main", id: "angebot" } }),
+    );
+    await shown(() => screen.queryByRole("heading", { level: 1, name: /Angebot/ }));
+    expect(screen.queryByRole("dialog", { name: "Prozess löschen" })).toBeNull();
+    // No preview was ever asked for the other process.
+    expect(previews.every((body) => JSON.stringify(body).includes("process:testprozess"))).toBe(
+      true,
+    );
   });
 
   test("a KeyUser sees the references and proposes the delete with the own ones", async () => {

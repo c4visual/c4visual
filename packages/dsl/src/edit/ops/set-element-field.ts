@@ -263,12 +263,20 @@ function isPropertyTarget(kind: PropertyTargetKind, node: AstNode): boolean {
   }
 }
 
-/** Removes every entry `key` of `blocks`; a block without other entries goes as a whole. */
+/**
+ * Removes every entry `key` of `blocks`; a block without other entries goes as a whole, unless it
+ * holds a comment: then only the entries go and the block keeps the author's comment (#424).
+ */
 function propertyRemoval(blocks: readonly ast.PropertiesStatement[], key: string): TextEdit[] {
   const removed = blocks.flatMap((block): AstNode[] => {
     const entries = block.entries.filter((entry) => entry.key === key);
     if (entries.length === 0) return [];
-    return entries.length === block.entries.length ? [block] : entries;
+    if (entries.length < block.entries.length) return entries;
+    const braces = bracesOf(block);
+    const commented =
+      braces !== undefined &&
+      sourceTextOf(block).commentsIn(braces.open.end, braces.close.offset).length > 0;
+    return commented ? entries : [block];
   });
   return removeNodes(removed);
 }

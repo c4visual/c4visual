@@ -348,3 +348,41 @@ test("forced-colors selection retains a shape cue in built CSS", async () => {
   expect(css).toMatch(/outline:\s*2px solid Highlight/i);
   expect(css).toMatch(/outline-offset:\s*-3px/);
 });
+
+describe("colour classes name a token (#422)", () => {
+  const scripts = import.meta.glob<string>(["../src/**/*.{ts,tsx}", "!../src/generated/**"], {
+    eager: true,
+    query: "?raw",
+    import: "default",
+  });
+  /** A utility that takes a colour, followed by a name of a token family: `text-text-link`. */
+  const FAMILIES = [...new Set(TOKENS.map((token) => token.split("-")[0] as string))].join("|");
+  const CLASS = new RegExp(
+    `(?<![\\w-])(?:text|bg|border|ring|outline|fill|stroke|decoration|divide|placeholder|caret|accent|from|via|to)-((?:${FAMILIES})(?:-[a-z0-9]+)*)(?![\\w-])`,
+    "g",
+  );
+  const known = new Set(TOKENS);
+
+  /** The colour classes of a text whose name no token has. */
+  function unknownColours(text: string): string[] {
+    return [...text.matchAll(CLASS)]
+      .map((match) => match[1] as string)
+      .filter((name) => !known.has(name));
+  }
+
+  test("a colour class names a token, never one that does not exist", () => {
+    for (const [file, text] of Object.entries(scripts))
+      expect(unknownColours(text), file).toEqual([]);
+  });
+
+  test("the check finds a missing token and passes a real one", () => {
+    expect(unknownColours('className="text-text-link hover:text-accent-hover"')).toEqual([
+      "text-link",
+    ]);
+    expect(unknownColours('className="text-accent-text bg-surface-subtle"')).toEqual([
+      "accent-text",
+    ]);
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the class text as the source holds it
+    expect(unknownColours("`${id}-text-error` border-border-input")).toEqual([]);
+  });
+});

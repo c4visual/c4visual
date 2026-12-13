@@ -108,8 +108,9 @@ function overlayOf(
   changes: readonly BpmnChangeKind[],
 ): BpmnTaskOverlay {
   const data = info?.data ?? [];
-  // Without an entry only tasks count as unmapped (the "not linked" marker); with one, its flag.
-  const unmapped = info === undefined ? node.task : !info.mapped;
+  // Without an entry (or its flag) only tasks count as unmapped (the "not linked" marker): an
+  // event or a gateway with only comments is no unlinked step (#425); with one, its flag.
+  const unmapped = info?.mapped === undefined ? node.task : !info.mapped;
   const findings = findingsOf(info?.findings ?? [], unmapped);
   const severity = findings[0]?.severity;
   return {

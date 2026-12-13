@@ -51,14 +51,32 @@ export function useMainDepartments(enabled = true): readonly DepartmentChoice[] 
  * false.
  */
 export function useMainOrgTree(enabled = true): readonly OrgTreeNode[] | undefined {
+  return useMainOrgTreeState(enabled).tree;
+}
+
+/**
+ * `useMainOrgTree` with the read's outcome: `failed` once `main` could not be read (other than
+ * an empty repository) and no earlier result is at hand, with `retry` to read it again (#428).
+ */
+export function useMainOrgTreeState(enabled = true): {
+  readonly tree: readonly OrgTreeNode[] | undefined;
+  readonly failed: boolean;
+  readonly retry: () => void;
+} {
   const { locale } = useLocale();
   const main = useQuery({ ...compiledQuery(DEFAULT_REF), enabled });
   const model = main.data?.model;
   const missing = main.error instanceof ApiRequestError && main.error.code === "ref_not_found";
-  return useMemo(
+  const tree = useMemo(
     () => (model !== undefined ? orgTree(model, locale) : missing ? [] : undefined),
     [model, missing, locale],
   );
+  const { refetch } = main;
+  return {
+    tree,
+    failed: tree === undefined && main.isError,
+    retry: useCallback(() => void refetch(), [refetch]),
+  };
 }
 
 /**

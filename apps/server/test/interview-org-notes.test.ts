@@ -126,3 +126,27 @@ test("a partOf cycle ends the walk", async () => {
     { origin: "thisDepartment", name: "A", note: "eins" },
   ]);
 });
+
+test("a site named twice goes out and counts once (#428)", async () => {
+  const twice = await compile(
+    new Map(
+      Object.entries({
+        "c4visual.json": '{"dslVersion":"0"}',
+        "catalog/org.c4v": 'company muster "Muster GmbH" {\n  site werk_a "Werk A"\n}',
+        "departments/gf/gf.c4v": 'department gf "Geschäftsführung" {}',
+        "departments/produktion/produktion.c4v": 'department produktion "Produktion" { partOf gf }',
+        "departments/montage/montage.c4v":
+          'department montage "Montage" { partOf produktion\n sites werk_a, werk_a }',
+      }),
+    ),
+  );
+  const full = (letter: string) => letter.repeat(INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES);
+  const notes = inheritedOrgNotes(twice.model, "montage", {
+    werk_a: full("w"),
+    produktion: full("p"),
+    muster: full("c"),
+    montage: full("m"),
+  });
+  expect(notes.filter(({ origin }) => origin === "site")).toHaveLength(1);
+  expect(notes.map(({ name }) => name)).toContain("Produktion");
+});

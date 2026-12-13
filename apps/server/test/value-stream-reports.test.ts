@@ -9,6 +9,8 @@ import {
   CreateValueStreamReportResponse,
   ROUTES,
   ValueStreamReport,
+  ValueStreamReportCut,
+  ValueStreamReportPoint,
   ValueStreamReportsResponse,
 } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
@@ -25,6 +27,7 @@ import {
   VALUE_STREAM_REPORT_SCHEMA,
   validateReport,
   valueStreamReportInstructions,
+  valueStreamReportRequest,
 } from "../src/ai/value-stream-report.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { aiSettings, interviews, users, valueStreamReports } from "../src/db/schema.ts";
@@ -149,9 +152,10 @@ const answer =
 async function withProvider(
   generation: Reply = answer(ANSWER),
   settings: Partial<ReturnType<typeof defaultAiSettings>> = {},
+  count: Reply = counted,
 ) {
   const provider = await scriptedAnthropic((request, response) =>
-    request.path.endsWith("count_tokens") ? counted(response) : generation(response),
+    request.path.endsWith("count_tokens") ? count(response) : generation(response),
   );
   providers.push(provider);
   const server = await startServer({
@@ -299,14 +303,36 @@ describe("value stream reports", () => {
     });
     expect(ValueStreamReport.parse(byId.json()).id).toBe(report.id);
 
-    // A process interview about a process a weakness names, invited after the report.
-    const [invited] = await server.db
-      .insert(interviews)
-      .values({
+    // Process interviews about a process a weakness names, after the report: an invitation not
+    // taken up, a cancelled and an expired one are no „Interview gestartet“ (#423); a begun one is.
+    for (const status of ["invited", "cancelled", "expired"] as const)
+      await server.db.insert(interviews).values({
         userId: viewer.userId,
         department: "vertrieb",
         expiresAt: new Date(Date.now() + 86_400_000),
         process: "process:auftrag_erfassen",
+        status,
+      });
+    const reread = async () =>
+      ValueStreamReport.parse(
+        (
+          await server.app.inject({
+            method: "GET",
+            url: `/api/v1/value-stream-reports/${report.id}`,
+            headers: { cookie: viewer.cookie },
+          })
+        ).json(),
+      );
+    expect((await reread()).interviews).toEqual([]);
+    const participant = await sessionFor(server, [{ role: "keyuser" }]);
+    const [invited] = await server.db
+      .insert(interviews)
+      .values({
+        userId: participant.userId,
+        department: "vertrieb",
+        expiresAt: new Date(Date.now() + 86_400_000),
+        process: "process:auftrag_erfassen",
+        status: "active",
       })
       .returning({ createdAt: interviews.createdAt });
     const withInterview = ValueStreamReport.parse(
@@ -424,12 +450,108 @@ describe("value stream reports", () => {
       details: { reason: "invalid_response" },
     });
     expect(await server.db.select().from(valueStreamReports)).toEqual([]);
+    // Nothing stored, but every call stays charged (#423): a failing answer is no free retry.
+    const { usage } = AiSettingsResponse.parse(
+      (
+        await server.app.inject({
+          method: "GET",
+          url: ROUTES.aiSettings.path,
+          headers: { cookie: await login(server.app) },
+        })
+      ).json(),
+    );
+    expect(usage.reportReservedTokens).toBe(0);
+    // The scripted usage of each call: 11 + 5 + 6 input, 7 output.
+    expect(usage.reportConsumedTokens).toBe(3 * 29);
+  });
+});
+
+describe("value stream reports: provider and budget (#423)", () => {
+  async function adminSettings(server: TestServer) {
+    return AiSettingsResponse.parse(
+      (
+        await server.app.inject({
+          method: "GET",
+          url: ROUTES.aiSettings.path,
+          headers: { cookie: await login(server.app) },
+        })
+      ).json(),
+    );
+  }
+
+  test("a refused key at the token count reaches the admin's last failure", async () => {
+    const { server, expert } = await withProvider(answer(ANSWER), {}, (response) => {
+      response.writeHead(401, { "content-type": "application/json" });
+      response.end(
+        '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}',
+      );
+    });
+    const response = await create(server, expert.cookie);
+    expect(response.statusCode).toBe(502);
+    expect(response.json()).toMatchObject({
+      code: "ai_report_failed",
+      details: { reason: "provider" },
+    });
+    expect((await adminSettings(server)).lastFailure).toMatchObject({ reason: "key_refused" });
+  });
+
+  test("a limit that refuses only after the count says the context was sent", async () => {
+    // The smallest report (256 + 1000) fits, the counted one (1200 + 120 + 256 + 1000) does not.
+    const { server, provider, expert } = await withProvider(answer(ANSWER), {
+      maxOutputTokens: 1000,
+      reportTokenLimit: 1300,
+    });
+    expect((await list(server, expert.cookie)).start.blocked).toBeNull();
+    const response = await create(server, expert.cookie);
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "ai_budget_exhausted",
+      details: { scope: "report", sent: true },
+    });
+    expect(provider.requests.map((request) => request.path)).toEqual(["/v1/messages/count_tokens"]);
+  });
+
+  test("a save without the report limits is refused and keeps the stored ones", async () => {
+    const { server } = await withProvider(answer(ANSWER), { reportMonthlyTokenLimit: 500_000 });
+    const { settings } = await adminSettings(server);
+    const { reportTokenLimit: _a, reportMonthlyTokenLimit: _b, ...older } = settings;
+    const saved = await server.app.inject({
+      method: "PUT",
+      url: ROUTES.updateAiSettings.path,
+      headers: { cookie: await login(server.app) },
+      payload: { ...older, effort: "high" },
+    });
+    expect(saved.statusCode).toBe(400);
+    expect((await adminSettings(server)).settings.reportMonthlyTokenLimit).toBe(500_000);
+  });
+
+  test("a report made from a cut context says what was left out", async () => {
+    const { server, expert } = await withProvider();
+    const id = crypto.randomUUID();
+    const cut = { processes: 4, processesWithStepsCut: 2 };
+    await server.db.insert(valueStreamReports).values({
+      id,
+      valueStream: "valueStream:o2c",
+      commit: repository().seeded.main,
+      locale: "de",
+      promptVersion: "1",
+      model: "claude-opus-5-5",
+      score: 5,
+      report: { overall: "x", strengths: [], weaknesses: [], ideas: [], cut },
+      authorKind: "schedule",
+      authorId: null,
+      createdAt: new Date(),
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+    expect((await list(server, expert.cookie)).latest).toMatchObject({ id, cut });
   });
 });
 
 describe("validateReport", () => {
   test("the target (spec 1.4, #407): „Zielbild“ is a point dimension, the prompt reads `targets`", () => {
-    expect(VALUE_STREAM_REPORT_PROMPT_VERSION).toBe("2");
+    // 3: the cut context (#423), the dimensions per stream.
+    expect(VALUE_STREAM_REPORT_PROMPT_VERSION).toBe("3");
     expect(
       VALUE_STREAM_REPORT_SCHEMA.properties.strengths.items.properties.dimension.enum,
     ).toContain("targetFit");
@@ -439,6 +561,10 @@ describe("validateReport", () => {
     expect(valueStreamDraftInstructions("de")).toContain("`targets`");
     const context = {
       processes: [],
+      maturity: {
+        assessable: true,
+        dimensions: [{ dimension: "flow" }, { dimension: "targetFit" }],
+      },
       names: { "process:a": "A" },
     } as unknown as Parameters<typeof validateReport>[1];
     const result = validateReport(
@@ -462,9 +588,95 @@ describe("validateReport", () => {
     ]);
   });
 
+  test("„Zielbild“ only on a stream that has it: no target, no such point or dimension (#423)", () => {
+    const answer = JSON.stringify({
+      overall: "Gut.",
+      strengths: [],
+      weaknesses: [
+        { text: "Excel statt ERP.", dimension: "targetFit", severity: "high", refs: ["process:a"] },
+      ],
+      ideas: [],
+    });
+    for (const maturity of [
+      { assessable: true, dimensions: [{ dimension: "flow" }] },
+      { assessable: false, reason: "no_stages" },
+    ]) {
+      const context = {
+        locale: "de",
+        processes: [],
+        maturity,
+        names: { "process:a": "A" },
+      } as unknown as Parameters<typeof validateReport>[1];
+      expect(validateReport(answer, context)).toEqual({ ok: false, reason: "no_valid_points" });
+      const request = valueStreamReportRequest(
+        { model: "m", effort: "low", maxOutputTokens: 10 },
+        context,
+      ) as { output_config: { format: { schema: typeof VALUE_STREAM_REPORT_SCHEMA } } };
+      expect(
+        request.output_config.format.schema.properties.ideas.items.properties.dimension.enum,
+      ).not.toContain("targetFit");
+    }
+  });
+
+  test("a cut context is said in the instructions and kept with the report (#423)", () => {
+    expect(valueStreamReportInstructions("de")).toContain("`processesCut`");
+    expect(valueStreamReportInstructions("de")).toContain("`stepsCut`");
+    const context = {
+      processes: [{ key: "process:a", stepsCut: 3 }, { key: "process:b" }],
+      truncated: { processes: 2, findings: 5 },
+      maturity: { assessable: false, reason: "no_stages" },
+      names: { "process:a": "A" },
+    } as unknown as Parameters<typeof validateReport>[1];
+    const result = validateReport(
+      JSON.stringify({
+        overall: "Gut.",
+        strengths: [{ text: "A.", dimension: "flow", severity: "low", refs: ["process:a"] }],
+        weaknesses: [],
+        ideas: [],
+      }),
+      context,
+    );
+    expect(result.ok && result.report.cut).toEqual({
+      processes: 2,
+      findings: 5,
+      processesWithStepsCut: 1,
+    });
+    expect(ValueStreamReportCut.safeParse(result.ok && result.report.cut).success).toBe(true);
+  });
+
+  test("cuts a text at the contract's UTF-16 length, never inside a surrogate pair (#423)", () => {
+    const context = {
+      processes: [],
+      maturity: { assessable: false, reason: "no_stages" },
+      names: { "process:a": "A" },
+    } as unknown as Parameters<typeof validateReport>[1];
+    const result = validateReport(
+      JSON.stringify({
+        overall: `${"o".repeat(1999)}\u{1F534}`,
+        strengths: [
+          {
+            text: `${"x".repeat(999)}\u{1F534}${"y".repeat(200)}`,
+            dimension: "flow",
+            severity: "low",
+            refs: ["process:a"],
+          },
+        ],
+        weaknesses: [],
+        ideas: [],
+      }),
+      context,
+    );
+    if (!result.ok) throw new Error("no report");
+    const [point] = result.report.strengths;
+    expect(ValueStreamReportPoint.safeParse(point).success).toBe(true);
+    expect(point?.text).toBe("x".repeat(999));
+    expect(result.report.overall).toBe("o".repeat(1999));
+  });
+
   test("drops HTML-looking refs, cuts long texts and keeps plain text as it is", () => {
     const context = {
       processes: [],
+      maturity: { assessable: false, reason: "no_stages" },
       names: { "process:a": "A" },
     } as unknown as Parameters<typeof validateReport>[1];
     const result = validateReport(

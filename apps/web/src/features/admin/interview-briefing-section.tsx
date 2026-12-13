@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { ApiRequestError } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { briefingOrgGuide } from "../../lib/help";
 import { cn } from "../../lib/utils";
@@ -39,8 +40,8 @@ import {
   interviewBriefingVersionQuery,
   useWriteInterviewBriefing,
 } from "./interview-briefing-query";
-import { filterOrgTree, type OrgTreeNode, orgNodes } from "./org-tree";
-import { useMainOrgTree } from "./role-mappings-page";
+import { filterOrgTree, type OrgTreeNode, orgKeyMatches, orgNodes } from "./org-tree";
+import { useMainOrgTree, useMainOrgTreeState } from "./role-mappings-page";
 
 const HEAD =
   "whitespace-nowrap py-2.5 text-left font-semibold text-text-muted text-xs uppercase tracking-[0.04em]";
@@ -55,7 +56,7 @@ const CELL = "py-2.5 align-middle";
 export function InterviewBriefingSection(props: { readonly onForbidden: () => void }) {
   const { t } = useTranslation();
   const query = useQuery(interviewBriefingQuery);
-  const tree = useMainOrgTree(true);
+  const org = useMainOrgTreeState(true);
   const forbidden = isForbidden(query.error);
   const { onForbidden } = props;
   useEffect(() => {
@@ -67,7 +68,9 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
     return (
       <BriefingForm
         data={query.data}
-        tree={tree}
+        tree={org.tree}
+        treeFailed={org.failed}
+        onRetryTree={org.retry}
         onForbidden={props.onForbidden}
         reloadFailed={query.isError}
         onRetry={() => void query.refetch()}
@@ -92,10 +95,16 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
 
 type Done = "saved" | "reset" | { readonly restored: number };
 
+/** A save refused because another admin saved since the draft's version (#428). */
+const isStale = (error: unknown) => error instanceof ApiRequestError && error.code === "conflict";
+
 function BriefingForm(props: {
   readonly data: InterviewBriefingResponse;
-  /** `main`'s org structure; `undefined` while it loads, `[]` without one. */
+  /** `main`'s org structure; `undefined` while it loads or when it failed, `[]` without one. */
   readonly tree: readonly OrgTreeNode[] | undefined;
+  /** `main` could not be read: every stored note is listed by its id (#428). */
+  readonly treeFailed: boolean;
+  readonly onRetryTree: () => void;
   readonly onForbidden: () => void;
   /** A background reload failed; the form keeps the draft and offers another try. */
   readonly reloadFailed: boolean;
@@ -118,7 +127,9 @@ function BriefingForm(props: {
   const [viewing, setViewing] = useState<number>();
   const [filter, setFilter] = useState("");
   /** The control that takes the focus after a note is added or removed. */
-  const [focusAfter, setFocusAfter] = useState<{ key: string; on: "note" | "add" }>();
+  const [focusAfter, setFocusAfter] = useState<{ key: string; on: "note" | "add" | "invalid" }>();
+  /** The note last removed, for the status line when its entry is gone with it. */
+  const [removed, setRemoved] = useState<string>();
   const write = useWriteInterviewBriefing();
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
@@ -137,6 +148,7 @@ function BriefingForm(props: {
 
   const touched = () => {
     setDone(undefined);
+    setRemoved(undefined);
     if (write.isError) write.reset();
   };
   const changeBriefing = (briefing: string) => {
@@ -172,14 +184,22 @@ function BriefingForm(props: {
   useEffect(() => {
     if (focusAfter === undefined) return;
     setFocusAfter(undefined);
-    document
-      .getElementById(`${id}-section`)
-      ?.querySelector<HTMLElement>(
-        focusAfter.on === "note"
-          ? `textarea[data-org-note="${focusAfter.key}"]`
+    const section = document.getElementById(`${id}-section`);
+    const target = section?.querySelector<HTMLElement>(
+      focusAfter.on === "note"
+        ? `textarea[data-org-note="${focusAfter.key}"]`
+        : focusAfter.on === "invalid"
+          ? "[aria-invalid=true]"
           : `button[data-org-add="${focusAfter.key}"]`,
-      )
-      ?.focus();
+    );
+    if (target) return target.focus();
+    if (focusAfter.on !== "add") return;
+    // A removed note of „Nicht mehr im Hauptstand“ leaves no entry behind: the focus goes to
+    // the group's next note, else to the status line, which says what happened (#428).
+    const next = section?.querySelector<HTMLElement>("[data-org-orphans] textarea");
+    if (next) return next.focus();
+    setRemoved(focusAfter.key);
+    statusLine.current?.focus();
   }, [focusAfter, id]);
   async function run(
     input: Parameters<typeof write.mutateAsync>[0],
@@ -194,6 +214,8 @@ function BriefingForm(props: {
       return true;
     } catch (error) {
       if (isForbidden(error)) props.onForbidden();
+      // Another admin saved meanwhile: the reload brings their texts into the untouched fields.
+      if (isStale(error)) props.onRetry();
       return false;
     }
   }
@@ -203,16 +225,15 @@ function BriefingForm(props: {
     if (result.errors) {
       setErrors(result.errors);
       setDone(undefined);
-      // The first refused field takes the focus.
-      queueMicrotask(() =>
-        document
-          .getElementById(`${id}-section`)
-          ?.querySelector<HTMLTextAreaElement>("[aria-invalid=true]")
-          ?.focus(),
-      );
+      // The first refused field takes the focus, once rendered: the filter is cleared, so a
+      // refused note it hid is shown (#428).
+      if (Object.keys(result.errors.notes).length > 0) setFilter("");
+      setFocusAfter({ key: "", on: "invalid" });
       return;
     }
-    void run({ kind: "save", body: result.body }, "saved");
+    // The version the draft was edited from: another admin's save since is refused (#428).
+    const body = { ...result.body, baseVersion: data.current?.version ?? null };
+    void run({ kind: "save", body }, "saved");
   }
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const chosen = event.currentTarget.files?.[0];
@@ -230,14 +251,13 @@ function BriefingForm(props: {
   const help = briefingOrgGuide(locale);
   const known = new Set(orgNodes(props.tree ?? []).map((node) => node.key as string));
   const visible = filterOrgTree(props.tree ?? [], filter, locale);
+  // While `main` loads, nothing; when it failed, every note (by its id, as with an empty `main`).
   const orphans =
-    props.tree === undefined
+    props.tree === undefined && !props.treeFailed
       ? []
       : Object.keys(draft.notes)
           .filter((key) => !known.has(key))
-          .filter((key) =>
-            key.toLocaleLowerCase(locale).includes(filter.trim().toLocaleLowerCase(locale)),
-          )
+          .filter((key) => orgKeyMatches(key, filter, locale))
           .sort();
   const full = Object.keys(draft.notes).length >= INTERVIEW_DEPARTMENT_NOTES_MAX;
   const noteProps = {
@@ -350,7 +370,12 @@ function BriefingForm(props: {
               total: number.format(INTERVIEW_ORG_NOTES_MAX_BYTES),
             })}
           </p>
-          {props.tree === undefined ? (
+          {props.treeFailed ? (
+            <div className="flex flex-col items-start gap-3 text-sm">
+              <p role="alert">{t("admin.aiSettings.briefing.orgError")}</p>
+              <Button onClick={props.onRetryTree}>{t("admin.aiSettings.retry")}</Button>
+            </div>
+          ) : props.tree === undefined ? (
             <p role="status" className="text-sm text-text-3">
               {t("admin.aiSettings.briefing.orgLoading")}
             </p>
@@ -393,7 +418,11 @@ function BriefingForm(props: {
             </p>
           )}
           {orphans.length > 0 && (
-            <section aria-labelledby={`${id}-orphans`} className="flex flex-col gap-2 pt-2">
+            <section
+              aria-labelledby={`${id}-orphans`}
+              data-org-orphans=""
+              className="flex flex-col gap-2 pt-2"
+            >
               <h4 id={`${id}-orphans`} className="font-semibold text-sm">
                 {t("admin.aiSettings.briefing.orphansTitle")}
               </h4>
@@ -434,7 +463,11 @@ function BriefingForm(props: {
             className="text-sm text-text-2 outline-none"
           >
             {done === undefined
-              ? ""
+              ? removed === undefined
+                ? ""
+                : t("admin.aiSettings.briefing.removedNote", {
+                    name: removed.slice("org:".length),
+                  })
               : done === "saved"
                 ? t("admin.aiSettings.briefing.saved")
                 : done === "reset"
@@ -444,7 +477,11 @@ function BriefingForm(props: {
         </div>
         {failed("save") && (
           <p role="alert" className="text-error-text text-sm">
-            {t("admin.aiSettings.briefing.saveError")}
+            {t(
+              isStale(write.error)
+                ? "admin.aiSettings.briefing.saveStale"
+                : "admin.aiSettings.briefing.saveError",
+            )}
           </p>
         )}
       </Panel>

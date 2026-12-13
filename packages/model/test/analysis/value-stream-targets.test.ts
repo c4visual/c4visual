@@ -34,6 +34,14 @@ describe("stageTarget", () => {
     });
   });
 
+  test("a guideline of the stream and the stage counts once (#432)", () => {
+    const target = stageTarget(
+      STREAM,
+      stage("o2c.angebot", 0, { guidelines: ["Aufträge nur im ERP"] }),
+    );
+    expect(target.guidelines).toEqual(["Aufträge nur im ERP"]);
+  });
+
   test("a stage's expects (by system alone) replaces the stream's categories", () => {
     const target = stageTarget(STREAM, stage("o2c.angebot", 0, { expectsSystems: ["crm"] }));
     expect(target.expectsCategories).toEqual([]);

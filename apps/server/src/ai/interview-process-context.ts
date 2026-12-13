@@ -1,3 +1,4 @@
+import { parseBpmn } from "@c4visual/bpmn";
 import { renderDiagnostic } from "@c4visual/diagnostic-text";
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
@@ -5,7 +6,9 @@ import {
   type CompanyModel,
   compareElementKeys,
   type Diagnostic,
+  isArchivedProcess,
   isElementKey,
+  type OrgKey,
   type Process,
   type ProcessKey,
   processHandOffs,
@@ -26,7 +29,10 @@ import {
  */
 export interface InterviewProcessContext {
   readonly key: ProcessKey;
-  /** `false`: `main` no longer has the process (deleted or archived since the invitation). */
+  /**
+   * `false`: `main` no longer has the process in the interview's department: deleted, archived or
+   * moved to another department since the invitation (#426).
+   */
   readonly found: boolean;
   readonly name?: string;
   readonly description?: string;
@@ -42,8 +48,11 @@ export interface InterviewProcessContext {
   readonly steps?: readonly InterviewProcessStep[];
   /** Steps on no system that are not marked manual: what the enrich pass asks about first. */
   readonly unlinkedSteps?: readonly string[];
-  /** Ids of BPMN tasks without a step (C4V-PR-004). */
-  readonly unmappedTasks?: readonly string[];
+  /**
+   * BPMN tasks without a step (C4V-PR-004), in step order: the id a `linkStep` on it names, the
+   * drawn label and lane where it has them, so the interviewer can say which task it means (#426).
+   */
+  readonly unmappedTasks?: readonly InterviewUnmappedTask[];
   /** Data re-typed by hand between two steps' systems (C4V-PR-003), in step order. */
   readonly medienbrueche?: readonly {
     readonly step: string;
@@ -69,6 +78,12 @@ export interface InterviewProcessContext {
   readonly scorePoints?: readonly InterviewProcessScorePoint[];
   /** The name of every key above, by key. */
   readonly names?: Readonly<Record<string, string>>;
+}
+
+export interface InterviewUnmappedTask {
+  readonly id: string;
+  readonly name?: string;
+  readonly lane?: string;
 }
 
 export interface InterviewProcessStep {
@@ -100,15 +115,17 @@ export interface InterviewProcessScorePoint {
 
 /**
  * The maturity score's points against `process` (#396): every loss whose element is the process,
- * on each assessable value stream it counts on, in the streams' and the dimensions' order. A loss
- * beyond a dimension's listed `MAX_MATURITY_LOSSES` is not among them.
+ * on each assessable value stream it counts on, in the streams' and the dimensions' order. Every
+ * loss counts, also one beyond the `MAX_MATURITY_LOSSES` a dimension lists for the panel (#426).
  */
 export function processScorePoints(
   compiled: Pick<CompileResult, "model" | "stepSequences">,
   process: ProcessKey,
 ): readonly InterviewProcessScorePoint[] {
   const points: InterviewProcessScorePoint[] = [];
-  for (const maturity of valueStreamMaturities(compiled.model, compiled)) {
+  for (const maturity of valueStreamMaturities(compiled.model, compiled, {
+    maxLosses: Number.POSITIVE_INFINITY,
+  })) {
     if (!maturity.assessable) continue;
     for (const dimension of maturity.dimensions)
       for (const loss of dimension.losses)
@@ -140,18 +157,30 @@ function keysIn(value: unknown, into: Set<string>): void {
 }
 
 /**
- * The process context of `process` on `compiled` (the session's base commit). `scorePoints` is
- * `processScorePoints` unless a caller passes them (tests).
+ * The process context of `process` on `compiled` (the session's base commit) for an interview of
+ * `department` (its org key). A process that is archived or now declared by another department is
+ * not found: nothing of another department's process reaches the provider, and a retired one is
+ * not walked as live (#426). `taskNames` are the drawn labels of the diagram's tasks by id (the
+ * compile keeps none of an unmapped task). `scorePoints` is `processScorePoints` unless a caller
+ * passes them (tests).
  */
 export function interviewProcessContext(
   compiled: Pick<CompileResult, "model" | "diagnostics" | "stepSequences" | "bpmnCoverage">,
   process: ProcessKey,
+  department: OrgKey,
   locale: Locale,
-  scorePoints: readonly InterviewProcessScorePoint[] = processScorePoints(compiled, process),
+  scorePoints?: readonly InterviewProcessScorePoint[],
+  taskNames: Readonly<Record<string, string>> = {},
 ): InterviewProcessContext {
   const { model } = compiled;
   const element = model.elements[process];
-  if (element?.kind !== "process") return { key: process, found: false };
+  if (
+    element?.kind !== "process" ||
+    element.department !== department ||
+    isArchivedProcess(model, element)
+  )
+    return { key: process, found: false };
+  scorePoints ??= processScorePoints(compiled, process);
   const found: Process = element;
   const sequence = sequenceOf(compiled, process);
   const journey = processJourney(model, found, sequence);
@@ -173,8 +202,17 @@ export function interviewProcessContext(
   const unlinked = journey.steps
     .filter((step) => step.element === undefined && !step.manual)
     .map((step) => step.id);
-  const unmapped =
-    compiled.bpmnCoverage.find((coverage) => coverage.process === process)?.unmapped ?? [];
+  const unmapped = (
+    compiled.bpmnCoverage.find((coverage) => coverage.process === process)?.unmapped ?? []
+  ).map((id): InterviewUnmappedTask => {
+    const name = Object.hasOwn(taskNames, id) ? taskNames[id] : undefined;
+    const lane = sequence?.lanes?.[id];
+    return {
+      id,
+      ...(name ? { name } : {}),
+      ...(lane === undefined ? {} : { lane }),
+    };
+  });
   const medienbrueche = journey.handovers
     .filter((handover) => handover.medienbruch)
     .map((handover) => ({
@@ -213,7 +251,7 @@ export function interviewProcessContext(
       : {}),
     steps,
     ...(unlinked.length ? { unlinkedSteps: unlinked } : {}),
-    ...(unmapped.length ? { unmappedTasks: [...unmapped] } : {}),
+    ...(unmapped.length ? { unmappedTasks: unmapped } : {}),
     ...(medienbrueche.length ? { medienbrueche } : {}),
     stages: (handOffs?.places ?? []).map((place) => ({
       valueStream: place.valueStream,
@@ -235,4 +273,19 @@ export function interviewProcessContext(
       .map((key) => [key, nameOf(key)]),
   );
   return { key: process, found: true, ...body, names };
+}
+
+/**
+ * The drawn label of every task of a BPMN file by id, for the process context's unmapped tasks;
+ * none for a file that does not parse.
+ */
+export async function bpmnTaskNames(xml: string | null): Promise<Record<string, string>> {
+  if (xml === null) return {};
+  const parsed = await parseBpmn(xml);
+  if (!parsed.ok) return {};
+  const names: Record<string, string> = {};
+  for (const node of parsed.document.flowNodes)
+    if (node.task && node.name !== undefined && node.name.trim() !== "")
+      names[node.id] = node.name.trim().slice(0, 200);
+  return names;
 }

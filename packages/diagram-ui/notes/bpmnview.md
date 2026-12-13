@@ -17,8 +17,9 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   assertions; waiting for font readiness does not correct this loaded-font defect.
 - **Props are presentation data.** `tasks: Record<bpmnId, BpmnTaskInfo>` with
   `{ systems: { label }[], data: { label, access: "read" | "write" }[], mapped }`, labels already
-  resolved for the audience. Tasks of the diagram without an entry, or with `mapped: false`, are
-  unmapped. Entries for events or gateways (steps may point at them) get badges too; ids not in the
+  resolved for the audience. Tasks of the diagram without an entry, or without `mapped` (an entry
+  that carries only comments), or with `mapped: false`, are unmapped; an event or a gateway only
+  with `mapped: false` (#425). Entries for events or gateways (steps may point at them) get badges too; ids not in the
   diagram are ignored. "Task" means what `@c4visual/bpmn` coverage counts: task types, call
   activities, sub-processes without flow nodes.
 - **Findings:** optional `findings: BpmnTaskFinding[]` per entry, each
@@ -117,11 +118,15 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   above the diagram for the floating bar (`roomFor(controls, overlays, top)` adds it to the
   overlays' top room), `fitMaxZoom` lets a whole fit zoom in beyond 1 (`fitWhole(canvas, room,
   maxZoom)`, `fitViewbox`'s `maxScale`; apps/web passes `PRESENT_FIT_MAX_ZOOM`, 1.75), and
-  `refitOnResize` fits again on every resize until the user zooms or pans. A change of `fitTop`,
+  `refitOnResize` fits again on every resize until the user zooms or pans. A change of
   `fitMaxZoom` or `refitOnResize` (a presentation starts or ends) runs the start view again at once
   (`canvas.resized()`, then `initialViewport` with the current options) on the same viewer, and
   the following resizes too until the user moves: the full screen arrives or leaves after the
-  layout changed. The fit state lives in one ref (`FitState`: `pending`, `follow`, `own`, the
+  layout changed. A change of `fitTop` alone (the bar growing by a status line) refits only while
+  the diagram still follows its fit, so the presenter's zoom stays (#427). `fitTop` also moves the
+  drill-down breadcrumb below the bar (`--bpmn-fit-top` on the figure, `bpmn-view.css`). A
+  highlight's `scrollToElement` (`scrollToHighlighted`) runs as an own change and ends the
+  following only when the viewbox really moved (#427). The fit state lives in one ref (`FitState`: `pending`, `follow`, `own`, the
   options); `own` marks the view's own fits, and any other `canvas.viewbox.changing` (the
   controls, keys, wheel, drag, a focus pan) ends `follow`; „Alles einpassen“ (the control, the key
   0, the handle's `fit`) follows again when `refitOnResize`. `BpmnViewHandle` also has `zoomIn`,

@@ -169,6 +169,24 @@ describe("applyOperations", () => {
     ]);
   });
 
+  test("an interview's addProcess is planned as given: a stored intent replays to its plan (#420)", async () => {
+    const operation: EditOperation = {
+      op: "addProcess",
+      department: "org:vertrieb",
+      name: "Vor dem Update",
+      steps: [{ name: "Anfrage aufnehmen" }],
+    };
+    const options = { base, interview: { department: "org:vertrieb" as const } };
+    const before = ok(await applyOperations(example, [operation], options));
+    const process = before.result.model.elements["process:vor_dem_update"];
+    expect(process?.kind === "process" && process.properties.review_status).toBeUndefined();
+    const drafted = ok(
+      await applyOperations(example, [{ ...operation, reviewStatus: "draft" }], options),
+    );
+    const draft = drafted.result.model.elements["process:vor_dem_update"];
+    expect(draft?.kind === "process" && draft.properties.review_status).toBe("draft");
+  });
+
   test("each operation is planned on the files the ones before left", async () => {
     const again: EditOperation = { ...setErp, description: "Zweite Fassung" };
     const twice = ok(await applyOperations(example, [setErp, again], { base }));

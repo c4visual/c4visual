@@ -327,7 +327,9 @@ Nach den Arten des Filters „Art“:
   Ihrem IdP und stehen in dessen Log.
 - **„Interviews“ und „Interview-KI-Einstellungen“:** ein Interview eingeladen oder abgesagt, sein
   Zugriff auf den Vorschlag widerrufen; eine Änderung der KI-Einstellungen für Interviews und jedes
-  „Verbindung prüfen“ mit seiner Antwort ([KI-Assistent](ai-assistant.md)).
+  „Verbindung prüfen“ mit seiner Antwort, eine Änderung des Projektbriefings, jede KI-Bewertung
+  eines Wertstroms (durch eine Person oder den Wochenplan) und jede Änderung des Bewertungsplans
+  eines Wertstroms ([KI-Assistent](ai-assistant.md)).
 - **„Spiegelung“:** jedes „Jetzt spiegeln“ ([Push-Spiegelung](git-and-mirror.md#push-spiegelung)).
 - **„E-Mail“:** jede Benachrichtigungs-Mail, die für eine Person in die Warteschlange gestellt
   wurde (ihre Art, der Vorschlag und der Empfänger, nie die Adresse oder der Text), und jede
@@ -341,6 +343,12 @@ Nach den Arten des Filters „Art“:
   Schlüssel des Prozesses (nie sein Name), alter und neuer Status, die Referenz, der Commit und
   der Kanal. Der „Statusverlauf“ auf der Prozessseite zeigt diese Änderungen allen, die den
   Prozess lesen dürfen ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)).
+- **„Lokale Konten“:** jedes lokale Konto, das ein Admin anlegt, zurücksetzt, sperrt, entsperrt
+  oder löscht, mit dem Benutzernamen des Kontos
+  ([Anmeldung](sign-in.md#ohne-firmen-login)).
+- **„Prozesskommentare“:** jeder gelöschte Kommentar an einem Prozess oder jede gelöschte
+  Antwort: die Person, die ID des Kommentars, die der Antwort und der Prozess, nie der Text
+  ([Kommentare an Prozessen](../../adr/0044-comments-on-processes-are-app-data.md)).
 
 Ein Eintrag, der fehlschlägt, wird auf der Stufe error protokolliert (`audit record failed`), und die
 Änderung, die er festhält, bleibt bestehen.

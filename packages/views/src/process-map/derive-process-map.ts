@@ -21,7 +21,6 @@ import {
   wellKnownValue,
 } from "@c4visual/model";
 import { AUDIENCE_PRESETS } from "../audience";
-import { heatmapGrade } from "../capabilities/derive-heatmap";
 import { compareStrings } from "../compare";
 import { ViewRequestError } from "../errors";
 import { GraphBuilder, legendOf } from "../graph-builder";
@@ -340,14 +339,14 @@ function colourProcessMap(
         : undefined;
     const value = canonical ?? raw;
     if (value === undefined) return { label: colorBy === "reviewStatus" ? NO_STATUS : UNSET };
-    const r = rank(value);
+    // No `grade`: the cards are coloured by the profile's colours only, so a graded legend
+    // sample would describe a look no card has (an own scale's values, #424).
     return {
       value,
       label:
         canonical === undefined
           ? { text: value }
           : { key: `${property}.${canonical}`, params: { ns: "enums" } },
-      ...(r < 0 ? {} : { grade: heatmapGrade(r, scale.length) }),
     };
   };
   const buckets = new Map<string, { facet: ViewPropertyFacet; items: string[] }>();
@@ -364,7 +363,6 @@ function colourProcessMap(
   const ordered: ViewPropertyBucket[] = [...buckets.values()]
     .map(({ facet, items }) => ({
       ...(facet.value === undefined ? {} : { value: facet.value }),
-      ...(facet.grade === undefined ? {} : { grade: facet.grade }),
       label: facet.label,
       items: items.sort(compareStrings),
     }))

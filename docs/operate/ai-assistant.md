@@ -123,6 +123,9 @@ AI switched on and a key is configured. API tokens and MCP clients cannot start 
 
 A review request carries:
 
+- the descriptions of the value stream, its stages and its processes, and the targets of the
+  value stream and its stages: the expected and avoided systems and categories and the
+  guideline texts;
 - the value stream's stages and the core processes placed on them: their steps in order with
   lanes, performers, systems and the data they read and write, follow-ups, predecessors and
   declined hand-offs, open hand-off hints, data re-typed by hand between systems, owner and
@@ -130,11 +133,13 @@ A review request carries:
 - the systems, interfaces and data those steps use (with the leading systems of Stammdaten), the
   KPIs over that data with their owning department, and the departments' names;
 - the findings of C4visual's check about the value stream, its stages and its processes, as text;
-- the value stream's maturity score with its dimensions and the elements that lost points;
+- the value stream's maturity score with its dimensions and the elements that lost points, among
+  them the names of the involved departments' core processes that stand on no value stream;
 - C4visual's fixed instructions for the review and the format the answer must have.
 
 Not sent with a review: data records of any kind, the architecture files themselves, processes
-that are not on the value stream (but the names of those its processes hand over to), interview
+that are not on the value stream (but the names of those its processes hand over to, and of the
+involved departments' core processes on no value stream with the maturity score), interview
 conversations, the project briefing, the API key and user accounts.
 The same value stream on the same version of `main` gives the same request, word for word.
 
@@ -205,11 +210,15 @@ stream is due once that week; a schedule saved on its weekday runs the next week
 - makes **no request** when the stream's last review already judged the current version of
   `main`: a quiet week costs nothing („main unchanged, nothing sent“);
 - makes **no request** while the assistant is switched off or has no key, or while a token limit
-  refuses the review; it records the reason and tries again at the next hourly check that week;
+  already refuses the smallest review; it records the reason and tries again at the next hourly
+  check that week. A limit that refuses only once the review's tokens are counted has sent the
+  stream's context for counting: that check uses the week's run, so the context is not sent every
+  hour;
 - otherwise sends one review request, the same as „Create AI review“, in the language of
   `defaultLocale` in `c4visual.json`, and keeps the report with the author „schedule“
   („Zeitplan“). A review that fails (the AI declined or answered unusably, the provider failed)
-  is not retried that week; its tokens stay counted.
+  is not retried that week; its tokens stay counted. A server shutdown in the middle of a check
+  records nothing: the review is still due at the next start.
 
 The panel shows the admin from when the next check runs and the last check with its outcome and
 reason. A scheduled review counts against the same limits as one started by hand; a weekly

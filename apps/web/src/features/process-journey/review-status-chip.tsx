@@ -7,7 +7,12 @@
  * directly (`setProcessReviewStatus`, no proposal); a short line confirms it with „Rückgängig“ for
  * `UNDO_MS` (a second commit with the old status). A refusal shows in the edit forms' words.
  * Choosing „Abgestimmt“ while the process has open comments (#401, ADR-0044) first asks
- * „n offene Kommentare – trotzdem abstimmen?“.
+ * „n offene Kommentare – trotzdem abstimmen?“: on `main` only, where comments live, from counts
+ * read afresh (a failed read asks too). An answer that nothing changed (another person set it
+ * already) refreshes the ref and confirms without „Rückgängig“. A workspace with its own
+ * `propertyScale review_status` reads it only (the built-in values would be outside its scale).
+ * The page remounts it for another ref or process (`PresentationFrame`): no line or question
+ * outlives its process (#424).
  */
 import { EditableRef, ROUTES, type SetProcessReviewStatusResponse } from "@c4visual/api-contract";
 import { PALETTE_CLASSES } from "@c4visual/diagram-ui";
@@ -16,6 +21,7 @@ import {
   isReviewStatus,
   type Process,
   processReviewStatus,
+  propertyScaleOf,
   REVIEW_STATUSES,
   type ReviewStatus,
 } from "@c4visual/model";
@@ -38,7 +44,7 @@ import { callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { editProblem, editProblemText } from "../edit/errors";
-import { processCommentCountsQuery } from "../process-comments/comments-data";
+import { COMMENTS_REF, processCommentCountsQuery } from "../process-comments/comments-data";
 import { mayReviewStatus, reviewStatusColour, reviewStatusText } from "./review-status";
 
 /** How long „Rückgängig“ stays after a change. */
@@ -70,19 +76,23 @@ export function ReviewStatusChip(props: {
   const queryClient = useQueryClient();
   const { model, process, currentRef } = props;
   const status = processReviewStatus(model, process);
-  const editable = mayReviewStatus({
-    role: session?.role,
-    scope: session?.departments ?? [],
-    ref: currentRef,
-    audience,
-    model,
-    process,
-  });
+  const editable =
+    propertyScaleOf(model, "review_status") === undefined &&
+    mayReviewStatus({
+      role: session?.role,
+      scope: session?.departments ?? [],
+      ref: currentRef,
+      audience,
+      model,
+      process,
+    });
   const [changed, setChanged] = useState<Changed | undefined>(undefined);
-  // The open comments of the process (#401): „Abgestimmt“ asks first while there are any.
-  const counts = useQuery({ ...processCommentCountsQuery, enabled: editable });
-  const openComments = counts.data?.open[process.key] ?? 0;
-  const [confirming, setConfirming] = useState(false);
+  // The open comments of the process (#401), on `main` only: „Abgestimmt“ asks first while there
+  // are any.
+  const commented = currentRef === COMMENTS_REF;
+  useQuery({ ...processCommentCountsQuery, enabled: editable && commented });
+  /** The open comments' count the question names; `undefined` when it could not be read. */
+  const [confirming, setConfirming] = useState<{ readonly open: number | undefined }>();
   const mutation = useMutation({
     mutationFn: (input: { readonly status: ReviewStatus | null; readonly undo: boolean }) =>
       callApi(ROUTES.setProcessReviewStatus, {
@@ -90,11 +100,14 @@ export function ReviewStatusChip(props: {
         body: { status: input.status },
       }),
     onSuccess: (answer, input) => {
-      setChanged(answer.commit === null ? undefined : { answer, undo: input.undo });
-      if (answer.commit !== null) {
-        void queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) });
-        void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
-      }
+      // Nothing changed: another person set it already, so no „Rückgängig“ (#424).
+      setChanged({ answer, undo: input.undo || answer.commit === null });
+      // Also without a commit: the answer shows that this page's model is behind (#424).
+      void queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) });
+      void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
+      // A value stream's AI reviews judge `main`: its move marks them „veraltet“ (#422).
+      if (answer.commit !== null && currentRef === "main")
+        void queryClient.invalidateQueries({ queryKey: ["valueStreamReports"] });
     },
     onError: () => setChanged(undefined),
   });
@@ -111,14 +124,23 @@ export function ReviewStatusChip(props: {
       ? "bg-track text-text-2"
       : cn(PALETTE_CLASSES[colour].fill, PALETTE_CLASSES[colour].text);
   const label = t("explore.reviewStatus.chip", { status: reviewStatusText(t, status) });
-  const choose = (next: ReviewStatus | null) => {
+  const choose = async (next: ReviewStatus | null) => {
     if (next === (status ?? null)) return;
-    if (next === "approved" && openComments > 0) {
-      setChanged(undefined);
-      setConfirming(true);
-      return;
+    if (next === "approved" && commented) {
+      // Counts read afresh: comments written since the page loaded count too (#424).
+      const open = await queryClient
+        .fetchQuery({ ...processCommentCountsQuery, staleTime: 0 })
+        .then(
+          (counts) => counts.open[process.key] ?? 0,
+          () => undefined,
+        );
+      if (open === undefined || open > 0) {
+        setChanged(undefined);
+        setConfirming({ open });
+        return;
+      }
     }
-    setConfirming(false);
+    setConfirming(undefined);
     mutation.mutate({ status: next, undo: false });
   };
   const problem =
@@ -155,7 +177,7 @@ export function ReviewStatusChip(props: {
             <DropdownMenuLabel>{t("explore.reviewStatus.menu")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={status ?? ""}
-              onValueChange={(value) => choose(value as ReviewStatus)}
+              onValueChange={(value) => void choose(value as ReviewStatus)}
             >
               {REVIEW_STATUSES.map((value) => (
                 <DropdownMenuRadioItem key={value} value={value} data-review-choice={value}>
@@ -166,7 +188,7 @@ export function ReviewStatusChip(props: {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               disabled={status === undefined}
-              onSelect={() => choose(null)}
+              onSelect={() => void choose(null)}
               data-review-choice="remove"
             >
               {t("explore.reviewStatus.remove")}
@@ -178,20 +200,22 @@ export function ReviewStatusChip(props: {
           {label}
         </span>
       )}
-      {confirming && (
+      {confirming !== undefined && (
         <span
           role="alert"
           className="inline-flex items-center gap-2 text-text-2 text-xs"
           data-review-status-confirm=""
         >
-          {t("explore.reviewStatus.openComments", { count: openComments })}
+          {confirming.open === undefined
+            ? t("explore.reviewStatus.commentsUnknown")
+            : t("explore.reviewStatus.openComments", { count: confirming.open })}
           <button
             type="button"
             // biome-ignore lint/a11y/noAutofocus: the question asks for this answer now
             autoFocus
             className="cursor-pointer border-0 bg-transparent p-0 text-accent text-xs underline hover:text-accent-hover"
             onClick={() => {
-              setConfirming(false);
+              setConfirming(undefined);
               mutation.mutate({ status: "approved", undo: false });
             }}
           >
@@ -200,7 +224,7 @@ export function ReviewStatusChip(props: {
           <button
             type="button"
             className="cursor-pointer border-0 bg-transparent p-0 text-text-3 text-xs underline hover:text-text"
-            onClick={() => setConfirming(false)}
+            onClick={() => setConfirming(undefined)}
           >
             {t("explore.reviewStatus.cancel")}
           </button>

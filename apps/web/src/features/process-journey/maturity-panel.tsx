@@ -86,7 +86,9 @@ export function MaturityPanel(props: {
   const content = useContentLocale();
   const { model, maturity, currentRef } = props;
   const stream = nameOf(model, maturity.valueStream);
-  const [compare, setCompare] = useState<string | undefined>(undefined);
+  const [chosenCompare, setCompare] = useState<string | undefined>(undefined);
+  // The ref shown is never compared with itself: a switch to the compared ref ends it (#422).
+  const compare = chosenCompare === currentRef ? undefined : chosenCompare;
   const comparison = useComparedMaturity(compare, maturity.valueStream);
   const before = comparison?.state === "ready" ? comparison.maturity : undefined;
   return (
@@ -153,10 +155,25 @@ export function MaturityPanel(props: {
                 content={content}
               />
             ))}
+            {before?.assessable === true &&
+              before.dimensions
+                .filter(
+                  (entry) =>
+                    !maturity.dimensions.some((shown) => shown.dimension === entry.dimension),
+                )
+                .map((entry) => (
+                  <ComparedOnlyRow
+                    key={entry.dimension}
+                    dimension={entry}
+                    weight={maturityWeightPercent(before.dimensions, entry)}
+                  />
+                ))}
           </ol>
         </>
       )}
       <ValueStreamReviewSection
+        // A report, its start and its schedule belong to one value stream (#422).
+        key={maturity.valueStream}
         model={model}
         valueStream={maturity.valueStream}
         currentRef={currentRef}
@@ -267,6 +284,38 @@ function ComparisonLine(props: {
     <p className="m-0 text-[14px] text-text-2" data-maturity-comparison={state}>
       {text}
     </p>
+  );
+}
+
+/**
+ * A dimension only the compared ref weighs (its Zielbild, spec 1.4): its share there and its
+ * percent, so a changed total is never read without the dimension that moved it (#422).
+ */
+function ComparedOnlyRow(props: {
+  readonly dimension: MaturityDimension;
+  readonly weight: number;
+}) {
+  const { t } = useTranslation();
+  const { dimension } = props;
+  return (
+    <li
+      className="grid grid-cols-[minmax(140px,200px)_minmax(80px,1fr)_auto] items-center gap-x-3 text-[14px]"
+      data-maturity-dimension={dimension.dimension}
+      data-maturity-compared-only=""
+    >
+      <span className="font-semibold">
+        {t(`explore.processMap.maturity.dimension.${dimension.dimension}`)}{" "}
+        <span className="font-normal text-[12px] text-text-3">
+          {t("explore.processMap.maturity.weight", { weight: props.weight })}
+        </span>
+      </span>
+      <span className="text-[13px] text-text-3">
+        {t("explore.processMap.maturity.comparedOnly")}
+      </span>
+      <span className="text-right text-[13px] text-text-3 tabular-nums" data-maturity-change="">
+        {percentOf(dimension)} % → –
+      </span>
+    </li>
   );
 }
 

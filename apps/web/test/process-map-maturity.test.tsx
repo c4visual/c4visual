@@ -4,7 +4,7 @@
 import { compile } from "@c4visual/engine";
 import { getResources, type LocaleResources, resources } from "@c4visual/i18n";
 import { MATURITY_DIMENSIONS, MATURITY_LOSS_REASONS, valueStreamMaturity } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { describe, expect, test } from "vitest";
@@ -220,6 +220,88 @@ describe("the target fit („Zielbild“, spec 1.4)", () => {
     expect(fit.querySelector("details")?.textContent).toContain(
       "Auftrag erfassenprocess:erfassen · außerhalb des Zielbilds · Schritt Anlegen · ERP statt CRM",
     );
+  });
+});
+
+describe("„Vergleichen mit …“ across refs and dimensions (#422)", () => {
+  test("switching to the compared ref ends the comparison: never the ref with itself", async () => {
+    const app = await renderApp({
+      url: "/r/main/process",
+      workspace: await workspace(),
+      session: session({ role: "expert" }),
+      routes,
+    });
+    await app.user.click(await screen.findByRole("button", { name: "Reifegrad 6,6 / 10" }));
+    const panel = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
+    await app.user.selectOptions(
+      within(panel).getByRole("combobox", { name: "Vergleichen mit …" }),
+      "snapshot/ist-2026-q4",
+    );
+    await waitFor(() =>
+      expect(panel.querySelector('[data-maturity-comparison="ready"]')).not.toBeNull(),
+    );
+    await act(() =>
+      app.router.navigate({
+        to: "/r/$ref/process",
+        params: { ref: "snapshot/ist-2026-q4" },
+      }),
+    );
+    await screen.findByRole("button", { name: "Reifegrad 6,4 / 10" });
+    const shown = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
+    expect(shown.querySelector("[data-maturity-comparison]")).toBeNull();
+    expect(shown.querySelector("[data-maturity-change]")).toBeNull();
+  });
+
+  test("a dimension only the compared ref weighs (its Zielbild) is shown beside the others", async () => {
+    const targeted = new Map([
+      ...SNAPSHOT,
+      [
+        "catalog/value-streams.c4v",
+        [
+          'valueStream o2c "Order-to-Cash" {',
+          "  expects system crm",
+          '  stage auftrag "Auftrag"',
+          '  stage versand "Versand"',
+          "}",
+          "",
+        ].join("\n"),
+      ],
+      ["catalog/systems.c4v", 'system erp "ERP" {\n}\nsystem crm "CRM" {\n}\n'],
+    ]);
+    const compared = compile(targeted);
+    const { user } = await renderApp({
+      url: "/r/main/process",
+      workspace: await workspace(),
+      session: session({ role: "expert" }),
+      routes: async (request) => {
+        if (request.method !== "GET" || !request.url.startsWith("/api/v1/refs/snapshot"))
+          return undefined;
+        const result = await compared;
+        return request.url.endsWith("/model")
+          ? json(200, {
+              commit: "4444444444444444444444444444444444444444",
+              model: result.model,
+              stepSequences: result.stepSequences,
+              bpmnCoverage: result.bpmnCoverage,
+            })
+          : undefined;
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Reifegrad 6,6 / 10" }));
+    const panel = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
+    await user.selectOptions(
+      within(panel).getByRole("combobox", { name: "Vergleichen mit …" }),
+      "snapshot/ist-2026-q4",
+    );
+    const fit = await waitFor(() => {
+      const found = panel.querySelector('[data-maturity-dimension="targetFit"]');
+      if (found === null) throw new Error("no Zielbild row yet");
+      return found as HTMLElement;
+    });
+    expect(fit.hasAttribute("data-maturity-compared-only")).toBe(true);
+    expect(fit.textContent).toContain("Zielbild");
+    expect(fit.textContent).toContain("nur im verglichenen Stand gewertet");
+    expect(fit.querySelector("[data-maturity-change]")?.textContent).toBe("0 % → –");
   });
 });
 

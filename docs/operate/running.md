@@ -294,7 +294,9 @@ By the types of the „Type“ filter:
   count). Failed single sign-on attempts happen at your IdP and are in its log.
 - **„Interviews“ and „Interview AI settings“** („Interviews“, „Interview-KI-Einstellungen“): an
   interview invited or cancelled, its proposal access revoked; a change of the interview AI
-  settings and every „Check connection“ with its answer ([AI assistant](ai-assistant.md)).
+  settings and every „Check connection“ with its answer, a change of the project briefing, each
+  AI review of a value stream (by a person or the weekly schedule) and each change of a value
+  stream's review schedule ([AI assistant](ai-assistant.md)).
 - **„Mirror“** („Spiegelung“): each „Sync now“ ([Push mirror](git-and-mirror.md#push-mirror)).
 - **„Email“** („E-Mail“): each notification mail queued for a person (its kind, the proposal and
   the recipient, never the address or the text) and each test mail an admin sent
@@ -307,6 +309,11 @@ By the types of the „Type“ filter:
   process key (never its name), the old and new status, the ref, the commit and the channel. The
   process page's „Status history“ shows these changes to everyone who reads the process
   ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
+- **„Local accounts“** („Lokale Konten“): each local account an admin creates, resets, disables,
+  enables or deletes, with the account's user name ([Sign-in](sign-in.md#without-a-company-login)).
+- **„Process comments“** („Prozesskommentare“): each deleted comment on a process or reply: the
+  person, the comment's id, the reply's id and the process, never the text
+  ([Comments on processes](../adr/0044-comments-on-processes-are-app-data.md)).
 
 A record that fails is logged at error (`audit record failed`) and the change it records stands.
 

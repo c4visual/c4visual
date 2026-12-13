@@ -1078,6 +1078,27 @@ test("the deep link opens the invite dialog with the department and the process 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
+test("a linked process no longer offered falls back to the whole department, with a note (#426)", async () => {
+  const app = await setup({
+    url: `${PAGE}?inviteDepartment=org%3Avertrieb&inviteProcess=process%3Aauftrag_fax`,
+  });
+  const dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  // The archived process is not offered: the select shows „Ganze Abteilung“ and says why.
+  expect((within(dialog).getByLabelText("Prozess (optional)") as HTMLSelectElement).value).toBe("");
+  expect(dialog.querySelector("[data-invite-process-gone]")?.textContent).toBe(
+    "Der verlinkte Prozess wird nicht mehr angeboten: Er ist archiviert oder nicht mehr im Hauptstand. Die Einladung gilt der ganzen Abteilung, oder Sie wählen einen anderen Prozess.",
+  );
+  await app.user.selectOptions(within(dialog).getByLabelText("Person"), UUID(1));
+  await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  await waitFor(() =>
+    expect(
+      app.calls.find((call) => call.method === "POST" && call.url.endsWith("interview-invitations"))
+        ?.body,
+    ).toEqual({ userId: UUID(1), department: "org:vertrieb" }),
+  );
+  expect(within(dialog).queryByText(/gehört im Hauptstand nicht zu dieser Abteilung/)).toBeNull();
+});
+
 test("a refused process names why: archived or not the department's (ADR-0017, 2026-12-12)", async () => {
   const app = await setup({
     url: `${PAGE}?inviteDepartment=org%3Avertrieb&inviteProcess=process%3Ao2c`,

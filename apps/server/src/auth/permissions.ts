@@ -314,7 +314,9 @@ export function authorizeChange(principal: Principal, request: ChangeRequest): A
     hasRole(role, "keyuser") &&
     !hasRole(role, "expert")
   ) {
-    if (!scoped) return refuse("token-scope");
+    // From a session only: a KeyUser's token never has `commit`; one kept from an earlier
+    // Expert role does not count (#424).
+    if (!scoped || principal.tokenId !== null) return refuse("token-scope");
     return inDepartments(paths, principal.departments, NO_EXEMPTIONS)
       ? ALLOWED
       : refuse("department");

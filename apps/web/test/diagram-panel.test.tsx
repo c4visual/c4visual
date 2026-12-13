@@ -65,6 +65,13 @@ describe("canvasHeight", () => {
     expect(canvasHeight(withLegend, { window: DESKTOP, legend: false })).toBe(needs(500));
   });
 
+  test("a measured legend row takes its own height in place of the fixed row (#424)", () => {
+    const withLegend = graph(800, 500, {
+      legend: [{ facet: "kind", value: "system", label: { text: "System" } }],
+    } as Partial<ViewGraph>);
+    expect(canvasHeight(withLegend, { window: DESKTOP, legendHeight: 136 })).toBe(needs(500) + 136);
+  });
+
   test("a map in a measured card fills it to its fit's height, no blank below (#250)", () => {
     // 1475 wide in a 994px card, no padding: the fit's zoom, never the window's 1920.
     const wide = graph(1475, 900);
@@ -188,6 +195,51 @@ describe("DiagramPanel", () => {
       </I18nextProvider>,
     );
   }
+
+  test("a canvas that follows its graph's height measures its legend row (#424)", () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {
+          for (const callback of callbacks) callback([], this as unknown as ResizeObserver);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.hasAttribute("data-view-legend") ? 136 : 0;
+      },
+    });
+    try {
+      const view = graph(800, 500, {
+        legend: [{ facet: "kind", value: "system", label: { text: "System" } }],
+      } as Partial<ViewGraph>);
+      const { container } = renderPanel(view, undefined, { heightFollowsGraph: true });
+      expect(container.querySelector("[data-view-legend]")).not.toBeNull();
+      const body = container.querySelector<HTMLElement>("section > div[style]");
+      expect(body?.style.height).toBe(
+        `${canvasHeight(view, {
+          min: 560,
+          minFitZoom: READABLE_ZOOM,
+          window: { width: window.innerWidth, height: window.innerHeight },
+          uncapped: true,
+          legendHeight: 136,
+        })}px`,
+      );
+    } finally {
+      if (offset !== undefined)
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", offset);
+      vi.unstubAllGlobals();
+    }
+  });
 
   /** The browser grants full screen (`grant`) or refuses it; returns what is shown full screen. */
   function fullscreen(grant: boolean): { readonly shown: () => Element | null } {

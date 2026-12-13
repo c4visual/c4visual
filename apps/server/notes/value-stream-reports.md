@@ -20,7 +20,9 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   no key), `ai_budget_exhausted` from `blocked()` (the lower bound `budgetReservation(0,
   maxOutputTokens)` against the per-report, the reports' month and the install's month, from the
   database alone). Then the count request (it sends the context) and the locked reservation
-  (`reserveBudgetCall` with `purpose: "report"`, the report's id as the accounting id).
+  (`reserveBudgetCall` with `purpose: "report"`, the report's id as the accounting id). A refusal
+  of the locked reservation carries `sent: true` (`reportCounter` knows the count went out), so
+  the panel never says „Nichts wurde gesendet“ then and the schedule uses the week (#423).
 - **Ledger:** `ai_budget_calls.purpose` and `ai_monthly_usage.report_consumed_tokens` /
   `report_reserved_tokens` (migration `0053_value_stream_reports`); `changeCharge` moves the report
   counters with the month's for a report call; expiry and late settlement as for interviews.
@@ -32,14 +34,28 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   thinking, the settings' effort and `maxOutputTokens`, `output_config.format` with
   `VALUE_STREAM_REPORT_SCHEMA` (no length or count constraints: the provider's subset). Its own
   `InterviewAnthropic` with a 120 s timeout (`VALUE_STREAM_REPORT_TIMEOUT_MS`); the server's
-  close aborts it. A provider failure class goes to `AiProviderStatus` as an interview's does.
+  close aborts it. A provider failure class goes to `AiProviderStatus` as an interview's does,
+  also one of the count request (`reportCounter`, shared with the drafts). The dimension list of
+  the instructions and of the schema (`valueStreamReportSchema`) is the stream's
+  (`reportDimensionsOf`: `targetFit` only where its maturity has it, or, not assessable, where it
+  states a target). The instructions explain the cut context (`truncated`, `processesCut`,
+  `stepsCut`); prompt version 3 (#423).
 - **Validation (`validateReport`):** JSON or `invalid_response`; per point text (trimmed, NUL
-  removed, cut at 1,000 characters), a known dimension and severity, `refs` only keys of the
+  removed, cut at 1,000 UTF-16 units as the contract counts, never inside a surrogate pair; the
+  overall comment at 2,000), a dimension of the stream (`reportDimensionsOf`) and a severity, `refs` only keys of the
   context's `names` (deduplicated, at most 12), `alsoAffects` only other value streams a process
   of the point's refs stands on; a point without a valid ref is dropped; at most 12 per section;
-  none left: `no_valid_points`. Failures store nothing; their tokens stay charged.
+  none left: `no_valid_points`. Failures store nothing; their tokens stay charged. A report keeps
+  what the context's caps left out (`reportCutOf`: processes, findings, KPIs, processes with
+  steps cut) in its `report` JSON as `cut`, answered as `ValueStreamReport.cut` and by MCP.
 - **Interviews after a report:** `interviews` rows whose `process` a weakness or idea names,
-  created (invited) after the report, the earliest per process.
+  created after the report and begun (`active`, `paused`, `confirmed`, `submitting`,
+  `submitted`; never an invitation not taken up, cancelled, expired or abandoned), the earliest
+  per process.
+- **F2 renames:** `followValueStreamRenames` (registered in `app.ts` with
+  `models.onKeysRenamedOnMain`) moves the reports, drafts, the schedule and mails not sent yet of
+  a renamed `valueStream:` key in one transaction; a schedule the new key has already stands
+  (#423).
 - **Audit:** `value-stream-report` (kind `ai-settings`): report id, value stream, commit; never
   text. A cached answer records nothing.
 - **MCP:** `serverMcpContext`'s `reports` gives `valueStreamReport` (`latest`, `report`), so
@@ -57,9 +73,12 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   stream → consumed `skipped`; the stream's latest report on main's head → consumed `unchanged`
   (before the AI switch: nothing sent); AI off / no key → `skipped`, not consumed; else
   `create({ actor: null })` (author `schedule`, audit actor `null`, `defaultLocale`):
-  `ai_budget_exhausted` → `skipped` with the scope, not consumed, `queueValueStreamReportSkipped`;
+  `ai_budget_exhausted` → `skipped` with the scope, not consumed (consumed when `sent`: the count
+  went out), `queueValueStreamReportSkipped`;
   `ai_report_failed` → consumed `failed` with the reason; `cached` → `unchanged`; else `created`
-  and `queueValueStreamReport` (score and the previous report's score).
+  and `queueValueStreamReport` (score and the previous report's score). The server's close
+  signal (`signal`) stops `runDue`; a check it cut short releases its lease and records nothing,
+  so the schedule stays due at the next start.
 - **Tests:** `test/value-stream-reports.test.ts` (scripted provider: validation, cache, roles,
   refusals before sending, failures, interviews, audit), `test/ai-budget-report.test.ts` (the
   ledger's report limits), `test/value-stream-report-schedule.test.ts` (the setting's access and
@@ -72,7 +91,8 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   `GET /api/v1/value-stream-report-drafts/:id` (expert, `read`),
   `POST /api/v1/value-stream-report-drafts/:id/proposal` `{ planHash }` (expert, `none`). The
   report's `drafts` lists the newest draft of each idea with its proposal's number and state
-  (`whole()`, a left join on `proposals`).
+  (`whole()`, a left join on `proposals`); a draft with an open proposal, else one with a closed
+  one, wins over a newer draft without (#423).
 - **Order of refusals before sending:** `not_found` (report or idea), `ref_not_found`,
   `element_not_found`, a stored ready draft of the same report, idea, commit, locale, prompt
   version (`VALUE_STREAM_DRAFT_PROMPT_VERSION`) and model (`cached`, no call), `ai_unavailable`,
@@ -95,7 +115,10 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   stored operations gives the stored `planHash`. A check ties `status` to `planHash` and a
   proposal.
 - **The proposal (`propose`):** one at a time per draft (`KeyedLock`); a draft with a proposal
-  answers it; a refused one is `conflict`. When `main` moved or the `planHash` differs, `planDraft`
+  answers it, also one whose proposal (origin `ai`, `originRef` the draft) was made but not
+  linked (`unlinkedProposal` links it); a refused one is `conflict`. `planDraft` checks every
+  `removeStep` on the head it plans on: a process without a diagram there stores the draft
+  refused (`step_without_bpmn`) and answers `conflict` `draft_refused` (#423). When `main` moved or the `planHash` differs, `planDraft`
   on the head: a refusal is `compile_errors`, `invalid_edit` or `invalid_changes`; another
   `planHash` or impact updates the row and answers 409 `ref_changed`
   (`ValueStreamDraftChangedDetails`). Then `proposeOperations` (origin `ai`, transport from the

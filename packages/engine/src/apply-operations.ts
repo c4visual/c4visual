@@ -256,13 +256,10 @@ async function planInOrder(
       ? undefined
       : { department: options.interview.department, basePaths, createdPaths };
   await pipeline.parseHintBpmn();
-  for (const [index, written] of operations.entries()) {
-    // ADR-0017 update 2026-12-12 (#402): every process an interview creates starts as a draft,
-    // whatever the draft step sent.
-    const operation: InterviewOperation =
-      options.interview !== undefined && written.op === "addProcess"
-        ? { ...written, reviewStatus: "draft" }
-        : written;
+  // The operations are planned as given: the server's interview planner writes `reviewStatus
+  // "draft"` into every `addProcess` it accepts (ADR-0017 update 2026-12-12), so a stored
+  // intent replays to the plan it was confirmed with, also one stored before that rule (#420).
+  for (const [index, operation] of operations.entries()) {
     const plan = planOperation(
       linked,
       operation,

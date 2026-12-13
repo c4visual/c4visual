@@ -83,6 +83,41 @@ describe("the project briefing routes", () => {
     expect(InterviewBriefingResponse.parse(again.json()).versions).toHaveLength(1);
   });
 
+  test("a save from an older version is refused and keeps another admin's notes (#428)", async () => {
+    const { server, call } = await admin();
+    const werk = { department: "org:werk_a", note: "Zwei Schichten" };
+    const einkauf = { department: "org:einkauf", note: "Lieferantenbewertung" };
+    expect(
+      (await call("PUT", URL, { baseVersion: null, briefing: "B", departmentNotes: [] }))
+        .statusCode,
+    ).toBe(200);
+    // Another admin saves version 2 from version 1.
+    const other = await call("PUT", URL, {
+      baseVersion: 1,
+      briefing: "B",
+      departmentNotes: [werk],
+    });
+    expect(other.statusCode, other.body).toBe(200);
+    // A page still on version 1 saves its own note.
+    const stale = await call("PUT", URL, {
+      baseVersion: 1,
+      briefing: "B",
+      departmentNotes: [einkauf],
+    });
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect(stale.json()).toMatchObject({ code: "conflict" });
+    const current = InterviewBriefingResponse.parse((await call("GET", URL)).json()).current;
+    expect(current).toMatchObject({ version: 2, departmentNotes: [werk] });
+    expect(await server.db.select().from(interviewBriefingVersions)).toHaveLength(2);
+    // Edited from the current version, it saves.
+    const fresh = await call("PUT", URL, {
+      baseVersion: 2,
+      briefing: "B",
+      departmentNotes: [einkauf, werk],
+    });
+    expect(fresh.statusCode, fresh.body).toBe(200);
+  });
+
   test("history: view an old version, restore it as a new one, reset to empty", async () => {
     const { call } = await admin();
     await call("PUT", URL, { briefing: BRIEFING, departmentNotes: NOTES });

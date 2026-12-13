@@ -65,7 +65,8 @@ proposal activity, see Prüfung). An entry with an `audience` shows only in that
 mode (`navEntriesFor`: the Editor in Expert mode). An entry is active while a matched route id
 starts with its `section`. The two tables of Architektur (`ARCHITECTURE_TABLES`: "Schnittstellen",
 "Prozesse × Systeme") are tabs of that page, so the sidebar has no entry for them; the
-palette lists both after the Architektur entry ("Katalog"), with the table icon. From 780px the
+palette lists them after the Architektur entry ("Katalog"), with the table icon, each in its
+`audiences` and, with `roles`, only for those roles („Kommentare“: Experts and admins, #425). From 780px the
 sidebar is wide or the 64px icon rail of the Editor designs (names as `aria-label` and tooltip) as
 the user set it, on every page alike (following the Editor designs' rail):
 one setting per browser, `c4v.navigation` (`collapsed` / `expanded`, default expanded,

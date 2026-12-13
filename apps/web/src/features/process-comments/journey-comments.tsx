@@ -62,10 +62,14 @@ export function withComments(
   const next: Record<string, BpmnTaskInfoMap[string]> = { ...tasks };
   for (const id of ids) {
     const info = Object.hasOwn(tasks, id) ? tasks[id] : undefined;
-    next[id] = { ...(info ?? { systems: [], data: [], mapped: false }), comments: perStep[id] };
+    // No `mapped` without a step's entry: the view marks a task unmapped, never an event (#425).
+    next[id] = { ...(info ?? { systems: [], data: [] }), comments: perStep[id] };
   }
   return next;
 }
+
+/** The step comment's entry in the page's one-form host: typed text is not dropped unasked. */
+const STEP_COMMENT_FORM = "step-comment";
 
 /**
  * The step details' comments: the open count and „Kommentar zum Schritt“, which opens the quick
@@ -102,6 +106,7 @@ export function StepComments(props: {
           label={t("explore.comments.entry.labelStep", { step: props.stepName })}
           autoFocus
           onCancel={() => setWriting(false)}
+          openForm={{ id: STEP_COMMENT_FORM, close: () => setWriting(false) }}
         />
       )}
     </div>
@@ -158,8 +163,8 @@ export function PresentationComment(props: {
             </select>
           </div>
         )}
+        {/* No key per target: changing „Bezug“ keeps the text and kind typed so far (#425). */}
         <CommentEntry
-          key={step?.id ?? ""}
           process={props.process}
           {...(step === undefined ? {} : { step: step.id })}
           label={

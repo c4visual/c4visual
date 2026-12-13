@@ -187,6 +187,8 @@ export interface PathCommit {
   readonly commit: string;
   /** The first parent; `null` for a root commit. */
   readonly parent: string | null;
+  /** Every parent, the first one first: more than one for a merge commit. */
+  readonly parents: readonly string[];
   readonly author: { readonly name: string; readonly email: string };
   /** The author date, ISO 8601 with offset (`%aI`). */
   readonly date: string;

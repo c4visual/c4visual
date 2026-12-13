@@ -26,6 +26,7 @@ import {
   CHAT_TEXT,
 } from "./interview-chat-fixture";
 import { INTERVIEW_NOTICE, INTERVIEW_STARTED } from "./interview-fixtures";
+import { macrotask } from "./settle";
 
 // These controls mount the real route with an actual compiled draft and intercepted lifecycle
 // responses. They prove browser consent/recovery, not real Git/SQL submit or provider quality.
@@ -61,6 +62,10 @@ async function setup(
     generated?: InterviewDraftPreview["generated"];
     /** The heartbeat is refused: another tab took the interview over (#394). */
     heartbeatRefused?: boolean;
+    /** A participant without a role loses the draft with the send: the grant ends (#421). */
+    grantEndsOnSend?: boolean;
+    /** The draft reads stale because main moved on; the replan itself is ready (#421). */
+    staleBase?: boolean;
   } = {},
 ) {
   const requests: { path: string; method: string; body: unknown }[] = [];
@@ -106,6 +111,7 @@ async function setup(
   let denied = false;
   const previewFailures = [...(options.previewFailures ?? [])];
   let frozen: InterviewConfirmation | null = null;
+  let refusedOnce = false;
   let submissions = 0;
   let finishStream = () => {};
   const corrections = new Map<
@@ -164,12 +170,15 @@ async function setup(
           writer: { token: "a".repeat(43), generation: state.generation },
           leaseExpiresAt: "2026-12-01T00:00:00.000Z",
         });
-      if (path === `${PREFIX}/heartbeat` && options.heartbeatRefused)
+      // Refused once, while the review is open: the renewals when the workspace arms succeed.
+      if (path === `${PREFIX}/heartbeat` && options.heartbeatRefused && frozen && !refusedOnce) {
+        refusedOnce = true;
         return json(409, {
           code: "conflict",
           message: "PRIVATE_LEASE_CANARY",
           details: { reason: "writer_lost" },
         });
+      }
       if (path === `${PREFIX}/resume` || path === `${PREFIX}/heartbeat`)
         return path.endsWith("heartbeat")
           ? json(200, { leaseExpiresAt: "2026-12-01T00:00:00.000Z" })
@@ -183,11 +192,11 @@ async function setup(
               details: { dependency: "compile_pool", reason: "session_busy", retryable: true },
             });
       if (path === `${PREFIX}/draft` && request.method === "GET")
-        return denied
+        return denied || (options.grantEndsOnSend && row.status === "submitted")
           ? json(403, { code: "forbidden", message: "PRIVATE_PREVIEW_CANARY" })
           : json(200, {
               revision: state.revision,
-              stale: false,
+              stale: options.staleBase ?? false,
               preview,
               processSummaries: CHAT_PROCESS_SUMMARIES,
             });
@@ -547,6 +556,10 @@ data: ${JSON.stringify(event)}
     generation: () => {
       state = { ...state, generation: state.generation + 1 };
     },
+    /** A resume replanned the draft on a newer main: the revision moves on (#421). */
+    replanned: () => {
+      state = { ...state, revision: state.revision + 1 };
+    },
     /** An administrator raised the limit: the session's budget no longer blocks. */
     raiseBudget: () => {
       state = {
@@ -796,15 +809,24 @@ test("only a 503 that says retryable is retried, and only once", () => {
   expect(retryPreviewOnce(0, new TypeError("lost"))).toBe(false);
 });
 
-test("another writer invalidates a visible old confirmation", async () => {
+test("another writer locks a visible old confirmation and says so beside the box (#421)", async () => {
   const app = await setup();
   await app.review();
   app.generation();
   await act(() =>
     app.queryClient.invalidateQueries({ queryKey: [...participantKey(USER, ID), "session"] }),
   );
-  await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
-  expect(screen.queryByRole("button", { name: "Send proposal" })).toBeNull();
+  const bar = screen.getByRole("region", { name: "Confirm and send" });
+  await within(bar).findByText(app.i18n.t("interview.participant.otherTab"));
+  expect((within(bar).getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
+  expect(
+    (within(bar).getByRole("button", { name: "Send proposal" }) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  expect(within(bar).getByRole("button", { name: "Take over here" })).toBeTruthy();
+  // And it stays: the writer lost to the other tab does not take the review with it.
+  await act(macrotask);
+  expect(bar.isConnected).toBe(true);
+  expect(within(bar).getByText(app.i18n.t("interview.participant.otherTab"))).toBeTruthy();
   expect(app.submissions()).toBe(0);
 });
 
@@ -1179,7 +1201,7 @@ test("a correction refused because the assistant is off names that", () => {
   ).toBe("interview.confirmation.overloaded");
 });
 
-test("another writer during a reconfirmation returns to the conversation", async () => {
+test("another writer during a reconfirmation keeps it locked until this tab takes over, then returns to the conversation", async () => {
   const app = await setup({ mode: "changed" });
   await app.user.click(await app.review());
   await app.user.click(screen.getByRole("button", { name: "Send proposal" }));
@@ -1188,11 +1210,57 @@ test("another writer during a reconfirmation returns to the conversation", async
   await act(() =>
     app.queryClient.invalidateQueries({ queryKey: [...participantKey(USER, ID), "session"] }),
   );
+  const bar = screen.getByRole("region", { name: "Confirm and send" });
+  await within(bar).findByText(app.i18n.t("interview.participant.otherTab"));
+  expect((within(bar).getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
+  // Taking over is a new writer: the review made with the old one goes.
+  await app.user.click(within(bar).getByRole("button", { name: "Take over here" }));
+  const dialog = await screen.findByRole("dialog");
+  await app.user.click(within(dialog).getByRole("button", { name: "Take over here" }));
   await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
   expect(screen.getByText("Historische Antwort auf Deutsch")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Clerk" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Review summary" })).toBeTruthy();
   expect(app.submissions()).toBe(1);
+});
+
+test("a send that ends the grant shows the sent proposal, never a lost access (#421)", async () => {
+  const app = await setup({ grantEndsOnSend: true });
+  await app.user.click(await app.review());
+  await app.user.click(screen.getByRole("button", { name: "Send proposal" }));
+  await screen.findByRole("link", { name: "Proposal conversation" });
+  expect(screen.getByRole("heading", { name: "Proposal sent" })).toBeTruthy();
+  await act(macrotask);
+  expect(
+    screen.queryByRole("heading", { name: app.i18n.t("interview.participant.accessLost") }),
+  ).toBeNull();
+  expect(screen.getByRole("link", { name: "Proposal conversation" })).toBeTruthy();
+});
+
+test.each([true, false])(
+  "a draft stale only because main moved can still be reviewed (AI %s, #421)",
+  async (ai) => {
+    const app = await setup({ staleBase: true, ai });
+    await app.own();
+    expect(app.requests.some((request) => request.path === `${PREFIX}/resume`)).toBe(ai);
+    await app.user.click(screen.getByRole("button", { name: "Review summary" }));
+    await screen.findByRole("checkbox");
+    expect(
+      app.requests.filter((request) => request.path === `${PREFIX}/confirmation/prepare`),
+    ).toHaveLength(1);
+  },
+);
+
+test("a review whose draft moved on under it goes, with the reason (#421)", async () => {
+  const app = await setup();
+  await app.review();
+  app.replanned();
+  await act(() =>
+    app.queryClient.invalidateQueries({ queryKey: [...participantKey(USER, ID), "session"] }),
+  );
+  await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+  expect(screen.getByText(app.i18n.t("interview.confirmation.changed"))).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Review summary" })).toBeTruthy();
 });
 
 test("a budget stop before the text was saved ends once a later read finds the limit raised", async () => {

@@ -39,8 +39,11 @@ export interface BpmnTaskFinding {
 export interface BpmnTaskInfo {
   readonly systems: readonly BpmnSystemBadge[];
   readonly data: readonly BpmnDataBadge[];
-  /** False when no DSL step maps the task (C4V-PR-004). */
-  readonly mapped: boolean;
+  /**
+   * False when no DSL step maps the task (C4V-PR-004). Absent: as without an entry, only a task
+   * counts as unmapped (an entry that carries only comments, #425).
+   */
+  readonly mapped?: boolean;
   /**
    * Findings on the task (diagnostics the page mapped to this BPMN id). Repeats (same severity and
    * label) show once; C4V-PR-004 is not repeated on an unmapped task, the "not linked" marker

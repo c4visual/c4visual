@@ -12,6 +12,7 @@ import {
   INTERVIEW_TURN_STOP_REASONS,
   ROUTES,
   Session,
+  UpdateAiSettingsRequest,
 } from "../src/index";
 
 const settings = {
@@ -42,8 +43,27 @@ describe("AI configuration contract", () => {
         response: AiSettingsResponse,
       });
     }
-    expect(ROUTES.updateAiSettings.request.body).toBe(AiSettings);
+    expect(ROUTES.updateAiSettings.request.body).toBe(UpdateAiSettingsRequest);
     expect(AiSettings.safeParse(settings).success).toBe(true);
+  });
+  test("a save names the report limits; only a stored row reads them as defaults (#423)", () => {
+    const limits = { reportTokenLimit: 300_000, reportMonthlyTokenLimit: 500_000 };
+    expect(UpdateAiSettingsRequest.safeParse(settings).success).toBe(false);
+    expect(UpdateAiSettingsRequest.safeParse({ ...settings, reportTokenLimit: 1 }).success).toBe(
+      false,
+    );
+    expect(UpdateAiSettingsRequest.parse({ ...settings, ...limits })).toEqual({
+      ...settings,
+      ...limits,
+    });
+    expect(AiSettings.parse(settings)).toMatchObject({
+      reportTokenLimit: 200_000,
+      reportMonthlyTokenLimit: 5_000_000,
+    });
+    expect(
+      UpdateAiSettingsRequest.safeParse({ ...settings, ...limits, interviewTokenLimit: 10 })
+        .success,
+    ).toBe(false);
   });
   test("rejects secrets, URLs, unknown fields and unbounded retention/limits", () => {
     for (const patch of [

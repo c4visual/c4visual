@@ -290,7 +290,9 @@
   example at 1024px, `e2e/company-size.spec.ts`.
 - **The canvas fits the window (`canvasHeight` in `view-frame.tsx`):** the canvas is as
   high as the diagram's first view needs: the height of `viewBounds` at the zoom the canvas
-  starts with, times `1 + FIT_PADDING`, plus 64px for the legend row; at least the page's
+  starts with, times `1 + FIT_PADDING`, plus 64px for the legend row (a canvas that follows its
+  graph's height, the process map, measures the row instead, `useLegendHeight` on
+  `data-view-legend`, as a wrapped row is taller; #424); at least the page's
   `minHeight` (default 240), and never more than the window: its inner height minus
   `CANVAS_WINDOW_MARGIN` (24px, 12 above and below), at least `CANVAS_MIN_CAP` (420px). The
   window's cap wins over `minHeight`. So after scrolling to it the whole canvas is on screen;
@@ -345,7 +347,11 @@
 - **The process page presents its BPMN diagram (#393):** `ProcessJourneyPage` is wrapped in
   `PresentationFrame`; the Flow pane's actions hold `PresentButton` after „Systemnamen anzeigen“
   (`SystemNamesToggle`), only once the process's `.bpmn` is loaded (never for the step list).
-  The journey pane's `DiagramPanel` passes `presentable={false}`, so it stays in the hidden page.
+  The journey pane's `DiagramPanel` passes `presentable={false}`, so it stays in the hidden page,
+  `inert` while presenting (#427). The frame is keyed by ref and process: another process or ref
+  ends the presentation and closes the header menu's dialogs (#427). `Journey` reads its `.bpmn`
+  with `useWorkspaceFile(…, { keepPrevious: true })`, so a status change's commit keeps the
+  presented pane, its bar and the chip's line while the new commit's text loads (#427).
   Presented, the Flow pane's box (`pane.ref`, `data-focus-mode`) turns `visible fixed inset-0
   z-40` on `surface` without the `useBpmnPane` height and holds `PresentationBar` (exported from
   `view-frame.tsx` with `PRESENTATION_BAR_HEIGHT` and `PRESENTATION_BAR_TOP`; it takes any

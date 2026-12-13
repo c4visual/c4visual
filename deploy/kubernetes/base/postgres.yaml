@@ -100,10 +100,17 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 3
+          # Up to 30 minutes for a first start or a crash recovery (WAL replay on slow storage)
+          # before liveness counts: a recovery is never killed and started over.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "c4visual", "-d", "c4visual"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 180
           livenessProbe:
             exec:
               command: ["pg_isready", "-h", "127.0.0.1", "-U", "c4visual", "-d", "c4visual"]
-            initialDelaySeconds: 60
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 6

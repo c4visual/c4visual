@@ -45,7 +45,8 @@ export function ReportScheduleControl(props: { readonly valueStream: ValueStream
       callApi(ROUTES.setValueStreamReportSchedule, {
         body: { valueStream: props.valueStream, weekday },
       }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["valueStreamReportSchedules"] }),
+    // Returned, so the choice stays shown until the read of the saved schedules arrives.
+    onSuccess: () => client.invalidateQueries({ queryKey: ["valueStreamReportSchedules"] }),
   });
   if (schedules.data === undefined) return null;
   const schedule: ValueStreamReportSchedule | undefined = schedules.data.schedules.find(
@@ -61,8 +62,17 @@ export function ReportScheduleControl(props: { readonly valueStream: ValueStream
         <select
           id={selectId}
           className="h-8 cursor-pointer rounded-lg border border-border-input bg-surface px-2 text-[13px] text-text"
-          value={schedule === undefined ? "off" : String(schedule.weekday)}
-          disabled={save.isPending}
+          // Never disabled while saving, and showing the choice being saved: arrow keys move
+          // through the list without each step snapping back (#422).
+          value={
+            save.isPending
+              ? save.variables === null || save.variables === undefined
+                ? "off"
+                : String(save.variables)
+              : schedule === undefined
+                ? "off"
+                : String(schedule.weekday)
+          }
           aria-describedby={statusId}
           onChange={(event) =>
             save.mutate(event.target.value === "off" ? null : Number(event.target.value))

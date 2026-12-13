@@ -189,6 +189,20 @@ export interface MaturityDimension {
 }
 
 /**
+ * A dimension's score in whole percent, from its criteria's counts: `score` is rounded to three
+ * decimals, and rounding that again can be one off (13 of 23 is 56.52 %, but 0.565 × 100 rounds
+ * to 56), so every reader takes the percent from here (#422).
+ */
+export function maturityDimensionPercent(
+  dimension: Pick<MaturityDimension, "score" | "criteria">,
+): number {
+  const counting = dimension.criteria.filter((entry) => entry.total > 0);
+  if (counting.length === 0) return Math.round(dimension.score * 100);
+  const mean = counting.reduce((sum, entry) => sum + entry.met / entry.total, 0) / counting.length;
+  return Math.round(mean * 100);
+}
+
+/**
  * A dimension's share of the score in whole percent: its weight over the weights of the
  * dimensions present (100 without the target fit, 115 with it), so the readers show what each
  * dimension counts for: 20 % without a target, 17 % with one.
@@ -232,16 +246,29 @@ export function valueStreamMaturity(
   context: ProcessRuleContext = {},
 ): ValueStreamMaturity | undefined {
   const stream = valueStreamsInOrder(model).find((entry) => entry.valueStream.key === valueStream);
-  return stream === undefined ? undefined : assess(prepare(model, context), stream);
+  return stream === undefined
+    ? undefined
+    : assess(prepare(model, context), stream, MAX_MATURITY_LOSSES);
+}
+
+/** How many losses each dimension lists. */
+export interface MaturityOptions {
+  /**
+   * At most this many losses per dimension; `MAX_MATURITY_LOSSES` by default. A reader that needs
+   * one element's every loss (the process interview, #426) passes `Infinity`.
+   */
+  readonly maxLosses?: number;
 }
 
 /** The maturity of every value stream, in their order (`valueStreamsInOrder`). */
 export function valueStreamMaturities(
   model: CompanyModel,
   context: ProcessRuleContext = {},
+  options: MaturityOptions = {},
 ): readonly ValueStreamMaturity[] {
   const prepared = prepare(model, context);
-  return valueStreamsInOrder(model).map((stream) => assess(prepared, stream));
+  const maxLosses = options.maxLosses ?? MAX_MATURITY_LOSSES;
+  return valueStreamsInOrder(model).map((stream) => assess(prepared, stream, maxLosses));
 }
 
 /** What every stream's assessment shares, computed once per model. */
@@ -321,7 +348,11 @@ interface Counted {
   readonly losses: readonly MaturityLoss[];
 }
 
-function assess(prepared: Prepared, stream: OrderedValueStream): ValueStreamMaturity {
+function assess(
+  prepared: Prepared,
+  stream: OrderedValueStream,
+  maxLosses: number,
+): ValueStreamMaturity {
   const valueStream = stream.valueStream.key;
   if (stream.stages.length === 0) return { valueStream, assessable: false, reason: "noStages" };
   const order = new Map<ProcessKey, number>();
@@ -362,7 +393,7 @@ function assess(prepared: Prepared, stream: OrderedValueStream): ValueStreamMatu
       score: rounded(score, 3),
       empty: counting.length === 0,
       criteria: counted.map(({ criterion, met, total }) => ({ criterion, met, total })),
-      losses: losses.slice(0, MAX_MATURITY_LOSSES),
+      losses: losses.slice(0, maxLosses),
       lossCount: losses.length,
     };
   });

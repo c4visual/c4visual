@@ -230,11 +230,14 @@ const DRAWN = (process: ProcessKey) =>
   `${process} has a diagram drawn before the interview, which the interview does not redraw`;
 /**
  * Why an operation would let a drawn diagram and the DSL disagree: a renamed, new or removed
- * step. Links and performers of its existing steps and lanes are DSL facts and stay allowed.
+ * step. Links and performers of its existing steps and lanes are DSL facts and stay allowed, and
+ * so are the links of a drawn task that has no step yet (`unmapped`, C4V-PR-004): its `linkStep`
+ * creates the step at the task, the drawing unchanged, as long as it names no step (#426).
  */
 export function drawnDiagramRefusal(
   operation: InterviewOperation,
   model: CompanyModel,
+  unmapped: (process: ProcessKey) => readonly string[] = () => [],
 ): DraftRefusal | undefined {
   const process = diagramTarget(operation);
   if (process === undefined || operation.op === "renameProcess") return undefined;
@@ -246,6 +249,12 @@ export function drawnDiagramRefusal(
     return { field: "operation.step", reason: `${DRAWN(process)}: its steps stay. ${note}` };
   if (operation.op !== "linkStep") return undefined;
   const step = element.steps.find((item) => item.id === operation.step);
+  if (
+    step === undefined &&
+    operation.name === undefined &&
+    unmapped(process).includes(operation.step)
+  )
+    return undefined;
   if (step === undefined)
     return {
       field: "operation.step",

@@ -40,6 +40,7 @@ import { authorizeChange, exceptionAllows, type Principal } from "../auth/permis
 import { ApiProblem } from "../errors.ts";
 import type { CompilePool, SessionAdmission } from "../model/compile-pool.ts";
 import { maintainedByOfPlan } from "../write/maintained-by.ts";
+import { modelReviewStatusChanges } from "../write/review-status-log.ts";
 import type {
   InterviewProcessBinding,
   InterviewSessionContent,
@@ -106,8 +107,21 @@ function appliedOrThrow(result: ApplyResult): AppliedOperations {
     });
   return result;
 }
+/**
+ * The operations with `reviewStatus "draft"` on every `addProcess` (ADR-0017 update
+ * 2026-12-12): every process an interview creates starts as a draft, whatever the draft step
+ * sent. Written into the intent itself, never applied at planning time, so a stored intent,
+ * also one stored before the rule, replays to the plan it was confirmed with (#420).
+ */
+export function asDraftProcesses(
+  operations: readonly InterviewOperation[],
+): readonly InterviewOperation[] {
+  return operations.map((operation) =>
+    operation.op === "addProcess" ? { ...operation, reviewStatus: "draft" } : operation,
+  );
+}
 function generatedOrThrow(result: ProcessDraftResult, offset = 0) {
-  if (result.ok) return result;
+  if (result.ok) return { ...result, operations: asDraftProcesses(result.operations) };
   if (result.reason === "operation_refused")
     throw new ApiProblem("invalid_edit", "Process operation was refused", {
       index: offset + result.index,
@@ -481,7 +495,8 @@ export class InterviewDraftPlanner {
         scopedOperation(operation, baseCompiled.model, department, index);
     };
     verifyOperations();
-    if (input.change && "operations" in input.change) operations.push(...input.change.operations);
+    if (input.change && "operations" in input.change)
+      operations.push(...asDraftProcesses(input.change.operations));
     if (input.change && "description" in input.change) {
       const description = ProcessDescriptionSchema.parse(input.change.description);
       if (description.department !== department)
@@ -674,6 +689,18 @@ export class InterviewDraftPlanner {
         named.get(element.key) !== element.bpmnFile
       )
         throw outside("Process diagram is outside this interview");
+    // Whatever wrote it (an operation or free text, #424): an own process ends up „Entwurf“ or
+    // „In Abstimmung“ at most and keeps its status (ADR-0017 update 2026-12-12).
+    for (const change of modelReviewStatusChanges(
+      baseCompiled.model,
+      applied.result.model,
+      applied.renamedKeys,
+    )) {
+      const element = applied.result.model.elements[change.process];
+      if (element?.kind !== "process" || element.department !== department) continue;
+      if (change.new !== "draft" && change.new !== "in_review")
+        throw outside("An interview proposes the status draft or in_review only");
+    }
     if ("verifyStored" in input) await input.verifyStored();
     else {
       const principal = await input.check();

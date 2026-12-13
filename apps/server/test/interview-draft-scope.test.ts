@@ -176,6 +176,50 @@ test("an operation outside the interview is refused as that operation of the bat
   expect((await s.current()).content.operations).toEqual([]);
 });
 
+test("free text cannot mark an own process „Abgestimmt“ either (#424)", async () => {
+  const drafts = s.server.app.interviewDrafts;
+  const claim = await drafts.options.sessions.claimTurn(s.id, s.owner.userId, s.writer, {
+    requestId: randomUUID(),
+    inputHash: "b".repeat(64),
+    revision: (await s.current()).revision,
+  });
+  if (!claim.fence) throw new Error("Missing fictional interview turn");
+  const cursor = { fence: claim.fence };
+  try {
+    const host = await drafts.bindTurn({ cursor, actor: s.actor, locale: "en" });
+    const text = (status: string) =>
+      `department sales {\n  process neu "Neu" {\n    properties { review_status "${status}" }\n  }\n}\n`;
+    expect(
+      await host.applyOperations([
+        {
+          op: "writeDepartmentText",
+          path: "departments/sales/neu.c4v",
+          mode: "create",
+          text: text("approved"),
+        },
+      ]),
+    ).toEqual({
+      ok: false,
+      refused: {
+        field: "operation",
+        reason: "An interview proposes the status draft or in_review only",
+      },
+    });
+    expect(
+      await host.applyOperations([
+        {
+          op: "writeDepartmentText",
+          path: "departments/sales/neu.c4v",
+          mode: "create",
+          text: text("draft"),
+        },
+      ]),
+    ).toMatchObject({ ok: true });
+  } finally {
+    await drafts.options.sessions.finishTurn(cursor.fence, "complete");
+  }
+});
+
 test("a process whose diagram main already takes from another department shows no step names or sequence", async () => {
   const response = await s.server.app.inject({
     method: "GET",

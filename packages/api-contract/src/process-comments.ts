@@ -23,6 +23,13 @@ export type ProcessCommentKind = z.infer<typeof ProcessCommentKind>;
 export const DEFAULT_PROCESS_COMMENT_KIND: ProcessCommentKind = "note";
 
 /** Where a comment stands: offen, erledigt, verworfen. Append only. */
+/**
+ * The most live comments one process and live replies one comment hold (#425): a write past
+ * either is `conflict` with `details.limit` (`"comments"` or `"replies"`), so no one account
+ * pushes a process past what its page and the list show.
+ */
+export const PROCESS_COMMENT_LIMITS = { comments: 500, replies: 100 } as const;
+
 export const PROCESS_COMMENT_STATES = ["open", "done", "rejected"] as const;
 
 export const ProcessCommentState = z.enum(PROCESS_COMMENT_STATES);
@@ -43,12 +50,13 @@ export const ProcessKeySchema = z.custom<ProcessKey>(
 );
 
 /**
- * A step of a process: its BPMN element id (an XML name: letters, digits, `_`, `-`, `.`) or its
- * DSL step id. At most 200 characters.
+ * A step of a process: its BPMN element id (an XML name: Unicode letters and digits, `_`, `-`,
+ * `.`, as `Task_Prüfung`) or its DSL step id; the edit contract's step-id rule (#425). At most
+ * 200 characters. Whether the step exists is the server's check on `main`'s head.
  */
 export const ProcessStepId = z
   .string()
-  .regex(/^[A-Za-z_][A-Za-z0-9_.-]{0,199}$/, "Expected a BPMN element id or a step id");
+  .regex(/^[\p{L}_][\p{L}\p{N}_.-]{0,199}$/u, "Expected a BPMN element id or a step id");
 
 /**
  * A comment's or a reply's text: plain text, 1-2000 characters, not only whitespace, no NUL.

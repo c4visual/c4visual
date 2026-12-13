@@ -3,7 +3,12 @@ import {
   refKind,
   type SetProcessReviewStatusResponse,
 } from "@c4visual/api-contract";
-import type { EditOperation, ProcessKey, ReviewStatus } from "@c4visual/model";
+import {
+  type EditOperation,
+  type ProcessKey,
+  propertyScaleOf,
+  type ReviewStatus,
+} from "@c4visual/model";
 import type { Signature } from "@c4visual/workspace";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import { ApiProblem } from "../errors.ts";
@@ -42,7 +47,8 @@ export interface ReviewStatusDependencies extends EditDependencies, ReviewStatus
  * the head of `ref` (`ref_not_found`), the server's own plan of one `setProcessReviewStatus`
  * (`invalid_edit`: `archived_process`, `not_found`, `not_department_owned`), `authorizeChange`
  * `commit` onto the ref with the `reviewStatus` exception (`forbidden`: another department's
- * process for a KeyUser, `ref` for a proposal ref, `token-scope`), the change-set limits, the
+ * process for a KeyUser, `ref` for a proposal ref, `token-scope`), an own `propertyScale
+ * review_status` (`invalid_edit` `own_review_scale`, #424), the change-set limits, the
  * "no new errors" gate (`compile_errors`), then one commit by `author` (origin `form`) with
  * compare-and-swap on the head; a lost compare-and-swap plans again on the new head, after
  * {@link EDIT_COMMIT_ATTEMPTS} it is `ref_changed`. The same status as before writes nothing
@@ -62,6 +68,14 @@ export async function setReviewStatus(
     if (head === null) throw new ApiProblem("ref_not_found", `No branch ${ref}`);
     const plan: EditPlan = await planEdits(deps.models, head, [operation]);
     authorizePlan(principal, { action: "commit", target }, plan, transport, [], true);
+    // An own scale of statuses: a built-in value would be outside it (C4V-VAL-003, #424).
+    if (propertyScaleOf(plan.base.model, "review_status") !== undefined) {
+      throw new ApiProblem(
+        "invalid_edit",
+        "The workspace declares its own review statuses (propertyScale review_status)",
+        { index: 0, reason: "own_review_scale", params: { process } },
+      );
+    }
     const old = statusOn(plan.base.model, process);
     if (plan.paths.length === 0) return { ref, commit: null, parent: head, old, new: old };
     const problem = checkFileChanges(plan.changes, deps.limits);

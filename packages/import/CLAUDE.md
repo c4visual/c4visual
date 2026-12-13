@@ -173,8 +173,9 @@ that reads `rows[0].cells` checks the length first.
 
 ## Well-known property columns (ADR-0032 update 2026-11-14)
 
-- `columns.ts`: on the systems sheet a header that is a well-known property's de or en label
-  (`enums:wellKnownProperty`) or its key is that property's column (`columnOf` answers
+- `columns.ts`: on the systems sheet a header that is the de or en label
+  (`enums:wellKnownProperty`) or the key of a property well-known on systems is that property's
+  column (another kind's, such as a process's `review_status` „Status“, stays unknown, #424) (`columnOf` answers
   `{ type: "property", key }`, as for `Eigenschaft: <key>`); `wellKnownHeader` is the label the
   template writes.
 - `values.ts`: `wellKnownCell(property, text, ownScale, numberCell?, date1904?)` reads a cell as
