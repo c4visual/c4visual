@@ -771,8 +771,18 @@ export class ValueStreamDraftService {
     return this.proposing.run(input.id, async () => {
       const row = await this.row(input.id);
       if (row === undefined) throw new ApiProblem("not_found", "No such draft");
-      const made = (await this.proposalOf(row)) ?? (await this.unlinkedProposal(row));
-      if (made !== null) return { proposal: made, draft: await this.view(row) };
+      const linked = await this.proposalOf(row);
+      if (linked !== null) return { proposal: linked, draft: await this.view(row) };
+      const recovered = await this.unlinkedProposal(row);
+      if (recovered !== null) {
+        // The row as the repair left it: the draft answers its proposal, as `proposal` does (#439).
+        return {
+          proposal: recovered,
+          draft: await this.view(
+            (await this.row(input.id)) ?? { ...row, proposalNumber: recovered.number },
+          ),
+        };
+      }
       if (row.status !== "ready" || row.planHash === null)
         throw new ApiProblem("conflict", "The draft was refused", { reason: "draft_refused" });
       const head = await this.options.edits.models.resolve("main");
