@@ -37,6 +37,43 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Changed
+
+- The user guides show three more screens of 0.4.0, in German and English: the process map
+  coloured by review status, an AI review in a value stream's maturity panel, and the comments of
+  a review session on a process (#443).
+
+### Fixed
+
+- A value stream renamed while its AI review was being written keeps one review under its new
+  name: the review is stored under the new key with the version it judged, its mail links to the
+  renamed stream, and a weekly review is recorded as done, so the next hourly check no longer
+  starts (and pays for) a second one (#435).
+- Saving a process diagram and reviewing a proposal no longer say "Only the layout of the diagram
+  changed" when a link event now leads elsewhere, a branch got another label or a boundary event
+  moved to another task. Both screens decide alike and name such changes in one sentence of their
+  own (#436).
+- A reply typed while the previous one is still being sent stays in its field (#437), and
+  **Send reply** stays disabled while a reply is sent, also when the comment's state changes or
+  another reply is deleted meanwhile, so a reply is never sent twice (#438).
+- **Create proposal** on an AI review's idea no longer comes back after a proposal made before an
+  interruption was found and linked: the idea shows that proposal at once (#439).
+- **Local elements** counts and rewrites only real references to a local element: a description,
+  tag or property that spells its key is no longer listed under **References** or as a part that
+  refuses the mapping (#440).
+- A custom property named `provenance` (`properties { provenance "digital" }`) is no longer left
+  out of the MCP tools' answers, and changing it marks a process's comments as changed since
+  (#441).
+- A BPMN step whose id names a built-in property of JavaScript objects (`constructor`,
+  `toString`) counts its open comments correctly (#442).
+
 ## [0.4.0] - 2026-12-13
 
 ### Upgrade notes
