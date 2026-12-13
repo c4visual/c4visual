@@ -6,9 +6,11 @@ import { bundledPackages, bundleNotices } from "../../../scripts/license-notices
 import { renderSbom } from "../../../scripts/sbom.mjs";
 import { BUNDLE_PATHS } from "../src/index";
 import { APP_DIR, type BundleModules, bundleConfig } from "./bundles";
+import { extensionChangelog } from "./changelog";
 import { extensionGrammar, type TextMateGrammar } from "./grammar";
 import { manifestNls, NLS_FILES } from "./nls";
 import {
+  CHANGELOG_FILE,
   type ExtensionFile,
   type ExtensionManifest,
   LICENSE_FILE,
@@ -72,8 +74,9 @@ export function sourceManifest(): ExtensionManifest {
  * its path: the {@link shippedManifest}, `package.nls.json` and `package.nls.de.json` from
  * `packages/i18n`, the language configuration, the TextMate grammar of `@c4visual/dsl/textmate`
  * with the patterns of {@link extensionGrammar} (also written into `outDir`), the
- * bundles, the repository's LICENSE, `THIRD-PARTY-NOTICES.txt` of the npm packages in `modules`
- * and `apps/vscode/README.md`, the details page.
+ * bundles, the repository's LICENSE, `THIRD-PARTY-NOTICES.txt` of the npm packages in `modules`,
+ * `apps/vscode/README.md`, the details page, the release sections of the repository's
+ * `CHANGELOG.md` (`extensionChangelog`) and the listing's icon (`media/icon.png`).
  */
 export function writeVsix(outDir: string, modules: BundleModules): string {
   const encoder = new TextEncoder();
@@ -108,6 +111,15 @@ export function writeVsix(outDir: string, modules: BundleModules): string {
     { path: NOTICES_FILE, data: encoder.encode(notices) },
     { path: SBOM_FILE, data: encoder.encode(sbom) },
     { path: README_FILE, data: readFileSync(join(APP_DIR, README_FILE)) },
+    {
+      path: CHANGELOG_FILE,
+      data: encoder.encode(
+        extensionChangelog(readFileSync(join(REPO_ROOT, "CHANGELOG.md"), "utf8")),
+      ),
+    },
+    ...(manifest.icon
+      ? [{ path: manifest.icon, data: readFileSync(join(APP_DIR, manifest.icon)) }]
+      : []),
     built(BUNDLE_PATHS.extension),
     built(BUNDLE_PATHS.server),
     ...webview,

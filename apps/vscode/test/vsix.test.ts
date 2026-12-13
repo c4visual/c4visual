@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, inject, test } from "vitest";
 import { bundledPackages } from "../../../scripts/license-notices.mjs";
 import { SBOM_FILE, shippedGrammar, VSIX_BUDGET_BYTES } from "../packaging/build";
+import { extensionChangelog } from "../packaging/changelog";
 import { manifestNls } from "../packaging/nls";
 import { BUNDLE_PATHS } from "../src/index";
 import { differingFromDist, REPO_ROOT, readSourceManifest, text, unzip } from "./helpers";
@@ -45,6 +46,7 @@ describe("the .vsix", () => {
     expect(Object.keys(entries)).toEqual([
       "extension.vsixmanifest",
       "[Content_Types].xml",
+      "extension/CHANGELOG.md",
       "extension/LICENSE.txt",
       "extension/README.md",
       "extension/THIRD-PARTY-NOTICES.txt",
@@ -56,6 +58,7 @@ describe("the .vsix", () => {
       "extension/dist/webview/main.css",
       "extension/dist/webview/main.js",
       "extension/language-configuration.json",
+      "extension/media/icon.png",
       "extension/package.json",
       "extension/package.nls.de.json",
       "extension/package.nls.json",
@@ -83,6 +86,18 @@ describe("the .vsix", () => {
     expect(readme).not.toMatch(/\]\((?!https:)/);
     expect(text(entries, "extension.vsixmanifest")).toContain(
       '<Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>',
+    );
+  });
+
+  test("ships the release sections of CHANGELOG.md as the Marketplace's Changelog tab", () => {
+    const changelog = text(entries, "extension/CHANGELOG.md");
+    expect(changelog).toBe(
+      extensionChangelog(readFileSync(join(REPO_ROOT, "CHANGELOG.md"), "utf8")),
+    );
+    expect(changelog).toMatch(/^# Changelog\n\n[^\n]+\n\n## \[\d+\.\d+\.\d+/);
+    expect(changelog).not.toMatch(/\]\((?!https:)/);
+    expect(text(entries, "extension.vsixmanifest")).toContain(
+      '<Asset Type="Microsoft.VisualStudio.Services.Content.Changelog" Path="extension/CHANGELOG.md" Addressable="true"/>',
     );
   });
 
@@ -156,6 +171,21 @@ describe("the .vsix", () => {
       'Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json"',
     );
     expect(xml).toContain('Path="extension/LICENSE.txt"');
+    // The listing (ADR-0047): the icon, the links and the banner of the source manifest.
+    expect(xml).toContain(`<Icon>extension/${source.icon}</Icon>`);
+    expect(xml).toContain(
+      `<Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/${source.icon}" Addressable="true"/>`,
+    );
+    expect(entries[`extension/${source.icon}`]).toEqual(
+      new Uint8Array(readFileSync(join(REPO_ROOT, "apps/vscode", source.icon))),
+    );
+    expect(xml).toContain(
+      `<Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="${source.repository.url}"/>`,
+    );
+    expect(xml).toContain(
+      `<Property Id="Microsoft.VisualStudio.Services.Branding.Color" Value="${source.galleryBanner.color}"/>`,
+    );
+    expect(xml).toMatch(/<Tags>c4visual,c4v,[^<]*,__ext_c4v<\/Tags>/);
     const types = text(entries, "[Content_Types].xml");
     for (const extension of [
       ".cjs",
@@ -163,6 +193,7 @@ describe("the .vsix", () => {
       ".js",
       ".json",
       ".md",
+      ".png",
       ".txt",
       ".vsixmanifest",
       ".woff2",

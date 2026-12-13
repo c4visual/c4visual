@@ -44,6 +44,16 @@ existing files.
 - Configuration: none
 - Manual steps: none
 
+### Added
+
+- The VS Code extension is on the Visual Studio Marketplace (id `c4visual.c4visual-vscode`):
+  Experts install it from VS Code's Extensions view and VS Code keeps it current. Each stable
+  release publishes the same `.vsix` that its GitHub release carries, with its listing and this
+  changelog; a release candidate stays on GitHub. The extension's version is the release's; to keep it at your
+  server's version, turn off its auto update and install that version
+  ([Expert tools guide](docs/model/expert-tools.md#updates-and-your-servers-version),
+  [ADR-0047](docs/adr/0047-vscode-extension-on-the-marketplace.md), #451).
+
 ### Changed
 
 - The user guides show three more screens of 0.4.0, in German and English: the process map

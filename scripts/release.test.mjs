@@ -488,6 +488,39 @@ test("the publisher pushes by digest, signs, adds the version tag, and creates t
   expect(publish).toContain("for task in publication-copy publication-tag; do");
 });
 
+test("the extension job publishes the signed .vsix on the Marketplace after the release, never on a dry run (ADR-0047)", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const [beforeExtension, extension] = workflow.split("\n  extension:\n");
+  expect(extension).toBeDefined();
+  // The last job, reached only by a tag push and only after the publisher created the release.
+  expect(extension).not.toMatch(/^ {2}[a-z0-9-]+:$/m);
+  expect(beforeExtension.indexOf("gh release create")).toBeGreaterThan(-1);
+  expect(extension).toContain(
+    "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')\n    needs: publish\n",
+  );
+  // Least privilege: the OIDC token for trusted publishing, no write to GitHub.
+  const permissions = /\n {4}permissions:\n((?: {6}.+\n)+)/.exec(extension)?.[1];
+  expect(permissions).toBe("      contents: read\n      id-token: write\n");
+  // The bytes the release signed: the publisher's artifact, checked before any upload.
+  expect(extension).toContain("          name: release-publication\n");
+  const check = extension.indexOf("(cd release/assets && sha256sum --check SHA256SUMS)");
+  expect(check).toBeGreaterThan(-1);
+  expect(check).toBeLessThan(extension.indexOf("node scripts/publish-extension.mjs release"));
+  // The variable that switches the Marketplace on (a missing one is a notice, not a failure); no
+  // secret: Trusted Publishing exchanges the job's OIDC token.
+  expect(extension).toContain(`VSCODE_MARKETPLACE: \${{ vars.VSCODE_MARKETPLACE }}`);
+  expect(extension).not.toContain("secrets.");
+  // No registry tool: neither vsce (vsce-sign is proprietary, ADR-0014) nor ovsx is installed.
+  expect(workflow).not.toMatch(/vsce|ovsx|\bnpm (?:i|install)\b|\bnpx /);
+  // The job runs the script on Node alone: it installs nothing.
+  expect(extension).not.toContain("pnpm install");
+  // The build job and the publisher name no registry credential.
+  expect(beforeExtension).not.toContain("VSCODE_MARKETPLACE");
+});
+
 test("only the final publisher enables draft-aware release listing", () => {
   const source = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
   const [before, publisher] = source.split('} else if (command === "publication-preflight")');

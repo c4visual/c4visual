@@ -410,8 +410,19 @@ German variant, otherwise English).
 
 ### Get the extension
 
-The extension is one file, `c4visual-vscode-<version>.vsix`. It is not on the Visual Studio
-Marketplace or Open VSX; your admin may hand it out (see
+The extension's id is `c4visual.c4visual-vscode`. Each release publishes it on the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode).
+In VS Code, search for *C4visual* in the Extensions
+view and choose *Install*, or on the command line:
+
+```sh
+code --install-extension c4visual.c4visual-vscode
+```
+
+A release candidate is not published there, only on its GitHub prerelease. Without access to the
+Marketplace (your company may block it, and VSCodium and other editors built on VS Code do not use
+it), the extension is also one file,
+`c4visual-vscode-<version>.vsix`; your admin may hand it out (see
 [VS Code extension](../operate/git-and-mirror.md#vs-code-extension)).
 
 - **From a release:** each [GitHub release](https://github.com/c4visual/c4visual/releases)
@@ -428,18 +439,26 @@ Marketplace or Open VSX; your admin may hand it out (see
 - **From source:** in a C4visual checkout, `pnpm install` and `pnpm --filter c4visual-vscode build`
   write it to `apps/vscode/dist/`.
 
-### Install and update it
-
-In VS Code, Extensions view → `…` → *Install from VSIX…* and pick the file, or on the command line:
+To install a file: Extensions view → `…` → *Install from VSIX…* and pick it, or on the command line:
 
 ```sh
 code --install-extension c4visual-vscode-<version>.vsix
 ```
 
-The extension id is `c4visual.c4visual-vscode`. VS Code never updates it by itself: install the
-newer `.vsix` the same way. A CI build between two releases carries the version of the last
-release, so add `--force` to replace an installed build of the same version. Uninstall it like
-any other extension.
+### Updates and your server's version
+
+The extension's version is the C4visual release it belongs to. Installed from the Marketplace, VS Code
+updates it by itself; installed from a file, it does not, and you install the newer `.vsix` the
+same way. A CI build between two releases carries the version of the last release, so add
+`--force` to replace an installed build of the same version.
+
+The extension never talks to your server, so the versions meet only in the `.c4v` language, and
+within a major version the language only adds. A newer extension than your server reads every
+file the server accepts and reports the same findings for them; it may also accept a construct of
+a newer language version that your server does not know yet, which the server then refuses when
+you push. To keep the extension at your server's version, open its gear in the Extensions view,
+clear *Auto Update* and choose *Install Specific Version…* with the version of your server (About C4visual in the
+app's account menu shows it). Uninstall it like any other extension.
 
 ### Open a clone
 

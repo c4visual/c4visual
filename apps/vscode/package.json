@@ -7,11 +7,39 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#121312",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/c4visual/c4visual/blob/main/docs/model/expert-tools.md#3-vs-code",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/c4visual/c4visual.git",
+    "directory": "apps/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/c4visual/c4visual/issues"
+  },
   "engines": {
     "vscode": "^1.91.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Linters",
+    "Visualization"
+  ],
+  "keywords": [
+    "c4visual",
+    "c4v",
+    "enterprise architecture",
+    "architecture",
+    "c4 model",
+    "bpmn",
+    "dsl",
+    "erp",
+    "master data",
+    "manufacturing"
   ],
   "main": "./dist/extension.cjs",
   "activationEvents": [

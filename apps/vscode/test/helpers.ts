@@ -53,6 +53,16 @@ export function readSourceManifest(): Record<string, unknown> & {
   main: string;
   engines: { vscode: string };
   devDependencies: Record<string, string>;
+  name: string;
+  publisher: string;
+  version: string;
+  icon: string;
+  galleryBanner: { color: string; theme: string };
+  homepage: string;
+  repository: { type: string; url: string; directory: string };
+  bugs: { url: string };
+  categories: string[];
+  keywords: string[];
 } {
   return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 }

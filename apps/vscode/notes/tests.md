@@ -7,8 +7,8 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   the setup's `dist/` (`differingFromDist` in `test/helpers.ts`: `Buffer.equals`, never a deep
   `toEqual` on megabytes of bytes) and a check that names a changed or missing bundle,
   under the budget, the manifest without the repository's fields and every file it names, the nls
-  files of i18n, the identity in `extension.vsixmanifest`, and notices that list exactly the
-  bundled npm packages.
+  files of i18n, the identity and the listing (icon, links, banner, tags) in
+  `extension.vsixmanifest`, and notices that list exactly the bundled npm packages.
 - `bundles.test.ts`: the extension requires only Node built-ins and `vscode`, the server only
   built-ins, the preview script nothing and no `eval`/`new Function`, its style sheet the tokens
   and only its own font files; the extension loads with a stand-in for `vscode` and
@@ -17,8 +17,11 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   `capabilities` (Restricted Mode yes, virtual workspaces no, the description in both languages),
   commands and their texts in both languages, the semantic token types and modifiers (they match the
   dsl legend, with a standard super type and de/en descriptions), `@types/vscode` = engine minimum, `@types/node` and
-  `lib` on Node 20, the language configuration. `pack.test.ts`: `packVsix` order, determinism and
-  refusals, `shippedManifest`.
+  `lib` on Node 20, the language configuration, the Marketplace listing (id, a square PNG icon
+  of at least 128 px, repository, bugs, homepage = the README's guide link, VS Code's category
+  names, keywords, banner) and the README's absolute `https` links without SVG images.
+  `pack.test.ts`: `packVsix` order, determinism and refusals, the listing as vsce writes it
+  (tags, `Links.*`, `Branding.*`, the icon asset), the 30-tag limit, `shippedManifest`.
   `preview.test.ts`: the CSP (no remote source, no `unsafe-eval`), the page's escaping and theme
   class, the request name against the dsl's, `declarationKey`, the message guards, `isDarkTheme`,
   `uiLocale`. `preview-session.test.ts`: following, keeping the view between declarations and
@@ -27,6 +30,11 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   the laid-out graph of `PreviewViews` (a tiny compiled workspace): empty state, header, meta
   line, the canvas filling the column, the selected node and edge, `ready` and `togglePin`, the
   pinned meta line, `theme`, foreign messages, English.
+- `changelog.test.ts`: `extensionChangelog` keeps the release sections from the newest on (no
+  preamble, Unreleased or HTML comment), makes every relative link (inline and reference) an
+  absolute GitHub link on `main`, is deterministic, refuses a file without a release; the
+  repository's own file starts at its newest release with only absolute links. `vsix.test.ts`
+  checks that the `.vsix` ships it with the changelog asset.
 - `grammar.test.ts`: the shipped grammar tokenized as VS Code does (`vscode-textmate` on
   `vscode-oniguruma`, VS Code's own tokenizer, test-only devDependencies): a `"""` block over
   three lines with `"` inside is one `string.quoted.triple` run with the double-quoted strings
