@@ -46,13 +46,13 @@ existing files.
 
 ### Added
 
-- The VS Code extension is on the Visual Studio Marketplace and on Open VSX (id
-  `c4visual.c4visual-vscode`): Experts install it from VS Code's Extensions view and VS Code keeps
-  it current. Each stable release publishes the same `.vsix` that its GitHub release carries; a
-  release candidate stays on GitHub. The extension's version is the release's; to keep it at your
+- The VS Code extension is on the Visual Studio Marketplace (id `c4visual.c4visual-vscode`):
+  Experts install it from VS Code's Extensions view and VS Code keeps it current. Each stable
+  release publishes the same `.vsix` that its GitHub release carries, with its listing and this
+  changelog; a release candidate stays on GitHub. The extension's version is the release's; to keep it at your
   server's version, turn off its auto update and install that version
   ([Expert tools guide](docs/model/expert-tools.md#updates-and-your-servers-version),
-  [ADR-0047](docs/adr/0047-vscode-extension-on-marketplace-and-open-vsx.md), #451).
+  [ADR-0047](docs/adr/0047-vscode-extension-on-the-marketplace.md), #451).
 
 ### Changed
 

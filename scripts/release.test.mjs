@@ -488,7 +488,7 @@ test("the publisher pushes by digest, signs, adds the version tag, and creates t
   expect(publish).toContain("for task in publication-copy publication-tag; do");
 });
 
-test("the extension job publishes the signed .vsix after the release, never on a dry run (ADR-0047)", () => {
+test("the extension job publishes the signed .vsix on the Marketplace after the release, never on a dry run (ADR-0047)", () => {
   const workflow = readFileSync(
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
@@ -509,19 +509,16 @@ test("the extension job publishes the signed .vsix after the release, never on a
   const check = extension.indexOf("(cd release/assets && sha256sum --check SHA256SUMS)");
   expect(check).toBeGreaterThan(-1);
   expect(check).toBeLessThan(extension.indexOf("node scripts/publish-extension.mjs release"));
-  // The settings that switch each registry on; a missing one is a notice, not a failure.
-  for (const line of [
-    `VSCODE_MARKETPLACE: \${{ vars.VSCODE_MARKETPLACE }}`,
-    `OPEN_VSX: \${{ vars.OPEN_VSX }}`,
-    `OVSX_PAT: \${{ secrets.OVSX_PAT }}`,
-  ])
-    expect(extension).toContain(line);
+  // The variable that switches the Marketplace on (a missing one is a notice, not a failure); no
+  // secret: Trusted Publishing exchanges the job's OIDC token.
+  expect(extension).toContain(`VSCODE_MARKETPLACE: \${{ vars.VSCODE_MARKETPLACE }}`);
+  expect(extension).not.toContain("secrets.");
   // No registry tool: neither vsce (vsce-sign is proprietary, ADR-0014) nor ovsx is installed.
   expect(workflow).not.toMatch(/vsce|ovsx|\bnpm (?:i|install)\b|\bnpx /);
   // The job runs the script on Node alone: it installs nothing.
   expect(extension).not.toContain("pnpm install");
   // The build job and the publisher name no registry credential.
-  expect(beforeExtension).not.toMatch(/OVSX_PAT|VSCODE_MARKETPLACE|OPEN_VSX/);
+  expect(beforeExtension).not.toContain("VSCODE_MARKETPLACE");
 });
 
 test("only the final publisher enables draft-aware release listing", () => {

@@ -80,8 +80,8 @@ flowchart LR
 The command line (`c4visual`) and the VS Code extension are not in the picture: both work on
 files on the person's own machine and open no network connection. What they change reaches the
 install through git or an upload, like any other change. Installed from the Visual Studio
-Marketplace or Open VSX, the extension is updated by VS Code, which asks that registry for new
-versions as it does for every extension; VS Code's own policies control that
+Marketplace, the extension is updated by VS Code, which asks the Marketplace for new versions as
+it does for every extension; VS Code's own policies control that
 ([VS Code extension](git-and-mirror.md#vs-code-extension)).
 
 ## Trust boundaries
@@ -698,5 +698,5 @@ What C4visual does not do today. Plan around these.
   releases get none ([security policy](../../SECURITY.md)). The image and the command line are
   published on GitHub only (`ghcr.io` and the releases), not on Docker Hub or npm
   ([Verify the image](install.md#verify-the-image)); the VS Code extension also on the Visual
-  Studio Marketplace and Open VSX, as the same `.vsix` the release's signed `SHA256SUMS` covers
-  ([ADR-0047](../adr/0047-vscode-extension-on-marketplace-and-open-vsx.md)).
+  Studio Marketplace, as the same `.vsix` the release's signed `SHA256SUMS` covers
+  ([ADR-0047](../adr/0047-vscode-extension-on-the-marketplace.md)).

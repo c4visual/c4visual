@@ -240,19 +240,19 @@ jobs:
           done
           docker image rm "c4visual-release-skopeo:$GITHUB_RUN_ID"
 
-  # The VS Code extension on the Visual Studio Marketplace and Open VSX (ADR-0047), once the GitHub
-  # release exists. A job of its own, so that it can be re-run alone after a registry failure: the
-  # publisher's absence checks refuse a second run, while every upload here takes a version the
-  # registry already has as a success. Plain HTTPS requests (scripts/publish-extension.mjs), no
-  # registry tool. A registry whose repository setting is missing is skipped with a notice; a
-  # prerelease or build-metadata version publishes on neither.
+  # The VS Code extension on the Visual Studio Marketplace (ADR-0047), once the GitHub release
+  # exists. A job of its own, so that it can be re-run alone after a Marketplace failure: the
+  # publisher's absence checks refuse a second run, while the upload here takes a version the
+  # Marketplace already has as a success. Plain HTTPS requests (scripts/publish-extension.mjs), no
+  # registry tool. Without the repository variable it is skipped with a notice; a prerelease or
+  # build-metadata version is never published there.
   extension:
-    name: Publish the VS Code extension on the Marketplace and Open VSX
+    name: Publish the VS Code extension on the Visual Studio Marketplace
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: publish
     runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
-    # The OIDC token is the trusted publishing credential; nothing in this job writes to GitHub.
+    # The OIDC token is the Trusted Publishing credential; nothing in this job writes to GitHub.
     permissions:
       contents: read
       id-token: write
@@ -268,11 +268,9 @@ jobs:
           name: release-publication
           path: release
 
-      - name: Verify the signed bytes, then publish the .vsix on each configured registry
+      - name: Verify the signed bytes, then publish the .vsix on the Marketplace
         env:
           VSCODE_MARKETPLACE: ${{ vars.VSCODE_MARKETPLACE }}
-          OPEN_VSX: ${{ vars.OPEN_VSX }}
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
           (cd release/assets && sha256sum --check SHA256SUMS)
           node scripts/publish-extension.mjs release

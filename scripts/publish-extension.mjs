@@ -1,9 +1,8 @@
-// Publishes the release's VS Code extension on the Visual Studio Marketplace and on Open VSX
-// (ADR-0047). Only release.yml's `extension` job runs it, after the publisher created the GitHub
-// release; a manual dry run never reaches it. No registry tool: both uploads are plain HTTPS
-// requests with Node's fetch, so neither `@vscode/vsce` (whose `@vscode/vsce-sign` is proprietary,
-// ADR-0014) nor `ovsx` is installed. Every step is idempotent: a version a registry already has is
-// a success, so the job can be re-run alone.
+// Publishes the release's VS Code extension on the Visual Studio Marketplace (ADR-0047). Only
+// release.yml's `extension` job runs it, after the publisher created the GitHub release; a manual
+// dry run never reaches it. No registry tool: the upload is plain HTTPS requests with Node's fetch,
+// so `@vscode/vsce` (whose `@vscode/vsce-sign` is proprietary, ADR-0014) is never installed. It is
+// idempotent: a version the Marketplace already has is a success, so the job can be re-run alone.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,8 +16,7 @@ export const MARKETPLACE_AUDIENCE = "marketplace.visualstudio.com";
 const GALLERY_API = "7.2-preview.2";
 /** `ExtensionQueryFlags.IncludeVersions`. */
 const INCLUDE_VERSIONS = 1;
-export const OPEN_VSX_URL = "https://open-vsx.org";
-/** The repository variable value that turns trusted publishing on for a registry. */
+/** The value of the repository variable `VSCODE_MARKETPLACE` that turns the publication on. */
 export const TRUSTED_PUBLISHING = "trusted-publishing";
 /** Each request's limit: an upload of about 2 MB, a registry that stops answering fails the job. */
 const TIMEOUT_MS = 120_000;
@@ -40,28 +38,16 @@ export function extensionPublication({ version, prerelease }) {
 }
 
 /**
- * What a registry step does with the job's environment: `publish` with how it signs in, or
- * `skip` with the notice that says which setting is missing.
+ * Whether the job publishes, from its environment: `publish` once the repository variable
+ * `VSCODE_MARKETPLACE` is `trusted-publishing` (the owner set up the publisher and its Trusted
+ * Publishing policy), else `skip` with the notice that names the missing variable.
  */
-export function registryPlan(registry, environment) {
-  if (registry === "marketplace") {
-    if (environment.VSCODE_MARKETPLACE === TRUSTED_PUBLISHING)
-      return { action: "publish", credential: "trusted-publishing" };
-    return {
-      action: "skip",
-      notice: `Visual Studio Marketplace skipped: the repository variable VSCODE_MARKETPLACE is not "${TRUSTED_PUBLISHING}" (docs/process/release.md)`,
-    };
-  }
-  if (registry === "open-vsx") {
-    if (environment.OVSX_PAT) return { action: "publish", credential: "token" };
-    if (environment.OPEN_VSX === TRUSTED_PUBLISHING)
-      return { action: "publish", credential: "trusted-publishing" };
-    return {
-      action: "skip",
-      notice: `Open VSX skipped: neither the secret OVSX_PAT nor the repository variable OPEN_VSX="${TRUSTED_PUBLISHING}" is set (docs/process/release.md)`,
-    };
-  }
-  throw new Error(`Unknown registry ${registry}`);
+export function marketplacePlan(environment) {
+  if (environment.VSCODE_MARKETPLACE === TRUSTED_PUBLISHING) return { action: "publish" };
+  return {
+    action: "skip",
+    notice: `Visual Studio Marketplace skipped: the repository variable VSCODE_MARKETPLACE is not "${TRUSTED_PUBLISHING}" (docs/process/release.md)`,
+  };
 }
 
 async function request(fetcher, url, init = {}) {
@@ -157,61 +143,10 @@ export async function publishToMarketplace(
 }
 
 /**
- * The Open VSX access token: the secret `OVSX_PAT`, or a short-lived token from trusted
- * publishing (the workflow's OIDC token for the audience the registry names, as `ovsx publish
- * --trusted-publishing` asks).
- */
-export async function openVsxToken({ namespace, name }, environment, fetcher = fetch) {
-  if (environment.OVSX_PAT) return environment.OVSX_PAT;
-  const about = await request(fetcher, `${OPEN_VSX_URL}/api/version`, {
-    headers: { Accept: "application/json" },
-  });
-  const audience =
-    about.status === 200 && typeof about.body?.trustedPublishingAudience === "string"
-      ? about.body.trustedPublishingAudience
-      : OPEN_VSX_URL;
-  const idToken = await githubIdToken(audience, environment, fetcher);
-  const reply = await request(fetcher, `${OPEN_VSX_URL}/api/-/trusted-publishing/token`, {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ namespace, extension: name, token: idToken }),
-  });
-  if (reply.status !== 200 || reply.body?.error || typeof reply.body?.value !== "string")
-    throw failure("The Open VSX trusted publishing exchange", reply);
-  return reply.body.value;
-}
-
-/**
- * Uploads the `.vsix` to Open VSX (`POST /api/-/publish`, the request of `ovsx publish`): a
- * version the registry already has, found before or refused as "already published", is a
- * success. Returns `"published"` or `"already published"`.
- */
-export async function publishToOpenVsx({ vsix, namespace, name, version, token }, fetcher = fetch) {
-  const path = [namespace, name, version].map(encodeURIComponent).join("/");
-  const found = await request(fetcher, `${OPEN_VSX_URL}/api/${path}`, {
-    headers: { Accept: "application/json" },
-  });
-  if (found.status === 200) return "already published";
-  if (found.status !== 404) throw failure("The Open VSX version lookup", found);
-  const upload = await request(fetcher, `${OPEN_VSX_URL}/api/-/publish`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/octet-stream",
-    },
-    body: vsix,
-  });
-  if (upload.status >= 200 && upload.status <= 299 && !upload.body?.error) return "published";
-  if (/is already published\.?$/.test(upload.body?.error ?? "")) return "already published";
-  throw failure("The Open VSX upload", upload);
-}
-
-/**
  * Publishes `<releaseDir>/assets/c4visual-vscode-<version>.vsix` of the publisher's artifact
  * `release-publication` (the bytes the signed `SHA256SUMS` covers, with their
- * `BUILD-METADATA.json`) on each registry whose setting is there; a registry without it gets a notice. One
- * registry's failure does not stop the other; the job fails afterwards.
+ * `BUILD-METADATA.json`) on the Marketplace, or logs the notice why it does not. Returns
+ * `{ failed }`: whether the upload failed, so that the job fails.
  */
 export async function publishExtension({
   releaseDir,
@@ -227,58 +162,39 @@ export async function publishExtension({
   const decision = extensionPublication(metadata);
   if (!decision.publish) {
     log(`::notice title=VS Code extension not published::${decision.reason}`);
-    return { failed: [] };
+    return { failed: false };
   }
   if (manifest.version !== metadata.version)
     throw new Error(
       `apps/vscode/package.json is ${manifest.version}, the release ${metadata.version}`,
     );
+  const plan = marketplacePlan(environment);
+  if (plan.action === "skip") {
+    log(`::notice title=VS Code extension::${plan.notice}`);
+    return { failed: false };
+  }
   const vsix = readFileSync(
     join(releaseDir, "assets", `${manifest.name}-${metadata.version}.vsix`),
   );
   const target = {
     vsix,
     publisher: manifest.publisher,
-    namespace: manifest.publisher,
     name: manifest.name,
     version: metadata.version,
   };
-  // A credential that the job's secrets do not hold is masked in the log before anything else.
-  const masked = (value) => {
-    log(`::add-mask::${value}`);
-    return value;
-  };
-  const steps = {
-    marketplace: async () =>
-      publishToMarketplace(
-        {
-          ...target,
-          credential: masked(await marketplaceCredential(target.publisher, environment, fetcher)),
-        },
-        fetcher,
-      ),
-    "open-vsx": async () =>
-      publishToOpenVsx(
-        { ...target, token: masked(await openVsxToken(target, environment, fetcher)) },
-        fetcher,
-      ),
-  };
-  const failed = [];
-  for (const [registry, step] of Object.entries(steps)) {
-    const plan = registryPlan(registry, environment);
-    if (plan.action === "skip") {
-      log(`::notice title=VS Code extension::${plan.notice}`);
-      continue;
-    }
-    try {
-      const result = await step();
-      log(`${registry}: ${target.publisher}.${target.name} ${target.version} ${result}`);
-    } catch (error) {
-      failed.push(registry);
-      log(`::error title=VS Code extension (${registry})::${error.message}`);
-    }
+  try {
+    const credential = await marketplaceCredential(target.publisher, environment, fetcher);
+    // The short-lived credential comes from no secret: mask it in the log before anything else.
+    log(`::add-mask::${credential}`);
+    const result = await publishToMarketplace({ ...target, credential }, fetcher);
+    log(
+      `Visual Studio Marketplace: ${target.publisher}.${target.name} ${target.version} ${result}`,
+    );
+    return { failed: false };
+  } catch (error) {
+    log(`::error title=VS Code extension (Visual Studio Marketplace)::${error.message}`);
+    return { failed: true };
   }
-  return { failed };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -289,7 +205,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     environment: process.env,
   }).then(
     ({ failed }) => {
-      if (failed.length > 0) process.exitCode = 1;
+      if (failed) process.exitCode = 1;
     },
     (error) => {
       console.error(error.message);

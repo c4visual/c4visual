@@ -86,8 +86,8 @@ flowchart LR
 Die Kommandozeile (`c4visual`) und die VS-Code-Erweiterung sind nicht im Bild: Beide arbeiten mit
 Dateien auf dem eigenen Rechner der Person und öffnen keine Netzwerkverbindung. Was sie ändern,
 erreicht die Installation über Git oder einen Upload, wie jede andere Änderung. Aus dem Visual
-Studio Marketplace oder Open VSX installiert, aktualisiert VS Code die Erweiterung und fragt dafür
-diese Registry nach neuen Versionen, wie bei jeder Erweiterung; das steuern die Richtlinien von
+Studio Marketplace installiert, aktualisiert VS Code die Erweiterung und fragt dafür den
+Marketplace nach neuen Versionen, wie bei jeder Erweiterung; das steuern die Richtlinien von
 VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
 
 ## Vertrauensgrenzen
@@ -752,6 +752,6 @@ Was C4visual heute nicht tut. Planen Sie damit.
   Patch-Release; ältere Releases bekommen keine ([Sicherheitsrichtlinie](../../../SECURITY.md)).
   Image und Kommandozeile erscheinen nur auf GitHub (`ghcr.io` und die Releases), nicht auf
   Docker Hub oder npm ([Das Image prüfen](install.md#das-image-prüfen)); die VS-Code-Erweiterung
-  auch im Visual Studio Marketplace und in Open VSX, als dieselbe `.vsix`, die die signierte
+  auch im Visual Studio Marketplace, als dieselbe `.vsix`, die die signierte
   `SHA256SUMS` des Release abdeckt
-  ([ADR-0047](../../adr/0047-vscode-extension-on-marketplace-and-open-vsx.md)).
+  ([ADR-0047](../../adr/0047-vscode-extension-on-the-marketplace.md)).

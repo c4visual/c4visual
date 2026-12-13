@@ -131,9 +131,9 @@ describe("manifest", () => {
     expect(tsconfig.compilerOptions.lib).toEqual(["ES2023", "ES2024.String", "DOM"]);
   });
 
-  // The listing on the Visual Studio Marketplace and Open VSX (ADR-0047): both read it from the
-  // .vsix, so everything they show comes from here and README.md.
-  test("carries the registries' listing: id, icon, links, categories, keywords, banner", () => {
+  // The listing on the Visual Studio Marketplace (ADR-0047): it is read from the .vsix, so
+  // everything the Marketplace shows comes from here and README.md.
+  test("carries the Marketplace listing: id, icon, links, categories, keywords, banner", () => {
     expect(`${manifest.publisher}.${manifest.name}`).toBe("c4visual.c4visual-vscode");
     // A PNG of at least 128 × 128 pixels, square (the Marketplace refuses an SVG icon).
     expect(manifest.icon).toBe("media/icon.png");

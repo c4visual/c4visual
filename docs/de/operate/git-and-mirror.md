@@ -113,17 +113,18 @@ eigenes Token (der Klon schon), und nichts erreicht das Unternehmens-Repository,
 mit Git pusht. Bezug, Installation und Nutzung stehen im Leitfaden zu den Experten-Werkzeugen unter
 [VS Code](../model/expert-tools.md#3-vs-code).
 
-Jedes stabile Release veröffentlicht sie im Visual Studio Marketplace und in Open VSX (ID
-`c4visual.c4visual-vscode`, [ADR-0047](../../adr/0047-vscode-extension-on-marketplace-and-open-vsx.md)),
+Jedes stabile Release veröffentlicht sie im Visual Studio Marketplace (ID
+`c4visual.c4visual-vscode`, [ADR-0047](../../adr/0047-vscode-extension-on-the-marketplace.md)),
 sodass Experten sie aus der Ansicht Erweiterungen von VS Code installieren und VS Code sie aktuell
-hält. Die Erweiterung selbst öffnet weiterhin keine Verbindung; VS Code fragt die Registry nach
+hält. Die Erweiterung selbst öffnet weiterhin keine Verbindung; VS Code fragt den Marketplace nach
 Aktualisierungen, wie bei jeder dort installierten Erweiterung.
 
 Dieselbe Erweiterung ist auch eine Datei, `c4visual-vscode-<version>.vsix`: ein Asset jedes
 [Release](https://github.com/c4visual/c4visual/releases), abgedeckt von seiner signierten
 `SHA256SUMS` ([Das Image prüfen](install.md#das-image-prüfen)), das CI-Artefakt eines Laufs auf
 `main` oder aus dem Quellcode gebaut. Eine aus einer Datei installierte Erweiterung aktualisiert
-VS Code nie. Um sie auf Rechner ohne Zugang zu einer Registry zu verteilen, verteilen Sie die Datei
+VS Code nie. Um sie auf Rechner ohne Zugang zum Marketplace (oder in VSCodium und andere Editoren auf Basis von
+VS Code) zu verteilen, verteilen Sie die Datei
 so, wie Ihr Unternehmen andere VS-Code-Erweiterungen verteilt: Ihre Softwareverteilung führt
 `code --install-extension c4visual-vscode-<version>.vsix` aus (ergänzen Sie `--force`, um einen
 Build derselben Version zu ersetzen), oder eine private Erweiterungsgalerie, falls Sie eine

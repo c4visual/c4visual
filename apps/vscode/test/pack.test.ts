@@ -111,6 +111,17 @@ describe("packVsix", () => {
     expect(() => vsixTags({ ...manifest, keywords })).toThrow(/more than 30 tags/);
   });
 
+  test("names a CHANGELOG.md as the changelog asset, and only when the package has one", () => {
+    const changelog = "Microsoft.VisualStudio.Services.Content.Changelog";
+    const xmlOf = (pack: readonly { path: string; data: Uint8Array }[]) =>
+      new TextDecoder().decode(unzipSync(packVsix(manifest, {}, pack))["extension.vsixmanifest"]);
+    expect(xmlOf(files)).not.toContain(changelog);
+    const withChangelog = [...files, { path: "CHANGELOG.md", data: encoder.encode("# C\n") }];
+    expect(xmlOf(withChangelog)).toContain(
+      `<Asset Type="${changelog}" Path="extension/CHANGELOG.md" Addressable="true"/>`,
+    );
+  });
+
   test("gives the same bytes for the same files", () => {
     expect(packVsix(manifest, {}, files)).toEqual(packVsix(manifest, {}, [...files].reverse()));
   });

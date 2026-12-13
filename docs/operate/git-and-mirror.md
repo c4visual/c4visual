@@ -101,17 +101,17 @@ needs no setting on the server and no token of its own (the clone does), and not
 company repository until the Expert pushes with git. Getting, installing and using it is in the
 Expert tools guide, [VS Code](../model/expert-tools.md#3-vs-code).
 
-Each stable release publishes it on the Visual Studio Marketplace and on Open VSX (id
-`c4visual.c4visual-vscode`, [ADR-0047](../adr/0047-vscode-extension-on-marketplace-and-open-vsx.md)),
+Each stable release publishes it on the Visual Studio Marketplace (id
+`c4visual.c4visual-vscode`, [ADR-0047](../adr/0047-vscode-extension-on-the-marketplace.md)),
 so Experts install it from VS Code's Extensions view and VS Code keeps it current. The extension
-itself still opens no connection; VS Code asks the registry for updates, as for every extension
+itself still opens no connection; VS Code asks the Marketplace for updates, as for every extension
 installed from there.
 
 The same extension is also one file, `c4visual-vscode-<version>.vsix`: an asset of each
 [release](https://github.com/c4visual/c4visual/releases), covered by its signed `SHA256SUMS`
 ([Verify the image](install.md#verify-the-image)), the CI artifact of a run on `main`, or built
 from source. VS Code never updates an extension installed from a file. To roll it out to machines
-without registry access, distribute the file the way your company distributes other VS Code
+without Marketplace access (or to VSCodium and other editors built on VS Code), distribute the file the way your company distributes other VS Code
 extensions: your software distribution running
 `code --install-extension c4visual-vscode-<version>.vsix` (add `--force` to replace a build of
 the same version), or a private extension gallery if you run one.

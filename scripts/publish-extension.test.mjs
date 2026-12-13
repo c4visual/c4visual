@@ -7,11 +7,9 @@ import {
   githubIdToken,
   MARKETPLACE_AUDIENCE,
   marketplaceCredential,
-  openVsxToken,
+  marketplacePlan,
   publishExtension,
   publishToMarketplace,
-  publishToOpenVsx,
-  registryPlan,
 } from "./publish-extension.mjs";
 
 /** A fetch that answers from `routes` (`"METHOD url"` → `[status, body]`) and records the calls. */
@@ -52,24 +50,15 @@ describe("which releases publish the extension", () => {
       expect(extensionPublication({ version, prerelease }).publish, version).toBe(false);
   });
 
-  test("a registry without its setting is skipped with a notice that names the setting", () => {
-    expect(registryPlan("marketplace", {})).toMatchObject({
+  test("without the repository variable the Marketplace is skipped with a notice naming it", () => {
+    expect(marketplacePlan({})).toMatchObject({
       action: "skip",
       notice: expect.stringContaining("VSCODE_MARKETPLACE"),
     });
-    expect(registryPlan("marketplace", { VSCODE_MARKETPLACE: "yes" }).action).toBe("skip");
-    expect(registryPlan("marketplace", { VSCODE_MARKETPLACE: "trusted-publishing" })).toEqual({
+    expect(marketplacePlan({ VSCODE_MARKETPLACE: "yes" }).action).toBe("skip");
+    expect(marketplacePlan({ VSCODE_MARKETPLACE: "trusted-publishing" })).toEqual({
       action: "publish",
-      credential: "trusted-publishing",
     });
-    expect(registryPlan("open-vsx", { OVSX_PAT: "" })).toMatchObject({
-      action: "skip",
-      notice: expect.stringMatching(/OVSX_PAT.*OPEN_VSX/),
-    });
-    expect(registryPlan("open-vsx", { OVSX_PAT: "pat" }).credential).toBe("token");
-    expect(registryPlan("open-vsx", { OPEN_VSX: "trusted-publishing" }).credential).toBe(
-      "trusted-publishing",
-    );
   });
 });
 
@@ -157,69 +146,6 @@ describe("the Marketplace", () => {
   });
 });
 
-describe("Open VSX", () => {
-  const ovsx = "https://open-vsx.org/api";
-  const openTarget = { ...target, namespace: "c4visual" };
-
-  test("the secret OVSX_PAT wins; otherwise trusted publishing with the registry's audience", async () => {
-    expect(await openVsxToken(openTarget, { OVSX_PAT: "pat" }, fakeFetch({}).fetcher)).toBe("pat");
-    const { fetcher, calls } = fakeFetch({
-      [`GET ${ovsx}/version`]: [200, { trustedPublishingAudience: "https://open-vsx.org" }],
-      "GET https://token.actions.example/id": [200, { value: "id-token" }],
-      [`POST ${ovsx}/-/trusted-publishing/token`]: [200, { value: "issued" }],
-    });
-    expect(await openVsxToken(openTarget, OIDC, fetcher)).toBe("issued");
-    expect(new URL(calls[1].key.slice(4)).searchParams.get("audience")).toBe(
-      "https://open-vsx.org",
-    );
-    expect(JSON.parse(calls[2].init.body)).toEqual({
-      namespace: "c4visual",
-      extension: "c4visual-vscode",
-      token: "id-token",
-    });
-    const refused = fakeFetch({
-      [`GET ${ovsx}/version`]: [200, {}],
-      "GET https://token.actions.example/id": [200, { value: "id-token" }],
-      [`POST ${ovsx}/-/trusted-publishing/token`]: [200, { error: "No trusted publisher" }],
-    });
-    await expect(openVsxToken(openTarget, OIDC, refused.fetcher)).rejects.toThrow(
-      /No trusted publisher/,
-    );
-  });
-
-  test("uploads with the token as a bearer header; a version it has is a success", async () => {
-    const { fetcher, calls } = fakeFetch({
-      [`GET ${ovsx}/c4visual/c4visual-vscode/1.2.3`]: [404, { error: "not found" }],
-      [`POST ${ovsx}/-/publish`]: [201, { name: "c4visual-vscode" }],
-    });
-    expect(await publishToOpenVsx({ ...openTarget, token: "t" }, fetcher)).toBe("published");
-    expect(calls[1].init.headers.Authorization).toBe("Bearer t");
-    expect(calls[1].init.body).toBe(vsix);
-    expect(calls[1].key).not.toContain("token=");
-    const has = fakeFetch({ [`GET ${ovsx}/c4visual/c4visual-vscode/1.2.3`]: [200, {}] });
-    expect(await publishToOpenVsx({ ...openTarget, token: "t" }, has.fetcher)).toBe(
-      "already published",
-    );
-    const raced = fakeFetch({
-      [`GET ${ovsx}/c4visual/c4visual-vscode/1.2.3`]: [404, {}],
-      [`POST ${ovsx}/-/publish`]: [
-        400,
-        { error: "Extension c4visual.c4visual-vscode 1.2.3 is already published." },
-      ],
-    });
-    expect(await publishToOpenVsx({ ...openTarget, token: "t" }, raced.fetcher)).toBe(
-      "already published",
-    );
-    const refused = fakeFetch({
-      [`GET ${ovsx}/c4visual/c4visual-vscode/1.2.3`]: [404, {}],
-      [`POST ${ovsx}/-/publish`]: [403, { error: "Insufficient access rights" }],
-    });
-    await expect(publishToOpenVsx({ ...openTarget, token: "t" }, refused.fetcher)).rejects.toThrow(
-      /HTTP 403: Insufficient/,
-    );
-  });
-});
-
 describe("the release job's run", () => {
   let dir;
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -233,16 +159,19 @@ describe("the release job's run", () => {
   }
   const manifest = { name: "c4visual-vscode", publisher: "c4visual", version: "1.2.3" };
 
+  const ENABLED = { ...OIDC, VSCODE_MARKETPLACE: "trusted-publishing" };
+  const stable = { publish: true, version: "1.2.3", prerelease: false };
+
   test("a prerelease publishes nowhere and says so", async () => {
     const log = [];
     const result = await publishExtension({
       releaseDir: release({ publish: true, version: "1.2.3-rc.1", prerelease: true }),
       manifest,
-      environment: { OVSX_PAT: "pat", VSCODE_MARKETPLACE: "trusted-publishing" },
+      environment: ENABLED,
       fetcher: fakeFetch({}).fetcher,
       log: (line) => log.push(line),
     });
-    expect(result.failed).toEqual([]);
+    expect(result.failed).toBe(false);
     expect(log).toEqual([expect.stringMatching(/^::notice .*1\.2\.3-rc\.1 is not a stable/)]);
   });
 
@@ -251,40 +180,66 @@ describe("the release job's run", () => {
       publishExtension({
         releaseDir: release({ publish: false, version: "1.2.3" }),
         manifest,
-        environment: {},
+        environment: ENABLED,
         fetcher: fakeFetch({}).fetcher,
         log: () => {},
       }),
     ).rejects.toThrow(/tag publication/);
   });
 
-  test("skips a registry without its setting, keeps going after a failure, masks credentials", async () => {
+  test("without the variable it only says what is missing, and sends nothing", async () => {
     const log = [];
-    const { fetcher } = fakeFetch({
-      "GET https://open-vsx.org/api/c4visual/c4visual-vscode/1.2.3": [404, {}],
-      "POST https://open-vsx.org/api/-/publish": [503, "unavailable"],
-    });
+    const { fetcher, calls } = fakeFetch({});
     const result = await publishExtension({
-      releaseDir: release({ publish: true, version: "1.2.3", prerelease: false }),
+      releaseDir: release(stable),
       manifest,
-      environment: { OVSX_PAT: "pat" },
+      environment: OIDC,
       fetcher,
       log: (line) => log.push(line),
     });
-    expect(result.failed).toEqual(["open-vsx"]);
+    expect(result.failed).toBe(false);
+    expect(calls).toEqual([]);
+    expect(log).toEqual([expect.stringMatching(/^::notice .*VSCODE_MARKETPLACE/)]);
+  });
+
+  test("publishes with the masked credential; a failure is an error that fails the job", async () => {
+    const routes = {
+      "GET https://token.actions.example/id": [200, { value: "id-token" }],
+      [`POST ${gallery}/token`]: [200, { credential: "short-lived" }],
+      [`GET ${extensionUrl}?flags=1`]: [200, { versions: [] }],
+    };
+    const log = [];
+    const ok = await publishExtension({
+      releaseDir: release(stable),
+      manifest,
+      environment: ENABLED,
+      fetcher: fakeFetch({ ...routes, [`PUT ${extensionUrl}`]: [200, {}] }).fetcher,
+      log: (line) => log.push(line),
+    });
+    expect(ok.failed).toBe(false);
     expect(log).toEqual([
-      expect.stringMatching(/^::notice .*VSCODE_MARKETPLACE/),
-      "::add-mask::pat",
-      expect.stringMatching(/^::error title=VS Code extension \(open-vsx\)::.*HTTP 503/),
+      "::add-mask::short-lived",
+      "Visual Studio Marketplace: c4visual.c4visual-vscode 1.2.3 published",
     ]);
+    rmSync(dir, { recursive: true, force: true });
+    const failed = [];
+    const broken = await publishExtension({
+      releaseDir: release(stable),
+      manifest,
+      environment: ENABLED,
+      fetcher: fakeFetch({ ...routes, [`PUT ${extensionUrl}`]: [503, "unavailable"] }).fetcher,
+      log: (line) => failed.push(line),
+    });
+    expect(broken.failed).toBe(true);
+    expect(failed.at(-1)).toMatch(/^::error title=VS Code extension .*HTTP 503/);
   });
 
   test("refuses a .vsix of another version than the release", async () => {
     await expect(
       publishExtension({
-        releaseDir: release({ publish: true, version: "1.2.3", prerelease: false }),
+        releaseDir: release(stable),
         manifest: { ...manifest, version: "1.2.4" },
-        environment: {},
+        environment: ENABLED,
         fetcher: fakeFetch({}).fetcher,
         log: () => {},
       }),

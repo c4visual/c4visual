@@ -17,7 +17,7 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   `capabilities` (Restricted Mode yes, virtual workspaces no, the description in both languages),
   commands and their texts in both languages, the semantic token types and modifiers (they match the
   dsl legend, with a standard super type and de/en descriptions), `@types/vscode` = engine minimum, `@types/node` and
-  `lib` on Node 20, the language configuration, the registries' listing (id, a square PNG icon
+  `lib` on Node 20, the language configuration, the Marketplace listing (id, a square PNG icon
   of at least 128 px, repository, bugs, homepage = the README's guide link, VS Code's category
   names, keywords, banner) and the README's absolute `https` links without SVG images.
   `pack.test.ts`: `packVsix` order, determinism and refusals, the listing as vsce writes it
@@ -30,6 +30,11 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   the laid-out graph of `PreviewViews` (a tiny compiled workspace): empty state, header, meta
   line, the canvas filling the column, the selected node and edge, `ready` and `togglePin`, the
   pinned meta line, `theme`, foreign messages, English.
+- `changelog.test.ts`: `extensionChangelog` keeps the release sections from the newest on (no
+  preamble, Unreleased or HTML comment), makes every relative link (inline and reference) an
+  absolute GitHub link on `main`, is deterministic, refuses a file without a release; the
+  repository's own file starts at its newest release with only absolute links. `vsix.test.ts`
+  checks that the `.vsix` ships it with the changelog asset.
 - `grammar.test.ts`: the shipped grammar tokenized as VS Code does (`vscode-textmate` on
   `vscode-oniguruma`, VS Code's own tokenizer, test-only devDependencies): a `"""` block over
   three lines with `"` inside is one `string.quoted.triple` run with the double-quoted strings

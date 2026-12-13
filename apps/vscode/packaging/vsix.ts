@@ -45,6 +45,8 @@ export const NOTICES_FILE = "THIRD-PARTY-NOTICES.txt";
  * after "Install from VSIX…".
  */
 export const README_FILE = "README.md";
+/** The Marketplace's Changelog tab inside the extension folder (`extensionChangelog`). */
+export const CHANGELOG_FILE = "CHANGELOG.md";
 
 /**
  * Fields of `apps/vscode/package.json` that only the repository uses (pnpm, turbo, the source
@@ -122,7 +124,7 @@ export const MAX_TAGS = 30;
 /**
  * The `.vsix` tags, as `@vscode/vsce` derives them: the manifest's keywords, then each language
  * id and `__ext_<extension>` for each file extension a language claims (VS Code asks the
- * registry by that tag which extension to recommend for an opened `.c4v` file). Lower case,
+ * Marketplace by that tag which extension to recommend for an opened `.c4v` file). Lower case,
  * without repeats; more than {@link MAX_TAGS} is refused, as the Marketplace refuses them.
  */
 export function vsixTags(manifest: ExtensionManifest): string[] {
@@ -143,15 +145,17 @@ export function vsixTags(manifest: ExtensionManifest): string[] {
  * `extension.vsixmanifest`: the package's identity, the VS Code engine, the listing (tags,
  * categories, the links to the repository, the issues and the guide, the banner colours, the
  * icon) and its assets (the manifest, the license, the details page, the icon), as `@vscode/vsce`
- * writes it, so the Visual Studio Marketplace and Open VSX show the same listing (ADR-0047).
+ * writes it, so the Visual Studio Marketplace shows the listing (ADR-0047).
  * `nls` resolves `%key%` placeholders of the display name and the description (the English texts,
- * `package.nls.json`). `withReadme` adds {@link README_FILE} as the details asset, as vsce does for
- * a package with a README.
+ * `package.nls.json`). `withReadme` adds {@link README_FILE} as the details asset and
+ * `withChangelog` {@link CHANGELOG_FILE} as the changelog asset, as vsce does for a package with
+ * either file.
  */
 export function vsixManifestXml(
   manifest: ExtensionManifest,
   nls: Readonly<Record<string, string>>,
   withReadme = false,
+  withChangelog = false,
 ): string {
   const text = (value: string | undefined, fallback: string) =>
     escapeXml(resolveNls(value ?? fallback, nls));
@@ -208,6 +212,9 @@ export function vsixManifestXml(
     asset("Microsoft.VisualStudio.Code.Manifest", "package.json"),
     asset("Microsoft.VisualStudio.Services.Content.License", LICENSE_FILE),
     ...(withReadme ? [asset("Microsoft.VisualStudio.Services.Content.Details", README_FILE)] : []),
+    ...(withChangelog
+      ? [asset("Microsoft.VisualStudio.Services.Content.Changelog", CHANGELOG_FILE)]
+      : []),
     ...(manifest.icon
       ? [asset("Microsoft.VisualStudio.Services.Icons.Default", manifest.icon)]
       : []),
@@ -256,7 +263,7 @@ export function packVsix(
   const encoder = new TextEncoder();
   const entries: Zippable = {
     "extension.vsixmanifest": encoder.encode(
-      vsixManifestXml(manifest, nls, paths.includes(README_FILE)),
+      vsixManifestXml(manifest, nls, paths.includes(README_FILE), paths.includes(CHANGELOG_FILE)),
     ),
     "[Content_Types].xml": encoder.encode(contentTypesXml(paths)),
   };

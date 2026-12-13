@@ -411,17 +411,17 @@ German variant, otherwise English).
 ### Get the extension
 
 The extension's id is `c4visual.c4visual-vscode`. Each release publishes it on the
-[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode)
-and on [Open VSX](https://open-vsx.org/extension/c4visual/c4visual-vscode), the registry of
-VSCodium and other editors built on VS Code. In VS Code, search for *C4visual* in the Extensions
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode).
+In VS Code, search for *C4visual* in the Extensions
 view and choose *Install*, or on the command line:
 
 ```sh
 code --install-extension c4visual.c4visual-vscode
 ```
 
-A release candidate is not published there, only on its GitHub prerelease. Without access to a
-registry (your company may block it), the extension is also one file,
+A release candidate is not published there, only on its GitHub prerelease. Without access to the
+Marketplace (your company may block it, and VSCodium and other editors built on VS Code do not use
+it), the extension is also one file,
 `c4visual-vscode-<version>.vsix`; your admin may hand it out (see
 [VS Code extension](../operate/git-and-mirror.md#vs-code-extension)).
 
@@ -447,7 +447,7 @@ code --install-extension c4visual-vscode-<version>.vsix
 
 ### Updates and your server's version
 
-The extension's version is the C4visual release it belongs to. Installed from a registry, VS Code
+The extension's version is the C4visual release it belongs to. Installed from the Marketplace, VS Code
 updates it by itself; installed from a file, it does not, and you install the newer `.vsix` the
 same way. A CI build between two releases carries the version of the last release, so add
 `--force` to replace an installed build of the same version.

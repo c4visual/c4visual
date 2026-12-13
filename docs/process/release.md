@@ -148,9 +148,9 @@ partial result, suppress the finding or increase a budget to make it pass.
    BuildKit image provenance is attached to the image; CLI/VSIX bytes and their inventories are
    covered by the signed checksum manifest. `BUILD-METADATA.json` identifies the source commit;
    it is metadata, not a separate SLSA attestation for those executable files. Then the job
-   `extension` publishes the `.vsix` on the Visual Studio Marketplace and Open VSX (see
-   [The VS Code extension on the registries](#the-vs-code-extension-on-the-registries)); there
-   is no npm publication. The dry run exercises none of these external writes.
+   `extension` publishes the `.vsix` on the Visual Studio Marketplace (see
+   [The VS Code extension on the Marketplace](#the-vs-code-extension-on-the-marketplace)); there
+   is no Open VSX or npm publication. The dry run exercises none of these external writes.
 
    The first copy creates the `c4visual` container package on GHCR, and a package can start
    private (for one first published while the repository is private, for example). Before any
@@ -175,8 +175,8 @@ partial result, suppress the finding or increase a budget to make it pass.
    other architecture under emulation.
 8. **Rollout and announce.** Once the anonymous pull of step 7 works, check the running
    version/commit, CLI `--version` and installed `.vsix`; for a stable version, check the
-   `extension` job's log (each registry "published", "already published" or a notice that it was
-   skipped) and that both listings show the version (they can take a few minutes). Verify the signed checksums and image
+   `extension` job's log ("published", "already published" or a notice that it was skipped) and
+   that the Marketplace listing shows the version (it can take a few minutes). Verify the signed checksums and image
    identity as below. Only after an actual image exists, update the reference deployment,
    quick-start and admin/Expert download instructions to pull/install the published version;
   keep source-build instructions available. Update the support table. Change
@@ -184,59 +184,48 @@ partial result, suppress the finding or increase a budget to make it pass.
    `CLAUDE.md` to owner-reviewed merges **with the first release tag**, as already decided; the
    preparation does not change today's merge policy. Then announce the tested release.
 
-## The VS Code extension on the registries
+## The VS Code extension on the Marketplace
 
-[ADR-0047](../adr/0047-vscode-extension-on-marketplace-and-open-vsx.md) replaces "`.vsix` from
+[ADR-0047](../adr/0047-vscode-extension-on-the-marketplace.md) replaces "`.vsix` from
 CI, no Marketplace or Open VSX". After the publisher created the GitHub release, the job
 `extension` (`needs: publish`, tag pushes only, permissions `contents: read` and `id-token:
 write`) downloads the `release-publication` artifact, checks `SHA256SUMS` and runs
-`node scripts/publish-extension.mjs release`: two plain HTTPS uploads of that `.vsix`, no
-`@vscode/vsce` (its `@vscode/vsce-sign` is proprietary, ADR-0014) and no `ovsx`.
+`node scripts/publish-extension.mjs release`: plain HTTPS requests that exchange the job's OIDC
+token for a Marketplace credential (Trusted Publishing) and upload that `.vsix`, no
+`@vscode/vsce` (its `@vscode/vsce-sign` is proprietary, ADR-0014). Open VSX is not published to
+for now (owner, 2026-12-13).
 
 - **Which versions:** only `major.minor.patch`. A prerelease such as `0.9.0-rc.1` (and a version
-  with build metadata) is published on neither registry; the job says so in a notice and the
-  `.vsix` stays on the GitHub prerelease. The Marketplace's pre-release channel is not used.
-- **A missing setting is a notice, not a failure:** each registry is skipped, with a notice that
-  names the missing variable or secret, until the owner has set it up (below). Once set, a
-  refusal fails the job.
-- **Idempotent:** a version the registry already has is a success. If one registry fails (an
-  outage, an expired token), the other is still tried, and the job fails; fix the cause and
-  re-run **only the failed job** (*Re-run failed jobs*): the publisher stays green and is not run
-  again, and the job uploads only what is missing. Never re-run the publisher for it.
+  with build metadata) is not published; the job says so in a notice and the `.vsix` stays on
+  the GitHub prerelease. The Marketplace's pre-release channel is not used.
+- **A missing setting is a notice, not a failure:** without the repository variable
+  `VSCODE_MARKETPLACE` = `trusted-publishing` the job is skipped with a notice that names it.
+  Once set, a refusal (no matching Trusted Publishing policy, for example) fails the job.
+- **Idempotent:** a version the Marketplace already has is a success. If the upload fails (an
+  outage, a changed policy), fix the cause and re-run **only the failed job** (*Re-run failed
+  jobs*): the publisher stays green and is not run again. Never re-run the publisher for it.
 - **No replacement:** a published extension version cannot be overwritten. A bad version is
   fixed by the next patch release.
 
-**Owner setup, once (not part of any pull request):**
+**Owner setup, once (not part of any pull request; done on 2026-12-13):**
 
-1. **Visual Studio Marketplace.** Sign in at the
-   [publisher management page](https://marketplace.visualstudio.com/manage) with the
-   project's Microsoft account and create the publisher with the id **`c4visual`** (it must equal
-   `publisher` in `apps/vscode/package.json`). On the publisher's page, open **Trusted
-   Publishing** and add a policy for GitHub Actions: repository owner `c4visual`, repository
-   `c4visual`, workflow file `release.yml`, no environment. Then add the repository variable
-   **`VSCODE_MARKETPLACE`** with the value `trusted-publishing` (Settings → Secrets and variables
-   → Actions → Variables). No Marketplace secret: the job's OIDC token is exchanged for a
-   credential valid for 15 minutes, and Azure DevOps no longer issues the global personal access
-   tokens a Marketplace token would need (VS Code's guide: retired on 2026-12-01).
-2. **Open VSX.** Create an [Eclipse Foundation account](https://accounts.eclipse.org) with the
-   project's GitHub user name in its profile, sign in at [open-vsx.org](https://open-vsx.org) with
-   that GitHub account, link the Eclipse account and sign the **Eclipse publisher agreement** on
-   the Open VSX profile page (Settings → Profile). Create an access token at
-   [Settings → Access Tokens](https://open-vsx.org/user-settings/tokens) and create the namespace
-   **`c4visual`** once with it (`npx ovsx create-namespace c4visual -p <token>`, on your own
-   machine; the namespace page of the settings does the same where offered). Claim the namespace
-   as described in [Namespace Access](https://github.com/eclipse-openvsx/openvsx/wiki/Namespace-Access),
-   so that it shows as verified. Then add the token as the repository secret **`OVSX_PAT`**
-   (Settings → Secrets and variables → Actions → Secrets). This is the one secret the release
-   needs. Instead of the secret, a trusted publisher for `c4visual.c4visual-vscode` (Settings →
-   Trusted publishers: GitHub, `c4visual/c4visual`, workflow `release.yml`) plus the repository
-   variable **`OPEN_VSX`** = `trusted-publishing` works without any stored token; the secret wins
-   when both are set.
-3. **First run.** The next stable release creates both listings. To check the setup before that,
-   read the `extension` job of the release: it names what is missing. The listing (name,
-   description, icon, links, categories, keywords, banner, details page) comes from
-   `apps/vscode/package.json`, `media/icon.png` and `apps/vscode/README.md`; change them there,
-   never on the registry's page alone.
+1. At the [publisher management page](https://marketplace.visualstudio.com/manage), with the
+   project's Microsoft account, the publisher with the id **`c4visual`** (it must equal
+   `publisher` in `apps/vscode/package.json`).
+2. On that publisher → **Trusted Publishing**, a policy for GitHub Actions: repository owner
+   `c4visual`, repository `c4visual`, workflow file `release.yml`, no environment. A renamed
+   workflow file or an added `environment:` on the job needs the policy changed with it.
+3. The repository variable **`VSCODE_MARKETPLACE`** = `trusted-publishing` (Settings → Secrets
+   and variables → Actions → Variables). There is no Marketplace secret: the job's OIDC token is
+   exchanged for a credential valid for 15 minutes, and Azure DevOps no longer issues the global
+   personal access tokens a Marketplace token would need (VS Code's guide: retired on
+   2026-12-01). To pause the publication, delete the variable.
+
+The next stable release creates the listing. Its texts and images (name, description, icon,
+links, categories, keywords, banner, the details page and the changelog) come from
+`apps/vscode/package.json`, `apps/vscode/media/icon.png`, `apps/vscode/README.md` and the release
+sections of `CHANGELOG.md`, so each release updates them; change them there, never on the
+Marketplace page alone.
 
 ## Verify what was published
 

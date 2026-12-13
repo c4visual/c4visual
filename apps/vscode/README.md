@@ -26,9 +26,8 @@ Search for "C4visual" in VS Code's Extensions view, or on the command line:
 code --install-extension c4visual.c4visual-vscode
 ```
 
-The extension is on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode)
-and on [Open VSX](https://open-vsx.org/extension/c4visual/c4visual-vscode) (VSCodium and other
-editors built on VS Code). It needs VS Code 1.91 or newer.
+The extension is on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode).
+It needs VS Code 1.91 or newer.
 
 Its version is the C4visual release it comes with, and VS Code updates it by itself. The `.c4v`
 language only adds within a major version, so a newer extension reads every file your company's
@@ -37,7 +36,8 @@ server then refuses at the push. To keep the extension at your server's version,
 "Auto Update" (the gear in the Extensions view) and pick the version with "Install Specific
 Version…".
 
-Without access to a registry, install the `.vsix` file of a
+Without access to the Marketplace (VSCodium and other editors built on VS Code, or a blocked
+network), install the `.vsix` file of a
 [C4visual release](https://github.com/c4visual/c4visual/releases) or the one your admin gives you:
 Extensions view → `…` → "Install from VSIX…", or
 `code --install-extension c4visual-vscode-<version>.vsix`.

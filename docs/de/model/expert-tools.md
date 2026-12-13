@@ -464,9 +464,8 @@ Englisch).
 ### Die Erweiterung beschaffen
 
 Die ID der Erweiterung ist `c4visual.c4visual-vscode`. Jedes Release veröffentlicht sie im
-[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode)
-und in [Open VSX](https://open-vsx.org/extension/c4visual/c4visual-vscode), der Registry von
-VSCodium und anderen Editoren auf Basis von VS Code. Suchen Sie in VS Code in der Ansicht
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode).
+Suchen Sie in VS Code in der Ansicht
 Erweiterungen nach *C4visual* und wählen Sie *Installieren* (englisch *Install*), oder auf der
 Kommandozeile:
 
@@ -475,7 +474,8 @@ code --install-extension c4visual.c4visual-vscode
 ```
 
 Ein Release-Kandidat wird dort nicht veröffentlicht, nur in seinem GitHub-Vorab-Release. Ohne
-Zugang zu einer Registry (Ihr Unternehmen sperrt sie vielleicht) ist die Erweiterung auch eine
+Zugang zum Marketplace (Ihr Unternehmen sperrt ihn vielleicht, und VSCodium und andere Editoren auf
+Basis von VS Code nutzen ihn nicht) ist die Erweiterung auch eine
 Datei, `c4visual-vscode-<version>.vsix`; Ihr Admin gibt sie möglicherweise aus (siehe
 [VS-Code-Erweiterung](../operate/git-and-mirror.md#vs-code-erweiterung)).
 
@@ -503,7 +503,7 @@ code --install-extension c4visual-vscode-<version>.vsix
 
 ### Aktualisierungen und die Version Ihres Servers
 
-Die Version der Erweiterung ist das C4visual-Release, zu dem sie gehört. Aus einer Registry
+Die Version der Erweiterung ist das C4visual-Release, zu dem sie gehört. Aus dem Marketplace
 installiert, aktualisiert VS Code sie von selbst; aus einer Datei installiert nicht, dann
 installieren Sie die neuere `.vsix` auf demselben Weg. Ein CI-Build zwischen zwei Releases trägt
 die Version des letzten Release; fügen Sie deshalb `--force` hinzu, um einen installierten Build

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, inject, test } from "vitest";
 import { bundledPackages } from "../../../scripts/license-notices.mjs";
 import { SBOM_FILE, shippedGrammar, VSIX_BUDGET_BYTES } from "../packaging/build";
+import { extensionChangelog } from "../packaging/changelog";
 import { manifestNls } from "../packaging/nls";
 import { BUNDLE_PATHS } from "../src/index";
 import { differingFromDist, REPO_ROOT, readSourceManifest, text, unzip } from "./helpers";
@@ -45,6 +46,7 @@ describe("the .vsix", () => {
     expect(Object.keys(entries)).toEqual([
       "extension.vsixmanifest",
       "[Content_Types].xml",
+      "extension/CHANGELOG.md",
       "extension/LICENSE.txt",
       "extension/README.md",
       "extension/THIRD-PARTY-NOTICES.txt",
@@ -84,6 +86,18 @@ describe("the .vsix", () => {
     expect(readme).not.toMatch(/\]\((?!https:)/);
     expect(text(entries, "extension.vsixmanifest")).toContain(
       '<Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>',
+    );
+  });
+
+  test("ships the release sections of CHANGELOG.md as the Marketplace's Changelog tab", () => {
+    const changelog = text(entries, "extension/CHANGELOG.md");
+    expect(changelog).toBe(
+      extensionChangelog(readFileSync(join(REPO_ROOT, "CHANGELOG.md"), "utf8")),
+    );
+    expect(changelog).toMatch(/^# Changelog\n\n[^\n]+\n\n## \[\d+\.\d+\.\d+/);
+    expect(changelog).not.toMatch(/\]\((?!https:)/);
+    expect(text(entries, "extension.vsixmanifest")).toContain(
+      '<Asset Type="Microsoft.VisualStudio.Services.Content.Changelog" Path="extension/CHANGELOG.md" Addressable="true"/>',
     );
   });
 

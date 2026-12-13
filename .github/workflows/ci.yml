@@ -125,9 +125,9 @@ jobs:
       # The VS Code extension for Experts: on `main` only (the push after a
       # merge, or "Run workflow" on main), after every check above passed, apps/vscode builds its
       # .vsix, kept for 7 days as the artifact `c4visual-vscode`. Installing it:
-      # docs/model/expert-tools.md#3-vs-code. No Marketplace or Open VSX. The separate
-      # release.yml builds and attaches the tag's package after its publication gates pass;
-      # manual release runs only rehearse and never publish.
+      # docs/model/expert-tools.md#3-vs-code. The separate release.yml builds and attaches the
+      # tag's package after its publication gates pass and publishes a stable one on the Visual
+      # Studio Marketplace (ADR-0047); manual release runs only rehearse and never publish.
       - name: Build the VS Code extension
         if: github.ref == 'refs/heads/main'
         run: pnpm --filter c4visual-vscode build
