@@ -31,6 +31,7 @@ const CHANGES: ProcessChanges = {
   flows: [],
   messageFlows: [],
   others: [],
+  unlisted: false,
   layoutOnly: false,
 };
 

@@ -15,6 +15,8 @@ export {
   type BpmnRename,
   type BpmnRetype,
   type BpmnSequenceFlowDiff,
+  bpmnSemanticsEqual,
+  bpmnUnlistedChanges,
   diffBpmn,
 } from "./diff";
 export { flowGraph } from "./flow";

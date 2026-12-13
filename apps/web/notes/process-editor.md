@@ -250,12 +250,12 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     in Plex Mono, the review's `idMarks`), then "Die Nachrichtenflüsse zwischen den Pools
     haben sich geändert (n): …" when message flows were drawn, deleted or reconnected
     (`messageFlows`, the same names and ids, an end on a pool's border by the pool's name),
-    then "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu
-    Teilprozessen haben sich geändert." when what `diffBpmn` does not compare changed (`unlisted`:
-    a flow's label, a boundary event's `attachedTo`, a `subProcess`),
-    or "Nur die Anordnung …" when only the
-    diagram interchange changed (`layoutOnly`: shapes moved, edges re-routed, nothing
-    `unlisted`)); VERKNÜPFUNGEN
+    then "Weitere Änderungen am Ablauf, die hier nicht einzeln aufgeführt sind, …" when what no
+    list names changed (`unlisted`: `bpmnUnlistedChanges` of `@c4visual/bpmn`, a link event's
+    link, a flow's label, a boundary event's `attachedTo`, a `subProcess`; or, with nothing
+    listed, a file that means something else, `!bpmnSemanticsEqual`), or "Nur die Anordnung …"
+    when the file means the same process (`layoutOnly`: shapes moved, edges re-routed); the
+    proposal review's process changes decide both the same way (#436)); VERKNÜPFUNGEN
     (`linkChanges`: the task's name as a chip and the change in words: "ERP · Vertrieb, liest
     Kundenstamm" for a new step, "liest jetzt auch …", "System jetzt …" for a changed one; then
     `laneChanges`: "Lane <name>" and "Rolle jetzt …" or "keine Rolle mehr", orphaned lanes apart);
