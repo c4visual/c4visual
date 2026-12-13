@@ -65,7 +65,10 @@ Arithmetic, no ELK (as the capability map's columns): the four lanes are fixed. 
 precedent: deterministic, bounded by counts, no ELK run. Lanes are as tall as each other, cards of a
 lane as wide as each other, `LINEAGE_CARD_GAP` apart; DWH tables (and a report's KPIs) stand from
 the top, source tables at the middle of what they load, the focus KPI at the middle of its tables,
-reports at the middle of their KPIs, never above the card before. Lines leave a card's right side
+reports at the middle of their KPIs, never above the card before. A card on its own that is
+taller than the one it stands beside (a report with its system line beside its one KPI) would
+reach above the top: the whole drawing moves down instead, so their line stays straight (#448);
+a block of several cards with one wish keeps the top. Lines leave a card's right side
 and enter the next lane's left side; a load's label sits on the row of its DWH table, other labels
 on the row of their source; a line changes height in a channel of its source (left of the label
 column) or target (right of it), one per card, so lines into or out of one card join. A card with

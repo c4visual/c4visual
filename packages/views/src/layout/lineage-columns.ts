@@ -165,6 +165,10 @@ export function layoutLineage(graph: ViewGraph, options: LineageLayoutOptions = 
       (card) => middleOf(incoming.get(card.node.id), 1) ?? middleOf(incoming.get(card.node.id), 0),
     );
   place(report.cards, top, (card) => middleOf(incoming.get(card.node.id), 2));
+  // A card that wished to stand higher than the top (a report taller than its one KPI) moved
+  // the drawing down instead of being held at the top, so the line between them stays straight.
+  const highest = Math.min(top, ...[...cards.values()].map((card) => card.y));
+  for (const card of cards.values()) card.y += top - highest;
 
   // The lines of each gap, grouped by their label.
   const gaps = [0, 1, 2].map((gap) => lineGroups(graph.edges, cards, gap, gap + 1, labelText));
@@ -360,10 +364,12 @@ export function layoutLineage(graph: ViewGraph, options: LineageLayoutOptions = 
 /**
  * Places a lane's cards from `top` down in their order: each at the height `wish` gives its
  * middle (cards one after the other with the same wish centred together as a block), never above
- * the one before it, `LINEAGE_CARD_GAP` apart.
+ * the one before it, `LINEAGE_CARD_GAP` apart. A first card that stands alone with its wish may
+ * stand above `top` (a card taller than the one it is centred on, #448): the caller then moves
+ * the drawing down, so their line stays straight. A block of several cards keeps the top.
  */
 function place(cards: readonly Card[], top: number, wish: (card: Card) => number | undefined) {
-  let cursor = top;
+  let cursor: number | undefined;
   for (let index = 0; index < cards.length; ) {
     const first = cards[index] as Card;
     const middle = wish(first);
@@ -372,7 +378,10 @@ function place(cards: readonly Card[], top: number, wish: (card: Card) => number
     const block = cards.slice(index, end);
     const height =
       block.reduce((sum, card) => sum + card.height, 0) + LINEAGE_CARD_GAP * (block.length - 1);
-    let y = Math.max(cursor, middle === undefined ? cursor : Math.round(middle - height / 2));
+    const wished = middle === undefined ? undefined : Math.round(middle - height / 2);
+    // Only a card on its own may stand above the top: a block of several keeps the top.
+    const floor = cursor ?? (block.length === 1 ? wished : undefined) ?? top;
+    let y = wished === undefined ? floor : Math.max(floor, wished);
     for (const card of block) {
       card.y = y;
       y += card.height + LINEAGE_CARD_GAP;

@@ -593,6 +593,27 @@ describe("the lineage diagram of the demo's Nettoumsatz (8c and 8d)", () => {
     expect(middle(node(graph, "report:monatsbericht").layout)).toBe(middle(kpi));
   });
 
+  test("an untraced KPI and its taller report stand on one straight line (#448)", async () => {
+    const { model, diagnostics } = await demoCompany();
+    const graph = await layoutView(
+      deriveView(model, lineage({ focus: "measure:bestandswert", colorBy: "system" }), diagnostics),
+      { labelText: exportLabelText("en") },
+    );
+    expect(lane(graph, "measure")).toEqual(["measure:bestandswert"]);
+    expect(lane(graph, "report")).toEqual(["report:monatsbericht"]);
+    const kpi = node(graph, "measure:bestandswert").layout;
+    const report = node(graph, "report:monatsbericht").layout;
+    // The report card is the taller one: it stands at the top, the KPI at its middle.
+    expect(report?.height).toBeGreaterThan(kpi?.height ?? 0);
+    expect(middle(kpi)).toBe(middle(report));
+    const points = edge(graph, "edge:shownIn:measure:bestandswert|report:monatsbericht").layout
+      ?.points;
+    expect(new Set(points?.map((point) => point.y))).toEqual(new Set([middle(kpi)]));
+    expectLanes(graph);
+    expectOrthogonalRoutes(graph);
+    expectRoutesBetweenEndpoints(graph);
+  });
+
   test("a breakdown by the dimension itself reads its dimension table through the join", async () => {
     // Nettoumsatz by the material and the invoice's recipient themselves, not by an attribute.
     // (The first match of each is Nettoumsatz's.)
