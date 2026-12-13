@@ -22,7 +22,7 @@ describe("help", () => {
         "  assess [folder]              Print the maturity of each value stream (1.0 to 10.0) with its dimensions, computed by fixed rules from the model.",
         "  export <view> [folder]       Export a view as SVG, the AI context pack as Markdown or JSON, or the dbt file of a DWH system (folder or Git ref).",
         "  diff <base> <head> [folder]  Compare two revisions of a git repository: the elements added, removed and changed between them, and the value scales that differ.",
-        "  import <file> [folder]       Import a spreadsheet (.xlsx or .csv) of systems, interfaces or master data into a workspace folder: a preview, written with --apply.",
+        "  import <file> [folder]       Import a spreadsheet (.xlsx, .xls, .ods or .csv) of systems, master data, interfaces, capabilities, KPIs, fields or database tables into a workspace folder: a preview, written with --apply.",
         "  init [folder]                Create a new workspace: c4visual.json, catalog/ and departments/.",
         "  mcp [folder]                 Serve the C4visual MCP tools over stdio for a local workspace folder.",
         "",

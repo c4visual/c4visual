@@ -140,18 +140,18 @@ während Sie die KI eingeschaltet haben und ein Schlüssel eingerichtet ist. API
 
 Eine Bewertungsanfrage enthält:
 
-- die Beschreibungen des Wertstroms, seiner Stufen und seiner Prozesse und die Zielbilder des
-  Wertstroms und seiner Stufen: die erwarteten und vermiedenen Systeme und Kategorien und die
+- die Beschreibungen des Wertstroms, seiner Abschnitte und seiner Prozesse und die Zielbilder des
+  Wertstroms und seiner Abschnitte: die erwarteten und vermiedenen Systeme und Kategorien und die
   Leitlinien-Texte;
-- die Stufen des Wertstroms und die Kernprozesse darauf: ihre Schritte in Reihenfolge mit
-  Bahnen, Ausführenden, Systemen und den Daten, die sie lesen und schreiben, Folgeprozesse,
-  Vorgänger und abgelehnte Übergaben, offene Übergabe-Hinweise, Daten, die zwischen Systemen von
+- die Abschnitte des Wertstroms und die Kernprozesse darauf: ihre Schritte in Reihenfolge mit
+  Lanes, Ausführenden, Systemen und den Daten, die sie lesen und schreiben, Nachfolger,
+  Vorgänger und abgelehnte Übergaben, offene Übergabehinweise, Daten, die zwischen Systemen von
   Hand abgetippt werden, die Eigenschaften Verantwortlicher und Lebenszyklus, und die anderen
   Wertströme, auf denen jeder Prozess außerdem steht;
 - die Systeme, Schnittstellen und Daten, die diese Schritte nutzen (mit den führenden Systemen der
   Stammdaten), die Kennzahlen über diesen Daten mit ihrer verantwortlichen Abteilung und die Namen
   der Abteilungen;
-- die Befunde der Prüfung von C4visual zum Wertstrom, seinen Stufen und Prozessen, als Text;
+- die Befunde der Prüfung von C4visual zum Wertstrom, seinen Abschnitten und Prozessen, als Text;
 - den Reifegrad des Wertstroms mit seinen Dimensionen und den Elementen, die Punkte verloren haben,
   darunter die Namen der Kernprozesse der beteiligten Abteilungen, die auf keinem Wertstrom stehen;
 - die festen Anweisungen von C4visual für die Bewertung und das Format, das die Antwort haben muss.
@@ -162,10 +162,10 @@ dem Reifegrad die der Kernprozesse beteiligter Abteilungen auf keinem Wertstrom)
 Interview-Gespräche, das Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
 auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
 
-Ein Prozess kann auf mehreren Wertströmen stehen, und seine Folgeprozesse und Schritte sind auf
+Ein Prozess kann auf mehreren Wertströmen stehen, und seine Nachfolger und Schritte sind auf
 allen dieselben. Die Anweisungen sagen das dem Modell; ein Punkt, der eine Änderung an einem
-solchen Prozess vorschlägt, nennt die anderen Wertströme, die sie betrifft, und der Leser sieht
-sie neben dem Punkt.
+solchen Prozess vorschlägt, nennt die anderen Wertströme, die sie betrifft („betrifft auch: …“), und
+der Leser sieht sie neben dem Punkt.
 
 Was zurückkommt, wird geprüft, bevor es jemand sieht: Jedes Element, das ein Punkt nennt, muss eines
 sein, das die Anfrage enthielt; ein Punkt ohne ein solches Element fällt weg, und ein Bericht ohne
@@ -199,7 +199,7 @@ Sonst nichts: keine Datensätze, keine Dateien, kein Gespräch, kein Briefing, k
 Benutzerkonto. API-Tokens und MCP-Clients können keinen Entwurf starten.
 
 Das Modell darf nur mit diesen Änderungen antworten: einen Prozess einem Abschnitt zuordnen, einen
-Abschnitt anlegen, einen Folgeprozess eintragen oder entfernen, eine Übergabe ablehnen und die
+Abschnitt anlegen, einen Nachfolger eintragen oder entfernen, eine Übergabe ablehnen und die
 Verknüpfungen eines Schritts (System, Daten, Schnittstellen, Ausführende) oder die Ausführenden
 einer Lane und die Verknüpfungen eines Schritts entfernen, wenn sein Prozess ein BPMN-Diagramm hat
 (die gezeichnete Aufgabe bleibt). Jede andere Änderung in der Antwort lehnt den ganzen Entwurf ab,
@@ -210,9 +210,9 @@ lässt, nichts ändert oder neue Fehler bringt, lehnt den Entwurf ab, und der Ex
 Nichts wird in git geschrieben.
 
 Ein fertiger Entwurf zeigt seine Änderungen und ihre Auswirkung auf jeden Wertstrom, auf dem ein
-geänderter Prozess steht: den Reifegrad vorher und nachher und die Folgeprozesse und
+geänderter Prozess steht: den Reifegrad vorher und nachher und die Nachfolger und
 Übergabehinweise, die dort hinzukommen oder entfallen. Ein anderer Wertstrom als der der Bewertung
-ist als ebenfalls betroffen markiert, denn die Folgeprozesse und Schritt-Verknüpfungen eines Prozesses
+ist mit „betrifft auch: …“ markiert, denn die Nachfolger und Schritt-Verknüpfungen eines Prozesses
 gelten auf all seinen Wertströmen. „Vorschlag erstellen“ macht daraus einen gewöhnlichen
 Änderungsvorschlag für `main` mit der Herkunft „KI-Entwurf“: Sein Titel ist die Idee, seine
 Beschreibung zitiert die Idee, verlinkt die Bewertung und listet dieselbe Auswirkung, und sein
@@ -312,9 +312,9 @@ Produktion erreicht so auch die Montage und die Teilefertigung darunter. Zusamme
 Hinweise des Unternehmens, der Gesellschaften und der Standorte; der eigene Hinweis der Abteilung
 geht immer mit. Der Hinweis zu einer anderen Abteilung erreicht das Interview nie.
 
-Nur Abteilungen, die im Hauptstand bestehen, erhalten einen Hinweis oder lassen sich zum Interview
-einladen: Der Baum ist die Organisation von `main`, nichts anderes, und der Einladungsdialog sagt
-dasselbe unter seiner Abteilungsauswahl. Enthält `main` noch das Beispielunternehmen, zeigt der
+Nur Einträge, die im Hauptstand bestehen, erhalten einen Hinweis, und nur Abteilungen, die dort
+bestehen, lassen sich zum Interview einladen: Der Baum ist die Organisation von `main`, nichts
+anderes, und der Einladungsdialog sagt dasselbe unter seiner Abteilungsauswahl. Enthält `main` noch das Beispielunternehmen, zeigt der
 Baum dessen Abteilungen, bis Ihr eigenes Unternehmen sie ersetzt. In den Hauptstand kommt eine neue
 Abteilung über die Rollen-Zuordnung („Andere Abteilung“, [Anmeldung](sign-in.md)), den
 Tabellen-Import, den Editor oder git; ist `main` leer, sagt das Panel das, statt einen Baum zu
@@ -433,8 +433,8 @@ Nachdenkens des Modells. Der Kontext wächst mit den Prozessen und Schritten auf
 
 | Wertstrom | Anfrage | Tokens (gemessen) | Kosten (Listenpreis) |
 |---|---|---|---|
-| Der Aftermarket-Strom der Demo-Firma, 9 Prozesse | etwa 33 KB | 17.288 gesendet, 5.143 empfangen | etwa 0,17 USD |
-| Der Maschinenauftrag-Strom der Demo-Firma, 23 Prozesse | etwa 82 KB | 40.549 gesendet, 5.409 empfangen | etwa 0,27 USD |
+| Der Aftermarket-Strom des Beispielunternehmens, 9 Prozesse | etwa 33 KB | 17.288 gesendet, 5.143 empfangen | etwa 0,17 USD |
+| Der Maschinenauftrag-Strom des Beispielunternehmens, 23 Prozesse | etwa 82 KB | 40.549 gesendet, 5.409 empfangen | etwa 0,27 USD |
 
 Gemessen am 12.12.2026 mit `claude-opus-5-5` bei Aufwand mittel; eine Bewertung dauerte etwa 45
 Sekunden. Vor dem Aufruf reserviert C4visual die gezählte Größe, eine Sicherheitsmarge und die

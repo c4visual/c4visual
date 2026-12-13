@@ -58,6 +58,15 @@ existing files.
   Expert tools, import, command line and configuration pages and the tutorial (which now starts
   with the release download of `c4visual.mjs`) name what 0.4.0 added (#457).
 
+- The German documentation and interface use the glossary's terms throughout: „Abschnitt“ for a
+  value stream's stage (also in the comments overview's filter, counts and export column),
+  „Lane“, „Nachfolger“, „Übergabehinweis“, „Beispielunternehmen“ and „Key-User“. The German
+  guides gain what only the English ones said (the Origin check of the sign-in routes, the 1904
+  date system of `.xls` files), and the English value stream guide quotes the English labels. The
+  briefing's organization rule says that every entry of `main` takes a note, the comments hint
+  says "key users", and `c4visual --help` names the `process-map` export and every import format
+  and sheet (#458).
+
 ### Fixed
 
 - The guides no longer contradict the app: a key user's review status of a process is saved

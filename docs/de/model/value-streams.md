@@ -331,8 +331,8 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 ([KI-Assistent](../operate/ai-assistant.md#wertstrom-bewertung)).
 
 - **Was sie liest:** den Modellkontext des Wertstroms auf dem aktuellen `main` und sonst nichts:
-  seine Stufen; seine Kernprozesse mit ihren Schritten, Bahnen, Systemen, den Daten, die sie lesen
-  und schreiben, Folgeprozessen, Vorgängern, Ablehnungen, offenen Übergabe-Hinweisen und
+  seine Abschnitte; seine Kernprozesse mit ihren Schritten, Lanes, Systemen, den Daten, die sie lesen
+  und schreiben, Nachfolgern, Vorgängern, Ablehnungen, offenen Übergabehinweisen und
   Medienbrüchen; die Systeme, Schnittstellen, Daten und Kennzahlen, die diese nutzen; die Befunde
   zum Wertstrom und seinen Prozessen; und den Reifegrad mit seinen Dimensionen. Nie Datensätze.
 - **Was sie sagt:** einen kurzen Gesamtkommentar, dann *Stärken*, *Schwächen* und *Ideen*. Jeder
@@ -341,10 +341,11 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
   Elemente, um die es geht, verlinkt auf ihre Seiten. C4visual behält einen Punkt nur, wenn jedes
   Element, das er nennt, zum Kontext des Wertstroms gehört, sodass ein Punkt nie auf etwas
   verweist, das das Modell nicht hat; ein Bericht ohne einen solchen Punkt wird nicht aufbewahrt.
-- **Geteilte Prozesse:** Ein Prozess kann auf mehreren Wertströmen stehen (auf jedem in einer
-  Stufe), und seine `triggers`, `notTriggers` und Schrittverknüpfungen sind auf allen dieselben.
+- **Geteilte Prozesse:** Ein Prozess kann auf mehreren Wertströmen stehen (auf jedem in einem
+  Abschnitt), und seine `triggers`, `notTriggers` und Schrittverknüpfungen sind auf allen dieselben.
   Der Bericht kennt die anderen Wertströme jedes Prozesses; ein Punkt, der eine Änderung an einem
-  solchen Prozess vorschlägt, nennt die anderen Wertströme, die die Änderung auch betrifft.
+  solchen Prozess vorschlägt, nennt die anderen Wertströme, die die Änderung auch betrifft
+  („betrifft auch: …“).
 - **Der Reifegrad bleibt der der Regeln:** Die KI setzt ihn nie. Der Bericht zeigt den Reifegrad
   des Stands, den er bewertet hat, daneben, und die Liste der früheren Berichte zeigt den jedes
   einzelnen, sodass sich eine Änderung des Modells als Änderung des Reifegrads zeigt.
@@ -363,9 +364,9 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
   Schritten und Lanes (die eines Schritts nur aus einem Prozess mit BPMN-Diagramm entfernt, nie den
   Schritt selbst); C4visual plant sie auf `main` mit der üblichen Prüfung und zeigt die
   Auswirkung auf jeden Wertstrom, auf dem ein geänderter Prozess steht: den Reifegrad vorher und
-  nachher und die Folgeprozesse und Hinweise, die hinzukommen oder entfallen; die anderen
-  Wertströme sind als ebenfalls betroffen markiert. „Vorschlag erstellen“ macht daraus einen gewöhnlichen
-  Änderungsvorschlag, den Experten und Admins prüfen; der Bericht zeigt zu jeder Idee ihren
+  nachher und die Nachfolger und Hinweise, die hinzukommen oder entfallen; die anderen
+  Wertströme sind mit „betrifft auch: …“ markiert. „Vorschlag erstellen“ macht daraus einen
+  gewöhnlichen Änderungsvorschlag, den Experten und Admins prüfen; der Bericht zeigt zu jeder Idee ihren
   Vorschlag und seinen Zustand
   ([KI-Assistent](../operate/ai-assistant.md#von-der-idee-zum-vorschlagsentwurf)).
 - **Wer ihn liest:** jeder, der den Wertstrom lesen darf, im Panel und über MCP mit

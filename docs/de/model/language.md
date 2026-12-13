@@ -324,7 +324,7 @@ process quote_by_fax "Angebot per Fax" {
 ```
 
 `lifecycle_until` nennt wie bei einem System das Datum, an dem die aktuelle Phase endet. Ein
-Prozess, der einen archivierten noch als Folgeprozess nennt (`triggers`), bekommt eine Warnung
+Prozess, der einen archivierten noch als Nachfolger nennt (`triggers`), bekommt eine Warnung
 ([Wertströme und Übergaben](value-streams.md)).
 
 Wie weit die Modellierung eines Prozesses ist, sagt sein **Status**, `review_status`: `draft`

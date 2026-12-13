@@ -289,7 +289,7 @@ Das Interview sendet an den KI-Anbieter Anthropic:
 - die Namen anderer Abteilungen, damit ein Bericht von Ihnen an eine Abteilung als Ganzes gehen
   kann,
 - die Wertströme und ihre Abschnitte sowie die Schlüssel, Namen und Abschnittszuordnungen der
-  Prozesse anderer Abteilungen, damit Sie den Folgeprozess bei einer Übergabe benennen können,
+  Prozesse anderer Abteilungen, damit Sie den Nachfolger bei einer Übergabe benennen können,
 - die Felder der Daten, die Ihre Abteilung pflegt oder anlegt, als Teil der Katalogübersicht,
 - bei einem Interview zu einem Prozess: diesen Prozess vollständig, mit seinen Schritten, Lanes,
   Systemen und Daten, seinem Platz im Wertstrom, seinen Vorgängern und Nachfolgern, offenen

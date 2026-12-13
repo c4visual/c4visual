@@ -636,7 +636,7 @@ Stern dieser Datensatzart, um sie zentriert, mit ihren Kennzahlen, ihrem Kopf un
 und ihren Stammdaten mit deren Rollen. `--color-by leadingSystem` nennt das führende System jeder
 Karte (den Ursprung einer Datensatzart, das führende System eines Stammdaten-Objekts). `lineage`
 zeichnet, woher die Zahlen einer Kennzahl (`--measure <id>`) oder eines Berichts
-(`--report <id>`) kommen, in vier Bahnen: Quelltabellen, DWH-Tabellen, Kennzahlen, Berichte, mit
+(`--report <id>`) kommen, in vier Spalten: Quelltabellen, DWH-Tabellen, Kennzahlen, Berichte, mit
 den Ladestrecken und ihren Schnittstellen, den Spalten, die jede Kennzahl liest, und den Berichten,
 die sie zeigen; die Kennzahlen eines Berichts, die noch nicht bis zu einer Quelle belegt sind,
 stehen in einer grauen Karte. `--color-by system` färbt die Tabellen und den Bericht nach ihrem
@@ -1048,7 +1048,7 @@ Architekturlandkarte freigegeben hat
 
 **Mit Ihrer Unternehmensanmeldung** (ohne Token): Clients, die sich mit OAuth anmelden (Claude
 Desktop und benutzerdefinierte Connectors von claude.ai, Claude Code, VS Code), brauchen nur die
-Adresse `<your C4visual address>/mcp`. Sie öffnen die Zustimmungsseite von C4visual im Browser, wo
+Adresse `<Ihre C4visual-Adresse>/mcp`. Sie öffnen die Zustimmungsseite von C4visual im Browser, wo
 Sie den Client prüfen und „Erlauben“ wählen; die Verbindung darf, was Ihre Rolle erlaubt, höchstens
 „Lesen“ und „Vorschlagen“, und endet nach 90 Tagen. Schritt für Schritt:
 [MCP-Anmeldung](../operate/install.md#mcp-anmeldung). Für Claude Code:
@@ -1059,7 +1059,7 @@ claude mcp add --transport http c4visual https://c4visual.example.com/mcp
 
 danach `/mcp` in einer Sitzung: Wählen Sie `c4visual` und dann *Authenticate*.
 
-**Mit einem API-Token:** Der Server ist `<your C4visual address>/mcp`, über Streamable HTTP von MCP,
+**Mit einem API-Token:** Der Server ist `<Ihre C4visual-Adresse>/mcp`, über Streamable HTTP von MCP,
 mit dem Token im Header `Authorization: Bearer <token>`. Legen Sie ein Token mit „Lesen“ an, dazu
 „Vorschlagen“, wenn der Client Änderungen vorschlagen soll; „Token angelegt“ zeigt die Adresse, den
 Header und den Befehl für Claude Code.
@@ -1156,8 +1156,8 @@ sie zu raten.
 | `search_elements` | Elementen nach Wörtern in Schlüssel, Name, anderen Namen (Aliasse: der andere Name Umsatz findet die Kennzahl Nettoumsatz), Beschreibung oder Tags; Schemas, Tabellen und Spalten auch nach ihrem physischen Namen, auch qualifiziert (`RECHNUNGSPOS.NETTO`), und eine Tabelle nach ihrem dbt-Modell; gefiltert nach Art oder Abteilung, oder nur lokale Elemente |
 | `get_element` | Einem Element: seinen Feldern, seiner Quelldatei und Zeile, seinen Teilen, Schnittstellen, Nutzern, Schritten und Befunden; bei einer Kennzahl den Berichten, die sie zeigen, bei Daten und Feldern den Kennzahlen, die sie verwenden; bei einem Schema, einer Tabelle oder einer Spalte ihrem qualifizierten physischen Namen (wie geschrieben und wie ihr SQL-Dialekt ihn schreibt), Dialekt und System, den Spalten einer Tabelle, ihrer Rolle (Quelle, Fakt, Dimension oder andere Tabelle des Data Warehouse), was sie speichert, und ihren Ladestrecken, dem Feld, der Herkunft und den Fremdschlüsseln, die auf eine Spalte zeigen |
 | `list_diagnostics` | Befunden, gefiltert nach Schweregrad, Code, Ziel, Abteilung oder Datei |
-| `get_process_journey` | Einem Prozess: seinen Schritten in Reihenfolge, den Systemen und Schnittstellen, die er nutzt, den Übergaben und Medienbrüchen, und seinen Übergaben im Wertstrom: seinem Abschnitt in jedem Wertstrom, seinen Nachfolgern, Vorgängern und Übergabe-Hinweisen und seinem Status (`get_element` nennt sie bei einem Prozess ebenso) |
-| `get_process_map` | Der Prozesslandkarte eines Wertstroms als Daten: seinen Abschnitten, den Abteilungen mit den Prozessen je Abschnitt, den Management- und Unterstützungsprozessen, den Prozessen ohne Wertstrom, den Nachfolgern und Übergabe-Hinweisen zwischen ihnen, dem Zielbild je Abschnitt (Spec 1.4) und dem Status der Prozesse; mit `area` auf eine Abteilung eingegrenzt |
+| `get_process_journey` | Einem Prozess: seinen Schritten in Reihenfolge, den Systemen und Schnittstellen, die er nutzt, den Übergaben und Medienbrüchen, und seinen Übergaben im Wertstrom: seinem Abschnitt in jedem Wertstrom, seinen Nachfolgern, Vorgängern und Übergabehinweisen und seinem Status (`get_element` nennt sie bei einem Prozess ebenso) |
+| `get_process_map` | Der Prozesslandkarte eines Wertstroms als Daten: seinen Abschnitten, den Abteilungen mit den Prozessen je Abschnitt, den Management- und Unterstützungsprozessen, den Prozessen ohne Wertstrom, den Nachfolgern und Übergabehinweisen zwischen ihnen, dem Zielbild je Abschnitt (Spec 1.4) und dem Status der Prozesse; mit `area` auf eine Abteilung eingegrenzt |
 | `get_value_stream_maturity` | Dem Reifegrad eines Wertstroms von 1,0 bis 10,0, nach festen Regeln berechnet: seinen sechs Dimensionen (einer siebten, dem Zielbild, wenn der Wertstrom eines nennt) mit Gewicht, Wert und Zählungen und den Elementen, die Punkte gekostet haben, je mit Grund ([der Reifegrad](value-streams.md#der-reifegrad)); mit `ref` den Wert eines Snapshots oder Szenarios zum Vergleich |
 | `get_masterdata_lineage` | Stammdaten: den Objekten, oder einem Objekt mit seinen Gruppen, führenden Systemen, Konsumenten und Lücken |
 | `get_capability_coverage` | Den Fähigkeiten und wie sie abgedeckt sind, oder einer Fähigkeit vollständig |
@@ -1173,7 +1173,7 @@ sie zu raten.
 | `list_proposals` | Vorschlägen: standardmäßig den offenen, Ihren, denen mit einer Rückfrage, nach Ziel oder Abteilung (nur Server) |
 | `get_proposal` | Einem Vorschlag mit seinem Verlauf, den Prüfkommentaren und den Dateien, die er ändert (nur Server) |
 | `compare_refs` | Was ein Szenario, ein Vorschlag oder ein Snapshot gegenüber einem anderen Stand (standardmäßig `main`) ändert: die hinzugefügten, entfernten und Feld für Feld geänderten Elemente (Schemas, Tabellen und Spalten eingeschlossen), die Werteskalen, die sich unterscheiden, und die Befunde, die es bringt oder behebt; ab dem Abzweigpunkt (`fork`, die Vorgabe) oder so, wie sie sind (`direct`) (nur Server) |
-| `list_process_comments` | Die Kommentare, die Beteiligte in Prüfungen zu Prozessen und ihren Schritten notiert haben: Änderungswünsche, Fragen, Hinweise und Probleme, offen, erledigt oder verworfen, nach Wertstrom, Stufe, Abteilung, Prozess, Art, Status, Autor oder Datum, mit den Zahlen je Prozess und Stufe und ob sich der Prozess seither geändert hat (nur Server) |
+| `list_process_comments` | Die Kommentare, die Beteiligte in Prüfungen zu Prozessen und ihren Schritten notiert haben: Änderungswünsche, Fragen, Hinweise und Probleme, offen, erledigt oder verworfen, nach Wertstrom, Abschnitt, Abteilung, Prozess, Art, Status, Autor oder Datum, mit den Zahlen je Prozess und Abschnitt und ob sich der Prozess seither geändert hat (nur Server) |
 | `get_value_stream_report` | Dem KI-Bewertungsbericht eines Wertstroms: standardmäßig dem neuesten, oder einem über seine ID (`report`): dem Gesamtkommentar, den Stärken, Schwächen und Ideen mit Dimension, Schweregrad (niedrig, mittel, hoch), den Elementen, die jeder nennt, und den anderen Wertströmen, die er auch betrifft, dem Commit und Datum, das er bewertet hat, seiner Sprache und seinem Modell und dem regelbasierten Reifegrad dieses Commits ([der KI-Bewertungsbericht](value-streams.md#der-ki-bewertungsbericht)). Liest nur; kein Werkzeug startet einen Bericht (nur Server) |
 | `propose_change` | Legt einen Vorschlag an oder fügt einem einen Commit hinzu (nur Server, Bereich „Vorschlagen“) |
 | `comment_on_proposal` | Fügt einem offenen Vorschlag einen Kommentar hinzu, etwa um eine Rückfrage zu beantworten (nur Server, Bereich „Vorschlagen“) |

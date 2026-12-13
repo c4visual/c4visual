@@ -340,7 +340,7 @@ describe("drafts from a report's idea", () => {
       `KI-Bewertung: /r/main/process?stream=o2c&report=${reportId}`,
     );
     expect(detail.description).toContain("betrifft auch: Service");
-    expect(detail.description).toContain("Neue Folgeprozesse: Auftrag erfassen → Rechnung stellen");
+    expect(detail.description).toContain("Neue Nachfolger: Auftrag erfassen → Rechnung stellen");
     expect(detail.description).toContain(
       "Entfallende Übergabehinweise: Auftrag erfassen → Rechnung stellen",
     );
