@@ -147,6 +147,8 @@ hat; die Schaltfläche sagt, warum, wenn er nicht starten kann (die KI ist aus, 
 aufgebraucht). Ein Bericht entsteht in bis zu zwei Minuten. Jeder, der den Wertstrom lesen darf,
 liest die Berichte.
 
+![Das Reifegrad-Panel des Maschinenauftrags mit seiner KI-Bewertung: der bewertete Stand, der Gesamtkommentar, je eine Stärke, Schwäche und Idee mit den Prozessen, um die es geht, und der Verlauf des Reifegrads](../../img/value-stream-review-de.png "Eine KI-Bewertung des Maschinenauftrags, unter seinem Reifegrad.")
+
 Ein Bericht zeigt:
 
 | Teil | Zeigt |

@@ -140,6 +140,8 @@ about its process design, what is weak and what to try. Experts and admins start
 it cannot start (the AI is off, or its limit is used up). Writing a report takes up to two minutes.
 Everyone who can read the value stream reads the reports.
 
+![The maturity panel of the Maschinenauftrag with its AI review: the version it judged, the overall comment, one strength, one weakness and one idea with the processes they are about, and the maturity over time](../img/value-stream-review-en.png "An AI review of the Maschinenauftrag, under its maturity score.")
+
 A report shows:
 
 | Part | Shows |

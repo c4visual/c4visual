@@ -219,6 +219,8 @@ When you go through a process with its key users, note what comes up right on th
 on `main`: everyone who reads the model may comment, viewers too. A comment is a remark, not a
 change: the model stays as it is until someone proposes the change.
 
+![The comments on Order-to-Cash after a review: a change request on a step with a reply, a question on another step and a note on the process, each with its state, then the field for a new comment](../img/process-comments-en.png "Comments on Order-to-Cash, noted during a review.")
+
 1. **Comments** below the system path lists the comments on the process and its steps; the chip
    beside the heading counts the open ones. **Open** shows the open ones, **All** every one. A
    step's comment names its step: a click shows that step.

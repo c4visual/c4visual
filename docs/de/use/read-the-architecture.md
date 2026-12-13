@@ -232,6 +232,8 @@ der Prozessseite, auf `main`: Kommentieren darf jeder, der das Modell liest, auc
 Kommentar ist eine Anmerkung, keine Änderung: Das Modell bleibt, wie es ist, bis jemand die Änderung
 vorschlägt.
 
+![Die Kommentare zu Order-to-Cash nach einer Prüfung: ein Änderungswunsch zu einem Schritt mit einer Antwort, eine Frage zu einem anderen Schritt und ein Hinweis zum Prozess, jeweils mit ihrem Status, darunter das Feld für einen neuen Kommentar](../../img/process-comments-de.png "Kommentare zu Order-to-Cash, in einer Prüfung festgehalten.")
+
 1. **Kommentare** unter dem Systemweg listet die Kommentare zum Prozess und zu seinen Schritten; der
    Chip neben der Überschrift zählt die offenen. **Offene** zeigt die offenen, **Alle** jeden. Der
    Kommentar zu einem Schritt nennt seinen Schritt: Ein Klick zeigt diesen Schritt.
