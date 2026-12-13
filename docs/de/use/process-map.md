@@ -174,11 +174,11 @@ ausgefüllt ([Das Abteilungsinterview](interview.md)). Wurde seitdem ein Intervi
 Prozess begonnen, sagt der Punkt das.
 
 Im Modus **Key-User** und **Expert** bietet eine Idee Experten und Admins **Als Vorschlag entwerfen** an: Die KI entwirft die Änderungen
-für die Idee (nur Abschnitte, Folgeprozesse, abgelehnte Übergaben und die Verknüpfungen von
+für die Idee (nur Abschnitte, Nachfolger, abgelehnte Übergaben und die Verknüpfungen von
 Schritten und Lanes; die eines Schritts entfernt sie nur aus einem Prozess mit BPMN-Diagramm, wo die
 gezeichnete Aufgabe bleibt), C4visual prüft sie auf dem aktuellen Modell und zeigt sie mit ihrer
 Auswirkung auf jeden Wertstrom, auf dem ein geänderter Prozess steht: den Reifegrad vorher und
-nachher und die Folgeprozesse und Übergabehinweise, die hinzukommen oder entfallen. Ein anderer
+nachher und die Nachfolger und Übergabehinweise, die hinzukommen oder entfallen. Ein anderer
 Wertstrom als der bewertete ist als ebenfalls betroffen markiert. **Vorschlag erstellen** macht aus
 dem Entwurf einen gewöhnlichen Änderungsvorschlag, den Experten und Admins wie jeden anderen prüfen;
 die KI übernimmt nie selbst eine Änderung. Ein Entwurf, den die KI mit den erlaubten Änderungen

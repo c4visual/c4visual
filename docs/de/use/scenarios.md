@@ -106,7 +106,7 @@ weitergegangen ist.
    **Geändert** und **Entfernt** und einer Zeile je geändertem Feld. Im Modus **Expert** nennt sie die
    Elementschlüssel und die verglichenen Commits. Eine geänderte Reihenfolge der Werte einer
    Eigenschaft steht unter **Werteskalen**. Unter der Liste zeigt *Änderungen im Ablauf* jede
-   geänderte Zeichnung nur lesbar, mit Zoom und Einpassen; *Zum Ablauf* öffnet ihren Ablauf mit
+   geänderte Zeichnung nur lesbar, mit Zoom und Einpassen; **Zum Ablauf: …** öffnet ihren Ablauf mit
    beibehaltenem Vergleich. **Liste schließen** schließt sie.
 
 Was zählt:

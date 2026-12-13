@@ -204,7 +204,7 @@ System, in dem sie läuft, und mit den Daten, die sie liest und schreibt.
      als Werkzeug Ihrer Abteilung an (**Anlegen und verknüpfen**).
    - **Liest** und **Schreibt**: mit **Daten hinzufügen** die Daten, die die Aufgabe braucht und
      erzeugt.
-   - Die Rolle kommt aus der Bahn, in der die Aufgabe liegt. Klicken Sie auf eine Bahn: Unter **Wer
+   - Die Rolle kommt aus der Lane, in der die Aufgabe liegt. Klicken Sie auf eine Lane: Unter **Wer
      arbeitet hier?** wählen Sie die Rolle.
 4. Jede Änderung gilt sofort. Die Leiste **Nicht gespeicherte Änderungen** oben zählt mit und zeigt
    die Befunde. Steht dort etwa **1 nicht verknüpft**, springen die Pfeile daneben zur nächsten

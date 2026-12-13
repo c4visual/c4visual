@@ -34,7 +34,7 @@ title: C4visual-Dokumentation
     </ul>
   </div>
   <div class="path">
-    <h3>Key User</h3>
+    <h3>Key-User</h3>
     <p>Prozesse, Werkzeuge und Stammdaten des eigenen Bereichs aktuell halten. Jede Änderung geht als Vorschlag an die IT, außer dem Status eines Prozesses.</p>
     <ul>
       <li><a href="use/keep-your-department-current">Den eigenen Bereich pflegen</a></li>
@@ -54,7 +54,7 @@ title: C4visual-Dokumentation
 </div>
 
 <div class="shot">
-  <img src="../img/readme/hero.png" alt="Die Unternehmenslandschaft des Beispielunternehmens Muster Antriebstechnik: die Kennzahlen auf einen Blick über den Systemen nach ISA-95-Ebene" />
+  <img src="../img/landscape-de.png" alt="Die Unternehmenslandschaft des Beispielunternehmens Muster Antriebstechnik: die Kennzahlen auf einen Blick über den Systemen nach ISA-95-Ebene" />
 </div>
 <p class="shot-caption">Die Unternehmenslandschaft des Beispielunternehmens, eingefärbt nach Lebenszyklus.</p>
 

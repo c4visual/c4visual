@@ -327,13 +327,13 @@ Admins.
 
 1. Öffnen Sie **Architektur** › **Kommentare** (auf `main`; die Befehlspalette findet sie auch).
    Eine Zeile je Kommentar: der Prozess, der Schritt, **Art**, **Status**, der Kommentar, wer ihn
-   wann geschrieben hat, die Abteilung, die Stufen, **Prozess seither geändert** (oder dass der
+   wann geschrieben hat, die Abteilung, die Abschnitte, **Prozess seither geändert** (oder dass der
    Prozess entfernt oder archiviert ist) und die Zahl der Antworten. **Öffnen** öffnet den Prozess
    des Kommentars.
-2. **Filter** grenzt die Zeilen nach Wertstrom, Stufe, Abteilung, Prozess, Art, Status, Autor, den
+2. **Filter** grenzt die Zeilen nach Wertstrom, Abschnitt, Abteilung, Prozess, Art, Status, Autor, den
    Tagen des Schreibens und **Nur seither geänderte Prozesse** ein. Die Filter sind Teil der
    Adresse.
-3. **Je Prozess** und **Je Stufe** zählen die gezeigten Kommentare und wie viele davon offen sind.
+3. **Je Prozess** und **Je Abschnitt** zählen die gezeigten Kommentare und wie viele davon offen sind.
 4. **Exportieren** speichert genau die gezeigten Zeilen als CSV oder Arbeitsmappe. Ein Kommentar,
    der wie eine Formel beginnt, bekommt ein vorangestelltes Apostroph, damit eine Tabellenkalkulation
    ihn nie ausführt.

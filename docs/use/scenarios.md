@@ -103,7 +103,7 @@ current state. So it shows only what the scenario changes, also after `main` has
    **Removed** and one line per changed field. In **Expert** mode it names the element keys and the
    compared commits. A changed order of a property's values is listed under **Value scales**.
    Below the list, *Changes to the flow* shows each changed drawing read-only, with zoom and fit;
-   **Open flow** opens its journey with the comparison kept. **Close list** closes it.
+   **Open flow: …** opens its journey with the comparison kept. **Close list** closes it.
 
 What counts:
 

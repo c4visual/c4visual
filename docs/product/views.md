@@ -1089,10 +1089,10 @@ them on `main` only.
   bottom edge and in its accessible name.
 - **Overview „Kommentare“** (`/r/$ref/e/comments`, a tab of Architektur for Experts and admins;
   the palette lists it in Expert mode): one row per comment over `main`'s processes (Prozess,
-  Schritt, Art, Status, Kommentar, Autor, Datum, Abteilung, Stufen, „Prozess seither geändert“ or
+  Schritt, Art, Status, Kommentar, Autor, Datum, Abteilung, Abschnitte, „Prozess seither geändert“ or
   „Prozess entfernt“/„Prozess archiviert“, Antworten) and „Öffnen“ to the process; filters in the
-  address (Wertstrom, Stufe, Abteilung, Prozess, Art, Status, Autor, von/bis, „Nur seither
-  geänderte Prozesse“); „Je Prozess“ and „Je Stufe“ count the shown rows, all and open; the export
+  address (Wertstrom, Abschnitt, Abteilung, Prozess, Art, Status, Autor, von/bis, „Nur seither
+  geänderte Prozesse“); „Je Prozess“ and „Je Abschnitt“ count the shown rows, all and open; the export
   saves the shown rows as CSV (`tableCsv`'s formula guard) or `.xlsx`. The table is derived in
   `packages/views` (`deriveProcessCommentOverview`, `filterProcessComments`,
   `processCommentCounts`, `processCommentLabels`).

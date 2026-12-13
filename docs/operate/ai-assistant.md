@@ -280,9 +280,9 @@ departments are left out first, then the company's, the legal entities' and the 
 the department's own note always goes along. A note on another department never reaches the
 interview.
 
-Only departments that exist on `main` can be given a note or be invited to an interview: the
-tree is `main`'s organization, nothing else, and the invitation dialog says the same below its
-department select. On an install whose `main` still holds the demo company, the tree shows the
+Only entries that exist on `main` can be given a note, and only departments that exist there can
+be invited to an interview: the tree is `main`'s organization, nothing else, and the invitation
+dialog says the same below its department select. On an install whose `main` still holds the demo company, the tree shows the
 demo's departments until your own company replaces them. A new department gets onto `main`
 through the role mapping („Other department“, [Sign-in](sign-in.md)), the spreadsheet import, the
 editor or git; with an empty `main` the panel says so instead of showing a tree. A note whose
@@ -359,7 +359,7 @@ How the limits hold:
   bill: set a spending limit in your provider account as well.
 
 From 80 % of the per-interview limit the person reads „Budget almost used up.“ („Budget fast
-aufgebraucht“) above the answer field, and the admin page lists the interview under „Interviews
+aufgebraucht.“) above the answer field, and the admin page lists the interview under „Interviews
 close to their limit“ (department, person, status, share used, or „Limit reached“). When a limit is
 reached, the person sees „Interview limit reached“ or „Monthly limit reached“ with the advice to
 ask an admin. Their draft is kept; they continue with their next answer once you raise the limit

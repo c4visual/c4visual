@@ -185,7 +185,7 @@ that reads `rows[0].cells` checks the length first.
   is a workbook's number cell (`numberCell`, from `ImportRow.numeric`: its value, so `0.125`
   is taken); `undefined` is `invalid_value`); a date serial of a workbook in the 1904 date
   system (`WorkbookSheets.date1904`: the `.xlsx` reader reads `workbookPr date1904`, the `.xls`
-  reader does not read DATEMODE yet) counts from 1904-01-01;
+  reader its Date1904 record) counts from 1904-01-01;
   `sameWellKnownValue` compares by meaning (`hoch` equals `high`); `wellKnownTemplateCell` is the
   word the template writes. With a declared `propertyScale` of the key the text is taken as it is.
 - `plan-rows.ts`: `BaseReader.properties(read, existing)` applies them to the systems sheet's

@@ -197,10 +197,10 @@ Unternehmensanmeldung vorhanden ist, nutzen Sie sie
 ([Ohne Unternehmensanmeldung](sign-in.md#ohne-firmen-login)). Der
 [Schnellstart](../getting-started/quick-start.md), der zum Ausprobieren von C4visual auf einem
 Rechner gedacht und keine Installation ist, hat außerdem je Rolle eine fertige Anmeldung für die
-Personen des Demo-Unternehmens: Ihre zufälligen Passwörter liegen in seinem Docker-Volume neben dem
+Personen des Beispielunternehmens: Ihre zufälligen Passwörter liegen in seinem Docker-Volume neben dem
 des Admins und werden in seinem Log ausgegeben. Nur der Schnellstart übergibt dem Server ihre Liste
 (`C4V_QUICKSTART_LOGINS`), und der Server legt sie ohne Einmalpasswort an, nur als letzten Schritt
-beim Laden des Demo-Unternehmens, protokolliert wie ein „Konto anlegen“ eines Admins; ein
+beim Laden des Beispielunternehmens, protokolliert wie ein „Konto anlegen“ eines Admins; ein
 Schnellstart, der sein eigenes Unternehmen enthält, hat keine. Eine Installation aus `compose.yaml`,
 der eigene Befehl des Images und eine öffentliche Demo legen kein solches Konto an (eine öffentliche
 Demo weist die Variable zurück).
@@ -366,9 +366,9 @@ Wochentags, nur bei aktiviertem Assistenten, nur wenn sich `main` seit der letzt
 Wertstroms geändert hat, im Budget der Bewertungen); API-Tokens und MCP-Clients können keine
 starten. Ihre Anfrage enthält den Modellkontext dieses
 Wertstroms und sonst nichts: seine Beschreibungen und Zielbilder (die erwarteten und vermiedenen
-Systeme und Kategorien, die Leitlinien-Texte) und die seiner Stufen, seine Stufen, die
-Kernprozesse darauf mit ihren Beschreibungen, Schritten, Bahnen, Systemen,
-gelesenen und geschriebenen Daten, Folgeprozessen, Übergabe-Hinweisen und den anderen Wertströmen,
+Systeme und Kategorien, die Leitlinien-Texte) und die seiner Abschnitte, seine Abschnitte, die
+Kernprozesse darauf mit ihren Beschreibungen, Schritten, Lanes, Systemen,
+gelesenen und geschriebenen Daten, Nachfolgern, Übergabehinweisen und den anderen Wertströmen,
 auf denen jeder Prozess steht; die Systeme, Schnittstellen, Daten und Kennzahlen, die sie nutzen, und
 die Namen der Abteilungen; die Befunde der Prüfung dazu als Text; den regelbasierten Reifegrad mit
 seiner Aufschlüsselung (mit den Namen der Kernprozesse beteiligter Abteilungen auf keinem
@@ -383,7 +383,7 @@ aufbewahrt und von jedem gelesen, der den Wertstrom lesen darf; MCP-Clients lese
 [ADR-0045](../../adr/0045-value-stream-ai-review-report.md)). „Als Vorschlag entwerfen“ an einer ihrer Ideen
 sendet eine weitere Anfrage derselben Art, aus der Anmeldesitzung eines Experten oder Admins: den
 Kontext des Wertstroms und die Idee, sonst nichts. Die Antwort darf nur eine feste Menge von
-Änderungen enthalten (Abschnitte, Folgeprozesse, abgelehnte Übergaben, Schritt- und
+Änderungen enthalten (Abschnitte, Nachfolger, abgelehnte Übergaben, Schritt- und
 Lane-Verknüpfungen; die eines Schritts nur entfernt, wo ein BPMN-Diagramm die Aufgabe behält); alles
 andere lehnt den Entwurf ab, der dann wie die Änderung eines Formulars
 geplant und geprüft und nirgends geschrieben wird. Erst „Vorschlag erstellen“ durch einen Experten
@@ -474,9 +474,13 @@ Absturzberichte, keine Updateprüfung, keine Lizenzprüfung. So wird das sicherg
   `PUT`, `PATCH` oder `DELETE` einer anderen Site. Einen anderen Ursprung derselben Site (eine
   benachbarte Subdomain der Unternehmensdomain, ein anderer Port des Hosts) weist der Server ab: Eine
   Änderung mit einem Sitzungscookie, deren `Origin` weder der von `C4V_PUBLIC_URL` noch der Host ist,
-  an den die Anfrage ging, wird mit 403 beantwortet, bevor irgendetwas läuft. Es gibt kein separates
-  CSRF-Token. `/git` ignoriert Cookies vollständig, und `/mcp` weist eine Anfrage ab, deren `Origin`
-  nicht der der Installation selbst ist.
+  an den die Anfrage ging, wird mit 403 beantwortet, bevor irgendetwas läuft. Die Anmelderouten
+  (Anmelden, Abmelden, die Besuchersitzung der öffentlichen Demo) erhalten dieselbe Prüfung auch ohne
+  Cookie, da sie es setzen oder löschen; eine Abmeldung löscht nur ein Cookie, das die Anfrage
+  mitbrachte. Nur die OAuth-Endpunkte, an die MCP-Clients senden (`/oauth/register`, `/oauth/token`,
+  `/oauth/revoke`), nehmen andere Ursprünge an. Es gibt kein separates CSRF-Token. `/git` ignoriert
+  Cookies vollständig, und `/mcp` weist eine Anfrage ab, deren `Origin` nicht der der Installation
+  selbst ist.
 - **Header bei jeder Antwort:** eine Content-Security-Policy, `X-Content-Type-Options: nosniff` und
   `Referrer-Policy: same-origin`, damit die Adressen der App, die Systeme und Prozesse nennen, nie
   eine andere Site erreichen. Ergänzen oder ersetzen Sie sie nicht am Proxy

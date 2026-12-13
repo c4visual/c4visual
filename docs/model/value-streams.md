@@ -310,7 +310,7 @@ yet).
 
 The score says *how* complete a value stream is; it cannot say what is good about its process
 design, what is weak and what to try. For that an Expert or admin can ask the AI for a review
-report: „Create AI review“ („KI-Bewertung erstellen“) in the maturity panel of the process map.
+report: „Create AI review“ in the maturity panel of the process map.
 It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.md#value-stream-review)).
 
 - **What it reads:** the value stream's model context on the current `main` and nothing else: its
@@ -327,24 +327,24 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
 - **Shared processes:** a process may stand on several value streams (one stage on each), and its
   `triggers`, `notTriggers` and step links are the same on all of them. The report knows which
   other value streams each process stands on; a point that suggests changing such a process says
-  which other value streams the change affects too („betrifft auch“).
+  which other value streams the change affects too („also affects“).
 - **The score stays the rules':** the AI never sets it. The report shows the score of the version
   it judged beside it, and the list of earlier reports shows each one's score, so a change of the
   model shows as a change of the score.
 - **Kept, not regenerated:** a report belongs to one version of `main`, language and model. Asking
   again for the same returns the kept report without an AI call; once `main` has moved, the
-  report is marked „veraltet“ and a new one can be made. Reports are app data in C4visual's
+  report is marked „outdated“ and a new one can be made. Reports are app data in C4visual's
   database, not architecture: they never enter git, and nothing in them changes the model.
-- **From a point to an interview:** a weakness or idea about a process offers „Interview zu diesem
-  Prozess“ to Experts and admins, a [process interview](../use/interview.md) with the process and
+- **From a point to an interview:** a weakness or idea about a process offers „Interview about this
+  process“ to Experts and admins, a [process interview](../use/interview.md) with the process and
   its department filled in; the report then shows when such an interview was started after it.
-- **From an idea to a draft proposal:** an idea offers „Als Vorschlag entwerfen“ to Experts and
+- **From an idea to a draft proposal:** an idea offers „Draft as proposal“ to Experts and
   admins. The AI drafts the changes for it, limited to placing processes on stages, adding a
   stage, `triggers` and `notTriggers` and the links of steps and lanes (a step's links removed
   only from a process with a BPMN diagram, never the step itself); C4visual plans them on
   `main` with the usual check and shows the impact on every value stream a changed process stands
   on: the score before and after and the follow-ups and hints that appear or disappear, with
-  „betrifft auch“ on the other streams. „Vorschlag erstellen“ makes an ordinary change proposal of
+  „also affects“ on the other streams. „Create proposal“ makes an ordinary change proposal of
   it, which Experts and admins review; the report shows each idea's proposal and its state
   ([AI assistant](../operate/ai-assistant.md#from-an-idea-to-a-draft-proposal)).
 - **Who reads it:** everyone who can read the value stream, in the panel and over MCP with
