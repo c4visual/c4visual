@@ -461,6 +461,18 @@ jobs:
             apps/web/test-results/guides-*/lineage-en-actual.png
             apps/web/test-results/guides-*/system-dependents-de-actual.png
             apps/web/test-results/guides-*/system-dependents-en-actual.png
+            apps/web/test-results/guides-*/process-map-de-actual.png
+            apps/web/test-results/guides-*/process-map-en-actual.png
+            apps/web/test-results/guides-*/process-map-selected-de-actual.png
+            apps/web/test-results/guides-*/process-map-selected-en-actual.png
+            apps/web/test-results/guides-*/process-map-present-de-actual.png
+            apps/web/test-results/guides-*/process-map-present-en-actual.png
+            apps/web/test-results/guides-*/process-map-status-de-actual.png
+            apps/web/test-results/guides-*/process-map-status-en-actual.png
+            apps/web/test-results/guides-*/value-stream-review-de-actual.png
+            apps/web/test-results/guides-*/value-stream-review-en-actual.png
+            apps/web/test-results/guides-*/process-comments-de-actual.png
+            apps/web/test-results/guides-*/process-comments-en-actual.png
             apps/web/test-results/guides-*/readme-hero-actual.png
             apps/web/test-results/guides-*/readme-system-context-actual.png
             apps/web/test-results/guides-*/readme-master-data-matrix-actual.png

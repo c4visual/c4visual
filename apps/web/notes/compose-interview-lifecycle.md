@@ -53,7 +53,15 @@ viewport screenshots (the suite's 1440×900 viewport) of the views the user guid
 `snapshot/ist-2026-q3`) and, for the physical layer, `data-sources` (Architektur › Datenquellen, the one
 screen in Expert mode, `showMode` without storing it), `lineage` (the Monatsbericht's „Herkunft der
 Zahlen“) and `system-dependents` (the BI platform's „Was hängt an diesem System?“ compared with
-`scenario/soll-2027`, the panel scrolled to the middle of the window), in Management mode (so the
+`scenario/soll-2027`, the panel scrolled to the middle of the window), the process map's
+`process-map`, `process-map-selected`, `process-map-present` and `process-map-status` (coloured by
+„Status“, the browser preference set before the load) in Key-User mode, and the 0.4.0 app data
+`value-stream-review` (the Maschinenauftrag's maturity panel with an AI review, scrolled until the
+review stays at the top) and `process-comments` (Order-to-Cash's „Kommentare“ with its
+„Statusverlauf“), which the demo company does not hold: `e2e/support/guide-fixtures.ts` answers
+them (`page.route`, checked against the contract) on a fixed clock (`page.clock`,
+`GUIDE_NOW`), so no image names the day it was taken or the demo load's commit (#443); otherwise in
+Management mode (so the
 two landscape screens show the overview of
 collapsed groups), the pointer at (0, 0), compared pixel for pixel (`maxDiffPixels: 0`; Playwright's per-pixel colour `threshold` of 0.2 stays). The runner image draws a screen
 the same way on every run: across five runs on main no pixel differed, while the former 1 % share

@@ -140,6 +140,8 @@ about its process design, what is weak and what to try. Experts and admins start
 it cannot start (the AI is off, or its limit is used up). Writing a report takes up to two minutes.
 Everyone who can read the value stream reads the reports.
 
+![The maturity panel of the Maschinenauftrag with its AI review: the version it judged, the overall comment, one strength, one weakness and one idea with the processes they are about, and the maturity over time](../img/value-stream-review-en.png "An AI review of the Maschinenauftrag, under its maturity score.")
+
 A report shows:
 
 | Part | Shows |
@@ -196,6 +198,8 @@ white; the browser remembers your choice.
 | **Review status** | How far its modelling has got: **Draft** blue, **In review** amber, **Approved** green, **Needs rework** red; a process without a status (**no status**) stays white |
 | **Lifecycle** | Whether it runs: planned, active or phasing out |
 | **Department** | The department that runs it, one colour per row |
+
+![The process map of the Maschinenauftrag coloured by review status: approved processes green, those in review amber, drafts blue, with the legend of the statuses above the map](../img/process-map-status-en.png "The Maschinenauftrag coloured by review status.")
 
 The **Legend** lists the values the map shows. A selected process, its predecessors, its
 follow-ups and a hint's card keep their marks on top of the colour, so the colour never hides what
