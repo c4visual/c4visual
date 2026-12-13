@@ -220,19 +220,24 @@ When you go through a process with its key users, note what comes up right on th
 on `main`: everyone who reads the model may comment, viewers too. A comment is a remark, not a
 change: the model stays as it is until someone proposes the change.
 
-![The comments on Order-to-Cash after a review: a change request on a step with a reply, a question on another step and a note on the process, each with its state, then the field for a new comment](../img/process-comments-en.png "Comments on Order-to-Cash, noted during a review.")
+![The comments on Order-to-Cash after a review: a change request on a step with a reply, a question on another step and a note on the process, each with its state, beside the flow, the field for a new comment above them](../img/process-comments-en.png "Comments on Order-to-Cash, noted during a review.")
 
-1. **Comments** below the system path lists the comments on the process and its steps; the chip
-   beside the heading counts the open ones. **Open** shows the open ones, **All** every one. A
-   step's comment names its step: a click shows that step.
-2. To comment on the whole process, write into the field at the bottom of **Comments**, pick the
-   **Kind** (**Note** unless you choose **Change request**, **Question** or **Problem**) and
-   choose **Add comment**. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends it too.
-3. To comment on one step, click the step; **Comment on the step** in its details opens the same
-   field for that step. A step with open comments carries a small speech bubble with their number
-   in the flow.
+1. **Comments** beside the flow lists the comments on the process and its steps; the number in its
+   heading counts the open ones. **Open** shows the open ones, **All** every one. A step's comment
+   names its step: a click shows that step. In a narrow window **Comments** sits below the flow.
+2. To comment, write into the field at the top of **Comments**, pick the **Kind** (**Note** unless
+   you choose **Change request**, **Question** or **Problem**) and choose **Add comment**.
+   <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends it too. Without a step clicked the comment is on the
+   whole process; after you click a step in the flow it is on that step, and **About** turns it
+   back to the process.
+3. **Comment on the step** in a step's details opens the same field for that step. A step with
+   open comments carries a small speech bubble with their number in the flow.
 4. While presenting, **Comment** in the bar opens the field without leaving the presentation: on
    the step you clicked, or on the process (**About**).
+
+At first **Comments** is a narrow strip beside the flow with the number of open comments, so the
+diagram gets the whole width. **Expand comments** opens it and fits the diagram to the narrower
+flow; **Collapse comments** folds it back. Your browser remembers the choice.
 
 Under a comment, **Reply** adds a short answer. Experts, admins and the key users of the process's
 department set the **State**: **open**, **done** or **rejected**; the comment then names who did

@@ -214,6 +214,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       /c4v-bpmn-highlight/,
     );
     await expect(figure.locator('[data-lines="data"]').first()).toBeVisible();
+    // Both findings' chips are drawn before the screenshot: the Medienbruch on Task_Auftrag and
+    // the quote in the CRM outside the Auftrag stage's target (C4V-VS-010, the example's README).
+    // Without this wait the screenshot could be taken before the findings arrived (#450).
+    await expect(
+      figure.getByText(t("explore.journey.chip.medienbruch"), { exact: true }),
+    ).toBeVisible();
+    await expect(figure.getByText(t("explore.journey.chip.target"), { exact: true })).toBeVisible();
 
     // The screenshot first, before a click or a focus changes the diagram; no pointer over it
     // (diagram-js outlines a hovered element).

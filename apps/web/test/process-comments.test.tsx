@@ -1,5 +1,5 @@
-// Comments on processes and steps (ADR-0044) on the process page: the „Kommentare“ panel with its
-// open count, the open comments per step on the BPMN markers, „Kommentar zum Schritt“ in the step
+// Comments on processes and steps (ADR-0044) on the process page: the „Kommentare“ rail beside
+// the Flow panel with its open count, a collapsed strip until this browser opens it (#450), the open comments per step on the BPMN markers, „Kommentar zum Schritt“ in the step
 // details, „Kommentar“ in the presentation bar, the quick entry (one field, kind „Hinweis“ by
 // default), the actions the answer allows, `main` only and never the public demo's visitor; and
 // the overview „Kommentare“ with its filters and download. BpmnView is a stub that records its
@@ -8,7 +8,7 @@ import type { ProcessComment } from "@c4visual/api-contract";
 import type { BpmnViewHandle, BpmnViewProps } from "@c4visual/diagram-ui";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
 import { queriesSettled, viewsSettled } from "./settle";
@@ -134,8 +134,14 @@ function commentRoutes(stored: ProcessComment[] = [...COMMENTS]) {
   return { routes, writes };
 }
 
+/** This browser opened the comments rail before: the process page shows it open (#450). */
+function railOpened(): void {
+  localStorage.setItem("c4v.processComments.rail", "open");
+}
+
 describe("comments on the process page", () => {
-  test("the panel lists the open comments with their count; markers per step; „Alle“ shows the rest", async () => {
+  beforeEach(railOpened);
+  test("the rail lists the open comments with their count; markers per step; „Alle“ shows the rest", async () => {
     const { routes } = commentRoutes();
     const { queryClient, user } = await renderApp({
       url: "/r/main/process/o2c",
@@ -144,7 +150,15 @@ describe("comments on the process page", () => {
     });
     await shown(queryClient);
     const panel = await screen.findByRole("region", { name: "Kommentare" });
-    await waitFor(() => expect(within(panel).getByText("2 offen")).toBeTruthy());
+    // „Kommentare (2)“: the open ones, „2 offen“ for a screen reader.
+    await waitFor(() =>
+      expect(within(panel).getByRole("heading", { level: 2 }).textContent).toBe(
+        "Kommentare (2), 2 offen",
+      ),
+    );
+    // Beside the Flow panel, in one row with it.
+    const row = panel.closest("[data-comments-row]") as HTMLElement;
+    expect(within(row).getByRole("region", { name: "Ablauf" })).toBeTruthy();
     const listed = () =>
       [...panel.querySelectorAll<HTMLElement>("[data-comment]")].map(
         (item) => item.dataset.comment,
@@ -198,6 +212,98 @@ describe("comments on the process page", () => {
       url: "/api/v1/process-comments/2/state",
       body: { state: "done" },
     });
+  });
+
+  test("the rail's entry writes on the step clicked, „Bezug“ turns it to the process (#450)", async () => {
+    const { routes, writes } = commentRoutes();
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      routes,
+    });
+    await shown(queryClient);
+    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    // No step clicked yet: the process, and no „Bezug“.
+    expect(await within(panel).findByLabelText("Kommentar zum Prozess")).toBeTruthy();
+    expect(within(panel).queryByLabelText("Bezug")).toBeNull();
+    await act(async () => bpmn.props?.onTaskSelect?.("Task_Auftrag"));
+    const field = within(panel).getByLabelText("Kommentar zu „Auftrag erfassen“");
+    await user.click(field);
+    await user.paste("Freigabe per Mail");
+    await user.click(within(panel).getByRole("button", { name: "Kommentieren" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toEqual({
+      process: "process:o2c",
+      step: "Task_Auftrag",
+      kind: "note",
+      body: "Freigabe per Mail",
+    });
+    await user.selectOptions(within(panel).getByLabelText("Bezug"), "process");
+    await user.click(within(panel).getByLabelText("Kommentar zum Prozess"));
+    await user.paste("Gilt für alle Werke");
+    await user.click(within(panel).getByRole("button", { name: "Kommentieren" }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.body).toEqual({
+      process: "process:o2c",
+      kind: "note",
+      body: "Gilt für alle Werke",
+    });
+    // Another step clicked starts on that step again.
+    await act(async () => bpmn.props?.onTaskSelect?.("Task_Versand"));
+    expect(
+      within(panel).getByLabelText("Kommentar zu „Versand an Spediteur übergeben“"),
+    ).toBeTruthy();
+  });
+
+  test("the rail starts as a strip with the open count; opened, it stays open in this browser (#450)", async () => {
+    localStorage.removeItem("c4v.processComments.rail");
+    const fit = vi.fn();
+    bpmn.handle = { saveSVG: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), fit };
+    const { routes } = commentRoutes();
+    const first = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      routes,
+    });
+    await shown(first.queryClient);
+    // Never chosen: collapsed, so the diagram has the Flow panel's whole width.
+    const strip = await screen.findByRole("region", { name: "Kommentare" });
+    expect(strip.dataset.commentsRail).toBe("collapsed");
+    expect(within(strip).queryByLabelText("Kommentar zum Prozess")).toBeNull();
+    expect(strip.querySelector("[data-comment]")).toBeNull();
+    const expand = await within(strip).findByRole("button", {
+      name: "Kommentare aufklappen, 2 offen",
+    });
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    // The keyboard opens it; the focus moves to the collapse button, the diagram is fitted again.
+    expand.focus();
+    await first.user.keyboard("{Enter}");
+    const panel = screen.getByRole("region", { name: "Kommentare" });
+    expect(panel.dataset.commentsRail).toBe("open");
+    const collapse = within(panel).getByRole("button", { name: "Kommentare einklappen" });
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(collapse);
+    expect(within(panel).getByLabelText("Kommentar zum Prozess")).toBeTruthy();
+    expect(localStorage.getItem("c4v.processComments.rail")).toBe("open");
+    await waitFor(() => expect(fit).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    // The next process page starts open; collapsed again, it is a strip and stays one.
+    const second = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      routes,
+    });
+    await shown(second.queryClient);
+    const again = await screen.findByRole("region", { name: "Kommentare" });
+    expect(again.dataset.commentsRail).toBe("open");
+    await second.user.click(within(again).getByRole("button", { name: "Kommentare einklappen" }));
+    const collapsed = screen.getByRole("region", { name: "Kommentare" });
+    expect(collapsed.dataset.commentsRail).toBe("collapsed");
+    expect(document.activeElement).toBe(
+      within(collapsed).getByRole("button", { name: "Kommentare aufklappen, 2 offen" }),
+    );
+    expect(localStorage.getItem("c4v.processComments.rail")).toBe("collapsed");
   });
 
   test("„Kommentar zum Schritt“ in the step details writes on the shown step", async () => {
@@ -422,6 +528,7 @@ describe("comments on the process page", () => {
 });
 
 describe("a comment's thread (#425)", () => {
+  beforeEach(railOpened);
   /** The process page with `stored`, the writes answered by `answer` first (else the server). */
   async function thread(
     stored: ProcessComment[],

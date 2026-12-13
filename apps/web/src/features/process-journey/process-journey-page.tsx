@@ -48,7 +48,7 @@ import type { EditSubmitted } from "../edit/submit";
 import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
 import { isGhost } from "../landscape/drill-down";
 import { openCommentsOn } from "../process-comments/comments-data";
-import { ProcessCommentsPanel } from "../process-comments/comments-panel";
+import { CommentsRow, ProcessCommentsRail } from "../process-comments/comments-rail";
 import {
   PresentationComment,
   StepComments,
@@ -633,132 +633,165 @@ function Journey(props: {
     else showStep(first, () => setCanvasItem(id));
   };
 
+  // The step clicked on the diagram or in the list: the target of the rail's comment (#450) and
+  // of the presentation bar's.
+  const chosen =
+    chosenStep === undefined || step === undefined
+      ? undefined
+      : { id: step.id, name: step.name ?? step.id };
+  // The rail opened or collapsed changes the Flow panel's width: the diagram is fitted to it, as
+  // „Alles einpassen“, two frames on, once the view has taken its new size (#450).
+  const refitFlow = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => flowHandle.current?.fit()));
+  };
+  const flow = (
+    <Panel
+      aria-label={t("explore.journey.flow")}
+      title={t("explore.journey.flow")}
+      hint={t(
+        journey.bpmnFile === undefined
+          ? "explore.journey.flowHintSteps"
+          : "explore.journey.flowHint",
+      )}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {marks.details !== undefined && <ProcessChangeCounts changes={marks.details} />}
+          {journey.bpmnFile !== undefined && systemNames}
+          {/* Only a BPMN diagram is presented, not the step list of a process without one. */}
+          {journey.bpmnFile !== undefined && xml.data !== undefined && <PresentButton />}
+        </div>
+      }
+    >
+      {marks.note !== undefined && <FlowNote reason={marks.note} />}
+      {journey.bpmnFile === undefined ? (
+        <StepList
+          journey={journey}
+          selected={stepNumber}
+          highlighted={highlightedSteps}
+          onSelect={setStep}
+          technical={technical}
+          comments={comments.perStep}
+        />
+      ) : xml.data !== undefined ? (
+        // Marked, the diagram keeps its height and the removed tasks and the legend's change line
+        // grow the pane; unmarked the pane follows the drawing (at least 400px). Presented, the
+        // pane covers the screen with the diagram alone (no legend, no list of removed tasks)
+        // under the floating bar; the same view stays mounted, so nothing is imported again.
+        <div
+          ref={pane.ref}
+          data-focus-mode={presenting ? "true" : undefined}
+          className={presenting ? "visible fixed inset-0 z-40 flex flex-col bg-surface" : "p-2"}
+          {...(marks.changes === undefined && !presenting
+            ? { style: { height: pane.height } }
+            : {})}
+        >
+          {presenting && (
+            <PresentationBar
+              title={nameOf(compiled.model, journey.process)}
+              trail={
+                <p className="text-[13px] text-text-muted">
+                  <ProcessTrail
+                    compiled={compiled}
+                    currentRef={currentRef}
+                    process={props.process}
+                  />
+                </p>
+              }
+              controls={
+                // The status chip as in the header (#402): a review session sets it while
+                // presenting, by the same rules (`ReviewStatusChip`).
+                <>
+                  {systemNames}
+                  {comments.mayWrite && (
+                    <PresentationComment
+                      process={props.process.key}
+                      {...(chosen === undefined ? {} : { step: chosen })}
+                    />
+                  )}
+                  <ReviewStatusChip
+                    model={compiled.model}
+                    process={props.process}
+                    currentRef={currentRef}
+                  />
+                </>
+              }
+              zoom={flowHandle}
+              onHeight={setBarHeight}
+            />
+          )}
+          <BpmnView
+            ref={publishHandle}
+            xml={xml.data}
+            tasks={tasks}
+            showSystemNames={showSystemNames}
+            {...(presenting
+              ? {
+                  // The whole diagram below the bar, zoomed in up to the presentations' maximum,
+                  // fitted again when the window or the full screen changes size.
+                  legend: false,
+                  fitTop: PRESENTATION_BAR_TOP + barHeight,
+                  fitMaxZoom: PRESENT_FIT_MAX_ZOOM,
+                  refitOnResize: true,
+                  wheel: "zoom" as const,
+                  className: "flex-1",
+                }
+              : { controls: true, minFitZoom: 0.8 })}
+            {...(marks.changes === undefined || marks.details === undefined
+              ? {}
+              : {
+                  changes: marks.changes,
+                  ...(presenting
+                    ? {}
+                    : {
+                        details: <ProcessChangeLines changes={marks.details} labels={markLabels} />,
+                        diagramClassName: FLOW_DIAGRAM_HEIGHT,
+                      }),
+                })}
+            highlighted={highlighted}
+            scrollToHighlighted
+            onTaskHover={setHoveredTask}
+            onTaskSelect={selectTask}
+            label={t("explore.journey.bpmnLabel", {
+              name: nameOf(compiled.model, journey.process),
+            })}
+          />
+        </div>
+      ) : (
+        <StateMessage
+          loading={xml.isPending}
+          error={xml.error}
+          step="model"
+          currentRef={currentRef}
+        />
+      )}
+    </Panel>
+  );
+
   return (
     <OneFormProvider value={oneForm}>
-      <Panel
-        aria-label={t("explore.journey.flow")}
-        title={t("explore.journey.flow")}
-        hint={t(
-          journey.bpmnFile === undefined
-            ? "explore.journey.flowHintSteps"
-            : "explore.journey.flowHint",
-        )}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {marks.details !== undefined && <ProcessChangeCounts changes={marks.details} />}
-            {journey.bpmnFile !== undefined && systemNames}
-            {/* Only a BPMN diagram is presented, not the step list of a process without one. */}
-            {journey.bpmnFile !== undefined && xml.data !== undefined && <PresentButton />}
-          </div>
-        }
-      >
-        {marks.note !== undefined && <FlowNote reason={marks.note} />}
-        {journey.bpmnFile === undefined ? (
-          <StepList
-            journey={journey}
-            selected={stepNumber}
-            highlighted={highlightedSteps}
-            onSelect={setStep}
-            technical={technical}
-            comments={comments.perStep}
-          />
-        ) : xml.data !== undefined ? (
-          // Marked, the diagram keeps its height and the removed tasks and the legend's change line
-          // grow the pane; unmarked the pane follows the drawing (at least 400px). Presented, the
-          // pane covers the screen with the diagram alone (no legend, no list of removed tasks)
-          // under the floating bar; the same view stays mounted, so nothing is imported again.
-          <div
-            ref={pane.ref}
-            data-focus-mode={presenting ? "true" : undefined}
-            className={presenting ? "visible fixed inset-0 z-40 flex flex-col bg-surface" : "p-2"}
-            {...(marks.changes === undefined && !presenting
-              ? { style: { height: pane.height } }
-              : {})}
-          >
-            {presenting && (
-              <PresentationBar
-                title={nameOf(compiled.model, journey.process)}
-                trail={
-                  <p className="text-[13px] text-text-muted">
-                    <ProcessTrail
-                      compiled={compiled}
-                      currentRef={currentRef}
-                      process={props.process}
-                    />
-                  </p>
-                }
-                controls={
-                  // The status chip as in the header (#402): a review session sets it while
-                  // presenting, by the same rules (`ReviewStatusChip`).
-                  <>
-                    {systemNames}
-                    {comments.mayWrite && (
-                      <PresentationComment
-                        process={props.process.key}
-                        {...(chosenStep === undefined || step === undefined
-                          ? {}
-                          : { step: { id: step.id, name: step.name ?? step.id } })}
-                      />
-                    )}
-                    <ReviewStatusChip
-                      model={compiled.model}
-                      process={props.process}
-                      currentRef={currentRef}
-                    />
-                  </>
-                }
-                zoom={flowHandle}
-                onHeight={setBarHeight}
-              />
-            )}
-            <BpmnView
-              ref={publishHandle}
-              xml={xml.data}
-              tasks={tasks}
-              showSystemNames={showSystemNames}
-              {...(presenting
-                ? {
-                    // The whole diagram below the bar, zoomed in up to the presentations' maximum,
-                    // fitted again when the window or the full screen changes size.
-                    legend: false,
-                    fitTop: PRESENTATION_BAR_TOP + barHeight,
-                    fitMaxZoom: PRESENT_FIT_MAX_ZOOM,
-                    refitOnResize: true,
-                    wheel: "zoom" as const,
-                    className: "flex-1",
-                  }
-                : { controls: true, minFitZoom: 0.8 })}
-              {...(marks.changes === undefined || marks.details === undefined
-                ? {}
-                : {
-                    changes: marks.changes,
-                    ...(presenting
-                      ? {}
-                      : {
-                          details: (
-                            <ProcessChangeLines changes={marks.details} labels={markLabels} />
-                          ),
-                          diagramClassName: FLOW_DIAGRAM_HEIGHT,
-                        }),
-                  })}
-              highlighted={highlighted}
-              scrollToHighlighted
-              onTaskHover={setHoveredTask}
-              onTaskSelect={selectTask}
-              label={t("explore.journey.bpmnLabel", {
-                name: nameOf(compiled.model, journey.process),
-              })}
+      {comments.shown ? (
+        // „Kommentare“ as a rail beside the Flow panel, below it in a narrow window (#450).
+        <CommentsRow
+          flow={flow}
+          rail={
+            <ProcessCommentsRail
+              process={props.process.key}
+              comments={comments.comments}
+              failed={comments.failed}
+              mayWrite={comments.mayWrite}
+              {...(chosen === undefined ? {} : { step: chosen })}
+              stepName={(id) => {
+                const found = stepById(journey, id);
+                return found === undefined ? undefined : (found.name ?? found.id);
+              }}
+              onSelectStep={(id) => selectTask(id)}
+              onToggle={refitFlow}
             />
-          </div>
-        ) : (
-          <StateMessage
-            loading={xml.isPending}
-            error={xml.error}
-            step="model"
-            currentRef={currentRef}
-          />
-        )}
-      </Panel>
+          }
+        />
+      ) : (
+        flow
+      )}
       {step !== undefined &&
         (entry?.kind === "form" && editing === step.id ? (
           <StepLinkEdit
@@ -837,19 +870,6 @@ function Journey(props: {
         className="flex-none"
         minHeight={240}
       />
-      {comments.shown && (
-        <ProcessCommentsPanel
-          process={props.process.key}
-          comments={comments.comments}
-          failed={comments.failed}
-          mayWrite={comments.mayWrite}
-          stepName={(id) => {
-            const found = stepById(journey, id);
-            return found === undefined ? undefined : (found.name ?? found.id);
-          }}
-          onSelectStep={(id) => selectTask(id)}
-        />
-      )}
       {dialog}
     </OneFormProvider>
   );
