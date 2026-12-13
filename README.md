@@ -136,7 +136,7 @@ Inspired by, not affiliated with, the C4 model by Simon Brown.
 
 > **Status:** version 0.4.0, released 2026-12-13
 > ([releases](https://github.com/c4visual/c4visual/releases), [changelog](CHANGELOG.md)). The
-> `.c4v` language is at version 1.3 with a compatibility promise: minor versions only add. The
+> `.c4v` language is at version 1.4 with a compatibility promise: minor versions only add. The
 > [roadmap](docs/product/roadmap.md) records what is built.
 
 ## Maintenance
