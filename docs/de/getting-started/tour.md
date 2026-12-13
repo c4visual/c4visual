@@ -154,8 +154,8 @@ Melden Sie sich ab, als `vertrieb` an und öffnen Sie **Mein Bereich**: die Abte
 **Meine Prozesse**, **Wer nutzt was**, **Unsere Daten** und **Kennzahlen und Berichte** links, **Zu
 prüfen** und **Meine Vorschläge** rechts. Jede Änderung wird vor dem Senden geprüft (die **Vorschau**,
 etwa mit **Keine neuen Fehler**) und geht als Vorschlag an die IT; `main` bleibt bis zur Übernahme
-unverändert. [Den eigenen Bereich pflegen](../use/keep-your-department-current.md) erklärt jedes
-Formular.
+unverändert. Nur den Status eines Prozesses speichert die App direkt.
+[Den eigenen Bereich pflegen](../use/keep-your-department-current.md) erklärt jedes Formular.
 
 1. *Die Rückfrage beantworten*: Unter **Meine Vorschläge** hat #1 zur Angebotskalkulation den Status
    **Rückfrage**. Öffnen Sie ihn: Unter dem Titel steht Thomas Wagners Bitte, im **Gespräch** seine
@@ -255,8 +255,9 @@ importieren](../model/import.md) erklärt Vorlagen, Spalten und Regeln.
    **Aus Tabelle übernehmen** neben **Hochladen**; die Suche (<kbd>Strg K</kbd>) bietet es auch. Es
    steht auf `main` und auf Szenarien, nur im Modus **Expert**.
 2. *Die Vorlage*: **Vorlage herunterladen (.xlsx · .csv)** liefert eine Excel-Arbeitsmappe mit
-   Blättern für Systeme, Schnittstellen und Stammdaten und einem Anleitungsblatt, gefüllt mit dem
-   Katalog des Szenarios und seinen Kennungen; der CSV-Link liefert nur die Systeme.
+   sieben Blättern (Systeme, Schnittstellen, Stammdaten, Fähigkeiten, Kennzahlen, Felder und
+   Tabellen) und einem Anleitungsblatt, gefüllt mit dem Katalog des Szenarios und seinen Kennungen;
+   der CSV-Link liefert nur die Systeme.
 3. *Eine Datei*: Das Repository hat zwei Beispiele in `examples/demo-company-layer/import/`:
    `systeminventar.xlsx` mit den Blättern Systeme, Schnittstellen und Stammdaten, und `systeme.csv` nur
    mit den Systemen. **Datei auswählen**, `systeminventar.xlsx` wählen und **Prüfen**. Bei einer

@@ -57,7 +57,8 @@ wechseln Sie oben rechts (DE / EN).
 - **Zwei Schlüssel, nicht zu verwechseln.** Ihr **C4visual-API-Token** (`c4v_…`, oben) gehört
   Ihnen: Sie legen es unter „API-Tokens“ an, und es meldet Ihre Git- und MCP-Clients bei C4visual
   an. Der **Anbieterschlüssel** (`sk-ant-…`, von Anthropic) gehört dem Admin: Er ist auf dem
-  Server gesetzt und wird nur vom eingebauten Interview-Assistenten verwendet
+  Server gesetzt und wird nur von den eingebauten KI-Funktionen verwendet: dem Interview-Assistenten
+  und der Bewertung eines Wertstroms mit ihren Vorschlagsentwürfen
   ([KI-Assistent](../operate/ai-assistant.md#einrichten)). Sie brauchen ihn nie, und kein Token
   und kein Client von Ihnen sieht ihn. Die KI eines MCP-Clients verwendet keinen von beiden: Sie
   läuft bei Ihrem eigenen KI-Anbieter oder in Ihrem eigenen Abonnement
@@ -1034,8 +1035,9 @@ Ein MCP-Client bringt seine eigene KI mit. Claude Code, Claude Desktop, VS Code 
 Client läuft beim KI-Anbieter und in dem Abonnement, das Sie oder Ihr Unternehmen für ihn
 eingerichtet haben, nicht mit dem Anbieterschlüssel des Servers
 ([Bevor Sie beginnen](#bevor-sie-beginnen)). Der Schalter „KI-Assistent“ und der Schlüssel des Admins
-betreffen nur den eingebauten Interview-Assistenten: Sie erlauben einen MCP-Client weder, noch
-halten sie ihn auf. Was der Client über MCP liest (Dateien, Elemente, Definitionen und Felder von
+betreffen nur die eingebauten KI-Funktionen, den Interview-Assistenten und die Bewertung eines
+Wertstroms mit ihren Vorschlagsentwürfen: Sie erlauben einen MCP-Client weder, noch halten sie ihn
+auf. Was der Client über MCP liest (Dateien, Elemente, Definitionen und Felder von
 Kennzahlen, Befunde, Vorschläge, so weit Ihre Rolle reicht), wird Teil seines Gesprächs und kann an
 diesen Anbieter gehen, unter dessen Bedingungen und außerhalb der Rollen und des Protokolls von
 C4visual. Verwenden Sie einen Client und einen Anbieter, die Ihr Unternehmen für die
@@ -1128,7 +1130,8 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
   Werkzeuge diesen Ordner jedes Commits; ein Commit ohne den Ordner liest sich als leerer
   Arbeitsbereich.
 - Lokal gibt es keine Vorschläge und keinen Vergleich: `list_proposals`, `get_proposal`,
-  `compare_refs`, `list_process_comments`, `propose_change` und `comment_on_proposal` werden nicht angeboten
+  `compare_refs`, `list_process_comments`, `get_value_stream_report`, `propose_change` und
+  `comment_on_proposal` werden nicht angeboten
   (`c4visual diff` vergleicht zwei Revisionen auf der Kommandozeile). Ändern Sie die Dateien selbst,
   prüfen Sie sie mit `validate_dsl` oder `c4visual validate`, und committen und pushen Sie mit Git.
 - Der Prozess läuft als Sie und liest, was Sie lesen können: Hier gibt es keine Rollen.
@@ -1171,7 +1174,7 @@ sie zu raten.
 | `get_proposal` | Einem Vorschlag mit seinem Verlauf, den Prüfkommentaren und den Dateien, die er ändert (nur Server) |
 | `compare_refs` | Was ein Szenario, ein Vorschlag oder ein Snapshot gegenüber einem anderen Stand (standardmäßig `main`) ändert: die hinzugefügten, entfernten und Feld für Feld geänderten Elemente (Schemas, Tabellen und Spalten eingeschlossen), die Werteskalen, die sich unterscheiden, und die Befunde, die es bringt oder behebt; ab dem Abzweigpunkt (`fork`, die Vorgabe) oder so, wie sie sind (`direct`) (nur Server) |
 | `list_process_comments` | Die Kommentare, die Beteiligte in Prüfungen zu Prozessen und ihren Schritten notiert haben: Änderungswünsche, Fragen, Hinweise und Probleme, offen, erledigt oder verworfen, nach Wertstrom, Stufe, Abteilung, Prozess, Art, Status, Autor oder Datum, mit den Zahlen je Prozess und Stufe und ob sich der Prozess seither geändert hat (nur Server) |
-| `get_value_stream_report` | Dem KI-Bewertungsbericht eines Wertstroms: standardmäßig dem neuesten, oder einem über seine ID (`report`): dem Gesamtkommentar, den Stärken, Schwächen und Ideen mit Dimension, Gewicht, den Elementen, die jeder nennt, und den anderen Wertströmen, die er auch betrifft, dem Commit und Datum, das er bewertet hat, seiner Sprache und seinem Modell und dem regelbasierten Reifegrad dieses Commits ([der KI-Bewertungsbericht](value-streams.md#der-ki-bewertungsbericht)). Liest nur; kein Werkzeug startet einen Bericht (nur Server) |
+| `get_value_stream_report` | Dem KI-Bewertungsbericht eines Wertstroms: standardmäßig dem neuesten, oder einem über seine ID (`report`): dem Gesamtkommentar, den Stärken, Schwächen und Ideen mit Dimension, Schweregrad (niedrig, mittel, hoch), den Elementen, die jeder nennt, und den anderen Wertströmen, die er auch betrifft, dem Commit und Datum, das er bewertet hat, seiner Sprache und seinem Modell und dem regelbasierten Reifegrad dieses Commits ([der KI-Bewertungsbericht](value-streams.md#der-ki-bewertungsbericht)). Liest nur; kein Werkzeug startet einen Bericht (nur Server) |
 | `propose_change` | Legt einen Vorschlag an oder fügt einem einen Commit hinzu (nur Server, Bereich „Vorschlagen“) |
 | `comment_on_proposal` | Fügt einem offenen Vorschlag einen Kommentar hinzu, etwa um eine Rückfrage zu beantworten (nur Server, Bereich „Vorschlagen“) |
 

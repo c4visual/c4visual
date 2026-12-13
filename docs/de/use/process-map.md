@@ -168,12 +168,12 @@ Den Text schreibt die KI; der Reifegrad daneben ist immer der, den C4visual nach
 diesen Stand berechnet hat. Ein Prozess kann auf mehreren Wertströmen stehen: Ein Punkt, der eine
 Änderung an einem solchen Prozess vorschlägt, nennt die anderen Wertströme, die sie auch betrifft.
 
-Eine Schwäche oder Idee zu einem Prozess bietet Experten und Admins **Interview zu diesem Prozess**
-an: Es öffnet die Einladung zu einem Prozess-Interview mit dem Prozess und seiner Abteilung
+Im Modus **Key-User** und **Expert** bietet eine Schwäche oder Idee zu einem Prozess Experten und
+Admins **Interview zu diesem Prozess** an, solange der KI-Assistent eingeschaltet ist: Es öffnet die Einladung zu einem Prozess-Interview mit dem Prozess und seiner Abteilung
 ausgefüllt ([Das Abteilungsinterview](interview.md)). Wurde seitdem ein Interview zu diesem
 Prozess begonnen, sagt der Punkt das.
 
-Eine Idee bietet Experten und Admins **Als Vorschlag entwerfen** an: Die KI entwirft die Änderungen
+Im Modus **Key-User** und **Expert** bietet eine Idee Experten und Admins **Als Vorschlag entwerfen** an: Die KI entwirft die Änderungen
 für die Idee (nur Abschnitte, Folgeprozesse, abgelehnte Übergaben und die Verknüpfungen von
 Schritten und Lanes; die eines Schritts entfernt sie nur aus einem Prozess mit BPMN-Diagramm, wo die
 gezeichnete Aufgabe bleibt), C4visual prüft sie auf dem aktuellen Modell und zeigt sie mit ihrer

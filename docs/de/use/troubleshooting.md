@@ -54,8 +54,9 @@ Siehe [Vorschlagsweg](keep-your-department-current.md#wie-eine-änderung-zum-vor
 ## Das Interview ist nicht verfügbar oder gehört einem anderen Tab
 
 - Die IT muss den Assistenten einschalten, bevor ein neues Interview beginnen kann.
-- Die Abteilung muss erfasst sein; ein Experte lädt ein bekanntes Konto nach dessen erster
-  Anmeldung ein.
+- Die Abteilung muss erfasst sein. Ein Experte oder ein Admin lädt ein bekanntes Konto ein oder die
+  E-Mail-Adresse der Firmenanmeldung der Person: Diese Einladung wartet unter **Warten auf erste
+  Anmeldung**, bis sich die Person zum ersten Mal mit dieser Adresse anmeldet.
 - Lesen Sie vor dem Beginn den aktuellen Datenhinweis.
 - Gehört das Interview einem anderen Tab, nutzen Sie die angezeigten Möglichkeiten zum Mitlesen
   oder Übernehmen; senden Sie dieselbe Antwort nicht mehrfach in beiden Tabs.

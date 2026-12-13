@@ -250,14 +250,14 @@ läuft in der nächsten Woche. Eine fällige Prüfung:
 Das Panel zeigt dem Admin, ab wann die nächste Prüfung läuft, und die letzte Prüfung mit Ergebnis
 und Grund. Eine geplante Bewertung zählt gegen dieselben Grenzen wie eine von Hand gestartete; eine
 wöchentliche Bewertung jedes Wertstroms sind etwa vier bis fünf Bewertungen je Wertstrom und Monat.
-Zwei Serverprozesse führen nie dieselbe Bewertung aus: Jede Prüfung hält eine Sperre auf ihren
-Zeitplan in der Datenbank.
+Eine geplante Bewertung läuft nie doppelt: Jede Prüfung hält eine Sperre auf ihren Zeitplan in
+der Datenbank.
 
 Sind [E-Mail-Benachrichtigungen](email-notifications.md) eingerichtet, schickt eine geplante
 Bewertung den Experten und Admins, die „Aktivität zu meinen Vorschlägen“ eingeschaltet lassen, eine Mail: den Namen des
 Wertstroms, seinen Reifegrad und die Änderung seit der vorigen Bewertung und einen Link, der die
 Bewertung auf der Prozesslandkarte öffnet, nie den Text der Bewertung. Eine wegen des Budgets übersprungene Bewertung
-schickt den Admins eine E-Mail (Betreff *Bericht übersprungen: Budget erschöpft*), jedem höchstens einmal pro Woche.
+schickt denen von ihnen, die Admins sind, eine E-Mail (Betreff *Bericht übersprungen: Budget erschöpft*), jedem höchstens einmal pro Woche.
 Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt.
 
 ## Projektbriefing und Schwerpunkt
@@ -275,8 +275,9 @@ ERP-Auswahl):
   Menschen verwenden, bekannte Systeme und worauf zu achten ist
   ([ein gutes Briefing schreiben](../getting-started/rollout.md#den-interviews-ein-projektbriefing-mitgeben)).
 - **Schwerpunkt** eines Interviews (der Einladungsdialog): Prozesse prüfen, Stammdaten, Systeme,
-  Werkzeuge und Excel-Dateien, Rollen und Personen, Fähigkeiten, Kennzahlen und Berichte, dazu ein
-  kurzer Hinweis mit höchstens 500 Zeichen
+  Werkzeuge und Excel-Dateien, Rollen und Personen, Fähigkeiten, Kennzahlen und Berichte,
+  Prozesskette und Übergaben, dazu ein kurzer Hinweis mit höchstens 500 Zeichen; eine Einladung
+  kann auch einen Prozess der Abteilung nennen, für ein Interview allein zu diesem Prozess
   ([mit einem Schwerpunkt einladen](../use/interview.md#zum-interview-einladen-experten)).
 
 Der Assistent nutzt beides nur als Hintergrund und Schwerpunkt: Es entscheidet, nach welchen
@@ -521,8 +522,10 @@ Admin-Seite zeigt nur, ob einer eingerichtet ist. Setzen Sie genau eine dieser V
 
 - `ANTHROPIC_API_KEY`: der Schlüssel selbst.
 - `ANTHROPIC_API_KEY_FILE`: der Pfad einer Datei mit dem Schlüssel, **innerhalb des Containers**.
-  Ein Host-Pfad bindet nichts ein: Ergänzen Sie in Ihrer eigenen Override-Datei, etwa
-  `compose.ai.yaml`, eine schreibgeschützte Einbindung und bewahren Sie die Schlüsseldatei
+  Ein Host-Pfad bindet nichts ein: Ergänzen Sie eine schreibgeschützte Einbindung in
+  `compose.override.yaml` neben `compose.yaml`, der einen Override-Datei Ihrer Installation
+  (Compose liest sie automatisch; gibt es sie schon, etwa für eine Unternehmens-CA, ergänzen Sie
+  den Eintrag unter `volumes` ihres Dienstes `c4visual`), und bewahren Sie die Schlüsseldatei
   außerhalb des Checkouts auf:
 
   ```yaml
@@ -537,7 +540,10 @@ Admin-Seite zeigt nur, ob einer eingerichtet ist. Setzen Sie genau eine dieser V
 
   Setzen Sie `ANTHROPIC_API_KEY_FILE=/run/secrets/anthropic_api_key`, lassen Sie
   `ANTHROPIC_API_KEY` leer, machen Sie die Datei für den Benutzer `node` des Images (UID 1000)
-  lesbar und starten Sie mit `docker compose -f compose.yaml -f compose.ai.yaml up -d`.
+  lesbar und starten Sie mit `docker compose up -d`. Starten Sie nicht stattdessen mit Optionen
+  `-f`: Sie schalten das Lesen von `compose.override.yaml` ab, und ein späteres
+  `docker compose up -d` (eine [Aktualisierung](install.md#aktualisieren)) startete ohne die
+  Einbindung, sodass der Server den Start verweigert.
 
 Starten Sie den Dienst neu, nachdem Sie den Schlüssel oder seine Datei geändert haben. Sind beide
 Variablen gesetzt, lässt sich die Datei nicht lesen oder ist der Schlüssel fehlerhaft, startet der
@@ -559,6 +565,10 @@ Key-User können ein Interview für ihre eigene Abteilung beginnen. Wer sich noc
 hat, wird über die E-Mail-Adresse eingeladen; die Einladung wartet auf die erste Anmeldung über die
 Firmenanmeldung, die diese Adresse im Claim `email` melden muss
 ([Einladungen über die E-Mail-Adresse](sign-in.md#die-vier-rollen)).
+
+Eine KI-Bewertung eines Wertstroms („KI-Bewertung erstellen“) und ein Entwurf aus einer ihrer Ideen
+sind je eine Anfrage, die bis zu zwei Minuten dauert: Ihr Reverse Proxy muss mindestens 180 Sekunden
+auf eine Antwort warten, sonst antwortet er mit `504` ([Reverse Proxy](install.md#reverse-proxy)).
 
 Das Kontingent je Antwort (`maxOutputTokens`, 16.000 Tokens) und der Aufwand des Modells
 (`effort`, `medium`; einer von `low`, `medium`, `high`, `xhigh`, `max`) stehen nicht auf der Seite;
@@ -608,8 +618,7 @@ Fehlertext des Anbieters wird weder angezeigt noch protokolliert.
 Interviews beim Anbieter:“ mit einer der Antworten oben und ihrer Uhrzeit, sobald eine Erwiderung
 wegen des Anbieters gestoppt hat (nach den Wiederholungen, die unter
 [Was es kostet](#was-es-kostet) beschrieben sind). Diese Angabe liegt nur im Arbeitsspeicher des
-Servers: Nach einem Neustart ist sie weg, und bei mehreren Serverprozessen zeigt jeder seine
-eigene. Die befragte Person sieht sie nie. Drücken Sie „Verbindung prüfen“, um zu sehen, ob die
+Servers: Nach einem Neustart ist sie weg. Die befragte Person sieht sie nie. Drücken Sie „Verbindung prüfen“, um zu sehen, ob die
 Ursache noch besteht.
 
 ## Wechsel zu einem anderen oder neu erschienenen Modell

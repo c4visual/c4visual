@@ -23,8 +23,8 @@ The navigation on the left leads to the main pages. Each answers one question:
 | **Diagnostics** | What did C4visual find that deserves attention? |
 | **Review** | Which changes have departments proposed? Everyone may read them; IT's Experts decide. |
 
-Key users also see **My area**, their own department's roles, systems, processes and master
-data. In **Expert** mode the **Editor** is added.
+Everyone also sees **My area**: a department's roles, systems, processes and master data, for key
+users their own department's. In **Expert** mode the **Editor** is added.
 
 The bar along the top holds, from left to right: the version you are looking at (usually `main`
 · **As-is**), the search field, the **View mode**, DE / EN, the theme and your initials. Your

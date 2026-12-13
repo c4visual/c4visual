@@ -243,7 +243,8 @@ Proxy. Die Installation führt das veröffentlichte, signierte Image
    - **Ihr Arbeitsbereich, in einem Schritt:** „Eigenes Unternehmen anlegen“ neben der
      Demo-Schaltfläche fragt nach dem Namen des Unternehmens und committet die Dateien von
      `c4visual init` als ersten Stand von `main`: `c4visual.json`, das Unternehmen in
-     `catalog/organization.c4v`, eine kommentierte `catalog/systems.c4v` und die Abteilung IT.
+     `catalog/organization.c4v`, eine kommentierte `catalog/systems.c4v` und die Abteilung IT,
+     standardmäßig mit dem Wertstrom Order-to-Cash als Vorlage.
      Experten und Administratoren sehen die Schaltfläche, solange `main` keinen Commit hat. Danach
      ergänzen Sie Systeme mit dem Import unten, dem Editor oder den Formularen.
    - **Ihr Arbeitsbereich aus Dateien:** Schalten Sie den Modus in der oberen Leiste von
@@ -372,6 +373,11 @@ macht das Sitzungscookie `Secure`. Was der Proxy tun muss:
   betreibt, muss `/git` C4visual überlassen.
 - **Gestreamte Antworten:** Eine Interviewantwort kommt als `text/event-stream`; der Proxy muss sie
   weitergeben, sobald sie eintrifft, ohne sie zu puffern oder zu komprimieren.
+- **Lese-Zeitlimit:** „KI-Bewertung erstellen“ und „Als Vorschlag entwerfen“ an einem Wertstrom
+  ([KI-Assistent](ai-assistant.md)) sind je eine Anfrage, die bis zu zwei Minuten dauert. Erlauben
+  Sie überall mindestens 180 Sekunden zwischen zwei Lesevorgängen; mit der Vorgabe eines Proxys von
+  60 Sekunden antwortet er stattdessen mit `504`. Caddy, das Traefik-Beispiel und das IIS-Beispiel
+  brauchen nichts; das nginx-Beispiel setzt es.
 - **MCP-Anmeldung** ([unten](#mcp-anmeldung)): `/.well-known/oauth-protected-resource`,
   `/.well-known/oauth-authorization-server` und `/oauth/` gehen wie alles andere an C4visual. Ein
   Proxy, der `/.well-known/` selbst beantwortet (über seine eigenen ACME-Challenges hinaus), muss
@@ -389,8 +395,9 @@ macht das Sitzungscookie `Secure`. Was der Proxy tun muss:
   Gateway des Compose-Netzes `c4visual_default`:
   `docker network inspect c4visual_default --format '{{(index .IPAM.Config 0).Gateway}}'`. Der
   Header jedes anderen wird ignoriert, sodass ein Client, der Port 3000 direkt erreicht, seine
-  Adresse nicht fälschen kann. Zwei Dinge nutzen ihn: das Log und die Anmeldegrenze des lokalen
-  Administrators (10 Fehlversuche in 10 Minuten je Client-Adresse,
+  Adresse nicht fälschen kann. Zwei Dinge nutzen ihn: das Log und die Anmeldegrenze jeder Anmeldung
+  mit Passwort, des lokalen Administrators und der lokalen Konten (10 Fehlversuche in 10 Minuten je
+  Client-Adresse,
   [Der lokale Administrator](sign-in.md#der-lokale-administrator)). Ohne `C4V_TRUST_PROXY`
   hat jeder Browser die Adresse des Proxys, und diese Grenze zählt für die ganze Installation.
   Nichts anderes wird nach Adresse erlaubt oder abgelehnt, und das Audit-Log speichert keine.
@@ -697,7 +704,7 @@ einfaches `curl` ist in Windows PowerShell 5.1 ein Alias von `Invoke-WebRequest`
 MCP-Clients wie Claude, Claude Code und VS Code verbinden sich mit `<C4V_PUBLIC_URL>/mcp` über die
 Unternehmensanmeldung: kein API-Token, das man anlegen, kopieren oder einfügen müsste
 ([ADR-0034](../../adr/0034-mcp-oauth.md)). C4visual ist der OAuth-2.1-Autorisierungsserver vor
-Ihrer Anmeldung (OIDC oder der lokale Administrator); der Identitätsanbieter braucht keine neue
+Ihrer Anmeldung (OIDC, der lokale Administrator oder lokale Konten); der Identitätsanbieter braucht keine neue
 App-Registrierung. Die MCP-Anmeldung ist standardmäßig an.
 
 So funktioniert eine Verbindung:
@@ -1038,7 +1045,27 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
 4. **Der Ingress**, `ingress.yaml`. Ein Beispiel für [Traefik](#traefik) 3 als Ingress-Controller
    (k3s bringt ihn mit), dessen Entry Point `websecure` die Einstellungen `readTimeout` und
    `encodedCharacters` aus dem Abschnitt Traefik oben trägt, mit einer HSTS-Middleware und dem
-   Zertifikat im TLS-Secret `c4visual-tls`:
+   Zertifikat im TLS-Secret `c4visual-tls`. Die Einstellungen des Entry Points gehören nicht zum
+   Ingress, sondern zur Installation von Traefik selbst.
+
+   Auf k3s kommt die statische Konfiguration von Traefik aus einer `HelmChartConfig` in
+   `kube-system` (vor Traefik 3.6.4 ohne die zweite Zeile, wie oben); mit dem Helm-Chart von
+   Traefik anderswo gehören dieselben zwei Zeilen in seine Werte:
+
+   ```yaml
+   apiVersion: helm.cattle.io/v1
+   kind: HelmChartConfig
+   metadata:
+     name: traefik
+     namespace: kube-system
+   spec:
+     valuesContent: |-
+       additionalArguments:
+         - "--entryPoints.websecure.transport.respondingTimeouts.readTimeout=600s"
+         - "--entryPoints.websecure.http.encodedCharacters.allowEncodedSlash=true"
+   ```
+
+   Der Ingress:
 
    ```yaml
    apiVersion: networking.k8s.io/v1
@@ -1106,13 +1133,57 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
 - **Ein Passwort hashen oder einen Befehl ausführen** im laufenden Server:
   `kubectl --namespace c4visual exec -it deployment/c4visual -- node hash-password.mjs`.
 - **Sicherung:** dasselbe zusammengehörige Paar wie unter
-  [Sichern und wiederherstellen](backup.md): Mit dem Server auf null skaliert (`kubectl
-  --namespace c4visual scale deployment/c4visual --replicas 0`) schreibt ein einmaliger Pod des
-  C4visual-Images, der `c4visual-repo` schreibgeschützt unter `/data` einhängt,
-  `git -C /data/repo bundle create - --all`, und `kubectl exec statefulset/c4visual-postgres --
-  pg_dump -U c4visual -d c4visual -Fc` den Dump; danach wieder auf eins skalieren. Die
-  Wiederherstellung der Anleitung geht genauso. Beides ist auf Kubernetes ungetestet; probieren
-  Sie eine Wiederherstellung einmal aus, bevor Sie sich darauf verlassen.
+  [Sichern und wiederherstellen](backup.md): Mit dem Server auf null skaliert schreibt ein
+  einmaliger Pod des C4visual-Images, der `c4visual-repo` schreibgeschützt unter `/data`
+  einhängt, das Bundle, und der PostgreSQL-Pod den Dump; danach wieder auf eins skalieren. Der Pod
+  unten, `backup-pod.yaml`, erfüllt wie die Basis den Pod Security Standard `restricted`:
+
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: c4visual-backup
+    namespace: c4visual
+  spec:
+    restartPolicy: Never
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      - name: backup
+        image: ghcr.io/c4visual/c4visual:<version>   # das Image des Servers, mit seinem Digest
+        command: ["sleep", "3600"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+          - name: repo
+            mountPath: /data
+            readOnly: true
+    volumes:
+      - name: repo
+        persistentVolumeClaim:
+          claimName: c4visual-repo
+          readOnly: true
+  ```
+
+  ```sh
+  kubectl --namespace c4visual scale deployment/c4visual --replicas 0
+  kubectl apply -f backup-pod.yaml
+  kubectl --namespace c4visual wait --for=condition=Ready pod/c4visual-backup
+  kubectl --namespace c4visual exec c4visual-backup -- git -C /data/repo bundle create - --all > c4visual-repo.bundle
+  kubectl --namespace c4visual exec statefulset/c4visual-postgres -- pg_dump -U c4visual -d c4visual -Fc > c4visual-db.dump
+  kubectl --namespace c4visual delete pod c4visual-backup
+  kubectl --namespace c4visual scale deployment/c4visual --replicas 1
+  ```
+
+  Die Wiederherstellung der Anleitung geht genauso. Beides ist auf Kubernetes ungetestet;
+  probieren Sie eine Wiederherstellung einmal aus, bevor Sie sich darauf verlassen.
 
 ### Auf Kubernetes aktualisieren
 
@@ -1176,6 +1247,13 @@ ausdrücklich da). Lesen Sie sie auch für jedes Release, das Sie überspringen.
    Der Server wendet ausstehende Datenbankmigrationen beim Start an und kompiliert zwischengespeicherte
    Modelle beim ersten Zugriff mit der neuen Engine neu. Vergleichen Sie `.env.example` mit Ihrer
    `.env` auf neue Variablen.
+
+   Ihre eigenen Compose-Einstellungen (Ressourcengrenzen, die Unternehmens-CA, die Schlüsseldatei
+   der KI, das Token der Spiegelung) gehören in die eine `compose.override.yaml` neben
+   `compose.yaml`, die `docker compose up -d` von selbst liest. Eine Installation, die mit
+   zusätzlichen Dateien gestartet wurde (`-f compose.ai.yaml`, `-f compose.mirror.yaml`), verliert
+   mit dem einfachen Befehl deren Einbindungen, und der Server verweigert dann den Start: Übernehmen
+   Sie ihre Zeilen vor der Aktualisierung in `compose.override.yaml`.
 3. Prüfen Sie `docker compose ps` und `docker compose logs c4visual`. Die Zeile `server ready`, das
    öffentliche `/api/v1/health` und der Dialog „Über C4visual“ im Kontomenü nennen dieselbe laufende
    Version und den vollständigen Commit; die MCP-Initialisierung meldet diese Version. Ein

@@ -6,7 +6,7 @@ connections. That map is useful to attackers too, so we take reports about weakn
 ## Supported versions
 
 Security fixes go into the **latest release** only; an older release gets none, so please upgrade
-([Deployment, upgrades and backups](docs/operate/install.md#upgrade)). A fix comes as a new patch
+([Upgrade](docs/operate/install.md#upgrade)). A fix comes as a new patch
 release with a signed image, `ghcr.io/c4visual/c4visual:<version>`
 ([releases](https://github.com/c4visual/c4visual/releases)).
 
@@ -36,7 +36,7 @@ Please include:
   token, an interview invitation);
 - the affected version (account menu → **About C4visual** / **Über C4visual**, or the public
   `/api/v1/health` version and commit) and how C4visual is deployed (the Docker image with
-  `compose.yaml`, or from source);
+  `compose.yaml`, the Kubernetes manifests of `deploy/kubernetes`, or from source);
 - the steps to reproduce, ideally with a small workspace or request;
 - whether you have shared the finding with anyone else.
 
@@ -54,10 +54,12 @@ level:
 ## Scope
 
 In scope: the code in this repository and the Docker image built from it, in particular
-authentication (OIDC, sessions, API tokens), the server-side role and department checks, the write
-path for every channel (editor, forms, uploads, imports, git push, MCP), the interview assistant,
-and the parsing of uploaded `.c4v` and `.bpmn` files and of imported spreadsheets (`.xlsx`,
-`.xls`, `.ods`, `.csv`).
+authentication (OIDC, local accounts, sessions, API tokens, MCP sign-in), the server-side role
+and department checks, the write path for every channel (editor, forms, uploads, imports, git
+push over HTTPS, MCP), the interview assistant and the AI review of value streams, comments on
+proposals and processes, email notifications, the public demo mode, the Kubernetes reference
+manifests, the command line and the VS Code extension, and the parsing of uploaded `.c4v` and
+`.bpmn` files and of imported spreadsheets (`.xlsx`, `.xls`, `.ods`, `.csv`).
 
 Out of scope: weaknesses of a particular installation's own setup (its identity provider, reverse
 proxy, TLS, host or database), and findings that need an admin's own deliberate configuration,

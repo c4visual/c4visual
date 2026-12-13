@@ -150,10 +150,10 @@ app refer to them by name.
 
 | Role | May | Typical people |
 |---|---|---|
-| `viewer` | Read every view, diagnostic and proposal, on every branch and snapshot | Management, everyone who only reads |
-| `keyuser` | Read everything; propose changes to the files of **their own departments** (`departments/<id>/`) by form, process editor, upload or interview | One or two people per department who know its processes |
+| `viewer` | Read every view, diagnostic and proposal, on every branch and snapshot; comment on proposals and processes | Management, everyone who only reads |
+| `keyuser` | Read everything; propose changes to the files of **their own departments** (`departments/<id>/`) by form, process editor, upload or interview, and add and describe the fields of their departments' data ([ADR-0041](../adr/0041-keyuser-fields-of-department-data.md)); set the review status of their departments' processes directly and the state of the comments on them | One or two people per department who know its processes |
 | `expert` | Change the whole model: the editor, uploads, commits, merging proposals, scenarios and snapshots | IT architects, the people who keep the catalog |
-| `admin` | Everything an Expert may, plus Administration: role mapping, direct roles, everyone's API tokens, the audit log, the AI assistant, the mirror | Two or three IT admins |
+| `admin` | Everything an Expert may, plus Administration: role mapping, direct roles, local accounts, everyone's API tokens, the audit log, the AI assistant and its weekly reviews, email, colour profiles, the mirror | Two or three IT admins |
 
 Every signed-in person with a role reads the whole company model; C4visual has no per-department
 read restriction. The audience modes (Management, KeyUser, Expert) in the top bar are presentation
@@ -452,8 +452,12 @@ services:
     environment:
       NODE_EXTRA_CA_CERTS: /etc/c4visual/company-ca.pem
     volumes:
-      - ./company-ca.pem:/etc/c4visual/company-ca.pem:ro
+      - /etc/c4visual/company-ca.pem:/etc/c4visual/company-ca.pem:ro
 ```
+
+Keep the PEM file outside the checkout, as
+[Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy) describes; that
+section's override already holds these lines.
 
 ### Check the first sign-in
 

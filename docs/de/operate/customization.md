@@ -63,14 +63,18 @@ Für Rollen gibt es keine Umgebungsvariable: Ein Admin ordnet in der App IdP-Gru
 gibt einer Person direkt eine Rolle. [Anmeldung und Rollen](sign-in.md) enthält den
 vollständigen Leitfaden; kurz gefasst:
 
-- **Vier Rollen** ([Die vier Rollen](sign-in.md#die-vier-rollen)): `viewer` liest alles,
-  `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor, `expert` ändert das ganze
-  Modell und prüft Vorschläge, `admin` führt außerdem die Administration. Die höchste Rolle, die
-  eine Person hat, gilt.
+- **Vier Rollen** ([Die vier Rollen](sign-in.md#die-vier-rollen)): `viewer` liest alles und
+  kommentiert, `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor und setzt den
+  Status ihrer Prozesse direkt, `expert` ändert das ganze Modell und prüft Vorschläge, `admin`
+  führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile).
+  Die höchste Rolle, die eine Person hat, gilt.
 - **Der Abteilungsbereich** gilt nur für Key-User: Ein Key-User schlägt Änderungen an den Dateien
   seiner Abteilungen vor (`departments/<id>/`, wobei `<id>` die ID der Abteilung ist), per
   Formular, Prozess-Editor, Upload oder Interview, und darf seine Abteilung als pflegende Abteilung
-  einer Attributgruppe der Stammdaten (`maintainedBy`) hinzufügen oder entfernen. Zwei Key-User-Zuordnungen für
+  einer Attributgruppe der Stammdaten (`maintainedBy`) hinzufügen oder entfernen und die Felder der
+  Daten seiner Abteilung hinzufügen und beschreiben
+  ([ADR-0041](../../adr/0041-keyuser-fields-of-department-data.md)); den Status und die
+  Kommentarstatus der Prozesse seiner Abteilungen setzt er direkt. Zwei Key-User-Zuordnungen für
   eine Person addieren sich.
 - **Das Lesen ist nicht nach Abteilung eingeschränkt.** Jede Person mit einer Rolle liest das ganze
   Unternehmensmodell. Eine Person ohne Rolle landet auf „Meine Interviews“, nur mit ihren eigenen
@@ -221,7 +225,7 @@ es noch kein Modell gibt. Drei Wege, es zu füllen:
 | Beginnen mit | Wie | Geeignet für |
 |---|---|---|
 | Ihrem eigenen Unternehmen | `c4visual init <dir> --name "<company>"` auf Ihrem Rechner, dann lädt ein Experte den Ordner hoch („Hochladen“) oder pusht ihn mit Git; oder in der App bei einer leeren Installation „Eigenes Unternehmen anlegen“ in der leeren Landschaft (Experten und Admins), das dieselben Dateien als ersten Stand von `main` committet, standardmäßig mit dem Wertstrom Order-to-Cash als Vorlage | Die Produktivinstallation: ein Arbeitsbereich ohne Befunde, mit dem Unternehmen, einem kommentierten System und der Abteilung IT (mit Order-to-Cash: ein Hinweis je Abschnitt, bis Prozesse darauf stehen) |
-| Dem Referenz-Arbeitsbereich | `c4visual init --example <dir>`, auf dieselbe Weise hochgeladen | Die Sprache lernen: Muster Fertigung GmbH mit jedem Konstrukt und 26 beabsichtigten Befunden |
+| Dem Referenz-Arbeitsbereich | `c4visual init --example <dir>`, auf dieselbe Weise hochgeladen | Die Sprache lernen: Muster Fertigung GmbH mit fast jedem Konstrukt und 28 beabsichtigten Befunden |
 | Dem Beispielunternehmen | „Beispielunternehmen laden“ unter dem Text der leeren Landschaft | Eine Testinstallation: Muster Antriebstechnik, ein größeres Unternehmen (20 Abteilungen, 79 Prozesse), mit einem Snapshot eines früheren Stands und einem Soll-Szenario |
 | Dem Beispiel neben Ihren Daten | „Beispielunternehmen daneben laden“ am Fuß des Stand-Umschalters | Eine Installation im Einsatz: dasselbe Beispiel schreibgeschützt als `demo/*`, neben Ihren eigenen Refs |
 

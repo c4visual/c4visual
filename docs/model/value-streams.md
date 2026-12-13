@@ -319,7 +319,8 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
   interfaces, data and KPIs those use; the findings about the stream and its processes; and the
   score with its dimensions. Never data records.
 - **What it says:** a short overall comment, then *strengths*, *weaknesses* and *ideas*. Each
-  point is filed under one of the six dimensions above, weighs low, medium or high, and names the
+  point is filed under one of the value stream's dimensions above (six, or seven with **Target
+  fit** when the stream states a target), weighs low, medium or high, and names the
   elements it is about, linked to their pages. C4visual keeps a point only when every element it
   names is part of the value stream's context, so a point never refers to something the model
   does not have; a report without any such point is not kept.

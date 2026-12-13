@@ -16,7 +16,7 @@ One C4visual install serves one company ([ADR-0001](../adr/0001-self-hosted-sing
 | OIDC provider | Login: Microsoft Entra ID, Keycloak, ADFS, any OIDC-compliant IdP |
 | External git remote *(optional)* | Push mirror of the company repo (GitHub, GitLab, Azure DevOps) |
 | SMTP server *(optional, off by default)* | Notification mails about change proposals (ADR-0036) |
-| Anthropic API *(optional, off by default)* | Interview assistant (ADR-0017), value stream review reports and the draft proposals from their ideas (ADR-0045) |
+| Anthropic API *(optional, off by default)* | Interview assistant and AI drafting of DSL changes (ADR-0017); the AI review of a value stream and the draft proposals from its ideas (ADR-0045) |
 | MCP clients | Claude, Copilot etc. query the model and propose changes |
 | Anonymous visitors *(public demo only)* | Read the demo company as one shared `viewer` ([ADR-0037](../adr/0037-public-read-only-demo.md)) |
 
@@ -36,7 +36,7 @@ flowchart LR
   llm["Anthropic API<br/>(optional)"]
   mcp["MCP clients"]
   cli["c4visual CLI<br/>(CI, local folders)"]
-  vsc["VS Code extension"]
+  vsc["VS Code extension<br/>(local checkout)"]
 
   users --> web --> srv
   srv --> repo
@@ -45,7 +45,6 @@ flowchart LR
   srv -.-> mirror
   srv -.-> llm
   mcp --> srv
-  vsc -. local checkout .-> cli
 ```
 
 - **Web app** (`apps/web`): static SPA served by the server. Runs view derivation and layout in Web
@@ -57,12 +56,12 @@ flowchart LR
 - **Company git repo**: a bare repository on a volume. The single source of truth for architecture
   facts ([ADR-0004](../adr/0004-app-managed-git-repository.md)).
 - **PostgreSQL**: app data + derived caches only. Can be rebuilt from git, except the app data:
-  users and roles, proposal metadata and comments, comments on processes and steps
-  (`element_comments`, [ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)), colour
-  profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
+  users and roles, local accounts, MCP connections, proposal metadata and comments, comments on
+  processes and steps (`element_comments`, [ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)),
+  colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
   settings, value stream reports with their drafts and schedules
-  (`value_stream_report*`, [ADR-0045](../adr/0045-value-stream-ai-review-report.md)), interviews,
-  the mail outbox and the audit log.
+  (`value_stream_report*`, [ADR-0045](../adr/0045-value-stream-ai-review-report.md)), interviews and
+  their invitations, the mail outbox and the audit log ([Backup and restore](../operate/backup.md)).
 - **Help** (`apps/docs`): the documentation site, built into the image and served by the server
   under `/help` ([ADR-0011](../adr/0011-i18n-de-en.md)).
 - **CLI** (`apps/cli`): validates and compiles a folder or git ref offline (CI pipelines, consultants'
@@ -70,6 +69,7 @@ flowchart LR
   pack and the dbt file, and serves MCP over stdio.
 - **VS Code extension** (`apps/vscode`): the language server and preview on a local checkout,
   published on the Visual Studio Marketplace ([ADR-0047](../adr/0047-vscode-extension-on-the-marketplace.md)).
+  It bundles the same packages as the CLI (dsl, engine, views) and does not need the CLI.
 
 ## 3. The company workspace (repo layout)
 
@@ -103,8 +103,7 @@ flowchart LR
   B --> M["Merge<br/>company model"]
   M --> X["BPMN link<br/>bpmn-moddle"]
   X --> V["Validate<br/>domain rules"]
-  V --> A["Analyze<br/>journeys · lineage ·<br/>coverage · OT boundary"]
-  A --> R["CompileResult<br/>model + diagnostics"]
+  V --> R["CompileResult<br/>model + diagnostics"]
 ```
 
 - **Input:** `FileSet` = POSIX path → content, read by `packages/workspace` from a folder or git
@@ -123,7 +122,8 @@ flowchart LR
   and permissions.
 - **Provenance:** every element knows its file, source range, owning department (or catalog) and
   whether it is `local`.
-- **Analyses** (computed once per compile, consumed by views and MCP):
+- **Analyses** (pure functions over the compiled model in `packages/model`, no compile stage;
+  views, findings and MCP call them):
   - *Process journey:* ordered steps → systems → interfaces, including Medienbruch detection
   - *Master-data lineage:* per object/group: leading system, consumers, carrying interfaces, gaps
   - *Capability coverage:* capability → supporting systems/modules, gaps and overlaps
@@ -324,6 +324,7 @@ engine.
 | Read the whole company model, all refs | ✓ | ✓ | ✓ | ✓ |
 | Comment | ✓ | ✓ | ✓ | ✓ |
 | Propose changes to own department(s) | | ✓ | ✓ | ✓ |
+| Commit the review status of own department's processes ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)) | | ✓ | ✓ | ✓ |
 | Upload / commit to `main` and scenarios, merge proposals | | | ✓ | ✓ |
 | Save as proposal instead of committing ("Als Vorschlag speichern") | | | ✓ | ✓ |
 | Create snapshots and scenarios | | | ✓ | ✓ |
@@ -376,8 +377,9 @@ paths, transport })` with `action` `read | propose | commit | merge`.
 
 - **Who writes where:** Experts and admins commit to `main` and `scenario/*` directly (editor,
   forms, modeler, uploads, git push); every Expert save dialog also offers "Als Vorschlag
-  speichern". KeyUsers always propose. AI and MCP always propose (invariant 10): MCP and the
-  interview never write directly to `main` or a scenario; their result is committed to a proposal
+  speichern". KeyUsers propose, except a process's review status in their own department, which
+  they commit directly ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)). AI
+  and MCP always propose (invariant 10): MCP and the interview never write directly to `main` or a scenario; their result is committed to a proposal
   branch, and an Expert merges it. An interview proposal gets a light review: the department head
   confirms the summary at the end of the interview, and the Expert merges the one proposal with
   its plain-language summary in one click (ADR-0017). An admin "protect main" switch is
@@ -466,9 +468,10 @@ trailers. Planners refuse files with a syntax error (C4V-SYN-001, -003, -004, -0
 [ADR-0022](../adr/0022-semantic-edit-operations.md).
 
 **Spreadsheet import.** An Expert or admin brings a system inventory, an interface list, a
-Stammdaten matrix or a capability map from `.xlsx` (up to four sheets: systems, Stammdaten,
-interfaces and, capabilities) or `.csv`
-into the catalog ([ADR-0032](../adr/0032-spreadsheet-import.md)). The server reads the file
+Stammdaten matrix, a capability map, the KPI handbook, the fields or a filtered schema list from
+`.xlsx`, `.xls` or `.ods` (up to seven sheets: systems, Stammdaten, interfaces, capabilities,
+measures, fields and tables) or `.csv` into the catalog
+([ADR-0032](../adr/0032-spreadsheet-import.md)). The server reads the file
 (`packages/import`, its own reader on `fflate` + `saxen`, shared with the CLI; the file and the needed zip
 entries' declared uncompressed sizes within `C4V_UPLOAD_MAX_MB`, checked before anything is
 inflated and never inflated past them; at most 1000 rows per sheet), matches each row by ID,
@@ -476,8 +479,10 @@ then by normalized name among catalog elements, and turns it into edit operation
 `addInterface`, `addMasterData`, `addMasterDataGroup`, `setElementField`, `setProperty`,
 `addTransactionData`, `setOrigin`; also `ensureDepartment` and `addSite` for the
 departments and sites a systems sheet names, `addUsage` for its "Genutzt von" column, and
-`addCapability` and `supportCapability` for a capabilities sheet; on a `main` without a commit
-the import is the first commit, with `c4visual.json` and the company) →
+`addCapability` and `supportCapability` for a capabilities sheet, `addMeasure` and
+`setMeasureField` for the measures sheet (into the departments it names), `addField` for the
+fields sheet, and `addSchema`, `addTable`, `addColumn` and `setColumnField` for the tables sheet;
+on a `main` without a commit the import is the first commit, with `c4visual.json` and the company) →
 `previewImport` plans them with `applyOperations` on the ref's head and answers each row as
 `neu`, `ändern` (old → new), `unverändert` or `übersprungen` with its issues (sheet, row, column)
 plus the findings delta and a `planHash` → `commitImport` (scope `commit`, onto `main` or a
@@ -491,8 +496,8 @@ a changed L of an existing group is a row issue, no ID is renamed, and a name eq
 element only gives an info (no automatic `mapLocal`). The template (`importTemplate`) is the
 open ref's catalog with IDs, as an `.xlsx` (the content sheets and "Anleitung") or a `.csv` per
 kind, headers in the UI language; it re-imports with zero operations. Rows with issues are skipped and listed; the
-rest is one commit or one proposal of 1–500 operations (the import routes only; every other
-channel stays at 50; the preview shows any count, a submit of 0 is `no-changes`). Viewers, MCP, git and interview grants never
+rest is one commit or one proposal of 1–500 operations (the import routes only; the interview's
+submit allows 200, every other channel stays at 50; the preview shows any count, a submit of 0 is `no-changes`). Viewers, MCP, git and interview grants never
 import, and KeyUsers never import into the catalog. A KeyUser imports the department's local tools
 (ADR-0032 update 2026-11-14): `previewLocalImport` and `proposeLocalImport` (role
 `keyuser`, a `department` in the body) read a systems and an interfaces sheet as
@@ -568,7 +573,7 @@ Expert's „Vorschlag erstellen“ turns it into an ordinary proposal of origin 
   (system/data badges per task).
 - `packages/diagnostic-text` renders diagnostics (code + params) as text in German or English for
   the web, the CLI, MCP and the server: one `renderDiagnostic`, the caller says how element keys
-  read ([ADR-0029](../adr/0029-diagnostic-text-package.md), proposed).
+  read ([ADR-0029](../adr/0029-diagnostic-text-package.md)).
 - Views are derived, not declared ([ADR-0015](../adr/0015-derived-views.md)). The view
   catalog is in [views.md](../product/views.md).
 
@@ -608,7 +613,7 @@ An architecture map is a map for attackers too: it lists systems, interfaces and
   events are visible to admins only and store no IP addresses.
 - Sign-ins are audited (who, local admin or OIDC); the local admin's failed ones as one event a
   minute with their number, without the name tried or an address.
-- The local admin login is throttled in memory (`apps/server/src/auth/login-throttle.ts`): one
+- Every password sign-in (the local admin and the local accounts) is throttled in memory (`apps/server/src/auth/login-throttle.ts`): one
   scrypt check at a time with at most 8 waiting, so sign-in attempts cannot occupy libuv's
   thread pool, and 10 failures per client address (`request.ip`, `C4V_TRUST_PROXY`) in a fixed
   10-minute window; what is refused answers 429 `too_many_attempts` with `Retry-After` and
@@ -625,7 +630,8 @@ An architecture map is a map for attackers too: it lists systems, interfaces and
   ([ADR-0031](../adr/0031-push-mirror.md)): whoever can read that repository sees the map without
   C4visual's roles or audit. Its URL and token come from the environment only, so no admin
   session can point them at another host.
-- AI is off by default; when enabled, the admin sees which data leaves the install.
+- AI (the interview assistant and the value stream review) is off by default; when enabled, the
+  admin sees which data leaves the install.
 - Uploaded files are size-limited and parsed; BPMN XML is parsed with external entities disabled.
 - Every answer carries a Content-Security-Policy (own origin only, no inline scripts or `eval`,
   `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`,

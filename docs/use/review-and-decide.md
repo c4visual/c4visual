@@ -11,7 +11,7 @@ Every change a key user makes, and every change an Expert saves as a proposal, w
 |---|---|
 | *Your role* | Merging, declining, requesting changes, resolving conflicts and promoting or mapping local elements need the role Expert or admin. Everyone else reads the proposals and comments on them; key users also reply to a Rückfrage, change their own proposals and withdraw them. |
 | *Expert mode* | Choose **Expert** under **View mode** at the top. Only this mode shows element keys, the files, a proposal's branch and commits and the panel **Merge**. An admin starts in **Management** mode, which offers no review action besides comments; an open proposal then reminds you: **To merge or decline, switch to Expert mode at the top.** |
-| *Where proposals come from* | The column **Origin** says it: **Form** (a key user's guided form), **Process editor**, **Upload**, **Editor**, **Review** (a promote or map sent as a proposal), **MCP**, **Git** (a pushed `proposal/*` branch), **Interview**, **Scenario** and **Spreadsheet import**. |
+| *Where proposals come from* | The column **Origin** says it: **Form** (a key user's guided form), **Process editor**, **Upload**, **Editor**, **Review** (a promote or map sent as a proposal), **MCP**, **Git** (a pushed `proposal/*` branch), **Interview**, **Scenario**, **Spreadsheet import** and **AI draft** (a draft from an idea of a value stream's AI review). |
 
 ## Find what waits for you
 
@@ -262,14 +262,16 @@ can hand to them.
 
 The tab **Interviews** lists **Invitations and interviews**.
 
-1. **Invite** opens **Invite to an interview**. Under **Person** choose a known account (someone
-   who has signed in once; no invitation email is sent, tell them yourself) and the **Department**.
-   Optionally set a **Focus** (process review, master data, systems, tools and spreadsheets, roles
-   and people, capabilities, KPIs and reports) and a short note: the assistant asks about those
-   areas first ([interview guide](interview.md#invite-to-an-interview-experts)). **Invite** creates the
-   invitation and shows how long it is valid.
+1. **Invite** opens **Invite to an interview**. Name the person by a known account or by the
+   email address of their company sign-in, choose the **Department** and, for an interview about
+   one process, the **Process (optional)**. Optionally set a **Focus** and a short note: the
+   assistant asks about those areas first. **Invite** creates the invitation and shows how long it
+   is valid; with email set up, the person gets an invitation email. Every step and focus is in the
+   [interview guide](interview.md#invite-to-an-interview-experts).
 2. The status follows the interview: **Invited**, **Active**, **Paused**, **Submitted**,
-   **Expired**, **Not continued**. **Revoke** ends an invitation that is no longer wanted.
+   **Expired**, **Not continued**, **Revoked**. An invitation by email address waits under
+   **Awaiting first sign-in** until the person first signs in. **Revoke** ends an invitation that
+   is no longer wanted.
 3. Interviews always refer to `main`. A key user may also start one for their own department. Two
    people interviewed about the same department send two proposals.
 
@@ -331,6 +333,7 @@ process page; **rejected** says it will not be done. MCP clients read the same l
 | Delete anyone's comment | | | Admin |
 | Comment on processes and steps, reply | ✓ | ✓ | ✓ |
 | Set a process comment's state | | Processes of own department | ✓ |
+| Set a process's review status, without a proposal | | Processes of own department | ✓ |
 | Read the overview **Comments** | | | ✓ |
 
 The server enforces these rules, whatever the view mode shows. An API token with the scopes read and

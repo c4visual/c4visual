@@ -4,14 +4,15 @@
 
 C4visual keeps its data in two places: the company's architecture in the git repository (the
 `repo` volume) and everything else in PostgreSQL. Back up both in the same maintenance window,
-and restore both. This page uses the reference install of [Install and upgrade](install.md).
+and restore both. This page uses the reference install of [Install and upgrade](install.md); on
+Kubernetes, take the same pair as [Run it on Kubernetes](install.md#run-it-on-kubernetes) shows.
 
 ## What to back up
 
 | What | Holds | Without it |
 |---|---|---|
 | `repo` volume, as a `git bundle` | All architecture content with its full history, every ref below `refs/`: `main`, the scenarios (`refs/heads/scenario/*`), the open proposals (`refs/heads/proposal/<n>`), the snapshot tags (`refs/tags/snapshot/*`), the heads of closed proposals (`refs/archive/proposal/<n>`) and the read-only demo beside real data (`refs/demo/*`) | Nothing can replace it |
-| Database, as a `pg_dump` | Users, roles, sessions and API tokens; each person's view mode, language, theme and colour profile; the admins' colour profiles; the audit log; the commits the app wrote; proposals with their events, comments and change summaries; the AI settings and usage; interviews with their consent, project briefing, turns and submission evidence; the compile and search caches (rebuilt automatically) | The git history remains, but people, permissions, proposals, comments, interviews and the audit log cannot be rebuilt from it. Restoring git alone does not safely restore an interview. |
+| Database, as a `pg_dump` | Users, roles, sessions and API tokens; local accounts; MCP connections; each person's view mode, language, theme and colour profile; the admins' colour profiles; the audit log; the commits the app wrote; proposals with their events, comments and change summaries; comments on processes and their replies; the AI settings and usage; interviews with their consent, project briefing (with its notes on the organization), turns and submission evidence; interview invitations waiting for a first sign-in; AI value stream reports, their draft proposals and weekly schedules; the mail outbox; the compile and search caches (rebuilt automatically) | The git history remains, but people, accounts, permissions, proposals, comments, interviews, AI reports and the audit log cannot be rebuilt from it. Restoring git alone does not safely restore an interview. |
 | `.env` and any secret file a `_FILE` variable names | The install's secrets and settings. A `_FILE` path does not back up the secret it points to | Keep copies in the company's password manager or secret store, apart from the app's data |
 
 ## Prepare once
@@ -119,7 +120,9 @@ restore up -d --wait c4visual
 ```
 
 The commands verify both files and restore into a new Compose project. The original volumes stay
-available. Record the printed project name. After checking health, proposal history and a login,
+available. Record the printed project name. The new project has a network of its own
+(`<restore-project>_default`): with the reverse proxy on the same host, set `C4V_TRUST_PROXY` to
+its gateway ([Reverse proxy](install.md#reverse-proxy)). After checking health, proposal history and a login,
 set `COMPOSE_PROJECT_NAME` in the install's `.env` to that name for subsequent commands and backups.
 If startup fails at cutover, stop the new app with `docker compose -p <restore-project> stop c4visual`,
 then start the original with `docker compose -p <original-project> up -d --wait c4visual`.

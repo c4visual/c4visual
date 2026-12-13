@@ -147,7 +147,8 @@ A snapshot never changes. Experts and admins create scenarios and snapshots; eve
 Sign out, sign in as `vertrieb` and open **My area**: the department Vertrieb with **My processes**,
 **Who uses what**, **Our data** and **KPIs and reports** on the left, **To review** and **My
 proposals** on the right. Every change is checked before it is sent (the **Preview**, for example
-with **No new errors**) and goes to IT as a proposal; `main` stays unchanged until the merge.
+with **No new errors**) and goes to IT as a proposal; `main` stays unchanged until the merge. Only a
+process's review status is saved directly.
 [Keep your department current](../use/keep-your-department-current.md) explains every form.
 
 1. *Answer the Rückfrage*: under **My proposals**, #1 about the quote calculation has the status
@@ -236,9 +237,9 @@ spreadsheets](../model/import.md) explains the templates, columns and rules.
 1. *Open the dialog*: choose `scenario/soll-2027` in the version list. On the landscape, **Import
    from spreadsheet** stands beside **Upload**; the search (<kbd>Ctrl K</kbd>) offers it too. It is
    there on `main` and on scenarios, in **Expert** mode only.
-2. *The template*: **Download template (.xlsx · .csv)** gives an Excel workbook with sheets for
-   systems, interfaces and master data and a guide sheet, filled with the scenario's catalog and its
-   IDs; the CSV link gives the systems alone.
+2. *The template*: **Download template (.xlsx · .csv)** gives an Excel workbook with seven sheets
+   (systems, interfaces, master data, capabilities, KPIs, fields and tables) and a guide sheet,
+   filled with the scenario's catalog and its IDs; the CSV link gives the systems alone.
 3. *A file*: the repository has two samples in `examples/demo-company-layer/import/`:
    `systeminventar.xlsx` with the sheets Systeme, Schnittstellen and Stammdaten (German column names,
    which the English interface reads too), and `systeme.csv` with the systems alone. **Choose

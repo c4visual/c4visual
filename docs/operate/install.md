@@ -220,7 +220,8 @@ Registry; [building it from source](#build-the-image-from-source) instead is pos
    - **Your workspace, in one step:** „Eigenes Unternehmen anlegen“ („Set up your own company“)
      beside the demo button asks for the company name and commits the files of
      `c4visual init` as the first state of `main`: `c4visual.json`, the company in
-     `catalog/organization.c4v`, a commented `catalog/systems.c4v` and the department IT. Experts
+     `catalog/organization.c4v`, a commented `catalog/systems.c4v` and the department IT, by
+     default with the value stream Order-to-Cash as a template. Experts
      and admins see it while `main` has no commit. Then add systems with the import below, the
      editor or the forms.
    - **Your workspace from files:** switch the mode in the top bar from Management (the admin's
@@ -342,6 +343,11 @@ links in MCP and git answers) from `C4V_PUBLIC_URL`, and `https` there makes the
   authentication must leave `/git` to C4visual.
 - **Streaming answers:** an interview answer comes as `text/event-stream`; the proxy must pass it
   on as it arrives, without buffering or compressing it.
+- **Read timeout:** „Create AI review“ and „Draft as proposal“ on a value stream
+  ([AI assistant](ai-assistant.md)) are one request each that takes up to two minutes. Allow at
+  least 180 seconds between two reads on everything; a proxy's 60-second default answers
+  `504` instead. Caddy, the Traefik example and the IIS example need nothing; the nginx example
+  sets it.
 - **MCP sign-in** ([below](#mcp-sign-in)): `/.well-known/oauth-protected-resource`,
   `/.well-known/oauth-authorization-server` and `/oauth/` go to C4visual like everything else. A
   proxy that answers `/.well-known/` itself (beyond its own ACME challenges) must pass these on.
@@ -357,8 +363,9 @@ links in MCP and git answers) from `C4V_PUBLIC_URL`, and `https` there makes the
   that is the gateway of the compose network `c4visual_default`:
   `docker network inspect c4visual_default --format '{{(index .IPAM.Config 0).Gateway}}'`. The
   header of anyone else is ignored, so a client that reaches port 3000 directly cannot fake its
-  address. Two things use it: the log, and the local admin's sign-in limit (10 failed attempts
-  in 10 minutes per client address, [The local admin](sign-in.md#the-local-admin)). Without
+  address. Two things use it: the log, and the sign-in limit of every password sign-in, the local
+  admin's and the local accounts' (10 failed attempts in 10 minutes per client address,
+  [The local admin](sign-in.md#the-local-admin)). Without
   `C4V_TRUST_PROXY` every browser has the proxy's address, and that limit counts for the whole
   install. Nothing else is allowed or refused by address, and the audit log stores none.
 - **Sign-in limit at the proxy (optional):** C4visual limits the local sign-in itself; a limit
@@ -654,7 +661,8 @@ an alias of `Invoke-WebRequest` in Windows PowerShell 5.1).
 
 MCP clients such as Claude, Claude Code and VS Code connect to `<C4V_PUBLIC_URL>/mcp` with the
 company login: no API token to create, copy or paste ([ADR-0034](../adr/0034-mcp-oauth.md)).
-C4visual is the OAuth 2.1 authorization server in front of your sign-in (OIDC or the local admin);
+C4visual is the OAuth 2.1 authorization server in front of your sign-in (OIDC, the local admin or
+local accounts);
 the identity provider needs no new app registration. It is on by default.
 
 How a connection works:
@@ -976,7 +984,27 @@ distributions, the backup and restore below, OIDC and the push mirror on Kuberne
 4. **The ingress**, `ingress.yaml`. An example for [Traefik](#traefik) 3 as the ingress
    controller (k3s ships it), whose `websecure` entry point carries the `readTimeout` and
    `encodedCharacters` settings of the Traefik section above, with an HSTS middleware and the
-   certificate in the TLS Secret `c4visual-tls`:
+   certificate in the TLS Secret `c4visual-tls`. The entry point settings are not part of the
+   ingress: they belong to Traefik's own installation.
+
+   On k3s, Traefik's static configuration comes from a `HelmChartConfig` in `kube-system` (drop
+   the second line before Traefik 3.6.4, as above); with Traefik's Helm chart elsewhere, put the
+   same two lines into its values:
+
+   ```yaml
+   apiVersion: helm.cattle.io/v1
+   kind: HelmChartConfig
+   metadata:
+     name: traefik
+     namespace: kube-system
+   spec:
+     valuesContent: |-
+       additionalArguments:
+         - "--entryPoints.websecure.transport.respondingTimeouts.readTimeout=600s"
+         - "--entryPoints.websecure.http.encodedCharacters.allowEncodedSlash=true"
+   ```
+
+   The ingress:
 
    ```yaml
    apiVersion: networking.k8s.io/v1
@@ -1041,11 +1069,56 @@ distributions, the backup and restore below, OIDC and the push mirror on Kuberne
 - **Hash a password or run a command** in the running server:
   `kubectl --namespace c4visual exec -it deployment/c4visual -- node hash-password.mjs`.
 - **Backup:** the same matching pair as in [Backup and restore](backup.md): with the server
-  scaled to zero (`kubectl --namespace c4visual scale deployment/c4visual --replicas 0`), a one-off pod of the
-  C4visual image that mounts `c4visual-repo` read-only at `/data` writes
-  `git -C /data/repo bundle create - --all`, and `kubectl exec statefulset/c4visual-postgres --
-  pg_dump -U c4visual -d c4visual -Fc` the dump; then scale back to one. The guide's restore works
-  the same way. Both are untested on Kubernetes; try a restore once before you rely on them.
+  scaled to zero, a one-off pod of the C4visual image that mounts `c4visual-repo` read-only at
+  `/data` writes the bundle, and the PostgreSQL pod the dump; then scale back to one. The pod
+  below, `backup-pod.yaml`, meets the Pod Security Standard `restricted` like the base:
+
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: c4visual-backup
+    namespace: c4visual
+  spec:
+    restartPolicy: Never
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      - name: backup
+        image: ghcr.io/c4visual/c4visual:<version>   # the server's image, with its digest
+        command: ["sleep", "3600"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+          - name: repo
+            mountPath: /data
+            readOnly: true
+    volumes:
+      - name: repo
+        persistentVolumeClaim:
+          claimName: c4visual-repo
+          readOnly: true
+  ```
+
+  ```sh
+  kubectl --namespace c4visual scale deployment/c4visual --replicas 0
+  kubectl apply -f backup-pod.yaml
+  kubectl --namespace c4visual wait --for=condition=Ready pod/c4visual-backup
+  kubectl --namespace c4visual exec c4visual-backup -- git -C /data/repo bundle create - --all > c4visual-repo.bundle
+  kubectl --namespace c4visual exec statefulset/c4visual-postgres -- pg_dump -U c4visual -d c4visual -Fc > c4visual-db.dump
+  kubectl --namespace c4visual delete pod c4visual-backup
+  kubectl --namespace c4visual scale deployment/c4visual --replicas 1
+  ```
+
+  The guide's restore works the same way. Both are untested on Kubernetes; try a restore once
+  before you rely on them.
 
 ### Upgrade on Kubernetes
 
@@ -1104,6 +1177,12 @@ release you skip over, too.
    The server applies pending database migrations at startup and recompiles
    cached models with the new engine on first access. Compare `.env.example` with your `.env` for
    new variables.
+
+   Your own Compose settings (resource limits, the company CA, the AI key file, the mirror token)
+   belong in the one `compose.override.yaml` next to `compose.yaml`, which `docker compose up -d`
+   reads by itself. An install that was started with extra files (`-f compose.ai.yaml`,
+   `-f compose.mirror.yaml`) loses their mounts with the plain command, and the server then
+   refuses to start: move their lines into `compose.override.yaml` before you upgrade.
 3. Check `docker compose ps` and `docker compose logs c4visual`. The `server ready` line,
    public `/api/v1/health` and account menu’s About dialog identify the same running version and
    full commit; MCP initialization reports that version. A development image reads `<root version>-dev+<12 commit digits>`;

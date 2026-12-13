@@ -50,7 +50,7 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 | Variable | Default | What it does |
 |---|---|---|
 | `C4V_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
-| `C4V_TRUST_PROXY` | empty | Your reverse proxy's addresses or CIDR ranges, comma-separated, as the container sees them. Only these may name the browser's address (`X-Forwarded-For`). The request log then shows the browser, and the local admin's sign-in limit counts per browser instead of for the whole install. |
+| `C4V_TRUST_PROXY` | empty | Your reverse proxy's addresses or CIDR ranges, comma-separated, as the container sees them. Only these may name the browser's address (`X-Forwarded-For`). The request log then shows the browser, and the sign-in limit of the password sign-ins (the local admin and the local accounts) counts per browser instead of for the whole install. |
 
 ## Sessions, uploads and compiling
 
@@ -120,7 +120,8 @@ and AD FS: [Sign-in](../operate/sign-in.md#connect-the-identity-provider).
 
 ## AI assistant
 
-The interview assistant is off until an admin turns it on in the app. Before you set a key:
+The AI assistant (the interview, and the AI review of a value stream with its draft proposals) is
+off until an admin turns it on in the app. Before you set a key:
 [AI assistant](../operate/ai-assistant.md).
 
 | Variable | Default | What it does |

@@ -336,7 +336,8 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
   Medienbrüchen; die Systeme, Schnittstellen, Daten und Kennzahlen, die diese nutzen; die Befunde
   zum Wertstrom und seinen Prozessen; und den Reifegrad mit seinen Dimensionen. Nie Datensätze.
 - **Was sie sagt:** einen kurzen Gesamtkommentar, dann *Stärken*, *Schwächen* und *Ideen*. Jeder
-  Punkt steht unter einer der sechs Dimensionen oben, wiegt niedrig, mittel oder hoch und nennt die
+  Punkt steht unter einer der Dimensionen des Wertstroms oben (sechs, oder sieben mit **Zielbild**,
+  wenn der Wertstrom ein Ziel nennt), wiegt niedrig, mittel oder hoch und nennt die
   Elemente, um die es geht, verlinkt auf ihre Seiten. C4visual behält einen Punkt nur, wenn jedes
   Element, das er nennt, zum Kontext des Wertstroms gehört, sodass ein Punkt nie auf etwas
   verweist, das das Modell nicht hat; ein Bericht ohne einen solchen Punkt wird nicht aufbewahrt.

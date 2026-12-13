@@ -12,7 +12,7 @@ unverändert.
 |---|---|
 | *Ihre Rolle* | Übernehmen, Ablehnen, Rückfragen, Konflikte lösen und lokale Elemente übernehmen oder zuordnen brauchen die Rolle Experte oder Admin. Alle anderen lesen die Vorschläge und kommentieren sie; Key-User beantworten außerdem eine Rückfrage, ändern ihre eigenen Vorschläge und ziehen sie zurück. |
 | *Modus Expert* | Wählen Sie oben unter **Ansichtsmodus** **Expert**. Nur dieser Modus zeigt Elementschlüssel, die Dateien, Zweig und Commits eines Vorschlags und den Bereich **Übernahme**. Ein Admin beginnt im Modus **Management**, der außer Kommentaren keine Prüfaktion bietet; ein offener Vorschlag erinnert dann: **Zum Übernehmen oder Ablehnen wechseln Sie oben in den Modus Expert.** |
-| *Woher Vorschläge kommen* | Die Spalte **Herkunft** sagt es: **Formular** (das geführte Formular eines Key-Users), **Prozess-Editor**, **Upload**, **Editor**, **Prüfung** (ein als Vorschlag gesendetes Übernehmen oder Zuordnen), **MCP**, **Git** (ein gepushter Zweig `proposal/*`), **Interview**, **Szenario** und **Tabellen-Import**. |
+| *Woher Vorschläge kommen* | Die Spalte **Herkunft** sagt es: **Formular** (das geführte Formular eines Key-Users), **Prozess-Editor**, **Upload**, **Editor**, **Prüfung** (ein als Vorschlag gesendetes Übernehmen oder Zuordnen), **MCP**, **Git** (ein gepushter Zweig `proposal/*`), **Interview**, **Szenario**, **Tabellen-Import** und **KI-Entwurf** (ein Entwurf aus einer Idee der KI-Bewertung eines Wertstroms). |
 
 ## Finden, was auf Sie wartet
 
@@ -278,16 +278,17 @@ Abteilungsinterview](interview.md), das Sie ihr geben können.
 
 Der Reiter **Interviews** listet **Einladungen und Interviews**.
 
-1. **Einladen** öffnet **Zum Interview einladen**. Unter **Person** wählen Sie ein bekanntes Konto
-   (jemanden, der sich einmal angemeldet hat; es geht keine Einladungsmail hinaus, sagen Sie es selbst)
-   und die **Abteilung**. Wahlweise setzen Sie einen **Schwerpunkt** (Prozessprüfung, Stammdaten,
-   Systeme, Werkzeuge und Tabellen, Rollen und Personen, Fähigkeiten, Kennzahlen und Berichte) und
-   eine kurze Notiz: Der Assistent fragt diese Bereiche zuerst
-   ([Das Abteilungsinterview](interview.md#zum-interview-einladen-experten)). **Einladen** legt die
-   Einladung an und zeigt, wie lange sie gilt.
+1. **Einladen** öffnet **Zum Interview einladen**. Geben Sie die Person über ein bekanntes Konto
+   oder die E-Mail-Adresse ihrer Firmenanmeldung an, wählen Sie die **Abteilung** und, für ein
+   Interview zu einem Prozess, den **Prozess (optional)**. Wahlweise setzen Sie einen **Schwerpunkt**
+   und eine kurze Notiz: Der Assistent fragt diese Bereiche zuerst. **Einladen** legt die Einladung
+   an und zeigt, wie lange sie gilt; ist E-Mail eingerichtet, bekommt die Person eine
+   Einladungs-E-Mail. Jeden Schritt und jeden Schwerpunkt erklärt
+   [Das Abteilungsinterview](interview.md#zum-interview-einladen-experten).
 2. Der Status folgt dem Interview: **Eingeladen**, **Aktiv**, **Pausiert**, **Gesendet**,
-   **Abgelaufen**, **Nicht fortgesetzt**. **Widerrufen** beendet eine Einladung, die nicht mehr
-   gewünscht ist.
+   **Abgelaufen**, **Nicht fortgesetzt**, **Widerrufen**. Eine Einladung über die E-Mail-Adresse
+   wartet unter **Warten auf erste Anmeldung**, bis sich die Person zum ersten Mal anmeldet.
+   **Widerrufen** beendet eine Einladung, die nicht mehr gewünscht ist.
 3. Interviews beziehen sich immer auf `main`. Ein Key-User kann auch selbst eines für seine
    Abteilung beginnen. Zwei Personen, die zur selben Abteilung befragt werden, senden zwei
    Vorschläge.
@@ -356,6 +357,7 @@ wird. MCP-Clients lesen dieselbe Liste mit `list_process_comments`
 | Kommentare anderer löschen | | | Admin |
 | Prozesse und Schritte kommentieren, antworten | ✓ | ✓ | ✓ |
 | Den Status eines Prozesskommentars setzen | | Prozesse der eigenen Abteilung | ✓ |
+| Den Status eines Prozesses setzen, ohne Vorschlag | | Prozesse der eigenen Abteilung | ✓ |
 | Die Übersicht **Kommentare** lesen | | | ✓ |
 
 Der Server setzt diese Regeln durch, was auch immer der Ansichtsmodus zeigt. Ein API-Token mit den

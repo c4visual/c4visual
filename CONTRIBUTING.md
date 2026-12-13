@@ -131,7 +131,8 @@ Tests live in `<package>/test/` (Vitest); language changes extend the reference 
 diagnostics, Git tests use temporary repositories and browser changes use relevant Playwright coverage.
 Do not raise a timeout to hide a failure. Follow approved [design](docs/design/README.md) and propose
 visual changes in words first. Keep scripts cross-platform, isomorphic packages free of IO/Node/DOM APIs,
-and [docs](docs/README.md#languages) current: admin, Expert and reference pages in English; non-IT guides also in German (`*.de.md`).
+and [docs](docs/README.md#languages) current: reference pages in English; every guide also in German,
+below `docs/de/` at the same path.
 
 ## Dependencies and licences
 

@@ -59,13 +59,17 @@ Three kinds of setting, three places:
 There is no environment variable for roles: an admin maps IdP groups to roles in the app, or gives
 one person a role directly. [Sign-in and roles](sign-in.md) has the full guide; in short:
 
-- **Four roles** ([The four roles](sign-in.md#the-four-roles)): `viewer` reads everything,
-  `keyuser` also proposes changes for their own departments, `expert` changes the whole model and
-  reviews proposals, `admin` also runs Administration. The highest role a person has wins.
+- **Four roles** ([The four roles](sign-in.md#the-four-roles)): `viewer` reads everything and
+  comments, `keyuser` also proposes changes for their own departments and sets the review status
+  of their processes directly, `expert` changes the whole model and reviews proposals, `admin` also
+  runs Administration (roles, local accounts, the AI assistant, email, colour profiles). The
+  highest role a person has wins.
 - **Department scope** applies to Key-Users only: a Key-User proposes changes to the files of
   their departments (`departments/<id>/`, `<id>` being the department's id), by form, process
   editor, upload or interview, and may add or remove their department as a maintainer of a
-  Stammdaten attribute group (`maintainedBy`). Two KeyUser mappings for one person add up.
+  Stammdaten attribute group (`maintainedBy`) and add and describe the fields of their
+  department's data ([ADR-0041](../adr/0041-keyuser-fields-of-department-data.md)); they set the
+  review status and the comment states of their departments' processes directly. Two KeyUser mappings for one person add up.
 - **Reading is not restricted by department.** Every person with a role reads the whole company
   model. A person without one lands on „My Interviews“ („Meine Interviews“) with only their own
   invitations/history; with no entries it explains the missing role. A workspace link shows the
@@ -201,7 +205,7 @@ Three ways to fill it:
 | Start from | How | Good for |
 |---|---|---|
 | Your own company | `c4visual init <dir> --name "<company>"` on your machine, then an Expert uploads the folder („Upload“) or pushes it with git; or in the app on an empty install, „Set up your own company“ („Eigenes Unternehmen anlegen“) on the empty landscape (Experts and admins), which commits the same files as the first state of `main`, by default with the value stream Order-to-Cash as a template | The production install: a workspace without findings, with the company, a commented system and the IT department (with Order-to-Cash: one info per stage until processes stand on it) |
-| The reference workspace | `c4visual init --example <dir>`, uploaded the same way | Learning the language: Muster Fertigung GmbH with every construct and 26 intentional findings |
+| The reference workspace | `c4visual init --example <dir>`, uploaded the same way | Learning the language: Muster Fertigung GmbH with nearly every construct and 28 intentional findings |
 | The demo company | „Load the demo company“ („Beispielunternehmen laden“) under the text of the empty landscape | A test install: Muster Antriebstechnik, a larger company (20 departments, 79 processes), with a snapshot of an earlier state and a Soll scenario |
 | The demo beside your data | „Load the demo company alongside“ („Beispielunternehmen daneben laden“) at the foot of the ref switcher | An install in use: the same demo read-only as `demo/*`, next to your own refs |
 

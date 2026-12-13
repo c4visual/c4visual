@@ -25,8 +25,8 @@ keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Ma
 | Der Vorschlag wurde übernommen oder abgelehnt | der Verfasser |
 | Ein Experte hat den Vorschlag auf den aktuellen Stand gebracht (eine Aktualisierung) | der Verfasser |
 | Ein Experte oder Administrator hat jemanden zu einem Interview eingeladen | die eingeladene Person: die Adresse ihres Kontos oder die Adresse, auf die eine Einladung für jemanden wartet, der sich noch nicht angemeldet hat |
-| Der Wochenplan eines Wertstroms hat eine KI-Bewertung erstellt (Betreff *Wertstrom-Bericht verfügbar*) | jeder Experte und Administrator |
-| Der Wochenplan eines Wertstroms hat eine Bewertung übersprungen, weil eine Token-Grenze sie ablehnt (Betreff *Bericht übersprungen: Budget erschöpft*) | jeder Administrator, höchstens einmal pro Woche |
+| Der Wochenplan eines Wertstroms hat eine KI-Bewertung erstellt (Betreff *Wertstrom-Bericht verfügbar*) | jeder Experte und Administrator, der „Aktivität zu meinen Vorschlägen“ eingeschaltet lässt |
+| Der Wochenplan eines Wertstroms hat eine Bewertung übersprungen, weil eine Token-Grenze sie ablehnt (Betreff *Bericht übersprungen: Budget erschöpft*) | jeder Administrator, der „Aktivität zu meinen Vorschlägen“ eingeschaltet lässt, höchstens einmal pro Woche |
 
 - **Nie über die eigene Aktion**, und nur an Personen, die den Vorschlag öffnen dürfen: Ihre Rolle
   wird geprüft, wenn die E-Mail in die Warteschlange kommt, und noch einmal beim Versand. Eine
@@ -62,8 +62,8 @@ keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Ma
   schickt den Experten und Administratoren, die „Aktivität zu meinen Vorschlägen“ eingeschaltet
   lassen, eine E-Mail: den Namen des Wertstroms, seinen Reifegrad und die Änderung seit der vorigen
   Bewertung und einen Link, der die Bewertung auf der Prozesslandkarte öffnet. Sie enthält nie den Text der
-  Bewertung. Eine Bewertung, die der Zeitplan wegen des Budgets übersprungen hat, schickt den
-  Administratoren eine E-Mail, jedem höchstens einmal pro Woche, mit dem Wertstrom, der Grenze, die
+  Bewertung. Eine Bewertung, die der Zeitplan wegen des Budgets übersprungen hat, schickt denen von ihnen, die
+  Administratoren sind, eine E-Mail, jedem höchstens einmal pro Woche, mit dem Wertstrom, der Grenze, die
   sie abgelehnt hat, und einem Link zu „KI-Assistent“. Eine von Hand gestartete Bewertung schickt
   keine E-Mail, ebenso wenig eine ruhige Woche (`main` unverändert) oder ein Zeitplan, der ruht,
   solange der Assistent aus ist. Beide sind in der Sprache der Person, sonst in der des
@@ -128,8 +128,9 @@ einer der beiden nennt die Seite die fehlende Variable, und nichts wird gesendet
   einem TLS-Fehler: Verwenden Sie `smtps://` oder ein Relay, das keine Anmeldung braucht. Die
   Ausnahme ist ein Server auf derselben Maschine (`localhost`, `127.0.0.1`).
 - Ein Mailserver, dessen Zertifikat eine Unternehmens-CA signiert hat, braucht diese CA im
-  Container: Hängen Sie die PEM-Datei ein und setzen Sie `NODE_EXTRA_CA_CERTS` mit einer
-  Compose-Override-Datei auf ihren Pfad.
+  Container: Hängen Sie die PEM-Datei ein und setzen Sie `NODE_EXTRA_CA_CERTS` in
+  `compose.override.yaml` auf ihren Pfad, wie
+  [Hinter einem TLS-prüfenden Proxy](install.md#hinter-einem-tls-prüfenden-proxy) zeigt.
 - Die Anmeldedaten werden beim Start gelesen und im Speicher gehalten. Sie stehen auf keiner Seite,
   in keiner API-Antwort, keiner Log-Zeile und keinem Protokolleintrag; ein SMTP-Fehler wird ohne
   sie und ohne jede E-Mail-Adresse angezeigt.

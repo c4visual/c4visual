@@ -52,8 +52,9 @@ columns.
 
 Choose the route that fits the department:
 
-- *An interview:* IT enables the assistant, the person signs in once, and an Expert invites that
-  known account for a declared department. The person reads the data notice before starting. See
+- *An interview:* IT enables the assistant, and an Expert or an admin invites the person for a
+  declared department: a known account, or the email address of their company sign-in, which
+  waits under **Awaiting first sign-in** until they first sign in. The person reads the data notice before starting. See
   the [interview guide](../use/interview.md), including its
   [invitation section for Experts](../use/interview.md#invite-to-an-interview-experts).
 - *Key user forms:* a key user records roles, tools, usage and data flows in **My area**, describes

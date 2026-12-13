@@ -149,7 +149,9 @@ its name or position (section 2).
   ignores cell formats.
 - **Enter dates as text**, such as `2026-11-12`. A cell formatted as a date arrives, in an `.xlsx`
   or `.xls`, as its serial number (`46338`) and in an `.ods` as its ISO date (`2026-11-12`), and
-  would be stored as that text.
+  would be stored as that text. The date columns of the systems sheet („Contract end“, „Vendor
+  support until“, „Phase ends on“) are the exception: they read a date cell as the date
+  ([Systems](#systems)).
 - **Limits:** at most 1000 rows per sheet and at most 5 million cells over all sheets, the file
   within the server's upload size (20 MB unless the admin changed it), and per cell the length
   the forms allow (the preview names it). A workbook cell holds at most 32,767 characters
@@ -398,8 +400,8 @@ up declares.
   skipped: move capabilities in the editor. A row with its ID and another name renames it, as on
   the systems sheet; the ID stays. Its description, its properties and its supporters are
   updated as on the other sheets.
-- **The sheet is read last**, after the systems, the Stammdaten and the interfaces, so „Supported
-  by“ may name a system of the same file.
+- **The sheet is read after** the systems, the Stammdaten and the interfaces, so „Supported by“
+  may name a system of the same file.
 
 ### KPIs (the Kennzahlenhandbuch)
 
@@ -493,7 +495,7 @@ imports unchanged with no change.
   such a unit that way.
 - **A code that itself holds `=`** cannot be written in the sheet; declare it in the editor.
   A code list holds codes as declared, never records: no data values, samples or counts.
-- **The sheet is read last**, after the „Master data“ sheet, so a field may belong to Stammdaten
+- **The sheet is read after** the „Master data“ sheet and the KPIs, so a field may belong to Stammdaten
   or transaction data a row of the same file declares. It creates no data object and no group.
 - **A department's import of local tools does not read it**: fields are the catalog's.
 
@@ -712,9 +714,9 @@ own column above.
 - **References** (owner, sites, used by, source, target, middleware, data, maintained by, the
   system columns, the leading system and the consumers, parent, supported by) name an element by
   its ID or ID path, or by its name. They may name an element that a
-  row of the same file creates: the import reads the systems first, then the Stammdaten, then the
-  interfaces, then the capabilities, so an interface can connect two new systems from the same
-  workbook.
+  row of the same file creates: the import reads the systems first, then the Stammdaten, the
+  interfaces, the capabilities, the KPIs, the fields and last the tables, so an interface can
+  connect two new systems from the same workbook.
 - **Known values** of „Category“, „Protocol“, „Format“ and „Trigger“ are listed on the „Guide“
   sheet; IDs and labels in German or English both work, capitals do not matter.
 
@@ -864,8 +866,9 @@ read).
 
 ## With an API token
 
-The dialog uses four REST routes, which a script can call with an API token of an Expert or admin
-([API tokens](../operate/running.md#api-tokens)). The file travels base64-encoded in the JSON
+The dialog uses four REST routes, which a script can call with an API token
+([API tokens](../operate/running.md#api-tokens)): the template with the token of anyone who may
+read the model, the preview and both submits with an Expert's or admin's. The file travels base64-encoded in the JSON
 body; preview and submit send the same file again.
 
 | Route | Does | Token scope |
@@ -919,10 +922,12 @@ c4visual import schnittstellen.csv . --content interfaces --json
 - `--json` prints the rows, sheets and notes as the server's preview has them, the planned
   `files`, the `introduced` and `resolved` findings and the `status`.
 - Exit codes: `0` the preview or the written files (also when the file changes nothing), `1` the
-  import is refused (a new error or more than 500 operations; nothing is written), `2` the command
-  could not run (an unknown option, or a file the import cannot read or refuses: missing,
-  unreadable, no known columns, more than 1000 rows in a sheet, more than 5 million cells, too
-  large).
+  import is refused (a new error, more than 500 operations, or a path the app refuses; nothing is
+  written), `2` the command could not run (an unknown option, or a file the import cannot read or
+  refuses: missing, unreadable, no known columns, more than 1000 rows in a sheet, more than 5
+  million cells, too large; with `--apply` also a file changed since the preview was planned, a
+  file to add that exists already, a read-only file to change, or a failed write)
+  ([the command reference](../reference/cli.md#c4visual-import)).
 
 The command line has no sign-in: it writes the folder as you. The server's rules apply when the
 change reaches it, by push or upload.
@@ -931,7 +936,9 @@ change reaches it, by push or upload.
 
 | Action | Viewer | KeyUser | Expert, admin |
 |---|:-:|:-:|:-:|
-| Download the template, preview | | | ✓ |
+| Download the template (also through „Export catalog“, the KPI handbook and the table list) | ✓ | ✓ | ✓ |
+| Preview | | | ✓ |
+| Import the own department's local tools (systems and interfaces sheets), always as a proposal | | ✓ | |
 | Import onto `main` or a scenario | | | ✓ |
 | Save an import as a proposal | | | ✓ |
 | Review and merge an import proposal | | | ✓ |

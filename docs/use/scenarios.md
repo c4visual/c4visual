@@ -283,7 +283,7 @@ offers **Switch to main**.
 |---|:-:|:-:|:-:|
 | Open scenarios and snapshots, show changes, compare | ✓ | ✓ | ✓ |
 | Propose changes in a scenario | | Own department | ✓ |
-| Save directly in a scenario | | | ✓ |
+| Save directly in a scenario | | Only a process's review status, own department | ✓ |
 | Create a scenario or snapshot, archive or restore a scenario | | | ✓ |
 | Update from `main` | | | ✓ (in **Expert** mode) |
 | Update from another scenario | | | ✓ |
