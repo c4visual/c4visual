@@ -11,7 +11,7 @@ page shows each of them:
 | [The web editor](#1-the-web-editor) | In the app, in the browser | Saves to `main`, a scenario or a proposal, or saves as a new proposal |
 | [git](#2-git-clone-and-push) | Your machine, against the app's repository | Pushes to `main`, a scenario or a proposal |
 | [VS Code](#3-vs-code) | Your machine, on a clone | Nothing by itself: you commit and push with git |
-| [The command line](#4-the-command-line-in-ci) | Your machine or a CI pipeline | Nothing: it checks, compiles and compares files |
+| [The command line](#4-the-command-line-in-ci) | Your machine or a CI pipeline | Only local files: it checks, compiles, compares and exports; `init` and `import --apply` write into a local folder |
 | [MCP clients](#5-mcp-clients) | An AI assistant, against the app or a local folder | Nothing directly: changes become proposals |
 
 Whatever the tool, a change reaches the company repository through the same checks: a save or
@@ -487,6 +487,10 @@ demo` ([command line](#4-the-command-line-in-ci)) and open the folder `demo`.
   Shift+F12 (references), F2 (rename across files; refused with a reason when it would break
   something), the quick fixes of the light bulb (promote or map a local element, a reference's
   suggestion, as in the web editor) and the outline of a file's declarations.
+- **Delete a process:** on a process's first line the light bulb's refactoring „Delete process
+  o2c (with its own department's references and its diagram)“ does what it does in the
+  [web editor](#write): it removes the process and its own department's `triggers` and
+  `notTriggers` to it, and deletes the `.bpmn` file when no other process names it.
 - **Preview:** `C4visual: Open Preview` („Vorschau öffnen“ in German) in a `.c4v` editor opens the
   view of the declaration at the cursor beside the editor, as the web editor's „Preview“ does. It
   follows the cursor and unsaved edits; „Pin“ keeps the view while you move on. A landscape's
@@ -516,7 +520,8 @@ package.
   carries `c4visual.mjs`, `c4visual-cli-NOTICES.txt` (the notices file, renamed) and
   `c4visual-cli.cdx.json` for its version, covered by the release's signed `SHA256SUMS`
   ([Verify the image](../operate/install.md#verify-the-image) shows the check). With the GitHub
-  CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual*'`.
+  CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual.mjs'
+  --pattern 'c4visual-cli*'` (the release's other files are the image's and the extension's).
 - **From CI:** for a commit of `main` between releases, every completed CI run on `main` of the
   C4visual repository builds it, once every check passed, and keeps the three files for 7 days as
   the run's artifact `c4visual-cli` (a run cancelled by a newer merge keeps none) (Actions →
@@ -550,10 +555,11 @@ c4visual export landscape . --color-by lifecycle --out lifecycle.svg
 c4visual export data-model . --out data-model.svg
 c4visual export data-model . --focus data:rechnungsposition --color-by leadingSystem --out star.svg
 c4visual export lineage . --report monatsbericht --color-by system --out herkunft.svg
+c4visual export process-map . --stream maschinenauftrag --color-by reviewStatus --out prozesslandkarte.svg
 ```
 
 The view names are `landscape`, `processJourney`, `masterDataMap`, `capabilityHeatmap`,
-`data-model` and `lineage`. `data-model` draws the Stammdaten tab's data model diagram: without `--focus` the
+`data-model`, `lineage` and `process-map`. `data-model` draws the Stammdaten tab's data model diagram: without `--focus` the
 overview of every record (transaction data with fields) grouped by the department that writes it,
 with the Stammdaten it references; with `--focus <record>` that record's star, centred on it, with
 its KPIs, its header and lines and its Stammdaten with their roles. `--color-by leadingSystem`
@@ -562,6 +568,9 @@ names each card's leading system (a record's origin, a Stammdaten object's leadi
 from, in four lanes: source tables, DWH tables, KPIs, reports, with the loads and their interfaces,
 the columns each KPI reads and the reports that show it; a report's KPIs not yet traced to a
 source are one grey card. `--color-by system` colours the tables and the report by their system.
+`process-map` draws a value stream's process map (`--stream <id>`, by default the first; `--area
+<id>` for a department and those below it); `--color-by reviewStatus`, `lifecycle` or
+`department` tints its cards as its „Colour by“ select does.
 The defaults are Management mode, a light picture and the landscape's company overview with its
 audience-default collapsed groups. Use `--audience keyUser|expert|management`, `--theme light|dark`
 and the options in `c4visual export --help` for the focus, landscape level/grouping or capability
@@ -733,7 +742,7 @@ candidate. The file holds no SQL of a model, no records, no samples and no count
 | `c4visual export context [dir] --format markdown --out pack.md` | Saves the AI context pack, the business data model for an AI assistant, as Markdown or JSON ([export the AI context pack](#export-the-ai-context-pack)) |
 | `c4visual export dbt [dir] --system <id> --out models/_c4visual.yml` | Saves the dbt file of a DWH system: its sources with tests, the reports as exposures, the semantic models and metrics ([export the dbt file](#export-the-dbt-file)) |
 | `c4visual diff <base> <head> [dir]` | Compares two revisions of a git repository: the elements added, removed and changed from `<base>` to `<head>`, and the value scales that differ ([compare two revisions](#compare-two-revisions)) |
-| `c4visual import <file> [dir]` | Previews an Excel or CSV file as the server's spreadsheet import does; `--apply` writes the planned files into the folder ([on a local checkout](import.md#on-a-local-checkout)) |
+| `c4visual import <file> [dir]` | Previews a spreadsheet (`.xlsx`, `.xls`, `.ods`, `.csv`, `.tsv`, `.txt`) as the server's spreadsheet import does; `--apply` writes the planned files into the folder ([on a local checkout](import.md#on-a-local-checkout)) |
 | `c4visual init [dir] --name "<company>"` | Writes a new, empty workspace; `--example` writes the example company Muster Fertigung instead. Never overwrites a file |
 | `c4visual mcp [dir]` | Serves the MCP tools for a local folder over stdio ([MCP](#a-local-folder-over-stdio)) |
 
@@ -758,10 +767,13 @@ candidate. The file holds no SQL of a model, no records, no samples and no count
   contract end within its notice period (C4V-VAL-009), both infos about the well-known properties
   ([spec §5](../reference/language-specification.md#5-common-attributes)). Without the option it is the current date,
   so the same commit can print one more info next month; pass a fixed date where the output must
-  not change (a test, a comparison). `build` prints the compile's findings alone.
-- `--json` prints exactly one JSON document on stdout: for `validate`, `valid`, the `counts` and
-  each finding with `code`, `severity`, `message`, `file`, `line` and `column`; for `diff`, the
-  two commits, their `mergeBase` and the `diff` with `added`, `removed` and `changed` elements.
+  not change (a test, a comparison). `build` prints the compile's findings alone. For `export`,
+  `--today` is the date stamped on the picture.
+- `--json` (validate, build, assess, diff, import, init) prints exactly one JSON document on
+  stdout and the messages on stderr: for `validate`, `valid`, the `counts` and each finding with
+  `code`, `severity`, `message`, `file`, `line` and `column`; for `diff`, the two commits, their
+  `mergeBase` and the `diff` with `added`, `removed` and `changed` elements; for `assess`, the
+  scores with the elements that lost points.
 - `--lang de|en` sets the language of the messages; otherwise the workspace's `defaultLocale`,
   then the system's language.
 - `c4visual help <command>` or `--help` shows every option.
@@ -1020,7 +1032,8 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
 ### The tools
 
 Every tool that reads the model takes an optional `ref` (`main` by default; `list_refs` lists
-them) and answers with the commit it read. Where a key is expected, a bare id works when it is
+them) and answers with the commit it read; `list_process_comments` and `get_value_stream_report`
+take none and read `main`, the only ref with comments and reports. Where a key is expected, a bare id works when it is
 unique (`o2c`, `erp`); otherwise the answer names the candidates. The KPI and data-model tools
 (`explain_measure`, `get_data_object`, `get_fact`, `get_context_pack`) and the physical tools
 (`get_join_path`, `find_source`) answer with what the files declare and what C4visual derives from

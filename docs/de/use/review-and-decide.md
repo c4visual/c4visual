@@ -17,8 +17,9 @@ unverändert.
 ## Finden, was auf Sie wartet
 
 1. Öffnen Sie **Prüfung** in der Navigation; das Abzeichen zählt, was für Sie neu ist. Die Seite hat
-   die Reiter **Vorschläge**, **Lokale Elemente** und, wenn Interviews genutzt werden,
-   **Interviews**. Hat Ihr Admin E-Mail eingerichtet, erreichen Sie ein neuer Vorschlag und die
+   die Reiter **Vorschläge**, **Lokale Elemente** und, für Experten und Admins, solange der
+   KI-Assistent eingeschaltet ist, **Interviews** (bei ausgeschaltetem Assistenten bleibt er, solange
+   eine Einladung noch offen ist, damit Sie sie widerrufen können). Hat Ihr Admin E-Mail eingerichtet, erreichen Sie ein neuer Vorschlag und die
    Antwort eines Autors auf Ihre Rückfrage auch per Mail; Sie schalten das im Kontomenü unter
    **Benachrichtigungen** ab.
 2. Die Liste zeigt die offenen Vorschläge aller Abteilungen, die zuletzt aktualisierten zuerst, mit

@@ -84,26 +84,29 @@ browser window. DE / EN at the top switches the language; this tour uses the Eng
 
 Sign in as `management`.
 
-1. **Landscape** shows the **Company landscape**: the figures **At a glance** at the top, the
-   diagram below. In **Management** mode it starts as an overview of closed groups. Switch
-   **Grouping** to **By department** and click through: the arrow on IT opens the department, the
-   one on the ERP its **System context**, the one on the ERP there its modules. The path above the
-   title leads back. **Expand all** shows every system; a click on a card shows its details.
+1. **Landscape** shows the **Company landscape**: the figures at a glance at the top, the diagram
+   below. In **Management** mode it starts as an overview of closed groups. Above the diagram,
+   switch from **By level (ISA-95)** to **By department** and click through: the arrow on IT opens
+   the department, the one on the ERP its **System context**, the one on the ERP there its modules.
+   The path above the title leads back. **Expand all** shows every system; a click on a card shows
+   its details.
 2. Switch the **View mode** at the top between **Management**, **Key user** and **Expert**. The
    mode is a presentation, not a permission. In **Expert** mode, IDs, technical details and the
    **Editor** appear.
 3. **Processes** opens with the **Process map** of the Maschinenauftrag: its eight stages from
    Anfrage to Faktura from left to right, one row per department. In the row Angebotswesen und
    Kalkulation, click Angebot konfigurieren und kalkulieren: its predecessor and its follow-up are
-   marked, and the details below the map name them. Switch **Value stream** in the map's corner
-   to the Aftermarket-Auftrag, the business with spare parts and service. In **Key user** mode a
-   card carries **1 hint**: a hand-off the data flows suggest but nobody has written down
-   ([Read the process map](../use/process-map.md)).
+   marked, and the details below the map name them. The badge **Maturity 8.4 / 10** above the map
+   opens how completely the value stream is described and what costs it points. Switch **Value
+   stream** in the map's corner to the Aftermarket-Auftrag, the business with spare parts and
+   service. In **Key user** mode a card carries **1 hint**: a hand-off the data flows suggest but
+   nobody has written down ([Read the process map](../use/process-map.md)).
 4. Below the map, open Order-to-Cash: under **Flow** the BPMN diagram with the system and data of
    each step, below it the **System path**. The process runs through six departments, from the
    Vertriebsinnendienst to Versand. The step from the order in the ERP to the assembly order in the
    assembly plant's own ERP (ERP Montagewerk) is a **Manual handover**: the order is typed in again
-   by hand.
+   by hand. The chip **Status: Approved** in the header says that the process has been agreed;
+   in a review session, everyone notes remarks under **Comments** beside the flow.
 5. **Master data** opens the **Data ownership matrix**: which system leads each attribute group and
    who maintains it. Click an object for its map; under it, **Fields** lists the fields, such as the
    Kundenstamm's Kundengruppe with its code list. In **Key user** or **Expert** mode the tabs

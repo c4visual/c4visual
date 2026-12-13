@@ -85,28 +85,30 @@ nutzt die deutsche Oberfläche.
 
 Melden Sie sich als `management` an.
 
-1. **Landschaft** zeigt die **Unternehmenslandschaft**: oben die Zahlen **Auf einen Blick**,
-   darunter das Diagramm. Im Modus **Management** beginnt es als Überblick geschlossener Gruppen.
-   Stellen Sie **Gruppierung** auf **Nach Abteilung** und klicken Sie sich durch: Der Pfeil an der IT
-   öffnet die Abteilung, der am ERP seinen **Systemkontext**, der am ERP dort seine Module. Der Pfad
-   über dem Titel führt zurück. **Alle aufklappen** zeigt jedes System; ein Klick auf eine Karte zeigt
-   ihre Details.
+1. **Landschaft** zeigt die **Unternehmenslandschaft**: oben die Zahlen auf einen Blick, darunter
+   das Diagramm. Im Modus **Management** beginnt es als Überblick geschlossener Gruppen. Stellen Sie
+   über dem Diagramm von **Nach Ebene (ISA-95)** auf **Nach Abteilung** um und klicken Sie sich
+   durch: Der Pfeil an der IT öffnet die Abteilung, der am ERP seinen **Systemkontext**, der am ERP
+   dort seine Module. Der Pfad über dem Titel führt zurück. **Alle aufklappen** zeigt jedes System;
+   ein Klick auf eine Karte zeigt ihre Details.
 2. Wechseln Sie oben den **Ansichtsmodus** zwischen **Management**, **Key-User** und **Expert**. Der
    Modus ist eine Darstellung, keine Berechtigung. Im Modus **Expert** erscheinen Kennungen,
    technische Details und der **Editor**.
-3. **Prozesse** öffnet mit der **Prozesslandkarte** des Maschinenauftrags: seine acht Abschnitte
-   von der Anfrage bis zur Faktura von links nach rechts, eine Zeile je Abteilung. Klicken Sie in
-   der Zeile Angebotswesen und Kalkulation auf Angebot konfigurieren und kalkulieren: Sein
-   Vorgänger und sein Nachfolger werden markiert, und die Angaben unter der Karte nennen sie. Wechseln Sie mit
-   **Wertstrom** in der Ecke der Karte zum Aftermarket-Auftrag, dem Geschäft mit Ersatzteilen und
-   Service. Im Modus **Key-User** trägt eine Karte **1 Hinweis**: eine Übergabe, die die Datenflüsse
-   nahelegen, die aber niemand eingetragen hat
-   ([Die Prozesslandkarte lesen](../use/process-map.md)).
+3. **Prozesse** öffnet mit der **Prozesslandkarte** des Maschinenauftrags: seine acht Abschnitte von
+   der Anfrage bis zur Faktura von links nach rechts, eine Zeile je Abteilung. Klicken Sie in der
+   Zeile Angebotswesen und Kalkulation auf Angebot konfigurieren und kalkulieren: Sein Vorgänger und
+   sein Nachfolger werden markiert, und die Angaben unter der Karte nennen sie. Das Abzeichen
+   **Reifegrad 8,4 / 10** über der Karte öffnet, wie vollständig der Wertstrom beschrieben ist und
+   was ihn Punkte kostet. Wechseln Sie mit **Wertstrom** in der Ecke der Karte zum
+   Aftermarket-Auftrag, dem Geschäft mit Ersatzteilen und Service. Im Modus **Key-User** trägt eine
+   Karte **1 Hinweis**: eine Übergabe, die die Datenflüsse nahelegen, die aber niemand eingetragen
+   hat ([Die Prozesslandkarte lesen](../use/process-map.md)).
 4. Öffnen Sie unter der Karte Order-to-Cash: unter **Ablauf** das BPMN-Diagramm mit System und
    Daten jedes Schritts, darunter der **Systemweg**. Der Prozess läuft durch sechs Abteilungen, vom
    Vertriebsinnendienst bis zum Versand. Der Schritt vom Auftrag im ERP zum Montageauftrag im eigenen
    ERP des Montagewerks (ERP Montagewerk) ist ein **Medienbruch**: Der Auftrag wird von Hand neu
-   eingetippt.
+   eingetippt. Die Anzeige **Status: Abgestimmt** im Kopf sagt, dass der Prozess abgestimmt ist; in
+   einer Prüfrunde halten alle Anmerkungen unter **Kommentare** neben dem Ablauf fest.
 5. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
    sie pflegt. Ein Klick auf ein Objekt öffnet seine Karte; darunter listet **Felder** die Felder,
    etwa die Kundengruppe des Kundenstamms mit ihrer Codeliste. In den Modi **Key-User** oder

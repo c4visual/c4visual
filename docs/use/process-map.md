@@ -16,7 +16,8 @@ data and stay as the company wrote them.
 
 **Processes** in the navigation opens the page **Value streams**: the **Process map** above the
 list of departments. The line under the title names the value stream and counts what the map
-shows, such as *Maschinenauftrag · 8 stages · 23 processes · 14 departments · 1 hint*. The map
+shows, such as *Maschinenauftrag · 8 stages · 23 processes · 19 of them approved · 14 departments ·
+1 hint*; the approved ones are counted once a process on the map has that review status. The map
 is as tall as it needs at its whole width, and the page scrolls past it.
 
 - **Hide map** folds the map away and **Show map** brings it back; the browser remembers your
@@ -53,6 +54,10 @@ from a template there: [Value streams and hand-offs](../model/value-streams.md) 
 A process may appear on several value streams, on one stage each. Management and support
 processes show on every value stream, since they serve all of them.
 
+In **Key user** and **Expert** mode on `main`, a card with open comments carries a small speech
+bubble with their number, so a review session sees where remarks are waiting
+([Note remarks during a review](read-the-architecture.md#note-remarks-during-a-review)).
+
 **Legend** at the right end of the filter row shows and hides the legend. The canvas works like
 every diagram: *drag* to move it, **Zoom in**, **Zoom out** and **Fit all** at its bottom right,
 and <kbd>Ctrl</kbd> with the mouse wheel to zoom. A map wider than the screen starts at a readable
@@ -62,7 +67,7 @@ size; drag it to see the last stages.
 
 *Click a process*: the map marks whom it hands over to and who hands over to it.
 
-![The Angebot konfigurieren und kalkulieren selected: its predecessor and its follow-up marked, the hint to Einkauf focused, with its line, and the details below the map](../img/process-map-selected-en.png "A selected process with its predecessor, its follow-up and one hint.")
+![Angebot konfigurieren und kalkulieren selected: its predecessor and its follow-up marked, every other process faded, a line leading down the map to its hint](../img/process-map-selected-en.png "A selected process with its predecessor and its follow-up.")
 
 | Mark | Means |
 |---|---|
@@ -217,8 +222,8 @@ For a workshop with a department, or a meeting about one stage:
 
 1. Choose the **Value stream** and the **Area**, such as Vertrieb.
 2. Click **Present** at the top of the page. The map fills the screen, and the **Presentation bar**
-   at the top holds the area, **Hints from data flows**, the zoom, **Legend** and **End
-   presentation**.
+   at the top holds the area, **Hints from data flows**, **Colour by**, the zoom, **Legend** and
+   **End presentation**.
 3. Switch the area in the bar as the discussion moves on; click a process to show its neighbours,
    a stage to stay on it. In a presentation the mouse wheel zooms without a key.
 4. **End presentation** or <kbd>Esc</kbd> ends it.

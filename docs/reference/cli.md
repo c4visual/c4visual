@@ -170,7 +170,7 @@ DWH system. Compiler errors exit with code `1` and write nothing; warnings are a
 | `--ref <rev>` | Reads the commit `<rev>` instead of the folder's files; the footer or header then names it. |
 | `--format <value>` | `svg` (default) for a view; `markdown` (default) or `json` for `context`. |
 | `-o`, `--out <file>` | Writes to a file. Without it, or with `-`, stdout holds only the output and stderr the report. |
-| `--focus <key>` | The element in focus: required for a process journey; for the data model a record. |
+| `--focus <key>` | The element in focus: required for a process journey; the landscape's element (`element:erp`), the master data map's object (`data:material`), the data model's record. Lineage refuses it: it takes `--measure` or `--report`. |
 | `--audience <value>` | `management` (default), `keyUser` or `expert`. |
 | `--theme <value>` | `light` (default) or `dark`. |
 | `--level <value>` | Landscape: `L0` (default), `L1`, `L2` or `L3`. |

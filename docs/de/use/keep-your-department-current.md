@@ -291,6 +291,9 @@ Ein Prozess ohne Status zeigt **ohne Status**; er gilt nie als abgestimmt.
    Kommentare hat, fragt die App zuerst, ob Sie trotzdem abstimmen (**Trotzdem abstimmen** oder
    **Abbrechen**).
 
+Sie setzen den Status auf `main` oder in einem Szenario, im Modus **Key-User** oder **Expert**.
+Auf einem Snapshot, in einem Vorschlag und im Modus **Management** zeigt der Status ihn nur an.
+
 Das ist die eine Änderung, die ein Key-User ohne Vorschlag speichert: Sie betrifft einen Wert
 eines Prozesses der eigenen Abteilung und wird protokolliert. **Statusverlauf** auf der
 Prozessseite listet jede Änderung mit Datum, Person und altem und neuem Status, für alle, die den

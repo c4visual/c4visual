@@ -12,7 +12,7 @@ Werkzeuge, und diese Seite zeigt jedes davon:
 | [Der Web-Editor](#1-der-web-editor) | In der App, im Browser | Speichert auf `main`, ein Szenario oder einen Vorschlag, oder speichert als neuen Vorschlag |
 | [Git](#2-git-klonen-und-pushen) | Auf Ihrem Rechner, gegen das Repository der App | Pusht auf `main`, ein Szenario oder einen Vorschlag |
 | [VS Code](#3-vs-code) | Auf Ihrem Rechner, auf einem Klon | Von selbst nichts: Sie committen und pushen mit Git |
-| [Die Kommandozeile](#4-die-kommandozeile-in-der-ci) | Auf Ihrem Rechner oder in einer CI-Pipeline | Nichts: Sie prüft, kompiliert und vergleicht Dateien |
+| [Die Kommandozeile](#4-die-kommandozeile-in-der-ci) | Auf Ihrem Rechner oder in einer CI-Pipeline | Nur lokale Dateien: Sie prüft, kompiliert, vergleicht und exportiert; `init` und `import --apply` schreiben in einen lokalen Ordner |
 | [MCP-Clients](#5-mcp-clients) | Ein KI-Assistent, gegen die App oder einen lokalen Ordner | Nichts direkt: Änderungen werden zu Vorschlägen |
 
 Gleich mit welchem Werkzeug: Eine Änderung erreicht das Unternehmens-Repository über dieselben
@@ -551,6 +551,10 @@ Um sie ohne Unternehmens-Repository auszuprobieren, schreiben Sie das Beispielun
   wenn es etwas zerstören würde), die Schnellkorrekturen der Glühbirne (ein lokales Element
   übernehmen oder zuordnen, der Vorschlag eines Verweises, wie im Web-Editor) und die Gliederung
   der Deklarationen einer Datei.
+- **Einen Prozess löschen:** In der ersten Zeile eines Prozesses tut das Refactoring der Glühbirne
+  „Prozess o2c löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)“ dasselbe wie im
+  [Web-Editor](#schreiben): Es entfernt den Prozess und die `triggers` und `notTriggers` der eigenen
+  Abteilung auf ihn und löscht die `.bpmn`-Datei, wenn kein anderer Prozess sie nennt.
 - **Vorschau:** „Vorschau öffnen“ (in der Befehlspalette *C4visual: Vorschau öffnen*, englisch
   *C4visual: Open Preview*) in einem `.c4v`-Editor öffnet die Ansicht der Deklaration am Cursor
   neben dem Editor, wie es die „Vorschau“ des Web-Editors tut. Sie folgt dem Cursor und
@@ -582,7 +586,9 @@ Abhängigkeitsscanner. Sie ist nicht als npm-Paket veröffentlicht.
   trägt `c4visual.mjs`, `c4visual-cli-NOTICES.txt` (die Hinweisdatei, umbenannt) und
   `c4visual-cli.cdx.json` seiner Version, abgedeckt von der signierten `SHA256SUMS` des Release
   ([Das Image prüfen](../operate/install.md#das-image-prüfen) zeigt die Prüfung). Mit der
-  GitHub-CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual*'`.
+  GitHub-CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual.mjs'
+  --pattern 'c4visual-cli*'` (die übrigen Dateien des Release gehören zum Image und zur
+  Erweiterung).
 - **Aus der CI:** Für einen Commit von `main` zwischen zwei Releases baut jeder abgeschlossene
   CI-Lauf auf `main` des C4visual-Repositorys sie, sobald jede Prüfung bestanden ist, und behält die
   drei Dateien 7 Tage als Artefakt `c4visual-cli` des Laufs (ein Lauf, den ein neuerer Merge
@@ -618,10 +624,11 @@ c4visual export landscape . --color-by lifecycle --out lifecycle.svg
 c4visual export data-model . --out data-model.svg
 c4visual export data-model . --focus data:rechnungsposition --color-by leadingSystem --out star.svg
 c4visual export lineage . --report monatsbericht --color-by system --out herkunft.svg
+c4visual export process-map . --stream maschinenauftrag --color-by reviewStatus --out prozesslandkarte.svg
 ```
 
 Die Namen der Ansichten sind `landscape`, `processJourney`, `masterDataMap`, `capabilityHeatmap`,
-`data-model` und `lineage`. `data-model` zeichnet das Datenmodell-Diagramm des Reiters Stammdaten:
+`data-model`, `lineage` und `process-map`. `data-model` zeichnet das Datenmodell-Diagramm des Reiters Stammdaten:
 ohne `--focus` den Überblick über jede Datensatzart (Bewegungsdaten mit Feldern), gruppiert nach der
 Abteilung, die sie schreibt, mit den Stammdaten, auf die sie verweist; mit `--focus <record>` den
 Stern dieser Datensatzart, um sie zentriert, mit ihren Kennzahlen, ihrem Kopf und ihren Positionen
@@ -632,7 +639,9 @@ zeichnet, woher die Zahlen einer Kennzahl (`--measure <id>`) oder eines Berichts
 den Ladestrecken und ihren Schnittstellen, den Spalten, die jede Kennzahl liest, und den Berichten,
 die sie zeigen; die Kennzahlen eines Berichts, die noch nicht bis zu einer Quelle belegt sind,
 stehen in einer grauen Karte. `--color-by system` färbt die Tabellen und den Bericht nach ihrem
-System ein. Die Vorgaben sind der Modus Management, ein helles Bild und der Unternehmensüberblick
+System ein. `process-map` zeichnet die Prozesslandkarte eines Wertstroms (`--stream <id>`,
+standardmäßig der erste; `--area <id>` für eine Abteilung und die darunter); `--color-by
+reviewStatus`, `lifecycle` oder `department` färbt ihre Karten wie ihre Auswahl „Einfärben nach“. Die Vorgaben sind der Modus Management, ein helles Bild und der Unternehmensüberblick
 der Landschaft mit den für die Zielgruppe voreingestellt eingeklappten Gruppen. Verwenden Sie
 `--audience keyUser|expert|management`, `--theme light|dark` und die Optionen in
 `c4visual export --help` für Fokus, Ebene/Gruppierung der Landschaft oder die Einfärbung der
@@ -821,7 +830,7 @@ Datensätze, keine Stichproben und keine Anzahlen.
 | `c4visual export context [dir] --format markdown --out pack.md` | Speichert das KI-Kontextpaket, das fachliche Datenmodell für einen KI-Assistenten, als Markdown oder JSON ([das KI-Kontextpaket exportieren](#das-ki-kontextpaket-exportieren)) |
 | `c4visual export dbt [dir] --system <id> --out models/_c4visual.yml` | Speichert die dbt-Datei eines DWH-Systems: seine Quellen mit Tests, die Berichte als Exposures, die semantischen Modelle und Metriken ([die dbt-Datei exportieren](#die-dbt-datei-exportieren)) |
 | `c4visual diff <base> <head> [dir]` | Vergleicht zwei Revisionen eines Git-Repositorys: die von `<base>` nach `<head>` hinzugefügten, entfernten und geänderten Elemente und die Werteskalen, die sich unterscheiden ([zwei Revisionen vergleichen](#zwei-revisionen-vergleichen)) |
-| `c4visual import <file> [dir]` | Zeigt die Vorschau einer Excel- oder CSV-Datei wie der Tabellen-Import des Servers; `--apply` schreibt die geplanten Dateien in den Ordner ([auf einem lokalen Checkout](import.md#auf-einem-lokalen-checkout)) |
+| `c4visual import <file> [dir]` | Zeigt die Vorschau einer Tabelle (`.xlsx`, `.xls`, `.ods`, `.csv`, `.tsv`, `.txt`) wie der Tabellen-Import des Servers; `--apply` schreibt die geplanten Dateien in den Ordner ([auf einem lokalen Checkout](import.md#auf-einem-lokalen-checkout)) |
 | `c4visual init [dir] --name "<company>"` | Schreibt einen neuen, leeren Arbeitsbereich; `--example` schreibt stattdessen das Beispielunternehmen Muster Fertigung. Überschreibt nie eine Datei |
 | `c4visual mcp [dir]` | Stellt die MCP-Werkzeuge für einen lokalen Ordner über stdio bereit ([MCP](#ein-lokaler-ordner-über-stdio)) |
 
@@ -849,10 +858,13 @@ Datensätze, keine Stichproben und keine Anzahlen.
   Eigenschaften ([Spezifikation §5](../../reference/language-specification.md#5-common-attributes)).
   Ohne die Option ist es das aktuelle Datum, sodass derselbe Commit im nächsten Monat einen Hinweis
   mehr ausgeben kann; geben Sie ein festes Datum an, wo sich die Ausgabe nicht ändern darf (ein
-  Test, ein Vergleich). `build` gibt nur die Befunde des Kompilierens aus.
-- `--json` gibt genau ein JSON-Dokument auf stdout aus: bei `validate` `valid`, die `counts` und
-  jeden Befund mit `code`, `severity`, `message`, `file`, `line` und `column`; bei `diff` die beiden
-  Commits, ihre `mergeBase` und den `diff` mit `added`, `removed` und `changed` Elementen.
+  Test, ein Vergleich). `build` gibt nur die Befunde des Kompilierens aus. Bei `export` ist
+  `--today` das Datum, das auf dem Bild steht.
+- `--json` (validate, build, assess, diff, import, init) gibt genau ein JSON-Dokument auf stdout
+  aus und die Meldungen auf stderr: bei `validate` `valid`, die `counts` und jeden Befund mit
+  `code`, `severity`, `message`, `file`, `line` und `column`; bei `diff` die beiden Commits, ihre
+  `mergeBase` und den `diff` mit `added`, `removed` und `changed` Elementen; bei `assess` die
+  Bewertungen mit den Elementen, die Punkte verloren haben.
 - `--lang de|en` setzt die Sprache der Meldungen; sonst die `defaultLocale` des Arbeitsbereichs,
   dann die Sprache des Systems.
 - `c4visual help <command>` oder `--help` zeigt jede Option.
@@ -1124,7 +1136,9 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
 ### Die Werkzeuge
 
 Jedes Werkzeug, das das Modell liest, nimmt ein optionales `ref` (standardmäßig `main`; `list_refs`
-listet sie) und antwortet mit dem Commit, den es gelesen hat. Wo ein Schlüssel erwartet wird,
+listet sie) und antwortet mit dem Commit, den es gelesen hat; `list_process_comments` und
+`get_value_stream_report` nehmen keins und lesen `main`, den einzigen Stand mit Kommentaren und
+Bewertungen. Wo ein Schlüssel erwartet wird,
 genügt eine bloße ID, wenn sie eindeutig ist (`o2c`, `erp`); sonst nennt die Antwort die Kandidaten.
 Die Werkzeuge für Kennzahlen und Datenmodell (`explain_measure`, `get_data_object`, `get_fact`,
 `get_context_pack`) und die physischen Werkzeuge (`get_join_path`, `find_source`) antworten mit

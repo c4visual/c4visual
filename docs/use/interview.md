@@ -89,6 +89,12 @@ of the following questions; earlier answers stay as you wrote them.
 If an answer cannot be completed, for example because the connection drops, the app says so and
 offers the next step. Your last checked draft is kept in every case.
 
+Once a process of your department is clear, the assistant asks where it sits along the company's
+value streams (on which stage, such as the order or the shipping) and which process follows it,
+also one in another department. It records only processes that exist: a follow-up nobody has
+described yet becomes an open point for IT. **What will be sent as a proposal** lists these
+placements with the rest.
+
 ### When the focus is KPIs and reports
 
 If the invitation names the focus **KPIs and reports**, the assistant asks about the figures your
@@ -164,6 +170,11 @@ If something is wrong, tell the assistant in the conversation. Or correct an ent
 **Edit** opens **Correct draft entry**, **Check and apply correction** saves it, **Back** cancels. A
 correction does not ask the AI. For a KPI you correct its definition, unit and target, for a report
 and a field their description.
+
+A process the interview adds comes in as a **Draft**. The assistant marks a process **In review**
+at most, never **Approved**: whether it is agreed is decided in a review session after IT merged
+the proposal
+([Mark how far a process is agreed](keep-your-department-current.md#mark-how-far-a-process-is-agreed)).
 
 ## Open points
 

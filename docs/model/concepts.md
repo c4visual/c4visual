@@ -28,7 +28,9 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   `masterData`, `transactionData`, `interface`, `capability`, `zone`, `asset`, `schema` (a
   system's physical schema with its tables and columns, spec 1.2, in `catalog/schemas/<system>.c4v`
   by convention: see [physical sources and the data
-  warehouse](#physical-sources-and-the-data-warehouse)) and `propertyScale`. Split them as you like; the reference workspace uses one file per kind
+  warehouse](#physical-sources-and-the-data-warehouse)), `valueStream` (an end-to-end flow in
+  ordered stages, spec 1.3: see [value streams and hand-offs](value-streams.md)) and
+  `propertyScale`. Split them as you like; the reference workspace uses one file per kind
   (`systems.c4v`, `masterdata.c4v`, `interfaces.c4v` …). A `propertyScale` orders a property's
   values from lowest to highest, `propertyScale criticality "niedrig", "mittel", "hoch"`, and the
   capability heatmap grades its tiles by it
@@ -38,7 +40,8 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   convention ([spec §5](../reference/language-specification.md#5-common-attributes)): `lifecycle`, `lifecycle_until`,
   `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`,
   `contract_end`, `notice_period_months`, `cost_per_year`, `users` and `disposition` on a
-  system (some also on modules, interfaces, capabilities and assets), and `code` on a site or a
+  system (some also on modules, interfaces, capabilities and assets), `lifecycle` and
+  `review_status` on a process (see [processes and BPMN](#processes-and-bpmn)), and `code` on a site or a
   legal entity: the code the source systems store it under (a plant number, a company code; the
   key column of a table that `holds site`, spec 1.2). The editor's completion
   offers them and their values inside `properties`; the views show them as labelled fields; a
@@ -74,6 +77,7 @@ catalog. A department refers to catalog elements by their identifier.
 | Interfaces between systems | `local` elements: tools, interfaces and data the catalog does not know yet |
 | Capabilities, OT zones and assets, external actors | |
 | Physical schemas of systems with their tables and columns (spec 1.2) | |
+| Value streams with their stages (spec 1.3) | The stage each process stands on (`stage`) and its follow-ups (`triggers`, `notTriggers`) |
 
 Declaring a catalog kind in a department without `local` is an error (C4V-FILE-002), and so is a
 `department` in the catalog.
@@ -236,6 +240,16 @@ process o2c "Order-to-Cash" {
   consumes it is C4V-PR-005.
 - **`category`** is `core`, `support` or `management`, for the process map; **`capabilities`**
   names what the process serves.
+- **Value streams.** A process names the `stage` of a value stream it stands on and its
+  follow-up processes (`triggers`); `notTriggers` declines a hand-off hint from the data flows.
+  The process map and the maturity score derive from them: see [value streams and
+  hand-offs](value-streams.md).
+- **Review status.** The well-known property `review_status` (`draft`, `in_review`, `approved`,
+  `rework`) says how far the process's modelling has got; a process without it has none. Experts
+  and the department's key users set it on the process page without a proposal.
+- **Archived.** A process the department no longer runs keeps its files with
+  `properties { lifecycle "end_of_life" }`: it leaves the process list, the process map and the
+  hand-offs, and restoring it removes the value.
 
 Spec: [§13 Processes and BPMN linking](../reference/language-specification.md#13-processes-and-bpmn-linking).
 

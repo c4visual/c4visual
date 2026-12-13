@@ -18,6 +18,8 @@ install per company, and is open source under the MIT license.
 | | |
 |---|---|
 | *Every manual handover in a process* | Each process shows the system every step works in and marks where data changes systems by hand, a Medienbruch: the order typed again into the assembly plant's ERP, the price list exported to the webshop every month. |
+| *The process chain across departments* | The process map lines every department's processes up along a value stream such as Order-to-Cash, stage by stage, with who hands over to whom and the hand-offs the data flows suggest but nobody has written down. A maturity score from 1 to 10 says how completely the chain is described; an optional AI review adds strengths, weaknesses and ideas. |
+| *Processes agreed in review sessions* | Each process carries its review status, from draft to approved. Everyone who reads it notes remarks, questions and change requests on the process or a single step, for the department and IT to settle. |
 | *The leading system of every piece of master data* | Material, customer and supplier master split into attribute groups, each with exactly one leading system, the departments that maintain it and the systems that consume it. |
 | *Where every number comes from* | Each KPI with its owner, its definition and the way of its number from the source table through the data warehouse to the report. |
 | *Departments keep their own part current* | A key user proposes a change in a guided form, the process editor or an interview with an optional AI assistant. IT sees what it would change in the model before merging it, like a pull request. |

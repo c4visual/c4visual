@@ -62,7 +62,7 @@ same; only the presentation changes.
 
 | Mode | For | Shows |
 |---|---|---|
-| **Management** | Executives, heads of division | Departments, sites, systems, capabilities and the figures **At a glance**. No IDs, protocols or formats. |
+| **Management** | Executives, heads of division | Departments, sites, systems, capabilities and the figures at a glance. No IDs, protocols or formats. |
 | **Key user** | Departments | Their own processes, the systems and modules they use, the master data they maintain, what needs review |
 | **Expert** | IT and architecture | Everything, down to components, interface details, IDs and the source in the files |
 
@@ -85,7 +85,7 @@ Switching to **Expert** shows more detail, not more rights.
 
 ### See what stands out
 
-The figures **At a glance** at the top count what the company runs and what needs attention:
+The figures at a glance at the top count what the company runs and what needs attention:
 **IT systems**, **Interfaces**, **Manual interfaces**, **Shadow IT to review**, **Manual
 handovers** and **Direct OT access**.
 
@@ -97,7 +97,7 @@ them. Click a figure to open the list behind it: the systems and interfaces unde
 
 ### Group the landscape
 
-**Grouping** arranges the diagram:
+Three buttons above the diagram arrange it:
 
 - **By level (ISA-95)** stacks the systems from **Level 4 · Business** (the ERP, for example)
   through **Level 3 · Operations** (the MES) down to **Levels 2–0 · Shop floor (OT)**. This is
@@ -197,7 +197,7 @@ handovers*) and how many steps are linked to systems (*7 of 8 steps linked*). Cl
 its journey. Above the list, the **Process map** lines the processes up along the company's value
 streams ([Read the process map](process-map.md)).
 
-![The process journey of Order-to-Cash: the BPMN flow with the system and data badges of each step](../img/process-journey-en.png "Order-to-Cash: each step names its system and data; the details show a manual handover.")
+![The process journey of Order-to-Cash: the BPMN flow with the system and data badges of each step](../img/process-journey-en.png "Order-to-Cash: each step names its system and data.")
 
 1. The **Flow** shows the BPMN diagram. Badges on each step name the system and the data it works
    with. Zoomed far out, a step keeps only its findings and **Not linked**; zoom in to read the
@@ -394,6 +394,7 @@ Press <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac), or click the search field, 
 | **Elements** | Systems, modules, processes, master data and attribute groups, capabilities, departments, sites, legal entities, roles, external actors, interfaces, transaction data, OT zones and assets, KPIs, reports and fields. In **Expert** mode also containers, components and the database tables and columns. |
 | **Views** | Every page of the navigation, with a short explanation. **Manual handovers** and **Shadow IT** open the diagnostics filtered to them. |
 | **View mode**, **Theme**, **Language** | Switch without reaching for the mouse |
+| **Help** | The guide for your view mode, opened in a new tab |
 | **Account** | Your API tokens; admins also find the **Administration** pages here |
 
 Each element says what it is and, where useful, its department or endpoints, such as

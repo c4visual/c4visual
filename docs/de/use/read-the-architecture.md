@@ -65,7 +65,7 @@ bleibt dieselbe; nur die Darstellung ändert sich.
 
 | Modus | Für | Zeigt |
 |---|---|---|
-| **Management** | Geschäftsführung, Bereichsleitungen | Abteilungen, Werke, Systeme, Fähigkeiten und die Zahlen **Auf einen Blick**. Keine Kennungen, Protokolle oder Formate. |
+| **Management** | Geschäftsführung, Bereichsleitungen | Abteilungen, Werke, Systeme, Fähigkeiten und die Zahlen auf einen Blick. Keine Kennungen, Protokolle oder Formate. |
 | **Key-User** | Fachbereiche | Die eigenen Prozesse, die genutzten Systeme und Module, die gepflegten Stammdaten, was zu prüfen ist |
 | **Expert** | IT und Architektur | Alles, bis zu Komponenten, Schnittstellendetails, Kennungen und der Quelle in den Dateien |
 
@@ -88,7 +88,7 @@ Wechsel zu **Expert** zeigt mehr Detail, nicht mehr Rechte.
 
 ### Sehen, was auffällt
 
-Die Zahlen **Auf einen Blick** oben zählen, was das Unternehmen betreibt und was Aufmerksamkeit
+Die Zahlen auf einen Blick oben zählen, was das Unternehmen betreibt und was Aufmerksamkeit
 braucht: **IT-Systeme**, **Schnittstellen**, **Manuelle Schnittstellen**, **Schatten-IT zu
 prüfen**, **Medienbrüche** und **OT-Direktzugriffe**.
 
@@ -99,7 +99,7 @@ Schatten-IT unter **Prüfung**, einen Befund in seiner Ansicht oder in den **Dia
 
 ### Die Landschaft gruppieren
 
-**Gruppierung** ordnet das Diagramm:
+Drei Schaltflächen über dem Diagramm ordnen es:
 
 - **Nach Ebene (ISA-95)** stapelt die Systeme von **Ebene 4 · Geschäft** (etwa dem ERP) über
   **Ebene 3 · Betrieb** (dem MES) bis zu **Ebenen 2–0 · Shopfloor (OT)**. Das ist die Grenze
@@ -207,7 +207,7 @@ Medienbrüche*) und wie viele Schritte mit Systemen verknüpft sind (*7 von 8 Sc
 Ein Klick öffnet seinen Ablauf. Über der Liste reiht die **Prozesslandkarte** die Prozesse entlang
 der Wertströme des Unternehmens auf ([Die Prozesslandkarte lesen](process-map.md)).
 
-![Der Prozessablauf von Order-to-Cash: der BPMN-Ablauf mit den System- und Datenmarken jedes Schritts](../../img/process-journey-de.png "Order-to-Cash: Jeder Schritt nennt sein System und seine Daten; die Details zeigen einen Medienbruch.")
+![Der Prozessablauf von Order-to-Cash: der BPMN-Ablauf mit den System- und Datenmarken jedes Schritts](../../img/process-journey-de.png "Order-to-Cash: Jeder Schritt nennt sein System und seine Daten.")
 
 1. Der **Ablauf** zeigt das BPMN-Diagramm. Marken an jedem Schritt nennen das System und die Daten,
    mit denen er arbeitet. Weit herausgezoomt behält ein Schritt nur seine Befunde und **Nicht
@@ -416,6 +416,7 @@ drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
 | **Elemente** | Systeme, Module, Prozesse, Stammdaten und Attributgruppen, Fähigkeiten, Abteilungen, Werke, Gesellschaften, Rollen, externe Akteure, Schnittstellen, Bewegungsdaten, OT-Zonen und Anlagen, Kennzahlen, Berichte und Felder. Im Modus **Expert** auch Container, Komponenten und die Datenbanktabellen und -spalten. |
 | **Ansichten** | Jede Seite der Navigation, mit einer kurzen Erklärung. **Medienbrüche** und **Schatten-IT** öffnen die Diagnosen, auf sie gefiltert. |
 | **Ansichtsmodus**, **Design**, **Sprache** | Umschalten, ohne zur Maus zu greifen |
+| **Hilfe** | Der Leitfaden zu Ihrem Ansichtsmodus, in einem neuen Tab |
 | **Konto** | Ihre API-Tokens; Admins finden hier auch die Seiten der **Administration** |
 
 Jedes Element sagt, was es ist, und wo es hilft seine Abteilung oder seine Endpunkte, etwa

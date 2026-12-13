@@ -29,7 +29,9 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   `actor`, `system`, `masterData`, `transactionData`, `interface`, `capability`, `zone`, `asset`,
   `schema` (das physische Schema eines Systems mit seinen Tabellen und Spalten, Spezifikation 1.2,
   nach Konvention in `catalog/schemas/<system>.c4v`: siehe [physische Quellen und das Data
-  Warehouse](#physische-quellen-und-das-data-warehouse)) und `propertyScale`. Teilen Sie sie auf, wie
+  Warehouse](#physische-quellen-und-das-data-warehouse)), `valueStream` (ein durchgehender Ablauf
+  in geordneten Abschnitten, Spezifikation 1.3: siehe [Wertströme und Übergaben](value-streams.md))
+  und `propertyScale`. Teilen Sie sie auf, wie
   Sie möchten; der Referenz-Arbeitsbereich nutzt eine Datei je Art (`systems.c4v`, `masterdata.c4v`,
   `interfaces.c4v` …). Eine `propertyScale` ordnet die Werte einer Eigenschaft vom niedrigsten zum
   höchsten, `propertyScale criticality "niedrig", "mittel", "hoch"`, und die Fähigkeiten-Heatmap
@@ -41,7 +43,8 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   ([Spezifikation §5](../../reference/language-specification.md#5-common-attributes)): `lifecycle`,
   `lifecycle_until`, `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`,
   `contract_end`, `notice_period_months`, `cost_per_year`, `users` und `disposition` an einem System
-  (manche auch an Modulen, Schnittstellen, Fähigkeiten und Anlagen) und `code` an einem Standort oder
+  (manche auch an Modulen, Schnittstellen, Fähigkeiten und Anlagen), `lifecycle` und `review_status`
+  an einem Prozess (siehe [Prozesse und BPMN](#prozesse-und-bpmn)) und `code` an einem Standort oder
   einer Gesellschaft: der Code, unter dem die Quellsysteme ihn speichern (eine Werksnummer, ein
   Buchungskreis; die Schlüsselspalte einer Tabelle mit `holds site`, Spezifikation 1.2). Die
   Vervollständigung des Editors bietet sie und ihre Werte innerhalb von `properties` an; die
@@ -79,6 +82,7 @@ Eine Abteilung verweist über ihre Kennung auf Katalogelemente.
 | Schnittstellen zwischen Systemen | `local`-Elemente: Werkzeuge, Schnittstellen und Daten, die der Katalog noch nicht kennt |
 | Fähigkeiten, OT-Zonen und Anlagen, externe Akteure | |
 | Physische Schemas von Systemen mit ihren Tabellen und Spalten (Spezifikation 1.2) | |
+| Wertströme mit ihren Abschnitten (Spezifikation 1.3) | Der Abschnitt, auf dem ein Prozess steht (`stage`), und seine Nachfolger (`triggers`, `notTriggers`) |
 
 Eine Katalogart in einer Abteilung ohne `local` zu deklarieren ist ein Fehler (C4V-FILE-002), ebenso
 ein `department` im Katalog.
@@ -246,6 +250,17 @@ process o2c "Order-to-Cash" {
   weder führt noch konsumiert, ist C4V-PR-005.
 - **`category`** ist `core`, `support` oder `management`, für die Prozesslandkarte;
   **`capabilities`** nennt die Fähigkeiten, denen der Prozess dient.
+- **Wertströme.** Ein Prozess nennt den Abschnitt (`stage`) eines Wertstroms, auf dem er steht,
+  und seine Nachfolger (`triggers`); `notTriggers` lehnt einen Übergabehinweis aus den Datenflüssen
+  ab. Die Prozesslandkarte und der Reifegrad leiten sich daraus ab: siehe [Wertströme und
+  Übergaben](value-streams.md).
+- **Status.** Die bekannte Eigenschaft `review_status` (`draft`, `in_review`, `approved`,
+  `rework`) sagt, wie weit die Modellierung des Prozesses ist; ein Prozess ohne sie hat keinen
+  Status. Experten und die Key-User der Abteilung setzen ihn auf der Prozessseite ohne
+  Änderungsvorschlag.
+- **Archiviert.** Ein Prozess, den die Abteilung nicht mehr ausführt, behält mit
+  `properties { lifecycle "end_of_life" }` seine Dateien: Er verlässt die Prozessliste, die
+  Prozesslandkarte und die Übergaben, und das Wiederherstellen entfernt den Wert.
 
 Spezifikation: [§13 Prozesse und BPMN-Verknüpfung](../../reference/language-specification.md#13-processes-and-bpmn-linking).
 

@@ -16,8 +16,9 @@ Every change a key user makes, and every change an Expert saves as a proposal, w
 ## Find what waits for you
 
 1. Open **Review** in the navigation; its badge counts what is new for you. The page has the tabs
-   **Proposals**, **Local elements** and, when interviews are in use, **Interviews**. If your admin
-   has set up email, a new proposal and an author's reply to your Rückfrage also reach you by mail;
+   **Proposals**, **Local elements** and, for Experts and admins while the AI assistant is on,
+   **Interviews** (with the assistant off it stays as long as an invitation is still open, so you
+   can revoke it). If your admin has set up email, a new proposal and an author's reply to your Rückfrage also reach you by mail;
    you turn these off in the account menu under **Notifications**.
 2. The list shows the open proposals of all departments, the most recently updated first, with
    **No.**, **Proposal**, **By**, **Departments**, **Origin**, **Target**, **Updated** and

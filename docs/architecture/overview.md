@@ -9,15 +9,16 @@ One C4visual install serves one company ([ADR-0001](../adr/0001-self-hosted-sing
 
 | Actor / system | Interaction |
 |---|---|
-| **Management** (role `viewer`) | Reads landscape, capability heatmap, process overviews; comments |
-| **KeyUser** (role `keyuser`, scoped to departments) | Reads everything; proposes changes to their department |
+| **Management** (role `viewer`) | Reads landscape, capability map, process map and overviews; comments on processes |
+| **KeyUser** (role `keyuser`, scoped to departments) | Reads everything; proposes changes to their department; sets its processes' review status ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)) |
 | **Expert** (role `expert`) | Uploads/edits DSL and BPMN, reviews proposals, merges, manages scenarios |
 | **Admin** (role `admin`) | Users, role mapping, departments, settings, AI enablement |
 | OIDC provider | Login: Microsoft Entra ID, Keycloak, ADFS, any OIDC-compliant IdP |
 | External git remote *(optional)* | Push mirror of the company repo (GitHub, GitLab, Azure DevOps) |
 | SMTP server *(optional, off by default)* | Notification mails about change proposals (ADR-0036) |
-| Anthropic API *(optional, off by default)* | Interview assistant and AI drafting of DSL changes (ADR-0017) |
+| Anthropic API *(optional, off by default)* | Interview assistant (ADR-0017), value stream review reports and the draft proposals from their ideas (ADR-0045) |
 | MCP clients | Claude, Copilot etc. query the model and propose changes |
+| Anonymous visitors *(public demo only)* | Read the demo company as one shared `viewer` ([ADR-0037](../adr/0037-public-read-only-demo.md)) |
 
 ## 2. Containers
 
@@ -28,7 +29,7 @@ flowchart LR
     web["Web app<br/>React SPA"]
     srv["API server<br/>Fastify · auth · compile cache · MCP endpoint"]
     repo[("Company git repo<br/>catalog/ · departments/ · *.bpmn")]
-    db[("PostgreSQL<br/>users · roles · sessions · comments · caches")]
+    db[("PostgreSQL<br/>users · roles · sessions · comments · reports · caches")]
   end
   idp["OIDC provider"]
   mirror["External git remote<br/>(optional mirror)"]
@@ -55,10 +56,20 @@ flowchart LR
   and the MCP endpoint (Streamable HTTP, `POST /mcp`).
 - **Company git repo**: a bare repository on a volume. The single source of truth for architecture
   facts ([ADR-0004](../adr/0004-app-managed-git-repository.md)).
-- **PostgreSQL**: app data + derived caches only. Can be rebuilt from git, except users, comments
-  and proposal metadata.
+- **PostgreSQL**: app data + derived caches only. Can be rebuilt from git, except the app data:
+  users and roles, proposal metadata and comments, comments on processes and steps
+  (`element_comments`, [ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)), colour
+  profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
+  settings, value stream reports with their drafts and schedules
+  (`value_stream_report*`, [ADR-0045](../adr/0045-value-stream-ai-review-report.md)), interviews,
+  the mail outbox and the audit log.
+- **Help** (`apps/docs`): the documentation site, built into the image and served by the server
+  under `/help` ([ADR-0011](../adr/0011-i18n-de-en.md)).
 - **CLI** (`apps/cli`): validates and compiles a folder or git ref offline (CI pipelines, consultants'
-  laptops), diffs two refs, imports a spreadsheet into a folder and serves MCP over stdio.
+  laptops), diffs two refs, imports a spreadsheet into a folder, exports views, the AI context
+  pack and the dbt file, and serves MCP over stdio.
+- **VS Code extension** (`apps/vscode`): the language server and preview on a local checkout,
+  published on the Visual Studio Marketplace ([ADR-0047](../adr/0047-vscode-extension-on-the-marketplace.md)).
 
 ## 3. The company workspace (repo layout)
 
@@ -71,6 +82,8 @@ catalog/                         # owned by IT/Experts: shared elements
   interfaces.c4v
   capabilities.c4v
   ot.c4v                         #   shop-floor zones and assets
+  value-streams.c4v              #   value streams and their stages (spec 1.3)
+  schemas/*.c4v                  #   physical schemas, tables, columns (spec 1.2)
 departments/
   <department-id>/               # owned by that department (KeyUser scope)
     <any-name>.c4v               #   department block: roles, usage, local elements, processes
@@ -104,7 +117,10 @@ flowchart LR
   reported as C4V-FILE-006, a department `.bpmn` file no process names as C4V-PR-008.
 - **Element keys:** `<namespace>:<path>`, e.g. `element:erp.pps`, `data:material.dispo`,
   `org:einkauf`, `process:o2c`, `role:vertrieb.innendienst`, `interface:erp_mes_fa`,
-  `capability:beschaffung`. Keys are used in URLs, comments, diffs, MCP and permissions.
+  `capability:beschaffung`, `field:kunde.nummer`, `measure:nettoumsatz`,
+  `report:monatsbericht` (ADR-0040), `schema:erp_dbo.rechnungskopf.nummer` (ADR-0042),
+  `valueStream:auftragsabwicklung`, `stage:auftragsabwicklung.auftrag` (ADR-0043). Keys are used in URLs, comments, diffs, MCP
+  and permissions.
 - **Provenance:** every element knows its file, source range, owning department (or catalog) and
   whether it is `local`.
 - **Analyses** (computed once per compile, consumed by views and MCP):
@@ -112,6 +128,10 @@ flowchart LR
   - *Master-data lineage:* per object/group: leading system, consumers, carrying interfaces, gaps
   - *Capability coverage:* capability → supporting systems/modules, gaps and overlaps
   - *OT boundary:* interfaces crossing ISA-95 levels, direct OT → level-4 connections
+  - *Value streams:* the process map, predecessors and follow-ups, hand-off hints and the
+    rule-based maturity score per value stream (ADR-0043)
+  - *Business data model:* facts, dimensions and their roles, KPI lineage and, over the physical
+    layer, join paths and column lineage (ADR-0040, ADR-0042)
 
 The server caches `CompileResult` by commit SHA (PostgreSQL + in-memory LRU). The table is pruned at
 startup and every hour: it keeps the newest rows, the rows opened within an age
@@ -517,7 +537,27 @@ with `ref_changed` instead of undoing a collaborator's change, and replacing or 
 existing file without `base` with `base_required` (ADR-0021). `comment_on_proposal` adds a
 comment to an open proposal, through the same `ProposalService.addComment` as the web app.
 `compare_refs` reads the semantic diff of two refs through the same `compareRefModels` as
-`GET /api/v1/compare`; like every MCP tool, it creates no ref.
+`GET /api/v1/compare`; like every MCP tool, it creates no ref. `get_context_pack` serves the AI
+context pack (`packages/context-pack`, ADR-0013): the business data model of a commit as Markdown
+or JSON chunks, byte-identical per commit and locale, no records; the CLI's `export context` and
+the web's export menu write the same.
+
+**Process review.** Comments on processes and steps are app data on `main`
+([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): anchored by `process:<id>` and an
+optional step, the head of `main` and a content fingerprint, moved with a rename onto `main` in the
+same write, never sent to the AI. A process's review status is the property `review_status` in
+its `.c4v` file; a KeyUser of its department commits it directly with exactly one server-planned
+`setProcessReviewStatus` through `authorizeChange`, the gate and compare-and-swap, audited as
+`process-review-status` ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
+
+**Value stream review.** An Expert or admin asks for an AI review of one value stream (REST session
+only, while AI is on): the server builds the stream's review context (`valueStreamReviewContext`
+in `packages/context-pack`, the model only), checks the token budget before sending, drops refs
+outside the context and stores the report as app data per stream, commit, locale, prompt version
+and model; a weekly schedule makes one when `main` changed. An idea becomes a draft of value
+stream operations, planned and gated on `main` with its impact on every affected stream; only an
+Expert's „Vorschlag erstellen“ turns it into an ordinary proposal of origin `ai`
+([ADR-0045](../adr/0045-value-stream-ai-review-report.md)).
 
 ## 8. Rendering
 
@@ -534,8 +574,10 @@ comment to an open proposal, through the same `ProposalService.addComment` as th
 
 ## 9. Deployment
 
-- One Docker image (server + SPA + MCP endpoint, includes `git`) and PostgreSQL.
-  `compose.yaml` is the reference deployment; install, upgrades and backups are in
+- One Docker image (server + SPA + help + MCP endpoint, includes `git`) and PostgreSQL.
+  `compose.yaml` is the reference deployment; `deploy/kubernetes/base` (kustomize) runs the same
+  image, settings and single instance on Kubernetes (one replica, `Recreate`,
+  [ADR-0001](../adr/0001-self-hosted-single-tenant.md)); install, upgrades and backups are in
   [operate/install.md](../operate/install.md), login setup in
   [operate/sign-in.md](../operate/sign-in.md).
 - The image (`Dockerfile`): Node 24 + git, the server and web app bundles, the third-party
@@ -555,8 +597,11 @@ comment to an open proposal, through the same `ProposalService.addComment` as th
 
 An architecture map is a map for attackers too: it lists systems, interfaces and OT connections.
 
-- No anonymous access. Every API route and MCP tool declares its required role; only routes flagged
-  `grantAware` also admit role-less principals with a matching grant (interview invitees).
+- No anonymous access, except in the opt-in public demo (`C4V_PUBLIC_DEMO=true`,
+  [ADR-0037](../adr/0037-public-read-only-demo.md)), where visitors are one shared `viewer`
+  narrowed to `GET` reads and the scope `read`, rate-limited, on the demo company only. Every API
+  route and MCP tool declares its required role; only routes flagged `grantAware` also admit
+  role-less principals with a matching grant (interview invitees).
 - No channel bypasses the write path ([ADR-0021](../adr/0021-one-write-path.md)):
   every write goes through `authorizeChange`, the "no new errors" gate (no override) and
   `recordAudit`. The transport is derived by the server and never trusted from the client. Audit

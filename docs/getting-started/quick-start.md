@@ -111,7 +111,7 @@ Vertrieb, and a change Julia proposes there waits for `expert` or `admin` under 
 
 ## Look around for two minutes
 
-- *The landscape.* The figures **At a glance** count what stands out: manual interfaces, shadow IT
+- *The landscape.* The figures at the top count what stands out: manual interfaces, shadow IT
   to review, manual handovers. Double-click a system to see its context.
 - *Three audiences.* Switch the **View mode** between **Management**, **Key user** and **Expert**:
   the same model, drawn for another reader. DE / EN and the theme sit beside it.

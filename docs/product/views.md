@@ -75,9 +75,10 @@ beside them.
 - **Element panel:** details, usage, related processes and data, diagnostics. A zone names its
   assets (the landscape's zone card only counts them) and, under usage, the interfaces across
   its boundary: those with exactly one end among its assets. The view of a zone with its
-  conduits stays a [roadmap view](#roadmap-views). Comments on any
-  element are in the [backlog](roadmap.md#ideas-for-later); there are
-  [comments on proposals](#comments-on-proposals).
+  conduits stays a [roadmap view](#roadmap-views). Processes and their steps have
+  [comments](#comments-on-processes-and-steps), proposals have
+  [theirs](#comments-on-proposals); comments on other elements are in the
+  [backlog](roadmap.md#ideas-for-later).
 - **Betrieb und Portfolio** ([ADR-0009 update](../adr/0009-first-class-domain-concepts.md#update-2026-11-14-well-known-property-keys)).
   The element panel and the element page show an element's well-known properties as labelled
   fields in the section „Betrieb und Portfolio“ ("Operations and portfolio"), after the kind's
@@ -830,8 +831,9 @@ Following [ADR-0023](../adr/0023-change-proposal-workflow.md):
   sees the Rückfrage chip and the note "Rückfrage von <Name>." on the proposal, with "Vorschlag
   ändern" and "Antworten", and the "Rückfrage" chip in [Meine Vorschläge](#meine-vorschläge),
   until they reply, add a commit or refresh the proposal.
-- **Comments on any element** (for example in the element panel, outside proposals) are in the
-  [backlog](roadmap.md#ideas-for-later).
+- **Comments outside proposals:** processes and steps have their own
+  [comments](#comments-on-processes-and-steps); comments on other elements (for example in the
+  element panel) are in the [backlog](roadmap.md#ideas-for-later).
 
 ## Szenarien und Stände
 
@@ -2156,7 +2158,7 @@ ADR-0039's update of
 
 ## Roadmap views
 
-Not in the first release; see [roadmap.md](roadmap.md).
+Not built yet; see [roadmap.md](roadmap.md).
 
 - OT network zones and conduits
 - Org chart with system usage

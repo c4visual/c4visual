@@ -15,25 +15,18 @@ on this page and compares the output, so what you see here is what you get.
 
 ## 1. Get the command line
 
-The `c4visual` command line checks a workspace folder offline, without a server. It is one file
-that runs with Node 24 or later. With read access to the C4visual repository, download it from a
-CI run instead of building it, as the
-[Expert tools guide](expert-tools.md#get-the-command-line) shows, and go on with the
-shortcut below. Otherwise build it from a checkout of the C4visual repository. Use the repository
-address supplied for your installation and replace `<repository-url>` below. From a matching
-source checkout:
+The `c4visual` command line checks a workspace folder offline, without a server. It is one file,
+`c4visual.mjs`, that runs with Node 24 or later. Download it from the
+[GitHub release](https://github.com/c4visual/c4visual/releases) of the C4visual version you use,
+with `c4visual-cli-NOTICES.txt`, the licenses of the npm packages it contains. With the GitHub CLI:
 
 ```sh
-git clone <repository-url> c4visual
-cd c4visual
-corepack enable
-pnpm install
-pnpm --filter @c4visual/cli build
+gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual.mjs' --pattern 'c4visual-cli*'
 ```
 
-That writes `apps/cli/dist/c4visual.mjs`, which runs anywhere with Node; copy it wherever you like.
-`THIRD-PARTY-NOTICES.txt` beside it lists the licenses of the npm packages it contains.
-This page writes `c4visual` for `node <path>/c4visual.mjs`. To type it like that, define a
+Copy it wherever you like. A build of `main` between releases comes from a CI run or from a
+source checkout (`pnpm --filter @c4visual/cli build` writes `apps/cli/dist/c4visual.mjs`), as the
+[Expert tools guide](expert-tools.md#get-the-command-line) shows. This page writes `c4visual` for `node <path>/c4visual.mjs`. To type it like that, define a
 shortcut:
 
 ```sh

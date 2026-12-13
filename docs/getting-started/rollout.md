@@ -33,7 +33,7 @@ Choose one starting path:
 |---|---|---|
 | *A spreadsheet* | A list of systems at hand | An Expert downloads the systems template, fills in the known systems, owner departments, sites and used-by departments, and checks the preview. The first import creates the workspace and the company as well as the departments and sites the systems sheet names. It is a first commit on `main`, not a proposal ([starting an empty install](../model/import.md#starting-an-empty-install)). |
 | *Architecture files* | IT already maintains them | An Expert creates and uploads a workspace with the [tutorial](../model/tutorial.md) and the [workspace guide](../model/concepts.md). |
-| **Set up your own company** (**Eigenes Unternehmen anlegen**) | No list at hand | On the empty landscape, it creates the company and the department IT as the first commit, by default with the value stream Order-to-Cash; the import then adds to it. |
+| **Set up your own company** (**Eigenes Unternehmen anlegen**) | No list at hand | On the empty landscape, an Expert or admin creates the company and the department IT as the first commit, by default with the value stream Order-to-Cash; the import then adds to it. |
 
 An initial CLI upload is *not* a prerequisite for the spreadsheet.
 
@@ -81,6 +81,30 @@ the current model represents. Show Management the [views](../use/read-the-archit
 important findings and the known open questions. Further changes can go through proposals and
 scenarios without losing that baseline.
 
+## Walk the processes along the value streams
+
+Once the departments' processes are in, discuss how they connect. An Expert declares the value
+streams in the catalog, such as Order-to-Cash, with their stages; each department places its core
+processes on a stage and names their follow-ups, in the forms or in its interview
+([Value streams and hand-offs](../model/value-streams.md)).
+
+Then hold review sessions along the **Process map**, one value stream or one area at a time:
+
+1. Open a process and go through it with its key users, with **Present** if the room needs a big
+   picture. Everyone notes what comes up under **Comments**, on the process or on one of its steps
+   ([Note remarks during a review](../use/read-the-architecture.md#note-remarks-during-a-review)).
+2. Set the process's review status as the discussion ends: **In review** while it is being agreed,
+   **Approved** once it matches how the department works, **Needs rework** when something has to
+   change ([Mark how far a process is agreed](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)).
+3. Colour the map by **Review status** to see the progress; Experts follow up the open comments
+   under **Architecture** › **Comments**.
+
+The value stream's maturity score, from 1.0 to 10.0, shows what is still missing, such as stages
+without a process, processes without a diagram or not yet approved, and hand-off hints nobody
+answered ([Read the maturity score](../use/process-map.md#read-the-maturity-score)). While the AI
+assistant is on, an Expert can ask for a second opinion with **Create AI review** and invite the
+people who run a weak process to **Interview about this process**.
+
 ## Give the interviews a project briefing
 
 When the interviews are part of getting to know a company, for example a new owner's first 100
@@ -104,8 +128,11 @@ No names of individuals, salaries, credentials or customer data: the text goes t
 with every interview request.
 :::
 
-For one department, add a note of at most 2,000 bytes, for example for Einkauf: interest in supplier
-evaluation and the Excel lists beside the ERP. A short example for a fictional company:
+Under **Notes on the organization**, add a note of at most 2,000 bytes to any entry of the main
+state's organization: the company, a legal entity, a site or a department, for example for Einkauf:
+interest in supplier evaluation and the Excel lists beside the ERP. A department's interview
+receives its own note and those of its parent departments, its sites, their legal entities and the
+company. A short example for a fictional company:
 
 ```markdown
 # Project "Kompass" – first 100 days
@@ -199,6 +226,7 @@ Agree the dates locally; a checkpoint may need another round before the next one
 | Pilot handoff | One department contact and the Expert | One interview or set of forms has gone through questions, review and merge. The team knows which explanations were missing. |
 | Department rounds | Department contacts, key users and the Expert | Each department's input has an owner; duplicate and local entries and open questions are reconciled. Review capacity sets the pace. |
 | First Management review | Expert, contacts and Management | A snapshot is named, the important findings are understood, and the next checks have owners. |
+| Process round | Key users and the Expert | The core processes stand on their value streams with their follow-ups, each has been through a review session and carries its status, and the open comments have owners. |
 | KPI round | Controlling's key user and the Expert | The KPIs Management reads have an owner and a definition, duplicates are settled, and the coverage shows which KPIs still need data. |
 | Source round | IT or the BI partner and the Expert | The tables and columns behind those KPIs are imported and their loads into the DWH declared; **Traced to the source** shows which KPIs still lack a source column, and the diagnostics have owners. |
 

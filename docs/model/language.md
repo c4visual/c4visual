@@ -46,8 +46,8 @@ inside its system.
 - **No semicolons.** A `;` at the end of a statement is an error.
 
 The keywords of spec 1.0, such as `owner` or `site`, cannot be identifiers. C4visual says so and
-proposes another one (`owner_id`). The words added later for KPIs and the data layer (`measure`,
-`field`, `schema`, ...) stay valid identifiers
+proposes another one (`owner_id`). The words added later for KPIs, the data layer and value
+streams (`measure`, `field`, `schema`, `valueStream`, `stage`, `triggers`, ...) stay valid identifiers
 ([spec §2](../reference/language-specification.md#2-lexical-structure)).
 
 ## Refer to other elements
@@ -69,6 +69,7 @@ catalog/systems.c4v
 catalog/masterdata.c4v
 catalog/interfaces.c4v
 catalog/capabilities.c4v
+catalog/value-streams.c4v
 ```
 
 ### The company and its sites
@@ -285,6 +286,20 @@ order.
 Along the flow, C4visual follows the data: when `quote` is written in the CRM and read in the ERP,
 and no interface carries it, that is a **manual handover** (Medienbruch), the finding departments
 look at first.
+
+A process can stand on a **stage** of a value stream, which the catalog declares, and name the
+processes that follow it, in any department. `notTriggers` declines a hand-off hint that C4visual
+derives from the data flows. The process map is drawn from these lines
+([Value streams and hand-offs](value-streams.md)):
+
+```c4v
+process q2o "Quote-to-Order" {
+  category core
+  stage o2c.order
+  triggers delivery
+  notTriggers order_change
+}
+```
 
 A process the department no longer runs can be **archived** instead of deleted: its `lifecycle` is
 `end_of_life`. It keeps its files and history and stays in search, the editor and the diff, but

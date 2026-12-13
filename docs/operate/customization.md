@@ -260,6 +260,11 @@ a change needs no proposal, and every scenario and snapshot shows the same colou
   own in the order of the map's rows (blue, teal, violet, amber, green, pink, indigo, orange). A
   profile overrides any of them value by value; the departments are filed under the key
   `processDepartment`.
+- The system colourings of the data model and the lineage diagram (colour by the leading system
+  or the system) colour each card in „Standard“ by its system's kind, as the landscape draws its
+  levels: Ebene 4 (business) blue, Ebene 3 (operations) teal, the shop floor green, external
+  systems grey; the legend lists the kinds shown. A profile gives single systems a colour of their
+  own under „Leading system (data model)“, and the legend names them.
 - The colours show on the landscape, in its legend, while presenting and in every picture
   exported from the app (SVG, PNG, PDF). `c4visual export` on the command line has no database
   and keeps the Standard colours.
