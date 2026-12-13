@@ -111,7 +111,7 @@ export async function storeAppCommit(
  * prunes none of them. One query; none for none.
  */
 export async function appWrittenCommits(
-  db: Database,
+  db: Pick<Database, "select">,
   commits: readonly string[],
 ): Promise<Map<string, boolean>> {
   if (commits.length === 0) return new Map();

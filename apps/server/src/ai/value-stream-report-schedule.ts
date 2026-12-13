@@ -108,8 +108,6 @@ export interface ValueStreamReportSchedulerOptions {
 /** The schedules, their setting and the hourly check. Authorization is the routes'. */
 export class ValueStreamReportScheduler {
   private readonly options: ValueStreamReportSchedulerOptions;
-  /** This process's lease owner. */
-  private readonly owner = randomUUID();
 
   constructor(options: ValueStreamReportSchedulerOptions) {
     this.options = options;
@@ -228,9 +226,12 @@ export class ValueStreamReportScheduler {
     const { db } = this.options;
     const now = this.now();
     const leaseMs = this.options.leaseMs ?? VALUE_STREAM_REPORT_LEASE_MS;
+    // A token of this claim alone: the run finds its schedule by it, also after an F2 rename
+    // moved the schedule to the value stream's new key while the report was made (#435).
+    const lease = randomUUID();
     const [claimed] = await db
       .update(valueStreamReportSchedules)
-      .set({ leaseOwner: this.owner, leaseUntil: new Date(now.getTime() + leaseMs) })
+      .set({ leaseOwner: lease, leaseUntil: new Date(now.getTime() + leaseMs) })
       .where(
         and(
           eq(valueStreamReportSchedules.valueStream, valueStream),
@@ -242,10 +243,7 @@ export class ValueStreamReportScheduler {
       )
       .returning();
     if (claimed === undefined) return false;
-    const mine = and(
-      eq(valueStreamReportSchedules.valueStream, valueStream),
-      eq(valueStreamReportSchedules.leaseOwner, this.owner),
-    );
+    const mine = eq(valueStreamReportSchedules.leaseOwner, lease);
     // Another process may have checked it between the read and the claim.
     if (dueFrom(claimed) > now) {
       await db
@@ -369,7 +367,8 @@ export class ValueStreamReportScheduler {
     await this.options.mail
       ?.queueValueStreamReport({
         reportId: created.report.id,
-        valueStream,
+        // The key the report was stored under: a rename while it was made moved it (#435).
+        valueStream: created.report.valueStream,
         valueStreamName: name,
         score: created.report.score,
         previousScore: last?.score ?? null,
