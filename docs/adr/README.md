@@ -57,6 +57,7 @@ maintainer's to decide.
 | [0044](0044-comments-on-processes-are-app-data.md) | Comments on processes and steps are app data: anchored by key, follow renames on `main`, resolved by Experts, admins and the department's KeyUsers, the overview „Kommentare“ and `list_process_comments` | Accepted |
 | [0045](0045-value-stream-ai-review-report.md) | The AI review report of a value stream: on demand by Experts and admins or weekly by an admin's schedule, the stream's model context only, structured and checked, stored as app data, the score stays rule-based | Accepted |
 | [0046](0046-keyusers-commit-process-review-status.md) | KeyUsers commit the review status of their own department's processes directly: the first direct-commit exception to ADR-0007, logged with a „Statusverlauf“ | Accepted |
+| [0047](0047-vscode-extension-on-marketplace-and-open-vsx.md) | The VS Code extension on the Visual Studio Marketplace and Open VSX: two HTTPS uploads from the release's own job, no registry tool, trusted publishing, stable versions only | Accepted |
 
 ## Template
 

@@ -3,6 +3,7 @@
 ```
 package.json               the extension manifest and the workspace package in one (see Rules)
 language-configuration.json  comments, brackets and pairs of .c4v (as the web editor's Monaco config)
+media/icon.png             the Marketplace's and Open VSX's icon (ADR-0047; notes/build-and-package.md)
 src/
   index.ts                 LANGUAGE_ID, COMMANDS, BUNDLE_PATHS: the names manifest, code and packaging share
   extension.ts             activate/deactivate: a LanguageClient per checkout root (dist/server.cjs, IPC), commands,

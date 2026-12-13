@@ -2,8 +2,9 @@
 
 VS Code extension for `.c4v` files: language server, syntax highlighting and preview on a local
 checkout of a company repo (or `examples/`), with no server connection: the skeleton and
-packaging, the language server, the preview and the `.vsix` from CI
-(no Marketplace). Quick fixes are the dsl's code actions. It never imports another app,
+packaging, the language server, the preview and the `.vsix`, which each stable release
+publishes on the Visual Studio Marketplace and Open VSX
+([ADR-0047](../../docs/adr/0047-vscode-extension-on-marketplace-and-open-vsx.md)). Quick fixes are the dsl's code actions. It never imports another app,
 adds no extension-specific rules and runs no workspace code.
 
 ## Run
@@ -47,7 +48,13 @@ adds no extension-specific rules and runs no workspace code.
   bundle uses no `eval` or `new Function` (bundles test).
 - No `@vscode/vsce` (ADR-0014: `@vscode/vsce-sign` is proprietary): our own `.vsix` writer,
   deterministic (sorted entries, fixed time stamp). `[Content_Types].xml` refuses an unknown file
-  extension, so the table grows deliberately.
+  extension, so the table grows deliberately. No registry tool either: `release.yml`'s job
+  `extension` uploads the release's `.vsix` with `scripts/publish-extension.mjs` (plain HTTPS,
+  ADR-0047).
+- The registries' listing is `package.json` (icon `media/icon.png`, ≥ 128 px PNG, repository,
+  homepage, bugs, categories, keywords, `galleryBanner`) and `README.md`; `vsixManifestXml` writes
+  it as vsce does (tags ≤ 30 with `__ext_c4v`, `Links.*`, `Branding.*`, the icon asset);
+  `test/manifest.test.ts` checks the metadata. The version stays the release's.
 - No `node_modules` in the `.vsix` (`packVsix` refuses). It stays below `VSIX_BUDGET_BYTES`
   (2.5 MiB: the declaration templates (`@c4visual/dsl/templates`) are part of the bundled language server): a story that bundles more raises it in the same change and says why.
 - The generated grammar in `packages/dsl/src/generated/` stays as Langium writes it;
@@ -58,8 +65,9 @@ adds no extension-specific rules and runs no workspace code.
   module set. `apps/vscode/turbo.json` names the root files the builds read.
 - CI: `scripts/ci.test.mjs` pins the `verify` job's build and upload steps and reads
   the package name, the `build` script and `DIST_DIR`: change them together.
-- `README.md` ships unchanged as the details page; English, links as absolute GitHub URLs on
-  `main` (`scripts/docs.test.mjs` checks the docs link's heading).
+- `README.md` ships unchanged as the details page of VS Code and both registries; English, links
+  and images as absolute `https` URLs (no SVG image), GitHub links on `main`
+  (`scripts/docs.test.mjs` checks the docs link's heading, `test/manifest.test.ts` the URLs).
 - Workspace trust: `untrustedWorkspaces: { supported: true }`, `virtualWorkspaces: false`
   (`test/manifest.test.ts` pins `capabilities`). A feature that runs workspace code or reads a
   setting naming a program switches to `"limited"` with `restrictedConfigurations` or a trust check
@@ -74,6 +82,7 @@ adds no extension-specific rules and runs no workspace code.
 
 ```
 package.json, language-configuration.json   manifest + workspace package; .c4v comments/brackets
+media/icon.png           the registries' icon (the favicon's paths, 256 × 256)
 src/index.ts             LANGUAGE_ID, COMMANDS, BUNDLE_PATHS shared by manifest, code, packaging
 src/extension.ts         activate/deactivate: a LanguageClient per checkout root, commands, preview wiring
 src/checkout-clients.ts  CheckoutClients (refresh/restart/stopAll), watchCheckoutRoots

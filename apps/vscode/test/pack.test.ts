@@ -3,8 +3,10 @@ import { describe, expect, test } from "vitest";
 import {
   contentTypesXml,
   type ExtensionManifest,
+  MAX_TAGS,
   packVsix,
   shippedManifest,
+  vsixTags,
 } from "../packaging/vsix";
 
 const encoder = new TextEncoder();
@@ -59,6 +61,56 @@ describe("packVsix", () => {
     );
   });
 
+  test("writes the listing as vsce does: tags, links, banner and the icon as an asset", () => {
+    const listed: ExtensionManifest = {
+      ...manifest,
+      keywords: ["Architecture", "demo"],
+      icon: "media/icon.png",
+      galleryBanner: { color: "#121312", theme: "dark" },
+      repository: { url: "https://github.com/acme/demo.git" },
+      bugs: { url: "https://github.com/acme/demo/issues" },
+      homepage: "https://acme.example/demo",
+      contributes: { languages: [{ id: "demo", extensions: [".dmo"] }] },
+    };
+    const icon = { path: "media/icon.png", data: new Uint8Array([0x89, 0x50]) };
+    const entries = unzipSync(packVsix(listed, {}, [...files, icon]));
+    const xml = new TextDecoder().decode(entries["extension.vsixmanifest"]);
+    expect(xml).toContain("<Tags>architecture,demo,__ext_dmo</Tags>");
+    for (const [id, value] of [
+      ["Links.Source", "https://github.com/acme/demo.git"],
+      ["Links.Getstarted", "https://github.com/acme/demo.git"],
+      ["Links.GitHub", "https://github.com/acme/demo.git"],
+      ["Links.Support", "https://github.com/acme/demo/issues"],
+      ["Links.Learn", "https://acme.example/demo"],
+      ["Branding.Color", "#121312"],
+      ["Branding.Theme", "dark"],
+    ])
+      expect(xml).toContain(
+        `<Property Id="Microsoft.VisualStudio.Services.${id}" Value="${value}"/>`,
+      );
+    expect(xml).toContain("<Icon>extension/media/icon.png</Icon>");
+    expect(xml).toContain(
+      '<Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/media/icon.png" Addressable="true"/>',
+    );
+    expect(entries["extension/media/icon.png"]).toEqual(icon.data);
+    expect(new TextDecoder().decode(entries["[Content_Types].xml"])).toContain(
+      '<Default Extension=".png" ContentType="image/png"/>',
+    );
+    // An icon the manifest names must be in the package.
+    expect(() => packVsix(listed, {}, files)).toThrow(/media\/icon\.png/);
+    // Without a listing the manifest stays as before.
+    const plain = new TextDecoder().decode(
+      unzipSync(packVsix(manifest, {}, files))["extension.vsixmanifest"],
+    );
+    expect(plain).not.toMatch(/Links\.|Branding\.|<Icon>|Icons\.Default/);
+  });
+
+  test("refuses more tags than the Marketplace takes", () => {
+    const keywords = Array.from({ length: MAX_TAGS }, (_, index) => `word${index}`);
+    expect(vsixTags({ ...manifest, keywords: keywords.slice(1) })).toHaveLength(MAX_TAGS);
+    expect(() => vsixTags({ ...manifest, keywords })).toThrow(/more than 30 tags/);
+  });
+
   test("gives the same bytes for the same files", () => {
     expect(packVsix(manifest, {}, files)).toEqual(packVsix(manifest, {}, [...files].reverse()));
   });
@@ -74,7 +126,7 @@ describe("packVsix", () => {
   });
 
   test("refuses a file type without a content type", () => {
-    expect(() => contentTypesXml(["dist/logo.png"])).toThrow(/content type/);
+    expect(() => contentTypesXml(["dist/logo.gif"])).toThrow(/content type/);
   });
 });
 

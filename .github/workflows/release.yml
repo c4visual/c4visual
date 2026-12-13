@@ -239,3 +239,40 @@ jobs:
             done
           done
           docker image rm "c4visual-release-skopeo:$GITHUB_RUN_ID"
+
+  # The VS Code extension on the Visual Studio Marketplace and Open VSX (ADR-0047), once the GitHub
+  # release exists. A job of its own, so that it can be re-run alone after a registry failure: the
+  # publisher's absence checks refuse a second run, while every upload here takes a version the
+  # registry already has as a success. Plain HTTPS requests (scripts/publish-extension.mjs), no
+  # registry tool. A registry whose repository setting is missing is skipped with a notice; a
+  # prerelease or build-metadata version publishes on neither.
+  extension:
+    name: Publish the VS Code extension on the Marketplace and Open VSX
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    # The OIDC token is the trusted publishing credential; nothing in this job writes to GitHub.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-publication
+          path: release
+
+      - name: Verify the signed bytes, then publish the .vsix on each configured registry
+        env:
+          VSCODE_MARKETPLACE: ${{ vars.VSCODE_MARKETPLACE }}
+          OPEN_VSX: ${{ vars.OPEN_VSX }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          (cd release/assets && sha256sum --check SHA256SUMS)
+          node scripts/publish-extension.mjs release

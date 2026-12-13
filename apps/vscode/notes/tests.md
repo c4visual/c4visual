@@ -7,8 +7,8 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   the setup's `dist/` (`differingFromDist` in `test/helpers.ts`: `Buffer.equals`, never a deep
   `toEqual` on megabytes of bytes) and a check that names a changed or missing bundle,
   under the budget, the manifest without the repository's fields and every file it names, the nls
-  files of i18n, the identity in `extension.vsixmanifest`, and notices that list exactly the
-  bundled npm packages.
+  files of i18n, the identity and the listing (icon, links, banner, tags) in
+  `extension.vsixmanifest`, and notices that list exactly the bundled npm packages.
 - `bundles.test.ts`: the extension requires only Node built-ins and `vscode`, the server only
   built-ins, the preview script nothing and no `eval`/`new Function`, its style sheet the tokens
   and only its own font files; the extension loads with a stand-in for `vscode` and
@@ -17,8 +17,11 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   `capabilities` (Restricted Mode yes, virtual workspaces no, the description in both languages),
   commands and their texts in both languages, the semantic token types and modifiers (they match the
   dsl legend, with a standard super type and de/en descriptions), `@types/vscode` = engine minimum, `@types/node` and
-  `lib` on Node 20, the language configuration. `pack.test.ts`: `packVsix` order, determinism and
-  refusals, `shippedManifest`.
+  `lib` on Node 20, the language configuration, the registries' listing (id, a square PNG icon
+  of at least 128 px, repository, bugs, homepage = the README's guide link, VS Code's category
+  names, keywords, banner) and the README's absolute `https` links without SVG images.
+  `pack.test.ts`: `packVsix` order, determinism and refusals, the listing as vsce writes it
+  (tags, `Links.*`, `Branding.*`, the icon asset), the 30-tag limit, `shippedManifest`.
   `preview.test.ts`: the CSP (no remote source, no `unsafe-eval`), the page's escaping and theme
   class, the request name against the dsl's, `declarationKey`, the message guards, `isDarkTheme`,
   `uiLocale`. `preview-session.test.ts`: following, keeping the view between declarations and

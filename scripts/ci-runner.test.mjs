@@ -156,6 +156,7 @@ test("every workflow job asks for these runners only while CI_RUNNER is self-hos
     "images.yml scan": runner,
     "release.yml build": runner,
     "release.yml publish": runner,
+    "release.yml extension": runner,
   };
   expect(Object.fromEntries(runsOn)).toEqual(expected);
   expect(workflows).toEqual(

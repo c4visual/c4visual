@@ -101,14 +101,28 @@ needs no setting on the server and no token of its own (the clone does), and not
 company repository until the Expert pushes with git. Getting, installing and using it is in the
 Expert tools guide, [VS Code](../model/expert-tools.md#3-vs-code).
 
-It is one file, `c4visual-vscode-<version>.vsix`, not on the Visual Studio Marketplace or Open
-VSX: an asset of each [release](https://github.com/c4visual/c4visual/releases), covered by its
-signed `SHA256SUMS` ([Verify the image](install.md#verify-the-image)), the CI artifact of a run on
-`main`, or built from source. VS Code never updates it by itself. To roll it out to many machines,
-distribute the file the way your company distributes other VS Code extensions: your software
-distribution running `code --install-extension c4visual-vscode-<version>.vsix` (add `--force` to
-replace a build of the same version), or a private extension gallery if you run one. Hand out the build that matches
-your server's version, so the extension reports the same findings.
+Each stable release publishes it on the Visual Studio Marketplace and on Open VSX (id
+`c4visual.c4visual-vscode`, [ADR-0047](../adr/0047-vscode-extension-on-marketplace-and-open-vsx.md)),
+so Experts install it from VS Code's Extensions view and VS Code keeps it current. The extension
+itself still opens no connection; VS Code asks the registry for updates, as for every extension
+installed from there.
+
+The same extension is also one file, `c4visual-vscode-<version>.vsix`: an asset of each
+[release](https://github.com/c4visual/c4visual/releases), covered by its signed `SHA256SUMS`
+([Verify the image](install.md#verify-the-image)), the CI artifact of a run on `main`, or built
+from source. VS Code never updates an extension installed from a file. To roll it out to machines
+without registry access, distribute the file the way your company distributes other VS Code
+extensions: your software distribution running
+`code --install-extension c4visual-vscode-<version>.vsix` (add `--force` to replace a build of
+the same version), or a private extension gallery if you run one.
+
+**Versions.** The extension's version is the release's. Within a major version the `.c4v`
+language only adds, so an extension newer than your server reads every file the server accepts
+and reports the same findings for them; a construct of a newer language version that the server
+does not know yet is refused by the server's checks at the push. To keep every machine at your
+server's version, hand out that version's `.vsix` and turn off automatic updates for it, or
+manage extensions centrally with VS Code's policies (for example `extensions.autoUpdate` and
+`extensions.allowed`, which can also pin a version).
 
 ## Push mirror
 

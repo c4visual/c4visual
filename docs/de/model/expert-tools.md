@@ -463,8 +463,20 @@ Englisch).
 
 ### Die Erweiterung beschaffen
 
-Die Erweiterung ist eine Datei, `c4visual-vscode-<version>.vsix`. Sie steht weder im Visual Studio
-Marketplace noch in Open VSX; Ihr Admin gibt sie möglicherweise aus (siehe
+Die ID der Erweiterung ist `c4visual.c4visual-vscode`. Jedes Release veröffentlicht sie im
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c4visual.c4visual-vscode)
+und in [Open VSX](https://open-vsx.org/extension/c4visual/c4visual-vscode), der Registry von
+VSCodium und anderen Editoren auf Basis von VS Code. Suchen Sie in VS Code in der Ansicht
+Erweiterungen nach *C4visual* und wählen Sie *Installieren* (englisch *Install*), oder auf der
+Kommandozeile:
+
+```sh
+code --install-extension c4visual.c4visual-vscode
+```
+
+Ein Release-Kandidat wird dort nicht veröffentlicht, nur in seinem GitHub-Vorab-Release. Ohne
+Zugang zu einer Registry (Ihr Unternehmen sperrt sie vielleicht) ist die Erweiterung auch eine
+Datei, `c4visual-vscode-<version>.vsix`; Ihr Admin gibt sie möglicherweise aus (siehe
 [VS-Code-Erweiterung](../operate/git-and-mirror.md#vs-code-erweiterung)).
 
 - **Aus einem Release:** Jedes [GitHub-Release](https://github.com/c4visual/c4visual/releases)
@@ -482,19 +494,30 @@ Marketplace noch in Open VSX; Ihr Admin gibt sie möglicherweise aus (siehe
 - **Aus dem Quellcode:** In einem Checkout von C4visual schreiben `pnpm install` und
   `pnpm --filter c4visual-vscode build` sie nach `apps/vscode/dist/`.
 
-### Installieren und aktualisieren
-
-In VS Code: Ansicht Erweiterungen → `…` → *Aus VSIX installieren…* (englisch *Install from
-VSIX…*) und die Datei wählen, oder auf der Kommandozeile:
+Eine Datei installieren: Ansicht Erweiterungen → `…` → *Aus VSIX installieren…* (englisch
+*Install from VSIX…*) und die Datei wählen, oder auf der Kommandozeile:
 
 ```sh
 code --install-extension c4visual-vscode-<version>.vsix
 ```
 
-Die ID der Erweiterung ist `c4visual.c4visual-vscode`. VS Code aktualisiert sie nie von selbst:
-Installieren Sie die neuere `.vsix` auf demselben Weg. Ein CI-Build zwischen zwei Releases trägt
+### Aktualisierungen und die Version Ihres Servers
+
+Die Version der Erweiterung ist das C4visual-Release, zu dem sie gehört. Aus einer Registry
+installiert, aktualisiert VS Code sie von selbst; aus einer Datei installiert nicht, dann
+installieren Sie die neuere `.vsix` auf demselben Weg. Ein CI-Build zwischen zwei Releases trägt
 die Version des letzten Release; fügen Sie deshalb `--force` hinzu, um einen installierten Build
-derselben Version zu ersetzen. Deinstallieren Sie sie wie jede andere Erweiterung.
+derselben Version zu ersetzen.
+
+Die Erweiterung spricht nie mit Ihrem Server; die Versionen treffen sich nur in der
+`.c4v`-Sprache, und innerhalb einer Hauptversion kommt in der Sprache nur hinzu. Eine neuere
+Erweiterung als Ihr Server liest jede Datei, die der Server annimmt, und meldet für sie dieselben
+Befunde; sie nimmt vielleicht auch ein Konstrukt einer neueren Sprachversion an, das Ihr Server
+noch nicht kennt und dann beim Push ablehnt. Um die Erweiterung auf der Version Ihres Servers zu
+halten, öffnen Sie ihr Zahnrad in der Ansicht Erweiterungen, schalten *Automatisch aktualisieren*
+(englisch *Auto Update*) aus und wählen *Bestimmte Version installieren…* (englisch *Install
+Specific Version…*) mit der Version Ihres Servers (Über C4visual im Kontomenü der App zeigt sie).
+Deinstallieren Sie sie wie jede andere Erweiterung.
 
 ### Einen Klon öffnen
 

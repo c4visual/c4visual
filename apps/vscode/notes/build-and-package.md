@@ -23,12 +23,15 @@
   two scopes already: a Langium change the step has to follow (drop it once Langium writes both).
 - **Our own `.vsix` writer, no `@vscode/vsce`** (ADR-0014: its dependency `@vscode/vsce-sign` is
   proprietary). A `.vsix` is a zip: `extension.vsixmanifest`
-  (identity, engine, license asset, as vsce writes it without a Marketplace listing),
+  (identity, engine, license asset and the listing, as vsce writes it: tags from the keywords,
+  the language ids and `__ext_c4v`, at most 30; the `Links.*` properties from `repository`,
+  `bugs` and `homepage`; `Branding.Color`/`Theme` from `galleryBanner`; `<Icon>` and the asset
+  `Microsoft.VisualStudio.Services.Icons.Default` for `media/icon.png`; ADR-0047),
   `[Content_Types].xml` (one type per file extension; an unknown extension is refused, so the
   table grows deliberately; `.woff2` for the preview's fonts) and `extension/…`: `package.json` (`shippedManifest`: without
   `private`, `type`, `exports`, `scripts`, `dependencies`, `devDependencies`), `package.nls.json`
-  (en) and `package.nls.de.json` (de), `language-configuration.json`, `LICENSE.txt` (the
-  repository's LICENSE), `THIRD-PARTY-NOTICES.txt` and the files in `dist/` (all of `dist/webview/`). Deterministic: sorted
+  (en) and `package.nls.de.json` (de), `language-configuration.json`, `media/icon.png` (`.png`
+  in the content types), `LICENSE.txt` (the repository's LICENSE), `THIRD-PARTY-NOTICES.txt` and the files in `dist/` (all of `dist/webview/`). Deterministic: sorted
   entries and a fixed time stamp.
 - **No `node_modules` in the `.vsix`:** everything the extension runs is bundled; `packVsix`
   refuses such a path. The `.vsix` stays below `VSIX_BUDGET_BYTES` (2.5 MiB, raised from 2.25 MiB when the declaration templates pushed the language server past it, before that from 2 MiB; about 1.8 MB with the preview:
@@ -58,10 +61,18 @@
   [the Expert tools guide, "VS Code"](../../../docs/model/expert-tools.md#3-vs-code); how admins
   roll it out: [git-and-mirror.md, "VS Code extension"](../../../docs/operate/git-and-mirror.md#vs-code-extension).
   The manual real-VS-Code smoke: [manual smoke](manual-smoke-in-a-real-vs-code.md).
+- **Registries (ADR-0047):** a stable release's `.vsix` (the release asset, checked against the
+  signed `SHA256SUMS`) goes to the Visual Studio Marketplace and Open VSX from `release.yml`'s
+  job `extension` (`scripts/publish-extension.mjs`, plain HTTPS, no vsce or ovsx). The listing
+  comes from the `.vsix` alone: change it in `package.json`, `README.md` or `media/icon.png`.
+  The icon is the favicon's paths (`apps/web/public/favicon.svg`) in the light `brand-mark`
+  `#0891a3` on a transparent 256 × 256 square, viewBox widened by 50 units on every side
+  (`126 118 1002 1002`), drawn in Chromium; a logo change redraws it the same way.
 - **`README.md`:** `apps/vscode/README.md` ships unchanged as `extension/README.md`
-  and is the details page VS Code shows after "Install from VSIX…" (VS Code reads the extension
+  and is the details page of both registries and the one VS Code shows after "Install from VSIX…" (VS Code reads the extension
   folder's `README.md`; `extension.vsixmanifest` names it as the asset
   `Microsoft.VisualStudio.Services.Content.Details`, as vsce does). English (ADR-0011: Expert docs);
   its links are absolute GitHub URLs on `main` (a release tag later), since a relative link
-  leads nowhere inside VS Code. `scripts/docs.test.mjs` checks that its link into the docs names a
+  leads nowhere inside VS Code, and an image would have to be an `https` PNG or JPEG (the
+  registries refuse SVG images; `test/manifest.test.ts` checks both). `scripts/docs.test.mjs` checks that its link into the docs names a
   heading of the page it opens; `test/vsix.test.ts` that the file ships.

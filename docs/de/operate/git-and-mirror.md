@@ -113,16 +113,30 @@ eigenes Token (der Klon schon), und nichts erreicht das Unternehmens-Repository,
 mit Git pusht. Bezug, Installation und Nutzung stehen im Leitfaden zu den Experten-Werkzeugen unter
 [VS Code](../model/expert-tools.md#3-vs-code).
 
-Sie ist eine Datei, `c4visual-vscode-<version>.vsix`, nicht im Visual Studio Marketplace oder in
-Open VSX: ein Asset jedes [Release](https://github.com/c4visual/c4visual/releases), abgedeckt von
-seiner signierten `SHA256SUMS` ([Das Image prüfen](install.md#das-image-prüfen)), das CI-Artefakt
-eines Laufs auf `main` oder aus dem Quellcode gebaut. VS Code aktualisiert sie nie von selbst. Um
-sie auf viele Rechner zu verteilen, verteilen Sie die Datei so, wie Ihr Unternehmen andere
-VS-Code-Erweiterungen verteilt: Ihre Softwareverteilung führt
+Jedes stabile Release veröffentlicht sie im Visual Studio Marketplace und in Open VSX (ID
+`c4visual.c4visual-vscode`, [ADR-0047](../../adr/0047-vscode-extension-on-marketplace-and-open-vsx.md)),
+sodass Experten sie aus der Ansicht Erweiterungen von VS Code installieren und VS Code sie aktuell
+hält. Die Erweiterung selbst öffnet weiterhin keine Verbindung; VS Code fragt die Registry nach
+Aktualisierungen, wie bei jeder dort installierten Erweiterung.
+
+Dieselbe Erweiterung ist auch eine Datei, `c4visual-vscode-<version>.vsix`: ein Asset jedes
+[Release](https://github.com/c4visual/c4visual/releases), abgedeckt von seiner signierten
+`SHA256SUMS` ([Das Image prüfen](install.md#das-image-prüfen)), das CI-Artefakt eines Laufs auf
+`main` oder aus dem Quellcode gebaut. Eine aus einer Datei installierte Erweiterung aktualisiert
+VS Code nie. Um sie auf Rechner ohne Zugang zu einer Registry zu verteilen, verteilen Sie die Datei
+so, wie Ihr Unternehmen andere VS-Code-Erweiterungen verteilt: Ihre Softwareverteilung führt
 `code --install-extension c4visual-vscode-<version>.vsix` aus (ergänzen Sie `--force`, um einen
 Build derselben Version zu ersetzen), oder eine private Erweiterungsgalerie, falls Sie eine
-betreiben. Geben Sie den Build aus, der zur Version Ihres Servers passt, damit die
-Erweiterung dieselben Befunde meldet.
+betreiben.
+
+**Versionen.** Die Version der Erweiterung ist die des Release. Innerhalb einer Hauptversion kommt
+in der `.c4v`-Sprache nur hinzu; eine neuere Erweiterung als Ihr Server liest deshalb jede Datei,
+die der Server annimmt, und meldet für sie dieselben Befunde; ein Konstrukt einer neueren
+Sprachversion, das der Server noch nicht kennt, lehnen die Prüfungen des Servers beim Push ab. Um
+jeden Rechner auf der Version Ihres Servers zu halten, geben Sie die `.vsix` dieser Version aus und
+schalten für sie die automatischen Aktualisierungen aus, oder verwalten Sie Erweiterungen zentral
+mit den Richtlinien von VS Code (etwa `extensions.autoUpdate` und `extensions.allowed`, das auch
+eine Version festlegen kann).
 
 ## Push-Spiegelung
 
