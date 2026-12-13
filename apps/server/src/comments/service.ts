@@ -8,21 +8,15 @@ import {
   type ProcessCommentsResponse,
 } from "@c4visual/api-contract";
 import { parseBpmn } from "@c4visual/bpmn";
-import {
-  type CompanyModel,
-  type Process,
-  type ProcessKey,
-  RENAMED_KEY_TRAILER,
-  type RenamedKeys,
-} from "@c4visual/model";
+import type { CompanyModel, Process, ProcessKey, RenamedKeys } from "@c4visual/model";
 import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import { elementCommentReplies, elementComments, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
-import { appWrittenCommits } from "../model/app-commits.ts";
 import type { ModelService } from "../model/model-service.ts";
+import { keyRenamedSince } from "../model/renamed-since.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { processFingerprint } from "./fingerprint.ts";
 
@@ -505,18 +499,12 @@ export class ProcessCommentService {
     let moved = 0;
     for (const anchor of anchors) {
       if (processOf(state.model, anchor.key) !== undefined) continue;
-      const renames = await this.models.trailersBetween(
+      const key = await keyRenamedSince(
+        { db: this.db, models: this.models },
+        anchor.key,
         anchor.commit,
         state.commit,
-        RENAMED_KEY_TRAILER,
       );
-      const own = await appWrittenCommits(this.db, [
-        ...new Set(renames.map((entry) => entry.commit)),
-      ]);
-      let key = anchor.key;
-      for (const { commit, values } of renames) {
-        if (own.has(commit)) key = laterOf(values, key);
-      }
       if (key === anchor.key || processOf(state.model, key) === undefined) continue;
       const rows = await this.db.transaction(async (tx) => {
         await tx.execute(RENAME_LOCK);
@@ -654,15 +642,6 @@ export class ProcessCommentService {
       canDelete: admin || (row.author === principal.userId && replies.length === 0),
     };
   }
-}
-
-/** The `<to>` of a trailer value `<key> -> <to>`, else `key` itself. */
-function laterOf(values: readonly string[], key: string): string {
-  for (const value of values) {
-    const match = /^(\S+) -> (\S+)$/.exec(value);
-    if (match !== null && match[1] === key) return match[2] as string;
-  }
-  return key;
 }
 
 interface StoredComment {

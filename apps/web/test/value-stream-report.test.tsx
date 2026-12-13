@@ -550,6 +550,35 @@ describe("„Als Vorschlag entwerfen“ on an idea (#399)", () => {
     });
   });
 
+  test("a recovered proposal shows as the draft's link, never a second „Vorschlag erstellen“ (#439)", async () => {
+    const list = reports();
+    const routes = (request: ApiRequest): Promise<Response | undefined> | undefined => {
+      if (!request.url.startsWith("/api/v1/value-stream-report")) return undefined;
+      if (request.method === "GET") return Promise.resolve(json(200, list));
+      if (request.url === `/api/v1/value-stream-reports/${LATEST.id}/drafts`)
+        return Promise.resolve(json(200, { draft: DRAFT, cached: false }));
+      // An answer whose draft lacks the link the proposal has (a server before #439).
+      if (request.url === `/api/v1/value-stream-report-drafts/${DRAFT.id}/proposal`)
+        return Promise.resolve(
+          json(200, { proposal: { number: 12, status: "open" }, draft: DRAFT }),
+        );
+      return undefined;
+    };
+    const { section, user } = await openPanel("expert", { requests: [], routes });
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    await user.click(within(idea).getByRole("button", { name: "Als Vorschlag entwerfen" }));
+    const view = await waitFor(() => {
+      const found = idea.querySelector('[data-idea-draft-view="ready"]') as HTMLElement | null;
+      if (found === null) throw new Error("no draft yet");
+      return found;
+    });
+    await user.click(within(view).getByRole("button", { name: "Vorschlag erstellen" }));
+    expect(
+      await within(idea).findByRole("link", { name: "Vorschlag #12 · in Prüfung" }),
+    ).toBeTruthy();
+    expect(within(idea).queryByRole("button", { name: "Vorschlag erstellen" })).toBeNull();
+  });
+
   test("a proxy's timeout on a draft reloads the report, so a draft the server stored shows (#430)", async () => {
     let list = reports();
     const routes = (request: ApiRequest): Promise<Response | undefined> | undefined => {

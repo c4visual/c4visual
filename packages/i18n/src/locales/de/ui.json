@@ -5869,7 +5869,7 @@
       "diagramRemoved": "Entfernt",
       "diagramRenamed": "Umbenannt",
       "diagramRetyped": "Typ geändert",
-      "diagramUnlisted": "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu Teilprozessen haben sich geändert.",
+      "diagramUnlisted": "Weitere Änderungen am Ablauf, die hier nicht einzeln aufgeführt sind, etwa Sprungmarken (Link-Ereignisse), Beschriftungen von Verbindungen oder angeheftete Ereignisse.",
       "diagramWas": "vorher {{name}}",
       "failed": "Die Änderungen ließen sich im Browser nicht vorbereiten. Versuchen Sie es erneut.",
       "fallbackTitle": "Änderungen an {{name}}",

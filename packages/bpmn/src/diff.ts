@@ -181,3 +181,62 @@ function renames<T extends { readonly id: string; readonly name?: string }>(
       ...(next.name === undefined ? {} : { after: next.name }),
     }));
 }
+
+/** `value` as JSON with every `bounds` (diagram interchange) left out and object keys sorted. */
+function semanticText(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(semanticText).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([key, entry]) => key !== "bounds" && entry !== undefined)
+      .sort(([a], [b]) => compareIds(a, b));
+    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${semanticText(entry)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * Whether two documents mean the same process: equal in everything but the diagram interchange
+ * (shapes moved, edges re-routed). The one test of "only the layout changed" for the process
+ * editor's save and the proposal review (#436): conservative, so any change of what the file
+ * says (a link event's link, a flow's label, a boundary event's activity, a pool) is no layout.
+ */
+export function bpmnSemanticsEqual(before: BpmnDocument, after: BpmnDocument): boolean {
+  return semanticText(before) === semanticText(after);
+}
+
+/** The fields of a kept element that `diffBpmn` reports, so `bpmnUnlistedChanges` skips them. */
+const LISTED = {
+  flowNode: new Set(["id", "name", "type", "category", "task", "lane", "bounds"]),
+  sequenceFlow: new Set(["id", "source", "target", "bounds"]),
+  messageFlow: new Set(["id", "source", "target", "bounds"]),
+  lane: new Set(["id", "name", "flowNodes", "bounds"]),
+} as const;
+
+function unlistedIn<T extends { readonly id: string }>(
+  before: readonly T[],
+  after: readonly T[],
+  listed: ReadonlySet<string>,
+): boolean {
+  const old = new Map(before.map((item) => [item.id, item]));
+  const rest = (item: T) =>
+    semanticText(Object.fromEntries(Object.entries(item).filter(([key]) => !listed.has(key))));
+  return after.some((item) => {
+    const previous = old.get(item.id);
+    return previous !== undefined && rest(previous) !== rest(item);
+  });
+}
+
+/**
+ * Whether an element both documents have changed in something `diffBpmn` does not list: a link
+ * event's link (its name or end), a sequence or message flow's label, a boundary event's activity,
+ * an event sub-process, the process or sub-process a node or flow belongs to, a lane's nesting
+ * (#436). Screens that list `diffBpmn`'s changes say so in one neutral sentence.
+ */
+export function bpmnUnlistedChanges(before: BpmnDocument, after: BpmnDocument): boolean {
+  return (
+    unlistedIn(before.flowNodes, after.flowNodes, LISTED.flowNode) ||
+    unlistedIn(before.sequenceFlows, after.sequenceFlows, LISTED.sequenceFlow) ||
+    unlistedIn(before.messageFlows, after.messageFlows, LISTED.messageFlow) ||
+    unlistedIn(before.lanes, after.lanes, LISTED.lane)
+  );
+}

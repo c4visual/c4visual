@@ -234,6 +234,9 @@ change there is deliberate and updates this section.
 - **Provenance** (`source.ts`): `file`, `range`, `selectionRange` (the identifier), `department`
   (absent = catalog) and `local`. Positions are LSP-style: zero-based line, UTF-16 character.
   `selectionOf(provenance)` is the `source` of a diagnostic about the element.
+  `isProvenance(key, value)` tells a provenance (a `provenance` field holding `file` and `range`)
+  from data named so, such as `properties { provenance "digital" }`: the semantic diff, MCP's
+  `compact` and the comment fingerprint leave out only the former (#441).
   `compareSourceLocations(a, b)` orders two locations by file (code-unit order), then range: the
   declared order (packages/views' capability map).
 - **Diagnostic** (`diagnostic.ts`): `{ code, severity, params, target?, source? }`, no message
@@ -691,7 +694,11 @@ change there is deliberate and updates this section.
   items as written first, then as they follow the renames), so a rename never adds
   a field change to a referencing element. The references of a `mapLocal` or a swap (no applied
   rename) stay field changes. `REFERENCE_FIELD_NAMES` exports the names of all of them,
-  sorted: the key fields of the three sets and their record lists (`relationships`, `uses`). It is
+  sorted: the key fields of the three sets and their record lists (`relationships`, `uses`).
+  `elementReferences(element)` lists an element's typed references by the same tables (`{ path,
+  key }`: a field, a record's key field such as a usage's `target`, a formula's measures, per step
+  and lane), never free text; the web's review queue and mapping preview read references with it
+  (#440). It is
   the one list of reference fields: the web's display set (`REFERENCE_FIELDS` in
   `apps/web/src/features/proposals/proposal-review.ts`, which shows a key in such a field as an
   element) is built from it, so a new reference field is added to its set in `diff.ts` only. The

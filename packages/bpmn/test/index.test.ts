@@ -6,6 +6,8 @@ test("the package exports exactly the documented runtime API", () => {
   expect(Object.keys(bpmn).sort()).toEqual([
     "bpmnFilePaths",
     "bpmnLinkRules",
+    "bpmnSemanticsEqual",
+    "bpmnUnlistedChanges",
     "checkBpmnLinks",
     "diffBpmn",
     "flowGraph",

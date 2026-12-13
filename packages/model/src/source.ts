@@ -56,3 +56,20 @@ export function compareRanges(a: SourceRange, b: SourceRange): number {
 export function compareSourceLocations(a: SourceLocation, b: SourceLocation): number {
   return compareStrings(a.file, b.file) || compareRanges(a.range, b.range);
 }
+
+/**
+ * Whether `value`, found under the field `key`, is a provenance (`{ file, range, … }`): source
+ * metadata that says where a declaration stands, not a property or field a model happens to name
+ * `provenance` (`properties { provenance "digital" }`, #441). Who leaves provenance out (the
+ * semantic diff, a fingerprint, a compacted answer) asks this, never the name alone.
+ */
+export function isProvenance(key: string, value: unknown): boolean {
+  return (
+    key === "provenance" &&
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    "file" in value &&
+    "range" in value
+  );
+}

@@ -129,11 +129,17 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   deletes or reconnects one is not "only the layout". A name set or cleared is a rename
   without `before` or `after`. Every list is sorted by id; equal documents give only empty lists.
   Not compared: DI (shapes moved on the canvas), pools and processes, sub-process
-  nesting, boundary attachments, lane nesting, flow names, link names. Link events are
-  reachability edges too, so a link added, removed or renamed without a change of the
-  event's type or label still reads as "only the layout": a known gap (`diffBpmn` reports
-  a changed `link`, as it does message flows). Step links
+  nesting, boundary attachments, lane nesting, flow names, link names. Step links
   are diffed by the model's `diff`, not here.
+- **`bpmnSemanticsEqual(before, after)`**: whether the two documents mean the same process,
+  equal in everything but `bounds` (DI): the one test of "only the layout changed" for the
+  process editor's save dialog and the proposal review (#436). Conservative: a link event that
+  leads elsewhere, a flow's label, a boundary event's activity, a pool all count.
+- **`bpmnUnlistedChanges(before, after)`**: whether an element both sides have changed in what
+  `diffBpmn` does not list (a link event's `link`, a sequence or message flow's `name`,
+  `attachedTo`, `triggeredByEvent`, `process`/`subProcess`, a lane's `parent`). Both screens
+  show one neutral sentence for it (`processEdit.saveDialog.diagramUnlisted`), and for a file
+  that means something else while no list names a change.
 - **`checkBpmnLinks(model, files) → { diagnostics, coverage }`**: runs `bpmnLinkRules` (one module
   per code in `src/rules/`, `{ code, severity, check(context) }` like the model rules) over every
   process with a `bpmnFile`. Diagnostics are sorted with `compareDiagnostics`; coverage is per

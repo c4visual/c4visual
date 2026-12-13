@@ -47,6 +47,7 @@ import { SectionSentLine } from "../edit/section-edit";
 import type { EditSubmitted } from "../edit/submit";
 import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
 import { isGhost } from "../landscape/drill-down";
+import { openCommentsOn } from "../process-comments/comments-data";
 import { ProcessCommentsPanel } from "../process-comments/comments-panel";
 import {
   PresentationComment,
@@ -809,7 +810,7 @@ function Journey(props: {
                   process={props.process.key}
                   step={step.id}
                   stepName={step.name ?? step.id}
-                  open={comments.perStep[step.id] ?? 0}
+                  open={openCommentsOn(comments.perStep, step.id)}
                   mayWrite={comments.mayWrite}
                 />
               ) : undefined

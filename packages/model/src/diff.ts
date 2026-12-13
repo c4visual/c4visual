@@ -3,6 +3,7 @@ import { compareElementKeys, compareStrings, type ElementKey, type OrgKey } from
 import { fiscalYearStartOf } from "./measure-data";
 import type { CompanyModel, ElementKind, ModelElement } from "./model";
 import { currencyOf } from "./portfolio";
+import { isProvenance } from "./source";
 
 /**
  * A model value as the diff reports it: plain JSON with object keys sorted and every provenance
@@ -252,6 +253,55 @@ export const REFERENCE_FIELD_NAMES: readonly string[] = [
   ),
 ].sort(compareStrings);
 
+/**
+ * One typed reference of an element: the key it names and the field that holds it, as a
+ * `FieldPath` (`["capabilities"]`, `["uses"]`, `["steps", "Task_check", "system"]`).
+ */
+export interface ElementReference {
+  readonly path: readonly string[];
+  readonly key: string;
+}
+
+/**
+ * Every typed reference of `element`, in field order: the strings of its reference fields
+ * (`REFERENCE_FIELD_NAMES`, by the same tables the diff follows renames through), the key fields
+ * of their records (a usage's `target`, never its `purpose`), a formula's measure operands, and
+ * the same per step and lane. Free text never counts, whatever it holds: a description, a tag, an
+ * alias or a property that happens to spell a key (#440).
+ */
+export function elementReferences(element: ModelElement): ElementReference[] {
+  const found: ElementReference[] = [];
+  const strings = (value: unknown, path: readonly string[]): void => {
+    if (typeof value === "string") found.push({ path, key: value });
+    else if (Array.isArray(value)) for (const item of value) strings(item, path);
+  };
+  const operands = (value: unknown, path: readonly string[]): void => {
+    if (!isPlain(value)) return;
+    if (typeof value.measure === "string") found.push({ path, key: value.measure });
+    if (Array.isArray(value.operands))
+      for (const operand of value.operands) operands(operand, path);
+  };
+  const visit = (record: Plain, references: ReferenceFields, path: readonly string[]): void => {
+    for (const [name, value] of Object.entries(record)) {
+      const at = [...path, name];
+      if (references.keys.has(name)) strings(value, at);
+      else if (references.formulas.has(name)) operands(value, at);
+      else if (references.records.has(name) && Array.isArray(value)) {
+        const fields = references.records.get(name) ?? NONE;
+        for (const item of value) {
+          if (!isPlain(item)) continue;
+          for (const field of fields) strings(item[field], at);
+        }
+      } else if (KEYED_LISTS.has(name) && isKeyedList(value)) {
+        const items = name === "steps" ? STEP_REFERENCES : LANE_REFERENCES;
+        for (const item of value) visit(item, items, [...at, item.id as string]);
+      }
+    }
+  };
+  visit(asRecord(element), ELEMENT_REFERENCES, []);
+  return found;
+}
+
 /** An old key → its new key, for the renames the diff applies. */
 type Follow = ReadonlyMap<string, string>;
 
@@ -478,11 +528,6 @@ function isPlain(value: unknown): value is Plain {
 
 function asRecord(value: object): Plain {
   return value as Plain;
-}
-
-/** A provenance (`{ file, range, … }`), not a property or field that happens to be called so. */
-function isProvenance(key: string, value: unknown): boolean {
-  return key === "provenance" && isPlain(value) && "file" in value && "range" in value;
 }
 
 /** How `diffRecord` compares a record's fields. */

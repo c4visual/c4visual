@@ -28,6 +28,8 @@ import {
   type BpmnLane,
   type BpmnParticipant,
   type BpmnRename,
+  bpmnSemanticsEqual,
+  bpmnUnlistedChanges,
   diffBpmn,
 } from "@c4visual/bpmn";
 import type {
@@ -262,9 +264,10 @@ export interface DiagramChanges {
    */
   readonly messageFlows: readonly ChangedFlow[];
   /**
-   * What the lists above leave out changed (`diffBpmn` compares none of it): the label of a sequence
-   * or message flow, the task an event is attached to, or the sub-process a flow node or flow
-   * belongs to. The dialog says so in a sentence of its own.
+   * What the lists above leave out changed (`bpmnUnlistedChanges`: a link event's link, the label of
+   * a sequence or message flow, the task an event is attached to, the sub-process a flow node or
+   * flow belongs to), or the file means something else that no list names (`bpmnSemanticsEqual`).
+   * The dialog says so in one neutral sentence (#436).
    */
   readonly unlisted: boolean;
   /**
@@ -291,10 +294,6 @@ export function diagramChanges(before: BpmnDocument, after: BpmnDocument): Diagr
   const renamed = [...diff.flowNodes.renamed, ...diff.lanes.renamed, ...pools.renamed];
   const flows = changedFlows(diff, before, after);
   const messageFlows = changedMessageFlows(diff, before, after);
-  const unlisted =
-    changedAttributes(before.flowNodes, after.flowNodes, ["attachedTo", "process", "subProcess"]) ||
-    changedAttributes(before.sequenceFlows, after.sequenceFlows, ["name", "subProcess"]) ||
-    changedAttributes(before.messageFlows, after.messageFlows, ["name"]);
   const listed =
     added.length +
     removed.length +
@@ -303,6 +302,9 @@ export function diagramChanges(before: BpmnDocument, after: BpmnDocument): Diagr
     moved.length +
     flows.length +
     messageFlows.length;
+  // The same test as the proposal review's (#436): only the layout when the file means the same.
+  const unlisted =
+    bpmnUnlistedChanges(before, after) || (listed === 0 && !bpmnSemanticsEqual(before, after));
   return {
     added,
     removed,
@@ -348,19 +350,6 @@ function poolChanges(
     removed: [...old.values()].filter((pool) => !next.has(pool.id)),
     renamed,
   };
-}
-
-/** Whether an item kept on both sides (by id) differs in one of `keys`. */
-function changedAttributes<T extends { readonly id: string }>(
-  before: readonly T[],
-  after: readonly T[],
-  keys: readonly (keyof T)[],
-): boolean {
-  const old = new Map(before.map((item) => [item.id, item]));
-  return after.some((item) => {
-    const previous = old.get(item.id);
-    return previous !== undefined && keys.some((key) => previous[key] !== item[key]);
-  });
 }
 
 /** The save bar's count (ProcessEdit designs: "4 ungespeicherte Änderungen") and its chips. */

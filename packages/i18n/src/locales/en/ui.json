@@ -5869,7 +5869,7 @@
       "diagramRemoved": "Removed",
       "diagramRenamed": "Renamed",
       "diagramRetyped": "Type changed",
-      "diagramUnlisted": "Connection labels, attached events or the assignment to sub-processes changed.",
+      "diagramUnlisted": "Other changes to the flow that are not listed here one by one, such as link events, connection labels or attached events.",
       "diagramWas": "was {{name}}",
       "failed": "The changes could not be prepared in the browser. Please try again.",
       "fallbackTitle": "Changes to {{name}}",

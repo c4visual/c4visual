@@ -44,16 +44,20 @@ export function CommentThread(props: {
   const writes = useCommentWrites();
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState("");
+  // The reply as typed now: a send that answers later takes away only the text it sent (#437).
+  const currentReply = useRef(reply);
+  currentReply.current = reply;
   // The field takes the focus when „Antworten“ opens it.
   const replyField = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (replying) replyField.current?.focus();
   }, [replying]);
-  // One error line for the thread's last write: every write clears the others' (#425).
+  // One error line for the thread's last write: every write clears the others' failures (#425),
+  // never a write still running, whose pending state keeps its button disabled (#438).
   const clear = () => {
-    writes.setState.reset();
-    writes.remove.reset();
-    writes.reply.reset();
+    for (const write of [writes.setState, writes.remove, writes.reply]) {
+      if (write.isError) write.reset();
+    }
   };
   const failed =
     writes.setState.isError || writes.remove.isError || writes.reply.isError ? (
@@ -175,14 +179,22 @@ export function CommentThread(props: {
           className="flex flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!isCommentBody(reply)) return;
+            if (!isCommentBody(reply) || writes.reply.isPending) return;
             clear();
+            const sent = reply;
             writes.reply.mutate(
-              { id: comment.id, body: reply },
+              { id: comment.id, body: sent },
               {
                 onSuccess: () => {
-                  setReply("");
-                  setReplying(false);
+                  // Typed meanwhile stays, with the focus; only an unchanged field closes.
+                  const now = currentReply.current;
+                  if (now === sent) {
+                    setReply("");
+                    setReplying(false);
+                    return;
+                  }
+                  setReply(now.startsWith(sent) ? now.slice(sent.length).trimStart() : now);
+                  replyField.current?.focus();
                 },
               },
             );

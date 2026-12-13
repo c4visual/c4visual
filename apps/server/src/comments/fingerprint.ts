@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Process } from "@c4visual/model";
+import { isProvenance, type Process } from "@c4visual/model";
 
 // The content fingerprint of a process (ADR-0044): what a comment remembers of the process it was
 // written on, so the analysis can say „Prozess seither geändert“ without compiling the old commit.
@@ -7,12 +7,15 @@ import type { Process } from "@c4visual/model";
 // so moving lines or renaming it is no change) and the text of its BPMN file. The review status
 // (`review_status`, ADR-0046) is left out: setting it during a review changes no remark's subject.
 
-/** `value` with every `provenance` left out and object keys sorted: a stable JSON text. */
+/**
+ * `value` with every provenance left out (where a declaration stands, never a property named
+ * `provenance`, #441) and object keys sorted: a stable JSON text.
+ */
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([key, entry]) => key !== "provenance" && entry !== undefined)
+      .filter(([key, entry]) => !isProvenance(key, entry) && entry !== undefined)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${stableJson(entry)}`).join(",")}}`;
   }
