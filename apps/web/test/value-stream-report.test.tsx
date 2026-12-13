@@ -540,7 +540,7 @@ describe("„Als Vorschlag entwerfen“ on an idea (#399)", () => {
     );
     expect(service.textContent).toContain("Reifegrad nicht bewertbar → nicht bewertbar");
     expect(service.querySelector('[data-impact-edges="followUpsAdded"]')?.textContent).toBe(
-      "Neue Folgeprozesse: Auftrag erfassen → Liefern",
+      "Neue Nachfolger: Auftrag erfassen → Liefern",
     );
     await user.click(within(view).getByRole("button", { name: "Vorschlag erstellen" }));
     const link = await within(idea).findByRole("link", { name: "Vorschlag #12 · in Prüfung" });

@@ -357,7 +357,7 @@ function RemovedProcessActions(props: { readonly comment: ProcessComment | undef
   );
 }
 
-/** „Je Prozess“ and „Je Stufe“: the shown comments counted, all and open. */
+/** „Je Prozess“ and „Je Abschnitt“: the shown comments counted, all and open. */
 function CommentCounts(props: {
   readonly rows: readonly ProcessCommentRow[];
   readonly model: CompanyModel;

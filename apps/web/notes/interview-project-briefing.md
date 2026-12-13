@@ -101,9 +101,9 @@ writes an old text back.
 - **Filter.** „Organisation filtern“ (`type=search`) narrows by name or id (case and accents
   folded, `filterOrgTree`), keeping each match's ancestors; „Kein Eintrag passt zum Filter.“
 - **Rule.** Above the tree `briefing.orgRule` (`data-org-rule`): the tree is `main`'s
-  organization, only its departments get a note or an invitation, how a department gets there,
-  and „Mehr dazu in der Hilfe“ (`briefingOrgGuide` in `lib/help.ts`, the guide's „Hinweise zur
-  Organisation“). The invite dialog says it short below the department select
+  organization, only its entries get a note and only its departments an invitation, how a
+  department gets there, and „Mehr dazu in der Hilfe“ (`briefingOrgGuide` in `lib/help.ts`, the
+  guide's „Hinweise zur Organisation“). The invite dialog says it short below the department select
   (`interview.invitations.departmentRule`, the select's `aria-describedby`). An empty `main`:
   `briefing.orgEmpty` instead of the tree.
 - **Orphans.** Notes on keys the tree lacks stay in the region „Nicht mehr im Hauptstand“ below
