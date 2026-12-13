@@ -234,6 +234,9 @@ change there is deliberate and updates this section.
 - **Provenance** (`source.ts`): `file`, `range`, `selectionRange` (the identifier), `department`
   (absent = catalog) and `local`. Positions are LSP-style: zero-based line, UTF-16 character.
   `selectionOf(provenance)` is the `source` of a diagnostic about the element.
+  `isProvenance(key, value)` tells a provenance (a `provenance` field holding `file` and `range`)
+  from data named so, such as `properties { provenance "digital" }`: the semantic diff, MCP's
+  `compact` and the comment fingerprint leave out only the former (#441).
   `compareSourceLocations(a, b)` orders two locations by file (code-unit order), then range: the
   declared order (packages/views' capability map).
 - **Diagnostic** (`diagnostic.ts`): `{ code, severity, params, target?, source? }`, no message

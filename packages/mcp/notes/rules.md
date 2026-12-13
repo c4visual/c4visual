@@ -9,7 +9,8 @@
 - Validate tool inputs with zod (raw shapes; the SDK validates them and lists them as JSON
   Schema). Outputs are compact JSON with element keys (for follow-up calls) and a `names` map
   from key to display name; diagnostic messages and kind labels in the `ctx` locale. Keep outputs
-  small: paginate lists, drop empty lists, `false` flags and `provenance` (report `source` once).
+  small: paginate lists, drop empty lists, `false` flags and `provenance` (report `source` once; `compact` drops only a
+  real provenance, `isProvenance`, never a property named so, #441).
 - Every tool declares its answer as a **strict zod object** (`output`, built from
   `tools/output.ts`). The SDK lists it as `outputSchema` (JSON Schema,
   `additionalProperties: false`) and checks every answer against it; `run`'s return type is

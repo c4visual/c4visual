@@ -135,6 +135,7 @@ test("the package exports exactly the documented runtime API", () => {
     "isPortableWorkspacePath",
     "isProcessDescriptionId",
     "isProcessDescriptionText",
+    "isProvenance",
     "isReviewStatus",
     "isReviewStatusBatch",
     "isSafeRelativePath",

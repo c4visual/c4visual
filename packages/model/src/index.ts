@@ -509,6 +509,7 @@ export {
 } from "./schema-mappings";
 export {
   compareSourceLocations,
+  isProvenance,
   type Provenance,
   type SourceLocation,
   type SourcePosition,

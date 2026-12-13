@@ -3,6 +3,7 @@ import { compareElementKeys, compareStrings, type ElementKey, type OrgKey } from
 import { fiscalYearStartOf } from "./measure-data";
 import type { CompanyModel, ElementKind, ModelElement } from "./model";
 import { currencyOf } from "./portfolio";
+import { isProvenance } from "./source";
 
 /**
  * A model value as the diff reports it: plain JSON with object keys sorted and every provenance
@@ -478,11 +479,6 @@ function isPlain(value: unknown): value is Plain {
 
 function asRecord(value: object): Plain {
   return value as Plain;
-}
-
-/** A provenance (`{ file, range, … }`), not a property or field that happens to be called so. */
-function isProvenance(key: string, value: unknown): boolean {
-  return key === "provenance" && isPlain(value) && "file" in value && "range" in value;
 }
 
 /** How `diffRecord` compares a record's fields. */
