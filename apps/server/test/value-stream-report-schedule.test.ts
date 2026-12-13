@@ -93,6 +93,19 @@ const renameRepository = useSharedRepository(async (_workspace, repoPath) => {
   ]);
   return { main: main as string };
 });
+/** One more each for the renames while a report is made (#435): each moves its own main. */
+const weeklyRenameRepository = useSharedRepository(async (_workspace, repoPath) => {
+  const [main] = await writeCommits(repoPath, [
+    { ref: "main", parent: null, files: FILES, message: "initial" },
+  ]);
+  return { main: main as string };
+});
+const requestRenameRepository = useSharedRepository(async (_workspace, repoPath) => {
+  const [main] = await writeCommits(repoPath, [
+    { ref: "main", parent: null, files: FILES, message: "initial" },
+  ]);
+  return { main: main as string };
+});
 const startServer = useTestServer({ warm: true, compiles: true });
 
 /** Monday 2026-12-14, 09:00 UTC: a schedule saved the week before is due on Mondays. */
@@ -174,6 +187,7 @@ function schedulerOf(
     recordAudit: async () => {},
     defaultModel: "claude-opus-5-5",
     log,
+    models: server.app.models,
     ...(signal ? { signal } : {}),
   });
   return new ValueStreamReportScheduler({
@@ -551,6 +565,127 @@ describe("the hourly check", () => {
       .from(valueStreamReports)
       .where(eq(valueStreamReports.valueStream, "valueStream:o2c"));
     expect(reports).toHaveLength(1);
+  });
+});
+
+/** The F2 rename of o2c to order_to_cash on `main`, saved by an Expert in the editor. */
+async function renameO2c(server: TestServer, main: string): Promise<void> {
+  const expert = await sessionFor(server, [{ role: "expert" }]);
+  const renamed = await server.app.inject({
+    method: "POST",
+    url: "/api/v1/refs/main/commits",
+    headers: { cookie: expert.cookie },
+    payload: {
+      expectedParent: main,
+      changes: {
+        upsert: [
+          {
+            path: "catalog/value-streams.c4v",
+            content: 'valueStream order_to_cash "Order-to-Cash" {\n  stage auftrag "Auftrag"\n}',
+          },
+          {
+            path: "departments/vertrieb/vertrieb.c4v",
+            content: (FILES["departments/vertrieb/vertrieb.c4v"] ?? "").replace(
+              "stage o2c.auftrag",
+              "stage order_to_cash.auftrag",
+            ),
+          },
+        ],
+      },
+      origin: "editor",
+      renamedKeys: {
+        "valueStream:o2c": "valueStream:order_to_cash",
+        "stage:o2c.auftrag": "stage:order_to_cash.auftrag",
+      },
+    },
+  });
+  expect(renamed.statusCode, renamed.body).toBe(201);
+}
+
+/** A provider reply held until `release`, and a promise for the moment it was asked. */
+function heldReply() {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let started: () => void = () => {};
+  const generating = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const reply: Reply = async (response) => {
+    started();
+    await held;
+    generated(response);
+  };
+  return { reply, generating, release };
+}
+
+describe("an F2 rename while a report is made (#435)", () => {
+  test("the weekly run stores its report under the new key, records its outcome and runs once", async () => {
+    const { reply, generating, release } = heldReply();
+    const repo = weeklyRenameRepository();
+    const { server, provider, sent, anthropic } = await withServer(reply, repo.repoPath);
+    await scheduleMondays(server);
+    await person(server, "expert", { name: "Erika Expert" });
+    const run = schedulerOf(server, anthropic).runDue();
+    await generating;
+    await renameO2c(server, repo.seeded.main);
+    release();
+    expect(await run).toBe(1);
+
+    const reports = await server.db.select().from(valueStreamReports);
+    expect(reports.map((report) => [report.valueStream, report.commit])).toEqual([
+      // The commit it read stays: the report is of the stream as it was evaluated.
+      ["valueStream:order_to_cash", repo.seeded.main],
+    ]);
+    const [schedule] = await server.db.select().from(valueStreamReportSchedules);
+    expect(schedule).toMatchObject({
+      valueStream: "valueStream:order_to_cash",
+      lastOutcome: "created",
+      lastReportId: reports[0]?.id,
+      leaseOwner: null,
+      leaseUntil: null,
+    });
+    expect(schedule?.lastRunAt).not.toBeNull();
+    const mails = await server.db.select().from(valueStreamReportMails);
+    expect(mails.map((mail) => mail.valueStream)).toEqual(["valueStream:order_to_cash"]);
+    await server.app.mail.tick();
+    expect(sent.map((mail) => mail.text).join("\n")).toContain(
+      `/r/main/process?stream=order_to_cash&report=${reports[0]?.id}`,
+    );
+    // An hour later the week's run is used: no second paid report.
+    const later = new Date(MONDAY.getTime() + 60 * 60 * 1000);
+    expect(await schedulerOf(server, anthropic, later).runDue()).toBe(0);
+    expect(generations(provider)).toBe(1);
+  });
+
+  test("a report asked for by an Expert follows the rename too", async () => {
+    const { reply, generating, release } = heldReply();
+    const repo = requestRenameRepository();
+    const { server, anthropic } = await withServer(reply, repo.repoPath);
+    const reports = new ValueStreamReportService({
+      db: server.db,
+      compiledMain: () => server.app.models.getCompiled("main"),
+      anthropic,
+      recordAudit: async () => {},
+      defaultModel: "claude-opus-5-5",
+      log: { error() {} },
+      models: server.app.models,
+    });
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const made = reports.create({
+      valueStream: "valueStream:o2c",
+      locale: "de",
+      actor: { userId: expert.userId, tokenId: null, transport: "rest" },
+    });
+    await generating;
+    await renameO2c(server, repo.seeded.main);
+    release();
+    const { report } = await made;
+    expect(report.valueStream).toBe("valueStream:order_to_cash");
+    expect(
+      (await server.db.select().from(valueStreamReports)).map((row) => row.valueStream),
+    ).toEqual(["valueStream:order_to_cash"]);
   });
 });
 

@@ -1313,8 +1313,8 @@ describe("saving", () => {
       "Neu · 1Unbenannte Lane" +
         "Umbenannt · 3Auftrag abgeschlossen → Endereignis; Versand → Unbenannte Lane; " +
         "Order-to-Cash → Aufträge" +
-        "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu " +
-        "Teilprozessen haben sich geändert.",
+        "Weitere Änderungen am Ablauf, die hier nicht einzeln aufgeführt sind, etwa " +
+        "Sprungmarken (Link-Ereignisse), Beschriftungen von Verbindungen oder angeheftete Ereignisse.",
     );
     expect(dialog.textContent).not.toContain("Aufgabe ohne Namen");
     expect(dialog.textContent).not.toContain("Nur die Anordnung");

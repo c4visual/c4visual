@@ -30,7 +30,7 @@ import {
 } from "@c4visual/context-pack";
 import type { Locale } from "@c4visual/i18n";
 import type { RenamedKeys, ValueStreamKey } from "@c4visual/model";
-import { and, asc, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   aiMonthlyUsage,
@@ -43,7 +43,8 @@ import {
   valueStreamReports,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
-import type { CompiledRef } from "../model/model-service.ts";
+import type { CompiledRef, ModelService } from "../model/model-service.ts";
+import { keyRenamedSince } from "../model/renamed-since.ts";
 import { type AuditActor, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { budgetReservation, runBudgetedCall } from "./budget.ts";
 import type { FrozenBudgetRequest } from "./budget-request.ts";
@@ -182,6 +183,13 @@ export function reportCounter(
  * transaction, as the process comments do. A schedule the new key already has stands; the old
  * one goes.
  */
+/**
+ * The transaction-scoped advisory lock a report's insert and `followValueStreamRenames` take: a
+ * report generated while its value stream is renamed is either moved by the rename or stored
+ * under the new key (#435).
+ */
+const VALUE_STREAM_RENAME_LOCK = sql`select pg_advisory_xact_lock(hashtextextended('c4v:value-stream-reports', 0))`;
+
 export async function followValueStreamRenames(
   db: Database,
   renamed: { readonly renamedKeys: RenamedKeys },
@@ -192,6 +200,7 @@ export async function followValueStreamRenames(
   );
   if (pairs.length === 0) return;
   await db.transaction(async (tx) => {
+    await tx.execute(VALUE_STREAM_RENAME_LOCK);
     for (const [from, to] of pairs) {
       await tx
         .update(valueStreamReports)
@@ -393,6 +402,12 @@ export interface ValueStreamReportServiceOptions {
   /** Aborted when the server closes: a running report call stops. */
   readonly signal?: AbortSignal;
   readonly log: { error(object: object, message: string): void };
+  /**
+   * Where a value stream went while its report was generated (#435): the app's renamed-key
+   * trailers since the evaluated commit. Without it a report is stored under the key it began
+   * with.
+   */
+  readonly models?: ModelService;
 }
 
 /**
@@ -710,26 +725,46 @@ export class ValueStreamReportService {
     const usage = result.usage;
     const createdAt = this.now();
     const score = context.maturity.assessable ? context.maturity.score : null;
-    const [inserted] = await db
-      .insert(valueStreamReports)
-      .values({
-        id: reportId,
-        ...identity,
-        score,
-        report: validated.report,
-        authorKind: actor === null ? "schedule" : "user",
-        authorId: actor?.userId ?? null,
-        createdAt,
-        inputTokens: usage
-          ? usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens
-          : 0,
-        outputTokens: usage?.outputTokens ?? 0,
-      })
-      .onConflictDoNothing()
-      .returning({ id: valueStreamReports.id });
+    // Under the rename lock, the value stream's key on `main` now: a rename that landed while the
+    // AI answered either waits for this insert and moves it, or is followed here (#435). The
+    // evaluated commit stays the one the report read.
+    const { inserted, stored: storedIdentity } = await db.transaction(async (tx) => {
+      await tx.execute(VALUE_STREAM_RENAME_LOCK);
+      const head =
+        this.options.models === undefined ? null : await this.options.models.resolve("main");
+      const valueStream =
+        this.options.models === undefined || head === null
+          ? identity.valueStream
+          : await keyRenamedSince(
+              // The transaction's own connection: the lock is held on it.
+              { db: tx, models: this.options.models },
+              identity.valueStream,
+              identity.commit,
+              head,
+            );
+      const stored = { ...identity, valueStream };
+      const [row] = await tx
+        .insert(valueStreamReports)
+        .values({
+          id: reportId,
+          ...stored,
+          score,
+          report: validated.report,
+          authorKind: actor === null ? "schedule" : "user",
+          authorId: actor?.userId ?? null,
+          createdAt,
+          inputTokens: usage
+            ? usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens
+            : 0,
+          outputTokens: usage?.outputTokens ?? 0,
+        })
+        .onConflictDoNothing()
+        .returning({ id: valueStreamReports.id });
+      return { inserted: row, stored };
+    });
     if (inserted === undefined) {
       // Another server process stored the same identity meanwhile: that one stands.
-      const other = await this.stored(identity);
+      const other = await this.stored(storedIdentity);
       if (other !== undefined) return { report: other, cached: true };
       return fail("invalid_response");
     }
@@ -739,8 +774,8 @@ export class ValueStreamReportService {
         type: "value-stream-report",
         actor,
         reportId,
-        valueStream: identity.valueStream,
-        commit: identity.commit,
+        valueStream: storedIdentity.valueStream,
+        commit: storedIdentity.commit,
       },
       this.options.log,
     );

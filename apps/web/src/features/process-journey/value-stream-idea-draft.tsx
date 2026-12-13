@@ -275,7 +275,9 @@ function DraftView(props: {
     onSuccess: (answer: CreateValueStreamDraftProposalResponse) => {
       // Prüfung and its badge list the new proposal at once (#422).
       void client.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
-      props.onChange(answer.draft);
+      // The proposal is the answer's: a draft that does not name it yet (a proposal recovered
+      // after an interruption) shows it all the same, never a second „Vorschlag erstellen“ (#439).
+      props.onChange({ ...answer.draft, proposal: answer.draft.proposal ?? answer.proposal });
     },
     onError: (error) => {
       // main moved and the plan or impact changed: show the new draft to confirm.

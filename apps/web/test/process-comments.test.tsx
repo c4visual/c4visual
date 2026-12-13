@@ -543,6 +543,154 @@ describe("a comment's thread (#425)", () => {
     await user.click(await within(panel).findByRole("button", { name: "Löschen" }));
     expect(await within(panel).findByText("Antwort von Jonas")).toBeTruthy();
   });
+
+  /** A reply POST that stores the reply on `stored[0]`, once `gate` (if any) lets it through. */
+  function replies(stored: ProcessComment[], gate?: () => Promise<void>) {
+    return async (request: ApiRequest): Promise<Response | undefined> => {
+      if (request.method !== "POST" || !/\/replies$/.test(request.url)) return undefined;
+      await gate?.();
+      const before = stored[0] as ProcessComment;
+      const next = {
+        ...before,
+        replies: [
+          ...before.replies,
+          {
+            id: String(20 + before.replies.length),
+            author: { id: "u-dirk", displayName: "Dirk Mertens" },
+            body: (request.body as { body: string }).body,
+            createdAt: "2026-12-02T09:00:00.000Z",
+            canDelete: true,
+          },
+        ],
+      };
+      stored[0] = next;
+      return json(201, next);
+    };
+  }
+
+  function held() {
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { gate: () => gate, release };
+  }
+
+  async function openReply(panel: HTMLElement, user: { click(e: Element): Promise<void> }) {
+    const item = await waitFor(() => {
+      const found = panel.querySelector<HTMLElement>('[data-comment="1"]');
+      expect(found).toBeTruthy();
+      return found as HTMLElement;
+    });
+    await user.click(within(item).getByRole("button", { name: "Antworten" }));
+    return item;
+  }
+
+  test("an unchanged reply closes its field once sent (#437)", async () => {
+    const stored = [comment("1")];
+    const { panel, user } = await thread(stored, replies(stored));
+    const item = await openReply(panel, user);
+    await user.paste("Erledigt im Q1");
+    await user.click(within(item).getByRole("button", { name: "Antwort senden" }));
+    await waitFor(() => expect(within(item).getByText("Erledigt im Q1")).toBeTruthy());
+    expect(within(item).queryByLabelText("Ihre Antwort")).toBeNull();
+  });
+
+  test("a reply typed while the last one is sent stays, with the focus (#437)", async () => {
+    const stored = [comment("1")];
+    const hold = held();
+    const { panel, user } = await thread(stored, replies(stored, hold.gate));
+    const item = await openReply(panel, user);
+    await user.paste("Erste");
+    await user.click(within(item).getByRole("button", { name: "Antwort senden" }));
+    const field = within(item).getByLabelText("Ihre Antwort") as HTMLTextAreaElement;
+    await user.clear(field);
+    await user.paste("Neuer Entwurf");
+    hold.release();
+    await waitFor(() => expect(within(item).getByText("Erste")).toBeTruthy());
+    const kept = within(item).getByLabelText("Ihre Antwort") as HTMLTextAreaElement;
+    expect(kept.value).toBe("Neuer Entwurf");
+    expect(document.activeElement).toBe(kept);
+  });
+
+  test("a failed reply keeps its text (#437)", async () => {
+    const stored = [comment("1")];
+    const { panel, user } = await thread(stored, (request) =>
+      request.method === "POST" && request.url.endsWith("/replies")
+        ? json(500, { code: "internal_error", message: "no" })
+        : undefined,
+    );
+    const item = await openReply(panel, user);
+    await user.paste("Bleibt stehen");
+    await user.click(within(item).getByRole("button", { name: "Antwort senden" }));
+    expect(await within(item).findByRole("alert")).toBeTruthy();
+    expect((within(item).getByLabelText("Ihre Antwort") as HTMLTextAreaElement).value).toBe(
+      "Bleibt stehen",
+    );
+  });
+
+  test("a reply being sent stays one, also when the status changes or another reply goes (#438)", async () => {
+    const stored = [
+      comment("1", {
+        canResolve: true,
+        replies: [
+          {
+            id: "7",
+            author: { id: "u-dirk", displayName: "Dirk Mertens" },
+            body: "Alte Antwort",
+            createdAt: "2026-12-02T09:00:00.000Z",
+            canDelete: true,
+          },
+        ],
+      }),
+    ];
+    const hold = held();
+    const answer = replies(stored, hold.gate);
+    const { panel, user, requests } = await thread(stored, (request) =>
+      request.method === "DELETE" ? new Response(null, { status: 204 }) : answer(request),
+    );
+    const item = await openReply(panel, user);
+    await user.paste("Nur einmal");
+    const send = within(item).getByRole("button", { name: "Antwort senden" });
+    await user.click(send);
+    await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(true));
+    await user.selectOptions(within(item).getByLabelText("Status"), "done");
+    await user.click(within(item).getByRole("button", { name: "Antwort löschen" }));
+    await waitFor(() =>
+      expect(requests.filter((request) => request.method !== "GET").length).toBe(3),
+    );
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    await user.click(send);
+    hold.release();
+    await waitFor(() => expect(within(item).getByText("Nur einmal")).toBeTruthy());
+    const posts = requests.filter(
+      (request) => request.method === "POST" && request.url.endsWith("/replies"),
+    );
+    expect(posts).toHaveLength(1);
+  });
+
+  test("after a failed reply, sending again goes out again (#438)", async () => {
+    const stored = [comment("1")];
+    let failures = 1;
+    const answer = replies(stored);
+    const { panel, user, requests } = await thread(stored, (request) => {
+      if (request.method === "POST" && request.url.endsWith("/replies") && failures > 0) {
+        failures -= 1;
+        return json(500, { code: "internal_error", message: "no" });
+      }
+      return answer(request);
+    });
+    const item = await openReply(panel, user);
+    await user.paste("Zweiter Versuch");
+    await user.click(within(item).getByRole("button", { name: "Antwort senden" }));
+    expect(await within(item).findByRole("alert")).toBeTruthy();
+    await user.click(within(item).getByRole("button", { name: "Antwort senden" }));
+    await waitFor(() => expect(within(item).getByText("Zweiter Versuch")).toBeTruthy());
+    expect(
+      requests.filter((request) => request.method === "POST" && request.url.endsWith("/replies")),
+    ).toHaveLength(2);
+    expect(within(item).queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("the overview „Kommentare“", () => {

@@ -36,7 +36,8 @@ host's `listProcessComments` reads through the same service.
   (`renamed keys not followed`) and the commit stands. A push's renames are never followed. At
   startup (`onReady`, after the proposal reconcile) `followMissedRenames` moves the comments whose
   key is no process on `main` along the `C4visual-Renamed-Key` trailers of the app's own commits
-  (`appWrittenCommits`) since their `commit`: a process that stopped after the ref moved.
+  since their `commit` (`keyRenamedSince`, `model/renamed-since.ts`, shared with the value stream
+  reports): a process that stopped after the ref moved.
 - **Public demo:** the routes are `viewer` routes; the access hook narrows a visitor to `GET`.
 - Tests: `test/process-comments.test.ts` (rights, anchor, F2 and merge renames, `renameProcess`,
   removed and archived processes, audit; the review status, the bounds, the reply/delete race,

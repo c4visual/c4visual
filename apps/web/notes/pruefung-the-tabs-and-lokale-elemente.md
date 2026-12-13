@@ -15,7 +15,8 @@
   target the model has, grouped by the finding's `department` param (else the provenance), groups
   by department name, elements by name, then key. Per element: "Genutzt von" (departments, roles
   and actors whose `uses` name it or one of its parts; roles with their `count`: "Einkäufer/in
-  (6)"; "–" for none), "Verweise" (every other element whose fields hold its key or a part's key,
+  (6)"; "–" for none), "Verweise" (every other element whose typed references, `elementReferences`, hold its key or a
+  part's key, never free text such as a description, a tag or a property, #440,
   its own parts and provenance not counted, its fields too (`ownerOf`: a field's object; they
   live in the `field:` namespace, so the key text alone does not show it), a field of another
   object that references it counted: "2 · Rolle, Schnittstelle", the kinds by their
@@ -86,7 +87,8 @@
   mes"; the C4V-LOC-002 candidate preselected when it is one of them, `initialMapTarget`, with
   "Vorgeschlagen, weil der Name ähnlich ist (C4V-LOC-002). Nur Elemente derselben Art."; without
   one "Element wählen …" and no preview); "Verweise, die umgeschrieben werden · <n>"
-  (`rewrittenReferences`: one row per field of the queue's `references` that names the local,
+  (`rewrittenReferences`: one row per typed reference field, `elementReferences`, of the queue's
+  `references` that names the local,
   200px "Rolle Fertigungsplaner/in · uses", then `schichtplan → mes` with
   `localReferenceText`, "MES steht dort schon; es wird nur einmal geführt." where the list names
   the target already, a reference to a part in the error tone: the planner refuses it,

@@ -634,9 +634,10 @@ describe("drafts from a report's idea", () => {
     const other = await sessionFor(server, [{ role: "expert" }]);
     const second = await propose(server, other.cookie, made.id, made.preview?.planHash ?? "");
     expect(second.statusCode, second.body).toBe(200);
-    expect(CreateValueStreamDraftProposalResponse.parse(second.json()).proposal.number).toBe(
-      first.proposal.number,
-    );
+    const recovered = CreateValueStreamDraftProposalResponse.parse(second.json());
+    expect(recovered.proposal.number).toBe(first.proposal.number);
+    // The answer's draft shows the recovered link too, so no second „Vorschlag erstellen“ (#439).
+    expect(recovered.draft.proposal).toEqual(recovered.proposal);
     expect(
       await server.db
         .select({ number: proposals.number })

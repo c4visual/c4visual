@@ -9,7 +9,14 @@
  * No React, no model names: the panel resolves keys and translates.
  */
 import type { ProposalReview } from "@c4visual/api-contract";
-import { type BpmnDiff, type BpmnDocument, type BpmnFlowNode, diffBpmn } from "@c4visual/bpmn";
+import {
+  type BpmnDiff,
+  type BpmnDocument,
+  type BpmnFlowNode,
+  bpmnSemanticsEqual,
+  bpmnUnlistedChanges,
+  diffBpmn,
+} from "@c4visual/bpmn";
 import type { BpmnChangeKind } from "@c4visual/diagram-ui";
 import type {
   ChangedElement,
@@ -265,9 +272,15 @@ export interface ProcessChanges {
    */
   readonly others: readonly ChangedOther[];
   /**
+   * What the lists leave out changed, as in the save dialog (`bpmnUnlistedChanges`: a link event's
+   * link, a flow's label, a boundary event's activity, sub-process membership), or the file means
+   * something else no list names (`bpmnSemanticsEqual`): one neutral sentence (#436).
+   */
+  readonly unlisted: boolean;
+  /**
    * The `.bpmn` differs, but in nothing but the diagram interchange (shapes moved, edges
-   * re-routed): no flow node, lane, sequence flow or message flow drawn, removed, renamed, retyped,
-   * moved or reconnected, and no step link or lane role changed.
+   * re-routed): it means the same process (`bpmnSemanticsEqual`), and no step link or lane role
+   * changed.
    */
   readonly layoutOnly: boolean;
 }
@@ -383,6 +396,11 @@ export function processChanges(
     messageFlows.length === 0;
   // Without an earlier diagram every task is "neu": its flows and events are not counted again.
   const compared = before !== undefined;
+  // The save dialog's test (#436): what no list names, and whether the file means the same.
+  const sameMeaning = before !== undefined && bpmnSemanticsEqual(before, after);
+  const unlisted =
+    before !== undefined &&
+    (bpmnUnlistedChanges(before, after) || (nothingDrawn && others.length === 0 && !sameMeaning));
   return {
     elements,
     added,
@@ -396,12 +414,9 @@ export function processChanges(
     flows: compared ? flows : [],
     messageFlows: compared ? messageFlows : [],
     others: compared ? others : [],
+    unlisted,
     layoutOnly:
-      fileChanged &&
-      compared &&
-      nothingDrawn &&
-      relinked.length === 0 &&
-      relinkedLanes.length === 0,
+      fileChanged && compared && sameMeaning && relinked.length === 0 && relinkedLanes.length === 0,
   };
 }
 

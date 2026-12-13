@@ -32,7 +32,7 @@ export interface JourneyComments {
   readonly perStep: Readonly<Record<string, number>>;
 }
 
-const NONE: Readonly<Record<string, number>> = {};
+const NONE: Readonly<Record<string, number>> = Object.freeze(Object.create(null));
 
 export function useJourneyComments(currentRef: string, process: ProcessKey): JourneyComments {
   const session = useSession().data;

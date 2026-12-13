@@ -752,6 +752,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     providerStatus: aiProviderStatus,
     signal: reportsClosing.signal,
     log: app.log,
+    models,
     ...(deps.now ? { now: deps.now } : {}),
   });
   // Ideas of the reports as draft change proposals (#399): the report budget, the one write path.

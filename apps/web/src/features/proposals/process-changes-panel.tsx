@@ -393,6 +393,7 @@ export function ProcessChangeLines(props: {
     changes.flows.length > 0 ||
     changes.messageFlows.length > 0 ||
     changes.others.length > 0 ||
+    changes.unlisted ||
     changes.layoutOnly;
   // In Expert mode each name in the sentences gets its BPMN id, as the groups' tasks do.
   const flowMarks = idMarks(technical);
@@ -440,6 +441,11 @@ export function ProcessChangeLines(props: {
               ),
             }),
           )}
+        </p>
+      )}
+      {changes.unlisted && (
+        <p className="m-0" data-changes="unlisted">
+          {t("processEdit.saveDialog.diagramUnlisted")}
         </p>
       )}
       {changes.layoutOnly && <p className="m-0">{t("processEdit.saveDialog.diagramLayout")}</p>}

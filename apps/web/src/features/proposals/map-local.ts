@@ -12,6 +12,7 @@ import {
   type CompanyModel,
   compareElementKeys,
   type ElementKey,
+  elementReferences,
   type MapLocal,
   type ModelElement,
   parseElementKey,
@@ -104,8 +105,27 @@ function names(list: readonly unknown[], key: string): boolean {
 }
 
 /**
+ * The list a reference at `path` stands in (`uses`, `capabilities`, a step's `reads`), or
+ * `undefined` for a single key: a step or lane is found by its id, as the diff keys them.
+ */
+function listAt(element: ModelElement, path: readonly string[]): readonly unknown[] | undefined {
+  let value: unknown = element;
+  for (let index = 0; index < path.length; index++) {
+    const name = path[index] as string;
+    if (!isRecord(value)) return undefined;
+    value = value[name];
+    if (KEYED_LISTS.has(name) && Array.isArray(value)) {
+      const id = path[++index];
+      value = value.find((item) => isRecord(item) && item.id === id);
+    }
+  }
+  return Array.isArray(value) ? value : undefined;
+}
+
+/**
  * The fields of `element` that refer to `local` or one of its parts, each field once, in the
- * element's field order.
+ * element's field order: its typed references only (`elementReferences`, the reference fields
+ * the planner rewrites), never free text that spells the key (#440).
  */
 function referencesIn(
   element: ModelElement,
@@ -113,45 +133,20 @@ function referencesIn(
   target: ElementKey | undefined,
 ): RewrittenReference[] {
   const found = new Map<string, RewrittenReference>();
-  const add = (path: readonly string[], value: string, list: readonly unknown[] | undefined) => {
+  for (const { path, key: value } of elementReferences(element)) {
+    if (!within(value, local)) continue;
     const id = path.join(".");
     const part = value === local ? undefined : (value as ElementKey);
     const previous = found.get(id);
     // A field that names the local itself and one of its parts shows the part: that refuses.
-    if (previous !== undefined && (previous.part !== undefined || part === undefined)) return;
+    if (previous !== undefined && (previous.part !== undefined || part === undefined)) continue;
+    const list = listAt(element, path);
     found.set(id, {
       element,
       path,
       kept: part === undefined && target !== undefined && list !== undefined && names(list, target),
       ...(part === undefined ? {} : { part }),
     });
-  };
-  const walk = (
-    value: unknown,
-    path: readonly string[],
-    list: readonly unknown[] | undefined,
-  ): void => {
-    if (typeof value === "string") {
-      if (within(value, local)) add(path, value, list);
-    } else if (Array.isArray(value)) {
-      const keyed = KEYED_LISTS.has(path.at(-1) ?? "");
-      for (const item of value) {
-        if (keyed && isRecord(item) && typeof item.id === "string") {
-          walk(item, [...path, item.id], undefined);
-        } else {
-          walk(item, path, value);
-        }
-      }
-    } else if (isRecord(value)) {
-      for (const [name, field] of Object.entries(value)) {
-        if (name === "provenance" || name === "id") continue;
-        // A list item's record (a usage) keeps the list's path for its `target`.
-        walk(field, list !== undefined && name === "target" ? path : [...path, name], list);
-      }
-    }
-  };
-  for (const [name, field] of Object.entries(element)) {
-    if (name !== "key" && name !== "provenance") walk(field, [name], undefined);
   }
   return [...found.values()];
 }

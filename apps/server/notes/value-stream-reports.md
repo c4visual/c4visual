@@ -55,7 +55,12 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
 - **F2 renames:** `followValueStreamRenames` (registered in `app.ts` with
   `models.onKeysRenamedOnMain`) moves the reports, drafts, the schedule and mails not sent yet of
   a renamed `valueStream:` key in one transaction; a schedule the new key has already stands
-  (#423).
+  (#423). It holds the advisory lock `VALUE_STREAM_RENAME_LOCK`, which a report's insert takes too:
+  under it the insert stores the report under the stream's key on `main` now
+  (`keyRenamedSince` of `model/renamed-since.ts`, the app's renamed-key trailers since the
+  evaluated commit, with the service's `models`), the commit staying the one it read; so a rename
+  while the AI answers never leaves a report under the retired key, for a weekly run or a
+  request (#435).
 - **Audit:** `value-stream-report` (kind `ai-settings`): report id, value stream, commit; never
   text. A cached answer records nothing.
 - **MCP:** `serverMcpContext`'s `reports` gives `valueStreamReport` (`latest`, `report`), so
@@ -68,8 +73,10 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   (value stream, weekday). `scheduleValueStreamReports` runs `runDue` at ready (not awaited) and
   hourly (`deps.valueStreamReportScheduleIntervalMs`). Due from `nextRunAt(weekday, max(lastRunAt,
   updatedAt))`: the weekday's 00:00 UTC after it. `runOne` claims the row (`lease_owner`,
-  `lease_until`, `VALUE_STREAM_REPORT_LEASE_MS` 15 min) with one `update … where lease free`,
-  re-checks due on the claimed row, decides and releases with the outcome. `decide`: no main / no
+  `lease_until`, `VALUE_STREAM_REPORT_LEASE_MS` 15 min) with one `update … where lease free`, its
+  `lease_owner` a token of that claim alone, re-checks due on the claimed row, decides and releases
+  with the outcome on the row that holds the token (also after a rename moved it, #435); the
+  report's mail takes the stored report's key. `decide`: no main / no
   stream → consumed `skipped`; the stream's latest report on main's head → consumed `unchanged`
   (before the AI switch: nothing sent); AI off / no key → `skipped`, not consumed; else
   `create({ actor: null })` (author `schedule`, audit actor `null`, `defaultLocale`):
