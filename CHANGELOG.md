@@ -37,12 +37,21 @@ existing files.
 
 ## Unreleased
 
+## [0.4.3] - 2026-12-17
+
 ### Upgrade notes
 
 - Database schema: unchanged
 - PostgreSQL image: unchanged
 - Configuration: none
 - Manual steps: none
+
+### Changed
+
+- The process map's controls keep to two rows on a value stream with many departments: the
+  maturity badge, „Hinweise aus Datenflüssen“, „Einfärben nach“, „Farbprofil“ and „Legende“ share
+  the first, and the area chips have the second to themselves, instead of wrapping onto three or
+  four rows (#463).
 
 ### Security
 
