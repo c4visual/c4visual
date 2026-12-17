@@ -236,6 +236,49 @@ describe("DiagramPanel", () => {
     expect(frame.querySelector(".c4v-canvas")).toBe(canvas);
   });
 
+  test("toolbarEnd stands before „Legende“ at the right, toolbarBelow on a row of its own (#463)", () => {
+    const view = graph(1200, 700, {
+      legend: [{ facet: "kind", value: "system", label: { text: "System" } }],
+    } as Partial<ViewGraph>);
+    renderPanel(view, undefined, {
+      toolbar: <button type="button">Reifegrad</button>,
+      toolbarEnd: <button type="button">Einfärben nach</button>,
+      toolbarBelow: <button type="button">Bereich</button>,
+    });
+    const frame = screen.getByRole("region", { name: "Landschaft" });
+    const end = frame.querySelector("[data-toolbar-end]");
+    const below = frame.querySelector("[data-toolbar-below]");
+    expect(end?.className).toContain("ml-auto");
+    expect(end?.className).toContain("justify-end");
+    expect(
+      within(end as HTMLElement)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Einfärben nach", "Legende"]);
+    expect(within(below as HTMLElement).getByRole("button").textContent).toBe("Bereich");
+    // The keyboard order follows the visual one: the first row, then the second.
+    const order = ["Reifegrad", "Einfärben nach", "Legende", "Bereich"].map((name) =>
+      within(frame).getByRole("button", { name }),
+    );
+    for (const [index, button] of order.slice(1).entries())
+      expect(
+        (order[index] as HTMLElement).compareDocumentPosition(button) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+  });
+
+  test("without the new slots the toolbar row is as before: no second row, the old gap", () => {
+    const view = graph(1200, 700, {
+      legend: [{ facet: "kind", value: "system", label: { text: "System" } }],
+    } as Partial<ViewGraph>);
+    renderPanel(view, undefined, { toolbar: <span>Filter</span> });
+    const frame = screen.getByRole("region", { name: "Landschaft" });
+    expect(frame.querySelector("[data-toolbar-below]")).toBeNull();
+    const end = frame.querySelector("[data-toolbar-end]");
+    expect(end?.className).toBe("ml-auto flex flex-wrap items-center gap-3");
+    expect(end?.previousElementSibling?.textContent).toBe("Filter");
+  });
+
   test("a canvas that follows its graph's height measures its legend row (#424)", () => {
     const callbacks: ResizeObserverCallback[] = [];
     vi.stubGlobal(
