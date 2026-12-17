@@ -85,7 +85,7 @@ spec:
           # The released, signed image of this version (amd64 and arm64). A release moves the
           # tag with the root package.json version (scripts/version.test.mjs); pin the digest the
           # release names in your overlay (`images:`, docs/operate/install.md, "Kubernetes").
-          image: ghcr.io/c4visual/c4visual:0.4.2
+          image: ghcr.io/c4visual/c4visual:0.4.3
           ports:
             - name: http
               containerPort: 3000
