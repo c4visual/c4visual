@@ -176,7 +176,9 @@ partial result, suppress the finding or increase a budget to make it pass.
 8. **Rollout and announce.** Once the anonymous pull of step 7 works, check the running
    version/commit, CLI `--version` and installed `.vsix`; for a stable version, check the
    `extension` job's log ("published", "already published" or a notice that it was skipped) and
-   that the Marketplace listing shows the version (it can take a few minutes). Verify the signed checksums and image
+   that the Marketplace listing shows the version (it can take a few minutes). Check the
+   documentation site as in [The documentation site](#the-documentation-site): the **Docs** run
+   on the release commit is green and the site's Changelog page shows the new version. Verify the signed checksums and image
    identity as below. Only after an actual image exists, update the reference deployment,
    quick-start and admin/Expert download instructions to pull/install the published version;
   keep source-build instructions available. Update the support table. Change
@@ -226,6 +228,36 @@ links, categories, keywords, banner, the details page and the changelog) come fr
 `apps/vscode/package.json`, `apps/vscode/media/icon.png`, `apps/vscode/README.md` and the release
 sections of `CHANGELOG.md`, so each release updates them; change them there, never on the
 Marketplace page alone.
+
+## The documentation site
+
+Every release deploys the documentation site: a release commit always changes `CHANGELOG.md`,
+one of the paths that start the **Docs** workflow (`.github/workflows/docs.yml`) on a push to
+`main`. That run starts after the release pull request is merged, so it is no check of the pull
+request, and the release preflight does not wait for it. Check it in step 8 with the release
+commit's full SHA (`gh run list` does not match a short one):
+
+```sh
+gh run list --workflow Docs --commit "$(git rev-parse <release-commit>)"
+gh api repos/c4visual/c4visual/pages --jq .html_url
+```
+
+The run must be green, and the Changelog page of the site at that address (Operate → Changelog)
+must show the new version's section. If the job **Deploy to GitHub Pages** failed (in 0.4.2 it
+waited at `syncing_files` and stopped with "Deployment failed, try again later.", an outage on
+GitHub's side), deploy again:
+
+- **Within a day of the run:** re-run only the failed job (*Re-run failed jobs*). It deploys the
+  site artifact `github-pages` that the build job uploaded, which `actions/upload-pages-artifact`
+  keeps for one day by default.
+- **Later:** the artifact is gone, and re-running the deploy job alone fails with
+  `No artifacts named "github-pages" were found`. Re-run the whole run (*Re-run all jobs*), which
+  builds the site again from the release commit. Starting Docs by hand on `main` (*Run workflow*)
+  works too, but it builds `main`'s current head, so use it only when `main` has not moved past
+  the release in a way that changes the site.
+
+Docs stays outside the release preflight (`REQUIRED_CI` in `scripts/release.mjs`) on purpose: a
+GitHub Pages outage must not block a release whose image and assets are fine.
 
 ## Verify what was published
 
