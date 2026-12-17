@@ -7,7 +7,7 @@ import { ROUTES as API, NoContent, type RouteDescriptor } from "@c4visual/api-co
 import type { FastifyInstance } from "fastify";
 import { expect, test } from "vitest";
 import { ApiProblem } from "../src/errors.ts";
-import { addContractRoute } from "../src/routes/descriptors.ts";
+import { addContractRoute, RESPONSE_STARTED } from "../src/routes/descriptors.ts";
 import { eventually, useTestServer } from "./helpers.ts";
 
 const startServer = useTestServer();
@@ -107,7 +107,9 @@ test("a stream whose client went away mid-response is answered, never followed b
         entered();
         await closed;
         after = { sent: reply.sent, headersSent: reply.raw.headersSent };
-        return reply;
+        // Never the reply: since Fastify 5.12.9 it resolves only once sent, so this handler would
+        // never settle (the after-hook waits for it).
+        return RESPONSE_STARTED;
       }),
   });
   const address = await app.listen({ host: "127.0.0.1", port: 0 });
