@@ -267,11 +267,12 @@ for (const locale of LOCALES) {
         page.locator("[data-process-map]").getByRole("button", { name: /Angebot konfigurieren/ }),
       ).toBeVisible();
       // The review at the window's top, its points below: scrolled again until the map's
-      // layout above it has settled (one scroll before it can land elsewhere).
+      // layout above it has settled (one scroll before it can land elsewhere). Rows of
+      // fractional height above it can leave its top half a pixel above the window's.
       await expect(async () => {
         await report.evaluate((element) => element.scrollIntoView({ block: "start" }));
         const box = await report.boundingBox();
-        expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
+        expect(box?.y ?? -1).toBeGreaterThan(-1);
         expect(box?.y ?? 999).toBeLessThan(40);
       }).toPass();
       await shoot(page, "value-stream-review", locale);
