@@ -337,6 +337,17 @@ export function DiagramPanel(props: {
    */
   readonly toolbar?: ReactNode;
   /**
+   * Controls at the toolbar row's right end, before the computing status and „Legende“, in one
+   * right-aligned group that wraps below `toolbar` as a whole (the process map's display
+   * options). With `toolbar` only.
+   */
+  readonly toolbarEnd?: ReactNode;
+  /**
+   * A second row below the toolbar row, the card's whole width: a filter whose width grows with
+   * the model (the process map's area chips). With `toolbar` only.
+   */
+  readonly toolbarBelow?: ReactNode;
+  /**
    * The graph shown is the one before: the next one is being computed, and the header
    * row says so at its right end (`ComputingStatus`). The value names that computation (the
    * request), so the seconds start anew with each one. With `toolbar` only.
@@ -440,14 +451,30 @@ export function DiagramPanel(props: {
           </div>
         )}
         {toolbarRow && (
-          <div className={TOOLBAR_ROW}>
+          <div
+            className={
+              props.toolbarBelow === undefined ? TOOLBAR_ROW : cn(TOOLBAR_ROW, "border-b-0 pb-2")
+            }
+          >
             {props.toolbar}
-            <span className="ml-auto flex flex-wrap items-center gap-3">
+            <span
+              className={cn(
+                "ml-auto flex flex-wrap items-center",
+                props.toolbarEnd === undefined ? "gap-3" : "justify-end gap-x-4 gap-y-2",
+              )}
+              data-toolbar-end=""
+            >
+              {props.toolbarEnd}
               {props.computing !== undefined && (
                 <ComputingStatus key={props.computing} className="text-[13px] text-text-3" />
               )}
               {hasLegend && <LegendToggle collapsed={legendCollapsed} onToggle={toggleLegend} />}
             </span>
+          </div>
+        )}
+        {toolbarRow && props.toolbarBelow !== undefined && (
+          <div className={cn(TOOLBAR_ROW, "pt-0")} data-toolbar-below="">
+            {props.toolbarBelow}
           </div>
         )}
         {/* The diagram fills this height, at most the window's; larger models pan inside it. */}

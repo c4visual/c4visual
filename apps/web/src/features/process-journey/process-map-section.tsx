@@ -9,9 +9,12 @@
  *   area chips (a department with its sub-departments), a stage focus by clicking a stage, hints
  *   on or off (not for Management). The chips and the switch stay in the presentation bar while
  *   presenting.
- * - **The grid** fills the card edge to edge (`fitPadding` 0); the legend's button stands at
- *   the filter row's right end (`DiagramPanel`), the canvas's zoom controls bottom right, clear
- *   of the band and row names.
+ * - **The toolbar** (#463): row 1 the maturity badge, then right-aligned in one group the display
+ *   options (hints, „Einfärben nach“, „Farbprofil“) before the computing status and „Legende“
+ *   (`DiagramPanel`'s `toolbarEnd`); row 2 the area chips, the card's whole width
+ *   (`toolbarBelow`). A stream without stages uses the same order in the picker's row.
+ * - **The grid** fills the card edge to edge (`fitPadding` 0); the canvas's zoom controls stand
+ *   bottom right, clear of the band and row names.
  * - **Selection:** a click on a card marks its predecessors, follow-ups and hints and draws
  *   their lines; the details strip below names them with their departments and links the
  *   process page. Enter or a double click opens the process.
@@ -24,7 +27,7 @@
  * - **Without a value stream:** a short explanation; Experts and admins also get „Order-to-Cash
  *   als Vorlage übernehmen“ (`StarterStreamAction`, #234), the starter value stream as one
  *   operation on the guided forms' write path.
- * - **Maturity** (#396): the badge at the start of the filter row opens the stream's maturity
+ * - **Maturity** (#396): the badge at the start of the toolbar opens the stream's maturity
  *   panel below the map (`maturity-panel.tsx`), not in a presentation.
  */
 
@@ -254,18 +257,39 @@ export function ProcessMapSection(props: {
     );
   }
 
-  const filters = (
-    <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <MapFilters
-        model={model}
-        areas={stream === undefined ? [] : processMapAreas(model, stream.valueStream.key)}
-        area={keys.area}
-        hints={management ? undefined : search.hints !== "off"}
-        onArea={(value) => set({ area: value?.slice("org:".length), process: undefined })}
-        onHints={(value) => set({ hints: value ? undefined : "off" })}
-      />
+  const areaChips = (
+    <MapAreaChips
+      model={model}
+      areas={stream === undefined ? [] : processMapAreas(model, stream.valueStream.key)}
+      area={keys.area}
+      onArea={(value) => set({ area: value?.slice("org:".length), process: undefined })}
+    />
+  );
+  // Management never sees hints.
+  const hintsSwitch = management ? null : (
+    <MapHintsSwitch
+      checked={search.hints !== "off"}
+      onChange={(value) => set({ hints: value ? undefined : "off" })}
+    />
+  );
+  // From what is drawn to how it is drawn (#463): the hints add edges, the colouring and its
+  // profile change the look; „Legende“ (DiagramPanel) explains it at the group's end.
+  const displayOptions = (
+    <>
+      {hintsSwitch}
       <MapColorControl value={colorBy} onChange={chooseColorBy} />
-      {colorBy !== "standard" && <ColourProfileSelect />}
+      {colorBy !== "standard" && (
+        <span className="whitespace-nowrap">
+          <ColourProfileSelect />
+        </span>
+      )}
+    </>
+  );
+  // While presenting, the floating bar keeps the filters as before: chips, then the options.
+  const presentationControls = (
+    <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {areaChips}
+      {displayOptions}
     </span>
   );
   const badge =
@@ -364,10 +388,20 @@ export function ProcessMapSection(props: {
           </p>
         ) : stream !== undefined && stream.stages.length === 0 ? (
           <>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-[18px] py-3">
+            {/* The same order as the map's toolbar: picker and badge, the display options at
+                the right, the area chips on a row of their own. */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-[18px] pt-3 pb-2">
               <span className="w-[148px]">{picker}</span>
               {badge}
-              {filters}
+              <span
+                className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2"
+                data-toolbar-end=""
+              >
+                {displayOptions}
+              </span>
+            </div>
+            <div className="flex px-[18px] pb-3" data-toolbar-below="">
+              {areaChips}
             </div>
             <p className="m-0 px-[18px] pb-4 text-[14px] text-text-2">
               {t("explore.processMap.noStages", { stream: stream.valueStream.name })}
@@ -402,14 +436,13 @@ export function ProcessMapSection(props: {
               controlsPosition="bottom-right"
               presentation={{
                 title: `${title} · ${stream?.valueStream.name ?? ""}`,
-                controls: filters,
+                controls: presentationControls,
               }}
-              toolbar={
-                <>
-                  {badge}
-                  {filters}
-                </>
-              }
+              // Row 1: the badge, then at the right the display options before „Legende“; row 2:
+              // the area chips, whose width grows with the departments (#463).
+              toolbar={badge}
+              toolbarEnd={displayOptions}
+              toolbarBelow={areaChips}
               // A map with few rows (a fresh value stream) keeps no tall blank below its bands.
               minHeight={280}
               // The height follows the card's width: a map scaled down to fit leaves no blank.
@@ -473,7 +506,7 @@ function MapColorControl(props: {
   };
   return (
     <span
-      className="inline-flex items-center gap-2 text-[13px] text-text-3"
+      className="inline-flex items-center gap-2 whitespace-nowrap text-[13px] text-text-3"
       data-process-map-color=""
     >
       {label}
@@ -566,18 +599,17 @@ function StreamPicker(props: {
   );
 }
 
-/** The area chips and the hints switch. */
-function MapFilters(props: {
+/**
+ * The area chips: „Bereich“ and one chip per area, on a row of their own (#463). Only the chips
+ * wrap, inside their track; „Bereich“ stays at the row's start.
+ */
+function MapAreaChips(props: {
   readonly model: CompanyModel;
   readonly areas: readonly OrgKey[];
   readonly area: OrgKey | undefined;
-  /** Absent for Management, which never sees hints. */
-  readonly hints: boolean | undefined;
   readonly onArea: (value: OrgKey | undefined) => void;
-  readonly onHints: (value: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const hintsId = useId();
   const chips: readonly { readonly value: OrgKey | undefined; readonly label: string }[] = [
     { value: undefined, label: t("explore.processMap.areaAll") },
     ...props.areas.map((key) => ({ value: key, label: nameOf(props.model, key) })),
@@ -587,12 +619,12 @@ function MapFilters(props: {
       : []),
   ];
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-process-map-filters="">
-      <fieldset className="m-0 inline-flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
-        <legend className="float-left mr-2 p-0 text-[13px] text-text-3">
+    <div className="flex min-w-0 items-center" data-process-map-filters="">
+      <fieldset className="m-0 flex min-w-0 items-center gap-2 border-0 p-0">
+        <legend className="float-left mr-2 shrink-0 p-0 text-[13px] text-text-3">
           {t("explore.processMap.area")}
         </legend>
-        <span className="inline-flex flex-wrap gap-0.5 rounded-xl bg-track p-[3px]">
+        <span className="inline-flex min-w-0 flex-wrap gap-0.5 rounded-xl bg-track p-[3px]">
           {chips.map((chip) => {
             const active = chip.value === props.area;
             return (
@@ -614,22 +646,32 @@ function MapFilters(props: {
           })}
         </span>
       </fieldset>
-      {props.hints !== undefined && (
-        <label
-          htmlFor={hintsId}
-          className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-text-2"
-        >
-          <input
-            id={hintsId}
-            type="checkbox"
-            checked={props.hints}
-            onChange={(event) => props.onHints(event.currentTarget.checked)}
-            className="size-4 accent-[var(--c4v-accent-fill)]"
-          />
-          {t("explore.processMap.hints")}
-        </label>
-      )}
     </div>
+  );
+}
+
+/** „Hinweise aus Datenflüssen“: the hint edges on or off (not for Management). */
+function MapHintsSwitch(props: {
+  readonly checked: boolean;
+  readonly onChange: (value: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <label
+      htmlFor={id}
+      className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-[13px] text-text-2"
+      data-process-map-hints=""
+    >
+      <input
+        id={id}
+        type="checkbox"
+        checked={props.checked}
+        onChange={(event) => props.onChange(event.currentTarget.checked)}
+        className="size-4 accent-[var(--c4v-accent-fill)]"
+      />
+      {t("explore.processMap.hints")}
+    </label>
   );
 }
 

@@ -26,7 +26,17 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
 - **Grid:** `fitPadding={0}`, so the grid fills the card edge to edge, and
   `controlsPosition="bottom-right"`: the canvas's zoom controls stand bottom right, clear of the
   band and row names at the left edge.
-- **Legend:** „Legende“ at the filter row's right end hides and shows the legend row
+- **Toolbar** (#463): two rows, sorted by what the controls do. Row 1: the maturity badge at the
+  left; right-aligned in one group (`DiagramPanel`'s `toolbarEnd`) „Hinweise aus Datenflüssen“
+  (not for Management), „Einfärben nach“, „Farbprofil“ (only while colouring), then the
+  computing status and „Legende“: from what is drawn to how it is drawn to what it means. In a
+  narrow window the group wraps below the badge as a whole and stays right-aligned; a label never
+  parts from its control (`whitespace-nowrap`). Row 2 (`toolbarBelow`): „Bereich“ and the area
+  chips, the card's whole width; only the chips wrap, inside their track. The keyboard order
+  follows: badge, display options, „Legende“, chips. „Farbprofil“ appearing moves „Einfärben
+  nach“ to the left right after a colouring is picked; accepted, as on Landschaft. A stream
+  without stages uses the same order in the picker's row.
+- **Legend:** „Legende“ at the toolbar row's right end hides and shows the legend row
   (`DiagramPanel`, for every diagram with a filter row; `c4v.legend.collapsed` for every diagram).
   A hidden legend row takes no height (`canvasHeight`'s `legend: false`).
 - **Header** (#265): the page's `PageHeader` („Prozesse“ eyebrow, title „Wertströme“
@@ -55,7 +65,8 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   or proposed as any guided form (`use-edit.ts`); the text names the button only where it shows.
   A stream without stages says so.
 - **Presenting:** `DiagramPanel`'s `presentation.controls` puts the area chips and the hints
-  switch into the floating bar; the picker stays in the map's corner. Export: `GraphExportMenu` (SVG, PNG, PDF), the views' `renderViewSvg`.
+  switch, „Einfärben nach“ and „Farbprofil“ into the floating bar, in that order (the toolbar's
+  two rows do not apply there); the picker stays in the map's corner. Export: `GraphExportMenu` (SVG, PNG, PDF), the views' `renderViewSvg`.
 - **Archived processes** (#272): `list=archived` in the same address switches the cards under
   the map (`process-list-page.tsx`, „Aktiv“ / „Archiviert (n)“, shown once the area has an
   archived process) to the archived ones, each with „Wiederherstellen“; the map itself never
@@ -63,7 +74,7 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
 - **Maturity** (#396, `maturity-panel.tsx`, `maturity.ts`): `valueStreamMaturity` of
   `packages/model` on the main thread (the compiled model and its step order: a few journeys per
   stream, cheap beside a layout). The badge („Reifegrad 6,4 / 10“, or „noch nicht bewertbar“)
-  starts the filter row (not the presentation bar) and, without stages, the picker's row; it
+  starts the toolbar's first row (not the presentation bar) and, without stages, the picker's row; it
   toggles the panel below the map and the details strip (`aria-expanded`, `aria-controls`). The
   panel: the score, a bar, percent and weight per dimension, the criteria's counts, and for
   KeyUser and Expert the losses in a `<details>` (names linked: a process to its journey,

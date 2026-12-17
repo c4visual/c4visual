@@ -482,6 +482,43 @@ describe("the process list", () => {
   });
 });
 
+describe("the process map's toolbar (#463)", () => {
+  test("row 1: badge, then hints, „Einfärben nach“ and „Legende“ at the right; row 2: the chips", async () => {
+    const { user, queryClient } = await render({ url: "/r/main/process", role: "keyuser" });
+    const select = await shown(() =>
+      document.querySelector<HTMLSelectElement>("[data-process-map-color] select"),
+    );
+    // A colouring gives the map a legend, and with it „Legende“.
+    await user.selectOptions(select, "Status");
+    await viewsSettled(queryClient);
+    const map = screen.getByRole("region", { name: "Prozesslandkarte" });
+    const end = map.querySelector<HTMLElement>("[data-toolbar-end]");
+    const below = map.querySelector<HTMLElement>("[data-toolbar-below]");
+    if (end === null || below === null) throw new Error("toolbar rows missing");
+    // The display options and „Legende“ in one right-aligned group, in this order.
+    const parts = [
+      end.querySelector("[data-process-map-hints]"),
+      end.querySelector("[data-process-map-color]"),
+      await within(end).findByRole("button", { name: "Legende" }),
+    ];
+    expect(parts.every((part) => part !== null)).toBe(true);
+    for (const [index, part] of parts.slice(1).entries())
+      expect(
+        (parts[index] as Element).compareDocumentPosition(part as Element) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    // The badge starts row 1, before the group; the chips have row 2 to themselves.
+    const badge = map.querySelector("[data-maturity-badge]");
+    expect(badge).not.toBeNull();
+    expect(
+      (badge as Element).compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(below).getByRole("button", { name: "Alle" })).toBeTruthy();
+    expect(below.querySelector("[data-process-map-hints], [data-process-map-color]")).toBeNull();
+    expect(end.querySelector("[data-process-map-filters]")).toBeNull();
+  });
+});
+
 describe("the process map's „Einfärben nach“", () => {
   test("Status colours the cards, the legend names the values, the choice is remembered", async () => {
     const { user, queryClient } = await render({ url: "/r/main/process", role: "viewer" });
