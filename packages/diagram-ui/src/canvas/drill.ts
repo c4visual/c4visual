@@ -115,7 +115,7 @@ export function drillFromViewport(
 
 /**
  * Whether the drill-down should move: not when the user prefers reduced motion, and not where
- * there is no `matchMedia` to ask (bare jsdom), so the viewport goes straight to the new fit there.
+ * there is no `matchMedia` to ask, so the viewport goes straight to the new fit there.
  */
 export function animatesDrill(view: Window | undefined = globalThis.window): boolean {
   if (view === undefined || typeof view.matchMedia !== "function") return false;

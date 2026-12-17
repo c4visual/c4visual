@@ -344,12 +344,7 @@ export interface MergeStage {
  * moved and changed on one side and changed in place on the other (at the new path). `other`: anything else (e.g. a file vs. a symlink).
  */
 export type MergeConflictKind =
-  | "content"
-  | "add-add"
-  | "modify-delete"
-  | "file-directory"
-  | "rename"
-  | "other";
+  "content" | "add-add" | "modify-delete" | "file-directory" | "rename" | "other";
 
 /** A path `git merge-tree` could not merge, with the sides it found. */
 export interface MergeConflict {
@@ -404,9 +399,7 @@ export type MergeTreeResult =
  * none), write an edited text (stored with LF line endings), or delete the file.
  */
 export type MergeResolution =
-  | { readonly take: "ours" | "theirs" }
-  | { readonly content: string }
-  | { readonly delete: true };
+  { readonly take: "ours" | "theirs" } | { readonly content: string } | { readonly delete: true };
 
 export interface CommitMergeRequest {
   /** Branch to move: `main`, `proposal/7`, … or a full name `refs/heads/…`. */

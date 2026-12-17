@@ -151,6 +151,14 @@ beforeEach(() => {
   area = { width: 800, height: 600 };
   RecordingResizeObserver.all.clear();
   vi.stubGlobal("ResizeObserver", RecordingResizeObserver);
+  // Reduced motion: fits land at once and the page scrolls with `auto`. jsdom (31.3 on) answers
+  // `matchMedia` with "no preference", which would animate them.
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("prefers-reduced-motion: reduce"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   // Other elements keep the setup's inline size (1px without one).
   const inline = (element: HTMLElement, dimension: "width" | "height") =>
     Number.parseFloat(element.style[dimension]) || 1;

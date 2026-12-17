@@ -548,8 +548,7 @@ const POSITION_NAMESPACE: Readonly<Record<ReferencePosition, Namespace>> = {
 
 /** A reference that resolved, or the issue it is. */
 type Resolved<K extends ElementKey> =
-  | { readonly key: K }
-  | { readonly code: ImportIssueCode; readonly params: EditParams };
+  { readonly key: K } | { readonly code: ImportIssueCode; readonly params: EditParams };
 
 /** The longest values per field (`EDIT_LIMITS`), checked as `too_long`. */
 const MAX_LENGTH = {

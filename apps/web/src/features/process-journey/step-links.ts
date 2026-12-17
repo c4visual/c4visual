@@ -18,8 +18,7 @@ import type { StepLinkValue } from "../process-edit/link-options";
  * with the BPMN task selected; `form`, the step-link form with the footer's submit modes.
  */
 export type StepLinkEntry =
-  | { readonly kind: "editor" }
-  | { readonly kind: "form"; readonly modes: EditSubmitModes };
+  { readonly kind: "editor" } | { readonly kind: "form"; readonly modes: EditSubmitModes };
 
 export interface StepLinkEntryInput {
   readonly session:

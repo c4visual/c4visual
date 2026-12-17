@@ -19,8 +19,7 @@ import {
  *   hinzufügen"); its title and description stay.
  */
 export type UploadMode =
-  | { readonly kind: "branch"; readonly commit: boolean }
-  | { readonly kind: "proposal" };
+  { readonly kind: "branch"; readonly commit: boolean } | { readonly kind: "proposal" };
 
 /**
  * The upload mode at `ref` for `role`, or `undefined` when the UI offers no upload there: the

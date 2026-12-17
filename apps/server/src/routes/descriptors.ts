@@ -1,3 +1,4 @@
+import { finished } from "node:stream";
 import {
   type ApiErrorCode,
   type RouteDescriptor as ContractRoute,
@@ -215,7 +216,27 @@ export function addRoute(
 }
 
 /** What a contract handler returns: the success body, or the reply it already sent (e.g. 304). */
-export type ContractAnswer<R extends ContractRoute> = RouteResponse<R> | FastifyReply;
+/**
+ * What a handler returns once it started the response itself (a stream it sent): never the
+ * reply. A reply is thenable, and since Fastify 5.12.9 it resolves only once the response was
+ * sent, so a handler returning it after the client went away mid-stream would never settle.
+ */
+export const RESPONSE_STARTED: unique symbol = Symbol("response started");
+
+/**
+ * Resolves to `undefined` once the response ended or its connection closed, whichever comes
+ * first: what awaiting the reply did before Fastify 5.12.9, without waiting for `sent`.
+ */
+function responseDone(reply: FastifyReply): Promise<undefined> {
+  const raw = reply.raw;
+  if (raw.writableFinished || raw.destroyed) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    finished(raw, () => resolve(undefined));
+  });
+}
+
+export type ContractAnswer<R extends ContractRoute> =
+  RouteResponse<R> | FastifyReply | typeof RESPONSE_STARTED;
 
 export type ContractHandler<R extends ContractRoute> = (
   input: ParsedRequest<R>,
@@ -335,11 +356,15 @@ export function addContractRoute<R extends ContractRoute>(
         return reply.code(400).send(parsed.error);
       }
       const answer = await handler(parsed.data, request, reply);
+      // A started response is answered: a stream whose client went away mid-response never
+      // ended (`sent` stays false), yet its headers and frames are already on the wire. Answered
+      // with `undefined`, which Fastify sends nothing for once the reply was sent, its headers
+      // went out or the client went away; never with the reply, which since Fastify 5.12.9
+      // resolves only once sent and so would leave this handler pending after a disconnect.
+      if (answer === RESPONSE_STARTED || reply.sent || reply.raw.headersSent || reply.raw.destroyed)
+        return responseDone(reply);
       // A returned reply resolves to `undefined` (a reply is thenable): `sent` tells it apart.
-      // A started response is answered too: a stream whose client went away mid-response never
-      // ended (`sent` stays false), yet its headers and frames are already on the wire.
-      if (answer === reply || reply.sent || reply.raw.headersSent || reply.raw.destroyed)
-        return reply;
+      if (answer === reply) return reply;
       // A route whose answer may be empty (logout: `NoContent` or a body) answers 204 for none.
       if (route.status === 204 || answer === undefined) return reply.code(204).send();
       reply.code(route.status);

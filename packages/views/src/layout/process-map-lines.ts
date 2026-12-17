@@ -61,15 +61,7 @@ const ROW_TRACKS = [0, -1, 1, -2, 2] as const;
 
 type Side = "left" | "right" | "top" | "bottom";
 type RouteKind =
-  | "gap"
-  | "row"
-  | "column"
-  | "channel"
-  | "channelSide"
-  | "stack"
-  | "side"
-  | "back"
-  | "backChannel";
+  "gap" | "row" | "column" | "channel" | "channelSide" | "stack" | "side" | "back" | "backChannel";
 
 interface Plan {
   readonly kind: RouteKind;

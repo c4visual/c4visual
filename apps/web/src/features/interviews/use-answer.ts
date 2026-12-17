@@ -20,11 +20,7 @@ type Terminal = Extract<InterviewStreamEvent, { type: "complete" | "error" }>;
  */
 export type DraftStop = "queueFull" | "waitEnded" | "notTaken";
 type Refusal =
-  | "revision_changed"
-  | "writer_lost"
-  | "not_ready"
-  | "request_changed"
-  | "turn_running";
+  "revision_changed" | "writer_lost" | "not_ready" | "request_changed" | "turn_running";
 function conflictRefusal(error: unknown): Refusal | undefined {
   if (
     !(error instanceof ApiRequestError) ||

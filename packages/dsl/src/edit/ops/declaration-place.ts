@@ -7,12 +7,7 @@ import { sourceTextOf, spanOf } from "../source-text.js";
 import type { DepartmentBlocks } from "./department.js";
 
 export type DepartmentDeclarationKind =
-  | "role"
-  | "system"
-  | "interface"
-  | "process"
-  | "measure"
-  | "report";
+  "role" | "system" | "interface" | "process" | "measure" | "report";
 type LandmarkKind = DepartmentDeclarationKind | "uses";
 const ORDER: readonly LandmarkKind[] = [
   "role",

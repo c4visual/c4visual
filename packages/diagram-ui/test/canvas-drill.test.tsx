@@ -1,8 +1,8 @@
 // Semantic zoom: a new graph that follows an open starts where the opened item was drawn,
 // its focus element in the item's place, and the viewport moves to the new graph's start view;
 // with reduced motion it goes there at once. Keyboard focus lands on the new focus element. jsdom
-// has no layout and no matchMedia, so the tests give the diagram area a size and stub the media
-// query.
+// has no layout, and its matchMedia answers every query with "no", so the tests give the diagram
+// area a size and stub the media query.
 import {
   DRILL_DURATION,
   DRILL_WAIT,
@@ -261,8 +261,10 @@ describe("drill-down geometry", () => {
   });
 
   test("it moves only where the user does not prefer reduced motion", () => {
-    expect(animatesDrill(undefined)).toBe(false);
+    // No `matchMedia` to ask: a window without one, and the global one with it taken away.
     expect(animatesDrill({} as Window)).toBe(false);
+    vi.stubGlobal("matchMedia", undefined);
+    expect(animatesDrill()).toBe(false);
     stubMotion(true);
     expect(animatesDrill()).toBe(false);
     stubMotion(false);

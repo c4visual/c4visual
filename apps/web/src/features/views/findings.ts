@@ -98,9 +98,7 @@ export function landscapeFindings(
 
 /** Where a card leads: a view or element page, the capability map, or the diagnostics list. */
 export type FindingTarget =
-  | ViewTarget
-  | { readonly view: "capabilities" }
-  | { readonly view: "diagnostics" };
+  ViewTarget | { readonly view: "capabilities" } | { readonly view: "diagnostics" };
 
 /**
  * The view of a finding's target, as the editor's live preview picks it (`previewTarget` of

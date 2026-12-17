@@ -569,12 +569,7 @@ export interface AddMasterDataGroup {
  * `propertyTargetKind`, which extends these kinds.
  */
 export type ElementFieldKind =
-  | "system"
-  | "interface"
-  | "masterData"
-  | "attributeGroup"
-  | "capability"
-  | "field";
+  "system" | "interface" | "masterData" | "attributeGroup" | "capability" | "field";
 
 /**
  * The closed field list per kind (ADR-0032): what

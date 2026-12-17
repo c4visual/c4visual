@@ -9,7 +9,7 @@ import { requireAuth } from "../auth/access.ts";
 import { authorizeChange, type Principal } from "../auth/permissions.ts";
 import { hashToken } from "../auth/sessions.ts";
 import { ApiProblem } from "../errors.ts";
-import { addContractRoute } from "./descriptors.ts";
+import { addContractRoute, RESPONSE_STARTED } from "./descriptors.ts";
 
 /** Only explicit protocol codes, never an upstream message/details object or stack. */
 function failureReason(error: unknown): Extract<InterviewStreamEvent, { type: "error" }>["reason"] {
@@ -190,7 +190,8 @@ export function registerInterviewStreamRoutes(
           }
         }
         if (!output.destroyed) output.end();
-        return reply;
+        // Never the reply: after a disconnect it would never resolve (descriptors.ts).
+        return RESPONSE_STARTED;
       } finally {
         active.delete(controller);
         clearTimeout(timeout);

@@ -13,13 +13,7 @@ import { sqlStringLiteral } from "./sql";
 
 /** A value the writer writes: workspace text, a number, a flag, a token, a template or a node. */
 export type YamlValue =
-  | string
-  | number
-  | boolean
-  | YamlPlain
-  | YamlTemplate
-  | YamlMapping
-  | readonly YamlValue[];
+  string | number | boolean | YamlPlain | YamlTemplate | YamlMapping | readonly YamlValue[];
 
 /** One mapping entry; an entry whose value is `undefined` is left out. */
 export type YamlEntry = readonly [key: string, value: YamlValue | undefined];

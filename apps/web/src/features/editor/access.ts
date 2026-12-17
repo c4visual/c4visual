@@ -11,8 +11,7 @@ import { fixedRefReason } from "../../lib/refs";
 export type ReadOnlyReason = "viewer" | "keyuser" | "snapshot" | "commit" | "demo";
 
 export type EditorAccess =
-  | { readonly writable: true }
-  | { readonly writable: false; readonly reason: ReadOnlyReason };
+  { readonly writable: true } | { readonly writable: false; readonly reason: ReadOnlyReason };
 
 /**
  * What the editor allows at `ref`: experts and admins edit `main`, `scenario/*` and proposal refs

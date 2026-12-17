@@ -171,11 +171,7 @@ export async function writeInterviewBriefing(
 
 /** Where an org note an interview receives comes from, seen from the interviewed department. */
 export type InterviewOrgNoteOrigin =
-  | "parentDepartment"
-  | "site"
-  | "legalEntity"
-  | "company"
-  | "thisDepartment";
+  "parentDepartment" | "site" | "legalEntity" | "company" | "thisDepartment";
 
 /** One org note as the interview context carries it: its origin, the element's name, the text. */
 export interface InterviewOrgNote {

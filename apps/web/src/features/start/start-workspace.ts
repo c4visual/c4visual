@@ -54,9 +54,7 @@ export function companyNameProblem(typed: string): CompanyNameProblem | undefine
 
 /** The i18n key of the dialog's error note for a failed start. */
 export type StartProblemKey =
-  | "explore.start.errors.started"
-  | "explore.start.errors.forbidden"
-  | "explore.start.errors.failed";
+  "explore.start.errors.started" | "explore.start.errors.forbidden" | "explore.start.errors.failed";
 
 /**
  * The error note of a failed start: `main` got a commit meanwhile (`ref_changed`: someone loaded

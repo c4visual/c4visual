@@ -52,12 +52,7 @@ import { ioErrorParams, readWorkspace } from "../workspace";
 
 /** What the import comes to; `written` only with `--apply`. */
 export type ImportStatus =
-  | "ready"
-  | "written"
-  | "nothing"
-  | "introducedErrors"
-  | "tooManyOperations"
-  | "unsafePath";
+  "ready" | "written" | "nothing" | "introducedErrors" | "tooManyOperations" | "unsafePath";
 
 /** A file the import writes (`added`, `modified`) or deletes. */
 export interface ImportFileJson {

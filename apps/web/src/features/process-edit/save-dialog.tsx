@@ -110,9 +110,7 @@ export function ProcessSaveDialog(props: ProcessSaveDialogProps) {
 }
 
 type Preparation =
-  | { readonly kind: "preparing" }
-  | { readonly kind: "failed" }
-  | ProcessSavePreparation;
+  { readonly kind: "preparing" } | { readonly kind: "failed" } | ProcessSavePreparation;
 
 function usePreparation(prepare: () => Promise<ProcessSavePreparation>): Preparation {
   const [state, setState] = useState<Preparation>({ kind: "preparing" });

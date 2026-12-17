@@ -32,8 +32,7 @@ import { type EditFieldIssue, failedField, fieldsOfBadRequest } from "./operatio
  * is gone reads the same in a form as on the review page.
  */
 export type EditProblemKey =
-  | Extract<ResourceKey<"ui">, `edit.errors.${string}`>
-  | typeof HEAD_MISSING_KEY;
+  Extract<ResourceKey<"ui">, `edit.errors.${string}`> | typeof HEAD_MISSING_KEY;
 
 /** A refused preview or submit, as the form shows it. */
 export interface EditProblem {

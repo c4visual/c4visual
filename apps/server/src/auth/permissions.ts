@@ -176,8 +176,7 @@ export interface ChangeRequest {
 export { REFUSAL_REASONS, type RefusalReason };
 
 export type Authorization =
-  | { readonly allowed: true }
-  | { readonly allowed: false; readonly reason: RefusalReason };
+  { readonly allowed: true } | { readonly allowed: false; readonly reason: RefusalReason };
 
 /** The least role of each action (ADR-0008, ADR-0021). */
 const ACTION_ROLE: Readonly<Record<ChangeAction, Role>> = {

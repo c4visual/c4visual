@@ -37,6 +37,20 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Security
+
+- The server runs on Fastify 5.12.9, which fixes an authentication bypass when a client
+  disconnects during an asynchronous hook (CVE-2026-133326), a memory amplification from many
+  tiny request body chunks (CVE-2026-135218), a crash when a handler timeout meets pending hooks
+  (CVE-2026-147697) and a header validation bypass (CVE-2026-147708).
+
 ## [0.4.2] - 2026-12-13
 
 ### Upgrade notes

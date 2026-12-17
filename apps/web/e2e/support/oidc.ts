@@ -18,12 +18,7 @@ export interface OidcUser {
 
 /** Sign-in names of the IdP's users, one per role, and a keyuser of a second department. */
 export type OidcUsername =
-  | "invitee"
-  | "viewer"
-  | "keyuser-vertrieb"
-  | "keyuser-einkauf"
-  | "expert"
-  | "admin";
+  "invitee" | "viewer" | "keyuser-vertrieb" | "keyuser-einkauf" | "expert" | "admin";
 
 export const OIDC_USERS = {
   invitee: {

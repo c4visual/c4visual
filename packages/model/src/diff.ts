@@ -10,11 +10,7 @@ import { isProvenance } from "./source";
  * left out (steps, lanes and relationships carry their own).
  */
 export type DiffValue =
-  | string
-  | number
-  | boolean
-  | readonly DiffValue[]
-  | { readonly [key: string]: DiffValue };
+  string | number | boolean | readonly DiffValue[] | { readonly [key: string]: DiffValue };
 
 /**
  * Where a field change is, from the element: field names, then a record key (`["properties",

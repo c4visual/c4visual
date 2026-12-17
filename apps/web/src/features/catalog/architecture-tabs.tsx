@@ -6,11 +6,7 @@ import { Segmented } from "../views/ui/panel";
 
 /** The pages of "Architektur": the catalog and its tables (Datenquellen). */
 export type ArchitectureTab =
-  | "overview"
-  | "interfaces"
-  | "dataSources"
-  | "processMatrix"
-  | "comments";
+  "overview" | "interfaces" | "dataSources" | "processMatrix" | "comments";
 
 const ROUTES = {
   overview: "/r/$ref/e",

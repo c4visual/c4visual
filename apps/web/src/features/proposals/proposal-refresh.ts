@@ -414,12 +414,7 @@ export type RefreshProblemKey =
  * `network`, `failed`), which name no subject.
  */
 export type ScenarioRefreshProblemKey =
-  | "moved"
-  | "conflict"
-  | "unrelatedHistories"
-  | "upToDate"
-  | "notFound"
-  | "compileErrors";
+  "moved" | "conflict" | "unrelatedHistories" | "upToDate" | "notFound" | "compileErrors";
 
 /** The texts a refresh shares with the header's actions. */
 type SharedProblemKey =
