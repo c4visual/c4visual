@@ -20,10 +20,7 @@ import type { TextEdit } from "./text-edit.js";
  * block (before its own-line comments), or as its first or last child.
  */
 export type InsertAnchor =
-  | { readonly after: AstNode }
-  | { readonly before: AstNode }
-  | "start"
-  | "end";
+  { readonly after: AstNode } | { readonly before: AstNode } | "start" | "end";
 
 /**
  * The anchoring rule for a new statement: after the last statement that passes `sameKind` (the

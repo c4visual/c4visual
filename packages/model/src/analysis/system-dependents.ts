@@ -164,13 +164,7 @@ export interface SystemDependents {
 
 /** The kinds of dependents, in the order of `SystemDependents`. */
 export type DependentKind =
-  | "reports"
-  | "measures"
-  | "steps"
-  | "roles"
-  | "interfaces"
-  | "tables"
-  | "localReports";
+  "reports" | "measures" | "steps" | "roles" | "interfaces" | "tables" | "localReports";
 
 /** What a scenario does to a dependent of `main`. */
 export type ScenarioMark = "stays" | "moved" | "removed";

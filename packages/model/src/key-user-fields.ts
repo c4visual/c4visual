@@ -9,8 +9,7 @@ import type { CompanyModel, ModelElement } from "./model";
 
 /** A key-user field operation of ADR-0041: `addField`, or `setElementField` on a field. */
 export type KeyUserFieldOperation =
-  | EditOperationOf<"addField">
-  | EditOperationOf<"setElementField">;
+  EditOperationOf<"addField"> | EditOperationOf<"setElementField">;
 
 /**
  * The fields of a key user's `addField` (ADR-0041 "Which operations and attributes"): the id, the

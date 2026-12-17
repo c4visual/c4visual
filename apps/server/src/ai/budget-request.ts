@@ -2,12 +2,7 @@ import { createHash } from "node:crypto";
 import { AiSettings } from "@c4visual/api-contract";
 
 export type BudgetJson =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly BudgetJson[]
-  | { readonly [key: string]: BudgetJson };
+  null | boolean | number | string | readonly BudgetJson[] | { readonly [key: string]: BudgetJson };
 /** Opaque actual request JSON, not an SDK request builder; the provider adapter supplies it. */
 export interface FrozenBudgetRequest {
   readonly [key: string]: BudgetJson;

@@ -24,13 +24,7 @@ export const DEPENDENTS_ID = "dependents";
 
 /** The Art of a row, in the table's order. */
 export type DependentArt =
-  | "report"
-  | "localReport"
-  | "measure"
-  | "step"
-  | "role"
-  | "interface"
-  | "table";
+  "report" | "localReport" | "measure" | "step" | "role" | "interface" | "table";
 
 /** One row: its Art, the dependent, and with a compared scenario its mark. */
 export type DependentRow = {

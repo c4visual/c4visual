@@ -114,8 +114,7 @@ const NOTED_OPEN_POINTS = 64;
 /** A participant's manual correction (ADR-0022): at most 50 ordinary operations per request, no
  * free text. Only the agent's draft tools (`bindTurn`) apply the interview vocabulary. */
 export type InterviewDraftCorrection =
-  | { readonly operations: readonly EditOperation[] }
-  | { readonly description: ProcessDescription };
+  { readonly operations: readonly EditOperation[] } | { readonly description: ProcessDescription };
 const conflict = (reason: string) =>
   new ApiProblem("conflict", "Interview draft changed", { reason });
 /** `error` as the refusal of the batch's operation `index` (`batchIndex`, `DraftRefusalError`). */

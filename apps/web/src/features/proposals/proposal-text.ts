@@ -52,8 +52,7 @@ const STATUS_LABELS = {
 } as const satisfies Record<ProposalStatus, string>;
 
 export type StatusChipLabel =
-  | (typeof STATUS_LABELS)[ProposalStatus]
-  | "proposals.status.changesRequested";
+  (typeof STATUS_LABELS)[ProposalStatus] | "proposals.status.changesRequested";
 
 /** A status chip: its text, tone and weight (docs/design/README.md, "Prüfung", status chips). */
 export interface StatusChip {

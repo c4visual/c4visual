@@ -285,8 +285,7 @@ export function parseRefUpdates(text: string): RefUpdate[] | null {
 }
 
 type UpdateVerdict =
-  | { readonly accepted: AcceptedUpdate }
-  | { readonly refused: Omit<PushRefusal, "ref"> };
+  { readonly accepted: AcceptedUpdate } | { readonly refused: Omit<PushRefusal, "ref"> };
 
 type Refused = { readonly refused: Omit<PushRefusal, "ref"> };
 

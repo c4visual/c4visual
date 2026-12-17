@@ -4,8 +4,7 @@ import type { ProcessOpenPoint } from "./process-description";
 
 /** Canonical carry-forward metadata; not architecture facts or new compiler diagnostics. */
 export type ProcessDraftOpenPoint =
-  | ProcessJoinApproximation
-  | (ProcessOpenPoint & { readonly kind: "unsupported" });
+  ProcessJoinApproximation | (ProcessOpenPoint & { readonly kind: "unsupported" });
 /** A drafted lane's original label: the BPMN id of the lane and the name the interview drew. */
 export interface ProcessDraftLaneName {
   readonly id: string;

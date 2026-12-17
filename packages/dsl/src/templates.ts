@@ -828,12 +828,7 @@ export function templateText(
 
 /** The role of a piece of a template's text, a token role of the editor's colours (E-1). */
 export type TemplateTokenRole =
-  | "declarationKeyword"
-  | "attributeKeyword"
-  | "fixedValue"
-  | "string"
-  | "operator"
-  | "plain";
+  "declarationKeyword" | "attributeKeyword" | "fixedValue" | "string" | "operator" | "plain";
 
 /** A piece of a template line's fixed text with its role. */
 export interface TemplateToken {

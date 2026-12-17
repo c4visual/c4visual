@@ -9,13 +9,7 @@ import { fixedRefReason } from "../../lib/refs";
  * fixed state). The role comes first: switching the ref would not help.
  */
 export type ProcessReadOnlyReason =
-  | "viewer"
-  | "department"
-  | "proposal"
-  | "interview"
-  | "snapshot"
-  | "commit"
-  | "demo";
+  "viewer" | "department" | "proposal" | "interview" | "snapshot" | "commit" | "demo";
 
 export type ProcessEditAccess =
   | { readonly writable: true }
