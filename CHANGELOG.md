@@ -37,6 +37,8 @@ existing files.
 
 ## Unreleased
 
+## [0.4.4] - 2026-12-20
+
 ### Upgrade notes
 
 - Database schema: unchanged
