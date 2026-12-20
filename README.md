@@ -62,10 +62,8 @@ builder.
 
 ## Try it
 
-<!-- at publish: if the project hosts a public demo (docs/operate/public-demo.md), put its
-link here, before the quick start, for example:
-**[Open the public demo](https://…)**: the demo company in your browser, read only, no sign-up.
--->
+**[Open the public demo](https://demo.c4visual.de/?src=github)**: the demo company in your browser,
+read only, no sign-up.
 
 The quick start runs C4visual with the demo company on your own machine. It needs Docker,
 nothing else, not even a checkout: one file, and the first start pulls the released, signed image
