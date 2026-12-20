@@ -37,6 +37,13 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: `C4V_PUBLIC_DEMO_IMPRINT_URL` and `C4V_PUBLIC_DEMO_PRIVACY_URL` added (optional, public demo only)
+- Manual steps: none
+
 ### Added
 
 - **Legal links in the public demo's banner.** `C4V_PUBLIC_DEMO_IMPRINT_URL` and
