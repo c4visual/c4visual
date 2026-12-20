@@ -108,10 +108,17 @@ describe("loadConfig", () => {
   test("a public demo (ADR-0037): off by default, with the admin's flag and noindex", () => {
     const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
     expect(loadConfig({ ...REQUIRED, C4V_PUBLIC_DEMO: "false" }).publicDemo).toBeNull();
-    expect(loadConfig(DEMO).publicDemo).toEqual({ adminLogin: false, noindex: true });
+    expect(loadConfig(DEMO).publicDemo).toEqual({
+      adminLogin: false,
+      noindex: true,
+      imprintUrl: null,
+      privacyUrl: null,
+    });
     expect(loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_NOINDEX: "false" }).publicDemo).toEqual({
       adminLogin: false,
       noindex: false,
+      imprintUrl: null,
+      privacyUrl: null,
     });
     expect(issuesOf({ ...REQUIRED, C4V_PUBLIC_DEMO: "yes" })).toEqual([
       "C4V_PUBLIC_DEMO: must be true or false",
@@ -124,6 +131,47 @@ describe("loadConfig", () => {
         C4V_PUBLIC_DEMO_NOINDEX: "true",
       }).publicDemo,
     ).toBeNull();
+  });
+
+  test("a public demo takes the operator's legal pages as URLs or own paths, and only a demo does", () => {
+    const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
+    expect(
+      loadConfig({
+        ...DEMO,
+        C4V_PUBLIC_DEMO_IMPRINT_URL: "https://example.com/impressum",
+        C4V_PUBLIC_DEMO_PRIVACY_URL: "/datenschutz",
+      }).publicDemo,
+    ).toMatchObject({ imprintUrl: "https://example.com/impressum", privacyUrl: "/datenschutz" });
+    expect(
+      loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_IMPRINT_URL: "http://example.com/i" }).publicDemo,
+    ).toMatchObject({ imprintUrl: "http://example.com/i", privacyUrl: null });
+    // compose.yaml passes an unset variable as empty text: no link, also outside a demo.
+    expect(
+      loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_IMPRINT_URL: "", C4V_PUBLIC_DEMO_PRIVACY_URL: "" })
+        .publicDemo,
+    ).toMatchObject({ imprintUrl: null, privacyUrl: null });
+    expect(loadConfig({ ...REQUIRED, C4V_PUBLIC_DEMO_IMPRINT_URL: "" }).publicDemo).toBeNull();
+    for (const bad of [
+      "javascript:alert(1)",
+      "//evil.example/x",
+      "/\\evil.example",
+      "impressum",
+      "https://user:pw@example.com/",
+    ]) {
+      expect(issuesOf({ ...DEMO, C4V_PUBLIC_DEMO_PRIVACY_URL: bad })).toEqual([
+        "C4V_PUBLIC_DEMO_PRIVACY_URL: must be an http(s) URL or a path starting with /",
+      ]);
+    }
+    expect(
+      issuesOf({
+        ...REQUIRED,
+        C4V_PUBLIC_DEMO_IMPRINT_URL: "https://example.com/impressum",
+        C4V_PUBLIC_DEMO_PRIVACY_URL: "/datenschutz",
+      }),
+    ).toEqual([
+      "C4V_PUBLIC_DEMO_IMPRINT_URL: applies only to a public demo (C4V_PUBLIC_DEMO=true)",
+      "C4V_PUBLIC_DEMO_PRIVACY_URL: applies only to a public demo (C4V_PUBLIC_DEMO=true)",
+    ]);
   });
 
   test("a public demo has git over HTTP and MCP sign-in off, and refuses them on", () => {
@@ -190,7 +238,12 @@ describe("loadConfig", () => {
     };
     expect(loadConfig(DEMO).localAdmin).toBeNull();
     const allowed = loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_ADMIN_LOGIN: "true" });
-    expect(allowed.publicDemo).toEqual({ adminLogin: true, noindex: true });
+    expect(allowed.publicDemo).toEqual({
+      adminLogin: true,
+      noindex: true,
+      imprintUrl: null,
+      privacyUrl: null,
+    });
     expect(allowed.localAdmin).toEqual({
       username: "admin",
       password: "correct horse battery staple",

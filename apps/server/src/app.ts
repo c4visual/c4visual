@@ -1,4 +1,4 @@
-import { ROUTES as API } from "@c4visual/api-contract";
+import { ROUTES as API, type PublicDemoLinks } from "@c4visual/api-contract";
 import { type GitRunner, type GitWorkspace, WorkspaceError } from "@c4visual/workspace";
 import { fastifyCompress } from "@fastify/compress";
 import { fastifyCookie } from "@fastify/cookie";
@@ -390,6 +390,18 @@ function statusOf(error: unknown): number {
     if (typeof statusCode === "number") return statusCode;
   }
   return 500;
+}
+
+/**
+ * The public demo's legal pages for its banner (ADR-0037 amendment 2026-12-20): only those the
+ * operator set; `null` without a public demo or without either.
+ */
+function publicDemoLinksOf(demo: Config["publicDemo"]): PublicDemoLinks | null {
+  if (demo === null || (demo.imprintUrl === null && demo.privacyUrl === null)) return null;
+  return {
+    ...(demo.imprintUrl === null ? {} : { imprint: demo.imprintUrl }),
+    ...(demo.privacyUrl === null ? {} : { privacy: demo.privacyUrl }),
+  };
 }
 
 /**
@@ -952,6 +964,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     mail: mail.enabled,
     workspaceLocale: workspaceLocaleReader(models, app.log),
     publicDemo,
+    publicDemoLinks: publicDemoLinksOf(config.publicDemo),
     secureCookie: secure,
     ...(deps.failedLoginAuditMs === undefined
       ? {}

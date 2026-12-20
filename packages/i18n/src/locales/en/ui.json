@@ -7401,8 +7401,10 @@
       "views": "Views"
     },
     "publicDemo": {
+      "imprint": "Legal notice",
       "label": "Public demo notice",
       "lead": "Public demo:",
+      "privacy": "Privacy",
       "repository": "C4visual on GitHub",
       "text": "sample company, read-only",
       "visitor": "Guest"

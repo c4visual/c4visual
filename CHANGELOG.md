@@ -37,6 +37,14 @@ existing files.
 
 ## Unreleased
 
+### Added
+
+- **Legal links in the public demo's banner.** `C4V_PUBLIC_DEMO_IMPRINT_URL` and
+  `C4V_PUBLIC_DEMO_PRIVACY_URL` add „Impressum“ and „Datenschutz“ (Legal notice, Privacy) to the
+  banner on every page of a public demo, so an operator in Germany can link the legal pages a
+  public site needs. Each takes an http(s) URL or a path on the demo's own address; both are
+  optional and refused outside a public demo ([Public demo mode](docs/operate/public-demo.md#legal-pages)).
+
 ## [0.4.3] - 2026-12-17
 
 ### Upgrade notes

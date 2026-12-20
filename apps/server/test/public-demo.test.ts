@@ -82,8 +82,13 @@ const other = useSeededRepository(
   READ_ONLY,
 );
 
-const VISITORS_ONLY: PublicDemoConfig = { adminLogin: false, noindex: true };
-const WITH_ADMIN: PublicDemoConfig = { adminLogin: true, noindex: true };
+const VISITORS_ONLY: PublicDemoConfig = {
+  adminLogin: false,
+  noindex: true,
+  imprintUrl: null,
+  privacyUrl: null,
+};
+const WITH_ADMIN: PublicDemoConfig = { ...VISITORS_ONLY, adminLogin: true };
 
 /** A public demo on the shared demo repository (the tests only read it). */
 async function demoServer(
@@ -936,6 +941,37 @@ describe("what the app is told", () => {
     expect(branding.json()).toEqual({ name: null, logoUrl: null, accent: null });
   });
 
+  test("the session and the login methods carry the operator's legal pages, only those set", async () => {
+    const server = await demoServer({
+      ...VISITORS_ONLY,
+      imprintUrl: "https://example.com/impressum",
+      privacyUrl: "/datenschutz",
+    });
+    const methods = await server.app.inject({ method: "GET", url: API.authMethods.path });
+    expect(AuthMethods.parse(methods.json())).toMatchObject({
+      publicDemo: true,
+      publicDemoLinks: { imprint: "https://example.com/impressum", privacy: "/datenschutz" },
+    });
+    const { cookie } = await visit(server.app);
+    const session = await server.app.inject({
+      method: "GET",
+      url: API.session.path,
+      headers: { cookie },
+    });
+    expect(Session.parse(session.json()).publicDemoLinks).toEqual({
+      imprint: "https://example.com/impressum",
+      privacy: "/datenschutz",
+    });
+
+    const onlyImprint = await demoServer({ ...VISITORS_ONLY, imprintUrl: "/impressum" });
+    const fewer = await onlyImprint.app.inject({ method: "GET", url: API.authMethods.path });
+    expect(fewer.json().publicDemoLinks).toEqual({ imprint: "/impressum" });
+
+    const none = await demoServer(VISITORS_ONLY);
+    const without = await none.app.inject({ method: "GET", url: API.authMethods.path });
+    expect(without.json()).not.toHaveProperty("publicDemoLinks");
+  });
+
   test("the app shell asks search engines to leave the demo out, unless noindex is off", async () => {
     const shell = async (publicDemo: PublicDemoConfig | null) => {
       const server = await demoServer(publicDemo, { config: { webDir } });
@@ -948,7 +984,7 @@ describe("what the app is told", () => {
     };
     const hidden = await shell(VISITORS_ONLY);
     expect(hidden).toContain(`<head>\n    ${NOINDEX_META}\n    <meta charset="UTF-8" />`);
-    expect(await shell({ adminLogin: false, noindex: false })).not.toContain("robots");
+    expect(await shell({ ...VISITORS_ONLY, noindex: false })).not.toContain("robots");
     expect(await shell(null)).not.toContain("robots");
   });
 

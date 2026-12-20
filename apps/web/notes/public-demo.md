@@ -41,3 +41,7 @@ them anyway.
   project `public-demo`, defined only with `C4V_E2E_PUBLIC_DEMO=1` (`pnpm e2e --public-demo`), on a
   stack of its own without the mock IdP: two serial tests (the admin's load, then the visitor),
   each on the suite's own test, expect and request budgets.
+
+- **Legal links** (ADR-0037 amendment 2026-12-20): the banner adds „Impressum“ and „Datenschutz“
+  from `publicDemoLinks` (the session, or before it the login methods, `usePublicDemoLinks`); a path
+  opens in place, any other address in a new tab with `rel="noreferrer"`.

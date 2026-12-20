@@ -54,6 +54,44 @@ describe("a visitor of a public demo", () => {
   });
 
   test.each([
+    ["de", "Hinweis zur öffentlichen Demo", "Impressum", "Datenschutz"],
+    ["en", "Public demo notice", "Legal notice", "Privacy"],
+  ] as const)(
+    "sees the operator's legal pages in the banner (%s): an own path in place, another site in a new tab",
+    async (locale, label, imprint, privacy) => {
+      await renderApp({
+        locale,
+        session: {
+          ...VISITOR_SESSION,
+          publicDemoLinks: { imprint: "https://example.com/impressum", privacy: "/datenschutz" },
+        },
+        methods: PUBLIC_DEMO,
+      });
+      const note = screen.getByRole("complementary", { name: label });
+      const imprintLink = within(note).getByRole("link", { name: imprint });
+      expect(imprintLink.getAttribute("href")).toBe("https://example.com/impressum");
+      expect(imprintLink.getAttribute("target")).toBe("_blank");
+      expect(imprintLink.getAttribute("rel")).toBe("noreferrer");
+      const privacyLink = within(note).getByRole("link", { name: privacy });
+      expect(privacyLink.getAttribute("href")).toBe("/datenschutz");
+      expect(privacyLink.hasAttribute("target")).toBe(false);
+    },
+  );
+
+  test("before its session, the banner takes the legal pages from the login methods; none set, none shown", async () => {
+    await renderApp({
+      session: null,
+      methods: { ...PUBLIC_DEMO, publicDemoLinks: { imprint: "/impressum" } },
+    });
+    await waitFor(() =>
+      expect(within(banner()).getByRole("link", { name: "Impressum" }).getAttribute("href")).toBe(
+        "/impressum",
+      ),
+    );
+    expect(within(banner()).queryByRole("link", { name: "Datenschutz" })).toBeNull();
+  });
+
+  test.each([
     ["de", "GA – Angemeldet als Gast", "Über C4visual", "C4visual 0.0.0-dev+1234567890ab"],
     ["en", "GU – Signed in as Guest", "About C4visual", "C4visual 0.0.0-dev+1234567890ab"],
   ] as const)(

@@ -76,3 +76,8 @@ details *following invariant 8*.
   the local admin's load; the
   admin's flag; the robots meta), `test/config.test.ts` (the refusals). E2E:
   `apps/web/e2e/public-demo/` on a stack of its own (`pnpm e2e --public-demo`).
+
+- **Legal links** (ADR-0037 amendment 2026-12-20): `C4V_PUBLIC_DEMO_IMPRINT_URL` and
+  `C4V_PUBLIC_DEMO_PRIVACY_URL` (`isLegalPageUrl`: http(s) URL or a `/path`, never `//host`; refused
+  without the mode) become `publicDemoLinks` on `Session` and `AuthMethods` (`publicDemoLinksOf` in
+  `app.ts`), only the ones set.

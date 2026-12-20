@@ -58,6 +58,19 @@ export const BuildInfo = z.strictObject({
 export type BuildInfo = z.infer<typeof BuildInfo>;
 
 /** The caller: answer of `GET /api/v1/session` and of a successful login. */
+/**
+ * The legal pages of a public demo (`C4V_PUBLIC_DEMO_IMPRINT_URL`, `C4V_PUBLIC_DEMO_PRIVACY_URL`,
+ * ADR-0037 amendment 2026-12-20): the operator's Impressum and privacy notice, which the demo's
+ * banner links on every page. Each is an absolute http(s) URL or a path on the install's own
+ * address. Absent: the operator set none.
+ */
+export const PublicDemoLinks = z.object({
+  imprint: z.string().optional(),
+  privacy: z.string().optional(),
+});
+
+export type PublicDemoLinks = z.infer<typeof PublicDemoLinks>;
+
 export const Session = z.object({
   /** Missing on older servers; the same build identity exposed by public health. */
   build: BuildInfo.optional(),
@@ -107,6 +120,8 @@ export const Session = z.object({
    * „Öffentliche Demo: Beispielunternehmen, nur lesen“ on every page. Absent otherwise.
    */
   publicDemo: z.boolean().optional(),
+  /** The public demo's legal pages for its banner ({@link PublicDemoLinks}). Absent: none set. */
+  publicDemoLinks: PublicDemoLinks.optional(),
   /**
    * The caller signed in as a local account (ADR-0038): Konto shows "Passwort ändern". Never for
    * the bootstrap admin (its password is the environment's) or a company login. Absent:
@@ -164,6 +179,8 @@ export const AuthMethods = z.object({
    * the sign-in page shows the demo's banner. Absent otherwise.
    */
   publicDemo: z.boolean().optional(),
+  /** The public demo's legal pages for its banner ({@link PublicDemoLinks}). Absent: none set. */
+  publicDemoLinks: PublicDemoLinks.optional(),
 });
 
 export type AuthMethods = z.infer<typeof AuthMethods>;

@@ -1,3 +1,4 @@
+import type { PublicDemoLinks } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,12 +20,34 @@ export function usePublicDemo(): boolean {
 }
 
 /**
- * The public demo's banner, on every page: „Öffentliche Demo: Beispielunternehmen, nur lesen“ and
- * a link to the repository. The read-only note's neutral look across the page's top
+ * The operator's legal pages for the banner (`C4V_PUBLIC_DEMO_IMPRINT_URL`,
+ * `C4V_PUBLIC_DEMO_PRIVACY_URL`, ADR-0037 amendment 2026-12-20): from the session, or before there
+ * is one from the login methods. Empty when the operator set none.
+ */
+export function usePublicDemoLinks(): PublicDemoLinks {
+  const session = useSession();
+  const methods = useQuery({ ...authMethodsQuery, enabled: false });
+  return session.data?.publicDemoLinks ?? methods.data?.publicDemoLinks ?? {};
+}
+
+/** A link of the banner: a path on the demo's own address opens in place, any other address in a new tab. */
+function BannerLink(props: { readonly href: string; readonly children: ReactNode }) {
+  const external = !props.href.startsWith("/");
+  return (
+    <a href={props.href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+      {props.children}
+    </a>
+  );
+}
+
+/**
+ * The public demo's banner, on every page: „Öffentliche Demo: Beispielunternehmen, nur lesen“, a
+ * link to the repository and, where the operator set them, „Impressum“ and „Datenschutz“. The read-only note's neutral look across the page's top
  * (`surface-subtle`, 1px `border`, `text-2`, a bold lead-in): a note, never a finding colour.
  */
 export function PublicDemoBanner() {
   const { t } = useTranslation();
+  const links = usePublicDemoLinks();
   return (
     <aside
       aria-label={t("shell.publicDemo.label")}
@@ -38,6 +61,12 @@ export function PublicDemoBanner() {
       <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
         {t("shell.publicDemo.repository")}
       </a>
+      {links.imprint === undefined ? null : (
+        <BannerLink href={links.imprint}>{t("shell.publicDemo.imprint")}</BannerLink>
+      )}
+      {links.privacy === undefined ? null : (
+        <BannerLink href={links.privacy}>{t("shell.publicDemo.privacy")}</BannerLink>
+      )}
     </aside>
   );
 }

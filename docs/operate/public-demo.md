@@ -112,6 +112,23 @@ The pages carry `<meta name="robots" content="noindex">`, so search engines leav
 `C4V_PUBLIC_DEMO_NOINDEX=false` removes the tag, for a demo you want to be found. The security
 headers of the [install guide](install.md#security-headers) are the same as in every install.
 
+## Legal pages
+
+A public site run from Germany usually needs an Impressum (legal notice) and a privacy notice
+that every page links. The demo serves neither; point the banner at yours:
+
+```sh
+C4V_PUBLIC_DEMO_IMPRINT_URL=https://example.com/impressum
+C4V_PUBLIC_DEMO_PRIVACY_URL=https://example.com/datenschutz
+```
+
+The banner then shows „Impressum“ and „Datenschutz“ (Legal notice, Privacy in English) beside the
+repository link, on every page and on the sign-in page. Each value is an `http(s)` URL, which
+opens in a new tab, or a path on the demo's own address such as `/impressum`, which opens in place:
+serve that path at your reverse proxy, in front of the app. Set one, both or neither; the server
+refuses other schemes, `//host` addresses and either variable outside a public demo. What the
+pages say is your responsibility as the demo's operator.
+
 ## Logs and personal data
 
 The database holds nothing about a visitor. The request log carries each request's client

@@ -202,6 +202,31 @@ export interface PublicDemoConfig {
    * `<meta name="robots" content="noindex">`, so search engines leave the demo out.
    */
   readonly noindex: boolean;
+  /**
+   * `C4V_PUBLIC_DEMO_IMPRINT_URL` and `C4V_PUBLIC_DEMO_PRIVACY_URL` (ADR-0037 amendment
+   * 2026-12-20): the operator's Impressum and privacy notice, linked from the demo's banner on every
+   * page. An absolute http(s) URL or a path on the install's own address; `null`: not set.
+   */
+  readonly imprintUrl: string | null;
+  readonly privacyUrl: string | null;
+}
+
+/**
+ * A legal page's address for the public demo's banner: an absolute http(s) URL, or a path on the
+ * install's own address (`/impressum`), never a protocol-relative `//host` or another scheme.
+ */
+export function isLegalPageUrl(value: string): boolean {
+  if (value.startsWith("/")) return !value.startsWith("//") && !value.startsWith("/\\");
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      url.username === "" &&
+      url.password === ""
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** See {@link Config.undeclaredErrors}. */
@@ -592,6 +617,16 @@ const envSchema = z
       .enum(["true", "false"], { error: "must be true or false" })
       .transform((value) => value === "true")
       .default(true),
+    C4V_PUBLIC_DEMO_IMPRINT_URL: z
+      .string()
+      .max(2048, "must be at most 2048 characters")
+      .refine(isLegalPageUrl, "must be an http(s) URL or a path starting with /")
+      .optional(),
+    C4V_PUBLIC_DEMO_PRIVACY_URL: z
+      .string()
+      .max(2048, "must be at most 2048 characters")
+      .refine(isLegalPageUrl, "must be an http(s) URL or a path starting with /")
+      .optional(),
     C4V_GIT_MAX_PUSH_MB: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -775,6 +810,12 @@ const envSchema = z
           "needs the local admin: set C4V_ADMIN_USERNAME and its password or hash",
         );
       }
+    } else {
+      // ADR-0037 amendment 2026-12-20: only the public demo's banner shows the legal pages.
+      for (const name of ["C4V_PUBLIC_DEMO_IMPRINT_URL", "C4V_PUBLIC_DEMO_PRIVACY_URL"] as const) {
+        if (env[name] !== undefined)
+          issue(name, "applies only to a public demo (C4V_PUBLIC_DEMO=true)");
+      }
     }
 
     const provider = env.C4V_OIDC_PROVIDER;
@@ -844,7 +885,12 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
   const parsed = result.data;
   const apiKey = anthropicKey(env);
   const publicDemo: PublicDemoConfig | null = parsed.C4V_PUBLIC_DEMO
-    ? { adminLogin: parsed.C4V_PUBLIC_DEMO_ADMIN_LOGIN, noindex: parsed.C4V_PUBLIC_DEMO_NOINDEX }
+    ? {
+        adminLogin: parsed.C4V_PUBLIC_DEMO_ADMIN_LOGIN,
+        noindex: parsed.C4V_PUBLIC_DEMO_NOINDEX,
+        imprintUrl: parsed.C4V_PUBLIC_DEMO_IMPRINT_URL ?? null,
+        privacyUrl: parsed.C4V_PUBLIC_DEMO_PRIVACY_URL ?? null,
+      }
     : null;
   if (publicDemo !== null && apiKey !== null) {
     throw new ConfigError([
