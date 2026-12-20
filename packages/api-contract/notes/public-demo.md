@@ -10,3 +10,6 @@ route `publicDemoSession` (`POST /api/v1/auth/demo-session`) is public (`tokenSc
 input, answers `Session`; errors `not_found` (the install is no public demo) and `rate_limited`
 (429, appended to `API_ERROR_CODES`). What a visitor may call is the server's rule
 (`visitorMayCall` in `apps/server/src/auth/public-demo.ts`), not a descriptor field.
+
+- `PublicDemoLinks` (ADR-0037 amendment 2026-12-20): `imprint` and `privacy`, each optional, on
+  `Session.publicDemoLinks` and `AuthMethods.publicDemoLinks`; absent when the operator set neither.

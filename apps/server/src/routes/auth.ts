@@ -1,6 +1,7 @@
 import {
   ROUTES as API,
   EndSessionUrl,
+  type PublicDemoLinks,
   passwordProblem,
   type Session,
 } from "@c4visual/api-contract";
@@ -73,6 +74,11 @@ export interface AuthRouteDependencies {
   readonly workspaceLocale: () => Promise<Locale | undefined>;
   /** The public demo (ADR-0037): its visitor and the limits of new visitor sessions. Absent: off. */
   readonly publicDemo?: PublicDemoAccess | null;
+  /**
+   * The public demo's legal pages (ADR-0037 amendment 2026-12-20), the session's and the sign-in
+   * methods' `publicDemoLinks`. Absent: none.
+   */
+  readonly publicDemoLinks?: PublicDemoLinks | null;
   /** The audit port of the sign-ins: `login`, and `login-failed` once a minute. */
   readonly recordAudit: RecordAudit;
   /**
@@ -98,7 +104,7 @@ export interface AuthRouteDependencies {
 async function describeSession(
   deps: Pick<
     AuthRouteDependencies,
-    "db" | "gitHttp" | "mcpOAuth" | "mail" | "workspaceLocale" | "publicDemo"
+    "db" | "gitHttp" | "mcpOAuth" | "mail" | "workspaceLocale" | "publicDemo" | "publicDemoLinks"
   >,
   auth: AuthContext,
   aiAvailable: boolean,
@@ -121,6 +127,7 @@ async function describeSession(
     ...(defaultLocale === undefined ? {} : { defaultLocale }),
     ...(auth.visitor === true ? { visitor: true } : {}),
     ...(deps.publicDemo ? { publicDemo: true } : {}),
+    ...(deps.publicDemo && deps.publicDemoLinks ? { publicDemoLinks: deps.publicDemoLinks } : {}),
     // Only a local account changes its password in the app (Konto · Passwort ändern).
     ...(user?.provider === LOCAL_ACCOUNT_PROVIDER ? { localAccount: true } : {}),
   };
@@ -247,6 +254,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     oidc: oidc === null ? null : { provider: oidc.provider, loginUrl: API.oidcLogin.path },
     // ADR-0037: the app then asks for a visitor session instead of opening the sign-in.
     ...(deps.publicDemo ? { publicDemo: true } : {}),
+    ...(deps.publicDemo && deps.publicDemoLinks ? { publicDemoLinks: deps.publicDemoLinks } : {}),
   }));
 
   const refused = (request: FastifyRequest) => {

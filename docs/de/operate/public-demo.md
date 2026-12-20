@@ -119,6 +119,24 @@ Die Seiten tragen `<meta name="robots" content="noindex">`, sodass Suchmaschinen
 Sicherheits-Header der [Installationsanleitung](install.md#sicherheits-header) sind
 dieselben wie in jeder Installation.
 
+## Rechtliche Seiten
+
+Eine öffentliche Seite, die aus Deutschland betrieben wird, braucht in der Regel ein Impressum und
+eine Datenschutzerklärung, die jede Seite verlinkt. Die Demo liefert keins von beiden; verweisen
+Sie das Banner auf Ihre:
+
+```sh
+C4V_PUBLIC_DEMO_IMPRINT_URL=https://example.com/impressum
+C4V_PUBLIC_DEMO_PRIVACY_URL=https://example.com/datenschutz
+```
+
+Das Banner zeigt dann „Impressum“ und „Datenschutz“ (englisch Legal notice, Privacy) neben dem Link
+zum Repository, auf jeder Seite und auf der Anmeldeseite. Jeder Wert ist eine `http(s)`-URL, die
+in einem neuen Tab öffnet, oder ein Pfad auf der eigenen Adresse der Demo wie `/impressum`, der an
+Ort und Stelle öffnet: Diesen Pfad liefert Ihr Reverse Proxy vor der App aus. Setzen Sie einen,
+beide oder keinen; der Server lehnt andere Schemata, `//host`-Adressen und beide Variablen
+außerhalb einer öffentlichen Demo ab. Was die Seiten sagen, verantworten Sie als Betreiber der Demo.
+
 ## Logs und personenbezogene Daten
 
 Die Datenbank hält nichts über einen Besucher. Das Anfrage-Log enthält die Client-Adresse jeder

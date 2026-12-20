@@ -119,6 +119,18 @@ the checks.
 - `rate_limited` (429) joins the API's error codes; `Session` gains `visitor` and `publicDemo`,
   `AuthMethods` gains `publicDemo`.
 
+## Amendment 2026-12-20 — the operator's legal pages
+
+A public demo is a public website, and one run from Germany needs an Impressum and a privacy
+notice reachable from every page. The banner is the one element on every page, so it links them:
+`C4V_PUBLIC_DEMO_IMPRINT_URL` and `C4V_PUBLIC_DEMO_PRIVACY_URL`, both optional, each an `http(s)`
+URL or a path on the demo's own address. The server refuses other schemes, protocol-relative
+`//host` addresses and either variable outside a public demo. `Session` and `AuthMethods` gain
+`publicDemoLinks`, which carries only what the operator set, so the sign-in page shows the links
+before there is a session. The app stays without pages of its own for them: what an Impressum says
+is the operator's, and it lives at their address or reverse proxy. Nothing about the visitor
+changes: the links load nothing until clicked, and the content security policy stays as it was.
+
 ## Alternatives considered
 
 - **Answer anonymous requests as a viewer, without a session.** No rows, no cookie, but a branch

@@ -495,6 +495,7 @@ test("the package exports exactly the documented runtime API", () => {
     "ProposeScenarioRequest",
     "ProposeUploadParams",
     "ProposeUploadRequest",
+    "PublicDemoLinks",
     "REFUSAL_REASONS",
     "REF_KINDS",
     "REQUEST_ISSUES_MAX",

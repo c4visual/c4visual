@@ -176,6 +176,8 @@ demo](../operate/public-demo.md).
 | `C4V_PUBLIC_DEMO` | `false` | `true`: anyone who opens the address reads the demo company without signing in and changes nothing. Refuses to start together with a company login, a mirror, an AI key, mail, local accounts, git access or MCP sign-in. |
 | `C4V_PUBLIC_DEMO_ADMIN_LOGIN` | `false` | `true`: the local admin may sign in, to load the demo company. Empty it again afterwards. |
 | `C4V_PUBLIC_DEMO_NOINDEX` | `true` | `false`: search engines may index the demo. |
+| `C4V_PUBLIC_DEMO_IMPRINT_URL` | – | The operator's Impressum (legal notice), linked from the demo's banner: an http(s) URL or a path starting with `/`. Only with `C4V_PUBLIC_DEMO=true`. |
+| `C4V_PUBLIC_DEMO_PRIVACY_URL` | – | The operator's privacy notice, linked from the demo's banner, like `C4V_PUBLIC_DEMO_IMPRINT_URL`. |
 
 ## Set by the image
 
