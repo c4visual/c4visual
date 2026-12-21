@@ -347,9 +347,9 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   `.github/workflows/images.yml`, the runner daemon's `127.0.0.1:2375` in
   `.github/runner/compose.yaml` (the scan's `DOCKER_HOST`) and the majors of the tag-only images
   (`compose.dev.yaml`, `ci.yml`'s service, the E2E mocks, the runner, `.node-version`), and
-  `.github/workflows/release.yml`'s pins (every action by commit SHA with a version comment, the
-  QEMU and BuildKit images by version and digest), the Kubernetes base's postgres image (the same
-  digest as `compose.yaml`'s) and the kustomize and kubeconform images: change them together.
+  the pins of every workflow's actions (commit SHA with a version comment, one version of each
+  action), `release.yml`'s QEMU and BuildKit images (version and digest), Dependabot's cooldown,
+  the Kubernetes base's postgres image (the same digest as `compose.yaml`'s) and the kustomize and kubeconform images: change them together.
 - `scripts/kubernetes.test.mjs` holds `deploy/kubernetes/base` to `compose.yaml` and
   `.env.example` (the ConfigMap's and Secret's keys, the hardening, one replica): a new
   deployment variable adds its key to `config.env` or `secret.example.yaml` in the same change.
@@ -422,7 +422,8 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
 - Ask before adding a runtime dependency to an isomorphic package (bundle size, browser support).
 - No Structurizr or LikeC4 runtime dependencies; interop is a roadmap import/export feature.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs: npm minor/patch as one group, each major
-  on its own, GitHub Actions as one group. Base images (the Dockerfile's `node:24-trixie-slim`,
+  on its own, GitHub Actions as one group, each new version after a cooldown of 3 days.
+  Base images (the Dockerfile's `node:24-trixie-slim`,
   `compose.yaml`'s `postgres:17`, the scan's Trivy) are pinned by digest; Dependabot's `docker`
   and `docker-compose` entries propose new digests weekly and ignore majors, which are bumped by
   hand (a PostgreSQL major needs a dump/restore). `compose.quickstart.yaml` pins the same
@@ -470,7 +471,7 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   The preparation chooses no version, tag, date, support policy or
   go-public setting; [docs/process/release.md](docs/process/release.md) is the owner's runbook,
   with a release-candidate rehearsal before the first non-prerelease version.
-- **Pinned tools.** Every action in `release.yml` is pinned by commit SHA with a version comment;
+- **Pinned tools.** Every action in every workflow is pinned by commit SHA with a version comment;
   the privileged QEMU emulator (`tonistiigi/binfmt`) and BuildKit (`moby/buildkit`, which
   writes the SBOM and provenance) by version and digest, bumped by hand (Dependabot does not read
   action inputs). `.github/skopeo/Dockerfile` (official stable container, Apache-2.0, digest

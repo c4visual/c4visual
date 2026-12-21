@@ -110,7 +110,7 @@ test("the CI job runs the suite and keeps the report on failure", () => {
   expect(job).toContain("playwright install chromium");
   // The suite's build stays for the stacks after it.
   expect(job).toContain("run: pnpm e2e --keep-image\n");
-  expect(job).toMatch(/if: failure\(\)\s+uses: actions\/upload-artifact@v\d+/);
+  expect(job).toMatch(/if: failure\(\)\s+uses: actions\/upload-artifact@[0-9a-f]{40} # v[\d.]+/);
   // With test-results: a failed screenshot's `-actual.png` under its own name.
   expect(job).toMatch(
     /path: \|\n {12}apps\/web\/playwright-report\n {12}apps\/web\/test-results\n/,

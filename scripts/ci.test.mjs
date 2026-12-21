@@ -154,7 +154,9 @@ test("windows installs, generates and checks the generated code, then runs the s
 
 test("dco checks the sign-off of every commit between the pull request's base and head", () => {
   const dco = job("dco");
-  expect(dco).toMatch(/- uses: actions\/checkout@v\d+\n {8}with:\n {10}fetch-depth: 0\n/);
+  expect(dco).toMatch(
+    /- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}fetch-depth: 0\n/,
+  );
   const name = "Every commit is signed off by its author";
   // The range comes from the checked-out merge commit (base tip and pull request head), not from
   // the event payload's base SHA, which can be older than the base the merge was made on.
@@ -299,7 +301,9 @@ test("every test step stays within one runner's share of the machine's threads",
 
 test("every Linux job computes the scope itself and sees the PR's base: two commits deep", () => {
   for (const id of LINUX_JOBS) {
-    expect(job(id), id).toMatch(/- uses: actions\/checkout@v\d+\n {8}with:\n {10}fetch-depth: 2\n/);
+    expect(job(id), id).toMatch(
+      /- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}fetch-depth: 2\n/,
+    );
     expect(run(job(id), "Scope"), id).toBe(SCOPE);
     // No job waits for another one: each starts as soon as a runner is free.
     expect(job(id), id).not.toMatch(/^ {4}needs:/m);
@@ -554,7 +558,7 @@ test("e2e keeps apt's downloaded packages with actions/cache: restored before th
   // The restore's own key never exists, so the newest set of the prefix is restored.
   const restored = step(e2e, restore);
   expect(restored).toMatch(/^ {8}id: apt-restore$/m);
-  expect(restored).toMatch(/^ {8}uses: actions\/cache\/restore@v\d+$/m);
+  expect(restored).toMatch(/^ {8}uses: actions\/cache\/restore@[0-9a-f]{40} # v[\d.]+$/m);
   expect(restored).toContain(`          ${DIRECTORY}\n`);
   expect(restored).toContain(
     `          key: ${expression("steps.apt-key.outputs.prefix")}-${expression("github.run_id")}-${expression("github.run_attempt")}\n`,
@@ -582,7 +586,7 @@ test("e2e keeps apt's downloaded packages with actions/cache: restored before th
     'if [ "$count" -gt 0 ] && [ -n "$PREFIX" ] && [ "$PREFIX-$hash" != "$RESTORED_KEY" ]; then\n',
   );
   const saved = step(e2e, save);
-  expect(saved).toMatch(/^ {8}uses: actions\/cache\/save@v\d+$/m);
+  expect(saved).toMatch(/^ {8}uses: actions\/cache\/save@[0-9a-f]{40} # v[\d.]+$/m);
   expect(saved).toContain(`          ${DIRECTORY}\n`);
   expect(saved).toContain(`          key: ${expression("steps.apt-archives.outputs.key")}\n`);
   // The only cache of the workflows (docs/process/ci-runner.md).
@@ -600,7 +604,9 @@ test("main builds the VS Code extension after every check and uploads its .vsix"
   expect(run(verify, build)).toBe("pnpm --filter c4visual-vscode build");
   expect(condition(verify, build)).toBe(MAIN);
   expect(condition(verify, upload)).toBe(MAIN);
-  expect(step(verify, upload)).toMatch(/^ {8}uses: actions\/upload-artifact@v\d+$/m);
+  expect(step(verify, upload)).toMatch(
+    /^ {8}uses: actions\/upload-artifact@[0-9a-f]{40} # v[\d.]+$/m,
+  );
   // A run on main without a .vsix fails instead of uploading nothing.
   const inputs = step(verify, upload)
     .split("\n")
@@ -647,7 +653,9 @@ test("main builds the command line after every check and uploads it with its not
   expect(run(verify, build)).toBe("pnpm --filter @c4visual/cli build");
   expect(condition(verify, build)).toBe(MAIN);
   expect(condition(verify, upload)).toBe(MAIN);
-  expect(step(verify, upload)).toMatch(/^ {8}uses: actions\/upload-artifact@v\d+$/m);
+  expect(step(verify, upload)).toMatch(
+    /^ {8}uses: actions\/upload-artifact@[0-9a-f]{40} # v[\d.]+$/m,
+  );
   // The executable with the two files that go with it, flat in the artifact; a run
   // on main without them fails instead of uploading nothing.
   const inputs = step(verify, upload)
