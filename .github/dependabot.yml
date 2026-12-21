@@ -66,6 +66,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Every workflow pins its actions by commit SHA (scripts/base-images.test.mjs). A few days give
+    # a hijacked or broken release time to be noticed and withdrawn.
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: chore
       include: scope
@@ -84,6 +88,8 @@ updates:
       - /.github/kubeconform
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: chore
       include: scope
@@ -100,6 +106,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: chore
       include: scope

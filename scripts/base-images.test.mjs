@@ -14,12 +14,12 @@
 // - .github/workflows/images.yml rebuilds the image weekly without the layer cache and scans it and
 //   compose.yaml's PostgreSQL with Trivy, on the runners the repository variable CI_RUNNER picks
 //   (ADR-0020, update 2026-12-01: the self-hosted ones or ubuntu-latest);
-// - the release workflow pins its actions by commit SHA and its QEMU and BuildKit images by
-//   version and digest: Dependabot's github-actions entry keeps the SHAs current, the two
-//   images are bumped by hand. No Dockerfile names a frontend image (`# syntax=`): the
+// - every workflow pins its actions by commit SHA, and the release workflow its QEMU and BuildKit
+//   images by version and digest: Dependabot's github-actions entry keeps the SHAs current, the
+//   two images are bumped by hand. No Dockerfile names a frontend image (`# syntax=`): the
 //   digest-pinned BuildKit builds them with its own built-in frontend.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
@@ -134,11 +134,26 @@ test("the dbt parse image is dbt Labs' dbt-core 1.12 image by version and digest
   expect(requirements.match(/^ {4}--hash=sha256:[0-9a-f]{64}$/gm)).toHaveLength(pins.length);
 });
 
-test("release.yml pins every action by commit SHA and the build tools by digest", () => {
+test("every workflow pins every action by commit SHA with its version, one version of each", () => {
+  const files = readdirSync(new URL("../.github/workflows/", import.meta.url));
+  expect(files).toContain("release.yml");
+  /** Action (without a path inside it) → its pins over all workflows. */
+  const pins = new Map();
+  for (const file of files) {
+    const uses = [...read(`.github/workflows/${file}`).matchAll(/^ *(?:- )?uses: *(.+)$/gm)];
+    expect(uses.length, file).toBeGreaterThan(0);
+    for (const [, use] of uses) {
+      expect(use, file).toMatch(/^[\w.-]+(?:\/[\w.-]+)+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+      const [action, pin] = use.split("@");
+      const name = action.split("/").slice(0, 2).join("/");
+      pins.set(name, (pins.get(name) ?? new Set()).add(pin));
+    }
+  }
+  for (const [name, versions] of pins) expect([...versions], name).toHaveLength(1);
+});
+
+test("release.yml pins the build tools by digest", () => {
   const workflow = read(".github/workflows/release.yml");
-  const uses = [...workflow.matchAll(/^ *(?:- )?uses: (.+)$/gm)].map((match) => match[1]);
-  expect(uses.length).toBeGreaterThan(5);
-  for (const use of uses) expect(use).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
   expect(workflow).toMatch(
     /^ {10}image: docker\.io\/tonistiigi\/binfmt:qemu-v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/m,
   );
@@ -159,6 +174,11 @@ function update(ecosystem) {
     .filter((line) => /^ +[^ #]/.test(line))
     .join("\n");
 }
+
+test("Dependabot gives every new version a few days before it proposes it", () => {
+  for (const ecosystem of ["npm", "github-actions", "docker", "docker-compose"])
+    expect(update(ecosystem), ecosystem).toContain("    cooldown:\n      default-days: 3\n");
+});
 
 test("Dependabot refreshes the digests weekly and leaves majors to a person", () => {
   const MAJORS_IGNORED = [
@@ -265,6 +285,6 @@ test("the scan rebuilds without the layer cache and fails on fixable HIGH and CR
   // The reports are kept also when the scan fails.
   const upload = step("Upload the reports");
   expect(upload).toMatch(/^ {8}if: always\(\)$/m);
-  expect(upload).toMatch(/^ {8}uses: actions\/upload-artifact@v\d+$/m);
+  expect(upload).toMatch(/^ {8}uses: actions\/upload-artifact@[0-9a-f]{40} # v[\d.]+$/m);
   expect(upload).toMatch(/^ {10}path: trivy-\*\.txt$/m);
 });
