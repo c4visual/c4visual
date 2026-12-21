@@ -2,7 +2,7 @@
 
 C4visual merges the architecture files of a company's departments into one company architecture,
 finds the gaps between them and shows each audience the view it needs. This page says what
-C4visual covers today (release 0.4.4, see the [changelog](../operate/changelog.md)) and where it may go
+C4visual covers today (release 0.4.5, see the [changelog](../operate/changelog.md)) and where it may go
 next. It is a direction, not a promise of dates.
 
 ## What C4visual does today
