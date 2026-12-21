@@ -82,7 +82,8 @@ scenarios, and do not load the demo company a second time beside itself.
 
 ## Limits
 
-The server limits what visitors can ask of it, per client address:
+The server limits what visitors can ask of it, per client address (an IPv6 client counts by its
+/64, the network one connection has to itself):
 
 | Limit | Value | Beyond it |
 |---|---|---|

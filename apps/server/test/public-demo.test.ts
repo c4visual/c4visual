@@ -459,6 +459,48 @@ describe("the visitor session", () => {
     expect((await visit(server.app, "203.0.113.7")).response.statusCode).toBe(200);
   });
 
+  test("an IPv6 /64 counts as one address: for new sessions, requests and the admin's sign-in", async () => {
+    const server = await demoServer(WITH_ADMIN, {
+      deps: { publicDemoLimits: { sessions: 2, requests: 2, logins: 2 } },
+    });
+    const { app } = server;
+    const first = await visit(app, "2001:db8:1:2::1");
+    expect(first.response.statusCode).toBe(200);
+    expect((await visit(app, "2001:db8:1:2::2")).response.statusCode).toBe(200);
+    expect((await visit(app, "2001:db8:1:2:ffff::3")).response.statusCode).toBe(429);
+    expect((await visit(app, "2001:db8:1:3::1")).response.statusCode).toBe(200);
+    const read = async (address: string) =>
+      (
+        await app.inject({
+          method: "GET",
+          url: API.identitySession.path,
+          headers: { cookie: first.cookie },
+          remoteAddress: address,
+        })
+      ).statusCode;
+    expect([
+      await read("2001:db8:1:2::1"),
+      await read("2001:db8:1:2::2"),
+      await read("2001:db8:1:2::3"),
+      await read("2001:db8:1:3::1"),
+    ]).toEqual([200, 200, 429, 200]);
+    const signIn = async (address: string) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: API.login.path,
+          payload: { username: "admin", password: "wrong password" },
+          remoteAddress: address,
+        })
+      ).statusCode;
+    expect([
+      await signIn("2001:db8:1:2::1"),
+      await signIn("2001:db8:1:2::2"),
+      await signIn("2001:db8:1:2::3"),
+      await signIn("2001:db8:1:3::1"),
+    ]).toEqual([401, 401, 429, 401]);
+  });
+
   test("a visitor's requests are limited per address", async () => {
     const server = await demoServer(VISITORS_ONLY, { deps: { publicDemoLimits: { requests: 3 } } });
     const { cookie } = await visit(server.app, "203.0.113.7");

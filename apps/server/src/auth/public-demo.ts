@@ -22,7 +22,7 @@ export const PUBLIC_DEMO_SESSION_TTL_HOURS = 1;
 /** A visitor's scopes: `read` alone, where every other session carries all of them (ADR-0024). */
 export const VISITOR_SCOPES: readonly TokenScope[] = ["read"];
 
-/** New visitor sessions one address may start in a minute. */
+/** New visitor sessions one address (IPv6: one /64, `clientKey`) may start in a minute. */
 export const VISITOR_SESSIONS_PER_MINUTE = 10;
 /** New visitor sessions all addresses together may start in a minute: bounds the session rows. */
 export const VISITOR_SESSIONS_PER_MINUTE_TOTAL = 240;

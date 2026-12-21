@@ -69,7 +69,8 @@ interface FailureWindow {
  *   lockout of an account: a username lockout would let anyone block another person or the
  *   break-glass login.
  *
- * The address is Fastify's `request.ip`, which honours `C4V_TRUST_PROXY`. Without it every client
+ * The address is the caller's `clientKey` (auth/client-key.ts) of Fastify's `request.ip`: an IPv6
+ * client counts by its /64. `request.ip` honours `C4V_TRUST_PROXY`; without it every client
  * behind a reverse proxy shares the proxy's address, and the limit is per install. The map is
  * bounded ({@link LOGIN_MAX_ADDRESSES}): ended windows go first, then the oldest.
  */

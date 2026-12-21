@@ -98,7 +98,7 @@ Die Routen für Skripte, für Admins nur aus einer Anmeldesitzung: `GET` und `PO
 `DELETE /api/v1/admin/local-accounts/<id>`.
 
 Die lokale Passwort-Anmeldung und die Prüfung des aktuellen Passworts teilen sich eine Grenze von
-10 Fehlversuchen in 10 Minuten je Client-Adresse. Alle Passwortprüfungen und das Hashen neuer
+10 Fehlversuchen in 10 Minuten je Client-Adresse (ein IPv6-Client zählt nach seinem /64). Alle Passwortprüfungen und das Hashen neuer
 Passwörter teilen sich eine Warteschlange: Ein Vorgang läuft, bis zu acht warten, und darüber
 hinaus kommt 429 mit `Retry-After` zurück. Hinter einem Proxy setzen Sie `C4V_TRUST_PROXY`, damit
 sich verschiedene Menschen nicht seine Adresse und deren Fehlergrenze teilen.

@@ -397,13 +397,23 @@ macht das Sitzungscookie `Secure`. Was der Proxy tun muss:
   Header jedes anderen wird ignoriert, sodass ein Client, der Port 3000 direkt erreicht, seine
   Adresse nicht fälschen kann. Zwei Dinge nutzen ihn: das Log und die Anmeldegrenze jeder Anmeldung
   mit Passwort, des lokalen Administrators und der lokalen Konten (10 Fehlversuche in 10 Minuten je
-  Client-Adresse,
+  Client-Adresse, ein IPv6-Client zählt nach seinem /64,
   [Der lokale Administrator](sign-in.md#der-lokale-administrator)). Ohne `C4V_TRUST_PROXY`
   hat jeder Browser die Adresse des Proxys, und diese Grenze zählt für die ganze Installation.
   Nichts anderes wird nach Adresse erlaubt oder abgelehnt, und das Audit-Log speichert keine.
 - **Anmeldegrenze am Proxy (optional):** C4visual begrenzt die lokale Anmeldung selbst; eine Grenze
   auf `/api/v1/auth/login` am Proxy hält eine Flut auf, bevor sie den Server erreicht. In nginx
-  zum Beispiel `limit_req_zone $binary_remote_addr zone=c4vlogin:1m rate=30r/m;` im Block `http`
+  zum Beispiel mit diesen Zeilen im Block `http`, die einen IPv6-Client wie der Server nach seinem
+  /64 zählen, dem Netz eines Anschlusses:
+
+  ```nginx
+  map $binary_remote_addr $client_key {
+      default                         $binary_remote_addr;
+      "~(?s)^(?<client_net>.{8}).{8}$" $client_net;
+  }
+  limit_req_zone $client_key zone=c4vlogin:1m rate=30r/m;
+  ```
+
   und `limit_req zone=c4vlogin burst=10 nodelay;` in einer `location = /api/v1/auth/login`, die
   wie der Rest weiterleitet.
 - **Eine Adresse.** Die Seiten der App senden ihre Änderungen mit dem Header `Origin` des

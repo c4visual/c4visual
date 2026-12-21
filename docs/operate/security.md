@@ -475,7 +475,7 @@ Everything that enters is size-limited and parsed, never executed.
 | Company logo | SVG or PNG by content, at most 200 KB, from the server's environment only | [The logo file](customization.md#the-logo-file) |
 
 Local password sign-ins and current-password checks share one operation at a time and a
-limit of 10 failures in 10 minutes per client address. New-password hashing (first sign-in,
+limit of 10 failures in 10 minutes per client address (IPv6: per /64). New-password hashing (first sign-in,
 own change, account creation and reset) shares the same eight-waiter queue ([The local admin](sign-in.md#the-local-admin)). There is no
 limit on the number of other requests per client: see [Known limits](#known-limits). Only the
 [public demo mode](public-demo.md#limits) counts requests, those of its visitors and every
