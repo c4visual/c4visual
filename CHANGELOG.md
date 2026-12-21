@@ -37,6 +37,19 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Security
+
+- The limits per client address count an IPv6 client by its /64 network. The nginx example for a
+  sign-in limit at the proxy does the same
+  ([Reverse proxy](docs/operate/install.md#reverse-proxy)).
+
 ## [0.4.4] - 2026-12-20
 
 ### Upgrade notes

@@ -10,6 +10,7 @@ import type { OrgKey } from "@c4visual/model";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { livePrincipalOf, requireAuth } from "../auth/access.ts";
+import { clientKey } from "../auth/client-key.ts";
 import type { SessionCookie } from "../auth/cookie.ts";
 import type { AuthContext } from "../auth/grants.ts";
 import {
@@ -270,7 +271,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   const limitPublicDemo = (request: FastifyRequest, reply: FastifyReply): void => {
     if (!deps.publicDemo) return;
     for (const [limit, key] of [
-      [deps.publicDemo.logins, request.ip],
+      [deps.publicDemo.logins, clientKey(request.ip)],
       [deps.publicDemo.loginsTotal, "all"],
     ] as const) {
       if (limit.take(key)) continue;
@@ -473,7 +474,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       return describeSession(deps, auth, await deps.aiAvailable(), true);
     }
     for (const [limit, key] of [
-      [publicDemo.sessions, request.ip],
+      [publicDemo.sessions, clientKey(request.ip)],
       [publicDemo.sessionsTotal, "all"],
     ] as const) {
       if (limit.take(key)) continue;

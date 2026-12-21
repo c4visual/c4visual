@@ -74,6 +74,24 @@ describe("local accounts share the login throttle (ADR-0038)", () => {
 
   // A success must not clear its address's window: one's own correct password (here a check
   // that changes nothing and answers 422) does not reset the count of guesses at the admin's password.
+  test("an IPv6 /64 shares one failure window; another /64 still signs in", async () => {
+    const server = await startServer();
+    const signIn = async (address: string, password: string) =>
+      (
+        await server.app.inject({
+          method: "POST",
+          url: ROUTES.login.path,
+          payload: { username: ADMIN.username, password },
+          remoteAddress: address,
+        })
+      ).statusCode;
+    for (let index = 0; index < LOGIN_MAX_FAILURES; index += 1) {
+      expect(await signIn(`2001:db8:1:2::${index + 1}`, "wrong password")).toBe(401);
+    }
+    expect(await signIn("2001:db8:1:2:ffff::1", ADMIN.password)).toBe(429);
+    expect(await signIn("2001:db8:1:3::1", ADMIN.password)).toBe(200);
+  });
+
   test("a correct own password does not reset the address's failures at another account", async () => {
     const server = await startServer();
     const adminCookie = await login(server.app);

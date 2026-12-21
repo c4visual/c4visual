@@ -1,6 +1,7 @@
 import type { TooManyAttemptsDetails } from "@c4visual/api-contract";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { ApiProblem } from "../errors.ts";
+import { clientKey } from "./client-key.ts";
 import type { LoginOutcome } from "./local-accounts.ts";
 import type { LoginThrottle } from "./login-throttle.ts";
 
@@ -28,7 +29,7 @@ export async function checkedCredentials(
   check: () => Promise<LoginOutcome>,
 ): Promise<LoginOutcome> {
   let outcome: LoginOutcome = { kind: "refused" };
-  const attempt = await throttle.attempt(request.ip, async () => {
+  const attempt = await throttle.attempt(clientKey(request.ip), async () => {
     outcome = await check();
     return outcome.kind !== "refused";
   });

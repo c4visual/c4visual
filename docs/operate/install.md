@@ -364,14 +364,24 @@ links in MCP and git answers) from `C4V_PUBLIC_URL`, and `https` there makes the
   `docker network inspect c4visual_default --format '{{(index .IPAM.Config 0).Gateway}}'`. The
   header of anyone else is ignored, so a client that reaches port 3000 directly cannot fake its
   address. Two things use it: the log, and the sign-in limit of every password sign-in, the local
-  admin's and the local accounts' (10 failed attempts in 10 minutes per client address,
+  admin's and the local accounts' (10 failed attempts in 10 minutes per client address, an IPv6 client counted by its /64,
   [The local admin](sign-in.md#the-local-admin)). Without
   `C4V_TRUST_PROXY` every browser has the proxy's address, and that limit counts for the whole
   install. Nothing else is allowed or refused by address, and the audit log stores none.
 - **Sign-in limit at the proxy (optional):** C4visual limits the local sign-in itself; a limit
   on `/api/v1/auth/login` at the proxy stops a flood before it reaches the server. In nginx,
-  for example, `limit_req_zone $binary_remote_addr zone=c4vlogin:1m rate=30r/m;` in the `http`
-  block and `limit_req zone=c4vlogin burst=10 nodelay;` in a `location = /api/v1/auth/login`
+  for example, with these lines in the `http` block, which count an IPv6 client by its /64, the
+  network of one connection, as the server does:
+
+  ```nginx
+  map $binary_remote_addr $client_key {
+      default                         $binary_remote_addr;
+      "~(?s)^(?<client_net>.{8}).{8}$" $client_net;
+  }
+  limit_req_zone $client_key zone=c4vlogin:1m rate=30r/m;
+  ```
+
+  and `limit_req zone=c4vlogin burst=10 nodelay;` in a `location = /api/v1/auth/login`
   that forwards like the rest.
 - **One address.** The app's pages send their changes with the browser's `Origin` header, and
   the server takes a change from a login session only when that origin is `C4V_PUBLIC_URL`'s or

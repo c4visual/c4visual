@@ -86,7 +86,8 @@ nicht ein zweites Mal neben sich selbst.
 
 ## Grenzen
 
-Der Server begrenzt, was Besucher von ihm verlangen können, je Client-Adresse:
+Der Server begrenzt, was Besucher von ihm verlangen können, je Client-Adresse (ein
+IPv6-Client zählt nach seinem /64, dem Netz, das ein Anschluss für sich hat):
 
 | Grenze | Wert | Darüber hinaus |
 |---|---|---|

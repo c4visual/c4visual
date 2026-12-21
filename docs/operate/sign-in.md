@@ -92,7 +92,7 @@ The routes for scripts, admins from a login session only: `GET` and `POST
 /api/v1/admin/local-accounts/<id>`.
 
 Local password sign-in and checking the current password share a limit of 10 failures in
-10 minutes per client address. All password checks and new-password hashing share one queue:
+10 minutes per client address (an IPv6 client counts by its /64). All password checks and new-password hashing share one queue:
 one operation runs, up to eight wait, and overflow answers 429 with `Retry-After`. Behind a
 proxy, set `C4V_TRUST_PROXY` so different people do not share its address and failure limit.
 

@@ -517,7 +517,7 @@ Alles, was hereinkommt, ist in der Größe begrenzt und wird geparst, nie ausgef
 | Firmenlogo | SVG oder PNG nach Inhalt, höchstens 200 KB, nur aus der Umgebung des Servers | [Die Logodatei](customization.md#die-logodatei) |
 
 Lokale Passwortanmeldungen und Prüfungen des aktuellen Passworts teilen sich eine Operation zur Zeit
-und eine Grenze von 10 Fehlversuchen in 10 Minuten je Client-Adresse. Das Hashen neuer Passwörter
+und eine Grenze von 10 Fehlversuchen in 10 Minuten je Client-Adresse (IPv6: je /64). Das Hashen neuer Passwörter
 (erste Anmeldung, eigene Änderung, Anlegen und Zurücksetzen eines Kontos) teilt sich dieselbe
 Warteschlange mit acht Plätzen ([Der lokale Admin](sign-in.md#der-lokale-administrator)). Es gibt
 keine Grenze für die Zahl anderer Anfragen je Client: siehe [Bekannte Grenzen](#bekannte-grenzen). Nur der

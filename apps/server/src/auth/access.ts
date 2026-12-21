@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Database } from "../db/client.ts";
 import { ApiProblem, apiError } from "../errors.ts";
 import { resolveApiToken } from "./api-tokens.ts";
+import { clientKey } from "./client-key.ts";
 import type { SessionCookie } from "./cookie.ts";
 import type { AuthContext } from "./grants.ts";
 import { isOAuthAccessToken, resolveOAuthAccessToken } from "./oauth.ts";
@@ -345,7 +346,7 @@ export function registerAccessControl(
     }
     if (publicDemo !== null && auth.userId === publicDemo.visitorId()) {
       // The public demo's visitor (ADR-0037): a real viewer, narrowed to reads.
-      if (!publicDemo.requests.take(request.ip)) {
+      if (!publicDemo.requests.take(clientKey(request.ip))) {
         reply.header("retry-after", publicDemo.requests.retryAfterSeconds());
         return reply
           .code(429)
