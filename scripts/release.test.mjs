@@ -424,7 +424,7 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   expect(publish).not.toContain('image="ghcr.io/');
   expect(build).toContain("          sbom: true");
   expect(build).toContain("          provenance: mode=max");
-  expect(build).toContain(".github/skopeo");
+  expect(build).toContain("ci-images/skopeo");
   expect(build).not.toContain("apt-get install");
   expect(publish).not.toContain("apt-get install");
   expect(build).toContain("node scripts/release.mjs preflight");

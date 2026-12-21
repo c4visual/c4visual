@@ -5,7 +5,7 @@ A dbt project for `dbt parse` in CI ("Exports and AI" →
 beside the project's own YAML, with deprecations as errors.
 
 CI's job `docker` runs `node scripts/dbt-parse.mjs` (`pnpm dbt-parse` from the repository root,
-also locally with Docker): the CI-only image of `.github/dbt` (dbt Labs' dbt-core 1.12 image by
+also locally with Docker): the CI-only image of `ci-images/dbt` (dbt Labs' dbt-core 1.12 image by
 digest plus a hash-pinned `dbt-postgres` 1.11.0, ADR-0016's update of 2026-11-30) parses a copy of
 this folder in a container without network, usage reporting off.
 

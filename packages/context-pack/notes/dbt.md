@@ -109,7 +109,7 @@ export or the demo changes, never by hand) and the project's `require-dbt-versio
 read: the Monatsbericht on all seven, Einkauf's workbook report on `fct_purchase_orders`), the
 relationships of the ERP's landed line tables to their headers, the semantic models and
 metrics. CI's job `docker` parses it with deprecations as errors
-(`scripts/dbt-parse.mjs`, `pnpm dbt-parse`) in the CI-only image of `.github/dbt`: no official dbt
+(`scripts/dbt-parse.mjs`, `pnpm dbt-parse`) in the CI-only image of `ci-images/dbt`: no official dbt
 Labs adapter image carries dbt-core 1.12, so it is the dbt-core image by digest plus a hash-pinned
 `dbt-postgres` 1.11.0 (ADR-0016's update of 2026-11-30). A change to the export that the snapshot
 test accepts can still fail that step.

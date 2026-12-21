@@ -3,7 +3,7 @@
 //
 //   pnpm dbt-parse [--image <tag>] [--keep-image]
 //
-// Builds the CI-only dbt image (.github/dbt: dbt Labs' dbt-core image by digest plus the pinned
+// Builds the CI-only dbt image (ci-images/dbt: dbt Labs' dbt-core image by digest plus the pinned
 // adapter, ADR-0016's updates of 2026-11-29 and 2026-11-30), copies
 // packages/context-pack/test/dbt-fixture into a container of it and runs `dbt parse` there with
 // deprecations as errors, usage reporting off and no network at all: parsing needs a profile and
@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** The image's Dockerfile folder and the fixture project, relative to the repository root. */
-export const IMAGE_DIR = ".github/dbt";
+export const IMAGE_DIR = "ci-images/dbt";
 export const FIXTURE = "packages/context-pack/test/dbt-fixture";
 export const DEFAULTS = { image: "c4visual-dbt:local", keepImage: false };
 

@@ -202,8 +202,8 @@ test("a pull request runs the job kubernetes when it changes the base, the image
     "compose.yaml",
     "compose.quickstart.yaml",
     "compose.build.yaml",
-    ".github/kustomize/Dockerfile",
-    ".github/kubeconform/Dockerfile",
+    "ci-images/kustomize/Dockerfile",
+    "ci-images/kubeconform/Dockerfile",
     "scripts/k8s-smoke.mjs",
     "scripts/compose-stack.mjs",
   ]) {

@@ -263,7 +263,7 @@ jobs:
         run: node scripts/docker-smoke.mjs
 
       # The dbt export of the demo company parses in a real dbt project beside the project's own
-      # YAML, deprecations as errors: the CI-only image of .github/dbt (ADR-0016,
+      # YAML, deprecations as errors: the CI-only image of ci-images/dbt (ADR-0016,
       # update 2026-11-30), telemetry off and no network in the container; the image is removed
       # after the parse.
       - name: Parse the dbt fixture project

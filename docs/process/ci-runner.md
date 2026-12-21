@@ -216,7 +216,7 @@ with `--disable-dev-shm-usage`. The public-demo run prints the browser's own out
 After the smoke test, the job `docker` runs `dbt parse` on the dbt export's fixture project
 (`packages/context-pack/test/dbt-fixture`) with deprecations as errors
 ([`scripts/dbt-parse.mjs`](../../scripts/dbt-parse.mjs), `pnpm dbt-parse`). It builds the
-CI-only image of `.github/dbt` (dbt Labs' dbt-core image by digest plus a hash-pinned
+CI-only image of `ci-images/dbt` (dbt Labs' dbt-core image by digest plus a hash-pinned
 `dbt-postgres`, [ADR-0016](../adr/0016-mpl-build-time-tools.md)), copies the fixture into a
 container with `docker cp` (the daemon cannot see the runner's checkout), runs it without network
 and with dbt's usage reporting off, and removes the container and the image; the build cache keeps
@@ -227,8 +227,8 @@ the layers, so a later run downloads nothing.
 The CI job `kubernetes` runs [`scripts/k8s-smoke.mjs`](../../scripts/k8s-smoke.mjs)
 (`pnpm k8s-smoke`) on the Kubernetes base `deploy/kubernetes/base`
 ([install.md](../operate/install.md#kubernetes), ADR-0001): it renders the base with kustomize
-and validates it with kubeconform (both as the CI-only images of `.github/kustomize` and
-`.github/kubeconform`, ADR-0016; the files reach the containers by `docker cp`), builds the image
+and validates it with kubeconform (both as the CI-only images of `ci-images/kustomize` and
+`ci-images/kubeconform`, ADR-0016; the files reach the containers by `docker cp`), builds the image
 as `docker` does, creates a one-node kind cluster in the runner's Docker daemon (the kind binary
 checked against its SHA-256, the node image by digest), loads the image into it and applies the
 base with an overlay of throwaway secrets in a namespace under the Pod Security Standard
@@ -240,8 +240,8 @@ last step deletes them again after a cancelled run and trims the build cache to 
 
 It does not follow the scope: `scripts/ci-scope.mjs` prints `kubernetes=true` for every run that
 is not a pull request, and for a pull request only when it changes `deploy/kubernetes/`, the
-Dockerfile or `.dockerignore`, a root `compose*.yaml`, `.github/kustomize/` or
-`.github/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
+Dockerfile or `.dockerignore`, a root `compose*.yaml`, `ci-images/kustomize/` or
+`ci-images/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
 lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
 
 ## Commands
@@ -314,7 +314,7 @@ job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
   15 GB ([Disk space](#disk-space)).
 - **Weekly image scan**. `.github/workflows/images.yml` runs every Monday at 04:17 UTC and
   by hand ("Run workflow" on `main`). On one of these runners it rebuilds the image without the
-  layer cache, then runs Trivy (`.github/trivy/Dockerfile`, pinned by digest) as a container in
+  layer cache, then runs Trivy (`ci-images/trivy/Dockerfile`, pinned by digest) as a container in
   the runner's daemon, on the network of its `127.0.0.1:2375`. A HIGH or CRITICAL finding with a
   fix fails the run; compose.yaml's PostgreSQL image is reported only. Both reports are kept for
   30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that fails usually

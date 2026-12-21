@@ -19,7 +19,7 @@
 //   and `e2e`, with each runner's Docker daemon keeping the layer cache, which their last step
 //   trims to the size of the daemon's own garbage collection;
 // - `docker` also runs `dbt parse` on the dbt export's fixture project in the CI-only image of
-//   .github/dbt (scripts/dbt-parse.mjs, ADR-0016);
+//   ci-images/dbt (scripts/dbt-parse.mjs, ADR-0016);
 // - `kubernetes` renders, validates and smoke-tests the Kubernetes base in a kind cluster
 //   (scripts/k8s-smoke.mjs) on `main` and on the pull requests scripts/ci-scope.mjs names
 //   (`kubernetes`), and ends by deleting the cluster and trimming the build cache;

@@ -8,6 +8,8 @@
   (see [Update 2026-11-30](#update-2026-11-30-the-dbt-parse-image-dbt-core-plus-a-pinned-adapter)).
   2026-12-12: the Kubernetes tools kustomize, kubeconform and kind (see
   [Update 2026-12-12](#update-2026-12-12-the-kubernetes-tools-kustomize-kubeconform-and-kind)).
+  2026-12-21: the tools' Dockerfiles moved from `.github/` to `ci-images/`; the paths below are
+  those of their time. GitHub refused Dependabot's image updates under `.github/`.
 - **Amends:** [ADR-0014](0014-mit-license-dependency-policy.md)
 
 ## Context

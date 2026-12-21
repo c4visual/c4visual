@@ -91,8 +91,8 @@ jobs:
 
       - name: Check both architectures, labels, attestations and fixable vulnerabilities
         run: |
-          docker build --tag "c4visual-release-trivy:$GITHUB_RUN_ID" .github/trivy
-          docker build --tag "c4visual-release-skopeo:$GITHUB_RUN_ID" .github/skopeo
+          docker build --tag "c4visual-release-trivy:$GITHUB_RUN_ID" ci-images/trivy
+          docker build --tag "c4visual-release-skopeo:$GITHUB_RUN_ID" ci-images/skopeo
           node scripts/release-image.mjs release/c4visual-image.oci.tar "c4visual-release-trivy:$GITHUB_RUN_ID" "c4visual-release-skopeo:$GITHUB_RUN_ID" release/assets | tee release/image-proof.json
 
       - name: Collect assets and checksum the actual bytes
@@ -161,7 +161,7 @@ jobs:
           password: ${{ github.token }}
 
       - name: Build the isolated OCI copy tool
-        run: docker build --tag "c4visual-release-skopeo:$GITHUB_RUN_ID" .github/skopeo
+        run: docker build --tag "c4visual-release-skopeo:$GITHUB_RUN_ID" ci-images/skopeo
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
