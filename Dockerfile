@@ -14,7 +14,7 @@
 # when the tag is rebuilt with Debian or Node fixes; majors are bumped by hand
 # (docs/operate/install.md, "Upgrade"). The E2E's mock images (apps/web/e2e/compose.*.yaml)
 # and the CI runner (.github/runner/Dockerfile) use the same tag.
-FROM node:24-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS base
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS base
 
 FROM base AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
