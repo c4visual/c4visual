@@ -4,7 +4,7 @@
 # proposes new digests); it carries no adapter, so one pinned install adds dbt-postgres (parsing
 # needs a profile and an adapter, never a connection). dbt-core's minor follows the export's
 # DBT_SUPPORTED_RANGE (packages/context-pack): the fixture's require-dbt-version refuses another.
-FROM ghcr.io/dbt-labs/dbt-core:1.12.7@sha256:a8d6fdd2ae1ac163fdccd42b70df7ece57cacefa56d088f752d182731225614e
+FROM ghcr.io/dbt-labs/dbt-core:1.12.8@sha256:81a078cb077e294a26a2a413c880bd2ce8cf00658c73a821d13b4ecaa571782c
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --no-deps --require-hashes --disable-pip-version-check --requirement /tmp/requirements.txt \
     && pip check \
