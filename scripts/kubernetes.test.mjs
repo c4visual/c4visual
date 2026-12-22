@@ -290,7 +290,10 @@ test("the tools: kustomize and kubeconform as official images by digest, kind by
   expect(toolImage("kubeconform")).toMatch(
     new RegExp(`^ghcr\\.io/yannh/kubeconform:v\\d+\\.\\d+\\.\\d+${DIGEST}`),
   );
-  expect(TOOL_DIRS).toEqual({ kustomize: ".github/kustomize", kubeconform: ".github/kubeconform" });
+  expect(TOOL_DIRS).toEqual({
+    kustomize: "ci-images/kustomize",
+    kubeconform: "ci-images/kubeconform",
+  });
   expect(KIND.version).toMatch(/^v\d+\.\d+\.\d+$/);
   expect(Object.keys(KIND.sha256).sort()).toEqual([
     "darwin-amd64",

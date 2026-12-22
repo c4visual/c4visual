@@ -53,8 +53,8 @@ frontend builds the image.
 Skopeo uses its `-immutable` tag (`v<version>-immutable`): quay.io re-pushes the plain version tag
 and then drops the old digest, which broke the dry run once (`not found`). If a pinned digest
 vanishes anyway, repin by hand: `docker buildx imagetools inspect quay.io/skopeo/stable:<tag>`,
-copy the index digest into `.github/skopeo/Dockerfile` and run `scripts/base-images.test.mjs`.
-Dependabot's `docker` entry covers `/.github/skopeo` weekly.
+copy the index digest into `ci-images/skopeo/Dockerfile` and run `scripts/base-images.test.mjs`.
+Dependabot's `docker` entry covers `/ci-images/skopeo` weekly.
 
 A passing focused test is source evidence. It does not replace a real green dry-run workflow,
 and the dry run does not replace the release-candidate rehearsal of step 5 below: no dry run

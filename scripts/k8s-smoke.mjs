@@ -7,7 +7,7 @@
 // 1. Renders the base with kustomize and validates it, with the Secret template
 //    (secret.example.yaml), against the JSON schemas of the kind node's Kubernetes version with
 //    kubeconform (strict: unknown fields fail). Both run as their publishers' official images,
-//    pinned by digest in .github/kustomize and .github/kubeconform (ADR-0016's update of
+//    pinned by digest in ci-images/kustomize and ci-images/kubeconform (ADR-0016's update of
 //    2026-12-12); the files reach the containers by `docker cp`, since CI's runner and its Docker
 //    daemon are separate containers (.github/runner/compose.yaml). --render-only stops here.
 // 2. Builds the image from this checkout as `pnpm docker-smoke` does (compose.build.yaml through
@@ -72,7 +72,7 @@ export const KUBERNETES_VERSION = /^kindest\/node:v(\d+\.\d+\.\d+)@sha256:[0-9a-
 export const BASE = "deploy/kubernetes/base";
 const KUBERNETES_DIR = "deploy/kubernetes";
 /** The Dockerfiles that pin the CI-only tools by digest (ADR-0016). */
-export const TOOL_DIRS = { kustomize: ".github/kustomize", kubeconform: ".github/kubeconform" };
+export const TOOL_DIRS = { kustomize: "ci-images/kustomize", kubeconform: "ci-images/kubeconform" };
 
 export const DEFAULTS = { cluster: "c4visual-k8s", port: 3990, image: "c4visual:k8s-smoke" };
 /** The namespace of the smoke overlay, and the NodePort kind publishes on 127.0.0.1:<port>. */

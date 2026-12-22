@@ -1,9 +1,9 @@
 // The base images of the deployment:
 // - the Dockerfile's Node image and compose.yaml's PostgreSQL image are pinned by digest, and the
 //   Trivy image of the weekly scan, the Skopeo image of the release and the dbt-core image of
-//   CI's `dbt parse` too (.github/trivy, .github/skopeo, .github/dbt; the dbt image's adapter is
+//   CI's `dbt parse` too (ci-images/trivy, ci-images/skopeo, ci-images/dbt; the dbt image's adapter is
 //   pinned by wheel hash, ADR-0016's update of 2026-11-30), and the kustomize and kubeconform
-//   images of CI's job `kubernetes` (.github/kustomize, .github/kubeconform, ADR-0016's update of
+//   images of CI's job `kubernetes` (ci-images/kustomize, ci-images/kubeconform, ADR-0016's update of
 //   2026-12-12); the quick start's two pins (compose.quickstart.yaml) are held to compose.yaml's
 //   digest by scripts/quick-start.test.mjs, the Kubernetes base's PostgreSQL here: Dependabot has
 //   no Kubernetes entry, so this test is what keeps it on compose.yaml's digest;
@@ -53,11 +53,11 @@ test("no Dockerfile pulls a frontend image: the pinned BuildKit's built-in one b
   for (const file of [
     "Dockerfile",
     ".github/runner/Dockerfile",
-    ".github/dbt/Dockerfile",
-    ".github/skopeo/Dockerfile",
-    ".github/trivy/Dockerfile",
-    ".github/kustomize/Dockerfile",
-    ".github/kubeconform/Dockerfile",
+    "ci-images/dbt/Dockerfile",
+    "ci-images/skopeo/Dockerfile",
+    "ci-images/trivy/Dockerfile",
+    "ci-images/kustomize/Dockerfile",
+    "ci-images/kubeconform/Dockerfile",
   ]) {
     // A parser directive stands before the first instruction or comment line of its own.
     expect(read(file), file).not.toMatch(/^#\s*syntax\s*=/im);
@@ -80,12 +80,12 @@ test("the Kubernetes base runs compose.yaml's PostgreSQL, by the same digest", (
 });
 
 test("the Kubernetes tools are their publishers' official images, pinned by version and digest", () => {
-  expect(froms(read(".github/kustomize/Dockerfile"))).toEqual([
+  expect(froms(read("ci-images/kustomize/Dockerfile"))).toEqual([
     expect.stringMatching(
       new RegExp(`^FROM registry\\.k8s\\.io/kustomize/kustomize:v\\d+\\.\\d+\\.\\d+${DIGEST}$`),
     ),
   ]);
-  expect(froms(read(".github/kubeconform/Dockerfile"))).toEqual([
+  expect(froms(read("ci-images/kubeconform/Dockerfile"))).toEqual([
     expect.stringMatching(
       new RegExp(`^FROM ghcr\\.io/yannh/kubeconform:v\\d+\\.\\d+\\.\\d+${DIGEST}$`),
     ),
@@ -103,13 +103,13 @@ test("the images that keep only the tag follow the pinned majors", () => {
 });
 
 test("the scanner is Trivy, pinned by version and digest", () => {
-  expect(froms(read(".github/trivy/Dockerfile"))).toEqual([
+  expect(froms(read("ci-images/trivy/Dockerfile"))).toEqual([
     expect.stringMatching(new RegExp(`^FROM aquasec/trivy:\\d+\\.\\d+\\.\\d+${DIGEST}$`)),
   ]);
 });
 
 test("the OCI materializer is the official Skopeo stable image, pinned by version and digest", () => {
-  expect(froms(read(".github/skopeo/Dockerfile"))).toEqual([
+  expect(froms(read("ci-images/skopeo/Dockerfile"))).toEqual([
     expect.stringMatching(
       new RegExp(`^FROM quay.io/skopeo/stable:v\\d+\\.\\d+\\.\\d+-immutable${DIGEST}$`),
     ),
@@ -117,7 +117,7 @@ test("the OCI materializer is the official Skopeo stable image, pinned by versio
 });
 
 test("the dbt parse image is dbt Labs' dbt-core 1.12 image by version and digest plus a hash-pinned adapter", () => {
-  const dockerfile = read(".github/dbt/Dockerfile");
+  const dockerfile = read("ci-images/dbt/Dockerfile");
   expect(froms(dockerfile)).toEqual([
     expect.stringMatching(new RegExp(`^FROM ghcr\\.io/dbt-labs/dbt-core:1\\.12\\.\\d+${DIGEST}$`)),
   ]);
@@ -128,7 +128,7 @@ test("the dbt parse image is dbt Labs' dbt-core 1.12 image by version and digest
   ]);
   expect(dockerfile).toContain("\n    && pip check \\\n");
   expect(dockerfile).toMatch(/^ENV DO_NOT_TRACK=1 DBT_SEND_ANONYMOUS_USAGE_STATS=false$/m);
-  const requirements = read(".github/dbt/requirements.txt");
+  const requirements = read("ci-images/dbt/requirements.txt");
   const pins = requirements.split("\n").filter((line) => /^[^\s#]/.test(line));
   expect(pins).toEqual(["dbt-postgres==1.11.0 \\", "psycopg2-binary==2.9.13 \\"]);
   expect(requirements.match(/^ {4}--hash=sha256:[0-9a-f]{64}$/gm)).toHaveLength(pins.length);
@@ -164,20 +164,41 @@ test("release.yml pins the build tools by digest", () => {
   expect(workflow).not.toContain("builder prune");
 });
 
-/** The lines of one `updates:` entry of .github/dependabot.yml, without comments. */
-function update(ecosystem) {
-  const entries = read(".github/dependabot.yml").split(/\n(?= {2}- package-ecosystem: )/);
-  const entry = entries.find((text) => text.startsWith(`  - package-ecosystem: ${ecosystem}\n`));
-  expect(entry, ecosystem).toBeDefined();
-  return entry
-    .split("\n")
-    .filter((line) => /^ +[^ #]/.test(line))
-    .join("\n");
+/** The `updates:` entries of one ecosystem in .github/dependabot.yml: their lines, no comments. */
+function updates(ecosystem) {
+  return read(".github/dependabot.yml")
+    .split(/\n(?= {2}- package-ecosystem: )/)
+    .filter((text) => text.startsWith(`  - package-ecosystem: ${ecosystem}\n`))
+    .map((entry) =>
+      entry
+        .split("\n")
+        .filter((line) => /^ +[^ #]/.test(line))
+        .join("\n"),
+    );
 }
 
 test("Dependabot gives every new version a few days before it proposes it", () => {
-  for (const ecosystem of ["npm", "github-actions", "docker", "docker-compose"])
-    expect(update(ecosystem), ecosystem).toContain("    cooldown:\n      default-days: 3\n");
+  for (const [ecosystem, count] of [
+    ["npm", 1],
+    ["github-actions", 1],
+    ["docker", 2],
+    ["docker-compose", 1],
+  ]) {
+    const entries = updates(ecosystem);
+    expect(entries, ecosystem).toHaveLength(count);
+    for (const entry of entries)
+      expect(entry, ecosystem).toContain("    cooldown:\n      default-days: 3\n");
+  }
+  // Except the two base images: their tags are rebuilt often, which restarts the wait.
+  const [node, tools] = updates("docker");
+  const [compose] = updates("docker-compose");
+  expect(node).toContain(
+    "      default-days: 3\n      exclude:\n        - node\n    commit-message:",
+  );
+  expect(compose).toContain(
+    "      default-days: 3\n      exclude:\n        - postgres\n    commit-message:",
+  );
+  expect(tools).not.toContain("exclude:");
 });
 
 test("Dependabot refreshes the digests weekly and leaves majors to a person", () => {
@@ -187,14 +208,26 @@ test("Dependabot refreshes the digests weekly and leaves majors to a person", ()
     "        update-types:",
     "          - version-update:semver-major",
   ].join("\n");
-  const docker = update("docker");
-  expect(docker).toContain(
-    "    directories:\n      - /\n      - /.github/trivy\n      - /.github/skopeo\n      - /.github/dbt\n      - /.github/kustomize\n      - /.github/kubeconform\n",
+  // The Node image has an entry of its own: a refused update of a CI tool never holds it back.
+  const [node, tools] = updates("docker");
+  expect(node).toContain("    directory: /\n");
+  // Every folder of ci-images, and none under .github, where GitHub refused the docker entry's
+  // pull requests.
+  const folders = [...tools.matchAll(/^ {6}- (\/\S+)$/gm)].map((match) => match[1]);
+  expect(folders.toSorted()).toEqual(
+    readdirSync(new URL("../ci-images/", import.meta.url))
+      .map((folder) => `/ci-images/${folder}`)
+      .toSorted(),
   );
-  const compose = update("docker-compose");
+  // dbt-core's minor is the export's to raise, and a release candidate counts as the next minor.
+  expect(tools).toContain(
+    '      - dependency-name: "dbt-labs/dbt-core"\n        update-types:\n          - version-update:semver-minor',
+  );
+  const [compose] = updates("docker-compose");
   expect(compose).toContain("    directory: /\n");
   for (const [name, entry] of [
-    ["docker", docker],
+    ["docker /", node],
+    ["docker ci-images", tools],
     ["docker-compose", compose],
   ]) {
     expect(entry, name).toContain("    schedule:\n      interval: weekly\n");
@@ -248,7 +281,7 @@ test("the scan rebuilds without the layer cache and fails on fixable HIGH and CR
   expect(run("Rebuild the image without the layer cache")).toBe(
     "docker build --no-cache --tag c4visual:scan .",
   );
-  expect(run("Build the scanner")).toBe("docker build --tag c4visual-trivy:local .github/trivy");
+  expect(run("Build the scanner")).toBe("docker build --tag c4visual-trivy:local ci-images/trivy");
   const trivy = /^ {6}TRIVY: >-\n((?: {8}.+\n)+)/m
     .exec(images)?.[1]
     .split("\n")

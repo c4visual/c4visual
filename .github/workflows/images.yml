@@ -52,7 +52,7 @@ jobs:
         run: docker build --no-cache --tag c4visual:scan .
 
       - name: Build the scanner
-        run: docker build --tag c4visual-trivy:local .github/trivy
+        run: docker build --tag c4visual-trivy:local ci-images/trivy
 
       - name: Scan PostgreSQL (report only)
         run: |

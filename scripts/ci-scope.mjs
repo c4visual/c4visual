@@ -221,8 +221,8 @@ export const KUBERNETES_FILES = [
   "Dockerfile",
   ".dockerignore",
   "compose*.yaml",
-  ".github/kustomize/**",
-  ".github/kubeconform/**",
+  "ci-images/kustomize/**",
+  "ci-images/kubeconform/**",
   "scripts/k8s-smoke.mjs",
   "scripts/compose-stack.mjs",
 ];
