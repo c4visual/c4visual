@@ -18,7 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.20.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@c4visual/api-contract": "workspace:*",
     "@c4visual/bpmn": "workspace:*",
     "@c4visual/context-pack": "workspace:*",
@@ -30,13 +30,13 @@
     "@c4visual/model": "workspace:*",
     "@c4visual/workspace": "workspace:*",
     "@fastify/compress": "^9.4.2",
-    "@fastify/cookie": "^11.1.5",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/static": "^11.0.0",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "drizzle-orm": "^0.45.4",
-    "fastify": "^5.12.9",
+    "fastify": "^5.12.10",
     "fflate": "^0.8.4",
-    "nodemailer": "10.6.6",
+    "nodemailer": "10.6.8",
     "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "pino": "10.4.0",
@@ -47,6 +47,6 @@
     "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   }
 }

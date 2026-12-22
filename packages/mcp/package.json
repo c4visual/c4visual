@@ -19,7 +19,7 @@
     "@c4visual/engine": "workspace:*",
     "@c4visual/i18n": "workspace:*",
     "@c4visual/model": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
