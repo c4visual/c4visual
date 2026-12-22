@@ -415,7 +415,10 @@ describe("editor page", () => {
     expect(zoomIn.getAttribute("title")).toBe("Vergrößern");
     // Design order: the chip beside the title, then −, the zoom, + and "Einpassen" on the right.
     const header = panel.firstElementChild as HTMLElement;
-    expect(header.textContent).toBe("Diagramm6 von 6 Aufgaben verknüpft100 %Einpassen");
+    // The zoom appears with the modeler's first report, after its mount.
+    await waitFor(() =>
+      expect(header.textContent).toBe("Diagramm6 von 6 Aufgaben verknüpft100 %Einpassen"),
+    );
     await waitFor(() => expect(zoomIn).toHaveProperty("disabled", false));
 
     await user.click(zoomIn);
@@ -441,7 +444,7 @@ describe("editor page", () => {
     for (const name of ["Zoom out", "Zoom in", "Fit"]) {
       expect(within(panel).getByRole("button", { name })).toBeDefined();
     }
-    expect(panel.textContent).toContain("100 %");
+    await waitFor(() => expect(panel.textContent).toContain("100 %"));
   });
 
   test("?task= selects the task, scrolls to it and shows its links", async () => {
