@@ -368,6 +368,36 @@ describe("„Prozess löschen“ (#264): a refactoring on a process's header lin
 `);
   });
 
+  test("clears the `calls` of the own department's steps, not another department's", async () => {
+    const LOGISTIK = "departments/logistik/logistik.c4v";
+    const logistik =
+      'department logistik "Logistik" {\n  process l "L" {\n    step s "S" { calls ziel }\n  }\n}\n';
+    const ws = await workspace({
+      [VERTRIEB]: `department vertrieb "Vertrieb" {
+  process ziel "Ziel" {}
+  process angebot "Angebot" {
+    step a "A" {
+      manual
+      calls ziel
+    }
+  }
+}
+`,
+      [LOGISTIK]: logistik,
+    });
+    const [action] = at(ws, 1, ["refactor"]);
+    const after = ws.applied(action as C4visualCodeAction);
+    expect(after[VERTRIEB]).toBe(`department vertrieb "Vertrieb" {
+  process angebot "Angebot" {
+    step a "A" {
+      manual
+    }
+  }
+}
+`);
+    expect(after[LOGISTIK] ?? logistik).toBe(logistik);
+  });
+
   test("compact declarations remove only the process at the cursor and its diagram", async () => {
     const text =
       'department vertrieb "Vertrieb" { process first "First" { bpmn "first.bpmn" } process second "Second" { bpmn "second.bpmn" triggers first } }';

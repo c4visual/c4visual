@@ -63,6 +63,8 @@ const KEY_PARAMS: ReadonlySet<string> = new Set([
   // The stage a new stage goes before (`addStage`).
   "before",
   "by",
+  // The process a step is described by (`linkStep`).
+  "calls",
   "capability",
   // A schema, table or column, `maps` the field a column's path ends at.
   "column",

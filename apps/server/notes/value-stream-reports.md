@@ -108,7 +108,8 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   `ai_report_failed` with the report's reasons.
 - **Checking the answer (`checkDraftAnswer`):** not the schema's JSON: `invalid_response` (502,
   nothing stored). Otherwise a stored draft, refused on the first fault: no operation, more than
-  40, an `op` outside `VALUE_STREAM_DRAFT_OPERATIONS`, a shape `EditOperationSchema` refuses, a
+  40, an `op` outside `VALUE_STREAM_DRAFT_OPERATIONS` or a `linkStep` with `calls` (both
+  `operation_not_allowed`), a shape `EditOperationSchema` refuses, a
   `process` (or an `addStage`/`setProcessStage` value stream) that is no key of the context's
   `names`, a `removeStep` on a process without a BPMN diagram on the planned commit
   (`step_without_bpmn`, the `hasBpmn` option; the context's `bpmn` flags by default). Then `planDraft`: `planEdits` on the commit of the context (`invalid_edit`, no paths:

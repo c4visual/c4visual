@@ -486,6 +486,9 @@ test("Expert roles still cannot write another department or arbitrary catalog me
       stage: "stage:o2c.auftrag",
     },
     { op: "declineHandOff", process: "process:liefern", followUp: "process:liefern" },
+    // A step's called process is the process page's and the editor's (ADR-0022 update 2026-12-23).
+    { op: "linkStep", process: "process:own", step: "a", name: "A", calls: "process:liefern" },
+    { op: "linkStep", process: "process:own", step: "a", calls: null },
     // A KPI's data links are the Expert's modelling, never an interview's.
     { op: "setMeasureField", measure: "measure:forbidden", from: "field:customer.number" },
     { op: "setMeasureField", measure: "measure:forbidden", by: [["field:customer.number"]] },
@@ -793,6 +796,30 @@ test("a correction renaming a step of a generated diagram generates the diagram 
   expect(
     row.content.draft?.processes[0]?.description.nodes.find((node) => node.id === "Next"),
   ).toMatchObject({ name: "Check the order" });
+});
+
+test("a called process on a step of a generated diagram is refused, never dropped (#488)", async () => {
+  const s = await setup();
+  expect((await s.process(graph("flow", true), 0)).statusCode).toBe(200);
+  const before = await s.current();
+  const link = { op: "linkStep", process: "process:flow", step: "Next" } as const;
+  // With a name the correction redraws the diagram, from fields that do not hold `calls`.
+  for (const fields of [
+    { name: "Check", calls: "process:liefern" },
+    { name: "Check", calls: null },
+    { performer: null, calls: "process:liefern" },
+  ] as const) {
+    const refused = await s.correction([role("extra"), { ...link, ...fields }], 1);
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(refused.json()).toMatchObject({
+      code: "forbidden",
+      details: {
+        reason: "outside_interview",
+        index: before.content.operations.length + 1,
+      },
+    });
+    expect(await s.current()).toEqual(before);
+  }
 });
 
 test("a step rename regenerates the diagram alongside a plain performer removal", async () => {

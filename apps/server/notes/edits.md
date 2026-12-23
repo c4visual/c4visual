@@ -211,11 +211,17 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `removeReferences` the department's other files, and the deleted `.bpmn` path (the engine's
   `workspacePaths` hint), all checked like any planned path: a KeyUser's preview and proposal pass
   for the own department's processes and get 403 `department` for another department's; Experts
-  commit it. Another department's `triggers` left behind are C4V-REF-001, so the gate refuses
+  commit it. Another department's `triggers` and `calls` left behind are C4V-REF-001, so the gate refuses
   (preview `canSubmit: false`, proposal 422 `compile_errors`). The interview's manual draft route
   refuses it (`interview-draft-plan.ts`: "Deleting a process belongs to the process page").
   Tests: `test/remove-process-auth.test.ts`, the refusal in
-  `test/interview-draft-scope.test.ts`.
+  `test/interview-draft-scope.test.ts`; a process that steps call: `test/step-calls-auth.test.ts`.
+- `linkStep`'s `calls` (ADR-0022 update 2026-12-23, #488) plans the calling process's department file
+  only: a KeyUser links the own department's steps to any department's process and gets 403
+  `department` for another department's step; the preview's `names` holds the called process. The
+  interview refuses the field ([validated-interview-drafts.md](validated-interview-drafts.md)), an
+  idea's draft too ([value-stream-reports.md](value-stream-reports.md)). Tests:
+  `test/step-calls-auth.test.ts`; DSL text over `propose_change`: `test/mcp-propose.test.ts`.
 - `archiveProcess` and `restoreProcess` (ADR-0022 update 2026-12-06, #272) plan the process's
   department file only: a KeyUser's preview and proposal pass for the own department's processes
   and get 403 `department` for another department's; Experts commit them. Archiving a process

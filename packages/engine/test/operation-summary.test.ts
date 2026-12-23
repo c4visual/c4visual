@@ -245,6 +245,20 @@ test("lists flatten to keys or names, and removed fields are named", () => {
   });
 });
 
+test("linkStep names the called process, or that its link goes (#488)", () => {
+  const link = { op: "linkStep", process: "process:o2c", step: "Task_Angebot" } as const;
+  expect(summarizeOperation({ ...link, calls: "process:ware_pruefen" }).params).toEqual({
+    calls: "process:ware_pruefen",
+    process: "process:o2c",
+    step: "Task_Angebot",
+  });
+  expect(summarizeOperation({ ...link, calls: null }).params).toEqual({
+    process: "process:o2c",
+    removed: ["calls"],
+    step: "Task_Angebot",
+  });
+});
+
 test("setMaintainedBy summarizes as { group, department, maintains } (ADR-0026)", () => {
   expect(
     summarizeOperation(SAMPLES.find(({ op }) => op === "setMaintainedBy") as EditOperation),

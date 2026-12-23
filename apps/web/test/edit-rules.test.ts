@@ -469,6 +469,29 @@ const SUMMARIES: readonly (readonly [OperationSummary, string])[] = [
     "Schritt Auftrag erfassen in Order-to-Cash als Handarbeit kennzeichnen",
   ),
   sample(
+    { op: "linkStep", process: "process:o2c", step: "Task_Angebot", calls: "process:versand" },
+    "Schritt Angebot erstellen in Order-to-Cash mit dem Prozess Versand planen verknüpfen",
+  ),
+  sample(
+    { op: "linkStep", process: "process:o2c", step: "Task_Angebot", calls: null },
+    "Verknüpfung des Schritts Angebot erstellen in Order-to-Cash mit einem Prozess entfernen",
+  ),
+  // One operation may set the system (or manual work) and the called process: both are said.
+  sample(
+    {
+      op: "linkStep",
+      process: "process:o2c",
+      step: "Task_Angebot",
+      system: "element:crm",
+      calls: "process:versand",
+    },
+    "Schritt Angebot erstellen in Order-to-Cash mit CRM verknüpfen; Schritt Angebot erstellen in Order-to-Cash mit dem Prozess Versand planen verknüpfen",
+  ),
+  sample(
+    { op: "linkStep", process: "process:o2c", step: "Task_Angebot", manual: true, calls: null },
+    "Schritt Angebot erstellen in Order-to-Cash als Handarbeit kennzeichnen; Verknüpfung des Schritts Angebot erstellen in Order-to-Cash mit einem Prozess entfernen",
+  ),
+  sample(
     {
       op: "setLanePerformer",
       process: "process:o2c",
@@ -996,6 +1019,37 @@ describe("texts for every operation kind and planner reason (ADR-0022, invariant
       "vertrieb übernimmt die Lane Lane_9 in o2c",
     );
   });
+
+  test("a step's called process: English, a nameless step and the Expert's ids (#488)", () => {
+    const link = { op: "linkStep", process: "process:o2c", step: "Task_Angebot" } as const;
+    const set = summarizeOperation({ ...link, calls: "process:versand" });
+    const cleared = summarizeOperation({ ...link, calls: null });
+    expect(summaryText(set, NAMES, options("en"))).toBe(
+      "Link the step Angebot erstellen in Order-to-Cash to the process Versand planen",
+    );
+    expect(summaryText(cleared, NAMES, options("en"))).toBe(
+      "Remove the link of the step Angebot erstellen in Order-to-Cash to a process",
+    );
+    expect(summaryText(set, NAMES, options("de", { audience: "expert" }))).toBe(
+      "Schritt Task_Angebot in o2c mit dem Prozess versand verknüpfen",
+    );
+    const gone = { ...link, step: "Task_Gone" } as const;
+    const unnamed = (fields: Partial<EditOperation>, locale: Locale = "de") =>
+      summaryText(
+        summarizeOperation({ ...gone, ...fields } as EditOperation),
+        NAMES,
+        options(locale),
+      );
+    expect(unnamed({ calls: "process:versand" })).toBe(
+      "Einen Schritt in Order-to-Cash mit dem Prozess Versand planen verknüpfen",
+    );
+    expect(unnamed({ calls: null })).toBe(
+      "Verknüpfung eines Schritts in Order-to-Cash mit einem Prozess entfernen",
+    );
+    expect(unnamed({ system: "element:crm", calls: "process:versand" }, "en")).toBe(
+      "Link a step in Order-to-Cash to CRM; Link a step in Order-to-Cash to the process Versand planen",
+    );
+  });
 });
 
 describe("checkOperations (form state → EditOperationSchema)", () => {
@@ -1066,6 +1120,11 @@ describe("failedField (the field an invalid_edit marks)", () => {
       { op: "linkStep", process: "process:o2c", step: "Task_Angebot", reads: ["data:alt"] },
       { reason: "wrong_kind", params: { element: "data:alt" } },
       "reads",
+    ],
+    [
+      { op: "linkStep", process: "process:o2c", step: "Task_Angebot", calls: "process:alt" },
+      { reason: "not_found", params: { element: "process:alt" } },
+      "calls",
     ],
     [
       { op: "addRole", department: "org:vertrieb", name: "Innendienst" },

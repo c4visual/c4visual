@@ -27,6 +27,13 @@ withAgentFiles({
   }
 }
 `,
+  // A step that already calls a process (spec 1.5) when the interview begins.
+  "departments/sales/caller.c4v": `department sales {
+  process caller "Caller" {
+    step check "Check" { calls drawn }
+  }
+}
+`,
   "departments/sales/drawn.bpmn": `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="drawn_defs" targetNamespace="https://example.invalid/bpmn">
   <bpmn:process id="drawn_process" isExecutable="false">
@@ -170,6 +177,22 @@ test("an operation outside the interview is refused as that operation of the bat
         index: 0,
       });
     }
+    // A step's called process (ADR-0022 update 2026-12-23), set or removed, is never drafted.
+    for (const calls of ["process:drawn", null] as const) {
+      expect(
+        await host.applyOperations([
+          { op: "addRole", department: "org:sales", id: "buyer", name: "Buyer" },
+          { op: "linkStep", process: "process:caller", step: "check", calls },
+        ]),
+      ).toEqual({
+        ok: false,
+        refused: {
+          field: "operation",
+          reason: "A step's called process is not part of the interview",
+        },
+        index: 1,
+      });
+    }
   } finally {
     await drafts.options.sessions.finishTurn(cursor.fence, "complete");
   }
@@ -215,6 +238,56 @@ test("free text cannot mark an own process „Abgestimmt“ either (#424)", asyn
         },
       ]),
     ).toMatchObject({ ok: true });
+  } finally {
+    await drafts.options.sessions.finishTurn(cursor.fence, "complete");
+  }
+});
+
+test("free text cannot declare a step that calls a process; one main has stays (#488)", async () => {
+  const drafts = s.server.app.interviewDrafts;
+  const claim = await drafts.options.sessions.claimTurn(s.id, s.owner.userId, s.writer, {
+    requestId: randomUUID(),
+    inputHash: "c".repeat(64),
+    revision: (await s.current()).revision,
+  });
+  if (!claim.fence) throw new Error("Missing fictional interview turn");
+  const cursor = { fence: claim.fence };
+  try {
+    const host = await drafts.bindTurn({ cursor, actor: s.actor, locale: "en" });
+    const write = (path: string, mode: "create" | "append", step: string) =>
+      host.applyOperations([
+        {
+          op: "writeDepartmentText",
+          path,
+          mode,
+          text: `department sales {\n  process neu "Neu" {\n    ${step}\n  }\n}\n`,
+        },
+      ]);
+    for (const [path, mode] of [
+      ["departments/sales/neu.c4v", "create"],
+      ["departments/sales/drawn.c4v", "append"],
+    ] as const)
+      expect(await write(path, mode, 'step a "A" { calls drawn }')).toEqual({
+        ok: false,
+        refused: {
+          field: "operation",
+          reason: "A step's called process is not part of the interview",
+        },
+      });
+    expect(
+      await write("departments/sales/neu.c4v", "create", 'step a "A" { manual }'),
+    ).toMatchObject({ ok: true });
+    // The other links of a step main already links stay editable, and its `calls` stays.
+    expect(
+      await host.applyOperations([
+        { op: "linkStep", process: "process:caller", step: "check", system: "element:crm" },
+      ]),
+    ).toMatchObject({ ok: true });
+    const { compiled } = await host.snapshot();
+    const caller = compiled.result.model.elements["process:caller"];
+    expect(caller?.kind === "process" && caller.steps).toMatchObject([
+      { id: "check", system: "element:crm", calls: "process:drawn" },
+    ]);
   } finally {
     await drafts.options.sessions.finishTurn(cursor.fence, "complete");
   }

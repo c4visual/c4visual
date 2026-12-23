@@ -131,6 +131,41 @@ test("an operation that changes no .c4v file keeps the linked workspace and the 
   });
 });
 
+test("a step calls a process an earlier operation of the batch adds; its delete breaks the call", async () => {
+  const files = fileSet({
+    "catalog/organization.c4v": 'company muster "Muster GmbH" {}\n',
+    "departments/vertrieb/vertrieb.c4v":
+      'department vertrieb "Vertrieb" {\n  process a "A" {\n    step s "S"\n  }\n}\n',
+    "departments/logistik/logistik.c4v":
+      'department logistik "Logistik" {\n  process l "L" {\n    step s "S"\n  }\n}\n',
+  });
+  const called = await applyOperations(
+    files,
+    [
+      { op: "addProcess", department: "org:vertrieb", name: "Neu", id: "neu" },
+      { op: "linkStep", process: "process:a", step: "s", calls: "process:neu" },
+      { op: "linkStep", process: "process:l", step: "s", calls: "process:neu" },
+    ],
+    NO_BASE,
+  );
+  if (!called.ok) throw new Error(called.failure.reason);
+  expect(called.files.get("departments/vertrieb/vertrieb.c4v")).toContain("      calls neu\n");
+  expect(called.introduced.filter((finding) => finding.severity === "error")).toEqual([]);
+  const removed = await applyOperations(
+    new Map([...files, ...called.files]),
+    [{ op: "removeProcess", process: "process:neu", removeReferences: true }],
+    NO_BASE,
+  );
+  if (!removed.ok) throw new Error(removed.failure.reason);
+  // The own department's `calls` goes along; Logistik's stays and is a new error.
+  expect(removed.files.get("departments/vertrieb/vertrieb.c4v")).not.toContain("neu");
+  expect(
+    removed.introduced
+      .filter((finding) => finding.severity === "error")
+      .map((finding) => [finding.code, finding.source?.file]),
+  ).toEqual([["C4V-REF-001", "departments/logistik/logistik.c4v"]]);
+});
+
 test("removeProcess deletes the process's .bpmn file, which the hints name", async () => {
   const vertrieb = fileSet({
     "departments/vertrieb/vertrieb.c4v": [

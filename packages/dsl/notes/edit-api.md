@@ -633,12 +633,14 @@ byte-identical.
     `{ element }` for the process and references, `{ process, step }` for a step.
     - `linkStep` (`ops/link-step.ts`): the first step with the id gets the present fields:
       `name` (replaced, inserted after the id, `null` or blank removes it), `system` and
-      `performer` (the step's `role`; the first statement's target is replaced unless it names
-      the key already, else a statement is inserted; `null` removes every one), `reads`,
+      `performer` (the step's `role`) and `calls` (spec 1.5, a process of any department; a loop
+      or an archived target is a finding, no refusal; the first statement's target is replaced
+      unless it names the key already, else a statement is inserted; `null` removes every one),
+      `reads`,
       `writes`, `via` (the list replaces the old: items that stay keep their text,
       `replaceListItems` on the first statement, repeats go, `[]` removes them), `manual`
       (inserted or removed). New statements go in the order system, manual, reads, writes, via,
-      role among the statements that stay (after the last one ranked before, else before the
+      role, calls among the statements that stay (after the last one ranked before, else before the
       first one ranked after, else in the removed one's place); a brace-less step is expanded
       once with all of them. A missing step is created with its fields: with BPMN after the
       closest preceding declared step of `hints.stepOrder[process]`, else before the closest
@@ -732,7 +734,7 @@ byte-identical.
       resolves to it; without the hint nothing is deleted. `removeReferences: true`: in every
       file of the department's folder, each other process's `triggers` and `notTriggers` lose the
       items whose `referenceKey` is the process (`removeListItems`; a statement left empty goes
-      with `removeNodes`). References elsewhere stay and break (C4V-REF-001, the gate's). Not
+      with `removeNodes`), and its steps lose every `calls` that names it (the step stays). References elsewhere stay and break (C4V-REF-001, the gate's). Not
       idempotent. `test/edit-remove-process.test.ts` (a fixture across two departments and two
       files of one, CRLF and tabs, the example).
     - `archiveProcess` and `restoreProcess` (`ops/archive-process.ts`, ADR-0022 update

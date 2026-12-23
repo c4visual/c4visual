@@ -213,8 +213,10 @@ function plain(value: unknown, max: number): string {
 /**
  * The AI's answer checked against the agreed vocabulary and the report's context: not the agreed
  * JSON is `invalid_response`; no operation, too many, an operation outside
- * `VALUE_STREAM_DRAFT_OPERATIONS` or not of the vocabulary's shape, or a process or value stream
- * it changes that is none of the context's keys refuses the whole draft (the first fault counts).
+ * `VALUE_STREAM_DRAFT_OPERATIONS`, a `linkStep` with `calls` (key or `null`: no AI draft writes a
+ * step's called process, ADR-0022 update 2026-12-23), one not of the vocabulary's shape, or a
+ * process or value stream it changes that is none of the context's keys refuses the whole draft
+ * (the first fault counts).
  * `removeStep` only on a process with a BPMN diagram (`hasBpmn`; owner's decision of 2026-12-12):
  * there it removes the step's links and the drawn task stays; without a diagram it would delete
  * the step itself, so the draft is refused (`step_without_bpmn`). `hasBpmn` defaults to the
@@ -259,6 +261,8 @@ export function checkDraftAnswer(
     const parsed = EditOperationSchema.safeParse(item);
     if (!parsed.success) return refuse({ reason: "invalid_operation", index, op });
     const operation = parsed.data as EditOperation;
+    if (operation.op === "linkStep" && operation.calls !== undefined)
+      return refuse({ reason: "operation_not_allowed", index, op });
     const targets = [
       Reflect.get(operation, "process"),
       operation.op === "addStage" || operation.op === "setProcessStage"

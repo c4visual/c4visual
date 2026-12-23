@@ -114,6 +114,11 @@ operations, never text edits; the server plans them on the ref's head.
   2026-11-28): the business statements only, exactly one of them, every value it accepts a
   `setMeasureField` of `EditOperationSchema`; `packages/mcp` puts it in place of the shared one, and
   the server's `scopedOperation` refuses the data links on the manual correction route too (403).
+- **A step's called process** (ADR-0022 update 2026-12-23): `linkStep` takes `calls?`, a process key
+  or `null` (spec 1.5). `InterviewLinkStepSchema` is the interview's form: the other fields in the
+  same order, so the tool schema the provider reads is unchanged (both from `LINK_STEP_SHAPE`: a new
+  field goes there only when an AI draft may write it). A `linkStep` with `calls` in a report's draft
+  is `operation_not_allowed`.
 - **Field and record structure operations** (ADR-0022 update 2026-11-28): `addField`
   (`data` any `data:` key, `name`, `id?`, `description?`, `type?` of `FIELD_TYPES`, `keyField?`
   the `key` flag, `unit?` a one-line text or `unitField?` a `field:` key (2 or 3 segments), not
@@ -150,7 +155,8 @@ operations, never text edits; the server plans them on the ref's head.
   `CATALOG_OPERATION_KINDS`, the other four `HAND_OFF_OPERATION_KINDS`, which the interview
   drafts for its own department's processes (ADR-0017 update 2026-12-06).
 - **`removeProcess`** (ADR-0022 update 2026-12-06): `process` (a process key) and
-  `removeReferences?` (a boolean). A department operation, not in the interview's vocabulary.
+  `removeReferences?` (a boolean: the own department's `triggers`, `notTriggers` and steps'
+  `calls` go along). A department operation, not in the interview's vocabulary.
 - **`archiveProcess`** and **`restoreProcess`** (ADR-0022 update 2026-12-06, #272): `process` (a
   process key) only. Department operations, not in the interview's vocabulary.
 - **Key-user field schemas** (ADR-0041): `KeyUserAddFieldSchema` (`addField` with

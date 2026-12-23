@@ -33,7 +33,8 @@ has no UI of its own; the forms render its state.
   error, "2 neu" neutral, "1 behoben" OK), one sentence per operation (`summaryText`:
   `edit.summary.<op>` or its variant `<op>_<variant>` chosen by `summaryKey` from the
   summary's params, e.g. `setMaintainedBy_stops`, `setDescription_removed`,
-  `addLocalSystem_usedBy`: "…, genutzt von Außendienst"), the changed
+  `addLocalSystem_usedBy`: "…, genutzt von Außendienst"; a `linkStep` that sets the system and the
+  called process, `calls`, says both, joined with "; "), the changed
   elements ("Neu: …", "Geändert: …", "Entfernt: …", at most 24 names), the introduced and resolved
   findings with their messages, the counts and the suggested proposal title (`suggestedTitle`:
   the first summary "und 2 weitere Änderungen", at most 120 characters). Summaries name elements

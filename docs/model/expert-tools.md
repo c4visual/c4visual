@@ -174,7 +174,7 @@ The editor checks the files as you type, before you save:
   process o2c (with its own department's references and its diagram)“ („Prozess o2c löschen (mit
   den Verweisen der eigenen Abteilung und dem Diagramm)“) removes the process with its steps,
   lanes and comments, takes it out of the `triggers` and `notTriggers` of its own department's
-  other processes, and deletes the `.bpmn` file it names when no other process names it. Another
+  other processes and out of the `calls` of their steps (the steps stay), and deletes the `.bpmn` file it names when no other process names it. Another
   department's references stay; the diagnostics then show them as new errors, and the save is
   refused until they are gone. The process page's **More actions** (⋯) › **Delete process** does the same as
   a guided edit.
@@ -489,8 +489,8 @@ demo` ([command line](#4-the-command-line-in-ci)) and open the folder `demo`.
   suggestion, as in the web editor) and the outline of a file's declarations.
 - **Delete a process:** on a process's first line the light bulb's refactoring „Delete process
   o2c (with its own department's references and its diagram)“ does what it does in the
-  [web editor](#write): it removes the process and its own department's `triggers` and
-  `notTriggers` to it, and deletes the `.bpmn` file when no other process names it.
+  [web editor](#write): it removes the process and its own department's `triggers`,
+  `notTriggers` and `calls` to it, and deletes the `.bpmn` file when no other process names it.
 - **Preview:** `C4visual: Open Preview` („Vorschau öffnen“ in German) in a `.c4v` editor opens the
   view of the declaration at the cursor beside the editor, as the web editor's „Preview“ does. It
   follows the cursor and unsaved edits; „Pin“ keeps the view while you move on. A landscape's

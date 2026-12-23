@@ -237,6 +237,7 @@ describe("examples/muster-fertigung: every step", () => {
       via: step.via,
       performer: step.performer ?? null,
       manual: step.manual,
+      calls: step.calls ?? null,
     };
   }
 
@@ -455,6 +456,9 @@ describe("references (spec §4, §16)", () => {
       [{ performer: "org:company" }, "not_found", "org:company"],
       [{ reads: ["data:nope"] }, "not_found", "data:nope"],
       [{ via: ["element:erp"] }, "wrong_kind", "element:erp"],
+      [{ calls: "process:nope" }, "not_found", "process:nope"],
+      [{ calls: "element:erp" }, "wrong_kind", "element:erp"],
+      [{ calls: "org:lager" }, "wrong_kind", "org:lager"],
       [{ system: "element:dms" }, "shadowed_reference", "element:dms"],
     ];
     for (const [fields, reason, element] of cases) {
@@ -467,6 +471,198 @@ describe("references (spec §4, §16)", () => {
       reason: "not_found",
       params: { element: "process:nope" },
     });
+  });
+});
+
+describe("a step's called process (`calls`, spec 1.5, #488)", () => {
+  const FILE = "departments/lager/lager.c4v";
+  const QM = "departments/qm/qm.c4v";
+  const files = {
+    "catalog/systems.c4v": [
+      'system wms "WMS" {}',
+      'system qms "QMS" {}',
+      'transactionData befund "Befund"',
+      'interface qms_wms qms -> wms "Befunde"',
+      "",
+    ].join("\n"),
+    [FILE]: [
+      'department lager "Lager" {',
+      '  role lagerist "Lagerist"',
+      '  process annahme "Annahme" {',
+      '    step pruefen "Prüfen lassen" {',
+      "      // Das macht die Qualität.",
+      "      system wms",
+      "      role lagerist // im Lager",
+      '      tags "rampe"',
+      "    }",
+      '    step einlagern "Einlagern" {',
+      "      system wms",
+      "      // Siehe eigener Prozess.",
+      "      calls lagern // vom Lager",
+      "    }",
+      '    step buchen "Buchen"',
+      '    step melden "Melden" { system wms }',
+      '    step doppelt "Doppelt" {',
+      "      calls lagern",
+      "      system wms",
+      "      calls ware_pruefen",
+      "    }",
+      "  }",
+      '  process lagern "Lagern" {',
+      '    bpmn "processes/lagern.bpmn"',
+      "    step Task_Platz { system wms }",
+      "  }",
+      '  process alt "Alt" { properties { lifecycle "end_of_life" } }',
+      "}",
+      "",
+    ].join("\n"),
+    [QM]: 'department qm "Qualität" {\n  process ware_pruefen "Ware prüfen" {}\n}\n',
+  };
+  const step = (id: string, fields: Partial<Record<string, unknown>>): EditOperation =>
+    ({ op: "linkStep", process: "process:annahme", step: id, ...fields }) as EditOperation;
+  const NOTHING = { files: [], creates: [], deletes: [], renamedKeys: {} };
+  const callsOf = (linked: LinkedWorkspace, id: string, key: ProcessKey = "process:annahme") =>
+    processOf(linked, key).steps.find((candidate) => candidate.id === id)?.calls;
+
+  let linkedFiles: LinkedWorkspace;
+  beforeAll(async () => {
+    linkedFiles = await link(files);
+  });
+  const run = (operation: EditOperation) =>
+    roundTrip(files, planned(operation), { linked: linkedFiles });
+
+  test("sets another department's process after `role`, before the other statements", async () => {
+    const {
+      files: after,
+      linked,
+      edit,
+    } = await run(step("pruefen", { calls: "process:ware_pruefen" }));
+    expect(edit.files.map(({ file }) => file)).toEqual([FILE]);
+    expect(after[FILE]).toBe(
+      files[FILE].replace(
+        "      role lagerist // im Lager\n",
+        "      role lagerist // im Lager\n      calls ware_pruefen\n",
+      ),
+    );
+    expect(callsOf(linked, "pruefen")).toBe("process:ware_pruefen");
+  });
+
+  test("goes last beside new statements, and a later new one goes before it", async () => {
+    const all = await run(
+      step("buchen", {
+        calls: "process:lagern",
+        performer: "role:lager.lagerist",
+        via: ["interface:qms_wms"],
+        system: "element:wms",
+      }),
+    );
+    expect(linesOf(all.files[FILE] ?? "", "step buchen", 6)).toBe(
+      [
+        '    step buchen "Buchen" {',
+        "      system wms",
+        "      via qms_wms",
+        "      role lagerist",
+        "      calls lagern",
+        "    }",
+      ].join("\n"),
+    );
+    const later = await run(step("einlagern", { performer: "role:lager.lagerist" }));
+    expect(linesOf(later.files[FILE] ?? "", "step einlagern", 6)).toBe(
+      [
+        '    step einlagern "Einlagern" {',
+        "      system wms",
+        "      role lagerist",
+        "      // Siehe eigener Prozess.",
+        "      calls lagern // vom Lager",
+        "    }",
+      ].join("\n"),
+    );
+  });
+
+  test("a brace-less step, a one-line block and a step of a drawn process", async () => {
+    const bare = await run(step("buchen", { calls: "process:lagern" }));
+    expect(bare.files[FILE]).toContain('    step buchen "Buchen" {\n      calls lagern\n    }\n');
+    const oneLine = await run(step("melden", { calls: "process:lagern" }));
+    expect(oneLine.files[FILE]).toContain('    step melden "Melden" { system wms calls lagern }\n');
+    const drawn = await run({
+      op: "linkStep",
+      process: "process:lagern",
+      step: "Task_Platz",
+      calls: "process:ware_pruefen",
+    });
+    expect(drawn.files[FILE]).toContain("    step Task_Platz { system wms calls ware_pruefen }\n");
+    expect(callsOf(drawn.linked, "Task_Platz", "process:lagern")).toBe("process:ware_pruefen");
+  });
+
+  test("creates a missing step with it: with BPMN by its id, else with a name", async () => {
+    const drawn = await run({
+      op: "linkStep",
+      process: "process:lagern",
+      step: "Task_Neu",
+      calls: "process:ware_pruefen",
+    });
+    expect(drawn.files[FILE]).toContain("    step Task_Neu {\n      calls ware_pruefen\n    }\n");
+    const named = await run(step("neu", { name: "Neu", calls: "process:lagern" }));
+    expect(named.files[FILE]).toContain('    step neu "Neu" {\n      calls lagern\n    }\n');
+    expect(planOperation(linkedFiles, step("neu", { calls: "process:lagern" }))).toMatchObject({
+      reason: "name_required",
+    });
+  });
+
+  test("replaces only the target; the same target is nothing to do", async () => {
+    const { files: after } = await run(step("einlagern", { calls: "process:ware_pruefen" }));
+    expect(after[FILE]).toBe(
+      files[FILE].replace("calls lagern // vom Lager", "calls ware_pruefen // vom Lager"),
+    );
+    expect(planOperation(linkedFiles, step("einlagern", { calls: "process:lagern" }))).toEqual(
+      NOTHING,
+    );
+  });
+
+  test("null removes every `calls` and keeps the step; without one it is nothing to do", async () => {
+    const one = await run(step("einlagern", { calls: null }));
+    expect(linesOf(one.files[FILE] ?? "", "step einlagern", 4)).toBe(
+      [
+        '    step einlagern "Einlagern" {',
+        "      system wms",
+        "      // Siehe eigener Prozess.",
+        "    }",
+      ].join("\n"),
+    );
+    expect(callsOf(one.linked, "einlagern")).toBeUndefined();
+    const both = await run(step("doppelt", { calls: null }));
+    expect(both.files[FILE]).toContain('    step doppelt "Doppelt" {\n      system wms\n    }\n');
+    expect(planOperation(linkedFiles, step("pruefen", { calls: null }))).toEqual(NOTHING);
+    // A set changes the first statement, the one that counts (C4V-SYN-002 names the second).
+    const first = await run(step("doppelt", { calls: "process:ware_pruefen" }));
+    expect(first.files[FILE]).toContain(
+      '    step doppelt "Doppelt" {\n      calls ware_pruefen\n      system wms\n      calls ware_pruefen\n',
+    );
+  });
+
+  test("an absent field leaves the statement as it is", async () => {
+    const { files: after, linked } = await run(step("einlagern", { system: "element:qms" }));
+    expect(after[FILE]).toBe(
+      files[FILE].replace(
+        "      system wms\n      // Siehe eigener",
+        "      system qms\n      // Siehe eigener",
+      ),
+    );
+    expect(callsOf(linked, "einlagern")).toBe("process:lagern");
+  });
+
+  test("the step's own process, a loop and an archived process are no refusals", async () => {
+    for (const calls of ["process:annahme", "process:alt"]) {
+      const { linked } = await run(step("melden", { calls }));
+      expect(callsOf(linked, "melden")).toBe(calls);
+    }
+    const loop = await run({
+      op: "linkStep",
+      process: "process:lagern",
+      step: "Task_Platz",
+      calls: "process:annahme",
+    });
+    expect(callsOf(loop.linked, "Task_Platz", "process:lagern")).toBe("process:annahme");
   });
 });
 
@@ -703,6 +899,12 @@ describe("odd formatting: tabs, CRLF, one-line blocks, brace-less steps, tight l
     expect(filled.files[FILE]).toContain(
       "\t\tstep Task_C {\r\n\t\t\tsystem erp\r\n\t\t\treads a\r\n\t\t}\r\n",
     );
+    const called = await roundTrip(files, planned(linkOf("Task_A", { calls: "process:p" })));
+    expect(called.files[FILE]).toContain(
+      "\t\tstep Task_A {\r\n\t\t\tcalls p\r\n\t\t} // ohne Block\r\n",
+    );
+    const uncalled = await roundTrip(called.files, planned(linkOf("Task_A", { calls: null })));
+    expect(uncalled.files[FILE]).toContain("\t\tstep Task_A {\r\n\t\t} // ohne Block\r\n");
     const one = await roundTrip(files, planned(linkOf("Task_C", { manual: true })));
     expect(one.files[FILE]).toContain("\t\tstep Task_C { manual }\r\n");
     const swapped = await roundTrip(

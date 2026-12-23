@@ -1,6 +1,7 @@
 import {
   EditOperationSchema,
   InterfaceTriggerSchema,
+  InterviewLinkStepSchema,
   InterviewOperationSchema,
   InterviewSetMeasureFieldSchema,
   InterviewSetProcessReviewStatusSchema,
@@ -160,6 +161,26 @@ function data(result: InterviewToolResult) {
   return result.data;
 }
 
+test("the draft tools neither take nor offer a step's called process (#488)", async () => {
+  const { tool, applyOperation, applyBatch } = await setup();
+  const link = { op: "linkStep", process: "process:order", step: "check", name: "Check" };
+  for (const calls of ["process:order", "process:hidden", null]) {
+    const operation = { ...link, calls };
+    for (const result of [
+      await tool("draft_operation").run({ operation }),
+      await tool("draft_operations").run({ operations: [operation] }),
+    ])
+      expect(error(result), `${calls}`).toMatchObject({ code: "invalid_input" });
+  }
+  expect(applyOperation).not.toHaveBeenCalled();
+  expect(applyBatch).not.toHaveBeenCalled();
+  for (const name of ["draft_operation", "draft_operations"])
+    expect(
+      JSON.stringify(z.toJSONSchema(tool(name).inputSchema, { unrepresentable: "any" })),
+    ).not.toContain('"calls"');
+  data(await tool("draft_operation").run({ operation: link }));
+});
+
 // Scripted provider double drives the ACTUAL public tools within one turn. The turn loop owns the
 // Messages orchestration, not this provider-free factory. No submission callback exists here.
 async function mockTurn(
@@ -186,6 +207,7 @@ test("the actual public definitions reuse strict shared schemas and remain separ
   // A process's place and hand-offs (ADR-0043) are department operations too (ADR-0017 update
   // 2026-12-06). Deleting a process (`removeProcess`, ADR-0022 update 2026-12-06) is not. A
   // process's review status only as `draft` or `in_review` (ADR-0017 update 2026-12-12).
+  // `linkStep` in its interview form, without a step's called process (ADR-0022 update 2026-12-23).
   const interviewKind = (kind: string) =>
     !isCatalogOperationKind(kind) &&
     !["removeProcess", "archiveProcess", "restoreProcess"].includes(kind);
@@ -196,9 +218,11 @@ test("the actual public definitions reuse strict shared schemas and remain separ
       .map((option) =>
         option.unwrap().shape.op.value === "setMeasureField"
           ? InterviewSetMeasureFieldSchema
-          : option.unwrap().shape.op.value === "setProcessReviewStatus"
-            ? InterviewSetProcessReviewStatusSchema
-            : option,
+          : option.unwrap().shape.op.value === "linkStep"
+            ? InterviewLinkStepSchema
+            : option.unwrap().shape.op.value === "setProcessReviewStatus"
+              ? InterviewSetProcessReviewStatusSchema
+              : option,
       ),
     KeyUserAddFieldSchema,
     KeyUserSetFieldSchema,

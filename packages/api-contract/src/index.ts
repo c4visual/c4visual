@@ -248,6 +248,7 @@ export {
   EditsChangedDetails,
   EditTargetParams,
   InterfaceTriggerSchema,
+  InterviewLinkStepSchema,
   InterviewOperationSchema,
   InterviewSetMeasureFieldSchema,
   InterviewSetProcessReviewStatusSchema,

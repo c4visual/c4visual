@@ -28,11 +28,12 @@ type Workspace = Pick<LinkedWorkspace, "files">;
  * the process editor's generated diagram, and a drawn one, which the preview and the review list
  * as a deleted file. A path that is not a safe workspace path to a `.bpmn` file is never deleted.
  *
- * References to the process (other processes' `triggers` and `notTriggers`) stay and break
- * (C4V-REF-001), so the "no new errors" gate refuses the delete, unless `removeReferences`: then
- * the process leaves the `triggers` and `notTriggers` of every other process in its department's
- * folder (`removeListItems`; a statement it empties goes). Another department's references stay:
- * that department removes them itself.
+ * References to the process (other processes' `triggers` and `notTriggers`, the `calls` of their
+ * steps) stay and break (C4V-REF-001), so the "no new errors" gate refuses the delete, unless
+ * `removeReferences`: then the process leaves the `triggers` and `notTriggers` of every other
+ * process in its department's folder (`removeListItems`; a statement it empties goes) and every
+ * `calls` naming it goes from their steps (the step stays, also without a statement left). Another
+ * department's references stay: that department removes them itself.
  *
  * Fails with `not_found` for an undeclared process, `not_department_owned` for one outside its
  * department's folder, `file_has_errors` as every planner. Not idempotent (`not_found` the
@@ -77,7 +78,10 @@ export function planRemoveProcess(
   });
 }
 
-/** The edits that take `key` out of the `triggers` and `notTriggers` of the file's processes. */
+/**
+ * The edits that take `key` out of the `triggers` and `notTriggers` of the file's processes and
+ * out of their steps' `calls`.
+ */
 function referenceEdits(root: AstNode, key: ProcessKey, removed: ReadonlySet<AstNode>): TextEdit[] {
   const edits: TextEdit[] = [];
   const emptied: AstNode[] = [];
@@ -91,6 +95,13 @@ function referenceEdits(root: AstNode, key: ProcessKey, removed: ReadonlySet<Ast
       if (indices.length === 0) continue;
       if (indices.length === statement.targets.length) emptied.push(statement);
       else edits.push(...removeListItems(statement, "targets", indices));
+    }
+    for (const step of node.steps) {
+      for (const statement of step.statements) {
+        if (ast.isCallsStatement(statement) && referenceKey(statement.target) === key) {
+          emptied.push(statement);
+        }
+      }
     }
   }
   return [...edits, ...removeNodes(emptied)];
