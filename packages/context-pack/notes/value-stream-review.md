@@ -16,7 +16,10 @@ report of a value stream reads, and the only keys a report point may name.
   those streams too, and a point names them in `alsoAffects`.
 - **Linked processes** (spec 1.5, ADR-0048, #497): a step's `calls` is the called process's key,
   its name in `names`, also when it is not on the value stream; that process itself is not added
-  to `processes` (as a follow-up elsewhere is not), and its own calls are not followed. A call
+  to `processes` (as a follow-up elsewhere is not), and its own calls are not followed: a process
+  only it calls is a key only when the context names it for another reason (an unplaced core
+  process of an involved department in the maturity breakdown). The text of C4V-PR-010 prints the
+  whole loop of calls, but a finding's text adds no key. A call
   ends the hint between the two processes, so without the link the AI would read a missing
   hand-off. A `calls` that names no process is left out; without a call the bytes are as before.
   Adding it raised the server's report and draft prompt versions to 4.

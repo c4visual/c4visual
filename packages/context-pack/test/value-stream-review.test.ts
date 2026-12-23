@@ -377,7 +377,51 @@ describe("linked processes (spec 1.5, ADR-0048, #497)", () => {
     const json = valueStreamReviewJson(context);
     expect(json).not.toContain("Beschreibung der Prüfung");
     expect(json).not.toContain("messen_lassen");
-    // What the called process calls itself is not followed, so no point may name it.
+    // What the called process calls itself is not followed: the link makes it no key.
+    expect(valueStreamReviewKeys(context).has("process:messen")).toBe(false);
+  });
+
+  test("a process only the called one calls is a key when the maturity breakdown names it", async () => {
+    const files = linked("ware_pruefen");
+    const quality = files.get("departments/qualitaet/qualitaet.c4v") as string;
+    // A placed process of Quality involves the department, so its unplaced core processes count.
+    files.set(
+      "departments/qualitaet/qualitaet.c4v",
+      `${quality.slice(0, quality.lastIndexOf("}"))}
+  process freigeben "Freigeben" {
+    category core
+    stage o2c.auftrag
+  }
+}`,
+    );
+    const { context } = await contextOf(files);
+    expect(JSON.stringify(context.maturity)).toContain("process:messen");
+    expect(context.names["process:messen"]).toBe("Messen");
+    expect(valueStreamReviewKeys(context).has("process:messen")).toBe(true);
+    expect(context.processes.map((process) => process.key)).not.toContain("process:messen");
+  });
+
+  test("a loop of calls: the finding's text names all of it, which makes no process a key", async () => {
+    const files = linked("ware_pruefen");
+    files.set(
+      "departments/qualitaet/qualitaet.c4v",
+      (files.get("departments/qualitaet/qualitaet.c4v") as string).replace(
+        `  process messen "Messen" {
+    category core
+`,
+        `  process messen "Messen" {
+    category core
+    step anbieten {
+      calls angebot_erstellen
+    }
+`,
+      ),
+    );
+    const { context } = await contextOf(files);
+    const loops = context.findings.filter((entry) => entry.code === "C4V-PR-010");
+    expect(loops.map((entry) => entry.element)).toEqual(["process:angebot_erstellen"]);
+    expect(loops[0]?.message).toContain("process:ware_pruefen → process:messen");
+    expect(valueStreamReviewKeys(context).has("process:ware_pruefen")).toBe(true);
     expect(valueStreamReviewKeys(context).has("process:messen")).toBe(false);
   });
 

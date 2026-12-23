@@ -159,8 +159,10 @@ Eine Bewertungsanfrage enthält:
 
 Nicht mit einer Bewertung gesendet: Datensätze jeder Art, die Architekturdateien selbst, Prozesse,
 die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben oder mit
-denen sie einen Schritt verknüpfen, und mit dem Reifegrad die der Kernprozesse beteiligter
-Abteilungen auf keinem Wertstrom), Interview-Gespräche, das Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
+denen sie einen Schritt verknüpfen, mit dem Reifegrad die der Kernprozesse beteiligter
+Abteilungen auf keinem Wertstrom, und die Schlüssel der Prozesse, die der Text eines Befunds nennt,
+zum Beispiel alle Prozesse in einem Kreis verknüpfter Prozesse), Interview-Gespräche, das
+Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
 auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
 
 Ein Prozess kann auf mehreren Wertströmen stehen, und seine Nachfolger und Schritte sind auf

@@ -1182,6 +1182,16 @@ describe("the operator guides agree with the code (#430)", () => {
     }
   });
 
+  test("the list of what a review does not send excepts the processes a finding names (#497)", () => {
+    const squash = (path) => read(path).replace(/\s+/g, " ");
+    expect(squash("docs/operate/ai-assistant.md")).toContain(
+      "the keys of processes that a finding's text names",
+    );
+    expect(squash("docs/de/operate/ai-assistant.md")).toContain(
+      "die Schlüssel der Prozesse, die der Text eines Befunds nennt",
+    );
+  });
+
   test("get_value_stream_report lists no earlier reports", () => {
     expect(read("docs/model/expert-tools.md")).not.toMatch(/earlier reports/);
     expect(read("docs/de/model/expert-tools.md")).not.toMatch(/früheren Berichte/);

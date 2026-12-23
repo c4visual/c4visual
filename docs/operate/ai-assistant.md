@@ -140,8 +140,9 @@ A review request carries:
 
 Not sent with a review: data records of any kind, the architecture files themselves, processes
 that are not on the value stream (but the names of those its processes hand over to or link a
-step to, and of the involved departments' core processes on no value stream with the maturity score), interview
-conversations, the project briefing, the API key and user accounts.
+step to, of the involved departments' core processes on no value stream with the maturity score,
+and the keys of processes that a finding's text names, for example every process on a loop of
+linked processes), interview conversations, the project briefing, the API key and user accounts.
 The same value stream on the same version of `main` gives the same request, word for word.
 
 A process can stand on several value streams, and its follow-ups and steps are the same on all of

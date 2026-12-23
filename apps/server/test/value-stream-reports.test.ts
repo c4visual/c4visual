@@ -664,9 +664,12 @@ describe("validateReport", () => {
     expect(instructions).toContain("do not report a missing, open or unclear hand-off");
     expect(instructions).toContain("do not suggest either one as a follow-up of the other");
     expect(instructions).toContain("Data is not checked across the link");
-    expect(valueStreamDraftInstructions("de")).toContain(
-      "You cannot set, change or remove a linked process",
-    );
+    // Only `removeStep` drops the link, with every other link of the step (ADR-0022).
+    const draft = valueStreamDraftInstructions("de");
+    expect(draft).toContain("`linkStep` cannot set, change or remove a linked process");
+    expect(draft).toContain("`removeStep` drops it together with all other links of the step");
+    expect(draft).toContain("never use it only to remove the link");
+    expect(draft).not.toContain("You cannot set, change or remove a linked process");
 
     // The rule for references is the old one: a key of the context's `names` stays, also the
     // called process's; the process that one calls is outside the context and dropped.
