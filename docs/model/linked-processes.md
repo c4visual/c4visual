@@ -60,7 +60,7 @@ department logistik {
 ## Which one fits
 
 Ask first: does this process wait for the other work and then continue? If not, the other process
-is a follow-up. If it does, the table helps:
+is a follow-up (the last row). If it does, one of the first three rows fits:
 
 | Your case | Use | You write |
 |---|---|---|
@@ -117,11 +117,13 @@ draft sets the link.
 ### In the diagram
 
 In the process editor, a task you link is drawn as a BPMN call activity: a thick border and a small
-plus sign. Remove the link, and the task gets its earlier type back. Name, size, arrows and the
-step's other links stay.
+plus sign. Name, size, arrows and the step's other links stay.
 
-- Such a save changes the `.bpmn` file as well. In a file written by hand, comments and formatting
-  are lost the first time; the ids stay.
+Remove the link before you save, and the task gets its earlier type back. If the link was already
+saved when you opened the editor, the task becomes a plain task: set its type again if you need it.
+
+- A save that redraws a task changes the `.bpmn` file as well. In a file written by hand, comments and
+  formatting are lost the first time; the ids stay.
 - Undo on the canvas takes back the drawing only. The link stays until you choose „No process“.
 - Events, gateways, sub-processes and a task right after an event-based gateway keep their look. So
   does a step whose link was written in the `.c4v` file.
@@ -149,7 +151,8 @@ over, and what do you need back?
   caller's. The info C4V-VS-006 (a core process on no value stream) stays silent for it when the
   calling process has a stage. The process map still lists it under „Not placed“.
 - **Direct links only.** If A links to B and B links to C, that says nothing about A and C.
-- **The maturity score** follows the two hints. Its other criteria do not change.
+- **The maturity score.** An answered hint no longer counts as open. A linked process without a stage
+  is not counted as missing when the calling process has one. The other criteria do not change.
 
 Two findings look at the links. Both are warnings and block no save:
 

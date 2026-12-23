@@ -61,7 +61,7 @@ department logistik {
 ## Was passt wann
 
 Fragen Sie zuerst: Wartet dieser Prozess auf die andere Arbeit und geht danach weiter? Wenn nein,
-ist der andere Prozess ein Nachfolger. Wenn ja, hilft die Tabelle:
+ist der andere Prozess ein Nachfolger (die letzte Zeile). Wenn ja, passt eine der ersten drei Zeilen:
 
 | Ihr Fall | Verwenden Sie | Sie schreiben |
 |---|---|---|
@@ -121,11 +121,15 @@ und kein KI-Entwurf setzt die Verknüpfung.
 ### Im Diagramm
 
 Im Prozess-Editor wird eine Aufgabe, die Sie verknüpfen, als BPMN-Aufrufaktivität gezeichnet: mit
-dickem Rand und einem kleinen Pluszeichen. Entfernen Sie die Verknüpfung, bekommt die Aufgabe ihren
-früheren Typ zurück. Name, Größe, Pfeile und die übrigen Verknüpfungen des Schritts bleiben.
+dickem Rand und einem kleinen Pluszeichen. Name, Größe, Pfeile und die übrigen Verknüpfungen des
+Schritts bleiben.
 
-- Ein solches Speichern ändert auch die `.bpmn`-Datei. In einer von Hand geschriebenen Datei gehen
-  beim ersten Mal Kommentare und Formatierung verloren; die IDs bleiben.
+Entfernen Sie die Verknüpfung noch vor dem Speichern, bekommt die Aufgabe ihren früheren Typ zurück.
+War die Verknüpfung beim Öffnen des Editors schon gespeichert, wird daraus eine einfache Aufgabe:
+Setzen Sie den Typ neu, wenn Sie ihn brauchen.
+
+- Wird eine Aufgabe umgezeichnet, ändert das Speichern auch die `.bpmn`-Datei. In einer von Hand
+  geschriebenen Datei gehen beim ersten Mal Kommentare und Formatierung verloren; die IDs bleiben.
 - Rückgängig auf der Zeichenfläche nimmt nur die Zeichnung zurück. Die Verknüpfung bleibt, bis Sie
   „Kein Prozess“ wählen.
 - Ereignisse, Gateways, Teilprozesse und eine Aufgabe direkt nach einem ereignisbasierten Gateway
@@ -158,7 +162,9 @@ Abteilung ab: Was übergeben Sie, und was brauchen Sie zurück?
   entfällt für ihn, wenn der aufrufende Prozess einen Abschnitt hat. Die Prozesslandkarte listet ihn
   weiter unter „Nicht zugeordnet“.
 - **Nur direkte Verknüpfungen.** Ist A mit B verknüpft und B mit C, sagt das nichts über A und C.
-- **Der Reifegrad** folgt den beiden Hinweisen. Seine übrigen Kriterien ändern sich nicht.
+- **Der Reifegrad.** Ein beantworteter Hinweis zählt nicht mehr als offen. Ein verknüpfter Prozess ohne
+  Abschnitt zählt nicht als fehlend, wenn der aufrufende Prozess einen hat. Die übrigen Kriterien
+  ändern sich nicht.
 
 Zwei Befunde betreffen die Verknüpfungen. Beide sind Warnungen und verhindern kein Speichern:
 
