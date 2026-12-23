@@ -183,6 +183,7 @@ vi.mock("@c4visual/diagram-ui", async (importOriginal) => {
         zoom: () => true,
         fit: () => true,
         zoomLevel: () => 1,
+        isLoaded: () => true,
         elementType: (id: string) => drawnType(surfaces.drawing ?? latest.current.xml, id),
         retypeTask: (id: string, type: BpmnTaskType) => {
           surfaces.savable.push(!saveButton().disabled);
@@ -1182,7 +1183,7 @@ describe("saving", () => {
       "Auftrag erfassennicht mehr in einem Prozess beschrieben",
     );
     expect(section(dialog, "Dateien").textContent).toContain(
-      "Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet",
+      "Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; ohne die Verknüpfung bekommt sie ihren früheren Typ zurück. Beides ändert auch das Diagramm.",
     );
     await clickInDialog(user, dialog, "Speichern");
     await idle();

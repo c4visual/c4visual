@@ -279,6 +279,8 @@ export function ProcessEditPage(props: {
   const [modelerDirty, setModelerDirty] = useState(false);
   // The links differ from the loaded commit's, or a change is applying (from the working copy).
   const [linksDirty, setLinksDirty] = useState(false);
+  // Links applied while the modeler had no diagram: their tasks are still to be redrawn.
+  const [redraws, setRedraws] = useState<PendingRedraws>("none");
   // The page's own commit, answered after its dialog was closed, and the commit it was
   // made on: neither is a newer head of someone else's while the page moves to it, and the page
   // never follows the ref back from the one to the other while the refetch catches up.
@@ -440,6 +442,8 @@ export function ProcessEditPage(props: {
     dirty &&
     !blocked &&
     !links.applying &&
+    // The save would have the link without its drawing: the modeler still loads the diagram.
+    redraws === "none" &&
     // A new diagram saves once the `.c4v` names it (`setProcessBpmn` applied, or the loaded
     // commit names that path already: the same path made meanwhile).
     (created === undefined ||
@@ -920,6 +924,8 @@ export function ProcessEditPage(props: {
             takeDiscardFocus();
           }}
           onDrawing={setDrawing}
+          redraws={redraws}
+          onRedraws={setRedraws}
         />
       </>
     );
@@ -1512,6 +1518,12 @@ function ReadOnlyNote(props: {
   );
 }
 
+/**
+ * The redraws of links that applied while the modeler had no diagram (`Editor`'s `redrawTask`):
+ * they wait for its import, and once it is reported they are due.
+ */
+type PendingRedraws = "none" | "waiting" | "due";
+
 /** The Diagramm panel (modeler or, read-only, the viewer) and the Verknüpfung panel. */
 /** The diagram pane's least height (its height before it followed the drawing), in px. */
 const DIAGRAM_PANE_MIN = 480;
@@ -1545,6 +1557,9 @@ function Editor(props: {
   readonly onChange: (change: BpmnModelerChange) => void;
   /** The drawing as parsed, after every change (the save bar's counts). */
   readonly onDrawing: (drawing: Drawing | undefined) => void;
+  /** Kept by the page, whose save waits for them. */
+  readonly redraws: PendingRedraws;
+  readonly onRedraws: (redraws: PendingRedraws) => void;
 }) {
   const { compiled, process, journey, diagram, links } = props;
   // The diagram pane follows the drawing's lanes (`useBpmnPane`): 480 px at least, as it was,
@@ -1573,6 +1588,7 @@ function Editor(props: {
       zoom: (step) => modeler.current?.zoom(step) ?? false,
       fit: () => modeler.current?.fit() ?? false,
       zoomLevel: () => modeler.current?.zoomLevel(),
+      isLoaded: () => modeler.current?.isLoaded() ?? false,
       elementType: (id) => modeler.current?.elementType(id),
       retypeTask: (id, type) => modeler.current?.retypeTask(id, type) ?? false,
     }),
@@ -1668,6 +1684,15 @@ function Editor(props: {
       journey === undefined ? undefined : bpmnTasks(journey, compiled.diagnostics, pt, technical),
     [journey, compiled.diagnostics, pt, technical],
   );
+  // Per task, the link change to draw once the modeler has the diagram: its first load, or the
+  // import after a language switch. `xml` is the diagram it was made on.
+  const waitingRedraws = useRef(
+    new Map<string, { calls: ProcessKey | null; wasCalling: boolean; xml: string }>(),
+  );
+  const modelerFailed = useRef(false);
+  const { redraws, onRedraws } = props;
+  // "Verwerfen" and "Fassung aus <ref>" mount a new editor: nothing waits there.
+  useEffect(() => () => onRedraws("none"), [onRedraws]);
   const { onChange } = props;
   const change = useCallback(
     (next: BpmnModelerChange) => {
@@ -1676,12 +1701,20 @@ function Editor(props: {
         loaded.current = true;
         if (selection !== null) modeler.current?.scrollTo(selection);
       }
+      modelerFailed.current = false;
+      if (waitingRedraws.current.size > 0 && modeler.current?.isLoaded() === true) onRedraws("due");
       drawingDirty.current = next.dirty;
       setRevision((current) => (next.dirty || offBaseRef.current ? current + 1 : 0));
       onChange(next);
     },
-    [onChange, selection],
+    [onChange, onRedraws, selection],
   );
+  // No diagram comes: the links are saved without a drawing, as for a file without one.
+  const failed = useCallback(() => {
+    modelerFailed.current = true;
+    waitingRedraws.current.clear();
+    onRedraws("none");
+  }, [onRedraws]);
   const highlighted = useMemo(() => (selection === null ? [] : [selection]), [selection]);
 
   // "Neues Werkzeug…": the task the dialog is open for, and the tools still applying (their
@@ -1739,10 +1772,24 @@ function Editor(props: {
   };
 
   // A step's link to a process applied: its task is drawn as a call activity, or as before
-  // (`redrawForCalls`), as one command of the modeler. Without a canvas nothing is drawn.
+  // (`redrawForCalls`), as one command of the modeler. Without a canvas nothing is drawn; a canvas
+  // still loading its diagram draws it afterwards.
   // `typesBefore`: per task, what a cleared link gives back; gone with the drawing ("Verwerfen").
   const typesBefore = useRef(new Map<string, BpmnTaskType>());
   const redrawTask = (id: string, calls: ProcessKey | null, wasCalling: boolean) => {
+    const waiting = waitingRedraws.current.get(id);
+    const loading = modeler.current?.isLoaded() !== true;
+    if (loading || waiting !== undefined) {
+      if (diagram === undefined || !drawable || modelerFailed.current) return;
+      // Several changes of one task count as one, from the first one's link to the last one's.
+      waitingRedraws.current.set(id, {
+        calls,
+        wasCalling: waiting?.wasCalling ?? wasCalling,
+        xml: diagram.xml,
+      });
+      if (loading) onRedraws("waiting");
+      return;
+    }
     const redraw = redrawForCalls({
       current: modeler.current?.elementType(id),
       before: typesBefore.current.get(id),
@@ -1756,6 +1803,23 @@ function Editor(props: {
     if (redraw.before !== undefined) typesBefore.current.set(id, redraw.before);
     if (redraw.type !== undefined) modeler.current?.retypeTask(id, redraw.type);
   };
+
+  // After the import's own render, not in its report: the modeler counts a command as the user's
+  // only from then on (`BpmnModelerHandle.retypeTask`).
+  const drawWaiting = useRef(() => {});
+  drawWaiting.current = () => {
+    const waiting = [...waitingRedraws.current];
+    waitingRedraws.current.clear();
+    for (const [id, { calls, wasCalling, xml }] of waiting) {
+      // Another version of the diagram ("Aktualisieren") keeps its own drawing (ADR-0025).
+      if (xml === diagram?.xml) redrawTask(id, calls, wasCalling);
+    }
+  };
+  useEffect(() => {
+    if (redraws !== "due") return;
+    onRedraws("none");
+    drawWaiting.current();
+  }, [redraws, onRedraws]);
 
   const drawable = diagram !== undefined && hasDiagramInterchange(diagram.xml);
   let canvas: ReactNode;
@@ -1797,6 +1861,7 @@ function Editor(props: {
           selection={selection}
           onSelect={setSelection}
           onChange={change}
+          onError={failed}
           onZoomChange={setZoom}
           label={t("processEdit.diagram.editLabel", { name: process.name })}
           exporterVersion={APP_VERSION}

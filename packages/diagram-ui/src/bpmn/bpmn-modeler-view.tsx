@@ -44,6 +44,7 @@ import type {
   BpmnModelerHandle,
   BpmnModelerViewProps,
   BpmnTaskInfoMap,
+  BpmnTaskType,
 } from "./types";
 import { bpmnRendererOptions, bpmnTextRendererOptions } from "./viewer-options";
 import type {
@@ -156,7 +157,8 @@ function scrollWithContextPad(modeler: BpmnJsInstance, host: HTMLElement | null,
  * after each import and command whether the drawing differs from the imported XML and which flow
  * nodes and lanes it has. The handle (`ref`) serialises the diagram for a save (`saveXML`),
  * scrolls to an element (`scrollTo`), moves keyboard focus to the canvas (`focusCanvas`), zooms
- * (`zoom`, `fit`, `zoomLevel`), reads and changes a task's type (`elementType`, `retypeTask`), and
+ * (`zoom`, `fit`, `zoomLevel`), says whether a diagram is loaded (`isLoaded`), reads and changes a
+ * task's type (`elementType`, `retypeTask`), and
  * `onZoomChange` reports the zoom, so a page can draw its own zoom controls. The XML is imported
  * again only when `xml` changes. The bpmn.io watermark stays visible (bpmn.io license, ADR-0014).
  */
@@ -223,6 +225,11 @@ export function BpmnModelerView({
   const carried = useRef<CarriedDrawing | null>(null);
   /** The current diagram holds unsaved changes of a modeler a language switch replaced. */
   const carriedDirty = useRef(false);
+  /**
+   * The redraws `retypeTask` was asked for during a label edit, by element id: a command would end
+   * the edit, so they run once the user has ended it. Until then the drawing counts as changed.
+   */
+  const waitingRedraws = useRef(new Map<string, BpmnTaskType>());
   /** Set while the view applies `selection`: that selection event is not the user's. */
   const applying = useRef(false);
   /** The selection the parent knows: last reported by `onSelect` or applied from the prop. */
@@ -343,8 +350,7 @@ export function BpmnModelerView({
         return;
       }
       // A language switch: an open label edit belongs to the drawing the next modeler gets.
-      const directEditing = old.get<DirectEditingService>("directEditing");
-      if (directEditing.isActive()) directEditing.complete();
+      endLabelEdit(old, waitingRedraws.current);
       const dirty = changeOf(old, carriedDirty.current).dirty;
       const viewbox = old.get<ModelerCanvas>("canvas").viewbox();
       const root = shownRoot(old.get<CanvasService>("canvas"));
@@ -376,6 +382,8 @@ export function BpmnModelerView({
     const run = async () => {
       if (!current) return;
       const canvas = modeler.get<CanvasService & ModelerCanvas>("canvas");
+      // They were for the diagram this import replaces.
+      waitingRedraws.current.clear();
       // The drawing of the modeler a language switch replaced, unless `xml` changed meanwhile.
       const carry = carried.current?.from === xml ? carried.current : null;
       carried.current = null;
@@ -437,7 +445,21 @@ export function BpmnModelerView({
     const eventBus = instance.get<ModelerEventBus>("eventBus");
     const onCommand = ({ trigger }: CommandStackChangedEvent) => {
       if (importing.current || trigger === "clear") return;
-      callbacks.current.onChange?.(changeOf(instance, carriedDirty.current));
+      const waiting = waitingRedraws.current.size > 0;
+      callbacks.current.onChange?.(changeOf(instance, carriedDirty.current || waiting));
+    };
+    // The label edit ended, by Enter, Escape or a click elsewhere: the redraws that waited for it
+    // run once its own command is through. A label edit opened right after it holds them back again.
+    const onLabelEditEnd = () => {
+      const waiting = waitingRedraws.current;
+      if (waiting.size === 0) return;
+      queueMicrotask(() => {
+        if (loaded.current !== instance || isEditingLabel(instance) || waiting.size === 0) return;
+        // Nothing left to redraw: the drawing no longer counts as changed for it.
+        if (!runRedraws(instance, waiting)) {
+          callbacks.current.onChange?.(changeOf(instance, carriedDirty.current));
+        }
+      });
     };
     const onSelection = ({ newSelection }: SelectionChangedEvent) => {
       if (importing.current || applying.current) return;
@@ -458,11 +480,13 @@ export function BpmnModelerView({
       scrollWithContextPad(instance, hostRef.current, pending);
     };
     eventBus.on("commandStack.changed", onCommand);
+    eventBus.on("directEditing.deactivate", onLabelEditEnd);
     eventBus.on("selection.changed", onSelection);
     eventBus.on("canvas.viewbox.changed", onViewbox);
     eventBus.on("contextPad.open", onContextPad);
     return () => {
       eventBus.off("commandStack.changed", onCommand);
+      eventBus.off("directEditing.deactivate", onLabelEditEnd);
       eventBus.off("selection.changed", onSelection);
       eventBus.off("canvas.viewbox.changed", onViewbox);
       eventBus.off("contextPad.open", onContextPad);
@@ -499,8 +523,7 @@ export function BpmnModelerView({
         if (instance === null) throw new Error("No BPMN diagram is loaded.");
         // An open label edit belongs to the drawing that is saved; a live read leaves it open, so
         // the user can type on.
-        const directEditing = instance.get<DirectEditingService>("directEditing");
-        if (options?.keepLabelEdit !== true && directEditing.isActive()) directEditing.complete();
+        if (options?.keepLabelEdit !== true) endLabelEdit(instance, waitingRedraws.current);
         const definitions = instance.getDefinitions() as DefinitionsObject;
         definitions.exporter = BPMN_EXPORTER;
         definitions.exporterVersion = exporterVersion;
@@ -546,19 +569,29 @@ export function BpmnModelerView({
         const zoom = instance.get<ModelerCanvas>("canvas").zoom();
         return Number.isFinite(zoom) ? zoom : undefined;
       },
+      isLoaded: () => loaded.current !== null,
       elementType(id) {
-        return loaded.current?.get<ElementRegistryService>("elementRegistry").get(id)?.type;
+        const type = loaded.current?.get<ElementRegistryService>("elementRegistry").get(id)?.type;
+        return type === undefined ? undefined : (waitingRedraws.current.get(id) ?? type);
       },
       retypeTask(id, type) {
         const instance = loaded.current;
-        const element = instance?.get<ElementRegistryService>("elementRegistry").get(id);
-        if (instance === null || element === undefined || !canRetype(element, type)) return false;
-        // bpmn-js cancels an open label edit on every command: the typed name would be lost.
-        const directEditing = instance.get<DirectEditingService>("directEditing");
-        if (directEditing.isActive()) directEditing.complete();
-        instance
-          .get<CommandStackService>("commandStack")
-          .execute(RETYPE_ACTIVITY, { element, type });
+        if (instance === null) return false;
+        const waiting = waitingRedraws.current;
+        if (!isEditingLabel(instance)) {
+          runRedraws(instance, waiting);
+          return retype(instance, id, type);
+        }
+        // bpmn-js cancels an open label edit on every command, and ending it here would cut off
+        // what the user types, on this task or another: the redraw waits for its end.
+        const element = instance.get<ElementRegistryService>("elementRegistry").get(id);
+        if (element?.type === type) {
+          if (!waiting.delete(id)) return false;
+        } else {
+          if (element === undefined || !canRetype(element, type)) return false;
+          waiting.set(id, type);
+        }
+        callbacks.current.onChange?.(changeOf(instance, carriedDirty.current || waiting.size > 0));
         return true;
       },
     }),
@@ -601,14 +634,15 @@ export function BpmnModelerView({
 
 /**
  * What `onChange` reports: whether the drawing changed, and its flow nodes and lanes now.
- * `carried`: the diagram holds unsaved changes a language switch carried over.
+ * `pending`: the diagram holds unsaved changes the command stack does not have, carried over by a
+ * language switch or waiting for a label edit to end.
  */
-function changeOf(instance: BpmnJsInstance, carried: boolean): BpmnModelerChange {
+function changeOf(instance: BpmnJsInstance, pending: boolean): BpmnModelerChange {
   const registry = instance.get<ElementRegistryService>("elementRegistry");
   return {
     // Every import clears the command stack; undoing every command empties it again, unless a
     // language switch carried changes over (their commands stayed with the old modeler).
-    dirty: carried || instance.get<CommandStackService>("commandStack").canUndo(),
+    dirty: pending || instance.get<CommandStackService>("commandStack").canUndo(),
     flowNodeIds: sortedIds(registry.filter(isFlowNodeShape)),
     laneIds: sortedIds(
       registry.filter((element) => isLaneShape(element) && is(element, "bpmn:Lane")),
@@ -690,6 +724,31 @@ function canRetype(element: ViewerElement, type: string): boolean {
   if (!is(element, "bpmn:Task") && !is(element, "bpmn:CallActivity")) return false;
   const { incoming } = element as unknown as RetypeableElement;
   return !incoming.some(({ source }) => is(source, "bpmn:EventBasedGateway"));
+}
+
+/** Runs `retypeTask`'s command; false when the element is not to be redrawn (`canRetype`). */
+function retype(instance: BpmnJsInstance, id: string, type: BpmnTaskType): boolean {
+  const element = instance.get<ElementRegistryService>("elementRegistry").get(id);
+  if (element === undefined || !canRetype(element, type)) return false;
+  instance.get<CommandStackService>("commandStack").execute(RETYPE_ACTIVITY, { element, type });
+  return true;
+}
+
+/** Runs the redraws that waited for a label edit; whether one of them changed the drawing. */
+function runRedraws(instance: BpmnJsInstance, waiting: Map<string, BpmnTaskType>): boolean {
+  const due = [...waiting];
+  waiting.clear();
+  return due.map(([id, type]) => retype(instance, id, type)).includes(true);
+}
+
+function isEditingLabel(instance: BpmnJsInstance): boolean {
+  return instance.get<DirectEditingService>("directEditing").isActive();
+}
+
+/** Applies an open label edit and the redraws that waited for it: both belong to the drawing. */
+function endLabelEdit(instance: BpmnJsInstance, waiting: Map<string, BpmnTaskType>): void {
+  if (isEditingLabel(instance)) instance.get<DirectEditingService>("directEditing").complete();
+  runRedraws(instance, waiting);
 }
 
 function isSelectable(element: ViewerElement): boolean {

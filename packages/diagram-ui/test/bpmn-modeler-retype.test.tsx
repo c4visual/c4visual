@@ -1,14 +1,16 @@
 // The modeler's own command that gives a task another type in place (`retypeTask`): a step linked
 // to a process is drawn as a call activity (ADR-0048), which is a drawing change (ADR-0025).
-import type {
-  BpmnModelerChange,
-  BpmnModelerHandle,
-  BpmnTaskInfoMap,
-  BpmnTaskType,
+import {
+  type BpmnModelerChange,
+  type BpmnModelerHandle,
+  BpmnModelerView,
+  type BpmnModelerViewProps,
+  type BpmnTaskInfoMap,
+  type BpmnTaskType,
 } from "@c4visual/diagram-ui";
 import { act, screen } from "@testing-library/react";
 import type Modeler from "bpmn-js/lib/Modeler";
-import { createRef } from "react";
+import { createRef, useEffect, useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 import {
   type BpmnModelerTestProps,
@@ -136,6 +138,32 @@ function split(xml: string): { readonly task: string; readonly rest: string } {
   return { task, rest: xml.replace(task, "") };
 }
 
+const redrawn = {
+  ref: createRef<BpmnModelerHandle>(),
+  /** What `isLoaded` answered at the mount and after the import. */
+  loaded: [] as (boolean | undefined)[],
+};
+
+/** Redraws a task once the import is reported, as the process editor does for a waiting link. */
+function RedrawAfterImport(props: BpmnModelerViewProps) {
+  const { onChange } = props;
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    redrawn.loaded.push(redrawn.ref.current?.isLoaded());
+    if (due) redrawn.ref.current?.retypeTask("Task_Pruefen", "bpmn:CallActivity");
+  }, [due]);
+  return (
+    <BpmnModelerView
+      {...props}
+      ref={redrawn.ref}
+      onChange={(change) => {
+        setDue(true);
+        onChange?.(change);
+      }}
+    />
+  );
+}
+
 describe("retypeTask", () => {
   test.each(TASKS)(
     "draws a %s as a call activity and back, in place",
@@ -260,20 +288,112 @@ describe("retypeTask", () => {
     expect(gfx(container, "Task_Pruefen").classList.contains("c4v-bpmn-unmapped")).toBe(false);
   });
 
-  test("completes an open label edit first, so the typed name stays", async () => {
-    const { container, handle, modeler, retype } = await render({ xml: taskXml("userTask") });
-    const editing = modeler.get<{ activate(element: Shape): void; isActive(): boolean }>(
-      "directEditing",
-    );
-    await act(async () => editing.activate(shape(modeler, "Task_Pruefen")));
+  /** Opens the label edit of `id` and types `text` into it. */
+  async function editLabel(modeler: Modeler, container: HTMLElement, id: string, text: string) {
+    const editing = modeler.get<{
+      activate(element: Shape): void;
+      isActive(element?: Shape): boolean;
+      complete(): void;
+      cancel(): void;
+    }>("directEditing");
+    await act(async () => editing.activate(shape(modeler, id)));
     const box = container.querySelector<HTMLElement>(".djs-direct-editing-content");
+    if (box === null) throw new Error("no label editor");
     // biome-ignore lint/performance/useDomNodeTextContent: the label editor uses innerText
-    if (box !== null) box.innerText = "Ware annehmen";
+    box.innerText = text;
+    return { editing, box };
+  }
 
-    expect(await retype("Task_Pruefen", "bpmn:CallActivity")).toBe(true);
-    expect(editing.isActive()).toBe(false);
+  test.each(["Task_Empfangen", "Task_Pruefen"])(
+    "waits for an open label edit (%s), so the user types on",
+    async (id) => {
+      const onChange = vi.fn<(change: BpmnModelerChange) => void>();
+      const { container, handle, modeler, retype, stack } = await render({
+        xml: taskXml("userTask"),
+        onChange,
+      });
+      const { editing, box } = await editLabel(modeler, container, id, "Ware an");
+      const focused = document.activeElement;
+      onChange.mockClear();
+
+      expect(await retype("Task_Pruefen", "bpmn:CallActivity")).toBe(true);
+      expect(editing.isActive(shape(modeler, id))).toBe(true);
+      expect(container.querySelector(".djs-direct-editing-content")).toBe(box);
+      expect(document.activeElement).toBe(focused);
+      expect(shape(modeler, "Task_Pruefen").type).toBe("bpmn:UserTask");
+      // The page hears of the change at once: the type to come, and a drawing to save.
+      expect(handle().elementType("Task_Pruefen")).toBe("bpmn:CallActivity");
+      expect(onChange.mock.calls.map(([change]) => change.dirty)).toEqual([true]);
+
+      // biome-ignore lint/performance/useDomNodeTextContent: the label editor uses innerText
+      box.innerText = "Ware annehmen";
+      await act(async () => editing.complete());
+      expect(shape(modeler, id).businessObject.name).toBe("Ware annehmen");
+      expect(shape(modeler, "Task_Pruefen").type).toBe("bpmn:CallActivity");
+      // The label and the redraw are a command each.
+      await act(async () => stack.undo());
+      expect(shape(modeler, "Task_Pruefen").type).toBe("bpmn:UserTask");
+      expect(shape(modeler, id).businessObject.name).toBe("Ware annehmen");
+    },
+  );
+
+  test("a cancelled label edit lets the waiting redraw run too", async () => {
+    const { container, modeler, retype } = await render({ xml: taskXml("userTask") });
+    const { editing } = await editLabel(modeler, container, "Task_Empfangen", "Ware an");
+    await retype("Task_Pruefen", "bpmn:CallActivity");
+    await act(async () => editing.cancel());
+    expect(shape(modeler, "Task_Pruefen").type).toBe("bpmn:CallActivity");
+    expect(shape(modeler, "Task_Empfangen").businessObject.name).toBe("Antwort");
+  });
+
+  test("taken back while it waits, the redraw never runs and the drawing is unchanged", async () => {
+    const onChange = vi.fn<(change: BpmnModelerChange) => void>();
+    const { container, modeler, retype, stack } = await render({
+      xml: taskXml("userTask"),
+      onChange,
+    });
+    const { editing } = await editLabel(modeler, container, "Task_Empfangen", "Ware an");
+    await retype("Task_Pruefen", "bpmn:CallActivity");
+    expect(await retype("Task_Pruefen", "bpmn:UserTask")).toBe(true);
+    expect(onChange.mock.lastCall?.[0].dirty).toBe(false);
+    expect(await retype("Task_Pruefen", "bpmn:UserTask")).toBe(false);
+    await act(async () => editing.cancel());
+    expect(stack.canUndo()).toBe(false);
+  });
+
+  test("a save has the waiting redraw and the typed name; a live read ends no label edit", async () => {
+    const { container, handle, modeler, retype, save } = await render({ xml: taskXml("userTask") });
+    const { editing } = await editLabel(modeler, container, "Task_Empfangen", "Ware annehmen");
+    await retype("Task_Pruefen", "bpmn:CallActivity");
+    await act(async () => {
+      expect(await handle().saveXML({ keepLabelEdit: true })).toContain(
+        'userTask id="Task_Pruefen"',
+      );
+    });
+    expect(editing.isActive()).toBe(true);
+    const saved = await save();
+    expect(saved).toContain('callActivity id="Task_Pruefen"');
+    expect(saved).toContain('id="Task_Empfangen" name="Ware annehmen"');
+  });
+
+  test("a language switch takes the waiting redraw along", async () => {
+    const { container, handle, modeler, retype, switchLanguage } = await render({
+      xml: taskXml("userTask"),
+    });
+    await editLabel(modeler, container, "Task_Empfangen", "Ware annehmen");
+    await retype("Task_Pruefen", "bpmn:CallActivity");
+    const next = await switchLanguage("en");
     expect(handle().elementType("Task_Pruefen")).toBe("bpmn:CallActivity");
-    expect(shape(modeler, "Task_Pruefen").businessObject.name).toBe("Ware annehmen");
+    expect(shape(next, "Task_Empfangen").businessObject.name).toBe("Ware annehmen");
+  });
+
+  test("right after an import, a redraw from an effect is a change like any other", async () => {
+    redrawn.loaded = [];
+    const onChange = vi.fn<(change: BpmnModelerChange) => void>();
+    await renderBpmnModeler({ xml: taskXml("userTask"), onChange }, { parent: RedrawAfterImport });
+    expect(redrawn.loaded).toEqual([false, true]);
+    expect(onChange.mock.calls.map(([change]) => change.dirty)).toEqual([false, true]);
+    expect(redrawn.ref.current?.elementType("Task_Pruefen")).toBe("bpmn:CallActivity");
   });
 
   test("leaves alone what is no task, has the type already or follows an event-based gateway", async () => {
@@ -322,6 +442,7 @@ describe("retypeTask", () => {
 
   test("without a diagram there is no type and nothing to redraw", async () => {
     const { handle } = await render({ xml: "<bpmn:definitions" });
+    expect(handle().isLoaded()).toBe(false);
     expect(handle().elementType("Task_Pruefen")).toBeUndefined();
     expect(handle().retypeTask("Task_Pruefen", "bpmn:CallActivity")).toBe(false);
   });

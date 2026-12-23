@@ -60,7 +60,10 @@ step pruefen "Ware prüfen lassen" {
 ### 2. The link is a DSL statement, not a BPMN call activity
 
 The link lives in the `.c4v` file by step id (ADR-0006, root invariant 7). A BPMN call activity is
-only one way to *draw* a step; `calledElement` in a file is kept but never read as a link. Drawing
+only one way to *draw* a step; `calledElement` in a file is kept but never read as a link (update
+2026-12-23: it is kept while the step is drawn as a call activity; clearing the link in the process
+editor gives the task its earlier type back, which has no place for it,
+[ADR-0025](0025-bpmn-modeler-saves.md#update-2026-12-23)). Drawing
 tools write their own technical ids there, a process without a drawing could not call anything, and
 a link inside the XML would be a second source beside `system`, `reads` and `role`.
 

@@ -116,6 +116,16 @@ describe("clearing", () => {
     expect(task.link(null)).toBe("bpmn:UserTask");
   });
 
+  // The type alone does not tell it from the undone redraw below (the exception in ADR-0025).
+  test("made a call activity by hand after its link was cleared: the type before the first link", () => {
+    const task = step({ type: "bpmn:UserTask", calls: undefined });
+    task.link(P2P);
+    task.link(null);
+    task.type = CALL;
+    task.link(P2P);
+    expect(task.link(null)).toBe("bpmn:UserTask");
+  });
+
   test("undoing the redraw of a cleared link does not forget the task", () => {
     const task = step({ type: "bpmn:UserTask", calls: undefined });
     task.link(P2P);
