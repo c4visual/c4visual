@@ -337,8 +337,8 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 
 - **Was sie liest:** den Modellkontext des Wertstroms auf dem aktuellen `main` und sonst nichts:
   seine Abschnitte; seine Kernprozesse mit ihren Schritten, Lanes, Systemen, den Daten, die sie lesen
-  und schreiben, Nachfolgern, Vorgängern, Ablehnungen, offenen Übergabehinweisen und
-  Medienbrüchen; die Systeme, Schnittstellen, Daten und Kennzahlen, die diese nutzen; die Befunde
+  und schreiben, dem verknüpften Prozess eines Schritts (Schlüssel und Name), Nachfolgern,
+  Vorgängern, Ablehnungen, offenen Übergabehinweisen und Medienbrüchen; die Systeme, Schnittstellen, Daten und Kennzahlen, die diese nutzen; die Befunde
   zum Wertstrom und seinen Prozessen; und den Reifegrad mit seinen Dimensionen. Nie Datensätze.
 - **Was sie sagt:** einen kurzen Gesamtkommentar, dann *Stärken*, *Schwächen* und *Ideen*. Jeder
   Punkt steht unter einer der Dimensionen des Wertstroms oben (sechs, oder sieben mit **Zielbild**,

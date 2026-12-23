@@ -368,7 +368,8 @@ starten. Ihre Anfrage enthält den Modellkontext dieses
 Wertstroms und sonst nichts: seine Beschreibungen und Zielbilder (die erwarteten und vermiedenen
 Systeme und Kategorien, die Leitlinien-Texte) und die seiner Abschnitte, seine Abschnitte, die
 Kernprozesse darauf mit ihren Beschreibungen, Schritten, Lanes, Systemen,
-gelesenen und geschriebenen Daten, Nachfolgern, Übergabehinweisen und den anderen Wertströmen,
+gelesenen und geschriebenen Daten, dem verknüpften Prozess, der einen Schritt beschreibt (sein
+Schlüssel und Name), Nachfolgern, Übergabehinweisen und den anderen Wertströmen,
 auf denen jeder Prozess steht; die Systeme, Schnittstellen, Daten und Kennzahlen, die sie nutzen, und
 die Namen der Abteilungen; die Befunde der Prüfung dazu als Text; den regelbasierten Reifegrad mit
 seiner Aufschlüsselung (mit den Namen der Kernprozesse beteiligter Abteilungen auf keinem

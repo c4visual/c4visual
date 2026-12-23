@@ -73,6 +73,12 @@ export interface ReviewStep {
   readonly reads?: readonly DataKey[];
   readonly writes?: readonly DataKey[];
   readonly via?: readonly InterfaceKey[];
+  /**
+   * The process that describes the step in full (`calls`, spec 1.5, ADR-0048), of any department:
+   * its key, with its name in `names`. It runs inside the step and is no follow-up; one that is
+   * not on the value stream is not in `processes`. A `calls` that names no process is left out.
+   */
+  readonly calls?: ProcessKey;
 }
 
 export interface ReviewProcess {
@@ -329,6 +335,10 @@ export function valueStreamReviewContext(
         reads: [...step.reads],
         writes: [...step.writes],
         via: [...step.via],
+        calls:
+          step.calls !== undefined && model.elements[step.calls]?.kind === "process"
+            ? step.calls
+            : undefined,
       });
     });
     const hints = handOffHintsOnStream(handOffs, process.key, valueStream).map((hint) => ({

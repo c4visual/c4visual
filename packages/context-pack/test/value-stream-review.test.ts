@@ -312,6 +312,104 @@ valueStream service "Service" {
   });
 });
 
+describe("linked processes (spec 1.5, ADR-0048, #497)", () => {
+  const SALES = FILES.get("departments/vertrieb/vertrieb.c4v") as string;
+  /**
+   * The offer no longer triggers the order: its step calls `target`. Quality's `ware_pruefen` is on
+   * no value stream and calls `messen` itself.
+   */
+  const linked = (target: string) =>
+    new Map([
+      ...FILES,
+      [
+        "departments/vertrieb/vertrieb.c4v",
+        SALES.replace("    triggers auftrag_erfassen\n", "").replace(
+          "      writes angebot\n",
+          `      writes angebot\n      calls ${target}\n`,
+        ),
+      ],
+      [
+        "departments/qualitaet/qualitaet.c4v",
+        `department qualitaet "Qualität" {
+  process ware_pruefen "Ware prüfen" {
+    category core
+    description "Beschreibung der Prüfung"
+    step messen_lassen "Messen lassen" {
+      system erp
+      calls messen
+    }
+  }
+
+  process messen "Messen" {
+    category core
+  }
+}`,
+      ],
+    ]);
+  const contextOf = async (files: ReadonlyMap<string, string>) => {
+    const result = await compile(files);
+    const context = valueStreamReviewContext(result, "valueStream:o2c", { locale: "de" });
+    if (context === undefined) throw new Error("no context");
+    return { result, context };
+  };
+
+  test("a step names the called process by key, its name in `names`, and nothing else of it", async () => {
+    const { result, context } = await contextOf(linked("ware_pruefen"));
+    expect(result.diagnostics.filter((entry) => entry.severity === "error")).toEqual([]);
+    expect(context.processes[0]?.steps).toEqual([
+      {
+        id: "angebot_anlegen",
+        name: "Angebot anlegen",
+        system: "element:crm",
+        reads: ["data:kunde"],
+        writes: ["data:angebot"],
+        calls: "process:ware_pruefen",
+      },
+    ]);
+    expect(context.names["process:ware_pruefen"]).toBe("Ware prüfen");
+    expect(valueStreamReviewKeys(context).has("process:ware_pruefen")).toBe(true);
+    // Not on the value stream: no entry of its own, no steps, text or department of it.
+    expect(context.processes.map((process) => process.key)).toEqual([
+      "process:angebot_erstellen",
+      "process:auftrag_erfassen",
+    ]);
+    expect(context.departments.map((department) => department.key)).toEqual(["org:vertrieb"]);
+    const json = valueStreamReviewJson(context);
+    expect(json).not.toContain("Beschreibung der Prüfung");
+    expect(json).not.toContain("messen_lassen");
+    // What the called process calls itself is not followed, so no point may name it.
+    expect(valueStreamReviewKeys(context).has("process:messen")).toBe(false);
+  });
+
+  test("a call that ends the hint shows in its place", async () => {
+    const hintsOf = (context: ValueStreamReviewContext) =>
+      context.processes.flatMap((process) => process.hints ?? []).map((hint) => hint.process);
+    // Linked elsewhere, the offer's data still gives the hint to the order.
+    expect(hintsOf((await contextOf(linked("ware_pruefen"))).context)).toEqual([
+      "process:auftrag_erfassen",
+    ]);
+    const { context } = await contextOf(linked("auftrag_erfassen"));
+    expect(hintsOf(context)).toEqual([]);
+    expect(context.processes[0]?.followUps).toBeUndefined();
+    expect(context.processes[0]?.steps[0]?.calls).toBe("process:auftrag_erfassen");
+  });
+
+  test("a call that names no process is left out, and no step has one without a call", async () => {
+    for (const target of ["gibt_es_nicht", "erp"]) {
+      const { context } = await contextOf(linked(target));
+      expect(valueStreamReviewJson(context), target).not.toContain('"calls"');
+    }
+    expect(valueStreamReviewJson(de)).not.toContain('"calls"');
+  });
+
+  test("is byte-identical for the same commit and locale, in any file order", async () => {
+    const files = linked("ware_pruefen");
+    const first = valueStreamReviewJson((await contextOf(files)).context);
+    const reversed = new Map([...files].reverse());
+    expect(valueStreamReviewJson((await contextOf(reversed)).context)).toBe(first);
+  });
+});
+
 describe("the demo company", () => {
   test("its value streams' contexts fit the default token limit per report", async () => {
     const demo = await compile(readDemoCompany());

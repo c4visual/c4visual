@@ -13,6 +13,8 @@ import {
   ValueStreamReportPoint,
   ValueStreamReportsResponse,
 } from "@c4visual/api-contract";
+import { valueStreamReviewContext } from "@c4visual/context-pack";
+import { compile } from "@c4visual/engine";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, test } from "vitest";
 import type { defaultAiSettings } from "../src/ai/defaults.ts";
@@ -21,6 +23,7 @@ import { readAiSettings } from "../src/ai/settings.ts";
 import {
   VALUE_STREAM_DRAFT_PROMPT_VERSION,
   valueStreamDraftInstructions,
+  valueStreamDraftRequest,
 } from "../src/ai/value-stream-draft.ts";
 import {
   VALUE_STREAM_REPORT_PROMPT_VERSION,
@@ -525,6 +528,41 @@ describe("value stream reports: provider and budget (#423)", () => {
     expect((await adminSettings(server)).settings.reportMonthlyTokenLimit).toBe(500_000);
   });
 
+  test("a report of an earlier prompt version is shown as before, a new one judges anew (#497)", async () => {
+    const { server, provider, expert } = await withProvider();
+    const id = crypto.randomUUID();
+    await server.db.insert(valueStreamReports).values({
+      id,
+      valueStream: "valueStream:o2c",
+      commit: repository().seeded.main,
+      locale: "de",
+      promptVersion: "3",
+      model: "claude-opus-5-5",
+      score: 5,
+      report: { overall: "Früher.", strengths: [], weaknesses: [], ideas: [] },
+      authorKind: "schedule",
+      authorId: null,
+      createdAt: new Date(Date.now() - 60_000),
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+    expect((await list(server, expert.cookie)).latest).toMatchObject({
+      id,
+      promptVersion: "3",
+      overall: "Früher.",
+    });
+    expect(provider.requests).toEqual([]);
+    const made = CreateValueStreamReportResponse.parse(
+      (await create(server, expert.cookie)).json(),
+    );
+    expect(made.cached).toBe(false);
+    expect(made.report.promptVersion).toBe("4");
+    expect(provider.requests).toHaveLength(2);
+    const listed = await list(server, expert.cookie);
+    expect(listed.latest?.id).toBe(made.report.id);
+    expect(listed.reports.map((entry) => entry.id)).toEqual([made.report.id, id]);
+  });
+
   test("a report made from a cut context says what was left out", async () => {
     const { server, expert } = await withProvider();
     const id = crypto.randomUUID();
@@ -550,14 +588,11 @@ describe("value stream reports: provider and budget (#423)", () => {
 
 describe("validateReport", () => {
   test("the target (spec 1.4, #407): „Zielbild“ is a point dimension, the prompt reads `targets`", () => {
-    // 3: the cut context (#423), the dimensions per stream.
-    expect(VALUE_STREAM_REPORT_PROMPT_VERSION).toBe("3");
     expect(
       VALUE_STREAM_REPORT_SCHEMA.properties.strengths.items.properties.dimension.enum,
     ).toContain("targetFit");
     expect(valueStreamReportInstructions("de")).toContain("`targets`");
-    // The draft of an idea (#399) reads the same context; 3: `removeStep` only on a drawn process.
-    expect(VALUE_STREAM_DRAFT_PROMPT_VERSION).toBe("3");
+    // The draft of an idea (#399) reads the same context.
     expect(valueStreamDraftInstructions("de")).toContain("`targets`");
     const context = {
       processes: [],
@@ -586,6 +621,75 @@ describe("validateReport", () => {
     expect(result.ok && result.report.weaknesses.map((point) => point.dimension)).toEqual([
       "targetFit",
     ]);
+  });
+
+  test("the linked process of a step (#497): sent by key and name, explained, a valid ref", async () => {
+    // 4: the context names a step's called process; the draft of an idea reads the same context.
+    expect(VALUE_STREAM_REPORT_PROMPT_VERSION).toBe("4");
+    expect(VALUE_STREAM_DRAFT_PROMPT_VERSION).toBe("4");
+    // The offer's step calls Quality's process, which is on no value stream and calls another one.
+    const files = new Map(Object.entries(FILES));
+    files.set(
+      "departments/vertrieb/vertrieb.c4v",
+      (FILES["departments/vertrieb/vertrieb.c4v"] as string).replace(
+        "      writes angebot\n",
+        "      writes angebot\n      calls ware_pruefen\n",
+      ),
+    );
+    files.set(
+      "departments/qualitaet/qualitaet.c4v",
+      'department qualitaet "Qualität" {\n  process ware_pruefen "Ware prüfen" {\n    step messen_lassen {\n      calls messen\n    }\n  }\n\n  process messen "Messen" {}\n}',
+    );
+    const context = valueStreamReviewContext(await compile(files), "valueStream:o2c", {
+      locale: "de",
+    });
+    if (context === undefined) throw new Error("no context");
+    const settings = { model: "m", effort: "low", maxOutputTokens: 10 } as const;
+    const idea = { text: "x", dimension: "flow", severity: "low", refs: ["process:ware_pruefen"] };
+    for (const request of [
+      valueStreamReportRequest(settings, context),
+      valueStreamDraftRequest(settings, context, idea as never),
+    ] as unknown as {
+      system: { text: string }[];
+      messages: { content: { text: string }[] }[];
+    }[]) {
+      const sent = request.messages[0]?.content[0]?.text ?? "";
+      expect(sent).toContain('"calls":"process:ware_pruefen"');
+      expect(sent).toContain('"process:ware_pruefen":"Ware prüfen"');
+      expect(sent).not.toContain("process:messen");
+      expect(request.system[0]?.text).toContain("Linked processes: a step's `calls`");
+    }
+    const instructions = valueStreamReportInstructions("de");
+    expect(instructions).toContain("runs inside the step");
+    expect(instructions).toContain("do not report a missing, open or unclear hand-off");
+    expect(instructions).toContain("do not suggest either one as a follow-up of the other");
+    expect(instructions).toContain("Data is not checked across the link");
+    expect(valueStreamDraftInstructions("de")).toContain(
+      "You cannot set, change or remove a linked process",
+    );
+
+    // The rule for references is the old one: a key of the context's `names` stays, also the
+    // called process's; the process that one calls is outside the context and dropped.
+    const point = (refs: readonly string[]) => ({
+      text: "Punkt.",
+      dimension: "flow",
+      severity: "low",
+      refs,
+      alsoAffects: ["valueStream:service"],
+    });
+    const result = validateReport(
+      JSON.stringify({
+        overall: "Gut.",
+        strengths: [point(["process:ware_pruefen", "process:messen"])],
+        weaknesses: [point(["process:messen"])],
+        ideas: [],
+      }),
+      context,
+    );
+    expect(result.ok && result.report.strengths).toEqual([
+      { text: "Punkt.", dimension: "flow", severity: "low", refs: ["process:ware_pruefen"] },
+    ]);
+    expect(result.ok && result.report.weaknesses).toEqual([]);
   });
 
   test("„Zielbild“ only on a stream that has it: no target, no such point or dimension (#423)", () => {

@@ -14,6 +14,12 @@ report of a value stream reads, and the only keys a report point may name.
   `otherStreams`: the other value streams the process stands on with its stage there. Follow-ups,
   declines and step links are global, so the prompt says that a change for this stream changes
   those streams too, and a point names them in `alsoAffects`.
+- **Linked processes** (spec 1.5, ADR-0048, #497): a step's `calls` is the called process's key,
+  its name in `names`, also when it is not on the value stream; that process itself is not added
+  to `processes` (as a follow-up elsewhere is not), and its own calls are not followed. A call
+  ends the hint between the two processes, so without the link the AI would read a missing
+  hand-off. A `calls` that names no process is left out; without a call the bytes are as before.
+  Adding it raised the server's report and draft prompt versions to 4.
 - **Around them:** the systems (`journey.elements`, interface endpoints), interfaces, data read and
   written (master data and groups with their leading systems, transaction data with its origin),
   the KPIs over that data (`measureObject`) with their department, the departments, the findings
