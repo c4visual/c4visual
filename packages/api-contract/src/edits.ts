@@ -453,20 +453,28 @@ const RemoveDeclarationSchema = z
   })
   .readonly();
 
+/** The fields of `linkStep` that an AI draft may set too: all but `calls`. */
+const LINK_STEP_SHAPE = {
+  op: z.literal("linkStep"),
+  process: ProcessKeySchema,
+  step: StepId,
+  name: Name.nullable().optional(),
+  system: LandscapeKeySchema.nullable().optional(),
+  reads: list(DataKeySchema).optional(),
+  writes: list(DataKeySchema).optional(),
+  via: list(InterfaceKeySchema).optional(),
+  performer: PerformerKeySchema.nullable().optional(),
+  manual: z.boolean().describe(MANUAL_STEP_DESCRIPTION).optional(),
+};
+/** `linkStep`, with `calls`: the process that describes the step (spec 1.5, ADR-0048). */
 const LinkStepSchema = z
-  .strictObject({
-    op: z.literal("linkStep"),
-    process: ProcessKeySchema,
-    step: StepId,
-    name: Name.nullable().optional(),
-    system: LandscapeKeySchema.nullable().optional(),
-    reads: list(DataKeySchema).optional(),
-    writes: list(DataKeySchema).optional(),
-    via: list(InterfaceKeySchema).optional(),
-    performer: PerformerKeySchema.nullable().optional(),
-    manual: z.boolean().describe(MANUAL_STEP_DESCRIPTION).optional(),
-  })
+  .strictObject({ ...LINK_STEP_SHAPE, calls: ProcessKeySchema.nullable().optional() })
   .readonly();
+/**
+ * `linkStep` in the interview's form (ADR-0022 update 2026-12-23): without `calls`, so the
+ * assistant's tools neither offer a step's called process nor accept it.
+ */
+export const InterviewLinkStepSchema = z.strictObject(LINK_STEP_SHAPE).readonly();
 
 const SetLanePerformerSchema = z
   .strictObject({
@@ -1277,7 +1285,7 @@ const RemoveFollowUpSchema = followUp("removeFollowUp");
 const DeclineHandOffSchema = followUp("declineHandOff");
 /**
  * `removeProcess` (ADR-0022 update 2026-12-06): a department's process, with the own department's
- * `triggers` and `notTriggers` naming it when `removeReferences` is `true`.
+ * `triggers`, `notTriggers` and steps' `calls` naming it when `removeReferences` is `true`.
  */
 const RemoveProcessSchema = z
   .strictObject({

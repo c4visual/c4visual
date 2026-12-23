@@ -236,7 +236,8 @@ export type AiBudgetExhaustedDetails = z.infer<typeof AiBudgetExhaustedDetails>;
  * process's place on a value stream, a new stage, follow-ups and declined hand-offs, and the
  * step-link operations of ADR-0022's BPMN panel. Any other operation in the AI's answer refuses
  * the whole draft: no new or removed processes, no renames, no free text, no catalog or physical
- * operations.
+ * operations. So does a `linkStep` that carries `calls`, a step's called process (ADR-0022 update
+ * 2026-12-23).
  */
 export const VALUE_STREAM_DRAFT_OPERATIONS = [
   "setProcessStage",
@@ -263,8 +264,8 @@ export const VALUE_STREAM_DRAFT_LIMITS = {
 /**
  * Why a draft was refused, before anything else was made from it: the AI drafted no operation
  * (`no_operations`, its explanation says why) or too many; an operation outside
- * `VALUE_STREAM_DRAFT_OPERATIONS` (`operation_not_allowed`) or one that is not the vocabulary's
- * shape (`invalid_operation`); a process or value stream the operation changes is none of the
+ * `VALUE_STREAM_DRAFT_OPERATIONS` or a `linkStep` with `calls` (`operation_not_allowed`), or one
+ * that is not the vocabulary's shape (`invalid_operation`); a process or value stream the operation changes is none of the
  * report context's keys (`unknown_target`); a planner refused an operation (`invalid_edit`); the
  * operations change nothing (`no_changes`); or they introduce errors (`compile_errors`, the "no
  * new errors" gate of ADR-0021); or a `removeStep` names a process without a BPMN diagram

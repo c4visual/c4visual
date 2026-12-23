@@ -402,7 +402,8 @@ change there is deliberate and updates this section.
   `{ group, department, maintains }`); `EDIT_OPERATION_KINDS` lists the names
   (`EditOperationKind`) in ADR order, `EditOperationOf<K>` picks a variant. Field rules:
   existing elements by key; a present field is set, a list replaces, `null` removes, an absent
-  field stays; new declarations take an optional `id` (else the planner suggests one); `bpmn` and
+  field stays (`LinkStep.calls`, spec 1.5: the process that describes the step, any
+  department's); new declarations take an optional `id` (else the planner suggests one); `bpmn` and
   `file` are workspace paths. `OperationSummary { op, params }` and `EditFailure { reason, params }`
   carry `EditParams` (keys and plain values, no prose; i18n renders them); `EDIT_FAILURE_REASONS`
   (`EditFailureReason`) is the planners' closed list of refusals. `invalid_id` distinguishes

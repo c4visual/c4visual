@@ -761,6 +761,13 @@ describe("checkDraftAnswer", () => {
       [{ op: "addFollowUp", process: "process:a" }, "invalid_operation"],
       [{ op: 3 }, "invalid_operation"],
       [{ op: "addStage", valueStream: "valueStream:other", name: "x" }, "unknown_target"],
+      // `linkStep` with a step's called process (ADR-0022 update 2026-12-23); `removeStep` may
+      // still remove it with the step's other links.
+      [
+        { op: "linkStep", process: "process:a", step: "s1", calls: "process:b" },
+        "operation_not_allowed",
+      ],
+      [{ op: "linkStep", process: "process:a", step: "s1", calls: null }, "operation_not_allowed"],
     ] as const) {
       const checked = checkDraftAnswer(
         JSON.stringify({ explanation: "", operations: [operation] }),
@@ -770,6 +777,22 @@ describe("checkDraftAnswer", () => {
         reason,
       );
     }
+    expect(
+      checkDraftAnswer(
+        JSON.stringify({
+          explanation: "",
+          operations: [
+            { op: "linkStep", process: "process:a", step: "s1", system: "element:erp" },
+            { op: "linkStep", process: "process:a", step: "s1", calls: "process:b" },
+          ],
+        }),
+        context,
+      ),
+    ).toMatchObject({
+      kind: "refused",
+      operations: [],
+      refusal: { reason: "operation_not_allowed", index: 1, op: "linkStep" },
+    });
     const many = Array.from({ length: 41 }, () => ({
       op: "removeStep",
       process: "process:a",

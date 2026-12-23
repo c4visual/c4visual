@@ -5,6 +5,9 @@
 - **Updated:** 2026-12-12: an idea of a report as a draft change proposal (#399, see
   [Update 2026-12-12](#update-2026-12-12--from-an-idea-to-a-draft-proposal)); 2026-12-12:
   [the weekly schedule](#update-2026-12-12--the-weekly-schedule) (#398)
+- **Updated:** 2026-12-23: a draft's `linkStep` never carries a step's called process (`calls`); one
+  that does refuses the draft
+  ([ADR-0022, Update 2026-12-23](0022-semantic-edit-operations.md#update-2026-12-23-a-steps-called-process), #488)
 - **Amends:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (a second AI use beside the
   interview, a read tool) and [ADR-0043](0043-value-streams-and-process-hand-offs.md) (what a
   value stream offers its readers); reuses the budget of

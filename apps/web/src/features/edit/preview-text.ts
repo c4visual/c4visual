@@ -345,7 +345,8 @@ export function summaryKey(summary: OperationSummary): SummaryKey {
       return "edit.summary.removeDeclaration";
     case "linkStep":
       if (typeof params.system === "string") return "edit.summary.linkStep_system";
-      return params.manual === true ? "edit.summary.linkStep_manual" : "edit.summary.linkStep";
+      if (params.manual === true) return "edit.summary.linkStep_manual";
+      return calledProcessKey(summary) ?? "edit.summary.linkStep";
     case "setLanePerformer":
       return removed(params).includes("performer")
         ? "edit.summary.setLanePerformer_removed"
@@ -529,6 +530,13 @@ export function summaryText(
           : "edit.summary.writeDepartmentText_plain";
     return options.t(key, { lines: values.lines });
   }
+  const calledKey = calledProcessKey(summary);
+  if (calledKey !== undefined && calledKey !== summaryKey(summary)) {
+    // One `linkStep` may set the step's system (or manual work) and its called process: both are said.
+    return [summaryKey(summary), calledKey]
+      .map((key) => options.t(namelessKey(summary, values, labels, options, key) ?? key, values))
+      .join("; ");
+  }
   const group = summary.params.group;
   const params =
     typeof group === "string"
@@ -543,6 +551,13 @@ export function summaryText(
   return options.t(namelessKey(summary, values, labels, options) ?? summaryKey(summary), params);
 }
 
+/** What a `linkStep` says about the step's called process (`calls`), when it sets or removes it. */
+function calledProcessKey({ op, params }: OperationSummary): SummaryKey | undefined {
+  if (op !== "linkStep") return undefined;
+  if (typeof params.calls === "string") return "edit.summary.linkStep_calls";
+  return removed(params).includes("calls") ? "edit.summary.linkStep_calls_removed" : undefined;
+}
+
 /**
  * The summaries that name a step or a lane, and their wording without that name: "Einen Schritt
  * aus „Sonderbedarf“ entfernen", "Disponent/in übernimmt eine Lane in „Liefermahnung“" (live run
@@ -550,6 +565,8 @@ export function summaryText(
  */
 const NAMELESS_SUMMARIES: Partial<Record<SummaryKey, SummaryKey>> = {
   "edit.summary.linkStep": "edit.summary.linkStep_unnamed",
+  "edit.summary.linkStep_calls": "edit.summary.linkStep_calls_unnamed",
+  "edit.summary.linkStep_calls_removed": "edit.summary.linkStep_calls_removed_unnamed",
   "edit.summary.linkStep_manual": "edit.summary.linkStep_manual_unnamed",
   "edit.summary.linkStep_system": "edit.summary.linkStep_system_unnamed",
   "edit.summary.removeStep": "edit.summary.removeStep_unnamed",
@@ -566,6 +583,7 @@ function namelessKey(
   values: EditTextParams,
   labels: DiagnosticLabels,
   options: Pick<EditTextOptions, "laneName">,
+  key: SummaryKey = summaryKey(summary),
 ): SummaryKey | undefined {
   if (labels.technical) return undefined;
   const { step, lane, process } = summary.params;
@@ -573,7 +591,7 @@ function namelessKey(
     (typeof step === "string" && values.step === step) ||
     (typeof lane === "string" &&
       (typeof process !== "string" || options.laneName?.(process, lane) === undefined));
-  return unnamed ? NAMELESS_SUMMARIES[summaryKey(summary)] : undefined;
+  return unnamed ? NAMELESS_SUMMARIES[key] : undefined;
 }
 
 /**

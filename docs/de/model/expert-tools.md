@@ -206,8 +206,8 @@ Der Editor prüft die Dateien, während Sie tippen, bevor Sie speichern:
 - **Einen Prozess löschen** (die Glühbirne in der ersten Zeile eines Prozesses, oder dort
   Strg+.): „Prozess o2c löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)“
   entfernt den Prozess mit seinen Schritten, Lanes und Kommentaren, nimmt ihn aus den `triggers`
-  und `notTriggers` der anderen Prozesse seiner Abteilung und löscht die `.bpmn`-Datei, die er
-  nennt, wenn kein anderer Prozess sie nennt. Die Verweise einer anderen Abteilung bleiben; die
+  und `notTriggers` der anderen Prozesse seiner Abteilung und aus den `calls` ihrer Schritte (die
+  Schritte bleiben) und löscht die `.bpmn`-Datei, die er nennt, wenn kein anderer Prozess sie nennt. Die Verweise einer anderen Abteilung bleiben; die
   Diagnosen zeigen sie dann als neue Fehler, und das Speichern wird abgelehnt, bis sie weg sind.
   **Weitere Aktionen** (⋯) › **Prozess löschen** auf der Seite des Prozesses tut dasselbe als geführte
   Änderung.
@@ -554,8 +554,8 @@ Um sie ohne Unternehmens-Repository auszuprobieren, schreiben Sie das Beispielun
   der Deklarationen einer Datei.
 - **Einen Prozess löschen:** In der ersten Zeile eines Prozesses tut das Refactoring der Glühbirne
   „Prozess o2c löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)“ dasselbe wie im
-  [Web-Editor](#schreiben): Es entfernt den Prozess und die `triggers` und `notTriggers` der eigenen
-  Abteilung auf ihn und löscht die `.bpmn`-Datei, wenn kein anderer Prozess sie nennt.
+  [Web-Editor](#schreiben): Es entfernt den Prozess und die `triggers`, `notTriggers` und `calls` der
+  eigenen Abteilung auf ihn und löscht die `.bpmn`-Datei, wenn kein anderer Prozess sie nennt.
 - **Vorschau:** „Vorschau öffnen“ (in der Befehlspalette *C4visual: Vorschau öffnen*, englisch
   *C4visual: Open Preview*) in einem `.c4v`-Editor öffnet die Ansicht der Deklaration am Cursor
   neben dem Editor, wie es die „Vorschau“ des Web-Editors tut. Sie folgt dem Cursor und

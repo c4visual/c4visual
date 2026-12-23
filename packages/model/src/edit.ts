@@ -333,7 +333,8 @@ export interface RemoveDeclaration {
 /**
  * Links a process step (spec §13): creates it when missing (with BPMN at the place the step order
  * hints, else after the last step; without BPMN a new step needs a `name`), then sets the present
- * fields.
+ * fields. No AI draft writes `calls`: the interview's form of the operation leaves it out, and a
+ * draft from a value stream report is refused with it (ADR-0022 update 2026-12-23).
  */
 export interface LinkStep {
   readonly op: "linkStep";
@@ -349,6 +350,11 @@ export interface LinkStep {
   readonly performer?: PerformerKey | null;
   /** Performed without IT (paper, phone). */
   readonly manual?: boolean;
+  /**
+   * The process that describes the step in full (`calls`, spec 1.5, ADR-0048), of any department:
+   * a read-only reference. `null` removes it.
+   */
+  readonly calls?: ProcessKey | null;
 }
 
 /** Sets the performer of a BPMN lane (`lane <id> { role … }`), or removes the lane (`null`). */
@@ -1459,8 +1465,8 @@ export interface DeclineHandOff {
 /**
  * Deletes a department's process (ADR-0022 update 2026-12-06): its declaration with its steps,
  * lanes, statements and comments, and the `.bpmn` file it links when the workspace has it and no
- * other process links it. References to it (other processes' `triggers` and `notTriggers`) stay
- * and break, so the "no new errors" gate refuses the delete, unless `removeReferences` takes the
+ * other process links it. References to it (other processes' `triggers` and `notTriggers`, the
+ * `calls` of their steps) stay and break, so the "no new errors" gate refuses the delete, unless `removeReferences` takes the
  * own department's out in the same change; another department's are that department's to remove.
  * A department operation: the process's own folder (planned-path). Not idempotent.
  */
@@ -1469,7 +1475,8 @@ export interface RemoveProcess {
   readonly process: ProcessKey;
   /**
    * Also removes the process from the `triggers` and `notTriggers` of the other processes declared
-   * in its department's folder. Absent or `false`: they stay.
+   * in its department's folder, and the `calls` of their steps that name it (the step stays).
+   * Absent or `false`: they stay.
    */
   readonly removeReferences?: boolean;
 }

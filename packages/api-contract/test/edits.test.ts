@@ -14,6 +14,7 @@ import {
   EditPreview,
   EditsChangedDetails,
   EditTargetParams,
+  InterviewLinkStepSchema,
   InterviewOperationSchema,
   InterviewSetMeasureFieldSchema,
   InvalidEditDetails,
@@ -216,6 +217,7 @@ describe("EditOperationSchema", () => {
         writes: [],
         performer: null,
         manual: false,
+        calls: "process:ware_pruefen",
       },
       reject: { op: "linkStep", process: "process:o2c", step: "Task Auftrag" },
     },
@@ -1400,6 +1402,27 @@ describe("EditOperationSchema", () => {
       expect(interview({})).toBe(false);
       expect(interview({ unit: "EUR", from: "field:rechnung.wert" })).toBe(false);
     });
+  });
+
+  test("linkStep's `calls` (#488): a process key, `null` or absent; never in the interview's form", () => {
+    const link = { op: "linkStep", process: "process:o2c", step: "pruefen" };
+    // Leaving the field out stays valid and adds nothing: clients that do not know it keep working.
+    expect(EditOperationSchema.parse(link)).toEqual(link);
+    expect(InterviewLinkStepSchema.parse(link)).toEqual(link);
+    for (const calls of ["process:ware_pruefen", null]) {
+      expect(EditOperationSchema.parse({ ...link, calls })).toEqual({ ...link, calls });
+      expect(InterviewLinkStepSchema.safeParse({ ...link, calls }).success, `${calls}`).toBe(false);
+    }
+    for (const calls of ["", "ware_pruefen", "element:erp", "process:a.b", ["process:a"], 1]) {
+      expect(EditOperationSchema.safeParse({ ...link, calls }).success, `${calls}`).toBe(false);
+    }
+    // The interview's form has every other field, in the same order.
+    const operation = EditOperationSchema.options.find(
+      (option) => option.unwrap().shape.op.value === "linkStep",
+    );
+    expect([...Object.keys(InterviewLinkStepSchema.unwrap().shape), "calls"]).toEqual(
+      Object.keys(operation?.unwrap().shape ?? {}),
+    );
   });
 
   test("setProperty (ADR-0032): a declaration, a one-line key and value or null", () => {

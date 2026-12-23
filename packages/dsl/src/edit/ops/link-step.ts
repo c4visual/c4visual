@@ -1,5 +1,5 @@
 // `linkStep` (ADR-0022, spec §13): links a process step to its system, data, interfaces and
-// performer, creating the step if it is missing. BPMN stays untouched (ADR-0006).
+// performer and to the process that describes it (`calls`), creating the step if it is missing. BPMN stays untouched (ADR-0006).
 
 import type { EditFailure, ElementKey, LinkStep } from "@c4visual/model";
 import type { AstNode } from "langium";
@@ -34,14 +34,16 @@ import { checkedReference } from "./reference.js";
  * The step `operation.step` of the process (the first step with that id; a BPMN id or, without
  * BPMN, the DSL id) gets the present fields; absent fields stay as they are:
  * - `name`: replaces, inserts or (`null`, a blank name) removes the display name.
- * - `system`, `performer` (the step's `role`): replace the first statement's target (kept when it
- *   already names the key), else insert a statement; `null` removes every statement.
+ * - `system`, `performer` (the step's `role`), `calls` (spec 1.5): replace the first statement's
+ *   target (kept when it already names the key), else insert a statement; `null` removes every
+ *   statement. `calls` names a process of any department; a loop, the step's own process and an
+ *   archived one are not refused here (findings, ADR-0048 §5).
  * - `reads`, `writes`, `via`: the list replaces the old one. Items that stay keep their text and
  *   place, only the differing part of the first statement changes, repeated statements go; an
  *   empty list removes them.
  * - `manual`: `true` inserts `manual` if missing, `false` removes it.
- * New statements go in the order `system`, `manual`, `reads`, `writes`, `via`, `role` among the
- * statements that stay; a brace-less step is expanded.
+ * New statements go in the order `system`, `manual`, `reads`, `writes`, `via`, `role`, `calls`
+ * among the statements that stay; a brace-less step is expanded.
  *
  * A missing step is created: with BPMN at the place the step order hints (`hints.stepOrder`:
  * after the closest preceding step of the BPMN flow, else before the closest following one), else
@@ -87,8 +89,8 @@ interface StatementChange {
   readonly added: { readonly rank: number; readonly text: string }[];
 }
 
-/** A step's single-target statements: `system` and `role`. */
-type SingleStatement = ast.SystemStatement | ast.RoleStatement;
+/** A step's single-target statements: `system`, `role` and `calls`. */
+type SingleStatement = ast.SystemStatement | ast.RoleStatement | ast.CallsStatement;
 /** A step's list statements: `reads`, `writes` and `via`. */
 type ListStatement = ast.ReadsStatement | ast.WritesStatement | ast.ViaStatement;
 
@@ -101,7 +103,8 @@ const STATEMENT_RANKS = {
   writes: 4,
   via: 5,
   role: 6,
-  other: 7,
+  calls: 7,
+  other: 8,
 } as const;
 
 function rankOf(statement: AstNode): number {
@@ -112,6 +115,7 @@ function rankOf(statement: AstNode): number {
   if (ast.isWritesStatement(statement)) return STATEMENT_RANKS.writes;
   if (ast.isViaStatement(statement)) return STATEMENT_RANKS.via;
   if (ast.isRoleStatement(statement)) return STATEMENT_RANKS.role;
+  if (ast.isCallsStatement(statement)) return STATEMENT_RANKS.calls;
   return STATEMENT_RANKS.other;
 }
 
@@ -162,6 +166,13 @@ function statementChanges(
           keyword: "role",
           type: "Performer",
           change,
+        })) ??
+    (operation.calls === undefined
+      ? undefined
+      : setSingle(linked, site, statements.filter(ast.isCallsStatement), operation.calls, {
+          keyword: "calls",
+          type: "Process",
+          change,
         }));
   if (failure !== undefined) return failure;
   if (operation.manual !== undefined) {
@@ -175,7 +186,7 @@ function statementChanges(
 }
 
 interface StatementKind {
-  readonly keyword: "system" | "role" | "reads" | "writes" | "via";
+  readonly keyword: "system" | "role" | "calls" | "reads" | "writes" | "via";
   readonly type: ReferenceType;
   readonly change: StatementChange;
 }
@@ -183,6 +194,7 @@ interface StatementKind {
 const POSITION_TYPES = {
   system: "SystemStatement",
   role: "RoleStatement",
+  calls: "CallsStatement",
   reads: "ReadsStatement",
   writes: "WritesStatement",
   via: "ViaStatement",
@@ -199,7 +211,7 @@ function reference(
   return checkedReference(linked, { node: site, type: kind.type }, key, position);
 }
 
-/** `system` or `role`: one target; `null` removes every statement. */
+/** `system`, `role` or `calls`: one target; `null` removes every statement. */
 function setSingle(
   linked: Pick<LinkedWorkspace, "files">,
   site: AstNode,

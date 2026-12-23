@@ -192,7 +192,8 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   and its keys. Tests: `test/lsp-code-actions.test.ts`.
 - **Refactorings** (#264, kind `refactor`, asked with `only` absent, `""` or `refactor…`, with or
   without findings): on a process's header line (the line its CST node starts on),
-  `removeProcess` with `removeReferences: true` (`QuickFix` `{ fix: "removeProcess", process }`),
+  `removeProcess` with `removeReferences: true` (the own department's `triggers`, `notTriggers`
+  and steps' `calls`; `QuickFix` `{ fix: "removeProcess", process }`),
   offered only when the plan succeeds. A client whose `initialize` declared
   `resourceOperations` `delete` gets the process's `.bpmn` file as a `DeleteFile` with
   `ignoreIfNotExists` (the server passes its resolved path as `workspacePaths`: it sees no

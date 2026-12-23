@@ -40,6 +40,7 @@ import {
   OUTSIDE_INTERVIEW,
   outsideInterview,
   type PlannedInterviewDraft,
+  refuseCalledProcess,
 } from "./interview-draft-plan.ts";
 import type {
   InterviewSessionStore,
@@ -192,7 +193,8 @@ function clearsPerformerOnly(operation: InterviewOperation): boolean {
     operation.reads === undefined &&
     operation.writes === undefined &&
     operation.via === undefined &&
-    operation.manual === undefined
+    operation.manual === undefined &&
+    operation.calls === undefined
   );
 }
 
@@ -686,6 +688,10 @@ export class InterviewDraftService {
       undrawn.set(current.process, current);
       redraws.set(current.process, index);
     };
+    // Before any routing: the redraw of a generated diagram would drop the field silently.
+    const stored = content.operations.length;
+    for (const [index, operation] of operations.entries())
+      refuseCalledProcess(operation, stored + index, index);
     for (const [index, operation] of operations.entries()) {
       const target = diagramTarget(operation);
       const binding =

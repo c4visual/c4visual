@@ -60,6 +60,12 @@ The host's `plannedDeclarations` (the `draft_operations` scope check: the keys a
 declaration gets) plans the batch on the files of the last snapshot's plan in the compile pool
 (`planInterviewDeclarations`, kind `interviewDeclarations`, the engine's `plannedDeclarations`
 in the worker), at most once per call; nothing is applied or published.
+A step's called process (`calls`, ADR-0022 update 2026-12-23) is never drafted, whichever way:
+`refuseCalledProcess` answers a `linkStep` that carries it with `outside_interview`, in
+`scopedOperation` (the correction route, a replayed intent) and before `planBatch` routes anything
+(the redraw of a generated diagram copies the fields it knows and would drop it without a word); the
+planned model is compared with the base, so free text cannot declare one and a call `main` has stays. Only `removeStep` takes one away, with
+the step and its other links (tested in `test/interview-draft-scope.test.ts`).
 Every unrelated/later manual operation and raw fallback text stays in active history. Superseded
 server-generated segments are replaced active intent, not an append-only audit log. An incompatible
 later operation refuses refinement atomically. Overlay file existence is never ownership proof.

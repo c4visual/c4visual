@@ -292,6 +292,7 @@ test("the package exports exactly the documented runtime API", () => {
     "InterviewInvitationsResponse",
     "InterviewInviteEmail",
     "InterviewKnownUsersResponse",
+    "InterviewLinkStepSchema",
     "InterviewListQuery",
     "InterviewOperationSchema",
     "InterviewOperationsSchema",

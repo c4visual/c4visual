@@ -39,6 +39,10 @@
 - **Updated:** 2026-12-12: the department variant `setProcessReviewStatus` and `addProcess`'s
   optional `reviewStatus` (see
   [Update 2026-12-12 (the review status of a process)](#update-2026-12-12-the-review-status-of-a-process)).
+- **Updated:** 2026-12-23: `linkStep`'s optional field `calls`, the process that describes the step
+  ([ADR-0048](0048-a-step-calls-a-process.md)), which `removeProcess` with `removeReferences` clears
+  as well and no AI draft writes (see
+  [Update 2026-12-23 (a step's called process)](#update-2026-12-23-a-steps-called-process)).
 - **Extends:** [ADR-0007](0007-editing-dsl-and-guided-forms.md) (forms express semantic
   operations).
   **Amends:** [ADR-0017](0017-interview-assistant.md) (the draft tools' inputs are these
@@ -593,6 +597,49 @@ in de and en and round-trip tests.
   `rework` or a removal ([ADR-0017](0017-interview-assistant.md#update-2026-12-12--review-status)).
 - **The UI:** the status chip in the process page's header (four values and „Status entfernen“),
   „Rückgängig“ for 10 seconds; the process list's status column and filter.
+
+## Update 2026-12-23 (a step's called process)
+
+An additive amendment (#488; the statement `calls` of
+[ADR-0048](0048-a-step-calls-a-process.md), spec 1.5): one optional field on an existing variant and
+one more reference that `removeProcess` clears, with schema accept and reject tests,
+`edit.summary.linkStep_calls` and `edit.summary.linkStep_calls_removed` in de and en and round-trip
+tests (formatting and comments kept, invariant 4). No new variant.
+
+| Variant | Kind | Writes |
+|---|---|---|
+| `linkStep` (field) | department | the optional `calls`: a process key sets the step's `calls` (the first statement's target replaced unless it names the process already, else a statement after `role`), `null` removes every `calls` of the step, an absent field changes nothing |
+| `removeProcess` | department | with `removeReferences: true` also removes the `calls` that name the process from the steps in its department's folder; the step stays, also without a statement left |
+
+- **Authorization is the planned path** ([ADR-0021](0021-one-write-path.md)): the plan touches the
+  calling process's department file only. A KeyUser proposes it for the steps of the own
+  department's processes and may name any department's process, which stays unchanged; another
+  department's step is refused (403 `department`). Experts and admins also commit it.
+- **Refused:** an unknown process (`not_found`) and another kind of element (`wrong_kind`). The
+  step's own process, a loop and an archived process are not refused: ADR-0048 makes them
+  findings (warnings), so one department's call never blocks another's save.
+- **References break, the gate decides:** another department's `calls` stay when the process they
+  name is deleted and become C4V-REF-001, as its `triggers` do. This replaces the sentence of
+  [Update 2026-12-06](#update-2026-12-06-deleting-a-process) that spec 1.3 has no other reference
+  to a process.
+- **Not in the interview:** the interview neither asks about linked processes nor writes the link;
+  that would change its data notice ([ADR-0017](0017-interview-assistant.md)) and needs a decision of
+  its own. Its tools use their own form of `linkStep` without the field (`InterviewLinkStepSchema`);
+  a participant's correction, a replayed intent and a batch that carries it are refused
+  (`outside_interview`), and so is free text that declares a step with `calls`. A `calls` that
+  `main` already has stays unless the step itself is removed (below).
+- **Not in a report's draft:** a `linkStep` with `calls`, set or `null`, refuses the whole draft from
+  a value stream report's idea ([ADR-0045](0045-value-stream-ai-review-report.md)) with
+  `operation_not_allowed`. The instructions and the answer's JSON schema never named the field and
+  stay as they are.
+- **`removeStep` is the exception:** it removes the step's whole DSL declaration, its `calls` with
+  the other links, also in the interview and in an idea's draft (there only on a process with a BPMN
+  diagram). It never writes a link, and the removed line stands in the proposal's diff, which an
+  Expert reviews.
+- **The summary** says that a step is linked to a process or that the link is removed, also when
+  the same operation sets the step's system.
+- **MCP:** `propose_change` takes files, not operations. DSL text with `calls` passes the same path
+  check and the same gate.
 
 ## Consequences
 

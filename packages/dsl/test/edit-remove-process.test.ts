@@ -257,6 +257,118 @@ describe("removeProcess", () => {
   });
 });
 
+describe("removeProcess: steps that call the process (spec 1.5, #488)", () => {
+  const files: Readonly<Record<string, string>> = {
+    [VERTRIEB]: [
+      'department vertrieb "Vertrieb" {',
+      '  process angebot "Angebot" {',
+      "    triggers ziel",
+      '    step a "A" {',
+      '      description "Bleibt"',
+      "      // Eigener Prozess.",
+      "      calls ziel",
+      "    }",
+      '    step b "B" {',
+      "      calls ziel",
+      "    }",
+      '    step c "C" { calls ziel }',
+      '    step d "D" { manual calls ziel }',
+      '    step e "E" {',
+      "      calls ziel",
+      "      calls anderer",
+      "    }",
+      '    step f "F" { calls anderer }',
+      "  }",
+      '  process ziel "Ziel" {',
+      '    step selbst "Selbst" { calls ziel }',
+      "  }",
+      '  process anderer "Anderer" {}',
+      "}",
+      "",
+    ].join("\n"),
+    [VERTRIEB_MORE]: [
+      "department vertrieb {",
+      '  process nachfass "Nachfassen" {',
+      '    step n "N" { calls ziel }',
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+    [LOGISTIK]: [
+      'department logistik "Logistik" {',
+      '  process lieferung "Lieferung" {',
+      '    step l "L" { calls ziel }',
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  };
+  const brokenOf = (linked: LinkedWorkspace) =>
+    linked.diagnostics
+      .filter((diagnostic) => diagnostic.code === "C4V-REF-001")
+      .map((diagnostic) => diagnostic.source.file)
+      .sort();
+  const after = (edit: WorkspaceEdit) =>
+    link(Object.fromEntries(applyWorkspaceEdit(Object.entries(files), edit)));
+
+  test("removeReferences takes the own department's `calls` along and keeps the steps", async () => {
+    const { [LOGISTIK]: _other, ...own } = files;
+    const result = await roundTrip(own, (linked) => planned(linked, remove("ziel", true), {}), {
+      idempotent: false,
+    });
+    expect(result.files[VERTRIEB]).toBe(
+      [
+        'department vertrieb "Vertrieb" {',
+        '  process angebot "Angebot" {',
+        '    step a "A" {',
+        '      description "Bleibt"',
+        "      // Eigener Prozess.",
+        "    }",
+        '    step b "B" {',
+        "    }",
+        '    step c "C" { }',
+        '    step d "D" { manual }',
+        '    step e "E" {',
+        "      calls anderer",
+        "    }",
+        '    step f "F" { calls anderer }',
+        "  }",
+        '  process anderer "Anderer" {}',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(result.files[VERTRIEB_MORE]).toContain('    step n "N" { }\n');
+  });
+
+  test("another department's `calls` stays and breaks, also with removeReferences", async () => {
+    const edit = planned(await link(files), remove("ziel", true), {});
+    expect(edit.files.map(({ file }) => file)).toEqual([VERTRIEB, VERTRIEB_MORE]);
+    expect(brokenOf(await after(edit))).toEqual([LOGISTIK]);
+  });
+
+  test("an unfinished `calls` in another own file does not stop the delete", async () => {
+    const linked = await link({
+      [VERTRIEB]: files[VERTRIEB] as string,
+      [VERTRIEB_MORE]:
+        'department vertrieb {\n  process nachfass "Nachfassen" {\n    step n "N" { calls }\n  }\n}\n',
+    });
+    const edit = planned(linked, remove("ziel", true), {});
+    expect(edit.files.map(({ file }) => file)).toEqual([VERTRIEB]);
+  });
+
+  test("without removeReferences every `calls` stays and breaks", async () => {
+    const edit = planned(await link(files), remove("ziel"), {});
+    expect(edit.files.map(({ file }) => file)).toEqual([VERTRIEB]);
+    // `triggers` and five steps of angebot, one step in the other file, one of Logistik.
+    expect(brokenOf(await after(edit))).toEqual([
+      LOGISTIK,
+      ...Array<string>(6).fill(VERTRIEB),
+      VERTRIEB_MORE,
+    ]);
+  });
+});
+
 describe("examples/muster-fertigung: removeProcess", () => {
   const workspace = new URL("../../../examples/muster-fertigung/", import.meta.url);
   const names = readdirSync(workspace, { recursive: true, encoding: "utf8" })

@@ -4,6 +4,7 @@ import {
   EditFailureSchema,
   EditOperationSchema,
   InterfaceTriggerSchema,
+  InterviewLinkStepSchema,
   InterviewSetMeasureFieldSchema,
   InterviewSetProcessReviewStatusSchema,
   KeyUserAddFieldSchema,
@@ -200,7 +201,8 @@ const PROCESS_PAGE_OPERATIONS: ReadonlySet<string> = new Set([
 /**
  * The vocabulary the interview drafts with: `EditOperationSchema` without the catalog operations,
  * `setMeasureField` in its interview form (ADR-0017 update 2026-11-28: a KPI's business
- * statements, never its data links), `setProcessReviewStatus` in its interview form (`draft` or
+ * statements, never its data links), `linkStep` in its interview form (never `calls`, ADR-0022
+ * update 2026-12-23), `setProcessReviewStatus` in its interview form (`draft` or
  * `in_review`, update 2026-12-12), plus ADR-0041's two field operations in their key-user form:
  * `addField` and `setElementField` on a field with only what a key user sets.
  * `operationAllowed` checks their target (data the department maintains or writes) and refuses
@@ -212,9 +214,11 @@ const DepartmentOperationSchema = z.discriminatedUnion("op", [
     .map((option) =>
       option.unwrap().shape.op.value === "setMeasureField"
         ? InterviewSetMeasureFieldSchema
-        : option.unwrap().shape.op.value === "setProcessReviewStatus"
-          ? InterviewSetProcessReviewStatusSchema
-          : option,
+        : option.unwrap().shape.op.value === "linkStep"
+          ? InterviewLinkStepSchema
+          : option.unwrap().shape.op.value === "setProcessReviewStatus"
+            ? InterviewSetProcessReviewStatusSchema
+            : option,
     ),
   KeyUserAddFieldSchema,
   KeyUserSetFieldSchema,

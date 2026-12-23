@@ -253,6 +253,66 @@ describe("propose_change over Streamable HTTP", () => {
     ]);
   });
 
+  test("a step's `calls` (spec 1.5): the own step passes, another department's file and an unknown process do not (#488)", async () => {
+    const fixture = await setup();
+    // Vertrieb gets a process first: `main` moves by an Expert's own commit.
+    const seededProcess = await fixture.repository.commit({
+      ref: "refs/heads/main",
+      expectedParent: fixture.main,
+      changes: {
+        upsert: new Map([
+          [
+            "departments/vertrieb/angebot.c4v",
+            'department vertrieb {\n  process angebot "Angebot" {\n    step a "A"\n  }\n}\n',
+          ],
+        ]),
+      },
+      author: { name: "Expert", email: "expert@example.invalid" },
+      message: "Prozess Angebot",
+    });
+    if (seededProcess.status !== "committed") throw new Error(seededProcess.status);
+    const keyuser = await fixture.token(
+      [{ role: "keyuser", department: "einkauf" }],
+      ["read", "propose"],
+    );
+    const { authorization } = keyuser;
+    const bestellen = (calls: string) => ({
+      title: "Schritt verknüpfen",
+      changes: [
+        {
+          path: "departments/einkauf/bestellen.c4v",
+          content: `department einkauf {\n  process bestellen "Bestellen" {\n    step b "B" { calls ${calls} }\n  }\n}\n`,
+        },
+      ],
+    });
+    const unknown = await fixture.call({ authorization }, "propose_change", bestellen("fehlt"));
+    expect(unknown.isError).toBe(true);
+    expect(jsonOf(unknown).error).toMatchObject({ code: "compile_errors" });
+    expect(jsonOf(unknown).error.diagnostics).toContainEqual(
+      expect.objectContaining({ code: "C4V-REF-001", severity: "error" }),
+    );
+    const foreign = await fixture.call({ authorization }, "propose_change", {
+      title: "Fremder Schritt",
+      changes: [
+        {
+          path: "departments/vertrieb/angebot.c4v",
+          edits: [{ find: 'step a "A"', replace: 'step a "A" { calls angebot }' }],
+        },
+      ],
+    });
+    expect(foreign.isError).toBe(true);
+    expect(jsonOf(foreign).error).toMatchObject({ code: "forbidden" });
+    expect(await fixture.rows()).toEqual([]);
+
+    const answer = await fixture.call({ authorization }, "propose_change", bestellen("angebot"));
+    expect(answer.isError, JSON.stringify(answer)).toBeFalsy();
+    expect(jsonOf(answer)).toMatchObject({
+      proposal: { number: 1 },
+      files: [{ path: "departments/einkauf/bestellen.c4v", change: "created" }],
+    });
+    expect(await fixture.rows()).toMatchObject([{ origin: "mcp", departments: ["einkauf"] }]);
+  });
+
   test("an expert's catalog change becomes a proposal, never a commit to main", async () => {
     const fixture = await setup();
     // A [read, propose] token: MCP proposes even for an Expert whose session could commit.

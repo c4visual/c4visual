@@ -72,14 +72,42 @@ export const OUTSIDE_INTERVIEW = "outside_interview";
 /**
  * An operation of the intent whose target, reference, path or diagram lies outside this
  * interview: a refusal of that operation (`reason` {@link OUTSIDE_INTERVIEW}, `index` its place
- * in the whole intent when one operation is to blame), never a lost permission. A bare
- * `forbidden` stays the live authority's.
+ * in the whole intent when one operation is to blame, `batchIndex` its place in the request's own
+ * batch), never a lost permission. A bare `forbidden` stays the live authority's.
  */
-function outside(message: string, index?: number): ApiProblem {
+function outside(message: string, index?: number, batchIndex?: number): ApiProblem {
   return new ApiProblem("forbidden", message, {
     reason: OUTSIDE_INTERVIEW,
     ...(index === undefined ? {} : { index }),
+    ...(batchIndex === undefined ? {} : { batchIndex }),
   });
+}
+const CALLED_PROCESS = "A step's called process is not part of the interview";
+/**
+ * Refuses a `linkStep` with `calls` (key or `null`; ADR-0022 update 2026-12-23): the interview
+ * neither asks about nor writes a step's called process, on the manual route and a replayed
+ * intent alike. The batch checks its operations before it routes them, because the redraw of a
+ * generated diagram copies the fields it knows and would drop this one without a word.
+ */
+export function refuseCalledProcess(
+  operation: InterviewOperation,
+  index: number,
+  batchIndex?: number,
+): void {
+  if (operation.op === "linkStep" && operation.calls !== undefined)
+    throw outside(CALLED_PROCESS, index, batchIndex);
+}
+/** Each step that calls a process, as one text per process, step and called process. */
+function calledProcesses(model: CompanyModel, department: OrgKey): Set<string> {
+  return new Set(
+    allElements(model).flatMap((element) =>
+      element.kind === "process" && element.department === department
+        ? element.steps.flatMap((step) =>
+            step.calls === undefined ? [] : [JSON.stringify([element.key, step.id, step.calls])],
+          )
+        : [],
+    ),
+  );
 }
 /** Whether `error` is an operation the interview may not plan ({@link outside}). */
 export function outsideInterview(error: unknown): error is ApiProblem {
@@ -317,6 +345,7 @@ function scopedOperation(
     )
   )
     throw outside("A KPI's data links belong to Experts", index);
+  refuseCalledProcess(operation, index);
   if (isCatalogOperationKind(operation.op)) {
     // ADR-0041: the one catalog change an interview plans beside `setMaintainedBy` is a
     // key user's field operation on the department's data; its planned path is checked again.
@@ -701,6 +730,10 @@ export class InterviewDraftPlanner {
       if (change.new !== "draft" && change.new !== "in_review")
         throw outside("An interview proposes the status draft or in_review only");
     }
+    // Free text could declare a step with `calls` as well: only the ones the base has may stand.
+    const known = calledProcesses(baseCompiled.model, department);
+    for (const called of calledProcesses(applied.result.model, department))
+      if (!known.has(called)) throw outside(CALLED_PROCESS);
     if ("verifyStored" in input) await input.verifyStored();
     else {
       const principal = await input.check();
