@@ -6,7 +6,7 @@ import type {
 } from "@c4visual/api-contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { initials } from "../src/components/shell/user-avatar";
+import { initials } from "../src/components/ui/avatar";
 import { unsavedStreamText } from "../src/features/interviews/answer-composer";
 import { participantKey } from "../src/features/interviews/participant-queries";
 import { currentPath, json, renderApp, session } from "./helpers";

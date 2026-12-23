@@ -79,7 +79,7 @@ is OFL-1.1, allowed for unmodified font files by [ADR-0019](../adr/0019-ofl-font
 | `text-3` | `#4D525C` | Secondary text, subtitles |
 | `text-muted` | `#626772` | Labels, meta, eyebrows |
 | `accent` | `#1F4AAE` (hover `#15377F`) | Primary buttons, links, active nav, selection |
-| `accent-tint` | `#E9EFFC` | Active nav background, avatar, accent chips |
+| `accent-tint` | `#E9EFFC` | Active nav background, neutral avatar, accent chips |
 | `connector` | `#8A8F98` | All diagram connectors |
 | `card-overlap-border` | `#6E737D` | 1.5px border of a capability tile with several systems and its legend sample (`Capabilities`) |
 | `code-keyword` / `code-string` | `#1F4AAE` / `#7A3E9D` | DSL syntax on `surface-subtle` |
@@ -91,7 +91,7 @@ Administration · Farben; the card's border keeps its own priority. Checked by
 `packages/diagram-ui/test/palette.test.tsx` in both themes: the palette text and every card text
 (`text`, `text-2`, `text-3`, `text-muted`) on the tint at least 4.5:1, the border at least 3:1
 against the tint and `surface`. No other colour may be picked; "nicht angegeben" stays
-`surface-subtle`.
+`surface-subtle`. The avatars use the same tint and text pairs (Top bar), whatever the profile.
 
 | Colour | Light tint / border / text | Dark tint / border / text |
 |---|---|---|
@@ -165,12 +165,20 @@ The dark designs derive from the light designs with exactly this mapping.
 - **Top bar (all pages in the app shell; the sign-in and no-access pages have none, see
   `Access`):** ref switcher, search (`Strg K`; `⌘ K` on a Mac), spacer, mode switcher
   (Management / Key-User / Expert), DE/EN, light/dark toggle (moon / sun icon button, 40×40),
-  avatar (`accent-tint` / `accent`). Controls 40px high, segments 36px. The sign-in page and the
+  avatar. Controls 40px high, segments 36px. The sign-in page and the
   status pages (not found, error, no access) show only DE/EN and the light/dark toggle, at the top
   right in this order on the page background, without a bar. Below 900px of available header
   width, language and theme move into the avatar menu and search becomes a 40px icon with the
   same accessible name and keyboard shortcut. Below 560px, the active mode opens a menu of all
   three modes. Long ref names end in an ellipsis and appear in full in the tooltip and ref menu.
+- **Avatar** (top bar 36px, conversations 28px; one component): two initials, the first and the
+  last word's. Text in brackets and words that start with neither a letter nor a digit do not count
+  („Mertens Dirk (IT)“ → „MD“); a name without a letter or digit shows the user icon. The colour
+  is one of the palette's tint and text pairs, derived from the display name alone, so a person
+  has the same one everywhere and on every install; two people with the same name share it.
+  Without a display name (the user id, „Sie“, „Person ohne Anzeigenamen“) and for the public
+  demo's visitor it stays `accent-tint` / `accent`. The name always stands beside the avatar or in
+  its accessible name.
 - **Page header:** eyebrow 13px `text-muted` (section · context), h1, then a 14px `text-3`
   subtitle or a chip row; actions right-aligned.
 - **Buttons:** at most one primary per area (`accent` background and border, white 600 text, 40px,

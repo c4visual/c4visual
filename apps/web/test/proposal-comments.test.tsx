@@ -10,6 +10,7 @@ import type {
 } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { avatarColour } from "../src/components/ui/avatar";
 import { saveAudience } from "../src/preferences/audience";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
 import {
@@ -195,6 +196,30 @@ function diffRow(key: string): HTMLElement {
 }
 
 describe("the Gespräch of a proposal", () => {
+  test("a person's avatar has the colour of their name, the same as in the top bar", async () => {
+    const [first, second] = proposalComments();
+    if (first === undefined || second === undefined) throw new Error("two comments");
+    const unnamed = { ...first, id: "c3", author: { id: "u-x", displayName: null } };
+    await open({ session: EXPERT, comments: [first, second, unnamed] });
+    const avatar = (within: Element) => {
+      const found = within.querySelector<HTMLElement>("[data-avatar]");
+      return [found?.textContent, found?.dataset.avatar, found?.title];
+    };
+    expect(avatar(await entry("c1"))).toEqual([
+      "SK",
+      avatarColour("Sabine Krüger"),
+      "Sabine Krüger",
+    ]);
+    const dirk = avatarColour("Dirk Mertens");
+    expect(avatar(await entry("c2"))).toEqual(["DM", dirk, "Dirk Mertens"]);
+    expect(avatar(screen.getByRole("button", { name: /^DM – / })).slice(0, 2)).toEqual([
+      "DM",
+      dirk,
+    ]);
+    // Without a display name the id stands in, in the neutral look.
+    expect(avatar(await entry("c3"))).toEqual(["UX", "neutral", "u-x"]);
+  });
+
   test("Expert: the thread with Rückfrage and anchor chips, the box with the Rückfrage marking", async () => {
     await open({ session: EXPERT });
     const panel = conversation();

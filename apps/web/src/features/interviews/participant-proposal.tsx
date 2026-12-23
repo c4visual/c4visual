@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
-import { initials } from "../../components/shell/user-avatar";
+import { Avatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import { callApi, useSession } from "../../lib/api";
@@ -146,12 +146,7 @@ export function InterviewProposalPage({ id }: { readonly id: string }) {
             const name = comment.author.displayName ?? t("interview.participant.unnamedPerson");
             return (
               <article key={comment.id} className="flex gap-2.5 border-border border-b py-4">
-                <span
-                  aria-hidden="true"
-                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-tint font-semibold text-accent text-xs"
-                >
-                  {initials(name)}
-                </span>
+                <Avatar name={name} displayName={comment.author.displayName} size="comment" />
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <b className="font-semibold text-[13px]">{name}</b>

@@ -23,7 +23,7 @@ import {
   useState,
 } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { initials } from "../../components/shell/user-avatar";
+import { Avatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import { callApi, useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
@@ -428,13 +428,7 @@ function CommentEntry(props: {
       data-comment={comment.id}
       aria-label={t("proposals.review.conversation.entry", { name, time: created.text })}
     >
-      <span
-        aria-hidden="true"
-        title={name}
-        className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-tint font-semibold text-accent text-xs"
-      >
-        {initials(name)}
-      </span>
+      <Avatar name={name} displayName={comment.author.displayName} size="comment" title={name} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <b className="font-semibold text-[13px]">{name}</b>

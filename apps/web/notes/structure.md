@@ -18,7 +18,10 @@ src/
   generated/             route-tree.gen.ts, committed, never edited (biome ignores it)
   components/ui/         shadcn: button, dialog, command, dropdown-menu, popover (adapted to the
                          tokens); dropdown-menu-search.tsx (usePickerSearch: the long menus'
-                         search field, moved here)
+                         search field, moved here); avatar.tsx (Avatar, initials, avatarColour: the
+                         one avatar of the top bar, the Gespräch and the participant's page; the
+                         colour is a hash of the display name onto PALETTE_COLOURS, neutral for a
+                         stand-in name)
   components/shell/      app shell: sidebar, top bar, ref switcher, search, mode switcher,
                          DE/EN, theme toggle, avatar + account menu, command palette, page
                          header, status pages (not found, error, no access), route-announcer.tsx

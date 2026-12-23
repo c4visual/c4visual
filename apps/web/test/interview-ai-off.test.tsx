@@ -4,7 +4,7 @@
 import type { InterviewInvitation, Session } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { initials } from "../src/components/shell/user-avatar";
+import { initials } from "../src/components/ui/avatar";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
 import { INTERVIEW_NOTICE } from "./interview-fixtures";
 import { page, proposalRoutes } from "./proposal-fixtures";

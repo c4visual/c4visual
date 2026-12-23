@@ -25,7 +25,8 @@ them anyway.
   The banner is the read-only note's neutral look as a strip (`surface-subtle`, a 1px `border`
   below, `text-2`, 13px, the lead-in in semibold), an `<aside>` named `shell.publicDemo.label`,
   with the link to `REPOSITORY_URL`; never a severity colour.
-- **The visitor** (`Session.visitor`): the avatar shows „Gast“ (`shell.publicDemo.visitor`) and
+- **The visitor** (`Session.visitor`): the avatar shows „Gast“ (`shell.publicDemo.visitor`) in
+  the neutral look and
   opens a menu with „Über C4visual“ and the version footer alone (no API tokens, no
   sign-out, which would only start the next visitor session), the command palette leaves its
   "Konto" group out (the server refuses the token list for the visitor), and `AudienceProvider`
