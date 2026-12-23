@@ -180,6 +180,11 @@ export interface JourneyStep {
   readonly writes: readonly DataKey[];
   readonly via: readonly InterfaceKey[];
   readonly manual: boolean;
+  /**
+   * The process that describes the step in full (`calls`, spec 1.5, ADR-0048), as written: it may
+   * dangle. It takes no part in the handovers: data is not followed into the called process.
+   */
+  readonly calls?: ProcessKey;
   readonly provenance: Provenance;
 }
 
@@ -423,6 +428,7 @@ function journeyStep(
     writes: step.writes,
     via: step.via,
     manual: step.manual,
+    ...(step.calls === undefined ? {} : { calls: step.calls }),
     provenance: step.provenance,
   };
 }

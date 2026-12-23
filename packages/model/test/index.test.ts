@@ -168,6 +168,7 @@ test("the package exports exactly the documented runtime API", () => {
     "portfolioFields",
     "portfolioValue",
     "portfolioValueOrder",
+    "processCallers",
     "processHandOffs",
     "processJourney",
     "processReviewStatus",

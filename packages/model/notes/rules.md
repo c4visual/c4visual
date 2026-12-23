@@ -21,7 +21,7 @@
   range), never pre-formatted text.
 - Module → system collapsing (used by lineage and journey) lives in one helper; don't
   re-implement it per rule.
-- **Cycles** (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-SRC-006) share `rules/cycles.ts`: Tarjan's
+- **Cycles** (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-PR-010, C4V-SRC-006) share `rules/cycles.ts`: Tarjan's
   components and the bounded shortest-cycle search for graphs (`cyclicComponents`,
   `componentCycles`), one walk per chain for `partOf` (`chainCycles`, `rotation`). A `cycle` param
   holds at most `MAX_CYCLE_KEYS` (64) keys (spec §15); each member's search takes at most

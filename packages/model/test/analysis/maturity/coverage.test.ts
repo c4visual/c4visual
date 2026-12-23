@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { ModelElement } from "../../../src/model";
 import { counts, dimensionOf, proc, withStream } from "./fixture";
 
 // Coverage (#396): stages with a process (C4V-VS-005), the core processes of the stream's
@@ -39,6 +40,30 @@ describe("maturity: coverage", () => {
     expect(coverage.score).toBe(0.583);
     expect(coverage.weight).toBe(20);
     expect(coverage.lossCount).toBe(4);
+  });
+
+  test("a process a placed one calls is no unit: neither placed nor missing (spec 1.5)", () => {
+    const coverage = (calls?: string, more: readonly ModelElement[] = []) =>
+      dimensionOf(
+        withStream(
+          proc("anbieten", { stages: ["o2c.angebot"] }),
+          proc("erfassen", {
+            stages: ["o2c.auftrag"],
+            ...(calls === undefined ? {} : { calls }),
+          }),
+          proc("pflegen"),
+          ...more,
+        ),
+        "coverage",
+      );
+    expect(counts(coverage())[1]).toEqual(["coreProcessesPlaced", 2, 3]);
+    expect(counts(coverage("pflegen"))[1]).toEqual(["coreProcessesPlaced", 2, 2]);
+    expect(coverage("pflegen").losses.map((loss) => loss.reason)).not.toContain("processOffStream");
+    // A called process with a stage of its own counts as placed, as without the call.
+    expect(counts(coverage("anbieten"))[1]).toEqual(["coreProcessesPlaced", 2, 3]);
+    // Called by a process without a place only: still missing.
+    const helper = proc("hilfe", { category: "support", calls: "pflegen" });
+    expect(counts(coverage(undefined, [helper]))[1]).toEqual(["coreProcessesPlaced", 2, 3]);
   });
 
   test("only approved counts: a draft, a process in review, one to rework and none without a status", () => {

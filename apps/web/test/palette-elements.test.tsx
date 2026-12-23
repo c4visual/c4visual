@@ -288,6 +288,7 @@ describe("full-text keywords", () => {
       ["process:o2c", 3],
       ["process:plan_to_produce", 3],
       ["process:p2p", 3],
+      ["process:ware_annehmen", 3],
     ]);
     expect(ranked("on_premises")).toContainEqual(["element:erp", 3]);
     // Words across fields: the vendor and the name.

@@ -260,9 +260,10 @@ describe("CSV rows of the tables", () => {
         "Systeme",
       ],
       ["Einkauf", "Procure-to-Pay", "6", "", "1", "3", "1", "", "1", "3"],
+      ["Logistik", "Ware annehmen und einlagern", "2", "", "", "", "2", "", "", "1"],
       ["Produktion", "Plan-to-Produce", "4", "", "", "2", "", "2", "", "2"],
       ["Vertrieb", "Order-to-Cash", "6", "1", "", "3", "2", "", "", "3"],
-      ["In Prozessen", "", "", "1", "1", "3", "2", "1", "1", ""],
+      ["In Prozessen", "", "", "1", "1", "3", "3", "1", "1", ""],
     ]);
     // A department without steps on no system has no "ohne IT" column; Experts get the paths.
     const vertrieb = filterProcessSystemMatrix(matrix, { department: "org:vertrieb" });
@@ -655,14 +656,14 @@ describe("Prozesse × Systeme", () => {
     processesDown();
     await renderApp({ url: "/r/main/e/process-matrix", workspace: await workspace() });
     const table = await screen.findByRole("table", { name: "Prozesse × Systeme" });
-    expect(screen.getByText("3 Prozesse · 5 Systeme")).toBeTruthy();
+    expect(screen.getByText("4 Prozesse · 5 Systeme")).toBeTruthy();
     // Catalog systems by name, each with its total; then "ohne IT".
     expect([...table.querySelectorAll("thead th")].map((header) => header.textContent)).toEqual([
       "Prozess",
       "CRM · in 1 Prozess",
       "EDI-Konverter · in 1 Prozess",
       "ERP · in 3 Prozessen",
-      "Lagerverwaltung (LVS) · in 2 Prozessen",
+      "Lagerverwaltung (LVS) · in 3 Prozessen",
       "MES · in 1 Prozess",
       "ohne IT",
     ]);
@@ -677,6 +678,8 @@ describe("Prozesse × Systeme", () => {
     ).toEqual([
       "org:einkauf",
       "process:p2p",
+      "org:logistik",
+      "process:ware_annehmen",
       "org:produktion",
       "process:plan_to_produce",
       "org:vertrieb",
@@ -782,7 +785,7 @@ describe("Prozesse × Systeme", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     const table = await screen.findByRole("table", { name: "Processes × systems" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Processes × systems");
-    expect(screen.getByText("3 processes · 5 systems")).toBeTruthy();
+    expect(screen.getByText("4 processes · 5 systems")).toBeTruthy();
     expect(table.querySelector('thead th[data-system="element:erp"]')?.textContent).toBe(
       "ERP · in 3 processes",
     );

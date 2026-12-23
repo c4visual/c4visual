@@ -51,6 +51,8 @@
   "C4V-PR-007": "Die BPMN-Datei „{{file}}“ des Prozesses „{{process}}“ lässt sich nicht lesen: {{reason}}. Bis sie korrigiert ist, gilt die Reihenfolge der Schritte im Prozess.",
   "C4V-PR-008": "Die BPMN-Datei „{{file}}“ wird von keinem Prozess genannt und daher nicht ausgewertet. Einem Prozess zuordnen („bpmn“) oder löschen.",
   "C4V-PR-009": "Der Prozess „{{process}}“ enthält „{{kind}} {{id}}“ mehrfach. Jeder Schritt und jede Lane braucht im Prozess eine eigene ID; diesen Eintrag entfernen oder ihm eine andere ID geben.",
+  "C4V-PR-010": "Der Prozess „{{process}}“ ruft sich über seine Schritte selbst auf: {{cycle}}. Ein Prozess kann nicht Teil seines eigenen Schritts sein. Einen der Aufrufe („calls“) entfernen; startet der Prozess danach erneut, „triggers“ verwenden.",
+  "C4V-PR-011": "Ein Schritt des Prozesses „{{process}}“ ruft den archivierten Prozess „{{calledProcess}}“ auf. Ein archivierter Prozess läuft nicht mehr, der Schritt ist damit nirgends beschrieben. Den Schritt mit einem anderen Prozess verknüpfen, die Verknüpfung entfernen oder „{{calledProcess}}“ wiederherstellen.",
   "C4V-REF-001": "Unbekannter Verweis: „{{reference}}“ wurde nicht gefunden.",
   "C4V-REF-002": "„{{reference}}“ hat hier den falschen Typ ({{kind}}). Bei „{{keyword}}“ erlaubt: {{expected}}.",
   "C4V-REF-003": "Eine Beziehung im System „{{system}}“ verweist auf „{{element}}“, einen Teil eines anderen Systems. Eine Beziehung (->) verbindet nur Teile des eigenen Systems; Systeme werden über eine Schnittstelle verbunden.",

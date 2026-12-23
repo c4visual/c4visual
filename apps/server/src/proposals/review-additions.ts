@@ -166,6 +166,7 @@ const REFERENCES = new Set([
   "capabilities",
   "department",
   "system",
+  "calls",
   "performer",
   "reads",
   "writes",

@@ -172,7 +172,7 @@ A department's own tools wait for an Expert's review: promote them to the catalo
 
 ## PR: Processes and BPMN
 
-The process steps, their BPMN diagram and how data passes between the systems along the flow. PR-003, the manual handover (Medienbruch), is the finding departments look at first. The rules: [specification](language-specification.md#13-processes-and-bpmn-linking).
+The process steps, their BPMN diagram and how data passes between the systems along the flow. PR-003, the manual handover (Medienbruch), is the finding departments look at first. PR-010 and PR-011 concern steps that name a linked process with `calls`. The rules: [specification](language-specification.md#13-processes-and-bpmn-linking).
 
 | Code | Severity | What C4visual says |
 |---|---|---|
@@ -185,6 +185,8 @@ The process steps, their BPMN diagram and how data passes between the systems al
 | C4V-PR-007 | error | The BPMN file “*file*” of the process “*process*” cannot be read: *reason*. Until it is fixed, the steps run in the order they are written. |
 | C4V-PR-008 | info | No process names the BPMN file “*file*”, so it is not evaluated. Link it to a process (“bpmn”) or delete it. |
 | C4V-PR-009 | error | The process “*process*” has “*kind* *id*” more than once. Every step and every lane needs its own ID within the process; remove this one or give it another ID. |
+| C4V-PR-010 | warning | The process “*process*” calls itself through its steps: *cycle*. A process cannot be part of its own step. Remove one of the calls; if the process starts again afterwards, use “triggers”. |
+| C4V-PR-011 | warning | A step of the process “*process*” calls the archived process “*called process*”. An archived process no longer runs, so nothing describes the step. Link the step to another process, remove the link, or restore “*called process*”. |
 
 ## CAP: Capabilities
 

@@ -127,13 +127,18 @@ at a process A for a process B when all of these hold:
 2. A and B sit on a common value stream, and B's stage is not before A's;
 3. neither is a management or support process;
 4. neither reaches the other along `triggers`, directly or through other processes;
-5. A does not decline B with `notTriggers`.
+5. A does not decline B with `notTriggers`;
+6. no step of either names the other as its linked process with `calls` (spec 1.5).
 
 The department of A answers in A's process, in one of two ways:
 
 - **B follows A:** add B to `triggers`. The hint becomes a follow-up.
 - **B does not follow A:** add B to `notTriggers`. The hint is gone for good, and the reason is
   recorded in git like every other statement.
+
+When B runs *inside* a step of A, it is neither: that step names it with `calls`
+([linked processes](../reference/language-specification.md#linked-processes-spec-15)). This ends the
+hint in both directions, and B is still no follow-up of A.
 
 ```c4v
 process reklamation "Kundenreklamation bearbeiten (8D)" {
@@ -239,7 +244,7 @@ workspace without one gets no new finding.
 | C4V-VS-003 | warning | A process names itself in `triggers` or `notTriggers` |
 | C4V-VS-004 | info | A hand-off hint, as above |
 | C4V-VS-005 | info | A stage no process sits on |
-| C4V-VS-006 | info | A core process on no value stream |
+| C4V-VS-006 | info | A core process on no value stream, unless a step of a process with a stage calls it |
 | C4V-VS-007 | warning | A process names the same process in `triggers` and `notTriggers`; `triggers` counts |
 | C4V-VS-008 | warning | A value stream without stages |
 | C4V-VS-009 | warning | A process names an archived process in `triggers`; the hand-off ends there |
@@ -276,8 +281,8 @@ Target fit 13 %). A value stream without a target scores as if the dimension did
 
 | Dimension | Weight | What counts |
 |---|---|---|
-| Coverage | 20 % | The stages with at least one process (C4V-VS-005); the core processes of the departments involved that stand on some value stream (C4V-VS-006); the processes with a BPMN diagram; the processes whose review status is approved (`review_status "approved"`; a process without a status does not count) |
-| Flow continuity | 20 % | The follow-ups recorded between the stream's processes and the hints declined with `notTriggers`, against the open hand-off hints (C4V-VS-004); the processes with a predecessor and a follow-up (the first stage with a process needs no predecessor, the last no follow-up); the follow-ups that are not archived (C4V-VS-009) |
+| Coverage | 20 % | The stages with at least one process (C4V-VS-005); the core processes of the departments involved that stand on some value stream (C4V-VS-006; one without a stage that a process with a stage calls is not counted); the processes with a BPMN diagram; the processes whose review status is approved (`review_status "approved"`; a process without a status does not count) |
+| Flow continuity | 20 % | The follow-ups recorded between the stream's processes and the hints declined with `notTriggers`, against the open hand-off hints (C4V-VS-004; a hint that a linked process answers counts on neither side); the processes with a predecessor and a follow-up (the first stage with a process needs no predecessor, the last no follow-up); the follow-ups that are not archived (C4V-VS-009) |
 | System support | 20 % | The steps with a system (steps marked `manual` do not count); the handovers between systems without a Medienbruch (C4V-PR-003); the systems and interfaces the steps use that are not `local` (shadow IT) |
 | Data | 15 % | The transaction data written on the stream that another of its processes reads at the same or a later stage (data written only at the last stage does not count); the Stammdaten groups read with exactly one leading system; the fields of that data with a description (data without any field counts as one undescribed field) |
 | Steering | 10 % | The transaction data written on the stream that a KPI aggregates (`from`, or through a `formula`); the processes with an owner (the property `business_owner`); the processes with a `lifecycle` |

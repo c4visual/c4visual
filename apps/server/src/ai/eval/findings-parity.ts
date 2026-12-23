@@ -238,10 +238,10 @@ const byLeftOut = (a: LeftOutKpiFinding, b: LeftOutKpiFinding) =>
  * interview quality gates, `notes/offline-interview-workflow-scoring.md`).
  *
  * Other departments in the controlled base may reference IDs of the evaluated department that the
- * interview never shows (Muster: `role logistik.lager` in Einkauf). A faithful result with other
- * generated IDs leaves those references unresolved, and remapping element keys cannot resolve a
- * reference written in another department's file. So, for parity only, an unresolved reference
- * (C4V-REF-001) is rewritten to the matched actual ID when it lies outside the evaluated
+ * interview never shows (Muster: `role logistik.lager` and `calls ware_annehmen` in Einkauf). A
+ * faithful result with other generated IDs leaves those references unresolved, and remapping
+ * element keys cannot resolve a reference written in another department's file. So, for parity
+ * only, an unresolved reference (C4V-REF-001) is rewritten to the matched actual ID when it lies outside the evaluated
  * department, was already unresolved in the controlled base (`baseline`), and its text is exactly
  * the path of a golden element that the scorer matched unambiguously to a differently named actual
  * element. The aliased copy is compiled again and compared; the rewrites are returned as their own

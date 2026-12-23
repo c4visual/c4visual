@@ -131,13 +131,18 @@ Info) an einem Prozess A für einen Prozess B, wenn all das gilt:
 2. A und B stehen in einem gemeinsamen Wertstrom, und der Abschnitt von B liegt nicht vor dem von A;
 3. keiner ist ein Management- oder Unterstützungsprozess;
 4. keiner erreicht den anderen über `triggers`, direkt oder über andere Prozesse;
-5. A lehnt B nicht mit `notTriggers` ab.
+5. A lehnt B nicht mit `notTriggers` ab;
+6. kein Schritt des einen nennt den anderen mit `calls` als verknüpften Prozess (Spec 1.5).
 
 Die Abteilung von A antwortet im Prozess A, auf eine von zwei Arten:
 
 - **B folgt auf A:** Tragen Sie B in `triggers` ein. Aus dem Hinweis wird ein Nachfolger.
 - **B folgt nicht auf A:** Tragen Sie B in `notTriggers` ein. Der Hinweis ist dauerhaft weg, und
   der Grund steht in Git wie jede andere Anweisung.
+
+Läuft B *innerhalb* eines Schritts von A, ist es keines von beiden: Dieser Schritt nennt B mit
+`calls` ([verknüpfte Prozesse](../../reference/language-specification.md#linked-processes-spec-15)).
+Das beendet den Hinweis in beide Richtungen, und B ist trotzdem kein Nachfolger von A.
 
 ```c4v
 process reklamation "Kundenreklamation bearbeiten (8D)" {
@@ -249,7 +254,7 @@ Wertstrom anlegt. Ein Arbeitsbereich ohne Wertstrom bekommt keinen neuen Befund.
 | C4V-VS-003 | Warnung | Ein Prozess nennt sich selbst in `triggers` oder `notTriggers` |
 | C4V-VS-004 | Info | Ein Übergabehinweis, wie oben |
 | C4V-VS-005 | Info | Ein Abschnitt, in dem kein Prozess steht |
-| C4V-VS-006 | Info | Ein Kernprozess in keinem Wertstrom |
+| C4V-VS-006 | Info | Ein Kernprozess in keinem Wertstrom, außer ein Schritt eines Prozesses mit Abschnitt ruft ihn auf |
 | C4V-VS-007 | Warnung | Ein Prozess nennt denselben Prozess in `triggers` und `notTriggers`; `triggers` zählt |
 | C4V-VS-008 | Warnung | Ein Wertstrom ohne Abschnitte |
 | C4V-VS-009 | Warnung | Ein Prozess nennt bei `triggers` einen archivierten Prozess; die Übergabe endet dort |
@@ -289,8 +294,8 @@ bewertet, als gäbe es die Dimension nicht.
 
 | Dimension | Gewicht | Was zählt |
 |---|---|---|
-| Abdeckung | 20 % | Die Abschnitte mit mindestens einem Prozess (C4V-VS-005); die Kernprozesse der beteiligten Abteilungen, die in einem Wertstrom stehen (C4V-VS-006); die Prozesse mit BPMN-Diagramm; die abgestimmten Prozesse (`review_status "approved"`; ein Prozess ohne Status zählt nicht) |
-| Durchgängigkeit | 20 % | Die zwischen den Prozessen des Wertstroms eingetragenen Nachfolger und die mit `notTriggers` abgelehnten Hinweise, gegen die offenen Übergabehinweise (C4V-VS-004); die Prozesse mit Vorgänger und Nachfolger (der erste Abschnitt mit einem Prozess braucht keinen Vorgänger, der letzte keinen Nachfolger); die Nachfolger, die nicht archiviert sind (C4V-VS-009) |
+| Abdeckung | 20 % | Die Abschnitte mit mindestens einem Prozess (C4V-VS-005); die Kernprozesse der beteiligten Abteilungen, die in einem Wertstrom stehen (C4V-VS-006; einer ohne Abschnitt, den ein Prozess mit Abschnitt aufruft, zählt nicht mit); die Prozesse mit BPMN-Diagramm; die abgestimmten Prozesse (`review_status "approved"`; ein Prozess ohne Status zählt nicht) |
+| Durchgängigkeit | 20 % | Die zwischen den Prozessen des Wertstroms eingetragenen Nachfolger und die mit `notTriggers` abgelehnten Hinweise, gegen die offenen Übergabehinweise (C4V-VS-004; ein Hinweis, den ein verknüpfter Prozess beantwortet, zählt auf keiner Seite); die Prozesse mit Vorgänger und Nachfolger (der erste Abschnitt mit einem Prozess braucht keinen Vorgänger, der letzte keinen Nachfolger); die Nachfolger, die nicht archiviert sind (C4V-VS-009) |
 | Systemunterstützung | 20 % | Die Schritte mit System (als `manual` markierte Schritte zählen nicht); die Übergaben zwischen Systemen ohne Medienbruch (C4V-PR-003); die Systeme und Schnittstellen der Schritte, die nicht `local` sind (Schatten-IT) |
 | Daten | 15 % | Die im Wertstrom geschriebenen Bewegungsdaten, die ein anderer seiner Prozesse im selben oder einem späteren Abschnitt liest (nur im letzten Abschnitt geschriebene Daten zählen nicht); die gelesenen Datengruppen der Stammdaten mit genau einem führenden System; die Felder dieser Daten mit Beschreibung (Daten ohne Felder zählen als ein Feld ohne Beschreibung) |
 | Steuerung | 10 % | Die im Wertstrom geschriebenen Bewegungsdaten, die eine Kennzahl auswertet (`from` oder über eine `formula`); die Prozesse mit Verantwortlichen (die Eigenschaft `business_owner`); die Prozesse mit `lifecycle` |

@@ -27,11 +27,13 @@ import type { DataField } from "../types/data";
 import type { Measure } from "../types/measure";
 import type { Process } from "../types/process";
 import { type ProcessRuleContext, processJourney, sequenceOf } from "./journey";
+import { type ProcessCaller, processCallers } from "./process-calls";
 import {
   handOffHintsOnStream,
   isCoreProcess,
   type OrderedValueStream,
   type ProcessHandOffs,
+  placedThroughCaller,
   processHandOffs,
   valueStreamsInOrder,
 } from "./process-handoffs";
@@ -276,6 +278,8 @@ interface Prepared {
   readonly model: CompanyModel;
   readonly context: ProcessRuleContext;
   readonly handOffs: Readonly<Record<ProcessKey, ProcessHandOffs>>;
+  /** The steps that call each process (`calls`, spec 1.5). */
+  readonly callers: Readonly<Record<ProcessKey, readonly ProcessCaller[]>>;
   readonly active: readonly Process[];
   /** The findings the consistency dimension counts, sorted. */
   readonly findings: readonly Diagnostic[];
@@ -301,6 +305,7 @@ function prepare(model: CompanyModel, context: ProcessRuleContext): Prepared {
     model,
     context,
     handOffs: processHandOffs(model),
+    callers: processCallers(model),
     active: activeProcesses(model),
     findings: CONSISTENCY_RULES.flatMap((rule) => rule.check(model)).sort(compareDiagnostics),
     measured: measuredData(model),
@@ -457,12 +462,20 @@ const COUNTERS: Readonly<Record<MaturityCriterionId, (scope: Scope) => Counted>>
         return { met, losses: met ? [] : [{ reason: "stageWithoutProcess", key: stage.key }] };
       }),
     ),
-  /** The core processes of the stream's departments placed on some value stream (C4V-VS-006). */
+  /**
+   * The core processes of the stream's departments placed on some value stream (C4V-VS-006). One
+   * without a place that a placed process calls is no unit: neither placed nor missing (spec 1.5).
+   */
   coreProcessesPlaced: (scope) => {
     const departments = new Set<OrgKey>(scope.processes.map((process) => process.department));
     return tally(
       scope.active
-        .filter((process) => isCoreProcess(process) && departments.has(process.department))
+        .filter(
+          (process) =>
+            isCoreProcess(process) &&
+            departments.has(process.department) &&
+            !placedThroughCaller(scope.handOffs, scope.callers, process.key),
+        )
         .map((process) => {
           const met = (scope.handOffs[process.key]?.places.length ?? 0) > 0;
           return { met, losses: met ? [] : [{ reason: "processOffStream", key: process.key }] };
@@ -492,7 +505,8 @@ const COUNTERS: Readonly<Record<MaturityCriterionId, (scope: Scope) => Counted>>
   // Flow continuity -----------------------------------------------------------------------------
   /**
    * Follow-ups declared between the stream's processes and declined hints (`notTriggers`), against
-   * the open hand-off hints on the stream (C4V-VS-004).
+   * the open hand-off hints on the stream (C4V-VS-004). A hint a call answers (spec 1.5) is no
+   * longer open and counts as no follow-up either.
    */
   handOffsResolved: (scope) => {
     const onStream = new Set<ProcessKey>(scope.processes.map((process) => process.key));

@@ -209,6 +209,8 @@ export interface StepSpec extends CommonOptions, PerformerOptions {
   readonly writes?: readonly string[];
   readonly via?: readonly string[];
   readonly manual?: boolean;
+  /** `calls` (spec 1.5): a process id. */
+  readonly calls?: string;
 }
 
 export interface LaneSpec extends At, PerformerOptions {
@@ -800,6 +802,7 @@ export function process(id: string, options: ProcessOptions): Process {
           via: refs("interface", step.via),
           performer: performer(step),
           manual: step.manual ?? false,
+          calls: optionalRef("process", step.calls),
           ...common(step),
           provenance: nested(element.provenance, step),
         }),

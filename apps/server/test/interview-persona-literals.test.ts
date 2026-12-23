@@ -118,8 +118,11 @@ test("every scored role, process, step and local element name appears quoted in 
     "org:konstruktion": ["role:Konstrukteur/in"],
     "org:logistik": [
       "measure:Lagerbestand",
+      "process:Ware annehmen und einlagern",
       "role:Lagermitarbeiter/in",
       "role:Versandmitarbeiter/in",
+      "step:Lieferung annehmen",
+      "step:Ware einlagern",
     ],
     "org:einkauf": [
       "interface:Umsätze je Lieferant",
@@ -227,7 +230,7 @@ test("every report recipient is named as the department or the role it is, with 
 test("the persona set records one version, derived from the personas themselves", () => {
   // persona-cli records PERSONA_SET_VERSION in sourceVersions, so a persona bump cannot leave a
   // stale set version behind.
-  expect(PERSONA_SET_VERSION).toBe("muster-persona/7");
+  expect(PERSONA_SET_VERSION).toBe("muster-persona/8");
   for (const persona of DEPARTMENT_PERSONAS) expect(persona.version).toBe(PERSONA_SET_VERSION);
 });
 
@@ -269,7 +272,7 @@ test("the golden's KPI, report and field populations per persona, and what the b
   expect(baseline.categories.measures).toMatchObject({ tp: 0, fn: 1 });
 });
 
-test("each persona whose golden process sits on a stage names the stream, the stage and its follow-ups (muster-persona/7)", () => {
+test("each persona whose golden process sits on a stage names the stream, the stage and its follow-ups (since muster-persona/7)", () => {
   // interview-score/8 scores a process's stages and follow-ups (ADR-0017 update 2026-12-06): a
   // persona must state each one the golden declares, by its quoted name, or no interview can draft
   // it. Pinned, so a golden change that adds a placement cannot pass vacuously.

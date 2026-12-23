@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { processHandOffs } from "../../../src/analysis/process-handoffs";
 import { vs004 } from "../../../src/rules/vs/vs-004";
 import { model, stage, valueStream } from "../../builders";
 import { compact, DATA, proc, withStream } from "./fixture";
@@ -40,6 +41,48 @@ describe("C4V-VS-004: a hand-off hint", () => {
     expect(
       vs004.check(withStream(erfassen({ notTriggers: ["lieferung_abwickeln"] }), liefern())),
     ).toEqual([]);
+  });
+
+  test("a call in either direction answers it, also beside `triggers` or `notTriggers`", () => {
+    const calls = { calls: "lieferung_abwickeln" };
+    for (const processes of [
+      [erfassen(calls), liefern()],
+      [erfassen(), liefern({ calls: "auftrag_erfassen" })],
+      [erfassen({ ...calls, triggers: ["lieferung_abwickeln"] }), liefern()],
+      [erfassen({ ...calls, notTriggers: ["lieferung_abwickeln"] }), liefern()],
+    ]) {
+      expect(vs004.check(withStream(...processes))).toEqual([]);
+    }
+    // It is no follow-up: the called process has no predecessor, the caller no follow-up.
+    const handOffs = processHandOffs(withStream(erfassen(calls), liefern()));
+    expect(handOffs["process:auftrag_erfassen"]).toMatchObject({ followUps: [], hints: [] });
+    expect(handOffs["process:lieferung_abwickeln"]?.predecessors).toEqual([]);
+  });
+
+  test("only a direct call of an active process answers it", () => {
+    // auftrag_erfassen calls packen, and packen calls the reader: nothing direct between the two.
+    expect(
+      vs004.check(
+        withStream(
+          erfassen({ calls: "packen" }),
+          proc("packen", { calls: "lieferung_abwickeln" }),
+          liefern(),
+        ),
+      ),
+    ).toHaveLength(1);
+    // The called process hands the data on itself: its own hint stays.
+    const drucken = proc("drucken", { stages: ["o2c.auftrag"], writes: ["kundenauftrag"] });
+    expect(
+      vs004
+        .check(withStream(erfassen({ calls: "drucken" }), drucken, liefern()))
+        .map((d) => d.target),
+    ).toEqual(["process:auftrag_erfassen", "process:drucken"]);
+    // An archived process that calls both says nothing about them.
+    const alt = proc("alt", {
+      properties: { lifecycle: "end_of_life" },
+      calls: "lieferung_abwickeln",
+    });
+    expect(vs004.check(withStream(erfassen(), alt, liefern()))).toHaveLength(1);
   });
 
   test("a reader behind a declared chain, or one that reaches the writer, is no hint", () => {
@@ -105,5 +148,19 @@ describe("C4V-VS-004: a hand-off hint", () => {
     const found = vs004.check(withStream(erfassen(), ...readers));
     expect(found).toHaveLength(64);
     expect(found.at(-1)?.params.followUp).toBe("process:leser_63");
+    // Six of them call the writer: the cap counts the open hints only, so 64 remain.
+    const calling = readers.map((reader, n) =>
+      n < 6
+        ? proc(reader.id, {
+            stages: ["o2c.versand"],
+            reads: ["kundenauftrag"],
+            calls: "auftrag_erfassen",
+          })
+        : reader,
+    );
+    const open = vs004.check(withStream(erfassen(), ...calling));
+    expect(open).toHaveLength(64);
+    expect(open.at(0)?.params.followUp).toBe("process:leser_06");
+    expect(open.at(-1)?.params.followUp).toBe("process:leser_69");
   });
 });

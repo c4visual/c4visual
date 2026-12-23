@@ -353,7 +353,7 @@ describe("Prozesse × Systeme", () => {
       workspace: await workspace(),
     });
     const table = await screen.findByRole("table", { name: "Prozesse × Systeme" });
-    // Three processes, five systems and „ohne IT“: the systems go down.
+    // Four processes, five systems and „ohne IT“: the systems go down.
     expect(pressed()).toBe("Systeme");
     const scroller = expectOneScrollArea(table);
     expectFullWidth(table);
@@ -386,7 +386,7 @@ describe("Prozesse × Systeme", () => {
     );
 
     await first.user.click(within(rowsSwitch()).getByRole("button", { name: "Prozesse" }));
-    await waitFor(() => expect(document.querySelectorAll("tbody tr[data-row]").length).toBe(3));
+    await waitFor(() => expect(document.querySelectorAll("tbody tr[data-row]").length).toBe(4));
     expect(first.router.state.location.search).toEqual({});
     cleanup();
     await renderApp({ url: "/r/main/e/process-matrix", workspace: await workspace() });

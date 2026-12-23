@@ -12,6 +12,23 @@ department logistik "Logistik" {
     uses wms, speditionsportal
   }
 
+  // Runs inside Procure-to-Pay's step "Wareneingang buchen", which names it with `calls` (spec 1.5).
+  // It needs no stage of its own: a process with a stage calls it, so there is no C4V-VS-006.
+  process ware_annehmen "Ware annehmen und einlagern" {
+    category core
+
+    step annehmen "Lieferung annehmen" {
+      system wms
+      reads bestellung
+      role lager
+    }
+    step einlagern "Ware einlagern" {
+      system wms
+      writes wareneingang
+      role lager
+    }
+  }
+
   // A KPI over a periodic snapshot: the month-end stock is never summed over months (`overTime
   // last`). Its time is the snapshot's only date field, the Stichtag.
   measure bestandsmenge "Lagerbestand" {

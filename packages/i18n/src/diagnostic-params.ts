@@ -31,8 +31,8 @@
  * - `value` (C4V-VAL-001, C4V-VAL-002) is source text: the value as written. The `value` and `property` of
  *   C4V-VAL-003 are a property's value and key (unquoted), its `expected` the scale's values.
  * - Lists may arrive as `readonly string[]`: the renderer joins them with `", "`, and `cycle` with
- *   `" → "`. A `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 or C4V-SRC-006 holds at most 64
- *   keys (spec §15); one cut there does not end with the key it starts with (or is that key
+ *   `" → "`. A `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-PR-010 or C4V-SRC-006 holds at
+ *   most 64 keys (spec §15); one cut there does not end with the key it starts with (or is that key
  *   alone), and the renderer appends `" → …"` (the same in German and English), so its message
  *   ends with an ellipsis.
  * - Counts and levels are numbers. Param names avoid i18next option names (`count`, `context`, …).
@@ -231,6 +231,13 @@ export const diagnosticParams = {
    * first.
    */
   "C4V-PR-009": ["process", "kind", "id"],
+  /**
+   * `process` calls itself (a step's `calls`, spec 1.5), directly or through other processes;
+   * `cycle`: a shortest loop through it (process keys, starting and ending with it).
+   */
+  "C4V-PR-010": ["process", "cycle"],
+  /** A step of `process` calls the archived process `calledProcess` (`lifecycle end_of_life`). */
+  "C4V-PR-011": ["process", "calledProcess"],
   /** `reference`: the reference as written. Optional `suggestion`: the closest known path. */
   "C4V-REF-001": ["reference"],
   /**
@@ -442,7 +449,7 @@ export const diagnosticParams = {
   "C4V-VS-003": ["process", "keyword"],
   /**
    * A hand-off hint: `followUp` reads `data` (transaction data keys, sorted) that `process` writes,
-   * and `process` neither `triggers` nor `notTriggers` it (spec §13).
+   * `process` neither `triggers` nor `notTriggers` it, and neither calls the other (spec §13).
    */
   "C4V-VS-004": ["process", "followUp", "data"],
   /** `stage` of `valueStream`: no process is placed on it. */
@@ -471,6 +478,7 @@ export const diagnosticParams = {
  * display names or DSL paths before interpolation; every other param is interpolated as it is.
  */
 export const diagnosticKeyParams = [
+  "calledProcess",
   "capability",
   "catalogElement",
   "column",

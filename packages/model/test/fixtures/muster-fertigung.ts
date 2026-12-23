@@ -508,6 +508,7 @@ function einkauf() {
           reads: ["bestellung"],
           writes: ["wareneingang"],
           role: "logistik.lager",
+          calls: "ware_annehmen",
         },
         {
           id: "rechnungspruefung",
@@ -584,5 +585,29 @@ function logistik() {
     department("logistik", { name: "Logistik", partOf: "geschaeftsfuehrung", sites: ["werk_a"] }),
     role("logistik.lager", { line: 6, count: 9, uses: ["wms"] }),
     role("logistik.versand", { line: 10, count: 5, uses: ["wms", "speditionsportal"] }),
+    process("ware_annehmen", {
+      department: "logistik",
+      line: 29,
+      name: "Ware annehmen und einlagern",
+      category: "core",
+      steps: [
+        {
+          id: "annehmen",
+          name: "Lieferung annehmen",
+          line: 32,
+          system: "wms",
+          reads: ["bestellung"],
+          role: "lager",
+        },
+        {
+          id: "einlagern",
+          name: "Ware einlagern",
+          line: 37,
+          system: "wms",
+          writes: ["wareneingang"],
+          role: "lager",
+        },
+      ],
+    }),
   ];
 }

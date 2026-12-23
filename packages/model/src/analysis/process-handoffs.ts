@@ -8,6 +8,7 @@ import { type CompanyModel, elementsOfKind } from "../model";
 import { activeProcesses, isArchivedProcess } from "../portfolio";
 import type { Process } from "../types/process";
 import type { Stage, ValueStream } from "../types/value-stream";
+import { type ProcessCaller, processCallers } from "./process-calls";
 
 /** At most this many hints per process, the first by the follow-up's key (spec §13). */
 export const MAX_HAND_OFF_HINTS = 64;
@@ -22,7 +23,8 @@ export interface ProcessPlace {
 
 /**
  * A hand-off hint (C4V-VS-004): `process` reads transaction data the handing process writes, and
- * neither `triggers` nor `notTriggers` says whether it follows.
+ * neither `triggers` nor `notTriggers` says whether it follows, and no step of either calls the
+ * other (`calls`, spec 1.5, ADR-0048 §4).
  */
 export interface HandOffHint {
   readonly process: ProcessKey;
@@ -78,6 +80,23 @@ export function valueStreamsInOrder(model: CompanyModel): readonly OrderedValueS
     }));
 }
 
+/**
+ * True for a process without a place of its own that a process with a place calls (`calls`, spec
+ * 1.5, ADR-0048 §4): it has its place through its caller, whichever value stream that is on.
+ * C4V-VS-006 stays silent for it, and the maturity score leaves it out of `coreProcessesPlaced`.
+ * Direct calls only.
+ */
+export function placedThroughCaller(
+  handOffs: Readonly<Record<ProcessKey, ProcessHandOffs>>,
+  callers: Readonly<Record<ProcessKey, readonly ProcessCaller[]>>,
+  process: ProcessKey,
+): boolean {
+  if ((handOffs[process]?.places.length ?? 0) > 0) return false;
+  return (callers[process] ?? []).some(
+    (caller) => (handOffs[caller.process]?.places.length ?? 0) > 0,
+  );
+}
+
 /** A process the hints consider core: `category core` or no category (ADR-0043, further decisions). */
 export function isCoreProcess(process: Process): boolean {
   return process.category === undefined || process.category === "core";
@@ -122,7 +141,7 @@ export function processHandOffs(
   }
 
   const reach = reachability(processes, followUps);
-  const hints = handOffHints(model, processes, places, reach, declined);
+  const hints = handOffHints(model, processes, places, reach, declined, linkedByCall(model));
   const result: Record<ProcessKey, ProcessHandOffs> = {};
   for (const process of elementsOfKind(model, "process")) {
     if (isArchivedProcess(model, process)) {
@@ -185,6 +204,23 @@ function reachability(
   return reach;
 }
 
+/** For each process, the processes a step of it calls and those with a step that calls it. */
+function linkedByCall(model: CompanyModel): ReadonlyMap<ProcessKey, ReadonlySet<ProcessKey>> {
+  const linked = new Map<ProcessKey, Set<ProcessKey>>();
+  const link = (from: ProcessKey, to: ProcessKey) => {
+    const set = linked.get(from) ?? new Set<ProcessKey>();
+    set.add(to);
+    linked.set(from, set);
+  };
+  for (const [called, callers] of Object.entries(processCallers(model))) {
+    for (const caller of callers) {
+      link(caller.process, called as ProcessKey);
+      link(called as ProcessKey, caller.process);
+    }
+  }
+  return linked;
+}
+
 /** The hints of spec §13, by handing process. */
 function handOffHints(
   model: CompanyModel,
@@ -192,6 +228,7 @@ function handOffHints(
   places: ReadonlyMap<ProcessKey, readonly ProcessPlace[]>,
   reach: ReadonlyMap<ProcessKey, ReadonlySet<ProcessKey>>,
   declined: ReadonlyMap<ProcessKey, readonly ProcessKey[]>,
+  linked: ReadonlyMap<ProcessKey, ReadonlySet<ProcessKey>>,
 ): ReadonlyMap<ProcessKey, HandOffHint[]> {
   const transactionData = new Set<string>(
     elementsOfKind(model, "transactionData").map((data) => data.key),
@@ -221,6 +258,8 @@ function handOffHints(
           continue;
         }
         if (declined.get(handing.key)?.includes(reader.key)) continue;
+        // A direct call either way explains the data flow (spec 1.5); it is no edge of `reach`.
+        if (linked.get(handing.key)?.has(reader.key)) continue;
         const set = found.get(reader.key) ?? new Set<DataKey>();
         set.add(data);
         found.set(reader.key, set);

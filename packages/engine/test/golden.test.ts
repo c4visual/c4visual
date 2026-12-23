@@ -9,6 +9,7 @@ import {
   isArchivedProcess,
   masterDataLineage,
   type Process,
+  processCallers,
   processHandOffs,
   processJourney,
   semanticModel,
@@ -389,6 +390,7 @@ describe("examples/muster-fertigung: golden test", () => {
       "process:o2c",
       "process:p2p",
       "process:plan_to_produce",
+      "process:ware_annehmen",
     ]);
     const handOffs = processHandOffs(result.model);
     expect(handOffs["process:auftrag_fax"]).toEqual({
@@ -399,6 +401,44 @@ describe("examples/muster-fertigung: golden test", () => {
       hints: [],
     });
     expect(handOffs["process:o2c"]?.hints).toEqual([]);
+  });
+
+  test("Procure-to-Pay's goods receipt step calls Logistik's process (spec 1.5)", async () => {
+    const callers = processCallers(result.model);
+    expect(callers["process:ware_annehmen"]).toEqual([
+      {
+        process: "process:p2p",
+        department: "org:einkauf",
+        step: "wareneingang",
+        name: "Wareneingang buchen",
+      },
+    ]);
+    expect(Object.values(callers).flat()).toHaveLength(1);
+    // The call is what keeps C4V-VS-006 silent; without it the process is a core one without a place.
+    const einkauf = "departments/einkauf/einkauf.c4v";
+    const without = await compile(
+      new Map(files).set(einkauf, exampleFile(einkauf).replace("      calls ware_annehmen\n", "")),
+    );
+    expect(without.diagnostics.map(identity).sort()).toEqual(
+      [...result.diagnostics.map(identity), "info C4V-VS-006 process:ware_annehmen"].sort(),
+    );
+  });
+
+  test("a call on a step of the BPMN process changes no order, coverage or finding (spec 1.5)", async () => {
+    const vertrieb = "departments/vertrieb/vertrieb.c4v";
+    const text = exampleFile(vertrieb);
+    // On both ends of the Medienbruch (C4V-PR-003).
+    const linked = text.replace(
+      /^( +)step (Task_Angebot|Task_Auftrag) (?:"[^"]*" )?\{\n/gm,
+      (line, indent: string) => `${line}${indent}  calls ware_annehmen\n`,
+    );
+    expect(linked.match(/calls ware_annehmen/g)).toHaveLength(2);
+    const called = await compile(new Map(files).set(vertrieb, linked));
+    expect(called.bpmnCoverage).toEqual(result.bpmnCoverage);
+    expect(called.stepSequences).toEqual(result.stepSequences);
+    expect(called.diagnostics.map((d) => [d.code, d.target, d.params])).toEqual(
+      result.diagnostics.map((d) => [d.code, d.target, d.params]),
+    );
   });
 
   test("stats count every file and element", () => {
