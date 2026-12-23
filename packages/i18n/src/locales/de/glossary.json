@@ -241,6 +241,10 @@
       "description": "4 ERP · 3 MES · 2 SCADA/HMI · 1 SPS · 0 Prozess",
       "term": "Ebene (ISA-95)"
     },
+    "linkedProcess": {
+      "description": "Prozess, der einen Schritt eines anderen Prozesses vollständig beschreibt",
+      "term": "Verknüpfter Prozess"
+    },
     "machineDataCollection": {
       "description": "Maschinendatenerfassung: Status, Stückzahlen, Störungen",
       "term": "MDE"
@@ -336,6 +340,10 @@
     "transactionData": {
       "description": "Geschäftsvorgänge (Aufträge, Lieferungen, Rechnungen)",
       "term": "Bewegungsdaten"
+    },
+    "usedBy": {
+      "description": "Die Schritte, die diesen Prozess aufrufen, mit ihrem Prozess und ihrer Abteilung",
+      "term": "Genutzt von"
     },
     "valueScale": {
       "description": "Festgelegte Reihenfolge der Werte einer Eigenschaft, der niedrigste zuerst; die Fähigkeitenlandkarte stuft danach ab",
