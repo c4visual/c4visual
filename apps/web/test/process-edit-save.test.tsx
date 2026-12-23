@@ -180,6 +180,8 @@ vi.mock("@c4visual/diagram-ui", async (importOriginal) => {
         zoom: () => true,
         fit: () => true,
         zoomLevel: () => 1,
+        elementType: () => undefined,
+        retypeTask: () => true,
       }));
       useEffect(() => {
         surfaces.mounts += 1;

@@ -21,6 +21,7 @@ export type {
   BpmnTaskFinding,
   BpmnTaskInfo,
   BpmnTaskInfoMap,
+  BpmnTaskType,
   BpmnViewChanges,
   BpmnViewHandle,
   BpmnViewProps,
