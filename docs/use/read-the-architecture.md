@@ -6,7 +6,8 @@ Every view is drawn from the same model. Nobody draws them by hand: when IT or a
 changes the model, every view shows the new state the next time you open it.
 
 The pictures show the demo company Muster Antriebstechnik in **Management** mode and the light
-theme. They are taken from the app automatically, so they show the current version.
+theme; one that shows another mode says so. They are taken from the app automatically, so they show
+the current version.
 
 ## Find your way around
 
@@ -200,8 +201,9 @@ streams ([Read the process map](process-map.md)).
 ![The process journey of Order-to-Cash: the BPMN flow with the system and data badges of each step](../img/process-journey-en.png "Order-to-Cash: each step names its system and data.")
 
 1. The **Flow** shows the BPMN diagram. Badges on each step name the system and the data it works
-   with. Zoomed far out, a step keeps only its findings and **Not linked**; zoom in to read the
-   badges. A process without a BPMN diagram shows its steps in order instead.
+   with. Zoomed far out, a step keeps only its findings, **Not linked** and the mark of a
+   [linked process](#when-a-step-has-a-process-of-its-own); zoom in to read the badges. A process
+   without a BPMN diagram shows its steps in order instead.
 2. *Click a step*: the **Step details** name the **System**, the **Role**, the data the step
    **reads** and **writes**, and **via** which interface.
 3. The **System path** below shows which systems and interfaces the process touches, one after the
@@ -213,6 +215,38 @@ top left names the process and holds the zoom buttons, **Fit all**, **Show syste
 process's status chip (set it there as in the page header, so a review session can agree on the
 process while presenting it) and **End presentation**; <kbd>Esc</kbd> ends it too. Clicking a step still highlights it; its details
 show again when the presentation ends. A process without a BPMN diagram has no **Present**.
+
+### When a step has a process of its own
+
+Some steps stand for a whole procedure that a process of its own describes, often one of another
+department. The goods receipt, for example, has the goods inspected, and Quality describes that
+inspection. Such a step carries a small mark with the name of that process, in the diagram and in the
+list of steps. Where there is little room, beside a finding for example, only the mark's symbol
+shows. The legend under a diagram calls it **linked process**.
+
+![The goods receipt: the step Ware prüfen lassen marked with the process Wareneingangsprüfung, and in the step's details the linked process with its department, status, systems and data](../img/linked-step-en.png "The step Ware prüfen lassen and the process that describes it, in Key user mode.")
+
+1. *Click the step*: its details show **Linked process** with its name. In **Key user** and **Expert** mode
+   they also name its **Department**, its **Status**, its **Systems** and the data it **reads** and
+   **writes**. A linked process the department no longer runs is marked **Archived**.
+2. *Click its name* to open that process. Your browser's Back button brings you back to the step.
+3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
+   its process. A click opens that process at the step. A process no step is linked to has no **Used
+   by**.
+
+The linked process runs *inside* the step, and then the first process continues. So it is neither a
+predecessor nor a follow-up under **Before / After**, and its systems are not part of the **System
+path** you are looking at.
+
+::: info Data is not checked across the link
+C4visual does not compare what the step reads and writes with the linked process, and it finds no
+manual handover between the two. What the step itself says is checked as always.
+:::
+
+The address of the page names the step you clicked: copy the link, and it opens the process at that
+step. The presentation and the exported picture of the flow show the marks as well; the picture of
+the system path shows systems only. When a step deserves a process of its own is in
+[Linked processes](../model/linked-processes.md).
 
 ### Note remarks during a review
 

@@ -77,7 +77,7 @@ catalog. A department refers to catalog elements by their identifier.
 | Interfaces between systems | `local` elements: tools, interfaces and data the catalog does not know yet |
 | Capabilities, OT zones and assets, external actors | |
 | Physical schemas of systems with their tables and columns (spec 1.2) | |
-| Value streams with their stages (spec 1.3) | The stage each process stands on (`stage`) and its follow-ups (`triggers`, `notTriggers`) |
+| Value streams with their stages (spec 1.3) | The stage each process stands on (`stage`) and its follow-ups (`triggers`, `notTriggers`); the process that describes a step (`calls`, spec 1.5) |
 
 Declaring a catalog kind in a department without `local` is an error (C4V-FILE-002), and so is a
 `department` in the catalog.
@@ -244,6 +244,9 @@ process o2c "Order-to-Cash" {
   follow-up processes (`triggers`); `notTriggers` declines a hand-off hint from the data flows.
   The process map and the maturity score derive from them: see [value streams and
   hand-offs](value-streams.md).
+- **Linked processes.** A step that a process of its own describes, in any department, names it
+  with `calls`: that process runs inside the step. Data is not followed into it: see [linked
+  processes](linked-processes.md).
 - **Review status.** The well-known property `review_status` (`draft`, `in_review`, `approved`,
   `rework`) says how far the process's modelling has got; a process without it has none. Experts
   and the department's key users set it on the process page without a proposal.

@@ -82,7 +82,7 @@ Eine Abteilung verweist über ihre Kennung auf Katalogelemente.
 | Schnittstellen zwischen Systemen | `local`-Elemente: Werkzeuge, Schnittstellen und Daten, die der Katalog noch nicht kennt |
 | Fähigkeiten, OT-Zonen und Anlagen, externe Akteure | |
 | Physische Schemas von Systemen mit ihren Tabellen und Spalten (Spezifikation 1.2) | |
-| Wertströme mit ihren Abschnitten (Spezifikation 1.3) | Der Abschnitt, auf dem ein Prozess steht (`stage`), und seine Nachfolger (`triggers`, `notTriggers`) |
+| Wertströme mit ihren Abschnitten (Spezifikation 1.3) | Der Abschnitt, auf dem ein Prozess steht (`stage`), und seine Nachfolger (`triggers`, `notTriggers`); der Prozess, der einen Schritt beschreibt (`calls`, Spezifikation 1.5) |
 
 Eine Katalogart in einer Abteilung ohne `local` zu deklarieren ist ein Fehler (C4V-FILE-002), ebenso
 ein `department` im Katalog.
@@ -254,6 +254,9 @@ process o2c "Order-to-Cash" {
   und seine Nachfolger (`triggers`); `notTriggers` lehnt einen Übergabehinweis aus den Datenflüssen
   ab. Die Prozesslandkarte und der Reifegrad leiten sich daraus ab: siehe [Wertströme und
   Übergaben](value-streams.md).
+- **Verknüpfte Prozesse.** Ein Schritt, den ein eigener Prozess beschreibt, in welcher Abteilung
+  auch immer, nennt ihn mit `calls`: Dieser Prozess läuft innerhalb des Schritts. Daten werden nicht
+  in ihn verfolgt: siehe [Verknüpfte Prozesse](linked-processes.md).
 - **Status.** Die bekannte Eigenschaft `review_status` (`draft`, `in_review`, `approved`,
   `rework`) sagt, wie weit die Modellierung des Prozesses ist; ein Prozess ohne sie hat keinen
   Status. Experten und die Key-User der Abteilung setzen ihn auf der Prozessseite ohne

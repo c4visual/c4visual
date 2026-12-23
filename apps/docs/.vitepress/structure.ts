@@ -134,6 +134,12 @@ export const PARTS: readonly Part[] = [
         german: true,
       },
       {
+        path: "model/linked-processes",
+        en: "Linked processes",
+        de: "Verknüpfte Prozesse",
+        german: true,
+      },
+      {
         path: "model/tutorial",
         en: "Your first workspace",
         de: "Der erste Arbeitsbereich",

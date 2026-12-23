@@ -106,7 +106,9 @@ Sign in as `management`.
    Vertriebsinnendienst to Versand. The step from the order in the ERP to the assembly order in the
    assembly plant's own ERP (ERP Montagewerk) is a **Manual handover**: the order is typed in again
    by hand. The chip **Status: Approved** in the header says that the process has been agreed;
-   in a review session, everyone notes remarks under **Comments** beside the flow.
+   in a review session, everyone notes remarks under **Comments** beside the flow. A step can also be
+   described in a process of its own: open Wareneingang buchen und einlagern and click Ware prüfen
+   lassen; **Linked process** leads to the inspection that Quality describes.
 5. **Master data** opens the **Data ownership matrix**: which system leads each attribute group and
    who maintains it. Click an object for its map; under it, **Fields** lists the fields, such as the
    Kundenstamm's Kundengruppe with its code list. In **Key user** or **Expert** mode the tabs

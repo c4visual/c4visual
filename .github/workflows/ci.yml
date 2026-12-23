@@ -473,6 +473,8 @@ jobs:
             apps/web/test-results/guides-*/value-stream-review-en-actual.png
             apps/web/test-results/guides-*/process-comments-de-actual.png
             apps/web/test-results/guides-*/process-comments-en-actual.png
+            apps/web/test-results/guides-*/linked-step-de-actual.png
+            apps/web/test-results/guides-*/linked-step-en-actual.png
             apps/web/test-results/guides-*/readme-hero-actual.png
             apps/web/test-results/guides-*/readme-system-context-actual.png
             apps/web/test-results/guides-*/readme-master-data-matrix-actual.png

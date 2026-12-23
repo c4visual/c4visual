@@ -60,7 +60,9 @@ Zahlen“) and `system-dependents` (the BI platform's „Was hängt an diesem Sy
 review stays at the top) and `process-comments` (Order-to-Cash's „Kommentare“ with its
 „Statusverlauf“), which the demo company does not hold: `e2e/support/guide-fixtures.ts` answers
 them (`page.route`, checked against the contract) on a fixed clock (`page.clock`,
-`GUIDE_NOW`), so no image names the day it was taken or the demo load's commit (#443); otherwise in
+`GUIDE_NOW`), so no image names the day it was taken or the demo load's commit (#443), and
+`linked-step` (the goods receipt's step with its linked process, ADR-0048, in Key-User mode, the
+flow scrolled to the top so the marked step and the whole card show); otherwise in
 Management mode (so the
 two landscape screens show the overview of
 collapsed groups), the pointer at (0, 0), compared pixel for pixel (`maxDiffPixels: 0`; Playwright's per-pixel colour `threshold` of 0.2 stays). The runner image draws a screen

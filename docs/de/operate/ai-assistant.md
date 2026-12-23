@@ -108,7 +108,7 @@ Jede Anfrage enthält:
   Interviews kannte: seine Schritte in ihrer Reihenfolge mit Lanes, Ausführenden, Systemen und
   Daten, sein Platz in den Wertströmen, seine Vorgänger und Nachfolger, offene Übergabehinweise und
   die Befunde der Prüfung dazu, damit der Assistent ihn mit den Personen durchgehen kann, die ihn
-  ausführen;
+  ausführen. Die Verknüpfung eines Schritts mit einem eigenen Prozess (`calls`) steht dort nicht;
 - das Projektbriefing mit den Hinweisen zur Abteilung und zu den Einheiten über ihr (übergeordnete
   Abteilungen, Standorte, Gesellschaften und das Unternehmen) und den Schwerpunkt des Interviews,
   wenn ein Admin oder die einladende Person sie festgelegt hat
@@ -730,7 +730,9 @@ Prozess einer anderen Abteilung), entfernt einen falschen Nachfolger und hält e
 anderen Abteilung oder einen Wertstrom an und ändert sie nie: Ein Nachfolger, den es noch nicht
 gibt, oder was einen Prozess aus einer anderen Abteilung anstößt, wird ein offener Punkt. Ohne
 Wertstrom im Katalog überspringt er die Abschnitte und fragt trotzdem, was folgt
-([Wertströme und Übergaben](../model/value-streams.md)).
+([Wertströme und Übergaben](../model/value-streams.md)). Er fragt nicht, welche Schritte in einem
+eigenen Prozess beschrieben sind, und setzt oder entfernt diese Verknüpfung nicht
+([Verknüpfte Prozesse](../model/linked-processes.md)).
 
 Kennzahlen und Berichte gehören der Abteilung selbst: Der Assistent entwirft sie mit ihrer
 Definition, Einheit, Richtung, ihrem Zielwert, anderen Namen, Fallstricken und Fragen, und einen

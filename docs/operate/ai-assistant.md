@@ -92,7 +92,8 @@ Each request carries:
 - in an interview about one process, that process in full as `main` held it when the interview
   began: its steps in order with lanes, performers, systems and data, its place on the value
   streams, its predecessors and follow-ups, open hand-off hints and the check's findings about it,
-  so the assistant can walk through it with the people who run it;
+  so the assistant can walk through it with the people who run it. A step's link to a process of
+  its own (`calls`) is not listed there;
 - the project briefing with the notes on the department and the units above it (its parent
   departments, sites, legal entities and the company), and the interview's focus, when an admin
   or the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
@@ -654,7 +655,9 @@ department's existing process), removes a wrong follow-up and records a hand-off
 declines (`notTriggers`). It never creates or changes another department's process or a value
 stream: a follow-up that does not exist yet, or what starts a process from another department,
 becomes an open point. Without a value stream in the catalog it skips the stages and still asks
-what follows ([Value streams and hand-offs](../model/value-streams.md)).
+what follows ([Value streams and hand-offs](../model/value-streams.md)). It neither asks which steps
+are described in a process of their own nor sets or removes that link
+([Linked processes](../model/linked-processes.md)).
 
 KPIs (Kennzahlen) and reports (Berichte) are the department's own: the assistant drafts them with
 their definition, unit, direction, target, other names, pitfalls and questions, and a report with

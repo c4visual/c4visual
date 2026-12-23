@@ -108,7 +108,10 @@ Melden Sie sich als `management` an.
    Vertriebsinnendienst bis zum Versand. Der Schritt vom Auftrag im ERP zum Montageauftrag im eigenen
    ERP des Montagewerks (ERP Montagewerk) ist ein **Medienbruch**: Der Auftrag wird von Hand neu
    eingetippt. Die Anzeige **Status: Abgestimmt** im Kopf sagt, dass der Prozess abgestimmt ist; in
-   einer Prüfrunde halten alle Anmerkungen unter **Kommentare** neben dem Ablauf fest.
+   einer Prüfrunde halten alle Anmerkungen unter **Kommentare** neben dem Ablauf fest. Ein Schritt
+   kann auch in einem eigenen Prozess beschrieben sein: Öffnen Sie Wareneingang buchen und einlagern
+   und klicken Sie auf Ware prüfen lassen; **Verknüpfter Prozess** führt zur Prüfung, die das
+   Qualitätsmanagement beschreibt.
 5. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
    sie pflegt. Ein Klick auf ein Objekt öffnet seine Karte; darunter listet **Felder** die Felder,
    etwa die Kundengruppe des Kundenstamms mit ihrer Codeliste. In den Modi **Key-User** oder

@@ -99,6 +99,10 @@ ihm folgt, auch einer in einer anderen Abteilung. Er hält nur Prozesse fest, di
 Nachfolger, den noch niemand beschrieben hat, wird ein offener Punkt für die IT. **Das wird als
 Vorschlag gesendet** listet diese Zuordnungen mit dem Übrigen.
 
+Der Assistent fragt nicht, ob ein Schritt in einem eigenen Prozess beschrieben ist. Verknüpfen Sie
+einen solchen Schritt danach im Prozess-Editor
+([Einen Schritt mit dem Prozess verknüpfen, der ihn beschreibt](keep-your-department-current.md#einen-schritt-mit-dem-prozess-verknüpfen-der-ihn-beschreibt)).
+
 ### Wenn der Schwerpunkt Kennzahlen und Berichte ist
 
 Nennt die Einladung den Schwerpunkt **Kennzahlen und Berichte**, fragt der Assistent nach den
