@@ -107,6 +107,7 @@ function journeyLines(journey: ViewJourney): string[] {
       step.reads.length === 0 ? undefined : `reads ${step.reads.join(",")}`,
       step.writes.length === 0 ? undefined : `writes ${step.writes.join(",")}`,
       step.via.length === 0 ? undefined : `via ${step.via.join(",")}`,
+      step.calls === undefined ? undefined : `calls ${step.calls}`,
       step.severity === undefined ? undefined : `${step.severity} ${step.codes?.join(",")}`,
     ].filter((fact) => fact !== undefined);
     const name = step.name === undefined ? "" : ` ${JSON.stringify(step.name)}`;
@@ -120,6 +121,14 @@ function journeyLines(journey: ViewJourney): string[] {
     );
   }
   if (journey.unplacedSteps.length > 0) lines.push(`unplaced: ${journey.unplacedSteps.join(", ")}`);
+  for (const called of journey.called ?? []) {
+    lines.push(
+      `called ${called.process} of ${called.department}` +
+        ` (${called.archived ? "archived, " : ""}${called.reviewStatus ?? "no status"}):` +
+        ` on ${called.systems.join(",") || "-"}; reads ${called.reads.join(",") || "-"};` +
+        ` writes ${called.writes.join(",") || "-"}`,
+    );
+  }
   lines.push(`refs: ${Object.keys(journey.refs).join(", ")}`);
   return lines;
 }

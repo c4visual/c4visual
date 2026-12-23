@@ -592,6 +592,7 @@ export function process(
       readonly via?: readonly string[];
       readonly role?: string;
       readonly manual?: boolean;
+      readonly calls?: string;
     }[];
   },
 ): Process {
@@ -623,6 +624,7 @@ export function process(
           via: refs("interface", step.via),
           performer: step.role === undefined ? undefined : performer(step.role),
           manual: step.manual ?? false,
+          calls: optionalRef("process", step.calls),
           tags: [],
           properties: {},
           provenance: element.provenance,

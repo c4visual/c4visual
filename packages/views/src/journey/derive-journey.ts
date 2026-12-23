@@ -4,11 +4,14 @@ import {
   type Diagnostic,
   type ElementKey,
   type InterfaceKey,
+  isArchivedProcess,
   type ModelElement,
   type Process,
   type ProcessJourney,
+  type ProcessKey,
   parseElementKey,
   processJourney,
+  processReviewStatus,
   sequenceOf,
 } from "@c4visual/model";
 import { AUDIENCE_PRESETS, type AudiencePreset } from "../audience";
@@ -19,6 +22,7 @@ import { addElementNode, elementRefs, findingSummary } from "../nodes";
 import { interfaceDetails, interfaceStatus, nodeDetails } from "../semantics";
 import type {
   ProcessJourneyRequest,
+  ViewCalledProcess,
   ViewContext,
   ViewGraph,
   ViewJourney,
@@ -39,7 +43,8 @@ const MEDIENBRUCH = "C4V-PR-003";
  * - **Edges:** one `interface` edge per interface of the journey (step `via` and handovers), and
  *   one `handover` edge per pair of step nodes with a Medienbruch (C4V-PR-003; the finding goes
  *   on the edge). `details.steps`: the `via` steps and the reading steps of the handovers.
- * - **`journey`:** the step list (BPMN ids, systems, performers, data, findings) and the handovers.
+ * - **`journey`:** the step list (BPMN ids, systems, performers, data, findings), the handovers and
+ *   the processes the steps call. A call (ADR-0048) adds no node, edge or handover.
  *
  * Interfaces are never aggregated and filters are not applied: a journey is small and complete.
  */
@@ -52,7 +57,7 @@ export function deriveJourney(
   const process = focusProcess(model, request);
   const journey = processJourney(model, process, sequenceOf(context, process.key));
   const preset = AUDIENCE_PRESETS[request.audience];
-  return new Journey(model, process, journey, preset).derive(diagnostics);
+  return new Journey(model, process, journey, preset, context).derive(diagnostics);
 }
 
 function focusProcess(model: CompanyModel, request: ProcessJourneyRequest): Process {
@@ -76,6 +81,7 @@ class Journey {
     private readonly process: Process,
     private readonly journey: ProcessJourney,
     private readonly preset: AudiencePreset,
+    private readonly context: ViewContext,
   ) {}
 
   derive(diagnostics: readonly Diagnostic[]): ViewGraph {
@@ -203,6 +209,7 @@ class Journey {
           writes: step.writes,
           via: step.via,
           manual: step.manual,
+          calls: this.calledProcess(step.calls)?.key,
           ...findingSummary(own.filter((d) => stepIdsOf(d).includes(step.id))),
         }),
     );
@@ -222,6 +229,7 @@ class Journey {
         ]),
       };
     });
+    const called = this.calledProcesses();
     const referenced: ElementKey[] = [
       this.process.key,
       ...this.journey.steps.flatMap((step) => [
@@ -233,6 +241,13 @@ class Journey {
         ...step.via,
       ]),
       ...this.journey.handovers.flatMap((h) => [h.data, h.fromSystem, h.toSystem, ...h.interfaces]),
+      ...called.flatMap((entry) => [
+        entry.process,
+        entry.department,
+        ...entry.systems,
+        ...entry.reads,
+        ...entry.writes,
+      ]),
     ];
     return compact({
       process: this.process.key,
@@ -240,7 +255,32 @@ class Journey {
       steps,
       handovers,
       unplacedSteps: this.journey.unplacedSteps,
+      called: called.length === 0 ? undefined : called,
       refs: elementRefs(this.model, referenced.sort(compareElementKeys)),
+    });
+  }
+
+  /** The process a step's `calls` names, or `undefined` for none or a dangling key. */
+  private calledProcess(key: ProcessKey | undefined): Process | undefined {
+    const element = key === undefined ? undefined : this.model.elements[key];
+    return element?.kind === "process" ? element : undefined;
+  }
+
+  /** Every called process once, by key, one level deep: its own `calls` are not followed. */
+  private calledProcesses(): ViewCalledProcess[] {
+    const keys = this.journey.steps.flatMap((step) => this.calledProcess(step.calls)?.key ?? []);
+    return [...new Set(keys)].sort(compareElementKeys).map((key): ViewCalledProcess => {
+      const process = this.model.elements[key] as Process;
+      const journey = processJourney(this.model, process, sequenceOf(this.context, key));
+      return compact({
+        process: key,
+        department: process.department,
+        archived: isArchivedProcess(this.model, process),
+        reviewStatus: processReviewStatus(this.model, process),
+        systems: [...journey.elements].sort(compareElementKeys),
+        reads: sortedKeys(process.steps.flatMap((step) => step.reads)),
+        writes: sortedKeys(process.steps.flatMap((step) => step.writes)),
+      });
     });
   }
 
@@ -257,6 +297,10 @@ class Journey {
 function stepIdsOf(diagnostic: Diagnostic): readonly string[] {
   const { toStep, step, bpmnId } = diagnostic.params;
   return [toStep, step, bpmnId].filter((id): id is string => typeof id === "string");
+}
+
+function sortedKeys<K extends ElementKey>(keys: readonly K[]): K[] {
+  return [...new Set(keys)].sort(compareElementKeys);
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {

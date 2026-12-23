@@ -120,6 +120,51 @@ describe("read-only BPMN vector export", () => {
     });
   }
 
+  for (const theme of ["light", "dark"] as const) {
+    test(`draws the linked process with its name and its legend entry (${theme})`, async () => {
+      const ref = createRef<BpmnViewHandle>();
+      const linked = { mapped: true, systems: [], data: [], linkedProcess: { label: "Prüfen" } };
+      await renderBpmnView({
+        xml: orderToCashXml,
+        tasks: { ...o2cTasks, Task_Angebot: linked, StartEvent_Anfrage: linked },
+        ref,
+      });
+      controlledGeometry();
+      const svg = parseExportSvg((await handle(ref).saveSVG({ metadata, theme })).svg);
+      const badges = [...svg.querySelectorAll('[data-badge="linkedProcess"]')];
+      // The event's chip is the icon alone.
+      expect(badges.map((badge) => badge.querySelector("text")?.textContent)).toEqual([
+        undefined,
+        "Prüfen",
+      ]);
+      for (const badge of badges) {
+        expect(badge.querySelector("rect")?.getAttribute("fill")).toBe(
+          EXPORT_THEMES[theme].surface,
+        );
+        expect(badge.querySelector("svg")).not.toBeNull();
+      }
+      expect([...svg.querySelectorAll("text")].map((text) => text.textContent)).toContain(
+        "verknüpfter Prozess",
+      );
+    });
+  }
+
+  test("a changed linked process is another picture: the captured handle is no longer current", async () => {
+    const ref = createRef<BpmnViewHandle>();
+    const angebot = o2cTasks.Task_Angebot;
+    if (angebot === undefined) throw new Error("no Task_Angebot");
+    const tasks = (label: string) => ({
+      ...o2cTasks,
+      Task_Angebot: { ...angebot, linkedProcess: { label } },
+    });
+    const view = await renderBpmnView({ xml: orderToCashXml, tasks: tasks("Prüfen"), ref });
+    const captured = handle(ref);
+    await view.rerender({ xml: orderToCashXml, tasks: tasks("Prüfen"), ref });
+    expect(ref.current).toBe(captured);
+    await view.rerender({ xml: orderToCashXml, tasks: tasks("Ware prüfen"), ref });
+    expect(ref.current).not.toBe(captured);
+  });
+
   test("rejects a captured handle when only badge metadata changes during own saveSVG", async () => {
     const ref = createRef<BpmnViewHandle>();
     const props = { xml: orderToCashXml, tasks: o2cTasks, ref };

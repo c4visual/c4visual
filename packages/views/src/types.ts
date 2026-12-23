@@ -914,7 +914,27 @@ export interface ViewJourney {
   readonly handovers: readonly ViewJourneyHandover[];
   /** Step ids missing from the BPMN step order (C4V-PR-002), in written order. Not numbered. */
   readonly unplacedSteps: readonly string[];
+  /** The processes the steps call (`ViewJourneyStep.calls`), each once, by key. Absent: none. */
+  readonly called?: readonly ViewCalledProcess[];
   readonly refs: ViewElementRefs;
+}
+
+/**
+ * A process that describes a step (`calls`, ADR-0048), as it is. Read from the called process
+ * alone and never compared with the calling step: data is not checked across the link.
+ */
+export interface ViewCalledProcess {
+  readonly process: ProcessKey;
+  readonly department: OrgKey;
+  /** `lifecycle` `end_of_life` (`isArchivedProcess`). */
+  readonly archived: boolean;
+  /** `processReviewStatus`; absent: no status. May be a text outside the well-known values. */
+  readonly reviewStatus?: string;
+  /** The systems its journey touches (`ProcessJourney.elements`), by key. */
+  readonly systems: readonly LandscapeKey[];
+  /** What its steps read and write, each once, by key. */
+  readonly reads: readonly DataKey[];
+  readonly writes: readonly DataKey[];
 }
 
 export interface ViewJourneyStep {
@@ -937,6 +957,8 @@ export interface ViewJourneyStep {
   readonly via: readonly InterfaceKey[];
   /** Performed without IT (paper, phone). */
   readonly manual: boolean;
+  /** The process that describes this step (`calls`), when it resolves: an entry of `called`. */
+  readonly calls?: ProcessKey;
   /**
    * Highest severity of the findings about this step: a Medienbruch on its reading step
    * (C4V-PR-003), C4V-PR-005, C4V-PR-002.

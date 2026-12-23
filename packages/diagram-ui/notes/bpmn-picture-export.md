@@ -32,7 +32,8 @@ and within 10 million units, and a wrapped text node is bounded to 20,000 UTF-16
 Elements marked `data-export-skip` (the open comments chip and its legend entry, ADR-0044) are left
 out as if never drawn (#425): the shown siblings after one on its line move left by its room up to
 the next sibling (gap included), the row's clip reaches that much further and a truncated label
-among them takes back as much of it as its text needs.
+among them takes back as much of it as its text needs. The linked-process chip (ADR-0048) is part of
+the model and is drawn like the findings, with its legend entry.
 Chosen canonical tokens plus only the five validated existing branding accent keys set colors;
 severity colors are never branding overrides.
 

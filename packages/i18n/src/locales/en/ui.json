@@ -1098,8 +1098,10 @@
     "legend": {
       "comments": "open comments",
       "label": "Legend",
+      "linkedProcess": "linked process",
       "system": "System"
     },
+    "linkedProcess": "described in the process “{{name}}”",
     "modeler": {
       "action": {
         "align": "Align elements",
@@ -3009,6 +3011,7 @@
     "archiveProcess": {
       "archive": {
         "action": "Archive process",
+        "calledBy": "These processes link to it in a step and get a warning afterwards: {{processes}}.",
         "description": "“{{process}}” of {{department}} is archived: the department no longer runs it.",
         "followedBy": "These processes still name it as a follow-up and get a hint afterwards: {{processes}}.",
         "leaves": "It leaves the process list, the process map and the hand-offs. You find it under Processes · Archived, where you can restore it.",
@@ -3667,6 +3670,13 @@
       },
       "flowHint": "Click a step for details · badges show system and data",
       "flowHintSteps": "No BPMN diagram: the steps in their order",
+      "linked": {
+        "department": "Department",
+        "notChecked": "Data is not checked across the link: what this step reads and writes is not compared with the linked process.",
+        "status": "Status",
+        "systems": "Systems",
+        "title": "Linked process"
+      },
       "medienbrueche_one": "{{count}} manual handover",
       "medienbrueche_other": "{{count}} manual handovers",
       "noBpmn": "no BPMN",
@@ -4365,6 +4375,7 @@
       },
       "menu": "More actions",
       "references": {
+        "calls": "“{{name}}” links to it in the step “{{step}}”",
         "none": "No other process names it.",
         "notTriggers": "“{{name}}” declined the hand-off to it",
         "other": "{{department}} removes these references itself. While they stand, the process cannot be deleted.",
@@ -4463,6 +4474,11 @@
       "title": "Transaction data",
       "withFields_one": "{{count}} with fields",
       "withFields_other": "{{count}} with fields"
+    },
+    "usedBy": {
+      "line": "Steps that are described in this process.",
+      "step": "Step “{{step}}”",
+      "title": "Used by"
     }
   },
   "export": {

@@ -473,8 +473,8 @@ original request with the same ID, even if a preview has since refreshed.
 „Bearbeiten“ menu beside the diagram entry for who may change the process there (the rule of
 „Vorher / Nachher“: `editPanelAccess` for its department, never on an interview's proposal, never
 in Management mode); its one item „Prozess löschen“ (later „Prozess archivieren“ beside it, #272)
-opens the dialog. `removeProcessView` (pure) lists the other processes whose `triggers` or
-`notTriggers` name it, the own department's and each other department's, and what ends with it
+opens the dialog. `removeProcessView` (pure) lists the other processes whose `triggers`,
+`notTriggers` or steps' `calls` (one line per step, archived processes' too, #489) name it, the own department's and each other department's, and what ends with it
 (diagram, capability support, places). The checkbox „Diese Verweise in <Abteilung> mitlöschen“
 (on by default, shown only with own references) sends `removeReferences`; the preview, the gate,
 the change in words, the findings and the submit are the hand-off dialog's (`useEditPreview`,
@@ -485,7 +485,7 @@ proposal) closing goes to the process list. Tests: `test/remove-process.test.tsx
 „Bearbeiten“ menu's first item, „Prozess wiederherstellen“ when the process is archived
 (`isArchivedProcess`, fixed when the dialog opens). The dialog says what archiving (or
 restoring) means and names the active processes whose `triggers` still name the process
-(`archiveProcessView`; they get C4V-VS-009), then previews and sends `archiveProcess` or
+(`archiveProcessView`; they get C4V-VS-009) or that call it in a step (C4V-PR-011, #489), then previews and sends `archiveProcess` or
 `restoreProcess` as the delete dialog does; the process keeps its page, so closing stays there.
 An archived process's header shows the chip „Archiviert“. The process list's filter „Archiviert“
 (`list=archived`) puts „Wiederherstellen“ under each archived card for who may change its

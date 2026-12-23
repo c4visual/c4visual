@@ -2,7 +2,7 @@
  * „Prozess archivieren“ and „Prozess wiederherstellen“ (#272): the confirmation behind the process
  * page's Weitere Aktionen menu and the list's „Wiederherstellen“. It names the process and its
  * department, says what archiving (or restoring) does and which active processes still name it as
- * a follow-up (they get C4V-VS-009), then previews `archiveProcess` or `restoreProcess` through
+ * a follow-up (they get C4V-VS-009) or call it in a step (C4V-PR-011), then previews `archiveProcess` or `restoreProcess` through
  * features/edit as the other guided edits do (the gate, the change in words, the findings) and
  * sends it as the role may (`editPanelAccess`): a Key-User proposes, or adds to their own open
  * proposal; an Expert or admin saves it, or sends a proposal instead. The server decides
@@ -146,6 +146,13 @@ export function ArchiveProcessDialog(props: {
                     <li data-followed-by="">
                       {t("explore.archiveProcess.archive.followedBy", {
                         processes: view.followedBy.join(", "),
+                      })}
+                    </li>
+                  )}
+                  {!restore && view !== undefined && view.calledBy.length > 0 && (
+                    <li data-called-by="">
+                      {t("explore.archiveProcess.archive.calledBy", {
+                        processes: view.calledBy.join(", "),
                       })}
                     </li>
                   )}

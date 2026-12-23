@@ -41,6 +41,27 @@ describe("taskOverlays", () => {
     ]);
   });
 
+  test("a linked process is carried by its name, on any element; absent without one", () => {
+    const tasks: BpmnTaskInfoMap = {
+      Task_A: { systems: [], data: [], mapped: true, linkedProcess: { label: "Ware prüfen" } },
+      Event_A: { systems: [], data: [], mapped: true, linkedProcess: { label: "Ware prüfen" } },
+      Task_B: { systems: [], data: [], mapped: true },
+    };
+    const overlays = taskOverlays(
+      [node("Task_A", 0), node("Event_A", 1, { task: false }), node("Task_B", 2)],
+      tasks,
+    );
+    expect(overlays.map((overlay) => overlay.linkedProcess)).toEqual([
+      "Ware prüfen",
+      "Ware prüfen",
+      undefined,
+    ]);
+    expect(overlays[2]).not.toHaveProperty("linkedProcess");
+    // Neither a finding nor an unmapped step.
+    expect(overlays.map((overlay) => overlay.unmapped)).toEqual([false, false, false]);
+    expect(overlays[0]).not.toHaveProperty("severity");
+  });
+
   test("a task without an entry is unmapped and has no badges", () => {
     const [overlay] = taskOverlays([node("Task_A", 0)], {});
     expect(overlay).toMatchObject({

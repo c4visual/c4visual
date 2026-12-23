@@ -63,6 +63,8 @@ export interface BpmnTaskOverlay {
   readonly changes: readonly BpmnChangeKind[];
   /** Open comments on the step (`BpmnTaskInfo.comments`); 0 for none. */
   readonly comments: number;
+  /** Name of the process that describes the step (`BpmnTaskInfo.linkedProcess`). Absent: none. */
+  readonly linkedProcess?: string;
 }
 
 /**
@@ -128,6 +130,7 @@ function overlayOf(
     ...(severity === undefined ? {} : { severity }),
     changes,
     comments: Math.max(0, Math.floor(info?.comments ?? 0)),
+    ...(info?.linkedProcess === undefined ? {} : { linkedProcess: info.linkedProcess.label }),
   };
 }
 

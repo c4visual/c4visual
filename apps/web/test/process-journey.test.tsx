@@ -114,6 +114,63 @@ describe("BPMN task data", () => {
   });
 });
 
+/** The example with a call from two of o2c's steps: one plain, one that carries a Medienbruch. */
+async function linkedWorkspace() {
+  const data = await workspace();
+  const o2c = data.result.model.elements["process:o2c"];
+  if (o2c?.kind !== "process") throw new Error("no process");
+  const linked = ["Task_Kommissionieren", "Task_Auftrag"];
+  const process = {
+    ...o2c,
+    steps: o2c.steps.map((step) =>
+      linked.includes(step.id) ? { ...step, calls: "process:ware_annehmen" as const } : step,
+    ),
+  };
+  const model = {
+    ...data.result.model,
+    elements: { ...data.result.model.elements, [process.key]: process },
+  };
+  return { ...data, result: { ...data.result, model } };
+}
+
+describe("a linked step with BPMN (#489)", () => {
+  const link = { label: "Ware annehmen und einlagern" };
+
+  test("the diagram and the presentation get the called process's name, Experts too", async () => {
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/o2c",
+      session: session({ role: "expert" }),
+      preferences: { audience: "expert" },
+      workspace: await linkedWorkspace(),
+    });
+    await journeyShown(queryClient);
+    expect(bpmn.props?.tasks?.Task_Kommissionieren?.linkedProcess).toEqual(link);
+    expect(bpmn.props?.tasks?.Task_Auftrag?.linkedProcess).toEqual(link);
+    expect(bpmn.props?.tasks?.Task_Versand).not.toHaveProperty("linkedProcess");
+    await user.click(screen.getByRole("button", { name: "Präsentieren" }));
+    expect(bpmn.props?.legend).toBe(false);
+    expect(bpmn.props?.tasks?.Task_Kommissionieren?.linkedProcess).toEqual(link);
+    await user.keyboard("{Escape}");
+  });
+
+  test("a task chosen in the diagram is in the address, and its details open the process", async () => {
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await linkedWorkspace(),
+    });
+    await journeyShown(queryClient);
+    const entries = router.history.length;
+    act(() => bpmn.props?.onTaskSelect?.("Task_Kommissionieren"));
+    const details = screen.getByRole("region", { name: "Schritt-Details" });
+    const process = within(details).getByRole("link", { name: link.label });
+    expect(process.getAttribute("href")).toBe("/r/main/process/ware_annehmen");
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ step: "Task_Kommissionieren" }),
+    );
+    expect(router.history.length).toBe(entries);
+  });
+});
+
 describe("process list", () => {
   test("lists the processes per department with coverage and Medienbruch chips", async () => {
     await renderApp({ url: "/r/main/process", workspace: await workspace() });

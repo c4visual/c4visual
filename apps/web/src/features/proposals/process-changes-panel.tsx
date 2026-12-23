@@ -5,7 +5,7 @@ import {
   BpmnView,
   type BpmnViewChanges,
 } from "@c4visual/diagram-ui";
-import type { Diagnostic, Process } from "@c4visual/model";
+import type { CompanyModel, Diagnostic, Process } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -153,9 +153,9 @@ export function ProcessChangesPanel(props: {
   const tasks = useMemo(
     () =>
       process?.kind === "process"
-        ? reviewTasks(process, compiled.diagnostics, labels, plain)
+        ? reviewTasks(process, compiled.diagnostics, labels, plain, model)
         : undefined,
-    [process, compiled.diagnostics, labels, plain],
+    [process, compiled.diagnostics, labels, plain, model],
   );
   const shown = useMemo<BpmnViewChanges | undefined>(
     () =>
@@ -214,7 +214,7 @@ export function ProcessChangesPanel(props: {
 
 /**
  * Badges and findings per BPMN id from the "to" side's steps, as the journey shows them: the
- * system, the read and written data, the findings that name the step (C4V-PR-003 on the reading
+ * system, the read and written data, the process that describes the step, the findings that name the step (C4V-PR-003 on the reading
  * step). Tasks without a step get no entry, so the view marks them as not linked.
  */
 export function reviewTasks(
@@ -222,6 +222,7 @@ export function reviewTasks(
   diagnostics: readonly Diagnostic[],
   labels: DiagnosticLabels,
   t: Translate,
+  model: CompanyModel,
 ): BpmnTaskInfoMap {
   const tasks: Record<string, BpmnTaskInfoMap[string]> = {};
   for (const step of process.steps) {
@@ -232,6 +233,7 @@ export function reviewTasks(
         code: diagnostic.code,
       }),
     );
+    const called = step.calls === undefined ? undefined : model.elements[step.calls];
     tasks[step.id] = {
       systems: step.system === undefined ? [] : [{ label: labels.element(step.system) }],
       data: [
@@ -239,6 +241,7 @@ export function reviewTasks(
         ...step.writes.map((key) => ({ label: labels.element(key), access: "write" as const })),
       ],
       mapped: true,
+      ...(called?.kind === "process" ? { linkedProcess: { label: called.name } } : {}),
       ...(findings.length === 0 ? {} : { findings }),
     };
   }

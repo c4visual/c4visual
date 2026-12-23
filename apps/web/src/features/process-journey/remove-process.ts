@@ -1,10 +1,12 @@
 /**
  * What „Prozess löschen“ shows before the delete (#264, ADR-0022 update 2026-12-06), pure: the
- * other processes whose `triggers` or `notTriggers` name the process, split into the own
- * department's (which the delete may take along, `removeReferences`) and another department's
- * (which that department removes itself; while they stand the gate refuses), and what ends with
- * the process: its diagram, its capability support and its places on value streams. Spec 1.3 has
- * no other reference to a process: a KPI or a report names data and systems, never a process.
+ * other processes whose `triggers` or `notTriggers` name the process or whose steps call it
+ * (`calls`, ADR-0048), split into the own department's (which the delete may take along,
+ * `removeReferences`) and another department's (which that department removes itself; while they
+ * stand the gate refuses), and what ends with the process: its diagram, its capability support and
+ * its places on value streams. Spec 1.5 has no other reference to a process: a KPI or a report
+ * names data and systems, never a process. An archived process's references count too: they
+ * break like every other, so this reads the raw `calls`, not „Genutzt von“ (`processCallers`).
  */
 import {
   type CompanyModel,
@@ -19,11 +21,20 @@ import {
 import { type HandOffPlace, processHandOffView } from "./hand-offs";
 
 /** Another process's statement that names the process. */
-export interface ProcessReference {
-  readonly key: ProcessKey;
-  readonly name: string;
-  readonly kind: "triggers" | "notTriggers";
-}
+export type ProcessReference =
+  | {
+      readonly key: ProcessKey;
+      readonly name: string;
+      readonly kind: "triggers" | "notTriggers";
+    }
+  | {
+      readonly key: ProcessKey;
+      readonly name: string;
+      readonly kind: "calls";
+      /** The calling step: its id, and its name (else the id). */
+      readonly step: string;
+      readonly stepName: string;
+    };
 
 /** The references of one other department. */
 export interface DepartmentReferences {
@@ -61,12 +72,20 @@ export function removeProcessView(
     .filter((other) => other.key !== key)
     .sort((a, b) => compareElementKeys(a.key, b.key));
   for (const other of processes) {
-    const kinds = [
-      ...(other.triggers.includes(key) ? (["triggers"] as const) : []),
-      ...(other.notTriggers.includes(key) ? (["notTriggers"] as const) : []),
+    const from = { key: other.key, name: other.name };
+    const references: ProcessReference[] = [
+      ...(other.triggers.includes(key) ? [{ ...from, kind: "triggers" as const }] : []),
+      ...(other.notTriggers.includes(key) ? [{ ...from, kind: "notTriggers" as const }] : []),
+      ...other.steps
+        .filter((step) => step.calls === key)
+        .map((step) => ({
+          ...from,
+          kind: "calls" as const,
+          step: step.id,
+          stepName: step.name ?? step.id,
+        })),
     ];
-    for (const kind of kinds) {
-      const reference: ProcessReference = { key: other.key, name: other.name, kind };
+    for (const reference of references) {
       if (other.department === process.department) own.push(reference);
       else others.set(other.department, [...(others.get(other.department) ?? []), reference]);
     }

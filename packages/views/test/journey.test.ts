@@ -382,3 +382,105 @@ describe("process journey", () => {
     expect(graph.edges.find((e) => e.id === "edge:interface:erp_wms")?.severity).toBe("info");
   });
 });
+
+describe("called processes (ADR-0048)", () => {
+  /** The quality department's process, with an own part unknown to the calling steps. */
+  const inspection = process("pruefen", {
+    name: "Ware prüfen",
+    department: "qualitaet",
+    properties: { review_status: "draft" },
+    steps: [
+      { id: "messen", system: "qms", reads: ["pruefplan"], writes: ["befund"], calls: "alt" },
+      { id: "buchen", system: "erp.lager", reads: ["befund", "pruefplan"] },
+    ],
+  });
+
+  function receiving(calls: { readonly first?: string; readonly second?: string }) {
+    return model(
+      department("logistik"),
+      department("qualitaet"),
+      system("wms"),
+      system("qms"),
+      system("erp"),
+      module("erp.lager"),
+      transactionData("lieferung"),
+      transactionData("pruefplan"),
+      transactionData("befund"),
+      iface("wms_erp", "wms", "erp", { carries: ["lieferung"] }),
+      process("wareneingang", {
+        department: "logistik",
+        steps: [
+          { id: "annehmen", system: "wms", writes: ["lieferung"], calls: calls.first },
+          { id: "einlagern", system: "erp", reads: ["lieferung"], calls: calls.second },
+        ],
+      }),
+      inspection,
+      process("alt", { department: "qualitaet", properties: { lifecycle: "end_of_life" } }),
+    );
+  }
+
+  test("a step names the process that describes it, and `called` says what that one is", () => {
+    const view = deriveView(receiving({ first: "pruefen" }), journey("process:wareneingang"));
+    expect(view.journey?.steps.map((step) => step.calls)).toEqual(["process:pruefen", undefined]);
+    // One level deep: the called process's own call is not followed.
+    expect(view.journey?.called).toEqual([
+      {
+        process: "process:pruefen",
+        department: "org:qualitaet",
+        archived: false,
+        reviewStatus: "draft",
+        systems: ["element:erp", "element:qms"],
+        reads: ["data:befund", "data:pruefplan"],
+        writes: ["data:befund"],
+      },
+    ]);
+    expect(Object.keys(view.journey?.refs ?? {})).toEqual(
+      expect.arrayContaining([
+        "data:befund",
+        "data:pruefplan",
+        "element:qms",
+        "org:qualitaet",
+        "process:pruefen",
+      ]),
+    );
+  });
+
+  test("two steps that call one process give one entry; entries are in key order", () => {
+    const one = deriveView(
+      receiving({ first: "pruefen", second: "pruefen" }),
+      journey("process:wareneingang"),
+    );
+    expect(one.journey?.called?.map((called) => called.process)).toEqual(["process:pruefen"]);
+    const two = deriveView(
+      receiving({ first: "pruefen", second: "alt" }),
+      journey("process:wareneingang"),
+    );
+    expect(two.journey?.called?.map((called) => [called.process, called.archived])).toEqual([
+      ["process:alt", true],
+      ["process:pruefen", false],
+    ]);
+    expect(two.journey?.called?.[0]).not.toHaveProperty("reviewStatus");
+  });
+
+  test("a call that names no process is left out", () => {
+    const view = deriveView(receiving({ first: "fehlt" }), journey("process:wareneingang"));
+    expect(view.journey?.steps[0]).not.toHaveProperty("calls");
+    expect(view.journey).not.toHaveProperty("called");
+  });
+
+  test("a call changes no node, edge or handover: the system path stays the calling process's", () => {
+    const plain = deriveView(receiving({}), journey("process:wareneingang"));
+    const linked = deriveView(receiving({ first: "pruefen" }), journey("process:wareneingang"));
+    expect(linked.nodes).toEqual(plain.nodes);
+    expect(linked.edges).toEqual(plain.edges);
+    expect(linked.journey?.handovers).toEqual(plain.journey?.handovers);
+    expect(plain.journey?.handovers).toHaveLength(1);
+  });
+
+  test("the data of a step outside the called process's BPMN order counts too", () => {
+    const view = deriveView(receiving({ first: "pruefen" }), journey("process:wareneingang"), [], {
+      stepSequences: { "process:pruefen": { order: ["buchen"] } },
+    });
+    expect(view.journey?.called?.[0]?.writes).toEqual(["data:befund"]);
+  });
+});

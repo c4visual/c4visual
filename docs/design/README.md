@@ -2854,6 +2854,20 @@ The token roles are in [Editor](#editor).
   „Befunde“ like the other element pages; full-width tables (Spalten, Felder, the
   Datenhoheitsmatrix, „Was hängt an diesem System?“) stay under card and rail.
 
+## A linked process on the process page
+
+*Built with #489 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **Marker:** a neutral chip (`surface`, `border-control` border, `text-2`, 600), never a severity
+  colour: two joined boxes and the linked process's name, in the BPMN badges' top row and in the
+  step list. Beside a finding or a change chip, and on an event or a gateway, the boxes alone.
+- **Card in the step details:** a bordered card under the step's facts: the label „Verknüpfter
+  Prozess“, the name as an accent link, then Abteilung, Status („Archiviert“ as a neutral chip
+  before the review status in its Standard colour), Systeme, liest, schreibt, and the line that
+  data is not checked in `text-3`.
+- **„Genutzt von“:** a section card like „Vorher / Nachher“, right below it, its entries as that
+  section's plain cards, three in a row.
+
 ## External actors in the catalog tree
 
 The catalog tree of

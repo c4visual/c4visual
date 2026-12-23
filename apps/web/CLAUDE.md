@@ -198,4 +198,5 @@ test/                    Vitest files and helpers (helpers.tsx, settle.ts, examp
 - [Accessibility follow-up](notes/accessibility-follow-up.md): before changing accessibility semantics or statement.
 - [Landscape answers](notes/landscape-answers.md): before changing "Einfärben nach", "Umfeld zeigen" or the edge sheet.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): before changing Administration · Farben, the profile select or the profile choice.
+- [Linked processes (ADR-0048)](notes/linked-processes.md): before changing a linked step's marker or card, „Genutzt von“ or `?step=`.
 - [Process comments (ADR-0044)](notes/process-comments.md): before changing `features/process-comments`, the comment rail, markers or the overview „Kommentare“.

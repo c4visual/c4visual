@@ -30,6 +30,22 @@ export function parseJourneySystemSearch(search: Record<string, unknown>): {
   return { system: parseJourneySystem(search.system) };
 }
 
+/** The longest step id `?step=` takes, as the process editor's `?task=`. */
+const MAX_STEP_ID = 256;
+
+/**
+ * The `step` part of the route's `validateSearch`: the id of the step the page shows (#489). An
+ * invalid value stays as `undefined`, as for `system`; an id the journey does not have is the
+ * page's to ignore.
+ */
+export function parseJourneyStepSearch(search: Record<string, unknown>): {
+  readonly step: string | undefined;
+} {
+  const { step } = search;
+  const valid = typeof step === "string" && step.length > 0 && step.length <= MAX_STEP_ID;
+  return { step: valid ? step : undefined };
+}
+
 /**
  * The journey step numbers `system` stands for: the steps that run on it or one of its parts
  * (`ViewJourneyStep.system`), or the steps on no system.
