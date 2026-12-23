@@ -76,6 +76,10 @@ export function CommentIcon(): ReactNode {
 export const linkedProcessChipClass =
   "inline-flex min-w-0 items-center gap-1 rounded-sm border border-border-control bg-surface px-1.5 text-xs leading-4 font-semibold text-text-2";
 
+/** The linked-process chip without the name: as narrow as the comment chip, never shrinking. */
+export const linkedProcessIconChipClass =
+  "inline-flex shrink-0 items-center rounded-sm border border-border-control bg-surface px-1 text-xs leading-4 font-semibold text-text-2";
+
 /** Two joined boxes: the step continues in a process of its own. */
 export function LinkedProcessIcon(): ReactNode {
   return (
@@ -128,7 +132,7 @@ const iconClass = "size-3 shrink-0";
 /** Allow a small overhang beyond the task on both badge groups. */
 const rowWidth = "max-w-[calc(100%+1.5rem)]";
 
-/** Changes, the linked process, findings and the unmapped marker share one compact row above the systems. */
+/** Comments, the linked process, changes, findings and the unmapped marker share one compact row above the systems. */
 const rowClass = "flex max-w-full items-center gap-1 overflow-hidden whitespace-nowrap";
 
 /** Wrap whole chips and allow individual names to span lines within the task width. */
@@ -214,8 +218,8 @@ export interface TaskOverlayProps {
 }
 
 /**
- * The overlay of one task, rendered into a box of the task's size: change chips, the linked
- * process, findings and the "not linked" marker and, below them, systems above the task, read and written data below, and a
+ * The overlay of one task, rendered into a box of the task's size: the linked process,
+ * change chips, findings and the "not linked" marker and, below them, systems above the task, read and written data below, and a
  * transparent focus target on the task itself. The badges are hidden from assistive technology;
  * the focus target carries the same content as its description. Pointer events pass through to
  * the diagram, which reports hover and click.
@@ -286,19 +290,25 @@ export function TaskOverlay({
                   {overlay.comments}
                 </span>
               ) : null}
-              {overlay.changes.map((change, index) => (
-                <span key={change} className={changeChipClass} data-change={change}>
-                  {changes[index]}
-                </span>
-              ))}
               {overlay.linkedProcess === undefined ? null : (
-                <span className={linkedProcessChipClass} data-chip="linkedProcess">
+                // Before the change chips: they never shrink, and the row cuts off what comes last.
+                <span
+                  className={
+                    linkedProcessName ? linkedProcessChipClass : linkedProcessIconChipClass
+                  }
+                  data-chip="linkedProcess"
+                >
                   <LinkedProcessIcon />
                   {linkedProcessName ? (
                     <span className="truncate">{overlay.linkedProcess}</span>
                   ) : null}
                 </span>
               )}
+              {overlay.changes.map((change, index) => (
+                <span key={change} className={changeChipClass} data-change={change}>
+                  {changes[index]}
+                </span>
+              ))}
               {overlay.findings.map((finding) => (
                 <FindingChip key={`${finding.severity} ${finding.label}`} finding={finding} />
               ))}
@@ -430,7 +440,7 @@ export function BpmnLegend({
       </li>
       {linkedProcesses ? (
         <li className="flex items-center gap-1" data-legend="linkedProcess">
-          <span className={linkedProcessChipClass}>
+          <span className={linkedProcessIconChipClass}>
             <LinkedProcessIcon />
           </span>
           {t("bpmn.legend.linkedProcess")}

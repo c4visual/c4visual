@@ -277,7 +277,9 @@ class Journey {
         department: process.department,
         archived: isArchivedProcess(this.model, process),
         reviewStatus: processReviewStatus(this.model, process),
-        systems: [...journey.elements].sort(compareElementKeys),
+        systems: journey.elements
+          .filter((element) => this.model.elements[element]?.kind !== "actor")
+          .sort(compareElementKeys),
         reads: sortedKeys(process.steps.flatMap((step) => step.reads)),
         writes: sortedKeys(process.steps.flatMap((step) => step.writes)),
       });

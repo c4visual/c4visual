@@ -35,7 +35,7 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   look highlighted). Warning and error win over "not linked"; the highlight stroke wins over all.
 - **Overlays** (one per task, React portals into bpmn-js overlay boxes): above the task at most
   two badge rows (process editor designs, docs/design/README.md "Badges"). The top row
-  (`data-row="findings"`) holds the change chips, the linked process, the finding chips (`SeverityIcon` and the label
+  (`data-row="findings"`) holds the linked process, the change chips, the finding chips (`SeverityIcon` and the label
   in `SEVERITY_CHIP` colours, from `src/shared/`, as on the canvas) and last the "not linked"
   marker (`data-chip="unmapped"`, info chip, never shrinks): alone the full chip with icon and
   text, next to a finding or a change chip only its icon (the text is in the description and the
@@ -79,8 +79,8 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
 - **Badge details at low zoom:** overlays scale with the diagram, so below
   `BPMN_DETAIL_MIN_ZOOM` (0.5: the 12px badge text would render under 6px) BpmnView leaves out the
   system chips (`data-chip="systems"`) and the read and write data lines (`data-lines="data"`).
-  Finding chips, change chips and the "not linked" marker stay, as do the card colours, markers
-  and the focus button's description with every badge. The layer reads the scale from
+  Finding chips, change chips, the linked process and the "not linked" marker stay, as do the card
+  colours, markers and the focus button's description with every badge. The layer reads the scale from
   `canvas.viewbox()` and `canvas.viewbox.changed` (`detailMinZoom` of `useBpmnOverlayLayer`; the
   modeler passes none and always shows every badge); it re-renders only when the zoom crosses the
   limit. Of two options, after a visual check (the Signavio Reklamation fixture and the example's order-to-cash at a 620 x 380 journey pane):
@@ -219,9 +219,11 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
 
 `BpmnTaskInfo.linkedProcess` (`{ label }`, the name of the process that describes the step, from
 the page) gives the overlay a neutral chip (`data-chip="linkedProcess"`) with two joined boxes
-(`LinkedProcessIcon`) and the name, after the comments and change chips, on any element: tasks, call
-activities, sub-processes, events and gateways. The name truncates at the row's width. The icon
-stands alone beside a finding or a change chip and on an event or a gateway, which are too narrow;
+(`LinkedProcessIcon`) and the name, after the comments and before the change chips, on any element:
+tasks, call activities, sub-processes, events and gateways. The name truncates at the row's width.
+The icon stands alone beside a finding or a change chip and on an event or a gateway, which are too
+narrow; that chip never shrinks (`linkedProcessIconChipClass`), and as the row cuts off what comes
+last (change chips never shrink either), it stays visible whatever stands beside it;
 the description always says „beschrieben im Prozess …“. Comments do not shorten the chip, because
 an export leaves them out and must draw the same chip. A link is no finding: no severity colour, no
 canvas marker, no effect on "not linked". The legend names the chip while a step has one. It is

@@ -19,6 +19,6 @@ filters, interfaces never aggregated.
   order), `called?`, `refs`.
 - **Called processes** (`calls`, ADR-0048): `called` (`ViewCalledProcess[]`) has each process the
   steps call once, by key: `department`, `archived`, `reviewStatus?`, the `systems` its own journey
-  touches, what its steps `reads` and `writes` (unplaced steps too); `refs` names all of it. Absent
+  touches (assets too, no actors), what its steps `reads` and `writes` (unplaced steps too); `refs` names all of it. Absent
   without a call. One level deep, and never compared with the calling step. A call adds no node,
   edge, badge or handover: the graph is the same with and without it (`test/journey.test.ts`).

@@ -103,12 +103,46 @@ describe("BpmnView with linked processes", () => {
     expect(chipOf(container, "Task_Angebot")?.querySelector("svg")).not.toBeNull();
     expect(chipOf(container, "Task_Versand")?.textContent).toBe("");
     expect(chipOf(container, "Task_Auftrag")?.textContent).toBe("Ware prüfen");
+    // The icon never shrinks below its size; a name gives way instead.
+    expect(chipOf(container, "Task_Angebot")?.classList).toContain("shrink-0");
+    expect(chipOf(container, "Task_Versand")?.classList).toContain("shrink-0");
+    expect(chipOf(container, "Task_Auftrag")?.classList).toContain("min-w-0");
     // The description names it in every case.
     for (const name of ["Angebot erstellen", "Auftrag erfassen", "Versand"]) {
       const button = screen.getByRole("button", { name: new RegExp(name) });
       const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
       expect(description?.textContent, name).toContain("beschrieben im Prozess „Ware prüfen“");
     }
+  });
+
+  test("the icon stands before change chips and findings, which the row cuts off instead", async () => {
+    const { container } = await renderBpmnView({
+      xml: orderToCashXml,
+      tasks: {
+        ...o2cTasks,
+        Task_Versand: { ...info("Task_Versand"), linkedProcess, comments: 1 },
+        StartEvent_Anfrage: {
+          systems: [],
+          data: [],
+          mapped: true,
+          linkedProcess,
+          findings: [{ severity: "warning", label: "Medienbruch" }],
+        },
+      },
+      changes: { against: "main", elements: { Task_Versand: ["renamed", "relinked"] } },
+    });
+    const row = (id: string) =>
+      [...(chipOf(container, id)?.parentElement?.children ?? [])].map(
+        (chip) => (chip as HTMLElement).dataset.chip ?? chip.textContent,
+      );
+    expect(row("Task_Versand")).toEqual([
+      "comments",
+      "linkedProcess",
+      "umbenannt",
+      "neu verknüpft",
+    ]);
+    expect(row("StartEvent_Anfrage")).toEqual(["linkedProcess", "Medienbruch"]);
+    expect(chipOf(container, "StartEvent_Anfrage")?.classList).toContain("shrink-0");
   });
 
   test("events, gateways, call activities and sub-processes carry it too", async () => {

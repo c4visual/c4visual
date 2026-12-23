@@ -2858,9 +2858,11 @@ The token roles are in [Editor](#editor).
 
 *Built with #489 without a drawn design; the owner signs it off on that story's screenshots.*
 
-- **Marker:** a neutral chip (`surface`, `border-control` border, `text-2`, 600), never a severity
-  colour: two joined boxes and the linked process's name, in the BPMN badges' top row and in the
-  step list. Beside a finding or a change chip, and on an event or a gateway, the boxes alone.
+- **Marker:** a neutral chip (`border-control` border, `text-2`), never a severity colour: two
+  joined boxes and the linked process's name. In the BPMN badges' top row (`surface`, 600) it
+  stands before the change chips; beside a finding or a change chip, and on an event or a gateway,
+  the boxes alone in a chip that never shrinks. In the step list it has the regular weight and no
+  fill of its own, like the comment count beside it.
 - **Card in the step details:** a bordered card under the step's facts: the label „Verknüpfter
   Prozess“, the name as an accent link, then Abteilung, Status („Archiviert“ as a neutral chip
   before the review status in its Standard colour), Systeme, liest, schreibt, and the line that

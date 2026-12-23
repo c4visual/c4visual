@@ -930,7 +930,7 @@ export interface ViewCalledProcess {
   readonly archived: boolean;
   /** `processReviewStatus`; absent: no status. May be a text outside the well-known values. */
   readonly reviewStatus?: string;
-  /** The systems its journey touches (`ProcessJourney.elements`), by key. */
+  /** The systems and assets its journey touches (`elements` without the actors), by key. */
   readonly systems: readonly LandscapeKey[];
   /** What its steps read and write, each once, by key. */
   readonly reads: readonly DataKey[];

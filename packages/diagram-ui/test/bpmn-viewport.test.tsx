@@ -527,7 +527,7 @@ describe("BpmnView scrollToHighlighted", () => {
 });
 
 describe("BpmnView badge details at low zoom", () => {
-  test("below BPMN_DETAIL_MIN_ZOOM systems and data lines go; findings and 'not linked' stay", async () => {
+  test("below BPMN_DETAIL_MIN_ZOOM systems and data lines go; the other chips stay", async () => {
     const tasks = {
       ...o2cTasks,
       Task_Auftrag: {
@@ -535,6 +535,7 @@ describe("BpmnView badge details at low zoom", () => {
         data: [{ label: "Kundenauftrag", access: "write" as const }],
         mapped: true,
         findings: [{ severity: "warning" as const, label: "Medienbruch", code: "C4V-PR-003" }],
+        linkedProcess: { label: "Ware prüfen" },
       },
       Task_Versand: { systems: [{ label: "LVS" }], data: [], mapped: false },
     };
@@ -559,6 +560,7 @@ describe("BpmnView badge details at low zoom", () => {
     expect(slot("Auftrag erfassen").querySelector('[data-severity="warning"]')?.textContent).toBe(
       "Medienbruch",
     );
+    expect(slot("Auftrag erfassen").querySelector('[data-chip="linkedProcess"]')).not.toBe(null);
     expect(slot("Versand an Spediteur übergeben").querySelector('[data-chip="unmapped"]')).not.toBe(
       null,
     );

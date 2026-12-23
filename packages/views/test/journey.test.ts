@@ -2,6 +2,7 @@ import type { ElementKey, ModelElement, StepSequences } from "@c4visual/model";
 import { deriveView, ViewRequestError } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
 import {
+  actor,
   department,
   finding,
   iface,
@@ -475,6 +476,24 @@ describe("called processes (ADR-0048)", () => {
     expect(linked.edges).toEqual(plain.edges);
     expect(linked.journey?.handovers).toEqual(plain.journey?.handovers);
     expect(plain.journey?.handovers).toHaveLength(1);
+  });
+
+  test("an external party the called process talks to is none of its systems", () => {
+    const plain = receiving({ first: "pruefen" });
+    const view = deriveView(
+      model(
+        ...Object.values(plain.elements).filter((element) => element.key !== "process:pruefen"),
+        actor("labor"),
+        iface("qms_labor", "qms", "labor"),
+        process("pruefen", {
+          department: "qualitaet",
+          steps: [{ id: "beauftragen", system: "qms", via: ["qms_labor"] }],
+        }),
+      ),
+      journey("process:wareneingang"),
+    );
+    expect(view.journey?.called?.[0]?.systems).toEqual(["element:qms"]);
+    expect(view.journey?.refs).not.toHaveProperty("element:labor");
   });
 
   test("the data of a step outside the called process's BPMN order counts too", () => {

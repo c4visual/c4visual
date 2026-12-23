@@ -64,6 +64,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     const besideFinding = slotOf(page, WITH_FINDING).locator('[data-chip="linkedProcess"]');
     await expect(besideFinding).toBeVisible();
     await expect(besideFinding).toHaveText("");
+    // Beside a finding the chip keeps its size: the icon stays inside its border.
+    const [iconChip, icon] = [
+      await boxOf(besideFinding),
+      await boxOf(besideFinding.locator("svg")),
+    ];
+    expect(icon.x).toBeGreaterThan(iconChip.x);
+    expect(icon.x + icon.width).toBeLessThan(iconChip.x + iconChip.width);
     await expect(slotOf(page, WITH_FINDING)).toContainText(t("explore.journey.chip.medienbruch"));
     await expect(
       flowOf(page).locator(`button[data-bpmn-id="${PLAIN}"]`),
