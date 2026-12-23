@@ -24,7 +24,7 @@ services:
   # with a password of its own (`login-<user name>`), listed in logins.tsv for the server, which
   # creates them when the demo company is loaded (C4V_QUICKSTART_LOGINS below).
   quickstart:
-    image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
     restart: "no"
     network_mode: none
     user: "0:0"
@@ -107,7 +107,7 @@ services:
 
   postgres:
     # The image of compose.yaml, pinned by the same digest (scripts/quick-start.test.mjs).
-    image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
     restart: unless-stopped
     depends_on:
       quickstart:
