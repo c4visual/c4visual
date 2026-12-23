@@ -181,7 +181,7 @@ The editor checks the files as you type, before you save:
 - **Archive a process** instead of deleting it: write `lifecycle "end_of_life"` in its
   `properties` ([The .c4v language](language.md#processes-and-bpmn)); removing the entry restores
   it. The process page's **More actions** (⋯) › **Archive process** and **Restore process** write the same as
-  a guided edit.
+  a guided edit. A process that still names it in `triggers` or in a step's `calls` gets a warning.
 - **F1** lists the editor's commands with their keys. **Ctrl+/** (on a German keyboard **Ctrl+#**)
   comments a line out and in, **Shift+Alt+0** folds every block and **Shift+Alt+J** unfolds them.
   Ctrl+K is the app's palette here too, so the editor has no Ctrl+K key combinations.
@@ -581,7 +581,8 @@ draws „Standard“, with its fixed colours for the well-known values (Lifecycl
 Criticality High orange, …): the colour profiles an admin saves in the app
 ([ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)) apply to the app's canvas and its
 exports only. The CLI journey is the systems/interfaces
-architecture graph; the web journey's Flow export uses its BPMN viewer instead.
+architecture graph; the web journey's Flow export uses its BPMN viewer instead, so only that one
+marks the steps with a [linked process](linked-processes.md).
 
 The footer names the company, view, ref, full commit and local reference date. A folder export
 says `workspace`, because it can include uncommitted files; `--ref` reads and stamps the immutable

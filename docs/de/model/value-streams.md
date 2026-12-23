@@ -141,7 +141,7 @@ Die Abteilung von A antwortet im Prozess A, auf eine von zwei Arten:
   der Grund steht in Git wie jede andere Anweisung.
 
 Läuft B *innerhalb* eines Schritts von A, ist es keines von beiden: Dieser Schritt nennt B mit
-`calls` ([verknüpfte Prozesse](../../reference/language-specification.md#linked-processes-spec-15)).
+`calls` ([verknüpfte Prozesse](linked-processes.md)).
 Das beendet den Hinweis in beide Richtungen, und B ist trotzdem kein Nachfolger von A.
 
 ```c4v
@@ -176,6 +176,10 @@ speichert wie jedes geführte Formular: Key-User als Vorschlag zur Prüfung, Exp
 direkt oder als Vorschlag ([Den eigenen Bereich pflegen](../use/keep-your-department-current.md)).
 Das Formular ändert nur den Prozess, auf dem es steht; den Prozess einer anderen Abteilung berührt
 es nie.
+
+Ein Hinweis auf einen Prozess, der innerhalb eines Schritts läuft, hat keinen eigenen Knopf:
+Verknüpfen Sie den Schritt mit diesem Prozess
+([Einen Schritt verknüpfen](linked-processes.md#einen-schritt-verknüpfen)), dann endet der Hinweis.
 
 Für die Zuordnung zu einem Abschnitt gibt es noch kein Formular: Schreiben Sie die Zeile `stage`
 im Editor, in VS Code oder über Git ([Editor, Git, VS Code und MCP](expert-tools.md)). Zwei
@@ -315,8 +319,9 @@ Abdeckung (mehrere seiner Prozesse sind noch nicht abgestimmt).
 - Ordnen Sie jedem Abschnitt einen Prozess zu und die Kernprozesse der Abteilungen einem
   Wertstrom; zeichnen Sie für die Prozesse ein BPMN-Diagramm; stimmen Sie sie ab und setzen Sie
   ihren Status auf „Abgestimmt“.
-- Beantworten Sie jeden Übergabehinweis mit `triggers` oder `notTriggers`; tragen Sie für jeden
-  Prozess in der Mitte des Wertstroms einen Nachfolger ein.
+- Beantworten Sie jeden Übergabehinweis mit `triggers` oder `notTriggers`, oder mit `calls`, wenn
+  der andere Prozess innerhalb eines Schritts läuft; tragen Sie für jeden Prozess in der Mitte des
+  Wertstroms einen Nachfolger ein.
 - Verknüpfen Sie jeden Schritt, der auf einem System läuft, mit ihm; ersetzen Sie einen
   Medienbruch durch eine Schnittstelle; übernehmen oder ordnen Sie lokale Systeme und
   Schnittstellen zu.
@@ -402,5 +407,7 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 ## Wie es weitergeht
 
 - [Die Prozesslandkarte lesen](../use/process-map.md): was die Karte ihren Lesern zeigt.
+- [Verknüpfte Prozesse](linked-processes.md): wenn ein Prozess innerhalb eines Schritts läuft und
+  nicht danach.
 - [Die Sprache .c4v](language.md): Prozesse, Schritte und die Daten, die sie lesen und schreiben.
 - [Konzepte](concepts.md): Katalog und Abteilungen, und wer was ändern darf.

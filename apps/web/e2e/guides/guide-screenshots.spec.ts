@@ -178,6 +178,27 @@ for (const locale of LOCALES) {
       }
     });
 
+    test(`viewing: a step that a process of its own describes (${locale})`, async ({ page }) => {
+      // The guides' goods receipt (docs/model/linked-processes.md), in Key-User mode: the step
+      // details name the linked process with its department, status, systems and data; Management
+      // mode shows its name only (ADR-0048). The process has no diagram, so the marked step in the
+      // list and its details fit into one window.
+      await showMode(page, "keyuser");
+      await page.goto("/r/main/process/wareneingang?step=pruefung");
+      const flow = page.getByRole("region", { name: tr("explore.journey.flow") });
+      await expect(flow.locator("[data-step-linked-process]")).toContainText(
+        "Wareneingangsprüfung",
+      );
+      const details = page.getByRole("region", { name: tr("explore.journey.step.label") });
+      const card = details.locator("[data-linked-process]");
+      await expect(card.getByRole("link")).toHaveText("Wareneingangsprüfung");
+      await expect(card).toContainText(tr("explore.journey.linked.notChecked"));
+      // The flow at the window's top, with the whole card below it.
+      await flow.evaluate((section) => section.scrollIntoView({ block: "start" }));
+      await expect(card).toBeInViewport({ ratio: 1 });
+      await shoot(page, "linked-step", locale);
+    });
+
     // The process map on Prozesse (docs/use/process-map.md): the Maschinenauftrag in Key-User
     // mode with its hint count, a selected process with its neighbours and its hint, and the
     // area Vertrieb presented.

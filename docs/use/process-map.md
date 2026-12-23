@@ -95,7 +95,9 @@ that Einkauf reads when it buys components, but no follow-up leads from the orde
 
 A card with open hints carries their number, such as **1 hint**. A hint is a question for the
 department that owns the first process: it either names the second process as its follow-up or
-declines the hint for good. Either answer removes the hint.
+declines the hint for good. If the second process runs inside one of its steps instead, the
+department links that step to it
+([Linked processes](../model/linked-processes.md)). Each answer removes the hint.
 
 - **Hints from data flows** shows and hides them.
 - In **Management** mode the map shows no hints, only what the departments declared. Switch to

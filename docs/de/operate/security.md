@@ -344,8 +344,8 @@ Anfrage eines Interviews:
 - die Namen anderer Abteilungen;
 - die Wertströme mit ihren Abschnitten;
 - die Prozessnamen anderer Abteilungen mit den Abschnitten, in denen sie stehen;
-- bei einem Interview zu einem Prozess dieser Prozess vollständig (seine Schritte, Verknüpfungen,
-  Übergaben und Befunde);
+- bei einem Interview zu einem Prozess dieser Prozess vollständig (seine Schritte mit ihren
+  Systemen und Daten, seine Übergaben und Befunde);
 - das Projektbriefing mit den Hinweisen zur Abteilung und zu den Einheiten über ihr (übergeordnete
   Abteilungen, Standorte, Gesellschaften und das Unternehmen) und den Schwerpunkt des Interviews,
   wenn ein Admin oder die einladende Person sie gesetzt hat;

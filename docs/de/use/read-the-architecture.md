@@ -6,7 +6,8 @@ Alle Ansichten entstehen aus demselben Modell. Niemand zeichnet sie von Hand: Ä
 ein Fachbereich das Modell, zeigt jede Ansicht beim nächsten Öffnen den neuen Stand.
 
 Die Bilder zeigen das Beispielunternehmen Muster Antriebstechnik im Modus **Management** und im
-hellen Design. Sie entstehen automatisch aus der App und zeigen daher die aktuelle Version.
+hellen Design; zeigt eines einen anderen Modus, steht es dabei. Sie entstehen automatisch aus der App
+und zeigen daher die aktuelle Version.
 
 ## Sich zurechtfinden
 
@@ -210,8 +211,10 @@ der Wertströme des Unternehmens auf ([Die Prozesslandkarte lesen](process-map.m
 ![Der Prozessablauf von Order-to-Cash: der BPMN-Ablauf mit den System- und Datenmarken jedes Schritts](../../img/process-journey-de.png "Order-to-Cash: Jeder Schritt nennt sein System und seine Daten.")
 
 1. Der **Ablauf** zeigt das BPMN-Diagramm. Marken an jedem Schritt nennen das System und die Daten,
-   mit denen er arbeitet. Weit herausgezoomt behält ein Schritt nur seine Befunde und **Nicht
-   verknüpft**; zoomen Sie hinein, um die Marken zu lesen. Ein Prozess ohne BPMN-Diagramm zeigt
+   mit denen er arbeitet. Weit herausgezoomt behält ein Schritt nur seine Befunde, **Nicht
+   verknüpft** und die Marke eines
+   [verknüpften Prozesses](#wenn-ein-schritt-einen-eigenen-prozess-hat); zoomen Sie hinein, um die
+   Marken zu lesen. Ein Prozess ohne BPMN-Diagramm zeigt
    stattdessen seine Schritte der Reihe nach.
 2. *Klicken Sie auf einen Schritt*: Die **Schritt-Details** nennen das **System**, die **Rolle**,
    die Daten, die der Schritt **liest** und **schreibt**, und **über** welche Schnittstelle.
@@ -226,6 +229,40 @@ stimmt eine Abstimmungsrunde den Prozess ab, während sie ihn zeigt) und
 **Präsentation beenden**; <kbd>Esc</kbd> beendet sie auch. Ein Klick
 auf einen Schritt hebt ihn weiter hervor; seine Details zeigt die Seite wieder, wenn die
 Präsentation endet. Ein Prozess ohne BPMN-Diagramm hat kein **Präsentieren**.
+
+### Wenn ein Schritt einen eigenen Prozess hat
+
+Manche Schritte stehen für einen ganzen Ablauf, den ein eigener Prozess beschreibt, oft einer aus
+einer anderen Abteilung. Der Wareneingang etwa lässt die Ware prüfen, und diese Prüfung beschreibt
+das Qualitätsmanagement. Ein solcher Schritt trägt eine kleine Marke mit dem Namen dieses Prozesses,
+im Diagramm und in der Liste der Schritte. Wo wenig Platz ist, etwa neben einem Befund, erscheint nur
+das Symbol der Marke. Die Legende unter einem Diagramm nennt sie **verknüpfter Prozess**.
+
+![Der Wareneingang: der Schritt Ware prüfen lassen, markiert mit dem Prozess Wareneingangsprüfung, und in den Schritt-Details der verknüpfte Prozess mit Abteilung, Status, Systemen und Daten](../../img/linked-step-de.png "Der Schritt Ware prüfen lassen und der Prozess, der ihn beschreibt, im Modus Key-User.")
+
+1. *Klicken Sie auf den Schritt*: Seine Details zeigen **Verknüpfter Prozess** mit dessen
+   Namen. Im Modus **Key-User** und **Expert** nennen sie auch seine **Abteilung**, seinen
+   **Status**, seine **Systeme** und die Daten, die er **liest** und **schreibt**. Führt die
+   Abteilung den verknüpften Prozess nicht mehr aus, ist er mit **Archiviert** gekennzeichnet.
+2. *Klicken Sie auf seinen Namen*, um diesen Prozess zu öffnen. Die Zurück-Schaltfläche Ihres
+   Browsers bringt Sie wieder zum Schritt.
+3. Auf der Seite des verknüpften Prozesses listet **Genutzt von** die Schritte, die in ihm
+   beschrieben sind, jeden mit seinem Prozess. Ein Klick öffnet diesen Prozess beim Schritt. Ein
+   Prozess, mit dem kein Schritt verknüpft ist, hat kein **Genutzt von**.
+
+Der verknüpfte Prozess läuft *innerhalb* des Schritts, danach geht der erste Prozess weiter. Deshalb
+ist er unter **Vorher / Nachher** weder Vorgänger noch Nachfolger, und seine Systeme gehören nicht zu
+dem **Systemweg**, den Sie gerade ansehen.
+
+::: info Daten werden über die Verknüpfung hinweg nicht geprüft
+C4visual vergleicht nicht, was der Schritt liest und schreibt, mit dem verknüpften Prozess und findet
+keinen Medienbruch zwischen beiden. Was der Schritt selbst angibt, wird geprüft wie immer.
+:::
+
+Die Adresse der Seite nennt den Schritt, den Sie angeklickt haben: Kopieren Sie den Link, öffnet er
+den Prozess bei diesem Schritt. Auch die Präsentation und das exportierte Bild des Ablaufs zeigen die
+Marken; das Bild des Systemwegs zeigt nur Systeme. Wann ein Schritt einen eigenen Prozess verdient,
+steht in [Verknüpfte Prozesse](../model/linked-processes.md).
 
 ### Anmerkungen in der Prüfung festhalten
 

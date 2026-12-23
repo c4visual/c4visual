@@ -106,6 +106,8 @@ nach dem anderen:
    abgestimmt wird, **Abgestimmt**, sobald er der Arbeit der Abteilung entspricht,
    **Überarbeitung nötig**, wenn sich etwas ändern muss
    ([Festhalten, wie weit ein Prozess abgestimmt ist](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)).
+   Beschreiben zwei Abteilungen dieselbe Arbeit, beschreibt sie eine, und die andere verknüpft ihren
+   Schritt mit diesem Prozess ([Verknüpfte Prozesse](../model/linked-processes.md)).
 3. Färben Sie die Karte nach **Status** ein, um den Fortschritt zu sehen; Experten verfolgen die
    offenen Kommentare unter **Architektur** › **Kommentare**.
 

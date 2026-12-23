@@ -204,6 +204,8 @@ System, in dem sie läuft, und mit den Daten, die sie liest und schreibt.
      als Werkzeug Ihrer Abteilung an (**Anlegen und verknüpfen**).
    - **Liest** und **Schreibt**: mit **Daten hinzufügen** die Daten, die die Aufgabe braucht und
      erzeugt.
+   - **Beschrieben in Prozess**: der Prozess, der die Aufgabe vollständig beschreibt, wenn es einen
+     gibt ([weiter unten](#einen-schritt-mit-dem-prozess-verknüpfen-der-ihn-beschreibt)).
    - Die Rolle kommt aus der Lane, in der die Aufgabe liegt. Klicken Sie auf eine Lane: Unter **Wer
      arbeitet hier?** wählen Sie die Rolle.
 4. Jede Änderung gilt sofort. Die Leiste **Nicht gespeicherte Änderungen** oben zählt mit und zeigt
@@ -226,7 +228,44 @@ Seite. Melden Sie sich stattdessen auf der Seite selbst an, gehen sie verloren.
 
 Ein Prozess ohne Diagramm, nur mit einer Liste von Schritten, wird in seinem Ablauf verknüpft:
 Klicken Sie auf einen Schritt, **Verknüpfung bearbeiten**, wählen Sie im Formular **Schritt
-verknüpfen** System, Rolle und Daten und **Vorschlag senden**.
+verknüpfen** System, Rolle und Daten und **Vorschlag senden**. Auch **Beschrieben in Prozess** steht
+dort.
+
+### Einen Schritt mit dem Prozess verknüpfen, der ihn beschreibt
+
+Manchmal steht ein Schritt für einen ganzen Ablauf: Der Wareneingang lässt die Ware prüfen, und das
+Qualitätsmanagement beschreibt die Prüfung in einem eigenen Prozess. Beschreiben Sie sie nicht noch
+einmal. Verknüpfen Sie Ihren Schritt mit diesem Prozess.
+
+1. Klicken Sie im Prozess-Editor auf die Aufgabe, bei einem Prozess ohne Diagramm auf den Schritt und
+   auf **Verknüpfung bearbeiten**.
+2. Öffnen Sie unter **Beschrieben in Prozess** die Liste **Prozess wählen**. Sie enthält die aktiven
+   Prozesse aller Abteilungen. Suchen Sie nach dem Namen des Prozesses oder der Abteilung und wählen
+   Sie ihn.
+3. Lassen Sie **System**, Daten und **Rolle** des Schritts stehen. Sie sagen, was Ihr Schritt
+   übergibt und was er zurückbekommt. C4visual prüft sie wie bisher, aber nicht gegen den verknüpften
+   Prozess.
+4. Speichern Sie wie immer. Im Prozess-Editor nennt das Speichern den Schritt *jetzt beschrieben in
+   Prozess …*.
+
+**Kein Prozess** in derselben Liste entfernt die Verknüpfung. Den Prozess muss es schon geben: Das
+Formular legt ihn nicht an. Fehlt er, fragen Sie die Abteilung, der er gehört, oder legen Sie ihn
+zuerst an, wenn es Ihr eigener ist.
+
+- *Das Diagramm ändert sich mit.* Der Prozess-Editor zeichnet eine verknüpfte Aufgabe als
+  BPMN-Aufrufaktivität, mit dickem Rand und einem kleinen Pluszeichen, und zählt **1 Typ geändert**
+  neben der Verknüpfung. Ohne die Verknüpfung bekommt die Aufgabe ihren früheren Typ zurück.
+  Rückgängig in der Zeichnung nimmt nur die Zeichnung zurück: Die Verknüpfung bleibt, bis Sie **Kein
+  Prozess** wählen.
+- *Zwei Warnungen sind möglich.* Der Prozess führt über seine Verknüpfungen zu sich selbst zurück,
+  oder ein Schritt nennt noch einen Prozess, der **Archiviert** ist. Speichern können Sie trotzdem;
+  wählen Sie einen anderen Prozess oder entfernen Sie die Verknüpfung.
+- *Die andere Abteilung muss nichts tun.* Sie sieht Ihren Schritt unter **Genutzt von** auf der Seite
+  ihres Prozesses.
+
+Nicht jeder Schritt braucht das. Macht jemand aus einer anderen Abteilung einen einzelnen Schritt,
+genügt dessen Rolle daran, und ein Prozess, der nach Ihrem beginnt, ist ein Nachfolger. [Verknüpfte
+Prozesse](../model/linked-processes.md#was-passt-wann) hilft bei der Wahl.
 
 ## Einen Prozess löschen
 
@@ -236,10 +275,12 @@ wird auf seiner Seite gelöscht:
 1. Öffnen Sie den Prozess unter **Prozesse** oder **Meine Prozesse** und wählen Sie
    **Weitere Aktionen** (⋯) › **Prozess löschen**.
 2. Der Dialog nennt den Prozess und listet **Was den Prozess noch nennt**: andere Prozesse, die
-   ihn als Nachfolger nennen oder die Übergabe an ihn abgelehnt haben.
+   ihn als Nachfolger nennen, die Übergabe an ihn abgelehnt haben oder einen ihrer Schritte mit ihm
+   verknüpfen.
    - Die Ihrer eigenen Abteilung werden mitgelöscht, solange **Diese Verweise in <Abteilung>
      mitlöschen** angehakt ist. Ohne sie lässt sich der Prozess nicht löschen: Die Verweise
-     zeigten danach ins Leere.
+     zeigten danach ins Leere. Ein Schritt, der mit ihm verknüpft war, bleibt und verliert nur die
+     Verknüpfung.
    - Die einer anderen Abteilung stehen bei dieser Abteilung. Sie entfernt sie selbst; solange sie
      stehen, wird das Löschen abgelehnt, und der Dialog sagt, warum.
 3. **Was mit dem Prozess endet** zeigt, was mit ihm geht: sein Diagramm, die Fähigkeiten, die er
@@ -260,7 +301,9 @@ behalten wollen, archivieren Sie, statt ihn zu löschen:
 2. **Was das bedeutet** sagt, was geschieht: Der Prozess behält seine Schritte, sein Diagramm und
    seine Geschichte, verlässt aber die Prozessliste, die Prozesslandkarte und die Übergaben.
    Prozesse, die ihn noch als Nachfolger nennen, stehen dort; sie bekommen danach einen Hinweis,
-   und ihre Abteilung entfernt den Nachfolger oder nennt einen anderen.
+   und ihre Abteilung entfernt den Nachfolger oder nennt einen anderen. Prozesse mit einem Schritt,
+   der mit ihm verknüpft ist, stehen ebenfalls dort; sie bekommen eine Warnung, und ihre Abteilung
+   verknüpft den Schritt mit einem anderen Prozess oder entfernt die Verknüpfung.
 3. Prüfen Sie die **Änderung** und den **Titel des Vorschlags**, dann **Vorschlag senden**.
    Experten und Admins können auch sofort **Speichern**.
 

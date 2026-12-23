@@ -100,7 +100,9 @@ führt vom Auftrag in den Einkauf.
 
 Eine Karte mit offenen Hinweisen trägt ihre Zahl, etwa **1 Hinweis**. Ein Hinweis ist eine Frage
 an die Abteilung, der der erste Prozess gehört: Sie trägt den zweiten Prozess als Nachfolger ein
-oder lehnt den Hinweis dauerhaft ab. Beide Antworten lassen den Hinweis verschwinden.
+oder lehnt den Hinweis dauerhaft ab. Läuft der zweite Prozess dagegen innerhalb eines ihrer
+Schritte, verknüpft sie diesen Schritt mit ihm ([Verknüpfte
+Prozesse](../model/linked-processes.md)). Jede dieser Antworten lässt den Hinweis verschwinden.
 
 - **Hinweise aus Datenflüssen** blendet sie ein und aus.
 - Im Modus **Management** zeigt die Karte keine Hinweise, nur, was die Abteilungen eingetragen

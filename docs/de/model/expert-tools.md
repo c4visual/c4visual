@@ -215,6 +215,7 @@ Der Editor prüft die Dateien, während Sie tippen, bevor Sie speichern:
   seine `properties` ([Die Sprache .c4v](language.md#prozesse-und-bpmn)); entfernen Sie den
   Eintrag, ist er wiederhergestellt. **Weitere Aktionen** (⋯) › **Prozess archivieren** und **Prozess
   wiederherstellen** auf der Seite des Prozesses schreiben dasselbe als geführte Änderung.
+  Ein Prozess, der ihn noch in `triggers` oder im `calls` eines Schritts nennt, bekommt eine Warnung.
 - **F1** listet die Befehle des Editors mit ihren Tasten. **Strg+/** (auf einer deutschen Tastatur
   **Strg+#**) kommentiert eine Zeile aus und wieder ein, **Umschalt+Alt+0** faltet jeden Block und
   **Umschalt+Alt+J** entfaltet sie. Strg+K ist auch hier die Befehlspalette der App, deshalb hat der
@@ -655,7 +656,8 @@ ein Admin in der App speichert
 ([ADR-0039](../../adr/0039-colour-profiles-are-app-settings.md)), gelten nur für die
 Zeichenfläche der App und ihre Exporte. Der Ablauf der Kommandozeile ist der Architekturgraph aus
 Systemen und Schnittstellen; der Flow-Export des Ablaufs im Web verwendet stattdessen seinen
-BPMN-Viewer.
+BPMN-Viewer, deshalb markiert nur er die Schritte mit einem
+[verknüpften Prozess](linked-processes.md).
 
 Die Fußzeile nennt Unternehmen, Ansicht, Stand, vollständigen Commit und lokales Bezugsdatum. Ein
 Export aus einem Ordner sagt `workspace`, weil er nicht committete Dateien enthalten kann; `--ref`
