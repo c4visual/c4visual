@@ -86,6 +86,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
       system erp.pps
       reads material.dispo
       writes arbeitsplan
+      calls arbeitsplan_anlegen
     }
     step Task_Einkaufsdaten {
       system erp.einkauf
@@ -252,6 +253,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
       system wms
       writes wareneingang
       role logistik.wareneingang
+      calls wareneingang
     }
     step abschliessen "Fremdarbeitsgang zurückmelden" {
       system erp.pps

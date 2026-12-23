@@ -303,7 +303,7 @@ bewertet, als gäbe es die Dimension nicht.
 | Zielbild | 15 von 115, nur mit Zielbild | Die Schritte mit System auf den Abschnitten mit Zielbild, die in einem erwarteten System oder einer erwarteten Kategorie laufen; ein Schritt auf einem gemiedenen System oder einer gemiedenen Kategorie, außerhalb der erwarteten oder auf einem `local`-System weicht ab ([Das Zielbild festhalten](#das-zielbild-festhalten)) |
 
 Der Reifegrad ist kein Befund: Er fügt keine Meldung hinzu und ändert keine. Im
-Beispielunternehmen hat der Maschinenauftrag 8,4 (8,2 ohne sein Zielbild: 110 von 116 Schritten
+Beispielunternehmen hat der Maschinenauftrag 8,4 (8,2 ohne sein Zielbild: 111 von 117 Schritten
 laufen dort, wo das Zielbild es sagt, Zielbild 95 %) und der Aftermarket-Auftrag, der kein
 Zielbild nennt, 7,9; beide verlieren
 am meisten bei der Steuerung (noch kein Prozess hat Verantwortliche oder einen Lebenszyklus) und bei

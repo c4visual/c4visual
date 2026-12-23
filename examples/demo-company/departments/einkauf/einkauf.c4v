@@ -116,6 +116,7 @@ department einkauf "Einkauf" {
       writes wareneingang
       via erp_wms
       role logistik.wareneingang
+      calls wareneingang
     }
     step rechnungspruefung "Rechnung prüfen und buchen" {
       system erp.fibu

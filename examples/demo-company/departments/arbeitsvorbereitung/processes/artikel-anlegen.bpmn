@@ -74,10 +74,10 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="Task_Arbeitsplan" name="Arbeitsplan zuordnen">
+    <bpmn:callActivity id="Task_Arbeitsplan" name="Arbeitsplan zuordnen">
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
-    </bpmn:userTask>
+    </bpmn:callActivity>
     <bpmn:userTask id="Task_Einkaufsdaten" name="Einkaufsdaten und Bezugsquelle pflegen">
       <bpmn:incoming>Flow_8</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>

@@ -17,7 +17,7 @@ describe("assess", () => {
       "  Coverage: 90 % (weight 17 %)",
       "  Flow continuity: 93 % (weight 17 %)",
       "  System support: 91 % (weight 17 %)",
-      "  Data: 59 % (weight 13 %)",
+      "  Data: 61 % (weight 13 %)",
       "  Steering: 10 % (weight 9 %)",
       "  Consistency: 100 % (weight 13 %)",
       "  Target fit: 95 % (weight 13 %)",

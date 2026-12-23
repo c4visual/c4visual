@@ -29,6 +29,7 @@ company of this size has.
 | Stammdaten | 15 master data objects (one local), 40 transaction data; fields on Kunde, Material and Lieferant and on 12 Order-to-Cash and Procure-to-Pay records (4 headers with their lines, 2 periodic snapshots) |
 | Kennzahlen | 19 KPIs (14 of Controlling, Vertrieb's „Umsatz“, 3 of Einkauf, 1 of Service), 18 of them linked to data, 15 traced to a source column; 3 reports, the „Monatsbericht Geschäftsführung“ with 12 KPIs |
 | Value streams | 2 (spec 1.3): the Maschinenauftrag (8 stages from Anfrage to Faktura, the new business) and the Aftermarket-Auftrag (6 stages from Meldung to Faktura: spare parts, exchange drives, service); all 29 core processes on a stage, shipping and invoicing on both, follow-ups along both chains across departments and sub-departments, the end-to-end overviews `o2c` and `p2p` distinguish their component processes from follow-ups, two deliberate hand-off hints |
+| Linked processes | 4 steps that call the process describing them in full (`calls`, spec 1.5): three across departments, one inside Arbeitsvorbereitung; `wareneingang` has two callers |
 | Capabilities | 37 leaf capabilities under 7 areas, two gaps |
 | Datenquellen | 3 physical schemas (spec 1.2): the ERP's document and master data tables (14), the CRM's accounts and the DWH of the hosted BI service (7 fact tables, 6 dimensions), 28 tables in all |
 
@@ -57,6 +58,18 @@ Stammwerk to the Montagewerk and Versand).
 Order-to-Cash covers order entry through invoicing. Procure-to-Pay covers requisition through
 supplier invoice posting. The exchange-drive order hands off to spare-parts fulfilment, which
 includes shipping and invoicing. After either customer invoice, dunning follows if payment is overdue.
+
+Four steps are described in full by a process of their own, which they name with `calls` (spec 1.5,
+[ADR-0048](../../docs/adr/0048-a-step-calls-a-process.md)):
+
+| Step | Calls | Why |
+|---|---|---|
+| `wareneingang` (Lager), `pruefung` „Ware prüfen lassen“ | `wareneingangspruefung` (Qualität) | Another department inspects the goods; the warehouse only needs the result (`pruefbefund`) back |
+| `p2p` (Einkauf), `wareneingang` „Wareneingang buchen“ | `wareneingang` (Lager) | The end-to-end overview names the goods receipt in one step |
+| `lohnarbeit` (Arbeitsvorbereitung), `ruecklieferung` „Rücklieferung vereinnahmen“ | `wareneingang` (Lager) | The second caller: parts back from the subcontractor go through the same goods receipt |
+| `artikel_anlegen` (Arbeitsvorbereitung), `Task_Arbeitsplan` „Arbeitsplan zuordnen“ | `arbeitsplan_anlegen` (the same department) | One task hides the longer procedure; its BPMN file draws it as a call activity |
+
+The calling steps keep their own links, and the called processes stay as their departments wrote them.
 
 ## Expected diagnostics
 
@@ -146,7 +159,8 @@ on a stage and every stage holds a process, so no other VS rule (C4V-VS-001 to -
 has one. The Maschinenauftrag states its target (spec 1.4): CRM and ERP, no spreadsheets, each
 stage with the systems it needs. Six steps miss it (C4V-VS-010): four Excel files the target
 avoids and two steps in the separate project planning tool; the Aftermarket-Auftrag states no
-target, so it has none.
+target, so it has none. The four linked processes (spec 1.5) form no loop (C4V-PR-010) and none
+calls an archived process (C4V-PR-011); without the calls the findings are the same.
 
 ## KPIs, reports and the data model
 
@@ -269,6 +283,9 @@ asserts the storage, the lineage, the coverage and the joins below.
   new variant (`erp_plm_auftrag`) → the assembly plant's ERP (Medienbruch) → LVS (`erp_wms`) →
   carrier portal (`wms_spedition`) → ERP (`wms_erp`) → DMS (`erp_dms_belege`), across six
   departments and both sites.
+- **Linked processes:** the step „Ware prüfen lassen“ of „Wareneingang buchen und einlagern“ leads
+  to Qualität's „Wareneingangsprüfung“; the goods receipt itself is used by `p2p` (Einkauf) and
+  `lohnarbeit` (Arbeitsvorbereitung).
 - **Stammdaten map, Materialstamm:** PLM leads Konstruktionsdaten; the ERP leads Dispo, Einkauf,
   Vertrieb and Außenhandel; MES, assembly control station, the assembly plant's ERP, LVS, CAM, the
   spare-part catalogue and the webshop consume (the webshop only manually).
