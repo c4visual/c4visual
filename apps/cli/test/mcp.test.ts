@@ -212,6 +212,18 @@ describe("c4visual mcp (in-process stdio)", () => {
     });
     const file = await callTool(client, "get_file", { path: "departments/einkauf/einkauf.c4v" });
     expect(file.json.content).toMatch(/^department einkauf /m);
+    // Linked processes (spec 1.5): the example's call, from the step and from the called process.
+    const caller = await callTool(client, "get_process_journey", { process: "p2p" });
+    expect(caller.json.steps).toContainEqual(
+      expect.objectContaining({
+        id: "wareneingang",
+        calls: { process: "process:ware_annehmen", department: "org:logistik" },
+      }),
+    );
+    const called = await callTool(client, "get_element", { key: "ware_annehmen" });
+    expect(called.json.steps).toEqual([
+      { process: "process:p2p", step: "wareneingang", uses: ["calls"] },
+    ]);
 
     await client.close();
     expect(await exit).toBe(0);

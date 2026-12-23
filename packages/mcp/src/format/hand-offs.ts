@@ -26,7 +26,7 @@ export const HandOffsOutputSchema = z
         }),
       )
       .describe(
-        "Hand-off hints (C4V-VS-004): processes on a common value stream that read data this one writes, neither declared nor declined as follow-ups.",
+        "Hand-off hints (C4V-VS-004): processes on a common value stream that read data this one writes, neither declared nor declined as follow-ups, and with no step of one calling the other (`calls`, spec 1.5).",
       ),
   })
   .describe("The process's value-stream places and hand-offs (ADR-0043).");

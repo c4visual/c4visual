@@ -8,9 +8,9 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
 |---|---|---|
 | `list_refs` | — | `defaultRef`, `refs` |
 | `search_elements` | `query?`, `kinds?`, `department?`, `local?`, `limit` (20, ≤ 50), `cursor?` | `total`, `items: { key, kind, name, local? }`, `nextCursor?` |
-| `get_element` | `key` | `element` (compacted model fields), `kindLabel`, `source { file, line, department?, local? }`, `parts?`, `interfaces?`, `usedBy?` (systems), `measures?`, `reports?`, `steps?` (a performer by its step `role`, else its BPMN lane, as the journey resolves it), `diagnostics?` |
+| `get_element` | `key` | `element` (compacted model fields), `kindLabel`, `source { file, line, department?, local? }`, `parts?`, `interfaces?`, `usedBy?` (systems), `measures?`, `reports?`, `steps?` (a performer by its step `role`, else its BPMN lane, as the journey resolves it; for a process its callers, `uses: ["calls"]`, from `processCallers`: no self call, no archived caller), `diagnostics?` |
 | `list_diagnostics` | `severity?`, `code?`, `target?`, `department?`, `file?` (trailing `/` = folder), `limit` (50, ≤ 200), `cursor?` | `counts` (whole model), `total`, `items: DiagnosticOutput[]`, `nextCursor?` |
-| `get_process_journey` | `process` | `process { key, department, bpmnFile?, order }`, `systems`, `interfaces`, `steps`, `flows`, `unplacedSteps?`, `handOffs` (`format/hand-offs.ts`), `diagnostics?` |
+| `get_process_journey` | `process` | `process { key, department, bpmnFile?, order }`, `systems`, `interfaces`, `steps` (`calls?: { process, department? }`, spec 1.5; no `department` for a reference that names no process), `flows`, `unplacedSteps?`, `handOffs` (`format/hand-offs.ts`), `diagnostics?` |
 | `get_process_map` | `valueStream?` (default the first), `area?` (a department) | `valueStreams`, `valueStream?`, `area?`, `stages?`, `targets?` (the target per stage, spec 1.4: `stageTarget`, empty lists dropped), `rows?: { department, partOf?, processes: { process, stage }[] }`, `management?`, `support?`, `unplaced?`, `followUps?`, `hints?`; the same processes per row as the view's `processMap` (`test/get-process-map.test.ts` compares them) |
 | `get_value_stream_maturity` | `valueStream?` (default the first), `ref?` | `valueStreams`, `valueStream?`, `score?` (1.0–10.0), `notAssessable?` (`noStages`, `noProcesses`), `dimensions?: { dimension, weight, score, empty?, criteria: { criterion, met, total }[], losses?, lossCount? }[]`: `valueStreamMaturity` of `packages/model` with the compile's step order, losses (with `categories` for a target miss) and `empty` dropped when absent, `targets?` as in `get_process_map`, the dimension `targetFit` only with a target (#396, #407, ADR-0013 update 2026-12-12; `test/get-value-stream-maturity.test.ts` compares it with the analysis) |
 | `get_value_stream_report` | `valueStream?` (default the first), `report?` (an id) | `valueStreams`, `valueStream?`, `report?: { id, commit, stale?, createdAt, locale, model, promptVersion, score?, by, overall, strengths, weaknesses, ideas: { text, dimension, severity, refs, alsoAffects? }[], interviews? }`: the host's stored AI review report (ADR-0045), on the default ref; only for a host with `valueStreamReport` (the server) |
@@ -67,6 +67,8 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
   writing step and interface set) and `{ type: "via", step, from, middleware?, to, interfaces }`
   (skipped when a handover into the step already uses the interface). The step order is
   `sequenceOf` from `model`; step names are the BPMN task names the engine fills into the model.
+  A step's `calls` adds nothing to `systems`, `interfaces` or `flows`: data is not followed into
+  the called process (ADR-0048 §3), and both tools' descriptions say so.
 - **Lineage:** drops `system` when it equals `element`, and the object-level `receivers` (the
   union of the groups').
 - **`validate_dsl`:** `diagnostics` = findings in the given files plus findings elsewhere that
