@@ -40,6 +40,7 @@ test("the reserved-word list stays at spec 1.0: 57 words, none of them soft", ()
 
 test("the grammar's Id rule is ID or exactly the soft keywords, in their order", () => {
   expect(keywordsOf("Id")).toEqual([...SOFT_KEYWORDS]);
+  const spec15 = ["calls"];
   expect([...SOFT_KEYWORDS]).toEqual([...SOFT_KEYWORDS].sort());
   // `Value` takes every `Id`, and the 1.0 keywords that are values of the spec 1.1 sets.
   expect(keywordsOf("Value")).toEqual(["manual", "count", "site", "legalEntity"]);
@@ -68,8 +69,9 @@ test("the soft keywords are spec 1.1's, frozen, and the words spec 1.2, 1.3 and 
   const spec13 = ["notTriggers", "stage", "triggers", "valueStream"];
   // Spec 1.4 (value stream targets, ADR-0043 update 2026-12-12).
   const spec14 = ["avoids", "expects", "guideline"];
+  const spec15 = ["calls"];
   expect([...SOFT_KEYWORDS]).toEqual(
-    [...SOFT_KEYWORDS_1_1, ...spec12, ...spec13, ...spec14].sort(),
+    [...SOFT_KEYWORDS_1_1, ...spec12, ...spec13, ...spec14, ...spec15].sort(),
   );
   expect(SOFT_KEYWORDS_1_1).toHaveLength(25);
   expect([...SOFT_KEYWORDS_1_1]).toEqual([...SOFT_KEYWORDS_1_1].sort());

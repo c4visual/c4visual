@@ -137,6 +137,12 @@ const CASES: ReadonlyArray<readonly [string, string, string, string]> = [
     "process:o",
   ],
   [
+    "calls",
+    DEPARTMENT,
+    `department p "P" {\n  process q "Q" {}\n  process o "O" {\n    step s1 "S1" {\n      calls q\n      calls o\n    }\n  }\n}`,
+    "process:o",
+  ],
+  [
     "role",
     DEPARTMENT,
     `department p "P" {\n  process o "O" {\n    step s1 "S1" {\n      role it\n      role produktion\n    }\n  }\n}`,

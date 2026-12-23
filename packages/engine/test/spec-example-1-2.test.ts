@@ -29,6 +29,7 @@ const SOFT_KEYWORDS_LATER: readonly string[] = [
   "avoids",
   "expects",
   "guideline",
+  "calls",
 ];
 
 /** The words spec 1.2 adds: the soft keywords that neither spec 1.1 nor a later spec has. */

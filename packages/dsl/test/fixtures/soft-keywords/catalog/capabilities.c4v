@@ -1,4 +1,4 @@
-// Every soft keyword (`SOFT_KEYWORDS`, spec §2: spec 1.1's to 1.4's) as a declaration id:
+// Every soft keyword (`SOFT_KEYWORDS`, spec §2: spec 1.1's to 1.5's) as a declaration id:
 // a 1.0 workspace that used these words as ids keeps compiling. `overTime`, `loadsFrom`,
 // `notTriggers` and `valueStream` are no lower_snake_case ids (C4V-ID-002 since 1.0): they are
 // steps (report.c4v).
@@ -7,6 +7,7 @@ capability target "Ziele" {
   capability aliases "Fähigkeit aliases"
   capability avoids "Fähigkeit avoids"
   capability by "Fähigkeit by"
+  capability calls "Fähigkeit calls"
   capability caveat "Fähigkeit caveat"
   capability column "Fähigkeit column"
   capability database "Fähigkeit database"

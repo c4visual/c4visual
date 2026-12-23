@@ -130,7 +130,7 @@ describe("C4V-REF-002: wrong kind (spec §16)", () => {
           role r2 "R2" { uses d.r }
           process p "P" {
             capabilities erp_kunde
-            step s "S" { reads erp  writes cap  via auftrag }
+            step s "S" { reads erp  writes cap  via auftrag  calls erp }
           }
         }`),
     ).toEqual([
@@ -141,6 +141,7 @@ describe("C4V-REF-002: wrong kind (spec §16)", () => {
       ["reads", "erp", "system", ["masterData", "group", "transactionData"]],
       ["writes", "cap", "capability", ["masterData", "group", "transactionData"]],
       ["via", "auftrag", "transactionData", ["interface"]],
+      ["calls", "erp", "system", ["process"]],
     ]);
   });
 
@@ -267,8 +268,9 @@ describe("C4V-REF-002: wrong kind (spec §16)", () => {
             lane L3 { department d }
             step s "S" { system erp.m  reads material  writes auftrag  via i1  role d.r }
             step t "T" { system erp  role kunde }
-            step u "U" { role d }
+            step u "U" { role d  calls p2 }
           }
+          process p2 "P2" {}
         }`,
     });
   });

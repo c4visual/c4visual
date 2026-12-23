@@ -55,7 +55,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@126"
+              "$ref": "#/rules@127"
             },
             "arguments": []
           }
@@ -171,7 +171,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -183,7 +183,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -226,7 +226,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@120"
+                    "$ref": "#/rules@121"
                   },
                   "arguments": []
                 }
@@ -261,7 +261,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -273,7 +273,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -292,7 +292,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@120"
+                    "$ref": "#/rules@121"
                   },
                   "arguments": []
                 },
@@ -328,7 +328,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -340,7 +340,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -376,7 +376,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -414,7 +414,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -426,7 +426,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -455,7 +455,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -493,7 +493,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -526,7 +526,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -562,7 +562,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -589,7 +589,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -607,7 +607,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             },
@@ -636,7 +636,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -648,7 +648,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -755,7 +755,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -792,7 +792,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -804,7 +804,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -833,7 +833,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -871,7 +871,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -883,7 +883,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -927,7 +927,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                         {
                           "$type": "RuleCall",
                           "rule": {
-                            "$ref": "#/rules@120"
+                            "$ref": "#/rules@121"
                           },
                           "arguments": []
                         }
@@ -967,7 +967,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -979,7 +979,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1008,7 +1008,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -1047,7 +1047,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -1071,7 +1071,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -1086,7 +1086,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             },
@@ -1116,7 +1116,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -1154,7 +1154,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -1182,7 +1182,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1215,7 +1215,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -1246,7 +1246,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@137"
+                "$ref": "#/rules@138"
               },
               "arguments": []
             }
@@ -1279,7 +1279,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -1306,7 +1306,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -1345,7 +1345,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -1372,7 +1372,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -1429,7 +1429,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1457,7 +1457,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -1469,7 +1469,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1550,7 +1550,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -1587,7 +1587,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -1599,7 +1599,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1643,7 +1643,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                         {
                           "$type": "RuleCall",
                           "rule": {
-                            "$ref": "#/rules@120"
+                            "$ref": "#/rules@121"
                           },
                           "arguments": []
                         }
@@ -1683,7 +1683,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -1695,7 +1695,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1774,7 +1774,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                         {
                           "$type": "RuleCall",
                           "rule": {
-                            "$ref": "#/rules@120"
+                            "$ref": "#/rules@121"
                           },
                           "arguments": []
                         }
@@ -1814,7 +1814,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1847,7 +1847,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -1878,7 +1878,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -1906,7 +1906,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -1918,7 +1918,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -1989,7 +1989,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -2050,7 +2050,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -2081,7 +2081,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -2098,7 +2098,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@127"
+                      "$ref": "#/rules@128"
                     },
                     "arguments": []
                   },
@@ -2131,7 +2131,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -2143,7 +2143,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             },
@@ -2177,7 +2177,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2253,7 +2253,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2289,7 +2289,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2316,7 +2316,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -2355,7 +2355,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2382,7 +2382,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -2416,7 +2416,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -2435,7 +2435,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -2466,7 +2466,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -2499,7 +2499,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2530,7 +2530,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -2547,7 +2547,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2585,7 +2585,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2600,7 +2600,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -2664,7 +2664,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -2702,7 +2702,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -2730,7 +2730,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -2773,7 +2773,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     "terminal": {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@139"
+                        "$ref": "#/rules@140"
                       },
                       "arguments": []
                     }
@@ -2787,7 +2787,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@129"
+                    "$ref": "#/rules@130"
                   },
                   "arguments": []
                 }
@@ -2822,7 +2822,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2858,7 +2858,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -2885,7 +2885,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -2919,7 +2919,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -2931,7 +2931,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -2965,7 +2965,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     "terminal": {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -3003,7 +3003,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -3015,7 +3015,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -3056,7 +3056,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -3093,7 +3093,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -3105,7 +3105,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -3134,7 +3134,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -3215,7 +3215,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     "terminal": {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@129"
+                        "$ref": "#/rules@130"
                       },
                       "arguments": []
                     }
@@ -3234,7 +3234,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                         "terminal": {
                           "$type": "RuleCall",
                           "rule": {
-                            "$ref": "#/rules@129"
+                            "$ref": "#/rules@130"
                           },
                           "arguments": []
                         }
@@ -3263,7 +3263,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                       "terminal": {
                         "$type": "RuleCall",
                         "rule": {
-                          "$ref": "#/rules@128"
+                          "$ref": "#/rules@129"
                         },
                         "arguments": []
                       },
@@ -3290,7 +3290,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                           "terminal": {
                             "$type": "RuleCall",
                             "rule": {
-                              "$ref": "#/rules@128"
+                              "$ref": "#/rules@129"
                             },
                             "arguments": []
                           },
@@ -3338,7 +3338,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     "terminal": {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@129"
+                        "$ref": "#/rules@130"
                       },
                       "arguments": []
                     }
@@ -3357,7 +3357,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                         "terminal": {
                           "$type": "RuleCall",
                           "rule": {
-                            "$ref": "#/rules@129"
+                            "$ref": "#/rules@130"
                           },
                           "arguments": []
                         }
@@ -3386,7 +3386,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                       "terminal": {
                         "$type": "RuleCall",
                         "rule": {
-                          "$ref": "#/rules@128"
+                          "$ref": "#/rules@129"
                         },
                         "arguments": []
                       },
@@ -3413,7 +3413,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                           "terminal": {
                             "$type": "RuleCall",
                             "rule": {
-                              "$ref": "#/rules@128"
+                              "$ref": "#/rules@129"
                             },
                             "arguments": []
                           },
@@ -3454,14 +3454,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 },
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@138"
+                    "$ref": "#/rules@139"
                   },
                   "arguments": []
                 }
@@ -3491,7 +3491,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -3503,7 +3503,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -3539,7 +3539,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -3577,7 +3577,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -3589,7 +3589,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -3639,7 +3639,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -3682,7 +3682,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -3713,7 +3713,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -3746,7 +3746,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -3777,7 +3777,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -3789,7 +3789,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -3858,7 +3858,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -3895,7 +3895,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -3907,7 +3907,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -3979,7 +3979,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                         {
                           "$type": "RuleCall",
                           "rule": {
-                            "$ref": "#/rules@120"
+                            "$ref": "#/rules@121"
                           },
                           "arguments": []
                         }
@@ -4019,7 +4019,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -4031,7 +4031,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -4102,7 +4102,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -4148,7 +4148,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -4222,7 +4222,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -4283,7 +4283,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -4337,7 +4337,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -4370,7 +4370,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -4397,7 +4397,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -4431,7 +4431,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -4459,7 +4459,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -4487,7 +4487,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -4499,7 +4499,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -4527,7 +4527,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -4555,7 +4555,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -4567,7 +4567,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             },
@@ -4706,7 +4706,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -4743,7 +4743,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -4755,7 +4755,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -4791,7 +4791,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -4834,7 +4834,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -4865,7 +4865,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@137"
+                "$ref": "#/rules@138"
               },
               "arguments": []
             }
@@ -4893,7 +4893,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -4905,7 +4905,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -5018,7 +5018,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -5061,7 +5061,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -5092,7 +5092,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -5205,14 +5205,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 },
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@127"
+                    "$ref": "#/rules@128"
                   },
                   "arguments": []
                 }
@@ -5236,14 +5236,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@139"
+                        "$ref": "#/rules@140"
                       },
                       "arguments": []
                     },
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@127"
+                        "$ref": "#/rules@128"
                       },
                       "arguments": []
                     }
@@ -5277,7 +5277,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -5328,7 +5328,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           "terminal": {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@127"
+              "$ref": "#/rules@128"
             },
             "arguments": []
           },
@@ -5531,7 +5531,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
         "terminal": {
           "$type": "RuleCall",
           "rule": {
-            "$ref": "#/rules@130"
+            "$ref": "#/rules@131"
           },
           "arguments": []
         }
@@ -5555,7 +5555,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           "terminal": {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@128"
+              "$ref": "#/rules@129"
             },
             "arguments": []
           },
@@ -5616,7 +5616,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -5647,7 +5647,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -5689,7 +5689,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@129"
+                "$ref": "#/rules@130"
               },
               "arguments": []
             }
@@ -5717,7 +5717,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -5745,7 +5745,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -5764,7 +5764,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -5795,7 +5795,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -5823,7 +5823,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -5851,7 +5851,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -5863,7 +5863,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -5920,7 +5920,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -5963,7 +5963,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -5990,7 +5990,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6029,7 +6029,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6056,7 +6056,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6090,7 +6090,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@127"
+                "$ref": "#/rules@128"
               },
               "arguments": []
             }
@@ -6102,7 +6102,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -6190,7 +6190,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -6227,7 +6227,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@131"
+                "$ref": "#/rules@132"
               },
               "arguments": []
             }
@@ -6253,14 +6253,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@117"
+                    "$ref": "#/rules@118"
                   },
                   "arguments": []
                 },
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@118"
+                    "$ref": "#/rules@119"
                   },
                   "arguments": []
                 }
@@ -6294,7 +6294,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@131"
+                "$ref": "#/rules@132"
               },
               "arguments": []
             }
@@ -6306,7 +6306,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             },
@@ -6364,14 +6364,21 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@119"
+                        "$ref": "#/rules@120"
                       },
                       "arguments": []
                     },
                     {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@120"
+                        "$ref": "#/rules@117"
+                      },
+                      "arguments": []
+                    },
+                    {
+                      "$type": "RuleCall",
+                      "rule": {
+                        "$ref": "#/rules@121"
                       },
                       "arguments": []
                     }
@@ -6409,7 +6416,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -6442,7 +6449,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6469,7 +6476,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6508,7 +6515,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6544,7 +6551,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6571,7 +6578,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6610,7 +6617,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6637,7 +6644,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6676,7 +6683,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6712,7 +6719,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6739,7 +6746,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6778,7 +6785,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6805,7 +6812,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6844,7 +6851,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6871,7 +6878,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                   "terminal": {
                     "$type": "RuleCall",
                     "rule": {
-                      "$ref": "#/rules@128"
+                      "$ref": "#/rules@129"
                     },
                     "arguments": []
                   },
@@ -6910,7 +6917,43 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
+                },
+                "arguments": []
+              },
+              "deprecatedSyntax": false,
+              "isMulti": false
+            }
+          }
+        ]
+      },
+      "entry": false,
+      "fragment": false,
+      "parameters": []
+    },
+    {
+      "$type": "ParserRule",
+      "name": "CallsStatement",
+      "definition": {
+        "$type": "Group",
+        "elements": [
+          {
+            "$type": "Keyword",
+            "value": "calls"
+          },
+          {
+            "$type": "Assignment",
+            "feature": "target",
+            "operator": "=",
+            "terminal": {
+              "$type": "CrossReference",
+              "type": {
+                "$ref": "#/rules@104"
+              },
+              "terminal": {
+                "$type": "RuleCall",
+                "rule": {
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6946,7 +6989,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -6982,7 +7025,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               "terminal": {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@128"
+                  "$ref": "#/rules@129"
                 },
                 "arguments": []
               },
@@ -7028,13 +7071,6 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@121"
-            },
-            "arguments": []
-          },
-          {
-            "$type": "RuleCall",
-            "rule": {
               "$ref": "#/rules@122"
             },
             "arguments": []
@@ -7050,6 +7086,13 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "$type": "RuleCall",
             "rule": {
               "$ref": "#/rules@124"
+            },
+            "arguments": []
+          },
+          {
+            "$type": "RuleCall",
+            "rule": {
+              "$ref": "#/rules@125"
             },
             "arguments": []
           }
@@ -7079,14 +7122,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 },
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@138"
+                    "$ref": "#/rules@139"
                   },
                   "arguments": []
                 }
@@ -7116,7 +7159,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -7135,7 +7178,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -7166,7 +7209,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -7198,7 +7241,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@125"
+                "$ref": "#/rules@126"
               },
               "arguments": []
             },
@@ -7230,14 +7273,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@127"
+                    "$ref": "#/rules@128"
                   },
                   "arguments": []
                 },
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -7251,7 +7294,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -7282,14 +7325,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@127"
+                    "$ref": "#/rules@128"
                   },
                   "arguments": []
                 },
                 {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -7303,7 +7346,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@139"
+                "$ref": "#/rules@140"
               },
               "arguments": []
             }
@@ -7322,7 +7365,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@139"
+                    "$ref": "#/rules@140"
                   },
                   "arguments": []
                 }
@@ -7346,7 +7389,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@135"
+              "$ref": "#/rules@136"
             },
             "arguments": []
           },
@@ -7365,6 +7408,10 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "Keyword",
             "value": "by"
+          },
+          {
+            "$type": "Keyword",
+            "value": "calls"
           },
           {
             "$type": "Keyword",
@@ -7546,7 +7593,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@127"
+              "$ref": "#/rules@128"
             },
             "arguments": []
           },
@@ -7560,7 +7607,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
               {
                 "$type": "RuleCall",
                 "rule": {
-                  "$ref": "#/rules@127"
+                  "$ref": "#/rules@128"
                 },
                 "arguments": []
               }
@@ -7583,7 +7630,7 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@127"
+              "$ref": "#/rules@128"
             },
             "arguments": []
           },
@@ -7619,14 +7666,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@136"
+              "$ref": "#/rules@137"
             },
             "arguments": []
           },
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@137"
+              "$ref": "#/rules@138"
             },
             "arguments": []
           }
@@ -7646,14 +7693,14 @@ export const C4visualGrammar = (): Grammar => loadedC4visualGrammar ?? (loadedC4
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@127"
+              "$ref": "#/rules@128"
             },
             "arguments": []
           },
           {
             "$type": "RuleCall",
             "rule": {
-              "$ref": "#/rules@139"
+              "$ref": "#/rules@140"
             },
             "arguments": []
           }

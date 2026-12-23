@@ -95,6 +95,8 @@ change there is deliberate and updates this section.
   `caveats`); `name` is the physical name. `OrgDimension` (`site` | `legalEntity`),
   `HISTORY_ROLES` (`from`, `to`, `current`), `TABLE_KINDS` (`date`) and `TABLE_ROLES` (`source`,
   `fact`, `dimension`, `dwh`; `TableRole`) live in `types/values.ts`.
+  A `ProcessStep` names the process that describes it in full as `calls` (spec 1.5, ADR-0048;
+  optional, any department's, may dangle after a C4V-REF finding).
   `ValueStream` (kind `valueStream`, catalog only) and `Stage` (kind `stage`, its stream as
   `parent`, `order` its position in the written order, 0 first: the stage order) live in
   `types/value-stream.ts` (spec 1.3, ADR-0043); a `Process` names its places as `stages`
@@ -368,7 +370,7 @@ change there is deliberate and updates this section.
   structured operation validation. A `dsl` test compares it with the grammar keywords;
   the soft value `manual` remains valid as a value, never as a declaration id. The list stays at
   spec 1.0 (57 words). `SOFT_KEYWORDS` beside it (spec §2, ADR-0040; ADR-0042): the
-  words spec 1.1 and 1.2 add, sorted, keywords only at a statement start and valid ids everywhere
+  words spec 1.1 to 1.5 add, sorted, keywords only at a statement start and valid ids everywhere
   else; the dsl grammar's `Id` rule lists exactly them. Words are only added, never moved to the
   reserved words. `SOFT_KEYWORDS_1_1` is spec 1.1's list, frozen (the spec §17 example's words). The
   api-contract `Identifier`, the import's `isImportId` and `suggestId` accept them because they

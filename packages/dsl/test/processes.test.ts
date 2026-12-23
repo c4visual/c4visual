@@ -143,6 +143,13 @@ describe("process without BPMN (spec §13)", () => {
       process.steps.map((step) => statement(step, ast.isRoleStatement).target.$refText),
     ).toEqual(["logistik.lager", "kunde"]);
   });
+
+  test("a step calls one process, by its global id (spec 1.5)", () => {
+    const process = parseProcess(`process p "P" { step a "A" { system erp calls pruefung } }`);
+    const [step] = process.steps;
+    if (step === undefined) throw new Error("no step");
+    expect(statement(step, ast.isCallsStatement).target.$refText).toBe("pruefung");
+  });
 });
 
 describe("process syntax errors (spec §13)", () => {

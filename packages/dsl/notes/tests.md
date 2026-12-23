@@ -22,7 +22,7 @@
   the reserved words at 1.0), `test/highlighting.test.ts` (the generated Monarch and TextMate
   grammars), the `soft keywords` block of `test/syntax-errors.test.ts` (swallowed on the next
   line, linked once in `beforeAll`). The compatibility fixture `test/fixtures/soft-keywords/` (every
-  soft keyword of spec 1.1 and 1.2 as a declaration id, a reference, a property key and a BPMN id;
+  soft keyword of spec 1.1 to 1.5 as a declaration id, a reference, a property key and a BPMN id;
   the camelCase `overTime` and `loadsFrom` only as steps and property keys) is compiled with zero
   diagnostics by `packages/engine/test/soft-keywords.test.ts`; keep it at zero.
 - Linking tests use `test/link-helpers.ts`: `link({ path: text })`, `target(workspace, file,

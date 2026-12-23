@@ -65,8 +65,8 @@ export type ReferenceType =
 /**
  * The reference type of a key's namespace; reports and value streams are never referenced,
  * measures by a report's `measures` (spec 1.1), fields by a field's `unit` and a measure's `time`
- * (spec 1.1), processes by `triggers` and `notTriggers` and stages by a process's `stage` (spec
- * 1.3).
+ * (spec 1.1), processes by `triggers` and `notTriggers` (spec 1.3) and by a step's `calls` (spec
+ * 1.5), stages by a process's `stage` (spec 1.3).
  */
 const TYPE_OF_NAMESPACE: Readonly<Record<Namespace, ReferenceType | undefined>> = {
   org: "OrgElement",

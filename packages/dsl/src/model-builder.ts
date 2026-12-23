@@ -791,6 +791,7 @@ function stepOf(context: BuildContext, node: ast.Step, process: Provenance): Pro
       writes: listKeys(node.statements, ast.isWritesStatement, "data"),
       via: listKeys(node.statements, ast.isViaStatement, "interface"),
       performer: performerOf(first(node.statements, ast.isRoleStatement)),
+      calls: firstKey(node.statements, ast.isCallsStatement, "process"),
       manual: node.statements.some(ast.isManualStatement),
       ...common(node.statements),
       provenance: nested(process, cst.range, nameRange(cst)),
