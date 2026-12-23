@@ -12,6 +12,7 @@ import {
   type ModelElement,
   type Process,
   portfolioDateFindings,
+  processCallers,
   processHandOffs,
   processJourney,
   type Report,
@@ -276,6 +277,116 @@ describe("examples/demo-company: the demo's main", () => {
     expect(of("marketing")).toEqual({ draft: 3 });
     expect(of("service")).toMatchObject({ in_review: 3, draft: 1, rework: 1 });
     expect(of("aussendienst")).toEqual({ approved: 1, in_review: 1, draft: 1 });
+  });
+});
+
+// Linked processes (spec 1.5, ADR-0048): the four calls the company's README names.
+describe("examples/demo-company: linked processes", () => {
+  const calls = (result: CompileResult) =>
+    elementsOf(result, "process").flatMap((process) =>
+      process.steps.flatMap((step) =>
+        step.calls === undefined ? [] : [[process.key, step.id, step.calls]],
+      ),
+    );
+
+  test("the same four calls on main, the predecessor and the scenario, one inside a department", () => {
+    expect(calls(main)).toEqual([
+      ["process:artikel_anlegen", "Task_Arbeitsplan", "process:arbeitsplan_anlegen"],
+      ["process:lohnarbeit", "ruecklieferung", "process:wareneingang"],
+      ["process:p2p", "wareneingang", "process:wareneingang"],
+      ["process:wareneingang", "pruefung", "process:wareneingangspruefung"],
+    ]);
+    expect(calls(predecessor)).toEqual(calls(main));
+    expect(calls(scenario)).toEqual(calls(main));
+    const department = (key: string) =>
+      (main.model.elements[key as "process:p2p"] as Process).department;
+    const own = calls(main).filter(
+      ([caller = "", , called = ""]) => department(caller) === department(called),
+    );
+    expect(own.map(([caller]) => caller)).toEqual(["process:artikel_anlegen"]);
+  });
+
+  test("used by: two departments call the goods receipt, the goods receipt the inspection", () => {
+    const callers = processCallers(main.model);
+    expect(callers["process:wareneingang"]).toEqual([
+      {
+        process: "process:lohnarbeit",
+        department: "org:arbeitsvorbereitung",
+        step: "ruecklieferung",
+        name: "Rücklieferung vereinnahmen",
+      },
+      {
+        process: "process:p2p",
+        department: "org:einkauf",
+        step: "wareneingang",
+        name: "Wareneingang buchen",
+      },
+    ]);
+    expect(callers["process:wareneingangspruefung"]?.map((c) => [c.process, c.step])).toEqual([
+      ["process:wareneingang", "pruefung"],
+    ]);
+  });
+
+  test("the goods receipt has its goods inspected between accepting and storing them", () => {
+    const process = main.model.elements["process:wareneingang"] as Process;
+    const journey = processJourney(main.model, process, sequenceOf(main, process.key));
+    expect(journey.steps.map((step) => step.id)).toEqual([
+      "annehmen",
+      "pruefung",
+      "einlagern",
+      "buchen",
+    ]);
+    // The calling step keeps its own links (ADR-0048 §3).
+    expect(journey.steps[1]).toMatchObject({
+      name: "Ware prüfen lassen",
+      element: "element:wms",
+      performer: "role:logistik.wareneingang",
+      reads: ["data:pruefbefund"],
+      writes: [],
+      via: ["interface:qms_wms"],
+      calls: "process:wareneingangspruefung",
+    });
+    // The inspection writes what the step reads; data is not followed there, so no handover.
+    expect(journey.handovers.filter((h) => h.toStep === "pruefung")).toEqual([]);
+    const inspection = main.model.elements["process:wareneingangspruefung"] as Process;
+    expect(inspection.steps.map((step) => [step.id, step.writes])).toEqual([
+      ["umfang", []],
+      ["pruefen", []],
+      ["befund", ["data:pruefbefund"]],
+      ["freigeben", []],
+    ]);
+  });
+
+  test("the linked step of artikel_anlegen is drawn as a call activity and stays mapped", () => {
+    const file = workspace.get("departments/arbeitsvorbereitung/processes/artikel-anlegen.bpmn");
+    expect(file).toContain('<bpmn:callActivity id="Task_Arbeitsplan" name="Arbeitsplan zuordnen">');
+    // The link is the DSL's: a drawing names no called process (ADR-0048 §2).
+    expect(file).not.toContain("calledElement");
+    const coverage = main.bpmnCoverage.find((c) => c.process === "process:artikel_anlegen");
+    expect(coverage?.unmapped).toEqual([]);
+    expect(coverage?.mapped).toContain("Task_Arbeitsplan");
+  });
+
+  test("a call adds no finding and moves no score: without the four, every ref has the same ones", async () => {
+    for (const [ref, result] of [
+      ["main", main],
+      [PREDECESSOR, predecessor],
+      [SCENARIO, scenario],
+    ] as const) {
+      const uncalled = new Map(
+        [...(refs.get(ref) as FileSet)].map(([path, text]) => [
+          path,
+          path.endsWith(".c4v") ? text.replace(/^ +calls \w+\n/gm, "") : text,
+        ]),
+      );
+      const without = await compile(uncalled);
+      expect(calls(without)).toEqual([]);
+      expect(identities(without)).toEqual(identities(result));
+      // Nor does a call move a score: only the new step `pruefung` did (#493).
+      expect(valueStreamMaturities(without.model, without)).toEqual(
+        valueStreamMaturities(result.model, result),
+      );
+    }
   });
 });
 
@@ -1145,11 +1256,11 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
         {
           coverage: 0.902,
           flow: 0.934,
-          systemSupport: 0.913,
-          data: 0.59,
+          systemSupport: 0.914,
+          data: 0.608,
           steering: 0.1,
           consistency: 1,
-          targetFit: 0.948,
+          targetFit: 0.949,
         },
       ],
       [
@@ -1180,19 +1291,19 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
     // main adds the WMS → carrier portal interface a step calls (a catalog one, no shadow IT);
     // the scenario removes a Medienbruch, and its steps use one catalog system or interface fewer.
     expect(support(predecessor)).toEqual([
-      { criterion: "stepsWithSystem", met: 116, total: 116 },
-      { criterion: "handoversWithoutMedienbruch", met: 30, total: 35 },
-      { criterion: "systemsNotLocal", met: 52, total: 59 },
-    ]);
-    expect(support(main)).toEqual([
-      { criterion: "stepsWithSystem", met: 116, total: 116 },
+      { criterion: "stepsWithSystem", met: 117, total: 117 },
       { criterion: "handoversWithoutMedienbruch", met: 30, total: 35 },
       { criterion: "systemsNotLocal", met: 53, total: 60 },
     ]);
+    expect(support(main)).toEqual([
+      { criterion: "stepsWithSystem", met: 117, total: 117 },
+      { criterion: "handoversWithoutMedienbruch", met: 30, total: 35 },
+      { criterion: "systemsNotLocal", met: 54, total: 61 },
+    ]);
     expect(support(scenario)).toEqual([
-      { criterion: "stepsWithSystem", met: 116, total: 116 },
+      { criterion: "stepsWithSystem", met: 117, total: 117 },
       { criterion: "handoversWithoutMedienbruch", met: 30, total: 34 },
-      { criterion: "systemsNotLocal", met: 52, total: 59 },
+      { criterion: "systemsNotLocal", met: 53, total: 60 },
     ]);
     expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.4, 7.9]);
     expect(scores(scenario).map((entry) => entry[1])).toEqual([8.4, 7.9]);
@@ -1202,7 +1313,7 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
     const fit = valueStreamMaturities(main.model, main)
       .flatMap((maturity) => (maturity.assessable ? maturity.dimensions : []))
       .find((entry) => entry.dimension === "targetFit");
-    expect(fit?.criteria).toEqual([{ criterion: "stepsOnTarget", met: 110, total: 116 }]);
+    expect(fit?.criteria).toEqual([{ criterion: "stepsOnTarget", met: 111, total: 117 }]);
     expect(fit?.losses.map((loss) => [loss.reason, loss.key, loss.step])).toEqual([
       ["stepOutsideTarget", "process:auftrag_anlegen", "Task_Projekt"],
       ["stepOutsideTarget", "process:auftragsklaerung", "Task_Freigabe"],
@@ -1226,8 +1337,8 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
       {
         coverage: 0.902,
         flow: 0.934,
-        systemSupport: 0.913,
-        data: 0.59,
+        systemSupport: 0.914,
+        data: 0.608,
         steering: 0.1,
         consistency: 1,
       },

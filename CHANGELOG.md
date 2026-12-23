@@ -42,7 +42,7 @@ existing files.
 - Database schema: unchanged
 - PostgreSQL image: `postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57`
 - Configuration: none
-- Manual steps: none
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades))
 
 ### Changed
 

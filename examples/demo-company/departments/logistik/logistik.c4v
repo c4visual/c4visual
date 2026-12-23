@@ -34,6 +34,14 @@ department logistik "Lager und Logistik" {
       via erp_wms
       role wareneingang
     }
+    // Das Qualitätsmanagement beschreibt diesen Schritt in einem eigenen Prozess.
+    step pruefung "Ware prüfen lassen" {
+      system wms
+      reads pruefbefund
+      via qms_wms
+      role wareneingang
+      calls wareneingangspruefung
+    }
     step einlagern "Ware einlagern" {
       system wms
       reads wareneingang

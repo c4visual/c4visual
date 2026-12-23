@@ -113,7 +113,8 @@ git diff --no-index base soll | sed -e 's#a/base/#a/#g' -e 's#b/soll/#b/#g' -e '
 
 `packages/engine/test/demo-layer.test.ts` replays the manifest on the demo company and asserts
 **exactly** these findings per ref (code, severity and target), cross-checked against the tables
-and counts below, like the golden test.
+and counts below, like the golden test. The company's four linked processes (`calls`, spec 1.5) are
+the same on all three refs: neither patch touches them, and they add or resolve no finding on any.
 
 ### `snapshot/ist-2026-q3`
 
