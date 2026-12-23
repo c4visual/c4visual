@@ -164,6 +164,27 @@ describe("diffBpmn", () => {
     );
   });
 
+  test("a task drawn as a call activity is retyped, and back; nothing else changes", async () => {
+    const task = await doc(BASE);
+    const call = await doc(
+      BASE.replace('<bpmn:task id="Task_A"', '<bpmn:callActivity id="Task_A"'),
+    );
+    expect(diffBpmn(task, call)).toEqual(
+      diffWith({
+        flowNodes: {
+          retyped: [{ id: "Task_A", before: "bpmn:Task", after: "bpmn:CallActivity" }],
+        },
+      }),
+    );
+    expect(diffBpmn(call, task)).toEqual(
+      diffWith({
+        flowNodes: {
+          retyped: [{ id: "Task_A", before: "bpmn:CallActivity", after: "bpmn:Task" }],
+        },
+      }),
+    );
+  });
+
   test("lists flow nodes moved between lanes, also into and out of every lane", async () => {
     const before = await doc(`${BASE}<bpmn:task id="Task_Free" />`);
     const after = await doc(

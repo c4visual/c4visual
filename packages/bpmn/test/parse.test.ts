@@ -184,6 +184,27 @@ describe("parseBpmn", () => {
     expect(document.lanes[0]?.flowNodes).not.toContain("Task_Entnehmen");
   });
 
+  test("a call activity is a task; its calledElement is not read (ADR-0048)", async () => {
+    const document = documentOf(
+      await parseBpmn(
+        bpmnXml(
+          '<bpmn:callActivity id="Call_1" name="Ware prüfen" calledElement="Process_Pruefung" />',
+        ),
+      ),
+    );
+    expect(document.flowNodes).toEqual([
+      {
+        id: "Call_1",
+        type: "bpmn:CallActivity",
+        category: "activity",
+        task: true,
+        name: "Ware prüfen",
+        process: "P",
+      },
+    ]);
+    expect(JSON.stringify(document)).not.toContain("Process_Pruefung");
+  });
+
   test("boundary events record the activity they are attached to", async () => {
     const document = await parseFixture("gateways-loop.bpmn");
     expect(node(document.flowNodes, "BoundaryEvent_Frist")).toMatchObject({

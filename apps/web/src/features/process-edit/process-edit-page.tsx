@@ -1572,6 +1572,8 @@ function Editor(props: {
       zoom: (step) => modeler.current?.zoom(step) ?? false,
       fit: () => modeler.current?.fit() ?? false,
       zoomLevel: () => modeler.current?.zoomLevel(),
+      elementType: (id) => modeler.current?.elementType(id),
+      retypeTask: (id, type) => modeler.current?.retypeTask(id, type) ?? false,
     }),
     [],
   );

@@ -15,6 +15,52 @@ export interface SelectionService {
 /** diagram-js `commandStack`: one entry per modeling command, cleared by every import. */
 export interface CommandStackService {
   canUndo(): boolean;
+  /** Adds a command; the injector creates its handler with the services in `$inject`. */
+  registerHandler(command: string, handler: CommandHandlerClass): void;
+  execute(command: string, context: object): void;
+}
+
+/** A diagram-js command handler: both methods return the changed elements. */
+export interface CommandHandlerClass {
+  readonly $inject: readonly string[];
+  // biome-ignore lint/suspicious/noExplicitAny: each handler names its own services and context
+  new (...services: any[]): { execute(context: any): unknown; revert(context: any): unknown };
+}
+
+/** A property of a moddle type; `name` is the key its value has on an element. */
+interface ModdleProperty {
+  readonly name: string;
+  /** The value names another element instead of containing it. */
+  readonly isReference?: boolean;
+}
+
+/** A bpmn-moddle element with the parts a retype reads and writes. */
+export interface ModdleElement {
+  readonly id: string;
+  /** Attributes the BPMN schema does not know (a vendor's). */
+  readonly $attrs: Record<string, unknown>;
+  readonly $descriptor: {
+    readonly properties: readonly ModdleProperty[];
+    readonly propertiesByName: Readonly<Record<string, ModdleProperty | undefined>>;
+  };
+  $parent?: ModdleElement;
+  get(name: string): unknown;
+  set(name: string, value: unknown): void;
+}
+
+/** A shape as the retype command changes it: its bpmn-moddle element, type and marker state. */
+export interface RetypeableElement {
+  businessObject: ModdleElement;
+  type: string;
+  collapsed?: boolean | undefined;
+  readonly di: ModdleElement;
+  readonly incoming: readonly {
+    readonly businessObject: ModdleElement;
+    readonly source: ViewerElement;
+  }[];
+  readonly outgoing: readonly { readonly businessObject: ModdleElement }[];
+  /** The boundary events on it. */
+  readonly attachers?: readonly { readonly businessObject: ModdleElement }[];
 }
 
 /** `commandStack.changed`: after each command, undo and redo, and when an import clears it. */

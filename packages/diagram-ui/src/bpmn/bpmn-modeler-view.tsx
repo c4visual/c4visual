@@ -29,6 +29,7 @@ import type {
   DirectEditingService,
   ModelerCanvas,
   ModelerEventBus,
+  RetypeableElement,
   SchedulerService,
   SelectionChangedEvent,
   SelectionService,
@@ -37,6 +38,7 @@ import type {
 } from "./modeler-services";
 import { modelerTranslateModule } from "./modeler-translate";
 import { type BpmnImportedDiagram, useBpmnOverlayLayer } from "./overlay-layer";
+import { RETYPE_ACTIVITY, RetypeActivityHandler } from "./retype-activity";
 import type {
   BpmnModelerChange,
   BpmnModelerHandle,
@@ -154,9 +156,9 @@ function scrollWithContextPad(modeler: BpmnJsInstance, host: HTMLElement | null,
  * after each import and command whether the drawing differs from the imported XML and which flow
  * nodes and lanes it has. The handle (`ref`) serialises the diagram for a save (`saveXML`),
  * scrolls to an element (`scrollTo`), moves keyboard focus to the canvas (`focusCanvas`), zooms
- * (`zoom`, `fit`, `zoomLevel`) and `onZoomChange` reports the zoom, so a page can draw its own
- * zoom controls. The XML is imported again only when `xml` changes. The bpmn.io watermark
- * stays visible (bpmn.io license, ADR-0014).
+ * (`zoom`, `fit`, `zoomLevel`), reads and changes a task's type (`elementType`, `retypeTask`), and
+ * `onZoomChange` reports the zoom, so a page can draw its own zoom controls. The XML is imported
+ * again only when `xml` changes. The bpmn.io watermark stays visible (bpmn.io license, ADR-0014).
  */
 export function BpmnModelerView({
   ref,
@@ -289,6 +291,9 @@ export function BpmnModelerView({
           additionalModules: [modelerTranslateModule(modelerT)],
         });
         instance = created;
+        created
+          .get<CommandStackService>("commandStack")
+          .registerHandler(RETYPE_ACTIVITY, RetypeActivityHandler);
         // A view mounted while hidden (size 0) fits the diagram once it gets a size. `resized`
         // first, so the palette has switched to its columns for the new height when it is read.
         const canvas = created.get<CanvasService>("canvas");
@@ -541,6 +546,21 @@ export function BpmnModelerView({
         const zoom = instance.get<ModelerCanvas>("canvas").zoom();
         return Number.isFinite(zoom) ? zoom : undefined;
       },
+      elementType(id) {
+        return loaded.current?.get<ElementRegistryService>("elementRegistry").get(id)?.type;
+      },
+      retypeTask(id, type) {
+        const instance = loaded.current;
+        const element = instance?.get<ElementRegistryService>("elementRegistry").get(id);
+        if (instance === null || element === undefined || !canRetype(element, type)) return false;
+        // bpmn-js cancels an open label edit on every command: the typed name would be lost.
+        const directEditing = instance.get<DirectEditingService>("directEditing");
+        if (directEditing.isActive()) directEditing.complete();
+        instance
+          .get<CommandStackService>("commandStack")
+          .execute(RETYPE_ACTIVITY, { element, type });
+        return true;
+      },
     }),
     [exporterVersion],
   );
@@ -659,6 +679,17 @@ function showRoot(
   if (root === undefined || canvas.findRoot(id) !== root) return false;
   if (root !== canvas.getRootElement()) canvas.setRootElement(root);
   return true;
+}
+
+/**
+ * Whether `retypeTask` redraws the element: a task or call activity of another type, unless a flow
+ * from an event-based gateway reaches it (BPMN allows receive tasks and catch events there).
+ */
+function canRetype(element: ViewerElement, type: string): boolean {
+  if (element.type === type) return false;
+  if (!is(element, "bpmn:Task") && !is(element, "bpmn:CallActivity")) return false;
+  const { incoming } = element as unknown as RetypeableElement;
+  return !incoming.some(({ source }) => is(source, "bpmn:EventBasedGateway"));
 }
 
 function isSelectable(element: ViewerElement): boolean {

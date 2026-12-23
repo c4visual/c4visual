@@ -1,6 +1,6 @@
-import { processCoverage } from "@c4visual/bpmn";
+import { parseBpmn, processCoverage } from "@c4visual/bpmn";
 import { describe, expect, test } from "vitest";
-import { O2C_STEPS, parseFixture, process } from "./helpers";
+import { bpmnXml, documentOf, O2C_STEPS, parseFixture, process } from "./helpers";
 
 describe("processCoverage", () => {
   test("the example's order-to-cash is fully mapped", async () => {
@@ -40,6 +40,22 @@ describe("processCoverage", () => {
       total: 5,
       mapped: ["Task_Auftrag"],
       unmapped: ["SubProcess_Bonitaet", "Task_Entnehmen", "Task_Verpacken", "Task_Versenden"],
+    });
+  });
+
+  test("counts a call activity like any task, whatever it calls", async () => {
+    const document = documentOf(
+      await parseBpmn(
+        bpmnXml(
+          '<bpmn:callActivity id="Call_1" calledElement="Process_Pruefung" /><bpmn:callActivity id="Call_2" />',
+        ),
+      ),
+    );
+    expect(processCoverage(process("wareneingang", { steps: ["Call_2"] }), document)).toEqual({
+      process: "process:wareneingang",
+      total: 2,
+      mapped: ["Call_2"],
+      unmapped: ["Call_1"],
     });
   });
 
