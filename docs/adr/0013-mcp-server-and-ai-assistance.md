@@ -16,6 +16,8 @@
 - **Updated:** 2026-11-29: the physical read tools `get_join_path` and `find_source`, storage,
   joins and lineage in the data-model tools, and the context pack's physical chunk
   (see [Update 2026-11-29](#update-2026-11-29--physical-tools-and-the-physical-chunk)).
+- **Updated:** 2026-12-23: the process a step calls, in `get_process_journey` and `get_element`
+  ([ADR-0048](0048-a-step-calls-a-process.md)).
 
 ## Context
 
@@ -273,6 +275,23 @@ stays the rules'; the AI never sets it. It is started over REST from a login ses
   Expert's click makes a proposal (origin `ai`). AI drafting stays proposals only
   ([ADR-0045](0045-value-stream-ai-review-report.md#update-2026-12-12--from-an-idea-to-a-draft-proposal)).
   No MCP tool drafts one.
+
+## Update 2026-12-23 — the process a step calls
+
+[ADR-0048](0048-a-step-calls-a-process.md) lets a step name the process that describes it in full
+(`calls`, spec 1.5). An AI client that reads a process learns which step is described elsewhere and
+can follow the link; this update adds read access to it and nothing else (#492).
+
+- **`get_process_journey`** returns per step `calls: { process, department }`, the called process's
+  name in `names`.
+- **`get_element`** on a process returns the steps that call it in its `steps`
+  (`uses: ["calls"]`): steps of other, active processes, as „Genutzt von“ has them. `usedBy` keeps
+  its meaning, who uses a system.
+- Both descriptions say that the calling step's data is not checked against the called process. The
+  texts about hand-off hints, unplaced processes and the maturity's coverage name the call, which
+  answers C4V-VS-004 and silences C4V-VS-006.
+- No new tool, scope or role: read tools for every role from `viewer` on, over both transports, and
+  the output only grows. **The AI context pack is unchanged.**
 
 ## Consequences
 

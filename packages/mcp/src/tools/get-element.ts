@@ -12,6 +12,7 @@ import {
   type PerformerKey,
   type PhysicalElement,
   type Process,
+  processCallers,
   processHandOffs,
   processReviewStatus,
   type SchemaKey,
@@ -36,7 +37,7 @@ import * as out from "./output";
 import { defineTool, refArgument, refOf } from "./tool";
 
 /** How a process step uses the element (`steps[].uses`). */
-const STEP_USES = ["system", "reads", "writes", "via", "performer"] as const;
+const STEP_USES = ["system", "reads", "writes", "via", "performer", "calls"] as const;
 type StepUse = (typeof STEP_USES)[number];
 
 const part = z.strictObject({ key: out.key, kind: z.enum(out.ELEMENT_KINDS), name: z.string() });
@@ -72,7 +73,11 @@ export const GetElementOutputSchema = z.strictObject({
       }),
     )
     .optional(),
-  usedBy: out.keys.optional(),
+  usedBy: out.keys
+    .optional()
+    .describe(
+      "For a system: the departments, roles, actors and processes that use it. Who calls a process is in `steps`.",
+    ),
   measures: out.keys
     .optional()
     .describe(
@@ -87,7 +92,10 @@ export const GetElementOutputSchema = z.strictObject({
         uses: z.array(z.enum(STEP_USES)),
       }),
     )
-    .optional(),
+    .optional()
+    .describe(
+      'The process steps that use the element. For a process: the steps of other, active processes that call it (`uses` ["calls"], spec 1.5); their data is not checked against it.',
+    ),
   physical: z
     .strictObject({
       ...out.physicalNames,
@@ -148,7 +156,7 @@ export const getElementTool = defineTool({
     "Returns one element of the company architecture model with everything connected to it.",
     "`key` is a full key from search_elements (e.g. element:erp, element:erp.vertrieb, data:material.dispo, interface:erp_wms, process:o2c, org:einkauf, role:vertrieb.innendienst, measure:nettoumsatz, report:monatsbericht, field:kunde.branche) or a bare id/path such as 'erp' when it is unique across namespaces (else the error lists candidates).",
     "Returns { ref, commit?, element, kindLabel, source: { file, line, department?, local? }, parts?, interfaces?, usedBy?, measures?, reports?, steps?, physical?, handOffs?, reviewStatus?, diagnostics?, names }:",
-    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system; measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading, writing or calling it, or performed by it (a step's role or its BPMN lane); physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); handOffs = for a process its place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); reviewStatus = for a process its review status (draft, in_review, approved, rework), absent without one; diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
+    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system (only for a system; who calls a process is in steps); measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading or writing it, using it as an interface (via), or performed by it (a step's role or its BPMN lane), and for a process the steps of other, active processes that call it (uses [\"calls\"], spec 1.5: this process describes such a step in full; the calling step's data is not checked against the called process); physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); handOffs = for a process its place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); reviewStatus = for a process its review status (draft, in_review, approved, rework), absent without one; diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
     'Example: get_element {"key":"element:crm"} -> {"element":{"kind":"system","key":"element:crm","id":"crm","name":"CRM","category":"crm","owner":"org:vertrieb","level":4,…},"interfaces":[{"key":"interface:crm_erp_kunde","source":"element:crm","target":"element:erp",…}],"usedBy":["process:o2c","role:vertrieb.aussendienst",…],"names":{…}}',
   ].join("\n"),
   input: {
@@ -319,11 +327,17 @@ function interfacesOf(model: CompanyModel, element: ModelElement) {
 /**
  * Process steps referencing `element`: by process key, then in written order. A step's performer
  * is its own `role`, else its BPMN lane's performer (`stepSequences`' lanes), as the journey
- * resolves it.
+ * resolves it. The steps that call a process are those of `processCallers` (ADR-0048): no self call
+ * and no archived caller, unlike the other uses.
  */
 function stepsUsing(result: McpCompiled["result"], element: ModelElement) {
   const { model } = result;
   const found: { process: string; step: string; uses: StepUse[] }[] = [];
+  const callers = new Set(
+    element.kind === "process"
+      ? processCallers(model)[element.key]?.map((caller) => caller.process)
+      : [],
+  );
   for (const process of elementsOfKind(model, "process")) {
     const sequence = sequenceOf(result, process.key);
     for (const step of process.steps) {
@@ -340,6 +354,7 @@ function stepsUsing(result: McpCompiled["result"], element: ModelElement) {
       if ((step.via as readonly string[]).includes(element.key)) uses.push("via");
       const performer = step.performer ?? lanePerformer(process, step.id, sequence);
       if (performer === element.key) uses.push("performer");
+      if (step.calls === element.key && callers.has(process.key)) uses.push("calls");
       if (uses.length > 0) found.push({ process: process.key, step: step.id, uses });
     }
   }

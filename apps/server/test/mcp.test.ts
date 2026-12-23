@@ -8,6 +8,7 @@ import {
   COMMENT_TOOL_NAMES,
   COMPARE_TOOL_NAMES,
   createMcpServer,
+  GetElementOutputSchema,
   GetFileOutputSchema,
   type GetProcessJourneyOutput,
   GetProcessJourneyOutputSchema,
@@ -430,6 +431,26 @@ describe("POST /mcp on the example", () => {
         arguments: { process: "o2c" },
       });
       expect(answer).toEqual(expected);
+
+      // Linked processes (spec 1.5): the example's call, read from both ends.
+      const caller = await client.callTool({
+        name: "get_process_journey",
+        arguments: { process: "p2p" },
+      });
+      expect(GetProcessJourneyOutputSchema.parse(jsonOf(caller)).steps).toContainEqual(
+        expect.objectContaining({
+          id: "wareneingang",
+          calls: { process: "process:ware_annehmen", department: "org:logistik" },
+        }),
+      );
+      const called = await client.callTool({
+        name: "get_element",
+        arguments: { key: "process:ware_annehmen" },
+      });
+      expect(GetElementOutputSchema.parse(jsonOf(called))).toMatchObject({
+        steps: [{ process: "process:p2p", step: "wareneingang", uses: ["calls"] }],
+        names: { "process:p2p": "Procure-to-Pay" },
+      });
       const refs = jsonOf(await client.callTool({ name: "list_refs", arguments: {} }));
       expect(refs).toEqual({
         defaultRef: "main",

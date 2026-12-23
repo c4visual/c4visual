@@ -7,6 +7,7 @@ import {
   type LandscapeKey,
   type Process,
   type ProcessJourney,
+  type ProcessKey,
   processHandOffs,
   processJourney,
   processReviewStatus,
@@ -75,6 +76,12 @@ export const GetProcessJourneyOutputSchema = z.strictObject({
       reads: out.keys.optional(),
       writes: out.keys.optional(),
       via: out.keys.optional(),
+      calls: z
+        .strictObject({ process: out.key, department: out.key.optional() })
+        .optional()
+        .describe(
+          "The process that describes this step in full (`calls`, spec 1.5), with its department; no `department` when the reference names no process. The step's own system, reads, writes and via say what it hands over and needs back; its data is not checked against the called process.",
+        ),
       manual: out.flag,
     }),
   ),
@@ -105,7 +112,7 @@ export const getProcessJourneyTool = defineTool({
     "Follows a business process step by step through the IT landscape: which system each step runs on, who performs it, which data moves between systems and through which interfaces, and where data is handed over by hand (Medienbruch, media discontinuity).",
     "`process` is a process key or id, e.g. 'process:o2c' or 'o2c' (find processes with search_elements kinds=['process']). Steps follow the BPMN sequence flow when the process has a BPMN file, else the written order.",
     "Returns { ref, commit?, process: { key, department, bpmnFile?, order: 'bpmn'|'written' }, systems, interfaces, steps, flows, unplacedSteps?, handOffs, reviewStatus?, diagnostics?, names }:",
-    "systems / interfaces = keys in the order the journey first reaches them; steps = [{ n, id, name?, system?, element?, performer?, reads?, writes?, via?, manual? }] (element = the module the step runs on when it is a part of `system`); flows = what crosses system borders, in step order: { type: 'handover', step, fromStep, from, to, data, interfaces, medienbruch? } when a step reads data another step wrote on another system, from every step whose write reaches it along the flows: after a join one per branch, and over a loop flow or from another pool along a message flow the writer can have a higher n (medienbruch: true when no interface other than a protocol `manual` one carries the data, finding C4V-PR-003; `interfaces` then lists the manual interfaces that document it; a step without a system, done by hand, is passed through, and `interfaces` can be a chain through an integration hub, whose systems `systems` lists between `from` and `to`), and { type: 'via', step, from, to, interfaces } for an interface a step calls; handOffs = the process's place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); reviewStatus = its review status (draft, in_review, approved, rework), absent without one; diagnostics = findings about the process with localized messages; names = display name per key.",
+    "systems / interfaces = keys in the order the journey first reaches them; steps = [{ n, id, name?, system?, element?, performer?, reads?, writes?, via?, calls?, manual? }] (element = the module the step runs on when it is a part of `system`; calls = { process, department } the process that describes the step in full (spec 1.5): it runs inside this step, read it with another get_process_journey; the step's data is not checked against the called process, and `systems` and `flows` do not follow into it); flows = what crosses system borders, in step order: { type: 'handover', step, fromStep, from, to, data, interfaces, medienbruch? } when a step reads data another step wrote on another system, from every step whose write reaches it along the flows: after a join one per branch, and over a loop flow or from another pool along a message flow the writer can have a higher n (medienbruch: true when no interface other than a protocol `manual` one carries the data, finding C4V-PR-003; `interfaces` then lists the manual interfaces that document it; a step without a system, done by hand, is passed through, and `interfaces` can be a chain through an integration hub, whose systems `systems` lists between `from` and `to`), and { type: 'via', step, from, to, interfaces } for an interface a step calls; handOffs = the process's place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); reviewStatus = its review status (draft, in_review, approved, rework), absent without one; diagnostics = findings about the process with localized messages; names = display name per key.",
     'Example: get_process_journey {"process":"o2c"} -> {"process":{"key":"process:o2c","order":"bpmn",…},"systems":["element:crm","element:erp","element:wms","element:speditionsportal","element:dms"],"interfaces":["interface:erp_wms","interface:wms_spedition","interface:wms_erp","interface:erp_dms_belege"],"flows":[{"type":"handover","step":"Task_Auftrag","fromStep":"Task_Angebot","from":"element:crm","to":"element:erp","data":["data:angebot"],"interfaces":[],"medienbruch":true},…],"diagnostics":[{"code":"C4V-PR-003",…}],…}',
   ].join("\n"),
   input: {
@@ -153,6 +160,7 @@ export const getProcessJourneyTool = defineTool({
         ...(step.reads.length === 0 ? {} : { reads: step.reads }),
         ...(step.writes.length === 0 ? {} : { writes: step.writes }),
         ...(step.via.length === 0 ? {} : { via: step.via }),
+        ...(step.calls === undefined ? {} : { calls: calledProcess(model, step.calls) }),
         ...(step.manual ? { manual: true as const } : {}),
       })),
       flows,
@@ -166,6 +174,15 @@ export const getProcessJourneyTool = defineTool({
     return { ...refOf(compiled), ...body, names: namesOf(model, body) };
   },
 });
+
+/** The called process of a step; a reference that names no process (C4V-REF-001) has no department. */
+function calledProcess(model: CompanyModel, key: ProcessKey) {
+  const called = model.elements[key];
+  return {
+    process: key,
+    ...(called?.kind === "process" ? { department: called.department } : {}),
+  };
+}
 
 type Flow =
   | {

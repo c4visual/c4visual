@@ -45,7 +45,9 @@ export const GetProcessMapOutputSchema = z.strictObject({
   support: out.keys.optional().describe("Support processes of the area (a band, no stage)."),
   unplaced: out.keys
     .optional()
-    .describe("Core processes placed on no value stream (C4V-VS-006): „Nicht zugeordnet“."),
+    .describe(
+      "Core processes placed on no value stream („Nicht zugeordnet“): those of the finding C4V-VS-006 and those without it because a step of a placed process calls them (`calls`, spec 1.5).",
+    ),
   followUps: z
     .array(z.strictObject({ process: out.key, followUp: out.key }))
     .optional()
@@ -54,7 +56,7 @@ export const GetProcessMapOutputSchema = z.strictObject({
     .array(z.strictObject({ process: out.key, followUp: out.key, data: out.keys }))
     .optional()
     .describe(
-      "Hand-off hints (C4V-VS-004) between processes on the map: `followUp` reads the transaction data `process` writes, neither declared nor declined.",
+      "Hand-off hints (C4V-VS-004) between processes on the map: `followUp` reads the transaction data `process` writes, neither declared nor declined, and neither process calls the other (`calls`, spec 1.5).",
     ),
   reviewStatuses: z
     .record(z.string(), z.string())
@@ -73,7 +75,7 @@ export const getProcessMapTool = defineTool({
   description: [
     "Returns a value stream's process map as data (ADR-0043): its stages as columns, the departments with the core processes placed on its stages, the management and support processes, the core processes placed on no value stream, and the follow-ups and hand-off hints between them.",
     "`valueStream` is a value stream key or id (default: the workspace's first); `area` a department key or id, which narrows the map to it and the departments below it.",
-    "Returns { ref, commit?, valueStreams, valueStream?, area?, stages?, targets?, rows?, management?, support?, unplaced?, followUps?, hints?, reviewStatuses?, names }: rows = [{ department, partOf?, processes: [{ process, stage }] }] in the stream's order; followUps = [{ process, followUp }] declared with `triggers`; hints = [{ process, followUp, data }] suggested by data flows (C4V-VS-004); targets = [{ stage, expectsCategories?, expectsSystems?, avoidsCategories?, avoidsSystems?, guidelines? }], the value stream's target per stage (spec 1.4), absent without one; a step outside it is the info C4V-VS-010; reviewStatuses = { process key: draft | in_review | approved | rework } for the processes on the map that have a review status. Without any value stream only `valueStreams: []` and `names`. A process's own hand-offs are in get_element and get_process_journey (`handOffs`).",
+    "Returns { ref, commit?, valueStreams, valueStream?, area?, stages?, targets?, rows?, management?, support?, unplaced?, followUps?, hints?, reviewStatuses?, names }: rows = [{ department, partOf?, processes: [{ process, stage }] }] in the stream's order; followUps = [{ process, followUp }] declared with `triggers`; hints = [{ process, followUp, data }] suggested by data flows (C4V-VS-004), neither declared nor declined and without a call between the two; targets = [{ stage, expectsCategories?, expectsSystems?, avoidsCategories?, avoidsSystems?, guidelines? }], the value stream's target per stage (spec 1.4), absent without one; a step outside it is the info C4V-VS-010; reviewStatuses = { process key: draft | in_review | approved | rework } for the processes on the map that have a review status. Without any value stream only `valueStreams: []` and `names`. A process's own hand-offs are in get_element and get_process_journey (`handOffs`).",
     'Example: get_process_map {"valueStream":"auftragsabwicklung"} -> {"valueStream":"valueStream:auftragsabwicklung","stages":["stage:auftragsabwicklung.auftrag",…],"rows":[{"department":"org:vertrieb","partOf":"org:geschaeftsfuehrung","processes":[{"process":"process:o2c","stage":"stage:auftragsabwicklung.auftrag"}]},…],"followUps":[{"process":"process:o2c","followUp":"process:p2p"}],…}',
   ].join("\n"),
   input: {

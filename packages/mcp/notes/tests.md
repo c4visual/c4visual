@@ -20,7 +20,9 @@ JSON Schemas; `apps/server/test/mcp.test.ts` consumes the public file/journey sc
 real endpoint and pins its external tool list. `get-join-path.test.ts` holds the join tool's
 criterion: every golden fact × role in the ERP's source tables and its reporting tables
 with the `ON` fragment where derivable and the reason where not, and a tiny CRM fixture without a
-dialect (`exampleContext({ model })`) for the pairs without SQL text. `get-process-journey.test.ts` holds
+dialect (`exampleContext({ model })`) for the pairs without SQL text. `linked-processes.test.ts` holds
+`calls` in the journey, `get_element` and the descriptions (spec 1.5, a workspace of two
+departments). `get-process-journey.test.ts` holds
 the core journey: `o2c` returns the ordered systems and interfaces and the CRM → ERP
 Medienbruch (C4V-PR-003). `journey-view.test.ts` is the views' end-to-end check: `deriveView`
 on the compiled example lists the o2c steps with their BPMN names, the same steps as
