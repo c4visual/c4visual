@@ -30,7 +30,7 @@
   "peerDependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^18.0.3"
+    "react-i18next": "^18.0.4"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -40,11 +40,11 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "i18next": "^27.2.15",
+    "i18next": "^27.2.16",
     "jsdom": "^31.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^18.0.3",
+    "react-i18next": "^18.0.4",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.4"
   }
