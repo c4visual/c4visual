@@ -1,8 +1,8 @@
 /**
  * `examples/muster-fertigung` rebuilt by hand with the test builders, as far as the process,
  * capability and OT analyses need it: systems and parts, Stammdaten, transaction data, every
- * interface, capabilities, zones, assets, roles and the three processes. Line numbers follow the
- * example files. Keep it in sync when the example changes; the engine's golden test checks the
+ * interface, capabilities, zones, assets, roles and the four active processes. Line numbers follow
+ * the example files. Keep it in sync when the example changes; the engine's golden test checks the
  * real files.
  */
 
@@ -587,14 +587,14 @@ function logistik() {
     role("logistik.versand", { line: 10, count: 5, uses: ["wms", "speditionsportal"] }),
     process("ware_annehmen", {
       department: "logistik",
-      line: 29,
+      line: 17,
       name: "Ware annehmen und einlagern",
       category: "core",
       steps: [
         {
           id: "annehmen",
           name: "Lieferung annehmen",
-          line: 32,
+          line: 20,
           system: "wms",
           reads: ["bestellung"],
           role: "lager",
@@ -602,7 +602,7 @@ function logistik() {
         {
           id: "einlagern",
           name: "Ware einlagern",
-          line: 37,
+          line: 25,
           system: "wms",
           writes: ["wareneingang"],
           role: "lager",

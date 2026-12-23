@@ -424,6 +424,31 @@ describe("examples/muster-fertigung: golden test", () => {
     );
   });
 
+  test("Logistik's process gives no hand-off hint: it has no stage, and the call answers it (spec 1.5)", async () => {
+    const einkauf = "departments/einkauf/einkauf.c4v";
+    const logistik = "departments/logistik/logistik.c4v";
+    const hints = (diagnostics: typeof result.diagnostics) =>
+      diagnostics.map(identity).filter((id) => id.includes("C4V-VS-004"));
+    const uncalled = exampleFile(einkauf).replace("      calls ware_annehmen\n", "");
+    const placed = exampleFile(logistik).replace(
+      "    category core\n",
+      "    category core\n    stage auftragsabwicklung.beschaffung\n",
+    );
+    expect(uncalled).not.toBe(exampleFile(einkauf));
+    expect(placed).not.toBe(exampleFile(logistik));
+    // Each reason of the README is enough alone; without both, the two exchange data both ways.
+    expect(hints(result.diagnostics)).toEqual([]);
+    const withoutCall = await compile(new Map(files).set(einkauf, uncalled));
+    expect(hints(withoutCall.diagnostics)).toEqual([]);
+    const withStage = await compile(new Map(files).set(logistik, placed));
+    expect(hints(withStage.diagnostics)).toEqual([]);
+    const neither = await compile(new Map(files).set(einkauf, uncalled).set(logistik, placed));
+    expect(hints(neither.diagnostics).sort()).toEqual([
+      "info C4V-VS-004 process:p2p",
+      "info C4V-VS-004 process:ware_annehmen",
+    ]);
+  });
+
   test("a call on a step of the BPMN process changes no order, coverage or finding (spec 1.5)", async () => {
     const vertrieb = "departments/vertrieb/vertrieb.c4v";
     const text = exampleFile(vertrieb);
