@@ -9,14 +9,14 @@ plain words, [Diagnostics](diagnostics.md).
 |---|---|
 | [1](#1-goals-and-principles)–[5](#5-common-attributes) | Goals, lexical structure, files and layout, names and references, common attributes and properties |
 | [6](#6-organization-and-actors)–[11](#11-shop-floor-ot) | The catalog: organization and actors, systems, Stammdaten and transaction data with fields and [physical schemas](#physical-schemas-spec-12), interfaces, capabilities, the shop floor |
-| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN, [value streams and follow-up processes](#value-streams-spec-13) and [their targets](#value-stream-targets-spec-14) |
+| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN, [value streams and follow-up processes](#value-streams-spec-13), [their targets](#value-stream-targets-spec-14) and [linked processes](#linked-processes-spec-15) |
 | [14](#14-merge-semantics) | How the files merge into one model |
 | [15](#15-diagnostics) | Every diagnostic with its severity and rule |
 | [16](#16-grammar-summary-informative) | The grammar in short |
-| [17](#17-example-kpis-reports-and-fields-spec-11)–[19](#19-example-value-streams-hand-offs-and-targets-spec-13-14) | Three complete examples |
+| [17](#17-example-kpis-reports-and-fields-spec-11)–[20](#20-example-linked-processes-spec-15) | Four complete examples |
 
-Status: **spec 1.4**, the language of release 0.4.0 and later; the first release (0.1.1) shipped
-spec 1.2. The Langium grammar
+Status: **spec 1.5**, the language of release 0.5.0 and later; release 0.4.0 brought spec 1.4, and
+the first release (0.1.1) shipped spec 1.2. The Langium grammar
 `packages/dsl/src/c4visual.langium` is the normative syntax; this document describes the
 semantics. The executable reference is
 [examples/muster-fertigung](../../examples/muster-fertigung/README.md).
@@ -69,6 +69,12 @@ system categories its steps should run in, those they should not, and guidelines
 workspace written for spec 1.0 to 1.3 keeps compiling with the same meaning and the same
 findings: C4V-VS-010 fires only on a value stream that states a target.
 [§19](#19-example-value-streams-hand-offs-and-targets-spec-13-14) shows them beside spec 1.3.
+
+**Version label (spec 1.5).** A step can **call** the process that describes it in full, with
+`calls` ([ADR-0048](../adr/0048-a-step-calls-a-process.md)). This is written as **spec 1.5**,
+marked so in this reference; `calls` is a soft keyword (§2). Every workspace written for spec 1.0
+to 1.4 keeps compiling with the same meaning and the same findings: C4V-PR-010 and C4V-PR-011 fire
+only where a step has `calls`. [§20](#20-example-linked-processes-spec-15) is a complete example.
 
 ## 1. Goals and principles
 
@@ -159,6 +165,13 @@ values wherever a workspace of spec 1.0 to 1.3 used them (`system expects "…"`
 expects`, `category avoids`), editors colour them only at a statement start, and an unfinished
 statement that takes one from the next line is C4V-SYN-001. The reserved words stay the 57
 keywords of spec 1.0.
+
+**Soft keyword (spec 1.5).** The word spec 1.5 adds for linked processes
+([ADR-0048](../adr/0048-a-step-calls-a-process.md)) is a soft keyword in the same way: `calls`.
+Everything said for spec 1.1 holds for it: it stays an id, a reference, a path segment, a
+`properties` key, a BPMN id and a value wherever a workspace of spec 1.0 to 1.4 used it (`step calls
+"…"`, `reads calls`), editors colour it only at a statement start, and an unfinished statement that
+takes it from the next line is C4V-SYN-001. The reserved words stay the 57 keywords of spec 1.0.
 
 A value outside a **closed** set (asset `kind`, process `category`,
 interface and report `trigger`, measure `direction`, `aggregation` and `overTime`, field `type`, transaction data `snapshot`, schema `dialect`, table `kind`, column `history`) and a `level` outside 0–4 are C4V-VAL-001, at the value, with a "did you mean
@@ -449,7 +462,8 @@ For `local` elements it defaults to the declaring department.
 **Repeated statements.** Statements may be written in any order, and every statement is kept.
 A **single-valued** statement (`description`, `url`, `owner`, `category`, `vendor`, `level`,
 `technology`, `key`, `origin`, `protocol`, `format`, `trigger`, `middleware`, `city`,
-`legalEntity`, `site`, `zone`, `kind`, `partOf`, `count`, `bpmn`, a step's `system` and `role`, a report's `system`,
+`legalEntity`, `site`, `zone`, `kind`, `partOf`, `count`, `bpmn`, a step's `system`, `role` and
+`calls` (spec 1.5), a report's `system`,
 transaction data's `grain` and `snapshot`)
 takes effect once per block: the first one written counts, and each further one in the same block
 is ignored and reported (C4V-SYN-002, warning, at the extra statement; not at one whose keyword
@@ -1416,7 +1430,8 @@ process p2p "Procure-to-Pay" {
   are told apart by their keyword, and other processes may use the same ids.
 - **Step attributes:** `system` (element performing the step), `reads`/`writes` (data), `via`
   (interfaces used or triggered), `role` (role, actor or department performing it; BPMN lanes usually
-  cover this), `manual` (performed without IT: paper, phone).
+  cover this), `manual` (performed without IT: paper, phone), `calls` (spec 1.5: the process that
+  describes the step in full; see [Linked processes](#linked-processes-spec-15)).
 - **Lane attributes:** exactly one of `role`, `actor` or `department`.
 - A step or lane `role` may name another department's role by its full path (`role
   logistik.versand`). The interview assistant (ADR-0017) writes only its own department's files and
@@ -1514,7 +1529,9 @@ sub-process is reached by every node around it, so every writer around it reache
 writer at the other granularity is approximate too (see above). The fallback for a node no start
 event reaches covers only the steps before it in step order and the writers along a real path.
 Older interview drafts may carry an approximation open point where the analysis chose one of
-several writers; new drafts carry none, because these cases are exact.
+several writers; new drafts carry none, because these cases are exact. A step that `calls` a
+process (spec 1.5) is an ordinary step here: the analysis does not follow data into the called
+process.
 
 ### Value streams (spec 1.3)
 
@@ -1592,15 +1609,19 @@ at A's process, with B and the data as params) when all of these hold:
    core);
 4. B is not reachable from A along `triggers`, directly or through other processes, and A is not
    reachable from B;
-5. A does not decline B with `notTriggers`.
+5. A does not decline B with `notTriggers`;
+6. neither calls the other: no step of A `calls` B and no step of B `calls` A (spec 1.5, direct
+   calls only).
 
 A's department answers a hint in its own process, with `triggers` (B follows) or `notTriggers`
-(it does not). A process reports at most 64 hints, the first by B's key.
+(it does not). A call answers it too (spec 1.5): the one process then runs inside a step of the
+other and is no follow-up. A process reports at most 64 hints, the first by B's key.
 
 **Adoption.** The findings about placement and hints need a value stream: C4V-VS-004, C4V-VS-005
 (info: a stage no process is placed on, at the stage) and C4V-VS-006 (info: a core process, or
-one without category, placed on no value stream, at the process) are reported only once the
-workspace declares at least one `valueStream`. A workspace without one gets no new finding.
+one without category, placed on no value stream, at the process, unless an active process placed
+on a stage calls it, spec 1.5) are reported only once the workspace declares at least one
+`valueStream`. A workspace without one gets no new finding.
 
 ### Value stream targets (spec 1.4)
 
@@ -1689,6 +1710,9 @@ process reklamation_fax "Reklamation per Fax" {
 - An active process that names an archived one in `triggers` is C4V-VS-009 (warning, at the
   active process, once per archived process): the hand-off ends there. `notTriggers` naming an
   archived process is no finding; it declines nothing.
+- An active process with a step that `calls` an archived one is C4V-PR-011 (warning, at the active
+  process, once per archived process, spec 1.5). An archived process's own `calls` count for
+  nothing: no loop, no „Genutzt von“ and no effect on a hint or on C4V-VS-006.
 - A workspace that declares its own `propertyScale lifecycle` (§5) archives the processes whose
   value is written exactly `end_of_life`.
 
@@ -1716,6 +1740,58 @@ process angebot_erstellen "Angebot erstellen" {
   ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)). An archived process keeps
   its status as written; the app sets none on it.
 
+### Linked processes (spec 1.5)
+
+A step that is described in full by a process of its own names it with `calls`: that process runs
+**inside** this step, then this process continues. `triggers` says something else, that a process
+starts **after** this one ([ADR-0048](../adr/0048-a-step-calls-a-process.md)).
+
+```c4v
+process wareneingang_buchen "Wareneingang buchen" {
+  step pruefen "Ware prüfen lassen" {
+    system wms
+    reads pruefbefund
+    via qms_wms
+    role lager
+    calls ware_pruefen
+  }
+}
+```
+
+- **`calls <process>`** inside a `step` names one process by its global id, of the own department
+  or another one (a read-only reference, as with `triggers`). It works with and without a BPMN
+  file, on any flow node. A further `calls` in the same step is C4V-SYN-002, and the first counts
+  (§5); an unknown name is C4V-REF-001, another kind of element C4V-REF-002.
+- **Used by** („Genutzt von“) is derived: the steps of other, active processes that call a
+  process.
+  There is no statement for it.
+- **The step keeps its own links.** Its `system`, `reads`, `writes`, `via` and `role` say what it
+  hands over and needs back, and they are checked as for every step. Adding `calls` changes neither
+  the Medienbrüche nor the coverage nor the step-based criteria of the maturity score; a step that
+  holds only `calls` counts as mapped, as any step does.
+- **Not followed.** Data is not followed into the called process: nothing checks that it writes
+  what the calling step reads, and a Medienbruch between the two processes is not found.
+- **Hints.** A call answers the hand-off hint C4V-VS-004 between the two processes in either
+  direction, but makes neither a follow-up of the other. The called process inherits no stage;
+  C4V-VS-006 stays silent for a process that an active process with a stage calls. Both look at
+  direct calls only, and they are the only findings a call ends.
+- **The maturity score** follows the two: an answered hint is no open hand-off (and no follow-up),
+  and a process without C4V-VS-006 because of a call is not counted among the core processes to
+  place. A called process that names a stage of its own is still expected to have its predecessor
+  and follow-up there; normally it names none, because it runs inside its caller's.
+- **C4V-PR-010** (warning, at each active process on the loop): a process calls itself, directly or
+  through other processes.
+- **C4V-PR-011** (warning, at the caller, once per archived process): an active process calls an
+  archived one.
+- **Removing** a called process leaves C4V-REF-001 at its callers; **archiving** it leaves
+  C4V-PR-011.
+- **Drawing.** A BPMN call activity is only a way to draw the step. `calledElement` in a `.bpmn`
+  file is kept but not read as a link.
+
+**How deep to go.** Give a step a process of its own when it has another owner, is used in more than
+one place, or makes the diagram hard to read. Stop where one role finishes the step in one go in one
+system; the click-by-click work instruction stays in the company's document system.
+
 ## 14. Merge semantics
 
 1. **Collect** all files of a ref and classify them by folder (§3).
@@ -1734,7 +1810,8 @@ process angebot_erstellen "Angebot erstellen" {
      first value.
    - **Unresolved references** (C4V-REF-001/002) stay in the model as dangling keys: the text as
      written, in the namespace of the position (`owner itt` → `org:itt`, `uses einkaeufer` →
-     `element:einkaeufer`; a step's or lane's `role` → `role:<text>`; a field's `unit` → `field:<object>.<text>`, the
+     `element:einkaeufer`; a step's or lane's `role` → `role:<text>`; a step's
+     `calls` → `process:<text>`; a field's `unit` → `field:<object>.<text>`, the
      key the field would have in its record, spec 1.1). No element has such a key,
      so rules skip it and the typo is reported once, as REF-001/002 (no C4V-MD-001 for
      `leading plmm`, no C4V-SYS-001 for `owner itt`).
@@ -1917,12 +1994,19 @@ process angebot_erstellen "Angebot erstellen" {
    `triggers` targets in written order, each once, without itself, a target it also declines
    included: C4V-VS-007), its **predecessors** (every process whose follow-ups name it, by key)
    and its **declined** processes (`notTriggers` minus its follow-ups and itself). The **hints**
-   of §13 follow from these and the steps' `reads` and `writes`: the reachability along
+   of §13 follow from these, the direct calls between the two processes (step 10) and the steps'
+   `reads` and `writes`: the reachability along
    `triggers` is computed once per process, the hints are sorted by A's and then B's key, and a
    process keeps at most 64. Unresolved `stage`, `triggers` and `notTriggers` references stay
    dangling keys (step 3) and place or relate nothing. An archived process (§13) is left out:
    it has no place, follow-up, predecessor, decline or hint, and no process relates to it. The process map, „Vorher / Nachher“, MCP
    and the exports read these relations; none of them is declared twice.
+10. **Linked processes** (spec 1.5, [ADR-0048](../adr/0048-a-step-calls-a-process.md)): a step
+    keeps the first `calls` of its block. Per process the model derives **used by**: every step of
+    another, active process that calls it, by the calling process's key, then the step's id; an archived
+    process that is still called has its callers too. The loops of C4V-PR-010 follow the calls of
+    active processes to active processes, each pair once. Calls are no edges of the reachability
+    along `triggers`.
 
 ## 15. Diagnostics
 
@@ -1940,6 +2024,11 @@ else the keys every cycle through the element starts with (as long as each has o
 on the cycle; at least the element itself). The path is an explanation: a change compares these
 findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
 the findings of the other elements on a cycle as they are.
+
+**Reserved for spec 1.5.** C4V-PR-010 (warning, a process calls itself, directly or through other
+processes; its `cycle` is given as for C4V-KPI-005) and C4V-PR-011 (warning, an active process calls
+an archived one), see [Linked processes](#linked-processes-spec-15). Each joins the table below
+together with its rule and its messages; until then no compile reports it.
 
 | Code | Severity | Rule |
 |---|---|---|
@@ -2039,9 +2128,9 @@ the findings of the other elements on a cycle as they are.
 | C4V-VS-001 | warning | Two stages of one value stream share a display name (compared as C4V-LOC-002 normalizes names); reported at each later stage (§13, spec 1.3) |
 | C4V-VS-002 | warning | A process placed on two stages of one value stream; the first `stage` written counts, reported at the process once per further stage (§13, spec 1.3) |
 | C4V-VS-003 | warning | A process that names itself in `triggers` or `notTriggers`; the entry is ignored, reported at the process (§13, spec 1.3) |
-| C4V-VS-004 | info | Hand-off hint: a step of the process writes transaction data that a step of another process on a common value stream reads, at a stage not before its own, and no `triggers` or `notTriggers` says whether it hands over; neither is a management or support process and neither reaches the other along `triggers`; at most 64 per process, reported at the handing process (§13, spec 1.3) |
+| C4V-VS-004 | info | Hand-off hint: a step of the process writes transaction data that a step of another process on a common value stream reads, at a stage not before its own, and no `triggers` or `notTriggers` says whether it hands over; neither is a management or support process, neither reaches the other along `triggers` and neither calls the other (spec 1.5); at most 64 per process, reported at the handing process (§13, spec 1.3) |
 | C4V-VS-005 | info | A stage no process is placed on; only when the workspace declares a value stream (§13, spec 1.3) |
-| C4V-VS-006 | info | A core process (`category core` or no category) placed on no value stream, while the workspace declares one (§13, spec 1.3) |
+| C4V-VS-006 | info | A core process (`category core` or no category) placed on no value stream, while the workspace declares one, and called by no active process that is placed (§13, spec 1.3; calls spec 1.5) |
 | C4V-VS-007 | warning | A process that names the same process in `triggers` and in `notTriggers`; `triggers` counts, reported at the process (§13, spec 1.3) |
 | C4V-VS-008 | warning | A value stream without stages (§13, spec 1.3) |
 | C4V-VS-009 | warning | An active process that names an archived process (`lifecycle` `end_of_life`) in `triggers`; the archived process is no follow-up, reported at the active process once per archived process (§5, §13, spec 1.3) |
@@ -2139,7 +2228,8 @@ Process         = "process" Id STRING "{" { "category" Value | "bpmn" STRING
                 (* spec 1.3: stage, triggers, notTriggers *)
 Lane            = "lane" BpmnId "{" ( "role" Ref | "actor" Ref | "department" Ref ) "}" ;
 Step            = "step" BpmnId [ STRING ] [ Block<"system" Ref | "reads" RefList
-                | "writes" RefList | "via" RefList | "role" Ref | "manual" | Common> ] ;
+                | "writes" RefList | "via" RefList | "role" Ref | "manual" | "calls" Ref
+                | Common> ] ;   (* spec 1.5: calls *)
 Id              = ID | <a soft keyword of §2> ;   (* every id position *)
 BpmnId          = Id | STRING ;
 
@@ -2186,6 +2276,7 @@ Accepted kinds per reference position:
 | asset `zone` | zone |
 | process `stage` | stage (by `<stream>.<stage>`, spec 1.3) |
 | process `triggers`, `notTriggers` | process (spec 1.3) |
+| step `calls` | process (spec 1.5) |
 | value stream and stage `expects system`, `avoids system` | system (spec 1.4) |
 
 ## 17. Example: KPIs, reports and fields (spec 1.1)
@@ -3080,3 +3171,181 @@ linked to the ERP instead, it would get the info C4V-VS-010 (`targetMiss` `outsi
 The review statuses (§13) say how far the modelling has got: the two Vertrieb processes on the
 order are „Abgestimmt“, „Auftrag ändern“ is „In Abstimmung“, „Lieferung abwickeln“ a draft, and
 the processes of Buchhaltung and „Kunden pflegen“ have no status yet („ohne Status“).
+
+## 20. Example: linked processes (spec 1.5)
+
+This example is a complete workspace: the goods receipt of a small company, with an incoming
+inspection that Qualität describes and a putaway that Logistik describes in a process of its own
+([Linked processes](#linked-processes-spec-15)). Put each block into the file its first line names;
+together they compile without a finding.
+
+The catalog, with the interfaces that carry the inspection order and its result:
+
+```json
+{ "dslVersion": "0", "defaultLocale": "de" }
+```
+
+```c4v
+// catalog/organization.c4v
+company muster "Muster Fertigung GmbH" {}
+```
+
+```c4v
+// catalog/systems.c4v
+system erp "ERP" {
+  category erp
+  owner it
+}
+
+system wms "Lagerverwaltung" {
+  category wms
+  owner it
+}
+
+system qms "QM-System" {
+  category qms
+  owner it
+}
+```
+
+```c4v
+// catalog/data.c4v
+transactionData bestellung "Bestellung" { origin erp }
+transactionData wareneingang "Wareneingang" { origin wms }
+transactionData pruefbefund "Prüfbefund" { origin qms }
+```
+
+```c4v
+// catalog/interfaces.c4v
+interface erp_wms erp -> wms "Bestellungen" {
+  protocol rest
+  trigger event
+  carries bestellung
+}
+
+interface wms_qms wms -> qms "Prüfaufträge" {
+  protocol rest
+  trigger event
+  carries wareneingang
+}
+
+interface qms_wms qms -> wms "Prüfbefunde" {
+  protocol rest
+  trigger event
+  carries pruefbefund
+}
+```
+
+```c4v
+// catalog/value-streams.c4v
+valueStream p2p "Procure-to-Pay" {
+  stage bestellung "Bestellung"
+  stage wareneingang "Wareneingang"
+}
+```
+
+The departments. „Wareneingang buchen“ calls „Ware prüfen“ in Qualität and „Ware einlagern“ in its own
+department; „Retoure annehmen“ calls the same inspection:
+
+```c4v
+// departments/it/it.c4v
+department it "IT" {}
+```
+
+```c4v
+// departments/einkauf/einkauf.c4v
+department einkauf "Einkauf" {
+  process material_bestellen "Material bestellen" {
+    category core
+    stage p2p.bestellung
+    triggers wareneingang_buchen
+    step bestellung_anlegen "Bestellung anlegen" {
+      system erp
+      writes bestellung
+    }
+  }
+}
+```
+
+```c4v
+// departments/logistik/logistik.c4v
+department logistik "Logistik" {
+  role lager "Lagermitarbeiter/in" {}
+
+  process wareneingang_buchen "Wareneingang buchen" {
+    category core
+    stage p2p.wareneingang
+    step annehmen "Lieferung annehmen" {
+      system wms
+      reads bestellung
+      writes wareneingang
+      via erp_wms
+      role lager
+    }
+    step pruefen "Ware prüfen lassen" {
+      system wms
+      reads pruefbefund
+      via qms_wms
+      role lager
+      calls ware_pruefen
+    }
+    step einlagern "Ware einlagern" {
+      system wms
+      reads wareneingang
+      role lager
+      calls ware_einlagern
+    }
+  }
+
+  process ware_einlagern "Ware einlagern" {
+    category core
+    step platz_suchen "Lagerplatz bestimmen" {
+      system wms
+      reads wareneingang
+    }
+    step ablegen "Ware ablegen und Platz bestätigen" {
+      system wms
+    }
+  }
+
+  process retoure_annehmen "Retoure annehmen" {
+    category support
+    step erfassen "Retoure erfassen" {
+      system wms
+      writes wareneingang
+      role lager
+    }
+    step pruefen "Retoure prüfen lassen" {
+      system wms
+      reads pruefbefund
+      via qms_wms
+      role lager
+      calls ware_pruefen
+    }
+  }
+}
+```
+
+```c4v
+// departments/qualitaet/qualitaet.c4v
+department qualitaet "Qualität" {
+  process ware_pruefen "Ware prüfen" {
+    category core
+    stage p2p.wareneingang
+    step befund "Ware prüfen und Befund erfassen" {
+      system qms
+      reads wareneingang
+      writes pruefbefund
+      via wms_qms
+    }
+  }
+}
+```
+
+The model derives the rest ([ADR-0048](../adr/0048-a-step-calls-a-process.md)). „Ware prüfen“ is used
+by two steps, `pruefen` in „Retoure annehmen“ and `pruefen` in „Wareneingang buchen“; „Ware einlagern“
+by one, `einlagern` in „Wareneingang buchen“. Without the `calls` lines the workspace would get three
+infos: the hand-off hints C4V-VS-004 between „Wareneingang buchen“ and „Ware prüfen“, one in each
+direction (each writes what the other reads), and C4V-VS-006 for „Ware einlagern“, a core process
+without a stage. The calls answer them, but they are no follow-ups: „Ware prüfen“ has neither a
+predecessor nor a follow-up.

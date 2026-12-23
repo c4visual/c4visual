@@ -3,6 +3,7 @@
 - **Status:** Accepted (the owner merged it, #240, before the language work, #228; the points of
   detail are marked in [Further decisions](#further-decisions))
 - **Date:** 2026-12-05; updated 2026-12-12 ([value stream targets](#update-2026-12-12-value-stream-targets-spec-14), #407)
+  and 2026-12-23 ([calls between processes](#update-2026-12-23-calls-between-processes-spec-15), #485)
 - **Builds on:** [ADR-0002](0002-own-dsl-with-langium.md) (minor versions only add),
   [ADR-0003](0003-catalog-departments-local-elements.md) (the catalog is IT's, a department owns
   its folder), [ADR-0015](0015-derived-views.md) (views are derived),
@@ -292,3 +293,22 @@ Considered and not chosen: targets as app settings (invisible in review and scen
 invariant 1); company-wide principles in the `company` block (a later story); targets for data
 (the leading systems of Stammdaten already say where data belongs); warnings (a target is
 direction, and a company adopting one should not see its workspace turn yellow).
+
+## Update 2026-12-23: calls between processes (spec 1.5)
+
+A step can call the process that describes it in full (`calls`,
+[ADR-0048](0048-a-step-calls-a-process.md), #485). A call is no hand-off, but it explains the data
+flow between the two processes, so two conditions change:
+
+- **C4V-VS-004** (section 4) gets a sixth condition: neither process has a step that `calls` the
+  other. A call answers the hint in either direction, beside `triggers` and `notTriggers`.
+- **C4V-VS-006** (section 6) stays silent for a process that an active process with a stage calls:
+  the called process has its place through its caller. It inherits no stage and stays under „Nicht
+  zugeordnet“ on the process map.
+- Both look at **direct calls only**. A call makes neither process a follow-up or predecessor of the
+  other and is no edge of the reachability along `triggers`.
+- **The maturity score follows:** an answered hint is no open hand-off in `handOffsResolved` (and no
+  follow-up), and a process silent under C4V-VS-006 because of a call is not counted in
+  `coreProcessesPlaced`.
+- The adoption rule of section 6 holds unchanged, and a workspace without `calls` keeps its
+  findings and its scores.

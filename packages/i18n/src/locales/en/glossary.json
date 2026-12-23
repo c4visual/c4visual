@@ -241,6 +241,10 @@
       "description": "ISA-95 level: 4 ERP · 3 MES · 2 SCADA/HMI · 1 PLC · 0 process",
       "term": "Level"
     },
+    "linkedProcess": {
+      "description": "A process that describes a step of another process in full",
+      "term": "Linked process"
+    },
     "machineDataCollection": {
       "description": "Machine status, counts and faults (Maschinendatenerfassung, MDE)",
       "term": "Machine data collection"
@@ -336,6 +340,10 @@
     "transactionData": {
       "description": "Business records (orders, deliveries, invoices)",
       "term": "Transaction data"
+    },
+    "usedBy": {
+      "description": "The steps that call this process, with their process and department",
+      "term": "Used by"
     },
     "valueScale": {
       "description": "Declared order of a property's values, lowest first; the capability heatmap grades by it",
