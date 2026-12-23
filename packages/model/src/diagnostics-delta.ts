@@ -39,8 +39,8 @@ export interface FileChangeSet {
  * Which findings a change introduces and which it resolves. Findings are compared as multisets by
  * code, severity, target, params (canonical JSON: params in key order) and file, ignoring ranges
  * (an edit moves lines), the `HINT_PARAMS` and the `cycle` of a cycle finding (C4V-ORG-001,
- * C4V-MD-007, C4V-KPI-005, C4V-SRC-006: the path it shows changes with the rest of the cycle's
- * component, the element is still on a cycle). Before comparing, the findings of `before` are
+ * C4V-MD-007, C4V-KPI-005, C4V-PR-010, C4V-SRC-006: the path it shows changes with the rest of the
+ * cycle's component, the element is still on a cycle). Before comparing, the findings of `before` are
  * mapped through `renamedKeys` (target, every param value or list item that is a renamed key,
  * the hint param `named` included, and the `reference` text of a finding whose hint param
  * `prefix` is renamed) and `movedPaths` (source file, and every param value or list item that is
@@ -219,16 +219,17 @@ export const HINT_PARAMS: readonly string[] = ["manualInterfaces", "named", "pre
 const HINTS: ReadonlySet<string> = new Set(HINT_PARAMS);
 
 /**
- * The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-SRC-006): one per element on a
- * cycle, at that element. Their `cycle` param shows one path through it, which a change elsewhere
- * on the cycle's component (another cycle fixed, a member renamed, a key order shifted) can make
- * another path. The finding is the same one as long as the element is on a cycle, so it is
- * compared by code, severity, target and file, without `cycle`.
+ * The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-PR-010, C4V-SRC-006): one per
+ * element on a cycle, at that element. Their `cycle` param shows one path through it, which a
+ * change elsewhere on the cycle's component (another cycle fixed, a member renamed, a key order
+ * shifted) can make another path. The finding is the same one as long as the element is on a
+ * cycle, so it is compared by code, severity, target and file, without `cycle`.
  */
 const CYCLE_CODES: ReadonlySet<string> = new Set([
   "C4V-KPI-005",
   "C4V-MD-007",
   "C4V-ORG-001",
+  "C4V-PR-010",
   "C4V-SRC-006",
 ]);
 

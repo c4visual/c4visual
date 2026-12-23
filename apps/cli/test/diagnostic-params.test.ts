@@ -470,6 +470,27 @@ transactionData auftrag "Auftrag" {}
 }
 `,
   },
+  // Linked processes (spec 1.5): C4V-PR-010 (p1 and p2 call each other) and C4V-PR-011 (p1 calls
+  // the archived p3).
+  linkedProcesses: {
+    "c4visual.json": CONFIG,
+    "catalog/org.c4v": `company acme "Acme" {
+}
+`,
+    "departments/v/v.c4v": `department v "V" {
+  process p1 "P1" {
+    step a "A" { calls p2 }
+    step b "B" { calls p3 }
+  }
+  process p2 "P2" {
+    step a "A" { calls p1 }
+  }
+  process p3 "P3" {
+    properties { lifecycle "end_of_life" }
+  }
+}
+`,
+  },
   // C4V-ORG-002.
   noCompany: {
     "c4visual.json": CONFIG,

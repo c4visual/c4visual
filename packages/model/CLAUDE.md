@@ -86,6 +86,7 @@ src/
                         semantic-joins (the physical join paths),
                         metricflow (a measure's MetricFlow projection, ADR-0040 §8)
                         process-handoffs (places, follow-ups, predecessors, hand-off hints; spec 1.3)
+                        process-calls (the steps that call a process, "used by"; spec 1.5)
                         value-stream-maturity (a value stream's score, dimensions and losses, #396)
                         system-dependents (what depends on a system, the scenario compare)
                         table-loads (the loads of the physical tables and their covering interfaces,

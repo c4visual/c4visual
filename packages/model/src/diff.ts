@@ -211,7 +211,7 @@ const ELEMENT_REFERENCES: ReferenceFields = {
 };
 
 const STEP_REFERENCES: ReferenceFields = {
-  keys: new Set(["performer", "reads", "system", "via", "writes"]),
+  keys: new Set(["calls", "performer", "reads", "system", "via", "writes"]),
   records: new Map(),
   formulas: new Set(),
   paths: new Set(),

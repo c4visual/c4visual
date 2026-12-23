@@ -650,7 +650,7 @@ test("Architektur · Prozesse × Systeme counts the steps and opens the journey 
     .getByRole("button", { name: t("explore.processMatrix.rows.processes"), exact: true })
     .click();
   const table = page.getByRole("table", { name: t("explore.processMatrix.title") });
-  await expect(table.locator("tbody tr[data-row]")).toHaveCount(3);
+  await expect(table.locator("tbody tr[data-row]")).toHaveCount(4);
   await expect(table.locator('thead th[data-system="element:erp"]')).toContainText(
     t("explore.processMatrix.columnTotal", { count: 3 }),
   );

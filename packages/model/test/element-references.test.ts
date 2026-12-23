@@ -7,7 +7,7 @@ import { department, process } from "./builders";
 const TOOL = "element:vertrieb.tool";
 
 describe("elementReferences", () => {
-  test("a usage's target, a step's system and reads; not its purpose, description, tags or properties", () => {
+  test("a usage's target, a step's system, reads and calls; not its purpose, description, tags or properties", () => {
     const sales = department("vertrieb", {
       description: TOOL,
       tags: [TOOL],
@@ -26,6 +26,7 @@ describe("elementReferences", () => {
           description: TOOL,
           system: `${TOOL}.export`,
           reads: ["data:auftrag"],
+          calls: "auftrag_pruefen",
         },
       ],
     });
@@ -34,6 +35,7 @@ describe("elementReferences", () => {
       { path: ["capabilities"], key: "capability:vertrieb" },
       { path: ["steps", "erfassen", "system"], key: `${TOOL}.export` },
       { path: ["steps", "erfassen", "reads"], key: "data:auftrag" },
+      { path: ["steps", "erfassen", "calls"], key: "process:auftrag_pruefen" },
     ]);
   });
 });

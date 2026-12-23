@@ -107,6 +107,13 @@ change there is deliberate and updates this section.
   hand-off `hints` (spec §13, at most `MAX_HAND_OFF_HINTS` = 64 each, with the data behind each);
   `handOffHintsOnStream(handOffs, process, stream)` selects hints whose reader is at the same
   or a later stage on that stream.
+  `processCallers(model)` (`analysis/process-calls.ts`, spec 1.5, ADR-0048) derives "used by" per
+  process: its `ProcessCaller`s (`process`, `department`, `step`, `name`), by process key and step
+  id; no self call and no archived process's own calls, while an archived target keeps its active
+  callers. A direct call answers the hint between two processes in either direction and keeps
+  C4V-VS-006 silent for a process that a placed one calls (`placedThroughCaller`, not exported,
+  shared with the maturity score). Deleting a process breaks archived callers too, so a delete
+  reads the raw `calls` of every process, not this list.
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`
@@ -255,7 +262,7 @@ change there is deliberate and updates this section.
   key the longest resolving prefix of an unknown dot path names, which an added or removed
   element shifts) and `suggestion` (which a rename or an added element shifts); messages never
   interpolate a hint param. The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005,
-  C4V-SRC-006, `CYCLE_CODES`, not exported) are compared without their `cycle`: the path shown
+  C4V-PR-010, C4V-SRC-006, `CYCLE_CODES`, not exported) are compared without their `cycle`: the path shown
   changes with the rest of the component and with renames, the finding stays (ADR-0021 update
   2026-12-02). The `before`
   findings are first mapped through `RenamedKeys` (old → new key, every renamed key listed, parts
@@ -612,7 +619,8 @@ change there is deliberate and updates this section.
   `department` filter.
 - **Analyses** (`analysis/`), plain JSON results sorted by key:
   - `processJourney(model, process, sequence?)` → `ProcessJourney`: `steps` in step order, the drawn
-    order (`JourneyStep`: collapsed `system`, `performer` = step role or BPMN lane), `handovers`
+    order (`JourneyStep`: collapsed `system`, `performer` = step role or BPMN lane, `calls` as
+    written, which no handover follows), `handovers`
     (data read on one system, written on another by a step with a system whose write reaches the
     reader, one per such writer, carrying `interfaces`, `protocol manual` ones included, and
     `medienbruch` = none of them is automated), touched `elements`/`interfaces`, `unplacedSteps`.
@@ -689,8 +697,8 @@ change there is deliberate and updates this section.
   `consumers`, `department`, `leadingSystems`, `legalEntity`, `maintainedBy`, `middleware`,
   `origin`, `owner`, `parent`, `partOf`, `site`, `sites`, `source`, `supports`, `target`, `zone`,
   plus the `target` of `uses` items and the `source` and `target` of `relationships` items; a
-  step's `performer`, `reads`, `system`, `via`, `writes`; a lane's `performer`. Not covered: free
-  text (`description`, `name`, a `uses` `purpose`, a relationship's `label`), `properties` and
+  step's `calls`, `performer`, `reads`, `system`, `via`, `writes`; a lane's `performer`. Not covered:
+  free text (`description`, `name`, a `uses` `purpose`, a relationship's `label`), `properties` and
   the element's own `key` (its change is the rename). A reference that really changed keeps its
   original `before`; one that reads the same on both sides stays no change (a list matches its
   items as written first, then as they follow the renames), so a rename never adds

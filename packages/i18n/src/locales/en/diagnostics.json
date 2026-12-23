@@ -51,6 +51,8 @@
   "C4V-PR-007": "The BPMN file “{{file}}” of the process “{{process}}” cannot be read: {{reason}}. Until it is fixed, the steps run in the order they are written.",
   "C4V-PR-008": "No process names the BPMN file “{{file}}”, so it is not evaluated. Link it to a process (“bpmn”) or delete it.",
   "C4V-PR-009": "The process “{{process}}” has “{{kind}} {{id}}” more than once. Every step and every lane needs its own ID within the process; remove this one or give it another ID.",
+  "C4V-PR-010": "The process “{{process}}” calls itself through its steps: {{cycle}}. A process cannot be part of its own step. Remove one of the calls; if the process starts again afterwards, use “triggers”.",
+  "C4V-PR-011": "A step of the process “{{process}}” calls the archived process “{{calledProcess}}”. An archived process no longer runs, so nothing describes the step. Link the step to another process, remove the link, or restore “{{calledProcess}}”.",
   "C4V-REF-001": "Unknown reference: “{{reference}}” was not found.",
   "C4V-REF-002": "“{{reference}}” has the wrong kind here ({{kind}}). Allowed for “{{keyword}}”: {{expected}}.",
   "C4V-REF-003": "A relationship in the system “{{system}}” refers to “{{element}}”, a part of another system. A relationship (->) relates only the parts of its own system; systems are connected by an interface.",

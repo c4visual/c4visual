@@ -45,6 +45,49 @@ describe("maturity: flow continuity", () => {
     ]);
   });
 
+  test("a hint a call answers is no longer open and counts as no follow-up (spec 1.5)", () => {
+    const flow = (calls?: string) =>
+      dimensionOf(
+        withStream(
+          proc("anbieten", {
+            stages: ["o2c.angebot"],
+            writes: ["angebot"],
+            triggers: ["erfassen"],
+          }),
+          proc("erfassen", {
+            stages: ["o2c.auftrag"],
+            reads: ["angebot"],
+            writes: ["kundenauftrag"],
+            ...(calls === undefined ? {} : { calls }),
+          }),
+          proc("liefern", { stages: ["o2c.versand"], reads: ["kundenauftrag"] }),
+        ),
+        "flow",
+      );
+    expect(counts(flow())[0]).toEqual(["handOffsResolved", 1, 2]);
+    expect(counts(flow("liefern"))[0]).toEqual(["handOffsResolved", 1, 1]);
+    expect(flow("liefern").losses.map((loss) => loss.reason)).not.toContain("openHandOffHint");
+    // A call is no hand-off: both processes still lack one.
+    expect(counts(flow("liefern"))[1]).toEqual(["processesConnected", 1, 3]);
+    expect(counts(flow("liefern"))[1]).toEqual(counts(flow())[1]);
+  });
+
+  test("the only hint answered by a call: nothing counts there, the other criteria decide", () => {
+    const flow = dimensionOf(
+      withStream(
+        proc("erfassen", {
+          stages: ["o2c.auftrag"],
+          writes: ["kundenauftrag"],
+          calls: "liefern",
+        }),
+        proc("liefern", { stages: ["o2c.auftrag"], reads: ["kundenauftrag"] }),
+      ),
+      "flow",
+    );
+    expect(counts(flow)[0]).toEqual(["handOffsResolved", 0, 0]);
+    expect(flow.score).toBe(1);
+  });
+
   test("a declined hint counts as resolved", () => {
     const flow = dimensionOf(
       withStream(

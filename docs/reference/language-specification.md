@@ -2015,21 +2015,16 @@ Every diagnostic has a stable code, severity, params and source range. Messages 
 `packages/i18n` (`diagnostics.<code>`). The audience mode filters what is shown: KeyUsers see their
 department's items, Management sees aggregated counts, Experts see everything.
 
-The `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 and C4V-SRC-006 holds at most 64 keys: a
-cycle of up to 64 keys (from the element back to it) is given whole, a longer one by its first 64
-keys. A cut path does not end with the element (or is the element alone); the message shows it
-with a final ellipsis (`a → b → c → …`, in German and English alike). For C4V-KPI-005 and C4V-SRC-006 it is
-the element itself twice when the element names itself, else its shortest cycle (of several, the first in key
-order) when that has up to 64 keys and the search for it stays within a fixed number of steps,
-else the keys every cycle through the element starts with (as long as each has only one next key
+The `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-PR-010 and C4V-SRC-006 holds at most 64
+keys: a cycle of up to 64 keys (from the element back to it) is given whole, a longer one by its
+first 64 keys. A cut path does not end with the element (or is the element alone); the message shows
+it with a final ellipsis (`a → b → c → …`, in German and English alike). For C4V-KPI-005, C4V-PR-010
+and C4V-SRC-006 it is the element itself twice when the element names itself, else its shortest cycle
+(of several, the first in key order) when that has up to 64 keys and the search for it stays within
+a fixed number of steps, else the keys every cycle through the element starts with (as long as each has only one next key
 on the cycle; at least the element itself). The path is an explanation: a change compares these
 findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
 the findings of the other elements on a cycle as they are.
-
-**Reserved for spec 1.5.** C4V-PR-010 (warning, a process calls itself, directly or through other
-processes; its `cycle` is given as for C4V-KPI-005) and C4V-PR-011 (warning, an active process calls
-an archived one), see [Linked processes](#linked-processes-spec-15). Each joins the table below
-together with its rule and its messages; until then no compile reports it.
 
 | Code | Severity | Rule |
 |---|---|---|
@@ -2078,6 +2073,8 @@ together with its rule and its messages; until then no compile reports it.
 | C4V-PR-007 | error | BPMN file cannot be read; the message names the reason (`invalid`: not well-formed XML, also an empty file or one without a root element; `notBpmn`: XML, but not BPMN 2.0; `doctype`: declares a `<!DOCTYPE`; `tooDeep`: elements nested more than 100 levels deep, refused before parsing; `unsupportedId`: an element id with anything but ASCII letters, digits, `_`, `-` and `.`, or starting with a digit, `-` or `.`, which the BPMN parser would leave out with everything inside it; an element id used twice is `invalid`; `unsupportedElement`: an element of the BPMN model namespace that the BPMN parser does not know or does not accept at that place, which it would leave out with everything inside it and every flow that references it, or an element whose tag name is a valid XML name with a character outside ASCII, which the parser cannot read; elements of vendor namespaces with ASCII names stay opaque); the process uses its written step order |
 | C4V-PR-008 | info | BPMN file below `departments/<id>/` is not named by any process (§13) |
 | C4V-PR-009 | error | Step id or lane id used more than once in one process; reported at each copy after the first (§13) |
+| C4V-PR-010 | warning | A process calls itself, directly or through other processes (a step's `calls`); reported at each active process on the loop, with a shortest loop through it; an archived process's calls count for nothing (§13, spec 1.5) |
+| C4V-PR-011 | warning | A step of an active process `calls` an archived one (`lifecycle` `end_of_life`); reported at the calling process, once per archived process (§5, §13, spec 1.5) |
 | C4V-SYS-001 | warning | Internal system without `owner` |
 | C4V-SYS-002 | info | System not used by any role, actor, department or process |
 | C4V-CAP-001 | info | Leaf capability without a supporting system or module (gap); parent capabilities aggregate their children |

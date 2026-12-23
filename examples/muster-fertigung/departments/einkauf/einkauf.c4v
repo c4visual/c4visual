@@ -52,11 +52,14 @@ department einkauf "Einkauf" {
       reads bestellung
       via erp_edi_bestellung, edi_lieferant_bestellung
     }
+    // Logistik describes this step in full in a process of its own (`calls`, spec 1.5). The step
+    // keeps its own links: they say what it needs and hands over.
     step wareneingang "Wareneingang buchen" {
       system wms
       reads bestellung
       writes wareneingang
       role logistik.lager
+      calls ware_annehmen
     }
     step rechnungspruefung "Rechnung prüfen und buchen" {
       system erp.fibu

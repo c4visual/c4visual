@@ -72,7 +72,7 @@ const example: Readonly<Record<string, string>> = Object.fromEntries(
     .map((name) => [name, readFileSync(new URL(name, workspace), "utf8")]),
 );
 const EINKAUF = "departments/einkauf/einkauf.c4v";
-const LOGISTIK = "departments/logistik/logistik.c4v";
+const LEITUNG = "departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v";
 const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
 
 describe("addProcess on the example", () => {
@@ -209,13 +209,13 @@ describe("addProcess on the example", () => {
   test("a department without processes gets it after its roles, before its measures", async () => {
     const { files } = await add(
       example,
-      { department: "org:logistik", name: "Wareneingang" },
+      { department: "org:geschaeftsfuehrung", name: "Jahresplanung" },
       linkedExample,
     );
-    expect(files[LOGISTIK]).toBe(
-      (example[LOGISTIK] ?? "").replace(
-        "    uses wms, speditionsportal\n  }\n\n  // A KPI",
-        '    uses wms, speditionsportal\n  }\n\n  process wareneingang "Wareneingang" {}\n\n  // A KPI',
+    expect(files[LEITUNG]).toBe(
+      (example[LEITUNG] ?? "").replace(
+        "    count 2\n  }\n\n  // A company KPI",
+        '    count 2\n  }\n\n  process jahresplanung "Jahresplanung" {}\n\n  // A company KPI',
       ),
     );
   });

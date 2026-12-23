@@ -186,6 +186,45 @@ describe("renderDiagnostic", () => {
     );
   });
 
+  test("C4V-PR-010 shows the loop, C4V-PR-011 the archived process, by name or path (spec 1.5)", () => {
+    const loop: Diagnostic = {
+      code: "C4V-PR-010",
+      severity: "warning",
+      target: "process:o2c",
+      params: { process: "process:o2c", cycle: ["process:o2c", "process:p2p", "process:o2c"] },
+    };
+    expect(renderDiagnostic(loop, "de", byName)).toBe(
+      "Der Prozess „Order-to-Cash“ ruft sich über seine Schritte selbst auf: Order-to-Cash → p2p " +
+        "→ Order-to-Cash. Ein Prozess kann nicht Teil seines eigenen Schritts sein. Einen der " +
+        "Aufrufe („calls“) entfernen; startet der Prozess danach erneut, „triggers“ verwenden.",
+    );
+    expect(renderDiagnostic(loop, "en", dslPath)).toBe(
+      "The process “o2c” calls itself through its steps: o2c → p2p → o2c. A process cannot be " +
+        "part of its own step. Remove one of the calls; if the process starts again afterwards, " +
+        "use “triggers”.",
+    );
+    const cut = { ...loop, params: { process: "process:o2c", cycle: ["process:o2c"] } };
+    expect(renderDiagnostic(cut, "en", dslPath)).toContain(": o2c → …. A process cannot");
+
+    const archived: Diagnostic = {
+      code: "C4V-PR-011",
+      severity: "warning",
+      target: "process:p2p",
+      params: { process: "process:p2p", calledProcess: "process:o2c" },
+    };
+    expect(renderDiagnostic(archived, "de", byName)).toBe(
+      "Ein Schritt des Prozesses „p2p“ ruft den archivierten Prozess „Order-to-Cash“ auf. Ein " +
+        "archivierter Prozess läuft nicht mehr, der Schritt ist damit nirgends beschrieben. Den " +
+        "Schritt mit einem anderen Prozess verknüpfen, die Verknüpfung entfernen oder " +
+        "„Order-to-Cash“ wiederherstellen.",
+    );
+    expect(renderDiagnostic(archived, "en", dslPath)).toBe(
+      "A step of the process “p2p” calls the archived process “o2c”. An archived process no longer " +
+        "runs, so nothing describes the step. Link the step to another process, remove the link, " +
+        "or restore “o2c”.",
+    );
+  });
+
   test("a suggestion appends ui:diagnostics.didYouMean", () => {
     const ref: Diagnostic = {
       code: "C4V-REF-001",

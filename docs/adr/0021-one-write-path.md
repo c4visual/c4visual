@@ -554,6 +554,8 @@ so a pure rename introduced an error. It changes no decision of this ADR.
 - Alternatives: making the shown path depend on nothing but the element (no canonical choice
   survives every change of the other cycles through it, and a rename changes key order); a hint
   param (`HINT_PARAMS` are optional params no message interpolates; `cycle` is interpolated).
+- 2026-12-23: C4V-PR-010 (a process that calls itself, spec 1.5,
+  [ADR-0048](0048-a-step-calls-a-process.md)) joins `CYCLE_CODES`.
 
 ## Update 2026-12-12 (review status)
 

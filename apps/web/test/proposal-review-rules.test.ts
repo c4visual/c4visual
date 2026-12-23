@@ -1,3 +1,4 @@
+import { resources } from "@c4visual/i18n";
 import { type DiffValue, REFERENCE_FIELD_NAMES } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import {
@@ -119,6 +120,16 @@ describe("field lines", () => {
     expect(fieldNameKey("somethingNew")).toBeUndefined();
     // A renamed element's key change (`diff` with `renamedKeys`).
     expect(fieldNameKey("key")).toBe("proposals.review.field.key");
+  });
+
+  test("a step's linked process has a label in both languages and shows by name (spec 1.5)", () => {
+    expect(fieldNameKey("calls")).toBe("proposals.review.field.calls");
+    expect(resources.de.ui.proposals.review.field.calls).toBe("Verknüpfter Prozess");
+    expect(resources.en.ui.proposals.review.field.calls).toBe("Linked process");
+    expect(shownValue("process:ware_pruefen", "process", ["steps", "pruefen", "calls"])).toEqual({
+      kind: "element",
+      key: "process:ware_pruefen",
+    });
   });
 
   test("a formula reads as its text, not as JSON", () => {

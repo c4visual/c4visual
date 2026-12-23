@@ -48,6 +48,7 @@ export {
   type LevelCrossing,
   otBoundary,
 } from "./analysis/ot-boundary";
+export { type ProcessCaller, processCallers } from "./analysis/process-calls";
 export {
   type HandOffHint,
   handOffHintsOnStream,

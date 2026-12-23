@@ -4,7 +4,15 @@ import {
   MAX_REVIEW_ADDED_JSON,
   ReviewAddedElements,
 } from "@c4visual/api-contract";
-import { type CompanyModel, diff, type Provenance, type Role, type RoleKey } from "@c4visual/model";
+import {
+  type CompanyModel,
+  diff,
+  type Process,
+  type ProcessKey,
+  type Provenance,
+  type Role,
+  type RoleKey,
+} from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import { previewNames } from "../src/model/preview-names.ts";
 import { addedElementReferences, reviewAddedElements } from "../src/proposals/review-additions.ts";
@@ -176,6 +184,47 @@ describe("bounded added-element projection", () => {
       value: sales.key,
     });
     expect(ReviewAddedElements.safeParse(result).success).toBe(true);
+  });
+  test("a process whose step calls another process carries the called one among its references", () => {
+    const process = (id: string, calls?: ProcessKey): Process => ({
+      kind: "process",
+      key: `process:${id}`,
+      id,
+      name: id,
+      tags: [],
+      properties: {},
+      provenance,
+      department: "org:vertrieb",
+      capabilities: [],
+      stages: [],
+      triggers: [],
+      notTriggers: [],
+      lanes: [],
+      steps: [
+        {
+          id: "pruefen",
+          name: "Prüfen",
+          tags: [],
+          properties: {},
+          reads: [],
+          writes: [],
+          via: [],
+          manual: false,
+          ...(calls === undefined ? {} : { calls }),
+          provenance,
+        },
+      ],
+    });
+    const called = process("ware_pruefen");
+    const before: CompanyModel = { elements: { "process:ware_pruefen": called } };
+    const added = process("wareneingang", called.key);
+    const after: CompanyModel = { elements: { ...before.elements, "process:wareneingang": added } };
+    const result = reviewAddedElements(after, diff(before, after).added);
+    expect(result.items[0]?.fields).toContainEqual({
+      path: ["steps", "pruefen", "calls"],
+      value: "process:ware_pruefen",
+    });
+    expect(addedElementReferences(result)).toEqual(["org:vertrieb", "process:ware_pruefen"]);
   });
   test("names referenced catalog facts without a client model; free text never drives lookup", () => {
     const after = model([

@@ -26,7 +26,7 @@ test("the process overview packs departments and limits description previews", a
     }
     await route.fulfill({ json: body });
   });
-  // Two columns: the tall Einkauf card is beside the two shorter departments.
+  // Two columns: the tall Einkauf card is beside the three shorter departments.
   await page.setViewportSize({ width: 1180, height: 900 });
   await page.goto("/r/main/process");
   const department = (name: string) => page.getByRole("region", { name, exact: true });

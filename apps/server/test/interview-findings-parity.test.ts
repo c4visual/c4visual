@@ -22,7 +22,10 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const LOGISTIK = "departments/logistik/logistik.c4v";
 const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
 
-/** The golden Logistik file with other role IDs (and optionally other names) than the golden. */
+/**
+ * The golden Logistik file with other role and process IDs (and optionally another role name) than
+ * the golden, without its KPI.
+ */
 const logistik = (lager: string, lagerName: string) => `department logistik "Logistik" {
   description "Wareneingang, Lager und Versand (Werk A)"
   partOf geschaeftsfuehrung
@@ -35,6 +38,21 @@ const logistik = (lager: string, lagerName: string) => `department logistik "Log
   role versandmitarbeiter "Versandmitarbeiter/in" {
     count 5
     uses wms, speditionsportal
+  }
+
+  process ware_annehmen_und_einlagern "Ware annehmen und einlagern" {
+    category core
+
+    step lieferung_annehmen "Lieferung annehmen" {
+      system wms
+      reads bestellung
+      role ${lager}
+    }
+    step ware_einlagern "Ware einlagern" {
+      system wms
+      writes wareneingang
+      role ${lager}
+    }
   }
 }
 `;
@@ -191,8 +209,9 @@ const runsOf = (department: OrgKey, report: InterviewWorkflowReport) =>
   }));
 
 // Review wf_579db833-60f: Einkauf and Vertrieb reference `logistik.lager`/`logistik.versand`,
-// IDs the Logistik interview never shows. A faithful result with other IDs must not fail parity.
-test("findings parity after merge does not require the hidden golden role IDs", async () => {
+// IDs the Logistik interview never shows, and Einkauf's goods receipt step calls the process
+// `ware_annehmen` (spec 1.5), whose ID it does not show either. A faithful result with other IDs must not fail parity.
+test("findings parity after merge does not require the hidden golden role and process IDs", async () => {
   const { files, actual, scored, parity, baseline } = await evaluate(
     logistik("lagermitarbeiter", "Lagermitarbeiter/in"),
   );
@@ -209,6 +228,13 @@ test("findings parity after merge does not require the hidden golden role IDs", 
       to: "logistik.lagermitarbeiter",
       expected: "role:logistik.lager",
       actual: "role:logistik.lagermitarbeiter",
+    },
+    {
+      file: "departments/einkauf/einkauf.c4v",
+      from: "ware_annehmen",
+      to: "ware_annehmen_und_einlagern",
+      expected: "process:ware_annehmen",
+      actual: "process:ware_annehmen_und_einlagern",
     },
     {
       file: "departments/vertrieb/vertrieb.c4v",
@@ -232,7 +258,10 @@ test("an unmatched role keeps its foreign unresolved reference as a finding", as
   expect(parity.introduced.map((d) => [d.code, d.source?.file, d.params.reference])).toEqual([
     ["C4V-REF-001", "departments/einkauf/einkauf.c4v", "logistik.lager"],
   ]);
-  expect(parity.aliasedForeignReferences.map((r) => r.from)).toEqual(["logistik.versand"]);
+  expect(parity.aliasedForeignReferences.map((r) => r.from)).toEqual([
+    "ware_annehmen",
+    "logistik.versand",
+  ]);
 });
 
 // A parity reached only through aliasing stays visible in the gates' verdict, per run.
@@ -250,7 +279,7 @@ test("the findings-parity gate carries the Logistik aliased references", async (
   const gate = department?.gates.find((g) => g.id === "merge.findingsParity");
   // The golden's C4V-SRC-011 names Logistik's KPI Lagerbestand, which this run does not draft:
   // it is left out with the KPI.
-  const reason = "verified_with_aliases:2,kpi_findings_left_out:1";
+  const reason = "verified_with_aliases:3,kpi_findings_left_out:1";
   expect(gate).toMatchObject({
     status: "pass",
     runs: [1, 2, 3].map((repetition) => ({ repetition, status: "pass", reason })),

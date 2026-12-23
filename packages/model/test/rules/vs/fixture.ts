@@ -29,20 +29,21 @@ export const DATA: readonly ModelElement[] = [
   masterData("kunde"),
 ];
 
-/** A core process of `department` (default `vertrieb`) with one step. */
+/** A core process of `department` (default `vertrieb`) with one step, which may call a process. */
 export function proc(
   id: string,
   options: Omit<ProcessOptions, "department" | "steps"> & {
     readonly department?: string;
     readonly reads?: readonly string[];
     readonly writes?: readonly string[];
+    readonly calls?: string;
   } = {},
 ): ModelElement {
-  const { reads, writes, department, ...rest } = options;
+  const { reads, writes, calls, department, ...rest } = options;
   return process(id, {
     department: department ?? "vertrieb",
     ...rest,
-    steps: [{ id: `${id}_schritt`, name: "Schritt", reads, writes }],
+    steps: [{ id: `${id}_schritt`, name: "Schritt", reads, writes, calls }],
   });
 }
 

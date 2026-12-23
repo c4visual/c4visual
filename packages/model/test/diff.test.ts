@@ -863,6 +863,22 @@ describe("steps and lanes", () => {
     ]);
   });
 
+  test("a call added, changed and removed is a value change of the step (spec 1.5)", () => {
+    const [s1, s2, s3] = o2c().steps as [StepSpec, StepSpec, StepSpec];
+    const calling = (calls?: string) =>
+      process("o2c", { ...o2c(), steps: [s1, calls === undefined ? s2 : { ...s2, calls }, s3] });
+    const path = ["steps", "s2", "calls"];
+    expect(fieldsOf(calling(), calling("pruefen"))).toEqual([
+      { type: "value", path, after: "process:pruefen" },
+    ]);
+    expect(fieldsOf(calling("pruefen"), calling("freigeben"))).toEqual([
+      { type: "value", path, before: "process:pruefen", after: "process:freigeben" },
+    ]);
+    expect(fieldsOf(calling("pruefen"), calling())).toEqual([
+      { type: "value", path, before: "process:pruefen" },
+    ]);
+  });
+
   test("the step order of a process without BPMN is a change; added steps alone are not", () => {
     const [s1, s2, s3] = o2c().steps as [StepSpec, StepSpec, StepSpec];
     expect(
@@ -1122,6 +1138,31 @@ describe("renamed keys", () => {
         },
       ],
     });
+  });
+
+  test("a call follows the rename of the called process; one that also changed keeps its before", () => {
+    const calling = (...calls: string[]) =>
+      process("o2c", {
+        department: "vertrieb",
+        steps: calls.map((target, index) => ({ id: `s${index}`, name: "Schritt", calls: target })),
+      });
+    const target = (id: string) => process(id, { department: "qualitaet", name: "Ware prüfen" });
+    const options = {
+      renamedKeys: { "process:pruefen": "process:ware_pruefen" } satisfies RenamedKeys,
+    };
+    const before = model(calling("pruefen"), target("pruefen"));
+    const renamed = diff(before, model(calling("ware_pruefen"), target("ware_pruefen")), options);
+    expect(renamed.changed.map((element) => element.key)).toEqual(["process:ware_pruefen"]);
+
+    const retargeted = diff(before, model(calling("o2c"), target("ware_pruefen")), options);
+    expect(retargeted.changed.find((element) => element.key === "process:o2c")?.fields).toEqual([
+      {
+        type: "value",
+        path: ["steps", "s0", "calls"],
+        before: "process:pruefen",
+        after: "process:o2c",
+      },
+    ]);
   });
 
   test("a rename with field changes, parts included, keeps them but not a followed parent", () => {
@@ -1609,6 +1650,7 @@ describe("reference field names", () => {
     expect(REFERENCE_FIELD_NAMES).toEqual([
       "avoidsSystems",
       "by",
+      "calls",
       "capabilities",
       "carries",
       "consumers",

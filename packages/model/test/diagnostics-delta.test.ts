@@ -527,7 +527,13 @@ describe("diagnosticsDelta", () => {
       target,
       source: { file: MASTERDATA, range: range(3, 2, 8) },
     });
-    const codes = ["C4V-KPI-005", "C4V-MD-007", "C4V-ORG-001", "C4V-SRC-006"] as const;
+    const codes = [
+      "C4V-KPI-005",
+      "C4V-MD-007",
+      "C4V-ORG-001",
+      "C4V-PR-010",
+      "C4V-SRC-006",
+    ] as const;
     const before = codes.map((code) => cycle(code, "data:a", ["data:a", "data:b", "data:a"]));
     const after = codes.map((code) => cycle(code, "data:a", ["data:a", "data:c", "data:a"]));
     expect(diagnosticsDelta(before, after)).toEqual({ introduced: [], resolved: [] });

@@ -20,13 +20,16 @@ import type { DepartmentPersona } from "./persona-fixture.ts";
  * one more answer, by the quoted names of the stream, the stage and the processes; Produktion
  * says that nothing following is described (the golden names none). ADR-0017 update 2026-12-06,
  * scored by interview-score/8.
+ * /8: Logistik describes its process „Ware annehmen und einlagern“ with both steps, which the
+ * golden has since spec 1.5 (ADR-0048). That Einkauf's goods receipt step calls it is not said and
+ * not scored: the interview neither asks about nor drafts linked processes.
  */
 export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
   {
     department: "org:geschaeftsfuehrung",
     name: "Geschäftsführung",
     locale: "de",
-    version: "muster-persona/7",
+    version: "muster-persona/8",
     answers: [
       "Ich spreche für die Geschäftsführung. Wir leiten das Unternehmen und arbeiten am Standort Werk A.",
       "Bei uns gibt es die Rolle „Geschäftsführer/in“ mit zwei Personen. Weitere Rollen, konkrete Systemnutzungen oder Prozesse sind in meinen Angaben nicht beschrieben. Bitte nichts ergänzen, was ich nicht genannt habe.",
@@ -38,7 +41,7 @@ export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
     department: "org:it",
     name: "IT",
     locale: "de",
-    version: "muster-persona/7",
+    version: "muster-persona/8",
     answers: [
       "Die IT betreibt die IT und entwickelt sie weiter; außerdem pflegen wir den Katalog. Wir gehören zur Geschäftsführung und arbeiten am Standort Werk A.",
       "Wir haben die Rolle „IT-Administrator/in“ mit drei Personen. Weitere konkrete Nutzungen oder Prozesse kann ich hier nicht benennen; unbekannte Angaben bitte offen lassen.",
@@ -48,7 +51,7 @@ export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
     department: "org:konstruktion",
     name: "Konstruktion",
     locale: "de",
-    version: "muster-persona/7",
+    version: "muster-persona/8",
     answers: [
       "Die Konstruktion umfasst die Mechanik- und Elektrokonstruktion. Sie gehört zur Geschäftsführung und arbeitet am Standort Werk A.",
       "Unsere Rolle heißt „Konstrukteur/in“, davon gibt es 12 Personen. Sie verwenden CAD und PLM. Weitere Rollen oder Prozesse habe ich nicht beschrieben.",
@@ -58,10 +61,11 @@ export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
     department: "org:logistik",
     name: "Logistik",
     locale: "de",
-    version: "muster-persona/7",
+    version: "muster-persona/8",
     answers: [
       "Die Logistik übernimmt Wareneingang, Lager und Versand im Werk A. Sie gehört zur Geschäftsführung und zum Standort Werk A.",
-      "Wir haben die Rolle „Lagermitarbeiter/in“ mit neun Personen; sie nutzen WMS. Außerdem gibt es die Rolle „Versandmitarbeiter/in“ mit fünf Personen, die WMS und das Speditionsportal verwenden. Eigene weitere Abläufe sind in meinen Angaben nicht ausgeführt.",
+      "Wir haben die Rolle „Lagermitarbeiter/in“ mit neun Personen; sie nutzen WMS. Außerdem gibt es die Rolle „Versandmitarbeiter/in“ mit fünf Personen, die WMS und das Speditionsportal verwenden.",
+      "Unser Kernprozess heißt „Ware annehmen und einlagern“. Im ersten Schritt „Lieferung annehmen“ nimmt die Rolle „Lagermitarbeiter/in“ die Lieferung im WMS an und liest die Bestellung. Im zweiten Schritt „Ware einlagern“ lagert sie die Ware im WMS ein und schreibt den Wareneingang. Der Prozess steht in keinem Wertstrom, und danach folgt bei uns kein weiterer Prozess; bitte keinen ergänzen.",
       "Wir verantworten die Kennzahl „Lagerbestand“, Beschreibung: „Bestandsmenge aller Artikel am Monatsende.“ Die Einheit ist „Stück“. Eine Richtung, ein Ziel oder andere Namen haben wir dafür nicht festgelegt, und einen eigenen Bericht gibt es nicht. Woraus die Zahl berechnet wird, legt die IT fest.",
     ],
   },
@@ -69,7 +73,7 @@ export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
     department: "org:einkauf",
     name: "Einkauf",
     locale: "de",
-    version: "muster-persona/7",
+    version: "muster-persona/8",
     answers: [
       "Der Einkauf ist für den strategischen und operativen Einkauf beider Werke zuständig. Wir gehören zur Geschäftsführung und arbeiten an den Standorten Werk A und Werk B.",
       "Es gibt die Rolle „Einkäufer/in“ mit vier Personen. Sie nutzen das Einkaufsmodul des ERP, DMS und „Lieferantenbewertung.xlsx“.",
@@ -84,7 +88,7 @@ export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
     department: "org:produktion",
     name: "Produktion",
     locale: "de",
-    version: "muster-persona/7",
+    version: "muster-persona/8",
     answers: [
       "Die Produktion fertigt Teile im Werk B und montiert im Werk A. Sie gehört zur Geschäftsführung und arbeitet an beiden Standorten.",
       "Die Rolle „Fertigungsplaner/in“ hat drei Personen und verwendet ERP PPS, MES und „Schichtplan.xlsx“. Die Rolle „Maschinenbediener/in“ hat 85 Personen und verwendet MES und die BDE-Terminals der Montage. „Schichtplan.xlsx“ ist eine lokale Tabelle, Beschreibung: „Schichtplanung je Halle, gepflegt von der Fertigungsplanung“; Kategorie Tabellenkalkulation.",
@@ -99,7 +103,7 @@ export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
     department: "org:vertrieb",
     name: "Vertrieb",
     locale: "de",
-    version: "muster-persona/7",
+    version: "muster-persona/8",
     answers: [
       "Der Vertrieb verkauft Komponenten und Ersatzteile. Er gehört zur Geschäftsführung und arbeitet am Standort Werk A.",
       "Die Rolle „Außendienst“ hat fünf Personen und nutzt CRM. Die Rolle „Vertriebsinnendienst“ hat sieben Personen und nutzt CRM, ERP Vertrieb, ERP Finanzbuchhaltung und DMS. Die Abteilung als Ganzes nutzt DMS mit dem Zweck „Angebote und Auftragsbestätigungen ablegen“.",

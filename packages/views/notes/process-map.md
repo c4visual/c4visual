@@ -41,7 +41,8 @@ process (`activeProcesses`, `lifecycle end_of_life`, #272) is no card and no rel
 - **Bands:** management processes above (`group:managementBand`), support processes below
   (`group:supportBand`), drawn also when empty (the design frames every map with them; the
   canvas and the export then say „noch keine eingetragen“); core processes placed on **no** value stream in the row „Nicht
-  zugeordnet“ (`group:unplaced`, C4V-VS-006's processes). A process placed only on another
+  zugeordnet“ (`group:unplaced`; C4V-VS-006's processes, and those a placed process
+  calls, for which the finding stays silent, spec 1.5). A process placed only on another
   value stream belongs to that map, not to this one's bands.
 - **Area:** a department and every department below it (`partOf`, transitively); it filters
   rows, bands and „Nicht zugeordnet“. A sub-department chosen alone stands at depth 0.

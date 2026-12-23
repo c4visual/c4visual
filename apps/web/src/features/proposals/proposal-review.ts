@@ -192,6 +192,7 @@ const REVIEW_FIELDS: ReadonlySet<string> = new Set([
   "avoidsSystems",
   "bidirectional",
   "by",
+  "calls",
   "caveats",
   "city",
   "datatype",

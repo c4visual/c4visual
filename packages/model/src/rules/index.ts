@@ -38,6 +38,8 @@ import { pr003 } from "./pr/pr-003";
 import { pr005 } from "./pr/pr-005";
 import { pr006 } from "./pr/pr-006";
 import { pr009 } from "./pr/pr-009";
+import { pr010 } from "./pr/pr-010";
+import { pr011 } from "./pr/pr-011";
 import type { Rule, RuleContext } from "./rule";
 import { src001 } from "./src/src-001";
 import { src002 } from "./src/src-002";
@@ -124,6 +126,8 @@ export const RULES: readonly Rule[] = [
   pr005,
   pr006,
   pr009,
+  pr010,
+  pr011,
   // SRC
   src001,
   src002,
