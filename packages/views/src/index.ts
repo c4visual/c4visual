@@ -309,6 +309,7 @@ export {
   VIEW_TYPES,
   type ViewBadge,
   type ViewBox,
+  type ViewCalledProcess,
   type ViewChange,
   type ViewChanges,
   type ViewContext,

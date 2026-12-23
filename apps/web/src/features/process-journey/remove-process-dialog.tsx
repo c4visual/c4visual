@@ -1,7 +1,7 @@
 /**
  * „Prozess löschen“ (#264): the confirmation behind Weitere Aktionen · „Prozess löschen“ on the process
  * page. It names the process and its department, lists what still names it (`removeProcessView`:
- * the own department's `triggers` and `notTriggers`, with the checkbox „Diese Verweise in
+ * the own department's `triggers`, `notTriggers` and `calls`, with the checkbox „Diese Verweise in
  * <Abteilung> mitlöschen“, on by default; another department's, which that department removes
  * itself) and what ends with it (its diagram, capability support, places on value streams), then
  * previews `removeProcess` through features/edit as the other guided edits do (the gate, the
@@ -298,8 +298,19 @@ function ReferenceList(props: {
       <span className="font-semibold text-[13px]">{props.department}</span>
       <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px] text-text-2">
         {props.references.map((reference) => (
-          <li key={`${reference.kind}:${reference.key}`}>
-            {t(`explore.removeProcess.references.${reference.kind}`, { name: reference.name })}
+          <li
+            key={
+              reference.kind === "calls"
+                ? `calls:${reference.key}\n${reference.step}`
+                : `${reference.kind}:${reference.key}`
+            }
+          >
+            {reference.kind === "calls"
+              ? t("explore.removeProcess.references.calls", {
+                  name: reference.name,
+                  step: reference.stepName,
+                })
+              : t(`explore.removeProcess.references.${reference.kind}`, { name: reference.name })}
           </li>
         ))}
       </ul>

@@ -1098,8 +1098,10 @@
     "legend": {
       "comments": "offene Kommentare",
       "label": "Legende",
+      "linkedProcess": "verknüpfter Prozess",
       "system": "System"
     },
+    "linkedProcess": "beschrieben im Prozess „{{name}}“",
     "modeler": {
       "action": {
         "align": "Elemente ausrichten",
@@ -3009,6 +3011,7 @@
     "archiveProcess": {
       "archive": {
         "action": "Prozess archivieren",
+        "calledBy": "Diese Prozesse sind in einem Schritt mit ihm verknüpft und bekommen danach eine Warnung: {{processes}}.",
         "description": "„{{process}}“ aus {{department}} wird archiviert: Die Abteilung führt ihn nicht mehr aus.",
         "followedBy": "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach einen Hinweis: {{processes}}.",
         "leaves": "Er verlässt die Prozessliste, die Prozesslandkarte und die Übergaben. Unter Prozesse · Archiviert finden Sie ihn und können ihn wiederherstellen.",
@@ -3667,6 +3670,13 @@
       },
       "flowHint": "Schritt anklicken für Details · Abzeichen zeigen System und Daten",
       "flowHintSteps": "Ohne BPMN-Diagramm: die Schritte in ihrer Reihenfolge",
+      "linked": {
+        "department": "Abteilung",
+        "notChecked": "Daten werden über die Verknüpfung hinweg nicht geprüft: Was dieser Schritt liest und schreibt, wird nicht mit dem verknüpften Prozess verglichen.",
+        "status": "Status",
+        "systems": "Systeme",
+        "title": "Verknüpfter Prozess"
+      },
       "medienbrueche_one": "{{count}} Medienbruch",
       "medienbrueche_other": "{{count}} Medienbrüche",
       "noBpmn": "ohne BPMN",
@@ -4365,6 +4375,7 @@
       },
       "menu": "Weitere Aktionen",
       "references": {
+        "calls": "„{{name}}“ verknüpft ihn im Schritt „{{step}}“",
         "none": "Kein anderer Prozess nennt ihn.",
         "notTriggers": "„{{name}}“ hat die Übergabe an ihn abgelehnt",
         "other": "{{department}} entfernt diese Verweise selbst. Solange sie stehen, lässt sich der Prozess nicht löschen.",
@@ -4463,6 +4474,11 @@
       "title": "Bewegungsdaten",
       "withFields_one": "{{count}} mit Feldern",
       "withFields_other": "{{count}} mit Feldern"
+    },
+    "usedBy": {
+      "line": "Schritte, die in diesem Prozess beschrieben sind.",
+      "step": "Schritt „{{step}}“",
+      "title": "Genutzt von"
     }
   },
   "export": {

@@ -13,6 +13,12 @@ filters, interfaces never aggregated.
   `steps` (`ViewJourneyStep`: `number`, `id` = BPMN flow-node id or DSL id, `name?` (the model's
   `ProcessStep.name`: the DSL name, else the engine's BPMN flow-node name), `element?`, `system?`,
   `node?`, `performer?` (step role, else its lane's), `reads`, `writes`, `via`, `manual`,
-  `severity?`, `codes?` of the step's findings), `handovers` (`data`, `from`/`to` step numbers,
+  `calls?` (the process that describes the step, only when it resolves), `severity?`, `codes?` of
+  the step's findings), `handovers` (`data`, `from`/`to` step numbers,
   systems, `interfaces`, `medienbruch`, `edges` that draw it), `unplacedSteps` (not in the BPMN
-  order), `refs`.
+  order), `called?`, `refs`.
+- **Called processes** (`calls`, ADR-0048): `called` (`ViewCalledProcess[]`) has each process the
+  steps call once, by key: `department`, `archived`, `reviewStatus?`, the `systems` its own journey
+  touches (assets too, no actors), what its steps `reads` and `writes` (unplaced steps too); `refs` names all of it. Absent
+  without a call. One level deep, and never compared with the calling step. A call adds no node,
+  edge, badge or handover: the graph is the same with and without it (`test/journey.test.ts`).

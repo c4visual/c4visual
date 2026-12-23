@@ -118,7 +118,8 @@ beside them.
   screen changes size. The bar holds the process name with „Prozesse · <Bereich>“, + / − /
   „Alles einpassen“, „Systemnamen anzeigen“ and „Präsentation beenden“; there is no „Legende“.
   The diagram keeps its system and data badges, findings, highlighted steps and, with
-  „Änderungen zeigen“, its change marks (the list of removed tasks waits for the page); a click on
+  „Änderungen zeigen“, its change marks (the list of removed tasks waits for the page), and the
+  marker of a step described in a process of its own; a click on
   a task still highlights it, its step details show once the presentation ends. The bpmn.io
   watermark stays.
 - **Expanding a group** (the landscape's chevrons): the group stays where the pointer
@@ -370,10 +371,28 @@ beside them.
 - Selecting a step, system or interface pans the BPMN pane to the first highlighted task when it is
   out of view, at the current zoom.
 - Zoomed out below half size, the BPMN pane leaves out the system badges and data lines (their
-  text would be unreadable); findings and the "not linked" marker stay. This holds for every
+  text would be unreadable); findings, the "not linked" marker and the linked process stay. This holds for every
   read-only BPMN diagram: the journey, the process page, the proposal review and the interview
   draft (the process editor's modeler always shows every badge).
 - Processes without BPMN show the journey pane with an auto-generated step list.
+- **Linked process** ([ADR-0048](../adr/0048-a-step-calls-a-process.md)): a step that a process of
+  its own describes (`calls`) carries a neutral chip in the BPMN pane, whatever its BPMN type, with
+  an icon and that process's name (the icon alone on an event or a gateway and beside a finding or
+  a change chip), and the same chip in the step list. The legend explains it once a step has one,
+  and assistive technology reads „beschrieben im Prozess …“. The chip is part of the model: the
+  presentation shows it, and so do the SVG, PNG and PDF exports of the flow. The export of the
+  system path and `c4visual export` draw systems, not steps, so they stay as they are.
+- **Its details:** the chosen step's details name the linked process as a link that opens its own
+  page, with its department, its review status („Archiviert“ too), the systems it touches and the
+  data it reads and writes, and say that data is not checked across the link. The journey pane, the
+  handovers and the findings stay the calling process's own.
+- **„Genutzt von“:** the page of a called process lists the steps that call it, each with its
+  process and department; an entry opens the calling process at that step. Without a caller there
+  is no section, and an archived process's calls do not count. Management sees names only: the
+  linked process's, and in „Genutzt von“ the process's and the step's.
+- **The chosen step is in the address** (`?step=<step id>`), without a history entry of its own:
+  the browser's Back returns to it, and a shared link opens it. An unknown id is ignored; beside
+  `?system=` the step wins.
 - **Data:** processes, steps, lanes, journey analysis, interfaces, data references.
 
 ### 3. Stammdaten map
@@ -537,10 +556,12 @@ beside them.
   Nachfolger eintragen“, „Kein Nachfolger“) or removes a follow-up, as a guided edit. Its header's
   „Weitere Aktionen“ (⋯) menu next to the diagram action holds „Prozess löschen“ (#264): a confirmation that names the process, lists
   what still names it (the own department's references, taken along when ticked; another
-  department's, which that department removes) and what ends with it, then the guided edit
+  department's, which that department removes; its steps' calls are named with the step) and what ends with it, then the guided edit
   `removeProcess`. Beside it „Prozess archivieren“ (#272) sets `lifecycle "end_of_life"`
   (`archiveProcess`): the process leaves the cards, the map and the hand-offs, its header shows
-  „Archiviert“, and the menu offers „Prozess wiederherstellen“ (`restoreProcess`).
+  „Archiviert“, and the menu offers „Prozess wiederherstellen“ (`restoreProcess`). Its confirmation
+  names the active processes that still follow on it or call it in a step (they get C4V-VS-009 or
+  C4V-PR-011); archiving is never blocked by them.
 - **Archived processes:** under the map, „Aktiv“ and „Archiviert (n)“ (shown once the area has
   an archived process, `list=archived` in the address) switch the cards; an archived card is
   marked „Archiviert“ and has „Wiederherstellen“ for who may change its department's processes.

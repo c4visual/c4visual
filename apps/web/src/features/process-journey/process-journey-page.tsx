@@ -10,7 +10,10 @@
  * `compare`), "Änderungen zeigen" draws the change overlay on the journey pane and the
  * ProcessReview change marks on the Flow pane (`flow-changes.ts`). Opened
  * from a cell of "Prozesse × Systeme" (`?system=`), the steps on that system are
- * highlighted and the first of them is shown, until a step or an item is chosen. The header's
+ * highlighted and the first of them is shown, until a step or an item is chosen. The chosen step
+ * is in the address (`?step=`, `use-step-param.ts`). A step described in a process of its own
+ * carries that process in the diagram, the list and the details (`linked-process.tsx`), and
+ * „Genutzt von“ lists the steps this process describes (`UsedBySection`, #489). The header's
  * status chip sets the review status directly (#402, `ReviewStatusChip`); „Statusverlauf“ below
  * lists its changes (`ReviewHistorySection`).
  */
@@ -90,6 +93,7 @@ import { journeyEditAccess } from "./journey-access";
 import {
   bpmnTasks,
   findingChipLabel,
+  linkedProcessName,
   processSummary,
   refLabel,
   stepById,
@@ -97,22 +101,28 @@ import {
   stepsOfItem,
 } from "./journey-data";
 import { type JourneySystem, NO_SYSTEM, stepsOnSystem } from "./journey-search";
+import { LinkedProcessCard, LinkedProcessChip } from "./linked-process";
 import { ProcessEditMenu } from "./process-edit-menu";
 import { CoverageChip } from "./process-list-page";
 import { ReviewHistorySection } from "./review-history-section";
 import { ReviewStatusChip } from "./review-status-chip";
 import { StepLinkEdit } from "./step-link-edit";
 import { type StepLinkEntry, stepLinkEntry } from "./step-links";
+import { useStepParam } from "./use-step-param";
+import { UsedBySection } from "./used-by-section";
 
 /**
  * `changes`: "Änderungen zeigen" is on (`?changes=true`). `system`: the system whose steps open
- * highlighted (`?system=`, a cell of "Prozesse × Systeme").
+ * highlighted (`?system=`, a cell of "Prozesse × Systeme"). `step`: the id of the step it opens at
+ * (`?step=`); one the journey does not have is ignored. `onStepChange`: a step was chosen.
  */
 export function ProcessJourneyPage(props: {
   readonly currentRef: string;
   readonly id: string;
   readonly changes?: boolean;
   readonly system?: JourneySystem;
+  readonly step?: string;
+  readonly onStepChange: (step: string) => void;
 }) {
   const { currentRef } = props;
   const { t } = useTranslation();
@@ -213,6 +223,7 @@ export function ProcessJourneyPage(props: {
           {showsHandOffs(compiled.data.model, key) && (
             <HandOffsSection compiled={compiled.data} currentRef={currentRef} process={key} />
           )}
+          <UsedBySection compiled={compiled.data} currentRef={currentRef} process={key} />
           {/* A graph that stands in for another process or ref counts as still computing. */}
           <StateMessage loading={graph === undefined} error={view.error} step="view" />
           {graph?.journey !== undefined && (
@@ -226,7 +237,9 @@ export function ProcessJourneyPage(props: {
               currentRef={currentRef}
               overlay={overlay}
               onDrawing={setDrawing}
+              onStepChange={props.onStepChange}
               {...(props.system === undefined ? {} : { system: props.system })}
+              {...(props.step === undefined ? {} : { step: props.step })}
             />
           )}
           {process.description && (
@@ -502,6 +515,9 @@ function Journey(props: {
   readonly overlay: ReturnType<typeof useChangeOverlay>;
   /** The steps on this system open highlighted (`?system=`). */
   readonly system?: JourneySystem;
+  /** The step it opens at (`?step=`), and what a choice of a step reports. */
+  readonly step?: string;
+  readonly onStepChange: (step: string) => void;
   readonly onDrawing: (drawing: JourneyDrawing | undefined) => void;
 }) {
   const { compiled, graph, journey, currentRef, onDrawing } = props;
@@ -548,7 +564,9 @@ function Journey(props: {
     [compiled.model, audience, props.overlay.query.data],
   );
 
-  const [chosenStep, setChosenStep] = useState<number | undefined>(undefined);
+  // The chosen step's id, mirrored to the address; an id the journey does not have chooses none.
+  const [chosenId, setChosenId] = useState(props.step);
+  const chosenStep = chosenId === undefined ? undefined : stepById(journey, chosenId)?.number;
   // The step whose form is open, and the last submit's status line (step id, what it wrote).
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const [sent, setSent] = useState<
@@ -568,17 +586,33 @@ function Journey(props: {
   const preset = chosenStep === undefined && canvasItem === null ? systemSteps : NO_STEPS;
   const stepNumber = chosenStep ?? systemSteps[0] ?? initialStep(journey);
   const step = journey.steps.find((candidate) => candidate.number === stepNumber);
+  const writeStep = useStepParam({
+    param: props.step,
+    onStepChange: props.onStepChange,
+    onOutside: (id) =>
+      oneForm.claim(STEP_CHOICE, () => {
+        setChosenId(id);
+        setEditing(undefined);
+        setCanvasItem(null);
+      }),
+  });
+  const choose = (number: number) => {
+    const id = journey.steps.find((candidate) => candidate.number === number)?.id;
+    if (id === undefined) return;
+    setChosenId(id);
+    writeStep(id);
+  };
   // Another step closes the form, silently or after "Verwerfen"; the step shown keeps it open.
   const showStep = (number: number, then?: () => void) => {
     if (number === stepNumber) {
       // Choosing the step shown ends the matrix cell's highlight of the other steps, and makes it
       // the chosen one, the target of the presentation's „Kommentar“ (#425).
-      if (chosenStep === undefined) setChosenStep(number);
+      if (chosenStep === undefined) choose(number);
       then?.();
       return;
     }
     oneForm.claim(STEP_CHOICE, () => {
-      setChosenStep(number);
+      choose(number);
       setEditing(undefined);
       then?.();
     });
@@ -818,6 +852,7 @@ function Journey(props: {
             step={step}
             journey={journey}
             compiled={compiled}
+            currentRef={currentRef}
             technical={technical}
             t={pt}
             edit={
@@ -950,6 +985,9 @@ function StepList(props: {
                 </span>
               )}
             </span>
+            {step.calls !== undefined && (
+              <LinkedProcessChip name={linkedProcessName(props.journey.refs, step.calls)} />
+            )}
             {(props.comments[step.id] ?? 0) > 0 && (
               <span
                 className="inline-flex items-center gap-1 rounded border border-border-control px-1.5 text-text-2 text-xs"
@@ -1013,13 +1051,14 @@ function StepLinkButton(props: {
 }
 
 /**
- * "Schritt n": system, role, reads, writes, via; the step's findings as cards beside it. `edit` is
+ * "Schritt n": system, role, reads, writes, via, the process that describes it; the step's findings as cards beside it. `edit` is
  * "Verknüpfung bearbeiten" beside the heading, `sent` the status line of the last submit.
  */
 function StepDetails(props: {
   readonly step: ViewJourneyStep;
   readonly journey: ViewJourney;
   readonly compiled: Compiled;
+  readonly currentRef: string;
   readonly technical: boolean;
   readonly t: Translate;
   readonly edit?: ReactNode;
@@ -1034,6 +1073,7 @@ function StepDetails(props: {
   const label = (key: string) => refLabel(journey.refs, key, technical);
   const list = (keys: readonly string[]) => (keys.length === 0 ? "–" : keys.map(label).join(", "));
   const findings: Diagnostic[] = stepFindings(props.compiled.diagnostics, journey.process, step.id);
+  const called = journey.called?.find((entry) => entry.process === step.calls);
   const heading = (
     <>
       <Label>{t("explore.journey.step.number", { number: step.number })}</Label>
@@ -1083,6 +1123,9 @@ function StepDetails(props: {
             </div>
           ))}
         </dl>
+        {called !== undefined && (
+          <LinkedProcessCard called={called} refs={journey.refs} currentRef={props.currentRef} />
+        )}
         {props.comments}
       </div>
       <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">

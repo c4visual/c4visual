@@ -59,9 +59,17 @@ export function refLabel(refs: ViewElementRefs, key: string, technical: boolean)
 }
 
 /**
+ * A linked process's name (`calls`, ADR-0048), for Experts too: the marker says where the step
+ * continues, and the key stands beside the link in the step's details.
+ */
+export function linkedProcessName(refs: ViewElementRefs, key: string): string {
+  return refs[key]?.name ?? dslPath(key);
+}
+
+/**
  * Badges and findings per BPMN element id for `<BpmnView tasks>`: the system a step runs on, the
- * data it reads and writes, and its findings (C4V-PR-003 on the reading step). Tasks without a
- * step get no entry, so the view marks them as not linked.
+ * data it reads and writes, the process that describes it, and its findings (C4V-PR-003 on the
+ * reading step). Tasks without a step get no entry, so the view marks them as not linked.
  */
 export function bpmnTasks(
   journey: ViewJourney,
@@ -94,6 +102,9 @@ export function bpmnTasks(
         })),
       ],
       mapped: true,
+      ...(step.calls === undefined
+        ? {}
+        : { linkedProcess: { label: linkedProcessName(journey.refs, step.calls) } }),
       ...(findings.length === 0 ? {} : { findings }),
     };
   }

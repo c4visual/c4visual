@@ -194,6 +194,7 @@ export function BpmnView({
           task?.systems.map(({ label }) => label),
           task?.data.map(({ label, access }) => [label, access]),
           task?.findings?.map(({ label, severity, code }) => [label, severity, code]) ?? [],
+          task?.linkedProcess?.label,
         ];
       }),
     changes?.against,

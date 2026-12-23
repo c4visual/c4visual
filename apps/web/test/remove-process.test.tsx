@@ -33,10 +33,12 @@ const FILES: ReadonlyMap<string, string> = new Map([
       '  process angebot "Angebot" {',
       "    triggers testprozess",
       '    step bauen "Bauen"',
+      '    step pruefen "Prüfen lassen" { calls testprozess }',
+      '    step nachpruefen "Nachprüfen lassen" { calls testprozess }',
       "  }",
       '  process testprozess "Testprozess" {',
       "    capabilities angebote",
-      '    step pruefen "Prüfen"',
+      '    step pruefen "Prüfen" { calls testprozess }',
       "  }",
       '  process auftrag "Auftrag" {',
       "    notTriggers testprozess",
@@ -53,6 +55,10 @@ const FILES: ReadonlyMap<string, string> = new Map([
       '  process versand "Versand" {',
       "    triggers testprozess",
       '    step planen "Planen"',
+      "  }",
+      '  process alt "Alter Versand" {',
+      '    properties { lifecycle "end_of_life" }',
+      '    step packen "Packen" { calls testprozess }',
       "  }",
       "}",
       "",
@@ -72,13 +78,38 @@ describe("removeProcessView", () => {
     expect(view?.departmentName).toBe("Vertrieb");
     expect(view?.own).toEqual([
       { key: "process:angebot", name: "Angebot", kind: "triggers" },
+      // One entry per calling step (`calls`, #489); the process's own call goes with it.
+      {
+        key: "process:angebot",
+        name: "Angebot",
+        kind: "calls",
+        step: "pruefen",
+        stepName: "Prüfen lassen",
+      },
+      {
+        key: "process:angebot",
+        name: "Angebot",
+        kind: "calls",
+        step: "nachpruefen",
+        stepName: "Nachprüfen lassen",
+      },
       { key: "process:auftrag", name: "Auftrag", kind: "notTriggers" },
     ]);
     expect(view?.others).toEqual([
       {
         department: "org:logistik",
         departmentName: "Logistik",
-        references: [{ key: "process:versand", name: "Versand", kind: "triggers" }],
+        references: [
+          // An archived caller's reference breaks too, though „Genutzt von“ leaves it out.
+          {
+            key: "process:alt",
+            name: "Alter Versand",
+            kind: "calls",
+            step: "packen",
+            stepName: "Packen",
+          },
+          { key: "process:versand", name: "Versand", kind: "triggers" },
+        ],
       },
     ]);
     expect(view?.capabilities).toEqual(["Angebote erstellen"]);
@@ -219,6 +250,12 @@ describe("Weitere Aktionen · „Prozess löschen“", () => {
     );
     expect(dialog.textContent).toContain("„Angebot“ nennt ihn als Nachfolger");
     expect(dialog.textContent).toContain("„Auftrag“ hat die Übergabe an ihn abgelehnt");
+    const own = dialog.querySelector('[data-references="own"]');
+    expect(own?.textContent).toContain("„Angebot“ verknüpft ihn im Schritt „Prüfen lassen“");
+    expect(own?.textContent).toContain("„Angebot“ verknüpft ihn im Schritt „Nachprüfen lassen“");
+    expect(dialog.querySelector('[data-references="other"]')?.textContent).toContain(
+      "„Alter Versand“ verknüpft ihn im Schritt „Packen“",
+    );
     expect(dialog.textContent).toContain(
       "Logistik entfernt diese Verweise selbst. Solange sie stehen, lässt sich der Prozess nicht löschen.",
     );
@@ -253,6 +290,42 @@ describe("Weitere Aktionen · „Prozess löschen“", () => {
       { op: "removeProcess", process: "process:testprozess", removeReferences: true },
     ]);
     expect(dialog.querySelector(".border-t")).not.toBeNull();
+  });
+
+  test("a process named only by a step's call is deleted with that call (#488)", async () => {
+    const files = new Map([
+      ...FILES,
+      [
+        VERTRIEB,
+        [
+          'department vertrieb "Vertrieb" {',
+          '  process angebot "Angebot" {',
+          '    step pruefen "Prüfen lassen" { calls testprozess }',
+          "  }",
+          '  process testprozess "Testprozess" {}',
+          "}",
+          "",
+        ].join("\n"),
+      ] as const,
+    ]);
+    const { previews, routes } = recording();
+    const { user } = await renderApp({
+      url: "/r/main/process/testprozess",
+      session: session({ role: "expert", departments: [] }),
+      workspace: { result: await compile(files), files, commit: COMMIT },
+      routes,
+    });
+    await heading();
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Prozess löschen" }));
+    const dialog = await screen.findByRole("dialog", { name: "Prozess löschen" });
+    expect(
+      within(dialog).getByRole("checkbox", { name: /^Diese Verweise in Vertrieb mitlöschen/ }),
+    ).toBeTruthy();
+    await previewSettled();
+    expect(previews.at(-1)?.operations).toEqual([
+      { op: "removeProcess", process: "process:testprozess", removeReferences: true },
+    ]);
   });
 
   test("an Expert saves it directly (or sends a proposal); closing goes to the list", async () => {

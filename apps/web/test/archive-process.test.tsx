@@ -35,14 +35,15 @@ const FILES: ReadonlyMap<string, string> = new Map([
       'department vertrieb "Vertrieb" {',
       '  process angebot "Angebot" {',
       "    triggers fax",
-      '    step bauen "Bauen"',
+      '    step bauen "Bauen" { calls fax }',
+      '    step senden "Senden" { calls fax }',
       "  }",
       '  process fax "Auftrag per Fax" {',
       '    step abtippen "Abtippen" { manual }',
       "  }",
       '  process alt "Alter Auftrag" {',
       '    properties { lifecycle "end_of_life" }',
-      '    step erfassen "Erfassen"',
+      '    step erfassen "Erfassen" { calls fax }',
       "  }",
       "}",
       "",
@@ -50,7 +51,7 @@ const FILES: ReadonlyMap<string, string> = new Map([
   ],
   [
     "departments/logistik/logistik.c4v",
-    'department logistik "Logistik" {\n  process versand "Versand" {}\n}\n',
+    'department logistik "Logistik" {\n  process versand "Versand" {\n    step a "A" { calls fax }\n  }\n}\n',
   ],
 ]);
 const COMMIT = "2222222222222222222222222222222222222222";
@@ -66,10 +67,13 @@ describe("archiveProcessView", () => {
       departmentName: "Vertrieb",
       archived: false,
       followedBy: ["Angebot"],
+      // Each active caller once, of every department; the archived one gets no warning (#489).
+      calledBy: ["Angebot", "Versand"],
     });
     expect(archiveProcessView(small.model, "process:alt")).toMatchObject({
       archived: true,
       followedBy: [],
+      calledBy: [],
     });
     expect(archiveProcessView(small.model, "process:fehlt")).toBeUndefined();
     expect(archiveOperation("process:x", false)).toEqual({
@@ -156,6 +160,9 @@ describe("Weitere Aktionen · „Prozess archivieren“", () => {
     );
     expect(dialog.textContent).toContain(
       "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach einen Hinweis: Angebot.",
+    );
+    expect(dialog.querySelector("[data-called-by]")?.textContent).toBe(
+      "Diese Prozesse sind in einem Schritt mit ihm verknüpft und bekommen danach eine Warnung: Angebot, Versand.",
     );
     await previewSettled();
     expect(previews.at(-1)?.operations).toEqual([{ op: "archiveProcess", process: "process:fax" }]);

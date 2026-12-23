@@ -579,6 +579,8 @@ describe("the journey", () => {
     ).toBe(false);
     expect(other.getAttribute("aria-pressed")).toBe("false");
     await waitFor(() => expect(document.activeElement).toBe(other));
+    // The address names the step shown, not the one refused (`?step=`, #489).
+    expect(rendered.router.state.location.search).toEqual({ step: "freigabe" });
 
     // "Verwerfen": the form closes and the other step shows.
     await user.click(other);

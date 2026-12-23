@@ -56,6 +56,12 @@ export interface BpmnTaskInfo {
    * into an export. Absent or 0: no chip.
    */
   readonly comments?: number;
+  /**
+   * The process that describes this step (`calls`, ADR-0048), named as the audience reads it: a
+   * neutral chip with an icon in the top row, whatever the element's BPMN type, and a part of the
+   * description. Part of the model, so exports draw it. Absent: no chip.
+   */
+  readonly linkedProcess?: { readonly label: string };
 }
 
 /** Per BPMN element id. Tasks of the diagram without an entry count as unmapped. */

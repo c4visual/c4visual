@@ -68,6 +68,38 @@ export function CommentIcon(): ReactNode {
   );
 }
 
+/**
+ * The linked-process chip (`calls`, ADR-0048): neutral like the comment chip, because a link is no
+ * finding, an icon and the process's name, which truncates. Model data: exports draw it, and read
+ * its colours from these token classes.
+ */
+export const linkedProcessChipClass =
+  "inline-flex min-w-0 items-center gap-1 rounded-sm border border-border-control bg-surface px-1.5 text-xs leading-4 font-semibold text-text-2";
+
+/** The linked-process chip without the name: as narrow as the comment chip, never shrinking. */
+export const linkedProcessIconChipClass =
+  "inline-flex shrink-0 items-center rounded-sm border border-border-control bg-surface px-1 text-xs leading-4 font-semibold text-text-2";
+
+/** Two joined boxes: the step continues in a process of its own. */
+export function LinkedProcessIcon(): ReactNode {
+  return (
+    <svg
+      aria-hidden="true"
+      className={iconClass}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="2" y="2" width="5" height="5" rx="1" />
+      <rect x="9" y="9" width="5" height="5" rx="1" />
+      <path d="M4.5 7v3a1.5 1.5 0 0 0 1.5 1.5h3" />
+    </svg>
+  );
+}
+
 /** The translated severity words (shared `diagnostics.severity.*`). */
 const SEVERITY_KEY = {
   error: "diagnostics.severity.error",
@@ -100,7 +132,7 @@ const iconClass = "size-3 shrink-0";
 /** Allow a small overhang beyond the task on both badge groups. */
 const rowWidth = "max-w-[calc(100%+1.5rem)]";
 
-/** Changes, findings and the unmapped marker share one compact row above the systems. */
+/** Comments, the linked process, changes, findings and the unmapped marker share one compact row above the systems. */
 const rowClass = "flex max-w-full items-center gap-1 overflow-hidden whitespace-nowrap";
 
 /** Wrap whole chips and allow individual names to span lines within the task width. */
@@ -178,16 +210,16 @@ export interface TaskOverlayProps {
   readonly changesAgainst?: string;
   /**
    * Shows the system chips and the read and write data lines (default `true`). BpmnView leaves
-   * them out below `BPMN_DETAIL_MIN_ZOOM`; findings, change chips, the "not linked" marker
-   * and the description stay.
+   * them out below `BPMN_DETAIL_MIN_ZOOM`; findings, change chips, the linked process,
+   * the "not linked" marker and the description stay.
    */
   readonly details?: boolean;
   readonly showSystemNames?: boolean | undefined;
 }
 
 /**
- * The overlay of one task, rendered into a box of the task's size: change chips, findings and the
- * "not linked" marker and, below them, systems above the task, read and written data below, and a
+ * The overlay of one task, rendered into a box of the task's size: the linked process,
+ * change chips, findings and the "not linked" marker and, below them, systems above the task, read and written data below, and a
  * transparent focus target on the task itself. The badges are hidden from assistive technology;
  * the focus target carries the same content as its description. Pointer events pass through to
  * the diagram, which reports hover and click.
@@ -219,6 +251,9 @@ export function TaskOverlay({
       }),
     ),
     overlay.unmapped ? t("bpmn.unmapped") : "",
+    overlay.linkedProcess === undefined
+      ? ""
+      : t("bpmn.linkedProcess", { name: overlay.linkedProcess }),
     overlay.comments > 0 ? t("bpmn.comments", { count: overlay.comments }) : "",
     showSystemNames === false ? "" : overlay.systems.join(", "),
     overlay.reads.length > 0 ? t("bpmn.describe.reads", { data: overlay.reads.join(", ") }) : "",
@@ -229,7 +264,14 @@ export function TaskOverlay({
     overlay.changes.length > 0 ||
     overlay.findings.length > 0 ||
     overlay.unmapped ||
-    overlay.comments > 0;
+    overlay.comments > 0 ||
+    overlay.linkedProcess !== undefined;
+  // The name needs a card's width and no other chip that must stay readable. Comments do not
+  // count: an export leaves them out, and its chip must look the same with and without them.
+  const linkedProcessName =
+    (overlay.task || overlay.kind === "subProcess") &&
+    overlay.findings.length === 0 &&
+    overlay.changes.length === 0;
   const reads = details ? overlay.reads : [];
   const writes = details ? overlay.writes : [];
 
@@ -248,6 +290,20 @@ export function TaskOverlay({
                   {overlay.comments}
                 </span>
               ) : null}
+              {overlay.linkedProcess === undefined ? null : (
+                // Before the change chips: they never shrink, and the row cuts off what comes last.
+                <span
+                  className={
+                    linkedProcessName ? linkedProcessChipClass : linkedProcessIconChipClass
+                  }
+                  data-chip="linkedProcess"
+                >
+                  <LinkedProcessIcon />
+                  {linkedProcessName ? (
+                    <span className="truncate">{overlay.linkedProcess}</span>
+                  ) : null}
+                </span>
+              )}
               {overlay.changes.map((change, index) => (
                 <span key={change} className={changeChipClass} data-change={change}>
                   {changes[index]}
@@ -335,6 +391,8 @@ export interface BpmnLegendProps {
   readonly changesAgainst?: string;
   /** Some step has open comments (ADR-0044): the legend names the comment chip. */
   readonly comments?: boolean;
+  /** Some step is described by a process of its own (ADR-0048): the legend names the chip. */
+  readonly linkedProcesses?: boolean;
 }
 
 /** Legend of the badge and marker styles, shown below the diagram. */
@@ -343,6 +401,7 @@ export function BpmnLegend({
   changesAgainst,
   showSystemNames = true,
   comments = false,
+  linkedProcesses = false,
 }: BpmnLegendProps) {
   const { t } = useTranslation("ui");
   return (
@@ -379,6 +438,14 @@ export function BpmnLegend({
           {t("bpmn.unmapped")}
         </span>
       </li>
+      {linkedProcesses ? (
+        <li className="flex items-center gap-1" data-legend="linkedProcess">
+          <span className={linkedProcessIconChipClass}>
+            <LinkedProcessIcon />
+          </span>
+          {t("bpmn.legend.linkedProcess")}
+        </li>
+      ) : null}
       {comments ? (
         <li className="flex items-center gap-1" data-legend="comments" data-export-skip="">
           <span className={commentChipClass}>

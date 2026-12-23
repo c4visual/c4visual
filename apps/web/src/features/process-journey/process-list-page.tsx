@@ -520,8 +520,8 @@ export function ProcessCard(props: {
   );
 }
 
-/** A card's review status (#402) in Standard's colour; „ohne Status“ neutral. */
-function ReviewStatusTag(props: { readonly status: string | undefined }) {
+/** A process's review status, read-only (#402): a card's, a linked process's (#489). In Standard's colour; „ohne Status“ neutral. */
+export function ReviewStatusTag(props: { readonly status: string | undefined }) {
   const { t } = useTranslation();
   const colour = reviewStatusColour(props.status);
   return (
