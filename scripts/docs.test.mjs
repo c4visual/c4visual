@@ -1170,6 +1170,28 @@ describe("the operator guides agree with the code (#430)", () => {
     expect(read("docs/de/operate/ai-assistant.md")).toMatch(/Leitlinien-Texte/);
   });
 
+  test("the review report lists name the linked process of a step (#497)", () => {
+    const squash = (path) => read(path).replace(/\s+/g, " ");
+    for (const page of ["ai-assistant.md", "security.md"]) {
+      expect(squash(`docs/operate/${page}`), page).toContain(
+        "the linked process that describes a step (its key and name)",
+      );
+      expect(squash(`docs/de/operate/${page}`), page).toContain(
+        "dem verknüpften Prozess, der einen Schritt beschreibt (sein Schlüssel und Name)",
+      );
+    }
+  });
+
+  test("the list of what a review does not send excepts the processes a finding names (#497)", () => {
+    const squash = (path) => read(path).replace(/\s+/g, " ");
+    expect(squash("docs/operate/ai-assistant.md")).toContain(
+      "the keys of processes that a finding's text names",
+    );
+    expect(squash("docs/de/operate/ai-assistant.md")).toContain(
+      "die Schlüssel der Prozesse, die der Text eines Befunds nennt",
+    );
+  });
+
   test("get_value_stream_report lists no earlier reports", () => {
     expect(read("docs/model/expert-tools.md")).not.toMatch(/earlier reports/);
     expect(read("docs/de/model/expert-tools.md")).not.toMatch(/früheren Berichte/);

@@ -319,9 +319,9 @@ report: „Create AI review“ in the maturity panel of the process map.
 It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.md#value-stream-review)).
 
 - **What it reads:** the value stream's model context on the current `main` and nothing else: its
-  stages; its core processes with their steps, lanes, systems, the data they read and write,
-  follow-ups, predecessors, declines, open hand-off hints and Medienbrüche; the systems,
-  interfaces, data and KPIs those use; the findings about the stream and its processes; and the
+  stages; its core processes with their steps, lanes, systems, the data they read and write, the
+  linked process of a step (its key and name), follow-ups, predecessors, declines, open hand-off
+  hints and Medienbrüche; the systems, interfaces, data and KPIs those use; the findings about the stream and its processes; and the
   score with its dimensions. Never data records.
 - **What it says:** a short overall comment, then *strengths*, *weaknesses* and *ideas*. Each
   point is filed under one of the value stream's dimensions above (six, or seven with **Target

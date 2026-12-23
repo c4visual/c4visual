@@ -630,8 +630,8 @@ tests (formatting and comments kept, invariant 4). No new variant.
   `main` already has stays unless the step itself is removed (below).
 - **Not in a report's draft:** a `linkStep` with `calls`, set or `null`, refuses the whole draft from
   a value stream report's idea ([ADR-0045](0045-value-stream-ai-review-report.md)) with
-  `operation_not_allowed`. The instructions and the answer's JSON schema never named the field and
-  stay as they are.
+  `operation_not_allowed`. The answer's JSON schema does not have the field; the instructions say
+  that `linkStep` cannot change the link (#497).
 - **`removeStep` is the exception:** it removes the step's whole DSL declaration, its `calls` with
   the other links, also in the interview and in an idea's draft (there only on a process with a BPMN
   diagram). It never writes a link, and the removed line stands in the proposal's diff, which an

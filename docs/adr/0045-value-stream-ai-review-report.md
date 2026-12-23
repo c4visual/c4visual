@@ -7,7 +7,9 @@
   [the weekly schedule](#update-2026-12-12--the-weekly-schedule) (#398)
 - **Updated:** 2026-12-23: a draft's `linkStep` never carries a step's called process (`calls`); one
   that does refuses the draft
-  ([ADR-0022, Update 2026-12-23](0022-semantic-edit-operations.md#update-2026-12-23-a-steps-called-process), #488)
+  ([ADR-0022, Update 2026-12-23](0022-semantic-edit-operations.md#update-2026-12-23-a-steps-called-process), #488);
+  2026-12-23: the context names a step's linked process, see
+  [Update 2026-12-23](#update-2026-12-23--linked-processes) (#497)
 - **Amends:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (a second AI use beside the
   interview, a read tool) and [ADR-0043](0043-value-streams-and-process-hand-offs.md) (what a
   value stream offers its readers); reuses the budget of
@@ -272,6 +274,38 @@ per value stream, so Experts get a fresh report and the score's trend without an
 - **Cost:** at most one report per value stream and week, only in a week in which `main` changed;
   the sizing above holds per report. Other intervals than weekly and reports of scenarios are not
   part of it.
+
+## Update 2026-12-23 — linked processes
+
+A step can name the process that describes it in full (`calls`, spec 1.5,
+[ADR-0048](0048-a-step-calls-a-process.md)). Such a call ends the hand-off hint between the two
+processes and makes neither the other's follow-up. Without the link the AI would see one process
+write what the other reads, with neither a follow-up nor a hint, and report a missing hand-off.
+Decided with the owner on 2026-12-23 (#497):
+
+- **What it sends:** the model context names the called process per step, by key, with its name in
+  `names`. The called process itself is not added: one that is not on the value stream goes out
+  with its key and name only, as a follow-up elsewhere does, and its own calls are not followed. The
+  text of a finding may name more processes, by key: C4V-PR-010 about a process of the value stream
+  prints its whole loop of calls, also the processes on it that no process of the stream links to.
+  The context stays byte-identical per commit and locale and holds no records; for a
+  value stream without a call it keeps its bytes.
+- **What the prompt says:** a linked process runs inside the step, is neither a missing hand-off nor
+  a follow-up to suggest, and data is not checked across the link.
+- **References:** no new rule. The called process is a key of the context, so a point may name it.
+  A process that only *it* calls or hands over to does not become a key through the link, nor
+  through a finding's text; it is one only when the context names it for another reason, for example
+  as an unplaced core process of an involved department in the maturity breakdown. A reference to a
+  process that is no key is dropped.
+- **Versions:** `VALUE_STREAM_REPORT_PROMPT_VERSION` 4: an earlier report stays and is shown as
+  before, a new one judges anew. `VALUE_STREAM_DRAFT_PROMPT_VERSION` 4, because a draft reads the
+  same context: its instructions say the same and that `linkStep` cannot set, change or remove the
+  link. A `linkStep` that carries `calls` still refuses the whole draft (#488). Only `removeStep`, on
+  a process with a BPMN diagram, drops the link, together with the step's other links
+  ([ADR-0022](0022-semantic-edit-operations.md)); the instructions say so and that it is not to be
+  used only to remove the link.
+- No live provider run was made; the tests use the scripted provider. A link adds one key per step
+  and at most one name, so the sizing above holds.
 
 ## Consequences
 

@@ -144,10 +144,11 @@ Eine Bewertungsanfrage enthält:
   Wertstroms und seiner Abschnitte: die erwarteten und vermiedenen Systeme und Kategorien und die
   Leitlinien-Texte;
 - die Abschnitte des Wertstroms und die Kernprozesse darauf: ihre Schritte in Reihenfolge mit
-  Lanes, Ausführenden, Systemen und den Daten, die sie lesen und schreiben, Nachfolger,
-  Vorgänger und abgelehnte Übergaben, offene Übergabehinweise, Daten, die zwischen Systemen von
-  Hand abgetippt werden, die Eigenschaften Verantwortlicher und Lebenszyklus, und die anderen
-  Wertströme, auf denen jeder Prozess außerdem steht;
+  Lanes, Ausführenden, Systemen, den Daten, die sie lesen und schreiben, und dem verknüpften
+  Prozess, der einen Schritt beschreibt (sein Schlüssel und Name), Nachfolger, Vorgänger und
+  abgelehnte Übergaben, offene Übergabehinweise, Daten, die zwischen Systemen von Hand abgetippt
+  werden, die Eigenschaften Verantwortlicher und Lebenszyklus, und die anderen Wertströme, auf
+  denen jeder Prozess außerdem steht;
 - die Systeme, Schnittstellen und Daten, die diese Schritte nutzen (mit den führenden Systemen der
   Stammdaten), die Kennzahlen über diesen Daten mit ihrer verantwortlichen Abteilung und die Namen
   der Abteilungen;
@@ -157,15 +158,21 @@ Eine Bewertungsanfrage enthält:
 - die festen Anweisungen von C4visual für die Bewertung und das Format, das die Antwort haben muss.
 
 Nicht mit einer Bewertung gesendet: Datensätze jeder Art, die Architekturdateien selbst, Prozesse,
-die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben, und mit
-dem Reifegrad die der Kernprozesse beteiligter Abteilungen auf keinem Wertstrom),
-Interview-Gespräche, das Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
+die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben oder mit
+denen sie einen Schritt verknüpfen, mit dem Reifegrad die der Kernprozesse beteiligter
+Abteilungen auf keinem Wertstrom, und die Schlüssel der Prozesse, die der Text eines Befunds nennt,
+zum Beispiel alle Prozesse in einem Kreis verknüpfter Prozesse), Interview-Gespräche, das
+Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
 auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
 
 Ein Prozess kann auf mehreren Wertströmen stehen, und seine Nachfolger und Schritte sind auf
 allen dieselben. Die Anweisungen sagen das dem Modell; ein Punkt, der eine Änderung an einem
 solchen Prozess vorschlägt, nennt die anderen Wertströme, die sie betrifft („betrifft auch: …“), und
 der Leser sieht sie neben dem Punkt.
+
+Einen Schritt kann ein eigener Prozess beschreiben, sein verknüpfter Prozess. Die Anweisungen sagen
+dem Modell, dass dieser Prozess innerhalb des Schritts läuft, weder eine fehlende Übergabe noch ein
+vorzuschlagender Nachfolger ist und dass C4visual die Daten zwischen beiden nicht prüft.
 
 Was zurückkommt, wird geprüft, bevor es jemand sieht: Jedes Element, das ein Punkt nennt, muss eines
 sein, das die Anfrage enthielt; ein Punkt ohne ein solches Element fällt weg, und ein Bericht ohne

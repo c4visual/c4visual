@@ -39,7 +39,9 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   the instructions and of the schema (`valueStreamReportSchema`) is the stream's
   (`reportDimensionsOf`: `targetFit` only where its maturity has it, or, not assessable, where it
   states a target). The instructions explain the cut context (`truncated`, `processesCut`,
-  `stepsCut`); prompt version 3 (#423).
+  `stepsCut`) and the linked processes (a step's `calls`: inside the step, no missing hand-off and
+  no follow-up to suggest, data not checked across the link); prompt version 4 (#497), as is the
+  draft's, which reads the same context.
 - **Validation (`validateReport`):** JSON or `invalid_response`; per point text (trimmed, NUL
   removed, cut at 1,000 UTF-16 units as the contract counts, never inside a surrogate pair; the
   overall comment at 2,000), a dimension of the stream (`reportDimensionsOf`) and a severity, `refs` only keys of the

@@ -335,7 +335,8 @@ enabled, only when `main` changed since the stream's last review, within the rev
 tokens and MCP clients cannot start one. Its request carries that value stream's model context and nothing else: its
 descriptions and targets (the expected and avoided systems and categories, the guideline texts)
 and those of its stages, its stages, the core processes on them with their descriptions, steps, lanes, systems, data read and written,
-follow-ups, hand-off hints and the other value streams each process stands on; the systems,
+the linked process that describes a step (its key and name), follow-ups, hand-off hints and the
+other value streams each process stands on; the systems,
 interfaces, data and KPIs they use and the departments' names; the check's findings about them as
 text; the rule-based maturity score with its breakdown (with the names of the involved
 departments' core processes on no value stream); and C4visual's fixed instructions with the
