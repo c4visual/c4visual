@@ -1777,8 +1777,9 @@ process wareneingang_buchen "Wareneingang buchen" {
   direct calls only, and they are the only findings a call ends.
 - **The maturity score** follows the two: an answered hint is no open hand-off (and no follow-up),
   and a process without C4V-VS-006 because of a call is not counted among the core processes to
-  place. A called process that names a stage of its own is still expected to have its predecessor
-  and follow-up there; normally it names none, because it runs inside its caller's.
+  place. A called process that names a stage of its own still needs its predecessor there (except on
+  the first stage with a process) and its follow-up (except on the last), and a call is neither;
+  normally it names no stage, because it runs inside its caller's.
 - **C4V-PR-010** (warning, at each active process on the loop): a process calls itself, directly or
   through other processes.
 - **C4V-PR-011** (warning, at the caller, once per archived process): an active process calls an
@@ -3348,4 +3349,5 @@ by one, `einlagern` in „Wareneingang buchen“. Without the `calls` lines the 
 infos: the hand-off hints C4V-VS-004 between „Wareneingang buchen“ and „Ware prüfen“, one in each
 direction (each writes what the other reads), and C4V-VS-006 for „Ware einlagern“, a core process
 without a stage. The calls answer them, but they are no follow-ups: „Ware prüfen“ has neither a
-predecessor nor a follow-up.
+predecessor nor a follow-up. It names a stage here only to show the two hints, so the maturity score
+expects a predecessor for it (§13); a called process normally names none, as „Ware einlagern“ does.

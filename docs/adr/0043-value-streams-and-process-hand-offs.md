@@ -308,7 +308,7 @@ flow between the two processes, so two conditions change:
 - Both look at **direct calls only**. A call makes neither process a follow-up or predecessor of the
   other and is no edge of the reachability along `triggers`.
 - **The maturity score follows:** an answered hint is no open hand-off in `handOffsResolved` (and no
-  follow-up), and a process silent under C4V-VS-006 because of a call is not counted in
-  `coreProcessesPlaced`.
+  follow-up), and a process silent under C4V-VS-006 because of a call is left out of
+  `coreProcessesPlaced`: neither placed nor missing, so it does not count in the total.
 - The adoption rule of section 6 holds unchanged, and a workspace without `calls` keeps its
   findings and its scores.

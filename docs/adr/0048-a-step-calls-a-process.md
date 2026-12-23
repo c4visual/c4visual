@@ -86,13 +86,16 @@ the contract between the two, and they are checked like every step's.
 - The called process **inherits no stage**. C4V-VS-006 (a core process on no value stream) stays
   silent for a process that an active process with a stage calls: it has its place through its
   caller. The process map still lists it under „Nicht zugeordnet“.
-- **Direct calls only.** When A calls B and B calls C, and only A has a stage, C keeps C4V-VS-006;
-  a hint from A to C stays and is answered with `triggers` or `notTriggers`.
+- **Direct calls only.** When A calls B and B calls C, the call from A says nothing about C. If only
+  A has a stage, C keeps C4V-VS-006. If A and C are placed on a common value stream, a hint between
+  them stays until `triggers`, `notTriggers` or a direct call answers it.
 - These two are the only findings a call ends.
 - **The maturity score follows the two hints.** An answered hint is no longer open in
   `handOffsResolved` and counts as no follow-up either. A process for which C4V-VS-006 stays silent
-  because of a call is not counted in `coreProcessesPlaced`. A called process that names a stage of
-  its own is still expected to have a predecessor and a follow-up there.
+  because of a call is left out of `coreProcessesPlaced`: neither placed nor missing, so it does not
+  count in the total. A called process that names a stage of its own still counts in
+  `processesConnected` like every core process there: it needs a predecessor (except on the first
+  stage with a process) and a follow-up (except on the last), and a call is neither.
 
 ### 5. Findings
 
@@ -162,7 +165,7 @@ Points of detail that follow from the above:
 - A reader must know that the link is a pointer, not a checked contract. The process page and the
   MCP tools say so where the link shows.
 - The language work (#486), the rules (#487), the edit operation (#488), the process page (#489),
-  the forms (#490), the drawing (#491), the MCP tools (#492), the demo company (#493) and the guides
+  the forms (#490), the drawing (#491), the MCP tools (#492), the demo company (#493), the guides
   (#494) and the AI review (#497) build on this record.
 
 ## Alternatives considered
