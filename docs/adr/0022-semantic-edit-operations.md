@@ -627,11 +627,15 @@ tests (formatting and comments kept, invariant 4). No new variant.
   its own. Its tools use their own form of `linkStep` without the field (`InterviewLinkStepSchema`);
   a participant's correction, a replayed intent and a batch that carries it are refused
   (`outside_interview`), and so is free text that declares a step with `calls`. A `calls` that
-  `main` already has stays.
+  `main` already has stays unless the step itself is removed (below).
 - **Not in a report's draft:** a `linkStep` with `calls`, set or `null`, refuses the whole draft from
   a value stream report's idea ([ADR-0045](0045-value-stream-ai-review-report.md)) with
   `operation_not_allowed`. The instructions and the answer's JSON schema never named the field and
   stay as they are.
+- **`removeStep` is the exception:** it removes the step's whole DSL declaration, its `calls` with
+  the other links, also in the interview and in an idea's draft (there only on a process with a BPMN
+  diagram). It never writes a link, and the removed line stands in the proposal's diff, which an
+  Expert reviews.
 - **The summary** says that a step is linked to a process or that the link is removed, also when
   the same operation sets the step's system.
 - **MCP:** `propose_change` takes files, not operations. DSL text with `calls` passes the same path

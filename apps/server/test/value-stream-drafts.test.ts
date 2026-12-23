@@ -761,7 +761,8 @@ describe("checkDraftAnswer", () => {
       [{ op: "addFollowUp", process: "process:a" }, "invalid_operation"],
       [{ op: 3 }, "invalid_operation"],
       [{ op: "addStage", valueStream: "valueStream:other", name: "x" }, "unknown_target"],
-      // A step's called process: no AI draft writes or removes it (ADR-0022 update 2026-12-23).
+      // `linkStep` with a step's called process (ADR-0022 update 2026-12-23); `removeStep` may
+      // still remove it with the step's other links.
       [
         { op: "linkStep", process: "process:a", step: "s1", calls: "process:b" },
         "operation_not_allowed",

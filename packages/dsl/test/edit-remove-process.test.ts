@@ -347,6 +347,16 @@ describe("removeProcess: steps that call the process (spec 1.5, #488)", () => {
     expect(brokenOf(await after(edit))).toEqual([LOGISTIK]);
   });
 
+  test("an unfinished `calls` in another own file does not stop the delete", async () => {
+    const linked = await link({
+      [VERTRIEB]: files[VERTRIEB] as string,
+      [VERTRIEB_MORE]:
+        'department vertrieb {\n  process nachfass "Nachfassen" {\n    step n "N" { calls }\n  }\n}\n',
+    });
+    const edit = planned(linked, remove("ziel", true), {});
+    expect(edit.files.map(({ file }) => file)).toEqual([VERTRIEB]);
+  });
+
   test("without removeReferences every `calls` stays and breaks", async () => {
     const edit = planned(await link(files), remove("ziel"), {});
     expect(edit.files.map(({ file }) => file)).toEqual([VERTRIEB]);

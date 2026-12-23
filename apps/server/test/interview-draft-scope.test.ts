@@ -288,6 +288,12 @@ test("free text cannot declare a step that calls a process; one main has stays (
     expect(caller?.kind === "process" && caller.steps).toMatchObject([
       { id: "check", system: "element:crm", calls: "process:drawn" },
     ]);
+    // Removing the step is the exception: its `calls` goes with its other links.
+    expect(
+      await host.applyOperations([{ op: "removeStep", process: "process:caller", step: "check" }]),
+    ).toMatchObject({ ok: true });
+    const removed = (await host.snapshot()).compiled.result.model.elements["process:caller"];
+    expect(removed?.kind === "process" && removed.steps).toEqual([]);
   } finally {
     await drafts.options.sessions.finishTurn(cursor.fence, "complete");
   }

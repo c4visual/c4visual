@@ -98,9 +98,10 @@ function referenceEdits(root: AstNode, key: ProcessKey, removed: ReadonlySet<Ast
     }
     for (const step of node.steps) {
       for (const statement of step.statements) {
-        if (ast.isCallsStatement(statement) && referenceKey(statement.target) === key) {
-          emptied.push(statement);
-        }
+        if (!ast.isCallsStatement(statement)) continue;
+        // The parser recovers an unfinished `calls` without its target, whatever the type says.
+        const target: ast.CallsStatement["target"] | undefined = statement.target;
+        if (target !== undefined && referenceKey(target) === key) emptied.push(statement);
       }
     }
   }

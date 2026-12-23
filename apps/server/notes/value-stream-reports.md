@@ -112,7 +112,8 @@ Read before changing `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`,
   `operation_not_allowed`), a shape `EditOperationSchema` refuses, a
   `process` (or an `addStage`/`setProcessStage` value stream) that is no key of the context's
   `names`, a `removeStep` on a process without a BPMN diagram on the planned commit
-  (`step_without_bpmn`, the `hasBpmn` option; the context's `bpmn` flags by default). Then `planDraft`: `planEdits` on the commit of the context (`invalid_edit`, no paths:
+  (`step_without_bpmn`, the `hasBpmn` option; the context's `bpmn` flags by default). An accepted
+  `removeStep` removes the step's `calls` with its other links. Then `planDraft`: `planEdits` on the commit of the context (`invalid_edit`, no paths:
   `no_changes`, a failing gate: `compile_errors` with the introduced errors), the preview
   (`editPreviewOf`) and `valueStreamImpact` (pure, `ai/value-stream-impact.ts`: the streams a
   changed process stands on before or after, or `addStage`/`setProcessStage` names; scores of

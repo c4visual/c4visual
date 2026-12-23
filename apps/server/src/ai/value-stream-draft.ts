@@ -218,9 +218,9 @@ function plain(value: unknown, max: number): string {
  * process or value stream it changes that is none of the context's keys refuses the whole draft
  * (the first fault counts).
  * `removeStep` only on a process with a BPMN diagram (`hasBpmn`; owner's decision of 2026-12-12):
- * there it removes the step's links and the drawn task stays; without a diagram it would delete
- * the step itself, so the draft is refused (`step_without_bpmn`). `hasBpmn` defaults to the
- * context's own `bpmn` flags.
+ * there it removes the step's links (its `calls` too) and the drawn task stays; without a diagram
+ * it would delete the step itself, so the draft is refused (`step_without_bpmn`). `hasBpmn`
+ * defaults to the context's own `bpmn` flags.
  */
 export function checkDraftAnswer(
   text: string,

@@ -167,9 +167,9 @@ offers Experts and admins **Interview about this process**: it opens the invitat
 since, the point says so.
 
 In **Key user** and **Expert** mode an idea offers Experts and admins **Draft as proposal**: the AI drafts the changes for the idea
-(only stages, follow-ups, declined hand-offs and the links of steps and lanes; a step's links are
-removed only from a process with a BPMN diagram, where the drawn task stays), C4visual checks
-them on the current model and shows them with their impact on every value stream a changed
+(only stages, follow-ups, declined hand-offs and the links of steps and lanes, except a step's
+linked process; a step's links are removed only from a process with a BPMN diagram, where the drawn
+task stays), C4visual checks them on the current model and shows them with their impact on every value stream a changed
 process stands on: the score before and after, and the follow-ups and hand-off hints that appear
 or disappear. A value stream other than the reviewed one is marked as also affected. **Create
 proposal** turns the draft into an ordinary change proposal that Experts and admins review like
