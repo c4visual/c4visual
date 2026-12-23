@@ -242,17 +242,17 @@ das Symbol der Marke. Die Legende unter einem Diagramm nennt sie **verknüpfter 
 
 1. *Klicken Sie auf den Schritt*: Seine Details zeigen **Verknüpfter Prozess** mit dessen
    Namen. Im Modus **Key-User** und **Expert** nennen sie auch seine **Abteilung**, seinen
-   **Status**, seine **Systeme** und die Daten, die er **liest** und **schreibt**. Führt die
-   Abteilung den verknüpften Prozess nicht mehr aus, ist er mit **Archiviert** gekennzeichnet.
+   **Status** (mit **Archiviert**, wenn die Abteilung ihn nicht mehr ausführt), seine **Systeme** und
+   die Daten, die er **liest** und **schreibt**.
 2. *Klicken Sie auf seinen Namen*, um diesen Prozess zu öffnen. Die Zurück-Schaltfläche Ihres
    Browsers bringt Sie wieder zum Schritt.
 3. Auf der Seite des verknüpften Prozesses listet **Genutzt von** die Schritte, die in ihm
    beschrieben sind, jeden mit seinem Prozess. Ein Klick öffnet diesen Prozess beim Schritt. Ein
    Prozess, mit dem kein Schritt verknüpft ist, hat kein **Genutzt von**.
 
-Der verknüpfte Prozess läuft *innerhalb* des Schritts, danach geht der erste Prozess weiter. Deshalb
-ist er unter **Vorher / Nachher** weder Vorgänger noch Nachfolger, und seine Systeme gehören nicht zu
-dem **Systemweg**, den Sie gerade ansehen.
+Der verknüpfte Prozess läuft *innerhalb* des Schritts, danach geht der erste Prozess weiter. Die
+Verknüpfung allein macht ihn unter **Vorher / Nachher** weder zum Vorgänger noch zum Nachfolger, und
+seine Systeme gehören nicht zu dem **Systemweg**, den Sie gerade ansehen.
 
 ::: info Daten werden über die Verknüpfung hinweg nicht geprüft
 C4visual vergleicht nicht, was der Schritt liest und schreibt, mit dem verknüpften Prozess und findet

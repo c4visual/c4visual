@@ -226,15 +226,16 @@ that process.
    every department. Search by the name of the process or the department, and choose it.
 3. Keep the step's **System**, data and **Role**. They say what your step hands over and what it gets
    back. C4visual checks them as before, but it does not check them against the linked process.
-4. Save as always. In the process editor the save lists the step as *now described in process …*.
+4. Save as always. In the process editor the save names the linked process at the step.
 
 **No process** in the same list removes the link. The process must exist already: the form does not
 create it. If it is missing, ask the department it belongs to, or create it first when it is your own.
 
 - *The diagram changes too.* The process editor draws a linked task as a BPMN call activity, with a
-  thick border and a small plus sign, and counts **1 type changed** beside the link. Without the link
-  the task gets its earlier type back. Undo on the drawing takes back only the drawing: the link stays
-  until you choose **No process**.
+  thick border and a small plus sign, and counts **1 type changed** beside the link. Undo on the
+  drawing takes back only the drawing: the link stays until you choose **No process**. Do that
+  before you save, and the task gets its earlier type back. If the link was already saved when you
+  opened the editor, the task becomes a plain task: set its type again if you need it.
 - *Two warnings are possible.* The process leads back to itself through its links, or a step still
   names a process that is **Archived**. You can save all the same; choose another process, or remove
   the link.

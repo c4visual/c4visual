@@ -245,8 +245,8 @@ einmal. Verknüpfen Sie Ihren Schritt mit diesem Prozess.
 3. Lassen Sie **System**, Daten und **Rolle** des Schritts stehen. Sie sagen, was Ihr Schritt
    übergibt und was er zurückbekommt. C4visual prüft sie wie bisher, aber nicht gegen den verknüpften
    Prozess.
-4. Speichern Sie wie immer. Im Prozess-Editor nennt das Speichern den Schritt *jetzt beschrieben in
-   Prozess …*.
+4. Speichern Sie wie immer. Im Prozess-Editor nennt das Speichern beim Schritt den verknüpften
+   Prozess.
 
 **Kein Prozess** in derselben Liste entfernt die Verknüpfung. Den Prozess muss es schon geben: Das
 Formular legt ihn nicht an. Fehlt er, fragen Sie die Abteilung, der er gehört, oder legen Sie ihn
@@ -254,9 +254,10 @@ zuerst an, wenn es Ihr eigener ist.
 
 - *Das Diagramm ändert sich mit.* Der Prozess-Editor zeichnet eine verknüpfte Aufgabe als
   BPMN-Aufrufaktivität, mit dickem Rand und einem kleinen Pluszeichen, und zählt **1 Typ geändert**
-  neben der Verknüpfung. Ohne die Verknüpfung bekommt die Aufgabe ihren früheren Typ zurück.
-  Rückgängig in der Zeichnung nimmt nur die Zeichnung zurück: Die Verknüpfung bleibt, bis Sie **Kein
-  Prozess** wählen.
+  neben der Verknüpfung. Rückgängig in der Zeichnung nimmt nur die Zeichnung zurück: Die Verknüpfung
+  bleibt, bis Sie **Kein Prozess** wählen. Tun Sie das noch vor dem Speichern, bekommt die Aufgabe
+  ihren früheren Typ zurück. War die Verknüpfung beim Öffnen des Editors schon gespeichert, wird
+  daraus eine einfache Aufgabe: Setzen Sie den Typ neu, wenn Sie ihn brauchen.
 - *Zwei Warnungen sind möglich.* Der Prozess führt über seine Verknüpfungen zu sich selbst zurück,
   oder ein Schritt nennt noch einen Prozess, der **Archiviert** ist. Speichern können Sie trotzdem;
   wählen Sie einen anderen Prozess oder entfernen Sie die Verknüpfung.

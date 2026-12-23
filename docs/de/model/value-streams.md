@@ -141,8 +141,9 @@ Die Abteilung von A antwortet im Prozess A, auf eine von zwei Arten:
   der Grund steht in Git wie jede andere Anweisung.
 
 Läuft B *innerhalb* eines Schritts von A, ist es keines von beiden: Dieser Schritt nennt B mit
-`calls` ([verknüpfte Prozesse](linked-processes.md)).
-Das beendet den Hinweis in beide Richtungen, und B ist trotzdem kein Nachfolger von A.
+`calls` ([verknüpfte Prozesse](linked-processes.md)). Läuft A innerhalb eines Schritts von B, schreibt
+die Abteilung von B das `calls` in diesen Schritt: etwa bei einer Prüfung, deren Befund der
+Wareneingang liest. In beiden Fällen endet der Hinweis, und B ist trotzdem kein Nachfolger von A.
 
 ```c4v
 process reklamation "Kundenreklamation bearbeiten (8D)" {
@@ -177,8 +178,8 @@ direkt oder als Vorschlag ([Den eigenen Bereich pflegen](../use/keep-your-depart
 Das Formular ändert nur den Prozess, auf dem es steht; den Prozess einer anderen Abteilung berührt
 es nie.
 
-Ein Hinweis auf einen Prozess, der innerhalb eines Schritts läuft, hat keinen eigenen Knopf:
-Verknüpfen Sie den Schritt mit diesem Prozess
+Läuft einer der beiden Prozesse innerhalb eines Schritts des anderen, gibt es dafür keinen Knopf: Die
+Abteilung, der der Schritt gehört, verknüpft ihn mit jenem Prozess
 ([Einen Schritt verknüpfen](linked-processes.md#einen-schritt-verknüpfen)), dann endet der Hinweis.
 
 Für die Zuordnung zu einem Abschnitt gibt es noch kein Formular: Schreiben Sie die Zeile `stage`
@@ -320,8 +321,8 @@ Abdeckung (mehrere seiner Prozesse sind noch nicht abgestimmt).
   Wertstrom; zeichnen Sie für die Prozesse ein BPMN-Diagramm; stimmen Sie sie ab und setzen Sie
   ihren Status auf „Abgestimmt“.
 - Beantworten Sie jeden Übergabehinweis mit `triggers` oder `notTriggers`, oder mit `calls`, wenn
-  der andere Prozess innerhalb eines Schritts läuft; tragen Sie für jeden Prozess in der Mitte des
-  Wertstroms einen Nachfolger ein.
+  einer der beiden Prozesse innerhalb eines Schritts des anderen läuft; tragen Sie für jeden Prozess
+  in der Mitte des Wertstroms einen Nachfolger ein.
 - Verknüpfen Sie jeden Schritt, der auf einem System läuft, mit ihm; ersetzen Sie einen
   Medienbruch durch eine Schnittstelle; übernehmen oder ordnen Sie lokale Systeme und
   Schnittstellen zu.

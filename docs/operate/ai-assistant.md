@@ -77,7 +77,8 @@ Each request carries:
 
 - the person's answers and pasted notes so far: the whole conversation, not only the last answer
   (notes are plain text, up to 16,000 bytes per answer; no file uploads);
-- an excerpt of the department's own architecture, from the current `main`;
+- an excerpt of the department's own architecture, from the current `main`. When a step is linked to
+  a process of its own (`calls`), it holds that process's key, also of another department's process;
 - a short summary of the shared catalog: the keys, kinds and names of its elements (of its
   fields only those of the data the department maintains or its own process steps write, so the
   assistant can describe them);
@@ -92,8 +93,8 @@ Each request carries:
 - in an interview about one process, that process in full as `main` held it when the interview
   began: its steps in order with lanes, performers, systems and data, its place on the value
   streams, its predecessors and follow-ups, open hand-off hints and the check's findings about it,
-  so the assistant can walk through it with the people who run it. A step's link to a process of
-  its own (`calls`) is not listed there;
+  so the assistant can walk through it with the people who run it. A finding about linked processes
+  names them;
 - the project briefing with the notes on the department and the units above it (its parent
   departments, sites, legal entities and the company), and the interview's focus, when an admin
   or the inviter set them ([below](#project-briefing-and-focus)): background for the questions;

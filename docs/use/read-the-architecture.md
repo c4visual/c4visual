@@ -227,16 +227,16 @@ shows. The legend under a diagram calls it **linked process**.
 ![The goods receipt: the step Ware prüfen lassen marked with the process Wareneingangsprüfung, and in the step's details the linked process with its department, status, systems and data](../img/linked-step-en.png "The step Ware prüfen lassen and the process that describes it, in Key user mode.")
 
 1. *Click the step*: its details show **Linked process** with its name. In **Key user** and **Expert** mode
-   they also name its **Department**, its **Status**, its **Systems** and the data it **reads** and
-   **writes**. A linked process the department no longer runs is marked **Archived**.
+   they also name its **Department**, its **Status** (with **Archived** when the department no longer
+   runs it), its **Systems** and the data it **reads** and **writes**.
 2. *Click its name* to open that process. Your browser's Back button brings you back to the step.
 3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
    its process. A click opens that process at the step. A process no step is linked to has no **Used
    by**.
 
-The linked process runs *inside* the step, and then the first process continues. So it is neither a
-predecessor nor a follow-up under **Before / After**, and its systems are not part of the **System
-path** you are looking at.
+The linked process runs *inside* the step, and then the first process continues. The link alone
+makes it neither a predecessor nor a follow-up under **Before / After**, and its systems are not
+part of the **System path** you are looking at.
 
 ::: info Data is not checked across the link
 C4visual does not compare what the step reads and writes with the linked process, and it finds no
