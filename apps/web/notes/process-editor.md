@@ -509,8 +509,12 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     `changedLanes` count the chip.
   - **A linked task is drawn as a call activity** (ADR-0025, update 2026-12-23; `call-activity.ts`,
     pure): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
-    `redrawForCalls` and calls the modeler's `retypeTask`. `onApplied` runs in the same turn as the
-    applied change, so no render has the link without a dirty drawing ("Speichern", a waiting save
+    `redrawForCalls` and calls the modeler's `retypeTask`. While the modeler has no diagram (bpmn-js or
+    its import still loading, the panel already usable; also after a language switch: `isLoaded`), the
+    change waits per task in `waitingRedraws`, several as one, and runs in an effect after the
+    import's report; meanwhile `redraws` holds the save back. "Verwerfen", another version of the
+    `.bpmn` and a failed import drop it. `onApplied` runs in the same turn as the
+    applied change, so no render has the link without a dirty drawing or a redraw that waits ("Speichern", a waiting save
     answer and a deferred rebase never see that state); a refusal, a reset and `carry` never run it.
     `typesBefore` (a ref of `Editor`, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
     task what a cleared link gives back: the type before the link, else the loaded one, else

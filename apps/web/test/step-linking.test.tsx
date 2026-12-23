@@ -704,6 +704,94 @@ describe("a linked task is drawn as a call activity", () => {
     expect(modelerSurface.retyped).toEqual([drawn, { id: "Task_Auftrag", type: "bpmn:UserTask" }]);
   });
 
+  /** Holds the modeler's next import back until the returned function lets it finish. */
+  function holdImport(): () => Promise<void> {
+    let finish = () => {};
+    modelerSurface.importing = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    return async () => {
+      await act(async () => finish());
+      await workingCopyShown();
+    };
+  }
+  const save = () => screen.getByRole("button", { name: "Speichern" });
+
+  test("a link picked before the diagram is loaded redraws the task after the import; the save waits", async () => {
+    const { user } = await openEditor({ task: "Task_Auftrag" });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    // Before the first import, as with a deep link on a slow connection: "Verwerfen" mounts a new
+    // modeler, whose import this test holds.
+    await link(user, "einkauf");
+    const finish = holdImport();
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await workingCopyShown();
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    modelerSurface.retyped = [];
+
+    await link(user, "logistik");
+    expect(workingCopyText()).toContain("calls ware_annehmen");
+    expect(modelerSurface.mounts).toBe(1);
+    expect(modelerSurface.retyped).toEqual([]);
+    expect(save()).toHaveProperty("disabled", true);
+
+    await finish();
+    expect(modelerSurface.mounts).toBe(2);
+    const drawn = { id: "Task_Auftrag", type: "bpmn:CallActivity" };
+    expect(modelerSurface.retyped).toEqual([drawn]);
+    expect(save()).toHaveProperty("disabled", false);
+    await link(user, "kein");
+    expect(modelerSurface.retyped).toEqual([drawn, { id: "Task_Auftrag", type: "bpmn:UserTask" }]);
+  });
+
+  test("a link changed while the diagram loads again (a language switch): only the last one counts", async () => {
+    const { user } = await openEditor({ task: "Task_Auftrag" });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    let finish = holdImport();
+    act(() => modelerSurface.reimport());
+    await link(user, "logistik");
+    await link(user, "kein");
+    await finish();
+    expect(modelerSurface.retyped).toEqual([]);
+
+    finish = holdImport();
+    act(() => modelerSurface.reimport());
+    await link(user, "logistik");
+    await finish();
+    expect(modelerSurface.retyped).toEqual([{ id: "Task_Auftrag", type: "bpmn:CallActivity" }]);
+  });
+
+  test("discarded while it waits, the next modeler draws nothing and the next link saves", async () => {
+    const { user } = await openEditor({ task: "Task_Auftrag" });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    const finish = holdImport();
+    act(() => modelerSurface.reimport());
+    await link(user, "logistik");
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await finish();
+    expect(modelerSurface.mounts).toBe(2);
+    expect(modelerSurface.retyped).toEqual([]);
+    await user.click(within(panel()).getByRole("button", { name: "Entfernen: Angebot" }));
+    await workingCopyShown();
+    expect(workingCopyText()).not.toContain("calls ware_annehmen");
+    expect(save()).toHaveProperty("disabled", false);
+  });
+
+  test("a diagram that cannot be loaded holds no save back", async () => {
+    const { user } = await openEditor({ task: "Task_Auftrag" });
+    const finish = holdImport();
+    act(() => modelerSurface.reimport());
+    await link(user, "logistik");
+    expect(save()).toHaveProperty("disabled", true);
+    act(() => modeler().onError?.(new Error("no diagram")));
+    expect(save()).toHaveProperty("disabled", false);
+    // Nor does a link picked afterwards.
+    await link(user, "einkauf");
+    expect(save()).toHaveProperty("disabled", false);
+    await finish();
+    expect(modelerSurface.retyped).toEqual([]);
+  });
+
   test("the step's other links never redraw it", async () => {
     const { user } = await openEditor({ task: "Task_Auftrag" });
     modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");

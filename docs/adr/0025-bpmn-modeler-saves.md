@@ -189,7 +189,12 @@ The link itself stays in the `.c4v`.
 - **The type given back** is the one the task had before it was linked in this session, else the one
   it had when the editor loaded, else a plain task. So a step that was already linked and drawn as
   a call activity at load becomes a plain task, and a call activity that had no link stays one. A
-  call activity without a link is valid.
+  call activity without a link is valid. One exception: a task that was linked and cleared in this
+  session, then made a call activity by hand and linked again, gets its first type back when it is
+  cleared again; the editor cannot tell it from the undone redraw of the cleared link.
+- **A link set before the canvas has the diagram** (it is still loading, also after a language
+  switch) is drawn once it has, and the save waits for it. **During a label edit** the redraw waits
+  until the user ends the edit, on this task or another.
 - **Never redrawn:** events, gateways and sub-processes; an element that is a call activity already;
   a task that a flow from an event-based gateway reaches (BPMN allows only receive tasks and catch
   events there); a file without diagram interchange, which has no canvas. Their link is

@@ -6,7 +6,7 @@
   exporterVersion={version} minFitZoom={READABLE_ZOOM} />
 await handle.current?.saveXML(); handle.current?.scrollTo("Task_Auftrag"); handle.current?.focusCanvas();
 handle.current?.zoom(1); handle.current?.fit(); handle.current?.zoomLevel();
-handle.current?.elementType(id); handle.current?.retypeTask(id, "bpmn:CallActivity");
+handle.current?.isLoaded(); handle.current?.elementType(id); handle.current?.retypeTask(id, "bpmn:CallActivity");
 ```
 
 The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the same
@@ -106,8 +106,14 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
     bpmn-js's replace menu in between loses it.
   - **One command of the stack:** `onChange` reports `dirty` like any other command (so a save writes
     the `.bpmn`, ADR-0025), undo returns to the byte-identical drawing, redo reuses the object of the
-    first run, which later commands refer to. An open label edit is completed first, as a command of
-    its own: bpmn-js would cancel it and lose the typed name.
+    first run, which later commands refer to.
+  - **An open label edit is left alone,** also one on another task: a command would make bpmn-js cancel
+    it, and completing it would cut the name off and send the next keys to the canvas (Backspace
+    deletes there). The redraw waits (`waitingRedraws`) and runs a microtask after
+    `directEditing.deactivate`, or with `saveXML()` and a language switch, which complete the edit;
+    until then `elementType` answers the type to come and `onChange` reports `dirty`.
+  - **After an import** call it from an effect, not inside the `onChange` that reports the import: the
+    view ignores commands until the import is through. `isLoaded()` says whether there is a diagram.
   - **`false` and no command** for an unknown id, events, gateways, sub-processes, an element that has
     the type already, and one a flow from an event-based gateway reaches (BPMN allows only receive
     tasks and catch events there; bpmn-js's rules would refuse that flow).

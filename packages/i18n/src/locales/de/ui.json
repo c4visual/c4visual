@@ -5878,7 +5878,7 @@
     },
     "saveDialog": {
       "bpmnCreated": "Das Diagramm wird als neue .bpmn-Datei angelegt; die .c4v des Prozesses verweist mit bpmn darauf.",
-      "bpmnRewritten": "Das Diagramm hat sich geändert, deshalb wird die .bpmn-Datei neu geschrieben: IDs bleiben, Kommentare und Formatierung darin gehen verloren (ADR-0025). Ändern sich nur Verknüpfungen, ändert sich nur die .c4v. Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet: Das ändert auch das Diagramm.",
+      "bpmnRewritten": "Das Diagramm hat sich geändert, deshalb wird die .bpmn-Datei neu geschrieben: IDs bleiben, Kommentare und Formatierung darin gehen verloren (ADR-0025). Ändern sich nur Verknüpfungen, ändert sich nur die .c4v. Ausnahme: Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; ohne die Verknüpfung bekommt sie ihren früheren Typ zurück. Beides ändert auch das Diagramm.",
       "calls": "Prozess {{name}}",
       "callsNone": "nicht mehr in einem Prozess beschrieben",
       "callsNow": "jetzt beschrieben in Prozess {{name}}",

@@ -194,7 +194,8 @@
   Expert ids, a new step and added data as minimal `.c4v` text (the example's own text back,
   byte for byte) with the badges, the chip and the save bar following and no server call,
   removing data and "ohne IT" by keyboard with the findings following, Verwerfen, a refusal on a
-  file with a syntax error, which links call `retypeTask` and with what type, ‹ › with focus on the System field, the task list of a `.bpmn`
+  file with a syntax error, which links call `retypeTask` and with what type, also one picked before
+  the modeler's import (`modelerSurface.importing`, `reimport()`), ‹ › with focus on the System field, the task list of a `.bpmn`
   without a drawing, the example's System menu (16 entries) searched and linked, English).
   `step-link-search.test.tsx` (`StepLinkForm` alone with made-up options): the threshold
   and `matchesPickerQuery`, 15 entries keeping type-ahead, the search field focused on open,

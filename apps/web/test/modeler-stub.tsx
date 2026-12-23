@@ -6,8 +6,10 @@
 // `retypeTask` records its calls there and answers true, without a report) and, like the real view,
 // reports its import (one `onChange`, not dirty, and its zoom, 1) once it is mounted, not when it first renders; while
 // `modelerSurface.importing` is set, only once that settles (the real view loads bpmn-js and
-// imports the diagram first). Like the real view, `focusCanvas` answers false until the import is
-// reported and then focuses the figure. A test file mocks `@c4visual/diagram-ui` with it:
+// imports the diagram first). Like the real view, `isLoaded` and `focusCanvas` answer false until the
+// import is reported (then `focusCanvas` focuses the figure), `elementType` has no type and
+// `retypeTask` draws nothing; a `retypeTask` inside that report is an error, for the real view would
+// not count it as a change. `reimport()` loads the diagram again, as a language switch does. A test file mocks `@c4visual/diagram-ui` with it:
 //
 //   vi.mock("@c4visual/diagram-ui", async (importOriginal) => ({
 //     ...(await importOriginal<typeof import("@c4visual/diagram-ui")>()),
@@ -38,6 +40,8 @@ export const modelerSurface = {
   fitZoom: 0.8,
   /** While set, a modeler that mounts reports its import only once this settles. */
   importing: undefined as Promise<void> | undefined,
+  /** Starts the mounted modeler's import again; the diagram is gone until it is reported. */
+  reimport: () => {},
   /** What `elementType` answers, by element id; `retypeTask` sets it. */
   types: new Map<string, string>(),
   /** The calls of `retypeTask`, in order. */
@@ -58,6 +62,7 @@ export function resetModeler(): void {
   modelerSurface.fits = 0;
   modelerSurface.fitZoom = 0.8;
   modelerSurface.importing = undefined;
+  modelerSurface.reimport = () => {};
   modelerSurface.types = new Map();
   modelerSurface.retyped = [];
 }
@@ -75,6 +80,7 @@ export function StubModeler(props: BpmnModelerViewProps) {
   latest.current = props;
   const figure = useRef<HTMLElement>(null);
   const imported = useRef(false);
+  const reporting = useRef(false);
   const setZoom = (zoom: number) => {
     modelerSurface.zoom = zoom;
     latest.current.onZoomChange?.(zoom);
@@ -104,8 +110,11 @@ export function StubModeler(props: BpmnModelerViewProps) {
       return true;
     },
     zoomLevel: () => modelerSurface.zoom,
-    elementType: (id: string) => modelerSurface.types.get(id),
+    isLoaded: () => imported.current,
+    elementType: (id: string) => (imported.current ? modelerSurface.types.get(id) : undefined),
     retypeTask: (id: string, type: BpmnTaskType) => {
+      if (reporting.current) throw new Error("retypeTask inside the report of an import");
+      if (!imported.current) return false;
       modelerSurface.retyped.push({ id, type });
       modelerSurface.types.set(id, type);
       return true;
@@ -117,13 +126,20 @@ export function StubModeler(props: BpmnModelerViewProps) {
       if (!current) return;
       imported.current = true;
       modelerSurface.mounts += 1;
-      first.current.onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] });
-      first.current.onZoomChange?.(modelerSurface.zoom);
+      reporting.current = true;
+      latest.current.onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] });
+      reporting.current = false;
+      latest.current.onZoomChange?.(modelerSurface.zoom);
       for (const notify of [...mounted]) notify();
     };
-    const importing = modelerSurface.importing;
-    if (importing === undefined) report();
-    else void importing.then(report);
+    const start = () => {
+      imported.current = false;
+      const importing = modelerSurface.importing;
+      if (importing === undefined) report();
+      else void importing.then(report);
+    };
+    modelerSurface.reimport = start;
+    start();
     return () => {
       current = false;
     };

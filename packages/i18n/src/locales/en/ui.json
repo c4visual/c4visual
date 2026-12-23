@@ -5878,7 +5878,7 @@
     },
     "saveDialog": {
       "bpmnCreated": "The diagram is written as a new .bpmn file; the process's .c4v points to it with bpmn.",
-      "bpmnRewritten": "The diagram changed, so the .bpmn file is rewritten: ids stay, comments and formatting in it are lost (ADR-0025). When only links change, only the .c4v changes. A task that is linked to a process is drawn as a call activity: that changes the diagram too.",
+      "bpmnRewritten": "The diagram changed, so the .bpmn file is rewritten: ids stay, comments and formatting in it are lost (ADR-0025). When only links change, only the .c4v changes. Exception: a task that is linked to a process is drawn as a call activity; without the link it gets its earlier type back. Both change the diagram too.",
       "calls": "process {{name}}",
       "callsNone": "no longer described in a process",
       "callsNow": "now described in process {{name}}",
