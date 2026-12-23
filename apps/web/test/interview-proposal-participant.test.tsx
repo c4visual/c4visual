@@ -2,6 +2,7 @@ import type { ProposalComment, ProposalDetail } from "@c4visual/api-contract";
 import { act, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { interviewReviewFixture } from "../e2e/support/interview-review";
+import { avatarColour } from "../src/components/ui/avatar";
 import { participantKey } from "../src/features/interviews/participant-queries";
 import { apiCalls, json, renderApp, session } from "./helpers";
 import { proposal } from "./proposal-fixtures";
@@ -78,6 +79,12 @@ test.each(["de", "en"] as const)(
     const app = await setup(locale);
     await screen.findByText("Welche Rolle prüft die Bestellung?");
     expect(screen.queryByRole("navigation")).toBeNull();
+    // The same avatar as everywhere: Thomas Wagner's initials in the colour of the name.
+    const avatar = document.querySelector<HTMLElement>("article [data-avatar]");
+    expect([avatar?.textContent, avatar?.dataset.avatar]).toEqual([
+      "TW",
+      avatarColour("Thomas Wagner"),
+    ]);
     // ADR-0017: after submit only an Expert (IT) amends the proposal's files, never a Key User.
     const note = screen.getByText(
       locale === "de"

@@ -37,6 +37,18 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: `postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57`
+- Configuration: none
+- Manual steps: none
+
+### Changed
+
+- Every person's avatar has a colour of its own, the same in the top bar and in the conversation
+  of a proposal. The initials leave out a department in brackets („Mertens Dirk (IT)“ shows „MD“).
+
 ## [0.4.5] - 2026-12-21
 
 ### Upgrade notes

@@ -9,7 +9,6 @@ import {
   LogOutIcon,
   MessageSquareIcon,
   ShieldIcon,
-  UserIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +17,7 @@ import { useSession } from "../../lib/api";
 import { useLogout } from "../../lib/auth";
 import { audienceGuide } from "../../lib/help";
 import { useAudience } from "../../preferences/audience-provider";
+import { Avatar, initials } from "../ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,24 +31,9 @@ import { AboutDialog } from "./about-dialog";
 import { LanguageToggle } from "./language-toggle";
 import { ThemeToggle } from "./theme-toggle";
 
-/** Two initials: first and last word ("Dirk Mertens" → "DM"), else two letters ("admin" → "AD"). */
-export function initials(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((word) => word !== "");
-  const first = [...(words[0] ?? "")];
-  const last = [...(words.at(-1) ?? "")];
-  const letters = words.length > 1 ? [first[0], last[0]] : first.slice(0, 2);
-  return letters.join("").toLocaleUpperCase();
-}
-
-const AVATAR =
-  "inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-tint font-semibold text-[13px] text-accent";
-
 /**
- * The signed-in user's initials; they open the account menu: the name, "Meine Interviews" (while
- * AI is available, and always for role-less participants, whose landing page it is),
+ * The signed-in user's avatar (`Avatar`); it opens the account menu: the name, "Meine Interviews"
+ * (while AI is available, and always for role-less participants, whose landing page it is),
  * "API-Tokens" (every role, docs/design/README.md "Account menu"), "Benachrichtigungen" (every
  * signed-in user, while the server sends mails: ADR-0036), "Passwort ändern" (a local account
  * including a person without a role, ADR-0038), "Administration" (admins only), sign
@@ -72,8 +57,8 @@ export function UserAvatar({
   const avatar = useRef<HTMLButtonElement>(null);
   if (session === undefined) {
     return (
-      <span role="img" aria-label={t("shell.account.signedOut")} className={AVATAR}>
-        <UserIcon aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
+      <span role="img" aria-label={t("shell.account.signedOut")} className="inline-flex shrink-0">
+        <Avatar size="bar" />
       </span>
     );
   }
@@ -84,7 +69,9 @@ export function UserAvatar({
       (session.role === null ? t("interview.participant.you") : session.user.id));
   const signedInAs = t("shell.account.signedInAs", { name });
   // The name starts with the initials the button shows (WCAG 2.5.3).
-  const avatarName = t("shell.account.avatar", { initials: initials(name), name });
+  const letters = initials(name);
+  const avatarName =
+    letters === "" ? signedInAs : t("shell.account.avatar", { initials: letters, name });
   return (
     <>
       <DropdownMenu>
@@ -93,9 +80,13 @@ export function UserAvatar({
             ref={avatar}
             type="button"
             aria-label={avatarName}
-            className={`${AVATAR} cursor-pointer`}
+            className="inline-flex shrink-0 cursor-pointer rounded-full"
           >
-            {initials(name)}
+            <Avatar
+              name={name}
+              displayName={visitor ? undefined : session.user.displayName}
+              size="bar"
+            />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent

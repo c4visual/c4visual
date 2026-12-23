@@ -11,7 +11,7 @@ Texts: `proposals.review.conversation.*`; comment text is company data: plain te
 no React) only hide what the server refuses; the server decides (invariant 8).
 
 - **Thread** (side column, between Übernahme and Verlauf): "Gespräch · <live count>", oldest
-  first; a comment is a 28px initials avatar, name, time (`<time>`, full time as `title`),
+  first; a comment is a 28px avatar (`Avatar`, `components/ui/avatar.tsx`), name, time (`<time>`, full time as `title`),
   "bearbeitet", the Rückfrage chip (`proposals.status.changesRequested`, accent 600), the anchor
   chip "zu <Name>" (`track` / `text-2`; Expert adds the key in Plex Mono), the text, and
   "Bearbeiten · Löschen": edit one's own (`canEditComment`), delete one's own or, as an admin, any
