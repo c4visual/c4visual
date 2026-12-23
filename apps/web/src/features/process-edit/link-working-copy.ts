@@ -882,8 +882,8 @@ function c4vChanges(loaded: FileSet, files: FileSet | undefined): WorkspaceFile[
 /** What a step's links are, for comparing two compiles (no provenance). */
 function linksOf(step: ProcessStep | undefined): string {
   if (step === undefined) return "";
-  const { system, reads, writes, via, performer, manual } = step;
-  return JSON.stringify({ system, reads, writes, via, performer, manual });
+  const { system, reads, writes, via, performer, manual, calls } = step;
+  return JSON.stringify({ system, reads, writes, via, performer, manual, calls });
 }
 
 /** BPMN ids whose step links differ between the two compiles of `process`, sorted. */

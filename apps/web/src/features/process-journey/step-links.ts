@@ -74,7 +74,7 @@ function sameKeys(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The form's picks as operations: one `linkStep` with only the fields that differ from the step
- * as loaded (lists whole; `null` removes the system or the role), or none while nothing changed.
+ * as loaded (lists whole; `null` removes the system, the role or the process), or none while nothing changed.
  * A list holding the same keys in another order is unchanged.
  */
 export function stepLinkOperations(
@@ -90,6 +90,7 @@ export function stepLinkOperations(
     ...(sameKeys(after.writes, before.writes) ? {} : { writes: [...after.writes] }),
     ...(sameKeys(after.via, before.via) ? {} : { via: [...after.via] }),
     ...(after.performer === before.performer ? {} : { performer: after.performer ?? null }),
+    ...(after.calls === before.calls ? {} : { calls: after.calls ?? null }),
   };
   if (Object.keys(fields).length === 0) return [];
   return [{ op: "linkStep", process, step, ...fields }];

@@ -275,6 +275,30 @@ describe("the replay of a moved ref", () => {
     unmount();
   });
 
+  test("a link to a process the new head no longer has is refused on its step", async () => {
+    const LOGISTIK = "departments/logistik/logistik.c4v";
+    const gone = new Map(EXAMPLE_FILES).set(
+      LOGISTIK,
+      (EXAMPLE_FILES.get(LOGISTIK) ?? "").replace("process ware_annehmen", "process ware_neu"),
+    );
+    const { result, rerender, unmount } = renderLinks(new Map([[SECOND, gone]]));
+    const link: LinkStep = {
+      op: "linkStep",
+      process: PROCESS,
+      step: "Task_Auftrag",
+      calls: "process:ware_annehmen",
+    };
+    act(() => result.current.apply(link, undefined, noDrawing));
+    await settled(result, 1);
+    await rebase(result, rerender, SECOND, 0);
+    expect(result.current.refusals.get("Task_Auftrag")).toMatchObject({
+      kind: "refused",
+      step: "Task_Auftrag",
+      failure: { reason: "not_found" },
+    });
+    unmount();
+  });
+
   test("every refused batch of a replay keeps its own step's refusal, until a change of that step applies", async () => {
     const { result, rerender, unmount } = renderLinks(new Map([[SECOND, taken("messe_app")]]));
     await linkTwice(result);

@@ -161,7 +161,7 @@ describe("the lane's 'Wer arbeitet hier?' with more than 15 entries", () => {
           compiled={compiled}
           writable
           technical={false}
-          options={{ systems: [], data: [], interfaces: [], performers: MANY }}
+          options={{ systems: [], data: [], interfaces: [], performers: MANY, processes: [] }}
           value={undefined}
           onChange={onChange}
           tasks={3}

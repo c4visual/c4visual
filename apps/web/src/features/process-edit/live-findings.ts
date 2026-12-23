@@ -7,11 +7,13 @@
  * one drawn and linked in this session, or the lane mapping of a deleted lane or pool) is a link
  * the save removes (web-process-editor-save, "orphaned links"), not a finding: its C4V-PR-002, and
  * every other finding about such a step, is left out of the working copy's findings before they
- * are compared with the loaded commit's, so the findings are those of the working copy as the
+ * are compared with the loaded commit's, and so are the findings about the process it calls
+ * (`findingsOfRemovedCalls`), so the findings are those of the working copy as the
  * save will write it. Undoing the deletion brings the link back.
  */
 import { type BpmnDocument, unknownLinkIds } from "@c4visual/bpmn";
 import {
+  type CompanyModel,
   type Diagnostic,
   type DiagnosticsDelta,
   diagnosticsDelta,
@@ -19,6 +21,7 @@ import {
   type ProcessKey,
 } from "@c4visual/model";
 import { stepFindings } from "../process-journey/journey-data";
+import { findingsOfRemovedCalls } from "./called-process-findings";
 
 /** One side of the comparison: a compile's findings. */
 export interface FindingsSide {
@@ -78,18 +81,20 @@ export function orphanCount(orphans: OrphanedLinks): number {
 /**
  * The findings delta from the loaded commit (`before`) to the working copy (`after`) of the
  * process editor, without the findings about `orphans` (links the save removes: every finding
- * about an orphaned step, the C4V-PR-002 of an orphaned lane): the new ones, the fixed ones, and
+ * about an orphaned step, the C4V-PR-010 and C4V-PR-011 that only its call causes, the C4V-PR-002
+ * of an orphaned lane): the new ones, the fixed ones, and
  * the new errors that block a save.
  */
 export function liveFindings(
   before: FindingsSide,
-  after: FindingsSide,
+  after: FindingsSide & { readonly model: CompanyModel },
   process: ProcessKey,
   orphans: OrphanedLinks,
 ): LiveFindings {
   const lanes = new Set(orphans.lanes);
   const dropped = new Set([
     ...orphans.steps.flatMap((id) => stepFindings(after.diagnostics, process, id)),
+    ...findingsOfRemovedCalls(after.model, after.diagnostics, process, orphans.steps),
     ...after.diagnostics.filter(
       (diagnostic) =>
         diagnostic.code === "C4V-PR-002" &&

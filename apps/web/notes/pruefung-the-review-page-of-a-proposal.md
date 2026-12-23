@@ -130,7 +130,7 @@ Texts:
   `ProcessChangesSlot` renders one panel per process `reviewedProcesses(review, model)` returns:
   the processes of the "to" side's model (`useCompiled(viewsRef(proposal))`) with a `bpmn` whose
   `.bpmn` the review's `files` add or modify, or whose step links (`system`, `manual`, `reads`,
-  `writes`, `via`, `performer`, or a whole step) or lane roles (`lanes.<id>.performer`, or a whole
+  `writes`, `via`, `performer`, `calls`, or a whole step) or lane roles (`lanes.<id>.performer`, or a whole
   lane mapping) its `diff` changes (a link-only save writes only the `.c4v`, ADR-0025); a
   deleted `.bpmn` and a step's name (filled from the BPMN) are not. The "to" `.bpmn` is read at
   the compiled commit, the "from" one at `review.from` (only when modified), both parsed with

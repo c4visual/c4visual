@@ -390,7 +390,7 @@ the process editor page.
   `afterSystem` slot holding Rolle (a menu of `PerformerMenuItems` with "Keine Rolle" first,
   drawn as the System button; a step without BPMN has no lane). Focus starts on the first
   enabled field (System, or "ohne IT" for a manual step). The picks become one `linkStep` with
-  only the changed fields (`stepLinkOperations`; lists whole, `null` removes system or role, a
+  only the changed fields (`stepLinkOperations`; lists whole, `null` removes system, role or process, a
   reordered list is unchanged) through `useSectionEdit` (`features/edit/section-edit.tsx`).
   The base is the step as the form opened on it: a model refetched meanwhile moves neither the
   base nor the picks, so another user's change to the step is never sent back as this user's.

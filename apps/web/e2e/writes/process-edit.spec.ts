@@ -2,8 +2,10 @@
 // server's CSP (`test` of support/test.ts fails on a violation or an uncaught page error; the
 // workers' consoles are checked below). The Key-User of Vertrieb appends a task after "Auftrag
 // erfassen" in Order-to-Cash with bpmn-js's context pad, names it after the run id, links a system
-// and data in the Verknüpfung panel and saves it as a proposal; its journey shows the badge while
-// main stays as it was. The expert merges it, and main's journey shows the task with its badge.
+// and data and the process of Einkauf that describes it in the Verknüpfung panel and saves it as a
+// proposal; its journey shows the badge while main stays as it was. The expert reads the linked
+// process in the review merges it, and main's journey shows the task with its badge.
+// The next links a step of a process without a diagram to a process, in the journey's form.
 // The watermark test checks the bpmn.io watermark (its license) with the palette and context pad
 // open, light and dark; the next a link to a task on a phone, scrolled in beside the palette;
 // the last one the first fit of the imported diagram beside the palette
@@ -11,7 +13,7 @@
 // carries its run id (the task's name and the proposal's title); bpmn-js picks the new task's id,
 // which the spec reads from its focus button. The audit log finds the proposal's branch by its
 // title: created by the save, origin `bpmn`.
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   expectFitClearOfPalette,
   insideBox,
@@ -50,6 +52,23 @@ const AFTER = "Task_Auftrag";
 /** What the new step links: the system (a module of ERP) and the data it reads. */
 const SYSTEM = { label: "ERP · Vertrieb", path: "erp.vertrieb" } as const;
 const READS = "Kundenauftrag";
+/** The process that describes it: another department's. */
+const CALLED = { name: "Procure-to-Pay", department: "Einkauf", id: "p2p" } as const;
+
+/** The "Beschrieben in Prozess" button of a step-link form. */
+function calledProcessButton(form: Locator): Locator {
+  return form.getByRole("button", { name: new RegExp(`^${t("processEdit.link.calls")} `) });
+}
+
+/** Picks what `query` finds first in the process menu of `form`. */
+async function linkProcess(page: Page, form: Locator, query: string): Promise<void> {
+  await calledProcessButton(form).click();
+  const search = page.getByRole("textbox", { name: t("processEdit.link.searchProcesses") });
+  await expect(search).toBeFocused();
+  await search.fill(query);
+  await search.press("Enter");
+  await expect(search).toBeHidden();
+}
 
 /** The process editor of `ref`, with `task` selected. */
 function editUrl(ref: string, task?: string): string {
@@ -208,6 +227,33 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
       ).toBeVisible();
     });
 
+    await test.step("link the process that describes it; a loop shows while editing", async () => {
+      const loop = panel.locator('[data-code="C4V-PR-010"]');
+      // The own process first: it would be part of its own step.
+      await linkProcess(page, panel, "Order-to-Cash");
+      await expect(loop).toBeVisible();
+      await expect(
+        saveBar.getByRole("button", { name: t("editor.save.action"), exact: true }),
+      ).toBeEnabled();
+      // Then Einkauf's, found by its department.
+      await linkProcess(page, panel, CALLED.department);
+      await expect(calledProcessButton(panel)).toContainText(
+        `${CALLED.name} · ${CALLED.department}`,
+      );
+      await expect(loop).toHaveCount(0);
+      await expect(calledProcessButton(panel)).toHaveAccessibleDescription(
+        t("processEdit.link.callsHint"),
+      );
+      await expect(overlaysOf(diagram, taskId).locator('[data-chip="linkedProcess"]')).toHaveText(
+        CALLED.name,
+      );
+      // The step keeps its system and data; it is still one changed link.
+      await expect(overlaysOf(diagram, taskId).locator('[data-chip="systems"]')).toHaveText(
+        SYSTEM.label,
+      );
+      await expect(saveBar).toContainText(t("processEdit.save.linksChanged", { count: 1 }));
+    });
+
     await test.step("save it as a proposal", async () => {
       const save = saveBar.getByRole("button", { name: t("editor.save.action"), exact: true });
       await expect(save).toBeEnabled();
@@ -226,6 +272,7 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
       // ÄNDERUNGEN AM DIAGRAMM names the new task, VERKNÜPFUNGEN its links.
       await expect(dialog).toContainText(taskName);
       await expect(dialog).toContainText(SYSTEM.label);
+      await expect(dialog).toContainText(t("processEdit.saveDialog.calls", { name: CALLED.name }));
       await dialog.getByLabel(t("processEdit.saveDialog.titleLabel"), { exact: true }).fill(title);
       await dialog
         .getByRole("button", { name: t("processEdit.saveDialog.send"), exact: true })
@@ -258,6 +305,7 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
       const branch = await workspace(page, `proposal/${proposal}`);
       expect(branch.file(BPMN_FILE)).toContain(taskName);
       expect(branch.file(C4V_FILE)).toContain(`step ${taskId}`);
+      expect(branch.file(C4V_FILE)).toContain(`calls ${CALLED.id}`);
     });
 
     await test.step("main is unchanged", async () => {
@@ -302,6 +350,13 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
     await signIn(page, "expert", `/r/main/review/proposals/${proposal}`);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 
+    await test.step("the review names the new step's process", async () => {
+      const flow = page.getByRole("region", { name: t("proposals.review.process.title") });
+      await expect(
+        flow.getByRole("button", { name: taskName, exact: true }),
+      ).toHaveAccessibleDescription(new RegExp(t("bpmn.linkedProcess", { name: CALLED.name })));
+    });
+
     await test.step("Übernehmen merges it into main", async () => {
       const merge = page.getByRole("button", {
         name: t("proposals.actions.merge.button"),
@@ -341,6 +396,34 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
       await expect(overlays.locator('[data-chip="unmapped"]')).toHaveCount(0);
     });
   });
+});
+
+test("a step of a process without a diagram links a process in the journey's form", async ({
+  page,
+}) => {
+  await signIn(page, "keyuser-einkauf", `/r/main/process/${CALLED.id}`);
+  const steps = page.getByRole("region", { name: t("explore.journey.flow") });
+  await steps.getByRole("button", { name: /Wareneingang buchen/ }).click();
+  await page.getByRole("button", { name: t("edit.forms.stepLinks.edit"), exact: true }).click();
+  const form = page.getByRole("region", { name: t("edit.forms.stepLinks.label") });
+  // The example's own call; the form keeps the step's other links beside it.
+  await expect(calledProcessButton(form)).toContainText("Ware annehmen und einlagern · Logistik");
+  await expect(form).toContainText(t("processEdit.link.callsHint"));
+  const send = form.getByRole("button", { name: t("edit.submit.propose"), exact: true });
+  await expect(send).toBeDisabled();
+
+  await linkProcess(page, form, "produktion");
+  await expect(calledProcessButton(form)).toContainText("Plan-to-Produce · Produktion");
+  const changes = form.locator("[data-changes-line]");
+  await expect(changes).toContainText("Plan-to-Produce");
+  await expect(send).toBeEnabled();
+
+  await linkProcess(page, form, t("processEdit.link.noProcess"));
+  await expect(calledProcessButton(form)).toContainText(t("processEdit.link.chooseProcess"));
+  await expect(changes).toContainText("Wareneingang buchen");
+  await expect(changes).not.toContainText("Plan-to-Produce");
+  await form.getByRole("button", { name: t("edit.panel.cancel"), exact: true }).click();
+  await expect(form).toHaveCount(0);
 });
 
 test("the bpmn.io watermark stays visible and on top with the palette and context pad open, light and dark", async ({
