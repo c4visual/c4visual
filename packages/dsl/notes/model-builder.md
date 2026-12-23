@@ -59,7 +59,7 @@
 - **Repeated statements** (spec §5, C4V-SYN-002 at each ignored one): scalars (`category`,
   `vendor`, `owner`, `level`, `description`, `url`, `key`, `origin`, `protocol`, `format`,
   `trigger`, `middleware`, `site`, `zone`, `kind`, `city`, `legalEntity`, `partOf`, `count`,
-  `bpmn`, step `system`/`role`, `technology`, measure `unit`/`direction`/`target`/`from`/
+  `bpmn`, step `system`/`role`/`calls`, `technology`, measure `unit`/`direction`/`target`/`from`/
   `aggregation`/`time`/`overTime`, field
   `type`/`unit`/`references`, transaction data `grain`/`partOf`/`snapshot`, report
   `system`/`trigger`, schema `system`/`database`/`landing`/`dialect`, column `datatype`/`maps`)

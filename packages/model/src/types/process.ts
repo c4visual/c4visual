@@ -40,6 +40,12 @@ export interface ProcessStep extends CommonAttributes {
   readonly via: readonly InterfaceKey[];
   /** The DSL `role` statement (role, actor or department). BPMN lanes usually cover this. */
   readonly performer?: PerformerKey;
+  /**
+   * The process that describes this step in full (`calls`, spec 1.5, ADR-0048), of any department.
+   * The first statement counts (C4V-SYN-002); the key may dangle after a C4V-REF finding. Who
+   * calls a process is derived, never declared.
+   */
+  readonly calls?: ProcessKey;
   /** Performed without IT (paper, phone). */
   readonly manual: boolean;
   readonly provenance: Provenance;

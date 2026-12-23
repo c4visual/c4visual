@@ -34,6 +34,7 @@ const SOURCE = ["field", "masterData", "transactionData"] as const;
 type ReferenceContainer =
   | ast.ActorStatement
   | ast.AvoidsStatement
+  | ast.CallsStatement
   | ast.CapabilitiesStatement
   | ast.CarriesStatement
   | ast.ColumnReferencesStatement
@@ -78,6 +79,8 @@ const POSITIONS: Readonly<
   ActorStatement: { keyword: "actor", accepts: ["actor"] },
   // The systems a value stream or a stage avoids (spec 1.4): whole systems.
   AvoidsStatement: { keyword: "avoids", accepts: ["system"] },
+  // The process that describes a step in full (spec 1.5), of any department.
+  CallsStatement: { keyword: "calls", accepts: ["process"] },
   CapabilitiesStatement: { keyword: "capabilities", accepts: CAPABILITY },
   CarriesStatement: { keyword: "carries", accepts: DATA },
   // A physical foreign key (spec 1.2): a column; whether it is a key column of an allowed table

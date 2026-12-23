@@ -67,8 +67,8 @@ export const DSL_RESERVED_WORDS = [
  * spec 1.0, each release's all at once, so later changes only add statements: spec 1.1's (the KPI and data model
  * statements, {@link SOFT_KEYWORDS_1_1}), spec 1.3's (value streams: `notTriggers`, `stage`,
  * `triggers`, `valueStream`, ADR-0043), spec 1.4's (value stream targets: `avoids`, `expects`,
- * `guideline`, ADR-0043 update 2026-12-12) and spec 1.2's (the statements: physical sources and
- * the declared DWH). A soft keyword is a keyword only where a statement starts; everywhere
+ * `guideline`, ADR-0043 update 2026-12-12), spec 1.5's (`calls`, ADR-0048) and spec 1.2's (the
+ * statements: physical sources and the declared DWH). A soft keyword is a keyword only where a statement starts; everywhere
  * else it stays an identifier, so a workspace written for 1.0 or 1.1 keeps compiling: a declaration
  * id, a reference, a `properties` key, a BPMN id or a value may be one. Never in
  * {@link DSL_RESERVED_WORDS}: the dsl grammar's `Id` rule lists exactly these words, in this
@@ -81,6 +81,7 @@ export const SOFT_KEYWORDS = [
   "aliases",
   "avoids",
   "by",
+  "calls",
   "caveat",
   "column",
   "database",

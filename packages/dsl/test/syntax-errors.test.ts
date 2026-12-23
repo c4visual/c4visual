@@ -149,7 +149,7 @@ describe("C4V-SYN-001 (spec §15)", () => {
       "step",
       `department d "D" { process p "P" { step s "S" { owner it } } }`,
       "0:48",
-      `'system', 'reads', 'writes', 'via', 'role', 'manual', ${COMMON}, '}'`,
+      `'system', 'reads', 'writes', 'via', 'role', 'manual', 'calls', ${COMMON}, '}'`,
     ],
     [
       "measure",

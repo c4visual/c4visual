@@ -19,6 +19,7 @@ const REPEATED_STATEMENT = "C4V-SYN-002";
 export const SINGLE_VALUED_STATEMENTS = {
   AggregationStatement: "aggregation",
   BpmnStatement: "bpmn",
+  CallsStatement: "calls",
   CategoryStatement: "category",
   CityStatement: "city",
   ColumnReferencesStatement: "references",

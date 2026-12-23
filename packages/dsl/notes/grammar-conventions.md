@@ -148,9 +148,13 @@
   The builder keeps each entry once in written order (`expectsCategories`, `expectsSystems`,
   `avoidsCategories`, `avoidsSystems`, `guidelines`); the inheritance is the model's
   `stageTarget`.
+- **Linked processes** (spec 1.5, ADR-0048): a `Step` may hold a `CallsStatement` (`'calls'
+  target=[Process:QualifiedName]`), single-valued like `system`; the position accepts `process`,
+  any department. The builder writes `ProcessStep.calls`, absent without the statement. A BPMN
+  `callActivity` is never read as this link.
 - **BPMN ids:** `step` and `lane` take `name=BpmnId` (`Id | STRING`), so `step "sid-4F2A-91C3"`
   parses; the value is the id without quotes.
-- **Reserved words** (57, spec 1.0, unchanged by spec 1.1 to 1.4): `actor asset attributes bpmn capabilities capability carries category
+- **Reserved words** (57, spec 1.0, unchanged by spec 1.1 to 1.5): `actor asset attributes bpmn capabilities capability carries category
   city company component consumers container count department description external format group
   interface key kind lane leading legalEntity level local maintainedBy manual masterData
   middleware module origin owner partOf process properties propertyScale protocol reads role schedule site sites

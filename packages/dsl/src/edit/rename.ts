@@ -454,7 +454,7 @@ function namedKey(
 
 /**
  * The reserved words (spec §2): every keyword of the grammar that looks like an identifier, except
- * the soft keywords (`SOFT_KEYWORDS`, spec 1.1 and 1.2), which stay valid ids. So the list stays
+ * the soft keywords (`SOFT_KEYWORDS`, spec 1.1 and later), which stay valid ids. So the list stays
  * at 1.0.
  */
 let reserved: ReadonlySet<string> | undefined;

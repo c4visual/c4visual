@@ -38,6 +38,7 @@ export type C4visualKeywordNames =
     | "avoids"
     | "bpmn"
     | "by"
+    | "calls"
     | "capabilities"
     | "capability"
     | "carries"
@@ -317,6 +318,21 @@ export const ByStatement = {
 
 export function isByStatement(item: unknown): item is ByStatement {
     return reflection.isInstance(item, ByStatement.$type);
+}
+
+export interface CallsStatement extends langium.AstNode {
+    readonly $container: Step;
+    readonly $type: 'CallsStatement';
+    target: langium.Reference<Process>;
+}
+
+export const CallsStatement = {
+    $type: 'CallsStatement',
+    target: 'target'
+} as const;
+
+export function isCallsStatement(item: unknown): item is CallsStatement {
+    return reflection.isInstance(item, CallsStatement.$type);
 }
 
 export interface CapabilitiesStatement extends langium.AstNode {
@@ -1046,10 +1062,10 @@ export function isHoldsStatement(item: unknown): item is HoldsStatement {
     return reflection.isInstance(item, HoldsStatement.$type);
 }
 
-export type Id = 'aggregation' | 'aliases' | 'avoids' | 'by' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'expects' | 'field' | 'formula' | 'from' | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where' | string;
+export type Id = 'aggregation' | 'aliases' | 'avoids' | 'by' | 'calls' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'expects' | 'field' | 'formula' | 'from' | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where' | string;
 
 export function isId(item: unknown): item is Id {
-    return item === 'aggregation' || item === 'aliases' || item === 'avoids' || item === 'by' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'dialect' || item === 'direction' || item === 'expects' || item === 'field' || item === 'formula' || item === 'from' || item === 'grain' || item === 'guideline' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'notTriggers' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'stage' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'triggers' || item === 'type' || item === 'unit' || item === 'value' || item === 'valueStream' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
+    return item === 'aggregation' || item === 'aliases' || item === 'avoids' || item === 'by' || item === 'calls' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'dialect' || item === 'direction' || item === 'expects' || item === 'field' || item === 'formula' || item === 'from' || item === 'grain' || item === 'guideline' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'notTriggers' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'stage' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'triggers' || item === 'type' || item === 'unit' || item === 'value' || item === 'valueStream' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
 }
 
 export interface Interface extends langium.AstNode {
@@ -1862,7 +1878,7 @@ export interface Step extends langium.AstNode {
     readonly $type: 'Step';
     displayName?: string;
     name: BpmnId;
-    statements: Array<CommonStatement | ManualStatement | ReadsStatement | RoleStatement | SystemStatement | ViaStatement | WritesStatement>;
+    statements: Array<CallsStatement | CommonStatement | ManualStatement | ReadsStatement | RoleStatement | SystemStatement | ViaStatement | WritesStatement>;
 }
 
 export const Step = {
@@ -2306,6 +2322,7 @@ export type C4visualAstType = {
     AvoidsStatement: AvoidsStatement
     BpmnStatement: BpmnStatement
     ByStatement: ByStatement
+    CallsStatement: CallsStatement
     CapabilitiesStatement: CapabilitiesStatement
     Capability: Capability
     CarriesStatement: CarriesStatement
@@ -2565,6 +2582,16 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             properties: {
                 path: {
                     name: ByStatement.path
+                }
+            },
+            superTypes: []
+        },
+        CallsStatement: {
+            name: CallsStatement.$type,
+            properties: {
+                target: {
+                    name: CallsStatement.target,
+                    referenceType: Process.$type
                 }
             },
             superTypes: []

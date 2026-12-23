@@ -10,12 +10,13 @@ system field "Feldsystem" {
   sites in, landing
   module unit "Einheit"
   module schema "Schema"
-  supports aggregation, aliases, avoids, by, caveat, column, database, datatype, dbt, dialect, direction, expects, field, formula, from, grain, guideline, history, holds, in, landing, maps, measure, measures, not, question, recipients, references, report, schema, snapshot, stage, surrogate, table, target, time, triggers, type, unit, value, where
+  supports aggregation, aliases, avoids, by, calls, caveat, column, database, datatype, dbt, dialect, direction, expects, field, formula, from, grain, guideline, history, holds, in, landing, maps, measure, measures, not, question, recipients, references, report, schema, snapshot, stage, surrogate, table, target, time, triggers, type, unit, value, where
   properties {
     aggregation "aggregation"
     aliases "aliases"
     avoids "avoids"
     by "by"
+    calls "calls"
     caveat "caveat"
     column "column"
     database "database"

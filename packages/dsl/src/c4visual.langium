@@ -623,7 +623,7 @@ Lane:
 Step:
     'step' name=BpmnId displayName=STRING? ('{'
         statements+=( SystemStatement | ReadsStatement | WritesStatement | ViaStatement
-                    | RoleStatement | ManualStatement | CommonStatement )*
+                    | RoleStatement | ManualStatement | CallsStatement | CommonStatement )*
     '}')?;
 
 BpmnStatement:
@@ -660,6 +660,11 @@ ViaStatement:
 
 RoleStatement:
     'role' target=[Performer:QualifiedName];
+
+// The process that describes the step in full (spec 1.5, ADR-0048), of any department. A BPMN call
+// activity is never read as this link.
+CallsStatement:
+    'calls' target=[Process:QualifiedName];
 
 ActorStatement:
     'actor' target=[ArchitectureElement:QualifiedName];
@@ -699,13 +704,13 @@ PropertyScale:
 // ── Names and values ────────────────────────────────────────────────────────────────────────
 
 // An identifier (spec §2): `ID` or a soft keyword. Soft keywords are the words spec 1.1, 1.2, 1.3
-// and 1.4 add (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
+// 1.4 and 1.5 add (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
 // are keywords only where their statement starts, so every id position still accepts them and a
 // 1.0 or 1.1 workspace keeps compiling. Not reserved words (`reservedWords()`). Every `name=`,
 // path segment, BPMN id, `properties` key and `propertyScale` property is an `Id`, never a bare
 // `ID`.
 Id returns string:
-    ID | 'aggregation' | 'aliases' | 'avoids' | 'by' | 'caveat' | 'column' | 'database'
+    ID | 'aggregation' | 'aliases' | 'avoids' | 'by' | 'calls' | 'caveat' | 'column' | 'database'
     | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'expects' | 'field' | 'formula' | 'from'
     | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps'
     | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients'
