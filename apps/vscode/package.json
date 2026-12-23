@@ -160,10 +160,10 @@
     "@c4visual/model": "workspace:*",
     "@c4visual/views": "workspace:*",
     "@c4visual/workspace": "workspace:*",
-    "i18next": "^27.2.15",
+    "i18next": "^27.2.16",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^18.0.3",
+    "react-i18next": "^18.0.4",
     "vscode-languageclient": "^11.0.0",
     "vscode-languageserver": "~11.0.2"
   },
