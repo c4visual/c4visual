@@ -37,6 +37,8 @@ existing files.
 
 ## Unreleased
 
+## [0.5.0] - 2026-12-24
+
 ### Upgrade notes
 
 - Database schema: unchanged
@@ -44,10 +46,42 @@ existing files.
 - Configuration: none
 - Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades))
 
+### Added
+
+- Linked processes (language spec 1.5, additive): a step names the process that describes it in
+  full with `calls <process>`, a process of the same department or of another one. The step keeps
+  its own system, data and role, and every finding about them. Data is not followed into the
+  linked process. Existing files keep their meaning and their findings; `calls` is a new soft
+  keyword, so files that use it as an id keep compiling. A server before 0.5.0 refuses files with
+  `calls`: upgrade the server before anyone writes it with the VS Code extension 0.5.0. The new
+  guide [Linked processes](docs/model/linked-processes.md) says when to link a step and when a
+  role, a sub-process or a follow-up fits better (#485, #486, #494).
+- The process page marks a linked step in the diagram, in the step list, in the presentation and in
+  the exports of the flow. The step's details show the linked process with its department, status,
+  systems and data. **Used by** lists the steps that link to a process. The page's address names the
+  chosen step, so the browser's Back returns to it. The dialogs for archiving and deleting a process
+  name the steps that link to it (#489).
+- Key users link a step with **Described in process** in the step form, with a search over the
+  active processes of every department (#490). In the process editor a linked task is drawn as a
+  BPMN call activity, and **No process** gives it back its earlier type or makes it a plain task;
+  such a save changes the `.bpmn` file as well (#491).
+- Two findings, both warnings and only where a step has `calls`: C4V-PR-010 for a process that calls
+  itself, directly or through others, and C4V-PR-011 for a step that calls an archived process. A
+  call answers the hand-off hint C4V-VS-004 between the two processes, and C4V-VS-006 stays silent
+  for a process that a process on a value stream calls; the maturity score follows (#487).
+- `linkStep` over REST sets and clears the linked process, and deleting a process with its references
+  clears the own department's links to it (#488). MCP's `get_process_journey` and `get_element`
+  return the linked process and the steps that call one (#492).
+- The demo company has four linked processes, the goods receipt with its incoming inspection among
+  them (#493).
+
 ### Changed
 
+- The AI review of a value stream is told which process a step links to, by key and name, and does
+  not take a link for a missing hand-off. The next review of an unchanged value stream is made
+  anew and uses tokens (#497).
 - Every person's avatar has a colour of its own, the same in the top bar and in the conversation
-  of a proposal. The initials leave out a department in brackets („Mertens Dirk (IT)“ shows „MD“).
+  of a proposal. The initials leave out a department in brackets („Mertens Dirk (IT)“ shows „MD“, #481).
 
 ## [0.4.5] - 2026-12-21
 
