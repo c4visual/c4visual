@@ -662,6 +662,110 @@ describe("each change applies linkStep to the working copy", () => {
   });
 });
 
+// The rule itself is `call-activity.test.ts`, the redraw in bpmn-js diagram-ui's
+// `bpmn-modeler-retype.test.tsx`, what a save writes `process-edit-save.test.tsx`.
+describe("a linked task is drawn as a call activity", () => {
+  const CALLING = ORIGINAL.replace(
+    "      writes kundenauftrag\n",
+    "      writes kundenauftrag\n      calls ware_annehmen\n",
+  );
+  const field = () => within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ });
+
+  /** The example with Task_Auftrag drawn as a call activity, and `text` as the vertrieb file. */
+  async function callActivity(text: string) {
+    const files = new Map(EXAMPLE_FILES)
+      .set(VERTRIEB, text)
+      .set(
+        BPMN_FILE,
+        (EXAMPLE_FILES.get(BPMN_FILE) ?? "").replace(
+          /<bpmn:userTask id="Task_Auftrag"([\s\S]*?)<\/bpmn:userTask>/,
+          '<bpmn:callActivity id="Task_Auftrag"$1</bpmn:callActivity>',
+        ),
+      );
+    return { result: await compile(files), files, commit: EXAMPLE_COMMIT };
+  }
+
+  async function link(user: Awaited<ReturnType<typeof renderApp>>["user"], query: string) {
+    await openMenu(user, field());
+    await user.keyboard(`${query}{Enter}`);
+    await menuClosed();
+    await workingCopyShown();
+  }
+
+  test("linking redraws it, another process does not, 'Kein Prozess' gives the type back", async () => {
+    const { user } = await openEditor({ task: "Task_Auftrag" });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    await link(user, "logistik");
+    const drawn = { id: "Task_Auftrag", type: "bpmn:CallActivity" };
+    expect(modelerSurface.retyped).toEqual([drawn]);
+    await link(user, "einkauf");
+    expect(modelerSurface.retyped).toEqual([drawn]);
+    await link(user, "kein");
+    expect(modelerSurface.retyped).toEqual([drawn, { id: "Task_Auftrag", type: "bpmn:UserTask" }]);
+  });
+
+  test("the step's other links never redraw it", async () => {
+    const { user } = await openEditor({ task: "Task_Auftrag" });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    await user.click(within(panel()).getByRole("button", { name: "Entfernen: Angebot" }));
+    await workingCopyShown();
+    expect(engine.applied).toHaveLength(1);
+    expect(modelerSurface.retyped).toEqual([]);
+  });
+
+  test("a refused link redraws nothing", async () => {
+    const { user } = await openEditor({
+      task: "Task_Auftrag",
+      workspace: { result: broken, files: BROKEN_FILES, commit: EXAMPLE_COMMIT },
+    });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    await link(user, "logistik");
+    expect(within(panel()).getByRole("alert").textContent).toContain("Syntaxfehler");
+    expect(modelerSurface.retyped).toEqual([]);
+  });
+
+  test("a step linked outside the editor keeps its drawing", async () => {
+    const files = new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING);
+    const { user } = await openEditor({
+      task: "Task_Auftrag",
+      workspace: { result: await compile(files), files, commit: EXAMPLE_COMMIT },
+    });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    expect(field().textContent).toContain("Ware annehmen und einlagern");
+    await link(user, "kein");
+    expect(workingCopyText()).toBe(ORIGINAL);
+    expect(modelerSurface.retyped).toEqual([]);
+  });
+
+  test("linked and a call activity when loaded: cleared, it is a plain task", async () => {
+    const { user } = await openEditor({
+      task: "Task_Auftrag",
+      workspace: await callActivity(CALLING),
+    });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:CallActivity");
+    await link(user, "kein");
+    expect(modelerSurface.retyped).toEqual([{ id: "Task_Auftrag", type: "bpmn:Task" }]);
+  });
+
+  test("a call activity without a process offers the link, and stays one when it is cleared", async () => {
+    // Without a step: only the drawing makes it linkable.
+    const start = ORIGINAL.indexOf("    step Task_Auftrag {");
+    const end = ORIGINAL.indexOf("    step Task_Auftragsbestaetigung {");
+    const { user } = await openEditor({
+      task: "Task_Auftrag",
+      workspace: await callActivity(ORIGINAL.slice(0, start) + ORIGINAL.slice(end)),
+    });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:CallActivity");
+    expect(within(panel()).getByText("nicht verknüpft")).toBeDefined();
+    expect(field().textContent).toContain("Prozess wählen");
+    await link(user, "logistik");
+    expect(workingCopyText()).toContain("calls ware_annehmen");
+    await link(user, "kein");
+    expect(workingCopyText()).not.toContain("calls ware_annehmen");
+    expect(modelerSurface.retyped).toEqual([]);
+  });
+});
+
 describe("unlinked tasks", () => {
   test("‹ › select the next unlinked task, scroll to it and focus its System field", async () => {
     await openUnlinked();
@@ -745,6 +849,7 @@ describe("a .bpmn without a drawing", () => {
     await workingCopyShown();
     expect(workingCopyText()).toContain("      system erp.vertrieb\n      calls p2p\n");
     expect([...(engine.applied.at(-1)?.files.keys() ?? [])]).toEqual([VERTRIEB]);
+    expect(modelerSurface.retyped).toEqual([]);
   });
 });
 

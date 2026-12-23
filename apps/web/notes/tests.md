@@ -194,13 +194,14 @@
   Expert ids, a new step and added data as minimal `.c4v` text (the example's own text back,
   byte for byte) with the badges, the chip and the save bar following and no server call,
   removing data and "ohne IT" by keyboard with the findings following, Verwerfen, a refusal on a
-  file with a syntax error, ‹ › with focus on the System field, the task list of a `.bpmn`
+  file with a syntax error, which links call `retypeTask` and with what type, ‹ › with focus on the System field, the task list of a `.bpmn`
   without a drawing, the example's System menu (16 entries) searched and linked, English).
   `step-link-search.test.tsx` (`StepLinkForm` alone with made-up options): the threshold
   and `matchesPickerQuery`, 15 entries keeping type-ahead, the search field focused on open,
   filtering, ↓ / ↑, Enter, "Kein System" and "Keine Treffer", Expert paths, the data menu under
   its headings, "Über", "Beschrieben in Prozess" (always searched, also by department;
   Enter clears only on "Kein Prozess" itself), English.
+  `call-activity.test.ts`: `redrawForCalls`, what a link and a cleared link draw the task as.
   `called-process-findings.test.ts`: which findings a step's called process has a part in. `role-picker-search.test.tsx` (`StepRoleField` and
   `LaneLinks` alone with made-up performers): 15 entries keeping type-ahead, "Andere Rolle" and
   "Wer arbeitet hier?" searched under their headings, "Rolle der Lane" as an entry, "Keine
@@ -235,7 +236,8 @@
 - Process editor save: `process-edit-save.test.tsx` (project `web-mocking`: the bpmn-js
   surfaces stubbed, the modeler's `saveXML` answering the drawing a test sets, and a server whose
   per-ref routes follow a moving head; the rules of `save.ts`, a links-only proposal sending the
-  `.c4v` alone and opening the proposal's journey, a drawing change sending both and an Expert's
+  `.c4v` alone and opening the proposal's journey, a linked process sending the redrawn `.bpmn` too
+  (the stub's `retypeTask` changes the element's tag) and undone the `.c4v` alone, a drawing change sending both and an Expert's
   commit, a drawing-only Expert proposal, a deleted task's step removed and listed, cancelling
   keeping the links, a keyuser's own and someone else's proposal, compile_errors and 403, a
   session that ends under unsaved work (a 401 on the commit keeps the modeler and the
