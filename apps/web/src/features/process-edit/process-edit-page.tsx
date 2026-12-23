@@ -44,7 +44,7 @@
 import { LOGIN_PAGE_PATH } from "@c4visual/api-contract";
 import { processCoverage } from "@c4visual/bpmn";
 import { diagnosticTexts } from "@c4visual/diagnostic-text";
-import type { BpmnModelerChange, BpmnModelerHandle } from "@c4visual/diagram-ui";
+import type { BpmnModelerChange, BpmnModelerHandle, BpmnTaskType } from "@c4visual/diagram-ui";
 import { BpmnView, READABLE_ZOOM, SeverityIcon } from "@c4visual/diagram-ui";
 import type { CompanyModel, LandscapeKey, Process, ProcessKey } from "@c4visual/model";
 import type { ProcessJourneyRequest, ViewJourney } from "@c4visual/views";
@@ -94,6 +94,7 @@ import { Chip, Label, Panel, PanelMessage } from "../views/ui/panel";
 import { useViewGraph, viewAudience } from "../views/use-view-graph";
 import { StateMessage } from "../views/view-frame";
 import { type ProcessEditAccess, type ProcessReadOnlyReason, processEditAccess } from "./access";
+import { redrawForCalls } from "./call-activity";
 import { hasDiagramInterchange } from "./diagram-interchange";
 import { type Drawing, useDrawing } from "./drawing";
 import { useHeldSession } from "./held-session";
@@ -1737,6 +1738,25 @@ function Editor(props: {
     modeler.current?.scrollTo(id);
   };
 
+  // A step's link to a process applied: its task is drawn as a call activity, or as before
+  // (`redrawForCalls`), as one command of the modeler. Without a canvas nothing is drawn.
+  // `typesBefore`: per task, what a cleared link gives back; gone with the drawing ("Verwerfen").
+  const typesBefore = useRef(new Map<string, BpmnTaskType>());
+  const redrawTask = (id: string, calls: ProcessKey | null, wasCalling: boolean) => {
+    const redraw = redrawForCalls({
+      current: modeler.current?.elementType(id),
+      before: typesBefore.current.get(id),
+      calls,
+      wasCalling,
+      loaded: {
+        type: drawing?.loaded?.flowNodes.find((node) => node.id === id)?.type,
+        calls: props.loadedProcess.steps.find((other) => other.id === id)?.calls,
+      },
+    });
+    if (redraw.before !== undefined) typesBefore.current.set(id, redraw.before);
+    if (redraw.type !== undefined) modeler.current?.retypeTask(id, redraw.type);
+  };
+
   const drawable = diagram !== undefined && hasDiagramInterchange(diagram.xml);
   let canvas: ReactNode;
   if (diagram === undefined) {
@@ -1827,6 +1847,7 @@ function Editor(props: {
   };
   let body: ReactNode;
   if (selection !== null && (step !== undefined || node?.task === true)) {
+    const value = links.pending[selection] ?? stepLinkValue(step);
     body = (
       <TaskLinks
         key={selection}
@@ -1838,14 +1859,18 @@ function Editor(props: {
         writable={props.writable}
         technical={technical}
         options={options}
-        value={links.pending[selection] ?? stepLinkValue(step)}
-        onChange={(fields, next) =>
+        value={value}
+        onChange={(fields, next) => {
+          const { calls } = fields;
           links.apply(
             { op: "linkStep", process: process.key, step: selection, ...fields },
             next,
             bpmnForLinks,
-          )
-        }
+            calls === undefined
+              ? undefined
+              : () => redrawTask(selection, calls, value.calls !== undefined),
+          );
+        }}
         refusal={links.refusals.get(selection)}
         systemRef={system}
         {...(props.writable ? { onNewTool: () => setNewToolTask(selection) } : {})}

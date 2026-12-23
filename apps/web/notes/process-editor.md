@@ -507,6 +507,19 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     that differ from the loaded commit) marks the links dirty; `files`, `loaded` and the applied
     `operations` (in order, for `carry`) are what the save reads; `changedSteps` and
     `changedLanes` count the chip.
+  - **A linked task is drawn as a call activity** (ADR-0025, update 2026-12-23; `call-activity.ts`,
+    pure): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
+    `redrawForCalls` and calls the modeler's `retypeTask`. `onApplied` runs in the same turn as the
+    applied change, so no render has the link without a dirty drawing ("Speichern", a waiting save
+    answer and a deferred rebase never see that state); a refusal, a reset and `carry` never run it.
+    `typesBefore` (a ref of `Editor`, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
+    task what a cleared link gives back: the type before the link, else the loaded one, else
+    `bpmn:Task`; a loaded call activity without a link stays one. The modeler refuses events,
+    gateways, sub-processes and a task behind an event-based gateway; without a canvas there is no
+    modeler, so the `.bpmn` stays. The redraw is an ordinary drawing change: the save bar counts
+    "1 Typ geändert" beside the link, the save writes both files, and undoing it (the link stays)
+    leaves the `.c4v` alone. bpmn-js draws a call activity with a "+" and a thick border; while the
+    task is selected, the border is the selection's 2px accent line, so only the "+" shows then.
   - **The loaded commit's compile** (`useLoadedCompiled`): before the first change the page
     shows, and `changedSteps` compares with, the compile of the commit the editor loaded: the
     ref's while it is at that commit, else that commit's own (`compiledQuery(commit)`), so a ref

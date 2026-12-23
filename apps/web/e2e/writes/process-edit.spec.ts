@@ -2,8 +2,8 @@
 // server's CSP (`test` of support/test.ts fails on a violation or an uncaught page error; the
 // workers' consoles are checked below). The Key-User of Vertrieb appends a task after "Auftrag
 // erfassen" in Order-to-Cash with bpmn-js's context pad, names it after the run id, links a system
-// and data and the process of Einkauf that describes it in the Verknüpfung panel and saves it as a
-// proposal; its journey shows the badge while main stays as it was. The expert reads the linked
+// and data and the process of Einkauf that describes it in the Verknüpfung panel, which draws the
+// task as a call activity (undo takes back the drawing, not the link), and saves it as a proposal; its journey shows the badge while main stays as it was. The expert reads the linked
 // process in the review and merges it, and main's journey shows the task with its badge.
 // The next links a step of a process without a diagram to a process, in the journey's form.
 // The watermark test checks the bpmn.io watermark (its license) with the palette and context pad
@@ -79,6 +79,14 @@ function editUrl(ref: string, task?: string): string {
 /** The overlays diagram-js draws for one BPMN element (badges, chips, the focus button). */
 function overlaysOf(diagram: Locator, id: string): Locator {
   return diagram.locator(`.djs-overlays[data-container-id="${id}"]`);
+}
+
+/**
+ * The rectangles bpmn-js draws a task with: one, and a call activity's "+" marker is a second. (Its
+ * thick border does not tell them apart here: a selected task has the 2px accent line.)
+ */
+function rectanglesOf(diagram: Locator, id: string): Locator {
+  return diagram.locator(`.djs-element[data-element-id="${id}"] > .djs-visual > rect`);
 }
 
 /** The centre of what `locator` draws, in page pixels. */
@@ -227,6 +235,7 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
       ).toBeVisible();
     });
 
+    await expect(rectanglesOf(diagram, taskId)).toHaveCount(1);
     await test.step("link the process that describes it; a loop shows while editing", async () => {
       const loop = panel.locator('[data-code="C4V-PR-010"]');
       // The own process first: it would be part of its own step.
@@ -252,6 +261,21 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
         SYSTEM.label,
       );
       await expect(saveBar).toContainText(t("processEdit.save.linksChanged", { count: 1 }));
+    });
+
+    await test.step("the task is a call activity now; undo takes back the drawing only", async () => {
+      const marker = overlaysOf(diagram, taskId).locator('[data-chip="linkedProcess"]');
+      await expect(rectanglesOf(diagram, taskId)).toHaveCount(2);
+      // The selected task's focus button hands the focus to the canvas, whose shortcuts act there.
+      await diagram.getByRole("button", { name: taskName, exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Control+z");
+      await expect(rectanglesOf(diagram, taskId)).toHaveCount(1);
+      await expect(marker).toHaveText(CALLED.name);
+      await expect(calledProcessButton(panel)).toContainText(CALLED.name);
+      await page.keyboard.press("Control+y");
+      await expect(rectanglesOf(diagram, taskId)).toHaveCount(2);
+      await expect(marker).toHaveText(CALLED.name);
     });
 
     await test.step("save it as a proposal", async () => {
@@ -303,7 +327,9 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
         target: "main",
       });
       const branch = await workspace(page, `proposal/${proposal}`);
-      expect(branch.file(BPMN_FILE)).toContain(taskName);
+      expect(branch.file(BPMN_FILE)).toContain(
+        `<bpmn:callActivity id="${taskId}" name="${taskName}">`,
+      );
       expect(branch.file(C4V_FILE)).toContain(`step ${taskId}`);
       expect(branch.file(C4V_FILE)).toContain(`calls ${CALLED.id}`);
     });
