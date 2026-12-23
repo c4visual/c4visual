@@ -503,6 +503,32 @@ describe("the journey", () => {
     );
   });
 
+  test("a process that leads back is named in the footer and blocks nothing", async () => {
+    const loop: Diagnostic = {
+      code: "C4V-PR-010",
+      severity: "warning",
+      params: { process: "process:p2p", cycle: ["process:p2p", "process:o2c", "process:p2p"] },
+      target: "process:p2p",
+      source: NEW_MEDIENBRUCH.source,
+    };
+    const routes: Routes = (request) =>
+      request.method === "POST" && request.url === PREVIEW_URL
+        ? json(200, freigabePreview({ introduced: [loop] }))
+        : undefined;
+    const { user, details } = await renderJourney({ step: /Bestellung freigeben/, routes });
+    await user.click(within(details).getByRole("button", { name: "Verknüpfung bearbeiten" }));
+    const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
+    await user.click(within(form).getByRole("button", { name: /^Beschrieben in Prozess/ }));
+    const menu = await screen.findByRole("menu");
+    await user.click(within(menu).getByRole("menuitemradio", { name: "Order-to-Cash" }));
+    await ready(form, "Vorschlag senden");
+    const footer = form.querySelector<HTMLElement>("[data-section-footer]");
+    expect(footer?.textContent).toContain("1 neu");
+    expect(footer?.textContent).toContain(
+      "Warnung: Der Prozess „Procure-to-Pay“ ruft sich über seine Schritte selbst auf: Procure-to-Pay → Order-to-Cash → Procure-to-Pay.",
+    );
+  });
+
   test("on the Key-User's own proposal ref the form adds to it: 'Zum Vorschlag hinzufügen'", async () => {
     // The proposal-author fetch (`useProposalAuthor`: the own open proposals) decides the footer.
     const previews: PreviewEditsRequest[] = [];

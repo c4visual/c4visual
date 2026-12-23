@@ -2175,7 +2175,7 @@ describe("errors", () => {
     });
   });
 
-  test("ref_changed: a process link is counted and applied again; refused when the process is gone", async () => {
+  test("ref_changed: a process link is counted and applied again", async () => {
     let refuse = true;
     const { user, server } = await openEditor({
       session: EXPERT,

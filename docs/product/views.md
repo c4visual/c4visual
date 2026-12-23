@@ -772,15 +772,17 @@ editor page, every other role gets a read-only note instead of the save bar.
 | Expert | The same plus the BPMN id, keys, "Über" (the interface a step uses) and the source with "Im Editor öffnen"; the save dialog also lists the files (the `.bpmn` only when the drawing changed, [ADR-0025](../adr/0025-bpmn-modeler-saves.md)); "Neuer Prozess" adds the id and the target files | "Als Vorschlag speichern" or "Speichern" |
 
 "Beschrieben in Prozess" links the step to the process that describes it in full
-([ADR-0048](../adr/0048-a-step-calls-a-process.md)), the last field of both forms. Its menu lists
-every active process of every department under its department, with a search by process or department
-(and by DSL path in Expert mode); "Kein Prozess" clears the link. A sentence below the field says
-that the step keeps its system, data and role: they say what it hands over and gets back. An
-archived process is not offered; a step that already names one shows its name and "Archiviert".
-A process that leads back to this one (C4V-PR-010) and an archived one (C4V-PR-011) are named at the
-task and in the save bar while editing; both are warnings and block no save. The save dialog and
-the review say the change in words ("jetzt beschrieben in Prozess …"). The link is saved in the
-`.c4v` file only. Creating the called process is not part of the form.
+([ADR-0048](../adr/0048-a-step-calls-a-process.md)). In both forms the field comes after the data
+(for Experts after "Über"); in the editor's panel Rolle follows it. Its menu lists every active
+process of every department under its department, with a search by process or department (and by
+DSL path in Expert mode); "Kein Prozess" clears the link. A sentence below the field says that the
+step keeps its system, data and role: they say what it hands over and gets back. An archived
+process is not offered; a step that already names one shows its name and "Archiviert".
+While editing in the process editor, a process that leads back to this one (C4V-PR-010) and an
+archived one (C4V-PR-011) are named at the task and counted in the save bar; the form of a process
+without a diagram names the first new finding in its footer. Both are warnings and block no save.
+The save dialog and the review say the change in words ("jetzt beschrieben in Prozess …"). The link
+is saved in the `.c4v` file only. Creating the called process is not part of the form.
 
 The modeler opens with the whole diagram beside the palette and the bpmn.io watermark;
 a diagram that would show smaller than the readable zoom (task text at about 9.6px) starts at that

@@ -4,7 +4,7 @@
 // erfassen" in Order-to-Cash with bpmn-js's context pad, names it after the run id, links a system
 // and data and the process of Einkauf that describes it in the Verknüpfung panel and saves it as a
 // proposal; its journey shows the badge while main stays as it was. The expert reads the linked
-// process in the review merges it, and main's journey shows the task with its badge.
+// process in the review and merges it, and main's journey shows the task with its badge.
 // The next links a step of a process without a diagram to a process, in the journey's form.
 // The watermark test checks the bpmn.io watermark (its license) with the palette and context pad
 // open, light and dark; the next a link to a task on a phone, scrolled in beside the palette;

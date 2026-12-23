@@ -417,11 +417,14 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     true, system: null`, the System button disabled meanwhile); Liest / Schreibt are groups of
     chips with × ("Entfernen: <Name>", focus moves to the field's add button) and a "Daten
     hinzufügen" menu of the data not listed, under the headings Stammdaten and Bewegungsdaten.
-    Last in both forms, "Beschrieben in Prozess" (`CalledProcessField`, `calls`, ADR-0048): a menu
-    button "<Prozess> · <Abteilung>" whose menu lists the active processes under their departments,
+    Last in `StepLinkForm`, "Beschrieben in Prozess" (`CalledProcessField`, `calls`, ADR-0048):
+    a menu button "<Prozess> · <Abteilung>" whose menu lists the active processes under their departments,
     "Kein Prozess" first, always with the search field (it also matches the department, which
-    type-ahead cannot); the sentence below it (`callsHint`) is the button's description. An
-    archived process is in the options (`archived`) only so that a step that names it shows its name.
+    type-ahead cannot). While searching, "Kein Prozess" shows only for a query it begins with
+    (`startsWithPickerQuery`) and after the matches, so Enter on "pro" or "ein" never clears the
+    link; picking the checked entry again changes nothing. The sentence below it (`callsHint`)
+    is the button's description. An archived process is in the options (`archived`) only so that
+    a step that names it shows its name.
   - **Search in the pickers** (`components/ui/dropdown-menu-search.tsx`, part of the
     dropdown menu): a System, "Daten hinzufügen", "Schnittstelle hinzufügen" or role
     menu with more than `PICKER_SEARCH_THRESHOLD` (15) entries (`pickerSearchShown`; System

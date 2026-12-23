@@ -46,6 +46,7 @@ import {
 import {
   type PickerSearch,
   pickerSearchShown,
+  startsWithPickerQuery,
   usePickerSearch,
 } from "../../components/ui/dropdown-menu-search";
 import { cn } from "../../lib/utils";
@@ -354,9 +355,10 @@ const NO_PROCESS = "";
 
 /**
  * "Beschrieben in Prozess" (`calls`, ADR-0048): the process that describes the step in full, a
- * menu of every active process under its department, "Kein Prozess" first. The sentence below it
- * always stands: the step keeps its own system, data and role. An archived process is not offered;
- * one the step names already shows its name and "Archiviert".
+ * menu of every active process under its department, "Kein Prozess" first (while searching last,
+ * see `CalledProcessMenuItems`). The sentence below it always stands: the step keeps its own
+ * system, data and role. An archived process is not offered; one the step names already shows its
+ * name and "Archiviert".
  */
 function CalledProcessField(props: {
   readonly calls: ProcessKey | undefined;
@@ -439,7 +441,11 @@ function CalledProcessField(props: {
   );
 }
 
-/** The process menu's items: built only while the menu is open (`SystemMenuItems`). */
+/**
+ * The process menu's items: built only while the menu is open (`SystemMenuItems`). Enter in the
+ * search picks the first entry, so "Kein Prozess" never stands before a match and shows only for
+ * a query it begins with: "pro" or "ein" looks for a process and must not clear the link.
+ */
 function CalledProcessMenuItems(props: {
   readonly search: PickerSearch;
   /** Sorted by department (`linkOptions`); the archived ones are left out here. */
@@ -451,7 +457,8 @@ function CalledProcessMenuItems(props: {
 }) {
   const { search, t } = props;
   const none = t("processEdit.link.noProcess");
-  const showNone = search.matches([none]);
+  const searching = search.query !== "";
+  const showNone = !searching || startsWithPickerQuery(none, search.query);
   const groups = new Map<string, ProcessOption[]>();
   for (const option of props.options) {
     if (option.archived === true) continue;
@@ -459,6 +466,11 @@ function CalledProcessMenuItems(props: {
     if (!search.matches(props.technical ? [...texts, option.path] : texts)) continue;
     groups.set(option.department, [...(groups.get(option.department) ?? []), option]);
   }
+  const noneItem = showNone && (
+    <DropdownMenuRadioItem value={NO_PROCESS} className="text-text-2">
+      {none}
+    </DropdownMenuRadioItem>
+  );
   return search.list(
     <>
       {!showNone && groups.size === 0 && (
@@ -466,15 +478,14 @@ function CalledProcessMenuItems(props: {
       )}
       <DropdownMenuRadioGroup
         value={props.calls ?? NO_PROCESS}
-        onValueChange={(key) =>
-          props.onChange({ calls: key === NO_PROCESS ? null : (key as ProcessKey) })
-        }
+        onValueChange={(key) => {
+          // Radix also reports the checked item. "Kein Prozess" on a task without a step would
+          // write an empty one, which counts as mapped.
+          if (key === (props.calls ?? NO_PROCESS)) return;
+          props.onChange({ calls: key === NO_PROCESS ? null : (key as ProcessKey) });
+        }}
       >
-        {showNone && (
-          <DropdownMenuRadioItem value={NO_PROCESS} className="text-text-2">
-            {none}
-          </DropdownMenuRadioItem>
-        )}
+        {!searching && noneItem}
         {[...groups].map(([department, options]) => (
           <Fragment key={department}>
             <DropdownMenuLabel className={MENU_HEADING}>
@@ -488,6 +499,8 @@ function CalledProcessMenuItems(props: {
             ))}
           </Fragment>
         ))}
+        {searching && showNone && groups.size > 0 && <DropdownMenuSeparator />}
+        {searching && noneItem}
       </DropdownMenuRadioGroup>
     </>,
   );

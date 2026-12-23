@@ -1,9 +1,9 @@
 // The search field of the step-linking pickers: a System, data or interface menu with more
 // than 15 entries gets a search row at its top (focused on open, filters as you type, ↓ / ↑
 // between the field and the items, Enter picks the first match, "Keine Treffer"); a menu with 15
-// or fewer stays the Radix menu with type-ahead. StepLinkForm alone, with made-up options; the
-// "Beschrieben in Prozess" (#490) searches always, by process and by department. The
-// process editor's own menus (the example has 16 systems) are in step-linking.test.tsx.
+// or fewer stays the Radix menu with type-ahead. StepLinkForm alone, with made-up options.
+// "Beschrieben in Prozess" (#490) always searches, by process and by department. The process
+// editor's own menus (the example has 16 systems) are in step-linking.test.tsx.
 
 import type { Locale } from "@c4visual/i18n";
 import type { DataKey, InterfaceKey, LandscapeKey, ProcessKey } from "@c4visual/model";
@@ -22,6 +22,7 @@ import {
   matchesPickerQuery,
   PICKER_SEARCH_THRESHOLD,
   pickerSearchShown,
+  startsWithPickerQuery,
   usePickerSearch,
 } from "../src/components/ui/dropdown-menu-search";
 import type {
@@ -161,6 +162,14 @@ describe("when a picker gets the search field", () => {
     expect(matchesPickerQuery(["Stuckliste"], "Stück")).toBe(true);
     expect(matchesPickerQuery(["ERP · Vertrieb", "erp.vertrieb"], "erp.ver")).toBe(true);
   });
+});
+
+test("a 'none' entry is searched by its beginning only", () => {
+  expect(startsWithPickerQuery("Kein Prozess", "kein")).toBe(true);
+  expect(startsWithPickerQuery("Kein Prozess", " KEIN pro")).toBe(true);
+  expect(startsWithPickerQuery("Kein Prozess", "pro")).toBe(false);
+  expect(startsWithPickerQuery("Kein Prozess", "ein")).toBe(false);
+  expect(startsWithPickerQuery("Kein Prozess", " ")).toBe(false);
 });
 
 describe("a menu with 15 entries or fewer", () => {
@@ -414,6 +423,76 @@ describe("Beschrieben in Prozess", () => {
     );
     await user.click(within(menu).getByRole("menuitemradio", { name: "Kein Prozess" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ calls: null }, { ...EMPTY, manual: true });
+  });
+
+  /** Real names that share letters with "Kein Prozess" and "No process". */
+  const NAMED = (
+    [
+      ["einkauf", "Einkauf", "p2p", "Procure-to-Pay"],
+      ["logistik", "Logistik", "ware_annehmen", "Ware annehmen und einlagern"],
+      ["qs", "Qualität", "normen", "Normen prüfen"],
+    ] as const
+  ).map(
+    ([department, departmentName, path, label]): ProcessOption => ({
+      key: `process:${path}`,
+      label,
+      path,
+      department: `org:${department}`,
+      departmentName,
+    }),
+  );
+  const LINKED: StepLinkValue = { ...EMPTY, calls: "process:ware_annehmen" };
+
+  test.each([
+    { locale: "de", query: "pro", items: ["Procure-to-Pay"], calls: "process:p2p" },
+    {
+      locale: "de",
+      query: "ein",
+      items: ["Procure-to-Pay", "Ware annehmen und einlagern"],
+      calls: "process:p2p",
+    },
+    { locale: "en", query: "proc", items: ["Procure-to-Pay"], calls: "process:p2p" },
+    // The query begins both: the process comes first.
+    { locale: "en", query: "no", items: ["Normen prüfen", "No process"], calls: "process:normen" },
+    { locale: "de", query: "kein", items: ["Kein Prozess"], calls: null },
+  ] as const)(
+    "Enter on '$query' ($locale) picks $calls",
+    async ({ locale, query, items, calls }) => {
+      const { user, onChange } = renderForm({
+        options: { processes: NAMED },
+        value: LINKED,
+        locale,
+      });
+      const button = document.querySelector<HTMLElement>("[data-called-process-field] button");
+      if (button === null) throw new Error("no process field");
+      const menu = await openMenu(user, button);
+      await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+      await user.keyboard(query);
+      expect(itemNames(menu)).toEqual(items);
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      expect(onChange.mock.calls.map(([change]) => change)).toEqual([{ calls }]);
+    },
+  );
+
+  test("a query without a process picks nothing, also one inside 'Kein Prozess'", async () => {
+    const { user, onChange } = renderForm({ options: { processes: NAMED }, value: LINKED });
+    const menu = await openMenu(user, processButton());
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+    await user.keyboard("prozess");
+    expect(itemNames(menu)).toEqual([]);
+    expect(menu.textContent).toContain("Keine Treffer");
+    await user.keyboard("{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+  });
+
+  test("'Kein Prozess' on a step without one changes nothing", async () => {
+    const { user, onChange } = renderForm({ options: { processes: NAMED } });
+    const menu = await openMenu(user, processButton());
+    await user.click(within(menu).getByRole("menuitemradio", { name: "Kein Prozess" }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   test("says in one sentence what the step's own system, data and role mean", () => {
