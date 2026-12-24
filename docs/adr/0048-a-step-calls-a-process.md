@@ -156,7 +156,8 @@ Points of detail that follow from the above:
 - One step that calls several processes: their order and branching belong in the diagram.
 - Versions of a called process; links from a step to documents.
 - The interview assistant neither asks about linked processes nor writes `calls`; that would change
-  its data notice ([ADR-0017](0017-interview-assistant.md)) and needs a story of its own. No AI
+  its data notice ([ADR-0017](0017-interview-assistant.md)) and needs a story of its own. Its fixed
+  instructions only say what a link it reads means: inside the step, no follow-up (#523). No AI
   draft writes the statement either (#488), and the AI context pack stays unchanged (#492).
 
 ## Consequences
