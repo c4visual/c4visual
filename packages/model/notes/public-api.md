@@ -106,7 +106,8 @@ change there is deliberate and updates this section.
   `places` (the first stage per stream), `followUps`, `predecessors` (by key), `declined` and the
   hand-off `hints` (spec §13, at most `MAX_HAND_OFF_HINTS` = 64 each, with the data behind each);
   `handOffHintsOnStream(handOffs, process, stream)` selects hints whose reader is at the same
-  or a later stage on that stream.
+  or a later stage on that stream. The hand-offs are derived once per model (a `WeakMap`; callers
+  share the result and never change it).
   `processCallers(model)` (`analysis/process-calls.ts`, spec 1.5, ADR-0048) derives "used by" per
   process: its `ProcessCaller`s (`process`, `department`, `step`, `name`), by process key and step
   id; no self call and no archived process's own calls, while an archived target keeps its active

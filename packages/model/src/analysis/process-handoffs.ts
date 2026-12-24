@@ -102,8 +102,12 @@ export function isCoreProcess(process: Process): boolean {
   return process.category === undefined || process.category === "core";
 }
 
+/** Per model: the rules, the maturity score, the pages and the MCP tools ask for the same one. */
+const HAND_OFFS = new WeakMap<CompanyModel, Readonly<Record<ProcessKey, ProcessHandOffs>>>();
+
 /**
- * The hand-offs of every process, by process key (inserted in key order). Follow-ups and declines
+ * The hand-offs of every process, by process key (inserted in key order), derived once per model
+ * object (models are never changed) and shared by its callers. Follow-ups and declines
  * name existing processes only; a dangling key (a REF error) relates nothing. An archived process
  * (`isArchivedProcess`) relates nothing either: it is placed on no stage and is no follow-up,
  * predecessor, decline or hint of another process; its own entry is empty.
@@ -111,6 +115,15 @@ export function isCoreProcess(process: Process): boolean {
 export function processHandOffs(
   model: CompanyModel,
 ): Readonly<Record<ProcessKey, ProcessHandOffs>> {
+  let handOffs = HAND_OFFS.get(model);
+  if (handOffs === undefined) {
+    handOffs = deriveHandOffs(model);
+    HAND_OFFS.set(model, handOffs);
+  }
+  return handOffs;
+}
+
+function deriveHandOffs(model: CompanyModel): Readonly<Record<ProcessKey, ProcessHandOffs>> {
   const processes = activeProcesses(model);
   const exists = new Set<string>(processes.map((process) => process.key));
   const streamOrder = new Map<string, number>(
@@ -140,8 +153,8 @@ export function processHandOffs(
     }
   }
 
-  const reach = reachability(processes, followUps);
-  const hints = handOffHints(model, processes, places, reach, declined, linkedByCall(model));
+  const leadsTo = reachability(followUps);
+  const hints = handOffHints(model, processes, places, leadsTo, declined, linkedByCall(model));
   const result: Record<ProcessKey, ProcessHandOffs> = {};
   for (const process of elementsOfKind(model, "process")) {
     if (isArchivedProcess(model, process)) {
@@ -184,24 +197,28 @@ function placesOf(
   );
 }
 
-/** For each process, the processes reachable from it along follow-ups (itself excluded). */
+/**
+ * Whether one process leads to another along follow-ups. What a process reaches is walked when a
+ * hint first asks for it, once per process.
+ */
 function reachability(
-  processes: readonly Process[],
   followUps: ReadonlyMap<ProcessKey, readonly ProcessKey[]>,
-): ReadonlyMap<ProcessKey, ReadonlySet<ProcessKey>> {
+): (from: ProcessKey, to: ProcessKey) => boolean {
   const reach = new Map<ProcessKey, ReadonlySet<ProcessKey>>();
-  for (const process of processes) {
+  const reachOf = (process: ProcessKey): ReadonlySet<ProcessKey> => {
+    const known = reach.get(process);
+    if (known !== undefined) return known;
     const seen = new Set<ProcessKey>();
-    const queue = [...(followUps.get(process.key) ?? [])];
+    const queue = [...(followUps.get(process) ?? [])];
     for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
       if (seen.has(next)) continue;
       seen.add(next);
       queue.push(...(followUps.get(next) ?? []));
     }
-    seen.delete(process.key);
-    reach.set(process.key, seen);
-  }
-  return reach;
+    reach.set(process, seen);
+    return seen;
+  };
+  return (from, to) => reachOf(from).has(to);
 }
 
 /** For each process, the processes a step of it calls and those with a step that calls it. */
@@ -226,7 +243,7 @@ function handOffHints(
   model: CompanyModel,
   processes: readonly Process[],
   places: ReadonlyMap<ProcessKey, readonly ProcessPlace[]>,
-  reach: ReadonlyMap<ProcessKey, ReadonlySet<ProcessKey>>,
+  leadsTo: (from: ProcessKey, to: ProcessKey) => boolean,
   declined: ReadonlyMap<ProcessKey, readonly ProcessKey[]>,
   linked: ReadonlyMap<ProcessKey, ReadonlySet<ProcessKey>>,
 ): ReadonlyMap<ProcessKey, HandOffHint[]> {
@@ -254,12 +271,10 @@ function handOffHints(
     for (const data of written) {
       for (const reader of readers.get(data) ?? []) {
         if (reader.key === handing.key || !follows(handing, reader, places)) continue;
-        if (reach.get(handing.key)?.has(reader.key) || reach.get(reader.key)?.has(handing.key)) {
-          continue;
-        }
         if (declined.get(handing.key)?.includes(reader.key)) continue;
-        // A direct call either way explains the data flow (spec 1.5); it is no edge of `reach`.
+        // A direct call either way explains the data flow (spec 1.5); it is no follow-up.
         if (linked.get(handing.key)?.has(reader.key)) continue;
+        if (leadsTo(handing.key, reader.key) || leadsTo(reader.key, handing.key)) continue;
         const set = found.get(reader.key) ?? new Set<DataKey>();
         set.add(data);
         found.set(reader.key, set);
