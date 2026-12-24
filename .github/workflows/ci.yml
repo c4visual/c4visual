@@ -437,6 +437,14 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: node scripts/e2e.mjs --interview-mock --no-build --project c4visual-e2e-interview --image c4visual:e2e --port 4344 -- --project interview
 
+      # The public read-only demo (ADR-0037) refuses OIDC: a stack of its own without the
+      # mock IdP, from the image the suite built. The admin loads the demo company, then an
+      # anonymous visitor reads it and is refused every write. Before the guides' step, whose
+      # picture comparison is what fails most often: a changed picture never hides this result.
+      - name: Open the public read-only demo as an anonymous visitor
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/e2e.mjs --public-demo --no-build --project c4visual-e2e-public-demo --image c4visual:e2e --port 4352 -- --project public-demo
+
       # "Beispielunternehmen laden" needs a repository without refs: a fresh stack of its
       # own, from the image the suite built. Then the user guides' screenshots of the demo company,
       # compared with docs/img/ (project `guides`).
@@ -445,62 +453,17 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo --image c4visual:e2e --port 4348 -- --project guides
 
-      # Capture the named guide images (and the README's) when the guides' step failed. A
-      # passing step's images equal the committed files (compared pixel for pixel), so a
-      # green run keeps none.
+      # Every picture the guides' specs took (the guides' and the README's) when their step failed.
+      # A passing step's pictures equal the committed files (compared pixel for pixel), so a
+      # green run keeps none. `pnpm e2e --retake-guides` takes them again without a failed run.
       - name: Upload the guide screenshots
         if: failure() && steps.guides.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guide-screenshots
-          path: |
-            apps/web/test-results/guides-*/landscape-de-actual.png
-            apps/web/test-results/guides-*/landscape-en-actual.png
-            apps/web/test-results/guides-*/process-journey-de-actual.png
-            apps/web/test-results/guides-*/process-journey-en-actual.png
-            apps/web/test-results/guides-*/master-data-matrix-de-actual.png
-            apps/web/test-results/guides-*/master-data-matrix-en-actual.png
-            apps/web/test-results/guides-*/capability-map-de-actual.png
-            apps/web/test-results/guides-*/capability-map-en-actual.png
-            apps/web/test-results/guides-*/data-model-de-actual.png
-            apps/web/test-results/guides-*/data-model-en-actual.png
-            apps/web/test-results/guides-*/compare-snapshot-de-actual.png
-            apps/web/test-results/guides-*/compare-snapshot-en-actual.png
-            apps/web/test-results/guides-*/data-sources-de-actual.png
-            apps/web/test-results/guides-*/data-sources-en-actual.png
-            apps/web/test-results/guides-*/lineage-de-actual.png
-            apps/web/test-results/guides-*/lineage-en-actual.png
-            apps/web/test-results/guides-*/system-dependents-de-actual.png
-            apps/web/test-results/guides-*/system-dependents-en-actual.png
-            apps/web/test-results/guides-*/process-map-de-actual.png
-            apps/web/test-results/guides-*/process-map-en-actual.png
-            apps/web/test-results/guides-*/process-map-selected-de-actual.png
-            apps/web/test-results/guides-*/process-map-selected-en-actual.png
-            apps/web/test-results/guides-*/process-map-present-de-actual.png
-            apps/web/test-results/guides-*/process-map-present-en-actual.png
-            apps/web/test-results/guides-*/process-map-status-de-actual.png
-            apps/web/test-results/guides-*/process-map-status-en-actual.png
-            apps/web/test-results/guides-*/value-stream-review-de-actual.png
-            apps/web/test-results/guides-*/value-stream-review-en-actual.png
-            apps/web/test-results/guides-*/process-comments-de-actual.png
-            apps/web/test-results/guides-*/process-comments-en-actual.png
-            apps/web/test-results/guides-*/linked-step-de-actual.png
-            apps/web/test-results/guides-*/linked-step-en-actual.png
-            apps/web/test-results/guides-*/readme-hero-actual.png
-            apps/web/test-results/guides-*/readme-system-context-actual.png
-            apps/web/test-results/guides-*/readme-master-data-matrix-actual.png
-            apps/web/test-results/guides-*/readme-editor-dark-actual.png
-            apps/web/test-results/guides-*/readme-my-area-form-actual.png
-            apps/web/test-results/guides-*/readme-proposal-review-actual.png
+          path: apps/web/test-results/guides-*/*-actual.png
           if-no-files-found: error
           retention-days: 5
-
-      # The public read-only demo (ADR-0037) refuses OIDC: a stack of its own without the
-      # mock IdP, from the image the suite built. The admin loads the demo company, then an
-      # anonymous visitor reads it and is refused every write.
-      - name: Open the public read-only demo as an anonymous visitor
-        if: steps.scope.outputs.scope != 'docs'
-        run: node scripts/e2e.mjs --public-demo --no-build --project c4visual-e2e-public-demo --image c4visual:e2e --port 4352 -- --project public-demo
 
       - name: Upload the Playwright report
         if: failure()

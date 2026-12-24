@@ -28,8 +28,9 @@ node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo --image c4vis
 `--demo` sets `C4V_E2E_DEMO=1`, which alone defines the `demo` project (no dependencies, one
 worker, no stored session: the spec signs the local admin in itself) and the `guides` project
 after it (the guide screenshots, below); the read-only `chromium` project ignores `demo/**` and
-`guides/**`. `--demo` and `--interview-mock` refuse each other. CI runs it after the interview
-composition, from the same image, with `--project guides` (which runs `demo` first).
+`guides/**`. `--demo` and `--interview-mock` refuse each other. CI runs it last, after the public
+demo, from the same image, with `--project guides` (which runs `demo` first): its picture
+comparison is what fails most often, so nothing functional comes after it.
 
 The public demo (ADR-0037) is a fourth composition: `compose.yaml` alone, started as a
 public demo (`C4V_PUBLIC_DEMO=true` with the local admin's flag) and without the mock IdP, which
@@ -41,7 +42,7 @@ node scripts/e2e.mjs --public-demo --no-build --project c4visual-e2e-public-demo
 
 `--public-demo` sets `C4V_E2E_PUBLIC_DEMO=1`, which alone defines the `public-demo` project (one
 worker, `e2e/public-demo/**`); the read-only `chromium` project ignores `public-demo/**`. It
-refuses `--demo` and `--interview-mock`. CI runs it last, after the guides, from the same image
+refuses `--demo` and `--interview-mock`. CI runs it after the interview composition, before the guides, from the same image
 (see "Public demo" above).
 
 **Guide screenshots.** `e2e/guides/guide-screenshots.spec.ts` (project `guides`, one
@@ -72,9 +73,8 @@ the same way on every run: across five runs on main no pixel differed, while the
 Every guide assertion also retains its real image as `<name>-<locale>-actual.png` in that
 case's `test-results` and attaches it by the same snapshot name, after the unchanged assertion
 whether it passed or failed, so a changed screen's new file is always at hand.
-CI uploads those named PNGs (each listed in `ci.yml`, pinned by `scripts/ci.test.mjs`: a new
-screen adds its two lines to both) as `guide-screenshots` (kept 5 days) immediately after the guide
-step when it failed: a passing step's images equal the committed files, compared pixel
+CI uploads those PNGs (one pattern, `guides-*/*-actual.png`: a new screen needs no line in
+`ci.yml`) as `guide-screenshots` (kept 5 days) immediately after the guide step when it failed: a passing step's images equal the committed files, compared pixel
 for pixel. The full failure report (`playwright-report`) also holds them.
 The project's `snapshotPathTemplate` puts them in `docs/img/<name>-<locale>.png` (dots in
 a name become dashes), which `viewing.md`, `viewing.de.md`, `tour*.md` and `scenarios.md` embed.
@@ -82,11 +82,21 @@ The demo's commits carry the time of the load, which the landscape header names 
 …“): the spec answers `GET /api/v1/refs` with a fixed `committedAt` (`page.route`), or the files
 would go stale every day. Like the BpmnView baselines, only CI compares them (`ignoreSnapshots:
 !ci`), on the runner image's Chromium and fonts: any UI change that shows on a guide screen fails the
-e2e job, whose `playwright-report` artifact also holds `apps/web/test-results` with each
-`<name>-<locale>-actual.png`; copy those over the files in `docs/img/` without the
-`-actual` (after checking that the change is intended) and push. A new screenshot: a `shoot` step in the spec and the
-image in the guides (de and en, `scripts/docs.test.mjs` resolves the links); its first CI run
-fails with "A snapshot doesn't exist" and leaves the file in `test-results` the same way.
+e2e job.
+
+**Take them again** with `pnpm e2e --retake-guides` before pushing an intended UI change; look at
+the pictures it lists before committing them. It starts the `--demo` stack and runs the project in
+Playwright's own Linux image (`scripts/retake-guides.mjs`: Ubuntu 26.04 and amd64 as on GitHub's
+runner, the browsers of the installed Playwright version, plus the runner's fallback font
+`fonts-dejavu-core`), on a copy of the checkout, and replaces in `docs/img/` only the pictures CI's
+comparison would refuse. On an unchanged checkout it changes none, and a replaced or deleted file
+comes back byte for byte (measured on 2026-12-24, about 2.5 minutes with the image built). It needs
+Docker, the network, 2.5 GB for the Playwright image and, beside another session, a `--project`,
+`--image` and `--port` of its own; `-- --grep <title>` takes some. Without Docker, copy the
+`-actual.png` files of the failed job's artifact `guide-screenshots` over the files in
+`docs/img/`, without the `-actual`. A new screenshot: a `shoot` step in the spec and the
+image in the guides (de and en, `scripts/docs.test.mjs` resolves the links); the command writes the
+new file, while a CI run without it fails with "A snapshot doesn't exist".
 
 **README screenshots.** The README's hero image and the new shots of its "Look
 and feel" gallery come from the same project and the same comparison:
@@ -122,10 +132,10 @@ gallery also shows three of the guides' own files (`process-journey-en`, `capabi
 `compare-snapshot-en`). The interview assistant is not among them: it needs the AI mock's stack
 (`--interview-mock`), not the demo's.
 
-Regenerate them with the guides: `pnpm e2e --demo -- --project guides` (CI: the step "Load the
+Regenerate them with the guides: `pnpm e2e --retake-guides`, above (CI compares them in the step "Load the
 demo company into an empty install, then check the guides' screenshots" of the job e2e); a
-changed screen fails it, and its `readme-<name>-actual.png` (artifact `guide-screenshots`) is
-copied over `docs/img/readme/<name>.png`. Size (CI runner): the
+changed screen fails it, and the artifact `guide-screenshots` holds its
+`readme-<name>-actual.png`. Size (CI runner): the
 six files take 1,116,789 bytes, about 1.1 MB (hero 1600×1569 144 KB, system-context 1600×1232
 102 KB, master-data-matrix 2080×900 112 KB, editor-dark 1440×900 185 KB, my-area-form
 2560×2984 436 KB, proposal-review 1440×900 129 KB). Playwright already writes them at zlib's

@@ -232,6 +232,7 @@ pnpm docker-smoke      # build the image, run compose.yaml, smoke-test it, tear 
 pnpm e2e               # Playwright E2E against compose.yaml, then down (CI job e2e)
                        # both take --project <name> --image <tag> --port <n>; parallel sessions pass
                        # their own: --project c4visual-e2e-<n> --image c4visual:e2e-<n> --port <free>
+                       # pnpm e2e --retake-guides: the changed pictures of docs/img/ taken again, as CI compares them
                        # both end by removing their stack, volumes and the image they built
                        # (--keep-image leaves the image for a run with --no-build)
 pnpm dbt-parse          # dbt parse on the dbt export's fixture project in the CI-only image of ci-images/dbt (ADR-0016)
@@ -456,9 +457,9 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   `.github/workflows/images.yml` rebuilds the image without cache every Monday and scans it with
   Trivy. A Playwright bump also needs `pnpm ci-runner up` (the runner image installs
   Chromium's system packages for that version), and a Chromium or runner-image change may need
-  the BpmnView screenshot baselines and the guide screenshots (`docs/img/`, compared
-  pixel for pixel; the README's in `docs/img/readme/`) retaken from the failed e2e job's `playwright-report`
-  (apps/web/CLAUDE.md, Screenshot baselines and Guide screenshots).
+  the guide screenshots (`docs/img/`, compared pixel for pixel; the README's in `docs/img/readme/`)
+  retaken with `pnpm e2e --retake-guides` and the BpmnView screenshot baselines from the failed e2e
+  job's `playwright-report` (apps/web/CLAUDE.md, Screenshot baselines and Guide screenshots).
   `vscode-languageclient` is ignored there and bumped by hand with its patch: pnpm refuses an
   unused patch (ERR_PNPM_UNUSED_PATCH). An IBM Plex bump also needs `node scripts/text-widths.mjs
   advances` (`scripts/text-widths.test.mjs` fails otherwise) and `node scripts/text-widths.mjs

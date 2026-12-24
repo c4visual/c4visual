@@ -343,56 +343,44 @@ test("docs-only pull requests skip the steps of server, docker and e2e, which th
   }
 });
 
-test("a failed guides step keeps its screenshots before the next browser run", () => {
+test("the guides' picture comparison runs last, and a failed one keeps its pictures", () => {
   const e2e = job("e2e");
   const capture = "Load the demo company into an empty install, then check the guides' screenshots";
   const upload = "Upload the guide screenshots";
-  const next = "Open the public read-only demo as an anonymous visitor";
   expect(step(e2e, capture)).toContain("id: guides");
+  // No functional browser run after it: a changed picture would skip that run (the public demo's
+  // proof that a visitor cannot write), and a later run would overwrite the report of this one.
+  const names = [...e2e.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+  const browserRuns = names.filter((name) => /pnpm e2e|e2e\.mjs/.test(run(e2e, name) ?? ""));
+  expect(browserRuns).toEqual([
+    "Build the image, start compose.yaml, run the suite, tear down",
+    "Prove the real interview lifecycle with the isolated local SDK provider",
+    "Open the public read-only demo as an anonymous visitor",
+    capture,
+  ]);
+  expect(names.slice(names.indexOf(capture))).toEqual([
+    capture,
+    upload,
+    "Upload the Playwright report",
+    "Remove the image and trim the Docker build cache",
+  ]);
   expect(condition(e2e, upload)).toBe("failure() && steps.guides.outcome == 'failure'");
-  expect(e2e.indexOf(`- name: ${capture}`)).toBeLessThan(e2e.indexOf(`- name: ${upload}`));
-  expect(e2e.indexOf(`- name: ${upload}`)).toBeLessThan(e2e.indexOf(`- name: ${next}`));
   const uploaded = step(e2e, upload);
   expect(uploaded).toContain("name: guide-screenshots");
   expect(uploaded).toContain("if-no-files-found: error");
   expect(uploaded).toContain("retention-days: 5");
-  const paths = uploaded
-    .split("\n")
-    .filter((line) => line.startsWith("            apps/"))
-    .map((line) => line.trim());
-  expect(paths).toEqual([
-    ...[
-      "landscape",
-      "process-journey",
-      "master-data-matrix",
-      "capability-map",
-      "data-model",
-      "compare-snapshot",
-      "data-sources",
-      "lineage",
-      "system-dependents",
-      // The process map (docs/use/process-map.md) and the 0.4.0 screens (#443).
-      "process-map",
-      "process-map-selected",
-      "process-map-present",
-      "process-map-status",
-      "value-stream-review",
-      "process-comments",
-      // The step a process of its own describes (docs/model/linked-processes.md).
-      "linked-step",
-    ].flatMap((name) =>
-      ["de", "en"].map((locale) => `apps/web/test-results/guides-*/${name}-${locale}-actual.png`),
-    ),
-    // The README's, in English only.
-    ...[
-      "hero",
-      "system-context",
-      "master-data-matrix",
-      "editor-dark",
-      "my-area-form",
-      "proposal-review",
-    ].map((name) => `apps/web/test-results/guides-*/readme-${name}-actual.png`),
-  ]);
+  // One pattern for every picture the specs retain (`<name>-actual.png` in the case's folder of
+  // the project `guides`): a new screen needs no line here.
+  const pattern = /^ {10}path: (.+)$/m.exec(uploaded)?.[1] ?? "";
+  for (const [file, kept] of [
+    ["guides-guide-screenshots-the-guides/linked-step-de-actual.png", true],
+    ["guides-readme-screenshots-the-guides/readme-hero-actual.png", true],
+    ["guides-guide-screenshots-the-guides/landscape-de-diff.png", false],
+    ["demo-demo-load-demo/landscape-actual.png", false],
+  ])
+    expect(matchesGlob(`apps/web/test-results/${file}`, pattern), file).toBe(kept);
+  for (const spec of ["e2e/guides/guide-screenshots.spec.ts", "e2e/support/guides.ts"])
+    expect(read(`apps/web/${spec}`), spec).toMatch(/\.outputPath\(`[^`]+-actual\.png`\)/);
 });
 
 test("docker and e2e build the image through the root scripts", () => {
