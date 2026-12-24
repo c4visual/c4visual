@@ -9,7 +9,7 @@ the same workflows on four self-hosted runners instead ([ADR-0020](../adr/0020-s
 their setup is in [Private archive: self-hosted runners](#private-archive-self-hosted-runners).
 
 **Which runners a job gets**: the repository variable `CI_RUNNER` decides
-for every Linux job of `ci.yml`, `images.yml` and `release.yml`. Without it (the public
+for every Linux job of `ci.yml`, `images.yml` (but its job `arm64`, below) and `release.yml`. Without it (the public
 repository, every fork) a job asks for `ubuntu-latest`; with `self-hosted`, set on
 the private repository (`gh variable set CI_RUNNER --body self-hosted`), for
 `[self-hosted, c4visual]`. On GitHub-hosted runners, and only there, the job `windows` also

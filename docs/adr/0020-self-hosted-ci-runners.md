@@ -79,3 +79,11 @@ daemon through its socket, and a job `windows` (`windows-latest`) checks the gen
 the script tests. Falling back from the self-hosted runners is now unsetting the variable,
 not a pull request ([ci-runner.md](../process/ci-runner.md), "When CI doesn't start"). A measured hosted run of every workflow belongs to the first runs of
 the public repository.
+
+## Update 2026-12-24: one job on GitHub's arm64 runner
+
+`images.yml` gained the job `arm64`, which starts the image on a native arm64 machine
+(`ubuntu-24.04-arm`). It is the one Linux job that does not follow `CI_RUNNER`: the self-hosted
+runners are amd64, so the job exists only on `c4visual/c4visual` and is skipped elsewhere. A release
+needs it green (`REQUIRED_IMAGES` in `scripts/release.mjs`); releases come from the public
+repository only. The job `windows` now also runs the command line's tests.
