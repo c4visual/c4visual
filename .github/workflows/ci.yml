@@ -237,8 +237,9 @@ jobs:
 
   # The deployment (ADR-0001): builds the image from the Dockerfile (the runner's Docker daemon
   # keeps the layer cache), starts compose.yaml and checks health, the web app, login, upload, MCP,
-  # the container, a git clone, push and fetch with an API token, and backup/restore. Needs git but
-  # no pnpm on the runner.
+  # the container, a git clone, push and fetch with an API token, and backup/restore. Then the
+  # upgrade: the last released image is filled, and the new image starts on its volumes. Needs git
+  # but no pnpm on the runner.
   docker:
     name: Docker image and compose smoke test
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -260,7 +261,16 @@ jobs:
 
       - name: Build the image and smoke-test compose.yaml
         if: steps.scope.outputs.scope != 'docs'
-        run: node scripts/docker-smoke.mjs
+        run: node scripts/docker-smoke.mjs --keep-image
+
+      # What every install does with a release: the previous release's published image (its version
+      # from CHANGELOG.md) is filled through its own API, then the image built above starts on the
+      # same volumes and everything has to be there. About a minute. On `main` and `v*` tags, and
+      # on a pull request that changes the migrations, the schema, what reads stored data, the
+      # deployment or this job (scripts/ci-scope.mjs, `upgrade`).
+      - name: Upgrade an install of the previous release
+        if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.upgrade != 'false'
+        run: node scripts/docker-smoke.mjs --upgrade-from previous --no-build
 
       # The dbt export of the demo company parses in a real dbt project beside the project's own
       # YAML, deprecations as errors: the CI-only image of ci-images/dbt (ADR-0016,
@@ -271,14 +281,15 @@ jobs:
         run: node scripts/dbt-parse.mjs
 
       # The daemon's layer cache makes the next build fast, and nothing else of a run stays: the
-      # script removes its stack, volumes and image, passed or failed. Each build adds layers,
+      # scripts remove their stacks and volumes, passed or failed, and the image the steps above
+      # shared goes here. Each build adds layers,
       # so the cache is cut back to 15 GB here, least recently used first: the size of the
       # daemon's own garbage collection (.github/runner/compose.yaml). Also after a failed or
       # cancelled run; a failure here never fails the job.
-      - name: Trim the Docker build cache
+      - name: Remove the image and trim the Docker build cache
         if: always() && steps.scope.outputs.scope != 'docs'
         continue-on-error: true
-        run: docker builder prune --force --reserved-space 15GB
+        run: docker image rm --force c4visual:smoke && docker builder prune --force --reserved-space 15GB
 
   # The core journeys end to end (docs/product/roadmap.md): builds the image, starts compose.yaml
   # with empty volumes, runs the Playwright suite of apps/web (e2e/) against it and tears the stack

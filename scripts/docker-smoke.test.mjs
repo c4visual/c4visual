@@ -12,6 +12,7 @@ import {
   POSTGRES_READY,
   parseArgs,
   parseChecksums,
+  processStart,
 } from "./docker-smoke.mjs";
 
 test("defaults: build, port 3999, project c4visual-smoke, image c4visual:smoke, tear down", () => {
@@ -45,6 +46,41 @@ test("--project and --image give a parallel session its own stack", () => {
   });
   expect(parseArgs(["--no-build", "--keep"])).toMatchObject({ build: false, keep: true });
   expect(parseArgs(["--keep-image"])).toMatchObject({ build: true, keepImage: true });
+});
+
+test("--upgrade-from <version> tests an upgrade, beside the stack's options", () => {
+  expect(parseArgs([]).upgradeFrom).toBeUndefined();
+  expect(parseArgs(["--port", "3151", "--upgrade-from", "0.4.5", "--no-build"])).toMatchObject({
+    port: 3151,
+    build: false,
+    upgradeFrom: "0.4.5",
+  });
+  expect(parseArgs(["--upgrade-from", "previous"]).upgradeFrom).toBe("previous");
+  expect(() => parseArgs(["--upgrade-from"])).toThrow(/--upgrade-from needs/);
+  expect(() => parseArgs(["--upgrade-from", "--no-build"])).toThrow(/--upgrade-from needs/);
+});
+
+test("the upgrade starts this checkout's stack on the old release's project, after its fill", () => {
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  const upgrade = source.slice(
+    source.indexOf("async function upgradeSmoke("),
+    source.indexOf("async function main("),
+  );
+  const order = [
+    "await next.down();",
+    "stack = old;",
+    "const before = await fillRelease();",
+    'await old.compose(["stop", "c4visual"]);',
+    "withImage(readFileSync(old.envFile",
+    "stack = next;",
+    "await checkUpgraded(before);",
+    "await stack.remove()",
+  ].map((text) => upgrade.lastIndexOf(text));
+  expect(order.every((at) => at > 0)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  // One project for both stacks, so the volumes are the same; never emptied in between.
+  expect(upgrade.match(/\.\.\.common,/g)).toHaveLength(2);
+  expect(upgrade.match(/\.down\(\)/g)).toHaveLength(1);
 });
 
 test("refuses unknown arguments, bad ports, project names and image tags", () => {
@@ -138,6 +174,22 @@ test("the demo files check: the checkout's two demo folders against sha256sum's 
     "demo-company/c4visual.json": hash,
   });
   expect(() => parseChecksums(`${hash}  /app/web/index.html`)).toThrow(/Unexpected/);
+});
+
+test("processStart reads field 22 of /proc/<pid>/stat, whatever the command's name holds", () => {
+  const fields = Array.from({ length: 49 }, (_, index) => String(index + 4));
+  // Field 1 is the pid, 2 the command, 3 the state; field n of the rest is the text n.
+  expect(processStart(`1 (node server) x) S ${fields.join(" ")}\n`)).toBe("22");
+  expect(() => processStart("")).toThrow(/Unexpected/);
+});
+
+test("the database restart is checked before the backup's checks on the same stack", () => {
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  const main = source.slice(source.indexOf("async function main("));
+  expect(main.indexOf("await checkDatabaseRestart(cookie);")).toBeGreaterThan(-1);
+  expect(main.indexOf("await checkDatabaseRestart(cookie);")).toBeLessThan(
+    main.indexOf("await backupAndRestore("),
+  );
 });
 
 test("each run starts from fresh volumes, and Ctrl+C still reaches the teardown", () => {

@@ -86,7 +86,9 @@ lock:**
   `--no-build`. `pnpm e2e` also takes the port below `--port` for its
   mock OIDC provider, and with `--interview-mock` the port above for its stand-in AI.
   `pnpm docker-smoke` then runs the quick start on the same image and port as the compose
-  project `<project>-quickstart` (`scripts/quick-start-smoke.mjs`).
+  project `<project>-quickstart` (`scripts/quick-start-smoke.mjs`). With `--upgrade-from previous`
+  it tests an upgrade instead, as the project `<project>-upgrade`
+  ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)).
   `pnpm k8s-smoke` (the Kubernetes base in a kind cluster) defaults to the cluster
   `c4visual-k8s`, image `c4visual:k8s-smoke` and port 3990; a parallel session passes its own
   `--cluster`, `--image` and `--port`.

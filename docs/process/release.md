@@ -89,7 +89,13 @@ partial result, suppress the finding or increase a budget to make it pass.
 3. **Review the release commit.** Require all five normal CI jobs on that exact commit, including
    Docker smoke, E2E and the Kubernetes job (`REQUIRED_CI` in `scripts/release.mjs`, which the
    preflight checks; on a push to `main` and a `v*` tag the Kubernetes job always runs its smoke
-   test, never only its scope step); no missing check counts as success. Run the existing **Images** workflow
+   test, never only its scope step); no missing check counts as success. The Docker job's step
+   **Upgrade an install of the previous release** runs there too: it fills the last published image
+   and starts this commit's image on its volumes
+   ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)). Check in its log that it names the
+   release most installs run (`Fetching release x.y.z`); for a release that installs may skip over,
+   also run `pnpm docker-smoke --upgrade-from <older version>` (0.4.0 or later) on a machine with Docker. Compare
+   what it showed with the changelog's upgrade notes. Run the existing **Images** workflow
    on that commit and require its actual Trivy scan job green. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.

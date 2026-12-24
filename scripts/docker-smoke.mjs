@@ -1,14 +1,15 @@
 // Smoke test of the Docker deployment (compose.yaml, Dockerfile), run by CI and locally:
 //
 //   pnpm docker-smoke [--port <n>] [--project <name>] [--image <tag>] [--no-build] [--keep]
-//                     [--keep-image]
+//                     [--keep-image] [--upgrade-from <version|previous>]
 //
 // Builds the image (default tag c4visual:smoke), starts the stack as a compose project (default
 // `c4visual-smoke`) with a throwaway configuration (random secrets, the local admin with a hash
 // from hash-password.mjs; scripts/compose-stack.mjs, shared with scripts/e2e.mjs), and checks:
 // health, the web app (shell, deep link, an asset), the MCP endpoint, a login, an upload of
 // examples/muster-fertigung with the README's diagnostics, the container (non-root, git, the git
-// hooks, third-party notices, the demo company's files below /app/demo), git over HTTP with an API
+// hooks, third-party notices, the demo company's files below /app/demo), a PostgreSQL restart under
+// the running server (503 meanwhile, then the first signed-in request), git over HTTP with an API
 // token (clone, push one commit to main through the hooks of the read-only container, fetch it),
 // change proposals (one open with a comment, one declined with its archived head),
 // default-off/keyless AI, real deterministic interview consent/submit plus a paused draft (no
@@ -22,6 +23,14 @@
 // password signs in, a restart keeps it; not with --keep, whose stack still holds the port.
 // Last, passed or failed, the image the run built is removed unless --keep or
 // --keep-image.
+//
+// With --upgrade-from it tests an upgrade instead (project `<project>-upgrade`): the released image
+// of that version, started from its tag's compose.yaml, is filled through its own API with the same
+// seeding (the tag's example, a local account, an API token, proposals with a comment, interviews)
+// plus an interview whose submission stopped halfway and a stored value stream report. Then this
+// checkout's image and compose.yaml start on the same volumes, and everything has to be there and
+// usable. `previous` is the newest published release before this checkout, from CHANGELOG.md
+// (scripts/upgrade-from.mjs). No provider call in either mode.
 // Needs Docker with Compose v2, git and Node 24+; no shell, so it runs on Windows too.
 
 import { createHash, randomUUID } from "node:crypto";
@@ -40,8 +49,17 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
+import {
+  holds,
+  releaseFiles,
+  releaseImage,
+  resolveUpgradeVersion,
+  upgradeVersion,
+  withImage,
+} from "./upgrade-from.mjs";
 
-const EXAMPLE = path.join(ROOT, "examples", "muster-fertigung");
+/** The example workspace the test uploads: this checkout's, or the old release's in an upgrade. */
+let example = path.join(ROOT, "examples", "muster-fertigung");
 /** The folders the image carries below /app/demo: the demo company and its layer. */
 export const DEMO_FOLDERS = ["demo-company", "demo-company-layer"];
 // The image is the tag this script builds and starts; with --no-build it starts the one there.
@@ -54,7 +72,10 @@ export const DEFAULTS = { port: 3999, project: "c4visual-smoke", image: "c4visua
 export const POSTGRES_READY = ["pg_isready", "-h", "127.0.0.1", "-U", "c4visual", "-d", "c4visual"];
 
 export function parseArgs(argv) {
-  return parseStackArgs(argv, DEFAULTS);
+  const at = argv.indexOf("--upgrade-from");
+  if (at === -1) return parseStackArgs(argv, DEFAULTS);
+  const options = parseStackArgs([...argv.slice(0, at), ...argv.slice(at + 2)], DEFAULTS);
+  return { ...options, upgradeFrom: upgradeVersion(argv[at + 1]) };
 }
 
 /** The stack under test, created by main(). */
@@ -116,18 +137,18 @@ function exampleFiles() {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (/\.(c4v|bpmn)$/.test(entry.name) || entry.name === "c4visual.json") {
-        const relative = path.relative(EXAMPLE, full).split(path.sep).join("/");
+        const relative = path.relative(example, full).split(path.sep).join("/");
         files.push({ path: relative, content: readFileSync(full, "utf8") });
       }
     }
   };
-  walk(EXAMPLE);
+  walk(example);
   return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 /** `severity code` of every row of the README's "Expected diagnostics" table, sorted. */
 function expectedDiagnostics() {
-  const readme = readFileSync(path.join(EXAMPLE, "README.md"), "utf8");
+  const readme = readFileSync(path.join(example, "README.md"), "utf8");
   return [...readme.matchAll(/^\| (error|warning|info) \| (C4V-[A-Z]+-\d{3}) \|/gm)]
     .map(([, severity, code]) => `${severity} ${code}`)
     .sort();
@@ -155,6 +176,7 @@ async function waitHealthy() {
       /^[0-9a-f]{40}$/.test(health.json.commit),
     "health identifies the version and exact source commit",
   );
+  return health.json;
 }
 
 async function checkWebApp() {
@@ -259,6 +281,39 @@ async function uploadExample(cookie) {
     `main has the README's ${actual.length} expected diagnostics`,
   );
   return committed.json.commit;
+}
+
+/**
+ * PostgreSQL stops and starts under the running server: health answers 503 meanwhile, and the
+ * same server process then answers its first signed-in request (the pool drops its dead
+ * connections instead of handing one out).
+ */
+async function checkDatabaseRestart(cookie) {
+  const server = async () =>
+    processStart((await exec("c4visual", ["cat", "/proc/1/stat"])).toString());
+  const before = await server();
+  await compose(["stop", "postgres"]);
+  const stopped = await request("GET", "/api/v1/health");
+  check(stopped.status === 503, "health answers 503 while PostgreSQL is stopped");
+  await stack.up({ services: ["postgres"] });
+  const session = await request("GET", "/api/v1/session", { cookie });
+  check(
+    session.status === 200 && session.json?.role === "admin",
+    "the first signed-in request after a PostgreSQL restart is answered",
+  );
+  const health = await request("GET", "/api/v1/health");
+  check(
+    health.status === 200 && health.json?.status === "ok" && (await server()) === before,
+    "health answers ok again, from the same server process",
+  );
+}
+
+/** When the process of a `/proc/<pid>/stat` line started, in clock ticks since boot (field 22). */
+export function processStart(stat) {
+  // The command in brackets may hold spaces: the fields are counted after it, from the third.
+  const start = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
+  if (!/^\d+$/.test(start ?? "")) throw new Error(`Unexpected /proc stat line ${stat}`);
+  return start;
 }
 
 async function checkContainer() {
@@ -389,7 +444,7 @@ function gitClient(token) {
  * Git access (ADR-0024, docs/operate/git-and-mirror.md "Git access"): an API token, a clone of
  * main, one pushed commit (a comment line, so the gate finds no new error) that passes the hooks
  * in the read-only container, and a fetch of it into an empty repository. Returns the pushed
- * commit.
+ * commit and the git client with the token.
  */
 async function gitPush(cookie, uploaded) {
   const created = await request("POST", "/api/v1/api-tokens", {
@@ -428,7 +483,7 @@ async function gitPush(cookie, uploaded) {
     (await git(fetched, ["rev-parse", "FETCH_HEAD"])) === pushed,
     "git fetch gets the pushed commit",
   );
-  return pushed;
+  return { pushed, git };
 }
 
 /**
@@ -543,8 +598,82 @@ async function checkKeylessAi(cookie) {
   return identity.json.user.id;
 }
 
-/** Real deterministic draft/consent/submit; no turn/count/generation endpoint is called. */
-async function createInterviewData(cookie, userId) {
+/**
+ * One invited, begun interview with one accepted draft: an `operation`, or a process `description`
+ * as the assistant's `draft_process` sends it (the server generates its diagram); `key` is what
+ * it creates.
+ */
+async function draftInterview(
+  cookie,
+  { userId, noticeVersion, department, operation, description, key },
+) {
+  const invitation = await request("POST", "/api/v1/interview-invitations", {
+    cookie,
+    body: { userId, department },
+  });
+  check(invitation.status === 201, "an actual known account receives a smoke interview");
+  const interviewId = invitation.json.invitation.id;
+  const begun = await request("POST", `/api/v1/interviews/${interviewId}/begin`, {
+    cookie,
+    body: { noticeVersion },
+  });
+  check(begun.status === 200, "the participant explicitly accepts the data notice");
+  const acquired = await request("POST", `/api/v1/interviews/${interviewId}/writer`, {
+    cookie,
+    body: { takeover: false },
+  });
+  check(
+    acquired.status === 200 && acquired.json.writable && acquired.json.writer,
+    "the participant acquires real SQL writer ownership",
+  );
+  const writer = acquired.json.writer,
+    requestId = randomUUID();
+  const route = description === undefined ? "draft" : "draft/process";
+  const change = description === undefined ? { operations: [operation] } : { description };
+  const corrected = await request("POST", `/api/v1/interviews/${interviewId}/${route}`, {
+    cookie,
+    body: { writer, revision: 0, requestId, ...change },
+  });
+  check(
+    corrected.status === 200 &&
+      corrected.json.preview?.elements.some((element) => element.key === key),
+    "the actual worker accepts the deterministic own-department draft",
+  );
+  return { id: interviewId, writer, revision: corrected.json.revision, requestId };
+}
+
+/** The participant's review and explicit consent of a drafted interview: the submit's body. */
+async function confirmInterview(cookie, drafted) {
+  const prepared = await request("POST", `/api/v1/interviews/${drafted.id}/confirmation/prepare`, {
+    cookie,
+    body: { writer: drafted.writer, revision: drafted.revision },
+  });
+  check(
+    prepared.status === 200 && prepared.json.confirmedAt === null,
+    "AI-off deterministic review prepares an actual frozen draft",
+  );
+  const consent = {
+    writer: drafted.writer,
+    revision: prepared.json.revision,
+    confirmationId: prepared.json.id,
+    confirmationHash: prepared.json.confirmationHash,
+  };
+  const confirmed = await request("POST", `/api/v1/interviews/${drafted.id}/confirmation`, {
+    cookie,
+    body: { ...consent, accepted: true },
+  });
+  check(
+    confirmed.status === 200 && confirmed.json.confirmedAt !== null,
+    "the smoke participant explicitly confirms the exact prepared version",
+  );
+  return consent;
+}
+
+/**
+ * Real deterministic draft/consent/submit; no turn/count/generation endpoint is called.
+ * `withProcess` also drafts {@link PENDING_INTERVIEW}, which the upgrade test submits.
+ */
+async function createInterviewData(cookie, userId, { withProcess = false } = {}) {
   const originalEnv = readFileSync(stack.envFile);
   try {
     appendFileSync(stack.envFile, "ANTHROPIC_API_KEY=fictional-smoke-no-provider-call\n");
@@ -555,80 +684,28 @@ async function createInterviewData(cookie, userId) {
       "the owned smoke-only fictional key does not enable AI by itself",
     );
     await aiPolicy(cookie, true);
-    const draft = async (department, id) => {
-      const invitation = await request("POST", "/api/v1/interview-invitations", {
-        cookie,
-        body: { userId, department },
+    const draft = (interview) =>
+      draftInterview(cookie, {
+        userId,
+        noticeVersion: configured.dataNotice.version,
+        ...interview,
       });
-      check(invitation.status === 201, "an actual known account receives a smoke interview");
-      const interviewId = invitation.json.invitation.id;
-      const begun = await request("POST", `/api/v1/interviews/${interviewId}/begin`, {
-        cookie,
-        body: { noticeVersion: configured.dataNotice.version },
+    const role = (department, id) =>
+      draft({
+        department,
+        operation: { op: "addRole", department, id, name: "Smoke interview role" },
+        key: `role:${department.slice(4)}.${id}`,
       });
-      check(begun.status === 200, "the participant explicitly accepts the data notice");
-      const acquired = await request("POST", `/api/v1/interviews/${interviewId}/writer`, {
-        cookie,
-        body: { takeover: false },
-      });
-      check(
-        acquired.status === 200 && acquired.json.writable && acquired.json.writer,
-        "the participant acquires real SQL writer ownership",
-      );
-      const writer = acquired.json.writer,
-        requestId = randomUUID();
-      const corrected = await request("POST", `/api/v1/interviews/${interviewId}/draft`, {
-        cookie,
-        body: {
-          writer,
-          revision: 0,
-          requestId,
-          operations: [{ op: "addRole", department, id, name: "Smoke interview role" }],
-        },
-      });
-      check(
-        corrected.status === 200 &&
-          corrected.json.preview?.elements.some(
-            (element) => element.key === `role:${department.slice(4)}.${id}`,
-          ),
-        "the actual worker accepts the deterministic own-department draft",
-      );
-      return { id: interviewId, writer, revision: corrected.json.revision, requestId };
-    };
-    const submitted = await draft("org:vertrieb", "smoke_interview");
-    const paused = await draft("org:einkauf", "smoke_interview_paused");
+    const submitted = await role("org:vertrieb", "smoke_interview");
+    const paused = await role("org:einkauf", "smoke_interview_paused");
+    const process = withProcess ? await draft(PENDING_INTERVIEW) : undefined;
     const pause = await request("POST", `/api/v1/interviews/${paused.id}/pause`, {
       cookie,
       body: { writer: paused.writer },
     });
     check(pause.status === 200, "a second real accepted draft is paused for restore coverage");
     await aiPolicy(cookie, false);
-    const prepared = await request(
-      "POST",
-      `/api/v1/interviews/${submitted.id}/confirmation/prepare`,
-      {
-        cookie,
-        body: { writer: submitted.writer, revision: submitted.revision },
-      },
-    );
-    check(
-      prepared.status === 200 && prepared.json.confirmedAt === null,
-      "AI-off deterministic review prepares an actual frozen draft",
-    );
-    const consent = {
-      writer: submitted.writer,
-      revision: prepared.json.revision,
-      confirmationId: prepared.json.id,
-      confirmationHash: prepared.json.confirmationHash,
-    };
-    const confirmed = await request("POST", `/api/v1/interviews/${submitted.id}/confirmation`, {
-      cookie,
-      body: { ...consent, accepted: true },
-    });
-    check(
-      confirmed.status === 200 && confirmed.json.confirmedAt !== null,
-      "the smoke participant explicitly confirms the exact prepared version",
-    );
+    const consent = await confirmInterview(cookie, submitted);
     const sent = await request("POST", `/api/v1/interviews/${submitted.id}/submit`, {
       cookie,
       body: consent,
@@ -642,7 +719,7 @@ async function createInterviewData(cookie, userId) {
       (await archivedHead(`refs/heads/proposal/${receipt.proposalNumber}`)) === receipt.commit,
       "the actual interview proposal ref matches its completed receipt",
     );
-    const data = { submitted, paused, receipt, userId };
+    const data = { submitted, paused, process, receipt, userId };
     // Deliberately fictional accounting fixture, not provider usage: every counter is coherent.
     const callId = randomUUID(),
       month = new Date().toISOString().slice(0, 7);
@@ -715,11 +792,15 @@ async function interviewSnapshot(data) {
   );
 }
 
-async function checkRestoredInterviews(cookie, data) {
+async function checkRestoredInterviews(
+  cookie,
+  data,
+  { label = "restore", equal = isDeepStrictEqual } = {},
+) {
   const snapshot = await interviewSnapshot(data);
   check(
-    isDeepStrictEqual(snapshot, data.snapshot),
-    "restore: real interview content/consent/turn IDs/submission evidence and fictional ledger balances are identical",
+    equal(snapshot, data.snapshot),
+    `${label}: real interview content/consent/turn IDs/submission evidence and fictional ledger balances are identical`,
   );
   const policy = await aiPolicy(cookie);
   check(
@@ -727,15 +808,15 @@ async function checkRestoredInterviews(cookie, data) {
       policy.keyConfigured === false &&
       policy.aiAvailable === false &&
       policy.availability === "disabled",
-    "restore: AI remains disabled without a key and its admin settings work",
+    `${label}: AI remains disabled without a key and its admin settings work`,
   );
   for (let retry = 0; retry < 2; retry++) {
     const receipt = await request("GET", `/api/v1/interviews/${data.submitted.id}/submission`, {
       cookie,
     });
     check(
-      receipt.status === 200 && isDeepStrictEqual(receipt.json, data.receipt),
-      "restore: repeated authoritative reads return the same real completed receipt",
+      receipt.status === 200 && equal(receipt.json, data.receipt),
+      `${label}: repeated authoritative reads return the same real completed receipt`,
     );
   }
   const paused = await request("GET", `/api/v1/interviews/${data.paused.id}`, { cookie });
@@ -744,12 +825,12 @@ async function checkRestoredInterviews(cookie, data) {
       paused.json?.invitation?.status === "paused" &&
       paused.json.aiAvailable === false &&
       paused.json.session?.revision === data.paused.revision,
-    "restore: the actual paused own interview remains reachable with AI off",
+    `${label}: the actual paused own interview remains reachable with AI off`,
   );
   check(
     (await archivedHead(`refs/heads/proposal/${data.receipt.proposalNumber}`)) ===
       data.receipt.commit,
-    "restore: the actual submitted proposal's Git ref is unchanged",
+    `${label}: the actual submitted proposal's Git ref is unchanged`,
   );
 }
 
@@ -815,9 +896,15 @@ export function bundleRefs(bundle) {
 
 /**
  * After the restore: the proposal list (numbers, statuses, heads, comment counts), the declined
- * one's archived head and reason, and the open one's comment.
+ * one's archived head and reason, and the open one's comment. The upgrade test passes its own
+ * `label` and the list's `newer` rows.
  */
-async function checkRestoredProposals(cookie, proposals, interview) {
+async function checkRestoredProposals(
+  cookie,
+  proposals,
+  interview,
+  { label = "restore", newer = [] } = {},
+) {
   const { open, declined } = proposals;
   const list = await request("GET", "/api/v1/proposals", { cookie });
   const listed = (list.json?.proposals ?? []).map((p) => [
@@ -830,27 +917,28 @@ async function checkRestoredProposals(cookie, proposals, interview) {
     list.status === 200 &&
       JSON.stringify(listed) ===
         JSON.stringify([
+          ...newer,
           [interview.receipt.proposalNumber, "open", interview.receipt.commit, 0],
           [declined.number, "declined", declined.head, 0],
           [open.number, "open", open.head, 1],
         ]),
-    "restore: the proposal list has the open and the declined proposal with their heads",
+    `${label}: the proposal list has the open and the declined proposal with their heads`,
   );
   check(
     (await archivedHead(declined.archiveRef)) === declined.head,
-    `restore: ${declined.archiveRef} holds the declined head`,
+    `${label}: ${declined.archiveRef} holds the declined head`,
   );
   const detail = await request("GET", `/api/v1/proposals/${declined.number}`, { cookie });
   check(
     detail.json?.events?.some((e) => e.type === "declined" && e.reason === declined.reason),
-    `restore: #${declined.number}'s timeline has the decline with its reason`,
+    `${label}: #${declined.number}'s timeline has the decline with its reason`,
   );
   const comments = await request("GET", `/api/v1/proposals/${open.number}/comments`, { cookie });
   check(
     comments.status === 200 &&
       comments.json?.comments?.length === 1 &&
       comments.json.comments[0].body === open.comment,
-    `restore: #${open.number}'s comment is back`,
+    `${label}: #${open.number}'s comment is back`,
   );
 }
 
@@ -1026,7 +1114,311 @@ async function backupAndRestore(cookie, commit, proposals, interview) {
   );
 }
 
+/**
+ * The interview the upgrade test leaves in `submitting`: a described process, as the assistant
+ * drafts every one. The server stores the most for it (the description, its operations with the
+ * review status, the generated diagram, the summary with its open point), so the new version
+ * proves that it replays the old version's stored intent to the same files (#420).
+ */
+const PENDING_INTERVIEW = {
+  department: "org:logistik",
+  key: "process:smoke_upgrade",
+  description: {
+    id: "smoke_upgrade",
+    name: "Smoke upgrade process",
+    department: "org:logistik",
+    pool: { id: "Pool" },
+    lanes: [{ id: "Lane", name: "Logistik", performer: "org:logistik" }],
+    nodes: [
+      { id: "Start", kind: "noneStart", lane: "Lane" },
+      {
+        id: "Einlagern",
+        kind: "task",
+        name: "Ware einlagern",
+        lane: "Lane",
+        links: { system: "element:wms" },
+      },
+      { id: "End", kind: "noneEnd", lane: "Lane" },
+    ],
+    flows: [
+      { id: "FlowStart", source: "Start", target: "Einlagern" },
+      { id: "FlowEnd", source: "Einlagern", target: "End" },
+    ],
+    openPoints: [{ reason: "unknown_reference", statement: "Smoke test: wer lagert ein?" }],
+  },
+};
+
+/** A local account (ADR-0038) with a password of its own; returns its sign-in. */
+async function createLocalAccount(cookie) {
+  const username = "smoke.upgrade";
+  const created = await request("POST", "/api/v1/admin/local-accounts", {
+    cookie,
+    body: { username, displayName: "Smoke Upgrade", role: "expert" },
+  });
+  check(created.status === 201, "the admin creates a local account");
+  const password = randomUUID();
+  const first = await request("POST", "/api/v1/auth/login/password", {
+    body: { username, password: created.json.password, newPassword: password },
+  });
+  check(first.status === 200, "the account's first sign-in replaces its one-time password");
+  return { username, password };
+}
+
+/**
+ * A stored AI review report of the example's value stream. A fictional row: writing one needs the
+ * provider, reading one does not. Returns the report as the running version answers it.
+ */
+async function storeReport(cookie, commit, userId) {
+  const id = randomUUID();
+  const valueStream = "valueStream:auftragsabwicklung";
+  const point = (text) => ({
+    text,
+    dimension: "systemSupport",
+    severity: "medium",
+    refs: [valueStream],
+  });
+  const report = {
+    overall: "Fictional smoke test report, no provider call.",
+    strengths: [point("Fictional strength.")],
+    weaknesses: [point("Fictional weakness.")],
+    ideas: [point("Fictional idea.")],
+  };
+  await fixtureSql(`INSERT INTO value_stream_reports(id,value_stream,"commit",locale,prompt_version,
+      model,score,report,author_kind,author_id,created_at,input_tokens,output_tokens)
+    VALUES (${sqlString(id)},${sqlString(valueStream)},${sqlString(commit)},'de','smoke','smoke',5.5,
+      ${sqlString(JSON.stringify(report))}::jsonb,'user',${sqlString(userId)},now(),1200,300);`);
+  const stored = await readReport(cookie, { id, valueStream });
+  check(
+    stored.id === id && holds(stored, report),
+    "a stored value stream report is read with its strengths, weaknesses and ideas",
+  );
+  return stored;
+}
+
+/** The report by its id, which is also the newest of its value stream's list. */
+async function readReport(cookie, { id, valueStream }) {
+  const one = await request("GET", `/api/v1/value-stream-reports/${id}`, { cookie });
+  const list = await request(
+    "GET",
+    `/api/v1/value-stream-reports?valueStream=${encodeURIComponent(valueStream)}`,
+    { cookie },
+  );
+  check(
+    one.status === 200 && list.status === 200 && list.json.latest?.id === id,
+    "the value stream lists the stored report as its newest",
+  );
+  return one.json;
+}
+
+/**
+ * Submits {@link PENDING_INTERVIEW} so that it stays in `submitting`, as when the server stops
+ * between the proposal's commit and its records: a trigger refuses the first record. Returns the
+ * reserved proposal with the commit its branch holds.
+ */
+async function submitHalfway(cookie, drafted) {
+  const consent = await confirmInterview(cookie, drafted);
+  await fixtureSql(`CREATE FUNCTION smoke_stop_submission() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'smoke test: the submission stops here'; END $$;
+    CREATE TRIGGER smoke_stop_submission BEFORE INSERT ON proposal_operations
+      FOR EACH ROW EXECUTE FUNCTION smoke_stop_submission();`);
+  const sent = await request("POST", `/api/v1/interviews/${drafted.id}/submit`, {
+    cookie,
+    body: consent,
+  });
+  const attempt = JSON.parse(
+    await fixtureSql(`SELECT jsonb_build_object('state',a.state,'number',a.proposal_number,
+        'base',a.base_commit,'interview',i.status,
+        'addsProcess',a.intent #> '{plan,intent,operations}' @> '[{"op":"addProcess"}]',
+        'diagrams',jsonb_array_length(a.intent #> '{plan,intent,generatedBpmn}'),
+        'processes',jsonb_array_length(a.intent #> '{plan,intent,draft,processes}'),
+        'summaries',jsonb_array_length(a.intent #> '{plan,intent,draft,processSummaries}'))
+      FROM interview_submission_attempts a JOIN interviews i ON i.id=a.interview_id
+      WHERE a.interview_id=${sqlString(drafted.id)};`),
+  );
+  check(
+    sent.json?.state === "submitting" &&
+      attempt.state === "pending" &&
+      attempt.interview === "submitting" &&
+      attempt.addsProcess === true &&
+      attempt.diagrams === 1 &&
+      attempt.processes === 1 &&
+      attempt.summaries === 1 &&
+      attempt.number !== null,
+    "an interview that adds a process with its generated diagram is left in submitting",
+  );
+  const commit = await archivedHead(`refs/heads/proposal/${attempt.number}`);
+  check(commit !== attempt.base, `its proposal branch #${attempt.number} already holds the commit`);
+  return { id: drafted.id, number: attempt.number, commit };
+}
+
+/** The upgraded server's outcome of the submission, once its recovery has run. */
+async function recoveredSubmission(cookie, id) {
+  for (let tries = 0; ; tries++) {
+    const answer = await request("GET", `/api/v1/interviews/${id}/submission`, { cookie });
+    if (answer.json?.state !== "submitting" || tries === 10) return answer.json;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+}
+
+/** Fills the running release through its own API; returns what the upgrade must keep. */
+async function fillRelease() {
+  const cookie = await login();
+  const uploaded = await uploadExample(cookie);
+  const userId = await checkKeylessAi(cookie);
+  const account = await createLocalAccount(cookie);
+  const { pushed, git } = await gitPush(cookie, uploaded);
+  const errors = (await mainDiagnostics(cookie)).filter((row) => row.startsWith("error "));
+  const proposals = await createProposals(cookie, pushed);
+  const interview = await createInterviewData(cookie, userId, { withProcess: true });
+  const report = await storeReport(cookie, pushed, userId);
+  const pending = await submitHalfway(cookie, interview.process);
+  return { cookie, account, main: pushed, git, errors, proposals, interview, report, pending };
+}
+
+/** Everything {@link fillRelease} left is there and usable on the new version. */
+async function checkUpgraded(before) {
+  const { cookie, proposals, interview, pending } = before;
+  const refs = await request("GET", "/api/v1/refs", { cookie });
+  check(
+    refs.status === 200 &&
+      refs.json.refs.some((ref) => ref.name === "main" && ref.commit === before.main),
+    "upgrade: main is at the same commit, and the session from before the upgrade is valid",
+  );
+  await login();
+  const account = await request("POST", "/api/v1/auth/login", { body: before.account });
+  check(account.status === 200, "upgrade: the local account signs in with its password");
+  check(
+    (await before.git(stack.work, ["ls-remote", `${base}/git/c4visual.git`, "refs/heads/main"])) ===
+      `${before.main}\trefs/heads/main`,
+    "upgrade: git reads main with the API token from before the upgrade",
+  );
+  const errors = (await mainDiagnostics(cookie)).filter((row) => row.startsWith("error "));
+  check(
+    errors.every((row) => before.errors.includes(row)),
+    "upgrade: the workspace compiles without a new error",
+  );
+
+  const submission = await recoveredSubmission(cookie, pending.id);
+  if (submission?.state !== "submitted") console.error(JSON.stringify(submission));
+  check(
+    submission?.state === "submitted" &&
+      submission.proposalNumber === pending.number &&
+      submission.commit === pending.commit,
+    `upgrade: the interview left in submitting is submitted as #${pending.number}, with the commit the old version wrote`,
+  );
+  const kept = { label: "upgrade", equal: holds };
+  await checkRestoredProposals(cookie, proposals, interview, {
+    ...kept,
+    newer: [[pending.number, "open", pending.commit, 0]],
+  });
+  await checkRestoredInterviews(cookie, interview, kept);
+  check(
+    holds(await readReport(cookie, before.report), before.report),
+    "upgrade: the stored value stream report is unchanged",
+  );
+
+  let head = before.main;
+  for (const { number, head: expectedHead } of [
+    proposals.open,
+    { number: pending.number, head: pending.commit },
+  ]) {
+    const merged = await request("POST", `/api/v1/proposals/${number}/merge`, {
+      cookie,
+      body: { expectedHead, expectedTargetHead: head },
+    });
+    check(merged.status === 200, `upgrade: #${number} from before the upgrade merges`);
+    head = merged.json.commit;
+  }
+}
+
+/**
+ * The upgrade of docs/operate/install.md: the release `options.upgradeFrom` from its own
+ * compose.yaml, filled, then this checkout's compose.yaml and image on the same volumes, with the
+ * same env file but for C4V_IMAGE.
+ */
+async function upgradeSmoke(options) {
+  const project = `${options.project}-upgrade`;
+  const common = {
+    project,
+    port: options.port,
+    publicUrl: `http://localhost:${options.port}`,
+  };
+  const next = createStack({ ...common, image: options.image, version: "smoke" });
+  stack = next;
+  base = next.baseUrl;
+  let old;
+  const pulled = [];
+  let failed = false;
+  try {
+    if (options.build) {
+      console.log(`Building ${next.image} ...`);
+      await next.build({ echo: true, detailLines: 5 });
+    }
+    await next.down();
+    const from = await resolveUpgradeVersion(options.upgradeFrom);
+    console.log(`Fetching release ${from} ...`);
+    const release = await releaseFiles(from, path.join(next.work, "release"));
+    example = release.example;
+    old = createStack({
+      ...common,
+      image: releaseImage(from),
+      version: from,
+      composeFile: release.composeFile,
+      secrets: { adminPassword: next.admin.password },
+    });
+    stack = old;
+    // The images this run downloads go again at its end; one that was there stays.
+    const images = (await old.compose(["config", "--images"])).stdout.toString("utf8").trim();
+    for (const image of images.split(/\r?\n/)) {
+      await run("docker", ["image", "inspect", image]).catch(() => pulled.push(image));
+    }
+    await old.compose(["pull", "--quiet"], { detailLines: 5 });
+    await old.hashAdmin({ detailLines: 5 });
+    console.log(`Starting release ${from} as ${project} on ${old.publicUrl} ...`);
+    const released = await waitHealthy();
+    check(released.version === from, `release ${released.version} is running`);
+    const before = await fillRelease();
+
+    await old.compose(["stop", "c4visual"]);
+    // The crash of submitHalfway is over. Its lease (one minute) would have run out during a real
+    // upgrade's download; the test does not wait for it.
+    await fixtureSql(`DROP FUNCTION smoke_stop_submission() CASCADE;
+      UPDATE interview_submission_attempts SET execution_expires_at=now()-interval '1 minute'
+      WHERE state='pending';`);
+    writeFileSync(next.envFile, withImage(readFileSync(old.envFile, "utf8"), next.image));
+    stack = next;
+    console.log(`Upgrading ${project} to ${next.image} ...`);
+    const upgraded = await waitHealthy();
+    check(
+      upgraded.commit !== released.commit,
+      `the new version runs on the volumes of ${released.version} (${upgraded.version})`,
+    );
+    await checkUpgraded(before);
+    console.log(`Upgrade test from ${from} passed.`);
+  } catch (error) {
+    failed = true;
+    console.error(`\n${error instanceof Error ? error.message : error}`);
+    const logs = await stack.logs({ tail: 50 });
+    if (logs) console.error(`\n--- docker compose logs ---\n${logs}`);
+  }
+  if (options.keep) {
+    console.log(
+      `Kept ${project} at ${stack.publicUrl}. To sign in, put a hash of your own password`,
+    );
+    console.log(`(hash-password.mjs) into C4V_ADMIN_PASSWORD_HASH of ${stack.envFile}.`);
+    console.log(`Remove it:\n  ${stack.downCommand}`);
+    return failed ? 1 : 0;
+  }
+  await stack.remove().catch((error) => console.error(error.message));
+  await removeImage(pulled);
+  if (options.build && !options.keepImage) await removeImage(options.image);
+  old?.dispose();
+  next.dispose();
+  return failed ? 1 : 0;
+}
+
 async function main(options) {
+  if (options.upgradeFrom !== undefined) return upgradeSmoke(options);
   stack = createStack({
     project: options.project,
     image: options.image,
@@ -1055,7 +1447,8 @@ async function main(options) {
     await checkMcp(cookie);
     await checkContainer();
     await checkDemoFiles();
-    const pushed = await gitPush(cookie, uploaded);
+    await checkDatabaseRestart(cookie);
+    const { pushed } = await gitPush(cookie, uploaded);
     const proposals = await createProposals(cookie, pushed);
     const interview = await createInterviewData(cookie, userId);
     await backupAndRestore(cookie, pushed, proposals, interview);
