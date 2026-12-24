@@ -31,8 +31,9 @@
 //
 // `extension=true|false` says the same for the job `extension` (apps/vscode/smoke: the built .vsix
 // installed in a real VS Code): on every run that is not a pull request, and on a pull request
-// that changes the extension, a package it bundles, the example the smoke test opens, the
-// installed packages or the job's lines.
+// that changes the extension, a package it bundles, a file or script its packer reads from the
+// repository's root (the license, the changelog, the notices), the example the smoke test opens,
+// the installed packages or the job's lines.
 //
 // `upgrade=true|false` says the same for one step of the job `docker`: the upgrade from the
 // previous release (scripts/docker-smoke.mjs --upgrade-from previous). On every run that is not a
@@ -240,7 +241,8 @@ export const KUBERNETES_FILES = [
 
 /**
  * The files whose change runs the job `extension` on a pull request: the extension and the packages
- * it bundles, the example its smoke test opens, and what decides the installed packages.
+ * it bundles, the example its smoke test opens, what decides the installed packages, and what its
+ * packer reads outside its folder (the `$TURBO_ROOT$` build inputs of apps/vscode/turbo.json).
  */
 export const EXTENSION_FILES = [
   "apps/vscode/**",
@@ -249,6 +251,12 @@ export const EXTENSION_FILES = [
   "patches/**",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
+  "package.json",
+  "LICENSE",
+  "CHANGELOG.md",
+  "scripts/license-notices.mjs",
+  "scripts/embedded-licenses.mjs",
+  "scripts/sbom.mjs",
 ];
 
 /**

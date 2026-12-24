@@ -259,6 +259,13 @@ test("a pull request runs the extension's smoke test when it changes what the .v
   ])
     expect(runsExtension([file]), file).toBe(false);
   expect(runsExtension([".github/workflows/ci.yml"], { jobChanged: true })).toBe(true);
+  // What the packer reads outside its folder: the files the extension's build names in its turbo.json.
+  const { tasks } = JSON.parse(readFileSync(path.join(root, "apps/vscode/turbo.json"), "utf8"));
+  const packed = tasks.build.inputs
+    .filter((input) => input.startsWith("$TURBO_ROOT$/"))
+    .map((input) => input.slice("$TURBO_ROOT$/".length));
+  expect(packed).toEqual(expect.arrayContaining(["LICENSE", "CHANGELOG.md", "scripts/sbom.mjs"]));
+  for (const file of packed) expect(runsExtension([file]), file).toBe(true);
   // Every entry names something that exists: a moved folder would silently stop the test.
   for (const glob of EXTENSION_FILES) {
     const file = fileURLToPath(new URL(`../${glob.replace(/\/\*\*$/, "")}`, import.meta.url));

@@ -536,8 +536,9 @@ jobs:
   # built .vsix into an empty profile, opens the example and checks its findings and the preview.
   # A release needs this job green on its commit (scripts/release.mjs), because a version on the
   # Marketplace is never replaced. On `main`, and on a pull request only when it changes the
-  # extension, a package, the example, the installed packages or these lines
-  # (scripts/ci-scope.mjs, `extension`); otherwise the job ends green after the scope.
+  # extension, a package, a root file or script its packer reads, the example, the installed
+  # packages or these lines (scripts/ci-scope.mjs, `extension`); otherwise the job ends green after
+  # the scope.
   extension:
     name: VS Code extension smoke test
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

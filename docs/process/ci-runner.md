@@ -261,9 +261,11 @@ empty profile of a checksummed VS Code under Xvfb and checks the example's findi
 minutes beside `e2e`, so it lengthens no run. Like `kubernetes` it does not follow the scope:
 `scripts/ci-scope.mjs` prints `extension=true` for every run that is not a pull request, and for a
 pull request only when it changes `apps/vscode/`, `packages/`, `examples/muster-fertigung/`, the
-installed packages (`pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`) or the job's own lines in
-`ci.yml`. Otherwise it ends green after its `Scope` step, so it can be a required check. A release
-needs it green on its commit (`REQUIRED_CI`, [release.md](release.md)).
+installed packages (`pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`), what the packer reads
+from the repository's root (`package.json`, `LICENSE`, `CHANGELOG.md` and the notices' scripts, the
+`$TURBO_ROOT$` build inputs of `apps/vscode/turbo.json`) or the job's own lines in `ci.yml`.
+Otherwise it ends green after its `Scope` step, so it can be a required check. A release needs it
+green on its commit (`REQUIRED_CI`, [release.md](release.md)).
 
 ## The weekly image scan
 
