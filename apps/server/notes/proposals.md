@@ -8,6 +8,20 @@
   cached compile, the audit port). The writes of one proposal run one after another
   (`KeyedLock`, keyed by number; one process per install). Logs hold numbers and commit ids
   only.
+- **Its parts** (all in `proposals/`; only the service calls them, and it keeps every public
+  method): `recovery.ts` (`ProposalRecovery`: the write, close and push intents, what finishes a
+  half-done write, merge or create, and the startup reconcile), `interview-submission.ts`
+  (`InterviewSubmissions`: the create of an interview's proposal, its proof and its recovery) and
+  `core.ts` (`ProposalCore`: the ports, the keys and the reads and records they share, e.g.
+  `freeNumbers`, `storedScope`, `storeChangeSummary`). The parts import only types from
+  `proposal-service.ts`, or the files would form a cycle (`scripts/architecture.test.mjs`).
+- **`HeldProposal`** (`core.ts`) is the proof that nobody else changes the proposal meanwhile. A
+  method that is only right under the proposal's key takes it first; three sources make one:
+  `hold` (runs a task under the key), `heldByPush` (a push's `lockPush` holds the key across
+  several calls) and `heldAtStartup` (the reconcile runs before the server listens, and takes no
+  key). The key is not re-entrant: under it, never call what takes it itself (`finishMergeOnRead`,
+  `finishMergesOnList`, `finishFailedRequest`), or the call waits for itself for ever. The type
+  cannot catch that.
 - **Tables** (`db/schema.ts`, migration `0004_proposals`): `proposals` (number from a
   by-default identity, taken with `nextval` before the insert; title, description, status,
   review state, target, ref, base and head commit, origin, `origin_ref`, department ids,

@@ -1464,7 +1464,7 @@
     is`) and kept, since its push landed, and the reconcile goes on.
     `test/git-push-proposals.test.ts`.
     Pinned in `test/git-push-unconfirmed.test.ts` (`fixtures/killed-post-receive-hook.mjs`).
-  - **A push intent is kept until its push is settled** (`ProposalService.recoverPush`, called
+  - **A push intent is kept until its push is settled** (`ProposalRecovery.recoverPush`, called
     by the startup reconcile, by `lockPush` for the next push of the branch and by
     `requireWritesFinished` before an app write of the proposal): the branch at the plan's
     `head` → the push landed and is recorded (`persistPush`); at its `old` commit → git did not
