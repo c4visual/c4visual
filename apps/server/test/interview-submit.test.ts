@@ -2713,6 +2713,29 @@ describe("durable submission recovery", () => {
     });
   });
   confirmedTest(
+    "a completion refuses an operation batch stored for another commit and keeps the attempt pending",
+    async (request) => {
+      const verify = s.server.app.proposals.verifyInterviewSubmission.bind(s.server.app.proposals);
+      const hook = vi
+        .spyOn(s.server.app.proposals, "verifyInterviewSubmission")
+        .mockImplementationOnce(async (attemptId, commit, execution) => {
+          const verified = await verify(attemptId, commit, execution);
+          const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+          if (!attempt) throw new Error("No enduring claim");
+          // The batch changes between the proof and the completion's transaction.
+          await s.server.db.update(proposalOperations).set({ commit: attempt.baseCommit });
+          return verified;
+        });
+      const result = await s.review.submit({ actor: s.actor, id: s.id, request });
+      hook.mockRestore();
+      expect(result.state).toBe("submitting");
+      expect(await s.server.db.select().from(interviewSubmissionAttempts)).toMatchObject([
+        { state: "pending", proposalCommit: null },
+      ]);
+      expect(await s.server.db.select().from(interviewProposalEvidence)).toEqual([]);
+    },
+  );
+  confirmedTest(
     "a missing branch is restored only to its verified existing content commit with exact metadata",
     async (request) => {
       const fault = vi

@@ -1785,7 +1785,6 @@ export class InterviewSessionStore {
         .select()
         .from(proposalEvents)
         .where(eq(proposalEvents.number, receipt.proposalNumber));
-      const { commit: _commit, ...expected } = expectedBatch(intent, receipt.commit);
       if (
         proposal?.origin !== "interview" ||
         proposal.originRef !== id ||
@@ -1796,10 +1795,11 @@ export class InterviewSessionStore {
         proposal.status !== "open" ||
         operations.length !== 1 ||
         draftIntentHash({
+          commit: operations[0]?.commit,
           operations: operations[0]?.operations,
           summaries: operations[0]?.summaries,
           extraPaths: operations[0]?.extraPaths,
-        }) !== draftIntentHash(expected) ||
+        }) !== draftIntentHash(expectedBatch(intent, receipt.commit)) ||
         events.length !== 1 ||
         !isCreatedEvent(events[0], userId, receipt.commit)
       )
