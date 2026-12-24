@@ -125,7 +125,9 @@ export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
 /**
  * The CI jobs a release needs green on its exact commit. The Kubernetes job (deploy/kubernetes,
  * ADR-0001) runs its smoke test on every run that is not a pull request (scripts/ci-scope.mjs),
- * so on `main` and a `v*` tag its success is a real run, never a skipped step.
+ * so on `main` and a `v*` tag its success is a real run, never a skipped step. The same holds for
+ * the VS Code extension's smoke test: the release publishes the .vsix on the Marketplace, where a
+ * version is never replaced (ADR-0047).
  */
 export const REQUIRED_CI = [
   "Lint, typecheck, test, licenses",
@@ -133,6 +135,7 @@ export const REQUIRED_CI = [
   "Docker image and compose smoke test",
   "E2E (Playwright against compose)",
   "Kubernetes manifests and kind smoke test",
+  "VS Code extension smoke test",
 ];
 
 /** Validate inputs before a workflow can obtain write permissions. A manual run is always dry. */

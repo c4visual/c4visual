@@ -26,6 +26,8 @@
 // - `kubernetes` renders, validates and smoke-tests the Kubernetes base in a kind cluster
 //   (scripts/k8s-smoke.mjs) on `main` and on the pull requests scripts/ci-scope.mjs names
 //   (`kubernetes`), and ends by deleting the cluster and trimming the build cache;
+// - `extension` installs the built .vsix in a real VS Code (apps/vscode/smoke/extension-host.mjs) on
+//   `main`, on tags and on the pull requests scripts/ci-scope.mjs names (`extension`);
 // - on `main`, `verify` builds the VS Code extension and uploads its `.vsix` as the artifact
 //   `c4visual-vscode`, then the command line with its notices and npm
 //   inventory as the artifact `c4visual-cli`;
@@ -63,7 +65,7 @@ const jobIds = block("jobs")
   .filter(Boolean);
 
 /** The jobs that test the scope of a run on Linux; `windows` and `dco` are extra checks. */
-const LINUX_JOBS = ["verify", "server", "docker", "e2e", "kubernetes"];
+const LINUX_JOBS = ["verify", "server", "docker", "e2e", "kubernetes", "extension"];
 
 /** The lines of one job: from its key up to the next job or comment. */
 function job(id) {
@@ -474,6 +476,36 @@ test("kubernetes smoke-tests the base through the root script, when the scope sa
   }
 });
 
+test("extension installs the built .vsix in a pinned VS Code, when the scope says so", () => {
+  const extension = job("extension");
+  const smoke = "Run the installed .vsix in VS Code 1.149.0";
+  const upload = "Upload the smoke's trace and screenshot";
+  const names = [...extension.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+  expect(names).toEqual([
+    "Scope",
+    "Enable corepack (pnpm version from package.json)",
+    "Install",
+    "Build the VS Code extension",
+    smoke,
+    upload,
+  ]);
+  // Every run but a pull request that leaves the extension alone; when the scope step fails, the
+  // output is empty and the job runs.
+  for (const name of names.slice(1, -1)) {
+    expect(condition(extension, name), name).toBe("steps.scope.outputs.extension != 'false'");
+    expect(step(extension, name), name).not.toContain("continue-on-error");
+  }
+  expect(run(extension, "Build the VS Code extension")).toBe("pnpm --filter c4visual-vscode build");
+  // VS Code by version and checksum; the smoke test keeps its files where the upload looks.
+  expect(step(extension, smoke)).toMatch(
+    /https:\/\/update\.code\.visualstudio\.com\/1\.149\.0\/linux-x64\/stable --output vscode\.tar\.gz\n {10}echo '[0-9a-f]{64} {2}vscode\.tar\.gz' \| sha256sum --check\n/,
+  );
+  expect(step(extension, smoke)).toContain("/apps/vscode/smoke/extension-host.mjs");
+  expect(step(extension, smoke)).toContain('"$RUNNER_TEMP/smoke-artifacts"');
+  expect(step(extension, smoke)).toMatch(/^ {8}id: smoke$/m);
+  expect(step(extension, upload)).toContain(`path: ${expression("runner.temp")}/smoke-artifacts`);
+});
+
 test("docker and e2e end by trimming the build cache, also after a failed or cancelled run", () => {
   // The size of the daemons' garbage collection (.github/runner/compose.yaml; ci-runner.test.mjs
   // checks that the two agree).
@@ -824,6 +856,7 @@ test("every artifact is kept only as long as it is used and only when it is used
     ["review-screenshots", "failure() && steps.browser.outcome == 'failure'", 5],
     ["guide-screenshots", "failure() && steps.guides.outcome == 'failure'", 5],
     ["playwright-report", "failure()", 5],
+    ["extension-host-smoke", "failure() && steps.smoke.outcome == 'failure'", 5],
   ]);
   // The weekly scan's reports, also of a failed scan.
   expect(uploads(read(".github/workflows/images.yml"))).toEqual([

@@ -166,24 +166,30 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
     "Docker image and compose smoke test",
     "E2E (Playwright against compose)",
     "Kubernetes manifests and kind smoke test",
+    "VS Code extension smoke test",
   ]);
   for (const name of REQUIRED_CI) expect(ids[name], name).toBeDefined();
-  // The kubernetes job's smoke test depends on the scope's `kubernetes`, which every run that is
-  // not a pull request sets to true (a push to main, a v tag): the gate never takes a skipped
-  // step for a run.
+  // The smoke tests of kubernetes and extension depend on the scope's output of the job's name,
+  // which every run that is not a pull request sets to true (a push to main, a v tag): the gate
+  // never takes a skipped step for a run.
   const kubernetes = ci.slice(
     ci.indexOf(`  ${ids["Kubernetes manifests and kind smoke test"]}:\n`),
   );
   expect(kubernetes).toContain("        if: steps.scope.outputs.kubernetes != 'false'\n");
+  const extension = ci.slice(ci.indexOf(`  ${ids["VS Code extension smoke test"]}:\n`));
+  expect(extension).toContain(
+    "        id: smoke\n        if: steps.scope.outputs.extension != 'false'\n",
+  );
   expect(ci).toMatch(/^ {4}tags: \["v\*"\]$/m);
   const script = fileURLToPath(new URL("./ci-scope.mjs", import.meta.url));
   for (const event of ["push", "workflow_dispatch"]) {
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
     expect(result.stdout, event).toContain("kubernetes=true\n");
+    expect(result.stdout, event).toContain("extension=true\n");
   }
 });
 
-test("release gates require all five actual jobs and a scan on this exact commit", () => {
+test("release gates require every actual job and a scan on this exact commit", () => {
   const { ci, image } = gates();
   expect(() => assertReleaseGates(sha, ci, image)).not.toThrow();
   for (const broken of [
@@ -197,6 +203,12 @@ test("release gates require all five actual jobs and a scan on this exact commit
     { ...ci, jobs: ci.jobs.map((j) => ({ ...j, conclusion: "skipped" })) },
   ])
     expect(() => assertReleaseGates(sha, broken, image)).toThrow();
+  // Each job alone, by name: a red or missing extension smoke test stops the Marketplace version.
+  for (const name of REQUIRED_CI) {
+    const others = ci.jobs.filter((job) => job.name !== name);
+    for (const jobs of [others, [...others, { name, conclusion: "failure" }]])
+      expect(() => assertReleaseGates(sha, { ...ci, jobs }, image), name).toThrow(name);
+  }
   for (const broken of [null, { ...image, head_sha: "b".repeat(40) }, { ...image, jobs: [] }])
     expect(() => assertReleaseGates(sha, ci, broken)).toThrow();
 });

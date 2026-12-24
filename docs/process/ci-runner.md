@@ -245,6 +245,19 @@ Dockerfile or `.dockerignore`, a root `compose*.yaml`, `ci-images/kustomize/` or
 `ci-images/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
 lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
 
+## The job `extension`
+
+The CI job `extension` ("VS Code extension smoke test") builds the `.vsix`, installs it into an
+empty profile of a checksummed VS Code under Xvfb and checks the example's findings and the preview
+([`extension-host.mjs`](../../apps/vscode/smoke/extension-host.mjs),
+[what it covers](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md)). It takes one to two
+minutes beside `e2e`, so it lengthens no run. Like `kubernetes` it does not follow the scope:
+`scripts/ci-scope.mjs` prints `extension=true` for every run that is not a pull request, and for a
+pull request only when it changes `apps/vscode/`, `packages/`, `examples/muster-fertigung/`, the
+installed packages (`pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`) or the job's own lines in
+`ci.yml`. Otherwise it ends green after its `Scope` step, so it can be a required check. A release
+needs it green on its commit (`REQUIRED_CI`, [release.md](release.md)).
+
 ## The weekly image scan
 
 `.github/workflows/images.yml` runs every Monday at 04:17 UTC and by hand ("Run workflow" on
@@ -314,7 +327,7 @@ well over 10 GB at several dozen e2e runs a day.
 
 | Kind | When | Retention |
 |---|---|---|
-| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`) | only when the step it explains failed | 5 days |
+| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`, `extension-host-smoke`) | only when the step it explains failed | 5 days |
 | A build people download (`c4visual-vscode`, `c4visual-cli`) | `main` only | 7 days: only the latest build matters, a release carries its own copies |
 | A scheduled report (`trivy-reports`) | every run | 30 days |
 

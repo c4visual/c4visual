@@ -159,7 +159,18 @@ try {
     throw error;
   }
   await view.getByText("ERP", { exact: true }).first().waitFor();
-  console.log("Installed VSIX activated and its language server populated the ERP system preview.");
+  // The Problems panel holds the example's findings, as the status bar counts them (errors, warnings,
+  // infos): the server compiled the whole workspace and published its diagnostics.
+  const problems = page.locator('[id="status.problems"]');
+  try {
+    await problems.filter({ hasText: expectedProblems() }).waitFor();
+  } catch (error) {
+    console.error("Problems in the status bar:", await problems.textContent().catch(() => "none"));
+    throw error;
+  }
+  console.log(
+    "Installed VSIX activated; its language server filled Problems and the ERP system preview.",
+  );
   await tracing?.stop();
   tracing = undefined;
 } catch (error) {
@@ -189,6 +200,14 @@ try {
   }
   await browser?.close();
   rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
+}
+
+/** The counts of the example's findings, which its README lists and the engine's golden test holds. */
+function expectedProblems() {
+  const readme = readFileSync(join(fixture, "README.md"), "utf8");
+  const [, ...counts] = /^(\d+) errors, (\d+) warnings, (\d+) infos$/m.exec(readme) ?? [];
+  if (counts.length !== 3) throw new Error("The example's README lists no finding counts");
+  return new RegExp(`^\\s*${counts.join("\\s+")}\\s*$`);
 }
 
 /**

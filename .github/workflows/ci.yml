@@ -523,6 +523,66 @@ jobs:
         continue-on-error: true
         run: docker rm --force c4visual-k8s-control-plane; docker image rm --force c4visual:k8s-smoke; docker builder prune --force --reserved-space 15GB
 
+  # The VS Code extension in a real VS Code (apps/vscode/smoke/extension-host.mjs): installs the
+  # built .vsix into an empty profile, opens the example and checks its findings and the preview.
+  # A release needs this job green on its commit (scripts/release.mjs), because a version on the
+  # Marketplace is never replaced. On `main`, and on a pull request only when it changes the
+  # extension, a package, the example, the installed packages or these lines
+  # (scripts/ci-scope.mjs, `extension`); otherwise the job ends green after the scope.
+  extension:
+    name: VS Code extension smoke test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Enable corepack (pnpm version from package.json)
+        if: steps.scope.outputs.extension != 'false'
+        run: corepack enable
+
+      - name: Install
+        if: steps.scope.outputs.extension != 'false'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the VS Code extension
+        if: steps.scope.outputs.extension != 'false'
+        run: pnpm --filter c4visual-vscode build
+
+      - name: Run the installed .vsix in VS Code 1.149.0
+        id: smoke
+        if: steps.scope.outputs.extension != 'false'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 https://update.code.visualstudio.com/1.149.0/linux-x64/stable --output vscode.tar.gz
+          echo 'f1ded37104f5e121d475256593bf47de8863ad404237e8c7110d8edf54e19d46  vscode.tar.gz' | sha256sum --check
+          tar -xzf vscode.tar.gz
+          sudo chown root:root VSCode-linux-x64/chrome-sandbox
+          sudo chmod 4755 VSCode-linux-x64/chrome-sandbox
+          xvfb-run -a node "$GITHUB_WORKSPACE/apps/vscode/smoke/extension-host.mjs" "$RUNNER_TEMP/VSCode-linux-x64/code" "$RUNNER_TEMP/smoke-artifacts"
+
+      # On a failure the smoke keeps a Playwright trace and a screenshot of the VS Code window.
+      - name: Upload the smoke's trace and screenshot
+        if: failure() && steps.smoke.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-host-smoke
+          path: ${{ runner.temp }}/smoke-artifacts
+          if-no-files-found: ignore
+          retention-days: 5
+
   # Windows, where the main development machine runs: Langium writes CRLF there, so a
   # generator that forgets `normalize-eol` leaves the committed generated code dirty, which
   # ubuntu-latest never sees. Lean: install, generate, the generated-code check and the tests in

@@ -1,9 +1,12 @@
 # Manual smoke in a real VS Code
 
-The **VS Code extension host** workflow installs the built VSIX into a temporary profile, opens
-the example checkout at its ERP declaration, and invokes Open Preview. It checks the system
-context canvas and the ERP node inside the webview. Producing that graph exercises activation,
-both language-server requests and the packaged webview bundle. CI uses a checksummed Linux
+The CI job **VS Code extension smoke test** (`extension` in `ci.yml`) installs the built VSIX into a
+temporary profile, opens the example checkout at its ERP declaration, and invokes Open Preview. It
+checks the system context canvas and the ERP node inside the webview, and that the status bar counts
+the errors, warnings and infos of the example's README, so an empty Problems panel fails. Producing
+that graph exercises activation, both language-server requests and the packaged webview bundle. The
+job runs on `main`, on a release tag (the release needs it green on its commit) and on a pull
+request that changes the extension, a package, the example or the installed packages. CI uses a checksummed Linux
 VS Code desktop build under Xvfb. To run locally, build the VSIX and run
 `node apps/vscode/smoke/extension-host.mjs "<absolute path to the VS Code executable>"`
 from the repository root; a second argument names a folder for a Playwright trace (`trace.zip`)

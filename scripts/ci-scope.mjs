@@ -29,6 +29,11 @@
 // image (the Dockerfile, `.dockerignore`), a compose file, the job's tools, its scripts or the
 // job's own lines in ci.yml. If the script fails, the output stays empty and the job runs.
 //
+// `extension=true|false` says the same for the job `extension` (apps/vscode/smoke: the built .vsix
+// installed in a real VS Code): on every run that is not a pull request, and on a pull request
+// that changes the extension, a package it bundles, the example the smoke test opens, the
+// installed packages or the job's lines.
+//
 // `upgrade=true|false` says the same for one step of the job `docker`: the upgrade from the
 // previous release (scripts/docker-smoke.mjs --upgrade-from previous). On every run that is not a
 // pull request, so on `main` and on a release tag, and on a pull request that changes the database
@@ -234,6 +239,19 @@ export const KUBERNETES_FILES = [
 ];
 
 /**
+ * The files whose change runs the job `extension` on a pull request: the extension and the packages
+ * it bundles, the example its smoke test opens, and what decides the installed packages.
+ */
+export const EXTENSION_FILES = [
+  "apps/vscode/**",
+  "packages/**",
+  "examples/muster-fertigung/**",
+  "patches/**",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+];
+
+/**
  * The files whose change runs the upgrade test on a pull request: the migrations and the schema;
  * the code that reads stored interviews, reports, proposals, sessions, tokens and git refs, with
  * the zod schemas it checks them with; the replay of a stored interview's operations; what
@@ -283,6 +301,14 @@ export function runsKubernetes(files, { jobChanged = false } = {}) {
 }
 
 /**
+ * Whether a pull request that changes `files` runs the job `extension`: a file of EXTENSION_FILES,
+ * or `jobChanged`, the job's own lines in ci.yml.
+ */
+export function runsExtension(files, { jobChanged = false } = {}) {
+  return jobChanged || changesOneOf(files, EXTENSION_FILES);
+}
+
+/**
  * Whether a pull request that changes `files` runs the upgrade test: a file of UPGRADE_FILES, or
  * `jobChanged`, the lines of the job `docker` in ci.yml.
  */
@@ -328,6 +354,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (event !== "pull_request") {
     console.log("scope=full");
     console.log("kubernetes=true");
+    console.log("extension=true");
     console.log("upgrade=true");
   } else {
     const root = fileURLToPath(new URL("..", import.meta.url));
@@ -357,6 +384,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`base=${base}`);
     if (readers.length > 0) console.log(`filter=${filterOf(readers)}`);
     console.log(`kubernetes=${runsKubernetes(files, { jobChanged: jobChanged("kubernetes") })}`);
+    console.log(`extension=${runsExtension(files, { jobChanged: jobChanged("extension") })}`);
     console.log(`upgrade=${runsUpgrade(files, { jobChanged: jobChanged("docker") })}`);
   }
 }

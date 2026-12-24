@@ -86,10 +86,15 @@ partial result, suppress the finding or increase a budget to make it pass.
    `C4V_VERSION` is the canonical version and
    `C4V_COMMIT` is the full release commit SHA, supplied as image build arguments. Neither an
    ad-hoc environment label nor a tag changes the source version independently.
-3. **Review the release commit.** Require all five normal CI jobs on that exact commit, including
-   Docker smoke, E2E and the Kubernetes job (`REQUIRED_CI` in `scripts/release.mjs`, which the
-   preflight checks; on a push to `main` and a `v*` tag the Kubernetes job always runs its smoke
-   test, never only its scope step); no missing check counts as success. The Docker job's step
+3. **Review the release commit.** Require all six CI jobs of `REQUIRED_CI`
+   (`scripts/release.mjs`, which the preflight checks) on that exact commit, including Docker smoke,
+   E2E, the Kubernetes job and the **VS Code extension smoke test**; on a push to `main` and a `v*`
+   tag the last two always run their smoke tests, never only their scope step. No missing check
+   counts as success. The extension's smoke test installs the `.vsix` in a real VS Code and checks
+   its findings and the preview; do the wider
+   [manual checks](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md) before the tag too when
+   the extension or the language server changed, since a Marketplace version cannot be replaced. The
+   Docker job's step
    **Upgrade an install of the previous release** runs there too: it fills the last published image
    and starts this commit's image on its volumes
    ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)). Check in its log that it names the
