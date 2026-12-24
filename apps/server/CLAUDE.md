@@ -122,7 +122,8 @@ src/auth/            access hook, grants, permissions (authorizeChange), session
 src/model/           ModelService, compare, compile cache/pool/worker, app commits, repository, upkeep
 src/write/           the write path: gate, renamed keys, trailers, audit port, commits, edits,
                      imports, maintained-by, scenarios
-src/proposals/       ProposalService, store, comments, paths, review (+ cache), refresh
+src/proposals/       ProposalService (its parts: core, recovery, interview-submission), store,
+                     comments, review, refresh
 src/comments/        process comments (ADR-0044): service, fingerprint
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose

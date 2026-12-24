@@ -18,7 +18,7 @@ import { databaseAppCommits, type RecordAppCommit } from "../src/model/app-commi
 import { archiveRefOf } from "../src/proposals/proposal-service.ts";
 import { openProposalsFromScenario } from "../src/proposals/store.ts";
 import { withTrailers } from "../src/write/trailers.ts";
-import { refsOf, useSeededRepository } from "./git-seed.ts";
+import { refsOf, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { eventually, sessionFor, type TestServer, userWith, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 import { awaitedLater } from "./waiting.ts";
@@ -257,6 +257,42 @@ describe("POST /api/v1/scenarios/:slug/proposals", () => {
     },
     UPLOAD_TIMEOUT,
   );
+
+  test("a scenario's proposal skips a number git knows and one whose branch appears meanwhile", async () => {
+    let races = 1;
+    const { server, repoPath } = await serverOn(
+      (workspace) =>
+        new Proxy(workspace, {
+          get(target, property) {
+            if (property === "createBranch" && races > 0) {
+              races--;
+              return async () => ({
+                status: "conflict" as const,
+                ref: "refs/heads/proposal/2",
+                expected: null,
+                actual: commits().main,
+              });
+            }
+            const value: unknown = Reflect.get(target, property, target);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        }),
+    );
+    await writeCommits(repoPath, [{ ref: "refs/archive/proposal/1", at: commits().main }]);
+    const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+    const created = await propose(server.app, { cookie }, "mes");
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body).toMatchObject({ number: 3, ref: "proposal/3" });
+    expect(races).toBe(0);
+    expect(await server.db.select({ number: proposals.number }).from(proposals)).toEqual([
+      { number: 3 },
+    ]);
+    const refs = await refsOf(repoPath);
+    expect([refs.get("refs/heads/proposal/2"), refs.get("refs/heads/proposal/3")]).toEqual([
+      undefined,
+      commits().mes,
+    ]);
+  });
 
   test("a scenario that moved since the dialog read it gets 409 ref_changed; nothing is created", async () => {
     const { server } = await serverOn();

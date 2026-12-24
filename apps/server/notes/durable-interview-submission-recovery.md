@@ -35,9 +35,17 @@ The periodic sweep selects pending attempts and completed attempts that still ha
 lack an evidence row. A page of 50 candidates is ordered by attempt ID. An idle sweep reads only
 the candidate query and never loads a completed attempt's intent for an existing carrier.
 The submit (`createInterview`), the recovery and this backfill bind the replay to the stored
-attempt with one check, `replayBound` in `proposals/proposal-service.ts`: base commit, plan,
+attempt with one check, `replayBound` in `proposals/interview-submission.ts`: base commit, plan,
 result, confirmation and content hashes, the plan's content hash of its base and changes, and the
 replay's changes, plan and intent.
+
+`ai/interview-submission-proof.ts` holds the conditions that the write fence, the session store
+and the proposal's metadata step and verification share: who owns the execution
+(`ownsExecution`), the stored operation batch with its commit (`expectedBatch`), the `created`
+event (`isCreatedEvent`) and the evidence (`proposalEvidenceOf`). How many batches and events a
+step accepts differs on purpose and stays with the step (the metadata step accepts none yet). The
+fence reads the clock once, after its login read, so it checks the claim first
+(`holdsExecution`) and the lease last (`leaseExpired`).
 
 Finite cleanup records an explicit unavailable marker if historical evidence cannot be proved;
 it does not manufacture approximation flags. A missing historical proposal row cannot satisfy the

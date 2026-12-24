@@ -7,6 +7,7 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type GitRunner, GitWorkspace, WorkspaceError } from "@c4visual/workspace";
 import { describe, expect, test, vi } from "vitest";
+import { GitCommandError } from "../src/errors";
 import { processGitRunner } from "../src/git/run-git";
 import { emptyRepo, files, importHistory, mustCommit, rawGit, tempDir } from "./helpers";
 
@@ -158,6 +159,45 @@ describe("a lock file in the way of a ref update", () => {
     // The first attempt failed for the lock, the second moved the ref.
     expect(updates).toBe(2);
     expect(await workspace.resolve("main")).toBe(head);
+  });
+
+  // Windows, when another git process replaces the file: git gives up at once, nothing changed.
+  test.each([
+    "fatal: couldn't read /repo.git/packed-refs: Permission denied",
+    "fatal: Unable to create '/repo.git/packed-refs.lock': Permission denied",
+    "fatal: cannot lock ref 'refs/heads/proposal/1': Unable to create '/repo.git/refs/heads/proposal/1.lock': Permission denied",
+  ])("a file another git process is replacing is tried once more: %s", async (stderr) => {
+    const { workspace: seeded, main } = await repoWithMain();
+    await seeded.createBranch("proposal/1", main);
+    const refused = new Set<string>();
+    let always = false;
+    const busy: GitRunner = {
+      run: (binary, gitDir, args, options) => {
+        const command = args[0] ?? "";
+        if (command === "update-ref" || command === "for-each-ref") {
+          if (always || !refused.has(command)) {
+            refused.add(command);
+            if (options?.allowFailure) {
+              return Promise.resolve({ stdout: Buffer.alloc(0), stderr, exitCode: 128 });
+            }
+            return Promise.reject(new GitCommandError(args, 128, stderr));
+          }
+        }
+        return processGitRunner.run(binary, gitDir, args, options);
+      },
+      start: (binary, gitDir, args, options) =>
+        processGitRunner.start(binary, gitDir, args, options),
+    };
+    const workspace = await GitWorkspace.open(seeded.gitDir, { runner: busy });
+    expect(await workspace.resolve("proposal/1")).toBe(main);
+    expect(
+      await workspace.archiveBranch("proposal/1", "refs/archive/proposal/1", main),
+    ).toMatchObject({ status: "archived" });
+    expect([...refused].sort()).toEqual(["for-each-ref", "update-ref"]);
+
+    // One that stays (no write permission) is still git's error, never a conflict.
+    always = true;
+    expect((await errorOf(workspace.createBranch("proposal/2", main))).code).toBe("git-failed");
   });
 
   test("a ref that really moved stays a conflict, lock or not", async () => {

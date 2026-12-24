@@ -266,6 +266,11 @@ test("comments, strings, types, property names and declared names are no impurit
 // list, check that it does both first; a new write channel normally calls `commitChanges`,
 // `applyEdits` or the proposal service instead.
 const PROPOSALS = "apps/server/src/proposals/proposal-service.ts";
+// A part of the proposal service: it restores a branch only at a commit it has verified against the
+// participant's accepted attempt, and removes one only at its base.
+const INTERVIEW_SUBMISSION = "apps/server/src/proposals/interview-submission.ts";
+// Another part of it: it finishes only writes that were authorized and gated before their intent.
+const RECOVERY = "apps/server/src/proposals/recovery.ts";
 const MODELS = "apps/server/src/model/model-service.ts";
 const INTENTS = "apps/server/src/model/direct-commit-intents.ts";
 const SCENARIOS = "apps/server/src/write/scenarios.ts";
@@ -285,12 +290,12 @@ const REF_WRITERS = {
   // GitWorkspace; `commitMerge` is ModelService's too, `commit` DirectCommitIntents'.
   commit: [EVALUATION, INTENTS, MODELS, PROPOSALS],
   commitMerge: [MODELS, PROPOSALS, SCENARIOS],
-  createBranch: [PROPOSALS, SCENARIOS],
+  createBranch: [INTERVIEW_SUBMISSION, PROPOSALS, SCENARIOS],
   fastForwardBranch: [PROPOSALS],
-  deleteBranch: [PROPOSALS, SCENARIOS],
-  createRef: [PROPOSALS],
+  deleteBranch: [INTERVIEW_SUBMISSION, PROPOSALS, RECOVERY, SCENARIOS],
+  createRef: [RECOVERY],
   createDemoRefs: ["apps/server/src/demo/load-demo-refs.ts"],
-  archiveBranch: [PROPOSALS, SCENARIOS],
+  archiveBranch: [RECOVERY, SCENARIOS],
   restoreBranch: [SCENARIOS],
   createTag: [MODELS],
   removeCommitReceipt: [INTENTS],

@@ -2,7 +2,7 @@ import { lstat, mkdtemp, readdir, realpath, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve as resolvePath, sep } from "node:path";
 import { mapLimit } from "../concurrency";
-import { WorkspaceError } from "../errors";
+import { GitCommandError, WorkspaceError } from "../errors";
 import {
   comparePaths,
   decodeText,
@@ -844,7 +844,7 @@ export class GitWorkspace {
    * runs only on a repository without one.
    */
   async hasRefs(): Promise<boolean> {
-    const result = await this.git(["for-each-ref", "--count=1", "--format=%(refname)"]);
+    const result = await this.forEachRef(["for-each-ref", "--count=1", "--format=%(refname)"]);
     return result.stdout.length > 0;
   }
 
@@ -920,7 +920,7 @@ export class GitWorkspace {
    */
   async listRefHeads(prefixes: readonly string[]): Promise<RefHead[]> {
     const checked = prefixes.map(checkRefPrefix);
-    const result = await this.git(["for-each-ref", REF_HEAD_FORMAT, ...checked]);
+    const result = await this.forEachRef(["for-each-ref", REF_HEAD_FORMAT, ...checked]);
     const records = parseRefHeads(result.stdout).filter((record) => record.commit !== null);
     for (const record of records) this.remember("commit", record.commit as string);
     const tags = await this.readObjects(
@@ -1837,6 +1837,16 @@ export class GitWorkspace {
     return this.runner.run(this.binary, this.gitDir, args, options);
   }
 
+  /** One `git for-each-ref`, run once more when `packed-refs` was busy ({@link REFS_BUSY}). */
+  private async forEachRef(args: readonly string[]): Promise<GitRunResult> {
+    try {
+      return await this.git(args);
+    } catch (error) {
+      if (!(error instanceof GitCommandError && REFS_BUSY.test(error.stderr))) throw error;
+      return this.git(args);
+    }
+  }
+
   private startGit(args: readonly string[], options?: GitStartOptions): GitProcess {
     return this.runner.start(this.binary, this.gitDir, args, options);
   }
@@ -1884,7 +1894,7 @@ export class GitWorkspace {
    * each leads to is a commit ({@link remember}).
    */
   private async readRefs(patterns: readonly string[]): Promise<Map<string, RefRecord>> {
-    const result = await this.git(["for-each-ref", REF_FORMAT, ...patterns]);
+    const result = await this.forEachRef(["for-each-ref", REF_FORMAT, ...patterns]);
     const records = parseRefs(result.stdout);
     for (const record of records) {
       if (record.commit !== null) this.remember("commit", record.commit);
@@ -2090,7 +2100,8 @@ export class GitWorkspace {
    * One `git update-ref` (`args`, `input` on stdin), never throwing for its exit status. When a
    * lock file is in the way (`refs/heads/main.lock`, `packed-refs.lock`: another git process is
    * writing, e.g. the `pack-refs` of a `gc`) git waits its lock timeout (100 ms for a ref, 1 s
-   * for `packed-refs`) and fails; the update then runs once more. A second failure for a lock
+   * for `packed-refs`) and fails; the update then runs once more, as it does when Windows refused
+   * such a file for a moment ({@link REFS_BUSY}). A second failure for a lock
    * means nobody released it: the callers throw `git-failed` (`details.reason` `locked`) once
    * they saw the refs hold what was expected, instead of a `RefConflict` that would read as
    * "the ref moved" for ever (the lock a killed git left is removed at startup,
@@ -2100,7 +2111,12 @@ export class GitWorkspace {
   private async updateRef(args: readonly string[], input?: string): Promise<GitRunResult> {
     const options = { allowFailure: true, ...(input === undefined ? {} : { input }) };
     const first = await this.git(args, options);
-    if (first.exitCode === 0 || !LOCK_FILE_EXISTS.test(first.stderr)) return first;
+    if (
+      first.exitCode === 0 ||
+      !(LOCK_FILE_EXISTS.test(first.stderr) || REFS_BUSY.test(first.stderr))
+    ) {
+      return first;
+    }
     return this.git(args, options);
   }
 
@@ -2220,6 +2236,14 @@ export class GitWorkspace {
 
 /** git's message when a lock file is in the way of a ref update (`LC_ALL=C`, run-git.ts). */
 const LOCK_FILE_EXISTS = /\.lock'?: File exists/;
+
+/**
+ * git's message when Windows refuses `packed-refs` or a lock file while another git process
+ * replaces or removes it, e.g. when several proposals close at once (each deletes its branch, which
+ * rewrites `packed-refs`). git does not wait for this as it does for a lock that exists, and it has
+ * changed nothing; a moment later the file can be opened again.
+ */
+const REFS_BUSY = /(?:packed-refs|\.lock)'?: Permission denied/;
 
 /** The `git-failed` of a ref update that a lock file blocked twice (`GitWorkspace.updateRef`). */
 function lockedRef(ref: string, result: GitRunResult): WorkspaceError {

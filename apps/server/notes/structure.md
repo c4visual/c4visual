@@ -61,8 +61,9 @@ src/
                 remote lines), git-hook.mjs (the hook script)
   locale.ts     localeFromAcceptLanguage (MCP tools, git push messages), workspaceLocale
                 (the c4visual.json parser, as the CLI)
-  proposals/    proposal-service (ProposalService: the one writer of proposal/*), store (the
-                proposal tables), comments (the comment table, reviewStateAfterDelete), paths
+  proposals/    proposal-service (ProposalService: the one writer of proposal/*) with its parts
+                core (ProposalCore, HeldProposal), recovery (ProposalRecovery: intents, reconcile)
+                and interview-submission (InterviewSubmissions), store (the proposal tables), comments (the comment table, reviewStateAfterDelete), paths
                 (departments and catalog of changed paths: scopeOf, the stored proposalScope),
                 keyed-lock, review (reviewProposal: merge-tree, diff, delta, merge check;
                 reviewEtag; changesBetween, proposalRenamedKeys), review-cache (ReviewCache,

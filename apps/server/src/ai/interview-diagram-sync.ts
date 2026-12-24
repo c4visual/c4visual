@@ -117,6 +117,22 @@ export function editGeneratedDescription(
       break;
     }
     case "linkStep": {
+      // Every field is copied below or named here; a new one fails the type check until it is.
+      const {
+        op: _op,
+        process: _process,
+        step: _step,
+        name: _name,
+        system: _system,
+        reads: _reads,
+        writes: _writes,
+        via: _via,
+        performer: _performer,
+        manual: _manual,
+        calls: _calls, // refused before (`refuseCalledProcess`)
+        ...unhandled
+      } = operation;
+      unhandled satisfies Record<string, never>;
       const index = nodes.findIndex((node) => node.kind === "task" && node.id === operation.step);
       const node = nodes[index];
       if (node === undefined || node.kind !== "task")

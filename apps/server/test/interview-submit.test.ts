@@ -1583,6 +1583,212 @@ describe("durable submission recovery", () => {
       ]);
     },
   );
+  /** What `createInterview` threw: the submit itself answers `submitting` and only logs. */
+  function refusals() {
+    const create = s.server.app.proposals.createInterview.bind(s.server.app.proposals);
+    const thrown: unknown[] = [];
+    const hook = vi
+      .spyOn(s.server.app.proposals, "createInterview")
+      .mockImplementation(async (input) => {
+        try {
+          return await create(input);
+        } catch (error) {
+          thrown.push(error);
+          throw error;
+        }
+      });
+    return { thrown, restore: () => hook.mockRestore() };
+  }
+  for (const moment of ["before the metadata step", "inside the metadata step"] as const)
+    confirmedTest(
+      `a lease that expires ${moment}, claimed by nobody else, writes no metadata; recovery finishes the commit once`,
+      async (request) => {
+        const expire = () => s.time(new Date(START.getTime() + 60_000));
+        const refused = refusals();
+        const restorers = [refused.restore];
+        if (moment === "before the metadata step") {
+          const commit = s.server.app.models.commitFiles.bind(s.server.app.models);
+          const hook = vi
+            .spyOn(s.server.app.models, "commitFiles")
+            .mockImplementationOnce(async (...args) => {
+              const result = await commit(...args);
+              expire();
+              return result;
+            });
+          restorers.push(() => hook.mockRestore());
+        } else {
+          // The clock is read again after the attempt's row lock and the reads behind it.
+          const actual = s.server.client.transaction.bind(s.server.client);
+          let hits = 0;
+          const hook = vi.spyOn(s.server.client, "transaction");
+          hook.mockImplementation((async (callback: Parameters<typeof actual>[0]) =>
+            actual(async (tx) => {
+              const query = tx.query.bind(tx),
+                queryHook = vi.spyOn(tx, "query");
+              queryHook.mockImplementation((async (...args: Parameters<typeof query>) => {
+                const result = await query(...args);
+                if (/^select .* from "proposal_events"/s.test(args[0])) {
+                  hits++;
+                  expire();
+                }
+                return result;
+              }) as typeof query);
+              try {
+                return await callback(tx);
+              } finally {
+                queryHook.mockRestore();
+              }
+            })) as typeof actual);
+          restorers.push(() => {
+            hook.mockRestore();
+            expect(hits).toBe(1);
+          });
+        }
+        const pending = await s.review.submit({ actor: s.actor, id: s.id, request });
+        for (const restore of restorers) restore();
+        expect(pending.state).toBe("submitting");
+        expect(refused.thrown).toMatchObject([
+          {
+            code: "conflict",
+            message:
+              moment === "before the metadata step"
+                ? "Interview execution no longer owns metadata"
+                : "Interview metadata lease expired",
+            details: { reason: "submission_execution_lost" },
+          },
+        ]);
+        const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+        if (!attempt?.proposalNumber) throw new Error("Missing actual reserved proposal");
+        const head = await s.repo.workspace.resolve(`proposal/${attempt.proposalNumber}`);
+        expect(head).not.toBe(attempt.baseCommit);
+        expect(await s.server.db.select().from(proposals)).toMatchObject([
+          { headCommit: attempt.baseCommit },
+        ]);
+        expect(await s.server.db.select().from(proposalOperations)).toHaveLength(0);
+        expect(await s.server.db.select().from(proposalEvents)).toHaveLength(0);
+
+        expect(await recovery().recover(attempt.id)).toBe(true);
+        expect(await s.server.db.select().from(proposals)).toMatchObject([{ headCommit: head }]);
+        expect(await s.server.db.select().from(proposalOperations)).toHaveLength(1);
+        expect(await s.server.db.select().from(proposalEvents)).toMatchObject([
+          { type: "created" },
+        ]);
+      },
+    );
+  confirmedTest(
+    "a submit whose execution was taken over before its number is reserved writes no row and no branch",
+    async (request) => {
+      const refused = refusals();
+      const list = s.repo.workspace.listBranches.bind(s.repo.workspace);
+      const hook = vi
+        .spyOn(s.repo.workspace, "listBranches")
+        .mockImplementationOnce(async (...args) => {
+          await s.server.db.update(interviewSubmissionAttempts).set({ executionVersion: 2 });
+          return list(...args);
+        });
+      const pending = await s.review.submit({ actor: s.actor, id: s.id, request });
+      hook.mockRestore();
+      refused.restore();
+      expect(pending.state).toBe("submitting");
+      expect(refused.thrown).toMatchObject([
+        { code: "conflict", details: { reason: "submission_in_progress" } },
+      ]);
+      expect(await s.server.db.select().from(interviewSubmissionAttempts)).toMatchObject([
+        { state: "pending", proposalNumber: null },
+      ]);
+      expect(await s.server.db.select().from(proposals)).toHaveLength(0);
+      expect(
+        (await s.repo.workspace.listBranches()).filter(({ name }) => name.startsWith("proposal/")),
+      ).toEqual([]);
+    },
+  );
+  for (const loss of ["taken over", "expired"] as const)
+    confirmedTest(
+      `an execution ${loss} while the proposal branch is created writes no content`,
+      async (request) => {
+        const refused = refusals();
+        const create = s.repo.workspace.createBranch.bind(s.repo.workspace);
+        const hook = vi
+          .spyOn(s.repo.workspace, "createBranch")
+          .mockImplementationOnce(async (...args) => {
+            const result = await create(...args);
+            if (loss === "taken over")
+              await s.server.db.update(interviewSubmissionAttempts).set({ executionVersion: 2 });
+            else s.time(new Date(START.getTime() + 60_000));
+            return result;
+          });
+        const pending = await s.review.submit({ actor: s.actor, id: s.id, request });
+        expect(hook).toHaveBeenCalledTimes(1);
+        hook.mockRestore();
+        refused.restore();
+        expect(pending.state).toBe("submitting");
+        expect(refused.thrown).toMatchObject([
+          {
+            code: "conflict",
+            message: "Interview submission no longer permits content writes",
+            details: { reason: "submission_requires_recovery" },
+          },
+        ]);
+        const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+        if (!attempt?.proposalNumber) throw new Error("Missing actual reserved proposal");
+        expect(attempt.state).toBe("pending");
+        expect(await s.repo.workspace.resolve(`proposal/${attempt.proposalNumber}`)).toBe(
+          attempt.baseCommit,
+        );
+        expect(await s.server.db.select().from(proposalOperations)).toHaveLength(0);
+        expect(await s.server.db.select().from(proposalEvents)).toHaveLength(0);
+      },
+    );
+  for (const evidence of [
+    "a changed title",
+    "a foreign event",
+    "a foreign operation batch",
+  ] as const)
+    confirmedTest(
+      `recovery refuses ${evidence} beside the actual commit and adopts nothing`,
+      async (request) => {
+        const commit = s.server.app.models.commitFiles.bind(s.server.app.models);
+        const fail = vi
+          .spyOn(s.server.app.models, "commitFiles")
+          .mockImplementation(async (...args) => {
+            await commit(...args);
+            throw new Error("Fictional post-content interruption");
+          });
+        await s.review.submit({ actor: s.actor, id: s.id, request });
+        fail.mockRestore();
+        const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+        if (!attempt?.proposalNumber || !attempt.intent) throw new Error("Missing reservation");
+        const number = attempt.proposalNumber;
+        const head = await s.repo.workspace.resolve(`proposal/${number}`);
+        if (evidence === "a changed title")
+          await s.server.db.update(proposals).set({ title: "Fictional other title" });
+        else if (evidence === "a foreign event")
+          await s.server.db
+            .insert(proposalEvents)
+            .values({ number, type: "created", actor: s.admin.userId, data: { commit: head } });
+        else
+          await s.server.db.insert(proposalOperations).values({
+            number,
+            commit: attempt.baseCommit,
+            operations: [...attempt.intent.plan.intent.operations],
+            summaries: [...attempt.intent.plan.intent.summaries],
+            extraPaths: [],
+          });
+        const rows = async () => ({
+          proposals: await s.server.db.select().from(proposals),
+          events: await s.server.db.select().from(proposalEvents),
+          operations: await s.server.db.select().from(proposalOperations),
+        });
+        const before = await rows();
+        s.time(new Date(START.getTime() + 60_001));
+        expect(await recovery().recover(attempt.id)).toBe(false);
+        expect(await rows()).toEqual(before);
+        expect(await s.repo.workspace.resolve(`proposal/${number}`)).toBe(head);
+        expect(await s.server.db.select().from(interviewSubmissionAttempts)).toMatchObject([
+          { state: "pending", proposalNumber: number, proposalCommit: null },
+        ]);
+      },
+    );
   confirmedTest(
     "an actual pre-content interruption returns to fresh review, preserving intent and the reserved number",
     async (request) => {
@@ -2543,6 +2749,29 @@ describe("durable submission recovery", () => {
       await peer.app.close();
     });
   });
+  confirmedTest(
+    "a completion refuses an operation batch stored for another commit and keeps the attempt pending",
+    async (request) => {
+      const verify = s.server.app.proposals.verifyInterviewSubmission.bind(s.server.app.proposals);
+      const hook = vi
+        .spyOn(s.server.app.proposals, "verifyInterviewSubmission")
+        .mockImplementationOnce(async (attemptId, commit, execution) => {
+          const verified = await verify(attemptId, commit, execution);
+          const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+          if (!attempt) throw new Error("No enduring claim");
+          // The batch changes between the proof and the completion's transaction.
+          await s.server.db.update(proposalOperations).set({ commit: attempt.baseCommit });
+          return verified;
+        });
+      const result = await s.review.submit({ actor: s.actor, id: s.id, request });
+      hook.mockRestore();
+      expect(result.state).toBe("submitting");
+      expect(await s.server.db.select().from(interviewSubmissionAttempts)).toMatchObject([
+        { state: "pending", proposalCommit: null },
+      ]);
+      expect(await s.server.db.select().from(interviewProposalEvidence)).toEqual([]);
+    },
+  );
   confirmedTest(
     "a missing branch is restored only to its verified existing content commit with exact metadata",
     async (request) => {

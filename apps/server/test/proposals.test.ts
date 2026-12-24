@@ -429,6 +429,34 @@ describe("create", () => {
     expect(fixture.audit.at(-1)?.paths).toEqual(["catalog/systems.c4v"]);
   });
 
+  test("a number whose branch appears after the check is skipped: its row goes, the next number is taken", async () => {
+    const fixture = await setup();
+    const expert = await fixture.person([{ role: "expert" }]);
+    const appeared = vi.spyOn(GitWorkspace.prototype, "createBranch").mockResolvedValueOnce({
+      status: "conflict",
+      ref: "refs/heads/proposal/1",
+      expected: null,
+      actual: fixture.main,
+    });
+    const summary = await fixture.service.create({
+      principal: expert,
+      transport: "rest",
+      author: AUTHOR,
+      target: "main",
+      baseCommit: fixture.main,
+      title: "Zweiter Versuch",
+      origin: "editor",
+      changes: vertriebChange(),
+    });
+    appeared.mockRestore();
+    expect(summary.number).toBe(2);
+    const rows = await fixture.server.db.select({ number: proposals.number }).from(proposals);
+    expect(rows).toEqual([{ number: 2 }]);
+    expect(fixture.audit.map((event) => [event.ref, event.old, event.new])).toEqual([
+      ["proposal/2", null, summary.head],
+    ]);
+  });
+
   test("deletes the row when git refuses the commit", async () => {
     const fixture = await setup();
     const expert = await fixture.person([{ role: "expert" }]);
