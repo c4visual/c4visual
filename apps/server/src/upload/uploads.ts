@@ -263,7 +263,7 @@ export async function stageUpload(
       overlay.result.model,
       elements,
       [...diagnostics, ...gate.delta.resolved],
-      addedElementReferences(addedElements),
+      addedElementReferences(overlay.result.model, addedElements),
     ),
     canCommit: gate.passes && changes.upsert.length > 0,
   };

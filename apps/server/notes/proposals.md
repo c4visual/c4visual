@@ -544,8 +544,8 @@
     names safe with own-property checks, and omits oversized values whole with explicit flags.
     The contract owns carrier/field/count bounds; incremental JSON accounting caps serialized
     carrier size without repeatedly serializing the whole response. `addedElementReferences`
-    names only actual reference fields (including usage endpoints), never authored prose or
-    properties. `previewNames` accepts these optional explicit references; `stageUpload` builds
+    takes the model's typed references (`elementReferences`, usage endpoints and formula operands
+    included) of the fields the carrier kept, never authored prose or properties. `previewNames` accepts these optional explicit references; `stageUpload` builds
     the same carrier from the staged compile and its references. Existing read
     authorization still precedes review building. Versioned `review.v3` ETags invalidate the
     previous response shape, while compiler/cache keys stay intact.

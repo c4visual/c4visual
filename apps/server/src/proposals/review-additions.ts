@@ -12,7 +12,9 @@ import {
   type DiffEntry,
   type DiffValue,
   type ElementKey,
+  elementReferences,
   isElementKey,
+  type ModelElement,
 } from "@c4visual/model";
 
 type RecordValue = Readonly<Record<string, unknown>>;
@@ -148,55 +150,29 @@ export function reviewAddedElements(
   return { items, truncated };
 }
 
-const REFERENCES = new Set([
-  "legalEntity",
-  "partOf",
-  "sites",
-  "source",
-  "target",
-  "carries",
-  "middleware",
-  "owner",
-  "leadingSystems",
-  "maintainedBy",
-  "consumers",
-  "parent",
-  "origin",
-  "supports",
-  "capabilities",
-  "department",
-  "system",
-  "calls",
-  "performer",
-  "reads",
-  "writes",
-  "via",
-  "site",
-  "zone",
-]);
-/** Name actual reference fields only; free text that resembles a key must not trigger a lookup. */
-export function addedElementReferences(snapshots: ReviewAddedElements): ElementKey[] {
+/**
+ * The elements that the added elements' carried reference fields name, sorted: the model's typed
+ * references (`elementReferences`, the one list of reference fields), so free text that resembles
+ * a key triggers no lookup. Only fields the bounded carrier kept count, so the names stay bounded.
+ */
+export function addedElementReferences(
+  model: CompanyModel,
+  snapshots: ReviewAddedElements,
+): ElementKey[] {
   const keys = new Set<ElementKey>();
-  const add = (value: DiffValue | undefined) => {
-    if (isElementKey(value)) keys.add(value);
-  };
-  for (const item of snapshots.items)
-    for (const field of item.fields) {
-      const last = field.path.at(-1);
-      if (
-        field.path[0] === "properties" ||
-        ((field.path[0] === "steps" || field.path[0] === "lanes") && field.path[2] === "properties")
-      )
-        continue;
-      if (REFERENCES.has(last ?? "")) {
-        for (const value of Array.isArray(field.value) ? field.value : [field.value]) add(value);
-      } else if ((last === "uses" || last === "relationships") && Array.isArray(field.value)) {
-        for (const value of field.value)
-          if (record(value)) {
-            add(value.target as DiffValue | undefined);
-            if (last === "relationships") add(value.source as DiffValue | undefined);
-          }
-      }
-    }
+  const elements = model.elements as Readonly<Record<string, ModelElement | undefined>>;
+  for (const item of snapshots.items) {
+    const element = Object.hasOwn(elements, item.key) ? elements[item.key] : undefined;
+    if (element === undefined) continue;
+    const carried = new Set(item.fields.map((field) => pathText(field.path)));
+    for (const { path, key } of elementReferences(element))
+      if (isElementKey(key) && carried.has(pathText(path))) keys.add(key);
+  }
   return [...keys].sort();
+}
+
+/** A field path as one text; a step's or lane's repeated id (`id#2` in the carrier) as its id. */
+function pathText([field, id, ...rest]: readonly string[]): string {
+  const nested = (field === "steps" || field === "lanes") && id !== undefined;
+  return JSON.stringify([field, nested ? id.replace(/#\d+$/, "") : id, ...rest]);
 }
