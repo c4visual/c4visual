@@ -5,8 +5,9 @@
 //   pinned by wheel hash, ADR-0016's update of 2026-11-30), and the kustomize and kubeconform
 //   images of CI's job `kubernetes` (ci-images/kustomize, ci-images/kubeconform, ADR-0016's update of
 //   2026-12-12); the quick start's two pins (compose.quickstart.yaml) are held to compose.yaml's
-//   digest by scripts/quick-start.test.mjs, the Kubernetes base's PostgreSQL here: Dependabot has
-//   no Kubernetes entry, so this test is what keeps it on compose.yaml's digest;
+//   digest by scripts/quick-start.test.mjs, the Kubernetes base's PostgreSQL here: Dependabot
+//   updates both in one pull request (the multi-ecosystem group `postgres`), and this test fails
+//   when one comes alone;
 // - Dependabot's `docker` and `docker-compose` entries propose their new digests and ignore majors,
 //   which are bumped by hand (a PostgreSQL major needs a dump and restore);
 // - the images that keep only the tag (compose.dev.yaml, ci.yml's postgres service, the E2E's mock
@@ -183,7 +184,7 @@ test("Dependabot gives every new version a few days before it proposes it", () =
   for (const [ecosystem, count] of [
     ["npm", 1],
     ["github-actions", 1],
-    ["docker", 2],
+    ["docker", 3],
     ["docker-compose", 1],
   ]) {
     const entries = updates(ecosystem);
@@ -192,14 +193,15 @@ test("Dependabot gives every new version a few days before it proposes it", () =
       expect(entry, ecosystem).toContain("    cooldown:\n      default-days: 3\n");
   }
   // Except the two base images: their tags are rebuilt often, which restarts the wait.
-  const [node, tools] = updates("docker");
+  const [node, tools, kubernetes] = updates("docker");
   const [compose] = updates("docker-compose");
   expect(node).toContain(
     "      default-days: 3\n      exclude:\n        - node\n    commit-message:",
   );
-  expect(compose).toContain(
-    "      default-days: 3\n      exclude:\n        - postgres\n    commit-message:",
-  );
+  for (const entry of [compose, kubernetes])
+    expect(entry).toContain(
+      "      default-days: 3\n      exclude:\n        - postgres\n    ignore:",
+    );
   expect(tools).not.toContain("exclude:");
 });
 
@@ -211,7 +213,7 @@ test("Dependabot refreshes the digests weekly and leaves majors to a person", ()
     "          - version-update:semver-major",
   ].join("\n");
   // The Node image has an entry of its own: a refused update of a CI tool never holds it back.
-  const [node, tools] = updates("docker");
+  const [node, tools, kubernetes] = updates("docker");
   expect(node).toContain("    directory: /\n");
   // Every folder of ci-images, and none under .github, where GitHub refused the docker entry's
   // pull requests.
@@ -230,11 +232,46 @@ test("Dependabot refreshes the digests weekly and leaves majors to a person", ()
   for (const [name, entry] of [
     ["docker /", node],
     ["docker ci-images", tools],
-    ["docker-compose", compose],
   ]) {
     expect(entry, name).toContain("    schedule:\n      interval: weekly\n");
     expect(entry, name).toContain(MAJORS_IGNORED);
     expect(entry, name).toContain("      prefix: chore\n");
+  }
+  expect(compose).toContain(MAJORS_IGNORED);
+  expect(kubernetes).toContain(MAJORS_IGNORED.replace("    ignore:\n", ""));
+});
+
+test("PostgreSQL's digest reaches the compose files and the Kubernetes base in one pull request", () => {
+  const config = read(".github/dependabot.yml");
+  const group = config.slice(
+    config.indexOf("\nmulti-ecosystem-groups:\n"),
+    config.indexOf("\nupdates:\n"),
+  );
+  expect(group.trimEnd()).toBe(
+    [
+      "",
+      "multi-ecosystem-groups:",
+      "  postgres:",
+      "    schedule:",
+      "      interval: weekly",
+      "    commit-message:",
+      "      prefix: chore",
+      "      include: scope",
+    ].join("\n"),
+  );
+  const [compose] = updates("docker-compose");
+  const kubernetes = updates("docker").at(-1);
+  expect(kubernetes).toContain("    directory: /deploy/kubernetes/base\n");
+  // Only PostgreSQL there: the project's own image moves with a release.
+  expect(kubernetes).toContain("    patterns:\n      - postgres\n");
+  expect(kubernetes).toContain('      - dependency-name: "c4visual/c4visual"\n');
+  for (const entry of [compose, kubernetes]) {
+    expect(entry).toContain("    multi-ecosystem-group: postgres\n");
+    // Dependabot refuses the whole file when a member sets one of these itself, and a member has
+    // the group's schedule.
+    expect(entry).not.toMatch(
+      /^ {4}(?:commit-message|milestone|target-branch|pull-request-branch-name|schedule|groups):/m,
+    );
   }
 });
 

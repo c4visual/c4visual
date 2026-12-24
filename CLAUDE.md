@@ -452,8 +452,9 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   holds both to `compose.yaml`'s, so they move in the same PR. Dependabot's `docker-compose`
   entry reads every root `compose*.yaml` and rewrites each `image:` line of the old digest, so its
   PR moves all three (per dependabot-core's source): should one leave the file behind, copy the
-  digest by hand. `deploy/kubernetes/base/postgres.yaml` pins it too; Dependabot does not read it,
-  so `scripts/base-images.test.mjs` fails until the same PR copies the digest there.
+  digest by hand. `deploy/kubernetes/base/postgres.yaml` pins it too; its `docker` entry shares the
+  multi-ecosystem group `postgres` with the compose entry, so the same PR moves it
+  (`scripts/base-images.test.mjs` fails when it does not: copy the digest there by hand).
   `.github/workflows/images.yml` rebuilds the image without cache every Monday and scans it with
   Trivy. A Playwright bump also needs `pnpm ci-runner up` (the runner image installs
   Chromium's system packages for that version), and a Chromium or runner-image change may need
