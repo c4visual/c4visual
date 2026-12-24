@@ -32,14 +32,15 @@ export const SMTP_TIMEOUTS: SmtpTimeouts = {
 };
 
 /**
- * `C4V_MAIL_FROM` as nodemailer takes it apart from the header's syntax: the name as it is written
- * (nodemailer quotes or encodes it) and the address. As one text it would be read as an address
- * list, where a colon starts a group and brackets hold a comment.
+ * One mailbox, `address` or `name <address>`, as nodemailer takes it apart from the header's
+ * syntax: the name as it is written (nodemailer quotes or encodes it) and the address. As one text
+ * it would be read as an address list, where a colon starts a group and brackets hold a comment.
+ * For `C4V_MAIL_FROM` and the recipient: a mail has exactly one.
  */
-function senderOf(from: string): { readonly name: string; readonly address: string } {
-  const named = /^(.*) <([^<>]+)>$/.exec(from);
+function mailbox(text: string): { readonly name: string; readonly address: string } {
+  const named = /^(.*) <([^<>]+)>$/.exec(text);
   return named === null
-    ? { name: "", address: from }
+    ? { name: "", address: text }
     : { name: (named[1] ?? "").trim(), address: named[2] ?? "" };
 }
 
@@ -68,8 +69,8 @@ export function smtpTransport(
   });
   return async (message) => {
     await transport.sendMail({
-      from: senderOf(message.from),
-      to: message.to,
+      from: mailbox(message.from),
+      to: mailbox(message.to),
       subject: message.subject,
       text: message.text,
       html: message.html,
