@@ -18,6 +18,9 @@
 // - the jobs `docker` and `e2e` build the image themselves through the root scripts `docker-smoke`
 //   and `e2e`, with each runner's Docker daemon keeping the layer cache, which their last step
 //   trims to the size of the daemon's own garbage collection;
+// - `docker` also upgrades an install of the previous release to the image it built
+//   (scripts/docker-smoke.mjs --upgrade-from previous) on `main`, on tags and on the pull requests
+//   scripts/ci-scope.mjs names (`upgrade`);
 // - `docker` also runs `dbt parse` on the dbt export's fixture project in the CI-only image of
 //   ci-images/dbt (scripts/dbt-parse.mjs, ADR-0016);
 // - `kubernetes` renders, validates and smoke-tests the Kubernetes base in a kind cluster
@@ -35,6 +38,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { expect, test } from "vitest";
+import { DEFAULTS as SMOKE } from "./docker-smoke.mjs";
 import { DEFAULTS as K8S } from "./k8s-smoke.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
@@ -393,7 +397,7 @@ test("a failed guides step keeps its screenshots before the next browser run", (
 
 test("docker and e2e build the image through the root scripts", () => {
   expect(run(job("docker"), "Build the image and smoke-test compose.yaml")).toBe(
-    "node scripts/docker-smoke.mjs",
+    "node scripts/docker-smoke.mjs --keep-image",
   );
   expect(root.scripts["docker-smoke"]).toBe("node scripts/docker-smoke.mjs");
   // The suite's image stays for the job's other stacks, which start from it.
@@ -412,6 +416,27 @@ test("docker and e2e build the image through the root scripts", () => {
   }
 });
 
+test("docker upgrades an install of the previous release to the image it built, when the scope says so", () => {
+  const docker = job("docker");
+  const name = "Upgrade an install of the previous release";
+  // The image of the smoke test's step, under the script's default tag.
+  expect(run(docker, name)).toBe(
+    "node scripts/docker-smoke.mjs --upgrade-from previous --no-build",
+  );
+  // An empty output (the scope step failed) runs it.
+  expect(condition(docker, name)).toBe(`${NOT_DOCS} && steps.scope.outputs.upgrade != 'false'`);
+  // A failed upgrade fails the job, which a release needs green (REQUIRED_CI).
+  expect(step(docker, name)).not.toContain("continue-on-error");
+  const names = [...docker.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+  expect(names).toEqual([
+    "Scope",
+    "Build the image and smoke-test compose.yaml",
+    name,
+    "Parse the dbt fixture project",
+    "Remove the image and trim the Docker build cache",
+  ]);
+});
+
 test("docker parses the dbt fixture project after the smoke test, through the root script", () => {
   const docker = job("docker");
   const name = "Parse the dbt fixture project";
@@ -423,7 +448,9 @@ test("docker parses the dbt fixture project after the smoke test, through the ro
   const smoke = docker.indexOf("- name: Build the image and smoke-test compose.yaml");
   const parse = docker.indexOf(`- name: ${name}`);
   expect(smoke).toBeLessThan(parse);
-  expect(parse).toBeLessThan(docker.indexOf("- name: Trim the Docker build cache"));
+  expect(parse).toBeLessThan(
+    docker.indexOf("- name: Remove the image and trim the Docker build cache"),
+  );
   // The other jobs run no dbt.
   for (const id of ["verify", "server", "e2e"]) expect(job(id), id).not.toContain("dbt-parse");
 });
@@ -465,8 +492,11 @@ test("docker and e2e end by trimming the build cache, also after a failed or can
   const TRIM = "docker builder prune --force --reserved-space 15GB";
   const CLEAN_UP = `always() && ${NOT_DOCS}`;
   const steps = {
-    docker: ["Trim the Docker build cache", TRIM],
     // The image the job's stacks shared; --force also when the build never produced it.
+    docker: [
+      "Remove the image and trim the Docker build cache",
+      `docker image rm --force ${SMOKE.image} && ${TRIM}`,
+    ],
     e2e: [
       "Remove the image and trim the Docker build cache",
       `docker image rm --force c4visual:e2e && ${TRIM}`,

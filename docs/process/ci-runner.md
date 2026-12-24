@@ -162,7 +162,8 @@ stack, its volumes, the images compose built for it (the E2E's mock IdP and mock
 image it built (`stack.remove`; the smoke test's image goes after its quick start, which runs on
 it). `--keep-image` leaves the image for a run with `--no-build`: the job `e2e` starts every stack
 from one build (`pnpm e2e --keep-image`, then the runs with `--no-build`), and its last step
-removes `c4visual:e2e`. The last step of both jobs cuts the
+removes `c4visual:e2e`. The job `docker` does the same with `c4visual:smoke` for its two steps, the
+smoke test and the upgrade below. The last step of both jobs cuts the
 daemon's build cache back to 15 GB, also after a failed or cancelled run
 ([Disk space](#disk-space)).
 
@@ -173,7 +174,42 @@ ended since the runner started. `/dev/shm` (Docker's 64 MB) is not it: Playwrigh
 with `--disable-dev-shm-usage`. The public-demo run prints the browser's own output
 (`DEBUG=pw:browser`), where Chromium says why a renderer ended.
 
-After the smoke test, the job `docker` runs `dbt parse` on the dbt export's fixture project
+**The upgrade from the previous release.** After the smoke test, the job `docker` does what every
+install does with a release (`node scripts/docker-smoke.mjs --upgrade-from previous --no-build`):
+
+- It starts the published image of the previous release from that tag's own `compose.yaml` (with its
+  PostgreSQL digest) and fills it through its API, with the smoke test's own seeding: the tag's
+  example workspace, a local account, an API token and a pushed commit, an open proposal with a
+  comment, a declined one, a submitted and a paused interview. Two things need SQL: a stored value
+  stream report (a fictional row, no provider call), and an interview left in `submitting` whose
+  operations add a process (a trigger stops the submission after its proposal commit, as a server
+  that stops at that moment would).
+- Then this checkout's `compose.yaml` and the image just built start on the same volumes, with only
+  `C4V_IMAGE` changed in the env file. Main, the session, the account's sign-in, git with the old
+  token, the proposals, comments, interviews and the report have to be there, the workspace compiles
+  without a new error, the interrupted submission is finished with the commit the old version
+  wrote, and both old proposals merge.
+- Stored rows may gain columns, never lose or change one. A migration that does so on purpose
+  changes the check in `scripts/docker-smoke.mjs` in the same pull request.
+- **The previous release** comes from `CHANGELOG.md` (`previousRelease` in
+  [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs)): the root version while
+  `## Unreleased` has entries, since that version is out; otherwise, as on the commit that is
+  tagged, the newest stable release below it. `--upgrade-from 0.4.4` tests another one, from
+  0.4.0 on (the first with value stream reports). The step
+  downloads the image from ghcr.io and the tag's files from the public repository, and removes the
+  images it downloaded.
+- **When:** on every run that is not a pull request, so on `main` and on the `v*` tag a release is
+  published from, and on a pull request that changes the migrations or the schema, the server code
+  that reads stored interviews, reports and proposals, the replay of edit operations, the
+  Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in
+  `ci.yml` (`UPGRADE_FILES` in `scripts/ci-scope.mjs`, printed as `upgrade=true`). It takes about a
+  minute on an image that is already built.
+
+Locally: `pnpm docker-smoke --upgrade-from previous` with a `--project`, `--image` and `--port` of
+your own; it builds the image unless `--no-build` is given and runs as the compose project
+`<project>-upgrade`.
+
+After the upgrade, the job `docker` runs `dbt parse` on the dbt export's fixture project
 (`packages/context-pack/test/dbt-fixture`) with deprecations as errors
 ([`scripts/dbt-parse.mjs`](../../scripts/dbt-parse.mjs), `pnpm dbt-parse`). It builds the
 CI-only image of `ci-images/dbt` (dbt Labs' dbt-core image by digest plus a hash-pinned

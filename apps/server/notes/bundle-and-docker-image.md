@@ -36,5 +36,7 @@
   the root `.env.example` or the image.
 - `pnpm docker-smoke` (root, `scripts/docker-smoke.mjs`, CI job `docker`) builds the image and
   checks the running stack, a git clone, push and fetch with an API token, backup and restore
-  included. It runs the host's git (no system or global config, the token in an
+  included. `--upgrade-from previous` fills the last released image and starts the new one on its
+  volumes (the same CI job; docs/process/ci-runner.md): a migration, or a change to how a stored
+  interview, report or proposal is read, runs it before the pull request. It runs the host's git (no system or global config, the token in an
   `http.extraHeader`).

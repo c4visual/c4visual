@@ -47,6 +47,41 @@ test("--project and --image give a parallel session its own stack", () => {
   expect(parseArgs(["--keep-image"])).toMatchObject({ build: true, keepImage: true });
 });
 
+test("--upgrade-from <version> tests an upgrade, beside the stack's options", () => {
+  expect(parseArgs([]).upgradeFrom).toBeUndefined();
+  expect(parseArgs(["--port", "3151", "--upgrade-from", "0.4.5", "--no-build"])).toMatchObject({
+    port: 3151,
+    build: false,
+    upgradeFrom: "0.4.5",
+  });
+  expect(parseArgs(["--upgrade-from", "previous"]).upgradeFrom).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(() => parseArgs(["--upgrade-from"])).toThrow(/--upgrade-from needs/);
+  expect(() => parseArgs(["--upgrade-from", "--no-build"])).toThrow(/--upgrade-from needs/);
+});
+
+test("the upgrade starts this checkout's stack on the old release's project, after its fill", () => {
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  const upgrade = source.slice(
+    source.indexOf("async function upgradeSmoke("),
+    source.indexOf("async function main("),
+  );
+  const order = [
+    "await next.down();",
+    "stack = old;",
+    "const before = await fillRelease();",
+    'await old.compose(["stop", "c4visual"]);',
+    "withImage(readFileSync(old.envFile",
+    "stack = next;",
+    "await checkUpgraded(before);",
+    "await stack.remove()",
+  ].map((text) => upgrade.lastIndexOf(text));
+  expect(order.every((at) => at > 0)).toBe(true);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  // One project for both stacks, so the volumes are the same; never emptied in between.
+  expect(upgrade.match(/\.\.\.common,/g)).toHaveLength(2);
+  expect(upgrade.match(/\.down\(\)/g)).toHaveLength(1);
+});
+
 test("refuses unknown arguments, bad ports, project names and image tags", () => {
   expect(() => parseArgs(["--"])).toThrow(/unknown argument --$/);
   expect(() => parseArgs(["--port", "0"])).toThrow(/port number/);

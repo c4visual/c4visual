@@ -226,6 +226,8 @@ node scripts/text-widths.mjs advances [--check] | measure   # IBM Plex advances 
 pnpm third-party-notices --out <file> --sbom <file.cdx.json>   # license texts of what the Docker image ships
 pnpm docker-smoke      # build the image, run compose.yaml, smoke-test it, tear down, then the
                        # quick start on that image and port (project <project>-quickstart) (CI job docker)
+                       # --upgrade-from <version|previous>: instead fill that release's image and start
+                       # the new one on its volumes (project <project>-upgrade; same CI job)
 pnpm e2e               # Playwright E2E against compose.yaml, then down (CI job e2e)
                        # both take --project <name> --image <tag> --port <n>; parallel sessions pass
                        # their own: --project c4visual-e2e-<n> --image c4visual:e2e-<n> --port <free>
@@ -318,6 +320,10 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   checkout, as `pnpm docker-smoke`, `pnpm e2e` and `pnpm demo` do (`scripts/compose-stack.mjs`,
   for the build only: every other command runs the stack's own tag and never pulls). `scripts/quick-start-smoke.mjs` runs the quick start
   (CI job `docker`, after `docker-smoke`'s own checks).
+- The upgrade test (`docker-smoke --upgrade-from previous`, [ci-runner.md](docs/process/ci-runner.md))
+  runs on `main`, on tags and on pull requests that change a file of `UPGRADE_FILES`
+  (`scripts/ci-scope.mjs`). New stored data that a later version must still read joins its seeding
+  (`fillRelease`, `checkUpgraded`), a new place that reads it joins `UPGRADE_FILES`.
 - `scripts/docs.test.mjs` checks that every relative link in `README.md` and `docs/` resolves (with
   its heading anchor), that no user doc links into a `CLAUDE.md`, `docs/process/`
   or `docs/design/` (the indexes only in their contributors section), that the docs index lists
