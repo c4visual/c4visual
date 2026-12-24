@@ -67,6 +67,8 @@ export const RENAME_FAILURE_REASONS = [
   "reference_conflict",
   /** A file the rename would edit has a syntax error (`isSyntaxError`). */
   "file_has_errors",
+  /** The host could not read a `.c4v` file, so its references are unknown (language server only). */
+  "file_unreadable",
 ] as const;
 
 export type RenameFailureReason = (typeof RENAME_FAILURE_REASONS)[number];

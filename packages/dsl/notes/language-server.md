@@ -5,7 +5,7 @@ The main entry never imports it, so the engine, server and CLI do not load `lang
 Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
 
 - **`createC4visualLspServices({ connection?, fileSystemProvider?, diagnosticMessage?,
-  formatHover?, renameRefusal?, codeActionTitle?, fileWatchers? })`** →
+  formatHover?, renameRefusal?, codeActionTitle?, unreadableFile?, fileWatchers? })`** →
   `{ shared, C4visual, publishWorkspaceDiagnostics }`. `shared` are LSP shared services with
   `C4visualSharedModule`, so a workspace session (`createWorkspaceSession({ shared })`) and the
   engine's compiler run on them, and the editor's `didOpen`/`didChange` texts win over held ones.
@@ -171,7 +171,9 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   records for the save gate. A refusal throws `renameRefusal(failure)` (context; default
   `RenameRefusedError`, message = the reason code): Langium sends a `ResponseError` as it is, so
   the worker passes one with the reason's text in the UI language and the failure as `data` (dsl
-  has no texts and does not depend on vscode-languageserver).
+  has no texts and does not depend on vscode-languageserver). While the host's `unreadableFile()`
+  names a `.c4v` file it could not read, both refuse with `file_unreadable` (`file`): its references
+  would be left behind.
 - **Quick fixes** (`C4visualCodeActionProvider`; following the rule
   and "Later" here: built on the review queue's planners, targeted text edits, root invariant 4):
   from the findings the client sends (`context.diagnostics`, as `publishWorkspaceDiagnostics`
@@ -182,7 +184,8 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   range is the finding's (its text the finding's `reference`, when it has one) becomes the
   suggestion, one edit, `isPreferred`. The plans run on `linkedDocuments` when asked, so a
   refused plan (`id_taken`, `depends_on_local`, `file_has_errors`, a finding older than the text
-  …) offers nothing (the review queue explains refusals); each fix once, in the order of the
+  …) offers nothing (the review queue explains refusals), and neither does a promote or map (nor
+  the refactoring below) while `unreadableFile()` names a file; each fix once, in the order of the
   findings. The edit (`QuickFixEdit`, `lspWorkspaceEdit`): `changes` by URI, or with a file to
   create `documentChanges` (`CreateFile`, an edit inserting its text, the other files'
   unversioned edits), offered only when the client's `initialize` declared

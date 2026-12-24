@@ -16,8 +16,9 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   findings of `examples/tutorial`. Both run with `test/node-20.cjs` preloaded, which removes the
   built-ins Node 20 lacks (a stand-in, not a run on Node 20).
 - `unreadable-checkout.test.ts`: a file that is not UTF-8 (at the start, after a file or folder
-  event, behind an open buffer, fixed, deleted): the rest compiled, its error, one notification; a
-  root that cannot be read, then can.
+  event, behind an open buffer, fixed, deleted alone or with its folder): the rest compiled, its
+  error, one notification for the files of one event, no rename or cross-file quick fix meanwhile; a
+  root that cannot be read, then can; an empty root that gets only an unreadable file.
 - `manifest.test.ts`: language, grammar (its scope equals the generated grammar's), activation,
   `capabilities` (Restricted Mode yes, virtual workspaces no, the description in both languages),
   commands and their texts in both languages, the semantic token types and modifiers (they match the

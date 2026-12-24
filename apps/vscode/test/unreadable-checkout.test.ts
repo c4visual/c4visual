@@ -24,12 +24,17 @@ import {
   MessageType,
   type ProtocolConnection,
   PublishDiagnosticsNotification,
+  RenameRequest,
   ShowMessageNotification,
   StreamMessageReader,
   StreamMessageWriter,
 } from "vscode-languageserver/node";
 import { type CheckoutLanguageServer, startCheckoutLanguageServer } from "../src/language-server";
-import { unreadableFileMessage, unreadableFilesMessage } from "../src/language-texts";
+import {
+  renameRefusalMessage,
+  unreadableFileMessage,
+  unreadableFilesMessage,
+} from "../src/language-texts";
 
 const SYSTEMS = "catalog/systems.c4v";
 const NOTES = "notes.c4v";
@@ -294,6 +299,97 @@ describe("a checkout with a file that is not UTF-8", () => {
   });
 });
 
+describe("several files that become unreadable", () => {
+  const DEPARTMENTS = ["einkauf", "lager", "vertrieb"];
+  const paths = DEPARTMENTS.map((id) => `departments/${id}/${id}.c4v`);
+  const text = (id: string) => `department ${id} "${id} für ERP" {\n  uses erp\n}\n`;
+  const rename = () =>
+    client
+      .sendRequest(RenameRequest.type, {
+        textDocument: { uri: uri(SYSTEMS) },
+        position: { line: 0, character: "system ".length },
+        newName: "sap",
+      })
+      .then(
+        (edit) => Object.keys(edit?.changes ?? {}).sort(),
+        ({ message }: Error) => message,
+      );
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), "c4visual-vscode-several-"));
+    for (const [path, content] of Object.entries(FILES)) await write(path, content);
+    for (const id of DEPARTMENTS) await write(`departments/${id}/${id}.c4v`, text(id));
+    await start();
+  });
+
+  afterAll(async () => {
+    stop();
+    if (root !== undefined) await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  });
+
+  test("by one event are shown in one notification, also behind open buffers", async () => {
+    expect(await rename()).toEqual([SYSTEMS, ...paths].map(uri).sort());
+    for (const [index, id] of DEPARTMENTS.entries()) {
+      await write(paths[index] as string, Buffer.from(text(id), "latin1"));
+      if (index === 0) continue;
+      await client.sendNotification(DidOpenTextDocumentNotification.type, {
+        textDocument: {
+          uri: uri(paths[index] as string),
+          languageId: "c4visual",
+          version: 1,
+          text: text(id),
+        },
+      });
+    }
+    await fileEvents(FileChangeType.Changed, ...paths);
+
+    expect(shown.map(({ message }) => message)).toEqual([unreadableFilesMessage("de", paths)]);
+    expect(findings().filter((finding) => finding.endsWith("not UTF-8"))).toEqual(
+      paths.map((path) => `${uri(path)} not UTF-8`),
+    );
+  });
+
+  test("refuse a rename that would miss their references, and say which file", async () => {
+    expect(await rename()).toBe(
+      renameRefusalMessage("de", {
+        reason: "file_unreadable",
+        params: { file: paths[0] as string },
+      }),
+    );
+  });
+
+  test("lose their errors with their deleted folder", async () => {
+    for (const path of paths) {
+      await client.sendNotification(DidCloseTextDocumentNotification.type, {
+        textDocument: { uri: uri(path) },
+      });
+    }
+    await settled();
+    expect(server.files.paths().filter((path) => path.startsWith("departments/"))).toEqual([]);
+    await rm(onDisk("departments"), { recursive: true });
+    await fileEvents(FileChangeType.Deleted, "departments");
+
+    expect(findings()).toEqual((await expected()).findings);
+    expect(await rename()).toEqual([uri(SYSTEMS)]);
+    expect(shown).toHaveLength(1);
+  });
+});
+
+test("an empty checkout that gets a folder with only an unreadable file shows its error", async () => {
+  root = await mkdtemp(join(tmpdir(), "c4visual-vscode-empty-"));
+  try {
+    await start();
+    await write(NEW_BPMN, NOT_UTF8);
+    await fileEvents(FileChangeType.Created, "departments");
+    expect(server.files.paths()).toEqual([]);
+    expect(findings()).toContain(`${uri(NEW_BPMN)} not UTF-8`);
+    expect(shown).toHaveLength(1);
+  } finally {
+    stop();
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
 describe("a checkout folder that cannot be read", () => {
   beforeAll(async () => {
     root = join(await mkdtemp(join(tmpdir(), "c4visual-vscode-missing-")), "checkout");
@@ -339,4 +435,15 @@ test("the notification about many files names the first three and says how many 
   expect(unreadableFilesMessage("de", paths.slice(0, 2))).toMatch(
     /^2 Dateien sind kein gültiges UTF-8, .*: a\.c4v, b\.c4v\. /,
   );
+});
+
+test("the messages say to reopen the file with its encoding before saving it as UTF-8", () => {
+  for (const paths of [["a.c4v"], ["a.c4v", "b.c4v"]]) {
+    expect(unreadableFilesMessage("en", paths)).toMatch(
+      /not save .*�.*“Reopen with Encoding”.*“Save with Encoding” and UTF-8/,
+    );
+    expect(unreadableFilesMessage("de", paths)).toMatch(
+      /nicht, solange sie � .*„Mit Codierung erneut öffnen“.*„Mit Codierung speichern“ und UTF-8/,
+    );
+  }
 });

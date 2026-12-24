@@ -2875,6 +2875,7 @@
       "bpmn_id": "„{{id}}“ ist die ID eines BPMN-Elements und lässt sich hier nicht umbenennen.",
       "department_id": "Abteilungen lassen sich noch nicht umbenennen: Die ID „{{key}}“ ist der Ordnername und Teil der Schlüssel ihrer Rollen und lokalen Elemente.",
       "file_has_errors": "{{file}} hat einen Syntaxfehler. Beheben Sie ihn vor dem Umbenennen.",
+      "file_unreadable": "{{file}} lässt sich nicht lesen, deshalb behielten Verweise darin den alten Namen. Beheben Sie das vor dem Umbenennen.",
       "id_taken": "Den Bezeichner „{{id}}“ gibt es schon: {{key}}.",
       "invalid_id": "„{{id}}“ ist kein gültiger Bezeichner oder ein reserviertes Wort.",
       "not_found": "Hier steht nichts, was sich umbenennen lässt.",
@@ -8035,8 +8036,8 @@
     },
     "unreadable": {
       "checkout": "C4visual kann den Ordner „{{root}}“ nicht lesen, deshalb fehlen seine Befunde oder sind veraltet: {{reason}}",
-      "file": "„{{path}}“ ist kein gültiges UTF-8, deshalb kann C4visual die Datei nicht prüfen. Speichern Sie sie mit der Kodierung UTF-8; bis dahin können andere Dateien Befunde zeigen, die daraus folgen.",
-      "files": "{{count}} Dateien sind kein gültiges UTF-8, deshalb kann C4visual sie nicht prüfen: {{paths}}. Speichern Sie sie mit der Kodierung UTF-8; bis dahin können andere Dateien Befunde zeigen, die daraus folgen."
+      "file": "„{{path}}“ ist kein gültiges UTF-8, deshalb kann C4visual die Datei nicht prüfen. Speichern Sie sie nicht, solange sie � zeigt, sonst gehen die ursprünglichen Zeichen verloren. Klicken Sie in der Statusleiste von VS Code auf die Codierung, wählen Sie „Mit Codierung erneut öffnen“ und die tatsächliche Codierung der Datei, oft Western (Windows 1252), danach „Mit Codierung speichern“ und UTF-8. Bis dahin können andere Dateien Befunde zeigen, die daraus folgen.",
+      "files": "{{count}} Dateien sind kein gültiges UTF-8, deshalb kann C4visual sie nicht prüfen: {{paths}}. Speichern Sie eine Datei nicht, solange sie � zeigt, sonst gehen die ursprünglichen Zeichen verloren. Klicken Sie in der Statusleiste von VS Code auf die Codierung, wählen Sie „Mit Codierung erneut öffnen“ und die tatsächliche Codierung der Datei, oft Western (Windows 1252), danach „Mit Codierung speichern“ und UTF-8. Bis dahin können andere Dateien Befunde zeigen, die daraus folgen."
     }
   }
 }

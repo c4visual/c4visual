@@ -25,6 +25,7 @@ import {
   C4visualRenameProvider,
   type RenameRefusal,
   RenameRefusedError,
+  type UnreadableFile,
 } from "./rename-provider.js";
 import { C4visualSemanticTokenProvider } from "./semantic-tokens.js";
 import {
@@ -55,6 +56,12 @@ export interface C4visualLspContext {
    * vscode-languageserver with the reason in the UI language. Default: `RenameRefusedError`.
    */
   readonly renameRefusal?: RenameRefusal;
+  /**
+   * Names a `.c4v` file the host could not read (the VS Code extension: not UTF-8). While there is
+   * one, a rename is refused (`file_unreadable`) and the quick fixes that edit other files are not
+   * offered, since the file's references would be left behind. Default: none.
+   */
+  readonly unreadableFile?: UnreadableFile;
   /**
    * Renders the title of a quick fix (promote or map a local element, a reference's suggestion),
    * e.g. with `packages/i18n` in the UI language. Default: `quickFixTitle`, without words.
@@ -103,19 +110,22 @@ export function c4visualLspModule(
   renameRefusal: RenameRefusal = (failure) => new RenameRefusedError(failure),
   codeActionTitle: CodeActionTitle = quickFixTitle,
   placeholderText: PlaceholderText = () => "",
+  unreadableFile: UnreadableFile = () => undefined,
 ): Module<C4visualLspServices, DeepPartial<LangiumServices>> {
   return {
     references: {
       References: (services) => new C4visualReferences(services),
     },
     lsp: {
-      CodeActionProvider: (services) => new C4visualCodeActionProvider(services, codeActionTitle),
+      CodeActionProvider: (services) =>
+        new C4visualCodeActionProvider(services, codeActionTitle, unreadableFile),
       CompletionProvider: (services) =>
         new C4visualCompletionProvider(services, formatHover, placeholderText),
       DefinitionProvider: (services) => new C4visualDefinitionProvider(services),
       DocumentSymbolProvider: (services) => new C4visualDocumentSymbolProvider(services),
       HoverProvider: (services) => new C4visualHoverProvider(services, formatHover),
-      RenameProvider: (services) => new C4visualRenameProvider(services, renameRefusal),
+      RenameProvider: (services) =>
+        new C4visualRenameProvider(services, renameRefusal, unreadableFile),
       SemanticTokenProvider: (services) => new C4visualSemanticTokenProvider(services),
     },
   };
@@ -189,6 +199,7 @@ export function createC4visualLspServices(
       context.renameRefusal,
       context.codeActionTitle,
       context.placeholderText,
+      context.unreadableFile,
     ),
   );
   shared.ServiceRegistry.register(C4visual);

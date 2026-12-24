@@ -32,6 +32,7 @@ import { elementKeyOf } from "../names.js";
 import { workspaceDocumentUri, workspaceFilePath } from "../workspace-session.js";
 import { linkedDocuments } from "./linked-documents.js";
 import type { C4visualLspServices } from "./lsp-module.js";
+import type { UnreadableFile } from "./rename-provider.js";
 import { DIAGNOSTIC_SOURCE } from "./workspace-diagnostics.js";
 
 /** What a quick fix does; its title comes from `CodeActionTitle`. */
@@ -181,21 +182,28 @@ function processAt(document: LangiumDocument, range: Range): ast.Process | undef
  * Every action is planned on the current linked documents when asked, so it is offered only when
  * its plan succeeds: a refused promote or map (`id_taken`, `depends_on_local`, a file with a
  * syntax error, a finding older than the text, …) offers nothing; the review queue explains such
- * refusals. A promote that creates a catalog file is offered only to a client that accepts file
- * creation (`workspace.workspaceEdit.documentChanges` and `resourceOperations` `create`). Each
+ * refusals. A promote, a map and a process's deletion edit other files too, so none is offered
+ * while `unreadableFile` names a file. A promote that creates a catalog file is offered only to a
+ * client that accepts file creation (`workspace.workspaceEdit.documentChanges` and `resourceOperations` `create`). Each
  * fix once, in the order of the findings; titles from `title`.
  */
 export class C4visualCodeActionProvider implements CodeActionProvider {
   readonly #services: C4visualLspServices;
   readonly #title: CodeActionTitle;
+  readonly #unreadableFile: UnreadableFile;
   /** Whether the client can create files in a workspace edit (from `initialize`). */
   #createsFiles = false;
   /** Whether the client can delete files in a workspace edit (from `initialize`). */
   #deletesFiles = false;
 
-  constructor(services: C4visualLspServices, title: CodeActionTitle) {
+  constructor(
+    services: C4visualLspServices,
+    title: CodeActionTitle,
+    unreadableFile: UnreadableFile = () => undefined,
+  ) {
     this.#services = services;
     this.#title = title;
+    this.#unreadableFile = unreadableFile;
     services.shared.lsp.LanguageServer.onInitialize((params: InitializeParams) => {
       const edit = params.capabilities.workspace?.workspaceEdit;
       this.#createsFiles =
@@ -244,6 +252,7 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
    * language server sees only `.c4v` files). Offered only when the plan succeeds.
    */
   #refactorings(document: LangiumDocument, file: string, range: Range): C4visualCodeAction[] {
+    if (this.#unreadableFile() !== undefined) return [];
     const node = processAt(document, range);
     if (node === undefined) return [];
     const process = elementKeyOf(node) as ProcessKey | undefined;
@@ -306,12 +315,16 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
     return undefined;
   }
 
-  /** The LSP edit of a successful plan, `undefined` for a refusal or an edit the client lacks. */
+  /**
+   * The LSP edit of a successful plan, `undefined` for a refusal, an edit the client lacks or a
+   * workspace with an unreadable file.
+   */
   #planned(
     linked: ReturnType<typeof linkedDocuments>,
     operation: PromoteLocal | MapLocal,
     withRenamedKeys: boolean,
   ): QuickFixEdit | undefined {
+    if (this.#unreadableFile() !== undefined) return undefined;
     const plan = planOperation(linked, operation);
     if (isEditFailure(plan)) return undefined;
     const edit = lspWorkspaceEdit(plan, this.#createsFiles);

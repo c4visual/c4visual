@@ -66,6 +66,7 @@ export {
   C4visualRenameProvider,
   type RenameRefusal,
   RenameRefusedError,
+  type UnreadableFile,
 } from "./rename-provider.js";
 export {
   C4visualSemanticTokenProvider,

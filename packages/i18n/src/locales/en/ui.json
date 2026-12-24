@@ -2875,6 +2875,7 @@
       "bpmn_id": "“{{id}}” is the id of a BPMN element and cannot be renamed here.",
       "department_id": "Departments cannot be renamed yet: the id “{{key}}” is the folder name and part of the keys of its roles and local elements.",
       "file_has_errors": "{{file}} has a syntax error. Fix it before renaming.",
+      "file_unreadable": "{{file}} cannot be read, so references in it would keep the old name. Fix it before renaming.",
       "id_taken": "The identifier “{{id}}” is already taken: {{key}}.",
       "invalid_id": "“{{id}}” is not a valid identifier or is a reserved word.",
       "not_found": "There is nothing to rename here.",
@@ -8035,8 +8036,8 @@
     },
     "unreadable": {
       "checkout": "C4visual cannot read the folder “{{root}}”, so its findings are missing or out of date: {{reason}}",
-      "file": "“{{path}}” is not valid UTF-8, so C4visual cannot check it. Save the file with the encoding UTF-8; until then, other files may show findings that follow from it.",
-      "files": "{{count}} files are not valid UTF-8, so C4visual cannot check them: {{paths}}. Save them with the encoding UTF-8; until then, other files may show findings that follow from them."
+      "file": "“{{path}}” is not valid UTF-8, so C4visual cannot check it. Do not save it while it shows �, or the original characters are lost. Click the encoding in VS Code's status bar, choose “Reopen with Encoding” and the file's real encoding, often Western (Windows 1252), then “Save with Encoding” and UTF-8. Until then, other files may show findings that follow from it.",
+      "files": "{{count}} files are not valid UTF-8, so C4visual cannot check them: {{paths}}. Do not save a file while it shows �, or the original characters are lost. Click the encoding in VS Code's status bar, choose “Reopen with Encoding” and the file's real encoding, often Western (Windows 1252), then “Save with Encoding” and UTF-8. Until then, other files may show findings that follow from them."
     }
   }
 }

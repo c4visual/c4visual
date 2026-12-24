@@ -8,6 +8,7 @@ import type { RenameProvider } from "langium/lsp";
 import {
   isRenameFailure,
   type RenameFailure,
+  type RenameTarget,
   renameDeclaration,
   renameTargetAt,
 } from "../edit/rename.js";
@@ -37,6 +38,12 @@ export type C4visualRenameEdit = LspWorkspaceEdit & { readonly renamedKeys: Rena
  */
 export type RenameRefusal = (failure: RenameFailure) => Error;
 
+/**
+ * A `.c4v` file of the workspace that the host could not read, or `undefined`. Its references are
+ * unknown, so while there is one no edit across files is offered: it would leave them behind.
+ */
+export type UnreadableFile = () => string | undefined;
+
 /** The default refusal: the reason code as message, the failure attached. */
 export class RenameRefusedError extends Error {
   readonly failure: RenameFailure;
@@ -52,15 +59,21 @@ export class RenameRefusedError extends Error {
  * Rename and prepareRename on every segment of a dot path (spec §4): only the segment under the
  * cursor is renamed, in every file. prepareRename answers the segment's range; both refuse with
  * `refusal(failure)` (steps and lanes, departments, invalid ids, collisions, files with syntax
- * errors), see `RENAME_FAILURE_REASONS`.
+ * errors, a file `unreadableFile` names), see `RENAME_FAILURE_REASONS`.
  */
 export class C4visualRenameProvider implements RenameProvider {
   readonly #services: C4visualLspServices;
   readonly #refusal: RenameRefusal;
+  readonly #unreadableFile: UnreadableFile;
 
-  constructor(services: C4visualLspServices, refusal: RenameRefusal) {
+  constructor(
+    services: C4visualLspServices,
+    refusal: RenameRefusal,
+    unreadableFile: UnreadableFile = () => undefined,
+  ) {
     this.#services = services;
     this.#refusal = refusal;
+    this.#unreadableFile = unreadableFile;
   }
 
   prepareRename(
@@ -69,9 +82,7 @@ export class C4visualRenameProvider implements RenameProvider {
   ): LspRange | undefined {
     const file = workspaceFilePath(document.uri);
     if (file === undefined) return undefined;
-    const target = renameTargetAt(this.#linked(), file, params.position);
-    if (isRenameFailure(target)) throw this.#refusal(target);
-    return target.range;
+    return this.#target(this.#linked(), file, params.position).range;
   }
 
   async rename(
@@ -81,8 +92,7 @@ export class C4visualRenameProvider implements RenameProvider {
     const file = workspaceFilePath(document.uri);
     if (file === undefined) return undefined;
     const linked = this.#linked();
-    const target = renameTargetAt(linked, file, params.position);
-    if (isRenameFailure(target)) throw this.#refusal(target);
+    const target = this.#target(linked, file, params.position);
     const edit = await renameDeclaration(linked, target.key, params.newName);
     if (isRenameFailure(edit)) throw this.#refusal(edit);
     const changes: NonNullable<LspWorkspaceEdit["changes"]> = {};
@@ -93,6 +103,21 @@ export class C4visualRenameProvider implements RenameProvider {
       }));
     }
     return { changes, renamedKeys: edit.renamedKeys };
+  }
+
+  /** What `position` renames; throws the refusal when there is nothing or a file is unreadable. */
+  #target(
+    linked: Pick<LinkedWorkspace, "files">,
+    file: string,
+    position: LspRange["start"],
+  ): RenameTarget {
+    const target = renameTargetAt(linked, file, position);
+    if (isRenameFailure(target)) throw this.#refusal(target);
+    const unreadable = this.#unreadableFile();
+    if (unreadable !== undefined) {
+      throw this.#refusal({ reason: "file_unreadable", params: { file: unreadable } });
+    }
+    return target;
   }
 
   /** The linked workspace documents (`c4visual:/<path>`) as `renameDeclaration` reads them. */

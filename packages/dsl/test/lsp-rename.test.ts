@@ -101,6 +101,18 @@ describe("rename", () => {
     expect(error).toHaveProperty("message", "nope: bpmn_id");
   });
 
+  test("refuses while the host names a file it could not read, whose references it would miss", async () => {
+    let unreadable: string | undefined = "departments/vertrieb/vertrieb.c4v";
+    const workspace = await lspWorkspace(files, { unreadableFile: () => unreadable });
+    const refused = {
+      failure: { reason: "file_unreadable", params: { file: "departments/vertrieb/vertrieb.c4v" } },
+    };
+    expect(await workspace.prepareRename("catalog/systems.c4v")).toMatchObject(refused);
+    expect(await workspace.rename("catalog/systems.c4v", "sap")).toMatchObject(refused);
+    unreadable = undefined;
+    expect(await workspace.rename("catalog/systems.c4v", "sap")).toHaveProperty("renamedKeys");
+  });
+
   test("follows the documents the workspace session updates", async () => {
     const workspace = await lspWorkspace(files);
     await workspace.write("catalog/systems.c4v", `system e<|>rp "ERP" {}\nsystem crm "CRM" {}`);
