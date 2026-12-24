@@ -1,5 +1,5 @@
 import { type EditOperationOf, elementFieldKind, type InterviewOperation } from "./edit";
-import { parseElementKey } from "./keys";
+import { compareStrings, parseElementKey } from "./keys";
 import type { CompanyModel, ModelElement } from "./model";
 
 // ADR-0041's key-user field exception on a compiled model: which field
@@ -104,10 +104,6 @@ function holderIndex(model: CompanyModel): HolderIndex {
   const index: HolderIndex = { grouped, writers, resolved: new Map() };
   INDEXES.set(model, index);
   return index;
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Department ids of org keys (`org:vertrieb` → `vertrieb`), sorted, each once. */

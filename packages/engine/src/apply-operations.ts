@@ -12,6 +12,7 @@ import {
   type WorkspaceSession,
 } from "@c4visual/dsl";
 import {
+  compareStrings,
   type Diagnostic,
   diagnosticsDelta,
   type EditFailure,
@@ -369,10 +370,6 @@ export function composeRenames(
     .filter(([from, to]) => from !== to)
     .sort(([a], [b]) => compareStrings(a, b));
   return Object.fromEntries(entries) as RenamedKeys;
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**

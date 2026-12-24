@@ -53,7 +53,9 @@ change there is deliberate and updates this section.
   `ValueStreamKey` and `StageKey` (spec 1.3, ADR-0043: `valueStream:<id>`,
   `stage:<stream>.<stage>`). `elementKey(ns, ...path)` throws on invalid input;
   `parseElementKey(s)` returns `undefined` instead (safe for URLs); `isElementKey(v, ns?)`; `compareElementKeys` (code-unit
-  order = namespace, then segment by segment, a parent directly before its parts). Only the generic
+  order = namespace, then segment by segment, a parent directly before its parts); `compareStrings`
+  (code-unit order of plain strings, the one comparator every package that depends on the model uses,
+  never `localeCompare` and never a copy). Only the generic
   syntax is checked (DSL identifiers joined by `.`), not the depth per namespace.
 - **Elements** (`types/`): one type per DSL construct, discriminated by `kind`, grouped by
   namespace: `OrgElement` (`Company`, `LegalEntity`, `Site`, `Department`), `LandscapeElement`

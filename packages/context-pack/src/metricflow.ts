@@ -27,6 +27,7 @@ import {
   type CompanyModel,
   canonicalMapping,
   compareElementKeys,
+  compareStrings,
   type DataKey,
   type DataPath,
   type FieldKey,
@@ -334,7 +335,7 @@ export function metricFlowEntries(input: MetricFlowInput): MetricFlowEntries {
   const semanticModels = [
     ...facts.map((fact) => factModelEntry(input, fact)),
     ...used
-      .sort((a, b) => compareCodeUnits(a.name, b.name))
+      .sort((a, b) => compareStrings(a.name, b.name))
       .map((dimension) => dimensionModelEntry(input, dimension)),
   ];
   const spine = tables.find((table) => table.tableKind === "date");
@@ -902,8 +903,4 @@ function sqlName(name: string, dialect: SqlDialect | undefined): string {
 
 function idOf(key: string): string {
   return key.slice(key.indexOf(":") + 1);
-}
-
-function compareCodeUnits(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }

@@ -1,5 +1,6 @@
 import {
   type CaseTwin,
+  compareStrings,
   findCaseTwin,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
@@ -416,7 +417,7 @@ export function withMovedPaths(reported: MovedPaths, computed: MovedPaths): Move
 }
 
 function sortedEntries(paths: MovedPaths): [string, string][] {
-  return Object.entries(paths).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.entries(paths).sort(([a], [b]) => compareStrings(a, b));
 }
 
 /**

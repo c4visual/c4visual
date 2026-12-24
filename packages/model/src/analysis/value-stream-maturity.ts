@@ -8,6 +8,7 @@ import { compareDiagnostics, type Diagnostic, type DiagnosticCode } from "../dia
 import { formulaOperands } from "../formula";
 import {
   compareElementKeys,
+  compareStrings,
   type DataKey,
   type ElementKey,
   type LandscapeKey,
@@ -419,15 +420,11 @@ function rounded(value: number, digits: number): number {
 function compareLosses(a: MaturityLoss, b: MaturityLoss): number {
   return (
     compareElementKeys(a.key, b.key) ||
-    compareText(a.step ?? "", b.step ?? "") ||
-    compareText((a.related ?? []).join(" "), (b.related ?? []).join(" ")) ||
-    compareText((a.categories ?? []).join(" "), (b.categories ?? []).join(" ")) ||
-    compareText(a.code ?? "", b.code ?? "")
+    compareStrings(a.step ?? "", b.step ?? "") ||
+    compareStrings((a.related ?? []).join(" "), (b.related ?? []).join(" ")) ||
+    compareStrings((a.categories ?? []).join(" "), (b.categories ?? []).join(" ")) ||
+    compareStrings(a.code ?? "", b.code ?? "")
   );
-}
-
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** `met` of `total` units, the losses the unmet units gave. */

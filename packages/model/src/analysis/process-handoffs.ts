@@ -3,7 +3,7 @@
 // data flows suggest. Pure and deterministic: every list is in written or key order.
 
 import type { DataKey, ProcessKey, StageKey, ValueStreamKey } from "../keys";
-import { compareElementKeys } from "../keys";
+import { compareElementKeys, compareStrings } from "../keys";
 import { type CompanyModel, elementsOfKind } from "../model";
 import { activeProcesses, isArchivedProcess } from "../portfolio";
 import type { Process } from "../types/process";
@@ -342,8 +342,7 @@ function unique<K extends string>(keys: readonly K[]): K[] {
 
 /** File path, then the declaration's start: the written order across files. */
 function compareSourceOrder(a: ValueStream, b: ValueStream): number {
-  const file =
-    a.provenance.file < b.provenance.file ? -1 : a.provenance.file > b.provenance.file ? 1 : 0;
+  const file = compareStrings(a.provenance.file, b.provenance.file);
   if (file !== 0) return file;
   const x = a.provenance.range.start;
   const y = b.provenance.range.start;

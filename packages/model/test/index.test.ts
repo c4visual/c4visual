@@ -85,6 +85,7 @@ test("the package exports exactly the documented runtime API", () => {
     "compareDiagnostics",
     "compareElementKeys",
     "compareSourceLocations",
+    "compareStrings",
     "composeRenames",
     "contractEndReports",
     "currencyCode",

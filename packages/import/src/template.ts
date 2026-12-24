@@ -10,6 +10,7 @@ import {
   type Capability,
   type CapabilityKey,
   type CompanyModel,
+  compareStrings,
   currencyOf,
   type DataField,
   type DataKey,
@@ -102,10 +103,6 @@ function fill(text: string, params: Readonly<Record<string, string>>): string {
 /** The id path of a key: `element:erp.pps` → `erp.pps`, as a reference cell names it. */
 function idOf(key: ElementKey): string {
   return key.slice(key.indexOf(":") + 1);
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Source order: by file, then position, so the sheets list the catalog as its files do. */

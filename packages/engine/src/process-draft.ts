@@ -2,6 +2,7 @@ import { generateBpmn, parseBpmn, stepOrder } from "@c4visual/bpmn";
 import {
   type CompanyModel,
   caseFoldedPath,
+  compareStrings,
   type Diagnostic,
   type EditFailure,
   type EditOperation,
@@ -359,7 +360,7 @@ function sortedIssues(issues: readonly ProcessDraftIssue[]): readonly ProcessDra
     (a, b) => {
       const left = `${a.path}\u0000${a.reason}`;
       const right = `${b.path}\u0000${b.reason}`;
-      return left < right ? -1 : left > right ? 1 : 0;
+      return compareStrings(left, right);
     },
   );
 }

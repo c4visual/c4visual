@@ -15,6 +15,7 @@
  * count of the places weighed (`LABEL_BUDGET`), never time (root invariant 2).
  */
 
+import { compareStrings } from "../compare";
 import type { ViewBox, ViewPoint } from "../types";
 import {
   ancestors,
@@ -91,7 +92,7 @@ export function placeLabels(
 ): PlacedLabels {
   const labels = new Map<string, ViewBox>();
   let work = 0;
-  const sorted = [...routes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const sorted = [...routes].sort((a, b) => compareStrings(a.id, b.id));
   const segments = new Map(sorted.map((route) => [route.id, segmentsOf(route.points)]));
   /** The cost of a place for the route's label against what is placed so far. */
   const costOf = (route: ElkRoute, relaxed = false) => {

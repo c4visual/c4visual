@@ -365,6 +365,7 @@ export {
 export {
   type CapabilityKey,
   compareElementKeys,
+  compareStrings,
   type DataKey,
   type ElementKey,
   elementKey,

@@ -24,7 +24,7 @@
  * with a depth and a size limit, so a hostile file cannot make them slow.
  */
 
-import { ancestorsOf, fieldPathReach, recordOrigin } from "../field-paths";
+import { ancestorsOf, compareFieldPaths, fieldPathReach, recordOrigin } from "../field-paths";
 import { formulaOperands } from "../formula";
 import {
   compareElementKeys,
@@ -698,10 +698,10 @@ function walkRoles(
   }
   return {
     roles: roles.sort(
-      (a, b) => compareDimensions(a.dimension, b.dimension) || comparePaths(a.path, b.path),
+      (a, b) => compareDimensions(a.dimension, b.dimension) || compareFieldPaths(a.path, b.path),
     ),
     related: related.sort(
-      (a, b) => compareElementKeys(a.fact, b.fact) || comparePaths(a.path, b.path),
+      (a, b) => compareElementKeys(a.fact, b.fact) || compareFieldPaths(a.path, b.path),
     ),
   };
 }
@@ -1116,15 +1116,6 @@ function compareDimensions(a: DimensionRef, b: DimensionRef): number {
   const orgB = isOrgDimension(b);
   if (orgA !== orgB) return orgA ? 1 : -1;
   return compareStrings(a, b);
-}
-
-/** Field paths segment by segment; a prefix first. */
-function comparePaths(a: DataPath, b: DataPath): number {
-  for (let at = 0; at < Math.min(a.length, b.length); at++) {
-    const order = compareElementKeys(a[at] as FieldKey, b[at] as FieldKey);
-    if (order !== 0) return order;
-  }
-  return a.length - b.length;
 }
 
 function sortedKeys(fields: readonly DataField[]): FieldKey[] {

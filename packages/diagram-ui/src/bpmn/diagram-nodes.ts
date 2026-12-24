@@ -1,3 +1,4 @@
+import { compareStrings } from "@c4visual/model";
 import { is } from "bpmn-js/lib/util/ModelUtil";
 import type { BpmnDiagramNode, BpmnElementKind } from "./overlay-model";
 import type { CanvasService, ElementRegistryService, ViewerElement } from "./viewer-services";
@@ -48,7 +49,7 @@ export function firstTask(
   const shown = canvas.getRootElement();
   return diagramNodes(registry)
     .filter((node) => node.task && canvas.findRoot(node.id) === shown)
-    .sort((a, b) => a.x - b.x || a.y - b.y || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+    .sort((a, b) => a.x - b.x || a.y - b.y || compareStrings(a.id, b.id))[0];
 }
 
 /** Participants and lanes: drawn on the lane background. */

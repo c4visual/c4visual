@@ -33,7 +33,7 @@
  */
 
 import { quoteIdentifier, schemaDialect, trueLiteral } from "../dialect";
-import { ancestorsOf, fieldPathReach } from "../field-paths";
+import { ancestorsOf, compareFieldPaths, fieldPathReach } from "../field-paths";
 import {
   compareElementKeys,
   compareStrings,
@@ -954,19 +954,10 @@ function compareJoinPaths(a: JoinPath, b: JoinPath): number {
     compareElementKeys(a.factTable, b.factTable) ||
     targetRank(a.target) - targetRank(b.target) ||
     compareStrings(a.target, b.target) ||
-    comparePaths(a.role, b.role) ||
+    compareFieldPaths(a.role, b.role) ||
     compareStrings(a.table ?? "", b.table ?? "") ||
     compareStrings(a.steps.map((s) => s.to).join(" "), b.steps.map((s) => s.to).join(" "))
   );
-}
-
-/** Field paths segment by segment; a prefix first. */
-function comparePaths(a: DataPath, b: DataPath): number {
-  for (let at = 0; at < Math.min(a.length, b.length); at++) {
-    const order = compareElementKeys(a[at] as FieldKey, b[at] as FieldKey);
-    if (order !== 0) return order;
-  }
-  return a.length - b.length;
 }
 
 function pathText(path: DataPath): string {
