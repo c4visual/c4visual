@@ -318,16 +318,24 @@ describe.each(CASES)("the %s dialog", (_, dialogCase) => {
     const waiting = await open(dialogCase, EXPERT, "main", { preview: () => preview.answer });
     const both = ["Als Vorschlag speichern", "Speichern"];
     const off = (dialog: HTMLElement) => both.map((name) => button(dialog, name).disabled);
+    /** The reason each button that is off names (`aria-describedby`). */
+    const reasons = (dialog: HTMLElement) =>
+      both.map((name) => {
+        const id = button(dialog, name).getAttribute("aria-describedby");
+        return id === null ? null : document.getElementById(id)?.textContent;
+      });
     expect(off(waiting.dialog)).toEqual([true, true]);
     expect(within(waiting.dialog).getByText("Erst nach der Vorschau")).toBeTruthy();
+    expect(reasons(waiting.dialog)).toEqual(["Erst nach der Vorschau", "Erst nach der Vorschau"]);
     preview.release(json(200, planned(operation)));
     await previewSettled();
     expect(off(waiting.dialog)).toEqual([false, false]);
     expect(within(waiting.dialog).queryByText("Erst nach der Vorschau")).toBeNull();
+    expect(reasons(waiting.dialog)).toEqual([null, null]);
     // Without a title only the proposal waits.
     await waiting.user.clear(titleField(waiting.dialog));
     expect(off(waiting.dialog)).toEqual([true, false]);
-    expect(within(waiting.dialog).getByText("Erst einen Titel eingeben")).toBeTruthy();
+    expect(reasons(waiting.dialog)).toEqual(["Erst einen Titel eingeben", null]);
     waiting.unmount();
 
     const refused = await open(dialogCase, EXPERT, "main", {
@@ -335,7 +343,7 @@ describe.each(CASES)("the %s dialog", (_, dialogCase) => {
     });
     await previewSettled();
     expect(off(refused.dialog)).toEqual([true, true]);
-    expect(within(refused.dialog).getByText("Erst den Fehler beheben")).toBeTruthy();
+    expect(reasons(refused.dialog)).toEqual(["Erst den Fehler beheben", "Erst den Fehler beheben"]);
   });
 
   test("a running submit holds the dialog: its label, the title and Escape", async () => {
