@@ -47,9 +47,11 @@ jobs:
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
     steps:
+      # The whole history with its tags: the script tests compare the demo company with the last
+      # release's (C4V_RELEASE_HISTORY below). The scope reads the first parent, as in every job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -112,7 +114,12 @@ jobs:
         run: pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
 
       # Every scope: the tests in scripts/ (they pin docs and configs), the rest of `pnpm test`.
+      # C4V_RELEASE_HISTORY: here the last release's tag has to be in the history, so the check of
+      # the changelog against it (scripts/release.test.mjs) runs instead of passing unchecked. Not
+      # in a fork, which may have no tags.
       - name: Test scripts
+        env:
+          C4V_RELEASE_HISTORY: ${{ github.repository == 'c4visual/c4visual' && 'required' || '' }}
         run: pnpm exec vitest run --dir scripts --maxWorkers=4
 
       # Every scope: the documentation site (apps/docs) builds from docs/, and VitePress fails the

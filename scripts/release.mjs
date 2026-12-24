@@ -79,13 +79,20 @@ export const DEMO_COMPANY_PATHS = ["examples/demo-company", "examples/demo-compa
 /**
  * The CHANGELOG lint (#383): every release section above `[UPGRADE_NOTES_SINCE]`, and the
  * Unreleased section once it has entries, starts with valid upgrade notes. With
- * `demoCompanyChanged` (the demo company differs from the last release's, #420) the Unreleased
- * "Manual steps" must name the public demo: it refuses to start until it is reseeded. Answers
- * the problems.
+ * `demoCompanyChanged` (the demo company differs from the last release's, #420) the "Manual steps"
+ * of the next release must name the public demo: it refuses to start until it is reseeded. The
+ * next release's section is the one of `pendingVersion`, a version without its tag yet (the
+ * release commit, whose Unreleased is empty), else Unreleased. Answers the problems.
  */
-export function changelogProblems(changelog, { demoCompanyChanged = false } = {}) {
+export function changelogProblems(
+  changelog,
+  { demoCompanyChanged = false, pendingVersion = null } = {},
+) {
   const problems = [];
-  for (const section of changelogSections(changelog)) {
+  const sections = changelogSections(changelog);
+  const pending = `[${pendingVersion}]`;
+  const next = sections.some(({ title }) => title === pending) ? pending : "Unreleased";
+  for (const section of sections) {
     if (section.title === `[${UPGRADE_NOTES_SINCE}]`) break;
     if (section.title === "Unreleased" && section.notes === "") continue;
     try {
@@ -93,12 +100,12 @@ export function changelogProblems(changelog, { demoCompanyChanged = false } = {}
       if (notes === null)
         problems.push(`${section.title} does not start with ### ${UPGRADE_NOTES_HEADING}`);
       else if (
-        section.title === "Unreleased" &&
+        section.title === next &&
         demoCompanyChanged &&
         !/public demo/i.test(notes.manualSteps)
       )
         problems.push(
-          'Unreleased: the demo company changed, so "Manual steps" must name the public demo (docs/operate/public-demo.md#upgrades)',
+          `${next}: the demo company changed, so "Manual steps" must name the public demo (docs/operate/public-demo.md#upgrades)`,
         );
     } catch (error) {
       problems.push(`${section.title}: ${error.message}`);
@@ -122,6 +129,14 @@ export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
   }
   return git("diff", "--name-only", `${tag}..HEAD`, "--", ...DEMO_COMPANY_PATHS).trim() !== "";
 }
+
+/** The version of `cwd`'s root package.json while it has no `v*` tag (a release commit), else `null`. */
+export function untaggedVersion(cwd = ROOT) {
+  const { version } = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+  const tag = execFileSync("git", ["tag", "--list", `v${version}`], { cwd, encoding: "utf8" });
+  return tag.trim() === "" ? version : null;
+}
+
 /**
  * The CI jobs a release needs green on its exact commit. The Kubernetes job (deploy/kubernetes,
  * ADR-0001) runs its smoke test on every run that is not a pull request (scripts/ci-scope.mjs),

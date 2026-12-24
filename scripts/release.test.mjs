@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +16,7 @@ import {
   REQUIRED_CI,
   releaseMetadata,
   UPGRADE_NOTE_FIELDS,
+  untaggedVersion,
   upgradeNotesOf,
 } from "./release.mjs";
 import {
@@ -678,7 +679,7 @@ test("the CHANGELOG lint: every release after 0.3.4 and a non-empty Unreleased s
   expect(changelogProblems(real)).toEqual([]);
 });
 
-test("a changed demo company needs the public demo's step in the Unreleased manual steps (#420)", () => {
+test("a changed demo company needs the public demo's step in the next release's manual steps (#420)", () => {
   const changelog = (steps) =>
     `# Changelog\n\n## Unreleased\n\n${UPGRADE.replace("Manual steps: none", `Manual steps: ${steps}`)}\n\n### Added\n\n- A.\n`;
   const problem =
@@ -688,9 +689,81 @@ test("a changed demo company needs the public demo's step in the Unreleased manu
   expect(
     changelogProblems(changelog("a public demo starts over"), { demoCompanyChanged: true }),
   ).toEqual([]);
-  // The real CHANGELOG against the history, where the tags are there (not in a shallow clone).
+  // On the release commit the notes stand under the version, which has no tag yet, and Unreleased
+  // is empty; an entry added to Unreleased meanwhile belongs to the release after it.
+  const released = (steps, unreleased = "") =>
+    `# Changelog\n\n## Unreleased\n\n${unreleased}\n\n${changelog(steps).split("## Unreleased\n\n")[1].replace(/^/, "## [0.5.0] - 2026-12-24\n\n")}`;
+  const pending = { demoCompanyChanged: true, pendingVersion: "0.5.0" };
+  expect(changelogProblems(released("none"), pending)).toEqual([
+    problem.replace("Unreleased", "[0.5.0]"),
+  ]);
+  expect(changelogProblems(released("a public demo starts over"), pending)).toEqual([]);
+  expect(
+    changelogProblems(
+      released("a public demo starts over", `${UPGRADE}\n\n### Added\n\n- B.`),
+      pending,
+    ),
+  ).toEqual([]);
+  // Once the version is tagged, its notes are final and the rule looks at Unreleased again.
+  expect(changelogProblems(released("none"), { demoCompanyChanged: true })).toEqual([]);
+});
+
+test("the real CHANGELOG names the public demo's step when the demo company changed since the last tag", () => {
   const changed = demoCompanyChangedSinceLastTag();
-  if (changed === null) return;
+  // Without the history (a shallow clone, a fork without tags) there is nothing to compare with.
+  // CI's job verify on the public repository has it and says so: there `null` is a failure.
+  if (changed === null) {
+    expect({ ...process.env }.C4V_RELEASE_HISTORY || "optional").toBe("optional");
+    return;
+  }
   const real = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
-  expect(changelogProblems(real, { demoCompanyChanged: changed })).toEqual([]);
+  expect(
+    changelogProblems(real, { demoCompanyChanged: changed, pendingVersion: untaggedVersion() }),
+  ).toEqual([]);
+});
+
+test("the comparison with the last release needs its tag in the history", () => {
+  const dir = mkdtempSync(join(tmpdir(), "c4visual-release-history-"));
+  const git = (...args) => {
+    const result = spawnSync(
+      "git",
+      [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd: dir, encoding: "utf8" },
+    );
+    expect(result.status, `git ${args.join(" ")}: ${result.stderr}`).toBe(0);
+  };
+  const commit = (file, text) => {
+    mkdirSync(join(dir, file, ".."), { recursive: true });
+    writeFileSync(join(dir, file), text);
+    git("add", "-A");
+    git("commit", "--quiet", "--message", file);
+  };
+  try {
+    git("init", "--quiet");
+    commit("package.json", '{ "version": "1.0.0" }');
+    // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
+    expect(demoCompanyChangedSinceLastTag(dir)).toBeNull();
+    expect(untaggedVersion(dir)).toBe("1.0.0");
+    git("tag", "v1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    expect(untaggedVersion(dir)).toBeNull();
+    commit("examples/demo-company/catalog/systems.c4v", "system erp {}\n");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+    // The release commit: the next version, no tag yet.
+    commit("package.json", '{ "version": "1.1.0" }');
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+    expect(untaggedVersion(dir)).toBe("1.1.0");
+    git("tag", "v1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

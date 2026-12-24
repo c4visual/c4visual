@@ -209,6 +209,10 @@ test("main runs what `pnpm typecheck` and `pnpm test` run, also when the scope i
   // The second half of `pnpm test` runs in every scope.
   expect(run(verify, "Test scripts")).toBe(TEST_SCRIPTS);
   expect(condition(verify, "Test scripts")).toBeUndefined();
+  // Its checkout has the release tags, so release.test.mjs must compare with the last release.
+  expect(step(verify, "Test scripts")).toContain(
+    `C4V_RELEASE_HISTORY: ${expression("github.repository == 'c4visual/c4visual' && 'required' || ''")}`,
+  );
   // The server's tests, the one package `verify` leaves out.
   const server = job("server");
   expect(run(server, "Test the server")).toBe(TEST_SERVER);
@@ -314,11 +318,14 @@ test("every test step stays within one runner's share of the machine's threads",
   );
 });
 
-test("every Linux job computes the scope itself and sees the PR's base: two commits deep", () => {
+test("every Linux job computes the scope itself and sees the PR's base: two commits deep, verify the whole history", () => {
   for (const id of LINUX_JOBS) {
-    expect(job(id), id).toMatch(
-      /- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}fetch-depth: 2\n/,
-    );
+    expect(
+      /- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}fetch-depth: (\d+)\n/.exec(
+        job(id),
+      )?.[1],
+      id,
+    ).toBe(id === "verify" ? "0" : "2");
     expect(run(job(id), "Scope"), id).toBe(SCOPE);
     // No job waits for another one: each starts as soon as a runner is free.
     expect(job(id), id).not.toMatch(/^ {4}needs:/m);
