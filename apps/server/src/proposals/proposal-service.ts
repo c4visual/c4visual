@@ -10,7 +10,6 @@ import {
   type FileChanges,
   type FileChangesLimits,
   type ForbiddenDetails,
-  InterviewProposalEvidence,
   type InvalidChangesReason,
   type MergeConflictDetails,
   type Origin,
@@ -64,6 +63,13 @@ import { freezeInterviewIntent, requireInterviewSnapshot } from "../ai/interview
 import { draftIntentHash, type PlannedInterviewDraft } from "../ai/interview-draft-plan.ts";
 import type { InterviewDraftActor } from "../ai/interview-drafts.ts";
 import { requireInterviewSubmissionWrite } from "../ai/interview-submission-fence.ts";
+import {
+  expectedBatch,
+  isCreatedEvent,
+  leaseExpired,
+  ownsExecution,
+  proposalEvidenceOf,
+} from "../ai/interview-submission-proof.ts";
 import type {
   InterviewSubmissionExecution,
   InterviewSubmissionIntent,
@@ -1546,16 +1552,9 @@ export class ProposalService {
       (metadata &&
         (relevantOperations.length !== 1 ||
           draftIntentHash(relevantOperations[0]) !==
-            draftIntentHash({
-              commit,
-              operations: plan.intent.operations,
-              summaries: plan.intent.summaries,
-              extraPaths: plan.intent.generatedBpmn.map((file) => file.path).sort(),
-            }) ||
+            draftIntentHash(expectedBatch(intent, commit)) ||
           relevantEvents.length !== 1 ||
-          relevantEvents[0]?.row.type !== "created" ||
-          relevantEvents[0].row.actor !== owned.owner ||
-          relevantEvents[0].row.data.commit !== commit)) ||
+          !isCreatedEvent(relevantEvents[0]?.row, owned.owner, commit))) ||
       attempt.contentHash !== plan.contentHash ||
       plan.contentHash !== draftIntentHash({ baseCommit: plan.baseCommit, changes: plan.changes })
     )
@@ -1665,8 +1664,7 @@ export class ProposalService {
       attempt.proposalCommit === null
     )
       return false;
-    const { plan } = attempt.intent,
-      number = attempt.proposalNumber,
+    const number = attempt.proposalNumber,
       commit = attempt.proposalCommit;
     requireInterviewSnapshot(attempt.intent.confirmation);
     if (!replayBound(attempt, attempt.intent, input.planned))
@@ -1674,17 +1672,7 @@ export class ProposalService {
         reason: "evidence_unavailable",
       });
     await this.verifyInterviewContent(attempt.id, attempt.proposalCommit, true, false, true);
-    const evidence = InterviewProposalEvidence.parse({
-      confirmationHash: attempt.confirmationHash,
-      planHash: attempt.planHash,
-      resultHash: attempt.resultHash,
-      summaries: plan.intent.summaries,
-      openPoints: plan.intent.openPoints,
-      processSummaries: plan.intent.draft?.processSummaries ?? [],
-      ...(plan.intent.draft?.preview.findings === undefined
-        ? {}
-        : { findings: plan.intent.draft.preview.findings }),
-    });
+    const evidence = proposalEvidenceOf(attempt, attempt.intent);
     await input.check();
     return this.db.transaction(async (tx) => {
       const [current] = await tx
@@ -1734,36 +1722,24 @@ export class ProposalService {
         current?.state !== "pending" ||
         current.intent === null ||
         current.proposalNumber !== input.number ||
-        current.executionVersion !== input.execution.version ||
-        current.executionTokenHash !== hashToken(input.execution.token) ||
-        current.executionExpiresAt === null ||
-        current.executionExpiresAt <= now
+        !ownsExecution(current, input.execution, now)
       )
         throw new ApiProblem("conflict", "Interview execution no longer owns metadata", {
           reason: "submission_execution_lost",
         });
-      const plan = current.intent.plan;
       const operations = await loadProposalOperations(tx, input.number),
         events = await loadEvents(tx, input.number);
-      const expected = {
-        commit: input.commit,
-        operations: plan.intent.operations,
-        summaries: plan.intent.summaries,
-        extraPaths: plan.intent.generatedBpmn.map((file) => file.path).sort(),
-      };
+      const expected = expectedBatch(current.intent, input.commit);
       if (
         operations.length > 1 ||
         (operations.length === 1 && draftIntentHash(operations[0]) !== draftIntentHash(expected)) ||
         events.length > 1 ||
-        (events.length === 1 &&
-          (events[0]?.row.type !== "created" ||
-            events[0].row.actor !== input.owner ||
-            events[0].row.data.commit !== input.commit))
+        (events.length === 1 && !isCreatedEvent(events[0]?.row, input.owner, input.commit))
       )
         throw new ApiProblem("conflict", "Interview metadata is ambiguous", {
           reason: "submission_requires_recovery",
         });
-      if (current.executionExpiresAt <= this.now())
+      if (leaseExpired(current, this.now()))
         throw new ApiProblem("conflict", "Interview metadata lease expired", {
           reason: "submission_execution_lost",
         });
