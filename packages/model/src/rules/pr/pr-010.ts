@@ -2,7 +2,7 @@ import { compareDiagnostics } from "../../diagnostic";
 import { compareElementKeys, type ProcessKey } from "../../keys";
 import type { CompanyModel } from "../../model";
 import { activeProcesses } from "../../portfolio";
-import { type CycleGraph, componentCycles, cyclicComponents } from "../cycles";
+import { type CycleGraph, cyclicComponents, keysOnCycles } from "../cycles";
 import { finding, type Rule } from "../rule";
 
 /**
@@ -19,17 +19,12 @@ export const pr010: Rule = {
   code: "C4V-PR-010",
   severity: "warning",
   check(model) {
-    const graph = callGraph(model);
-    return cyclicComponents(graph)
-      .flatMap((component) => {
-        const cycles = componentCycles(graph, component);
-        return component.flatMap((key) => {
-          const process = model.elements[key];
-          const cycle = cycles.get(key);
-          return cycle === undefined || process?.kind !== "process"
-            ? []
-            : [finding(pr010, process, { process: key, cycle })];
-        });
+    return keysOnCycles(callGraph(model))
+      .flatMap(({ key, cycle }) => {
+        const process = model.elements[key];
+        return process?.kind === "process"
+          ? [finding(pr010, process, { process: key, cycle })]
+          : [];
       })
       .sort(compareDiagnostics);
   },

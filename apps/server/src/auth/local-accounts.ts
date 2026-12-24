@@ -244,15 +244,6 @@ export async function findLocalAccount(db: Database, id: string): Promise<LocalA
   return account ?? null;
 }
 
-/** Whether `userId` is a local account (the session's `localAccount`). */
-export async function isLocalAccount(db: Database, userId: string): Promise<boolean> {
-  const [user] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(isAccount, eq(users.id, userId)));
-  return user !== undefined;
-}
-
 export interface NewLocalAccount {
   readonly username: string;
   readonly displayName: string;

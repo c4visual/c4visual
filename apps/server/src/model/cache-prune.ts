@@ -1,3 +1,4 @@
+import { type Schedule, schedule } from "../schedule.ts";
 import type { CompileCachePruneResult } from "./compile-cache.ts";
 
 /** How often the server prunes `compiled_models` after the prune at startup. */
@@ -15,57 +16,20 @@ export interface CachePruneScheduleOptions {
   readonly log: Logger;
 }
 
-/** Runs the compile cache prune now and on a timer; see {@link scheduleCachePrune}. */
-export interface CachePruneSchedule {
-  /**
-   * One prune now; while one runs, its promise. Never rejects: a failure is logged as a warning
-   * (`compile cache: prune failed`), since the table is a cache.
-   */
-  run(): Promise<void>;
-  /** Starts the timer (`unref`'d, so it never keeps the process alive); a second call does nothing. */
-  start(): void;
-  /** Stops the timer and waits for a running prune. */
-  stop(): Promise<void>;
-}
-
 /**
  * The compile cache's prune schedule: the app runs it once when ready, then every
- * `intervalMs`. Prunes never overlap. A prune that deleted rows logs `compile cache pruned` with
- * the counts.
+ * `intervalMs`. A prune that deleted rows logs `compile cache pruned` with the counts; a failed
+ * one is a warning (`compile cache: prune failed`), since the table is a cache.
  */
-export function scheduleCachePrune(options: CachePruneScheduleOptions): CachePruneSchedule {
-  let running: Promise<void> | undefined;
-  let timer: ReturnType<typeof setInterval> | undefined;
-
-  const once = async () => {
-    try {
+export function scheduleCachePrune(options: CachePruneScheduleOptions): Schedule {
+  return schedule({
+    job: async () => {
       const result = await options.prune();
       if (result.otherVersions + result.expired > 0) {
         options.log.info({ ...result }, "compile cache pruned");
       }
-    } catch (error) {
-      options.log.warn({ err: error }, "compile cache: prune failed");
-    }
-  };
-
-  const run = () => {
-    running ??= once().finally(() => {
-      running = undefined;
-    });
-    return running;
-  };
-
-  return {
-    run,
-    start() {
-      if (timer !== undefined) return;
-      timer = setInterval(() => void run(), options.intervalMs);
-      timer.unref();
     },
-    async stop() {
-      clearInterval(timer);
-      timer = undefined;
-      await running;
-    },
-  };
+    intervalMs: options.intervalMs,
+    onError: (error) => options.log.warn({ err: error }, "compile cache: prune failed"),
+  });
 }

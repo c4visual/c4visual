@@ -73,8 +73,9 @@ full-width columns with horizontal headings.
   words greedily at 13px semibold (`textWidth`, the wider of the headings' weights);
   `headingTextWidth` is the narrowest text width with every word whole (the chevron's
   `CHEVRON_ROOM` with the first word) and at most two lines, up to `HEAD_TEXT_MAX` (240px; the
-  demo company's longest process name needs about 202); `headingColumnWidth` adds the padding
-  and keeps at least `MATRIX_COLUMN_MIN` (96px); `shareColumns(room, minimums)` gives every column
+  demo company's longest process name needs about 202); `headingNeed` is a column's need
+  over its headings, to which `planMatrixColumns` adds the padding and keeps at least
+  `MATRIX_COLUMN_MIN` (96px); `shareColumns(room, minimums)` gives every column
   the equal share of the room or its minimum when that is larger (whole pixels; below the sum,
   the minimums).
 - `useMatrixColumns` reads the room from the table's parent (the scroller's `clientWidth` minus

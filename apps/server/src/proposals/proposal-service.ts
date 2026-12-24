@@ -69,6 +69,8 @@ import { branchCreatedAt } from "../audit/store.ts";
 import {
   type MaintainedByChange,
   type Principal,
+  requireRest,
+  requireReviewer,
   TOKEN_SCOPES,
   type Transport,
 } from "../auth/permissions.ts";
@@ -130,6 +132,7 @@ import { planCounterChange } from "./counter-change.ts";
 import { type InterviewCreate, InterviewSubmissions } from "./interview-submission.ts";
 import type { KeyedLock, KeyWait } from "./keyed-lock.ts";
 import { proposalScope, scopeOf } from "./paths.ts";
+import type { ProposalPushKind, ProposalPushPlan } from "./push-plan.ts";
 import {
   type ClosedStatus,
   closeIntentOf,
@@ -426,15 +429,6 @@ export interface RedactProposalInput extends Acting {
   readonly fields: readonly ProposalRedactableField[];
 }
 
-/** How a push moves a proposal branch (ADR-0023, ADR-0024). */
-export type ProposalPushKind =
-  /** A branch without a proposal: the push registers one with a number. */
-  | "create"
-  /** A fast-forward of the old head: commits added. */
-  | "commit"
-  /** A force push: the review starts again. */
-  | "restart";
-
 /** The stored proposal of a pushed branch, as the push rules see it. */
 export interface PushedProposal {
   readonly number: number;
@@ -445,27 +439,6 @@ export interface PushedProposal {
   readonly createdBy: string;
   /** Where it was created: an `interview` proposal takes commits from reviewers only. */
   readonly origin: Origin;
-}
-
-/** An accepted push to a proposal branch, judged in `pre-receive` (git/push-policy.ts). */
-export interface ProposalPushPlan {
-  /** `proposal/<slug>` or `proposal/<n>`. */
-  readonly branch: string;
-  /** The head before the push; `null` if the branch is new. */
-  readonly old: string | null;
-  /** The pushed head. */
-  readonly head: string;
-  readonly kind: ProposalPushKind;
-  /** The proposal; `null` for a `create`. */
-  readonly number: number | null;
-  readonly target: string;
-  /** The merge base of the target head and the pushed head: the proposal's new base. */
-  readonly base: string;
-  /** What the proposal changes: `changedPaths(base, head)`, sorted. */
-  readonly paths: readonly string[];
-  /** A `create`'s title and description (from its one commit, else the slug); else `""`. */
-  readonly title: string;
-  readonly description: string;
 }
 
 export interface RecordPushInput extends Acting {
@@ -511,12 +484,8 @@ function invalidChanges(reason: InvalidChangesReason, message: string): ApiProbl
  * KeyUser's, a grant-only principal's, MCP's or the interview's.
  */
 function requireCounterChangeRights({ principal, transport }: Acting): void {
-  if (transport !== "rest") {
-    throw forbidden("transport", "A counter-change is proposed over REST only");
-  }
-  if (principal.role === null || !hasRole(principal.role, "expert")) {
-    throw forbidden("role", "Only Experts and admins propose a counter-change");
-  }
+  requireRest(transport, "A counter-change is proposed over REST only");
+  requireReviewer(principal, "Only Experts and admins propose a counter-change");
 }
 
 /**
@@ -749,12 +718,8 @@ export class ProposalService {
       "description",
     );
     const { principal, transport } = input;
-    if (transport !== "rest") {
-      throw forbidden("transport", "A scenario is proposed over REST only");
-    }
-    if (principal.role === null || !hasRole(principal.role, "expert")) {
-      throw forbidden("role", "Only Experts and admins propose a scenario for main");
-    }
+    requireRest(transport, "A scenario is proposed over REST only");
+    requireReviewer(principal, "Only Experts and admins propose a scenario for main");
     const source = `scenario/${input.slug}`;
     const target = "main";
     return this.holdTarget(source, async () => {
@@ -918,12 +883,8 @@ export class ProposalService {
    */
   async followScenario(input: FollowScenarioInput): Promise<ProposalSummary> {
     const { principal, transport } = input;
-    if (transport !== "rest") {
-      throw forbidden("transport", "A scenario's proposal follows it over REST only");
-    }
-    if (principal.role === null || !hasRole(principal.role, "expert")) {
-      throw forbidden("role", "Only Experts and admins move a scenario's proposal");
-    }
+    requireRest(transport, "A scenario's proposal follows it over REST only");
+    requireReviewer(principal, "Only Experts and admins move a scenario's proposal");
     const source = `scenario/${input.slug}`;
     const [scenarioHead, since] = await Promise.all([
       this.models.resolve(source),
@@ -2372,9 +2333,7 @@ export class ProposalService {
       const isCreator = row.createdBy === principal.userId;
       const requestsChanges = input.requestsChanges === true;
       if (requestsChanges) {
-        if (principal.role === null || !hasRole(principal.role, "expert")) {
-          throw forbidden("role", "Only Experts and admins ask a Rückfrage");
-        }
+        requireReviewer(principal, "Only Experts and admins ask a Rückfrage");
         if (isCreator) throw forbidden("role", "A Rückfrage goes to the proposal's author");
       }
       let elementKey: ElementKey | null = null;

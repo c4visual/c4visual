@@ -183,11 +183,6 @@ export const HAND_OFF_OPERATION_KINDS = [
   "declineHandOff",
 ] as const satisfies readonly EditOperationKind[];
 
-/** `true` for an operation name of `HAND_OFF_OPERATION_KINDS`. */
-export function isHandOffOperationKind(op: string): boolean {
-  return (HAND_OFF_OPERATION_KINDS as readonly string[]).includes(op);
-}
-
 /** Sets (`string`) or removes (`null`) the `description` of any keyed declaration. */
 export interface SetDescription {
   readonly op: "setDescription";
@@ -1509,24 +1504,15 @@ export interface RestoreProcess {
  * (ADR-0022 update 2026-12-12, #402; ADR-0009 update 2026-12-12): the first entry's value replaced,
  * else an entry added, else a `properties` block; `null` removes every entry and a `properties`
  * block left empty. A department operation: the process's own folder (planned-path). Refused on
- * an archived process (`archived_process`). Experts, admins and the department's KeyUsers commit
- * it directly when the batch holds nothing else (ADR-0046, `isReviewStatusBatch`). Idempotent.
+ * an archived process (`archived_process`). Experts, admins and the department's KeyUsers also
+ * commit it directly over the server's route `setProcessReviewStatus`, which plans this one
+ * operation itself and asks `authorizeChange` with the `reviewStatus` exception (ADR-0046); in a
+ * batch it is a department operation like the others. Idempotent.
  */
 export interface SetProcessReviewStatus {
   readonly op: "setProcessReviewStatus";
   readonly process: ProcessKey;
   readonly status: ReviewStatus | null;
-}
-
-/**
- * `true` for a batch of exactly one `setProcessReviewStatus` (ADR-0046): the one change a KeyUser
- * of the process's department commits directly, without a proposal. A batch with anything else
- * stays a proposal for a KeyUser.
- */
-export function isReviewStatusBatch(
-  operations: readonly InterviewOperation[],
-): operations is readonly [SetProcessReviewStatus] {
-  return operations.length === 1 && operations[0]?.op === "setProcessReviewStatus";
 }
 
 /** Maximum UTF-16 code units in one interview fallback (bounded before parsing). */

@@ -370,13 +370,17 @@ function resolveImport(file, specifier, sources) {
   );
 }
 
-/** Runtime imports between source files; types and lazy imports make no cycle at load time. */
-export function fileGraph({ sources }) {
+/**
+ * Runtime imports between source files; types and lazy imports make no cycle at load time. With
+ * `types`, the type imports too.
+ */
+export function fileGraph({ sources }, { types = false } = {}) {
   return new Map(
     [...sources].map(([file, { imports }]) => [
       file,
       imports
-        .filter(({ specifier, kind }) => kind === "value" && specifier.startsWith("."))
+        .filter(({ kind }) => kind === "value" || (types && kind === "type"))
+        .filter(({ specifier }) => specifier.startsWith("."))
         .map(({ specifier }) => resolveImport(file, specifier, sources))
         .filter((target) => target !== undefined),
     ]),

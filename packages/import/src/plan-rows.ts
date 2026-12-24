@@ -17,6 +17,7 @@ import {
   type CompanyModel,
   canonicalMapping,
   clearsCatalogValue,
+  compareStrings,
   type DataField,
   type DataKey,
   type DataPath,
@@ -511,10 +512,6 @@ class Registry {
 
 function namespaceOf(key: ElementKey): Namespace {
   return parseElementKey(key)?.namespace ?? "element";
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** The kinds each reference position accepts (spec §16). */

@@ -770,7 +770,6 @@
           "description": "{{person}} kann sich wieder mit dem bisherigen Passwort anmelden. Widerrufene API-Tokens kommen nicht zurück.",
           "title": "Konto aktivieren?"
         },
-        "gone": "Dieses Konto gibt es nicht mehr.",
         "reset": {
           "confirm": "Passwort zurücksetzen",
           "description": "{{person}} bekommt ein neues Einmalpasswort und wird in jedem Browser abgemeldet. Die API-Tokens der Person bleiben gültig.",
@@ -5140,7 +5139,6 @@
       "correctionChanged": "Der Entwurf hat sich geändert, während dieses Formular offen war. Schließen Sie es und wählen Sie den Eintrag erneut.",
       "correctionInvalid": "Prüfen Sie die markierten Felder.",
       "correctionNote": "Die Korrektur wird geprüft, bevor sie den angenommenen Entwurf ersetzt. Sie ruft den Assistenten nicht auf und veröffentlicht das Modell nicht.",
-      "correctionSaved": "Korrektur geprüft und im Entwurf gespeichert.",
       "correctionTitle": "Entwurfseintrag korrigieren",
       "correctionUnchanged": "Sie haben nichts geändert. Ändern Sie ein Feld oder schließen Sie das Formular.",
       "correctionUnknown": "Die Antwort auf die Korrektur wurde unterbrochen. Wiederholen Sie dieselbe Korrektur, um das Ergebnis zu prüfen; senden Sie sie nicht als neue Änderung.",
@@ -5155,7 +5153,6 @@
       "draftNotice": "Dies ist ein Entwurf zur Prüfung durch die IT. Er kann Fehler enthalten.",
       "edit": "Bearbeiten",
       "editNamed": "{{name}} bearbeiten",
-      "failed": "Der Entwurf konnte nicht geladen werden. Ihre angenommenen Änderungen bleiben erhalten.",
       "fields": "Felder",
       "findingGeneric": "Ein Modellbefund braucht die Prüfung durch einen Experten. Technische Einzelheiten sind hier ausgeblendet.",
       "findingScope": "Befunde dieses Bereichs: „neu“ entsteht durch den Entwurf, „behoben“ erledigt der Entwurf, „schon vorher vorhanden“ bestand schon im geprüften Ausgangsstand und bleibt.",
@@ -5166,7 +5163,6 @@
       },
       "findings": "Befunde",
       "findingsUnavailable": "Dieser ältere gespeicherte Entwurf enthält keinen ausführlichen Befundvergleich. Ein Experte kann seine Befunde prüfen.",
-      "freeTextNote": "Dieser technische Text braucht die Prüfung durch einen Experten. Er ist hier schreibgeschützt.",
       "jumpToLatest": "Zu neuen Nachrichten",
       "loading": "Geprüfter Entwurf wird geladen…",
       "local": "Lokale Werkzeuge",
@@ -5195,7 +5191,6 @@
       "retry": "Entwurf erneut laden",
       "roles": "Wer hier arbeitet",
       "save": "Korrektur prüfen und übernehmen",
-      "saved": "Geprüfter Entwurf gespeichert",
       "shows": "Zeigt: {{names}}",
       "stale": "Der Stand hat sich geändert. Der letzte geprüfte Entwurf bleibt sichtbar. Setzen Sie das Interview fort, um ihn vor dem Senden am aktuellen Modell zu prüfen.",
       "stopsMaintenance": "Dieser Bereich wird {{name}} nicht mehr pflegen.",
@@ -5205,7 +5200,6 @@
       "takesMaintenance": "Dieser Bereich wird {{name}} pflegen.",
       "target": "Ziel: {{target}}",
       "targetLabel": "Ziel",
-      "technicalFallback": "Freitext — besonders prüfen",
       "title": "Gespräch",
       "unit": "Einheit",
       "unknownName": "Unbekanntes Element",
@@ -7812,7 +7806,6 @@
       },
       "hintCount_one": "{{count}} Hinweis",
       "hintCount_other": "{{count}} Hinweise",
-      "partOf": "Teil von {{department}}",
       "stageTarget": {
         "avoids": "Gemieden: {{targets}}",
         "expects": "Erwartet: {{targets}}"
@@ -7842,13 +7835,11 @@
           "maps": "Bildet ab",
           "references": "Verweis auf"
         },
-        "dwhKey": "Schlüssel des DWH",
-        "role": "{{field}} (Rolle)"
+        "dwhKey": "Schlüssel des DWH"
       },
       "coverage": {
         "column": {
           "described": "mit Bedeutung",
-          "fact": "Bewegungsdaten",
           "fields": "Felder"
         },
         "line": {
@@ -7865,7 +7856,6 @@
       "fields": {
         "column": {
           "field": "Feld",
-          "group": "Datengruppe",
           "key": "Schlüssel",
           "meaning": "Bedeutung",
           "references": "Verweis auf",
@@ -7874,15 +7864,6 @@
           "values": "Werte"
         },
         "keyField": "ja"
-      },
-      "loads": {
-        "column": {
-          "data": "Daten",
-          "from": "Lädt aus",
-          "interface": "Schnittstelle",
-          "into": "Geladen in",
-          "rhythm": "Rhythmus"
-        }
       },
       "measureCoverage": {
         "column": {
@@ -7962,10 +7943,6 @@
       },
       "sourceCoverage": {
         "line": {
-          "dimensionTables_one": "{{count}} von {{total}} Dimensionen mit Dimensionstabelle",
-          "dimensionTables_other": "{{count}} von {{total}} Dimensionen mit Dimensionstabelle",
-          "factTables_one": "{{count}} von {{total}} Bewegungsdaten mit Faktentabelle",
-          "factTables_other": "{{count}} von {{total}} Bewegungsdaten mit Faktentabelle",
           "sourced_one": "{{count}} von {{total}} Kennzahlen bis zur Quelle belegt",
           "sourced_other": "{{count}} von {{total}} Kennzahlen bis zur Quelle belegt"
         }

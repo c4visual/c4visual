@@ -10,6 +10,8 @@
   holds a comma or a tab ([update](#update-2026-12-08-the-formula-guard-inside-a-cell)).
 - **Updated:** 2026-12-24: a damaged file is refused, never read in part, a byte-order mark is
   the file's encoding, and the server reads a file in a worker ([update](#update-2026-12-24-damaged-files-and-a-declared-encoding)).
+- **Updated:** 2026-11-13 and 2026-11-14, the updates listed below; 2026-12-24: the section
+  [Current decision](#current-decision).
 - **Extends:** [ADR-0021](0021-one-write-path.md) (a new write channel; see its
   [Update 2026-11-12 (import channel)](0021-one-write-path.md#update-2026-11-12-import-channel))
   and [ADR-0022](0022-semantic-edit-operations.md) (the import's rows become operations; the
@@ -22,6 +24,44 @@
   [ADR-0014](0014-mit-license-dependency-policy.md) (dependencies),
   [ADR-0023](0023-change-proposal-workflow.md) (proposals) and
   [ADR-0024](0024-api-tokens-and-git-access.md) (token scopes).
+
+## Current decision
+
+What holds after the update of 2026-12-24, in short; the sections named are the detail and the record.
+Rewrite it with every update ([the ADR rule](README.md)).
+
+- **Rows become edit operations** ([ADR-0022](0022-semantic-edit-operations.md)) on the one write path, as
+  one commit or one proposal with the server-set origin `import`: previewed, all or nothing, at most
+  500 operations and 1,000 data rows per sheet. The server reads the file again at submit.
+- **Who:** Experts and admins over REST. A KeyUser imports the own department's **local tools** (systems
+  and interfaces sheets) as `local` elements, always as a proposal and never changing an existing one
+  ([update](#update-2026-11-14-keyusers-import-their-departments-local-tools)). `c4visual import` runs the
+  same code on a local folder.
+- **Additive:** it never deletes, clears or renames an ID; an empty cell leaves the value, a list cell only
+  adds. What would replace a decision is a row issue (`leading_changed`, `origin_changed`,
+  `endpoint_changed`, `parent_changed`, `department_changed`, `field_changed`, `column_changed`,
+  `schema_changed`, `local_changed`).
+- **Matching:** by ID, then by normalized name. The catalog's import matches catalog elements, never a `local`
+  one; a department's import matches only that department's own `local` tools, never a catalog element.
+- **Formats:** `.xlsx`, `.xls`, `.ods` and CSV with our own readers in `packages/import` (Node only). A
+  damaged file is refused, never read in part; a UTF-8 byte-order mark is binding; the server reads each
+  file in a worker thread of its own.
+
+| Sheet | Writes |
+|---|---|
+| Systems | systems and their well-known properties; creates the departments and sites it names by display name; "Genutzt von" adds usage |
+| Stammdaten | objects and groups as a matrix (L, C) or a list; transaction data with its `origin`; attributes |
+| Interfaces | interfaces between existing or new systems |
+| Capabilities | capabilities with their supporters; a starter map is a second template |
+| `measures` (Kennzahlenhandbuch) | KPIs in the department each row names, never creating one; the data-link columns are display-only |
+| `fields` | fields of master-data groups and transaction data |
+| `tables` | schemas, tables and columns from a filtered list (`INFORMATION_SCHEMA` aliases, the request's system parameter); a row without mapping and key is skipped and counted; never in a department's import |
+
+- **The template round-trips** with zero operations, from one read-scoped route. Its `.csv` guards every
+  place a formula could start with an apostrophe the import drops again; a list item with `,` or `;` stands
+  in double quotes. The table downloads follow the same rule: change both writers together.
+- **An empty `main`:** the import is the first commit, with `c4visual.json` and the company
+  ([update](#update-2026-11-14-an-inventory-from-zero-organization-used-by-capabilities-an-empty-main)).
 
 ## Context
 

@@ -2,7 +2,7 @@
 // starts and which objects it reaches, many-to-one, hop by hop. The reachability helper of the
 // measure rules (C4V-KPI-004) and of the derived business model. Pure.
 
-import type { DataKey, FieldKey, LandscapeKey } from "./keys";
+import { compareElementKeys, type DataKey, type FieldKey, type LandscapeKey } from "./keys";
 import type { CompanyModel, ModelElement } from "./model";
 import type { DataField, TransactionData } from "./types/data";
 import type { DataPath, Measure, MeasureFilter } from "./types/measure";
@@ -204,4 +204,13 @@ export function measureFilterText(filter: MeasureFilter): string {
   const operator = filter.operator === "notIn" ? "not in" : "in";
   const values = filter.values.map((value) => `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`);
   return `${fieldPathText(filter.path)} ${operator} ${values.join(", ")}`;
+}
+
+/** Field paths segment by segment; a prefix first. */
+export function compareFieldPaths(a: DataPath, b: DataPath): number {
+  for (let at = 0; at < Math.min(a.length, b.length); at++) {
+    const order = compareElementKeys(a[at] as FieldKey, b[at] as FieldKey);
+    if (order !== 0) return order;
+  }
+  return a.length - b.length;
 }

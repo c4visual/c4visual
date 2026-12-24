@@ -4,7 +4,7 @@ import {
   type FileSet,
   processCallers,
   processHandOffs,
-  SOFT_KEYWORDS,
+  SOFT_KEYWORDS_BY_VERSION,
   valueStreamMaturity,
 } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -16,9 +16,6 @@ import { beforeAll, describe, expect, test } from "vitest";
 // (packages/engine/turbo.json).
 
 const SPEC = new URL("../../../docs/reference/language-specification.md", import.meta.url);
-
-/** The word spec 1.5 adds (linked processes, ADR-0048). */
-const SOFT_KEYWORDS_1_5 = ["calls"];
 
 /** The section `## 20. …` of the spec, up to the next `## ` heading or the end. */
 function exampleSection(): string {
@@ -74,11 +71,9 @@ describe("the spec's example of spec 1.5 (spec §20)", () => {
   });
 
   test("uses the word spec 1.5 adds", () => {
-    expect(SOFT_KEYWORDS.filter((word) => SOFT_KEYWORDS_1_5.includes(word))).toEqual(
-      SOFT_KEYWORDS_1_5,
-    );
     const text = [...files.values()].join("\n");
-    for (const word of SOFT_KEYWORDS_1_5) expect(text, word).toMatch(new RegExp(`\\b${word}\\b`));
+    for (const word of SOFT_KEYWORDS_BY_VERSION["1.5"])
+      expect(text, word).toMatch(new RegExp(`\\b${word}\\b`));
   });
 
   test("derives what the section says: who uses which process, and no follow-up", () => {

@@ -1,5 +1,7 @@
 # Tests
 
+## Route tests and listening servers
+
 - **Owned PostgreSQL cleanup:** pooled opt-in fixtures close their apps and pools, then
   `test/owned-postgres.ts` waits through `pg_stat_activity` for zero backends in the exact
   validated random fixture database before an ordinary `DROP DATABASE`. `pg-pool.end()` alone
@@ -39,6 +41,9 @@
   closes a listening app's open connections (`app.server.closeAllConnections()` right after
   `app.close()`, what Fastify's `forceCloseConnections: true` does): `close()` alone waits for a
   busy connection, so the client of a timed-out test held the hook for its whole timeout (`test/test-server.test.ts`).
+
+## Warm-up and arranged state
+
 - **Warm-up, once per file:** the first app a test process builds costs about
   a second of CPU more than the next ones (its modules' code runs, every route's schemas compile
   and its startup work runs for the first time), several on a loaded machine, and the first
@@ -163,6 +168,9 @@
   `test/interview-workflow-fixture.ts` (the owner who holds the lease). A case of two gated
   writes is two tests: the Expert's amendment and the merge in `test/interview-review.test.ts`,
   the write gate and the submit of in `test/interview-drafts.test.ts`.
+
+## Load, timeouts and concurrency
+
 - **Load:** git processes are expensive on Windows, and `pnpm test` runs every package's
   tests at once. Seed once per file what the tests only read; give a test that uploads through
   git a timeout that fits (`UPLOAD_TIMEOUT` 15 s, for example for `test/uploads.test.ts`, the
@@ -272,6 +280,9 @@
   proposal-refresh, propose-operations, uploads and proposals passed in all five rounds of two
   suites side by side (the criterion 4, with a second server suite as the load beside instead
   of a whole `pnpm test`).
+
+## Git processes
+
 - **Git processes:** on a loaded Windows machine every git process costs 150 ms to a
   second, and a test's time is mostly the git processes it starts (a review 13 to 17, a
   `ProposalService.create` about 20, a seed through `GitWorkspace.commit` 5 or 6, `git init` and
@@ -417,6 +428,9 @@
   and runs one gated write of the service: the refusal and the write, the compare-and-swap and
   the append, the create and the append are tests of their own (`test/proposal-routes.test.ts`;
   an append's proposal is seeded with `seedProposal`).
+
+## SPA, paths and git over HTTP
+
 - `test/spa.test.ts` serves a temporary build (cache headers, deep links, JSON 404s, raw-socket
   traversal attempts, missing build); `testConfig` points `webDir` at a missing folder.
   `test/security-headers.test.ts` pins the headers on the shell, assets (304 included), build
@@ -440,7 +454,7 @@
   whose proposal moved on.
 - Path rules: `test/path-rules.test.ts` runs one shared list of paths through model's
   `isSafeWorkspacePath`, workspace's copy (`isNormalizedWorkspacePath`, `normalizeWorkspacePath`)
-  and the server's `normalizeWorkspacePath` (`auth/permissions.ts`, re-exported by `auth/scope.ts`),
+  and the server's `normalizeWorkspacePath` (`auth/permissions.ts`),
   and expects the same answers; it pins the two rules only model has (`:` that is no drive letter,
   `MAX_PATH_LENGTH`). The server is the one package that depends on both.
 - Git over smart HTTP: `test/git-http.test.ts` clones and fetches with the git CLI against a
@@ -500,6 +514,9 @@
   into a session the test closes itself, close records an update once (not again after a
   `post-receive` that answered, nor on a second close) and nothing for a ref no longer at the
   pushed commit.
+
+## Write path and token scopes
+
 - Write path (ADR-0021): `test/permissions.test.ts` is the table of `authorizeChange` (role ×
   action × target × paths × transport × scopes; the grant-only Vertrieb invitee, the Expert
   `[read, propose]` token); `test/write-gate.test.ts` runs the gate on real compiles (inherited,
@@ -565,6 +582,9 @@
   the data directory before it (`databaseBefore`, booted in `beforeAll`), then migrated and
   resolved with `resolveApiToken` (no server on it); `test/mcp.test.ts` runs the
   read tools with a viewer's `[read]` token.
+
+## Proposals
+
 - Proposal routes: `test/proposal-routes.test.ts` over `inject`: 401 and 403 per role, keyuser
   scope and the session author on create, CAS and withdraw (archive, CAS delete, close fields,
   event, audit), decline (keyuser 403, Expert `[read, propose]` token 403 `scope: commit`, a
@@ -705,6 +725,9 @@
   restore whose heads are missing from the repository) and the git version check. Two seeds with
   the same tree, parents, author and second get the same id: `writeCommits` gives every commit a
   second of its own, `GitWorkspace.commit` seeds in one test need distinct trees.
+
+## Model, uploads and OIDC
+
 - Model and upload tests use `test/model-fixtures.ts` (`readTree`, `zipBase64`, `rawZipBase64`
   for hostile zips, `filesBody`, `stage`, `commitStaged`, `getJson`, `countingCompile`).
   `test/upload-example.test.ts` uploads `examples/muster-fertigung` into an empty repository
@@ -724,6 +747,9 @@
   `apps/web/e2e/compose.oidc.yaml`. Both files use Node built-ins and erasable TypeScript only (no
   vitest, no packages), so the container runs them with plain `node`;
   `test/mock-oidc-server.test.ts` checks that.
+
+## PostgreSQL, PGlite and migrations
+
 - PostgreSQL: in-process **PGlite** (real Postgres compiled to WASM, Apache-2.0). No Docker
   needed, in CI either. `test/database.setup.ts` runs the migrations once per run and saves the
   data directory (`inject("migratedDatabase")`); `useTestDatabases` boots databases from it, the
@@ -759,6 +785,9 @@
   the server, next to the other jobs on the shared machine. They follow the same timing rules as
   the PGlite tests: a database, its migrations and a warm app or compile pool are set up once
   per file in `beforeAll`, and a test does not raise its timeout.
+
+## Audit, compile cache and compile pool
+
 - `test/audit.test.ts`: a commit and a proposal create through the routes are one event
   each in `GET /api/v1/admin/audit` (names, token name, `old: null` for the create); a merge's
   event names its proposal (inserted through the port lands); role-mapping and token
@@ -768,11 +797,12 @@
   daily schedule with fake timers and a failure); a failed insert (the table renamed away: logged
   at error, the role mapping and the commit stand); the startup revoke as the server's event.
 - `test/compile-cache.test.ts` covers the cache and `prune` on hand-inserted rows (fixed `now`, a
-  counting `refCommits`); `test/cache-prune.test.ts` the schedule (fake timers) and the app's
+  counting `refCommits`); `test/cache-prune.test.ts` what its schedule logs and the app's
   prune at startup, on the timer and on failure, with a repository stand-in that only lists refs
   (no git process). `test/token-prune.test.ts` covers `pruneExpiredApiTokens` (the 90-day
-  boundary, a token without expiry) and `scheduleTokenPrune` (startup with its log line, the
-  timer, overlap and failure).
+  boundary, a token without expiry) and `scheduleTokenPrune` (startup with its log line,
+  the timer and a failure). `test/schedule.test.ts` holds the timer of every recurring job
+  (`src/schedule.ts`: the interval, the start delay, overlap, failure, stop; fake timers).
 - `test/compile-pool-scheduling.test.ts`: deterministic one-worker three-session saturation,
   2/3-worker reservation, delayed real termination (physical/session/global quotas retained),
   abort/deadline recovery, native exit/crash reentrant queues, clone failures and close-retiring.
@@ -788,6 +818,9 @@
   starts no real compile worker: loading the compiler from the sources into a thread takes
   seconds on a loaded machine. `test/native-start.test.ts` and every test compiling
   through `useTestServer`'s pool (all but the `compileInProcess` files) run it.
+
+## Global setups and bundles
+
 - `test/global.setup.ts` runs the global setups (bundles, database) at the same time.
 - `test/bundle.test.ts` also pins the compiler boundary: the real Langium grammar/service
   symbols appear in `compile-worker.mjs` and stay out of `server.mjs`. Path-only callers use

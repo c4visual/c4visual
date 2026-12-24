@@ -53,7 +53,9 @@ change there is deliberate and updates this section.
   `ValueStreamKey` and `StageKey` (spec 1.3, ADR-0043: `valueStream:<id>`,
   `stage:<stream>.<stage>`). `elementKey(ns, ...path)` throws on invalid input;
   `parseElementKey(s)` returns `undefined` instead (safe for URLs); `isElementKey(v, ns?)`; `compareElementKeys` (code-unit
-  order = namespace, then segment by segment, a parent directly before its parts). Only the generic
+  order = namespace, then segment by segment, a parent directly before its parts); `compareStrings`
+  (code-unit order of plain strings, the one comparator every package that depends on the model uses,
+  never `localeCompare` and never a copy). Only the generic
   syntax is checked (DSL identifiers joined by `.`), not the depth per namespace.
 - **Elements** (`types/`): one type per DSL construct, discriminated by `kind`, grouped by
   namespace: `OrgElement` (`Company`, `LegalEntity`, `Site`, `Department`), `LandscapeElement`
@@ -194,8 +196,8 @@ change there is deliberate and updates this section.
   An index per model in a `WeakMap`.
 - **Measure data** (`measure-data.ts`, spec 1.1): `measureField`, `measureObject` (the
   object of `from`: a field's parent or the object itself), `measureFact` (that object when it is
-  transactionData), `dateFieldsOf(model, object)` (its own `date`/`datetime` fields by key; a
-  header's do not count for its lines), `withMeasureTimes(model)` (the default `time`; `model`
+  transactionData), `withMeasureTimes(model)` (the default `time`, from the object's own
+  `date`/`datetime` fields; a header's do not count for its lines; `model`
   itself when nothing changes), `DATE_FIELD_TYPES`, `NUMERIC_FIELD_TYPES` (what C4V-KPI-003
   accepts). The workspace's fiscal year: `CompanyModel.fiscalYearStart?` (month 1–12 from
   `c4visual.json`), `fiscalYearStartMonth(value)` (a whole JSON number 1–12, else `undefined`),
@@ -232,8 +234,8 @@ change there is deliberate and updates this section.
 - **Value stream operations** (`edit.ts`, ADR-0043, ADR-0022 update 2026-12-05):
   `AddValueStream` (with `NewStage`s), `AddStage` are catalog operations
   (`CATALOG_OPERATION_KINDS`); `SetProcessStage`, `AddFollowUp`, `RemoveFollowUp`,
-  `DeclineHandOff` are department operations, listed in `HAND_OFF_OPERATION_KINDS`
-  (`isHandOffOperationKind`), which the interview drafts for its own department's processes
+  `DeclineHandOff` are department operations, listed in `HAND_OFF_OPERATION_KINDS`,
+  which the interview drafts for its own department's processes
   (ADR-0017 update 2026-12-06).
 - **Value sets** (`types/values.ts`): open sets are `string` with `KNOWN_SYSTEM_CATEGORIES`,
   `KNOWN_INTERFACE_PROTOCOLS`, `KNOWN_DATA_FORMATS`; closed sets are unions (`AssetKind`,
@@ -265,7 +267,7 @@ change there is deliberate and updates this section.
   key the longest resolving prefix of an unknown dot path names, which an added or removed
   element shifts) and `suggestion` (which a rename or an added element shifts); messages never
   interpolate a hint param. The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005,
-  C4V-PR-010, C4V-SRC-006, `CYCLE_CODES`, not exported) are compared without their `cycle`: the path shown
+  C4V-PR-010, C4V-SRC-006: every finding with a param `cycle`) are compared without their `cycle`: the path shown
   changes with the rest of the component and with renames, the finding stays (ADR-0021 update
   2026-12-02). The `before`
   findings are first mapped through `RenamedKeys` (old → new key, every renamed key listed, parts
@@ -344,7 +346,7 @@ change there is deliberate and updates this section.
   (U+200C-U+200F, U+202A-U+202E, U+206A-U+206F, U+FEFF) anywhere in it; `.github`, `.gitkeep` and
   `git~2` stay allowed. It is the rule for a path written into the repository (upload workspace
   files, `checkFileChanges`, the `validate_dsl` overlay, the MCP `get_file` and `propose_change`
-  paths, the server's `canWritePaths` after normalizing).
+  paths, the server's `authorizeChange` after normalizing).
   `isSafeRelativePath` alone is for paths that are only listed (an upload's ignored `.git/HEAD`).
   **Write-side rules**, beside `isSafeWorkspacePath` and never part of it:
   `isPortableWorkspacePath(path)` = every segment a name Windows can check out
@@ -379,10 +381,11 @@ change there is deliberate and updates this section.
 - **DSL reserved words** (`dsl-keywords.ts`): `DSL_RESERVED_WORDS`, compiler-free data for
   structured operation validation. A `dsl` test compares it with the grammar keywords;
   the soft value `manual` remains valid as a value, never as a declaration id. The list stays at
-  spec 1.0 (57 words). `SOFT_KEYWORDS` beside it (spec §2, ADR-0040; ADR-0042): the
-  words spec 1.1 to 1.5 add, sorted, keywords only at a statement start and valid ids everywhere
+  spec 1.0 (57 words). `SOFT_KEYWORDS_BY_VERSION` beside it (spec §2, ADR-0040) is the one record of
+  the words each later spec version adds, `SOFT_KEYWORDS` all of them, sorted: keywords only at a statement start and valid ids everywhere
   else; the dsl grammar's `Id` rule lists exactly them. Words are only added, never moved to the
-  reserved words. `SOFT_KEYWORDS_1_1` is spec 1.1's list, frozen (the spec §17 example's words). The
+  reserved words. A released version's words never change (written out once more in the dsl's
+  `test/dsl-keywords.test.ts`); `SOFT_KEYWORDS_1_1` is spec 1.1's list. The
   api-contract `Identifier`, the import's `isImportId` and `suggestId` accept them because they
   check `DSL_RESERVED_WORDS` only.
 - **`suggestId(name, taken?, prefix = "id")`** (`suggest-id.ts`, ADR-0022), `SUGGESTED_ID_MAX_LENGTH`,
@@ -537,8 +540,7 @@ change there is deliberate and updates this section.
   (`measureAdditivity(measure)`, `Additivity` `additive` · `semiAdditive` · `nonAdditive`,
   ADR-0040 §6; absent without data or without `aggregation`), `fact?`, `time?` (the time path's
   end field), `breakdowns` (`MeasureBreakdown { path, dimension? }`), `operands`, `facts`
-  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts, one walk into
-  one set, no intermediate list copied; the derived model resolves every measure at once, each
+  (own and, through formulas, the operands' facts; the derived model resolves every measure at once, each
   formula component once, a component that adds no fact sharing its operand's list), `origin`
   (`MeasureOrigin { field?, data?, group?, leading, origin?, writtenBy, reports }`: "Woher kommt
   die Zahl?"). `SemanticCoverage { measures, defined, linked, timed, facts: FactCoverage[] }`

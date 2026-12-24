@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test } from "vitest";
 import { diagnosticLabels } from "../src/features/diagnostics/render";
-import { paletteElements, searchPaletteElements } from "../src/features/element/palette-elements";
+import { paletteElements } from "../src/features/element/palette-elements";
 import { changeKeys, ElementChangeList } from "../src/features/proposals/element-changes";
 import { addedFieldChange } from "../src/features/proposals/field-row";
 import { shownValue } from "../src/features/proposals/proposal-review";
@@ -20,6 +20,7 @@ import { createI18n } from "../src/i18n";
 import { AudienceProvider } from "../src/preferences/audience-provider";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiRequest, currentPath, renderApp, session } from "./helpers";
+import { searchPaletteElements } from "./palette-search";
 import { proposalReview, proposalReviewRoutes } from "./proposal-review-fixtures";
 import { reviewRoutes } from "./review-fixtures";
 

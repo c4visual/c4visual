@@ -61,13 +61,6 @@ export async function interviewBudgetState(
   return { usedTokens, limitTokens: settings.interviewTokenLimit, nextCallTokens, blocked };
 }
 
-/** Almost used up: at least BUDGET_WARNING_PERCENT of the limit, or already refusing. */
-export function budgetNearLimit(state: InterviewBudgetState): boolean {
-  return (
-    state.blocked !== null || state.usedTokens * 100 >= state.limitTokens * BUDGET_WARNING_PERCENT
-  );
-}
-
 /**
  * The admin page's list of open interviews that need attention: at BUDGET_WARNING_PERCENT of the
  * per-interview limit or more, or whose next call no longer fits it. Most used first, at most 50.

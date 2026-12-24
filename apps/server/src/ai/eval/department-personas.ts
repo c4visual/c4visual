@@ -121,6 +121,3 @@ export const DEPARTMENT_PERSONAS: readonly DepartmentPersona[] = [
 export const PERSONA_SET_VERSION = [...new Set(DEPARTMENT_PERSONAS.map((p) => p.version))]
   .sort()
   .join(",");
-export function nextPersonaAnswer(persona: DepartmentPersona, index: number): string | null {
-  return persona.answers[index] ?? null;
-}

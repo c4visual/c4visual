@@ -1,14 +1,9 @@
-import { type FileChanges, type ForbiddenDetails, refKind } from "@c4visual/api-contract";
+import { type FileChanges, refKind } from "@c4visual/api-contract";
 import { diff, summarizeDiff } from "@c4visual/model";
 import { type BranchInfo, type GitWorkspace, WorkspaceError } from "@c4visual/workspace";
 import { and, eq, ne } from "drizzle-orm";
-import {
-  ACTION_SCOPE,
-  authorizeChange,
-  type ChangeRequest,
-  type Principal,
-} from "../auth/permissions.ts";
-import { refusalMessage } from "../auth/refusal-messages.ts";
+import { authorizeChange, type ChangeRequest, type Principal } from "../auth/permissions.ts";
+import { refusalDetails, refusalMessage } from "../auth/refusal-messages.ts";
 import type { Database } from "../db/client.ts";
 import { interviewSubmissionAttempts } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
@@ -126,11 +121,11 @@ export function requireStatusOpen(record: ProposalRecord): ProposalRecord {
 export function authorize(principal: Principal, request: ChangeRequest): void {
   const verdict = authorizeChange(principal, request);
   if (!verdict.allowed) {
-    const details: ForbiddenDetails = {
-      reason: verdict.reason,
-      ...(verdict.reason === "token-scope" ? { scope: ACTION_SCOPE[request.action] } : {}),
-    };
-    throw new ApiProblem("forbidden", refusalMessage(verdict.reason, "proposal", request), details);
+    throw new ApiProblem(
+      "forbidden",
+      refusalMessage(verdict.reason, "proposal", request),
+      refusalDetails(verdict.reason, request.action),
+    );
   }
 }
 

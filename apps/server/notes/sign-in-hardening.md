@@ -56,7 +56,7 @@
 - **A sign-in checks the account again when it starts the session** (`signInLocalAccount`,
   ADR-0038): the password check takes one scrypt run, and a disable, a reset or the person's own
   change may land meanwhile; the session starts in one transaction that holds the account's row
-  while it still has the verified hash and is enabled (see notes/rules.md, "Sign-in").
+  while it still has the verified hash and is enabled (see [sign-in-and-tokens.md](sign-in-and-tokens.md#local-accounts)).
   Credentials a live session mints (an API token, an MCP authorization code) are checked against
   the session again after their insert, and `endUserSessions` / `revokeUserApiTokens` delete the
   person's MCP codes that no connection is linked to (linked ones stay for the second-redemption

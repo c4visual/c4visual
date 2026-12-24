@@ -23,13 +23,14 @@
   re-implement it per rule.
 - **Cycles** (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-PR-010, C4V-SRC-006) share `rules/cycles.ts`: Tarjan's
   components and the bounded shortest-cycle search for graphs (`cyclicComponents`,
-  `componentCycles`), one walk per chain for `partOf` (`chainCycles`, `rotation`). A `cycle` param
+  `componentCycles`, `keysOnCycles` for a rule), one walk per chain for `partOf` (`chainCycles`, `rotation`). A `cycle` param
   holds at most `MAX_CYCLE_KEYS` (64) keys (spec §15); each member's search takes at most
   `MAX_CYCLE_SEARCH_STEPS` (1024) steps and falls back to the forced start of every cycle through
   the member (`forcedPath`: along members with one successor in the component), so work and output
   stay linear in the file whatever the shape of the cycle. A
   member's `cycle` depends only on the cycles through it, never on the rest of its component (no
   budget shared between members, no walk rooted elsewhere). The "no new errors" gate does not
-  compare `cycle` at all (`CYCLE_CODES` in `diagnostics-delta.ts`, ADR-0021 update 2026-12-02):
+  compare the param `cycle` at all, whatever the code (`diagnostics-delta.ts`, ADR-0021 update
+  2026-12-02), so a new cycle rule names its path `cycle` and needs no list:
   fixing one cycle or renaming a member leaves the others' findings (`test/rules/cycles.test.ts`,
   the gate cases in `test/rules/kpi/kpi-005.test.ts`).

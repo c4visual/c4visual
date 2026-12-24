@@ -77,7 +77,7 @@ export const MAX_CYCLE_SEARCH_STEPS = MAX_CYCLE_KEYS * 16;
  * The cycle through each member of a cyclic `component` (sorted by key), from the member back to
  * it, at most `MAX_CYCLE_KEYS` keys. Each member's cycle depends only on the cycles through it, never
  * on the rest of the component, so fixing one cycle leaves the findings of every other cycle as
- * they are (the "no new errors" gate compares the `cycle` param):
+ * they are (the "no new errors" gate leaves the param `cycle` out, diagnostics-delta.ts):
  *
  * - a member that names itself: `[member, member]`;
  * - else, when its shortest cycle has at most `MAX_CYCLE_KEYS` keys: that cycle, the first in key
@@ -108,6 +108,15 @@ export function componentCycles<K extends ElementKey>(
     cycles.set(key, forcedPath(only, key));
   }
   return cycles;
+}
+
+/** Every key of `graph` on a cycle with its cycle (`componentCycles`), component by component. */
+export function keysOnCycles<K extends ElementKey>(
+  graph: CycleGraph<K>,
+): { readonly key: K; readonly cycle: readonly K[] }[] {
+  return cyclicComponents(graph).flatMap((component) =>
+    [...componentCycles(graph, component)].map(([key, cycle]) => ({ key, cycle })),
+  );
 }
 
 /**

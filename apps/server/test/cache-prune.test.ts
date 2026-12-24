@@ -1,6 +1,6 @@
 import type { CompileResult } from "@c4visual/engine";
 import type { GitWorkspace } from "@c4visual/workspace";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { compiledModels } from "../src/db/schema.ts";
 import { scheduleCachePrune } from "../src/model/cache-prune.ts";
 import type { CompileCachePruneResult } from "../src/model/compile-cache.ts";
@@ -20,48 +20,19 @@ function logger() {
 }
 
 describe("scheduleCachePrune", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test("runs on the timer, never two at once, and logs only what deleted rows", async () => {
-    vi.useFakeTimers();
+  test("logs the counts of a prune that deleted rows, nothing otherwise", async () => {
     const log = logger();
-    let calls = 0;
-    let release: (() => void) | undefined;
-    const prune = async (): Promise<CompileCachePruneResult> => {
-      calls++;
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return calls === 1 ? { otherVersions: 1, expired: 2 } : { otherVersions: 0, expired: 0 };
-    };
+    const prune = vi
+      .fn<() => Promise<CompileCachePruneResult>>()
+      .mockResolvedValueOnce({ otherVersions: 1, expired: 2 })
+      .mockResolvedValueOnce({ otherVersions: 0, expired: 0 });
     const schedule = scheduleCachePrune({ prune, intervalMs: 1000, log });
-
-    const first = schedule.run();
-    expect(schedule.run()).toBe(first);
-    release?.();
-    await first;
-    expect(calls).toBe(1);
+    await schedule.run();
+    await schedule.run();
+    expect(prune).toHaveBeenCalledTimes(2);
     expect(log.lines).toEqual([
       { level: "info", object: { otherVersions: 1, expired: 2 }, message: "compile cache pruned" },
     ]);
-
-    schedule.start();
-    schedule.start();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(calls).toBe(2);
-    // The second prune still runs: the timer's next tick shares it.
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(calls).toBe(2);
-    release?.();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(calls).toBe(3);
-    release?.();
-    await schedule.stop();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(calls).toBe(3);
-    expect(log.lines).toHaveLength(1);
   });
 
   test("logs a failed prune as a warning and never rejects", async () => {

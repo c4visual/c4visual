@@ -1,4 +1,4 @@
-import { DSL_RESERVED_WORDS, SOFT_KEYWORDS, SOFT_KEYWORDS_1_1 } from "@c4visual/model";
+import { DSL_RESERVED_WORDS, SOFT_KEYWORDS, SOFT_KEYWORDS_BY_VERSION } from "@c4visual/model";
 import { AstUtils, GrammarAST } from "langium";
 import { expect, test } from "vitest";
 import { reservedWords } from "../src/edit/rename.js";
@@ -40,41 +40,62 @@ test("the reserved-word list stays at spec 1.0: 57 words, none of them soft", ()
 
 test("the grammar's Id rule is ID or exactly the soft keywords, in their order", () => {
   expect(keywordsOf("Id")).toEqual([...SOFT_KEYWORDS]);
-  const spec15 = ["calls"];
   expect([...SOFT_KEYWORDS]).toEqual([...SOFT_KEYWORDS].sort());
   // `Value` takes every `Id`, and the 1.0 keywords that are values of the spec 1.1 sets.
   expect(keywordsOf("Value")).toEqual(["manual", "count", "site", "legalEntity"]);
 });
 
-test("the soft keywords are spec 1.1's, frozen, and the words spec 1.2, 1.3 and 1.4 add at once", () => {
-  // The statement words of spec 1.2 (ADR-0042, "Soft keywords"); closed values such as `to`,
-  // `current`, `date` and the dialect names are `Value`s and add no soft keyword (`from` already
-  // is one since spec 1.1).
-  const spec12 = [
-    "column",
-    "database",
-    "datatype",
-    "dbt",
-    "dialect",
-    "history",
-    "holds",
-    "landing",
-    "loadsFrom",
-    "maps",
-    "schema",
-    "surrogate",
-    "table",
-  ];
-  // Spec 1.3 (value streams, ADR-0043).
-  const spec13 = ["notTriggers", "stage", "triggers", "valueStream"];
-  // Spec 1.4 (value stream targets, ADR-0043 update 2026-12-12).
-  const spec14 = ["avoids", "expects", "guideline"];
-  const spec15 = ["calls"];
-  expect([...SOFT_KEYWORDS]).toEqual(
-    [...SOFT_KEYWORDS_1_1, ...spec12, ...spec13, ...spec14, ...spec15].sort(),
-  );
-  expect(SOFT_KEYWORDS_1_1).toHaveLength(25);
-  expect([...SOFT_KEYWORDS_1_1]).toEqual([...SOFT_KEYWORDS_1_1].sort());
+test("each spec version's soft keywords stay as released, and together they are the list", () => {
+  // Written out by hand: a changed word of a released version must fail here. Closed values of
+  // spec 1.2 such as `to`, `current`, `date` and the dialect names are `Value`s and no soft keywords.
+  expect(SOFT_KEYWORDS_BY_VERSION).toEqual({
+    "1.1": [
+      "aggregation",
+      "aliases",
+      "by",
+      "caveat",
+      "direction",
+      "field",
+      "formula",
+      "from",
+      "grain",
+      "in",
+      "measure",
+      "measures",
+      "not",
+      "overTime",
+      "question",
+      "recipients",
+      "references",
+      "report",
+      "snapshot",
+      "target",
+      "time",
+      "type",
+      "unit",
+      "value",
+      "where",
+    ],
+    "1.2": [
+      "column",
+      "database",
+      "datatype",
+      "dbt",
+      "dialect",
+      "history",
+      "holds",
+      "landing",
+      "loadsFrom",
+      "maps",
+      "schema",
+      "surrogate",
+      "table",
+    ],
+    "1.3": ["notTriggers", "stage", "triggers", "valueStream"],
+    "1.4": ["avoids", "expects", "guideline"],
+    "1.5": ["calls"],
+  });
+  expect(SOFT_KEYWORDS).toHaveLength(new Set(SOFT_KEYWORDS).size);
 });
 
 test("only the Id rule calls the ID terminal: every id position is an Id", () => {

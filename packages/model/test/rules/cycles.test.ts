@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { MeasureKey } from "../../src/keys";
-import {
-  componentCycles,
-  cyclicComponents,
-  MAX_CYCLE_KEYS,
-  rotation,
-} from "../../src/rules/cycles";
+import { keysOnCycles, MAX_CYCLE_KEYS, rotation } from "../../src/rules/cycles";
 
 type Graph = Map<MeasureKey, MeasureKey[]>;
 
@@ -31,11 +26,7 @@ function followsEdges(graph: Graph, cycle: readonly MeasureKey[]): boolean {
 
 /** The cycles of every member of every cyclic component of `graph`. */
 function allCycles(graph: Graph): Map<MeasureKey, readonly MeasureKey[]> {
-  const cycles = new Map<MeasureKey, readonly MeasureKey[]>();
-  for (const component of cyclicComponents(graph)) {
-    for (const [member, cycle] of componentCycles(graph, component)) cycles.set(member, cycle);
-  }
-  return cycles;
+  return new Map(keysOnCycles(graph).map(({ key, cycle }) => [key, cycle]));
 }
 
 describe("the cycle helpers of the rules", () => {

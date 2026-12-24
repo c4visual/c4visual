@@ -15,7 +15,6 @@ import { describe, expect, test, vi } from "vitest";
 import { interfaceCsvRows, processMatrixCsvRows } from "../src/features/catalog/table-texts";
 import {
   interfacesFilter,
-  interfacesFiltered,
   interfacesSearch,
   MAX_TEXT,
   parseInterfacesSearch,
@@ -127,9 +126,7 @@ describe("search params of the tables", () => {
       ),
     ).toEqual({});
     expect(interfacesSearch({ q: "   " })).toEqual({});
-    expect(interfacesFiltered({})).toBe(false);
-    expect(interfacesFiltered({ q: "" })).toBe(false);
-    expect(interfacesFiltered({ local: true })).toBe(true);
+    expect(interfacesSearch({ q: "" })).toEqual({});
   });
 
   test("the URL's params are the filter of the catalogue", () => {

@@ -9,7 +9,7 @@ import {
 import { compareStrings } from "../compare";
 import { elementRefs } from "../nodes";
 import type { ViewElementRefs, ViewLabel } from "../types";
-import { key, type TableLabelRows, TECHNICAL_COLUMNS, technicalCells, text } from "./labels";
+import { key } from "./labels";
 
 /**
  * The coverage of the Datenmodell tab (docs/product/views.md, „Kennzahlen und Daten“): the line
@@ -44,9 +44,6 @@ export interface DataCoverageFact {
 
 /** The parts of the coverage line, in order. */
 export const DATA_COVERAGE_LINE = ["measures", "linked", "defined", "timed"] as const;
-
-/** The columns of the fields-per-fact table, in order. */
-export const DATA_COVERAGE_COLUMNS = ["fact", "fields", "described"] as const;
 
 /**
  * The coverage of `model` from `semantic` (default: `semanticModel(model)`; a caller that has it
@@ -95,30 +92,4 @@ export function dataCoverageLine(coverage: DataCoverage): ViewLabel[] {
   return DATA_COVERAGE_LINE.map((part) =>
     key(`views.table.coverage.line.${part}`, { count: coverage[part] }),
   );
-}
-
-/**
- * The fields per fact as label rows for a download (`tableTexts` → `tableCsv`, the web's
- * `.xlsx`): the header, then one row per fact of `facts` (the shown ones, in their order) with
- * its number of fields and of described fields; in Expert mode (`technical`) also the DSL path
- * and the source.
- */
-export function dataCoverageLabels(
-  coverage: DataCoverage,
-  facts: readonly DataCoverageFact[] = coverage.facts,
-  technical = false,
-): TableLabelRows {
-  const header = [
-    ...DATA_COVERAGE_COLUMNS.map((column) => key(`views.table.coverage.column.${column}`)),
-    ...(technical ? TECHNICAL_COLUMNS.map((column) => key(`views.table.column.${column}`)) : []),
-  ];
-  return [
-    header,
-    ...facts.map((fact) => [
-      text(fact.name),
-      text(String(fact.fields)),
-      text(String(fact.described)),
-      ...(technical ? technicalCells(fact.fact, fact.declaredAt) : []),
-    ]),
-  ];
 }

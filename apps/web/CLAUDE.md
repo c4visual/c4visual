@@ -45,21 +45,17 @@ pnpm e2e                               # root: Playwright E2E (e2e/) against the
   Vite's dev server sends no CSP: check such changes against the built app.
 - **Bundle guard** (`vite-plugins/editor-bundle-guard.ts`): Management and KeyUser pages
   never download the editor or the modeler; Monaco, Langium, the LSP packages and the bpmn-js
-  Modeler load only lazily, never from the entry or its static imports. Import
-  `monaco-editor/editor/editor.api` plus features, never the bare entry; the Monarch grammar from
-  `@c4visual/dsl/monarch`, never the dsl main entry. Raising a budget (`EDITOR_BUDGETS`) is a
-  decision: say why in the PR with measured numbers and update the table in
+  Modeler load only lazily, never from the entry or its static imports. Raising a budget
+  (`EDITOR_BUDGETS`) is a decision: say why in the PR with measured numbers and update the table in
   [notes/editor.md](notes/editor.md).
-- No monaco-languageclient or `@codingame/monaco-vscode-*` (LGPL `jschardet`,
-  [ADR-0028](../../docs/adr/0028-monaco-without-monaco-languageclient.md)); use the LSP package
-  versions Langium brings. Monaco's worker via `?worker`, never `getWorkerUrl`. No TextMate and no
-  `advanced-wasm` diff algorithm (no `wasm-unsafe-eval`). Every new diff editor use gets a
-  real-browser check under the CSP.
+- **Monaco** ([ADR-0028](../../docs/adr/0028-monaco-without-monaco-languageclient.md), imports, worker,
+  grammar and diff rules in [notes/editor.md](notes/editor.md)): no monaco-languageclient or
+  `@codingame/monaco-vscode-*` (LGPL `jschardet`), nothing that needs `wasm-unsafe-eval`; every new
+  diff editor use gets a real-browser check under the CSP.
 - **Fonts** ([ADR-0019](../../docs/adr/0019-ofl-font-files.md)): IBM Plex files bundled unmodified
   from diagram-ui's `theme/fonts.css`, never from a CDN; a new weight or subset is a rule there and
-  in `test/fonts.test.ts`. `vite-plugins/same-origin-fonts.ts` and `font-license-guard.ts` fail the
-  build on another origin or an unlisted font; a new font file needs a decision and an entry in
-  `scripts/embedded-licenses.mjs`. Never subset, convert or edit the codicon font
+  in `test/fonts.test.ts`; the build guards fail on another origin or an unlisted font, and a new font
+  file needs a decision ([dependencies.md](../../docs/process/dependencies.md#fonts)). Never subset, convert or edit the codicon font
   ([ADR-0027](../../docs/adr/0027-codicon-font-file.md)).
 - **Design tokens**: diagram-ui's `tokens.css` is the only file with raw colour values (tests
   enforce none in `src/`); use the Tailwind token classes or `var(--c4v-…)`, never hex values or
@@ -85,7 +81,6 @@ pnpm e2e                               # root: Playwright E2E (e2e/) against the
 - `useToday()` (`features/portfolio/today.tsx`) is the one place that reads the current day;
   tests fix it (`TEST_TODAY`).
 - Horizontal table scrollers are positioned (`relative`); do not add nested overflow wrappers.
-
 - **Tests** live in `test/*.test.ts(x)`; a file with a `vi.mock` goes into the isolated project
   `web-mocking` (`MOCKING` in `vitest.config.ts`). Workers share module state: reset global
   changes in `test/setup.ts`, restore spies, never mutate the shared compile result. Keep one-time
@@ -97,18 +92,15 @@ pnpm e2e                               # root: Playwright E2E (e2e/) against the
   locate by role/name or the app's data attributes; import `test`/`expect` from
   `e2e/support/test.ts` (page errors and CSP violations fail). Deterministic: web-first waits,
   never time, no retries. Write specs use run-unique ids (`runId()`), never global counts.
-  Screenshots are compared only in CI. After a Chromium, runner-image or intended look change,
-  retake the guide screenshots (`docs/img/`, the README's in its `readme/`) with
-  `pnpm e2e --retake-guides`, the baselines from the failed job's `playwright-report`.
-- The OIDC mock image's `node:24-trixie-slim` major follows the Dockerfile's base: bump both
-  (`scripts/base-images.test.mjs`). `scripts/ci.test.mjs` pins the e2e artifact steps.
+  Screenshots are compared only in CI: after an intended look or text change run
+  `pnpm e2e --retake-guides` and look at the pictures before pushing
+  ([how](notes/compose-interview-lifecycle.md)); the BpmnView baselines: [notes/e2e.md](notes/e2e.md).
 
 ## Map
 
 ```
 index.html, public/      HTML entry, favicon; tsr.config.json: route generation
-vite-plugins/            same-origin-fonts, font-license-guard, editor-bundle-guard
-e2e/, playwright.config.ts   Playwright suite
+vite-plugins/, e2e/      build guards; Playwright suite (playwright.config.ts)
 src/main.tsx, app.tsx    entry (fonts, theme, i18n, query client, router); provider stack
 src/router.ts            createAppRouter; routes/ file routes; generated/ route tree
 src/index.ts             shareable setup: i18n, locale, branding helpers
@@ -121,7 +113,7 @@ src/features/process-journey/  process list, journey, step links without BPMN
 src/features/process-edit/     process editor: modeler, linking, findings, save, rebase
 src/features/masterdata/, capabilities/, element/, my-area/   other view pages
 src/features/catalog/    Architektur: catalog tree, overview, the tables, Datenquellen and table pages
-src/features/kpis/       Kennzahlen: KPI catalogue, report inventory, KPI and report pages, the coverage report „Herkunft“
+src/features/kpis/       Kennzahlen: KPIs, reports, the coverage report „Herkunft“
 src/features/portfolio/  well-known properties, useToday
 src/features/diagnostics/, upload/, import/   diagnostics list and renderer, upload, spreadsheet import
 src/features/proposals/  Prüfung: list, review page, Gespräch, actions, refresh, local elements
@@ -137,66 +129,68 @@ test/                    Vitest files and helpers (helpers.tsx, settle.ts, examp
 
 ## Notes
 
-- [Stack](notes/stack.md): before changing a library.
+Read the note before changing what its line names.
+
+- [Stack](notes/stack.md): a library.
 - [Run](notes/run.md): the package's commands.
-- [Structure](notes/structure.md): read before adding or moving a module.
-- [Routes](notes/routes.md): before changing routes, navigation or the palette.
-- [Review: diagnostics and upload](notes/review-diagnostics-and-upload.md): before changing diagnostics, upload or import.
-- [Prüfung: the proposal list](notes/pruefung-the-proposal-list.md): before changing the proposal list, its filters or rows.
-- [Prüfung: the badge and the unread markers](notes/pruefung-the-badge-and-the-unread-markers.md): before changing proposal activity, the badge or unread dots.
-- [Prüfung: the tabs and Lokale Elemente](notes/pruefung-the-tabs-and-lokale-elemente.md): before changing the review tabs or local elements.
-- [Prüfung: the review page of a proposal](notes/pruefung-the-review-page-of-a-proposal.md): before changing the proposal review page, its slots or redaction.
-- [Prüfung: the Gespräch of a proposal](notes/pruefung-the-gespraech-of-a-proposal.md): before changing proposal comments and Rückfrage.
-- [Prüfung: the actions of a proposal](notes/pruefung-the-actions-of-a-proposal.md): before changing merge, decline, withdraw or title edits.
-- [Prüfung: refreshing a proposal and its conflicts](notes/pruefung-refreshing-a-proposal-and-its-conflicts.md): before changing the refresh and conflict dialog.
-- [Sign-in](notes/sign-in.md): before changing the session guard, `/login` or sign-out.
-- [MCP sign-in: the consent page (ADR-0034)](notes/mcp-sign-in-the-consent-page.md): before changing `/oauth/consent`.
-- [Account: API tokens](notes/account-api-tokens.md): before changing the API token page and dialogs.
-- [Administration: AI assistant](notes/administration-ai-assistant.md): before changing the AI settings page.
-- [Interview project briefing (ADR-0017)](notes/interview-project-briefing.md): before changing the Projektbriefing panels or their audit and notice texts.
-- [Administration: Spiegelung](notes/administration-spiegelung.md): before changing the mirror status page.
-- [Email notifications (ADR-0036)](notes/email-notifications.md): before changing the notification and mail pages.
-- [Scenarios and snapshots](notes/scenarios-and-snapshots.md): before changing the ref switcher or scenario dialogs.
-- [Scenario diff view](notes/scenario-diff-view.md): before changing comparison, the change overlay or ghosts.
-- [Beispielunternehmen laden](notes/beispielunternehmen-laden.md): before changing the demo load.
-- [Public demo (ADR-0037)](notes/public-demo.md): before changing the public-demo banner or visitor.
-- [Administration: role mappings](notes/administration-role-mappings.md): before changing role mappings.
-- [Administration: audit log and all tokens](notes/administration-audit-log-and-all-tokens.md): before changing the audit page or all-tokens list.
-- [Administration: direct roles and offboarding](notes/administration-direct-roles-and-offboarding.md): before changing direct roles or offboarding.
-- [Local accounts (ADR-0038)](notes/local-accounts.md): before changing local accounts or the password pages.
-- [Administration: Personen](notes/administration-personen.md): before changing the person access page.
-- [Guided edits: the plumbing](notes/guided-edits-the-plumbing.md): before changing guided forms, the edit panel or section edits.
-- [Design tokens](notes/design-tokens.md): before changing tokens, fonts or branding.
+- [Structure](notes/structure.md): before adding or moving a module.
+- [Routes](notes/routes.md): routes, navigation or the palette.
+- [Review: diagnostics and upload](notes/review-diagnostics-and-upload.md): diagnostics, upload or import.
+- [Prüfung: the proposal list](notes/pruefung-the-proposal-list.md): the proposal list, its filters or rows.
+- [Prüfung: the badge and the unread markers](notes/pruefung-the-badge-and-the-unread-markers.md): proposal activity, the badge or unread dots.
+- [Prüfung: the tabs and Lokale Elemente](notes/pruefung-the-tabs-and-lokale-elemente.md): the review tabs or local elements.
+- [Prüfung: the review page of a proposal](notes/pruefung-the-review-page-of-a-proposal.md): the proposal review page, its slots or redaction.
+- [Prüfung: the Gespräch of a proposal](notes/pruefung-the-gespraech-of-a-proposal.md): proposal comments and Rückfrage.
+- [Prüfung: the actions of a proposal](notes/pruefung-the-actions-of-a-proposal.md): merge, decline, withdraw or title edits.
+- [Prüfung: refreshing a proposal and its conflicts](notes/pruefung-refreshing-a-proposal-and-its-conflicts.md): the refresh and conflict dialog.
+- [Sign-in](notes/sign-in.md): the session guard, `/login` or sign-out.
+- [MCP sign-in: the consent page (ADR-0034)](notes/mcp-sign-in-the-consent-page.md): `/oauth/consent`.
+- [Account: API tokens](notes/account-api-tokens.md).
+- [Administration: AI assistant](notes/administration-ai-assistant.md).
+- [Interview project briefing (ADR-0017)](notes/interview-project-briefing.md): the Projektbriefing panels or their audit and notice texts.
+- [Administration: Spiegelung](notes/administration-spiegelung.md).
+- [Email notifications (ADR-0036)](notes/email-notifications.md): the notification and mail pages.
+- [Scenarios and snapshots](notes/scenarios-and-snapshots.md): the ref switcher or scenario dialogs.
+- [Scenario diff view](notes/scenario-diff-view.md): comparison, the change overlay or ghosts.
+- [Beispielunternehmen laden](notes/beispielunternehmen-laden.md).
+- [Public demo (ADR-0037)](notes/public-demo.md): the public-demo banner or visitor.
+- [Administration: role mappings](notes/administration-role-mappings.md).
+- [Administration: audit log and all tokens](notes/administration-audit-log-and-all-tokens.md): the audit page or all-tokens list.
+- [Administration: direct roles and offboarding](notes/administration-direct-roles-and-offboarding.md).
+- [Local accounts (ADR-0038)](notes/local-accounts.md): local accounts or the password pages.
+- [Administration: Personen](notes/administration-personen.md).
+- [Guided edits: the plumbing](notes/guided-edits-the-plumbing.md): guided forms, the edit panel or section edits.
+- [Design tokens](notes/design-tokens.md): tokens, fonts or branding.
 - [Rules](notes/rules.md): the full text of the package-wide rules above.
-- [Views](notes/views.md): before changing the view worker or view pages.
-- [The process map on Prozesse](notes/process-map.md): before changing the map section, its address, area chips or the list's area filter.
-- [Architektur: the tables](notes/architektur-the-tables.md): before changing the interface catalogue, process matrix or CSV.
-- [Architektur › Datenquellen](notes/datenquellen.md): before changing the Datenquellen tab, a table's page, the table list download, a system page's „Tabellen“ or `views/ui/breaks.tsx`.
-- [„Was hängt an diesem System?“](notes/system-dependents.md): before changing a system page's dependents, its Überblick link or tile.
-- [Element pages](notes/element-pages.md): before changing an element page's card, rail or header buttons.
-- [„Herkunft der Zahlen“](notes/lineage-diagram.md): before changing the lineage diagram page or its „Herkunft als Diagramm“ links.
-- [Kennzahlen and Berichte](notes/kpis.md): before changing the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
-- [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): before changing the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.
-- [Matrices that fit the window](notes/matrices-fit-the-window.md): before changing the Datenhoheitsmatrix, the Busmatrix, „Prozesse × Systeme“, their columns, the folding objects, the axis switch or the shell's fill mode.
-- [View exports](notes/view-exports.md): before changing `features/export` or a view's Export menu.
-- [Process editor](notes/process-editor.md): before changing the process editor, linking, save or rebase.
-- [Editor](notes/editor.md): before changing the DSL editor, Monaco, the guards or the working copy.
+- [Views](notes/views.md): the view worker or view pages.
+- [The process map on Prozesse](notes/process-map.md): the map section, its address, area chips or the list's area filter.
+- [Architektur: the tables](notes/architektur-the-tables.md): the interface catalogue, process matrix or CSV.
+- [Architektur › Datenquellen](notes/datenquellen.md): the Datenquellen tab, a table's page, the table list download, a system page's „Tabellen“ or `views/ui/breaks.tsx`.
+- [„Was hängt an diesem System?“](notes/system-dependents.md): a system page's dependents, its Überblick link or tile.
+- [Element pages](notes/element-pages.md): an element page's card, rail or header buttons.
+- [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
+- [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
+- [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.
+- [Matrices that fit the window](notes/matrices-fit-the-window.md): the Datenhoheitsmatrix, the Busmatrix, „Prozesse × Systeme“, their columns, the folding objects, the axis switch or the shell's fill mode.
+- [View exports](notes/view-exports.md): `features/export` or a view's Export menu.
+- [Process editor](notes/process-editor.md): the process editor, linking, save or rebase.
+- [Editor](notes/editor.md): the DSL editor, Monaco, the guards or the working copy.
 - [Design reference](notes/design-reference.md): where the approved designs live.
-- [Tests](notes/tests.md): read before writing or changing Vitest tests and helpers.
-- [E2E (Playwright, `e2e/`)](notes/e2e.md): before changing E2E specs or baselines.
-- [Interview invitation UI](notes/interview-invitation-ui.md): before changing invitation management.
-- [Scoped participant entry](notes/scoped-participant-entry.md): before changing the participant routes and shell.
-- [Bounded pasted-note answers](notes/bounded-pasted-note-answers.md): before changing pasted-note answers.
-- [Interview evidence in proposal review](notes/interview-evidence-in-proposal-review.md): before changing interview evidence on the review page.
-- [Interview chat and deterministic consent](notes/interview-chat-and-deterministic-consent.md): before changing the interview chat or consent.
-- [Compose interview lifecycle](notes/compose-interview-lifecycle.md): before changing the interview lifecycle, guide screenshots or the README's screenshots.
-- [Betrieb und Portfolio](notes/betrieb-und-portfolio.md): before changing portfolio properties or findings.
-- [Compact property controls](notes/compact-property-controls.md): before changing the filter menu or fact lists.
-- [About C4visual](notes/about-c4visual.md): before changing the about dialog.
-- [Installed help](notes/installed-help.md): before changing the Help entry and guide links.
-- [Release-review polish](notes/release-review-polish.md): before changing the language and property formatting it settles.
-- [Accessibility follow-up](notes/accessibility-follow-up.md): before changing accessibility semantics or statement.
-- [Landscape answers](notes/landscape-answers.md): before changing "Einfärben nach", "Umfeld zeigen" or the edge sheet.
-- [Colour profiles (ADR-0039)](notes/colour-profiles.md): before changing Administration · Farben, the profile select or the profile choice.
-- [Linked processes (ADR-0048)](notes/linked-processes.md): before changing a linked step's marker or card, „Genutzt von“ or `?step=`.
-- [Process comments (ADR-0044)](notes/process-comments.md): before changing `features/process-comments`, the comment rail, markers or the overview „Kommentare“.
+- [Tests](notes/tests.md): before writing or changing Vitest tests and helpers.
+- [E2E (Playwright, `e2e/`)](notes/e2e.md): E2E specs or baselines.
+- [Interview invitation UI](notes/interview-invitation-ui.md).
+- [Scoped participant entry](notes/scoped-participant-entry.md): the participant routes and shell.
+- [Bounded pasted-note answers](notes/bounded-pasted-note-answers.md).
+- [Interview evidence in proposal review](notes/interview-evidence-in-proposal-review.md).
+- [Interview chat and deterministic consent](notes/interview-chat-and-deterministic-consent.md): the interview chat or consent.
+- [Compose interview lifecycle](notes/compose-interview-lifecycle.md): the interview lifecycle, guide screenshots or the README's screenshots.
+- [Betrieb und Portfolio](notes/betrieb-und-portfolio.md): portfolio properties or findings.
+- [Compact property controls](notes/compact-property-controls.md): the filter menu or fact lists.
+- [About C4visual](notes/about-c4visual.md).
+- [Installed help](notes/installed-help.md): the Help entry and guide links.
+- [Release-review polish](notes/release-review-polish.md): the language and property formatting it settles.
+- [Accessibility follow-up](notes/accessibility-follow-up.md): accessibility semantics or statement.
+- [Landscape answers](notes/landscape-answers.md): "Einfärben nach", "Umfeld zeigen" or the edge sheet.
+- [Colour profiles (ADR-0039)](notes/colour-profiles.md): Administration · Farben, the profile select or the profile choice.
+- [Linked processes (ADR-0048)](notes/linked-processes.md): a linked step's marker or card, „Genutzt von“ or `?step=`.
+- [Process comments (ADR-0044)](notes/process-comments.md): `features/process-comments`, the comment rail, markers or the overview „Kommentare“.

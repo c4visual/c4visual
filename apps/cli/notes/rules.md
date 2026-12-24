@@ -39,7 +39,8 @@
 - **`mcp --ref <rev>`** serves the repository through `gitMcpContext`: `defaultRef` is `rev` as
   given; `list_refs` lists the managed refs of ADR-0004 as the server does (branches `main`,
   `scenario/<slug>`, `proposal/<id>`, tags `snapshot/<slug>`, by `refKind` of
-  `@c4visual/api-contract`, sorted with `compareRefs`, each with `commit` and `committedAt`; a
+  `@c4visual/api-contract` (the CLI takes from that package only this, `diffChangeCount`,
+  `snapshotNoteOf` and the import's types), sorted with `compareRefs`, each with `commit` and `committedAt`; a
   snapshot also with `snapshot { createdAt, createdBy, note? }` from its annotated tag, as the
   server's `list_refs`: the tagger's date and name and the note of the tag message
   (`snapshotNoteOf` of `@c4visual/api-contract`: without the app's subject line and without a

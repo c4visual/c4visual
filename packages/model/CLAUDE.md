@@ -10,8 +10,9 @@ clock. Every other package builds on it.
 - Pure TypeScript: no Langium, no DOM, no Node APIs, no IO, no runtime dependencies.
 - Plain, JSON-serializable data (`readonly` types + functions). No behavior-carrying classes; no
   `Map`/`Set` in serialized output (sorted arrays or records).
-- **Deterministic:** sort every output collection by key with `compareElementKeys`, never
-  `localeCompare`; rules return diagnostics sorted with `compareDiagnostics`.
+- **Deterministic:** sort every output collection by key with `compareElementKeys`, other
+  strings with `compareStrings`, never `localeCompare`; rules return diagnostics sorted with
+  `compareDiagnostics`.
 - **No clock:** date-relative findings take the reference date as an argument
   (`portfolioDateFindings(model, today)`), never in a rule or a compile (ADR-0009).
 - **Keys** are `<namespace>:<path>` (`element:erp.pps`); URLs, comments and permissions depend on

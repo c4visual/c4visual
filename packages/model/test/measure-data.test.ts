@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-  dateFieldsOf,
   fiscalYearStartMonth,
   fiscalYearStartOf,
   measureFact,
@@ -68,15 +67,6 @@ describe("the data of a measure (spec 1.1)", () => {
     for (const id of ["gruppe", "tippfehler", "frei"]) {
       expect(measureObject(m, of(id)), id).toBeUndefined();
     }
-  });
-
-  test("an object's own date fields, by key; a line does not get its header's", () => {
-    expect(dateFieldsOf(m, "data:lieferung").map((f) => f.key)).toEqual([
-      "field:lieferung.erfolgt",
-      "field:lieferung.geplant",
-    ]);
-    expect(dateFieldsOf(m, "data:kunde").map((f) => f.key)).toEqual(["field:kunde.angelegt"]);
-    expect(dateFieldsOf(m, "data:rechnungsposition")).toEqual([]);
   });
 });
 

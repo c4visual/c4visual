@@ -418,7 +418,10 @@ async function reviewAt(deps: ReviewDependencies, heads: ReviewHeads): Promise<P
       elementChanges(modelDiff),
       [...introduced, ...resolved],
       // The renamed elements' old keys, which the diff names in its `key` changes only.
-      [...addedElementReferences(addedElements), ...(Object.keys(renamedKeys) as ElementKey[])],
+      [
+        ...addedElementReferences(after.model, addedElements),
+        ...(Object.keys(renamedKeys) as ElementKey[]),
+      ],
     ),
     canMerge: open && comparison.compared === "merge" && gate.passes,
   };

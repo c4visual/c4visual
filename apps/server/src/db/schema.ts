@@ -78,7 +78,7 @@ import {
 } from "../ai/session-types.ts";
 import { TOKEN_SCOPES } from "../auth/permissions.ts";
 import { ROLES } from "../auth/roles.ts";
-import type { ProposalPushPlan } from "../proposals/proposal-service.ts";
+import type { ProposalPushPlan } from "../proposals/push-plan.ts";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 

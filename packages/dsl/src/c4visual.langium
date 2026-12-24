@@ -703,10 +703,10 @@ PropertyScale:
 
 // ── Names and values ────────────────────────────────────────────────────────────────────────
 
-// An identifier (spec §2): `ID` or a soft keyword. Soft keywords are the words spec 1.1, 1.2, 1.3
-// 1.4 and 1.5 add (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
+// An identifier (spec §2): `ID` or a soft keyword. Soft keywords are the words the language adds after
+// spec 1.0 (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
 // are keywords only where their statement starts, so every id position still accepts them and a
-// 1.0 or 1.1 workspace keeps compiling. Not reserved words (`reservedWords()`). Every `name=`,
+// workspace of an earlier version keeps compiling. Not reserved words (`reservedWords()`). Every `name=`,
 // path segment, BPMN id, `properties` key and `propertyScale` property is an `Id`, never a bare
 // `ID`.
 Id returns string:

@@ -16,6 +16,9 @@ here (dev dependency); the browser bundle it emits is listed in the image's thir
 
 ## Rules
 
+- **Dependencies:** `@c4visual/diagram-ui` for the theme CSS only. At build time the site also reads dsl's
+  generated TextMate grammar, apps/web's two font guards and favicon, and apps/server's rule for the
+  help's file names (`web/help.ts`).
 - The pages are written for GitHub too: keep relative `.md` links and GitHub's heading anchors.
   The site uses the same slug rule (`markdown.ts` `slugify`, also scripts/docs.test.mjs's), so the
   app's help links (`apps/web/src/lib/help.ts`) work on both.

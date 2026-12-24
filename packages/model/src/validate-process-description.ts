@@ -1,4 +1,4 @@
-import { parseElementKey } from "./keys";
+import { compareStrings, parseElementKey } from "./keys";
 import {
   isProcessDescriptionId,
   isProcessDescriptionText,
@@ -37,7 +37,7 @@ export function validateProcessDescription(
     issues.sort((a, b) => {
       const left = JSON.stringify([a.path, a.reason]);
       const right = JSON.stringify([b.path, b.reason]);
-      return left < right ? -1 : left > right ? 1 : 0;
+      return compareStrings(left, right);
     });
   for (const [field, max] of [
     ["lanes", LIMIT.lanes],

@@ -9,10 +9,10 @@ import {
   type PaletteElement,
   paletteElements,
   rankPaletteElements,
-  searchPaletteElements,
 } from "../src/features/element/palette-elements";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from "./example";
 import { currentPath, renderApp } from "./helpers";
+import { searchPaletteElements } from "./palette-search";
 import { reviewRoutes } from "./review-fixtures";
 
 async function workspace() {

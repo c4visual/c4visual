@@ -18,11 +18,6 @@ export interface PreviewChoice {
   readonly pinned?: ElementKey;
 }
 
-/** The key the preview is for: the pinned one, else the one the cursor was last in. */
-export function previewKey(choice: PreviewChoice): ElementKey | undefined {
-  return choice.pinned ?? choice.followed;
-}
-
 /** The shown preview: the target and the compile it was resolved against, kept together. */
 export interface ShownPreview<Source extends { readonly model: CompanyModel }> {
   readonly target: PreviewTarget;

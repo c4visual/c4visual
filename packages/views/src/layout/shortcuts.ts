@@ -24,6 +24,7 @@
  * stays deterministic (root invariant 2).
  */
 
+import { compareStrings } from "../compare";
 import type { ViewBox, ViewPoint } from "../types";
 import {
   alongside,
@@ -112,7 +113,7 @@ export function shortcutRoutes(
   };
   const order = current
     .map((route, index) => ({ id: route.id, index, excess: excess(route.points) }))
-    .sort((a, b) => b.excess - a.excess || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    .sort((a, b) => b.excess - a.excess || compareStrings(a.id, b.id));
   for (let pass = 0; pass < PASSES; pass++) {
     let changed = false;
     for (const { index } of order) {
