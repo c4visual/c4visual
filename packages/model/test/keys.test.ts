@@ -196,7 +196,7 @@ describe("compareElementKeys", () => {
 });
 
 test("compareStrings orders by code units, never by locale", () => {
-  // localeCompare would give a, B, Z, z, ä.
+  // localeCompare would give a, ä, B, z, Z.
   expect(["ä", "z", "a", "Z", "", "B", "a.b", "a"].sort(compareStrings)).toEqual([
     "",
     "B",
