@@ -36,7 +36,12 @@ import {
 } from "../src/db/schema.ts";
 import { writeCommits } from "./git-seed.ts";
 import { sessionFor, type TestServer, useSharedRepository, useTestServer } from "./helpers.ts";
-import { anthropicEvents, scriptedAnthropic, scriptedEvents } from "./scripted-anthropic.ts";
+import {
+  anthropicEvents,
+  endedWith,
+  scriptedAnthropic,
+  scriptedEvents,
+} from "./scripted-anthropic.ts";
 
 const KEY = "test-secret-never-expose";
 
@@ -139,12 +144,12 @@ const counted: Reply = (response) => {
   response.end('{"input_tokens":1200}');
 };
 const answer =
-  (value: unknown): Reply =>
+  (value: unknown, stop = "end_turn"): Reply =>
   (response) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
-    for (const event of scriptedEvents(
-      [],
-      typeof value === "string" ? value : JSON.stringify(value),
+    for (const event of endedWith(
+      scriptedEvents([], typeof value === "string" ? value : JSON.stringify(value)),
+      stop,
     ))
       response.write(
         `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`,
@@ -469,6 +474,12 @@ describe("drafts from a report's idea", () => {
     next = answer("not json");
     const broken = await draft(server, expert.cookie, reportId, 1);
     expect(broken.json()).toMatchObject({
+      code: "ai_report_failed",
+      details: { reason: "invalid_response" },
+    });
+    // Readable, but it ended because it missed the schema (Claude Opus 5.6).
+    next = answer({ explanation: "x", operations: [] }, "schema_enforcement_failed");
+    expect((await draft(server, expert.cookie, reportId, 1)).json()).toMatchObject({
       code: "ai_report_failed",
       details: { reason: "invalid_response" },
     });

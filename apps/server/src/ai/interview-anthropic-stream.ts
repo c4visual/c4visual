@@ -53,6 +53,8 @@ const STOPS = new Set([
   "max_tokens",
   "stop_sequence",
   "pause_turn",
+  // The answer missed the request's JSON schema (Claude Opus 5.6): never used, but billed.
+  "schema_enforcement_failed",
 ]);
 /** SDK-native events plus bounded application validation state, never an alternate SSE parser. */
 export class InterviewAnthropicStream {
@@ -259,6 +261,7 @@ export class InterviewAnthropicStream {
       return this.problem ?? "incomplete_response";
     if (this.stopReason === "refusal") return "refusal";
     if (this.stopReason === "max_tokens") return "max_tokens";
+    if (this.stopReason === "schema_enforcement_failed") return "invalid_response";
     if (this.problem) return this.problem;
     if (message.stop_reason !== this.stopReason || message.content.length !== this.blocks.size)
       return "invalid_response";
