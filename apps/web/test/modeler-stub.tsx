@@ -1,7 +1,7 @@
 // The bpmn-js modeler stubbed for the process editor's page tests (bpmn-js needs SVG layout that
 // jsdom lacks; diagram-ui tests it). It records its props, hands out a handle (`saveXML` answers
 // the drawing a test set, `modelerSurface.drawn`, else the XML it mounted with, and records its
-// options; `zoom(step)` multiplies the zoom by 1.25 per step, `fit()` sets `modelerSurface.fitZoom`,
+// options; while `modelerSurface.unreadable` is set it rejects; `zoom(step)` multiplies the zoom by 1.25 per step, `fit()` sets `modelerSurface.fitZoom`,
 // both reported through `onZoomChange`; `elementType` answers from `modelerSurface.types` and
 // `retypeTask` records its calls there and answers true, without a report) and, like the real view,
 // reports its import (one `onChange`, not dirty, and its zoom, 1) once it is mounted, not when it first renders; while
@@ -28,6 +28,8 @@ export const modelerSurface = {
   scrolled: [] as string[],
   /** What `saveXML` answers once set: the drawing after a change on the canvas. */
   drawn: undefined as string | undefined,
+  /** While true, `saveXML` rejects: the drawing cannot be read. */
+  unreadable: false,
   /** The options of every `saveXML` call, in order. */
   reads: [] as ({ readonly keepLabelEdit?: boolean } | undefined)[],
   /** The zoom now (1 is 100 %). */
@@ -56,6 +58,7 @@ export function resetModeler(): void {
   modelerSurface.mounts = 0;
   modelerSurface.scrolled = [];
   modelerSurface.drawn = undefined;
+  modelerSurface.unreadable = false;
   modelerSurface.reads = [];
   modelerSurface.zoom = 1;
   modelerSurface.zoomSteps = [];
@@ -88,6 +91,7 @@ export function StubModeler(props: BpmnModelerViewProps) {
   useImperativeHandle(props.ref, () => ({
     saveXML: async (options?: { readonly keepLabelEdit?: boolean }) => {
       modelerSurface.reads.push(options);
+      if (modelerSurface.unreadable) throw new Error("the drawing cannot be read");
       return modelerSurface.drawn ?? first.current.xml;
     },
     scrollTo: (id: string) => {

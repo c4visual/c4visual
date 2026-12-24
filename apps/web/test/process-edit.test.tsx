@@ -502,6 +502,44 @@ describe("editor page", () => {
     await waitFor(() => expect(modelerSurface.scrolled).toEqual(["Task_Auftrag"]));
   });
 
+  test("an outside ?task= after the user's own selections selects and scrolls once; without one the selection stays", async () => {
+    const { router } = await openEditor();
+    await modelerMounted();
+    for (const task of ["Task_Angebot", "Task_Auftrag"]) {
+      act(() => modeler().onSelect?.(task));
+      await waitFor(() => expect(router.state.location.search).toEqual({ task }));
+    }
+    expect(modelerSurface.scrolled).toEqual([]);
+
+    await act(() => router.navigate({ to: ".", search: { task: "Task_Versand" } }));
+    await waitFor(() => expect(modeler().selection).toBe("Task_Versand"));
+    expect(modelerSurface.scrolled).toEqual(["Task_Versand"]);
+    // Back to a task the user had chosen before: an outside address too.
+    await act(() => router.navigate({ to: ".", search: { task: "Task_Angebot" } }));
+    await waitFor(() => expect(modeler().selection).toBe("Task_Angebot"));
+    expect(modelerSurface.scrolled).toEqual(["Task_Versand", "Task_Angebot"]);
+
+    await act(() => router.navigate({ to: ".", search: {} }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(modeler().selection).toBe("Task_Angebot");
+    expect(modelerSurface.scrolled).toHaveLength(2);
+  });
+
+  test("quick selections end on the last one, in the page and in the address, without a scroll", async () => {
+    const { router } = await openEditor();
+    await modelerMounted();
+    act(() => {
+      for (const task of ["Task_Angebot", "Task_Auftrag", "Task_Versand"]) {
+        modeler().onSelect?.(task);
+      }
+    });
+    await waitFor(() => expect(router.state.location.search).toEqual({ task: "Task_Versand" }));
+    await workingCopySettled();
+    expect(modeler().selection).toBe("Task_Versand");
+    expect(router.state.location.search).toEqual({ task: "Task_Versand" });
+    expect(modelerSurface.scrolled).toEqual([]);
+  });
+
   test("the editor follows the menu setting: wide by default, the rail once collapsed, Prozesse active", async () => {
     const { user } = await openEditor();
     const wide = screen.getByRole("navigation", { name: "Hauptnavigation" });
