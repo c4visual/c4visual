@@ -95,6 +95,10 @@
     `details.reason` `locked` (the server's 503 "Repository unavailable"). Before, it returned
     a conflict whose `actual` equals `expected`, which the server answered as "main moved;
     reload" for as long as the file stayed.
+    On Windows git gives up at once ("Permission denied") while another git process replaces
+    `packed-refs` or removes a lock file, e.g. when several branches are deleted at the same
+    moment: every ref update and every `for-each-ref` runs once more then, too. A refusal that
+    stays (no write permission) is git's error (`git-failed`).
   - `hasRefs()`: whether any ref exists below `refs/` (branches, tags, archive refs; one
     `for-each-ref --count=1`), for the server's demo loader, which runs on an empty repository only.
 
