@@ -6,8 +6,9 @@ import {
 } from "@c4visual/api-contract";
 import type { Diagnostic } from "@c4visual/model";
 import { type QueryKey, type UseQueryOptions, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogSection } from "../../components/dialog-parts";
 import { LeaveDialog } from "../../components/leave-dialog";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -591,7 +592,7 @@ function ResolveFlow(
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4">
-        <Section title={t("proposals.refresh.dialog.files")}>
+        <DialogSection className="gap-2.5" title={t("proposals.refresh.dialog.files")}>
           {conflicts.conflicts.length === 0 && (
             <p className="text-[13px] text-text-3">
               {t("proposals.refresh.dialog.noConflicts", { target })}
@@ -667,7 +668,7 @@ function ResolveFlow(
                 </li>
               ))}
           </ul>
-        </Section>
+        </DialogSection>
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-[13px] text-text-2">
             <Trans
@@ -995,17 +996,5 @@ function MergedFileBox(props: {
         </>
       )}
     </li>
-  );
-}
-
-function Section(props: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2.5">
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
   );
 }

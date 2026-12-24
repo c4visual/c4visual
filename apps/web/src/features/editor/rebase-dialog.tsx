@@ -1,7 +1,8 @@
 import type { RefInfo, WorkspaceResponse } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -94,7 +95,7 @@ function RebaseFlow(
         </DialogDescription>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4">
-        <Section title={t("editor.rebase.files")}>
+        <DialogSection className="gap-2.5" title={t("editor.rebase.files")}>
           {files.length === 0 ? (
             <p className="text-[13px] text-text-3">{t("editor.rebase.noFiles", { ref })}</p>
           ) : (
@@ -122,14 +123,14 @@ function RebaseFlow(
               )}
             </ul>
           )}
-        </Section>
-        <p className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
+        </DialogSection>
+        <DialogNote>
           <Trans
             i18nKey="editor.rebase.note"
             values={{ commit: shortCommit(plan.to ?? "") }}
             components={{ commit }}
           />
-        </p>
+        </DialogNote>
         {unresolved.length > 0 && (
           <p role="status" className="text-[13px] text-text-3">
             {t("editor.rebase.unresolved")}
@@ -320,17 +321,5 @@ export function FileChoice<Choice extends string>(props: {
         );
       })}
     </div>
-  );
-}
-
-function Section(props: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2.5">
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
   );
 }

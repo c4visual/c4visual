@@ -22,16 +22,15 @@ import {
   typeName,
 } from "../process-edit/diagram-names";
 import { BPMN_ID_CLASS, idMarks } from "../process-edit/diagram-sentence";
+import { changeText, type LinkNames, linkPhrase } from "../process-edit/link-words";
 import { findingChipLabel, shownStepFindings } from "../process-journey/journey-data";
 import { bpmnDocumentQuery, type Compiled, useCompiled, useWorkspaceFile } from "../views/compiled";
 import { nameOf, type Translate, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
 import {
   type ChangedOther,
-  type ChangeWord,
   changeCounts,
   type LaneRef,
-  type LinkWord,
   type OtherChange,
   type ProcessChanges,
   processChanges,
@@ -296,6 +295,7 @@ export function ProcessChangeLines(props: {
   const plain = usePlainT();
   const { changes, labels } = props;
   const technical = labels.technical;
+  const linked: LinkNames = { system: labels.element, element: labels.element };
   const unnamed = t("processEdit.link.unnamed");
   const lane = (ref: LaneRef) => laneName(ref, plain, technical);
   const task = (item: { readonly id: string; readonly name?: string }) => (
@@ -321,7 +321,7 @@ export function ProcessChangeLines(props: {
           </>
         )}
         {item.links.length > 0 &&
-          ` · ${t("proposals.review.process.removedLink", { links: linkPhrase(item.links, labels, plain) })}`}
+          ` · ${t("proposals.review.process.removedLink", { links: linkPhrase(item.links, linked, plain) })}`}
       </span>
     )),
     ...changes.removedLanes.map((removedLane) => (
@@ -376,7 +376,7 @@ export function ProcessChangeLines(props: {
         items={[
           ...changes.relinked.map((item) => (
             <span key={item.id} data-relinked={item.id}>
-              {task(item)} {item.words.map((word) => changeText(word, labels, plain)).join(", ")}
+              {task(item)} {item.words.map((word) => changeText(word, linked, plain)).join(", ")}
             </span>
           )),
           ...changes.relinkedLanes.map((relinked) => (
@@ -522,71 +522,5 @@ function otherWord(change: OtherChange, t: Translate, technical: boolean): strin
         before: change.before === undefined ? noLane : laneName(change.before, t, technical),
         after: change.after === undefined ? noLane : laneName(change.after, t, technical),
       });
-  }
-}
-
-function names(keys: readonly string[], labels: DiagnosticLabels): string {
-  return keys.map(labels.element).join(", ");
-}
-
-/** One link of a step in words: the system, "ohne IT (von Hand)", "liest …", "Rolle …". */
-function linkText(word: LinkWord, labels: DiagnosticLabels, t: Translate): string {
-  switch (word.kind) {
-    case "system":
-      return labels.element(word.key);
-    case "manual":
-      return t("processEdit.link.manual");
-    case "reads":
-      return t("processEdit.saveDialog.reads", { names: names(word.keys, labels) });
-    case "writes":
-      return t("processEdit.saveDialog.writes", { names: names(word.keys, labels) });
-    case "via":
-      return t("processEdit.saveDialog.via", { names: names(word.keys, labels) });
-    case "role":
-      return t("processEdit.saveDialog.role", { name: labels.element(word.key) });
-    case "calls":
-      return t("processEdit.saveDialog.calls", { name: labels.element(word.key) });
-  }
-}
-
-/** "ERP · Vertrieb (liest Kundenauftrag)": the system, the rest in parentheses. */
-function linkPhrase(links: readonly LinkWord[], labels: DiagnosticLabels, t: Translate): string {
-  const words = links.map((word) => linkText(word, labels, t));
-  const [first, ...rest] = words;
-  if (first === undefined) return "";
-  const head = links[0]?.kind === "system" || links[0]?.kind === "manual";
-  if (!head) return words.join(", ");
-  return rest.length === 0 ? first : `${first} (${rest.join(", ")})`;
-}
-
-/** One link change in words, as the save dialog says it ("liest jetzt auch Kundenstamm"). */
-function changeText(word: ChangeWord, labels: DiagnosticLabels, t: Translate): string {
-  switch (word.kind) {
-    case "systemNow":
-      return t("processEdit.saveDialog.systemNow", { system: labels.element(word.key) });
-    case "systemNone":
-      return t("processEdit.saveDialog.systemNone");
-    case "manualNow":
-      return t("processEdit.saveDialog.manualNow");
-    case "readsAdded":
-    case "readsRemoved":
-    case "writesAdded":
-    case "writesRemoved":
-      return t(`processEdit.saveDialog.${word.kind}`, { names: names(word.keys, labels) });
-    case "viaAdded":
-    case "viaRemoved":
-      return t(`proposals.review.process.${word.kind}`, { names: names(word.keys, labels) });
-    case "roleNow":
-      return t("processEdit.saveDialog.roleNow", { name: labels.element(word.key) });
-    case "roleNone":
-      return t("processEdit.saveDialog.roleNone");
-    case "callsNow":
-      return t("processEdit.saveDialog.callsNow", { name: labels.element(word.key) });
-    case "callsNone":
-      return t("processEdit.saveDialog.callsNone");
-    case "linked":
-      return t("proposals.review.process.linked", { links: linkPhrase(word.links, labels, t) });
-    case "unlinked":
-      return t("proposals.review.process.unlinked");
   }
 }

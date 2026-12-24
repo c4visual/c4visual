@@ -1,9 +1,9 @@
 import type { ApiToken } from "@c4visual/api-contract";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { DialogNote } from "./dialog-parts";
 import { useProblemText } from "./problem-text";
 import { isGone, useRevokeApiToken } from "./queries";
 

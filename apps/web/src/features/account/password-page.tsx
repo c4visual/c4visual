@@ -2,11 +2,11 @@ import { ROUTES, TooManyAttemptsDetails } from "@c4visual/api-contract";
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { ApiRequestError, callApi, useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
-import { DialogNote } from "./dialog-parts";
 import { NewPasswordFields } from "./new-password-fields";
 import { newPasswordProblems, serverPasswordProblem } from "./password";
 

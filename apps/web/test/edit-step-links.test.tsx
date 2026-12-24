@@ -269,6 +269,30 @@ describe("the form's operation", () => {
     ).toEqual([]);
   });
 
+  test("the fields go out in one fixed order: the request and the preview's key are the same text", () => {
+    const [operation] = stepLinkOperations("process:p2p", "bestellen", before, {
+      calls: "process:o2c",
+      performer: "role:einkauf.leitung",
+      via: ["interface:erp_edi_bestellung"],
+      writes: [],
+      reads: ["data:lieferant"],
+      manual: true,
+      system: "element:dms",
+    });
+    expect(Object.keys(operation ?? {})).toEqual([
+      "op",
+      "process",
+      "step",
+      "system",
+      "manual",
+      "reads",
+      "writes",
+      "via",
+      "performer",
+      "calls",
+    ]);
+  });
+
   test("the process that describes the step: set, changed and removed, nothing else", () => {
     const link = { op: "linkStep", process: "process:p2p", step: "bestellen" };
     const called = { ...before, calls: "process:ware_annehmen" } as const;

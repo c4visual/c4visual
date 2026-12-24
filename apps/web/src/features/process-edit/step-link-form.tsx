@@ -53,41 +53,25 @@ import { cn } from "../../lib/utils";
 import { dslPath } from "../views/names";
 import { type Translate, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
-import type {
-  DataOption,
-  LinkOption,
-  LinkOptions,
-  PerformerOption,
-  PerformerOptionGroup,
-  ProcessOption,
-  StepLinkValue,
+import {
+  type DataOption,
+  type LinkOption,
+  type LinkOptions,
+  linksFrom,
+  type PerformerOption,
+  type PerformerOptionGroup,
+  type ProcessOption,
+  STEP_LINK_FIELD_NAMES,
+  type StepLinkField,
+  type StepLinkValue,
 } from "./link-options";
 
-/**
- * The `linkStep` fields a pick changes: `system`, `performer` and `calls` (`null` removes them),
- * `manual`, whole lists.
- */
-export type StepLinkChange = Partial<
-  Pick<LinkStep, "system" | "manual" | "reads" | "writes" | "via" | "performer" | "calls">
->;
+/** The `linkStep` fields a pick changes: `null` removes a key, lists are whole. */
+export type StepLinkChange = Partial<Pick<LinkStep, StepLinkField>>;
 
 /** `value` after `change`, as the form shows it once the change applied. */
 export function nextStepLinkValue(value: StepLinkValue, change: StepLinkChange): StepLinkValue {
-  const { system: _system, performer: _performer, calls: _calls, ...rest } = value;
-  const system = change.system === undefined ? value.system : (change.system ?? undefined);
-  const performer =
-    change.performer === undefined ? value.performer : (change.performer ?? undefined);
-  const calls = change.calls === undefined ? value.calls : (change.calls ?? undefined);
-  return {
-    ...rest,
-    ...(system === undefined ? {} : { system }),
-    manual: change.manual ?? value.manual,
-    reads: change.reads ?? value.reads,
-    writes: change.writes ?? value.writes,
-    via: change.via ?? value.via,
-    ...(performer === undefined ? {} : { performer }),
-    ...(calls === undefined ? {} : { calls }),
-  };
+  return linksFrom((field) => (change[field] === undefined ? value[field] : change[field]));
 }
 
 /**
@@ -96,16 +80,13 @@ export function nextStepLinkValue(value: StepLinkValue, change: StepLinkChange):
  * nothing (`sameKeys`).
  */
 export function inLoadedOrder(change: StepLinkChange, loaded: StepLinkValue): StepLinkChange {
-  const ordered = <K extends string>(keys: readonly K[], before: readonly K[]): K[] => {
-    const rank = (key: K) => (before.includes(key) ? before.indexOf(key) : before.length);
-    return [...keys].sort((a, b) => rank(a) - rank(b));
-  };
-  return {
-    ...change,
-    ...(change.reads === undefined ? {} : { reads: ordered(change.reads, loaded.reads) }),
-    ...(change.writes === undefined ? {} : { writes: ordered(change.writes, loaded.writes) }),
-    ...(change.via === undefined ? {} : { via: ordered(change.via, loaded.via) }),
-  };
+  const ordered = STEP_LINK_FIELD_NAMES.flatMap((field) => {
+    const [keys, before] = [change[field], loaded[field]];
+    if (!Array.isArray(keys) || !Array.isArray(before)) return [];
+    const rank = (key: string) => (before.includes(key) ? before.indexOf(key) : before.length);
+    return [[field, [...keys].sort((a, b) => rank(a) - rank(b))] as const];
+  });
+  return { ...change, ...(Object.fromEntries(ordered) as StepLinkChange) };
 }
 
 export interface StepLinkFormProps {

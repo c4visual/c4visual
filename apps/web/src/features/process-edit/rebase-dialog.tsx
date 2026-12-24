@@ -13,9 +13,11 @@
  * <ref>" (the editor opens that one, the new drawing and its links are dropped) before
  * "Aktualisieren".
  */
+
 import type { RefInfo } from "@c4visual/api-contract";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { refDisplayName, shortCommit } from "../../lib/refs";
@@ -134,7 +136,7 @@ function RebaseFlow(props: ProcessRebaseDialogProps) {
         </DialogDescription>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4">
-        <Section title={t("editor.rebase.files")}>
+        <DialogSection className="gap-2.5" title={t("editor.rebase.files")}>
           <ul className="flex flex-col gap-2">
             {meanwhile !== undefined ? (
               <MeanwhileRow
@@ -171,15 +173,15 @@ function RebaseFlow(props: ProcessRebaseDialogProps) {
               </li>
             )}
           </ul>
-        </Section>
+        </DialogSection>
         <p className="text-text-muted text-xs leading-[18px]">{t("processEdit.rebase.note")}</p>
-        <p className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
+        <DialogNote>
           <Trans
             i18nKey="editor.rebase.note"
             values={{ commit: shortCommit(props.to) }}
             components={{ commit }}
           />
-        </p>
+        </DialogNote>
         {conflict && choice === undefined && (
           <p role="status" className="text-[13px] text-text-3">
             {t(
@@ -243,17 +245,5 @@ function MeanwhileRow(props: {
         {hint}
       </p>
     </li>
-  );
-}
-
-function Section(props: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2.5">
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
   );
 }

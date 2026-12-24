@@ -2,9 +2,9 @@ import { ROUTES } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { ApiRequestError, callApi, useSession } from "../../lib/api";
-import { DialogNote } from "../account/dialog-parts";
 import { participantKey } from "./participant-queries";
 import { interviewReviewProblem } from "./use-review";
 

@@ -160,6 +160,11 @@ const NOTED_FILES: FileSet = new Map(EXAMPLE_FILES).set(
   "// Notiz von nebenan\n",
 );
 const NEXT = `9b31e07${"0".repeat(33)}`;
+/** A head after `NEXT`. */
+const LATER = `4c2d8aa${"0".repeat(33)}`;
+/** The drawing with another task renamed by someone else meanwhile, and main with it. */
+const THEIRS = XML.replace('name="Kommissionieren"', 'name="Ware kommissionieren"');
+const THEIRS_FILES: FileSet = new Map(EXAMPLE_FILES).set(BPMN_FILE, THEIRS);
 /** The loaded commit's files, and those of the new diagram's first commit. */
 const NEW_FILES: FileSet = new Map(EXAMPLE_FILES).set(VERTRIEB, ORIGINAL);
 const COMMITTED_FILES: FileSet = new Map(NEW_FILES).set(NEW_FILE, WITH_TASK).set(VERTRIEB, NAMED);
@@ -170,6 +175,7 @@ const compiles = new Map<FileSet, Promise<CompileResult>>([
   [NEW_FILES, Promise.resolve(await compile(NEW_FILES))],
   [COMMITTED_FILES, Promise.resolve(await compile(COMMITTED_FILES))],
   [NOTED_FILES, Promise.resolve(await compile(NOTED_FILES))],
+  [THEIRS_FILES, Promise.resolve(await compile(THEIRS_FILES))],
 ]);
 
 const REF_ROUTE =
@@ -347,6 +353,43 @@ async function openDialog(name: string): Promise<HTMLElement> {
   await workingCopySettled();
   await shown(() => within(dialog).queryByText("Keine neuen Fehler"));
   return dialog;
+}
+
+/** Someone else moves main to `commit` with `files`, and the page refetches the ref. */
+async function moveHead(queryClient: QueryClient, commit: string, files: FileSet) {
+  served.commits.set(commit, files);
+  surfaces.head = commit;
+  await act(() => queryClient.invalidateQueries({ queryKey: refQueryKey("main") }));
+}
+
+/** The answer of a commit on main that wrote `paths`. */
+function committed(...paths: string[]): Response {
+  return json(201, {
+    ref: "main",
+    commit: OWN_COMMIT,
+    files: paths.map((path) => ({ path, change: "modified" })),
+  });
+}
+
+function saveButton(): HTMLButtonElement {
+  return within(saveBar()).getByRole("button", { name: "Speichern" }) as HTMLButtonElement;
+}
+
+/** The page's header (the title and its subtitle). */
+function header(): string {
+  return document.querySelector("h1")?.parentElement?.textContent ?? "";
+}
+
+/** Holds every apply of the working copy until the returned function lets it go. */
+function holdApply(): () => void {
+  let apply: () => void = () => undefined;
+  surfaces.hold = new Promise((resolve) => {
+    apply = resolve;
+  });
+  return () => {
+    surfaces.hold = undefined;
+    apply();
+  };
 }
 
 /** Lets the stale completion callback run (the navigation to the journey). */
@@ -867,5 +910,253 @@ describe("a process save answered after the dialog was closed", () => {
     });
     // Nothing changed since: saved, the journey opens.
     await holds(() => currentPath(router) === "/r/main/process/reklamation");
+  });
+});
+
+describe("a late answer finds another page", () => {
+  const send = async (dialog: HTMLElement) => {
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Titel des Vorschlags" }), {
+      target: { value: "Ohne Angebot" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vorschlag senden" }));
+  };
+
+  test("a proposal answered after the page moved to another head: no note, no navigation, the work kept", async () => {
+    const pending = deferred();
+    let sent = 0;
+    const { router, queryClient } = await openEditor({
+      session: KEYUSER,
+      save: (request) => {
+        if (request.url !== "/api/v1/proposals") return undefined;
+        sent += 1;
+        return pending.answer;
+      },
+    });
+    await unlinkAngebot();
+    const dialog = await openDialog("Als Vorschlag speichern");
+    await send(dialog);
+    await holds(() => sent === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    await moveHead(queryClient, NEXT, NOTED_FILES);
+    const rebase = await dialogNamed("main wurde inzwischen geändert");
+    fireEvent.click(within(rebase).getByRole("button", { name: "Aktualisieren" }));
+    await headerSays("geladen auf Stand 9b31e07");
+    await queriesSettled(queryClient);
+    await workingCopySettled();
+
+    pending.release(json(201, proposal(13, { origin: "bpmn", createdBy: KEYUSER.user })));
+    await pageSettled(queryClient);
+    await settle();
+
+    expect(currentPath(router)).toBe(EDIT_PATH);
+    expect(screen.queryByText("Vorschlag #13 angelegt.")).toBeNull();
+    expect(header()).toContain("geladen auf Stand 9b31e07");
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  test("a proposal answered after the user left the page: the page they are on stays", async () => {
+    const pending = deferred();
+    let sent = 0;
+    const { router, queryClient } = await openEditor({
+      session: KEYUSER,
+      save: (request) => {
+        if (request.url !== "/api/v1/proposals") return undefined;
+        sent += 1;
+        return pending.answer;
+      },
+    });
+    await unlinkAngebot();
+    const dialog = await openDialog("Als Vorschlag speichern");
+    await send(dialog);
+    await holds(() => sent === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    act(() => void router.navigate({ to: "/r/$ref/process", params: { ref: "main" } }));
+    const leave = await dialogNamed("Änderungen verwerfen?");
+    fireEvent.click(within(leave).getByRole("button", { name: "Verwerfen" }));
+    await holds(() => currentPath(router) === "/r/main/process");
+
+    pending.release(json(201, proposal(13, { origin: "bpmn", createdBy: KEYUSER.user })));
+    await requestsSettled(queryClient);
+    await settle();
+    expect(currentPath(router)).toBe("/r/main/process");
+  });
+
+  test("the note of a proposal goes with 'Verwerfen'", async () => {
+    const pending = deferred();
+    let sent = 0;
+    const { queryClient } = await openEditor({
+      session: KEYUSER,
+      save: (request) => {
+        if (request.url !== "/api/v1/proposals") return undefined;
+        sent += 1;
+        return pending.answer;
+      },
+    });
+    await unlinkAngebot();
+    const dialog = await openDialog("Als Vorschlag speichern");
+    await send(dialog);
+    await holds(() => sent === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    draw(RENAMED);
+    await saveBarSays("1 Aufgabe umbenannt");
+    pending.release(json(201, proposal(13, { origin: "bpmn", createdBy: KEYUSER.user })));
+    await shown(() => screen.queryByText("Vorschlag #13 angelegt."));
+    await pageSettled(queryClient);
+
+    modelerSurface.drawn = undefined;
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await modelerMounted(2);
+    expect(screen.queryByText("Vorschlag #13 angelegt.")).toBeNull();
+  });
+
+  test("a drawing changed after the submit that cannot be read: never taken for 'nothing changed'", async () => {
+    const pending = deferred();
+    const commits: CommitChangesRequest[] = [];
+    const { router, queryClient } = await openEditor({
+      session: EXPERT,
+      save: (request) => {
+        if (request.url !== "/api/v1/refs/main/commits") return undefined;
+        commits.push(request.body as CommitChangesRequest);
+        return pending.answer;
+      },
+    });
+    await unlinkAngebot();
+    const dialog = await openDialog("Änderungen speichern");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await holds(() => commits.length === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    draw(RENAMED);
+    await saveBarSays("1 Aufgabe umbenannt");
+
+    modelerSurface.unreadable = true;
+    pending.release(committed(VERTRIEB));
+    await headerSays("aaaaaaa");
+    await pageSettled(queryClient);
+    await settle();
+    expect(currentPath(router)).toBe(EDIT_PATH);
+    expect(saveBar().textContent).not.toContain("Keine ungespeicherten Änderungen");
+  });
+
+  test("without a modeler change since the submit the drawing is not read a second time", async () => {
+    const pending = deferred();
+    const commits: CommitChangesRequest[] = [];
+    const { router } = await openEditor({
+      session: EXPERT,
+      save: (request) => {
+        if (request.url !== "/api/v1/refs/main/commits") return undefined;
+        commits.push(request.body as CommitChangesRequest);
+        return pending.answer;
+      },
+    });
+    draw(RENAMED);
+    await saveBarSays("1 Aufgabe umbenannt");
+    await workingCopySettled();
+    const dialog = await openDialog("Änderungen speichern");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await holds(() => commits.length === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    const reads = modelerSurface.reads.length;
+    pending.release(committed(BPMN_FILE));
+    await holds(() => currentPath(router) === "/r/main/process/o2c");
+    expect(modelerSurface.reads).toHaveLength(reads);
+  });
+});
+
+describe("the ref moves on under unsaved work", () => {
+  test("a third head while 'Aktualisieren' waits for a link change: the pick is dropped, the dialog asks again", async () => {
+    const { queryClient } = await openEditor({ session: EXPERT, save: () => undefined });
+    await unlinkAngebot();
+    const apply = holdApply();
+    fireEvent.click(within(panel()).getByRole("button", { name: "Entfernen: Kundenstamm" }));
+    await says('aside[aria-label="Verknüpfung"]', "Änderung wird übernommen …");
+    await moveHead(queryClient, NEXT, NOTED_FILES);
+    const rebase = await dialogNamed("main wurde inzwischen geändert");
+    fireEvent.click(within(rebase).getByRole("button", { name: "Aktualisieren" }));
+    await dialogClosed();
+
+    await moveHead(queryClient, LATER, NOTED_FILES);
+    const again = await dialogNamed("main wurde inzwischen geändert");
+    expect(again.textContent).toContain("main steht jetzt auf 4c2d8aa");
+    apply();
+    await pageSettled(queryClient);
+    await settle();
+    // Neither head was picked for the page: it is where it was.
+    expect(header()).toContain(`geladen auf Stand ${EXAMPLE_COMMIT.slice(0, 7)}`);
+
+    fireEvent.click(within(again).getByRole("button", { name: "Aktualisieren" }));
+    await headerSays("geladen auf Stand 4c2d8aa");
+    await pageSettled(queryClient);
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(within(panel()).queryByRole("button", { name: "Entfernen: Angebot" })).toBeNull();
+    expect(within(panel()).queryByRole("button", { name: "Entfernen: Kundenstamm" })).toBeNull();
+  });
+
+  test("each opening compares the drawing as it is then: 'Abbrechen', a change on the canvas, 'Speichern'", async () => {
+    const { queryClient } = await openEditor({ session: EXPERT, save: () => undefined });
+    await unlinkAngebot();
+    await moveHead(queryClient, NEXT, THEIRS_FILES);
+    const rebase = await dialogNamed("main wurde inzwischen geändert");
+    expect(rebase.textContent).not.toContain("auf beiden Seiten geändert");
+    expect(rebase.textContent).toContain(BPMN_FILE);
+    fireEvent.click(within(rebase).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    draw(RENAMED);
+    await saveBarSays("1 Aufgabe umbenannt");
+    await workingCopySettled();
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true });
+    const again = await dialogNamed("main wurde inzwischen geändert");
+    expect(again.textContent).toContain("auf beiden Seiten geändert");
+  });
+
+  test("only the links are the user's: the modeler gets the head's diagram without a remount, the links apply again", async () => {
+    const { queryClient } = await openEditor({ session: EXPERT, save: () => undefined });
+    await unlinkAngebot();
+    await moveHead(queryClient, NEXT, THEIRS_FILES);
+    const rebase = await dialogNamed("main wurde inzwischen geändert");
+    fireEvent.click(within(rebase).getByRole("button", { name: "Aktualisieren" }));
+    await headerSays("geladen auf Stand 9b31e07");
+    await pageSettled(queryClient);
+    expect(modelerSurface.mounts).toBe(1);
+    expect(modeler().xml).toBe(THEIRS);
+    expect(saveBar().textContent).toContain("1 ungespeicherte Änderung");
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(within(panel()).queryByRole("button", { name: "Entfernen: Angebot" })).toBeNull();
+  });
+
+  test("a link waits for the import and 'Aktualisieren' brings another diagram: nothing is redrawn, the save is on again", async () => {
+    const { user, queryClient } = await openEditor({ session: EXPERT, save: () => undefined });
+    modelerSurface.types.set("Task_Auftrag", "bpmn:UserTask");
+    let finish = () => {};
+    modelerSurface.importing = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    act(() => modelerSurface.reimport());
+    within(panel())
+      .getByRole("button", { name: /^Beschrieben in Prozess/ })
+      .focus();
+    await user.keyboard("{Enter}");
+    const field = await shown(() => screen.queryByRole("combobox", { name: "Prozesse suchen" }));
+    await shown(() => (document.activeElement === field ? true : null));
+    await user.keyboard("logistik{Enter}");
+    await workingCopySettled();
+    await saveBarSays("1 Verknüpfung geändert");
+    expect(saveButton().disabled).toBe(true);
+
+    await moveHead(queryClient, NEXT, THEIRS_FILES);
+    const rebase = await dialogNamed("main wurde inzwischen geändert");
+    fireEvent.click(within(rebase).getByRole("button", { name: "Aktualisieren" }));
+    await headerSays("geladen auf Stand 9b31e07");
+    await pageSettled(queryClient);
+    await act(async () => finish());
+    await pageSettled(queryClient);
+    expect(modelerSurface.retyped).toEqual([]);
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(saveButton().disabled).toBe(false);
   });
 });

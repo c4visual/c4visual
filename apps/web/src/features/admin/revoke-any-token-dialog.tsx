@@ -1,9 +1,9 @@
 import type { AdminApiToken } from "@c4visual/api-contract";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { DialogNote } from "../account/dialog-parts";
 import { ownerName } from "./all-tokens";
 import { isGone, useRevokeAnyApiToken } from "./queries";
 

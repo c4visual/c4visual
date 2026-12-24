@@ -11,7 +11,7 @@
  * ProcessReview change marks on the Flow pane (`flow-changes.ts`). Opened
  * from a cell of "Prozesse × Systeme" (`?system=`), the steps on that system are
  * highlighted and the first of them is shown, until a step or an item is chosen. The chosen step
- * is in the address (`?step=`, `use-step-param.ts`). A step described in a process of its own
+ * is in the address (`?step=`, `useSelectionParam`). A step described in a process of its own
  * carries that process in the diagram, the list and the details (`linked-process.tsx`), and
  * „Genutzt von“ lists the steps this process describes (`UsedBySection`, #489). The header's
  * status chip sets the review status directly (#402, `ReviewStatusChip`); „Statusverlauf“ below
@@ -41,6 +41,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { useBpmnPane } from "../../lib/bpmn-pane";
 import { refDisplayName } from "../../lib/refs";
+import { useSelectionParam } from "../../lib/use-selection-param";
 import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
@@ -108,7 +109,6 @@ import { ReviewHistorySection } from "./review-history-section";
 import { ReviewStatusChip } from "./review-status-chip";
 import { StepLinkEdit } from "./step-link-edit";
 import { type StepLinkEntry, stepLinkEntry } from "./step-links";
-import { useStepParam } from "./use-step-param";
 import { UsedBySection } from "./used-by-section";
 
 /**
@@ -122,7 +122,7 @@ export function ProcessJourneyPage(props: {
   readonly changes?: boolean;
   readonly system?: JourneySystem;
   readonly step?: string;
-  readonly onStepChange: (step: string) => void;
+  readonly onStepChange: (step: string | undefined) => void;
 }) {
   const { currentRef } = props;
   const { t } = useTranslation();
@@ -517,7 +517,7 @@ function Journey(props: {
   readonly system?: JourneySystem;
   /** The step it opens at (`?step=`), and what a choice of a step reports. */
   readonly step?: string;
-  readonly onStepChange: (step: string) => void;
+  readonly onStepChange: (step: string | undefined) => void;
   readonly onDrawing: (drawing: JourneyDrawing | undefined) => void;
 }) {
   const { compiled, graph, journey, currentRef, onDrawing } = props;
@@ -586,9 +586,9 @@ function Journey(props: {
   const preset = chosenStep === undefined && canvasItem === null ? systemSteps : NO_STEPS;
   const stepNumber = chosenStep ?? systemSteps[0] ?? initialStep(journey);
   const step = journey.steps.find((candidate) => candidate.number === stepNumber);
-  const writeStep = useStepParam({
+  const writeStep = useSelectionParam({
     param: props.step,
-    onStepChange: props.onStepChange,
+    onChange: props.onStepChange,
     onOutside: (id) =>
       oneForm.claim(STEP_CHOICE, () => {
         setChosenId(id);

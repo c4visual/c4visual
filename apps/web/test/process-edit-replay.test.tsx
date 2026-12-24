@@ -378,6 +378,23 @@ describe("the replay of a moved ref", () => {
   });
 });
 
+describe("changes dropped before the next commit is loaded", () => {
+  test("carry, then reset: nothing applies on the next commit", async () => {
+    const { result, rerender, unmount } = renderLinks(new Map([[SECOND, taken("messe_app")]]));
+    await linkTwice(result);
+    act(() => {
+      result.current.carry(noDrawing);
+      result.current.reset();
+    });
+    rerender({ commit: SECOND });
+    await settled(result, 0);
+    expect(result.current.applying).toBe(false);
+    expect(result.current.changes).toEqual([]);
+    expect(result.current.refusals.size).toBe(0);
+    unmount();
+  });
+});
+
 describe("replayedLink", () => {
   const link: LinkStep = { op: "linkStep", process: PROCESS, step: "Task_B", system: MESSE_APP };
 

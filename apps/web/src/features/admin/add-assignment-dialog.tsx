@@ -1,12 +1,12 @@
 import type { AdminUser, RoleAssignment, UserRole } from "@c4visual/api-contract";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
-import { DialogNote } from "../account/dialog-parts";
 import { Label } from "../views/ui/panel";
 import { useCreateRoleAssignment } from "./queries";
 import { assignmentProblem, sortUsers, userOption } from "./role-assignments";

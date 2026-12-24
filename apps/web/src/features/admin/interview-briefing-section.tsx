@@ -11,6 +11,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -20,7 +21,6 @@ import { briefingOrgGuide } from "../../lib/help";
 import { cn } from "../../lib/utils";
 import { useOptionalAudience } from "../../preferences/audience-provider";
 import { formatDateTime } from "../account/api-tokens";
-import { DialogNote } from "../account/dialog-parts";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { Chip, Panel } from "../views/ui/panel";
 import {

@@ -21,10 +21,9 @@ import { Button } from "../../components/ui/button";
 import { useContentLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
-import { SourceLink } from "../editor/source-link";
 import { TableExportMenu } from "../export/export-menu";
 import { useCompiled } from "../views/compiled";
-import { dslPath, enumLabel, nameOf, type Translate, usePlainT } from "../views/text";
+import { enumLabel, nameOf, type Translate, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import {
@@ -37,6 +36,7 @@ import {
   LAST,
   labelTexts,
   MIDDLE,
+  PathAndSourceCells,
 } from "./kpi-table";
 import { KpiTabs } from "./kpi-tabs";
 import { type ReportsSearch, reportsFilter, reportsSearch } from "./kpis-search";
@@ -266,24 +266,11 @@ function ReportTable(props: {
                 {rhythmText(t, row.trigger)}
               </td>
               {technical && (
-                <td className={cn(CELL, MIDDLE, "whitespace-nowrap font-mono text-xs leading-5")}>
-                  {dslPath(row.report)}
-                </td>
-              )}
-              {technical && (
-                <td
-                  className={cn(
-                    CELL,
-                    LAST,
-                    "whitespace-nowrap font-mono text-text-3 text-xs leading-5",
-                  )}
-                >
-                  <SourceLink
-                    source={row.declaredAt}
-                    currentRef={currentRef}
-                    className="leading-5"
-                  />
-                </td>
+                <PathAndSourceCells
+                  element={row.report}
+                  source={row.declaredAt}
+                  currentRef={currentRef}
+                />
               )}
             </tr>
           ))}

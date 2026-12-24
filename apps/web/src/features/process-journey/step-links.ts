@@ -11,7 +11,12 @@ import type { LinkStep, Process, ProcessKey } from "@c4visual/model";
 import { showsEditEntries } from "../../preferences/audience";
 import { type EditSubmitModes, editSubmitModes } from "../edit/submit";
 import { type ProcessEditAccess, processEditAccess } from "../process-edit/access";
-import { type StepLinkValue, sameKeys } from "../process-edit/link-options";
+import {
+  STEP_LINK_FIELD_NAMES,
+  type StepLinkValue,
+  sameLinkField,
+} from "../process-edit/link-options";
+import type { StepLinkChange } from "../process-edit/step-link-form";
 
 /**
  * What "Verknüpfung bearbeiten" does in a step's details: `editor`, a link to the process editor
@@ -77,15 +82,12 @@ export function stepLinkOperations(
   before: StepLinkValue,
   after: StepLinkValue,
 ): LinkStep[] {
-  const fields: Omit<LinkStep, "op" | "process" | "step"> = {
-    ...(after.system === before.system ? {} : { system: after.system ?? null }),
-    ...(after.manual === before.manual ? {} : { manual: after.manual }),
-    ...(sameKeys(after.reads, before.reads) ? {} : { reads: [...after.reads] }),
-    ...(sameKeys(after.writes, before.writes) ? {} : { writes: [...after.writes] }),
-    ...(sameKeys(after.via, before.via) ? {} : { via: [...after.via] }),
-    ...(after.performer === before.performer ? {} : { performer: after.performer ?? null }),
-    ...(after.calls === before.calls ? {} : { calls: after.calls ?? null }),
-  };
+  const fields = Object.fromEntries(
+    STEP_LINK_FIELD_NAMES.filter((field) => !sameLinkField(field, before, after)).map((field) => {
+      const value = after[field];
+      return [field, Array.isArray(value) ? [...value] : (value ?? null)];
+    }),
+  ) as StepLinkChange;
   if (Object.keys(fields).length === 0) return [];
   return [{ op: "linkStep", process, step, ...fields }];
 }

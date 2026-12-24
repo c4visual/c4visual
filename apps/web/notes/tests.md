@@ -263,7 +263,10 @@
   is applying moves to the new head once it has applied and keeps it, without later changes the journey
   opens, a dialog opened again while pending cannot send; a new diagram's first commit, the
   pool renamed after the submit, moves to its commit with only that drawing change unsaved and no
-  longer "Neues Diagramm", and the next save sends just the `.bpmn` on that commit; on
+  longer "Neues Diagramm", and the next save sends just the `.bpmn` on that commit; an answer after
+  the page moved to another head or the user left it changes nothing, a changed drawing that cannot
+  be read (`modelerSurface.unreadable`) keeps the page, a third head drops a waiting
+  "Aktualisieren"; on
   `modeler-stub.tsx` and `workingCopySettled`; the page warmed up once at module level, no
   journey layout and no update debounce as below, every wait on the page's state with selectors,
   no `waitFor`) and `process-edit-save-answer.test.ts`

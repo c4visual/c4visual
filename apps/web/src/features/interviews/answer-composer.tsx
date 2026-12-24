@@ -1,9 +1,9 @@
 import { INTERVIEW_STREAM_LIMITS, type InterviewBudgetState } from "@c4visual/api-contract";
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { DialogNote } from "../account/dialog-parts";
 import { Chip } from "../views/ui/panel";
 import { AssistantMarkdown } from "./assistant-markdown";
 import type { InterviewAnswerState } from "./use-answer";

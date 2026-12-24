@@ -9,10 +9,10 @@ import { ROUTES } from "@c4visual/api-contract";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { callApi, refsQuery } from "../../lib/api";
-import { DialogNote } from "../account/dialog-parts";
 import { useOtherRefSearch } from "../scenarios/ref-search";
 import { DEMO_MAIN, demoRefsProblem } from "./demo-refs-load";
 

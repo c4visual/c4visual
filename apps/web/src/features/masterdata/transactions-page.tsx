@@ -15,8 +15,16 @@ import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
-import { SourceLink } from "../editor/source-link";
-import { CELL, FIRST, HEAD, KpiLink, KpiLinks, LAST, MIDDLE } from "../kpis/kpi-table";
+import {
+  CELL,
+  FIRST,
+  HEAD,
+  KpiLink,
+  KpiLinks,
+  LAST,
+  MIDDLE,
+  PathAndSourceCells,
+} from "../kpis/kpi-table";
 import { useCompiled } from "../views/compiled";
 import { dslPath, enumLabel, type Translate, usePlainT } from "../views/text";
 import { PanelMessage } from "../views/ui/panel";
@@ -193,24 +201,11 @@ function TransactionTable(props: {
                 {row.snapshot === undefined ? "" : enumLabel(t, "snapshotKind", row.snapshot)}
               </td>
               {technical && (
-                <td className={cn(CELL, MIDDLE, "whitespace-nowrap font-mono text-xs leading-5")}>
-                  {dslPath(row.data)}
-                </td>
-              )}
-              {technical && (
-                <td
-                  className={cn(
-                    CELL,
-                    LAST,
-                    "whitespace-nowrap font-mono text-text-3 text-xs leading-5",
-                  )}
-                >
-                  <SourceLink
-                    source={row.declaredAt}
-                    currentRef={currentRef}
-                    className="leading-5"
-                  />
-                </td>
+                <PathAndSourceCells
+                  element={row.data}
+                  source={row.declaredAt}
+                  currentRef={currentRef}
+                />
               )}
             </tr>
           ))}

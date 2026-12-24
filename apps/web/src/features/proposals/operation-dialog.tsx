@@ -1,0 +1,178 @@
+/**
+ * The dialog of a guided edit that is one operation (ADR-0022), behind a button of the page: it says
+ * what happens, previews the operation through features/edit as the other guided edits do (the
+ * gate, the change in words, the findings) and sends it as the role may (`EditSubmitModes`): a
+ * Key-User proposes, or adds to their own open proposal; an Expert or admin saves it, or on `main`
+ * and scenarios sends a proposal instead. The server decides (invariant 8). „Prozess
+ * archivieren“ and „wiederherstellen“, „Prozess löschen“ and the hand-off edits give it their texts
+ * and what they show above the gate.
+ */
+
+import type { EditOperation } from "@c4visual/model";
+import { type ReactNode, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { DialogSection } from "../../components/dialog-parts";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { useLocale } from "../../i18n/use-locale";
+import { useSession } from "../../lib/api";
+import { useAudience } from "../../preferences/audience-provider";
+import { type EditProblem, editProblemText } from "../edit/errors";
+import type { EditTextOptions } from "../edit/labels";
+import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
+import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
+import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import type { Compiled } from "../views/compiled";
+import { Findings, Gate } from "./promote-local-dialog";
+import {
+  ReviewFooter,
+  ReviewProblem,
+  ReviewProposalSection,
+  ReviewSent,
+  reviewBlockers,
+  reviewProposalTitle,
+  reviewSubmitRequest,
+  sendsProposal,
+} from "./review-submit";
+
+export function OperationDialog(props: {
+  readonly currentRef: string;
+  readonly compiled: Compiled;
+  readonly operation: EditOperation;
+  readonly title: string;
+  readonly description: string;
+  /** The heading over the change in words. */
+  readonly changesTitle: string;
+  readonly modes: EditSubmitModes;
+  /**
+   * What stands above the gate. `busy`: a submit runs; `changed`: call it before a control changes
+   * the operation, so a failed submit's note goes.
+   */
+  readonly sections?: (dialog: {
+    readonly busy: boolean;
+    readonly changed: () => void;
+  }) => ReactNode;
+  /** Says "Die Änderung ändert nichts." when the plan writes no file. */
+  readonly saysNothing?: boolean;
+  readonly onClose: () => void;
+  /** After `onClose`, when the sent state is closed. */
+  readonly onSentClosed?: (submitted: EditSubmitted) => void;
+  /** Where the focus goes when the dialog closes (`DialogContent`). */
+  readonly onCloseAutoFocus?: ((event: Event) => void) | undefined;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { audience } = useAudience();
+  const session = useSession().data;
+  const { currentRef, compiled, modes } = props;
+  const context: EditContext = useMemo(
+    () => ({ role: session?.role ?? null, technical: audience === "expert" }),
+    [session?.role, audience],
+  );
+  const { state, retry } = useEditPreview({
+    ref: currentRef,
+    operations: [props.operation],
+    context,
+  });
+  const submit = useEditSubmit({ ref: currentRef, context });
+  // The typed proposal title; until one is typed, the preview's suggestion.
+  const [title, setTitle] = useState<string | undefined>(undefined);
+  const [sending, setSending] = useState<EditSubmitKind>(modes.primary);
+  const preview = state.status === "ready" ? state.preview : undefined;
+  const textOptions: EditTextOptions = {
+    t,
+    locale,
+    audience: audience === "expert" ? "expert" : "keyuser",
+    model: compiled.model,
+  };
+  const text =
+    preview === undefined ? undefined : editPreviewText(preview, currentRef, textOptions);
+  const summaries =
+    text === undefined ? [] : shownSummaries(text, MAX_PANEL_SUMMARIES, textOptions).shown;
+  const problem: EditProblem | undefined =
+    submit.problem ?? (state.status === "failed" ? state.problem : undefined);
+  const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
+  const shownTitle = title ?? suggestedTitle;
+  const { submitted, submitting: busy } = submit;
+  const close = () => {
+    if (!busy) props.onClose();
+  };
+  const send = (kind: EditSubmitKind) => {
+    if (state.status !== "ready") return;
+    setSending(kind);
+    submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent
+        className="flex max-h-[calc(100vh-108px)] w-[600px] flex-col"
+        onCloseAutoFocus={props.onCloseAutoFocus}
+      >
+        <div className="border-border border-b px-[18px] py-3.5">
+          <DialogTitle>{props.title}</DialogTitle>
+          <DialogDescription className="mt-1 text-text-2">{props.description}</DialogDescription>
+        </div>
+        {submitted !== undefined ? (
+          <ReviewSent
+            submitted={submitted}
+            currentRef={currentRef}
+            onClose={() => {
+              props.onClose();
+              props.onSentClosed?.(submitted);
+            }}
+          />
+        ) : (
+          <>
+            <div
+              className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4"
+              data-preview-state={state.status}
+            >
+              {props.sections?.({ busy, changed: submit.reset })}
+              <Gate
+                currentRef={currentRef}
+                pending={state.status === "pending"}
+                preview={preview}
+                chip={text?.chips[0]}
+              />
+              {summaries.length > 0 && (
+                <DialogSection title={props.changesTitle}>
+                  <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+                    {summaries.map((summary) => (
+                      <li key={summary}>{summary}</li>
+                    ))}
+                  </ul>
+                </DialogSection>
+              )}
+              {props.saysNothing === true && text?.nothing !== undefined && (
+                <p className="m-0 text-[13px] text-text-3">{text.nothing}</p>
+              )}
+              {preview !== undefined && <Findings preview={preview} model={compiled.model} />}
+              {sendsProposal(modes) && preview !== undefined && (
+                <ReviewProposalSection
+                  title={shownTitle}
+                  onTitle={(next) => {
+                    submit.reset();
+                    setTitle(next);
+                  }}
+                  disabled={busy}
+                />
+              )}
+              {problem !== undefined && (
+                <ReviewProblem retry={problem.retry === true ? retry : undefined}>
+                  {editProblemText(problem, textOptions, preview)}
+                </ReviewProblem>
+              )}
+            </div>
+            <ReviewFooter
+              blockers={reviewBlockers(state, shownTitle)}
+              modes={modes}
+              submitting={busy ? sending : undefined}
+              onCancel={close}
+              onSubmit={send}
+            />
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

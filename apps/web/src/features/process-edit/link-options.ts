@@ -9,6 +9,7 @@
  * (`referenceText` of `@c4visual/dsl`).
  */
 import {
+  type CommonAttributes,
   type CompanyModel,
   type DataKey,
   elementsOfKind,
@@ -179,36 +180,64 @@ function performerOptions(
   ].flat();
 }
 
+/** What of a `ProcessStep` is no link: a new field of the model is one until it is named here. */
+type NotALink = keyof CommonAttributes | "id" | "name" | "provenance";
+
+/** A field of a step that links it. */
+export type StepLinkField = Exclude<keyof ProcessStep, NotALink>;
+
+/** How a link field holds its value: keys, a yes or no, or one key that may be absent. */
+type FieldKind<T> = [T] extends [readonly unknown[]]
+  ? "list"
+  : [T] extends [boolean]
+    ? "flag"
+    : "key";
+
+/** The kind every link field must have, from the model's own types. */
+export type StepLinkFieldKinds = {
+  readonly [F in StepLinkField]-?: FieldKind<NonNullable<ProcessStep[F]>>;
+};
+
+/**
+ * The link fields of a step, each with its kind: the one list that the comparison, "is it linked",
+ * the form's next value, the operation and the review go through. A field the model adds fails the
+ * typecheck here until it is listed (or named in `NotALink`), and then in the words
+ * (`link-words.ts`). The order is the one a `linkStep` is written in (`stepLinkOperations`).
+ */
+export const STEP_LINK_FIELDS = {
+  system: "key",
+  manual: "flag",
+  reads: "list",
+  writes: "list",
+  via: "list",
+  performer: "key",
+  calls: "key",
+} as const satisfies StepLinkFieldKinds;
+
+/** The names of `STEP_LINK_FIELDS`, in its order. */
+export const STEP_LINK_FIELD_NAMES = Object.keys(STEP_LINK_FIELDS) as readonly StepLinkField[];
+
 /**
  * What the form shows of a step: its system, "ohne IT", the data it reads and writes, the
  * interfaces it uses (`via`), its own role (`performer`, without the lane's) and the process
  * that describes it (`calls`).
  */
-export interface StepLinkValue {
-  readonly system?: LandscapeKey;
-  readonly manual: boolean;
-  readonly reads: readonly DataKey[];
-  readonly writes: readonly DataKey[];
-  readonly via: readonly InterfaceKey[];
-  readonly performer?: PerformerKey;
-  readonly calls?: ProcessKey;
-}
+export type StepLinkValue = Pick<ProcessStep, StepLinkField>;
 
 /** A task without a step: nothing linked yet. */
 export const UNLINKED: StepLinkValue = { manual: false, reads: [], writes: [], via: [] };
 
+/** The links whose fields `read` answers; a field it has nothing for (or `null`) is not linked. */
+export function linksFrom(read: (field: StepLinkField) => unknown): StepLinkValue {
+  const entries = STEP_LINK_FIELD_NAMES.map((field) => [field, read(field)] as const).filter(
+    ([, value]) => value !== undefined && value !== null,
+  );
+  return { ...UNLINKED, ...(Object.fromEntries(entries) as Partial<StepLinkValue>) };
+}
+
 /** The step's links as the form shows them; a task without a step shows `UNLINKED`. */
 export function stepLinkValue(step: ProcessStep | undefined): StepLinkValue {
-  if (step === undefined) return UNLINKED;
-  return {
-    ...(step.system === undefined ? {} : { system: step.system }),
-    manual: step.manual,
-    reads: step.reads,
-    writes: step.writes,
-    via: step.via,
-    ...(step.performer === undefined ? {} : { performer: step.performer }),
-    ...(step.calls === undefined ? {} : { calls: step.calls }),
-  };
+  return step === undefined ? UNLINKED : linksFrom((field) => step[field]);
 }
 
 /** Whether two lists of a step (`reads`, `writes`, `via`) hold the same keys; their order says nothing. */
@@ -218,17 +247,20 @@ export function sameKeys(a: readonly string[], b: readonly string[]): boolean {
   return before.size === after.size && [...after].every((key) => before.has(key));
 }
 
+/** Whether `field` links the same in both: a list by `sameKeys`. */
+export function sameLinkField(field: StepLinkField, a: StepLinkValue, b: StepLinkValue): boolean {
+  const [before, after] = [a[field], b[field]];
+  return Array.isArray(before) && Array.isArray(after) ? sameKeys(before, after) : before === after;
+}
+
 /** Whether two steps link the same: the lists by `sameKeys`; name and provenance do not count. */
 export function sameStepLinks(a: StepLinkValue, b: StepLinkValue): boolean {
-  return (
-    a.system === b.system &&
-    a.manual === b.manual &&
-    a.performer === b.performer &&
-    a.calls === b.calls &&
-    sameKeys(a.reads, b.reads) &&
-    sameKeys(a.writes, b.writes) &&
-    sameKeys(a.via, b.via)
-  );
+  return STEP_LINK_FIELD_NAMES.every((field) => sameLinkField(field, a, b));
+}
+
+/** True when the step links anything: a system, "ohne IT", data, interfaces, a role or a process. */
+export function isLinked(links: StepLinkValue): boolean {
+  return !sameStepLinks(links, UNLINKED);
 }
 
 /** The step of a process with this BPMN (or DSL) id: the first, as `linkStep` edits it. */
