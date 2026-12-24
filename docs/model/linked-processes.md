@@ -123,6 +123,9 @@ saved when you opened the editor, the task becomes a plain task: set its type ag
 
 - A save that redraws a task changes the `.bpmn` file as well. In a file written by hand, comments and
   formatting are lost the first time; the ids stay.
+- Technical details that the new type has no place for are removed from the file when you save, such
+  as the script of a script task, or the implementation or form of a user task. C4visual does not
+  read them, but a tool that runs the diagram may need them.
 - Undo on the canvas takes back the drawing only. The link stays until you choose „No process“.
 - Events, gateways, sub-processes and a task right after an event-based gateway keep their look. So
   does a step whose link was written in the `.c4v` file.

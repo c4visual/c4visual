@@ -130,6 +130,10 @@ Setzen Sie den Typ neu, wenn Sie ihn brauchen.
 
 - Wird eine Aufgabe umgezeichnet, ändert das Speichern auch die `.bpmn`-Datei. In einer von Hand
   geschriebenen Datei gehen beim ersten Mal Kommentare und Formatierung verloren; die IDs bleiben.
+- Technische Angaben, für die der neue Typ keinen Platz hat, werden beim Speichern aus der Datei
+  entfernt, etwa das Skript einer Skriptaufgabe oder die Implementierung oder das Formular einer
+  Benutzeraufgabe. C4visual liest sie nicht, ein Werkzeug, das das Diagramm ausführt, braucht sie
+  aber vielleicht.
 - Rückgängig auf der Zeichenfläche nimmt nur die Zeichnung zurück. Die Verknüpfung bleibt, bis Sie
   „Kein Prozess“ wählen.
 - Ereignisse, Gateways, Teilprozesse und eine Aufgabe direkt nach einem ereignisbasierten Gateway

@@ -211,6 +211,26 @@ export function stepLinkValue(step: ProcessStep | undefined): StepLinkValue {
   };
 }
 
+/** Whether two lists of a step (`reads`, `writes`, `via`) hold the same keys; their order says nothing. */
+export function sameKeys(a: readonly string[], b: readonly string[]): boolean {
+  const before = new Set(a);
+  const after = new Set(b);
+  return before.size === after.size && [...after].every((key) => before.has(key));
+}
+
+/** Whether two steps link the same: the lists by `sameKeys`; name and provenance do not count. */
+export function sameStepLinks(a: StepLinkValue, b: StepLinkValue): boolean {
+  return (
+    a.system === b.system &&
+    a.manual === b.manual &&
+    a.performer === b.performer &&
+    a.calls === b.calls &&
+    sameKeys(a.reads, b.reads) &&
+    sameKeys(a.writes, b.writes) &&
+    sameKeys(a.via, b.via)
+  );
+}
+
 /** The step of a process with this BPMN (or DSL) id: the first, as `linkStep` edits it. */
 export function stepOf(process: Process | undefined, id: string): ProcessStep | undefined {
   return process?.steps.find((step) => step.id === id);

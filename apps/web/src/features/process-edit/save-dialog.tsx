@@ -518,7 +518,8 @@ function DiagramGroupRow(props: {
  * drawing, then a sentence when sequence flows changed that names each by its ends,
  * in Expert mode each end with its BPMN id, and the same sentence for the
  * message flows between pools; a sentence when a flow's label, an event's attachment or a
- * sub-process membership changed (`unlisted`); only the layout changed says so.
+ * sub-process membership changed (`unlisted`); only the layout changed says so. A task redrawn by
+ * its process link, set or cleared, says what it becomes and what leaves the file (ADR-0025).
  * A new diagram compares with its template, and says so when nothing was drawn.
  */
 function DiagramList(props: { readonly ready: PreparedProcessSave; readonly technical: boolean }) {
@@ -544,6 +545,13 @@ function DiagramList(props: { readonly ready: PreparedProcessSave; readonly tech
       </p>
     );
   }
+  // A task that its link redraws; Expert mode has it in the note on the rewritten `.bpmn`.
+  const relinked = new Set(
+    linkChanges(props.ready.before.process, props.ready.after.process)
+      .filter((change) => change.before?.calls !== change.after.calls)
+      .map(({ id }) => id),
+  );
+  const redrawn = !props.technical && changes.retyped.some(({ id }) => relinked.has(id));
   const row = (
     group: DiagramGroup,
     label:
@@ -571,6 +579,11 @@ function DiagramList(props: { readonly ready: PreparedProcessSave; readonly tech
         </div>
       )}
       {row("retyped", "processEdit.saveDialog.diagramRetyped")}
+      {redrawn && (
+        <p className="text-[13px] text-text-2" data-changes="redrawn">
+          {t("processEdit.saveDialog.diagramRedrawn")}
+        </p>
+      )}
       {row("moved", "processEdit.saveDialog.diagramMoved")}
       {changes.flows.length > 0 && (
         <p className="text-[13px] text-text-2" data-changes="flows">

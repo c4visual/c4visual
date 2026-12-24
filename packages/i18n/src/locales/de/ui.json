@@ -5878,7 +5878,7 @@
     },
     "saveDialog": {
       "bpmnCreated": "Das Diagramm wird als neue .bpmn-Datei angelegt; die .c4v des Prozesses verweist mit bpmn darauf.",
-      "bpmnRewritten": "Das Diagramm hat sich geändert, deshalb wird die .bpmn-Datei neu geschrieben: IDs bleiben, Kommentare und Formatierung darin gehen verloren (ADR-0025). Ändern sich nur Verknüpfungen, ändert sich nur die .c4v. Ausnahme: Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; ohne die Verknüpfung bekommt sie ihren früheren Typ zurück. Beides ändert auch das Diagramm.",
+      "bpmnRewritten": "Das Diagramm hat sich geändert, deshalb wird die .bpmn-Datei neu geschrieben: IDs bleiben, Kommentare und Formatierung darin gehen verloren (ADR-0025). Ändern sich nur Verknüpfungen, ändert sich nur die .c4v. Ausnahme: Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet. Entfernen Sie die Verknüpfung noch vor dem Speichern, bekommt sie ihren früheren Typ zurück; war die Verknüpfung schon gespeichert, wird aus der Aufrufaktivität eine einfache Aufgabe. Beides ändert auch das Diagramm. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus der Datei entfernt.",
       "calls": "Prozess {{name}}",
       "callsNone": "nicht mehr in einem Prozess beschrieben",
       "callsNow": "jetzt beschrieben in Prozess {{name}}",
@@ -5899,6 +5899,7 @@
       "diagramMessageFlows": "Die Nachrichtenflüsse zwischen den Pools haben sich geändert ({{count}}): {{flows}}",
       "diagramMore": "{{names}} und {{count}} weitere",
       "diagramMoved": "Verschoben",
+      "diagramRedrawn": "Mit der Verknüpfung ändert sich die Zeichnung: Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; wird eine gespeicherte Verknüpfung entfernt, wird daraus eine einfache Aufgabe. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus dem Diagramm entfernt.",
       "diagramRemoved": "Entfernt",
       "diagramRenamed": "Umbenannt",
       "diagramRetyped": "Typ geändert",

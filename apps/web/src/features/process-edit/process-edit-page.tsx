@@ -77,8 +77,8 @@ import { cn } from "../../lib/utils";
 import { APP_VERSION } from "../../lib/version";
 import { useAudience } from "../../preferences/audience-provider";
 import type { LocalToolKind } from "../edit/forms/local-tool";
-import { isSaveShortcut } from "../editor/editor-files";
 import { refHead } from "../editor/rebase-dialog";
+import { useSaveShortcut } from "../editor/save-shortcut";
 import { bpmnTasks } from "../process-journey/journey-data";
 import { useRefName } from "../scenarios/archived-scenarios";
 import { otherRefSearch } from "../scenarios/ref-search";
@@ -132,7 +132,7 @@ import {
 } from "./save";
 import { ProcessSaveDialog, type ProcessSaved } from "./save-dialog";
 import { type PreparedProcessSave, prepareProcessSave } from "./save-prepare";
-import { nextStepLinkValue } from "./step-link-form";
+import { inLoadedOrder, nextStepLinkValue } from "./step-link-form";
 import { useGenerateDiagram } from "./use-generate-diagram";
 
 // The modeler and its code load when the editor first shows it, never on another page.
@@ -1099,27 +1099,6 @@ function goneSaveMode(
   return mode.kind === "proposal" ? undefined : { kind: "propose", ref: mode.ref };
 }
 
-/** A dialog of the page or the shell is open (Radix sets `data-state`), as the Editor's Ctrl+P. */
-const OPEN_DIALOG = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
-
-/**
- * Ctrl+S anywhere on the page saves, never the browser's "Save page" (as in the Editor). Not
- * while a dialog is open (the save dialog itself, "Neues Werkzeug", a leave question), and once
- * per press: a held key's repeats open nothing more.
- */
-function useSaveShortcut(save: () => void): void {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSaveShortcut(event)) return;
-      event.preventDefault();
-      if (event.repeat || document.querySelector(OPEN_DIALOG) !== null) return;
-      save();
-    };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [save]);
-}
-
 /** The `.bpmn` the process of `key` in `compiled` names. */
 function processBpmnFile(compiled: Compiled | undefined, key: ProcessKey): string | undefined {
   const element = compiled === undefined ? undefined : findElement(compiled.model, key);
@@ -1925,7 +1904,12 @@ function Editor(props: {
         technical={technical}
         options={options}
         value={value}
-        onChange={(fields, next) => {
+        onChange={(picked) => {
+          const fields = inLoadedOrder(
+            picked,
+            stepLinkValue(props.loadedProcess.steps.find((other) => other.id === selection)),
+          );
+          const next = nextStepLinkValue(value, fields);
           const { calls } = fields;
           links.apply(
             { op: "linkStep", process: process.key, step: selection, ...fields },

@@ -172,6 +172,7 @@ test("the package exports exactly the documented runtime API", () => {
     "processHandOffs",
     "processJourney",
     "processReviewStatus",
+    "processesOnCallLoops",
     "propertyScaleOf",
     "propertyTargetKind",
     "quoteIdentifier",

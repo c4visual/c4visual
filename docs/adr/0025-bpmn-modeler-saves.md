@@ -210,7 +210,8 @@ The link itself stays in the `.c4v`.
   size to 100 x 80 and drops vendor extension elements and attributes, which the table above
   promises to keep. It is no additional module and no moddle extension, so "default modules only"
   holds.
-- **What a type cannot hold leaves the file:** a user task's `implementation`, a script task's
-  `script`, and the `calledElement` of a call activity whose link is cleared. ADR-0048 keeps
-  `calledElement` and never reads it; a plain task has no place for it. Until the diagram is
-  imported again, changing the type back writes the value again.
+- **What a type cannot hold leaves the file:** a user task's `implementation` and `rendering` (with
+  the vendor form data inside it), a script task's `script` and `scriptFormat`, and the
+  `calledElement` of a call activity whose link is cleared. ADR-0048 keeps `calledElement` and
+  never reads it; a plain task has no place for it. Until the diagram is imported again, changing
+  the type back writes the value again. The save dialog and the linked-processes guides say so.

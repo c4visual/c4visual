@@ -42,6 +42,8 @@ export function ArchiveProcessDialog(props: {
   readonly restore: boolean;
   readonly modes: EditSubmitModes;
   readonly onClose: () => void;
+  /** Where the focus goes when the dialog closes (`DialogContent`). */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -115,7 +117,10 @@ export function ArchiveProcessDialog(props: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="flex max-h-[calc(100vh-108px)] w-[600px] flex-col">
+      <DialogContent
+        className="flex max-h-[calc(100vh-108px)] w-[600px] flex-col"
+        onCloseAutoFocus={props.onCloseAutoFocus}
+      >
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t(`${texts}.title`)}</DialogTitle>
           <DialogDescription className="mt-1 text-text-2">

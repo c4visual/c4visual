@@ -35,8 +35,25 @@ export const pr010: Rule = {
   },
 };
 
+/** Steps of one process whose `calls` do not count. */
+export interface StepsWithoutCalls {
+  readonly process: ProcessKey;
+  readonly steps: ReadonlySet<string>;
+}
+
+/**
+ * The active processes on a loop of calls (those C4V-PR-010 names), with the calls of `without`
+ * left out: which loops stay when a process loses these steps.
+ */
+export function processesOnCallLoops(
+  model: CompanyModel,
+  without?: StepsWithoutCalls,
+): ReadonlySet<ProcessKey> {
+  return new Set(cyclicComponents(callGraph(model, without)).flat());
+}
+
 /** Each active process's called active processes, each once, sorted by key. */
-function callGraph(model: CompanyModel): CycleGraph<ProcessKey> {
+function callGraph(model: CompanyModel, without?: StepsWithoutCalls): CycleGraph<ProcessKey> {
   const keys = activeProcesses(model)
     .map((process) => process.key)
     .sort(compareElementKeys);
@@ -44,7 +61,11 @@ function callGraph(model: CompanyModel): CycleGraph<ProcessKey> {
   const graph = new Map<ProcessKey, ProcessKey[]>(keys.map((key) => [key, []]));
   for (const process of activeProcesses(model)) {
     const called = process.steps.flatMap((step) =>
-      step.calls !== undefined && active.has(step.calls) ? [step.calls] : [],
+      step.calls !== undefined &&
+      active.has(step.calls) &&
+      !(without?.process === process.key && without.steps.has(step.id))
+        ? [step.calls]
+        : [],
     );
     graph.set(process.key, [...new Set(called)].sort(compareElementKeys));
   }

@@ -239,7 +239,8 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     on a proposal ref "… auf Vorschlag #<n>". "Geprüft gegen den aktuellen Stand von <ref>"
     (Expert mode: `editor.save.base` with the commit) with the gate chip or the error note;
     DATEIEN (Expert mode: the upserted paths, and the ADR-0025 note when the `.bpmn` is
-    rewritten); ÄNDERUNGEN AM DIAGRAMM when the drawing changed (`diagramChanges`: Neu, Entfernt
+    rewritten, which also says that a retyped task loses what its new type has no place for; the
+    other modes say that under ÄNDERUNGEN AM DIAGRAMM when a process link, set or cleared, redrew a task, with the type it gets); ÄNDERUNGEN AM DIAGRAMM when the drawing changed (`diagramChanges`: Neu, Entfernt
     as chips (flow nodes, then lanes, then pools), Umbenannt as "alt → neu" (an unnamed side
     by its kind: "Aufgabe ohne Namen", the type of an event or gateway, "Unbenannte Lane",
     "Unbenannter Pool"; the id in Expert mode), Typ geändert (every
@@ -506,7 +507,10 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     step applies. `changes` (the `.c4v` files
     that differ from the loaded commit) marks the links dirty; `files`, `loaded` and the applied
     `operations` (in order, for `carry`) are what the save reads; `changedSteps` and
-    `changedLanes` count the chip.
+    `changedLanes` count the chip. An entry of `reads`, `writes` or `via` picked again after it was
+    removed goes back to its loaded place (`inLoadedOrder`), so the file is as loaded and nothing
+    is unsaved; whether a step's links changed is `sameStepLinks` (`link-options.ts`) everywhere, the
+    lists compared without their order, as the model's diff does.
   - **A linked task is drawn as a call activity** (ADR-0025, update 2026-12-23; `call-activity.ts`,
     pure): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
     `redrawForCalls` and calls the modeler's `retypeTask`. While the modeler has no diagram (bpmn-js or
@@ -516,6 +520,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     `.bpmn` and a failed import drop it. `onApplied` runs in the same turn as the
     applied change, so no render has the link without a dirty drawing or a redraw that waits ("Speichern", a waiting save
     answer and a deferred rebase never see that state); a refusal, a reset and `carry` never run it.
+    One that throws is logged and leaves the applied change as it is.
     `typesBefore` (a ref of `Editor`, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
     task what a cleared link gives back: the type before the link, else the loaded one, else
     `bpmn:Task`; a loaded call activity without a link stays one. The modeler refuses events,

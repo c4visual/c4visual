@@ -147,6 +147,28 @@ function render(options: {
   });
 }
 
+describe("the focus after a dialog of the menu", () => {
+  test("Escape and Abbrechen return it to Weitere Aktionen, which opened the menu", async () => {
+    const { routes } = recording();
+    const { user } = await render({ url: "/r/main/process/fax", role: "keyuser", routes });
+    const menu = await shown(() => screen.queryByRole("button", { name: "Weitere Aktionen" }));
+    for (const name of ["Prozess archivieren", "Prozess löschen"]) {
+      for (const close of ["Escape", "Abbrechen"]) {
+        menu.focus();
+        await user.keyboard("{Enter}");
+        (await screen.findByRole("menuitem", { name })).focus();
+        await user.keyboard("{Enter}");
+        const dialog = await screen.findByRole("dialog", { name });
+        if (close === "Escape") await user.keyboard("{Escape}");
+        else await user.click(within(dialog).getByRole("button", { name: close }));
+        await shown(() => (screen.queryByRole("dialog") === null ? true : null));
+        await shown(() => (document.activeElement === menu ? true : null));
+      }
+    }
+    await previewSettled();
+  });
+});
+
 describe("Weitere Aktionen · „Prozess archivieren“", () => {
   test("a KeyUser archives the own process as a proposal; who follows on it is named", async () => {
     const { previews, proposals, routes } = recording();

@@ -41,6 +41,14 @@ describe("processHandOffs", () => {
     ]);
   });
 
+  test("one model has one result, shared by every caller; another model its own", () => {
+    const workspace = () => withStream(proc("erfassen", { stages: ["o2c.auftrag"] }));
+    const first = workspace();
+    expect(processHandOffs(first)).toBe(processHandOffs(first));
+    expect(processHandOffs(workspace())).not.toBe(processHandOffs(first));
+    expect(processHandOffs(workspace())).toEqual(processHandOffs(first));
+  });
+
   test("the record is keyed in key order", () => {
     expect(Object.keys(handOffs)).toEqual([
       "process:aendern",

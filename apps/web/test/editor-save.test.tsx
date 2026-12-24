@@ -312,6 +312,25 @@ describe("the save action", () => {
     expect(await openDialog()).toBeTruthy();
   });
 
+  test("Ctrl+S while a dialog is open, and a held key's repeats, open no save dialog", async () => {
+    const { user } = await openEditor();
+    edit(SYSTEMS, CRM);
+    await workingCopySettled();
+    await user.click(screen.getByRole("button", { name: "Verwerfen" }));
+    const question = await dialogShown("Änderungen verwerfen?");
+    // The key stays the page's, never the browser's "Save page".
+    expect(fireEvent.keyDown(document.body, { key: "s", ctrlKey: true })).toBe(false);
+    await workingCopySettled();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    await user.click(within(question).getByRole("button", { name: "Weiter bearbeiten" }));
+    await dialogClosed();
+
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true, repeat: true });
+    await workingCopySettled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await openDialog()).toBeTruthy();
+  });
+
   test("hidden for viewers and keyusers, on snapshots and commit ids", async () => {
     const cases = [
       { role: "viewer", url: "/r/main/editor" },

@@ -90,6 +90,24 @@ export function nextStepLinkValue(value: StepLinkValue, change: StepLinkChange):
   };
 }
 
+/**
+ * `change` with its lists in the order the step was loaded with, what is new after that: an entry
+ * removed and picked again is back in its place, so the file is as it was. Their order says
+ * nothing (`sameKeys`).
+ */
+export function inLoadedOrder(change: StepLinkChange, loaded: StepLinkValue): StepLinkChange {
+  const ordered = <K extends string>(keys: readonly K[], before: readonly K[]): K[] => {
+    const rank = (key: K) => (before.includes(key) ? before.indexOf(key) : before.length);
+    return [...keys].sort((a, b) => rank(a) - rank(b));
+  };
+  return {
+    ...change,
+    ...(change.reads === undefined ? {} : { reads: ordered(change.reads, loaded.reads) }),
+    ...(change.writes === undefined ? {} : { writes: ordered(change.writes, loaded.writes) }),
+    ...(change.via === undefined ? {} : { via: ordered(change.via, loaded.via) }),
+  };
+}
+
 export interface StepLinkFormProps {
   readonly value: StepLinkValue;
   /** What the pickers offer: `linkOptions(model, locale)`. */

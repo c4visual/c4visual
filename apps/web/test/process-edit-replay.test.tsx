@@ -173,6 +173,37 @@ function linkedSystems(result: Links): Record<string, unknown> {
   );
 }
 
+describe("a change's callback", () => {
+  test("one that throws leaves the change applied and the next one counted", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result, unmount } = renderLinks(new Map());
+    const failure = new Error("not drawn");
+    const link = (step: string, onApplied?: () => void) =>
+      act(() =>
+        result.current.apply(
+          { op: "linkStep", process: PROCESS, step, calls: "process:p2p" },
+          { ...UNLINKED, calls: "process:p2p" },
+          noDrawing,
+          onApplied,
+        ),
+      );
+    link("Task_Auftrag", () => {
+      throw failure;
+    });
+    await settled(result, 1);
+    expect(logged.mock.calls).toEqual([[failure]]);
+    logged.mockRestore();
+    expect(result.current.refusals.size).toBe(0);
+    expect(result.current.pending).toEqual({});
+
+    link("Task_Versand");
+    expect(result.current.applying).toBe(true);
+    await settled(result, 2);
+    expect(result.current.pending).toEqual({});
+    unmount();
+  });
+});
+
 describe("the replay of a moved ref", () => {
   test("later links follow a new tool's new id, across two rebases, recorded with the final ids", async () => {
     const { result, rerender, unmount } = renderLinks(

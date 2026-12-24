@@ -1054,6 +1054,10 @@ describe("the save's rules", () => {
 
 // --- saving -------------------------------------------------------------------------------------
 
+/** The Key-User's sentence on the tasks that their process links redraw, set or cleared. */
+const REDRAWN =
+  "Mit der Verknüpfung ändert sich die Zeichnung: Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; wird eine gespeicherte Verknüpfung entfernt, wird daraus eine einfache Aufgabe. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus dem Diagramm entfernt.";
+
 describe("saving", () => {
   test("links only: a Key-User's proposal sends the .c4v alone and opens its journey", async () => {
     const { user, router, server } = await openEditor();
@@ -1109,6 +1113,26 @@ describe("saving", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  test("data removed and picked again is back in its place: nothing is unsaved", async () => {
+    const { user } = await openEditor();
+    for (const [field, name] of [
+      ["Liest", "Angebot"],
+      ["Schreibt", "Kundenauftrag"],
+    ] as const) {
+      const group = () => within(panel()).getByRole("group", { name: field });
+      await user.click(within(group()).getByRole("button", { name: `Entfernen: ${name}` }));
+      await settled();
+      expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+      within(group()).getByRole("button", { name: "Daten hinzufügen" }).focus();
+      await user.keyboard("{Enter}");
+      const menu = await shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
+      await user.click(within(menu).getByRole("menuitem", { name }));
+      await settled();
+      expect(saveButton().disabled).toBe(true);
+      expect(document.body.textContent).not.toContain("ungespeicherte Änderung");
+    }
+  });
+
   test("a linked process draws the task as a call activity: both files, and the dialog says it in words", async () => {
     const { user, server } = await openEditor();
     await linkProcess(user, "logistik");
@@ -1120,7 +1144,10 @@ describe("saving", () => {
     expect(sectionText(dialog, "Verknüpfungen")).toBe(
       "Auftrag erfassenjetzt beschrieben in Prozess Ware annehmen und einlagern",
     );
-    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe("Typ geändert · 1Auftrag erfassen");
+    // A Key-User has no file list: the diagram's changes say what the new type drops.
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe(
+      `Typ geändert · 1Auftrag erfassen${REDRAWN}`,
+    );
     await typeInto(
       user,
       within(dialog).getByRole("textbox", { name: "Titel des Vorschlags" }),
@@ -1183,8 +1210,10 @@ describe("saving", () => {
       "Auftrag erfassennicht mehr in einem Prozess beschrieben",
     );
     expect(section(dialog, "Dateien").textContent).toContain(
-      "Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; ohne die Verknüpfung bekommt sie ihren früheren Typ zurück. Beides ändert auch das Diagramm.",
+      "Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet. Entfernen Sie die Verknüpfung noch vor dem Speichern, bekommt sie ihren früheren Typ zurück; war die Verknüpfung schon gespeichert, wird aus der Aufrufaktivität eine einfache Aufgabe. Beides ändert auch das Diagramm. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus der Datei entfernt.",
     );
+    // Said once: the note on the file has it, not the list of changes too.
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe("Typ geändert · 1Auftrag erfassen");
     await clickInDialog(user, dialog, "Speichern");
     await idle();
     expect(server.commits[0]?.changes).toEqual({
@@ -1194,6 +1223,20 @@ describe("saving", () => {
       ],
       delete: [],
     });
+  });
+
+  test("a Key-User clears a saved link: the diagram's changes say the plain task and what it drops", async () => {
+    const { user } = await openEditor({
+      files: new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING).set(BPMN_FILE, CALLED),
+    });
+    await linkProcess(user, "kein");
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(sectionText(dialog, "Verknüpfungen")).toBe(
+      "Auftrag erfassennicht mehr in einem Prozess beschrieben",
+    );
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe(
+      `Typ geändert · 1Auftrag erfassen${REDRAWN}`,
+    );
   });
 
   test("a link change that redraws nothing sends the .c4v alone", async () => {
@@ -1241,6 +1284,27 @@ describe("saving", () => {
     expect(sectionText(dialog, "Verknüpfungen, die entfernt werden")).toBe(
       "Auftragsbestätigung senden gibt es nicht mehr. Die Verknüpfung mit Prozess Ware annehmen und einlagern wird entfernt.",
     );
+  });
+
+  test("a step's lists in another order are no link change", () => {
+    const step = (reads: ProcessStep["reads"]): ProcessStep => ({
+      id: "Task_Auftrag",
+      manual: false,
+      reads,
+      writes: [],
+      via: [],
+      tags: [],
+      properties: {},
+      provenance: { file: VERTRIEB } as ProcessStep["provenance"],
+    });
+    const changes = (before: ProcessStep["reads"], after: ProcessStep["reads"]) =>
+      linkChanges(
+        { steps: [step(before)] } as unknown as Process,
+        { steps: [step(after)] } as unknown as Process,
+      );
+    expect(changes(["data:angebot", "data:kunde"], ["data:kunde", "data:angebot"])).toEqual([]);
+    expect(changes(["data:angebot", "data:kunde"], ["data:kunde"])).toHaveLength(1);
+    expect(changes(["data:angebot"], ["data:kunde"])).toHaveLength(1);
   });
 
   test("a new step that only names a process is a link change", () => {
