@@ -35,6 +35,6 @@
   and the `environment:` of `compose.quickstart.yaml`'s c4visual service, never `compose.yaml`,
   the root `.env.example` or the image.
 - `pnpm docker-smoke` (root, `scripts/docker-smoke.mjs`, CI job `docker`) builds the image and
-  checks the running stack, a PostgreSQL restart under it, a git clone, push and fetch with an API token, backup and restore
+  checks the running stack, a git clone, push and fetch with an API token, backup and restore
   included. It runs the host's git (no system or global config, the token in an
   `http.extraHeader`).

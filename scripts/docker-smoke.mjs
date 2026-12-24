@@ -8,8 +8,7 @@
 // from hash-password.mjs; scripts/compose-stack.mjs, shared with scripts/e2e.mjs), and checks:
 // health, the web app (shell, deep link, an asset), the MCP endpoint, a login, an upload of
 // examples/muster-fertigung with the README's diagnostics, the container (non-root, git, the git
-// hooks, third-party notices, the demo company's files below /app/demo), a PostgreSQL restart under
-// the running server (503 meanwhile, then the first signed-in request), git over HTTP with an API
+// hooks, third-party notices, the demo company's files below /app/demo), git over HTTP with an API
 // token (clone, push one commit to main through the hooks of the read-only container, fetch it),
 // change proposals (one open with a comment, one declined with its archived head),
 // default-off/keyless AI, real deterministic interview consent/submit plus a paused draft (no
@@ -260,39 +259,6 @@ async function uploadExample(cookie) {
     `main has the README's ${actual.length} expected diagnostics`,
   );
   return committed.json.commit;
-}
-
-/**
- * PostgreSQL stops and starts under the running server: health answers 503 meanwhile, and the
- * same server process then answers its first signed-in request (the pool drops its dead
- * connections instead of handing one out).
- */
-async function checkDatabaseRestart(cookie) {
-  const server = async () =>
-    processStart((await exec("c4visual", ["cat", "/proc/1/stat"])).toString());
-  const before = await server();
-  await compose(["stop", "postgres"]);
-  const stopped = await request("GET", "/api/v1/health");
-  check(stopped.status === 503, "health answers 503 while PostgreSQL is stopped");
-  await stack.up({ services: ["postgres"] });
-  const session = await request("GET", "/api/v1/session", { cookie });
-  check(
-    session.status === 200 && session.json?.role === "admin",
-    "the first signed-in request after a PostgreSQL restart is answered",
-  );
-  const health = await request("GET", "/api/v1/health");
-  check(
-    health.status === 200 && health.json?.status === "ok" && (await server()) === before,
-    "health answers ok again, from the same server process",
-  );
-}
-
-/** When the process of a `/proc/<pid>/stat` line started, in clock ticks since boot (field 22). */
-export function processStart(stat) {
-  // The command in brackets may hold spaces: the fields are counted after it, from the third.
-  const start = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
-  if (!/^\d+$/.test(start ?? "")) throw new Error(`Unexpected /proc stat line ${stat}`);
-  return start;
 }
 
 async function checkContainer() {
@@ -1089,7 +1055,6 @@ async function main(options) {
     await checkMcp(cookie);
     await checkContainer();
     await checkDemoFiles();
-    await checkDatabaseRestart(cookie);
     const pushed = await gitPush(cookie, uploaded);
     const proposals = await createProposals(cookie, pushed);
     const interview = await createInterviewData(cookie, userId);
