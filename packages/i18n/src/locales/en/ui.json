@@ -5899,7 +5899,7 @@
       "diagramMessageFlows": "The message flows between the pools changed ({{count}}): {{flows}}",
       "diagramMore": "{{names}} and {{count}} more",
       "diagramMoved": "Moved",
-      "diagramRedrawn": "A task was redrawn because of its link to a process. Technical details the new type has no place for, such as a script or an implementation, are removed from the diagram.",
+      "diagramRedrawn": "The drawing changes with the link: a task that is linked to a process is drawn as a call activity; when a saved link is removed, it becomes a plain task. Technical details the new type has no place for, such as a script or an implementation, are removed from the diagram.",
       "diagramRemoved": "Removed",
       "diagramRenamed": "Renamed",
       "diagramRetyped": "Type changed",

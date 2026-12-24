@@ -519,7 +519,7 @@ function DiagramGroupRow(props: {
  * in Expert mode each end with its BPMN id, and the same sentence for the
  * message flows between pools; a sentence when a flow's label, an event's attachment or a
  * sub-process membership changed (`unlisted`); only the layout changed says so. A task redrawn by
- * its process link says what leaves the file (ADR-0025).
+ * its process link, set or cleared, says what it becomes and what leaves the file (ADR-0025).
  * A new diagram compares with its template, and says so when nothing was drawn.
  */
 function DiagramList(props: { readonly ready: PreparedProcessSave; readonly technical: boolean }) {

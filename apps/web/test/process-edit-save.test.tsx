@@ -1054,9 +1054,9 @@ describe("the save's rules", () => {
 
 // --- saving -------------------------------------------------------------------------------------
 
-/** The Key-User's sentence on a task that its process link redraws. */
+/** The Key-User's sentence on the tasks that their process links redraw, set or cleared. */
 const REDRAWN =
-  "Eine Aufgabe wurde wegen ihrer Verknüpfung mit einem Prozess umgezeichnet. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus dem Diagramm entfernt.";
+  "Mit der Verknüpfung ändert sich die Zeichnung: Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; wird eine gespeicherte Verknüpfung entfernt, wird daraus eine einfache Aufgabe. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus dem Diagramm entfernt.";
 
 describe("saving", () => {
   test("links only: a Key-User's proposal sends the .c4v alone and opens its journey", async () => {
@@ -1223,6 +1223,20 @@ describe("saving", () => {
       ],
       delete: [],
     });
+  });
+
+  test("a Key-User clears a saved link: the diagram's changes say the plain task and what it drops", async () => {
+    const { user } = await openEditor({
+      files: new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING).set(BPMN_FILE, CALLED),
+    });
+    await linkProcess(user, "kein");
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(sectionText(dialog, "Verknüpfungen")).toBe(
+      "Auftrag erfassennicht mehr in einem Prozess beschrieben",
+    );
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe(
+      `Typ geändert · 1Auftrag erfassen${REDRAWN}`,
+    );
   });
 
   test("a link change that redraws nothing sends the .c4v alone", async () => {

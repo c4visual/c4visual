@@ -5899,7 +5899,7 @@
       "diagramMessageFlows": "Die Nachrichtenflüsse zwischen den Pools haben sich geändert ({{count}}): {{flows}}",
       "diagramMore": "{{names}} und {{count}} weitere",
       "diagramMoved": "Verschoben",
-      "diagramRedrawn": "Eine Aufgabe wurde wegen ihrer Verknüpfung mit einem Prozess umgezeichnet. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus dem Diagramm entfernt.",
+      "diagramRedrawn": "Mit der Verknüpfung ändert sich die Zeichnung: Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; wird eine gespeicherte Verknüpfung entfernt, wird daraus eine einfache Aufgabe. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus dem Diagramm entfernt.",
       "diagramRemoved": "Entfernt",
       "diagramRenamed": "Umbenannt",
       "diagramRetyped": "Typ geändert",
