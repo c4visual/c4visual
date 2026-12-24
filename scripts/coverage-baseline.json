@@ -1,0 +1,70 @@
+{
+  "apps/cli": {
+    "lines": 93.18,
+    "branches": 86.41
+  },
+  "apps/server": {
+    "lines": 93.9,
+    "branches": 85.37
+  },
+  "apps/vscode": {
+    "lines": 84.53,
+    "branches": 81.07
+  },
+  "apps/web": {
+    "lines": 95.52,
+    "branches": 86.92
+  },
+  "packages/api-contract": {
+    "lines": 99.64,
+    "branches": 95.32
+  },
+  "packages/bpmn": {
+    "lines": 99.16,
+    "branches": 89.28
+  },
+  "packages/context-pack": {
+    "lines": 97.24,
+    "branches": 85.57
+  },
+  "packages/diagnostic-text": {
+    "lines": 100,
+    "branches": 96.15
+  },
+  "packages/diagram-ui": {
+    "lines": 96.58,
+    "branches": 89.59
+  },
+  "packages/dsl": {
+    "lines": 98.47,
+    "branches": 89.98
+  },
+  "packages/engine": {
+    "lines": 98.84,
+    "branches": 93.28
+  },
+  "packages/i18n": {
+    "lines": 100,
+    "branches": 100
+  },
+  "packages/import": {
+    "lines": 79.84,
+    "branches": 73.12
+  },
+  "packages/mcp": {
+    "lines": 97.91,
+    "branches": 90.08
+  },
+  "packages/model": {
+    "lines": 99.02,
+    "branches": 90.68
+  },
+  "packages/views": {
+    "lines": 98.08,
+    "branches": 87.59
+  },
+  "packages/workspace": {
+    "lines": 97.19,
+    "branches": 88.35
+  }
+}

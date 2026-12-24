@@ -152,7 +152,15 @@ sources. The overall percentages divide summed covered counts by summed totals. 
 the per-file missed branch outcomes and line numbers for recovery, imports or editor changes.
 The ordinary views suite enforces its two-second overview layout budget. The instrumented
 run repeats both layouts and checks their geometry and determinism, omitting only that elapsed-time
-assertion. The report has no percentage threshold.
+assertion.
+
+The run then compares each workspace with the committed baseline `scripts/coverage-baseline.json` and
+fails on a clear drop: more than one percentage point and more than five lines or branches
+(`node scripts/coverage-baseline.mjs`). Pull requests have no such gate. When the run fails, look at
+the workspace's uncovered branches in `summary.md` and add the missing tests. If the lower number is
+right, for example after a well-covered part was removed, unpack the run's artifact into
+`coverage/workspaces/`, run `node scripts/coverage-baseline.mjs --update` and say why in the pull
+request; do the same now and then to raise the baseline.
 
 ## Shared files (conflict hot spots)
 
