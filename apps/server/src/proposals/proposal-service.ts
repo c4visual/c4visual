@@ -127,7 +127,6 @@ import {
   parseOrBadRequest,
   proposalChanged,
   requireStatusOpen,
-  targetHeads,
 } from "./core.ts";
 import { planCounterChange } from "./counter-change.ts";
 import { type InterviewCreate, InterviewSubmissions } from "./interview-submission.ts";
@@ -176,7 +175,6 @@ import {
   loadWriteIntents,
   markProposalRead,
   newestProposalFromScenario,
-  nextProposalNumber,
   openProposalRefs,
   openProposalsFromScenario,
   openProposalsWithMergedIntent,
@@ -514,9 +512,6 @@ export interface ReconcileReport {
 }
 
 type ClosedStatus = Exclude<ProposalStatus, "open">;
-
-/** Numbers tried before a create gives up (each skip is logged). */
-const MAX_NUMBER_ATTEMPTS = 1000;
 
 /**
  * How long the listings (`list`, `activity`, `refLabels`) skip a proposal whose half-done merge
@@ -905,14 +900,8 @@ export class ProposalService {
       }
       authorize(principal, { action: "propose", target, paths, transport });
       const scope = scopeOf(paths);
-      const heads = targetHeads(branches);
-      for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-        const number = await nextProposalNumber(this.db);
+      for await (const number of this.core.freeNumbers(workspace, branches)) {
         const ref = `proposal/${number}`;
-        if (await this.core.numberTaken(workspace, number, branches, heads)) {
-          this.log.warn({ number }, "proposal number skipped: git already knows it");
-          continue;
-        }
         await this.db.transaction(async (tx) => {
           await insertProposal(tx, {
             number,
@@ -1320,14 +1309,8 @@ export class ProposalService {
     );
 
     const branches = await workspace.listBranches();
-    const heads = targetHeads(branches);
-    for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-      const number = await nextProposalNumber(this.db);
+    for await (const number of this.core.freeNumbers(workspace, branches)) {
       const ref = `proposal/${number}`;
-      if (await this.core.numberTaken(workspace, number, branches, heads)) {
-        this.log.warn({ number }, "proposal number skipped: git already knows it");
-        continue;
-      }
       const inserted = await this.insertWhileTargetExists(
         workspace,
         { target, targetHead, base },
@@ -3250,13 +3233,7 @@ export class ProposalService {
       const description = parseOrBadRequest(ProposalDescription, texts.description, "description");
       const workspace = await this.workspace();
       const branches = await workspace.listBranches();
-      const heads = targetHeads(branches);
-      for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-        const number = await nextProposalNumber(this.db);
-        if (await this.core.numberTaken(workspace, number, branches, heads)) {
-          this.log.warn({ number }, "proposal number skipped: git already knows it");
-          continue;
-        }
+      for await (const number of this.core.freeNumbers(workspace, branches)) {
         await this.db.transaction(async (tx) => {
           await insertProposal(tx, {
             number,

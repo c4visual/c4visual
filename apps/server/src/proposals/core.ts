@@ -27,6 +27,7 @@ import {
   loadOperationCommits,
   loadProposal,
   loadProposalOperations,
+  nextProposalNumber,
   type ProposalRecord,
   type ProposalRow,
   type StoredOperations,
@@ -57,6 +58,9 @@ export interface ProposalPorts {
   readonly refUpdateRecorded?: (ref: string, commit: string) => Promise<boolean>;
   readonly log?: ProposalLog;
 }
+
+/** Numbers tried before a create gives up (each skip is logged). */
+const MAX_NUMBER_ATTEMPTS = 1000;
 
 /** The files of a compile read from the cache alone: {@link proposalRenamedKeys} reads none. */
 export const NO_FILES: ReadonlyMap<string, string> = new Map();
@@ -95,7 +99,7 @@ export function parseOrBadRequest<T>(
 }
 
 /** The heads of the possible targets (`main`, `scenario/*`) among `branches`. */
-export function targetHeads(branches: readonly BranchInfo[]): string[] {
+function targetHeads(branches: readonly BranchInfo[]): string[] {
   return branches.flatMap((branch) => {
     const kind = refKind(branch.name);
     return kind === "main" || kind === "scenario" ? [branch.commit] : [];
@@ -185,8 +189,28 @@ export class ProposalCore {
     if (pending) throw new ApiProblem("proposal_not_found", `No proposal #${number}`);
   }
 
+  /**
+   * The next free numbers for a new proposal, given the repository's `branches`: one git already
+   * knows is skipped (logged). A create takes the first and asks for the next when another writer
+   * was faster; both count as an attempt, and after {@link MAX_NUMBER_ATTEMPTS} there are none.
+   */
+  async *freeNumbers(
+    workspace: GitWorkspace,
+    branches: readonly BranchInfo[],
+  ): AsyncGenerator<number, void, void> {
+    const heads = targetHeads(branches);
+    for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
+      const number = await nextProposalNumber(this.db);
+      if (await this.numberTaken(workspace, number, branches, heads)) {
+        this.log.warn({ number }, "proposal number skipped: git already knows it");
+        continue;
+      }
+      yield number;
+    }
+  }
+
   /** Whether git already uses `number`: its branch, its archive ref or a merge trailer. */
-  async numberTaken(
+  private async numberTaken(
     workspace: GitWorkspace,
     number: number,
     branches: readonly BranchInfo[],
