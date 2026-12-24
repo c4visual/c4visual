@@ -21,7 +21,7 @@ import {
 } from "../src/db/schema.ts";
 import { ApiProblem } from "../src/errors.ts";
 import { archiveRefOf } from "../src/proposals/proposal-service.ts";
-import { insertEvent, insertProposal } from "../src/proposals/store.ts";
+import { insertEvent, insertProposal, insertWriteIntent } from "../src/proposals/store.ts";
 import { refsOf, seedProposals, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { type TestServer, userWith, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -56,8 +56,13 @@ async function setup(options: { runner?: GitRunner } = {}): Promise<Fixture> {
   const { repoPath, workspace } = await seeded().copy(
     options.runner ? { runner: options.runner } : {},
   );
-  // The production audit port: the repairs read it to record a ref update only once.
-  const server = await startServer({ config: { repoPath }, deps: { workspace } });
+  // The production audit port (`signInAudit`: the helper's filter is a port of its own, which the
+  // repairs cannot read): they ask it whether a ref update is recorded, and record it only once.
+  const server = await startServer({
+    config: { repoPath },
+    deps: { workspace },
+    signInAudit: true,
+  });
   // Ready first: the startup reconcile would repair the rows seeded below.
   await server.app.ready();
   const [main] = seeded().commits as [string];
@@ -797,4 +802,258 @@ test("the reconcile repairs every open row it can: a reason with U+0000 is store
     data: { reason: "Doppelt" },
   });
   expect((await refsOf(server.repoPath)).get(archiveRefOf(1))).toBe(head1);
+});
+
+test("an append that loses its compare-and-swap is proposal_changed and leaves no write intent", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const head = await fixture.seed(1, author.userId);
+  // Another writer moves the branch once the append's checks are through.
+  let moved = "";
+  const commitFiles = server.app.models.commitFiles.bind(server.app.models);
+  const racing = vi
+    .spyOn(server.app.models, "commitFiles")
+    .mockImplementationOnce(async (...args) => {
+      [moved] = (await writeCommits(server.repoPath, [
+        { ref: "proposal/1", parent: head, files: { "departments/vertrieb/neu.c4v": "// neu\n" } },
+      ])) as [string];
+      return commitFiles(...args);
+    });
+  const refused = await server.app.proposals
+    .append({
+      principal: author,
+      transport: "rest",
+      author: AUTHOR,
+      number: 1,
+      expectedHead: head,
+      origin: "editor",
+      changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+    })
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
+  racing.mockRestore();
+  expect(refused).toBeInstanceOf(ApiProblem);
+  expect([(refused as ApiProblem).code, (refused as ApiProblem).details]).toEqual([
+    "proposal_changed",
+    { expected: head, actual: moved },
+  ]);
+  expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
+  expect((await refsOf(server.repoPath)).get("refs/heads/proposal/1")).toBe(moved);
+  expect(await rowOf(server, 1)).toMatchObject({ status: "open", headCommit: head });
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+  expect(await refUpdates(server, "proposal/1")).toEqual([]);
+});
+
+test("a write intent whose commit never reached the branch is removed: no event, the head and the review state stay", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const head = await fixture.seed(1, author.userId);
+  await server.db
+    .update(proposals)
+    .set({ reviewState: "changes_requested" })
+    .where(eq(proposals.number, 1));
+  // The process stopped between the intent and the ref update: the commit is on no branch, or
+  // (a repository restored from before it) not there at all.
+  const [dangling] = (await writeCommits(server.repoPath, [
+    { ref: null, parent: head, files: { [VERTRIEB_FILE]: VERTRIEB("Nie angekommen") } },
+  ])) as [string];
+  for (const commit of [dangling, "1".repeat(40)]) {
+    await insertWriteIntent(server.db, {
+      number: 1,
+      kind: "append",
+      parent: head,
+      commit,
+      actor: author.userId,
+      data: { origin: "editor", tokenId: null, transport: "rest", resetReview: true },
+    });
+  }
+
+  await server.app.proposals.list();
+  expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
+  expect(await rowOf(server, 1)).toMatchObject({
+    status: "open",
+    headCommit: head,
+    reviewState: "changes_requested",
+  });
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+  expect((await refsOf(server.repoPath)).get("refs/heads/proposal/1")).toBe(head);
+  expect(await refUpdates(server, "proposal/1")).toEqual([]);
+});
+
+test("a finished write records its ref update as its author's when the audit log misses it", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const head = await fixture.seed(1, author.userId);
+  const allow = await refuseEvents(server, "committed");
+  try {
+    await expect(
+      server.app.proposals.append({
+        principal: author,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: head,
+        origin: "editor",
+        changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+      }),
+    ).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  const lost = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
+  // As after a stop right after the ref moved: the audit log has no event of it.
+  await server.db.delete(auditEvents).where(eq(auditEvents.ref, "proposal/1"));
+
+  await server.app.proposals.list();
+  await server.app.proposals.list();
+  const events = await server.db
+    .select()
+    .from(auditEvents)
+    .where(eq(auditEvents.ref, "proposal/1"));
+  expect(events).toMatchObject([
+    {
+      type: "ref-update",
+      actorId: author.userId,
+      tokenId: null,
+      transport: "rest",
+      origin: "editor",
+      oldCommit: head,
+      newCommit: lost,
+      details: { paths: [VERTRIEB_FILE] },
+    },
+  ]);
+});
+
+test("a read of a proposal whose write cannot be finished answers it open; a later read finishes it", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const head = await fixture.seed(1, author.userId);
+  const read = () => server.app.proposals.read(1, { principal: author, transport: "rest" });
+  const allow = await refuseEvents(server, "committed");
+  let lost: string;
+  try {
+    await expect(
+      server.app.proposals.append({
+        principal: author,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: head,
+        origin: "editor",
+        changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+      }),
+    ).rejects.toThrow(/proposal_events/);
+    lost = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
+    const stuck = await read();
+    expect([stuck.status, stuck.head, stuck.events.map((event) => event.type)]).toEqual([
+      "open",
+      lost,
+      ["created"],
+    ]);
+  } finally {
+    await allow();
+  }
+  expect(await server.db.select().from(proposalWriteIntents)).toHaveLength(1);
+  const finished = await read();
+  expect([finished.head, finished.events.map((event) => event.type)]).toEqual([
+    lost,
+    ["created", "committed"],
+  ]);
+  expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
+});
+
+test("a close whose branch moves before its ref transaction is proposal_changed: no archive ref, no intent, still open", async () => {
+  let move: (() => Promise<void>) | undefined;
+  const runner: GitRunner = {
+    run: async (binary, gitDir, args, options) => {
+      const input = typeof options?.input === "string" ? options.input : "";
+      if (move !== undefined && input.includes("delete refs/heads/proposal/1")) {
+        const moving = move;
+        move = undefined;
+        await moving();
+      }
+      return processGitRunner.run(binary, gitDir, args, options);
+    },
+    start: processGitRunner.start,
+  };
+  const fixture = await setup({ runner });
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const head = await fixture.seed(1, author.userId);
+  let moved = "";
+  move = async () => {
+    [moved] = (await writeCommits(server.repoPath, [
+      { ref: "proposal/1", parent: head, files: { "departments/vertrieb/neu.c4v": "// neu\n" } },
+    ])) as [string];
+  };
+  const refused = await server.app.proposals
+    .decline({ principal: expert, transport: "rest", number: 1, reason: "Nein" })
+    .then(
+      () => null,
+      (error: unknown) => error,
+    );
+  expect(refused).toBeInstanceOf(ApiProblem);
+  expect([(refused as ApiProblem).code, (refused as ApiProblem).details]).toEqual([
+    "proposal_changed",
+    { expected: head, actual: moved },
+  ]);
+  const refs = await refsOf(server.repoPath);
+  expect([refs.get("refs/heads/proposal/1"), refs.get(archiveRefOf(1))]).toEqual([
+    moved,
+    undefined,
+  ]);
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+  expect((await rowOf(server, 1))?.status).toBe("open");
+});
+
+test("a merge that landed whose archive ref holds another commit refuses every write and is left for an admin", async () => {
+  const fixture = await setup();
+  const { server, main } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const head = await fixture.seed(1, author.userId);
+  const [merge] = (await writeCommits(server.repoPath, [
+    {
+      ref: "main",
+      parent: main,
+      merge: head,
+      files: { [VERTRIEB_FILE]: VERTRIEB("Vertrieb 1") },
+      message: "#1\n\nC4visual-Origin: merge\nC4visual-Proposal: 1\n",
+    },
+    // Its branch is gone, and the archive ref is not the head the merge took.
+    { ref: archiveRefOf(1), at: main },
+  ])) as [string];
+  await processGitRunner.run("git", server.repoPath, ["update-ref", "-d", "refs/heads/proposal/1"]);
+  await insertEvent(server.db, {
+    number: 1,
+    type: "close_intent",
+    actor: expert.userId,
+    data: { status: "merged", tokenId: null, transport: "rest", commit: merge },
+  });
+
+  const refusals = await Promise.all([
+    server.app.proposals
+      .withdraw({ principal: author, transport: "rest", number: 1 })
+      .catch((error: unknown) => error),
+    server.app.proposals
+      .decline({ principal: expert, transport: "rest", number: 1, reason: "Nein" })
+      .catch((error: unknown) => error),
+  ]);
+  for (const refused of refusals) {
+    expect(refused).toBeInstanceOf(ApiProblem);
+    expect((refused as ApiProblem).code).toBe("proposal_not_open");
+  }
+  expect((await rowOf(server, 1))?.status).toBe("open");
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual([
+    "created",
+    "close_intent",
+  ]);
+  expect((await refsOf(server.repoPath)).get(archiveRefOf(1))).toBe(main);
 });

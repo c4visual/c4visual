@@ -489,6 +489,49 @@ describe("a push registers and updates a proposal", () => {
     PUSH_TIMEOUT,
   );
   test(
+    "the next push of a branch whose registration failed registers it first, then adds its commit",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        vi.spyOn(p.server.app.proposals, "recordPush").mockRejectedValueOnce(
+          new Error("database gone"),
+        );
+        const first = await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Vertrieb");
+        const branch = "HEAD:refs/heads/proposal/vertrieb";
+        expect((await p.push([branch])).code).toBe(0);
+        expect(await p.server.app.proposals.get(1)).toBeNull();
+
+        const second = await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
+        const run = await p.push([branch]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)[1]).toBe(
+          "proposal/vertrieb: proposal #1 updated; changed files: 2",
+        );
+        expect(await p.server.app.proposals.get(1)).toMatchObject({
+          number: 1,
+          title: "Vertrieb",
+          head: second,
+          events: [
+            { type: "created", commit: first },
+            { type: "committed", commit: second, origin: "git" },
+          ],
+        });
+        expect(await p.server.db.select().from(proposalPushIntents)).toEqual([]);
+        // The push released the proposal's key: an app write goes through.
+        await p.server.app.proposals.withdraw({
+          principal: await principalOf(p.server, p.userId),
+          transport: "rest",
+          number: 1,
+        });
+        expect((await p.server.app.proposals.get(1))?.status).toBe("withdrawn");
+      } finally {
+        vi.restoreAllMocks();
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+  test(
     "a failed pre-receive intent write refuses the push before its ref moves",
     async () => {
       const p = await pushing(startServer, { seeded: seededBase });
