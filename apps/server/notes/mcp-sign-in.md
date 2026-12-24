@@ -98,7 +98,9 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   "Authenticate" in a session. The connection then shows in "API-Tokens" as `Claude (OAuth)`
   (Claude's `client_name`); revoking it there disconnects the client.
 - **Tests:** `test/oauth.test.ts` (metadata, the 401 header, registration rules, the authorize
-  route, the consent API, codes, PKCE, refresh rotation and replay, also of a token replaced several
+  route, the limit of unapproved registrations, the consent API, a login that ended while its
+  approval was stored, codes (redirect URI, resource, client), PKCE, an access token's end with its
+  connection, refresh by the client it was given to, refresh rotation and replay, also of a token replaced several
   refreshes ago, the limit with the history filled by one `insert … generate_series`, the history
   gone with an expired connection, the 90 days, the revokes, the
   replaced connection; the clock moved through `deps.now`),

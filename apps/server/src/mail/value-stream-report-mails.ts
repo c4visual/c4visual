@@ -1,10 +1,18 @@
 import type { UiLocale, ValueStreamReportRunReason } from "@c4visual/api-contract";
-import { and, eq, gt } from "drizzle-orm";
+import type { Locale } from "@c4visual/i18n";
+import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
 import { loadAuthContext } from "../auth/grants.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { userPreferences, users, valueStreamReportMails } from "../db/schema.ts";
+import { deliverAll, isDue, MAIL_BATCH, type MailDelivery, type WaitingMail } from "./delivery.ts";
 import { accountsWithRole, isMailAddress } from "./recipients.ts";
+import {
+  type RenderedMail,
+  type ReportSkipReason,
+  renderValueStreamReportAvailable,
+  renderValueStreamReportSkipped,
+} from "./texts.ts";
 
 // The mails of the scheduled value stream reports (#398, ADR-0036 update 2026-12-12): who gets
 // them, checked when queued and again when sent. Nothing of the report's text: the stream's name,
@@ -148,4 +156,114 @@ export async function queueReportSkipped(
     queued += 1;
   }
   return queued;
+}
+
+type ReportMailRow = typeof valueStreamReportMails.$inferSelect;
+
+/**
+ * Sends the due mails of the scheduled value stream reports, one per row, oldest first: the
+ * recipient is read again (role, address, pause, the activity switch); a row that no longer
+ * qualifies is deleted. A sent row stays {@link REPORT_MAIL_KEEP_MS} as the mark of the last skip
+ * mail; an unsent one is dropped after the drop limit. Answers how many were sent.
+ */
+export async function deliverReportMails(delivery: MailDelivery): Promise<number> {
+  const { db, log } = delivery;
+  const now = delivery.now();
+  await db
+    .delete(valueStreamReportMails)
+    .where(lt(valueStreamReportMails.sentAt, new Date(now.getTime() - REPORT_MAIL_KEEP_MS)));
+  const dropped = await db
+    .delete(valueStreamReportMails)
+    .where(
+      and(
+        isNull(valueStreamReportMails.sentAt),
+        lt(valueStreamReportMails.createdAt, new Date(now.getTime() - delivery.dropAfterMs)),
+      ),
+    )
+    .returning({
+      userId: valueStreamReportMails.userId,
+      kind: valueStreamReportMails.kind,
+      valueStream: valueStreamReportMails.valueStream,
+    });
+  for (const row of dropped) log.warn(row, "value stream report mail dropped after 24 hours");
+  const due = await db
+    .select({ id: valueStreamReportMails.id })
+    .from(valueStreamReportMails)
+    .where(
+      and(isNull(valueStreamReportMails.sentAt), isDue(valueStreamReportMails.nextAttemptAt, now)),
+    )
+    .orderBy(asc(valueStreamReportMails.id))
+    .limit(MAIL_BATCH);
+  return deliverAll(
+    delivery,
+    due.map(({ id }) => reportMail(delivery, id)),
+  );
+}
+
+function reportMail(delivery: MailDelivery, id: number): WaitingMail<ReportMailRow> {
+  const { db } = delivery;
+  const thisRow = eq(valueStreamReportMails.id, id);
+  return {
+    name: "report mail",
+    failedMessage: "report mail failed",
+    claim: (now, until) =>
+      db
+        .update(valueStreamReportMails)
+        .set({ nextAttemptAt: until })
+        .where(
+          and(
+            thisRow,
+            isNull(valueStreamReportMails.sentAt),
+            isDue(valueStreamReportMails.nextAttemptAt, now),
+          ),
+        )
+        .returning(),
+    async prepare(rows) {
+      const [row] = rows;
+      const recipient =
+        row === undefined ? null : await reportMailRecipient(db, row.userId, row.kind);
+      if (row === undefined || recipient === null) {
+        await db.delete(valueStreamReportMails).where(thisRow);
+        return null;
+      }
+      const mail = renderReportMail(delivery, row, {
+        locale: await delivery.localeOf(recipient.locale),
+        recipient: recipient.displayName,
+      });
+      // Log lines name the kind, the value stream and the user id, never the address.
+      const ids = { kind: row.kind, valueStream: row.valueStream, userId: row.userId };
+      return { rows, to: recipient.address, mail, ids };
+    },
+    retry: (_rows, failure) => db.update(valueStreamReportMails).set(failure).where(thisRow),
+    sent: (_rows, at) =>
+      db.update(valueStreamReportMails).set({ sentAt: at, nextAttemptAt: null }).where(thisRow),
+  };
+}
+
+function renderReportMail(
+  { baseUrl, product }: MailDelivery,
+  row: ReportMailRow,
+  to: { readonly locale: Locale; readonly recipient: string | null },
+): RenderedMail {
+  const shared = {
+    ...to,
+    product,
+    name: row.valueStreamName,
+    settingsUrl: `${baseUrl}/account/notifications`,
+  };
+  if (row.kind === "report-skipped")
+    return renderValueStreamReportSkipped({
+      ...shared,
+      reason: (row.reason ?? "month") as ReportSkipReason,
+      url: `${baseUrl}/admin/ai-settings`,
+    });
+  // The process map with the maturity panel open on the report (`report=`, #399).
+  const stream = encodeURIComponent(row.valueStream.slice(row.valueStream.indexOf(":") + 1));
+  const report = row.reportId === null ? "" : `&report=${row.reportId}`;
+  return renderValueStreamReportAvailable({
+    ...shared,
+    score: row.score,
+    previousScore: row.previousScore,
+    url: `${baseUrl}/r/main/process?stream=${stream}${report}`,
+  });
 }

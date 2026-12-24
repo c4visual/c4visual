@@ -1,19 +1,15 @@
 import {
-  INTERVIEW_FOCUS_AREAS,
-  type InterviewFocusArea,
   MAIL_VARIABLES,
   type MailKind,
   type MailRequiredVariable,
   type MailState,
   type ValueStreamReportRunReason,
 } from "@c4visual/api-contract";
-import { getResources, type Locale } from "@c4visual/i18n";
-import { and, asc, eq, gt, inArray, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
+import type { Locale } from "@c4visual/i18n";
+import { and, asc, eq, gt, inArray, isNull, lt, lte, notExists, sql } from "drizzle-orm";
 import type { MailConfig } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import {
-  interviewInvitationMails,
-  interviewPendingInvitations,
   interviewSubmissionAttempts,
   interviews,
   mailCursor,
@@ -24,25 +20,30 @@ import {
   proposals,
   userPreferences,
   users,
-  valueStreamReportMails,
 } from "../db/schema.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
-import { candidatesOf, isMailAddress, recipientOf } from "./recipients.ts";
 import {
-  type DigestItem,
-  type ReportSkipReason,
-  renderDigest,
-  renderInvitation,
-  renderTestMail,
-  renderValueStreamReportAvailable,
-  renderValueStreamReportSkipped,
-} from "./texts.ts";
+  deliverAll,
+  isDue,
+  MAIL_BATCH,
+  MAIL_RETRY_MS,
+  type MailDelivery,
+  type MailLog,
+  type PreparedMail,
+  type WaitingMail,
+} from "./delivery.ts";
+import {
+  deliverInvitationMails,
+  type QueuedInvitation,
+  queueInvitationMail,
+} from "./invitation-mails.ts";
+import { candidatesOf, isMailAddress, recipientOf } from "./recipients.ts";
+import { type DigestItem, renderDigest, renderTestMail } from "./texts.ts";
 import { type MailTransport, sanitizeMailError, smtpTransport } from "./transport.ts";
 import {
+  deliverReportMails,
   queueReportAvailable,
   queueReportSkipped,
-  REPORT_MAIL_KEEP_MS,
-  reportMailRecipient,
 } from "./value-stream-report-mails.ts";
 
 /** Events of one proposal for one person within this window become one mail (ADR-0036). */
@@ -51,21 +52,12 @@ export const MAIL_DIGEST_MS = 10 * 60_000;
 export const MAIL_POLL_MS = 30_000;
 /** A notification is dropped this long after it was due (ADR-0036: retried for 24 hours). */
 export const MAIL_DROP_AFTER_MS = 24 * 60 * 60_000;
-/** The wait after a first failed delivery; it doubles per failure, up to {@link MAIL_RETRY_MAX_MS}. */
-export const MAIL_RETRY_MS = 60_000;
-export const MAIL_RETRY_MAX_MS = 60 * 60_000;
 /** An event younger than this is left for a later round, with the rest of its transaction. */
 export const MAIL_SETTLE_MS = 2_000;
-/** How long a delivery holds its rows; a crashed delivery's rows are due again after it. */
-const CLAIM_MS = 2 * 60_000;
-/** Events read and mails sent per round at most; the next round takes the rest. */
-const BATCH = 200;
+/** Events read per round at most; the next round takes the rest. */
+const SCAN_BATCH = 200;
 
-interface MailLog {
-  info(object: object, message: string): void;
-  warn(object: object, message: string): void;
-  error(object: object, message: string): void;
-}
+type OutboxRow = typeof mailOutbox.$inferSelect;
 
 export interface MailServiceOptions {
   readonly config: MailConfig;
@@ -114,6 +106,13 @@ const FALLBACK_LOCALE: Locale = "de";
 /** The timeline events that may ask for a mail (`candidatesOf`). */
 const NOTIFYING_EVENTS = ["created", "commented", "merged", "declined", "refreshed"] as const;
 
+/** `C4V_PUBLIC_URL` as the start of a link: `https://c4v.example/` → `https://c4v.example`. */
+function withoutTrailingSlash(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end -= 1;
+  return url.slice(0, end);
+}
+
 /**
  * Email notifications for proposals (ADR-0036): off unless `C4V_SMTP_URL` and `C4V_MAIL_FROM` are
  * set.
@@ -139,17 +138,15 @@ const NOTIFYING_EVENTS = ["created", "commented", "merged", "declined", "refresh
 export class MailService {
   private readonly config: MailConfig;
   private readonly publicUrl: string;
-  private readonly product: string;
   private readonly db: Database;
   private readonly log: MailLog;
   private readonly recordAudit: RecordAudit;
-  private readonly workspaceLocale: () => Promise<Locale | undefined>;
-  private readonly transport: MailTransport | null;
+  /** What the queues send with; `null`: mail is off. */
+  private readonly delivery: MailDelivery | null;
   private readonly now: () => Date;
   private readonly digestMs: number;
   private readonly pollMs: number;
   private readonly settleMs: number;
-  private readonly retryMs: number;
   private readonly dropAfterMs: number;
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
@@ -160,25 +157,49 @@ export class MailService {
   constructor(options: MailServiceOptions) {
     this.config = options.config;
     this.publicUrl = options.publicUrl;
-    this.product = options.product ?? "C4visual";
     this.db = options.db;
     this.log = options.log;
     this.recordAudit = options.recordAudit;
-    this.workspaceLocale = options.workspaceLocale;
     this.now = options.now ?? (() => new Date());
     this.digestMs = options.digestMs ?? MAIL_DIGEST_MS;
     this.pollMs = options.pollMs ?? MAIL_POLL_MS;
     this.settleMs = options.settleMs ?? MAIL_SETTLE_MS;
-    this.retryMs = options.retryMs ?? MAIL_RETRY_MS;
     this.dropAfterMs = options.dropAfterMs ?? MAIL_DROP_AFTER_MS;
+    this.delivery = this.deliveryOf(options);
+  }
+
+  private deliveryOf(options: MailServiceOptions): MailDelivery | null {
     const { smtp, from } = this.config;
-    this.transport =
-      smtp === null || from === null ? null : (options.transport ?? smtpTransport(smtp));
+    if (smtp === null || from === null) return null;
+    const transport = options.transport ?? smtpTransport(smtp);
+    return {
+      db: this.db,
+      log: this.log,
+      product: options.product ?? "C4visual",
+      baseUrl: withoutTrailingSlash(this.publicUrl),
+      retryMs: options.retryMs ?? MAIL_RETRY_MS,
+      dropAfterMs: this.dropAfterMs,
+      now: this.now,
+      stopped: () => this.stopped,
+      localeOf: async (chosen) => chosen ?? (await options.workspaceLocale()) ?? FALLBACK_LOCALE,
+      send: async (to, mail) => {
+        try {
+          await transport({ from, to, ...mail });
+        } catch (error) {
+          const message = sanitizeMailError(error, smtp);
+          this.lastError = { message, since: this.lastError?.since ?? this.now() };
+          return message;
+        }
+        this.lastSuccessAt = this.now();
+        this.lastError = null;
+        return null;
+      },
+    };
   }
 
   /** Whether mails are sent: both `C4V_SMTP_URL` (or its `_FILE`) and `C4V_MAIL_FROM` are set. */
   get enabled(): boolean {
-    return this.transport !== null;
+    return this.delivery !== null;
   }
 
   /** Runs a round now and then every `pollMs`. Does nothing while mail is off. */
@@ -260,7 +281,7 @@ export class MailService {
           ),
         )
         .orderBy(asc(proposalEvents.id))
-        .limit(BATCH);
+        .limit(SCAN_BATCH);
       let queued = 0;
       for (const event of events) {
         if (now.getTime() - event.at.getTime() < this.settleMs) continue;
@@ -313,7 +334,7 @@ export class MailService {
         .leftJoin(mailScannedEvents, eq(mailScannedEvents.eventId, proposalEvents.id))
         .where(gt(proposalEvents.id, cursor.lastEventId))
         .orderBy(asc(proposalEvents.id))
-        .limit(BATCH);
+        .limit(SCAN_BATCH);
       let last = cursor.lastEventId;
       for (const event of front) {
         if (event.readAt === null) break;
@@ -329,14 +350,12 @@ export class MailService {
   }
 
   /**
-   * Sends every due digest, oldest first, and answers how many mails went out. Stops at the first
-   * failed delivery: only that mail's rows wait for the backoff, the next round starts with the
-   * next waiting mail, so a dead SMTP server is asked once per round, not once per waiting mail.
+   * Sends every due digest, oldest first, and answers how many mails went out
+   * ({@link deliverAll}: a failed delivery ends the queue's round).
    */
   async deliver(): Promise<number> {
-    const transport = this.transport;
-    const from = this.config.from;
-    if (transport === null || from === null) return 0;
+    const { delivery } = this;
+    if (delivery === null) return 0;
     const now = this.now();
     await this.drop(now);
     const window = new Date(now.getTime() - this.digestMs);
@@ -353,15 +372,11 @@ export class MailService {
         ),
       )
       .orderBy(sql`min(${mailOutbox.createdAt})`, mailOutbox.userId, mailOutbox.proposal)
-      .limit(BATCH);
-    let sent = 0;
-    for (const group of due) {
-      // A stop waits for this round: it ends after the mail being sent, not after the backlog.
-      if (this.stopped) break;
-      const outcome = await this.deliverGroup(transport, from, group.userId, group.proposal);
-      if (outcome === "sent") sent += 1;
-      if (outcome === "failed") break;
-    }
+      .limit(MAIL_BATCH);
+    const sent = await deliverAll(
+      delivery,
+      due.map(({ userId, proposal }) => this.digestMail(delivery, userId, proposal)),
+    );
     // A sent row is the mark of the last mail: it is needed for one window, and kept for a day.
     await this.db
       .delete(mailOutbox)
@@ -372,133 +387,16 @@ export class MailService {
   /**
    * Queues the mail of an invitation an Expert or admin just made (ADR-0036, update 2026-12-11):
    * for a known account's invitation or a pending one, never both. Nothing while mail is off.
-   * Answers whether a mail was queued. No address and no text are stored: the recipient is read
-   * from the invitation when the mail goes out.
+   * Answers whether a mail was queued.
    */
-  async queueInvitation(invitation: {
-    readonly interviewId?: string;
-    readonly pendingId?: string;
-    readonly departmentName: string;
-  }): Promise<boolean> {
+  async queueInvitation(invitation: QueuedInvitation): Promise<boolean> {
     if (!this.enabled) return false;
-    const inserted = await this.db
-      .insert(interviewInvitationMails)
-      .values({
-        interviewId: invitation.interviewId ?? null,
-        pendingId: invitation.pendingId ?? null,
-        departmentName: invitation.departmentName,
-        createdAt: this.now(),
-      })
-      .onConflictDoNothing()
-      .returning({ id: interviewInvitationMails.id });
-    return inserted.length > 0;
+    return queueInvitationMail(this.db, invitation, this.now());
   }
 
-  /**
-   * Sends the invitation mails that are due, one per invitation, as long as the invitation still
-   * waits: a known account's while it is `invited`, unexpired, with an address and not paused; a
-   * pending one while unexpired. A row whose invitation no longer qualifies is deleted; a sent row
-   * too. A failure backs off as a notification does and ends the round; a row still unsent 24
-   * hours after it was queued is dropped. Answers how many were sent.
-   */
+  /** Sends the invitation mails that are due ({@link deliverInvitationMails}). */
   async deliverInvitations(): Promise<number> {
-    const transport = this.transport;
-    const from = this.config.from;
-    if (transport === null || from === null) return 0;
-    const now = this.now();
-    const dropped = await this.db
-      .delete(interviewInvitationMails)
-      .where(lt(interviewInvitationMails.createdAt, new Date(now.getTime() - this.dropAfterMs)))
-      .returning({
-        interviewId: interviewInvitationMails.interviewId,
-        pendingId: interviewInvitationMails.pendingId,
-      });
-    for (const row of dropped)
-      this.log.warn(
-        { interviewId: row.interviewId, pendingId: row.pendingId },
-        "invitation mail dropped after 24 hours",
-      );
-    const due = await this.db
-      .select({ id: interviewInvitationMails.id })
-      .from(interviewInvitationMails)
-      .where(
-        or(
-          isNull(interviewInvitationMails.nextAttemptAt),
-          lte(interviewInvitationMails.nextAttemptAt, now),
-        ),
-      )
-      .orderBy(asc(interviewInvitationMails.id))
-      .limit(BATCH);
-    let sent = 0;
-    for (const { id } of due) {
-      if (this.stopped) break;
-      const outcome = await this.deliverInvitation(transport, from, id);
-      if (outcome === "sent") sent += 1;
-      if (outcome === "failed") break;
-    }
-    return sent;
-  }
-
-  private async deliverInvitation(
-    transport: MailTransport,
-    from: string,
-    id: number,
-  ): Promise<"sent" | "skipped" | "failed"> {
-    const now = this.now();
-    // The claim: another process, or a round after a crash, leaves this row alone meanwhile.
-    const [row] = await this.db
-      .update(interviewInvitationMails)
-      .set({ nextAttemptAt: new Date(now.getTime() + CLAIM_MS) })
-      .where(
-        and(
-          eq(interviewInvitationMails.id, id),
-          or(
-            isNull(interviewInvitationMails.nextAttemptAt),
-            lte(interviewInvitationMails.nextAttemptAt, now),
-          ),
-        ),
-      )
-      .returning();
-    if (!row) return "skipped";
-    const recipient = await this.invitationRecipient(row, now);
-    if (recipient === null) {
-      await this.db.delete(interviewInvitationMails).where(eq(interviewInvitationMails.id, id));
-      return "skipped";
-    }
-    const locale = recipient.locale ?? (await this.workspaceLocale()) ?? FALLBACK_LOCALE;
-    const labels = getResources(locale, "ui").interview.focus.area;
-    const mail = renderInvitation({
-      locale,
-      product: this.product,
-      recipient: recipient.displayName,
-      inviter: recipient.inviter,
-      department: row.departmentName,
-      expiresAt: recipient.expiresAt,
-      focusAreas: INTERVIEW_FOCUS_AREAS.filter((area) => recipient.focusAreas.includes(area)).map(
-        (area: InterviewFocusArea) => labels[area],
-      ),
-      note: recipient.focusNote,
-      url: `${this.publicUrl.replace(/\/+$/, "")}/interviews`,
-    });
-    // Log lines name the invitation, never the address.
-    const ids = { interviewId: row.interviewId, pendingId: row.pendingId };
-    try {
-      await transport({ from, to: recipient.address, ...mail });
-    } catch (error) {
-      const attempts = row.attempts + 1;
-      const retryInMs = Math.min(this.retryMs * 2 ** (attempts - 1), MAIL_RETRY_MAX_MS);
-      const message = this.failed(error);
-      await this.db
-        .update(interviewInvitationMails)
-        .set({ attempts, nextAttemptAt: new Date(this.now().getTime() + retryInMs) })
-        .where(eq(interviewInvitationMails.id, id));
-      this.log.warn({ ...ids, attempts, retryInMs, error: message }, "invitation mail failed");
-      return "failed";
-    }
-    this.succeeded();
-    await this.db.delete(interviewInvitationMails).where(eq(interviewInvitationMails.id, id));
-    this.log.info(ids, "invitation mail sent");
-    return "sent";
+    return this.delivery === null ? 0 : deliverInvitationMails(this.delivery);
   }
 
   /**
@@ -529,199 +427,9 @@ export class MailService {
     return queueReportSkipped(this.db, skip, this.now());
   }
 
-  /**
-   * Sends the due mails of the scheduled value stream reports, one per row, oldest first: the
-   * recipient is read again (role, address, pause, the activity switch); a row that no longer
-   * qualifies is deleted. A sent row stays {@link REPORT_MAIL_KEEP_MS} as the mark of the last
-   * skip mail; an unsent one is dropped after the drop limit. A failure backs off as a
-   * notification does and ends the round. Answers how many were sent.
-   */
+  /** Sends the due mails of the scheduled value stream reports ({@link deliverReportMails}). */
   async deliverReportMails(): Promise<number> {
-    const transport = this.transport;
-    const from = this.config.from;
-    if (transport === null || from === null) return 0;
-    const now = this.now();
-    await this.db
-      .delete(valueStreamReportMails)
-      .where(lt(valueStreamReportMails.sentAt, new Date(now.getTime() - REPORT_MAIL_KEEP_MS)));
-    const dropped = await this.db
-      .delete(valueStreamReportMails)
-      .where(
-        and(
-          isNull(valueStreamReportMails.sentAt),
-          lt(valueStreamReportMails.createdAt, new Date(now.getTime() - this.dropAfterMs)),
-        ),
-      )
-      .returning({
-        userId: valueStreamReportMails.userId,
-        kind: valueStreamReportMails.kind,
-        valueStream: valueStreamReportMails.valueStream,
-      });
-    for (const row of dropped)
-      this.log.warn(row, "value stream report mail dropped after 24 hours");
-    const due = await this.db
-      .select({ id: valueStreamReportMails.id })
-      .from(valueStreamReportMails)
-      .where(
-        and(
-          isNull(valueStreamReportMails.sentAt),
-          or(
-            isNull(valueStreamReportMails.nextAttemptAt),
-            lte(valueStreamReportMails.nextAttemptAt, now),
-          ),
-        ),
-      )
-      .orderBy(asc(valueStreamReportMails.id))
-      .limit(BATCH);
-    let sent = 0;
-    for (const { id } of due) {
-      if (this.stopped) break;
-      const outcome = await this.deliverReportMail(transport, from, id);
-      if (outcome === "sent") sent += 1;
-      if (outcome === "failed") break;
-    }
-    return sent;
-  }
-
-  private async deliverReportMail(
-    transport: MailTransport,
-    from: string,
-    id: number,
-  ): Promise<"sent" | "skipped" | "failed"> {
-    const now = this.now();
-    // The claim: another process, or a round after a crash, leaves this row alone meanwhile.
-    const [row] = await this.db
-      .update(valueStreamReportMails)
-      .set({ nextAttemptAt: new Date(now.getTime() + CLAIM_MS) })
-      .where(
-        and(
-          eq(valueStreamReportMails.id, id),
-          isNull(valueStreamReportMails.sentAt),
-          or(
-            isNull(valueStreamReportMails.nextAttemptAt),
-            lte(valueStreamReportMails.nextAttemptAt, now),
-          ),
-        ),
-      )
-      .returning();
-    if (!row) return "skipped";
-    const recipient = await reportMailRecipient(this.db, row.userId, row.kind);
-    if (recipient === null) {
-      await this.db.delete(valueStreamReportMails).where(eq(valueStreamReportMails.id, id));
-      return "skipped";
-    }
-    const base = this.publicUrl.replace(/\/+$/, "");
-    const locale = recipient.locale ?? (await this.workspaceLocale()) ?? FALLBACK_LOCALE;
-    const settingsUrl = `${base}/account/notifications`;
-    const mail =
-      row.kind === "report-available"
-        ? renderValueStreamReportAvailable({
-            locale,
-            product: this.product,
-            recipient: recipient.displayName,
-            name: row.valueStreamName,
-            score: row.score,
-            previousScore: row.previousScore,
-            // The process map with the maturity panel open on the report (`report=`, #399).
-            url: `${base}/r/main/process?stream=${encodeURIComponent(row.valueStream.slice(row.valueStream.indexOf(":") + 1))}${row.reportId === null ? "" : `&report=${row.reportId}`}`,
-            settingsUrl,
-          })
-        : renderValueStreamReportSkipped({
-            locale,
-            product: this.product,
-            recipient: recipient.displayName,
-            name: row.valueStreamName,
-            reason: (row.reason ?? "month") as ReportSkipReason,
-            url: `${base}/admin/ai-settings`,
-            settingsUrl,
-          });
-    // Log lines name the kind, the value stream and the user id, never the address.
-    const ids = { kind: row.kind, valueStream: row.valueStream, userId: row.userId };
-    try {
-      await transport({ from, to: recipient.address, ...mail });
-    } catch (error) {
-      const attempts = row.attempts + 1;
-      const retryInMs = Math.min(this.retryMs * 2 ** (attempts - 1), MAIL_RETRY_MAX_MS);
-      const message = this.failed(error);
-      await this.db
-        .update(valueStreamReportMails)
-        .set({ attempts, nextAttemptAt: new Date(this.now().getTime() + retryInMs) })
-        .where(eq(valueStreamReportMails.id, id));
-      this.log.warn({ ...ids, attempts, retryInMs, error: message }, "report mail failed");
-      return "failed";
-    }
-    this.succeeded();
-    await this.db
-      .update(valueStreamReportMails)
-      .set({ sentAt: this.now(), nextAttemptAt: null })
-      .where(eq(valueStreamReportMails.id, id));
-    this.log.info(ids, "report mail sent");
-    return "sent";
-  }
-
-  /** Who an invitation mail goes to, read when it goes out; `null`: it no longer qualifies. */
-  private async invitationRecipient(
-    row: typeof interviewInvitationMails.$inferSelect,
-    now: Date,
-  ): Promise<{
-    readonly address: string;
-    readonly displayName: string | null;
-    readonly locale: Locale | null;
-    readonly inviter: string | null;
-    readonly expiresAt: Date;
-    readonly focusAreas: readonly string[];
-    readonly focusNote: string | null;
-  } | null> {
-    const inviterName = async (id: string | null) => {
-      if (id === null) return null;
-      const [inviter] = await this.db
-        .select({ displayName: users.displayName })
-        .from(users)
-        .where(eq(users.id, id));
-      return inviter?.displayName ?? null;
-    };
-    if (row.pendingId !== null) {
-      const [pending] = await this.db
-        .select()
-        .from(interviewPendingInvitations)
-        .where(eq(interviewPendingInvitations.id, row.pendingId));
-      if (!pending || pending.expiresAt <= now || !isMailAddress(pending.email)) return null;
-      return {
-        address: pending.email,
-        displayName: null,
-        // Nobody has chosen a language yet: the installation's.
-        locale: null,
-        inviter: await inviterName(pending.invitedBy),
-        expiresAt: pending.expiresAt,
-        focusAreas: pending.focusAreas,
-        focusNote: pending.focusNote,
-      };
-    }
-    if (row.interviewId === null) return null;
-    const [invited] = await this.db
-      .select({
-        interview: interviews,
-        email: users.email,
-        displayName: users.displayName,
-        mailPaused: users.mailPaused,
-        locale: userPreferences.locale,
-      })
-      .from(interviews)
-      .innerJoin(users, eq(users.id, interviews.userId))
-      .leftJoin(userPreferences, eq(userPreferences.userId, interviews.userId))
-      .where(eq(interviews.id, row.interviewId));
-    if (!invited) return null;
-    const waiting = invited.interview.status === "invited" && invited.interview.expiresAt > now;
-    if (!waiting || invited.mailPaused || !isMailAddress(invited.email)) return null;
-    return {
-      address: invited.email,
-      displayName: invited.displayName,
-      locale: invited.locale ?? null,
-      inviter: await inviterName(invited.interview.invitedBy),
-      expiresAt: invited.interview.expiresAt,
-      focusAreas: invited.interview.focusAreas,
-      focusNote: invited.interview.focusNote,
-    };
+    return this.delivery === null ? 0 : deliverReportMails(this.delivery);
   }
 
   /** Whether the transport is configured, the outbox's size and the last success and failure. */
@@ -780,37 +488,20 @@ export class MailService {
    * their language. `null` when mail is off or the account has no address.
    */
   async sendTest(userId: string): Promise<TestMailResult | null> {
-    const transport = this.transport;
-    const from = this.config.from;
+    const { delivery } = this;
     const to = await this.addressOf(userId);
-    if (transport === null || from === null || to === null) return null;
+    if (delivery === null || to === null) return null;
     const [preferences] = await this.db
       .select({ locale: userPreferences.locale })
       .from(userPreferences)
       .where(eq(userPreferences.userId, userId));
     const mail = renderTestMail({
-      locale: preferences?.locale ?? (await this.workspaceLocale()) ?? FALLBACK_LOCALE,
-      product: this.product,
-      url: `${this.publicUrl.replace(/\/+$/, "")}/admin/mail`,
+      locale: await delivery.localeOf(preferences?.locale),
+      product: delivery.product,
+      url: `${delivery.baseUrl}/admin/mail`,
     });
-    try {
-      await transport({ from, to, ...mail });
-    } catch (error) {
-      return { sent: false, error: this.failed(error) };
-    }
-    this.succeeded();
-    return { sent: true, error: null };
-  }
-
-  private succeeded(): void {
-    this.lastSuccessAt = this.now();
-    this.lastError = null;
-  }
-
-  private failed(error: unknown): string {
-    const message = sanitizeMailError(error, this.config.smtp);
-    this.lastError = { message, since: this.lastError?.since ?? this.now() };
-    return message;
+    const error = await delivery.send(to, mail);
+    return { sent: error === null, error };
   }
 
   /** Deletes and logs what waited longer than the drop limit past its digest window. */
@@ -833,28 +524,48 @@ export class MailService {
     }
   }
 
-  private async deliverGroup(
-    transport: MailTransport,
-    from: string,
+  /** The digest of one person about one proposal: every unsent row of the pair. */
+  private digestMail(
+    delivery: MailDelivery,
     userId: string,
     number: number,
-  ): Promise<"sent" | "skipped" | "failed"> {
-    const now = this.now();
-    // The claim: another process, or a round after a crash, leaves these rows alone meanwhile.
-    const rows = await this.db
-      .update(mailOutbox)
-      .set({ nextAttemptAt: new Date(now.getTime() + CLAIM_MS) })
-      .where(
-        and(
-          eq(mailOutbox.userId, userId),
-          eq(mailOutbox.proposal, number),
-          isNull(mailOutbox.sentAt),
-          or(isNull(mailOutbox.nextAttemptAt), sql`${mailOutbox.nextAttemptAt} <= ${now}`),
-        ),
-      )
-      .returning();
-    if (rows.length === 0) return "skipped";
-    rows.sort((a, b) => a.id - b.id);
+  ): WaitingMail<OutboxRow> {
+    const idsOf = (rows: readonly OutboxRow[]) =>
+      inArray(
+        mailOutbox.id,
+        rows.map((row) => row.id),
+      );
+    return {
+      name: "mail",
+      failedMessage: "mail delivery failed",
+      claim: async (now, until) => {
+        const rows = await this.db
+          .update(mailOutbox)
+          .set({ nextAttemptAt: until })
+          .where(
+            and(
+              eq(mailOutbox.userId, userId),
+              eq(mailOutbox.proposal, number),
+              isNull(mailOutbox.sentAt),
+              isDue(mailOutbox.nextAttemptAt, now),
+            ),
+          )
+          .returning();
+        return rows.sort((a, b) => a.id - b.id);
+      },
+      prepare: (rows) => this.prepareDigest(delivery, rows, userId, number),
+      retry: (rows, failure) => this.db.update(mailOutbox).set(failure).where(idsOf(rows)),
+      sent: (rows, at) =>
+        this.db.update(mailOutbox).set({ sentAt: at, nextAttemptAt: null }).where(idsOf(rows)),
+    };
+  }
+
+  private async prepareDigest(
+    delivery: MailDelivery,
+    rows: readonly OutboxRow[],
+    userId: string,
+    number: number,
+  ): Promise<PreparedMail<OutboxRow> | null> {
     const [proposal] = await this.db
       .select({
         row: proposals,
@@ -867,11 +578,11 @@ export class MailService {
       })
       .from(proposals)
       .where(eq(proposals.number, number));
-    if (!proposal) return "skipped";
+    if (!proposal) return null;
     // Not visible yet: the claim keeps the rows until a later round.
-    if (proposal.pending) return "skipped";
+    if (proposal.pending) return null;
 
-    const kept: typeof rows = [];
+    const kept: OutboxRow[] = [];
     let recipient: Awaited<ReturnType<typeof recipientOf>> = null;
     const verdicts = new Map<MailKind, Awaited<ReturnType<typeof recipientOf>>>();
     for (const row of rows) {
@@ -888,7 +599,7 @@ export class MailService {
     }
     const gone = rows.filter((row) => !kept.includes(row)).map((row) => row.id);
     if (gone.length > 0) await this.db.delete(mailOutbox).where(inArray(mailOutbox.id, gone));
-    if (recipient === null || kept.length === 0) return "skipped";
+    if (recipient === null || kept.length === 0) return null;
 
     const actorIds = [...new Set(kept.flatMap((row) => (row.actor === null ? [] : [row.actor])))];
     const commentIds = [
@@ -918,8 +629,8 @@ export class MailService {
       comment: row.comment === null ? null : (bodyOf.get(row.comment) ?? null),
     }));
     const mail = renderDigest({
-      locale: recipient.locale ?? (await this.workspaceLocale()) ?? FALLBACK_LOCALE,
-      product: this.product,
+      locale: await delivery.localeOf(recipient.locale),
+      product: delivery.product,
       recipient: recipient.displayName,
       proposal: {
         number,
@@ -931,29 +642,12 @@ export class MailService {
       settingsUrl: recipient.settingsUrl,
       reason: recipient.reason,
     });
-    const keptIds = kept.map((row) => row.id);
-    try {
-      await transport({ from, to: recipient.address, ...mail });
-    } catch (error) {
-      const attempts = Math.max(...kept.map((row) => row.attempts)) + 1;
-      const retryInMs = Math.min(this.retryMs * 2 ** (attempts - 1), MAIL_RETRY_MAX_MS);
-      const message = this.failed(error);
-      await this.db
-        .update(mailOutbox)
-        .set({ attempts, nextAttemptAt: new Date(this.now().getTime() + retryInMs) })
-        .where(inArray(mailOutbox.id, keptIds));
-      this.log.warn(
-        { proposal: number, userId, attempts, retryInMs, error: message },
-        "mail delivery failed",
-      );
-      return "failed";
-    }
-    this.succeeded();
-    await this.db
-      .update(mailOutbox)
-      .set({ sentAt: this.now(), nextAttemptAt: null })
-      .where(inArray(mailOutbox.id, keptIds));
-    this.log.info({ proposal: number, userId, events: kept.length }, "mail sent");
-    return "sent";
+    return {
+      rows: kept,
+      to: recipient.address,
+      mail,
+      ids: { proposal: number, userId },
+      sentDetails: { events: kept.length },
+    };
   }
 }

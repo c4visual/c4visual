@@ -17,6 +17,8 @@ src/
   config.ts     env parsing (zod), every variable documented in .env.example; configErrorReport
                 (main.ts's refusal: names the compose .env and .env.example, docs/operate/install.md,
                 apps/server/.env.example, and customization.md for a C4V_BRAND_* issue)
+  loopback.ts   isLoopbackHost: which hosts are this machine, the one list for the OAuth redirect
+                URIs, the http issuer, the Origin check, the cookie warning and the SMTP login
   errors.ts     error body { code, message, details? }; ApiProblem (thrown contract errors)
   auth/         roles, access (the central role and token-scope hook, grantAware), grants
                 (effective roles), permissions (authorizeChange, principalFromAuth),
@@ -82,11 +84,13 @@ src/
   audit/        the audit log: store (the audit_events table: databaseAudit,
                 listAuditEvents, pruneAuditEvents), prune (scheduleAuditPrune: daily)
   mirror/       the push mirror (ADR-0031): mirror-service (MirrorService, mirroredAudit)
-  mail/         email notifications (ADR-0036): mail-service (MailService: scan, deliver,
-                status, sendTest; the report mails), recipients (candidatesOf, recipientOf,
+  mail/         email notifications (ADR-0036): mail-service (MailService: scan, the
+                proposal digest, status, sendTest), delivery (deliverAll: claim, send, retry of
+                every queue), invitation-mails (the interview invitations), recipients
+                (candidatesOf, recipientOf,
                 accountsWithRole), texts (renderDigest, renderTestMail, the report mails),
                 transport (smtpTransport on nodemailer, sanitizeMailError),
-                value-stream-report-mails (#398: who gets a scheduled report's mail, the queue)
+                value-stream-report-mails (#398: who gets a scheduled report's mail, its queue)
   branding/     logo.ts: logoTypeOf (an SVG or PNG logo by its content)
   demo/         the demo company: demo-layer (readDemoLayer: the manifest, the example,
                 parsePatch/applyPatch), load-demo (loadDemo, createDemoLoader),
