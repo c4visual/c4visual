@@ -12,6 +12,7 @@ import {
   POSTGRES_READY,
   parseArgs,
   parseChecksums,
+  processStart,
 } from "./docker-smoke.mjs";
 
 test("defaults: build, port 3999, project c4visual-smoke, image c4visual:smoke, tear down", () => {
@@ -138,6 +139,22 @@ test("the demo files check: the checkout's two demo folders against sha256sum's 
     "demo-company/c4visual.json": hash,
   });
   expect(() => parseChecksums(`${hash}  /app/web/index.html`)).toThrow(/Unexpected/);
+});
+
+test("processStart reads field 22 of /proc/<pid>/stat, whatever the command's name holds", () => {
+  const fields = Array.from({ length: 49 }, (_, index) => String(index + 4));
+  // Field 1 is the pid, 2 the command, 3 the state; field n of the rest is the text n.
+  expect(processStart(`1 (node server) x) S ${fields.join(" ")}\n`)).toBe("22");
+  expect(() => processStart("")).toThrow(/Unexpected/);
+});
+
+test("the database restart is checked before the backup's checks on the same stack", () => {
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  const main = source.slice(source.indexOf("async function main("));
+  expect(main.indexOf("await checkDatabaseRestart(cookie);")).toBeGreaterThan(-1);
+  expect(main.indexOf("await checkDatabaseRestart(cookie);")).toBeLessThan(
+    main.indexOf("await backupAndRestore("),
+  );
 });
 
 test("each run starts from fresh volumes, and Ctrl+C still reaches the teardown", () => {
