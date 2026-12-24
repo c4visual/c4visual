@@ -31,7 +31,7 @@ import { prefixReferenceType, segmentBefore, systemParts } from "./scope-levels.
 import type { C4visualScopeProvider } from "./scope-provider.js";
 import { type SourceFileArea, sourceFileArea } from "./source-files.js";
 import { repeatedStatementFindings } from "./statement-checks.js";
-import { closestCandidate, isLowerSnakeCase, toLowerSnakeCase } from "./suggestions.js";
+import { isLowerSnakeCase, Suggestions, toLowerSnakeCase } from "./suggestions.js";
 import { swallowedSoftKeyword } from "./syntax-errors.js";
 import { targetCategoryFindings, valueFinding } from "./value-checks.js";
 
@@ -70,10 +70,11 @@ export function linkingDiagnostics(
     if (range !== undefined) diagnostics.push({ ...diagnostic, source: { file, range } });
   };
 
+  const suggestions = new Suggestions();
   for (const node of AstUtils.streamAst(root)) {
     for (const info of AstUtils.streamReferences(node)) {
       if (!isReference(info.reference)) continue;
-      checkReference(info, info.reference, scopes, recovered, report);
+      checkReference(info, info.reference, scopes, recovered, suggestions, report);
       checkRelationshipEndpoint(info, info.reference, recovered, report);
     }
     if (!recovered(node)) checkNaming(node, scopes, recovered, report);
@@ -98,6 +99,7 @@ function checkReference(
   reference: Reference,
   scopes: C4visualScopeProvider,
   recovered: Recovered,
+  suggestions: Suggestions,
   report: Report,
 ): void {
   const container = info.container;
@@ -140,8 +142,9 @@ function checkReference(
     .getScope(info)
     .getAllElements()
     .filter((description) => position.accepts.includes(keywordOfType(description.type) ?? ""))
-    .map((description) => description.name);
-  const suggestion = closestCandidate(written, candidates);
+    .map((description) => description.name)
+    .toArray();
+  const suggestion = suggestions.closest(written, candidates);
   const prefix = found === undefined ? resolvedPrefix(info, written, scopes) : undefined;
   const params: DiagnosticParams =
     kind === undefined

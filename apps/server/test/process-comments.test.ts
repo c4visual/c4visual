@@ -10,6 +10,8 @@ import { principalFromAuth } from "../src/auth/permissions.ts";
 import { ProcessCommentService } from "../src/comments/service.ts";
 import type { Database } from "../src/db/client.ts";
 import { auditEvents, elementCommentReplies, elementComments } from "../src/db/schema.ts";
+import { CompilePoolError } from "../src/model/compile-pool.ts";
+import { diagramNodes } from "../src/model/diagram-nodes.ts";
 import type { ModelService } from "../src/model/model-service.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
@@ -180,6 +182,73 @@ describe("process comments", () => {
     );
     // Nothing of a comment lands in git.
     expect(await server.app.models.resolve("main")).toBe(main);
+  });
+
+  test("the step check reads a diagram's nodes through the compile worker, once per head", async () => {
+    const { commits, copy } = seeded();
+    const { repoPath, workspace } = await copy();
+    let reads = 0;
+    let fail = true;
+    const server = await startServer({
+      config: { repoPath },
+      deps: {
+        workspace,
+        diagramNodes: async (xml) => {
+          reads += 1;
+          if (fail) throw new CompilePoolError("overloaded");
+          return diagramNodes(xml);
+        },
+      },
+    });
+    expect(commits).toHaveLength(1);
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    const write = (step: string) =>
+      call(server.app, viewer.cookie, "POST", URL, { process: "process:auftrag", step, body: "x" });
+
+    // A DSL step needs no diagram; a refused read is answered as such and not kept.
+    expect((await write("erfassen")).status).toBe(201);
+    expect(reads).toBe(0);
+    expect(await write("pruefen")).toMatchObject({
+      status: 503,
+      body: { details: { reason: "overloaded" } },
+    });
+    fail = false;
+    expect((await write("pruefen")).status).toBe(201);
+    expect((await write("fehlt")).body.code).toBe("element_not_found");
+    expect((await write("fehlt")).body.code).toBe("element_not_found");
+    expect(reads).toBe(2);
+  });
+
+  test("a diagram file that could not be read once is read again for the next comment", async () => {
+    const { server } = await setup();
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    let reads = 0;
+    const models = new Proxy(server.app.models, {
+      get(target, property, receiver) {
+        if (property === "readFile") {
+          return async (commit: string, path: string) => {
+            reads += 1;
+            if (reads === 1) throw new Error("spawn git EAGAIN");
+            return target.readFile(commit, path);
+          };
+        }
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as ModelService;
+    const service = new ProcessCommentService({
+      db: server.db,
+      models,
+      recordAudit: async () => {},
+      log: { info: () => {}, error: () => {} },
+    });
+    const write = () =>
+      service.create(
+        principalFromAuth({ userId: viewer.userId, role: "viewer", departments: [] }, "rest"),
+        { process: "process:auftrag", step: "pruefen", body: "x" },
+      );
+    await expect(write()).rejects.toThrow("spawn git EAGAIN");
+    expect(await write()).toMatchObject({ step: "pruefen" });
   });
 
   test("a step id with a non-ASCII letter takes a comment, as a modeler may write it (#425)", async () => {

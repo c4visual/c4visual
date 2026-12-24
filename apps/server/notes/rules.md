@@ -689,8 +689,8 @@
     `vi.mock` of `compile-pool.ts`, since a pool never tells its caller).
   - `CompilePoolError` reasons `overloaded`, `session_busy`, `queue_timeout`, `execution_timeout`,
     `cancelled`, `closed` map to HTTP 503 `service_unavailable` with content-free details
-    `{ dependency: "compile_pool", reason, retryable }`. Cancellation/close are not retryable;
-    other refusals leave the caller able to resume. Compiler-thrown errors retain the original
+    `{ dependency: "compile_pool", reason, retryable }`. Cancellation, close and `execution_timeout`
+    are not retryable, and the last has its own message (the content is too complex); other refusals leave the caller able to resume. Compiler-thrown errors retain the original
     name/message/primitive properties; worker errors/exits fail only that task and replace the
     worker. Clone failures release live workers. Close stops queued, active and retiring work.
   - `stats` / optional health `compilePool` expose process-lifetime aggregate class counts,
@@ -769,8 +769,12 @@
     with a flags byte; rich runs and phonetic data skipped); per worksheet LabelSst, Label, RString,
     Number, RK, MulRk, BoolErr (`TRUE`/`FALSE`, errors as `#DIV/0!`), Formula (cached number,
     boolean, error, or the String record after it); embedded BOF…EOF substreams skipped; rows
-    sorted by number. Every sector chain is walked once and bounded by the sector count.
-  - CSV: UTF-16 with a BOM, else UTF-8 (BOM dropped), else Windows-1252 (German Excel); a NUL byte
+    sorted by number. Every sector chain is walked once and bounded by the sector count; a stream
+    shorter than its directory entry says, and globals or a worksheet without EOF, are
+    `unsupported_format`. A sheet's cells are collected without padding; only the rows `SheetRows`
+    keeps are filled up to their last cell.
+  - CSV: UTF-16 with a BOM, else UTF-8 (BOM dropped), else Windows-1252 (German Excel, only
+    without a BOM: a declared UTF-8 file that is not valid is `unsupported_format`); a NUL byte
     outside UTF-16 is `unsupported_format`. The delimiter is the one of `;`, tab and `,` the
     first non-blank record holds most often outside quotes (tie or none: `;`). RFC 4180 with
     Excel's leniency (text after a closing quote joins the field); a quote never closed is
@@ -778,7 +782,8 @@
   - Limits: the file within `C4V_UPLOAD_MAX_MB`, and the declared uncompressed sizes of the zip
     entries it inflates (only the parts above) within it before anything is inflated (zip bombs;
     `inflateZipEntry` of `packages/import/src/zip.ts` decodes an entry no further than its
-    declared size, and one larger or smaller than declared, a name listed twice and records that
+    declared size, and one larger or smaller than declared, one whose CRC-32 is not the declared
+    one, a name listed twice and records that
     share or overlap their data are `unsupported_format`) → 413
     `payload_too_large` (`PayloadTooLargeDetails`, `tooLarge` of `upload/extract.ts`); more than
     `IMPORT_LIMITS.maxRows` (1000) non-blank rows after a sheet's first one: `SheetRows` keeps no

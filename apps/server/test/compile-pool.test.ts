@@ -285,6 +285,30 @@ describe("CompilePool", () => {
     }
     expect(importers).toEqual(["model/compile-worker.ts"]);
   });
+
+  test("BPMN files are parsed in the compile worker only", async () => {
+    // A large diagram takes its time to parse. The offline evaluation (ai/eval) serves no request.
+    const src = fileURLToPath(new URL("../src/", import.meta.url));
+    const paths = (await readdir(src, { recursive: true }))
+      .map((path) => path.replaceAll("\\", "/"))
+      .filter((path) => path.endsWith(".ts") && !path.startsWith("ai/eval/"));
+    const texts = await Promise.all(paths.map((path) => readFile(join(src, path), "utf8")));
+    const importing = (from: RegExp) =>
+      paths
+        .filter((_, index) =>
+          [...(texts[index] ?? "").matchAll(/^import\s+(?!type\b)[^;]*?from\s*"([^"]+)";/gm)].some(
+            ([, specifier]) => from.test(specifier ?? ""),
+          ),
+        )
+        .sort();
+    expect(importing(/^@c4visual\/bpmn$/)).toEqual([
+      "model/compare-diagram-pairs.ts",
+      "model/diagram-nodes.ts",
+    ]);
+    expect(importing(/\/(compare-diagram-pairs|diagram-nodes)\.ts$/)).toEqual([
+      "model/compile-worker.ts",
+    ]);
+  });
 });
 
 describe("the app's compiles", () => {
@@ -356,7 +380,7 @@ describe("the app's compiles", () => {
     await expect(pool.compile(FILES)).rejects.toThrow("compile pool is closed");
   });
 
-  test("a timed-out compile returns a safe resumable refusal and a later read retries", async () => {
+  test("a timed-out compile says so, not retryable, and a later read compiles again", async () => {
     const { repoPath } = sharedRepository();
     const result = await compile(FILES);
     const { pool, gate } = fixturePool(1, { command: "hold", result }, { executionMs: 10_000 });
@@ -370,8 +394,8 @@ describe("the app's compiles", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     const body = {
       code: "service_unavailable",
-      message: "Compiler temporarily unavailable",
-      details: { dependency: "compile_pool", reason: "execution_timeout", retryable: true },
+      message: "The content is too complex: compiling it took longer than the time limit",
+      details: { dependency: "compile_pool", reason: "execution_timeout", retryable: false },
     };
     const refused = await model;
     expect(refused.status).toBe(503);

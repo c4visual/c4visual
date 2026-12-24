@@ -60,7 +60,7 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 | `C4V_UPLOAD_MAX_MB` | `20` | The largest upload: the uncompressed size of its `.c4v`, `.bpmn` and `c4visual.json` files, in MB (1–200). The reverse proxy must allow request bodies of twice this plus 1 MB. |
 | `C4V_UPLOAD_MAX_FILES` | `2000` | The most files or zip entries in one upload (1–100000). |
 | `C4V_COMPILE_WORKERS` | CPUs − 1, 1 to 4 | Worker threads that compile workspaces (1–32). Each keeps a compiler in memory. A `cpus:` limit of the container counts. |
-| `C4V_COMPILE_WORKER_MEMORY_MB` | none | Each compile worker's memory limit in MB (64–65536). A compile that needs more fails alone, instead of the whole server. Keep workers × limit below the container's memory. |
+| `C4V_COMPILE_WORKER_MEMORY_MB` | none | Each compile worker's memory limit in MB (64–65536). A compile that needs more fails alone, instead of the whole server. Keep workers × limit below the container's memory, with room for the import worker beside them ([Sizing](../operate/install.md#sizing)). |
 | `C4V_COMPILE_CACHE_KEEP` | `100` | How many compiled versions the cache in PostgreSQL keeps (0–100000). Versions that branches and tags point to are always kept. |
 | `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | `7` | Compiled versions younger than this are kept too (0–3650; `0`: no age rule). |
 

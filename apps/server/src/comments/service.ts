@@ -7,7 +7,6 @@ import {
   type ProcessCommentState,
   type ProcessCommentsResponse,
 } from "@c4visual/api-contract";
-import { parseBpmn } from "@c4visual/bpmn";
 import type { CompanyModel, Process, ProcessKey, RenamedKeys } from "@c4visual/model";
 import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -45,11 +44,13 @@ export interface ProcessCommentServiceDeps {
   readonly now?: () => Date;
 }
 
-/** `main` as the comments read it: its head, its model and the fingerprints computed so far. */
+/** `main` as the comments read it: its head, its model and what was computed on it so far. */
 interface MainState {
   readonly commit: string;
   readonly model: CompanyModel;
   readonly fingerprints: Map<string, Promise<string>>;
+  /** The flow node ids of the processes' BPMN files, by process key. */
+  readonly flowNodes: Map<string, Promise<ReadonlySet<string>>>;
 }
 
 const MAIN = "main";
@@ -119,6 +120,7 @@ export class ProcessCommentService {
         commit: compiled.commit,
         model: compiled.result.model,
         fingerprints: new Map(),
+        flowNodes: new Map(),
       };
     }
     return this.main;
@@ -269,10 +271,26 @@ export class ProcessCommentService {
   /** A DSL step of `process`, or a flow node of its BPMN file on `main`'s head. */
   private async hasStep(state: MainState, process: Process, step: string): Promise<boolean> {
     if (process.steps.some((candidate) => candidate.id === step)) return true;
-    const bpmn = await this.bpmnText(state.commit, process);
-    if (bpmn === null) return false;
-    const parsed = await parseBpmn(bpmn);
-    return parsed.ok && parsed.document.flowNodes.some((node) => node.id === step);
+    return (await this.flowNodesOn(state, process)).has(step);
+  }
+
+  /**
+   * The flow node ids of a process's BPMN file on `main`'s head, read by the compile worker once
+   * per head; empty without a file that parses. A read that fails rejects and is not kept.
+   */
+  private flowNodesOn(state: MainState, process: Process): Promise<ReadonlySet<string>> {
+    let found = state.flowNodes.get(process.key);
+    if (found === undefined) {
+      found = (async () => {
+        const file = process.bpmnFile;
+        const bpmn = file === undefined ? null : await this.models.readFile(state.commit, file);
+        const nodes = bpmn === null ? null : await this.models.diagramNodes(bpmn);
+        return new Set((nodes ?? []).map((node) => node.id));
+      })();
+      state.flowNodes.set(process.key, found);
+      found.catch(() => state.flowNodes.delete(process.key));
+    }
+    return found;
   }
 
   /**

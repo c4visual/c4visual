@@ -19,6 +19,9 @@ browser sends the file and shows the server's preview.
   cells is `unsupported_format`. A new reader passes the budget on to its `SheetRows`; the
   file's bytes never bound the cells (repeated `.ods` cells, an `.xlsx` cell in column XFD).
   The budget counts the kept cells' characters too ("Cell bounds" below).
+  A damaged file is refused, never read in part: a zip entry's CRC-32, an `.xls` stream's size and
+  its EOF records, a CSV that declares UTF-8 by its byte-order mark; a new reader checks as much.
+  The server calls it in a worker thread, so what it answers stays plain data.
   A workbook row names its number cells in `ImportRow.numeric` (`.xlsx` type `n`, `.xls`
   NUMBER/RK/MULRK/formula numbers, `.ods` float/percentage/currency); a new reader passes them to
   `SheetRows.add`, a CSV never has any.

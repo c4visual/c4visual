@@ -8,6 +8,8 @@
   ([update](#update-2026-11-29-the-tables-sheet)).
 - **Updated:** 2026-12-08: the formula guard also inside a cell, and quotes around a cell that
   holds a comma or a tab ([update](#update-2026-12-08-the-formula-guard-inside-a-cell)).
+- **Updated:** 2026-12-24: a damaged file is refused, never read in part, a byte-order mark is
+  the file's encoding, and the server reads a file in a worker ([update](#update-2026-12-24-damaged-files-and-a-declared-encoding)).
 - **Extends:** [ADR-0021](0021-one-write-path.md) (a new write channel; see its
   [Update 2026-11-12 (import channel)](0021-one-write-path.md#update-2026-11-12-import-channel))
   and [ADR-0022](0022-semantic-edit-operations.md) (the import's rows become operations; the
@@ -976,3 +978,29 @@ start of a cell although the field started harmlessly. Every other rule stays.
   writing `,` as the delimiter (German Excel then opens the file as one column); guarding only
   where no whitespace or quote stands in between (it depends on how a spreadsheet trims a cell,
   which was not tested).
+
+## Update 2026-12-24 (damaged files and a declared encoding)
+
+"Damaged files are `unsupported_format`" (update 2026-11-14) held for a file the reader stumbles
+over, not for one whose damage reads as a shorter or a changed sheet. The import only adds, so rows
+that are missing without a word leave a catalog that looks complete.
+
+- **`.xls`:** a stream shorter than its directory entry says, and workbook globals or a worksheet
+  that end without their EOF record, are `unsupported_format`.
+- **`.xlsx`, `.ods` and zip uploads:** every entry that is read is compared with the CRC-32 of the
+  central directory; another checksum is `unsupported_format` (an upload's archive is refused as an
+  unreadable one).
+- **CSV:** a file that starts with the UTF-8 byte-order mark has declared its encoding. When its
+  bytes are not valid UTF-8, it is `unsupported_format`, as a UTF-16 file already was;
+  Windows-1252 is the guess for a file without a mark only.
+- **A cell with half of a surrogate pair** (an `.xlsx` can write one as `_xD800_`) is the row's
+  `invalid_value`, beside control characters; the forms' texts follow the same rule. Before, the
+  preview offered the row and the submit refused the whole change.
+- **The server reads a file in a worker thread of its own**, one file at a time, with a time and a
+  memory limit that grow with `C4V_UPLOAD_MAX_MB` (30 seconds and 512 MB at the default); past
+  either the file is `unsupported_format`. A large file takes a while to read, and other requests
+  go on meanwhile. Not the compile pool: its queue serves saves and views.
+  `c4visual import` reads in its own process as before.
+- Alternatives: a note in the preview for a CSV without a mark whose text looks decoded twice (the
+  preview already names the encoding); reading what is left of a damaged workbook with a warning (a
+  partial inventory is easily taken for the whole).

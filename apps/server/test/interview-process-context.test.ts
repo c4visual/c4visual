@@ -6,6 +6,7 @@ import {
   interviewProcessContext,
   processScorePoints,
 } from "../src/ai/interview-process-context.ts";
+import { diagramNodes } from "../src/model/diagram-nodes.ts";
 import { ORDER_BPMN, PROCESS_FILES } from "./interview-process-fixture.ts";
 
 // The process context of a process interview (ADR-0017, update 2026-12-12): the process in full,
@@ -206,10 +207,10 @@ test("every score point of the process counts, also beyond the panel's listed lo
 });
 
 test("an unmapped task carries its drawn label, so the interviewer can name it (#426)", async () => {
-  const names = await bpmnTaskNames(ORDER_BPMN);
+  const names = bpmnTaskNames(await diagramNodes(ORDER_BPMN));
   expect(names).toMatchObject({ archivieren: "Ablegen", pruefen: "Anfrage prüfen" });
-  expect(await bpmnTaskNames(null)).toEqual({});
-  expect(await bpmnTaskNames("<not bpmn")).toEqual({});
+  expect(await diagramNodes("<not bpmn")).toBeNull();
+  expect(bpmnTaskNames(null)).toEqual({});
   const context = interviewProcessContext(
     compiled,
     "process:order",

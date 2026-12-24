@@ -100,9 +100,10 @@ export const EDIT_LIMITS = {
   steps: 100,
 } as const;
 
-// Text: no control characters (a description may break lines and indent with tabs), not blank.
-const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
-const CONTROL_EXCEPT_LINES = /(?![\t\n])[\p{Cc}\p{Zl}\p{Zp}]/u;
+// Text: no control characters (a description may break lines and indent with tabs) and no half of a
+// surrogate pair (`\p{Cs}` with `u`), which no UTF-8 file can hold; not blank.
+const CONTROL = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u;
+const CONTROL_EXCEPT_LINES = /(?![\t\n])[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u;
 
 function oneLine(max: number) {
   return z

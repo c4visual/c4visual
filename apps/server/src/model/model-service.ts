@@ -53,6 +53,7 @@ import type {
   CompileCachePruneResult,
   CompileCacheStats,
 } from "./compile-cache.ts";
+import type { DiagramNodesFunction } from "./diagram-nodes.ts";
 import type { DirectCommitIntents } from "./direct-commit-intents.ts";
 import { ByteLruCache, LruCache } from "./lru.ts";
 
@@ -260,6 +261,8 @@ export interface ErrorLog {
 export interface ModelServiceOptions {
   /** Selected immutable diagram comparison; production always supplies the existing worker pool. */
   readonly compareDiagrams?: CompareDiagramsFunction;
+  /** Reads a BPMN file's flow nodes; production always supplies the existing worker pool. */
+  readonly diagramNodes?: DiagramNodesFunction;
   /** The company repository; opened lazily, on first use. */
   readonly workspace: () => Promise<GitWorkspace>;
   readonly cache: CompileCache;
@@ -384,6 +387,7 @@ export class ModelService {
   private readonly compile: CompileFunction;
   private readonly plan: ApplyOperationsFunction;
   private readonly diagramComparison: CompareDiagramsFunction | undefined;
+  private readonly readDiagramNodes: DiagramNodesFunction | undefined;
   private readonly recordAudit: RecordAudit;
   private readonly recordAppCommit: RecordAppCommit;
   private readonly directCommits: DirectCommitIntents | undefined;
@@ -428,6 +432,7 @@ export class ModelService {
     this.compile = options.compile;
     this.plan = options.applyOperations;
     this.diagramComparison = options.compareDiagrams;
+    this.readDiagramNodes = options.diagramNodes;
     this.recordAudit = options.recordAudit ?? noAudit;
     this.recordAppCommit = options.recordAppCommit ?? noAppCommits;
     this.directCommits = options.directCommits;
@@ -443,6 +448,13 @@ export class ModelService {
     if (this.diagramComparison === undefined)
       throw new Error("diagram comparison worker is not configured");
     return this.diagramComparison(pairs);
+  }
+
+  /** The flow nodes of a BPMN file's text, `null` if it does not parse; parsed by the pool. */
+  diagramNodes(xml: string): ReturnType<DiagramNodesFunction> {
+    if (this.readDiagramNodes === undefined)
+      throw new Error("diagram reading worker is not configured");
+    return this.readDiagramNodes(xml);
   }
 
   /** The compiler's version (`engineVersion()`), part of every cache key. */

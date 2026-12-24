@@ -171,7 +171,8 @@ an seinem Namen oder seiner Position (Abschnitt 2).
 - **Dateien:** `.xlsx` (Excel 2007 und neuer), `.xls` (Excel 97–2003) und `.ods` (LibreOffice,
   OpenDocument), jeweils ohne Kennwort, und CSV-Text (`.csv`, `.tsv` oder `.txt`) mit `;`, `,` oder
   Tabulator als Trennzeichen, in UTF-8, Windows-1252 oder UTF-16 mit Byte-Order-Mark (CSV
-  (Trennzeichen-getrennt) und Unicode-Text aus deutschem Excel funktionieren so, wie sie sind). Die drei Arbeitsmappenformate lesen sich gleich: Dieselbe Arbeitsmappe als `.xlsx`, `.xls`
+  (Trennzeichen-getrennt) und Unicode-Text aus deutschem Excel funktionieren so, wie sie sind).
+  Eine beschädigte Datei wird abgelehnt, nie zum Teil gelesen. Die drei Arbeitsmappenformate lesen sich gleich: Dieselbe Arbeitsmappe als `.xlsx`, `.xls`
   oder `.ods` gespeichert ergibt dieselbe Vorschau, außer bei Datums- und Zeitzellen (oben) und
   Fehlerzellen (eine `.ods` liefert den Text, den LibreOffice zeigt, etwa `#WERT!`).
   Kennwortgeschützte Arbeitsmappen und Arbeitsmappen aus Excel 95 und älter werden abgelehnt:

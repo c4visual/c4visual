@@ -238,6 +238,13 @@ test("an unverified email claim, an expired invitation and another address never
 
   provider.user = { sub: "mallory", email: "anna.berg@example.test", email_verified: false };
   expect(await mine(server, (await oidcLogin(server.app)).cookie)).toEqual([]);
+  // Any value but true: the IdP sent the claim and did not vouch for the address.
+  for (const email_verified of ["False", 0, "yes"]) {
+    provider.user = { sub: "mallory", email: "anna.berg@example.test", email_verified };
+    expect(await mine(server, (await oidcLogin(server.app)).cookie), `${email_verified}`).toEqual(
+      [],
+    );
+  }
   provider.user = { sub: "carla", email: "anna.berg@example.test.evil" };
   expect(await mine(server, (await oidcLogin(server.app)).cookie)).toEqual([]);
 

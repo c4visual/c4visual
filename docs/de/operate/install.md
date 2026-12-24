@@ -71,7 +71,9 @@ und eine Handvoll Experten.
   bis 65536, Standard: keine Grenze) begrenzt den Heap jedes Workers: Ein Kompilieren, das mehr
   braucht, schlägt fehl und sein Worker wird ersetzt, statt dass ein sehr großer Arbeitsbereich dem
   ganzen Server den Speicher nimmt. Halten Sie die Zahl der Worker mal die Grenze unter dem
-  Speicher des Containers ([Kompilieren](running.md#kompilieren)).
+  Speicher des Containers ([Kompilieren](running.md#kompilieren)). Ein Tabellenimport liest eine
+  Datei nach der anderen in einem eigenen Worker mit bis zu 512 MB Heap, oder 16 MB je MB von
+  `C4V_UPLOAD_MAX_MB`, wenn das mehr ist (über 32): Rechnen Sie ihn neben den Compile-Workern ein.
 - **Festplatte:** Das Image hat etwa 360 MB, aber der Bau aus dem Quellcode braucht die
   Basis-Images, den pnpm-Speicher und den Build-Cache: Halten Sie 10 GB für Docker frei
   (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Die
@@ -632,6 +634,9 @@ und **Application Request Routing (ARR)** 3.0. Installieren Sie beide, dann:
    Administratorrechten). `responseBufferLimit` 0 gibt `/git` und die gestreamten Antworten weiter,
    sobald sie eintreffen; `timeout` erlaubt einen großen Clone oder Push; der Host-Header bleibt
    der, den der Browser gesendet hat. Diese Einstellungen gelten für jede Site dieses IIS-Servers.
+   Lassen Sie im IIS-Manager (Serverknoten, *Application Request Routing Cache* → *Server Proxy
+   Settings*) die Option **Include TCP port from client IP** ausgeschaltet: `X-Forwarded-For`
+   nennt dann nur die Adresse des Clients.
 
    ```bat
    %windir%\system32\inetsrv\appcmd.exe set config -section:system.webServer/proxy /enabled:"True" /preserveHostHeader:"True" /responseBufferLimit:"0" /timeout:"00:05:00" /commit:apphost

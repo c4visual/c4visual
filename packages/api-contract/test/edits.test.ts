@@ -824,6 +824,9 @@ describe("EditOperationSchema", () => {
     expect(ensure("")).toBe(false);
     expect(ensure("   ")).toBe(false);
     expect(ensure("Vertrieb\nInnendienst")).toBe(false);
+    // Half of a surrogate pair is no text a file can hold; a whole pair (an emoji) is.
+    expect(ensure("A\ud800B")).toBe(false);
+    expect(ensure("A\u{1F600}B")).toBe(true);
     const describe = (description: string) =>
       EditOperationSchema.safeParse({ op: "setDescription", element: department, description })
         .success;
@@ -831,6 +834,7 @@ describe("EditOperationSchema", () => {
     expect(describe("x".repeat(EDIT_LIMITS.description + 1))).toBe(false);
     expect(describe("Zeile 1\r\nZeile 2")).toBe(false);
     expect(describe("bell\u0007")).toBe(false);
+    expect(describe("Zeile 1\nZeile \udc00")).toBe(false);
   });
 
   test("checks ids, list sizes and that a map stays in its namespace", () => {

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyOperations, compile } from "@c4visual/engine";
+import { readImportFile } from "@c4visual/import";
 import { type FileSet, GitWorkspace } from "@c4visual/workspace";
 import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
@@ -21,6 +22,7 @@ import { roleAssignments, users } from "../src/db/schema.ts";
 import { type AppDependencies, buildApp, type Config } from "../src/index.ts";
 import { compareDiagramPairs } from "../src/model/compare-diagram-pairs.ts";
 import { CompilePool } from "../src/model/compile-pool.ts";
+import { diagramNodes } from "../src/model/diagram-nodes.ts";
 import { engineVersion } from "../src/model/engine-version.ts";
 import type { RecordAudit } from "../src/write/audit.ts";
 import type { MigrationBefore } from "./database.setup.ts";
@@ -476,8 +478,10 @@ export function useTestServer(hooks: UseTestServerOptions = {}): StartTestServer
             compareDiagrams: hooks.compileInProcess
               ? compareDiagramPairs
               : compilePool.compareDiagrams,
+            diagramNodes: hooks.compileInProcess ? diagramNodes : compilePool.diagramNodes,
           }),
       ...(ownInterviewPool ? {} : { interviewPool: compilePool }),
+      readImport: async (file, limits) => readImportFile(file, limits),
       gitRunner: unflushed(),
       ...options.deps,
       ...(options.signInAudit

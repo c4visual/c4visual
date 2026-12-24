@@ -19,6 +19,13 @@ export const COMPILE_WORKER_FILE = "compile-worker.mjs";
 /** `vite build --mode compile-worker` adds {@link COMPILE_WORKER_FILE} to an existing `dist/`. */
 export const COMPILE_WORKER_MODE = "compile-worker";
 /**
+ * The spreadsheet reader in a worker thread (src/write/import-worker.ts), next to the server,
+ * which starts it (`IMPORT_WORKER_BUNDLE` of src/write/import-reader.ts).
+ */
+export const IMPORT_WORKER_FILE = "import-worker.mjs";
+/** `vite build --mode import-worker` adds {@link IMPORT_WORKER_FILE} to an existing `dist/`. */
+export const IMPORT_WORKER_MODE = "import-worker";
+/**
  * The git hooks' script (src/git/git-hook.mjs, Node built-ins only), copied unchanged next to the
  * bundle, where `defaultGitHooks()` (src/git/receive.ts, `HOOK_SCRIPT_FILE`) looks for it. The
  * sh wrappers in `git-hooks/` run it; the Dockerfile copies them beside it.
@@ -70,8 +77,9 @@ function bundle(entry: string, file: string, first: boolean): UserConfig {
 
 /**
  * Bundles the server for Node 24+ (`pnpm build`): `dist/server.mjs` with `dist/drizzle/` and
- * `dist/git-hook.mjs`, then `dist/hash-password.mjs` (`--mode hash-password`) and
- * `dist/compile-worker.mjs` (`--mode compile-worker`). Vite's SSR build (Rolldown), as for the
+ * `dist/git-hook.mjs`, then `dist/hash-password.mjs` (`--mode hash-password`),
+ * `dist/compile-worker.mjs` (`--mode compile-worker`) and `dist/import-worker.mjs`
+ * (`--mode import-worker`). Vite's SSR build (Rolldown), as for the
  * CLI: every dependency inlined, the workspace packages' TypeScript sources and JSON resources
  * included, Node built-ins left as imports and no code splitting, so the engine version
  * (`src/model/engine-version.ts`) hashes the whole compiler with the compile worker's file. Not
@@ -84,6 +92,9 @@ export default defineConfig(({ mode }) => {
   }
   if (mode === COMPILE_WORKER_MODE) {
     return bundle("src/model/compile-worker.ts", COMPILE_WORKER_FILE, false);
+  }
+  if (mode === IMPORT_WORKER_MODE) {
+    return bundle("src/write/import-worker.ts", IMPORT_WORKER_FILE, false);
   }
   return bundle("src/main.ts", BUNDLE_FILE, true);
 });

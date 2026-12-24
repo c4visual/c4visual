@@ -36,7 +36,19 @@ describe("the key of a client address", () => {
     expect(clientKey("::ffff:0.0.0.9")).toBe("0.0.0.9");
   });
 
+  test("a port a proxy adds is no part of the key, nor are the brackets", () => {
+    expect(clientKey("203.0.113.7:50412")).toBe("203.0.113.7");
+    expect(clientKey("203.0.113.7:443")).toBe("203.0.113.7");
+    expect(clientKey("[2001:db8:1:2::1]:50412")).toBe("2001:db8:1:2::/64");
+    expect(clientKey("[2001:db8:1:2::1]")).toBe("2001:db8:1:2::/64");
+    expect(clientKey("[2001:db8:1:2::1%eth0]:443")).toBe("2001:db8:1:2::/64");
+    expect(clientKey("[::ffff:203.0.113.7]:50412")).toBe("203.0.113.7");
+  });
+
   test("what is no address stays as it is", () => {
+    expect(clientKey("300.0.113.7:80")).toBe("300.0.113.7:80");
+    expect(clientKey("[unknown]:80")).toBe("[unknown]:80");
+    expect(clientKey("proxy.example.com:80")).toBe("proxy.example.com:80");
     expect(clientKey("")).toBe("");
     expect(clientKey("unknown")).toBe("unknown");
   });

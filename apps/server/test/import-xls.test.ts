@@ -419,6 +419,124 @@ describe("readXls", () => {
     expect(calls).toBeLessThan(20 * 1000);
   });
 
+  test("a damaged sector chain or a cut file is refused or read whole, never as fewer rows", () => {
+    const rows = 900;
+    const records = Array.from({ length: rows }, (_, row) =>
+      record(XLS.number, [...at(row, 0), ...f64(row)]),
+    );
+    const data = xls([{ name: "Viele", records }]);
+    expect(readXls(data).sheets[0]?.rows).toHaveLength(rows);
+    let refused = 0;
+    const refusedOrWhole = (damaged: Uint8Array) => {
+      try {
+        expect(readXls(damaged).sheets[0]?.rows).toHaveLength(rows);
+      } catch (error) {
+        expect(error).toEqual(refusal("unsupported_format"));
+        refused++;
+      }
+    };
+    const sectors = data.length / 512 - 1;
+    // The FAT is sector 0: each sector's entry marked as free, or as the chain's end.
+    for (const mark of [0xffffffff, 0xfffffffe]) {
+      for (let id = 1; id < sectors; id++) {
+        const damaged = data.slice();
+        new DataView(damaged.buffer).setUint32(512 + 4 * id, mark, true);
+        refusedOrWhole(damaged);
+      }
+    }
+    // The file cut after each sector.
+    for (let kept = 1; kept <= sectors; kept++) refusedOrWhole(data.subarray(0, 512 * kept));
+    expect(refused).toBeGreaterThan(2 * sectors);
+  });
+
+  test("a file whose last sector is not padded is read whole", () => {
+    const records = (rows: number) =>
+      Array.from({ length: rows }, (_, row) => record(XLS.number, [...at(row, 0), ...f64(row)]));
+    // 465 rows fill regular sectors, 20 the mini stream. The sector after the header is the FAT.
+    for (const [rows, mini] of [
+      [465, false],
+      [20, true],
+    ] as const) {
+      const stream = workbookStream([{ name: "S", records: records(rows) }]);
+      const padded = compoundFile("Workbook", stream, { mini });
+      const end = 512 * (mini ? 4 : 3) + stream.length;
+      expect(padded.length).toBeGreaterThan(end);
+      expect(readXls(padded.subarray(0, end)).sheets[0]?.rows).toHaveLength(rows);
+      expect(() => readXls(padded.subarray(0, end - 1))).toThrow(refusal("unsupported_format"));
+    }
+  });
+
+  test("a sector cut short inside a chain, or in the FAT or the directory, is missing", () => {
+    // Ten data sectors (ids 2 to 11), the last one filled with 92 bytes. The chain's last two
+    // change places, so the file ends with a sector that has a successor.
+    const content = Uint8Array.from({ length: 4700 }, (_, index) => index % 251);
+    const data = compoundFile("Workbook", content);
+    const swapped = data.slice();
+    swapped.set(data.subarray(512 * 12, 512 * 13), 512 * 11);
+    swapped.set(data.subarray(512 * 11, 512 * 12), 512 * 12);
+    const fat = new DataView(swapped.buffer);
+    fat.setUint32(512 + 4 * 9, 11, true);
+    fat.setUint32(512 + 4 * 11, 10, true);
+    fat.setUint32(512 + 4 * 10, 0xfffffffe, true);
+    expect(compoundFileStream(swapped, "Workbook")).toEqual(content);
+    expect(() => compoundFileStream(swapped.subarray(0, 512 * 12 + 300), "Workbook")).toThrow(
+      refusal("unsupported_format"),
+    );
+    // Cut within the FAT (sector 0) and within the directory (sector 1).
+    for (const length of [700, 1200]) {
+      expect(compoundFileStream(data.subarray(0, length), "Workbook")).toBeUndefined();
+    }
+  });
+
+  test("globals or a worksheet without their EOF record are refused", () => {
+    const sheet = { name: "S", records: [labelSst(0, 0, 0)] };
+    const whole = workbookStream([sheet], { sst: [sst(["x"])] });
+    // In the mini stream, whose size is the stream's: nothing is padded after the last record.
+    const read = (stream: Uint8Array) => readXls(compoundFile("Workbook", stream, { mini: true }));
+    expect(read(whole).sheets[0]?.rows).toHaveLength(1);
+    expect(() => read(whole.subarray(0, whole.length - 4))).toThrow(refusal("unsupported_format"));
+    expect(() => read(concatBytes([bof("globals"), sst(["x"])]))).toThrow(
+      refusal("unsupported_format"),
+    );
+  });
+
+  test("only the kept rows are padded to their last cell", () => {
+    // 3,000 rows whose one cell stands in column IV: 1,001 of them are kept.
+    const count = 3000;
+    const records = Array.from({ length: count }, (_, index) =>
+      // From the last row to the first, one row a record.
+      record(XLS.number, [...at(count - 1 - index, 255), ...f64(count - 1 - index)]),
+    );
+    // A later record of the same cell replaces the first, its kind too.
+    records.push(labelSst(0, 255, 0));
+    const data = xls([{ name: "Breit", records }], { sst: [sst(["x"])] });
+    const originals = { push: Array.prototype.push, fill: Array.prototype.fill };
+    let padding = 0;
+    Array.prototype.push = function (this: unknown[], ...items: unknown[]) {
+      if (items.length === 1 && items[0] === "") padding++;
+      return originals.push.apply(this, items);
+    };
+    Array.prototype.fill = function (this: unknown[], ...args: [unknown, number?, number?]) {
+      if (args[0] === "") padding += this.length;
+      return originals.fill.apply(this, args);
+    } as typeof originals.fill;
+    let sheet: ReturnType<typeof readXls>["sheets"][number] | undefined;
+    try {
+      [sheet] = readXls(data).sheets;
+    } finally {
+      Object.assign(Array.prototype, originals);
+    }
+    expect(sheet?.overLimit).toBe(true);
+    expect(sheet?.rows).toHaveLength(IMPORT_LIMITS.maxRows + 1);
+    expect(sheet?.rows[0]).toEqual({ number: 1, cells: [...Array(255).fill(""), "x"] });
+    expect(sheet?.rows[1]).toEqual({
+      number: 2,
+      cells: [...Array(255).fill(""), "1"],
+      numeric: [255],
+    });
+    expect(padding).toBeLessThanOrEqual((IMPORT_LIMITS.maxRows + 3) * 256);
+  });
+
   test("a password, Excel 5.0/95, a foreign compound file and damage are refused", () => {
     const sheet = { name: "S", records: [labelSst(0, 0, 0)] };
     expect(() => readXls(xls([sheet], { before: [record(XLS.filePass, [0, 0])] }))).toThrow(

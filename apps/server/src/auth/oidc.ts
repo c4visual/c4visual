@@ -25,7 +25,7 @@ export interface OidcIdentity {
   readonly displayName: string | null;
   readonly email: string | null;
   /**
-   * The `email_verified` claim: `false` when the IdP says the address is not verified, `null`
+   * The `email_verified` claim: `false` when the IdP sends it with any value but true, `null`
    * when it sends no such claim (AD FS sends none). An unverified address never binds a pending
    * interview invitation (ADR-0017, update 2026-12-10).
    */
@@ -136,13 +136,14 @@ function stringClaim(claims: Record<string, unknown>, name: string): string | nu
     : null;
 }
 
-/** A boolean claim; some IdPs send it as the text `"true"` or `"false"`. Else `null`. */
+/**
+ * A claim that vouches for something: true for `true`, or the text `"true"` some IdPs send; any
+ * other value is `false`, an absent claim `null`.
+ */
 function booleanClaim(claims: Record<string, unknown>, name: string): boolean | null {
   const value = claims[name];
-  if (typeof value === "boolean") return value;
-  if (value === "true") return true;
-  if (value === "false") return false;
-  return null;
+  if (value === undefined) return null;
+  return value === true || value === "true";
 }
 
 function errorDetail(error: unknown): string | undefined {

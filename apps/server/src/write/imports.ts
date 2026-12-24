@@ -19,7 +19,6 @@ import {
   type ImportWorkbook,
   importTemplate,
   planImport as planImportRows,
-  readImportFile,
   rowId,
   type TemplateFile,
   workbookLocale,
@@ -46,10 +45,11 @@ import {
   summaryLines,
 } from "./edits.ts";
 import { requireGate } from "./gate.ts";
+import type { ReadImportFunction } from "./import-reader.ts";
 import { maintainedByOfPlan } from "./maintained-by.ts";
 
 // The spreadsheet import (ADR-0032): a write channel of edit operations. Each request
-// reads the file (`readImportFile` of `@c4visual/import`), turns its rows into operations
+// reads the file (`readImportFile` of `@c4visual/import`, in a worker: import-reader.ts), turns its rows into operations
 // on the ref's head and plans them (`planImport` of `@c4visual/import`, with `applyOperations`
 // in the compile pool, as `planEdits` does; `c4visual import` runs the same loop).
 // `previewImport` answers each row's action and the plan; `commitImport` re-plans on the current
@@ -70,6 +70,8 @@ import { maintainedByOfPlan } from "./maintained-by.ts";
 // always as a proposal; every planned path must lie in `departments/<id>/`, for every role.
 
 export interface ImportDependencies extends EditDependencies {
+  /** Reads the file: `ImportReader.read`, off the event loop. */
+  readonly readImport: ReadImportFunction;
   /**
    * The company's name (`C4V_BRAND_NAME`), for the company an import on an empty `main` declares;
    * `null` or absent: the default name in the file's language.
@@ -384,7 +386,7 @@ async function headOrStart(deps: ImportDependencies, ref: string): Promise<strin
 }
 
 function readFile(deps: ImportDependencies, file: ImportFile): Promise<ImportWorkbook> {
-  return asProblem(() => readImportFile(file, deps.limits));
+  return asProblem(() => deps.readImport(file, deps.limits));
 }
 
 /**

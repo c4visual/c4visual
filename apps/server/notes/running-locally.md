@@ -7,7 +7,7 @@ pnpm --filter @c4visual/server dev              # node --watch; creates .data/re
 pnpm --filter @c4visual/web build               # optional: the server then serves the SPA at :3000
 pnpm --silent --filter @c4visual/server hash-password   # hash for C4V_ADMIN_PASSWORD_HASH
 pnpm --filter @c4visual/server db:generate      # after editing src/db/schema.ts
-pnpm --filter @c4visual/server build            # dist/: the three bundles and drizzle/ (below)
+pnpm --filter @c4visual/server build            # dist/: the four bundles and drizzle/ (below)
 ```
 
 - **Env:** `apps/server/.env.example` is the reference for every variable; `src/config.ts` must
@@ -78,7 +78,8 @@ pnpm --filter @c4visual/server build            # dist/: the three bundles and d
   `test/native-start.test.ts` loads the whole server that way and compiles in a compile worker.
   A worker thread inherits `--import`, but Vitest's processes have none, so the compile worker
   from the sources starts through `model/compile-worker-source.ts`, which registers the hooks
-  before it imports the engine. The bundle needs no hooks.
+  before it imports the engine; `write/import-worker-source.ts` does the same for the import worker.
+  The bundle needs no hooks.
 - **Repository:** `C4V_REPO_PATH` (default `.data/repo`, git-ignored; `/data/repo` in Docker). A
   missing or empty directory becomes a new bare repository with `HEAD` → `main` at startup
   (`model/repository.ts`); anything else that is not a bare repository stops the server. So

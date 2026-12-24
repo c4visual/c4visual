@@ -1,4 +1,3 @@
-import { parseBpmn } from "@c4visual/bpmn";
 import { renderDiagnostic } from "@c4visual/diagnostic-text";
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
@@ -17,6 +16,7 @@ import {
   sequenceOf,
   valueStreamMaturities,
 } from "@c4visual/model";
+import type { DiagramNode } from "../model/diagram-nodes.ts";
 
 /**
  * The process of a process interview as the interview sees it (ADR-0017, update 2026-12-12): the
@@ -276,15 +276,12 @@ export function interviewProcessContext(
 }
 
 /**
- * The drawn label of every task of a BPMN file by id, for the process context's unmapped tasks;
- * none for a file that does not parse.
+ * The drawn label of every task among a BPMN file's flow nodes by id, for the process context's
+ * unmapped tasks; none without a file that parses (`null`).
  */
-export async function bpmnTaskNames(xml: string | null): Promise<Record<string, string>> {
-  if (xml === null) return {};
-  const parsed = await parseBpmn(xml);
-  if (!parsed.ok) return {};
+export function bpmnTaskNames(nodes: readonly DiagramNode[] | null): Record<string, string> {
   const names: Record<string, string> = {};
-  for (const node of parsed.document.flowNodes)
+  for (const node of nodes ?? [])
     if (node.task && node.name !== undefined && node.name.trim() !== "")
       names[node.id] = node.name.trim().slice(0, 200);
   return names;

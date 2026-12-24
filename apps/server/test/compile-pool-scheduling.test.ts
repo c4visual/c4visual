@@ -172,7 +172,7 @@ describe("compile pool interview scheduling", () => {
     const replacement = echo(pool);
     await vi.advanceTimersByTimeAsync(100);
     expect(await runaway).toBeInstanceOf(CompilePoolError);
-    expect(await runaway).toMatchObject({ reason: "execution_timeout", retryable: true });
+    expect(await runaway).toMatchObject({ reason: "execution_timeout", retryable: false });
     // Never release the gate: promise rejection alone cannot make this next answer arrive.
     expect((await replacement).threadId).not.toBe(original.threadId);
     expect(pool.stats).toMatchObject({

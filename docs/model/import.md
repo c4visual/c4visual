@@ -161,7 +161,8 @@ its name or position (section 2).
 - **Files:** `.xlsx` (Excel 2007 and later), `.xls` (Excel 97–2003) and `.ods` (LibreOffice,
   OpenDocument), each without a password, and CSV text (`.csv`, `.tsv` or `.txt`) with `;`, `,`
   or tab as the separator, in UTF-8, Windows-1252 or UTF-16 with its byte order mark (German
-  Excel's CSV (Trennzeichen-getrennt) and Unicode-Text work as they are). The three
+  Excel's CSV (Trennzeichen-getrennt) and Unicode-Text work as they are). A damaged file is
+  refused, never read in part. The three
   workbook formats read the same: the same workbook saved as `.xlsx`, `.xls` or `.ods` gives the
   same preview, except date and time cells (above) and error cells (an `.ods` gives the text
   LibreOffice shows, such as `#WERT!`). Password-protected workbooks and workbooks from Excel 95 and older are refused:

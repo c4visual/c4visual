@@ -559,9 +559,9 @@ const MAX_LENGTH = {
   description: EDIT_LIMITS.description,
 } as const;
 
-/** Control characters a one-line value must not hold (as the edit schemas). */
-const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
-const CONTROL_EXCEPT_LINES = /(?![\t\n])[\p{Cc}\p{Zl}\p{Zp}]/u;
+/** Control characters a one-line value must not hold and halves of a surrogate pair (as the edit schemas). */
+const CONTROL = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u;
+const CONTROL_EXCEPT_LINES = /(?![\t\n])[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u;
 
 /** One row being read: its cells by column and its issues, notes and changes. */
 class RowReader {

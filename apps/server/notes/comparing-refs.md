@@ -49,7 +49,8 @@ tool's answer against the route's, both modes; the contract in
   `{ process, beforePath, bpmnFile, before, after }` pairs, never models or the full workspace.
   `compile-worker.ts` supplies `compareDiagramPairs` as `serveCompiles`' fourth callback; its
   parser/diff/canonical work shares the existing caller fairness, queue/execution deadlines,
-  worker heap cap and error propagation. No new scheduler/config. Empty selection skips admission.
+  worker heap cap and error propagation (as does `diagramNodes`, the fifth callback: the flow nodes
+  of one BPMN file for the process comments and the process interview). No new scheduler/config. Empty selection skips admission.
   The test server's explicit in-process compiler mode injects the same pure operation; production
   always uses the pool. Pool refusals propagate to the existing retryable 503 handler, never a
   fake zero/unavailable success. Heap crashes propagate through the existing safe 500 handler

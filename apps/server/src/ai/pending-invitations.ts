@@ -171,8 +171,8 @@ export interface BoundInvitation {
 
 /**
  * At a single sign-on: turns every live pending invitation whose address equals the sign-in's
- * `email` claim into an ordinary invitation for `userId`, and deletes it. A claim the IdP marks
- * unverified (`email_verified: false`) never binds. A pending invitation for a department in
+ * `email` claim into an ordinary invitation for `userId`, and deletes it. A claim sent with
+ * an `email_verified` other than true never binds. A pending invitation for a department in
  * which the person already has an open interview is dropped (they have one); while the assistant
  * is off it waits for a later sign-in. Each is bound on its own, so one failure keeps the others.
  */
