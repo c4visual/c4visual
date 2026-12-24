@@ -73,6 +73,7 @@ import { useRefs } from "../../lib/api";
 import { useBpmnPane } from "../../lib/bpmn-pane";
 import { type SignOutGuard, useSignOutGuard } from "../../lib/drafts-context";
 import { DEFAULT_REF, refDisplayName, shortCommit } from "../../lib/refs";
+import { useSelectionParam } from "../../lib/use-selection-param";
 import { cn } from "../../lib/utils";
 import { APP_VERSION } from "../../lib/version";
 import { useAudience } from "../../preferences/audience-provider";
@@ -1577,36 +1578,28 @@ function Editor(props: {
   const [zoom, setZoom] = useState<number>();
   const system = useRef<HTMLButtonElement>(null);
   const [selection, setSelectionState] = useState<string | null>(props.initialTask ?? null);
-  // `?task=` follows the selection (a replace navigation, so a reload or a shared link keeps it).
-  // `urlTask` is the value the URL has or is about to have; `written` the values this editor wrote
-  // that the route has not handed back yet, in order, so they are not taken for a new deep link
-  // (which selects and scrolls).
-  const urlTask = useRef(props.initialTask);
-  const written = useRef<(string | undefined)[]>([]);
-  const { onTaskChange, holdTask } = props;
-  const writeTask = useCallback(
-    (task: string | undefined) => {
-      if (task === urlTask.current) return;
-      urlTask.current = task;
-      written.current.push(task);
-      onTaskChange(task ?? null);
+  const loaded = useRef(false);
+  // `?task=` follows the selection. Another deep link while the page is open selects and scrolls
+  // again; an address without a task keeps the selection. While the session is lost
+  // (`holdTask`) nothing is written: the last selection goes there once it is back.
+  const { onTaskChange } = props;
+  const writeTask = useSelectionParam({
+    param: props.initialTask,
+    onChange: useCallback((task) => onTaskChange(task ?? null), [onTaskChange]),
+    onOutside: (task) => {
+      if (task === undefined) return;
+      setSelectionState(task);
+      if (loaded.current) modeler.current?.scrollTo(task);
     },
-    [onTaskChange],
-  );
-  const holding = useRef(holdTask);
-  holding.current = holdTask;
+    hold: props.holdTask,
+  });
   const setSelection = useCallback(
     (next: string | null) => {
       setSelectionState(next);
-      if (!holding.current) writeTask(next ?? undefined);
+      writeTask(next ?? undefined);
     },
     [writeTask],
   );
-  // A selection made while the URL was held goes there once the session is back.
-  useEffect(() => {
-    if (!holdTask) writeTask(selection ?? undefined);
-  }, [holdTask, selection, writeTask]);
-  const loaded = useRef(false);
   // Raised by every modeler change that leaves the drawing changed; 0 while it is as loaded.
   const [revision, setRevision] = useState(0);
   const drawingDirty = useRef(false);
@@ -1641,22 +1634,6 @@ function Editor(props: {
   // The page counts the unsaved changes from the parsed drawing (the save bar).
   const { onDrawing } = props;
   useEffect(() => onDrawing(drawing), [drawing, onDrawing]);
-
-  // A new `?task=` (another deep link while the page is open) selects and scrolls again; one this
-  // editor wrote for the selection does not.
-  const { initialTask } = props;
-  useEffect(() => {
-    const own = written.current.indexOf(initialTask);
-    if (own !== -1) {
-      written.current.splice(0, own + 1);
-      return;
-    }
-    written.current = [];
-    urlTask.current = initialTask;
-    if (initialTask === undefined) return;
-    setSelectionState(initialTask);
-    if (loaded.current) modeler.current?.scrollTo(initialTask);
-  }, [initialTask]);
 
   const tasks = useMemo(
     () => (journey === undefined ? undefined : bpmnTasks(journey, compiled, pt, technical)),
