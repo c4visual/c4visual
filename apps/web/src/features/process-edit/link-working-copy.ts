@@ -63,7 +63,7 @@ import { findElement } from "../views/names";
 import type { WorkerFactory } from "../working-copy/client";
 import { useWorkingCopy } from "../working-copy/use-working-copy";
 import type { WorkingCopyChange } from "../working-copy/worker/protocol";
-import type { StepLinkValue } from "./link-options";
+import { type StepLinkValue, sameStepLinks } from "./link-options";
 import {
   type LiveFindings,
   liveFindings,
@@ -887,11 +887,10 @@ function c4vChanges(loaded: FileSet, files: FileSet | undefined): WorkspaceFile[
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-/** What a step's links are, for comparing two compiles (no provenance). */
-function linksOf(step: ProcessStep | undefined): string {
-  if (step === undefined) return "";
-  const { system, reads, writes, via, performer, manual, calls } = step;
-  return JSON.stringify({ system, reads, writes, via, performer, manual, calls });
+/** Whether a step links the same in two compiles; a step only one of them has does not. */
+function linksUnchanged(before: ProcessStep | undefined, after: ProcessStep | undefined): boolean {
+  if (before === undefined || after === undefined) return before === after;
+  return sameStepLinks(before, after);
 }
 
 /** BPMN ids whose step links differ between the two compiles of `process`, sorted. */
@@ -900,7 +899,7 @@ export function changedStepIds(before: Compiled, after: Compiled, process: Proce
   const old = new Map(stepsOf(before).map((step) => [step.id, step]));
   const now = new Map(stepsOf(after).map((step) => [step.id, step]));
   const ids = new Set([...old.keys(), ...now.keys()]);
-  return [...ids].filter((id) => linksOf(old.get(id)) !== linksOf(now.get(id))).sort();
+  return [...ids].filter((id) => !linksUnchanged(old.get(id), now.get(id))).sort();
 }
 
 /** BPMN ids of the lanes whose performer differs between the two compiles of `process`, sorted. */

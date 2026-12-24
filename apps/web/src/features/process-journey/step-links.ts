@@ -11,7 +11,7 @@ import type { LinkStep, Process, ProcessKey } from "@c4visual/model";
 import { showsEditEntries } from "../../preferences/audience";
 import { type EditSubmitModes, editSubmitModes } from "../edit/submit";
 import { type ProcessEditAccess, processEditAccess } from "../process-edit/access";
-import type { StepLinkValue } from "../process-edit/link-options";
+import { type StepLinkValue, sameKeys } from "../process-edit/link-options";
 
 /**
  * What "Verknüpfung bearbeiten" does in a step's details: `editor`, a link to the process editor
@@ -64,12 +64,6 @@ export function stepLinkEntry(input: StepLinkEntryInput): StepLinkEntry | undefi
   if (input.process.bpmnFile !== undefined) return { kind: "editor" };
   const modes = editSubmitModes(input.session?.role, input.ref);
   return modes === undefined ? undefined : { kind: "form", modes };
-}
-
-function sameKeys(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  const set = new Set(a);
-  return b.every((key) => set.has(key));
 }
 
 /**

@@ -506,7 +506,10 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     step applies. `changes` (the `.c4v` files
     that differ from the loaded commit) marks the links dirty; `files`, `loaded` and the applied
     `operations` (in order, for `carry`) are what the save reads; `changedSteps` and
-    `changedLanes` count the chip.
+    `changedLanes` count the chip. An entry of `reads`, `writes` or `via` picked again after it was
+    removed goes back to its loaded place (`inLoadedOrder`), so the file is as loaded and nothing
+    is unsaved; whether a step's links changed is `sameStepLinks` (`link-options.ts`) everywhere, the
+    lists compared without their order, as the model's diff does.
   - **A linked task is drawn as a call activity** (ADR-0025, update 2026-12-23; `call-activity.ts`,
     pure): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
     `redrawForCalls` and calls the modeler's `retypeTask`. While the modeler has no diagram (bpmn-js or

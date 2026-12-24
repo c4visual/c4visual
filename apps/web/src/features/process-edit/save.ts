@@ -42,6 +42,7 @@ import type {
 } from "@c4visual/model";
 import { proposalTitle } from "../editor/save";
 import { type ChangedFlow, changedFlows, changedMessageFlows } from "./diagram-names";
+import { sameStepLinks } from "./link-options";
 import type { OrphanedLinks } from "./live-findings";
 
 /**
@@ -411,12 +412,6 @@ export interface LinkChange {
   readonly after: ProcessStep;
 }
 
-/** What a step's links are, for comparing (no provenance, no name). */
-function linksOf(step: ProcessStep): string {
-  const { system, reads, writes, via, performer, manual, calls } = step;
-  return JSON.stringify({ system, reads, writes, via, performer, manual, calls });
-}
-
 /**
  * The steps whose links differ between the loaded and the saved process, in the saved process's
  * order; removed steps (the orphans) are listed apart, under VERKNÜPFUNGEN, DIE ENTFERNT WERDEN.
@@ -429,7 +424,7 @@ export function linkChanges(before: Process | undefined, after: Process | undefi
     const previous = old.get(step.id);
     if (previous === undefined) {
       if (isLinked(step)) changes.push({ id: step.id, after: step });
-    } else if (linksOf(previous) !== linksOf(step)) {
+    } else if (!sameStepLinks(previous, step)) {
       changes.push({ id: step.id, before: previous, after: step });
     }
   }

@@ -1109,6 +1109,26 @@ describe("saving", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  test("data removed and picked again is back in its place: nothing is unsaved", async () => {
+    const { user } = await openEditor();
+    for (const [field, name] of [
+      ["Liest", "Angebot"],
+      ["Schreibt", "Kundenauftrag"],
+    ] as const) {
+      const group = () => within(panel()).getByRole("group", { name: field });
+      await user.click(within(group()).getByRole("button", { name: `Entfernen: ${name}` }));
+      await settled();
+      expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+      within(group()).getByRole("button", { name: "Daten hinzufügen" }).focus();
+      await user.keyboard("{Enter}");
+      const menu = await shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
+      await user.click(within(menu).getByRole("menuitem", { name }));
+      await settled();
+      expect(saveButton().disabled).toBe(true);
+      expect(document.body.textContent).not.toContain("ungespeicherte Änderung");
+    }
+  });
+
   test("a linked process draws the task as a call activity: both files, and the dialog says it in words", async () => {
     const { user, server } = await openEditor();
     await linkProcess(user, "logistik");
@@ -1241,6 +1261,27 @@ describe("saving", () => {
     expect(sectionText(dialog, "Verknüpfungen, die entfernt werden")).toBe(
       "Auftragsbestätigung senden gibt es nicht mehr. Die Verknüpfung mit Prozess Ware annehmen und einlagern wird entfernt.",
     );
+  });
+
+  test("a step's lists in another order are no link change", () => {
+    const step = (reads: ProcessStep["reads"]): ProcessStep => ({
+      id: "Task_Auftrag",
+      manual: false,
+      reads,
+      writes: [],
+      via: [],
+      tags: [],
+      properties: {},
+      provenance: { file: VERTRIEB } as ProcessStep["provenance"],
+    });
+    const changes = (before: ProcessStep["reads"], after: ProcessStep["reads"]) =>
+      linkChanges(
+        { steps: [step(before)] } as unknown as Process,
+        { steps: [step(after)] } as unknown as Process,
+      );
+    expect(changes(["data:angebot", "data:kunde"], ["data:kunde", "data:angebot"])).toEqual([]);
+    expect(changes(["data:angebot", "data:kunde"], ["data:kunde"])).toHaveLength(1);
+    expect(changes(["data:angebot"], ["data:kunde"])).toHaveLength(1);
   });
 
   test("a new step that only names a process is a link change", () => {

@@ -132,7 +132,7 @@ import {
 } from "./save";
 import { ProcessSaveDialog, type ProcessSaved } from "./save-dialog";
 import { type PreparedProcessSave, prepareProcessSave } from "./save-prepare";
-import { nextStepLinkValue } from "./step-link-form";
+import { inLoadedOrder, nextStepLinkValue } from "./step-link-form";
 import { useGenerateDiagram } from "./use-generate-diagram";
 
 // The modeler and its code load when the editor first shows it, never on another page.
@@ -1904,7 +1904,12 @@ function Editor(props: {
         technical={technical}
         options={options}
         value={value}
-        onChange={(fields, next) => {
+        onChange={(picked) => {
+          const fields = inLoadedOrder(
+            picked,
+            stepLinkValue(props.loadedProcess.steps.find((other) => other.id === selection)),
+          );
+          const next = nextStepLinkValue(value, fields);
           const { calls } = fields;
           links.apply(
             { op: "linkStep", process: process.key, step: selection, ...fields },
