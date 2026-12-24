@@ -2,8 +2,8 @@
 
 <p class="lead">For Experts and admins: read a proposal's changes in the model, ask back, update it and merge or decline it; promote or map the departments' local tools; handle the proposals that come from an interview.</p>
 
-Every change a key user makes, and every change an Expert saves as a proposal, waits on the page
-**Review** until an Expert merges or declines it. `main` stays unchanged until then.
+Every change a key user makes, except a process's review status, and every change an Expert saves as
+a proposal, waits on the page **Review** until an Expert merges or declines it. `main` stays unchanged until then.
 
 ## Before you start
 

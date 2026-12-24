@@ -726,8 +726,9 @@ describe("security and data-flow overview", () => {
 
   test("when the AI provider is contacted is the admin guide's account", () => {
     // The guide names the interview's occasions and two others (the admin's check and a value
-    // stream review, ADR-0045); a fourth one, or another wording, is a reason to read the page's
-    // three places again. Begin's opening reply is an interview request (2026-11-17).
+    // stream review with the drafts from its ideas, ADR-0045; the security page counts the drafts
+    // as a third); a further one, or another wording, is a reason to read the page's three places
+    // again. Begin's opening reply is an interview request (2026-11-17).
     const guide = read("docs/operate/ai-assistant.md");
     const when = squash(
       guide.slice(
@@ -747,7 +748,9 @@ describe("security and data-flow overview", () => {
     const opener = squash(section("What the AI feature sends").split("each request of an")[0]);
     expect(opener).toContain("accepted the data notice and chosen Begin");
     expect(opener).toContain("each answer goes out when the person explicitly sends it");
-    expect(opener).toContain("Two other occasions send requests: a value stream review");
+    expect(opener).toContain("Three other occasions send requests: a value stream review");
+    expect(when).toContain("a draft proposal an Expert or admin makes from one of its ideas");
+    expect(opener).toContain("„Draft as proposal“ from one of a review's ideas");
     expect(opener).toContain("an admin's „Check connection“");
     const row = section("Outbound connections")
       .split("\n")
@@ -756,6 +759,7 @@ describe("security and data-flow overview", () => {
     expect(row).toContain("„Check connection“");
     expect(row).toContain("„Create AI review“ for a value stream");
     expect(row).toContain("the weekly schedule an admin set for a value stream starts a review");
+    expect(row).toContain("„Draft as proposal“ on one of a review's ideas");
     expect(squash(section("Audit log"))).toContain("each „Check connection“ of the AI provider");
     expect(squash(section("Audit log"))).toContain("each value stream review the AI made");
   });
@@ -1195,9 +1199,33 @@ describe("the operator guides agree with the code (#430)", () => {
     expect(squash("docs/operate/ai-assistant.md")).toContain(
       "the keys of processes that a finding's text names",
     );
+    expect(squash("docs/operate/security.md")).toContain(
+      "a finding's text can hold the keys of further processes",
+    );
     expect(squash("docs/de/operate/ai-assistant.md")).toContain(
       "die Schlüssel der Prozesse, die der Text eines Befunds nennt",
     );
+    expect(squash("docs/de/operate/security.md")).toContain(
+      "der Text eines Befunds kann die Schlüssel weiterer Prozesse enthalten",
+    );
+  });
+
+  test("the leaver steps end the sessions before they revoke the tokens", () => {
+    for (const [page, sessions, tokens] of [
+      [
+        "docs/operate/sign-in.md",
+        "1. **End their login sessions:**",
+        "2. **Revoke all their tokens:**",
+      ],
+      [
+        "docs/de/operate/sign-in.md",
+        "1. **Ihre Anmeldesitzungen beenden:**",
+        "2. **Alle ihre Tokens widerrufen:**",
+      ],
+    ]) {
+      expect(read(page), page).toContain(`\n${sessions}`);
+      expect(read(page), page).toContain(`\n${tokens}`);
+    }
   });
 
   test("get_value_stream_report lists no earlier reports", () => {

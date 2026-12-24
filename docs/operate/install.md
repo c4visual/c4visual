@@ -688,7 +688,10 @@ How a connection works:
   KeyUsers, Experts and admins also „Propose“ („Vorschlagen“). MCP never changes `main` or a
   scenario directly.
 - **How long:** the client renews its access every hour by itself; the connection ends 90 days
-  after it was allowed, and the person allows it again with one click.
+  after it was allowed, and the person allows it again with one click. It ends earlier when a renewal
+  is repeated with a token that was already replaced, for example because two processes share one
+  stored token or the answer to a renewal was lost: the person then allows the client again. The log
+  says `oauth connection ended: a replaced refresh token was used again`.
 - **Revoking:** each connection is in the person's „API tokens“ („API-Tokens“) as
   `<client name> (OAuth)`, for example `Claude (OAuth)`, and in Administration → „API tokens“
   (page „All API tokens“); revoking it there

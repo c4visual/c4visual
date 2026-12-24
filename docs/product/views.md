@@ -654,10 +654,11 @@ screen is for and how it differs per mode.
   the edit entries to the roles that may use them; an admin, who starts in Management mode,
   switches modes to edit or upload.
   Viewers change nothing; they read and comment on proposals.
-- **KeyUsers propose, Experts commit or propose.** A KeyUser's change always becomes a change
+- **KeyUsers propose, Experts commit or propose.** A KeyUser's change becomes a change
   proposal ([ADR-0007](../adr/0007-editing-dsl-and-guided-forms.md),
-  [ADR-0023](../adr/0023-change-proposal-workflow.md)) through guided forms that produce semantic
-  edit operations ([ADR-0022](../adr/0022-semantic-edit-operations.md)). Experts and admins choose
+  [ADR-0023](../adr/0023-change-proposal-workflow.md); except a process's review status, which they
+  set directly, [ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)) through guided
+  forms that produce semantic edit operations ([ADR-0022](../adr/0022-semantic-edit-operations.md)). Experts and admins choose
   "Speichern" (one commit on the ref) or "Als Vorschlag speichern". Every save, from every screen,
   goes through one write path ([ADR-0021](../adr/0021-one-write-path.md)).
 - **No new errors.** Every screen that saves or sends a change shows the findings delta against

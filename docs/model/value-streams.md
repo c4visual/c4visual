@@ -344,7 +344,9 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
   model shows as a change of the score.
 - **Kept, not regenerated:** a report belongs to one version of `main`, language and model. Asking
   again for the same returns the kept report without an AI call; once `main` has moved, the
-  report is marked „outdated“ and a new one can be made. Reports are app data in C4visual's
+  report is marked „outdated“ and a new one can be made. After an upgrade that changes C4visual's
+  instructions for the review, the next request makes a new report too, even when `main` is
+  unchanged. Reports are app data in C4visual's
   database, not architecture: they never enter git, and nothing in them changes the model.
 - **From a point to an interview:** a weakness or idea about a process offers „Interview about this
   process“ to Experts and admins, a [process interview](../use/interview.md) with the process and

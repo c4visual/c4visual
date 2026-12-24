@@ -730,7 +730,11 @@ So funktioniert eine Verbindung:
   Key-User, Experten und Administratoren zusätzlich „Vorschlagen“. MCP ändert `main` oder ein
   Szenario nie direkt.
 - **Wie lange:** Der Client erneuert seinen Zugang selbst jede Stunde; die Verbindung endet 90 Tage
-  nach der Freigabe, und die Person gibt sie mit einem Klick wieder frei.
+  nach der Freigabe, und die Person gibt sie mit einem Klick wieder frei. Sie endet früher, wenn eine
+  Erneuerung mit einem schon ersetzten Token wiederholt wird, zum Beispiel weil zwei Prozesse sich
+  ein gespeichertes Token teilen oder die Antwort auf eine Erneuerung verloren ging: Dann gibt die
+  Person den Client erneut frei. Im Log steht
+  `oauth connection ended: a replaced refresh token was used again`.
 - **Widerrufen:** Jede Verbindung steht unter „API-Tokens“ der Person als
   `<client name> (OAuth)`, zum Beispiel `Claude (OAuth)`, und unter „Administration“ →
   „API-Tokens“ (Seite „API-Tokens (alle)“); ein Widerruf dort trennt den Client sofort. Die

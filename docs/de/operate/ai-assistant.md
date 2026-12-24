@@ -186,6 +186,8 @@ Ein Bericht wird aufbewahrt und wieder gezeigt, statt neu zu fragen, wenn dersel
 demselben Stand von `main`, in derselben Sprache und mit demselben Modell erneut angefragt wird; das
 braucht keinen KI-Aufruf und geht deshalb auch, während die KI ausgeschaltet ist. Sobald sich
 `main` geändert hat, ist der Bericht als „veraltet“ markiert, und ein neuer kann erstellt werden.
+Nach einem Upgrade, das die Anweisungen von C4visual für die Bewertung ändert, erstellt die nächste
+Anfrage ebenfalls einen neuen Bericht, mit einem neuen KI-Aufruf, auch wenn `main` unverändert ist.
 Jeder, der den Wertstrom lesen darf, liest seine Berichte, die früheren mit ihren Reifegraden
 eingeschlossen.
 

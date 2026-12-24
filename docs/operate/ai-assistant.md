@@ -164,7 +164,8 @@ beside it.
 A report is kept and shown again instead of asking anew when the same value stream, version of
 `main`, language and model are asked for once more; that needs no AI call, so it also works while
 the AI is switched off. Once `main` has changed, the report is marked „outdated“ and a new one can
-be made. Everyone who can read the value stream can read its reports, the earlier ones with their
+be made. After an upgrade that changes C4visual's instructions for the review, the next request
+makes a new report too, with a new AI call, even when `main` is unchanged. Everyone who can read the value stream can read its reports, the earlier ones with their
 scores included.
 
 A weakness or idea about a process offers „Interview about this process“ to Experts and admins: an
