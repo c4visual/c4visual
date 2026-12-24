@@ -153,12 +153,13 @@ apps/docs ──► diagram-ui   (the documentation site's theme: IBM Plex and t
 | `apps/web` | React SPA; the working-copy compile worker | diagram-ui, views, model, api-contract, i18n, diagnostic-text, dsl (the editor), engine (working-copy worker: compiles and the process editor's link operations; „Eigenes Unternehmen anlegen“'s `scaffoldFiles`, loaded on demand), bpmn (the process editor's task list, the save bar's counts and the save's `diffBpmn` and orphan check, the review's diagram changes and the roles note's lane names (`parseBpmn`), on the main thread), context-pack (the „Exportieren“ menu's AI context pack in Expert mode, loaded on demand) |
 | `apps/server` | Fastify API, auth, git store, compile cache, MCP endpoint, serves SPA | engine, workspace, mcp, api-contract, model, bpmn, i18n, diagnostic-text, import, context-pack (the value stream review's context, ADR-0045) |
 | `apps/cli` | `c4visual` CLI: validate, build, export (shared SVG renderer; `export context`, the AI context pack), diff, import, init, mcp (stdio); a folder or a git ref (`--ref`) | engine, workspace, mcp, views, model, i18n, diagnostic-text, import, api-contract (`refKind` for `mcp --ref`, `diffChangeCount` for `diff`, the import's types), context-pack (`export context`) |
-| `apps/docs` | The documentation site (VitePress, a dev dependency): the user docs below `docs/` in five parts, GitHub Pages and the in-app help under `/help` (served by apps/server from the image) | diagram-ui (theme CSS only); at build time also dsl's generated TextMate grammar, apps/web's two font guards and its favicon |
+| `apps/docs` | The documentation site (VitePress, a dev dependency): the user docs below `docs/` in five parts, GitHub Pages and the in-app help under `/help` (served by apps/server from the image) | diagram-ui (theme CSS only); at build time also dsl's generated TextMate grammar, apps/web's two font guards and its favicon, apps/server's rule for the help's file names |
 | `apps/vscode` | VS Code extension: language server and preview on a local checkout, bundled into a `.vsix` by its own packer (no `@vscode/vsce`, ADR-0014) | dsl, engine, workspace, views, diagram-ui, model, i18n, diagnostic-text |
 
 No cycles. Internal deps are declared as `workspace:*` in each `package.json`. **`model`, `dsl`,
 `bpmn`, `engine`, `views`, `diagnostic-text`, `context-pack` are isomorphic**: no Node or DOM APIs and no IO, so
-they run in browser workers, the server, the CLI and VS Code alike.
+they run in browser workers, the server, the CLI and VS Code alike. `scripts/architecture.test.mjs`
+reads the table and this list and checks every import against them (Testing).
 
 ## Core invariants (do not break)
 
@@ -311,6 +312,13 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   line, the e2e/docker-smoke options in Commands and the matching bullet in
   [docs/process/workflow.md](docs/process/workflow.md) (with the `DEFAULTS` of `scripts/e2e.mjs` and
   `scripts/docker-smoke.mjs`): change them together.
+- `scripts/architecture.test.mjs` (rules in `scripts/architecture.mjs`) holds the sources to the
+  architecture: workspace imports as the package table above allows, only through `exports` and
+  declared in `dependencies`, none of which is unused, and an `import()` only of a plain string; no
+  relative import out of a package; no cycle between packages or, at runtime, files; no Node, DOM or
+  network API, clock, randomness, `Intl` or `localeCompare` in the isomorphic packages; and the list
+  of files that may move a git ref (ADR-0021). A new dependency changes the table in the same change, a new caller of a commit
+  function joins the list once it authorizes and gates first.
 - `scripts/quick-start.test.mjs` pins [docs/getting-started/quick-start.md](docs/getting-started/quick-start.md) to
   `compose.quickstart.yaml` (the commands' file and services, 127.0.0.1, no required variable,
   the image's command, `compose.yaml`'s PostgreSQL digest, image and hardening, the build from a

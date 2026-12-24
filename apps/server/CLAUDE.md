@@ -9,7 +9,7 @@ matching note before changing that code.
 
 Stack: Fastify 5, zod 4 (`@c4visual/api-contract`), openid-client 6, PostgreSQL 17+ with Drizzle
 (node-postgres; migrations in `drizzle/`), pino, git CLI through `@c4visual/workspace`,
-`@c4visual/engine`, `@c4visual/mcp` (Streamable HTTP), `@c4visual/import`, fflate.
+`@c4visual/engine`, `@c4visual/mcp` (Streamable HTTP), `@c4visual/import`.
 
 ## Run
 
@@ -61,9 +61,10 @@ pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file 
   before `requireGate`; `movedPaths` are checked by `movedPathsProblem`. Only the
   app's own commits' trailers are trusted (`appCommitsOf`, app commits), never a push's.
 - **Commits:** callers authorize and gate before they commit through `ModelService.commitFiles`
-  (origin from `ORIGINS`, renamed-key and moved-path trailers). Every ref write records one audit
-  event per action; new call sites use `recordAuditSafely` (a failed record never fails the
-  write); a database write passes its transaction to `recordAudit`.
+  (origin from `ORIGINS`, renamed-key and moved-path trailers); a file that newly calls it or a
+  ref-writing `GitWorkspace` method joins the list in `scripts/architecture.test.mjs`. Every
+  ref write records one audit event per action; new call sites use `recordAuditSafely` (a failed
+  record never fails the write); a database write passes its transaction to `recordAudit`.
 - **Audit content:** no IP addresses, no file content, never a comment or proposal text, a mirror
   URL or token, or a user name tried; no foreign keys (events outlive users).
 - **`ModelService`** is the only way to a ref's compiled model (shared cache and ref rules); it

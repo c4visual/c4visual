@@ -27,7 +27,7 @@ import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticLabels } from "../diagnostics/render";
 import { changeKeys, ElementChangeList } from "../proposals/element-changes";
 import { ProcessChangesPanel } from "../proposals/process-changes-panel";
-import { ReviewPanel } from "../proposals/proposal-review-page";
+import { ReviewPanel } from "../proposals/review-panel";
 import type { Compiled } from "../views/compiled";
 import { dslPath } from "../views/text";
 import { CHANGES_PANEL_ID } from "./comparison-chip";

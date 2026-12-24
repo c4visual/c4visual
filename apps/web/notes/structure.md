@@ -158,7 +158,9 @@ src/
                          markProposalRead, refreshListsOnActivityChange),
                          activity-badge.tsx (the nav badge: useProposalActivityCount,
                          ActivityBadge, activityLabel),
-                         proposal-review-page.tsx (the review page and its slots), field-row.tsx
+                         proposal-review-page.tsx (the review page and its slots),
+                         review-panel.tsx (ReviewPanel, a panel's header row and body, also the
+                         comparison page's), field-row.tsx
                          (the one field-change renderer, FieldRow, also the upload
                          preview's; `narrow`: the edit panel's 112px labels; FieldLine, the save
                          dialog's sentence; ScaleRow and ScaleLine, a changed value scale in

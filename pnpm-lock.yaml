@@ -305,9 +305,6 @@ importers:
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
-      fflate:
-        specifier: ^0.8.4
-        version: 0.8.4
       nodemailer:
         specifier: 10.6.8
         version: 10.6.8
@@ -336,6 +333,9 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
