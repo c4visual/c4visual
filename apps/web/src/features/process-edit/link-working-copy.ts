@@ -538,7 +538,14 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
             batches: applied.initialization === true ? state.batches : [...state.batches, applied],
           };
         });
-        if (answer.type === "applied") onApplied?.();
+        if (answer.type === "applied") {
+          // Apart from the `catch` below: the change is applied and counted already.
+          try {
+            onApplied?.();
+          } catch (error) {
+            console.error(error);
+          }
+        }
       };
       chain.current = chain.current.then(run).catch(() => {
         if (generation.current !== ownGeneration) return;

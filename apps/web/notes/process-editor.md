@@ -519,6 +519,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     `.bpmn` and a failed import drop it. `onApplied` runs in the same turn as the
     applied change, so no render has the link without a dirty drawing or a redraw that waits ("Speichern", a waiting save
     answer and a deferred rebase never see that state); a refusal, a reset and `carry` never run it.
+    One that throws is logged and leaves the applied change as it is.
     `typesBefore` (a ref of `Editor`, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
     task what a cleared link gives back: the type before the link, else the loaded one, else
     `bpmn:Task`; a loaded call activity without a link stays one. The modeler refuses events,
