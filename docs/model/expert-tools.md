@@ -482,7 +482,10 @@ demo` ([command line](#4-the-command-line-in-ci)) and open the folder `demo`.
 ### What it does
 
 - **Problems panel:** the findings of every file with the codes and messages of the server and
-  `c4visual validate`, while you type, before you save.
+  `c4visual validate`, while you type, before you save; except the two hints that depend on
+  today's date (C4V-VAL-008, C4V-VAL-009). A file that is not UTF-8 gets an error there and a
+  notification names it; the other files are checked without it, so they may show findings that
+  follow from it until you save the file with the encoding UTF-8.
 - **Language features:** completion, hover, F12 (go to the declaration, also in another file),
   Shift+F12 (references), F2 (rename across files; refused with a reason when it would break
   something), the quick fixes of the light bulb (promote or map a local element, a reference's

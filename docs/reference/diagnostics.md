@@ -120,7 +120,7 @@ A system lacks what an architecture review asks for first. The rules: [specifica
 
 ## VAL: Values and properties
 
-A value is outside the values a statement or a property allows. VAL-008 and VAL-009 depend on a date: they appear on the Diagnostics page and with `c4visual validate --today`, never in a compile of the files alone. The rules: [specification](language-specification.md#5-common-attributes).
+A value is outside the values a statement or a property allows. VAL-008 and VAL-009 depend on a date: they appear on the Diagnostics page and with `c4visual validate` (`--today` sets the date), never in a compile of the files alone, so the VS Code extension does not show them. The rules: [specification](language-specification.md#5-common-attributes).
 
 | Code | Severity | What C4visual says |
 |---|---|---|

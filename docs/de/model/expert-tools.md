@@ -547,7 +547,11 @@ Um sie ohne Unternehmens-Repository auszuprobieren, schreiben Sie das Beispielun
 ### Was sie kann
 
 - **Problemansicht:** die Befunde jeder Datei mit den Codes und Meldungen des Servers und von
-  `c4visual validate`, während Sie tippen, bevor Sie speichern.
+  `c4visual validate`, während Sie tippen, bevor Sie speichern; ausgenommen die beiden Hinweise,
+  die vom heutigen Datum abhängen (C4V-VAL-008, C4V-VAL-009). Eine Datei, die kein gültiges UTF-8
+  ist, bekommt dort einen Fehler, und eine Benachrichtigung nennt sie; die anderen Dateien werden
+  ohne sie geprüft und können deshalb Befunde zeigen, die daraus folgen, bis Sie die Datei mit der
+  Kodierung UTF-8 speichern.
 - **Sprachfunktionen:** Vervollständigung, Hover, F12 (zur Deklaration springen, auch in einer
   anderen Datei), Umschalt+F12 (Verweise), F2 (dateiübergreifend umbenennen; mit Grund abgelehnt,
   wenn es etwas zerstören würde), die Schnellkorrekturen der Glühbirne (ein lokales Element
