@@ -177,7 +177,7 @@ export async function revokeUserApiTokens(
 /**
  * Days an expired token stays listed before {@link pruneExpiredApiTokens} deletes it: long
  * enough for its owner and the admins to see it expired, short enough that `api_tokens` and the
- * admins' overview do not fill up with dead tokens. Fixed, documented in deployment.md.
+ * admins' overview do not fill up with dead tokens. Fixed, documented in docs/operate/install.md.
  */
 export const EXPIRED_TOKEN_RETENTION_DAYS = 90;
 

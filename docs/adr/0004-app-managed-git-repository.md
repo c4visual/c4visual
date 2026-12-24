@@ -32,7 +32,7 @@ standard tooling.
   `git merge-tree --write-tree` (requires git ≥ 2.38). Git runs as a CLI subprocess.
 - **Semantic diff** between refs is computed on compiled models, not on text.
 - **PostgreSQL** holds only app data (users, roles, sessions, comments, proposal metadata) and derived
-  caches (compiled model per commit SHA, search index).
+  caches (compiled model per commit SHA; the search index first planned here was never built).
 - Optional **push mirror** to an external remote (GitHub, GitLab, Azure DevOps). Expert clone/push
   over smart HTTP is part of the write paths (ADR-0024).
 

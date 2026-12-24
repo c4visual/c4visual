@@ -227,9 +227,8 @@ Seite. Melden Sie sich stattdessen auf der Seite selbst an, gehen sie verloren.
 :::
 
 Ein Prozess ohne Diagramm, nur mit einer Liste von Schritten, wird in seinem Ablauf verknüpft:
-Klicken Sie auf einen Schritt, **Verknüpfung bearbeiten**, wählen Sie im Formular **Schritt
-verknüpfen** System, Rolle und Daten und **Vorschlag senden**. Auch **Beschrieben in Prozess** steht
-dort.
+Klicken Sie auf einen Schritt und in seinen Details auf **Verknüpfung bearbeiten**, wählen Sie
+System, Rolle und Daten und **Vorschlag senden**. Auch **Beschrieben in Prozess** steht dort.
 
 ### Einen Schritt mit dem Prozess verknüpfen, der ihn beschreibt
 
@@ -301,9 +300,9 @@ behalten wollen, archivieren Sie, statt ihn zu löschen:
 1. Öffnen Sie den Prozess und wählen Sie **Weitere Aktionen** (⋯) › **Prozess archivieren**.
 2. **Was das bedeutet** sagt, was geschieht: Der Prozess behält seine Schritte, sein Diagramm und
    seine Geschichte, verlässt aber die Prozessliste, die Prozesslandkarte und die Übergaben.
-   Prozesse, die ihn noch als Nachfolger nennen, stehen dort; sie bekommen danach einen Hinweis,
+   Prozesse, die ihn noch als Nachfolger nennen, stehen dort; sie bekommen danach eine Warnung,
    und ihre Abteilung entfernt den Nachfolger oder nennt einen anderen. Prozesse mit einem Schritt,
-   der mit ihm verknüpft ist, stehen ebenfalls dort; sie bekommen eine Warnung, und ihre Abteilung
+   der mit ihm verknüpft ist, stehen ebenfalls dort; auch sie bekommen eine Warnung, und ihre Abteilung
    verknüpft den Schritt mit einem anderen Prozess oder entfernt die Verknüpfung.
 3. Prüfen Sie die **Änderung** und den **Titel des Vorschlags**, dann **Vorschlag senden**.
    Experten und Admins können auch sofort **Speichern**.

@@ -98,8 +98,7 @@ The key users of the process's department, Experts and admins set the link in th
 in process“:
 
 - in the process editor under „Link“, after the task's data;
-- for a process without a diagram in the form „Link step“, which „Edit link“ opens in the step's
-  details.
+- for a process without a diagram in the form that „Edit link“ opens in the step's details.
 
 Open the list and search by process or department. It offers the active processes of every
 department. „No process“ removes the link. The linked process must exist already; the form does not

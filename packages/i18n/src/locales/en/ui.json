@@ -3013,7 +3013,7 @@
         "action": "Archive process",
         "calledBy": "These processes link to it in a step and get a warning afterwards: {{processes}}.",
         "description": "“{{process}}” of {{department}} is archived: the department no longer runs it.",
-        "followedBy": "These processes still name it as a follow-up and get a hint afterwards: {{processes}}.",
+        "followedBy": "These processes still name it as a follow-up and get a warning afterwards: {{processes}}.",
         "leaves": "It leaves the process list, the process map and the hand-offs. You find it under Processes · Archived, where you can restore it.",
         "stays": "It keeps its steps, its diagram and its history.",
         "title": "Archive process"

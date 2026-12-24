@@ -1,41 +1,220 @@
-# CI runners (self-hosted)
+# CI runners
 
 > **For contributors:** an internal project record. User docs start at the [docs index](../README.md).
 
-CI (`.github/workflows/ci.yml`) runs on four self-hosted GitHub Actions runners in Docker on
-the maintainer's machine, not on GitHub-hosted runners ([ADR-0020](../adr/0020-self-hosted-ci-runners.md)).
-The stack lives in [`.github/runner/`](../../.github/runner/) and is managed with
-[`scripts/ci-runner.mjs`](../../scripts/ci-runner.mjs).
+CI (`.github/workflows/ci.yml`) of the public repository `c4visual/c4visual`, and of every fork,
+runs on **GitHub-hosted runners** (`ubuntu-latest`, 4 vCPUs, free for public repositories). No
+outside pull request runs code on the maintainer's machine. The maintainer's private archive runs
+the same workflows on four self-hosted runners instead ([ADR-0020](../adr/0020-self-hosted-ci-runners.md));
+their setup is in [Private archive: self-hosted runners](#private-archive-self-hosted-runners).
 
 **Which runners a job gets**: the repository variable `CI_RUNNER` decides
-for every Linux job of `ci.yml`, `images.yml` and `release.yml`. With `self-hosted`, set on
-the private repository (`gh variable set CI_RUNNER --body self-hosted`), a job asks for
-`[self-hosted, c4visual]`; without it (the public repository `c4visual/c4visual`, every fork) for
-`ubuntu-latest`. The public repository runs on GitHub-hosted runners only, so no outside pull
-request runs code on the maintainer's machine. There, and only there, the job `windows` also
+for every Linux job of `ci.yml`, `images.yml` and `release.yml`. Without it (the public
+repository, every fork) a job asks for `ubuntu-latest`; with `self-hosted`, set on
+the private repository (`gh variable set CI_RUNNER --body self-hosted`), for
+`[self-hosted, c4visual]`. On GitHub-hosted runners, and only there, the job `windows` also
 checks the generated code and the script tests on `windows-latest`, `e2e` installs
-Chromium's system packages (`playwright install-deps chromium`) and the weekly scan reaches the
-runner's Docker daemon through its socket. The job `dco` checks the sign-off of a pull request's
-commits on the public repository only.
+the browsers' system packages (`playwright install-deps chromium firefox webkit`) and the weekly
+scan reaches the runner's Docker daemon through its socket. The job `dco` checks the sign-off of a
+pull request's commits on the public repository only.
 
-## Why
+## What a pull request runs and what `main` runs
 
-The repository is private. There, GitHub's standard runner has 2 vCPUs, and every minute counts
-against the account's included usage (about 2,000 Linux minutes a month on GitHub Free). CI
-once ran 488 times in two days at about 8.3 billable minutes per run. Measured on the
-dev machine (i9-13900K, 32 threads) in a fresh container:
-
-| Step of the job `verify` | GitHub-hosted (2 vCPU) | Self-hosted |
-|---|---|---|
-| Typecheck | 21 s | 2.5 s |
-| Test | 188-196 s | 16 s (26 s at `--concurrency=2`) |
-| Whole job | 3.5-4 min | under 1 min |
-
-The `e2e` job also lost its outliers of 11-15 minutes: `playwright install --with-deps` sometimes
-spent 764 s in apt on GitHub's runner. Self-hosted runner minutes are free.,
-CI also runs **once per commit**: for pull requests, for `main` after a merge, and by
+CI runs **once per commit**: for pull requests, for `main` after a merge, and by
 hand ("Run workflow"). A push to a branch without a PR starts nothing; story branches get CI when
 `/story-finish` opens their PR.
+
+**Drafts run nothing.** A draft pull request skips every job (job-level
+`if: github.event_name != 'pull_request' || !github.event.pull_request.draft`; a skipped job
+counts as passed). Marking it ready for review (`ready_for_review`) starts the run. Sessions open
+their PR as a draft, apply their review round and mark it ready once, so a story usually costs one
+CI run instead of one per push. A PR's run already tests GitHub's merge commit with the current
+`main`, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+
+A pull request checks what its changes can break, and `main` keeps checking everything.
+[`scripts/ci-scope.mjs`](../../scripts/ci-scope.mjs) compares the PR's merge commit with its base
+(the merge commit's first parent; the jobs that need it check out two commits deep) and picks one
+of three scopes:
+
+| Scope | The PR changes | `verify` runs | `server` runs | `docker`, `e2e` |
+|---|---|---|---|---|
+| `docs` | only Markdown (`**/*.md`) and `docs/**` that no test reads | lint, generated code, the tests in `scripts/`, the documentation site's build, licenses | green after the `Scope` step | green after the `Scope` step |
+| `affected` | only files in `packages/*`, `apps/*`, `scripts/`, `.github/` and docs, and files a package's own `turbo.json` names (`docs/reference/language-specification.md`, `docs/reference/glossary.md` …) | lint, generated code, `turbo run typecheck --affected` and `turbo run test --affected` without the server against the base, the tests of the packages that name a changed file, the tests in `scripts/`, the documentation site's build, licenses | the server's tests when the PR affects the server or changes a file the server's `turbo.json` names | run |
+| `full` | anything else: `examples/`, root configuration, the lockfile, the Dockerfile, or a file the root `turbo.json` names | everything but the server's tests, as on `main` | the server's tests | run |
+
+- **`main` and "Run workflow"** always run the scope `full`: what `pnpm typecheck` and `pnpm test`
+  run (split between `verify` and `server`) and the jobs `docker` and `e2e`. Whatever a PR's scope
+  missed shows up there right after the merge.
+- **`turbo --affected`** takes the packages with a changed file plus everything that depends on
+  them. It maps a file only to the package it lies in, so a test that reads a file elsewhere names
+  it as a `$TURBO_ROOT$/…` input in its `turbo.json` (root CLAUDE.md, Testing). `ci-scope.mjs`
+  reads those inputs. One of the root `turbo.json` (`examples/**`, which every package's tests
+  read) picks `full`. One of a package's own `turbo.json` (its `test` task's inputs) in `docs/`
+  or `scripts/` picks `affected` and adds that package to the scope's `filter` (`--filter=<name>`
+  per package): a spec-only PR tests i18n and the server, a glossary-only PR i18n,
+  `docs/model/tutorial.md` the CLI. A root file outside them stays `full`, also when a
+  package names it (`LICENSE` for the VS Code extension). `verify` tests the
+  filter's packages in the step "Test the packages that read a changed file outside them" (a package
+  the `--affected` step tested already comes from turbo's cache), `server` runs all the server's
+  tests when the filter names it. Only the package that names the file reads it, so the filter
+  leaves out its dependents and dependencies; `docker` and `e2e` run as in every scope
+  `affected`.
+- **Docs a test reads are not docs only.** The files the tests in `scripts/` name (the root
+  `CLAUDE.md` and `README.md`, `docs/process/workflow.md`, `docs/adr/` …) give the scope
+  `affected`, so docker and e2e still run. So do Markdown files inside a package that its own
+  code or tests name in a quoted string (`apps/vscode/README.md`, which the extension packs), and
+  the help pages that `apps/web/e2e`, `scripts/docker-smoke.mjs` and
+  `scripts/quick-start-smoke.mjs` open (`/help/operate/accessibility` →
+  `docs/operate/accessibility.md`, `${prefix}use/faq` → both FAQ pages). A file counts when the
+  checkout or the PR's base has it, so deleting or renaming one is not docs only either.
+- **Skipped steps report success.** Every job (`verify`, `server`, `docker`, `e2e`) computes the
+  scope in its own first step `Scope`, so no job waits for another one in the runner queue. On a
+  docs-only PR, server, docker and e2e skip their other steps and end green after a few seconds;
+  the PR stays mergeable. If `ci-scope.mjs` fails, the scope stays empty and every job runs
+  everything.
+- Lint (`biome check .`), the generated-code check and the license check cover the whole
+  repository in every scope; they take seconds. The documentation site is built in every scope too.
+
+## The job `server` and the test caps
+
+**The server's tests run in a job of their own**. `@c4visual/server#test` is the longest
+package test (159 files; 179 s of the 189 s step `Test` in run 43498037040) and sits deepest in
+turbo's task graph, so with a concurrency cap it starts last. The job `server` installs on
+its own runner and runs only `turbo run test --filter=@c4visual/server` (on a pull request with
+`--affected`, so it runs only when the PR changes the server or a package it depends on);
+`verify` runs every other package's tests with `--filter=!@c4visual/server`, and typechecks every
+package, the server among them. The PostgreSQL service and `C4V_TEST_DATABASE_URL` moved to
+`server`. On the archive's self-hosted runners the second job
+costs no paid minutes (ADR-0020), only runner capacity: a run there occupies all four runners, so a
+second PR's run queues until one is free. That is accepted: `e2e` sets a run's wall time (216-555
+s on `main` before this change, against 125-238 s for `verify`), so the extra job lengthens no run,
+and neither test job has to share its runner's share of the machine with the other.
+
+**Every test step is capped at one runner's CPUs**: a GitHub-hosted Linux runner has 4, so 4
+Vitest workers per job. `verify` runs at most 2 packages at a time (`--concurrency=2`) with at
+most 2 workers each (`-- --maxWorkers=2`, which overrides each package's `vitest.config.ts`), the
+tests in `scripts/` with 4; `server` runs one package with 4. On the four self-hosted runners of
+one 32-thread machine the share was 8 workers per job. Before, `pnpm test` started up to 10 packages at
+once, each with up to "cores - 1" workers (31 on the archive's machine) unless its config set fewer (server
+8, web 6, diagram-ui 4): with four jobs on the machine, the tests ran 20 to 80 times slower than on
+an idle machine and test after test needed a fix to stay inside its 5 s timeout.
+`scripts/ci.test.mjs` checks that every test step stays within 32 / 4 threads. The caps apply in CI
+only; `pnpm test` locally keeps the packages' own limits.
+
+Timings (seconds):
+
+| | Before: one job, no caps | After: `verify` + `server`, capped |
+|---|---|---|
+| 20 runs on `main` (2026-11-12/13): step `Test` / job `verify` | 88-189 / 125-238 | - |
+| run 43498037040: server / web tests inside `Test` | 179 / 128 (189 in all) | - |
+| Same 13 minutes, machine at 100 % CPU: job `verify` | 332 (main, run 43501250685) | 324 (run 43501266941) |
+| ... step `Test` of `verify` | 263 (server 252, web 140) | 253 (web 186, from second 67) |
+| ... the server's tests | inside `Test` | job 272, step 240, Vitest 236 |
+| ... `e2e` | 789 | 747 |
+
+The two runs of the last rows ran side by side while about twelve local sessions tested in their
+own worktrees, so most of the load came from outside CI. Under that load the caps neither sped the
+tests up nor slowed them down: `verify` ended 8 s earlier, and in both runs the server test
+"500 operations are previewed and committed as one commit" (`apps/server/test/import-limit.test.ts`)
+ran out of its 30 s; the branch's run also timed out the interview persona
+runner's mock path (15 s). In `verify`, web waits its turn behind the smaller packages at
+`--concurrency=2` and runs with 4 workers instead of 6; it no longer shares the job with the
+server's 8. What the caps change is CI's own share: before, one `verify` could start 10 packages
+with up to 31 workers each, so four jobs at once asked for several hundred processes; now a run
+asks for at most 8 test workers per job. `e2e` still sets a run's wall time.
+
+**PostgreSQL for the server tests**. Most server tests run on PGlite inside the test process; the
+files `apps/server/test/*-postgres.test.ts` and the last case of `bundle.test.ts` need a real
+PostgreSQL and are skipped unless `C4V_TEST_DATABASE_URL` is set. The job `server` provides one, on
+either kind of runner: a `services:` entry `postgres` (`postgres:17`, the version of
+`compose.yaml`) that the runner starts in its Docker daemon before the first step, waits for until
+`pg_isready` reports it healthy, and removes after the job. It is published on the runner's
+`127.0.0.1:5432`, and its data directory is a tmpfs. The job's `env` sets
+`C4V_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres`, so each of its test
+steps runs these tests (`apps/server/turbo.json` lets the variable through turbo's strict env
+mode). Each test file creates and drops a database of its own, and every runner has a server of its
+own. Locally the same tests run against `compose.dev.yaml` (`apps/server/CLAUDE.md`).
+`scripts/ci.test.mjs` pins the service and the variable.
+
+## The jobs `docker` and `e2e`
+
+The CI job `docker` runs [`scripts/docker-smoke.mjs`](../../scripts/docker-smoke.mjs)
+(`pnpm docker-smoke`): it builds the image, starts the stack of
+[`compose.yaml`](../../compose.yaml) ([install.md](../operate/install.md)) and checks
+health, the web app, a login, an upload, the MCP endpoint, a git clone, push and fetch with an API
+token, change proposals (one open with a comment, one declined), and default-off/keyless AI
+settings. It creates two real deterministic own-department drafts, pauses one and explicitly
+confirms/submits the other with AI disabled, without calling a provider. It quiesces the app,
+verifies the backup helper's actual read-only repository mount and restores the matching pair into
+fresh volumes ([backup and restore](../operate/backup.md)). Main,
+proposals/archive refs/comments, accepted interview content/consent/turn IDs and the actual durable
+submission receipt/evidence must match; accounting restore uses a clearly fictional unknown-charge
+fixture, not provider usage. Restored admin settings, paused history and repeated submission
+receipts remain usable with AI off and no key. This smoke proves deterministic creation/restore,
+not model quality or every recovery fault. The CI job `e2e`
+([`scripts/e2e.mjs`](../../scripts/e2e.mjs), `pnpm e2e`) starts the same stack and runs the
+Playwright suite of `apps/web` against it in a browser. Both start the stack through
+[`scripts/compose-stack.mjs`](../../scripts/compose-stack.mjs) and take `--port`, `--project` and
+`--image`, so parallel runs on one machine use their own compose project, image tag and port. Both
+build the image themselves; on the self-hosted runners each runner's Docker daemon keeps the
+layer cache between runs, and nothing else: a run ends, passed or failed, by removing its
+stack, its volumes, the images compose built for it (the E2E's mock IdP and mock provider) and the
+image it built (`stack.remove`; the smoke test's image goes after its quick start, which runs on
+it). `--keep-image` leaves the image for a run with `--no-build`: the job `e2e` starts every stack
+from one build (`pnpm e2e --keep-image`, then the runs with `--no-build`), and its last step
+removes `c4visual:e2e`. The last step of both jobs cuts the
+daemon's build cache back to 15 GB, also after a failed or cancelled run
+([Disk space](#disk-space)).
+
+A browser that dies in the job `e2e` fails its test with „Target crashed“. On a self-hosted
+runner, whether the kernel killed it for memory shows in the runner's cgroup: `docker exec c4visual-ci-runner-<n>-1
+grep oom_kill /sys/fs/cgroup/memory.events` counts every process of that runner any OOM killer
+ended since the runner started. `/dev/shm` (Docker's 64 MB) is not it: Playwright launches Chromium
+with `--disable-dev-shm-usage`. The public-demo run prints the browser's own output
+(`DEBUG=pw:browser`), where Chromium says why a renderer ended.
+
+After the smoke test, the job `docker` runs `dbt parse` on the dbt export's fixture project
+(`packages/context-pack/test/dbt-fixture`) with deprecations as errors
+([`scripts/dbt-parse.mjs`](../../scripts/dbt-parse.mjs), `pnpm dbt-parse`). It builds the
+CI-only image of `ci-images/dbt` (dbt Labs' dbt-core image by digest plus a hash-pinned
+`dbt-postgres`, [ADR-0016](../adr/0016-mpl-build-time-tools.md)), copies the fixture into a
+container with `docker cp` (the daemon cannot see the runner's checkout), runs it without network
+and with dbt's usage reporting off, and removes the container and the image; the build cache keeps
+the layers, so a later run downloads nothing.
+
+## The job `kubernetes`
+
+The CI job `kubernetes` runs [`scripts/k8s-smoke.mjs`](../../scripts/k8s-smoke.mjs)
+(`pnpm k8s-smoke`) on the Kubernetes base `deploy/kubernetes/base`
+([install.md](../operate/install.md#kubernetes), ADR-0001): it renders the base with kustomize
+and validates it with kubeconform (both as the CI-only images of `ci-images/kustomize` and
+`ci-images/kubeconform`, ADR-0016; the files reach the containers by `docker cp`), builds the image
+as `docker` does, creates a one-node kind cluster in the runner's Docker daemon (the kind binary
+checked against its SHA-256, the node image by digest), loads the image into it and applies the
+base with an overlay of throwaway secrets in a namespace under the Pod Security Standard
+`restricted`. It reaches the server through a NodePort that kind publishes on `127.0.0.1` and
+checks health, the pod's user and read-only root file system, a sign-in, an upload, a git clone
+over `/git` with an API token, a restart and a second clone; `kubectl` is the one inside the kind
+node (`docker exec`). The script deletes the cluster and the image, passed or failed; the job's
+last step deletes them again after a cancelled run and trims the build cache to 15 GB.
+
+It does not follow the scope: `scripts/ci-scope.mjs` prints `kubernetes=true` for every run that
+is not a pull request, and for a pull request only when it changes `deploy/kubernetes/`, the
+Dockerfile or `.dockerignore`, a root `compose*.yaml`, `ci-images/kustomize/` or
+`ci-images/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
+lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
+
+## The weekly image scan
+
+`.github/workflows/images.yml` runs every Monday at 04:17 UTC and by hand ("Run workflow" on
+`main`). It rebuilds the image without the layer cache, then runs Trivy
+(`ci-images/trivy/Dockerfile`, pinned by digest) as a container in the runner's Docker daemon, which
+it reaches through the daemon's socket (on the archive's runners through `127.0.0.1:2375`). A HIGH
+or CRITICAL finding with a fix fails the run; compose.yaml's PostgreSQL image is reported only. Both
+reports are kept for 30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that
+fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
+
+## Browser system packages on GitHub-hosted runners
 
 **The apt step on GitHub-hosted runners stops after 5 minutes.** On the public repository the
 `e2e` step "Install browser system packages on a GitHub-hosted runner"
@@ -75,176 +254,58 @@ runners only:
 - **Failures.** The helper steps carry `continue-on-error`: a cache that cannot be restored or
   saved leaves the job as it was without it. The cap of 5 minutes stays.
 
-## What a pull request runs and what `main` runs
+## Artifacts
 
-**Drafts run nothing.** A draft pull request skips every job (job-level
-`if: github.event_name != 'pull_request' || !github.event.pull_request.draft`; a skipped job
-counts as passed). Marking it ready for review (`ready_for_review`) starts the run. Sessions open
-their PR as a draft, apply their review round and mark it ready once, so a story usually costs one
-CI run instead of one per push. A PR's run already tests GitHub's merge commit with the current
-`main`, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+Self-hosted runners save Actions **minutes**, not Actions **storage**. Every
+`actions/upload-artifact` stores its files on GitHub, wherever the job ran, and they count
+against the account's included storage (2 GB on GitHub Free) for as long as the artifact is
+kept. The one use of `actions/cache`, the browsers' system packages of `e2e` on GitHub-hosted
+runners ([above](#browser-system-packages-on-github-hosted-runners)), has its own quota of 10 GB per repository
+and is no artifact.
 
- a pull request checks what its changes can break, and `main` keeps checking everything.
-[`scripts/ci-scope.mjs`](../../scripts/ci-scope.mjs) compares the PR's merge commit with its base
-(the merge commit's first parent; the jobs that need it check out two commits deep) and picks one
-of three scopes:
+**Why the rule is needed.** A private repository's artifact storage is small (2 GB on the plan in
+use). An e2e run's `review-screenshots` (about 19.5 MB) and `guide-screenshots` (about 1.8 MB),
+uploaded on every run for 14 days, and a `.vsix` and command line kept for 90 days, stand at
+well over 10 GB at several dozen e2e runs a day.
 
-| Scope | The PR changes | `verify` runs | `server` runs | `docker`, `e2e` |
-|---|---|---|---|---|
-| `docs` | only Markdown (`**/*.md`) and `docs/**` that no test reads | lint, generated code, the tests in `scripts/`, licenses | green after the `Scope` step | green after the `Scope` step |
-| `affected` | only files in `packages/*`, `apps/*`, `scripts/`, `.github/` and docs, and files a package's own `turbo.json` names (`docs/reference/language-specification.md`, `docs/reference/glossary.md` …) | lint, generated code, `turbo run typecheck --affected` and `turbo run test --affected` without the server against the base, the tests of the packages that name a changed file, the tests in `scripts/`, licenses | the server's tests when the PR affects the server or changes a file the server's `turbo.json` names | run |
-| `full` | anything else: `examples/`, root configuration, the lockfile, the Dockerfile, or a file the root `turbo.json` names | everything but the server's tests, as on `main` | the server's tests | run |
+**The rule for an upload**, which `scripts/ci.test.mjs` pins for every upload of `ci.yml` and
+`images.yml` (a new one joins its list):
 
-- **`main` and "Run workflow"** always run the scope `full`: what `pnpm typecheck` and `pnpm test`
-  run (split between `verify` and `server`) and the jobs `docker` and `e2e`. Whatever a PR's scope
-  missed shows up there right after the merge.
-- **`turbo --affected`** takes the packages with a changed file plus everything that depends on
-  them. It maps a file only to the package it lies in, so a test that reads a file elsewhere names
-  it as a `$TURBO_ROOT$/…` input in its `turbo.json` (root CLAUDE.md, Testing). `ci-scope.mjs`
-  reads those inputs. One of the root `turbo.json` (`examples/**`, which every package's tests
-  read) picks `full`. One of a package's own `turbo.json` (its `test` task's inputs) in `docs/`
-  or `scripts/` picks `affected` and adds that package to the scope's `filter` (`--filter=<name>`
-  per package): a spec-only PR tests i18n and the server, a glossary-only PR i18n,
-  `docs/model/tutorial.md` the CLI. A root file outside them stays `full`, also when a
-  package names it (`LICENSE` for the VS Code extension). `verify` tests the
-  filter's packages in the step "Test the packages that read a changed file outside them" (a package
-  the `--affected` step tested already comes from turbo's cache), `server` runs all the server's
-  tests when the filter names it. Only the package that names the file reads it, so the filter
-  leaves out its dependents and dependencies; `docker` and `e2e` run as in every scope
-  `affected`.
-- **Docs a test reads are not docs only.** The files the tests in `scripts/` name (the root
-  `CLAUDE.md` and `README.md`, `docs/process/workflow.md`, `docs/adr/` …) give the scope
-  `affected`, so docker and e2e still run. So do Markdown files inside a package that its own
-  code or tests name in a quoted string (`apps/vscode/README.md`, which the extension packs), and
-  the help pages that `apps/web/e2e`, `scripts/docker-smoke.mjs` and
-  `scripts/quick-start-smoke.mjs` open (`/help/operate/accessibility` →
-  `docs/operate/accessibility.md`, `${prefix}use/faq` → both FAQ pages). A file counts when the
-  checkout or the PR's base has it, so deleting or renaming one is not docs only either.
-- **Skipped steps report success.** Every job (`verify`, `server`, `docker`, `e2e`) computes the
-  scope in its own first step `Scope`, so no job waits for another one in the runner queue. On a
-  docs-only PR, server, docker and e2e skip their other steps and end green after a few seconds;
-  the PR stays mergeable. If `ci-scope.mjs` fails, the scope stays empty and every job runs
-  everything.
-- Lint (`biome check .`), the generated-code check and the license check cover the whole
-  repository in every scope; they take seconds.
-
-## The job `server` and the test caps
-
-**The server's tests run in a job of their own**. `@c4visual/server#test` is the longest
-package test (159 files; 179 s of the 189 s step `Test` in run 43498037040) and sits deepest in
-turbo's task graph, so with a concurrency cap it starts last. The job `server` installs on
-its own runner and runs only `turbo run test --filter=@c4visual/server` (on a pull request with
-`--affected`, so it runs only when the PR changes the server or a package it depends on);
-`verify` runs every other package's tests with `--filter=!@c4visual/server`, and typechecks every
-package, the server among them. The PostgreSQL service and `C4V_TEST_DATABASE_URL` moved to
-`server`. On these runners the second job
-costs no paid minutes (ADR-0020), only runner capacity: a run now occupies all four runners, so a
-second PR's run queues until one is free. That is accepted: `e2e` sets a run's wall time (216-555
-s on `main` before this change, against 125-238 s for `verify`), so the extra job lengthens no run,
-and neither test job has to share its runner's share of the machine with the other.
-
-**Every test step is capped at one runner's CPUs**: a GitHub-hosted Linux runner has 4, so 4
-Vitest workers per job. `verify` runs at most 2 packages at a time (`--concurrency=2`) with at
-most 2 workers each (`-- --maxWorkers=2`, which overrides each package's `vitest.config.ts`), the
-tests in `scripts/` with 4; `server` runs one package with 4. On the four self-hosted runners of
-one 32-thread machine the share was 8 workers per job. Before, `pnpm test` started up to 10 packages at
-once, each with up to "cores - 1" workers (31 on this machine) unless its config set fewer (server
-8, web 6, diagram-ui 4): with four jobs on the machine, the tests ran 20 to 80 times slower than on
-an idle machine and test after test needed a fix to stay inside its 5 s timeout.
-`scripts/ci.test.mjs` checks that every test step stays within 32 / 4 threads. The caps apply in CI
-only; `pnpm test` locally keeps the packages' own limits.
-
-Timings (seconds):
-
-| | Before: one job, no caps | After: `verify` + `server`, capped |
+| Kind | When | Retention |
 |---|---|---|
-| 20 runs on `main` (2026-11-12/13): step `Test` / job `verify` | 88-189 / 125-238 | - |
-| run 43498037040: server / web tests inside `Test` | 179 / 128 (189 in all) | - |
-| Same 13 minutes, machine at 100 % CPU: job `verify` | 332 (main, run 43501250685) | 324 (run 43501266941) |
-| ... step `Test` of `verify` | 263 (server 252, web 140) | 253 (web 186, from second 67) |
-| ... the server's tests | inside `Test` | job 272, step 240, Vitest 236 |
-| ... `e2e` | 789 | 747 |
+| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`) | only when the step it explains failed | 5 days |
+| A build people download (`c4visual-vscode`, `c4visual-cli`) | `main` only | 7 days: only the latest build matters, a release carries its own copies |
+| A scheduled report (`trivy-reports`) | every run | 30 days |
 
-The two runs of the last rows ran side by side while about twelve local sessions tested in their
-own worktrees, so most of the load came from outside CI. Under that load the caps neither sped the
-tests up nor slowed them down: `verify` ended 8 s earlier, and in both runs the server test
-"500 operations are previewed and committed as one commit" (`apps/server/test/import-limit.test.ts`)
-ran out of its 30 s; the branch's run also timed out the interview persona
-runner's mock path (15 s). In `verify`, web waits its turn behind the smaller packages at
-`--concurrency=2` and runs with 4 workers instead of 6; it no longer shares the job with the
-server's 8. What the caps change is CI's own share: before, one `verify` could start 10 packages
-with up to 31 workers each, so four jobs at once asked for several hundred processes; now a run
-asks for at most 8 test workers per job. `e2e` still sets a run's wall time.
+Nothing uploads on a green run just in case: a spec's review PNGs stay in
+`apps/web/test-results` after a local `pnpm e2e`. `release.yml` keeps its own short retention
+([release.md](release.md)). Deleting old artifacts by hand (repo → Actions → a run → Artifacts,
+or `gh api repos/{owner}/{repo}/actions/artifacts`) frees the storage.
 
-## The jobs `docker` and `e2e`
+## Private archive: self-hosted runners
 
-The CI job `docker` runs [`scripts/docker-smoke.mjs`](../../scripts/docker-smoke.mjs)
-(`pnpm docker-smoke`): it builds the image, starts the stack of
-[`compose.yaml`](../../compose.yaml) ([deployment.md](../operate/install.md)) and checks
-health, the web app, a login, an upload, the MCP endpoint, a git clone, push and fetch with an API
-token, change proposals (one open with a comment, one declined), and default-off/keyless AI
-settings. It creates two real deterministic own-department drafts, pauses one and explicitly
-confirms/submits the other with AI disabled, without calling a provider. It quiesces the app,
-verifies the backup helper's actual read-only repository mount and restores the matching pair into
-fresh volumes ([backup and restore](../operate/backup.md)). Main,
-proposals/archive refs/comments, accepted interview content/consent/turn IDs and the actual durable
-submission receipt/evidence must match; accounting restore uses a clearly fictional unknown-charge
-fixture, not provider usage. Restored admin settings, paused history and repeated submission
-receipts remain usable with AI off and no key. This smoke proves deterministic creation/restore,
-not model quality or every recovery fault. The CI job `e2e`
-([`scripts/e2e.mjs`](../../scripts/e2e.mjs), `pnpm e2e`) starts the same stack and runs the
-Playwright suite of `apps/web` against it in a browser. Both start the stack through
-[`scripts/compose-stack.mjs`](../../scripts/compose-stack.mjs) and take `--port`, `--project` and
-`--image`, so parallel runs on one machine use their own compose project, image tag and port. Both
-build the image themselves; on these self-hosted runners each runner's Docker daemon keeps the
-layer cache between runs, and nothing else: a run ends, passed or failed, by removing its
-stack, its volumes, the images compose built for it (the E2E's mock IdP and mock provider) and the
-image it built (`stack.remove`; the smoke test's image goes after its quick start, which runs on
-it). `--keep-image` leaves the image for a run with `--no-build`: the job `e2e` starts every stack
-from one build (`pnpm e2e --keep-image`, then the runs with `--no-build`), and its last step
-removes `c4visual:e2e`. The last step of both jobs cuts the
-daemon's build cache back to 15 GB, also after a failed or cancelled run
-([Disk space](#disk-space)).
+Everything below this heading is about the maintainer's private archive: four self-hosted GitHub
+Actions runners in Docker on the maintainer's machine. The stack lives in
+[`.github/runner/`](../../.github/runner/) and is managed with
+[`scripts/ci-runner.mjs`](../../scripts/ci-runner.mjs).
 
-A browser that dies in the job `e2e` fails its test with „Target crashed“. Whether the
-kernel killed it for memory shows in the runner's cgroup: `docker exec c4visual-ci-runner-<n>-1
-grep oom_kill /sys/fs/cgroup/memory.events` counts every process of that runner any OOM killer
-ended since the runner started. `/dev/shm` (Docker's 64 MB) is not it: Playwright launches Chromium
-with `--disable-dev-shm-usage`. The public-demo run prints the browser's own output
-(`DEBUG=pw:browser`), where Chromium says why a renderer ended.
+### Why
 
-After the smoke test, the job `docker` runs `dbt parse` on the dbt export's fixture project
-(`packages/context-pack/test/dbt-fixture`) with deprecations as errors
-([`scripts/dbt-parse.mjs`](../../scripts/dbt-parse.mjs), `pnpm dbt-parse`). It builds the
-CI-only image of `ci-images/dbt` (dbt Labs' dbt-core image by digest plus a hash-pinned
-`dbt-postgres`, [ADR-0016](../adr/0016-mpl-build-time-tools.md)), copies the fixture into a
-container with `docker cp` (the daemon cannot see the runner's checkout), runs it without network
-and with dbt's usage reporting off, and removes the container and the image; the build cache keeps
-the layers, so a later run downloads nothing.
+The archive is a private repository. There, GitHub's standard runner has 2 vCPUs, and every minute counts
+against the account's included usage (about 2,000 Linux minutes a month on GitHub Free). CI
+once ran 488 times in two days at about 8.3 billable minutes per run. Measured on the
+dev machine (i9-13900K, 32 threads) in a fresh container:
 
-## The job `kubernetes`
+| Step of the job `verify` | GitHub-hosted (2 vCPU) | Self-hosted |
+|---|---|---|
+| Typecheck | 21 s | 2.5 s |
+| Test | 188-196 s | 16 s (26 s at `--concurrency=2`) |
+| Whole job | 3.5-4 min | under 1 min |
 
-The CI job `kubernetes` runs [`scripts/k8s-smoke.mjs`](../../scripts/k8s-smoke.mjs)
-(`pnpm k8s-smoke`) on the Kubernetes base `deploy/kubernetes/base`
-([install.md](../operate/install.md#kubernetes), ADR-0001): it renders the base with kustomize
-and validates it with kubeconform (both as the CI-only images of `ci-images/kustomize` and
-`ci-images/kubeconform`, ADR-0016; the files reach the containers by `docker cp`), builds the image
-as `docker` does, creates a one-node kind cluster in the runner's Docker daemon (the kind binary
-checked against its SHA-256, the node image by digest), loads the image into it and applies the
-base with an overlay of throwaway secrets in a namespace under the Pod Security Standard
-`restricted`. It reaches the server through a NodePort that kind publishes on `127.0.0.1` and
-checks health, the pod's user and read-only root file system, a sign-in, an upload, a git clone
-over `/git` with an API token, a restart and a second clone; `kubectl` is the one inside the kind
-node (`docker exec`). The script deletes the cluster and the image, passed or failed; the job's
-last step deletes them again after a cancelled run and trims the build cache to 15 GB.
+The `e2e` job also lost its outliers of 11-15 minutes: `playwright install --with-deps` sometimes
+spent 764 s in apt on GitHub's runner. Self-hosted runner minutes are free.
 
-It does not follow the scope: `scripts/ci-scope.mjs` prints `kubernetes=true` for every run that
-is not a pull request, and for a pull request only when it changes `deploy/kubernetes/`, the
-Dockerfile or `.dockerignore`, a root `compose*.yaml`, `ci-images/kustomize/` or
-`ci-images/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
-lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
-
-## Commands
+### Commands
 
 Run from the repository root. Needs Docker Desktop (or Docker Engine) and the GitHub CLI, logged
 in with admin rights on the repository. Every command but `prune` first reads the repository with
@@ -274,7 +335,7 @@ whose container is recreated while it runs a job fails that job; re-run it. A Ch
 runner-image change may also need the BpmnView screenshot baselines retaken from the failed e2e
 job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
 
-## How it works
+### How it works
 
 - **One Docker daemon per runner.** Each runner container shares the network namespace of its own
   `docker:dind` container, which listens on `127.0.0.1:2375` only. The jobs `docker` and `e2e`
@@ -291,20 +352,6 @@ job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
 - **Registration.** The entrypoint keeps the runner's registration in its volume `state-N`. A new
   runner waits until `pnpm ci-runner up` drops a registration token there (valid for an hour);
   the token never becomes part of the container's configuration.
-- **PostgreSQL for the server tests**. Most server tests run on PGlite inside the test
-  process; the files `apps/server/test/*-postgres.test.ts` and the last case of
-  `bundle.test.ts` need a real PostgreSQL and are skipped unless `C4V_TEST_DATABASE_URL` is set.
-  The job `server` provides one: a `services:` entry `postgres` (`postgres:17`, the version of
-  `compose.yaml`) that the runner starts in its own Docker daemon before the first step, waits
-  for until `pg_isready` reports it healthy, and removes after the job. It is published on
-  `127.0.0.1:5432` of the network namespace the runner shares with that daemon, and its data
-  directory is a tmpfs. The job's `env` sets
-  `C4V_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres`, so both of its
-  test steps run these tests (`apps/server/turbo.json` lets the variable through
-  turbo's strict env mode). Each test file creates and drops a database of its own, and every
-  runner has a server of its own. Locally the same tests run against `compose.dev.yaml`
-  (`apps/server/CLAUDE.md`). `scripts/ci.test.mjs` pins the service and the variable; a switch
-  back to GitHub-hosted runners keeps them unchanged.
 - **Clean-up hooks.** Before each job, `job-started.sh` removes containers and volumes a cancelled
   job left in the runner's daemon, a `postgres` service container among them. The hook runs before
   the runner initializes the job's service containers ("Set up runner" comes before "Initialize
@@ -312,15 +359,8 @@ job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
   change that moves the clean-up later, into a step or into `job-completed.sh`, must keep that
   order. After each job, `job-completed.sh` drops untagged images and cuts the build cache back to
   15 GB ([Disk space](#disk-space)).
-- **Weekly image scan**. `.github/workflows/images.yml` runs every Monday at 04:17 UTC and
-  by hand ("Run workflow" on `main`). On one of these runners it rebuilds the image without the
-  layer cache, then runs Trivy (`ci-images/trivy/Dockerfile`, pinned by digest) as a container in
-  the runner's daemon, on the network of its `127.0.0.1:2375`. A HIGH or CRITICAL finding with a
-  fix fails the run; compose.yaml's PostgreSQL image is reported only. Both reports are kept for
-  30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that fails usually
-  waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
 
-## Disk space
+### Disk space
 
 **Why a limit is needed.** Every image build adds layers to BuildKit's cache (the `COPY` of the
 sources and everything after it differ per commit). BuildKit collects the cache by itself, but it
@@ -403,35 +443,7 @@ no CI run and no session needs Docker, since it stops Docker for a few minutes:
 Docker Desktop's "Clean / Purge data" (Troubleshoot) is not the way: it deletes every image and
 volume of every project on the machine, the runners' registrations among them.
 
-## Artifacts
-
-Self-hosted runners save Actions **minutes**, not Actions **storage**. Every
-`actions/upload-artifact` stores its files on GitHub, wherever the job ran, and they count
-against the account's included storage (2 GB on GitHub Free) for as long as the artifact is
-kept. The one use of `actions/cache`, the browsers' system packages of `e2e` on GitHub-hosted
-runners (above, "The downloaded packages are cached"), has its own quota of 10 GB per repository
-and is no artifact.
-
-**Why the rule is needed.** A private repository's artifact storage is small (2 GB on the plan in
-use). An e2e run's `review-screenshots` (about 19.5 MB) and `guide-screenshots` (about 1.8 MB),
-uploaded on every run for 14 days, and a `.vsix` and command line kept for 90 days, stand at
-well over 10 GB at several dozen e2e runs a day.
-
-**The rule for an upload**, which `scripts/ci.test.mjs` pins for every upload of `ci.yml` and
-`images.yml` (a new one joins its list):
-
-| Kind | When | Retention |
-|---|---|---|
-| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`) | only when the step it explains failed | 5 days |
-| A build people download (`c4visual-vscode`, `c4visual-cli`) | `main` only | 7 days: only the latest build matters, a release carries its own copies |
-| A scheduled report (`trivy-reports`) | every run | 30 days |
-
-Nothing uploads on a green run just in case: a spec's review PNGs stay in
-`apps/web/test-results` after a local `pnpm e2e`. `release.yml` keeps its own short retention
-([release.md](release.md)). Deleting old artifacts by hand (repo → Actions → a run → Artifacts,
-or `gh api repos/{owner}/{repo}/actions/artifacts`) frees the storage.
-
-## When CI doesn't start
+### When CI doesn't start
 
 Jobs wait in the queue ("Waiting for a runner to pick up this job") while no runner is online.
 Check `pnpm ci-runner status`; if the containers are down, `pnpm ci-runner up`. Logs:
@@ -448,7 +460,7 @@ away after the job. Its e2e job may fail on the BpmnView screenshot baselines (a
 fonts), which are then retaken from that job's `playwright-report` artifact (apps/web/CLAUDE.md,
 Screenshot baselines). `gh variable set CI_RUNNER --body self-hosted` switches back.
 
-## Security and licenses
+### Security and licenses
 
 - **Private repository only.** Self-hosted runners run the code of every PR on this machine.
   That is acceptable while only the project's own sessions and Dependabot open PRs. **The public

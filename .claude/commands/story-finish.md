@@ -18,14 +18,15 @@ PR with green CI (step 8).
 4. Walk through the Definition of Done in the workflow doc and every acceptance criterion; fix
    gaps instead of reporting them as done.
 5. `git push --force-with-lease`.
-6. `gh pr create --base main --head story/<n> --title "<type>(<area>): <summary> (#<n>)"` with a
-   body that follows `.github/pull_request_template.md`, starts with `Closes #<n>`, and ends with
-   the attribution line required for PRs.
+6. `gh pr create --draft --base main --head story/<n> --title "<type>(<area>): <summary> (#<n>)"`
+   with a body that follows `.github/pull_request_template.md`, starts with `Closes #<n>`, and ends
+   with the attribution line required for PRs.
 7. Tick the met acceptance criteria in the issue, then
    `gh issue edit <n> --add-label status:review --remove-label status:in-progress`.
-8. Wait for CI (`gh pr checks <n> --watch`) and fix a red check with new commits. Stop at the
-   open, green PR: do not run `gh pr merge`; the owner reviews and merges it. A PR stacked on
-   another story branch says so in its body; once the owner merged its base, rebase it onto
-   `main` and retarget it.
+8. Once the work and any review round are done, mark the PR ready (`gh pr ready <n>`, the PR's
+   number): CI skips drafts, so this starts the one CI run. Wait for CI
+   (`gh pr checks <n> --watch`) and fix a red check with new commits. Stop at the open, green PR: do
+   not run `gh pr merge`; the owner reviews and merges it. A PR stacked on another story branch
+   says so in its body; once the owner merged its base, rebase it onto `main` and retarget it.
 9. Clean up: `git worktree remove ../C4visual-story-<n>` (the branch stays on `origin` for the
    review), then report the PR URL and that it waits for the owner's review.

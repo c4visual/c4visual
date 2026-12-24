@@ -121,7 +121,7 @@ export function diagnosticLine(
   return `${location}  ${severity}  ${diagnostic.code}  ${renderMessage(diagnostic, messages.locale)}`;
 }
 
-/** `0 errors, 15 warnings, 11 infos`. */
+/** `0 errors, 15 warnings, 13 infos`. */
 export function summaryLine(counts: DiagnosticCounts, messages: Messages): string {
   return SEVERITIES.map((severity) =>
     messages.count(`cli.summary.${severity}`, counts[severity]),

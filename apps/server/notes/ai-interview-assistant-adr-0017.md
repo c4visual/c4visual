@@ -191,7 +191,7 @@
 [`docs/operate/ai-assistant.md`](../../../docs/operate/ai-assistant.md) is a plain admin guide
 (before switching on, what is sent, what it costs, what is kept, setup, switching off, what is
 drafted): no issue numbers, no internal mechanisms. Its app links are
-`ai-settings-page.tsx`'s `KEY_GUIDE` (`#set-it-up`) and `DATA_GUIDE`
+`ai-settings-page.tsx`'s `keyGuide` (`#set-it-up`) and `dataGuide`
 (`#what-is-sent-to-anthropic`), checked by `scripts/docs.test.mjs`; rename those headings only
 together with the links. When a mechanism changes, update its guide sentence in plain words and
 the detail here. The engineering detail:

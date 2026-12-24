@@ -236,8 +236,9 @@ through it is [A tour with the demo company](docs/getting-started/tour.md) ([Run
 in German).
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). [CONTRIBUTING.md](CONTRIBUTING.md) explains
-setup, conventions and pull requests. [CLAUDE.md](CLAUDE.md) holds optional working notes for
-AI-assisted development.
+setup, conventions and pull requests. [CLAUDE.md](CLAUDE.md) and the `CLAUDE.md`
+of each package hold the rules for changes and an index of the notes; read the one of the package you
+change, also without AI tools.
 
 ## Security and changes
 

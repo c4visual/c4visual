@@ -2,8 +2,8 @@
 
 <p class="lead">Für Experten und Admins: die Änderungen eines Vorschlags im Modell lesen, zurückfragen, ihn aktualisieren und übernehmen oder ablehnen; die lokalen Werkzeuge der Fachbereiche übernehmen oder zuordnen; die Vorschläge aus einem Interview bearbeiten.</p>
 
-Jede Änderung eines Key-Users und jede Änderung, die ein Experte als Vorschlag speichert, wartet auf
-der Seite **Prüfung**, bis ein Experte sie übernimmt oder ablehnt. `main` bleibt bis dahin
+Jede Änderung eines Key-Users, außer am Status eines Prozesses, und jede Änderung, die ein
+Experte als Vorschlag speichert, wartet auf der Seite **Prüfung**, bis ein Experte sie übernimmt oder ablehnt. `main` bleibt bis dahin
 unverändert.
 
 ## Bevor Sie beginnen

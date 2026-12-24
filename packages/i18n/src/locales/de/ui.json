@@ -3013,7 +3013,7 @@
         "action": "Prozess archivieren",
         "calledBy": "Diese Prozesse sind in einem Schritt mit ihm verknüpft und bekommen danach eine Warnung: {{processes}}.",
         "description": "„{{process}}“ aus {{department}} wird archiviert: Die Abteilung führt ihn nicht mehr aus.",
-        "followedBy": "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach einen Hinweis: {{processes}}.",
+        "followedBy": "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach eine Warnung: {{processes}}.",
         "leaves": "Er verlässt die Prozessliste, die Prozesslandkarte und die Übergaben. Unter Prozesse · Archiviert finden Sie ihn und können ihn wiederherstellen.",
         "stays": "Er bleibt mit seinen Schritten, seinem Diagramm und seiner Geschichte erhalten.",
         "title": "Prozess archivieren"

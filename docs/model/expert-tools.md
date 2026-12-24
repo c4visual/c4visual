@@ -819,7 +819,7 @@ below it, and counts in the summary line. The findings of either revision are no
 | `2` | The command could not run: an unknown option, a missing folder, an unreadable file, an unknown `--ref` (`import`: also a file the import cannot read or refuses: no known columns, more than 1000 rows in a sheet, too large) |
 
 A finding prints as `path:line:column  Severity  CODE  message` (clickable in most terminals),
-followed by a summary such as `0 errors, 15 warnings, 11 infos`. Errors of the command itself and
+followed by a summary such as `0 errors, 15 warnings, 13 infos`. Errors of the command itself and
 logs go to stderr, so `--json` output stays clean.
 
 ### A pipeline

@@ -914,7 +914,7 @@ gemeldet; `validate --ref` prüft sie.
 | `2` | Der Befehl konnte nicht laufen: eine unbekannte Option, ein fehlender Ordner, eine unlesbare Datei, ein unbekanntes `--ref` (`import`: auch eine Datei, die der Import nicht lesen kann oder ablehnt: keine bekannten Spalten, mehr als 1000 Zeilen in einem Blatt, zu groß) |
 
 Ein Befund wird als `path:line:column  Severity  CODE  message` ausgegeben (in den meisten
-Terminals anklickbar), gefolgt von einer Zusammenfassung wie `0 errors, 15 warnings, 11 infos`.
+Terminals anklickbar), gefolgt von einer Zusammenfassung wie `0 errors, 15 warnings, 13 infos`.
 Fehler des Befehls selbst und Protokollausgaben gehen nach stderr, sodass die Ausgabe von `--json`
 sauber bleibt.
 

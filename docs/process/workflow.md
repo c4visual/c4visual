@@ -60,7 +60,7 @@ lock:**
 2. Create a worktree on a new branch `story/<n>` from `origin/main`:
    `git worktree add ../C4visual-story-<n> -b story/<n> origin/main`
 3. In the worktree, make a claim commit with a unique session marker:
-   `git commit --allow-empty -m "chore: claim #<n> (<session marker>)"`, then
+   `git commit -s --allow-empty -m "chore: claim #<n> (<session marker>)"`, then
    `git push -u origin story/<n>`. **If the push is rejected, another session won the race:
    remove the worktree and stop.**
 4. Update the issue: label `status:ready` → `status:in-progress`, self-assign, and comment

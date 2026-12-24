@@ -27,7 +27,7 @@ pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file 
 ## Rules
 
 - **Git is the source of truth** (root invariant 1): tables hold app data and caches only;
-  `compiled_models` and `search_index` must be rebuildable from git.
+  `compiled_models` must be rebuildable from git.
 - **Routes:** register only with `addContractRoute` (contract routes, `API.x`) or `addRoute`
   (server-only table in `routes/descriptors.ts`). Every route declares its role and `tokenScope`
   (`read`/`propose`/`commit`/`none` = session only, ADR-0024); `auth/access.ts` refuses a route
@@ -171,7 +171,7 @@ vite.config.ts       the bundles (pnpm build → dist/)
 - [Public demo (ADR-0037)](notes/public-demo.md): read before changing `C4V_PUBLIC_DEMO` or `auth/public-demo`.
 - [Running build identity](notes/running-build-identity.md): read before changing `version.ts` or the build stamps.
 - [Curated static help](notes/curated-static-help.md): read before changing `web/help.ts`.
-- [Raw proposal file-range metadata](notes/raw-proposal-file-range-metadata.md): read before changing the review's `textFiles`.
+- [Raw proposal file-range metadata](../../packages/api-contract/notes/raw-proposal-file-range-metadata.md): read before changing the review's `textFiles`.
 - [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): read before changing the health probes or `model/repository-health.ts`.
 - [Token setup availability metadata](notes/token-setup-availability-metadata.md): read before changing `describeSession`'s `mcpOAuth`/`gitHttp`.
 - [AI: interview assistant (ADR-0013, ADR-0017)](notes/ai-interview-assistant-adr-0017.md): read before changing anything in `ai/` or the AI settings routes.

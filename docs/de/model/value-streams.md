@@ -363,7 +363,8 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 - **Aufbewahrt, nicht neu erzeugt:** Ein Bericht gehört zu einem Stand von `main`, einer Sprache
   und einem Modell. Eine erneute Anfrage dafür liefert den aufbewahrten Bericht ohne KI-Aufruf;
   sobald sich `main` bewegt hat, ist der Bericht als „veraltet“ markiert, und ein neuer kann
-  erstellt werden. Berichte sind App-Daten in der Datenbank von C4visual, keine Architektur: Sie
+  erstellt werden. Nach einem Upgrade, das die Anweisungen von C4visual für die Bewertung ändert,
+  erstellt die nächste Anfrage ebenfalls einen neuen Bericht, auch wenn `main` unverändert ist. Berichte sind App-Daten in der Datenbank von C4visual, keine Architektur: Sie
   kommen nie nach git, und nichts in ihnen ändert das Modell.
 - **Von einem Punkt zum Interview:** Eine Schwäche oder Idee zu einem Prozess bietet Experten und
   Admins „Interview zu diesem Prozess“ an, ein [Prozess-Interview](../use/interview.md) mit dem

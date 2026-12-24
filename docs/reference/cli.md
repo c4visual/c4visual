@@ -80,10 +80,10 @@ Each finding is one line: file, line and column, severity, code and message. A c
 report.
 
 ```text
-departments/vertrieb/vertrieb.c4v:37:10  Warning  C4V-PR-003  Manual handover (Medienbruch) in the process “o2c”: …
+departments/vertrieb/vertrieb.c4v:41:10  Warning  C4V-PR-003  Manual handover (Medienbruch) in the process “o2c”: …
 catalog/capabilities.c4v:26:14  Info  C4V-CAP-001  No system or module supports the capability “qualitaetspruefung” (gap).
 
-0 errors, 15 warnings, 11 infos
+0 errors, 15 warnings, 13 infos
 ```
 
 ## c4visual build

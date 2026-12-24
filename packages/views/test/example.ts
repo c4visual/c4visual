@@ -1032,8 +1032,9 @@ export function exampleModel(): CompanyModel {
 }
 
 /**
- * The README's expected diagnostics: 0 errors, 15 warnings, 11 infos, with the params the rules of
- * `model` produce (`test/example.test.ts` checks them against `runRules`).
+ * The README's expected diagnostics without the two of the value stream, which this model leaves out
+ * (C4V-VS-005 and C4V-VS-010): 0 errors, 15 warnings, 11 of the 13 infos, with the params the rules
+ * of `model` produce (`test/example.test.ts` checks them against `runRules`).
  */
 export function exampleDiagnostics(): Diagnostic[] {
   return [

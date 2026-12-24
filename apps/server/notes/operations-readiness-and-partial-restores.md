@@ -25,4 +25,4 @@ IDs for startup-only diagnostics. It logs numeric branches with no exact stored 
 rows whose merge object is missing, including rows with surviving archive refs. Commit lookups
 are batched; ordinary crash repair/report semantics stay unchanged. Never infer metadata/adopt an
 orphan, reopen a merged row or manufacture timeline/consent records from these warnings. Admin
-matching-pair/archive recipes are in deployment.md; archive refs survive recovery unchanged.
+matching-pair/archive recipes are in docs/operate/backup.md; archive refs survive recovery unchanged.

@@ -211,8 +211,8 @@ in there, come back to this tab and save: your changes are still on the page. If
 page itself instead, they are lost.
 :::
 
-A process without a diagram, only a list of steps, is linked in its journey: click a step, **Edit
-link**, choose system, role and data in the form **Link step** and **Send proposal**. **Described in
+A process without a diagram, only a list of steps, is linked in its journey: click a step, choose
+**Edit link** in its details, then system, role and data, and **Send proposal**. **Described in
 process** is there as well.
 
 ### Link a step to the process that describes it
@@ -276,9 +276,9 @@ archived instead of deleted:
 1. Open the process and choose **More actions** (⋯) › **Archive process**.
 2. **What this means** says what happens: the process keeps its steps, its diagram and its
    history, but leaves the process list, the process map and the hand-offs. Processes that still
-   name it as a follow-up are listed; they get a hint afterwards, and their department removes the
-   follow-up or names another one. Processes with a step linked to it are listed too; they get a
-   warning, and their department links the step to another process or removes the link.
+   name it as a follow-up are listed; they get a warning afterwards, and their department removes
+   the follow-up or names another one. Processes with a step linked to it are listed too; they also
+   get a warning, and their department links the step to another process or removes the link.
 3. Check the **Change** and the **Proposal title**, then **Send proposal**. Experts and admins may
    also **Save** at once.
 

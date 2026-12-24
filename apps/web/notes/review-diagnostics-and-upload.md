@@ -30,7 +30,7 @@
   `features/editor/source-link.tsx`: `?file=&line=&column=&endLine=&endColumn=` from
   `editorSearchAt`, the whole range 1-based, only the start for an empty one; with
   `state={revealState}`, so a second click selects the range again). The
-  upload preview (`linkTargets` false) links neither. Invalid search values are dropped
+  upload preview (`upload-dialog.tsx`) prints its findings as text, without links. Invalid search values are dropped
   (`parseDiagnosticsSearch`). In Key-User mode a list opened without `department` preselects the
   KeyUser's own department (`scopeDepartment` of `my-area-data.ts`, as Mein Bereich: the first of
   the session's scope that the ref's model declares; none of them means all) and writes it into

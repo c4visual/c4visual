@@ -143,7 +143,7 @@ records'), and its links open the form at the top of the rail
   input. `TextField` and `TextArea` are the
   KPI form's (`measure-form.tsx`).
 - The panel's `EditPanelOpen.dataField` (`DataFieldStart`: `holder?`, `describe`) reaches the form
-  as `EditFormProps.dataField`, as a finding does. `my-area-page.tsx` `DataFieldsPanel` (rows
+  as `EditFormProps.dataField`, as a finding does. `my-area-page.tsx` `OurDataPanel` (rows
   `li[data-holder=<key>]`) opens it through the page's request, and `?data=<key>&describe=true`
   (`MyAreaSearch`) opens it once as the page opens.
 - Texts: `explore.myArea.fields.*`, `edit.forms.field.*`, `explore.masterData.fields.propose|describe`;

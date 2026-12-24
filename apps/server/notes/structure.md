@@ -15,7 +15,7 @@ src/
                 entries up after every run
   resolve-hooks.ts  Node resolve hooks for the workspace packages' TS sources (dev, start)
   config.ts     env parsing (zod), every variable documented in .env.example; configErrorReport
-                (main.ts's refusal: names the compose .env and .env.example, deployment.md,
+                (main.ts's refusal: names the compose .env and .env.example, docs/operate/install.md,
                 apps/server/.env.example, and customization.md for a C4V_BRAND_* issue)
   errors.ts     error body { code, message, details? }; ApiProblem (thrown contract errors)
   auth/         roles, access (the central role and token-scope hook, grantAware), grants
