@@ -125,6 +125,9 @@ Many changes touch the same few files. To keep them mergeable:
 - `pnpm lint`, `pnpm typecheck`, `pnpm test` pass.
 - Spec, example workspace, i18n (de + en) and the package's `notes/` (its `CLAUDE.md` only for a
   package-wide rule) updated where affected.
+- A change that a user or an operator notices has its entry under Unreleased in
+  [CHANGELOG.md](CHANGELOG.md); a migration, a changed variable, another PostgreSQL image or a manual
+  step also corrects the four upgrade notes there (its introduction has the form).
 - No ADR contradicted; new decisions recorded as ADRs.
 - The pull request links the issue with `Closes #<n>`.
 

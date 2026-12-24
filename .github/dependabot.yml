@@ -69,9 +69,9 @@ updates:
       # apps/vscode pins @types/vscode to its engines.vscode minimum (~1.91.0), so no newer API
       # slips in (apps/vscode/test/manifest.test.ts). Raise both together by hand.
       - dependency-name: "@types/vscode"
-      # vscode-languageserver follows Langium's (~10.1 in langium 4.4): a newer major is a second
-      # copy beside Langium's in the worker and the extension (apps/web/CLAUDE.md). It moves
-      # with a Langium release that brings it.
+      # vscode-languageserver follows Langium's: a newer major is a second copy beside Langium's in
+      # the worker and the extension (apps/web/notes/editor.md, Integration). It moves with a
+      # Langium release that brings it.
       - dependency-name: "vscode-languageserver"
         update-types:
           - version-update:semver-major

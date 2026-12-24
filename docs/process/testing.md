@@ -14,7 +14,7 @@ its `notes/tests.md`.
 - **Git code runs against real temporary repositories**, never the developer's repos.
 - **Time:** every test finishes well inside its timeout, also when other jobs run beside it. A slow
   test does less work (lay out or boot once per file, one case per view); it never gets a higher
-  timeout.
+  timeout. A timeout seen beside other suites or CI jobs is rerun alone before it counts.
 - **One full server suite at a time** on one machine; beside another, a session runs only the server
   test files it changed ([workflow.md](workflow.md#3-work)).
 
@@ -51,8 +51,8 @@ its `notes/tests.md`.
 
 ## Files that change together
 
-The tests in `scripts/` (and a few in packages) hold files together that no compiler connects. Change
-the files of a row in one pull request.
+Tests in `scripts/` (and a few in packages) hold files together that no compiler connects. Change
+the files of a row in one pull request. A test of a single script has no row.
 
 | Test | Holds together |
 |---|---|
@@ -64,9 +64,16 @@ the files of a row in one pull request.
 | `scripts/version.test.mjs` | The root version, every manifest's, the `CHANGELOG.md` heading and the default image tag `ghcr.io/c4visual/c4visual:<root version>` of `compose.yaml`, `compose.quickstart.yaml` and the Kubernetes base |
 | `scripts/kubernetes.test.mjs` | `deploy/kubernetes/base`, `compose.yaml` and `.env.example` (the ConfigMap's and Secret's keys, the hardening, one replica): a new deployment variable adds its key to `config.env` or `secret.example.yaml` |
 | `scripts/docs.test.mjs` | The documentation, see [below](#the-documentation-check) |
+| `scripts/docs-labels.test.mjs` | The UI labels the guides name („…“, in the reader guides bold; `docs/getting-started`, `docs/use`, `docs/de` and some pages of `docs/model` and `docs/operate`) and `ui.json` and `enums.json` of `packages/i18n`: a renamed label changes the guides that name it, in both languages |
+| `scripts/guides.test.mjs` | Each German guide below `docs/de/` and the sections of its English page; the README's "Start here" entries for the bilingual guides |
+| `scripts/deployment.test.mjs` | The server's variables (`apps/server/src/config.ts`), `compose.yaml`, the Dockerfile, the root `.env.example` and `apps/server/.env.example`; the backup, install and proxy examples in `docs/operate/` with the server's limits and security headers |
+| `scripts/customization-doc.test.mjs`, `scripts/sign-in-doc.test.mjs`, `scripts/backup-procedure.test.mjs` | [customization.md](../operate/customization.md) with the branding code and its variables; [sign-in.md](../operate/sign-in.md) with the reference workspace's departments; the commands of the English and German backup guide |
+| `scripts/demo.test.mjs` | The demo's users, refs and seeded proposals (`scripts/demo.mjs`) and the tour in both languages; the README, the root `CLAUDE.md` and [demo.md](../operate/demo.md), which name `pnpm demo` |
+| `scripts/export-tokens.test.mjs` | The colours of `packages/diagram-ui/src/theme/tokens.css` and `packages/views/src/export/themes.ts` |
+| `scripts/diagnostic-renderer.test.mjs` | Only `packages/diagnostic-text` renders diagnostic messages ([ADR-0029](../adr/0029-diagnostic-text-package.md)) |
 | `scripts/release.test.mjs` | Lines of `.github/workflows/release.yml` (the dry run's missing writes, the publisher's order, the copy and its digest checks, the `release-publication` artifact), `scripts/release.mjs`'s checks, and that `CHANGELOG.md`'s Unreleased section is valid release notes ([release.md](release.md#release-notes)) |
 | `scripts/release-publication.test.mjs` | The absence checks of `scripts/release-publication.mjs` (no GitHub release, no registry version tag) that the publisher's preflight runs |
-| `apps/server/test/migration-journal.test.ts` | The migration journal and `apps/server/test/migration-hashes.json`: entries strictly increasing in `idx` and `when` (an install skips a migration that sorts before its last applied one), each with its `when` and file hash. A new migration adds its entry; a committed one never changes, neither its file nor its `when` (the downgrade guard refuses a database whose applied `when` values the build does not know) |
+| `apps/server/test/migration-journal.test.ts` | The migration journal and `apps/server/test/migration-hashes.json`: entries strictly increasing in `idx` and `when` (an install skips a migration that sorts before its last applied one), each with its `when` and file hash. A new migration adds its entry; a committed one never changes, neither its file nor its `when` (the downgrade guard refuses a database whose applied `when` values the build does not know). New stored data also joins the [upgrade test](#tests-on-a-running-stack), which no test enforces |
 
 ### The architecture check
 

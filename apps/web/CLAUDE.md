@@ -92,9 +92,9 @@ pnpm e2e                               # root: Playwright E2E (e2e/) against the
   locate by role/name or the app's data attributes; import `test`/`expect` from
   `e2e/support/test.ts` (page errors and CSP violations fail). Deterministic: web-first waits,
   never time, no retries. Write specs use run-unique ids (`runId()`), never global counts.
-  Screenshots are compared only in CI; retake them as
-  [dependencies.md](../../docs/process/dependencies.md#what-a-bump-needs-beside-the-bump) says, also
-  after an intended look change.
+  Screenshots are compared only in CI: after an intended look or text change run
+  `pnpm e2e --retake-guides` and look at the pictures before pushing
+  ([how](notes/compose-interview-lifecycle.md)); the BpmnView baselines: [notes/e2e.md](notes/e2e.md).
 
 ## Map
 

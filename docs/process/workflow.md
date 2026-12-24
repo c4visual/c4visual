@@ -193,5 +193,8 @@ Many stories touch the same few files. Rules:
   says).
 - Spec, example workspace, i18n (de + en) and the package's `notes/` (and its short `CLAUDE.md` for
   a package-wide rule only) updated where affected.
+- A change that a user or an operator notices has its entry under Unreleased in
+  [CHANGELOG.md](../../CHANGELOG.md); a migration, a changed variable, another PostgreSQL image or a manual
+  step also corrects the four upgrade notes there ([release notes](release.md#release-notes)).
 - No ADR contradicted; new decisions recorded as ADRs.
 - PR links the issue with `Closes #<n>`.

@@ -93,7 +93,7 @@ only the decision: read the ADR before changing what it covers.
 | [0041](docs/adr/0041-keyuser-fields-of-department-data.md) | KeyUser operation proposals may add and describe fields of their department's data, never type, key or structure |
 | [0042](docs/adr/0042-physical-sources-and-dwh.md) | Physical schemas and the declared DWH in `catalog/` only; joins derived, never guessed; dbt and MetricFlow export |
 | [0043](docs/adr/0043-value-streams-and-process-hand-offs.md) | Value streams in the catalog; processes name their stage and follow-ups, the map is derived |
-| [0044](docs/adr/0044-comments-on-processes-are-app-data.md) | Comments on processes are app data, never in git, never sent to AI |
+| [0044](docs/adr/0044-comments-on-processes-are-app-data.md) | Comments on processes are app data, never in git, never sent to the AI provider; MCP clients may read them |
 | [0045](docs/adr/0045-value-stream-ai-review-report.md) | AI review report per value stream as app data; the score stays rule-based, an idea becomes at most a proposal |
 | [0046](docs/adr/0046-keyusers-commit-process-review-status.md) | KeyUsers commit their processes' review status directly, the one exception to ADR-0007 |
 | [0047](docs/adr/0047-vscode-extension-on-the-marketplace.md) | The release publishes the VS Code extension on the Marketplace, without vsce |
@@ -224,4 +224,5 @@ pnpm ci-runner status|up|prune   # the private archive's runners (docs/process/c
 
 1. Spec → 2. grammar + scoping (`dsl`) → 3. model types + builder → 4. rules and analyses (`model`) →
 5. de/en messages (`i18n`) → 6. view support (`views`, `diagram-ui`) if visual → 7. extend
-`examples/muster-fertigung` + expected diagnostics → 8. tests.
+`examples/muster-fertigung` + expected diagnostics; the demo company, tutorial and spec examples as in
+[testing.md](docs/process/testing.md#fixtures) → 8. tests.

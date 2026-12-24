@@ -87,6 +87,8 @@ and PostgreSQL images, whose tags are rebuilt often). Its comments hold the reas
   of the old digest (per dependabot-core's source); the Kubernetes base's `docker` entry shares the
   multi-ecosystem group `postgres` with it. Should one stay behind, `scripts/quick-start.test.mjs` or
   `scripts/base-images.test.mjs` fails: copy the digest by hand.
+- **`vscode-languageserver`** majors are ignored: it moves with the Langium release that brings it, so no
+  second copy is bundled ([editor.md](../../apps/web/notes/editor.md#integration)).
 - **CI-only tools'** Dockerfiles live in `ci-images/`, not `.github/`, where GitHub refused the `docker`
   entry's pull requests. kind and its node image (`KIND` in `scripts/k8s-smoke.mjs`), dbt's adapter and
   `release.yml`'s QEMU and BuildKit images are bumped by hand.
@@ -98,7 +100,7 @@ and PostgreSQL images, whose tags are rebuilt often). Its comments hold the reas
 | Bump | Also |
 |---|---|
 | Playwright | On the private archive `pnpm ci-runner up` (the runner image installs Chromium's system packages for that version) |
-| Chromium, or the runner image | Perhaps the guide screenshots (`docs/img/`, compared pixel for pixel; the README's in `docs/img/readme/`) with `pnpm e2e --retake-guides`, and the BpmnView screenshot baselines from the failed e2e job's `playwright-report` ([e2e.md](../../apps/web/notes/e2e.md)) |
+| Chromium, or the runner image | Perhaps the guide screenshots (`docs/img/`, compared pixel for pixel; the README's in `docs/img/readme/`) with `pnpm e2e --retake-guides`, and the BpmnView screenshot baselines from the failed e2e job's `playwright-report` ([guide screenshots](../../apps/web/notes/compose-interview-lifecycle.md), [baselines](../../apps/web/notes/e2e.md)) |
 | IBM Plex | `node scripts/text-widths.mjs advances` (`scripts/text-widths.test.mjs` fails otherwise) and `node scripts/text-widths.mjs measure` (packages/views' text-width fixture; needs Chromium) |
 | `vscode-languageclient` | A new patch or none ([above](#overrides-and-patches)) |
 | `@types/vscode`, `engines.vscode` | Both together ([apps/vscode](../../apps/vscode/CLAUDE.md)) |
