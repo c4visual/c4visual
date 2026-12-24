@@ -43,7 +43,6 @@
  */
 
 import { LOGIN_PAGE_PATH } from "@c4visual/api-contract";
-import { diagnosticTexts } from "@c4visual/diagnostic-text";
 import type { BpmnModelerHandle } from "@c4visual/diagram-ui";
 import type { Process, ProcessKey } from "@c4visual/model";
 import type { ProcessJourneyRequest } from "@c4visual/views";
@@ -54,7 +53,6 @@ import { Trans, useTranslation } from "react-i18next";
 import { LeaveDialog } from "../../components/leave-dialog";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
-import { useLocale } from "../../i18n/use-locale";
 import { useRefs } from "../../lib/api";
 import { type SignOutGuard, useSignOutGuard } from "../../lib/drafts-context";
 import { refDisplayName, shortCommit } from "../../lib/refs";
@@ -78,9 +76,7 @@ import {
   followed,
   type LoadedDiagram,
   movedToHead,
-  movedToOwnCommit,
   opened,
-  ownCommitAnswered,
   ownCommitSettled,
   tookHeadsDiagram,
   useLoadedCompiled,
@@ -89,13 +85,7 @@ import {
 } from "./loaded-diagram";
 import { diagramEntry, newDiagramPath, rebasedDiagramPath } from "./new-diagram";
 import { useNewInProposal } from "./new-in-proposal";
-import {
-  GoneNote,
-  type KeptProposal,
-  KeptProposalNote,
-  ReadOnlyNote,
-  SessionEndedNote,
-} from "./page-notes";
+import { GoneNote, KeptProposalNote, ReadOnlyNote, SessionEndedNote } from "./page-notes";
 import { ProcessDiagramEditor } from "./process-diagram-editor";
 import type { ProcessEditSearch } from "./process-edit-search";
 import { useProposalAuthor } from "./proposal-author";
@@ -105,18 +95,12 @@ import {
   diagramRebase,
   ProcessRebaseDialog,
 } from "./rebase-dialog";
-import {
-  type ProcessSaveMode,
-  processSaveMode,
-  type SaveSnapshot,
-  saveAnswer,
-  unsavedCounts,
-} from "./save";
+import { type ProcessSaveMode, processSaveMode, unsavedCounts } from "./save";
 import { SaveBar } from "./save-bar";
-import { ProcessSaveDialog, type ProcessSaved } from "./save-dialog";
-import { type PreparedProcessSave, prepareProcessSave } from "./save-prepare";
+import { ProcessSaveDialog } from "./save-dialog";
 import type { PendingRedraws } from "./use-call-redraws";
 import { useGenerateDiagram } from "./use-generate-diagram";
+import { useProcessSave } from "./use-process-save";
 
 export function ProcessEditPage(props: {
   readonly currentRef: string;
@@ -128,7 +112,6 @@ export function ProcessEditPage(props: {
   const { currentRef, id } = props;
   const { t } = useTranslation();
   const { audience } = useAudience();
-  const { locale } = useLocale();
   // The page holds unsaved work (`touched`, as of the last render): the session, the process and
   // the loaded commit stay while it does.
   const holdsWork = useRef(false);
@@ -292,20 +275,51 @@ export function ProcessEditPage(props: {
     [drawingDirty, drawing, links.changedSteps.length, links.changedLanes.length],
   );
 
+  // The drawing a save or a re-applied link change writes: the modeler's, when it changed.
+  const readDrawing = useCallback(
+    async (): Promise<string | undefined> =>
+      drawingDirtyRef.current ? modeler.current?.saveXML() : undefined,
+    [],
+  );
+  // Raised by every report of the modeler.
+  const drawingVersion = useRef(0);
+  const head = compiled.data?.commit;
+  const save = useProcessSave({
+    currentRef,
+    process: key,
+    bpmnFile,
+    created,
+    page,
+    update,
+    links,
+    loadedCompiled,
+    head,
+    drawingDirty,
+    readDrawing,
+    drawingVersion,
+    session: held,
+    // Its journey opens (the new proposal's, for a proposal), unasked.
+    leave: (saved) =>
+      void navigate({
+        to: "/r/$ref/process/$id",
+        params: { ref: saved.ref, id },
+        search: otherRefSearch(currentRef, saved.ref),
+        ignoreBlocker: true,
+      }),
+  });
+
   // Remounting the modeler imports the loaded diagram again, and the links go back to the loaded
   // commit's: that is "Verwerfen". After a rebase that kept "Meine Fassung" the loaded diagram is
   // the new head's (`base`): the one remount imports it, never the old commit's first.
   const { reset } = links;
-  // A proposal created while the user went on editing: its note shows until the next
-  // save answer or "Verwerfen".
-  const [kept, setKept] = useState<KeptProposal>();
+  const { forgetKept, isOpen: saveIsOpen, open: openSave, close: closeSave } = save;
   const discard = useCallback(() => {
-    setKept(undefined);
+    forgetKept();
     const drops = created?.generated === true;
     if (drops) generated.discard();
     update(discarded({ generated: drops }));
     reset();
-  }, [reset, update, created, generated.discard]);
+  }, [forgetKept, reset, update, created, generated.discard]);
   // "Verwerfen" asks first: the modeler remounts, so nothing brings the drawing back.
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const hasDiscarded = useRef(false);
@@ -375,8 +389,6 @@ export function ProcessEditPage(props: {
     writable ? processSaveMode(session?.role, currentRef, refs.data?.refs) : undefined,
     gone,
   );
-  const [saving, setSaving] = useState<number>();
-  const openings = useRef(0);
   // The "no new errors" gate (ADR-0021) as the live check sees it; the dialog checks the save itself.
   const blocked = (links.findings?.blocking.length ?? 0) > 0;
   const canSave =
@@ -400,13 +412,10 @@ export function ProcessEditPage(props: {
   // `proposal_changed`): the rebase dialog opens once per new head, as the Editor's "Stand
   // geändert" does. "Abbrechen" keeps everything on the loaded commit, and until the head moves
   // again "Speichern" opens the rebase dialog instead of a save the server would refuse.
-  const head = compiled.data?.commit;
-  // Saved: the page leaves for the journey, and the ref's new head is the user's own commit.
-  const [saved, setSaved] = useState(false);
   const upstream =
     writable &&
     dirty &&
-    !saved &&
+    !save.saved &&
     !gone &&
     diagram !== undefined &&
     head !== undefined &&
@@ -427,221 +436,26 @@ export function ProcessEditPage(props: {
   }, [touched, releaseSession]);
   // An open save dialog is the save in progress: "Speichern" (Ctrl+S) again leaves it as it is,
   // the title and description typed and its preparation running, instead of opening a new one.
-  const savingNow = useRef(saving);
-  savingNow.current = saving;
   const requestSave = useCallback(() => {
-    if (!canSave || savingNow.current !== undefined) return;
+    if (!canSave || saveIsOpen()) return;
     // After the session ended: the user may be signed in again by now (another tab).
     if (sessionLost) void checkSession();
     if (upstreamKey !== undefined) {
       setDismissed(undefined);
       return;
     }
-    openings.current += 1;
-    setSaving(openings.current);
-  }, [canSave, upstreamKey, sessionLost, checkSession]);
+    openSave();
+  }, [canSave, saveIsOpen, openSave, upstreamKey, sessionLost, checkSession]);
   useSaveShortcut(requestSave);
-  // The drawing a save or a re-applied link change writes: the modeler's, when it changed.
-  const readDrawing = useCallback(
-    async (): Promise<string | undefined> =>
-      drawingDirtyRef.current ? modeler.current?.saveXML() : undefined,
-    [],
-  );
-  const { loaded: loadedFiles, files: workingFiles, operations } = links;
-  // Each prepared save with what it was prepared from, for its answer, the modeler's change
-  // count then (unchanged, the drawing needs no second `saveXML`) and the modeler it was read
-  // from (`generation`: "Verwerfen" mounts another).
-  const snapshots = useRef(
-    new WeakMap<
-      PreparedProcessSave,
-      { readonly snapshot: SaveSnapshot; readonly version: number; readonly generation: number }
-    >(),
-  );
-  const drawingVersion = useRef(0);
-  const prepare = useCallback(async () => {
-    if (
-      bpmnFile === undefined ||
-      loadedFiles === undefined ||
-      workingFiles === undefined ||
-      loadedCompiled === undefined
-    ) {
-      throw new Error("nothing is loaded to save");
-    }
-    const version = drawingVersion.current;
-    const drawing = await readDrawing();
-    const prepared = await prepareProcessSave({
-      process: key,
-      bpmnFile,
-      loaded: loadedFiles,
-      working: workingFiles,
-      drawing,
-      ...(created === undefined
-        ? {}
-        : {
-            template: created.xml,
-            ...(created.generated === true ? { drawingGenerated: true } : {}),
-          }),
-      base: loadedCompiled,
-      render: { texts: diagnosticTexts(locale), audience },
-    });
-    if (prepared.kind === "ready") {
-      snapshots.current.set(prepared, {
-        snapshot: { ref: currentRef, commit: loadedCompiled.commit, operations, drawing },
-        version,
-        generation,
-      });
-    }
-    return prepared;
-  }, [
-    generation,
-    bpmnFile,
-    loadedFiles,
-    workingFiles,
-    loadedCompiled,
-    key,
-    readDrawing,
-    created,
-    locale,
-    audience,
-    currentRef,
-    operations,
-  ]);
-
-  // A save's answer may come after its dialog was closed: it reads the page as it is
-  // then. The page is keyed by ref and process, so an answer for another ref finds it unmounted.
-  const latest = useRef({ diagram, links, drawingDirty, generation });
-  latest.current = { diagram, links, drawingDirty, generation };
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  // The save's status for screen readers.
-  const [status, setStatus] = useState<string>();
-  // A commit answered while a link change is still applying: the answer is read again once the
-  // change has applied, so `carry` takes it along (the move's reload drops a change still applying).
-  const waiting = useRef<{ readonly result: ProcessSaved; readonly sent: PreparedProcessSave }>(
-    undefined,
-  );
-  const onSaved = (result: ProcessSaved, sent: PreparedProcessSave) => {
-    // A save that went through although the page still had no session: someone signed in again
-    // meanwhile. The page's own user is taken over here; another user only once the page leaves
-    // (`releaseSession` in `settle`), so their role never closes the editor over newer work.
-    if (sessionLost) void checkSession();
-    waiting.current = undefined;
-    const recorded = snapshots.current.get(sent);
-    // An answer for another ref finds the page unmounted (it is keyed by ref and process).
-    if (recorded === undefined || !mounted.current) return;
-    const { snapshot, version } = recorded;
-    if (latest.current.diagram?.commit !== snapshot.commit) return;
-    // The refetch of the saved ref may show the new head before the page moves to it.
-    const commit = result.commit;
-    if (commit !== undefined) update(ownCommitAnswered({ from: snapshot.commit, to: commit }));
-    // Without a modeler change since, the drawing is the one sent (as when the dialog stays open:
-    // the page leaves at once); else it is read again.
-    if (drawingVersion.current === version) {
-      settle(result, sent, snapshot, snapshot.drawing);
-      return;
-    }
-    readDrawing().then(
-      (drawing) => settle(result, sent, snapshot, drawing),
-      () => settle(result, sent, snapshot, undefined, true),
-    );
-  };
-  const settle = (
-    result: ProcessSaved,
-    sent: PreparedProcessSave,
-    snapshot: SaveSnapshot,
-    drawing: string | undefined,
-    unread = false,
-  ) => {
-    const { diagram: current, links: working, drawingDirty: drawn } = latest.current;
-    if (!mounted.current || current === undefined) return;
-    const answer = saveAnswer(snapshot, {
-      ref: currentRef,
-      commit: current.commit,
-      operations: working.operations,
-      applying: working.applying,
-      drawing,
-    });
-    // An answer for a commit the page has moved off since (a rebase) changes nothing.
-    if (answer === "ignore") return;
-    if (answer === "done" && !unread) {
-      setSaving(undefined);
-      setSaved(true);
-      // Nothing is left to hold a lost session for: the page that opens next reads who saved.
-      releaseSession();
-      // The work is saved: its journey opens (the new proposal's, for a proposal), unasked.
-      void navigate({
-        to: "/r/$ref/process/$id",
-        params: { ref: result.ref, id },
-        search: otherRefSearch(currentRef, result.ref),
-        ignoreBlocker: true,
-      });
-      return;
-    }
-    // The user went on editing: the page stays, the newer work unsaved, the leave guard armed.
-    if (result.proposal !== undefined) {
-      setKept({ number: result.proposal.number, ref: result.proposal.ref });
-      return;
-    }
-    if (result.commit === undefined) return;
-    if (working.applying) {
-      waiting.current = { result, sent };
-      return;
-    }
-    // The page's own commit: the page moves to it as the rebase dialog's "Meine Fassung" does,
-    // and only the link changes made after the submit apply again on it.
-    setSaving(undefined);
-    setKept(undefined);
-    working.carry(readDrawing, snapshot.operations);
-    const theirs = bpmnFile === undefined ? undefined : sent.files.get(bpmnFile);
-    // The modeler the save read is still the one on screen (no "Verwerfen" since): the canvas
-    // is the user's, also when the modeler reports no change. With the saved drawing undone it
-    // shows its import source, which is not the committed `.bpmn`.
-    const sameModeler = snapshots.current.get(sent)?.generation === latest.current.generation;
-    update(
-      movedToOwnCommit({
-        commit: result.commit,
-        theirs,
-        keepsCanvas: drawn || sameModeler,
-        createdPath: created?.path,
-      }),
-    );
-    setStatus(
-      t("editor.save.saved", {
-        ref: refDisplayName(result.ref),
-        commit: shortCommit(result.commit),
-      }),
-    );
-  };
-
-  const answerAgain = useRef(onSaved);
-  answerAgain.current = onSaved;
-  useEffect(() => {
-    const answer = waiting.current;
-    if (links.applying || answer === undefined) return;
-    answerAgain.current(answer.result, answer.sent);
-  }, [links.applying]);
-
   // The save was refused because the ref moved: the dialog opens once the refetch shows the new
   // head, also when "Abbrechen" dismissed an earlier one.
   const onRefChanged = () => {
-    setSaving(undefined);
+    closeSave();
     setDismissed(undefined);
     // The server read the head and it is not the page's own commit: the ref really moved (also
     // back to the commit the page's own one was made on), and the page follows it from here.
     update(ownCommitSettled);
   };
-  // The ref's refetch caught up with the page's own commit: from here on a head at its parent is a
-  // real move (a proposal rewound to it), not a late answer, and the page follows it as any other.
-  useEffect(() => {
-    if (ownCommit !== undefined && head === ownCommit.to && diagram?.commit === ownCommit.to) {
-      update(ownCommitSettled);
-    }
-  }, [ownCommit, head, diagram?.commit, update]);
   // The drawing as it is when the dialog opens (each opening reads it again: after "Abbrechen"
   // the canvas may have changed).
   const [rebase, setRebase] = useState<{
@@ -667,9 +481,9 @@ export function ProcessEditPage(props: {
   const rebaseOpen = rebasing && read !== undefined && upstreamFiles.data !== undefined;
   // The rebase dialog replaces an open save dialog: that save would go to the old head.
   useEffect(() => {
-    if (rebaseOpen) setSaving(undefined);
-  }, [rebaseOpen]);
-  const loadedBpmn = bpmnFile === undefined ? undefined : loadedFiles?.get(bpmnFile);
+    if (rebaseOpen) closeSave();
+  }, [rebaseOpen, closeSave]);
+  const loadedBpmn = bpmnFile === undefined ? undefined : links.loaded?.get(bpmnFile);
   // Where a new diagram goes on the new head: a path another process of the head names, or a file
   // the head has, is taken, and the new diagram gets a free one again.
   const nextBpmnFile =
@@ -802,7 +616,9 @@ export function ProcessEditPage(props: {
   } else {
     body = (
       <>
-        {kept !== undefined && <KeptProposalNote kept={kept} id={id} currentRef={currentRef} />}
+        {save.kept !== undefined && (
+          <KeptProposalNote kept={save.kept} id={id} currentRef={currentRef} />
+        )}
         {held.ended && access.writable && <SessionEndedNote />}
         {gone && (
           <GoneNote name={process.name} currentRef={currentRef} proposes={mode !== undefined} />
@@ -901,7 +717,7 @@ export function ProcessEditPage(props: {
       />
       {body}
       <p role="status" className="sr-only">
-        {status}
+        {save.status}
       </p>
       {/*
         "Änderungen verwerfen?" before leaving with unsaved changes (ProcessReview design). When
@@ -969,17 +785,17 @@ export function ProcessEditPage(props: {
       />
       {mode !== undefined && diagram !== undefined && loadedCompiled !== undefined && (
         <ProcessSaveDialog
-          opening={saving}
+          opening={save.opening}
           mode={mode}
           currentRef={currentRef}
           process={key}
           baseCommit={diagram.commit}
           processName={name}
           baseModel={loadedCompiled.model}
-          prepare={prepare}
-          onClose={() => setSaving(undefined)}
+          prepare={save.prepare}
+          onClose={closeSave}
           onRefChanged={onRefChanged}
-          onSaved={onSaved}
+          onSaved={save.onSaved}
         />
       )}
       {upstream !== undefined && diagram !== undefined && (
