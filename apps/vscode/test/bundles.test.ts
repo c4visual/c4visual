@@ -2,10 +2,12 @@ import { execFileSync, spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getResources, locales } from "@c4visual/i18n";
 import { editorPreviewTitles } from "@c4visual/i18n/editor-preview-titles";
 import { describe, expect, inject, test } from "vitest";
 import { BUNDLE_PATHS } from "../src/index";
+import { MODEL_CHANGED_NOTIFICATION } from "../src/protocol";
 
 // The bundles of test/vsix.setup.ts, as `pnpm build` writes them into dist/.
 const dist = inject("dist");
@@ -19,6 +21,9 @@ function requiredModules(code: string): string[] {
   );
   return [...new Set(names)].sort();
 }
+
+/** `node` arguments that take away what Node 20, the engine minimum's Node, does not have. */
+const likeNode20 = ["-r", fileURLToPath(new URL("node-20.cjs", import.meta.url))];
 
 const builtins = new Set(builtinModules);
 const isBuiltin = (name: string) => name.startsWith("node:") || builtins.has(name);
@@ -106,14 +111,19 @@ describe("bundles", () => {
       const extension = require(process.argv[1]);
       process.stdout.write(JSON.stringify(Object.keys(extension).sort()));
     `;
-    const output = execFileSync(process.execPath, ["-e", script, file(BUNDLE_PATHS.extension)], {
-      encoding: "utf8",
-    });
+    const output = execFileSync(
+      process.execPath,
+      [...likeNode20, "-e", script, file(BUNDLE_PATHS.extension)],
+      { encoding: "utf8" },
+    );
     expect(JSON.parse(output)).toEqual(expect.arrayContaining(["activate", "deactivate"]));
   });
 
-  test("the language server answers initialize over stdio", async () => {
-    const child = spawn(process.execPath, [file(BUNDLE_PATHS.server), "--stdio"], {
+  // The whole way to the findings: Langium's parser is built when the server initializes, and the
+  // tutorial's findings need every step of a compile.
+  test("the language server answers initialize and publishes the findings, also without what Node 20 lacks", async () => {
+    const root = fileURLToPath(new URL("../../../examples/tutorial", import.meta.url));
+    const child = spawn(process.execPath, [...likeNode20, file(BUNDLE_PATHS.server), "--stdio"], {
       stdio: ["pipe", "pipe", "pipe"],
     });
     // Writes after the server ended (the closing exit notification) must not fail the test.
@@ -123,44 +133,78 @@ describe("bundles", () => {
       child.stdin.write(`Content-Length: ${body.length}\r\n\r\n`);
       child.stdin.write(body);
     };
-    const response = new Promise<{ id: number; result: { capabilities: Record<string, unknown> } }>(
-      (resolve, reject) => {
-        let buffer = Buffer.alloc(0);
-        child.stdout.on("data", (chunk: Buffer) => {
-          buffer = Buffer.concat([buffer, chunk]);
-          for (;;) {
-            const header = buffer.indexOf("\r\n\r\n");
-            if (header === -1) return;
-            const length = Number(
-              /Content-Length: (\d+)/i.exec(buffer.subarray(0, header).toString())?.[1],
-            );
-            if (buffer.length < header + 4 + length) return;
-            const message = JSON.parse(
-              buffer.subarray(header + 4, header + 4 + length).toString("utf8"),
-            );
-            buffer = buffer.subarray(header + 4 + length);
-            if (message.id === 1) resolve(message);
-          }
+    type Message = {
+      readonly id?: number;
+      readonly method?: string;
+      readonly result?: { readonly capabilities: Record<string, unknown> };
+      readonly error?: { readonly message: string };
+      readonly params?: { readonly diagnostics: readonly { readonly code: string }[] };
+    };
+    const messages: Message[] = [];
+    let arrived = () => {};
+    let ended: Error | undefined;
+    /** The first message, received or still to come, that `matches`. */
+    const message = async (matches: (candidate: Message) => boolean): Promise<Message> => {
+      for (;;) {
+        const found = messages.find(matches);
+        if (found !== undefined) return found;
+        if (ended !== undefined) throw ended;
+        await new Promise<void>((resolve) => {
+          arrived = resolve;
         });
-        child.on("error", reject);
-        child.on("exit", (code) => reject(new Error(`the server exited with ${code}`)));
-      },
-    );
+      }
+    };
+    let buffer = Buffer.alloc(0);
+    child.stdout.on("data", (chunk: Buffer) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      for (;;) {
+        const header = buffer.indexOf("\r\n\r\n");
+        if (header === -1) return;
+        const length = Number(
+          /Content-Length: (\d+)/i.exec(buffer.subarray(0, header).toString())?.[1],
+        );
+        if (buffer.length < header + 4 + length) return;
+        messages.push(
+          JSON.parse(buffer.subarray(header + 4, header + 4 + length).toString("utf8")),
+        );
+        buffer = buffer.subarray(header + 4 + length);
+        arrived();
+      }
+    });
+    const end = (error: Error) => {
+      ended = error;
+      arrived();
+    };
+    child.on("error", end);
+    child.on("exit", (code) => end(new Error(`the server exited with ${code}`)));
     try {
       send({
         id: 1,
         method: "initialize",
-        params: { processId: null, rootUri: null, capabilities: {} },
+        params: {
+          processId: null,
+          rootUri: null,
+          capabilities: {},
+          initializationOptions: { root, locale: "en" },
+        },
       });
-      const { result } = await response;
-      expect(result.capabilities).toMatchObject({
+      const { result, error } = await message(({ id }) => id === 1);
+      expect(error).toBeUndefined();
+      expect(result?.capabilities).toMatchObject({
         definitionProvider: expect.anything(),
         referencesProvider: expect.anything(),
         documentSymbolProvider: expect.anything(),
         hoverProvider: expect.anything(),
         renameProvider: expect.anything(),
       });
-      expect(result.capabilities.completionProvider).toBeDefined();
+      expect(result?.capabilities.completionProvider).toBeDefined();
+      send({ method: "initialized", params: {} });
+      // Sent after the findings of the compile.
+      await message(({ method }) => method === MODEL_CHANGED_NOTIFICATION);
+      const codes = messages
+        .filter(({ method }) => method === "textDocument/publishDiagnostics")
+        .flatMap(({ params }) => params?.diagnostics.map(({ code }) => code) ?? []);
+      expect(codes.sort()).toEqual(["C4V-LOC-001", "C4V-PR-003"]);
     } finally {
       send({ id: 2, method: "shutdown" });
       send({ method: "exit" });
