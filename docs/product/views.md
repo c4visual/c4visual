@@ -316,7 +316,7 @@ beside them.
   per view. They are named only in a console warning in the browser (`layout.uncleared`), not on
   the diagram.
 - **Auffälligkeiten (L0):** under the diagram, as on the Main design: the header counts every
-  finding of the ref by severity ("· 15 Warnungen, 11 Hinweise"); the cards show the findings in
+  finding of the ref by severity ("· 15 Warnungen, 13 Hinweise"); the cards show the findings in
   severity order, at most eight, each with its category ("Medienbruch", "Stammdaten",
   "OT-Sicherheit", "Lücke", … by the code's area), the name of its element and its message, and
   each links to the view of its element as the editor's preview picks it (`previewTarget`): a

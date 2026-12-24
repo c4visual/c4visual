@@ -1117,6 +1117,18 @@ describe("the documentation site (apps/docs)", () => {
   });
 });
 
+test("the sample findings of the guides are the reference workspace's", () => {
+  // The golden test keeps examples/muster-fertigung/README.md at what the check prints.
+  const golden = read("examples/muster-fertigung/README.md");
+  const [summary, warnings, infos] = /^0 errors, (\d+) warnings, (\d+) infos$/m.exec(golden);
+  for (const page of ["reference/cli", "model/expert-tools", "de/model/expert-tools"])
+    expect(read(`docs/${page}.md`), page).toContain(summary);
+  expect(read("docs/product/views.md")).toContain(`${warnings} Warnungen, ${infos} Hinweise`);
+  const lines = read("docs/reference/cli.md").match(/^\S+\.c4v:\d+:\d+ {2}\w+ {2}C4V-\S+/gm);
+  expect(lines).toHaveLength(2);
+  for (const line of lines) expect(golden).toContain(line);
+});
+
 test("every page and anchor of the app's help links (apps/web/src/lib/help.ts) exists", () => {
   const source = read("apps/web/src/lib/help.ts");
   const literals = [
