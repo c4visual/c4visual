@@ -26,6 +26,7 @@ import type {
   ProcessKey,
 } from "@c4visual/model";
 import { type ChangedFlow, changedFlows, changedMessageFlows } from "../process-edit/diagram-names";
+import { STEP_LINK_FIELDS } from "../process-edit/link-options";
 import { baseId } from "./proposal-review";
 
 /** A process with a BPMN diagram that the compared change touches. */
@@ -48,23 +49,12 @@ export interface ReviewedProcess {
   readonly changed?: ChangedElement;
 }
 
-/** The step fields that are links (system, "ohne IT", data, interfaces, role, process); the name is not. */
-const LINK_FIELDS: ReadonlySet<string> = new Set([
-  "calls",
-  "manual",
-  "performer",
-  "reads",
-  "system",
-  "via",
-  "writes",
-]);
-
 /** True when the change is about a step's links: a whole step, or one of its link fields. */
 function isLinkChange(change: FieldChange): boolean {
   const [field, , part] = change.path;
   if (field !== "steps" || change.path.length < 2) return false;
   if (change.path.length === 2) return change.type === "value";
-  return part !== undefined && LINK_FIELDS.has(part);
+  return part !== undefined && Object.hasOwn(STEP_LINK_FIELDS, part);
 }
 
 /**
