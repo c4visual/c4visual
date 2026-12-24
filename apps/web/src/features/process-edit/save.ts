@@ -413,8 +413,8 @@ export interface LinkChange {
 
 /** What a step's links are, for comparing (no provenance, no name). */
 function linksOf(step: ProcessStep): string {
-  const { system, reads, writes, via, performer, manual } = step;
-  return JSON.stringify({ system, reads, writes, via, performer, manual });
+  const { system, reads, writes, via, performer, manual, calls } = step;
+  return JSON.stringify({ system, reads, writes, via, performer, manual, calls });
 }
 
 /**
@@ -436,7 +436,7 @@ export function linkChanges(before: Process | undefined, after: Process | undefi
   return changes;
 }
 
-/** True when the step links anything: a system, "ohne IT", data, interfaces or a role. */
+/** True when the step links anything: a system, "ohne IT", data, interfaces, a role or a process. */
 export function isLinked(step: ProcessStep): boolean {
   return (
     step.system !== undefined ||
@@ -444,7 +444,8 @@ export function isLinked(step: ProcessStep): boolean {
     step.reads.length > 0 ||
     step.writes.length > 0 ||
     step.via.length > 0 ||
-    step.performer !== undefined
+    step.performer !== undefined ||
+    step.calls !== undefined
   );
 }
 

@@ -202,6 +202,36 @@ function bpmnReview(overrides: Partial<ProposalReview> = {}): ProposalReview {
   });
 }
 
+/** process:o2c in a change of the processes its steps are described in. */
+const CALLS_CHANGED: ChangedElement = {
+  key: "process:o2c",
+  kind: "process",
+  department: "org:vertrieb",
+  fields: [
+    { type: "value", path: ["steps", "Task_Angebot", "calls"], after: "process:ware_annehmen" },
+    { type: "value", path: ["steps", "Task_Auftrag", "calls"], before: "process:p2p" },
+    {
+      type: "value",
+      path: ["steps", "Task_Rechnung"],
+      after: {
+        id: "Task_Rechnung",
+        manual: false,
+        reads: [],
+        via: [],
+        writes: [],
+        calls: "process:ware_annehmen",
+      },
+    },
+  ],
+};
+
+function callsReview(): ProposalReview {
+  return bpmnReview({
+    files: [{ path: "departments/vertrieb/vertrieb.c4v", change: "modified" }],
+    diff: { added: [], removed: [], changed: [CALLS_CHANGED] },
+  });
+}
+
 const KEYUSER = session({
   user: { id: "u-sabine", displayName: "Sabine Krüger" },
   role: "keyuser",
@@ -494,6 +524,22 @@ describe("Änderungen im Ablauf: the rules", () => {
       Task_Versand: [{ kind: "viaRemoved", keys: ["interface:wms_spedition"] }],
     });
   });
+
+  test("a step's process alone is a link change: set, removed, and on a new step", async () => {
+    const { model } = await compiledExample();
+    const linksOnly = callsReview();
+    expect(reviewedProcesses(linksOnly, model)).toEqual([
+      { process: "process:o2c", bpmnFile: BPMN_FILE, file: "unchanged", changed: CALLS_CHANGED },
+    ]);
+    const after = await parseBpmn(AFTER);
+    if (!after.ok) throw new Error("does not parse");
+    const { relinked } = processChanges(after.document, after.document, CALLS_CHANGED, false);
+    expect(Object.fromEntries(relinked.map((task) => [task.id, task.words]))).toEqual({
+      Task_Angebot: [{ kind: "callsNow", key: "process:ware_annehmen" }],
+      Task_Auftrag: [{ kind: "callsNone" }],
+      Task_Rechnung: [{ kind: "linked", links: [{ kind: "calls", key: "process:ware_annehmen" }] }],
+    });
+  });
 });
 
 describe("Änderungen im Ablauf: lane roles", () => {
@@ -680,6 +726,30 @@ describe("Änderungen im Ablauf on the review page", () => {
     );
     expect(within(panel).queryByText(/Entfernt:/)).toBeNull();
   });
+
+  for (const [locale, title, lines] of [
+    [
+      "de",
+      "Änderungen im Ablauf",
+      "Neu verknüpft: Angebot erstellen jetzt beschrieben in Prozess Ware annehmen und einlagern; " +
+        "Auftrag erfassen nicht mehr in einem Prozess beschrieben; " +
+        "Rechnung stellen verknüpft mit Prozess Ware annehmen und einlagern",
+    ],
+    [
+      "en",
+      "Changes to the flow",
+      "Relinked: Angebot erstellen now described in process Ware annehmen und einlagern; " +
+        "Auftrag erfassen no longer described in a process; " +
+        "Rechnung stellen linked to process Ware annehmen und einlagern",
+    ],
+  ] as const) {
+    test(`a step's process in plain words, ${locale}`, async () => {
+      await open({ review: callsReview(), locale });
+      const panel = await screen.findByRole("region", { name: title });
+      const view = await within(panel).findByTestId("bpmn-view");
+      expect(view.textContent).toBe(lines);
+    });
+  }
 
   test("a retyped task: its chip and the count, no line under the diagram", async () => {
     await open({

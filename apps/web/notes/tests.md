@@ -199,7 +199,9 @@
   `step-link-search.test.tsx` (`StepLinkForm` alone with made-up options): the threshold
   and `matchesPickerQuery`, 15 entries keeping type-ahead, the search field focused on open,
   filtering, ↓ / ↑, Enter, "Kein System" and "Keine Treffer", Expert paths, the data menu under
-  its headings, "Über", English. `role-picker-search.test.tsx` (`StepRoleField` and
+  its headings, "Über", "Beschrieben in Prozess" (always searched, also by department;
+  Enter clears only on "Kein Prozess" itself), English.
+  `called-process-findings.test.ts`: which findings a step's called process has a part in. `role-picker-search.test.tsx` (`StepRoleField` and
   `LaneLinks` alone with made-up performers): 15 entries keeping type-ahead, "Andere Rolle" and
   "Wer arbeitet hier?" searched under their headings, "Rolle der Lane" as an entry, "Keine
   Treffer", the query emptied on close, Expert paths, English. `step-linking-lanes.test.tsx`

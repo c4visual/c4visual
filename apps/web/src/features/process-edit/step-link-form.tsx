@@ -7,6 +7,8 @@
  * pickers offer only the kinds the step's positions accept (`linkOptions`, spec §16). A local
  * system (shadow IT) carries the warning chip "lokal (Schatten-IT)" under the System button, and
  * with `onNewTool` the System menu ends in "Neues Werkzeug…" (web-link-new-local-tool).
+ * Last comes "Beschrieben in Prozess" (`CalledProcessField`, ADR-0048, #490): the process that
+ * describes the step, of any department, with the sentence on what the other fields then say.
  * `StepRoleField` is the step's Rolle: its own role, else the lane's ("· von der Lane"), with
  * "Andere Rolle", a menu of the roles, actors and departments; `PerformerMenuItems` are that
  * menu's items, which the lane's "Wer arbeitet hier?" reuses.
@@ -17,10 +19,18 @@
  * Tab reaches every control; Enter, Space or ↓ open a menu, the arrows and type-ahead move in
  * it, Enter picks, Esc closes; × buttons remove with Enter or Space. A System, data, interface
  * or role menu with more than 15 entries gets a search field at its top instead of type-ahead
- * (`usePickerSearch`; the role menus too). Expert mode adds the DSL paths in Plex
+ * (`usePickerSearch`; the role menus too); the process menu always has it, since it also finds a
+ * process by its department. Expert mode adds the DSL paths in Plex
  * Mono.
  */
-import type { DataKey, InterfaceKey, LandscapeKey, LinkStep, PerformerKey } from "@c4visual/model";
+import type {
+  DataKey,
+  InterfaceKey,
+  LandscapeKey,
+  LinkStep,
+  PerformerKey,
+  ProcessKey,
+} from "@c4visual/model";
 import { PlusIcon } from "lucide-react";
 import { Fragment, type ReactNode, type Ref, useId, useMemo, useRef } from "react";
 import {
@@ -36,6 +46,7 @@ import {
 import {
   type PickerSearch,
   pickerSearchShown,
+  startsWithPickerQuery,
   usePickerSearch,
 } from "../../components/ui/dropdown-menu-search";
 import { cn } from "../../lib/utils";
@@ -48,23 +59,25 @@ import type {
   LinkOptions,
   PerformerOption,
   PerformerOptionGroup,
+  ProcessOption,
   StepLinkValue,
 } from "./link-options";
 
 /**
- * The `linkStep` fields a pick changes: `system` and `performer` (`null` removes them),
+ * The `linkStep` fields a pick changes: `system`, `performer` and `calls` (`null` removes them),
  * `manual`, whole lists.
  */
 export type StepLinkChange = Partial<
-  Pick<LinkStep, "system" | "manual" | "reads" | "writes" | "via" | "performer">
+  Pick<LinkStep, "system" | "manual" | "reads" | "writes" | "via" | "performer" | "calls">
 >;
 
 /** `value` after `change`, as the form shows it once the change applied. */
 export function nextStepLinkValue(value: StepLinkValue, change: StepLinkChange): StepLinkValue {
-  const { system: _system, performer: _performer, ...rest } = value;
+  const { system: _system, performer: _performer, calls: _calls, ...rest } = value;
   const system = change.system === undefined ? value.system : (change.system ?? undefined);
   const performer =
     change.performer === undefined ? value.performer : (change.performer ?? undefined);
+  const calls = change.calls === undefined ? value.calls : (change.calls ?? undefined);
   return {
     ...rest,
     ...(system === undefined ? {} : { system }),
@@ -73,6 +86,7 @@ export function nextStepLinkValue(value: StepLinkValue, change: StepLinkChange):
     writes: change.writes ?? value.writes,
     via: change.via ?? value.via,
     ...(performer === undefined ? {} : { performer }),
+    ...(calls === undefined ? {} : { calls }),
   };
 }
 
@@ -161,6 +175,13 @@ export function StepLinkForm(props: StepLinkFormProps) {
           onChange={(via) => change({ via: via as InterfaceKey[] })}
         />
       )}
+      <CalledProcessField
+        calls={value.calls}
+        options={options.processes}
+        technical={technical}
+        t={t}
+        onChange={change}
+      />
     </>
   );
 }
@@ -325,6 +346,162 @@ function SystemMenuItems(props: {
           </DropdownMenuItem>
         </>
       )}
+    </>,
+  );
+}
+
+/** Value used by the process menu for "Kein Prozess". */
+const NO_PROCESS = "";
+
+/**
+ * "Beschrieben in Prozess" (`calls`, ADR-0048): the process that describes the step in full, a
+ * menu of every active process under its department, "Kein Prozess" first (while searching last,
+ * see `CalledProcessMenuItems`). The sentence below it always stands: the step keeps its own
+ * system, data and role. An archived process is not offered; one the step names already shows its
+ * name and "Archiviert".
+ */
+function CalledProcessField(props: {
+  readonly calls: ProcessKey | undefined;
+  readonly options: readonly ProcessOption[];
+  readonly technical: boolean;
+  readonly t: Translate;
+  readonly onChange: (change: StepLinkChange) => void;
+}) {
+  const { calls, t, technical } = props;
+  const id = useId();
+  const called = props.options.find((option) => option.key === calls);
+  const search = usePickerSearch({
+    shown: true,
+    label: t("processEdit.link.searchProcesses"),
+    placeholder: t("processEdit.link.searchPlaceholder"),
+  });
+  return (
+    <div className="flex flex-col gap-1.5" data-called-process-field="">
+      <label id={`${id}-label`} htmlFor={`${id}-process`} className={FIELD_LABEL}>
+        {t("processEdit.link.calls")}
+      </label>
+      <DropdownMenu onOpenChange={search.onOpenChange}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            id={`${id}-process`}
+            aria-labelledby={`${id}-label ${id}-value`}
+            aria-describedby={`${id}-hint`}
+            className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text"
+          >
+            <span
+              id={`${id}-value`}
+              className={
+                calls === undefined
+                  ? "min-w-0 flex-1 truncate text-text-muted"
+                  : "min-w-0 flex-1 truncate"
+              }
+            >
+              {calls === undefined
+                ? t("processEdit.link.chooseProcess")
+                : called === undefined
+                  ? dslPath(calls)
+                  : `${called.label} · ${called.departmentName}`}
+            </span>
+            {technical && called !== undefined && <span className={PATH}>{called.path}</span>}
+            <span aria-hidden="true" className="text-text-muted">
+              ▾
+            </span>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          className={cn(
+            "w-(--radix-dropdown-menu-trigger-width) max-w-[calc(100vw-32px)]",
+            search.contentClassName,
+          )}
+          {...search.contentProps}
+        >
+          <CalledProcessMenuItems
+            search={search}
+            options={props.options}
+            calls={calls}
+            technical={technical}
+            t={t}
+            onChange={props.onChange}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {called?.archived === true && (
+        <span className="flex flex-wrap gap-1.5">
+          <Chip tone="warning" className="py-0.5">
+            {t("explore.processes.archived.chip")}
+          </Chip>
+        </span>
+      )}
+      <p id={`${id}-hint`} className="m-0 text-text-muted text-xs leading-[18px]">
+        {t("processEdit.link.callsHint")}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The process menu's items: built only while the menu is open (`SystemMenuItems`). Enter in the
+ * search picks the first entry, so "Kein Prozess" never stands before a match and shows only for
+ * a query it begins with: "pro" or "ein" looks for a process and must not clear the link.
+ */
+function CalledProcessMenuItems(props: {
+  readonly search: PickerSearch;
+  /** Sorted by department (`linkOptions`); the archived ones are left out here. */
+  readonly options: readonly ProcessOption[];
+  readonly calls: ProcessKey | undefined;
+  readonly technical: boolean;
+  readonly t: Translate;
+  readonly onChange: (change: StepLinkChange) => void;
+}) {
+  const { search, t } = props;
+  const none = t("processEdit.link.noProcess");
+  const searching = search.query !== "";
+  const showNone = !searching || startsWithPickerQuery(none, search.query);
+  const groups = new Map<string, ProcessOption[]>();
+  for (const option of props.options) {
+    if (option.archived === true) continue;
+    const texts = [option.label, option.departmentName];
+    if (!search.matches(props.technical ? [...texts, option.path] : texts)) continue;
+    groups.set(option.department, [...(groups.get(option.department) ?? []), option]);
+  }
+  const noneItem = showNone && (
+    <DropdownMenuRadioItem value={NO_PROCESS} className="text-text-2">
+      {none}
+    </DropdownMenuRadioItem>
+  );
+  return search.list(
+    <>
+      {!showNone && groups.size === 0 && (
+        <DropdownMenuLabel>{t("processEdit.link.noMatch")}</DropdownMenuLabel>
+      )}
+      <DropdownMenuRadioGroup
+        value={props.calls ?? NO_PROCESS}
+        onValueChange={(key) => {
+          // Radix also reports the checked item. "Kein Prozess" on a task without a step would
+          // write an empty one, which counts as mapped.
+          if (key === (props.calls ?? NO_PROCESS)) return;
+          props.onChange({ calls: key === NO_PROCESS ? null : (key as ProcessKey) });
+        }}
+      >
+        {!searching && noneItem}
+        {[...groups].map(([department, options]) => (
+          <Fragment key={department}>
+            <DropdownMenuLabel className={MENU_HEADING}>
+              {options[0]?.departmentName}
+            </DropdownMenuLabel>
+            {options.map((option) => (
+              <DropdownMenuRadioItem key={option.key} value={option.key}>
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {props.technical && <span className={PATH}>{option.path}</span>}
+              </DropdownMenuRadioItem>
+            ))}
+          </Fragment>
+        ))}
+        {searching && showNone && groups.size > 0 && <DropdownMenuSeparator />}
+        {searching && noneItem}
+      </DropdownMenuRadioGroup>
     </>,
   );
 }

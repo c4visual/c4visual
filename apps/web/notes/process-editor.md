@@ -409,14 +409,22 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     Editor öffnen", both to `/r/$ref/editor?file=&line=&column=&endLine=&endColumn=` (1-based,
     the declaration's whole range; the whole block, not only the name).
   - **`StepLinkForm`** (`step-link-form.tsx`, exported for web-form-step-links): controlled,
-    `value` (`StepLinkValue`: system, manual, reads, writes, via, performer), `options`
+    `value` (`StepLinkValue`: system, manual, reads, writes, via, performer, calls), `options`
     (`linkOptions(model, locale)`), `onChange(change, next)` with the `linkStep` fields of the
-    pick (`system: null` and `performer: null` remove them; lists whole) and the value to show next (`nextStepLinkValue`), `technical`,
+    pick (`system: null`, `performer: null` and `calls: null` remove them; lists whole) and the value to show next (`nextStepLinkValue`), `technical`,
     `systemRef`. System is a Radix menu button ("Kein System" and the options; its name is the
     label plus the value, `aria-labelledby`); "ohne IT (von Hand)" is a native checkbox (`manual:
     true, system: null`, the System button disabled meanwhile); Liest / Schreibt are groups of
     chips with × ("Entfernen: <Name>", focus moves to the field's add button) and a "Daten
     hinzufügen" menu of the data not listed, under the headings Stammdaten and Bewegungsdaten.
+    Last in `StepLinkForm`, "Beschrieben in Prozess" (`CalledProcessField`, `calls`, ADR-0048):
+    a menu button "<Prozess> · <Abteilung>" whose menu lists the active processes under their departments,
+    "Kein Prozess" first, always with the search field (it also matches the department, which
+    type-ahead cannot). While searching, "Kein Prozess" shows only for a query it begins with
+    (`startsWithPickerQuery`) and after the matches, so Enter on "pro" or "ein" never clears the
+    link; picking the checked entry again changes nothing. The sentence below it (`callsHint`)
+    is the button's description. An archived process is in the options (`archived`) only so that
+    a step that names it shows its name.
   - **Search in the pickers** (`components/ui/dropdown-menu-search.tsx`, part of the
     dropdown menu): a System, "Daten hinzufügen", "Schnittstelle hinzufügen" or role
     menu with more than `PICKER_SEARCH_THRESHOLD` (15) entries (`pickerSearchShown`; System
@@ -478,7 +486,8 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     so the next `carry` replays them unchanged.
   - **Accepted kinds** (`linkOptions`, spec §16): System offers systems and modules
     (`STEP_SYSTEM_KINDS`), the data menus Stammdaten, their attribute groups and Bewegungsdaten
-    (`STEP_DATA_KINDS`), "Über" interfaces (`STEP_VIA_KINDS`), the role menus roles, actors and
+    (`STEP_DATA_KINDS`), "Über" interfaces (`STEP_VIA_KINDS`), "Beschrieben in Prozess" the
+    active processes of every department (`STEP_CALLS_KINDS`), the role menus roles, actors and
     departments (`PERFORMER_KINDS`; a role whose name another role has too carries its
     department), local elements included (the planner writes another department's with its full
     path), labelled `qualifiedName` ("ERP · Vertrieb"), sorted in the UI locale.
@@ -534,10 +543,13 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   nothing is removed before the save. `LinkWorkingCopy.findings`
   (`liveFindings(base, compiled, process, removedLinks)`): `diagnosticsDelta` from the loaded
   commit's compile to the working copy's without the findings about removed links (a step's
-  every `stepFindings`, a lane's C4V-PR-002), plus `blocking` (the new errors, ADR-0021's gate);
+  every `stepFindings` and what only its call causes, a lane's C4V-PR-002), plus `blocking` (the new errors, ADR-0021's gate);
   `undefined` until the compile of the newest drawing and links is in (a modeler change unread,
   the worker compiling, an apply in flight, the newest compile failed), so the check never shows
-  a stale OK. A new loaded commit loads its files into the working copy and keeps the drawing (the
+  a stale OK. C4V-PR-010 and C4V-PR-011 stand at the process and name no step
+  (`called-process-findings.ts`): the panel's "Befunde dieser Aufgabe" matches them through the
+  step's `calls` (`calledProcessFindings`), and a removed step takes along those no other call
+  causes (`findingsOfRemovedCalls`). A new loaded commit loads its files into the working copy and keeps the drawing (the
   load sends it again); only "Verwerfen" (`reset`) drops it and loads the same files again. The save bar, while dirty: after the
   neutral change chips the neutral "n Verknüpfung(en) wird/werden entfernt" (steps and lanes),
   then a 1px divider and the live check chips as in the Editor's diagnostics panel: "0 neue

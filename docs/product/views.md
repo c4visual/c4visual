@@ -755,7 +755,7 @@ opens the full list. A new proposal tops the list.
 read-only: "BPMN bearbeiten" in the journey header opens it, and "Verknüpfung bearbeiten" in the
 step details of a BPMN task opens it with that task selected. A process **without BPMN** gets no
 page: there, "Verknüpfung bearbeiten" turns the step details into a small step-link form (System or
-"ohne IT (von Hand)", Rolle, liest, schreibt); a process without BPMN and without steps offers
+"ohne IT (von Hand)", Rolle, liest, schreibt, "Beschrieben in Prozess"); a process without BPMN and without steps offers
 "Diagramm anlegen". "Neuer Prozess" in Mein Bereich asks for name, description and "Diagramm
 zeichnen" or "Schritte auflisten": drawing sends one proposal with the process and the template
 diagram (an Expert commits both to main or the scenario, or saves them as a proposal) and opens
@@ -768,8 +768,21 @@ editor page, every other role gets a read-only note instead of the save bar.
 | Mode | Sees | Does |
 |---|---|---|
 | Management | Not drawn: Management mode hides the entries ("BPMN bearbeiten", "Verknüpfung bearbeiten", "Diagramm anlegen", "Neuer Prozess"), whatever the role, as [Prüfung](#prüfung-proposals-and-local-elements) hides its actions; the journey stays read-only. The editor page itself, opened by its address, follows the role, so switching modes there keeps unsaved changes; no technical ids | Nothing from the journey; switching to Key-User or Expert mode shows the entries to KeyUsers of the owning department, Experts and admins (the server allows saving only to them) |
-| KeyUser | The save bar (unsaved count, chips per kind of change, the live findings delta), the modeler (palette and context pad in the app's tokens, the bpmn.io watermark untouched) and the "Verknüpfung" panel for the selected task: System, Liest / Schreibt, Rolle (from the lane) and the task's findings. "1 nicht verknüpft" with ‹ › jumps to the unlinked tasks | Draws and links; changes apply to the working copy at once, without an apply button. Saving opens "Als Vorschlag speichern": the diagram changes, the links, the links that will be removed (a consequence, not a finding), the findings, a required title; "Vorschlag senden". Leaving with unsaved changes asks "Änderungen verwerfen?", and so does "Verwerfen" in the save bar. A session that ends under unsaved changes keeps them on the page ("Sitzung beendet": sign in again in another tab, then save) |
+| KeyUser | The save bar (unsaved count, chips per kind of change, the live findings delta), the modeler (palette and context pad in the app's tokens, the bpmn.io watermark untouched) and the "Verknüpfung" panel for the selected task: System, Liest / Schreibt, "Beschrieben in Prozess", Rolle (from the lane) and the task's findings. "1 nicht verknüpft" with ‹ › jumps to the unlinked tasks | Draws and links; changes apply to the working copy at once, without an apply button. Saving opens "Als Vorschlag speichern": the diagram changes, the links, the links that will be removed (a consequence, not a finding), the findings, a required title; "Vorschlag senden". Leaving with unsaved changes asks "Änderungen verwerfen?", and so does "Verwerfen" in the save bar. A session that ends under unsaved changes keeps them on the page ("Sitzung beendet": sign in again in another tab, then save) |
 | Expert | The same plus the BPMN id, keys, "Über" (the interface a step uses) and the source with "Im Editor öffnen"; the save dialog also lists the files (the `.bpmn` only when the drawing changed, [ADR-0025](../adr/0025-bpmn-modeler-saves.md)); "Neuer Prozess" adds the id and the target files | "Als Vorschlag speichern" or "Speichern" |
+
+"Beschrieben in Prozess" links the step to the process that describes it in full
+([ADR-0048](../adr/0048-a-step-calls-a-process.md)). In both forms the field comes after the data
+(for Experts after "Über"); in the editor's panel Rolle follows it. Its menu lists every active
+process of every department under its department, with a search by process or department (and by
+DSL path in Expert mode); "Kein Prozess" clears the link. A sentence below the field says that the
+step keeps its system, data and role: they say what it hands over and gets back. An archived
+process is not offered; a step that already names one shows its name and "Archiviert".
+While editing in the process editor, a process that leads back to this one (C4V-PR-010) and an
+archived one (C4V-PR-011) are named at the task and counted in the save bar; the form of a process
+without a diagram names the first new finding in its footer. Both are warnings and block no save.
+The save dialog and the review say the change in words ("jetzt beschrieben in Prozess …"). The link
+is saved in the `.c4v` file only. Creating the called process is not part of the form.
 
 The modeler opens with the whole diagram beside the palette and the bpmn.io watermark;
 a diagram that would show smaller than the readable zoom (task text at about 9.6px) starts at that

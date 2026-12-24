@@ -45,6 +45,16 @@ export function matchesPickerQuery(texts: readonly string[], query: string): boo
     .every((word) => haystack.includes(word));
 }
 
+/**
+ * Whether the non-empty `query` is the beginning of `text`, ignoring case and diacritics: for a
+ * "none" entry that clears the field, which Enter must not pick because a query for something
+ * else occurs somewhere in its words.
+ */
+export function startsWithPickerQuery(text: string, query: string): boolean {
+  const start = fold(query).trim();
+  return start !== "" && fold(text).startsWith(start);
+}
+
 const ITEMS = '[role="menuitem"], [role="menuitemradio"]';
 /** The entries among the items: what Enter picks (see `data-picker-extra` above). */
 const ENTRIES =
@@ -56,6 +66,8 @@ type ContentProps = Pick<
 >;
 
 export interface PickerSearch {
+  /** What the field holds, without the spaces around it; empty without the search field. */
+  readonly query: string;
   /** Whether the entry with `texts` is shown: always without the search field. */
   readonly matches: (texts: readonly string[]) => boolean;
   /** For the menu's root: the query empties when the menu closes. */
@@ -97,6 +109,7 @@ export function usePickerSearch(props: {
   };
   if (!shown) {
     return {
+      query: "",
       matches: () => true,
       onOpenChange,
       shown,
@@ -160,6 +173,7 @@ export function usePickerSearch(props: {
   );
 
   return {
+    query: query.trim(),
     matches: (texts) => matchesPickerQuery(texts, query),
     onOpenChange,
     shown,

@@ -48,8 +48,9 @@ export interface ReviewedProcess {
   readonly changed?: ChangedElement;
 }
 
-/** The step fields that are links (system, "ohne IT", data, interfaces, role); the name is not. */
+/** The step fields that are links (system, "ohne IT", data, interfaces, role, process); the name is not. */
 const LINK_FIELDS: ReadonlySet<string> = new Set([
+  "calls",
   "manual",
   "performer",
   "reads",
@@ -127,7 +128,9 @@ export type LinkWord =
   | { readonly kind: "system"; readonly key: string }
   | { readonly kind: "manual" }
   | { readonly kind: "reads" | "writes" | "via"; readonly keys: readonly string[] }
-  | { readonly kind: "role"; readonly key: string };
+  | { readonly kind: "role"; readonly key: string }
+  /** The process that describes the step (`calls`, ADR-0048). */
+  | { readonly kind: "calls"; readonly key: string };
 
 /** How a kept task's links changed ("liest jetzt auch Kundenstamm"). Keys, not names. */
 export type ChangeWord =
@@ -146,6 +149,8 @@ export type ChangeWord =
     }
   | { readonly kind: "roleNow"; readonly key: string }
   | { readonly kind: "roleNone" }
+  | { readonly kind: "callsNow"; readonly key: string }
+  | { readonly kind: "callsNone" }
   /** A step for the task is new: what it links. */
   | { readonly kind: "linked"; readonly links: readonly LinkWord[] }
   /** The task's step is gone: it is no longer linked. */
@@ -567,6 +572,7 @@ export function linkWords(step: DiffValue): LinkWord[] {
     if (keys.length > 0) words.push({ kind, keys });
   }
   if (typeof step.performer === "string") words.push({ kind: "role", key: step.performer });
+  if (typeof step.calls === "string") words.push({ kind: "calls", key: step.calls });
   return words;
 }
 
@@ -576,7 +582,7 @@ const ITEM_WORDS = {
   via: ["viaAdded", "viaRemoved"],
 } as const;
 
-/** How a kept task's links changed, in the save dialog's order: system, data, interfaces, role. */
+/** How a kept task's links changed, in the save dialog's order: system, data, interfaces, role, process. */
 function changeWords(step: StepChange): ChangeWord[] {
   if (step.added !== undefined) {
     const links = linkWords(step.added);
@@ -612,6 +618,14 @@ function changeWords(step: StepChange): ChangeWord[] {
       typeof performer.after === "string"
         ? { kind: "roleNow", key: performer.after }
         : { kind: "roleNone" },
+    );
+  }
+  const calls = field("calls");
+  if (calls?.type === "value") {
+    words.push(
+      typeof calls.after === "string"
+        ? { kind: "callsNow", key: calls.after }
+        : { kind: "callsNone" },
     );
   }
   return words;

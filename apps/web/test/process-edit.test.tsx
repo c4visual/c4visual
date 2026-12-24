@@ -7,6 +7,7 @@
 // `waitFor`'s one second: in jsdom the compile runs on the main thread.
 import type { Audience, Session } from "@c4visual/api-contract";
 import { type BpmnModelerChange, type BpmnViewProps, READABLE_ZOOM } from "@c4visual/diagram-ui";
+import { compile } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
 import type { Process } from "@c4visual/model";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -665,6 +666,26 @@ describe("read-only", () => {
     expect(screen.getByRole("complementary", { name: "Verknüpfung" }).textContent).toContain(
       "Wählen Sie eine Aufgabe, um ihre Verknüpfung zu sehen.",
     );
+  });
+
+  test("the process that describes a task is a row of its links", async () => {
+    const path = "departments/vertrieb/vertrieb.c4v";
+    const files = new Map(EXAMPLE_FILES).set(
+      path,
+      (EXAMPLE_FILES.get(path) ?? "").replace(
+        "      writes kundenauftrag\n",
+        "      writes kundenauftrag\n      calls ware_annehmen\n",
+      ),
+    );
+    await openEditor({
+      url: "/r/main/process/o2c/edit?task=Task_Auftrag",
+      session: session({ role: "viewer" }),
+      workspace: { result: await compile(files), files, commit: EXAMPLE_COMMIT },
+    });
+    const links = await screen.findByRole("complementary", { name: "Verknüpfung" });
+    const term = await within(links).findByText("Beschrieben in Prozess");
+    expect(term.nextElementSibling?.textContent).toBe("Ware annehmen und einlagern");
+    expect(within(links).queryByRole("button", { name: /^Beschrieben/ })).toBeNull();
   });
 
   test("a snapshot reads and offers main; a deep-linked task is highlighted", async () => {

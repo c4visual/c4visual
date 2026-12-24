@@ -2,9 +2,9 @@
  * "Verknüpfung bearbeiten" for a process without BPMN (the `ProcessEntry` design's
  * step-link form and the `EditSections` design's footer and sent states): the step details turn
  * into "Schritt verknüpfen" with the pickers of `StepLinkForm` (System or "ohne IT", Rolle, Liest,
- * Schreibt, and "Über" for Experts). The picks become one `linkStep` (`stepLinkOperations`) that
- * goes through the section plumbing of `features/edit` (`useSectionEdit`, `SectionEditFooter`):
- * the delta as the chips and one line, "Abbrechen" and "Vorschlag senden" (Experts: "Als
+ * Schreibt, "Über" for Experts, and "Beschrieben in Prozess"). The picks become one `linkStep`
+ * (`stepLinkOperations`) that goes through the section plumbing of `features/edit`
+ * (`useSectionEdit`, `SectionEditFooter`): the delta as the chips and one line, "Abbrechen" and "Vorschlag senden" (Experts: "Als
  * Vorschlag speichern" and "Speichern"; a Key-User on their own proposal's ref: "Zum Vorschlag
  * hinzufügen"). Refusals show as the edit panel's notes; the form stays open on every refusal.
  * Afterwards the step details show `SectionSentLine` with the note `edit.forms.stepLinks.sentHint`.

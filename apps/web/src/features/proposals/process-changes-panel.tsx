@@ -540,6 +540,8 @@ function linkText(word: LinkWord, labels: DiagnosticLabels, t: Translate): strin
       return t("processEdit.saveDialog.via", { names: names(word.keys, labels) });
     case "role":
       return t("processEdit.saveDialog.role", { name: labels.element(word.key) });
+    case "calls":
+      return t("processEdit.saveDialog.calls", { name: labels.element(word.key) });
   }
 }
 
@@ -574,6 +576,10 @@ function changeText(word: ChangeWord, labels: DiagnosticLabels, t: Translate): s
       return t("processEdit.saveDialog.roleNow", { name: labels.element(word.key) });
     case "roleNone":
       return t("processEdit.saveDialog.roleNone");
+    case "callsNow":
+      return t("processEdit.saveDialog.callsNow", { name: labels.element(word.key) });
+    case "callsNone":
+      return t("processEdit.saveDialog.callsNone");
     case "linked":
       return t("proposals.review.process.linked", { links: linkPhrase(word.links, labels, t) });
     case "unlinked":

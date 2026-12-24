@@ -617,6 +617,9 @@ function useLinkWords() {
     if (step.performer !== undefined) {
       words.push(t("processEdit.saveDialog.role", { name: nameOf(model, step.performer) }));
     }
+    if (step.calls !== undefined) {
+      words.push(t("processEdit.saveDialog.calls", { name: nameOf(model, step.calls) }));
+    }
     return words;
   };
 }
@@ -670,6 +673,13 @@ function useChangeWords() {
         after.performer !== undefined
           ? t("processEdit.saveDialog.roleNow", { name: nameOf(model, after.performer) })
           : t("processEdit.saveDialog.roleNone"),
+      );
+    }
+    if (before.calls !== after.calls) {
+      words.push(
+        after.calls !== undefined
+          ? t("processEdit.saveDialog.callsNow", { name: nameOf(model, after.calls) })
+          : t("processEdit.saveDialog.callsNone"),
       );
     }
     return words;

@@ -37,6 +37,7 @@ import { parseBpmn } from "@c4visual/bpmn";
 import type { BpmnModelerViewProps } from "@c4visual/diagram-ui";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
+import type { Process, ProcessStep } from "@c4visual/model";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { createInstance } from "i18next";
@@ -202,6 +203,12 @@ const EXPERT = session({ role: "expert" });
 /** The links of Task_Auftrag after "Entfernen: Angebot". */
 const WITHOUT_ANGEBOT = ORIGINAL.replace("      reads angebot, kunde\n", "      reads kunde\n");
 
+/** Task_Auftrag described in Logistik's process. */
+const CALLING = ORIGINAL.replace(
+  "      writes kundenauftrag\n",
+  "      writes kundenauftrag\n      calls ware_annehmen\n",
+);
+
 /** The drawing with one task renamed on the canvas. */
 const RENAMED = XML.replace('name="Angebot erstellen"', 'name="Angebot schreiben"');
 
@@ -350,6 +357,8 @@ async function refRoute(server: Server, match: RegExpExecArray): Promise<Respons
 interface OpenOptions {
   readonly url?: string;
   readonly session?: Session;
+  /** The loaded commit's files, instead of the example's. */
+  readonly files?: ReadonlyMap<string, string>;
   /** Answers instead of the defaults (`undefined`: the default). */
   readonly answer?: (request: ApiRequest, server: Server) => Response | undefined;
   /** The session user's open proposals (`GET /api/v1/proposals`). */
@@ -367,7 +376,7 @@ async function openEditor(options: OpenOptions = {}) {
   const user = options.session ?? KEYUSER;
   const server: Server = {
     head: EXAMPLE_COMMIT,
-    trees: new Map([[EXAMPLE_COMMIT, EXAMPLE_FILES]]),
+    trees: new Map([[EXAMPLE_COMMIT, options.files ?? EXAMPLE_FILES]]),
     commits: [],
     proposals: [],
     proposalCommits: [],
@@ -640,6 +649,19 @@ async function unlinkAngebot(user: Awaited<ReturnType<typeof renderApp>>["user"]
   await settled();
   expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
   expect(saveButton().disabled).toBe(false);
+}
+
+/** Links the selected task to the process the search finds first for `query`. */
+async function linkProcess(user: Awaited<ReturnType<typeof renderApp>>["user"], query: string) {
+  within(panel())
+    .getByRole("button", { name: /^Beschrieben in Prozess/ })
+    .focus();
+  await user.keyboard("{Enter}");
+  const menu = await shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
+  const field = within(menu).getByRole("textbox", { name: "Prozesse suchen" });
+  await shown(() => (document.activeElement === field ? true : null));
+  await user.keyboard(`${query}{Enter}`);
+  await settled();
 }
 
 /** Opens the save dialog with Ctrl+S, once its save is prepared (the gate's verdict is in). */
@@ -1057,6 +1079,82 @@ describe("saving", () => {
     // The journey of the new proposal opens, without asking about unsaved changes.
     await atPath(router, /^\/r\/proposal(%2F|\/)13\/process\/o2c$/);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("a linked process alone: the .c4v alone, and the dialog says it in words", async () => {
+    const { user, server } = await openEditor();
+    await linkProcess(user, "logistik");
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(sectionText(dialog, "Verknüpfungen")).toBe(
+      "Auftrag erfassenjetzt beschrieben in Prozess Ware annehmen und einlagern",
+    );
+    expect(within(dialog).queryByRole("region", { name: "Änderungen am Diagramm" })).toBeNull();
+    await typeInto(
+      user,
+      within(dialog).getByRole("textbox", { name: "Titel des Vorschlags" }),
+      "Wareneingang verknüpft",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Vorschlag senden" }));
+    await idle();
+    expect(server.proposals[0]?.changes).toEqual({
+      upsert: [{ path: VERTRIEB, content: CALLING }],
+      delete: [],
+    });
+  });
+
+  test("an Expert commits a removed process link", async () => {
+    const { user, server } = await openEditor({
+      session: EXPERT,
+      files: new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING),
+    });
+    await linkProcess(user, "kein");
+    const dialog = await openDialog("Änderungen speichern");
+    expect(sectionText(dialog, "Verknüpfungen")).toBe(
+      "Auftrag erfassennicht mehr in einem Prozess beschrieben",
+    );
+    await clickInDialog(user, dialog, "Speichern");
+    await idle();
+    expect(server.commits[0]?.changes).toEqual({
+      upsert: [{ path: VERTRIEB, content: ORIGINAL }],
+      delete: [],
+    });
+  });
+
+  test("a deleted task's process link is listed among the removed ones", async () => {
+    await openEditor({
+      files: new Map(EXAMPLE_FILES).set(
+        VERTRIEB,
+        ORIGINAL.replace(
+          "    step Task_Auftragsbestaetigung {\n      system erp.vertrieb\n      reads kundenauftrag\n",
+          "    step Task_Auftragsbestaetigung {\n      calls ware_annehmen\n",
+        ),
+      ),
+    });
+    draw(DELETED);
+    await drawn();
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(sectionText(dialog, "Verknüpfungen, die entfernt werden")).toBe(
+      "Auftragsbestätigung senden gibt es nicht mehr. Die Verknüpfung mit Prozess Ware annehmen und einlagern wird entfernt.",
+    );
+  });
+
+  test("a new step that only names a process is a link change", () => {
+    const step = (calls?: "process:p2p"): ProcessStep => ({
+      id: "Task_Neu",
+      manual: false,
+      reads: [],
+      writes: [],
+      via: [],
+      tags: [],
+      properties: {},
+      provenance: { file: VERTRIEB } as ProcessStep["provenance"],
+      ...(calls === undefined ? {} : { calls }),
+    });
+    const process = (steps: ProcessStep[]) => ({ steps }) as unknown as Process;
+    expect(linkChanges(process([]), process([step("process:p2p")]))).toHaveLength(1);
+    expect(linkChanges(process([]), process([step()]))).toEqual([]);
+    expect(linkChanges(process([step()]), process([step("process:p2p")]))).toHaveLength(1);
   });
 
   test("a drawing change sends the .bpmn too; an Expert commits with the description", async () => {
@@ -2074,6 +2172,40 @@ describe("errors", () => {
       expectedParent: NEXT,
       changes: { upsert: [{ path: VERTRIEB, content: WITHOUT_ANGEBOT }], delete: [] },
       origin: "bpmn",
+    });
+  });
+
+  test("ref_changed: a process link is counted and applied again", async () => {
+    let refuse = true;
+    const { user, server } = await openEditor({
+      session: EXPERT,
+      answer: (request, current) => {
+        if (request.method !== "POST" || !refuse) return undefined;
+        refuse = false;
+        current.trees.set(NEXT, NOTED_FILES);
+        current.head = NEXT;
+        return json(409, {
+          code: "ref_changed",
+          message: "x",
+          details: { expected: EXAMPLE_COMMIT, actual: NEXT },
+        });
+      },
+    });
+    await linkProcess(user, "logistik");
+    await clickInDialog(user, await openDialog("Änderungen speichern"), "Speichern");
+    await settled();
+    const rebase = screen.getByRole("dialog", { name: "main wurde inzwischen geändert" });
+    expect(rebase.textContent).toContain(
+      "1 geänderte Verknüpfung wird auf dem neuen Stand neu angewendet.",
+    );
+    await clickInDialog(user, rebase, "Aktualisieren");
+    await settled();
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    await clickInDialog(user, await openDialog("Änderungen speichern"), "Speichern");
+    await idle();
+    expect(server.commits[0]).toMatchObject({
+      expectedParent: NEXT,
+      changes: { upsert: [{ path: VERTRIEB, content: CALLING }] },
     });
   });
 

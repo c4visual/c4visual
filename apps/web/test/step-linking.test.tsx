@@ -290,6 +290,17 @@ describe("what the pickers offer", () => {
       label: "ERP · Vertrieb",
       path: "erp.vertrieb",
     });
+    // Every process of every department, the archived one marked.
+    expect(options.processes.map(({ path, departmentName }) => [departmentName, path])).toEqual([
+      ["Einkauf", "p2p"],
+      ["Logistik", "ware_annehmen"],
+      ["Produktion", "plan_to_produce"],
+      ["Vertrieb", "auftrag_fax"],
+      ["Vertrieb", "o2c"],
+    ]);
+    expect(
+      options.processes.filter((option) => option.archived).map((option) => option.key),
+    ).toEqual(["process:auftrag_fax"]);
     const groups = options.data.map((option) => option.group);
     expect(groups.indexOf("transactionData")).toBeGreaterThan(groups.lastIndexOf("masterData"));
   });
@@ -482,6 +493,69 @@ describe("each change applies linkStep to the working copy", () => {
     );
   });
 
+  test("linking a process writes one `calls` line, 'Kein Prozess' takes it out again", async () => {
+    const { user, fetchMock } = await openEditor({ task: "Task_Auftrag" });
+    const requests = apiCalls(fetchMock).length;
+    const field = () => within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ });
+    const menu = await openMenu(user, field());
+    // The own department's and another one's, never the archived one.
+    expect(
+      within(menu)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Kein Prozess",
+      "Procure-to-Pay",
+      "Ware annehmen und einlagern",
+      "Plan-to-Produce",
+      "Order-to-Cash",
+    ]);
+    await user.keyboard("logistik{Enter}");
+    await menuClosed();
+    expect(field().textContent).toContain("Ware annehmen und einlagern · Logistik");
+    await workingCopyShown();
+    expect(workingCopyText()).toBe(
+      ORIGINAL.replace(
+        "      reads angebot, kunde\n      writes kundenauftrag\n",
+        "      reads angebot, kunde\n      writes kundenauftrag\n      calls ware_annehmen\n",
+      ),
+    );
+    expect([...(engine.applied.at(-1)?.files.keys() ?? [])]).toEqual([VERTRIEB]);
+    expect(modeler().tasks?.Task_Auftrag).toMatchObject({
+      systems: [{ label: "ERP · Vertrieb" }],
+      linkedProcess: { label: "Ware annehmen und einlagern" },
+    });
+    expect(saveBar().textContent).toContain("1 ungespeicherte Änderung");
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(apiCalls(fetchMock)).toHaveLength(requests);
+
+    await openMenu(user, field());
+    await user.keyboard("kein{Enter}");
+    await menuClosed();
+    await workingCopyShown();
+    expect(workingCopyText()).toBe(ORIGINAL);
+    expect(modeler().tasks?.Task_Auftrag?.linkedProcess).toBeUndefined();
+  });
+
+  test("Verwerfen and the leave question cover a linked process alone", async () => {
+    const { user, router } = await openEditor({ task: "Task_Auftrag" });
+    const field = () => within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ });
+    await openMenu(user, field());
+    await user.keyboard("logistik{Enter}");
+    await workingCopyShown();
+
+    act(() => void router.navigate({ to: "/r/$ref/process", params: { ref: "main" } }));
+    const leave = await shown(() => document.querySelector<HTMLElement>('[role="dialog"]'));
+    expect(leave.textContent).toContain("Änderungen verwerfen?");
+    await user.click(within(leave).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await workingCopyShown();
+    expect(saveBar().textContent).toContain("Keine ungespeicherten Änderungen");
+    expect(field().textContent).toContain("Prozess wählen");
+  });
+
   test("the ref moving on meanwhile changes neither the base nor the count", async () => {
     // Someone else commits to main: from now on its compile is the unlinked fixture's.
     const other = "f".repeat(40);
@@ -577,6 +651,10 @@ describe("each change applies linkStep to the working copy", () => {
         { performer: null, via: ["interface:erp_edi_bestellung"] },
       ),
     ).toEqual({ ...value, via: ["interface:erp_edi_bestellung"] });
+    const calling = { ...value, calls: "process:p2p" as const };
+    expect(nextStepLinkValue(value, { calls: "process:p2p" })).toEqual(calling);
+    expect(nextStepLinkValue(calling, { manual: false })).toEqual(calling);
+    expect(nextStepLinkValue(calling, { calls: null })).toEqual(value);
     expect(nextStepLinkValue(value, { reads: ["data:kunde"] })).toEqual({
       ...value,
       reads: ["data:kunde"],
@@ -659,6 +737,13 @@ describe("a .bpmn without a drawing", () => {
     expect(
       within(list).getByRole("button", { name: /^Auftragsbestätigung senden/ }).textContent,
     ).toBe("Auftragsbestätigung sendenverknüpft");
+    expect([...(engine.applied.at(-1)?.files.keys() ?? [])]).toEqual([VERTRIEB]);
+
+    // The process link too: the .c4v only.
+    await openMenu(user, within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ }));
+    await user.keyboard("einkauf{Enter}");
+    await workingCopyShown();
+    expect(workingCopyText()).toContain("      system erp.vertrieb\n      calls p2p\n");
     expect([...(engine.applied.at(-1)?.files.keys() ?? [])]).toEqual([VERTRIEB]);
   });
 });

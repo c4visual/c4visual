@@ -266,6 +266,21 @@ describe("the form's operation", () => {
     ).toEqual([]);
   });
 
+  test("the process that describes the step: set, changed and removed, nothing else", () => {
+    const link = { op: "linkStep", process: "process:p2p", step: "bestellen" };
+    const called = { ...before, calls: "process:ware_annehmen" } as const;
+    expect(stepLinkOperations("process:p2p", "bestellen", before, called)).toEqual([
+      { ...link, calls: "process:ware_annehmen" },
+    ]);
+    expect(
+      stepLinkOperations("process:p2p", "bestellen", called, { ...called, calls: "process:o2c" }),
+    ).toEqual([{ ...link, calls: "process:o2c" }]);
+    expect(stepLinkOperations("process:p2p", "bestellen", called, before)).toEqual([
+      { ...link, calls: null },
+    ]);
+    expect(stepLinkOperations("process:p2p", "bestellen", called, called)).toEqual([]);
+  });
+
   test("one linkStep with only the changed fields; null removes the system and the role", () => {
     const { system: _system, performer: _performer, ...rest } = before;
     expect(
@@ -435,6 +450,83 @@ describe("the journey", () => {
     );
     // A successful submit focuses its outcome; cancellation still returns to the edit button.
     await waitFor(() => expect(document.activeElement).toBe(status));
+  });
+
+  test("the form links a process alone, and clears the one a step has", async () => {
+    const previews: PreviewEditsRequest[] = [];
+    const routes: Routes = (request) => {
+      if (request.method !== "POST" || request.url !== PREVIEW_URL) return undefined;
+      previews.push(request.body as PreviewEditsRequest);
+      return json(200, freigabePreview({ introduced: [] }));
+    };
+    const rendered = await renderJourney({ step: /Bestellung freigeben/, routes });
+    const { user } = rendered;
+    const process = (form: HTMLElement) =>
+      within(form).getByRole("button", { name: /^Beschrieben in Prozess/ });
+    const openForm = async (details: HTMLElement) => {
+      await user.click(within(details).getByRole("button", { name: "Verknüpfung bearbeiten" }));
+      return screen.getByRole("region", { name: "Schritt verknüpfen" });
+    };
+    const pickProcess = async (form: HTMLElement, query: string) => {
+      await user.click(process(form));
+      const menu = await screen.findByRole("menu");
+      await user.type(within(menu).getByRole("textbox", { name: "Prozesse suchen" }), query);
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    };
+
+    const form = await openForm(rendered.details);
+    expect(process(form).textContent).toContain("Prozess wählen");
+    await pickProcess(form, "order");
+    expect(process(form).textContent).toContain("Order-to-Cash · Vertrieb");
+    await previewSettled();
+    await waitFor(() =>
+      expect(previews.at(-1)).toEqual({
+        operations: [
+          { op: "linkStep", process: "process:p2p", step: "freigabe", calls: "process:o2c" },
+        ],
+      }),
+    );
+    await user.click(within(form).getByRole("button", { name: "Abbrechen" }));
+
+    // "Wareneingang buchen" is described in Logistik's process.
+    const list = await screen.findByRole("region", { name: "Ablauf" });
+    await user.click(within(list).getByRole("button", { name: /Wareneingang buchen/ }));
+    const linked = await openForm(screen.getByRole("region", { name: "Schritt-Details" }));
+    expect(process(linked).textContent).toContain("Ware annehmen und einlagern · Logistik");
+    await pickProcess(linked, "kein");
+    await previewSettled();
+    await waitFor(() =>
+      expect(previews.at(-1)).toEqual({
+        operations: [{ op: "linkStep", process: "process:p2p", step: "wareneingang", calls: null }],
+      }),
+    );
+  });
+
+  test("a process that leads back is named in the footer and blocks nothing", async () => {
+    const loop: Diagnostic = {
+      code: "C4V-PR-010",
+      severity: "warning",
+      params: { process: "process:p2p", cycle: ["process:p2p", "process:o2c", "process:p2p"] },
+      target: "process:p2p",
+      source: NEW_MEDIENBRUCH.source,
+    };
+    const routes: Routes = (request) =>
+      request.method === "POST" && request.url === PREVIEW_URL
+        ? json(200, freigabePreview({ introduced: [loop] }))
+        : undefined;
+    const { user, details } = await renderJourney({ step: /Bestellung freigeben/, routes });
+    await user.click(within(details).getByRole("button", { name: "Verknüpfung bearbeiten" }));
+    const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
+    await user.click(within(form).getByRole("button", { name: /^Beschrieben in Prozess/ }));
+    const menu = await screen.findByRole("menu");
+    await user.click(within(menu).getByRole("menuitemradio", { name: "Order-to-Cash" }));
+    await ready(form, "Vorschlag senden");
+    const footer = form.querySelector<HTMLElement>("[data-section-footer]");
+    expect(footer?.textContent).toContain("1 neu");
+    expect(footer?.textContent).toContain(
+      "Warnung: Der Prozess „Procure-to-Pay“ ruft sich über seine Schritte selbst auf: Procure-to-Pay → Order-to-Cash → Procure-to-Pay.",
+    );
   });
 
   test("on the Key-User's own proposal ref the form adds to it: 'Zum Vorschlag hinzufügen'", async () => {

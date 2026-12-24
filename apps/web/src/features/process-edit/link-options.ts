@@ -3,7 +3,8 @@
  * only the kinds a position accepts (spec §16), so `linkStep` and `setLanePerformer` never refuse
  * a pick with `wrong_kind`. A step's `system` takes a system or a module; `reads` and `writes`
  * take Stammdaten, their attribute groups and Bewegungsdaten; `via` takes interfaces; a step's
- * `role` and a lane take a role, an actor or a department. Local elements are offered too: a
+ * `role` and a lane take a role, an actor or a department; its `calls` takes a process of any
+ * department (ADR-0048). Local elements are offered too: a
  * reference to another department's local element is written with its full path
  * (`referenceText` of `@c4visual/dsl`).
  */
@@ -12,9 +13,11 @@ import {
   type DataKey,
   elementsOfKind,
   type InterfaceKey,
+  isArchivedProcess,
   type LandscapeKey,
   type PerformerKey,
   type Process,
+  type ProcessKey,
   type ProcessStep,
 } from "@c4visual/model";
 import { dslPath, qualifiedName } from "../views/names";
@@ -45,6 +48,15 @@ export interface PerformerOption extends LinkOption<PerformerKey> {
   readonly group: PerformerOptionGroup;
 }
 
+/** A process a step can name as the one that describes it (`calls`, ADR-0048). */
+export interface ProcessOption extends LinkOption<ProcessKey> {
+  readonly department: Process["department"];
+  /** The heading it stands under in the menu. */
+  readonly departmentName: string;
+  /** Never offered; a step that names it already still shows its name. */
+  readonly archived?: true;
+}
+
 export interface LinkOptions {
   /** Systems and modules (spec §16: step `system`), sorted by label. */
   readonly systems: readonly LinkOption<LandscapeKey>[];
@@ -58,6 +70,11 @@ export interface LinkOptions {
    * department: "Leitung · Vertrieb".
    */
   readonly performers: readonly PerformerOption[];
+  /**
+   * Every process (step `calls`), sorted by department, then name; the archived ones are marked,
+   * and the menu leaves them out.
+   */
+  readonly processes: readonly ProcessOption[];
 }
 
 /** Kinds a step's `system` accepts (spec §16). */
@@ -68,6 +85,9 @@ export const STEP_DATA_KINDS = ["masterData", "attributeGroup", "transactionData
 export const STEP_VIA_KINDS = ["interface"] as const;
 /** Kinds a step's `role` and a lane accept (spec §16; a lane writes `role`, `actor` or `department`). */
 export const PERFORMER_KINDS = ["role", "actor", "department"] as const;
+
+/** The kind a step's `calls` accepts (spec §13). */
+export const STEP_CALLS_KINDS = ["process"] as const;
 
 /** The pickers' choices for `model`, labelled in `locale`'s collation. */
 export function linkOptions(model: CompanyModel, locale: string): LinkOptions {
@@ -96,7 +116,33 @@ export function linkOptions(model: CompanyModel, locale: string): LinkOptions {
   const interfaces = elementsOfKind(model, ...STEP_VIA_KINDS)
     .map((element) => option(element.key))
     .sort(byLabel);
-  return { systems, data, interfaces, performers: performerOptions(model, byLabel) };
+  return {
+    systems,
+    data,
+    interfaces,
+    performers: performerOptions(model, byLabel),
+    processes: processOptions(model, collator),
+  };
+}
+
+function processOptions(model: CompanyModel, collator: Intl.Collator): ProcessOption[] {
+  return elementsOfKind(model, ...STEP_CALLS_KINDS)
+    .map(
+      (process): ProcessOption => ({
+        key: process.key,
+        label: process.name,
+        path: dslPath(process.key),
+        department: process.department,
+        departmentName: qualifiedName(model, process.department),
+        ...(isArchivedProcess(model, process) ? { archived: true as const } : {}),
+      }),
+    )
+    .sort(
+      (a, b) =>
+        collator.compare(a.departmentName, b.departmentName) ||
+        (a.department < b.department ? -1 : a.department > b.department ? 1 : 0) ||
+        collator.compare(a.label, b.label),
+    );
 }
 
 function performerOptions(
@@ -135,7 +181,8 @@ function performerOptions(
 
 /**
  * What the form shows of a step: its system, "ohne IT", the data it reads and writes, the
- * interfaces it uses (`via`) and its own role (`performer`, without the lane's).
+ * interfaces it uses (`via`), its own role (`performer`, without the lane's) and the process
+ * that describes it (`calls`).
  */
 export interface StepLinkValue {
   readonly system?: LandscapeKey;
@@ -144,6 +191,7 @@ export interface StepLinkValue {
   readonly writes: readonly DataKey[];
   readonly via: readonly InterfaceKey[];
   readonly performer?: PerformerKey;
+  readonly calls?: ProcessKey;
 }
 
 /** A task without a step: nothing linked yet. */
@@ -159,6 +207,7 @@ export function stepLinkValue(step: ProcessStep | undefined): StepLinkValue {
     writes: step.writes,
     via: step.via,
     ...(step.performer === undefined ? {} : { performer: step.performer }),
+    ...(step.calls === undefined ? {} : { calls: step.calls }),
   };
 }
 

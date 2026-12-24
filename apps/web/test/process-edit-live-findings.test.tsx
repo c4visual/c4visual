@@ -21,9 +21,9 @@
 
 import { parseBpmn } from "@c4visual/bpmn";
 import { applyOperations, compile } from "@c4visual/engine";
-import type { Diagnostic, Process, ProcessStep } from "@c4visual/model";
+import type { Diagnostic, FileSet, Process, ProcessStep } from "@c4visual/model";
 import type { QueryClient } from "@tanstack/react-query";
-import { act, within } from "@testing-library/react";
+import { act, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { drawingOf } from "../src/features/process-edit/drawing";
 import {
@@ -149,6 +149,34 @@ const WITHOUT_LANE = LOADED_XML.replace(
   "",
 ).replace(/\s*<bpmndi:BPMNShape id="Lane_Versand_di"[\s\S]*?<\/bpmndi:BPMNShape>/, "");
 
+const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
+const LOGISTIK = "departments/logistik/logistik.c4v";
+
+/** `files` with `calls <process>` on Task_Auftrag. */
+function calling(files: FileSet, process: string): FileSet {
+  return new Map(files).set(
+    VERTRIEB,
+    (files.get(VERTRIEB) ?? "").replace(
+      "      writes kundenauftrag\n",
+      `      writes kundenauftrag\n      calls ${process}\n`,
+    ),
+  );
+}
+
+/** The example with a step of Logistik's process that Order-to-Cash describes. */
+const BACK_FILES: FileSet = new Map(EXAMPLE_FILES).set(
+  LOGISTIK,
+  (EXAMPLE_FILES.get(LOGISTIK) ?? "").replace(
+    /(process ware_annehmen [\s\S]*?\n)( {4}step )/,
+    '$1    step rueckfrage "Rückfrage" {\n      manual\n      calls o2c\n    }\n$2',
+  ),
+);
+/** Task_Auftrag and Logistik's process call each other. */
+const LOOP_FILES = calling(BACK_FILES, "ware_annehmen");
+/** Task_Auftrag calls the archived process. */
+const ARCHIVED_FILES = calling(EXAMPLE_FILES, "auftrag_fax");
+const { model: EMPTY_MODEL } = await compile(new Map());
+
 // The first `applyOperations` loads and runs the engine cold: once here, not in a test's time.
 await applyOperations(EXAMPLE_FILES, [
   { op: "linkStep", process: "process:o2c", step: "Task_Auftrag", manual: false },
@@ -200,6 +228,18 @@ async function openMenu(
   button.focus();
   await user.keyboard("{Enter}");
   return shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
+}
+
+/** Links the selected task to the process the search finds first for `query`. */
+async function linkProcess(user: Awaited<ReturnType<typeof renderApp>>["user"], query: string) {
+  const menu = await openMenu(
+    user,
+    within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ }),
+  );
+  const field = within(menu).getByRole("textbox", { name: "Prozesse suchen" });
+  await waitFor(() => expect(document.activeElement).toBe(field));
+  await user.keyboard(`${query}{Enter}`);
+  await compiled();
 }
 
 /** The chips of the save bar: their text and tone. */
@@ -269,7 +309,10 @@ describe("the live findings", () => {
 
   test("leave out what is about a removed link, and mark new errors as blocking", () => {
     const before = { diagnostics: [fixed] };
-    const after = { diagnostics: [orphan, medienbruch, lane, otherLane, marker.error] };
+    const after = {
+      model: EMPTY_MODEL,
+      diagnostics: [orphan, medienbruch, lane, otherLane, marker.error],
+    };
     const orphans = { steps: ["Task_X"], lanes: ["Lane_X"] };
     expect(liveFindings(before, after, "process:o2c", orphans)).toEqual({
       introduced: [marker.error, otherLane],
@@ -280,6 +323,22 @@ describe("the live findings", () => {
     const blocking = liveFindings(before, after, "process:o2c", NO_ORPHANS).blocking;
     expect(blocking).toHaveLength(4);
     expect(blocking).toEqual(expect.arrayContaining([orphan, lane, otherLane, marker.error]));
+  });
+
+  test("a removed step takes the findings of its call along, not those another step causes", async () => {
+    const compiled = await compile(LOOP_FILES);
+    const loops = compiled.diagnostics.filter(({ code }) => code === "C4V-PR-010");
+    expect(loops.map(({ target }) => target).sort()).toEqual([
+      "process:o2c",
+      "process:ware_annehmen",
+    ]);
+    const introduced = (steps: readonly string[]) =>
+      liveFindings({ diagnostics: [] }, compiled, "process:o2c", { steps, lanes: [] })
+        .introduced.filter(({ code }) => code === "C4V-PR-010")
+        .map(({ target }) => target);
+    expect(introduced([])).toHaveLength(2);
+    expect(introduced(["Task_Auftrag"])).toEqual([]);
+    expect(introduced(["Task_Versand"])).toHaveLength(2);
   });
 
   test("a removed link points at an element the drawing deleted", async () => {
@@ -364,6 +423,58 @@ describe("live findings in the process editor", () => {
       ["1 behoben", "ok"],
     ]);
     expect(apiCalls(fetchMock)).toHaveLength(calls);
+  });
+
+  test("a process that leads back to this one is named at the task, and does not block the save", async () => {
+    const { user } = await openEditor({
+      task: "Task_Auftrag",
+      workspace: { result: await compile(BACK_FILES), files: BACK_FILES, commit: EXAMPLE_COMMIT },
+    });
+    const codes = () =>
+      [...panel().querySelectorAll("[data-code]")].map((card) => card.getAttribute("data-code"));
+    expect(codes()).toEqual(["C4V-PR-003"]);
+    await linkProcess(user, "logistik");
+    expect(codes()).toEqual(["C4V-PR-003", "C4V-PR-010"]);
+    expect(panel().textContent).toContain("Ware annehmen und einlagern");
+    // Both processes of the loop have the finding.
+    expect(chips()).toEqual([
+      ["1 Verknüpfung geändert", "neutral"],
+      ["0 neue Fehler", "ok"],
+      ["2 neu", "neutral"],
+    ]);
+    expect(within(saveBar()).getByRole("button", { name: "Speichern" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+    // Another task does not show it.
+    act(() => modeler().onSelect?.("Task_Versand"));
+    expect(codes()).not.toContain("C4V-PR-010");
+
+    act(() => modeler().onSelect?.("Task_Auftrag"));
+    await linkProcess(user, "produktion");
+    expect(codes()).toEqual(["C4V-PR-003"]);
+  });
+
+  test("a call of an archived process is named at the task, and another pick fixes it", async () => {
+    const { user } = await openEditor({
+      task: "Task_Auftrag",
+      workspace: {
+        result: await compile(ARCHIVED_FILES),
+        files: ARCHIVED_FILES,
+        commit: EXAMPLE_COMMIT,
+      },
+    });
+    const field = within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ });
+    expect(field.textContent).toContain("Auftragsannahme per Fax · Vertrieb");
+    expect(within(panel()).getByText("Archiviert")).toBeDefined();
+    expect(panel().querySelector('[data-code="C4V-PR-011"]')).not.toBeNull();
+    await linkProcess(user, "logistik");
+    expect(panel().querySelector('[data-code="C4V-PR-011"]')).toBeNull();
+    expect(chips()).toEqual([
+      ["1 Verknüpfung geändert", "neutral"],
+      ["0 neue Fehler", "ok"],
+      ["1 behoben", "ok"],
+    ]);
   });
 
   test("a step on a deleted task shows as a link that will be removed; Undo brings it back", async () => {

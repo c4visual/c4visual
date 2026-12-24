@@ -14,6 +14,7 @@ import type {
   LandscapeKey,
   PerformerKey,
   Process,
+  ProcessKey,
   ProcessStep,
   SourceLocation,
 } from "@c4visual/model";
@@ -34,6 +35,7 @@ import type { Compiled } from "../views/compiled";
 import { dslPath, qualifiedName, type Translate } from "../views/names";
 import { usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, Label, SEVERITY_TEXT } from "../views/ui/panel";
+import { calledProcessFindings } from "./called-process-findings";
 import { unnamedLane } from "./diagram-names";
 import type { DrawingLane, DrawingTask } from "./drawing";
 import { mappedLane } from "./lane-roles";
@@ -148,6 +150,7 @@ export function TaskLinks(props: {
         process={process}
         id={id}
         system={step?.system}
+        calls={step?.calls}
         technical={technical}
         t={t}
       />
@@ -190,6 +193,7 @@ function LinkRows(props: {
     [t("processEdit.link.writes"), list(step?.writes)],
   ];
   if (props.technical) rows.push([t("processEdit.link.via"), list(step?.via)]);
+  rows.push([t("processEdit.link.calls"), step?.calls === undefined ? "–" : label(step.calls)]);
   return (
     <dl className="m-0 grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
       {rows.map(([name, value]) => (
@@ -208,7 +212,8 @@ const LOCAL_REVIEW = "C4V-LOC-001";
 /**
  * "Befunde dieser Aufgabe": the findings on the step, as finding cards, then the shadow-IT review
  * of the local system it runs on (C4V-LOC-001, web-link-new-local-tool), so a task linked to a
- * new tool says that the tool awaits IT's review.
+ * new tool says that the tool awaits IT's review, and what the process it names causes (a loop, an
+ * archived process: `calledProcessFindings`).
  */
 function Findings(props: {
   readonly compiled: Compiled;
@@ -216,6 +221,8 @@ function Findings(props: {
   readonly id: string;
   /** The system the step runs on. */
   readonly system: LandscapeKey | undefined;
+  /** The process that describes the step. */
+  readonly calls: ProcessKey | undefined;
   readonly technical: boolean;
   readonly t: Translate;
 }) {
@@ -230,6 +237,12 @@ function Findings(props: {
       : props.compiled.diagnostics.filter(
           (diagnostic) => diagnostic.code === LOCAL_REVIEW && diagnostic.target === system,
         )),
+    ...calledProcessFindings(
+      props.compiled.model,
+      props.compiled.diagnostics,
+      props.process.key,
+      props.calls,
+    ),
   ];
   return (
     <div className="flex flex-col gap-1.5">
