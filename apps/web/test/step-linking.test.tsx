@@ -35,7 +35,7 @@ import {
   newToolId,
   withToolId,
 } from "../src/features/process-edit/new-tool";
-import { unlinkedNeighbour } from "../src/features/process-edit/process-edit-page";
+import { unlinkedNeighbour } from "../src/features/process-edit/process-diagram-editor";
 import { nextStepLinkValue } from "../src/features/process-edit/step-link-form";
 import { findElement } from "../src/features/views/names";
 import { refQueryKey } from "../src/lib/api";

@@ -1002,12 +1002,15 @@ describe("the journey never imports the modeler", () => {
 
   test("the modeler loads lazily; access.ts and new-diagram.ts have no diagram code", () => {
     const page = EDIT_SOURCES["../src/features/process-edit/process-edit-page.tsx"] ?? "";
-    expect(staticImports(page)).not.toContain("./process-modeler");
-    expect(page).toContain('import("./process-modeler")');
-    for (const specifier of staticImports(page)) {
-      if (specifier === "@c4visual/diagram-ui") {
-        // Types and the read-only viewer only.
-        expect(page).not.toMatch(/import\s*\{[^}]*\bBpmnModelerView\b[^}]*\}\s*from/);
+    const editor = EDIT_SOURCES["../src/features/process-edit/process-diagram-editor.tsx"] ?? "";
+    expect(editor).toContain('import("./process-modeler")');
+    for (const source of [page, editor]) {
+      expect(staticImports(source)).not.toContain("./process-modeler");
+      for (const specifier of staticImports(source)) {
+        if (specifier === "@c4visual/diagram-ui") {
+          // Types and the read-only viewer only.
+          expect(source).not.toMatch(/import\s*\{[^}]*\bBpmnModelerView\b[^}]*\}\s*from/);
+        }
       }
     }
     const access = EDIT_SOURCES["../src/features/process-edit/access.ts"] ?? "";
