@@ -1223,20 +1223,25 @@ describe("the operator guides agree with the code (#430)", () => {
   });
 
   test("the leaver steps end the sessions before they revoke the tokens", () => {
-    for (const [page, sessions, tokens] of [
+    for (const [folder, sessions, tokens, mailStep] of [
       [
-        "docs/operate/sign-in.md",
+        "docs/operate",
         "1. **End their login sessions:**",
         "2. **Revoke all their tokens:**",
+        "„End sessions“ („Sitzungen beenden“, step 1)",
       ],
       [
-        "docs/de/operate/sign-in.md",
+        "docs/de/operate",
         "1. **Ihre Anmeldesitzungen beenden:**",
         "2. **Alle ihre Tokens widerrufen:**",
+        "„Sitzungen beenden“ (Schritt 1)",
       ],
     ]) {
+      const page = `${folder}/sign-in.md`;
       expect(read(page), page).toContain(`\n${sessions}`);
       expect(read(page), page).toContain(`\n${tokens}`);
+      // The mail guide names the step that stops a leaver's mails by its number.
+      expect(read(`${folder}/email-notifications.md`).replace(/\s+/g, " ")).toContain(mailStep);
     }
   });
 

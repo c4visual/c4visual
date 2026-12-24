@@ -14,7 +14,9 @@ Bezeichnungen in `„…“` stehen so, wie die deutsche Oberfläche sie zeigt.
 Eine E-Mail geht an die Adresse, die die Anmeldung einer Person mitgebracht hat (der `email`-Claim
 Ihres Identity Providers), oder, bei einem [lokalen Konto](sign-in.md#ohne-firmen-login),
 an die Adresse, die ein Administrator beim Anlegen eingetragen hat (ein Konto ohne Adresse bekommt
-keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Mail.
+keine E-Mail). Eine Interview-Einladung für jemanden, der sich noch nicht angemeldet hat, geht an
+die Adresse, für die sie angelegt wurde. Der lokale Administrator hat keine Adresse und bekommt keine
+E-Mail.
 
 | Was geschehen ist | Wer eine E-Mail bekommt |
 |---|---|
@@ -79,17 +81,18 @@ Vorschläge“) funktionieren mit und ohne E-Mail.
   Personen, nehmen Sie die Verarbeitung ins Verzeichnis der Verarbeitungstätigkeiten auf und
   beziehen Sie den Betriebsrat ein, falls es einen gibt, wie beim
   [Protokoll](running.md#protokoll). Dieser Hinweis ist keine Rechtsberatung.
-- **Adressen kommen aus der Anmeldung.** Mit einem Firmen-Login hat C4visual kein Feld, in das man
-  eine Adresse eintippen könnte. Sollen E-Mails Menschen erreichen, muss Ihr Identity Provider den
-  `email`-Claim senden ([Anmeldung](sign-in.md)); der Claim wird bei jeder Anmeldung
-  gelesen. Die einzige Ausnahme ist ein [lokales Konto](sign-in.md#ohne-firmen-login)
+- **Adressen kommen aus der Anmeldung, mit zwei Ausnahmen.** Sollen E-Mails Menschen erreichen,
+  muss Ihr Identity Provider den `email`-Claim senden ([Anmeldung](sign-in.md)); der Claim wird bei
+  jeder Anmeldung gelesen. Die erste Ausnahme ist eine Interview-Einladung für jemanden, der sich
+  noch nicht angemeldet hat: Der Experte oder Administrator, der einlädt, trägt die Adresse ein, und
+  nur die Einladung geht dorthin. Die zweite ist ein [lokales Konto](sign-in.md#ohne-firmen-login)
   in einer Installation ohne Firmen-Login: Seine optionale Adresse ist die, die der Administrator
   unter „Konto anlegen“ eingetragen hat.
 - **Ausgeschiedene.** Eine Person bekommt E-Mails, solange ihr Konto eine Rolle hat, und eine Rolle
   aus einer Gruppenzuordnung des IdP bleibt am Konto, nachdem Sie die Person im IdP entfernt haben:
   C4visual erfährt die Gruppen nur bei der Anmeldung. Führen Sie deshalb für jemanden, der gegangen
   ist, die [Schritte für Ausgeschiedene](sign-in.md#austritte-offboarding) aus: Eine
-  direkte Rolle zu entfernen beendet seine E-Mails, und „Sitzungen beenden“ (Schritt 3) beendet sie
+  direkte Rolle zu entfernen beendet seine E-Mails, und „Sitzungen beenden“ (Schritt 1) beendet sie
   für jedes Konto, zugeordnete Rollen eingeschlossen, bis sich die Person wieder anmeldet. Dasselbe
   gilt für ein Gastkonto mit einer externen Adresse. Bei einem lokalen Konto beenden
   „Deaktivieren“ und „Passwort zurücksetzen“ dessen Sitzungen und stoppen so seine E-Mails auf

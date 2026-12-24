@@ -81,7 +81,7 @@ sessions an admin ended until it signs in again (below).
   during the 10 minutes gets none, and nobody is asked to review a proposal that was merged,
   declined or withdrawn meanwhile.
 - **Ending a person's sessions pauses their mails.** When an admin ends all sessions of a person
-  (Administration → "Rollen", step 3 of the leaver checklist in
+  (Administration → "Rollen", step 1 of the leaver checklist in
   [sign-in.md](../operate/sign-in.md#leavers-offboarding)), the account is marked
   (`users.mail_paused`) and gets no mail, queued or new, until it signs in again; the sign-in
   clears the mark. The reason: a role from an IdP group mapping lives on in the groups stored at

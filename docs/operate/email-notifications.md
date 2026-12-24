@@ -13,7 +13,8 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
 
 A mail goes to the email address a person's sign-in brought along (the `email` claim of your
 identity provider), or, for a [local account](sign-in.md#without-a-company-login), to the address
-an admin typed when creating it (an account without one gets no mail). The local admin has no
+an admin typed when creating it (an account without one gets no mail). An interview invitation for
+someone who has not signed in yet goes to the address it was made for. The local admin has no
 address and gets no mail.
 
 | What happened | Who gets a mail |
@@ -74,16 +75,17 @@ without mail.
   and the start of comments through your mail system. Tell the people concerned, add it to the
   record of processing activities, and involve the works council if you have one, as for the
   [audit log](running.md#audit-log). This note is no legal advice.
-- **Addresses come from sign-in.** With a company login C4visual has no field to type an
-  address. If mails should reach people, your identity provider must send the `email` claim
-  ([Sign-in](sign-in.md)); the claim is read at each sign-in. The one exception is a
-  [local account](sign-in.md#without-a-company-login), an install without a company login: its
-  optional address is what the admin typed in „Create account“ („Konto anlegen“).
+- **Addresses come from sign-in, with two exceptions.** If mails should reach people, your
+  identity provider must send the `email` claim ([Sign-in](sign-in.md)); the claim is read at each
+  sign-in. The first exception is an interview invitation for someone who has not signed in yet:
+  the Expert or admin who invites them types the address, and only the invitation goes to it. The
+  second is a [local account](sign-in.md#without-a-company-login), in an install without a company
+  login: its optional address is what the admin typed in „Create account“ („Konto anlegen“).
 - **Leavers.** A person gets mails as long as their account has a role, and a role from an IdP
   group mapping stays with the account after you removed the person in the IdP: C4visual learns
   the groups only at sign-in. So take the [leaver steps](sign-in.md#leavers-offboarding) for
   someone who left: removing a direct role stops their mails, and „End sessions“ („Sitzungen
-  beenden“, step 3) stops them for every account, mapped roles included, until the person signs
+  beenden“, step 1) stops them for every account, mapped roles included, until the person signs
   in again. The same holds for a guest account with an external address. For a local account,
   „Disable“ („Deaktivieren“) and „Reset password“ end its sessions and so stop its mails the
   same way.
