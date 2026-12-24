@@ -100,8 +100,8 @@ Die Key-User der Abteilung des Prozesses, Experten und Admins setzen die Verknü
 „Beschrieben in Prozess“:
 
 - im Prozess-Editor unter „Verknüpfung“, nach den Daten der Aufgabe;
-- bei einem Prozess ohne Diagramm im Formular „Schritt verknüpfen“, das „Verknüpfung bearbeiten“ in
-  den Schritt-Details öffnet.
+- bei einem Prozess ohne Diagramm im Formular, das „Verknüpfung bearbeiten“ in den Schritt-Details
+  öffnet.
 
 Öffnen Sie die Liste und suchen Sie nach Prozess oder Abteilung. Sie bietet die aktiven Prozesse
 aller Abteilungen an. „Kein Prozess“ entfernt die Verknüpfung. Den verknüpften Prozess muss es schon

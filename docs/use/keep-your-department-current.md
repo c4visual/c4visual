@@ -211,8 +211,8 @@ in there, come back to this tab and save: your changes are still on the page. If
 page itself instead, they are lost.
 :::
 
-A process without a diagram, only a list of steps, is linked in its journey: click a step, **Edit
-link**, choose system, role and data in the form **Link step** and **Send proposal**. **Described in
+A process without a diagram, only a list of steps, is linked in its journey: click a step, choose
+**Edit link** in its details, then system, role and data, and **Send proposal**. **Described in
 process** is there as well.
 
 ### Link a step to the process that describes it

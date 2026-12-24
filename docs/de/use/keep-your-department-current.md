@@ -227,9 +227,8 @@ Seite. Melden Sie sich stattdessen auf der Seite selbst an, gehen sie verloren.
 :::
 
 Ein Prozess ohne Diagramm, nur mit einer Liste von Schritten, wird in seinem Ablauf verknüpft:
-Klicken Sie auf einen Schritt, **Verknüpfung bearbeiten**, wählen Sie im Formular **Schritt
-verknüpfen** System, Rolle und Daten und **Vorschlag senden**. Auch **Beschrieben in Prozess** steht
-dort.
+Klicken Sie auf einen Schritt und in seinen Details auf **Verknüpfung bearbeiten**, wählen Sie
+System, Rolle und Daten und **Vorschlag senden**. Auch **Beschrieben in Prozess** steht dort.
 
 ### Einen Schritt mit dem Prozess verknüpfen, der ihn beschreibt
 
