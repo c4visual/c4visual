@@ -17,6 +17,7 @@ import {
   outsideImports,
   readRepository,
   readSource,
+  refWriters,
   tableFindings,
 } from "./architecture.mjs";
 
@@ -75,6 +76,8 @@ test("an import against the table, a deep import and a package without a row are
       "packages/views/src/c.ts": 'export type { Key } from "@c4visual/model/src/keys";',
       "packages/views/src/d.ts": '// import "@c4visual/engine"\nimport "@c4visual/model";',
       "packages/views/src/e.css": '@import "@c4visual/engine";',
+      "packages/views/src/f.ts": "const later = import(`@c4visual/engine`);",
+      "packages/views/src/g.ts": 'import engine = require("@c4visual/engine");',
     },
     {
       "packages/model": { exports: { ".": "./src/index.ts" } },
@@ -98,6 +101,8 @@ test("an import against the table, a deep import and a package without a row are
     "packages/views/src/b.ts → @c4visual/engine: not in CLAUDE.md's package table",
     "packages/views/src/c.ts → @c4visual/model/src/keys: not one of its exports",
     "packages/views/src/e.css → @c4visual/engine: not in CLAUDE.md's package table",
+    "packages/views/src/f.ts → @c4visual/engine: not in CLAUDE.md's package table",
+    "packages/views/src/g.ts → @c4visual/engine: not in CLAUDE.md's package table",
   ]);
 });
 
@@ -108,7 +113,7 @@ test("sources import only declared dependencies, and every dependency is used", 
   ]);
 });
 
-test("an undeclared, a dev-only and an unused dependency are found", () => {
+test("an undeclared, a dev-only, an unused and an unreadable dependency are found", () => {
   const repo = planted(
     {
       "packages/a/src/a.ts": [
@@ -119,7 +124,11 @@ test("an undeclared, a dev-only and an unused dependency are found", () => {
         'import type { Rows } from "typed";',
         'export * from "peer/sub";',
         'import left from "left";',
+        "const right = import(`right`);",
+        "const any = import(name);",
+        "import inner = left.inner;",
       ].join("\n"),
+      "packages/a/src/b.ts": `const other = import(\`@c4visual/\${name}\`);`,
     },
     {
       "packages/a": {
@@ -131,8 +140,11 @@ test("an undeclared, a dev-only and an unused dependency are found", () => {
   );
   expect(manifestFindings(repo)).toEqual([
     "packages/a/package.json → fflate: unused",
+    "packages/a/src/a.ts → (computed specifier): not declared",
     "packages/a/src/a.ts → @c4visual/model: only a devDependency",
     "packages/a/src/a.ts → left: not declared",
+    "packages/a/src/a.ts → right: not declared",
+    "packages/a/src/b.ts → (computed specifier): not declared",
   ]);
 });
 
@@ -151,11 +163,16 @@ test("relative imports stay inside their package's sources", () => {
     "packages/bpmn/src/b.ts": 'import { helper } from "../test/helper";',
     "packages/bpmn/src/c/d.ts": 'import { a } from "../a";',
     "packages/bpmn/src/e.ts": 'new Worker(new URL("../../views/src/w.ts", import.meta.url));',
+    "packages/bpmn/src/f.ts": "new Worker(new URL(`../../views/src/w.ts`, import.meta.url));",
+    "packages/bpmn/src/g.ts": 'import { a } from ".";\nimport { b } from "./";',
+    "packages/bpmn/src/h/i.ts": 'import { a } from "..";\nimport { b } from "../..";',
   });
   expect(outsideImports(repo)).toEqual([
     "packages/bpmn/src/a.ts → packages/views/src/index",
     "packages/bpmn/src/b.ts → packages/bpmn/test/helper",
     "packages/bpmn/src/e.ts → packages/views/src/w.ts",
+    "packages/bpmn/src/f.ts → packages/views/src/w.ts",
+    "packages/bpmn/src/h/i.ts → packages/bpmn",
   ]);
 });
 
@@ -175,10 +192,13 @@ test("a cycle is found over several files; types and lazy imports make none", ()
     "apps/web/src/d.ts": 'import type { E } from "./e";\nconst e = () => import("./e");',
     "apps/web/src/e.ts": 'import { d } from "./d.ts";',
     "apps/web/src/self.ts": 'import * as self from "./self";',
+    "apps/web/src/f/index.ts": 'export { g } from "./g";',
+    "apps/web/src/f/g.ts": 'import { f } from "./";',
   });
   expect(cycles(fileGraph(repo))).toEqual([
     ["apps/web/src/a.tsx", "apps/web/src/b.ts", "apps/web/src/c/index.ts"],
     ["apps/web/src/self.ts"],
+    ["apps/web/src/f/g.ts", "apps/web/src/f/index.ts"],
   ]);
 });
 
@@ -201,8 +221,19 @@ test.each([
   ["const at = Date.now();", "Date"],
   ["const at = new Date().toISOString();", "Date"],
   ["const id = Math.random();", "Math.random"],
+  ["const { random } = Math;", "Math"],
+  ["const { random: r } = Math;", "Math"],
+  ["const M = Math;", "Math"],
+  ['const id = Math["random"]();', "Math.random"],
+  ["const id = Math[`random`]();", "Math.random"],
+  ["const id = Math[name]();", "Math"],
+  ["enum E { A = Date.now() }", "Date"],
+  ["namespace N { export const at = Date.now(); }", "Date"],
+  ["const fs = import(`node:fs`);", "node:fs"],
   ["const id = crypto.randomUUID();", "crypto"],
   ["names.sort((a, b) => a.localeCompare(b));", "a.localeCompare"],
+  ['names.sort((a, b) => a["localeCompare"](b));', "a.localeCompare"],
+  ['const { "localeCompare": compare } = name;', ".localeCompare"],
   ["const upper = (name) => name.trim().toLocaleUpperCase();", ".toLocaleUpperCase"],
   ["const text = new Intl.NumberFormat().format(1);", "Intl"],
   ["const home = (process) => process.env;", "process.env"],
@@ -222,6 +253,9 @@ test("comments, strings, types, property names and declared names are no impurit
     "export function keys(process: Process, { location }: Step, ...window: string[]) {",
     "  return [process.id, location, window, { document: hint }, step.module];",
     "}",
+    'const size = Math.max(1, Math["min"](2, 3));',
+    "declare global { interface Date { readonly now: typeof Math } }",
+    "enum Place { window, document = 2 }",
   ].join("\n");
   const files = { "packages/model/src/a.ts": text, "apps/server/src/a.ts": "Date.now();" };
   expect(impurities(planted(files), isomorphic)).toEqual([]);
@@ -284,13 +318,35 @@ test("the list names every public method of GitWorkspace that updates a ref", ()
     new URL("../packages/workspace/src/git/git-workspace.ts", import.meta.url),
     "utf8",
   );
-  const methods = text.split(/^ {2}(?=(?:private )?(?:static )?(?:async )?\w+\()/m).slice(1);
-  const writers = methods
-    .filter((method) => /\bthis\.(?:updateRef|compareAndSwap\w*)\(/.test(method))
-    .filter((method) => !method.startsWith("private "))
-    .map((method) => /(\w+)\(/.exec(method)[1]);
+  const writers = refWriters(text, "GitWorkspace");
   expect(writers).toContain("commit");
   for (const name of writers) expect(Object.keys(REF_WRITERS)).toContain(name);
+});
+
+test("a method that updates a ref is found however it is written, a reader and a private one not", () => {
+  const text = `export class GitWorkspace {
+    async plain(a: string) { return this.updateRef([a]); }
+    async generic<T>(a: T) { return this.compareAndSwap(a); }
+    public async marked(a: string) { return this.compareAndSwap(a); }
+    static async opened(a: string) { return new GitWorkspace().marked(a); }
+    async direct(a: string) { return this.git(["update-ref", a]); }
+    async wrapper(a: string) { return this.direct(a); }
+    field = async (a: string) => this.wrapper(a);
+    async read(a: string) { return (await this.git(["show-ref", a])).plain; }
+    private async compareAndSwap(a: unknown) { return this.updateRef([a]); }
+    private async updateRef(args: unknown[]) { return this.git(args); }
+    #hidden(a: string) { return this.direct(a); }
+  }`;
+  expect(refWriters(text, "GitWorkspace")).toEqual([
+    "direct",
+    "field",
+    "generic",
+    "marked",
+    "opened",
+    "plain",
+    "wrapper",
+  ]);
+  expect(() => refWriters(text, "Other")).toThrow("no class Other");
 });
 
 test("a call, an alias and a destructured commit function are found, a commit id is not", () => {
@@ -300,11 +356,13 @@ test("a call, an alias and a destructured commit function are found, a commit id
     "apps/server/src/c.ts": "const write = deps.models.commitFiles;",
     "apps/server/src/d.ts": "// models.commitFiles()\nconst id = result.commit;",
     "apps/server/src/e.ts": "await workspace.commit(request);",
+    "apps/server/src/f.ts": 'await deps.models["commitFiles"](request);',
   });
   expect(filesUsing(sources, "commitFiles")).toEqual([
     "apps/server/src/a.ts",
     "apps/server/src/b.ts",
     "apps/server/src/c.ts",
+    "apps/server/src/f.ts",
   ]);
   expect(filesUsing(sources, "commit", { called: true })).toEqual(["apps/server/src/e.ts"]);
 });

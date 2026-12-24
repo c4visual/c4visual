@@ -312,10 +312,10 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   `scripts/docker-smoke.mjs`): change them together.
 - `scripts/architecture.test.mjs` (rules in `scripts/architecture.mjs`) holds the sources to the
   architecture: workspace imports as the package table above allows, only through `exports` and
-  declared in `dependencies`, none of which is unused; no relative import out of a package; no cycle
-  between packages or, at runtime, files; no Node, DOM or network API, clock, randomness, `Intl` or
-  `localeCompare` in the isomorphic packages; and the list of files that may move a git ref
-  (ADR-0021). A new dependency changes the table in the same change, a new caller of a commit
+  declared in `dependencies`, none of which is unused, and an `import()` only of a plain string; no
+  relative import out of a package; no cycle between packages or, at runtime, files; no Node, DOM or
+  network API, clock, randomness, `Intl` or `localeCompare` in the isomorphic packages; and the list
+  of files that may move a git ref (ADR-0021). A new dependency changes the table in the same change, a new caller of a commit
   function joins the list once it authorizes and gates first.
 - `scripts/quick-start.test.mjs` pins [docs/getting-started/quick-start.md](docs/getting-started/quick-start.md) to
   `compose.quickstart.yaml` (the commands' file and services, 127.0.0.1, no required variable,
