@@ -43,6 +43,8 @@
   ([ADR-0048](0048-a-step-calls-a-process.md)), which `removeProcess` with `removeReferences` clears
   as well and no AI draft writes (see
   [Update 2026-12-23 (a step's called process)](#update-2026-12-23-a-steps-called-process)).
+- **Updated:** 2026-12-06: `removeProcess`, `archiveProcess` and `restoreProcess`; 2026-12-12: AI drafts
+  from a report's idea; 2026-12-24: the section [Current decision](#current-decision).
 - **Extends:** [ADR-0007](0007-editing-dsl-and-guided-forms.md) (forms express semantic
   operations).
   **Amends:** [ADR-0017](0017-interview-assistant.md) (the draft tools' inputs are these
@@ -52,6 +54,41 @@
   **Builds on:** [ADR-0021](0021-one-write-path.md) (write path: `FileChanges`,
   `authorizeChange`, the gate, origins and trailers) and
   [ADR-0023](0023-change-proposal-workflow.md) (proposals).
+
+## Current decision
+
+What holds after the update of 2026-12-23, in short; the sections named are the detail and the record.
+Rewrite it with every update ([the ADR rule](README.md)).
+
+- **One closed, additive vocabulary** of edit operations (`op`) for forms, the review queue, the BPMN
+  panel, the interview, the import and AI drafts. A variant is never renamed, removed or given another
+  meaning. The planner in `packages/dsl` turns it into minimal text edits or fails as a whole.
+- **Authorization is the planned path**, never the department an operation names. The exceptions are
+  [ADR-0026](0026-keyuser-maintained-by.md) (`setMaintainedBy`) and
+  [ADR-0041](0041-keyuser-fields-of-department-data.md) (fields of the department's data).
+- **How many at once**, chosen by the server's route, never by a client: 1–50; the interview's confirmed
+  submit 1–200; the import routes 1–500. All or nothing, through the "no new errors" gate.
+- **A commit lands what was previewed** (the re-plan's `planHash`, else 409 `ref_changed`); a proposal is
+  the re-plan on the current head; the interview's submit needs a new confirmation when it changed.
+
+| Group | Variants | Who writes |
+|---|---|---|
+| First set | `setDescription`, `ensureDepartment`, `addRole`, `updateRole`, `addUsage`, `removeUsage`, `addLocalSystem`, `addLocalInterface`, `addProcess` (with `reviewStatus`), `removeDeclaration`, `linkStep` (with `calls`), `setLanePerformer`, `removeStep`, `setProcessBpmn` | by path |
+| Department and process data | `setDepartmentPartOf`, `setDepartmentSites`, `setProcessCategory`, `setProcessCapabilities` (existing statements only, `null` or an empty list clears) | by path |
+| Process | `renameProcess`, `removeProcess`, `archiveProcess`, `restoreProcess`, `setProcessReviewStatus` (alone it may be [committed directly](0046-keyusers-commit-process-review-status.md)) | the own department; delete and archive never in the interview |
+| Hand-offs | `setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff` | the own department's processes |
+| KPIs and reports | `addMeasure`, `addReport`, `setMeasureField`, `setReportField` | the own department |
+| Review queue | `promoteLocal`, `mapLocal` (origin `review`, renamed keys as trailers) | Experts and admins |
+| Catalog | `addSystem`, `addInterface`, `addMasterData`, `addMasterDataGroup`, `addTransactionData`, `setOrigin`, `setElementField`, `setProperty`, `addSite`, `addCapability`, `supportCapability`, `setMaintainedBy` | Experts and admins; KeyUsers `setMaintainedBy` per ADR-0026 |
+| Fields and records | `addField`, `setElementField` kind `field`, `attributesToFields`, `setGrain`, `setPartOf`, `setSnapshot` | Experts and admins; KeyUsers per ADR-0041 |
+| Physical | `addSchema`, `addTable`, `addColumn`, `setSchemaField`, `setTableField`, `setColumnField` | Experts and admins only |
+| Value streams | `addValueStream`, `addStage` | Experts and admins only |
+| Free text | `writeDepartmentText` | the interview only, own department, marked |
+
+- **AI never writes a called process:** a `linkStep` with `calls` is refused in the interview and in a
+  report's draft. A draft from a report's idea uses `VALUE_STREAM_DRAFT_OPERATIONS` only.
+- **Deleting breaks references visibly:** another department's reference stays and the gate refuses; the
+  own department's go along only when asked (`removeReferences`).
 
 ## Context
 

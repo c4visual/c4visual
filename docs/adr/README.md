@@ -1,10 +1,25 @@
 # Architecture decision records
 
-ADRs record decisions that shape the architecture. They are binding: to change a decision, add a new
-ADR that supersedes the old one and update the old one's status. Don't edit accepted ADRs except to
-fix typos or change the status. A clarification that changes no decision may be added to an accepted
-ADR as an "Updated:" header line plus an "Update <date>" section. New directions are the
-maintainer's to decide.
+ADRs record decisions that shape the architecture. They are binding: nothing contradicts one silently.
+New directions are the maintainer's to decide. How an accepted ADR changes:
+
+- **A dated update extends or adjusts a decision within the ADR's scope** (one more operation, a new
+  limit, a further case): an "Updated:" header line plus an "Update <date>" section with the change,
+  its reason and what it was before. In the same change the text in force says what holds now, with a
+  link to the update: correct the sentence of the Decision it changes (as
+  [ADR-0045](0045-value-stream-ai-review-report.md) does), or, in an ADR that has one, rewrite its
+  "Current decision" section.
+- **A reversal, or a decision outside the ADR's scope, needs a new ADR** that supersedes or amends the
+  old one; the old one's status names it.
+- **An ADR whose updates are longer than its decision** starts with a "Current decision" section: what
+  holds now, in short, rewritten with every update. It adds no decision; the updates below it are the
+  record and the detail. [ADR-0017](0017-interview-assistant.md),
+  [ADR-0022](0022-semantic-edit-operations.md) and [ADR-0032](0032-spreadsheet-import.md) have one; the
+  other large ones get theirs when they are next changed.
+- Typos and broken links are fixed in place.
+
+The root `CLAUDE.md` names each ADR in one or two sentences: an update changes that row only when the
+sentence is no longer true.
 
 - **Accepted**: decided by the maintainer.
 - **Proposed**: a default chosen during setup, pending explicit confirmation.
@@ -67,6 +82,9 @@ maintainer's to decide.
 
 - **Status:** Proposed | Accepted | Superseded by ADR-XXXX
 - **Date:** YYYY-MM-DD
+
+## Current decision
+Only once updates outgrow the decision: what holds now, rewritten with every update.
 
 ## Context
 What forces are at play? What problem are we solving?

@@ -34,8 +34,51 @@
 - **Updated:** 2026-12-12: review status: a process the interview creates is `draft`, and it may
   propose `in_review` for its own department's processes, never `approved` (see
   [Update 2026-12-12](#update-2026-12-12--review-status)).
+- **Updated:** 2026-12-10: an invitation by email address before the person's first sign-in;
+  2026-12-12: a process interview (notice version 7) and the briefing's notes along `main`'s org
+  structure; 2026-12-24: the section [Current decision](#current-decision).
 - **Narrows:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (AI drafting: provider, milestone).
   **Extends:** [ADR-0008](0008-roles-department-scope-oidc.md) (interview invitations).
+
+## Current decision
+
+What holds after the update of 2026-12-12, in short; the sections named are the detail and the record.
+Rewrite it with every update ([the ADR rule](README.md)).
+
+- **One interview, one department, one proposal.** The assistant asks one person about one department
+  and submits a confirmed change proposal; it never commits. Off until an admin enables it with an
+  Anthropic API key from the server's environment.
+- **Who:** an Expert or admin invites a known account, or an email address that binds at the first
+  single sign-on whose `email` claim equals it, never an unverified one
+  ([2026-12-10](#update-2026-12-10--inviting-a-person-before-their-first-sign-in)); a KeyUser starts one
+  for the own department. Only departments on `main`. An invitation may name one process of the department
+  ([process interview](#update-2026-12-12--a-process-interview-validate-and-enrich-one-process)): the
+  assistant validates it, then enriches it, with a soft focus.
+- **What guides the questions, never as facts:** the admins' versioned project briefing with notes on org
+  elements, inherited along the org structure, at most 8,000 bytes per interview
+  ([notes](#update-2026-12-12--notes-along-the-org-structure-of-main)), and the inviter's focus: one or
+  more of eight areas, among them `kpis-and-reports` and `value-stream`, and a short note. They are a
+  second, delimited system block after the fixed instructions.
+- **What the provider receives:** the answers, the own department's model excerpt, the catalog summary
+  with value streams, the briefing and focus, and of other departments only key and display name of
+  departments, roles, KPIs (with aliases) and processes (with stages); in a process interview that
+  process in full. The **data notice** names every part, its version is **7**, consent is an explicit
+  checkbox, and a new part raises the version.
+- **What it drafts:** the operations of [ADR-0022](0022-semantic-edit-operations.md) for the own
+  department, up to 25 in one step per answer (`draft_operations`), 1–200 in the confirmed submit; the
+  catalog only through [ADR-0026](0026-keyuser-maintained-by.md) and
+  [ADR-0041](0041-keyuser-fields-of-department-data.md). No KPI data links, no delete, no archive, no
+  called process of a step. A process it creates is `draft`; it proposes `in_review` at most, never
+  `approved`. Department text without an operation is marked free text.
+- **Diagrams:** it generates plain BPMN from a structured description with our own layout and
+  regenerates only a diagram it generated itself; a change to a drawn one becomes an open point.
+- **Limits:** 18,000,000 tokens per interview and 200,000,000 per month by default, cache reads at full
+  weight, a turn refused before anything is sent. After "Interview beginnen" the assistant opens.
+- **After submit:** the invitee reads and comments on that one proposal until it closes; merge and
+  decline are its closures. Every session has a finite expiry, and transcripts are deleted after the
+  configured time.
+- **Evidence:** scripted tests are the acceptance of a focus; a live run needs the maintainer's explicit
+  cost approval each time and never runs in CI.
 
 ## Context
 

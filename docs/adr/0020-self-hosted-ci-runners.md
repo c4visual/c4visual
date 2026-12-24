@@ -37,7 +37,7 @@ The dev machine (i9-13900K, 32 threads, 128 GB) runs the `verify` job in under a
 - CI depends on the maintainer's machine: while it is off, jobs wait in the queue. Falling back is a PR
   that sets `runs-on: ubuntu-latest` again (its own CI then runs on GitHub's runners).
 - Tests now run beside up to three other jobs on one machine; they must still finish well inside
-  their timeouts (root `CLAUDE.md`, Testing).
+  their timeouts ([testing.md](../process/testing.md#rules)).
 - The runner image must follow Playwright upgrades (`pnpm ci-runner up` rebuilds it).
 - Licenses: `actions/runner` is MIT, the Docker images Apache-2.0; as development infrastructure
   they are outside ADR-0014's dependency policy and the image's third-party notices.
@@ -76,7 +76,7 @@ takes its runner from the repository variable `CI_RUNNER`: `[self-hosted, c4visu
 (`gh variable set CI_RUNNER --body self-hosted`); the public repository and forks leave it unset.
 On hosted runners `e2e` installs Chromium's system packages, the weekly scan reaches the Docker
 daemon through its socket, and a job `windows` (`windows-latest`) checks the generated code and
-the script tests. Falling back from the self-hosted runners is now unsetting the variable,
+the script tests. The job `dco` checks the sign-off of a pull request's commits only there, too. Falling back from the self-hosted runners is now unsetting the variable,
 not a pull request ([ci-runner.md](../process/ci-runner.md), "When CI doesn't start"). A measured hosted run of every workflow belongs to the first runs of
 the public repository.
 

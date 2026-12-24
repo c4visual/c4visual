@@ -15,7 +15,8 @@ time: answers are best effort.
 
 Read the [architecture overview](docs/architecture/overview.md), [DSL specification](docs/reference/language-specification.md)
 and [reference workspace](examples/muster-fertigung/README.md) for your change. The
-[ADRs](docs/adr/README.md) record binding decisions; a deviation needs a superseding ADR.
+[ADRs](docs/adr/README.md) record binding decisions: a dated update may extend one, a reversal needs a new,
+superseding ADR.
 The [roadmap](docs/product/roadmap.md) gives the scope. This page states the contributor
 requirements. Read the `CLAUDE.md` of the package you change too, also without AI tools: it holds the
 package's rules and an index of its notes.
@@ -102,7 +103,7 @@ Many changes touch the same few files. To keep them mergeable:
 
 | File | Rule |
 |---|---|
-| Root `CLAUDE.md` | Change it only when the change alters a convention or a command; keep edits small and local |
+| Root `CLAUDE.md` | Change it only when the change alters a convention or a command; keep edits small and local, detail goes to the document that owns it (a test limits its size) |
 | `docs/reference/language-specification.md` | Only the change that owns a language change edits the relevant section |
 | `examples/muster-fertigung/**` | Additions only, plus updating the expected diagnostics list |
 | `packages/i18n` resources | Add keys in sorted position; never reformat the files |
