@@ -626,10 +626,11 @@ in de and en and round-trip tests.
   reason `own_review_scale` (#424), so no built-in value lands outside the workspace's scale.
 - **Authorization is the planned path:** the process's department file only, so a KeyUser
   proposes it for the own department's processes and is refused on another department's.
-- **Committed directly:** a batch of exactly this one operation (`isReviewStatusBatch` in
-  `packages/model`) is the exception of [ADR-0046](0046-keyusers-commit-process-review-status.md):
-  Experts, admins and the department's KeyUsers commit it over the route `setProcessReviewStatus`
-  without a proposal. Any other batch keeps the rules above.
+- **Committed directly:** this one operation is the exception of
+  [ADR-0046](0046-keyusers-commit-process-review-status.md): Experts, admins and the department's
+  KeyUsers commit it over the route `setProcessReviewStatus` without a proposal. The route plans
+  exactly this operation itself and asks `authorizeChange` with the `reviewStatus` exception. A
+  batch of operations, this one included, keeps the rules above.
 - **Idempotent:** the same status plans no edit.
 - **The interview:** every process it creates gets `reviewStatus: "draft"`; it may draft the
   operation for its own department's processes with `draft` or `in_review`, never `approved`,

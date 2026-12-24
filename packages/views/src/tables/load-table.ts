@@ -14,8 +14,7 @@ import {
 import { compareStrings } from "../compare";
 import { compact } from "../graph-builder";
 import { elementRefs } from "../nodes";
-import type { ViewElementRefs, ViewLabel } from "../types";
-import { key, nameOf, namesOf, rhythmLabel, type TableLabelRows, tablesText, text } from "./labels";
+import type { ViewElementRefs } from "../types";
 
 /**
  * The loads of the physical tables (docs/product/views.md, „Datenquellen und DWH“: „Lädt aus“,
@@ -33,11 +32,6 @@ export interface LoadTable {
    * the covering interfaces.
    */
   readonly refs: ViewElementRefs;
-  /**
-   * The master-data object of every carried attribute group (group → object), in key order: the
-   * Daten column shows a group with its object („Kundenstamm · Kontaktdaten“).
-   */
-  readonly objects: Readonly<Record<string, DataKey>>;
 }
 
 export interface LoadTableRow {
@@ -111,23 +105,15 @@ export function deriveLoadTable(
         compareNames(name(a.from), name(b.from)) ||
         compareElementKeys(a.from, b.from),
     );
-  const objects: Record<string, DataKey> = {};
-  for (const data of [...new Set(rows.flatMap((row) => row.data))].sort(compareElementKeys)) {
-    const element = model.elements[data];
-    if (element?.kind === "attributeGroup") objects[data] = element.parent;
-  }
-  const referenced: ElementKey[] = [
-    ...rows.flatMap((row) => [
-      row.from,
-      row.into,
-      ...(row.fromSystem === undefined ? [] : [row.fromSystem]),
-      ...(row.intoSystem === undefined ? [] : [row.intoSystem]),
-      ...row.data,
-      ...row.interfaces.map((entry) => entry.interface),
-    ]),
-    ...Object.values(objects),
-  ];
-  return { rows, refs: elementRefs(model, referenced), objects };
+  const referenced: ElementKey[] = rows.flatMap((row) => [
+    row.from,
+    row.into,
+    ...(row.fromSystem === undefined ? [] : [row.fromSystem]),
+    ...(row.intoSystem === undefined ? [] : [row.intoSystem]),
+    ...row.data,
+    ...row.interfaces.map((entry) => entry.interface),
+  ]);
+  return { rows, refs: elementRefs(model, referenced) };
 }
 
 /** The rows of `loads` that pass `filter`, in the table's order. */
@@ -139,48 +125,4 @@ export function filterLoadTable(loads: LoadTable, filter: LoadTableFilter): Load
         row.fromSystem === filter.system ||
         row.intoSystem === filter.system),
   );
-}
-
-/** A carried group by name, with its object („Kundenstamm · Kontaktdaten“). */
-export function loadDataText(loads: LoadTable, data: DataKey): string {
-  const object = loads.objects[data];
-  const name = nameOf(loads.refs, data);
-  return object === undefined ? name : `${nameOf(loads.refs, object)} · ${name}`;
-}
-
-/** The columns of the loads table, in order. */
-export const LOAD_TABLE_COLUMNS = ["from", "into", "data", "interface", "rhythm"] as const;
-
-/**
- * The loads table's download as label rows (`tableTexts` → `tableCsv`, the web's `.xlsx`): the
- * header, then for each load of `rows` (the shown ones, in their order) one row per covering
- * interface with its rhythm (a cell holds one rhythm), or one row with both empty. Tables are
- * named by their physical name and system („RECHNUNGSPOS (ERP)“).
- */
-export function loadTableLabels(
-  loads: LoadTable,
-  rows: readonly LoadTableRow[] = loads.rows,
-): TableLabelRows {
-  const { refs } = loads;
-  const systems = new Map<SchemaKey, LandscapeKey | undefined>();
-  for (const row of loads.rows) {
-    systems.set(row.from, row.fromSystem);
-    systems.set(row.into, row.intoSystem);
-  }
-  return [
-    LOAD_TABLE_COLUMNS.map((column) => key(`views.table.loads.column.${column}`)),
-    ...rows.flatMap((row) => {
-      const load: ViewLabel[] = [
-        text(tablesText(refs, [row.from], systems)),
-        text(tablesText(refs, [row.into], systems)),
-        text(row.data.map((data) => loadDataText(loads, data)).join(", ")),
-      ];
-      if (row.interfaces.length === 0) return [[...load, text(""), text("")]];
-      return row.interfaces.map((entry) => [
-        ...load,
-        namesOf(refs, [entry.interface]),
-        rhythmLabel(entry.trigger),
-      ]);
-    }),
-  ];
 }

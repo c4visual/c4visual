@@ -11,7 +11,7 @@ byte-identical.
   UTF-16 characters, end exclusive). `FileEdits { file, edits }`, `FileCreate { file, text }` and
   `WorkspaceEdit { files, creates, deletes, renamedKeys }` (ADR-0022) are what a planner returns.
   `createWorkspaceEdit(parts)` normalizes (joins a file's edits, drops empty ones, sorts by path
-  and `renamedKeys` by old key, throws on a path named twice); `isEmptyWorkspaceEdit`.
+  and `renamedKeys` by old key, throws on a path named twice).
 - **`applyTextEdits(text, edits)`** sorts the edits (stable: inserts at one position keep their
   order and come before a replacement that starts there), throws an `Error` on overlapping edits
   and a `RangeError` on a position outside the text or a reversed range (no clamping: a planner
@@ -117,9 +117,8 @@ byte-identical.
     front of the first line, any other at the end of the line before it.
   - `addListItem(statement, property, itemText)`: after the last item, with the author's
     separator between the last two items (a comma with spaces on one line), else `, `; a
-    `uses` purpose stays after the list. `removeListItem(statement, property, index)`: the item
-    with its separator; the only item removes the statement. `removeListItems(statement,
-    property, indices)`: one edit per run of neighbouring items (after a staying item: from its
+    `uses` purpose stays after the list. `removeListItems(statement, property, indices)`: the
+    items with their separators, one edit per run of neighbouring items (after a staying item: from its
     end; at the start: up to the next staying item); every item removes the statement. Comments
     in the removed text stay: `uses a, // note` then `b` loses `b` as `uses a // note`;
     a run between staying items whose text from the item before holds a comment takes the

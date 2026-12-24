@@ -7842,13 +7842,11 @@
           "maps": "Maps",
           "references": "References to"
         },
-        "dwhKey": "Key of the DWH",
-        "role": "{{field}} (role)"
+        "dwhKey": "Key of the DWH"
       },
       "coverage": {
         "column": {
           "described": "With a meaning",
-          "fact": "Transaction data",
           "fields": "Fields"
         },
         "line": {
@@ -7865,7 +7863,6 @@
       "fields": {
         "column": {
           "field": "Field",
-          "group": "Attribute group",
           "key": "Key",
           "meaning": "Meaning",
           "references": "References",
@@ -7874,15 +7871,6 @@
           "values": "Values"
         },
         "keyField": "yes"
-      },
-      "loads": {
-        "column": {
-          "data": "Data",
-          "from": "Loads from",
-          "interface": "Interface",
-          "into": "Loaded into",
-          "rhythm": "Frequency"
-        }
       },
       "measureCoverage": {
         "column": {
@@ -7962,10 +7950,6 @@
       },
       "sourceCoverage": {
         "line": {
-          "dimensionTables_one": "{{count}} of {{total}} dimensions with a dimension table",
-          "dimensionTables_other": "{{count}} of {{total}} dimensions with a dimension table",
-          "factTables_one": "{{count}} of {{total}} transaction data with a fact table",
-          "factTables_other": "{{count}} of {{total}} transaction data with a fact table",
           "sourced_one": "{{count}} of {{total}} KPIs traced to the source",
           "sourced_other": "{{count}} of {{total}} KPIs traced to the source"
         }

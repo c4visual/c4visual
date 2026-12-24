@@ -14,16 +14,7 @@ import {
 import { compareStrings } from "../compare";
 import { compact } from "../graph-builder";
 import { elementRefs } from "../nodes";
-import type { ViewElementRefs, ViewLabel } from "../types";
-import {
-  key,
-  nameOf,
-  type TableLabelRows,
-  TECHNICAL_COLUMNS,
-  technicalCells,
-  text,
-} from "./labels";
-import { type StoredIn, storedInLines } from "./stored-in";
+import type { ViewElementRefs } from "../types";
 
 /**
  * The fields of one master-data object or one record (transaction data), per group
@@ -80,16 +71,6 @@ export interface FieldListRow {
   /** The declaration block, for the Expert source link. */
   readonly declaredAt: SourceLocation;
 }
-
-/** The columns of a field list, in order. */
-export const FIELD_LIST_COLUMNS = [
-  "field",
-  "type",
-  "key",
-  "references",
-  "values",
-  "meaning",
-] as const;
 
 /**
  * The field list of `object` (a master-data or transaction-data key); `undefined` for any other
@@ -184,52 +165,4 @@ function fieldRow(field: DataField): FieldListRow {
     caveats: field.caveats,
     declaredAt: { file: field.provenance.file, range: field.provenance.range },
   });
-}
-
-/** A code list as one cell: `MB – Maschinenbau, AU – Automotive, SO`. */
-export function fieldValuesText(values: readonly FieldValue[]): string {
-  return values
-    .map((value) => (value.label === undefined ? value.code : `${value.code} – ${value.label}`))
-    .join(", ");
-}
-
-/**
- * A field list's download as label rows (`tableTexts` → `tableCsv`, the web's `.xlsx`): the
- * header (Datengruppe, then the columns), then one row per field, group by group: the group's
- * name (empty for transaction data and fields beside groups), the field's name, its type in
- * words (`enums:fieldType.*`), „ja“ for a key field, the referenced object's name, the code list,
- * the meaning; in Expert mode (`technical`) also the DSL path and the source. With `storedIn`
- * (`deriveStoredIn` of the same object) a column „Gespeichert in“ after „Verweis
- * auf“: one line per system (`storedInLines`).
- */
-export function fieldListLabels(
-  list: FieldList,
-  technical = false,
-  storedIn?: StoredIn,
-): TableLabelRows {
-  const { refs } = list;
-  const columns = FIELD_LIST_COLUMNS.flatMap((column) =>
-    column === "references" && storedIn !== undefined ? [column, "storedIn"] : [column],
-  );
-  const header = [
-    key("views.table.fields.column.group"),
-    ...columns.map((column) => key(`views.table.fields.column.${column}`)),
-    ...(technical ? TECHNICAL_COLUMNS.map((column) => key(`views.table.column.${column}`)) : []),
-  ];
-  return [
-    header,
-    ...list.groups.flatMap((group) =>
-      group.fields.map((row): ViewLabel[] => [
-        text(group.group === undefined ? "" : nameOf(refs, group.group)),
-        text(row.name),
-        row.type === undefined ? text("") : key(`fieldType.${row.type}`, { ns: "enums" }),
-        row.key ? key("views.table.fields.keyField") : text(""),
-        text(row.references === undefined ? "" : nameOf(refs, row.references)),
-        ...(storedIn === undefined ? [] : [text(storedInLines(storedIn, row.field).join("\n"))]),
-        text(fieldValuesText(row.values)),
-        text(row.description ?? ""),
-        ...(technical ? technicalCells(row.field, row.declaredAt) : []),
-      ]),
-    ),
-  ];
 }

@@ -12,7 +12,7 @@ import { finding, type Rule } from "../rule";
  * the measure's `from` field, or the one `from` names; a measure over a masterData, or without
  * `from` (C4V-KPI-002), has no fact and no finding. The model needs no compile for it: a hand-made
  * model without the default reads the same. The date fields are counted once per object
- * (`dateFieldCounts`, the count of `dateFieldsOf`), not once per measure.
+ * (`dateFieldCounts`), not once per measure.
  *
  * Params: `measure`, `data` (the fact) and `dateFieldCount` (its number of date fields: 0, or 2
  * and more).

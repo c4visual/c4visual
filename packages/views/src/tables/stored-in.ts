@@ -10,7 +10,6 @@ import {
 } from "@c4visual/model";
 import { elementRefs } from "../nodes";
 import type { ViewElementRefs } from "../types";
-import { columnText, nameOf } from "./labels";
 
 /**
  * „Gespeichert in“ of the field tables of Stammdaten and Bewegungsdaten (docs/product/views.md,
@@ -83,19 +82,4 @@ export function deriveStoredIn(
     ]),
   );
   return { object, fields, refs: elementRefs(model, referenced) };
-}
-
-/**
- * The lines of a field's „Gespeichert in“ cell: „ERP · RECHNUNGSKOPF.RECHNUNG_NR“, a system's
- * columns joined with ", " („ERP · RECHNUNGSKOPF.RECHNUNG_NR, RECHNUNGSPOS.RECHNUNG_NR“); none
- * for a field nothing stores.
- */
-export function storedInLines(storedIn: StoredIn, field: FieldKey): string[] {
-  const entry = storedIn.fields.find((candidate) => candidate.field === field);
-  if (entry === undefined) return [];
-  const { refs } = storedIn;
-  return entry.systems.map((line) => {
-    const columns = line.columns.map((column) => columnText(refs, column.column)).join(", ");
-    return line.system === undefined ? columns : `${nameOf(refs, line.system)} · ${columns}`;
-  });
 }

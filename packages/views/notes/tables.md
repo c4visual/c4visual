@@ -94,15 +94,13 @@ and exports can reuse them.
     (`group` = the object), then the fields beside explicit groups (C4V-MD-006) without `group`;
     transaction data one entry without `group`. Fields (`FieldListRow { field, name, aliases,
     type?, key, references?, values, unit?, unitField?, description?, caveats, declaredAt }`) in
-    source order (file, position), then key. `fieldListLabels(list, technical?)`: Datengruppe ·
-    Feld · Typ (`enums:fieldType.*`) · Schlüssel (`views.table.fields.keyField` „ja“) · Verweis
-    auf · Werte (`fieldValuesText`: „MB – Maschinenbau, SO“) · Bedeutung.
+    source order (file, position), then key. The web draws the list (`fields-panel.tsx`); it has
+    no download.
   - `deriveDataCoverage(model, semantic?, compareNames?) → DataCoverage { measures, linked,
     defined, timed, facts, refs }` (`src/tables/data-coverage.ts`): the counts of `semanticModel`'s
     `coverage` lists; `facts` (`{ fact, name, fields, described, declaredAt }`) by name, then key.
     `dataCoverageLine(coverage)` gives the line's parts (`views.table.coverage.line.*`, plurals by
-    `count`; the page joins them with " · "); `dataCoverageLabels(coverage, facts?, technical?)`
-    the fields per fact (Bewegungsdaten · Felder · mit Bedeutung).
+    `count`; the page joins them with " · "); the bus matrix's export takes each fact's two counts.
 - **Download rows as labels** (`src/tables/labels.ts`): `measureCatalogLabels(catalog, rows?,
   technical?)` and `reportInventoryLabels(inventory, rows?, technical?)` give `TableLabelRows`:
   the header (`views.table.measures.column.*`, `views.table.reports.column.*`, in Expert mode
@@ -151,34 +149,20 @@ and exports can reuse them.
     `references` column: `maps` names a role), `history?`, `loadsFrom` and `ambiguous` (the physical model's
     `ColumnLineage.sources` and C4V-SRC-016's flag), `caveats`, the column's findings,
     `declaredAt`. `systems` maps the tables the rows reference or load from to their system.
-    `columnListLabels(list, technical?)`: Spalte · Datentyp · Schlüssel („ja“) · Verweis auf
-    („DIM_KUNDE.KUNDE_KEY“) · Bildet ab (`columnMapsLabel`: „Rechnungsnummer · Ausgangsrechnung“,
-    a role „Rechnungsempfänger (Rolle)“) · Lädt aus (`columnLoadsFromLabel`:
-    „RECHNUNGSKOPF.RECHNUNG_NR“, a column of another system with its system, „KUNDE.BRANCHE
-    (Lagerverwaltung (LVS))“; a surrogate or `references` column of a DWH table „Schlüssel des
-    DWH“) · Hinweise.
-  - `deriveLoadTable(model, semantic?, compareNames?) → LoadTable { rows, refs, objects }`
+    `columnLoadsFromLabel(list, row)` is the „Lädt aus“ cell: „RECHNUNGSKOPF.RECHNUNG_NR“, a
+    column of another system with its system, „KUNDE.BRANCHE (Lagerverwaltung (LVS))“; a surrogate
+    or `references` column of a DWH table „Schlüssel des DWH“. The web draws the other cells.
+  - `deriveLoadTable(model, semantic?, compareNames?) → LoadTable { rows, refs }`
     (`src/tables/load-table.ts`): one `LoadTableRow` per pair of the physical model's `loadsFrom` (by the
     loading table's name, then key, then the source table's): `from`, `into`, `fromSystem?`,
     `intoSystem?`, and from `tableLoads` of `packages/model` (C4V-SRC-005's reading) `data` (the
     groups the load carries), `interfaces` (`LoadInterface { interface, trigger? }`: the covering
     interfaces and their rhythm, ADR-0042 §7) and `uncovered` (what C4V-SRC-005 reports).
-    `filterLoadTable(loads, { table?, system? })`. `loadTableLabels(loads, rows?)`: Lädt aus ·
-    Geladen in · Daten (`loadDataText`: a group with its object) · Schnittstelle · Rhythmus
-    (`enums:trigger.*` or the schedule's text), **one row per covering interface** (a cell holds
-    one rhythm), one row with both empty for a load no interface covers.
-  - `deriveSourceCoverage(model, semantic?) → SourceCoverage { measures, sourced, facts,
-    factTables, dimensions, dimensionTables }` (`src/tables/source-coverage.ts`): the physical model's
-    `PhysicalCoverage` counted against `semanticModel`'s KPIs, facts and dimensions;
-    `sourceCoverageLine(coverage)` „1 von 4 Kennzahlen bis zur Quelle belegt“, „3 von 3
-    Bewegungsdaten mit Faktentabelle“, „1 von 3 Dimensionen mit Dimensionstabelle“.
+    `filterLoadTable(loads, { table?, system? })`.
   - `deriveStoredIn(model, object, semantic?) → StoredIn | undefined` (`src/tables/stored-in.ts`,
     „Gespeichert in“): the stored fields of one object (the physical model's `storage.fields`, by key), each
     with **one line per system** (`StoredInSystem { system?, leading, columns }`) in the physical model's
     order (leading or origin first, then by column key); a `references` column is not storage.
-    `storedInLines(storedIn, field)`: „ERP · RECHNUNGSKOPF.RECHNUNG_NR, RECHNUNGSPOS.RECHNUNG_NR“.
-    `fieldListLabels(list, technical?, storedIn?)` adds the column „Gespeichert in“ after
-    „Verweis auf“ with the lines joined by a line break; without `storedIn` the download.
   - **The coverage report** „Herkunft der Kennzahlen“ (`src/tables/measure-coverage.ts`): `deriveMeasureCoverage(model, semantic?, compareNames?) → MeasureCoverage { rows,
     refs }`, one `MeasureCoverageRow` per measure, **the untraced first, then the traced**, each by
     name then key: `measure`, `name`, `aliases`, `department`, `reports` (by name), `sourced`

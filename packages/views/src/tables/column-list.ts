@@ -22,16 +22,7 @@ import { compact } from "../graph-builder";
 import { elementRefs } from "../nodes";
 import type { ViewElementRefs, ViewLabel } from "../types";
 import { findingsByTarget, type TableFindings, tableFindings } from "./findings";
-import {
-  columnText,
-  key,
-  nameOf,
-  type TableLabelRows,
-  TECHNICAL_COLUMNS,
-  tableOfColumn,
-  technicalCells,
-  text,
-} from "./labels";
+import { columnText, key, nameOf, tableOfColumn, text } from "./labels";
 
 /**
  * The columns of one physical table (docs/product/views.md, „Datenquellen und DWH“),
@@ -97,17 +88,6 @@ export interface ColumnListRow extends TableFindings {
   /** The declaration block, for the Expert source link. */
   readonly declaredAt: SourceLocation;
 }
-
-/** The columns of the „Spalten“ table, in order. */
-export const COLUMN_LIST_COLUMNS = [
-  "column",
-  "datatype",
-  "key",
-  "references",
-  "maps",
-  "loadsFrom",
-  "caveats",
-] as const;
 
 /**
  * The columns of `table` (a table key), with the findings of `diagnostics` whose target is a
@@ -202,19 +182,6 @@ function sourceOrder(a: PhysicalColumn, b: PhysicalColumn): number {
 }
 
 /**
- * Bildet ab: the field and its object („Rechnungsnummer · Ausgangsrechnung“); for a `references`
- * column the role („Rechnungsempfänger (Rolle)“); empty for a column that maps nothing.
- */
-export function columnMapsLabel(list: ColumnList, row: ColumnListRow): ViewLabel {
-  if (row.field === undefined) return text("");
-  const { refs } = list;
-  const field = refs[row.field]?.name ?? row.field;
-  if (row.role) return key("views.table.columns.role", { field });
-  const object = row.object === undefined ? undefined : refs[row.object];
-  return text(object === undefined ? field : `${field} · ${object.name}`);
-}
-
-/**
  * Lädt aus: the columns it is loaded from („RECHNUNGSKOPF.RECHNUNG_NR“, a column of another
  * system with its system: „KUNDE.BRANCHE (Lagerverwaltung)“); for a surrogate key or a
  * `references` column of a DWH table „Schlüssel des DWH“; empty otherwise.
@@ -237,29 +204,4 @@ export function columnLoadsFromLabel(list: ColumnList, row: ColumnListRow): View
     return key("views.table.columns.dwhKey");
   }
   return text("");
-}
-
-/**
- * The „Spalten“ table's download as label rows (`tableTexts` → `tableCsv`, the web's `.xlsx`):
- * the header, then one row per column in the list's order; in Expert mode (`technical`) also the
- * DSL path and the source.
- */
-export function columnListLabels(list: ColumnList, technical = false): TableLabelRows {
-  const { refs } = list;
-  return [
-    [
-      ...COLUMN_LIST_COLUMNS.map((column) => key(`views.table.columns.column.${column}`)),
-      ...(technical ? TECHNICAL_COLUMNS.map((column) => key(`views.table.column.${column}`)) : []),
-    ],
-    ...list.rows.map((row) => [
-      text(row.name),
-      text(row.datatype ?? ""),
-      row.key ? key("views.table.fields.keyField") : text(""),
-      text(row.references === undefined ? "" : columnText(refs, row.references)),
-      columnMapsLabel(list, row),
-      columnLoadsFromLabel(list, row),
-      text(row.caveats.join(" ")),
-      ...(technical ? technicalCells(row.column, row.declaredAt) : []),
-    ]),
-  ];
 }

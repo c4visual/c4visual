@@ -196,8 +196,8 @@ change there is deliberate and updates this section.
   An index per model in a `WeakMap`.
 - **Measure data** (`measure-data.ts`, spec 1.1): `measureField`, `measureObject` (the
   object of `from`: a field's parent or the object itself), `measureFact` (that object when it is
-  transactionData), `dateFieldsOf(model, object)` (its own `date`/`datetime` fields by key; a
-  header's do not count for its lines), `withMeasureTimes(model)` (the default `time`; `model`
+  transactionData), `withMeasureTimes(model)` (the default `time`, from the object's own
+  `date`/`datetime` fields; a header's do not count for its lines; `model`
   itself when nothing changes), `DATE_FIELD_TYPES`, `NUMERIC_FIELD_TYPES` (what C4V-KPI-003
   accepts). The workspace's fiscal year: `CompanyModel.fiscalYearStart?` (month 1–12 from
   `c4visual.json`), `fiscalYearStartMonth(value)` (a whole JSON number 1–12, else `undefined`),
@@ -234,8 +234,8 @@ change there is deliberate and updates this section.
 - **Value stream operations** (`edit.ts`, ADR-0043, ADR-0022 update 2026-12-05):
   `AddValueStream` (with `NewStage`s), `AddStage` are catalog operations
   (`CATALOG_OPERATION_KINDS`); `SetProcessStage`, `AddFollowUp`, `RemoveFollowUp`,
-  `DeclineHandOff` are department operations, listed in `HAND_OFF_OPERATION_KINDS`
-  (`isHandOffOperationKind`), which the interview drafts for its own department's processes
+  `DeclineHandOff` are department operations, listed in `HAND_OFF_OPERATION_KINDS`,
+  which the interview drafts for its own department's processes
   (ADR-0017 update 2026-12-06).
 - **Value sets** (`types/values.ts`): open sets are `string` with `KNOWN_SYSTEM_CATEGORIES`,
   `KNOWN_INTERFACE_PROTOCOLS`, `KNOWN_DATA_FORMATS`; closed sets are unions (`AssetKind`,
@@ -539,8 +539,7 @@ change there is deliberate and updates this section.
   (`measureAdditivity(measure)`, `Additivity` `additive` · `semiAdditive` · `nonAdditive`,
   ADR-0040 §6; absent without data or without `aggregation`), `fact?`, `time?` (the time path's
   end field), `breakdowns` (`MeasureBreakdown { path, dimension? }`), `operands`, `facts`
-  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts, one walk into
-  one set, no intermediate list copied; the derived model resolves every measure at once, each
+  (own and, through formulas, the operands' facts; the derived model resolves every measure at once, each
   formula component once, a component that adds no fact sharing its operand's list), `origin`
   (`MeasureOrigin { field?, data?, group?, leading, origin?, writtenBy, reports }`: "Woher kommt
   die Zahl?"). `SemanticCoverage { measures, defined, linked, timed, facts: FactCoverage[] }`

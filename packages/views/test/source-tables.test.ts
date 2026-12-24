@@ -9,26 +9,18 @@ import {
   tableLoads,
 } from "@c4visual/model";
 import {
-  COLUMN_LIST_COLUMNS,
-  columnListLabels,
+  columnLoadsFromLabel,
   DATA_SOURCE_COLUMNS,
   dataSourceHoldsLabel,
   dataSourcesLabels,
   dataSourcesLine,
   deriveColumnList,
   deriveDataSources,
-  deriveFieldList,
   deriveLoadTable,
-  deriveSourceCoverage,
   deriveStoredIn,
-  FIELD_LIST_COLUMNS,
-  fieldListLabels,
   filterDataSources,
   filterLoadTable,
-  LOAD_TABLE_COLUMNS,
-  loadTableLabels,
-  sourceCoverageLine,
-  storedInLines,
+  type StoredIn,
   tableCsv,
   tableTexts,
   type ViewLabel,
@@ -49,10 +41,10 @@ import {
 import { exampleDiagnostics, exampleModel } from "./example";
 
 // The tables of Architektur › „Datenquellen“ and the table pages: the table list, the columns
-// of a table, the loads, the coverage and „Gespeichert in“,
+// of a table, the loads and „Gespeichert in“,
 // wrapping the physical layer of the derived business model over the example
-// (examples/muster-fertigung as test/example.ts mirrors it), and the label rows of their
-// downloads (CSV and the web's `.xlsx`). The example is derived once per file.
+// (examples/muster-fertigung as test/example.ts mirrors it), and the label rows of the
+// table list's download (CSV and the web's `.xlsx`). The example is derived once per file.
 
 /** A label as the page shows it in `locale`: the text, or the key's text with its params. */
 function translator(locale: Locale): (label: ViewLabel) => string {
@@ -426,90 +418,32 @@ describe("the columns of a table", () => {
       "schema:erp_dbo.kunde": "element:erp",
       "schema:wms_dbo.kunde": "element:wms",
     });
-    const rows = tableTexts(columnListLabels(list), de);
-    expect(rows.find((cells) => cells[0] === "BRANCHE")?.[5]).toBe(
+    expect(de(columnLoadsFromLabel(list, branche))).toBe(
       "KUNDE.BRANCHE, KUNDE.BRANCHE (Lagerverwaltung (LVS))",
     );
     // The surrogate key is the DWH's own.
-    expect(rows.find((cells) => cells[0] === "KUNDE_KEY")?.slice(1, 6)).toEqual([
-      "INT",
-      "ja",
-      "",
-      "",
-      "Schlüssel des DWH",
-    ]);
+    const surrogate = defined(list.rows.find((entry) => entry.name === "KUNDE_KEY"));
+    expect(surrogate).toMatchObject({ datatype: "INT", key: true, surrogate: true });
+    expect(de(columnLoadsFromLabel(list, surrogate))).toBe("Schlüssel des DWH");
   });
 
-  test("columns in source order; the download rows in de and en", () => {
+  test("columns in source order; „Lädt aus“ in de and en", () => {
     const list = defined(deriveColumnList(platform(), "schema:bi_mart.fakt"));
     expect(list.rows.map((entry) => entry.name)).toEqual([
       "INVOICE_NO",
       "CUSTOMER_KEY",
       "NET_AMOUNT",
     ]);
-    const rows = tableTexts(columnListLabels(list, true), de);
-    expect(rows).toEqual([
-      [
-        "Spalte",
-        "Datentyp",
-        "Schlüssel",
-        "Verweis auf",
-        "Bildet ab",
-        "Lädt aus",
-        "Hinweise",
-        "DSL-Pfad",
-        "Quelle",
-      ],
-      [
-        "INVOICE_NO",
-        "",
-        "",
-        "",
-        "Rechnungsnummer · Ausgangsrechnung",
-        "KOPF.NR (ERP)",
-        "",
-        "bi_mart.fakt.nummer",
-        "catalog/test.c4v:4",
-      ],
-      [
-        "CUSTOMER_KEY",
-        "",
-        "",
-        "DIM_CUSTOMER.CUSTOMER_KEY",
-        "",
-        "Schlüssel des DWH",
-        "",
-        "bi_mart.fakt.kunde",
-        "catalog/test.c4v:5",
-      ],
-      [
-        "NET_AMOUNT",
-        "",
-        "",
-        "",
-        "Nettowert · Ausgangsrechnung",
-        "KOPF.NETTO (ERP)",
-        "",
-        "bi_mart.fakt.netto",
-        "catalog/test.c4v:6",
-      ],
-    ]);
-    expect(tableTexts(columnListLabels(list), en)[0]).toEqual([
-      "Column",
-      "Data type",
-      "Key",
-      "References to",
-      "Maps",
-      "Loads from",
-      "Caveats",
-    ]);
-    expect(COLUMN_LIST_COLUMNS).toHaveLength(7);
+    const loadsFrom = (translate: typeof de) =>
+      list.rows.map((entry) => translate(columnLoadsFromLabel(list, entry)));
+    expect(loadsFrom(de)).toEqual(["KOPF.NR (ERP)", "Schlüssel des DWH", "KOPF.NETTO (ERP)"]);
+    expect(loadsFrom(en)).toEqual(["KOPF.NR (ERP)", "Key of the DWH", "KOPF.NETTO (ERP)"]);
     // A references column maps a role.
     const umsatz = defined(deriveColumnList(EXAMPLE, "schema:erp_report.umsatz"));
-    const roles = tableTexts(columnListLabels(umsatz), en).filter((cells) => cells[3] !== "");
-    expect(roles.map((cells) => cells[4]).slice(1)).toEqual([
-      "Rechnungsdatum (role)",
-      "Rechnungsempfänger (role)",
+    const roles = umsatz.rows.filter((entry) => entry.references !== undefined && entry.role);
+    expect(roles.map((entry) => entry.field)).toEqual([
+      "field:rechnung.datum",
+      "field:rechnung.kunde",
     ]);
   });
 });
@@ -538,17 +472,9 @@ describe("the loads", () => {
       ),
     );
     expect(loads.rows.every((entry) => entry.interfaces.length === 0)).toBe(true);
-    const rows = tableTexts(loadTableLabels(loads), de);
-    expect(rows[2]).toEqual([
-      "KUNDE (Lagerverwaltung (LVS))",
-      "DIM_KUNDE (ERP)",
-      "Kundenstamm · Kontakt- und Vertriebsdaten",
-      "",
-      "",
-    ]);
   });
 
-  test("the covering interfaces and their rhythm, one download row per interface", () => {
+  test("the covering interfaces and their rhythm", () => {
     const built = platform();
     const loads = deriveLoadTable(built);
     expect(loads.rows).toEqual([
@@ -591,73 +517,19 @@ describe("the loads", () => {
         interfaces: load.interfaces,
       })),
     );
-    expect(tableTexts(loadTableLabels(loads), de)).toEqual([
-      ["Lädt aus", "Geladen in", "Daten", "Schnittstelle", "Rhythmus"],
-      ["ACCOUNT (CRM)", "DIM_CUSTOMER (Berichtsplattform)", "Kundenstamm", "", ""],
-      [
-        "KOPF (ERP)",
-        "FACT_SALES (Berichtsplattform)",
-        "Ausgangsrechnung",
-        "Bewegungsdaten",
-        "nächtlich",
-      ],
-      [
-        "KOPF (ERP)",
-        "FACT_SALES (Berichtsplattform)",
-        "Ausgangsrechnung",
-        "Tagesabzug",
-        "Ereignisgesteuert",
-      ],
-    ]);
-    expect(tableTexts(loadTableLabels(loads), en)[0]).toEqual([
-      "Loads from",
-      "Loaded into",
-      "Data",
-      "Interface",
-      "Frequency",
-    ]);
-    expect(LOAD_TABLE_COLUMNS).toHaveLength(5);
     expect(filterLoadTable(loads, { table: "schema:erp_dbo.kopf" })).toEqual([loads.rows[1]]);
     expect(filterLoadTable(loads, { system: "element:crm" })).toEqual([loads.rows[0]]);
     expect(filterLoadTable(loads, { system: "element:bi" })).toEqual(loads.rows);
   });
 });
 
-describe("the coverage", () => {
-  test("the counts are the physical model's, the line in de and en", () => {
-    const coverage = deriveSourceCoverage(EXAMPLE, SEMANTIC);
-    const physical = SEMANTIC.physical.coverage;
-    expect(coverage).toEqual({
-      measures: SEMANTIC.coverage.measures.length,
-      sourced: physical.sourced.length,
-      facts: physical.facts.length,
-      factTables: physical.facts.filter((fact) => fact.tables.length > 0).length,
-      dimensions: physical.dimensions.length,
-      dimensionTables: physical.dimensions.filter((dimension) => dimension.tables.length > 0)
-        .length,
-    });
-    expect(coverage).toEqual({
-      measures: 4,
-      sourced: 1,
-      facts: 3,
-      factTables: 3,
-      dimensions: 3,
-      dimensionTables: 1,
-    });
-    expect(sourceCoverageLine(coverage).map(de)).toEqual([
-      "1 von 4 Kennzahlen bis zur Quelle belegt",
-      "3 von 3 Bewegungsdaten mit Faktentabelle",
-      "1 von 3 Dimensionen mit Dimensionstabelle",
-    ]);
-    expect(sourceCoverageLine(coverage).map(en)).toEqual([
-      "1 of 4 KPIs traced to the source",
-      "3 of 3 transaction data with a fact table",
-      "1 of 3 dimensions with a dimension table",
-    ]);
-  });
-});
-
 describe("„Gespeichert in“", () => {
+  /** A field's lines: the system, then its columns. */
+  const storedIn = (stored: StoredIn, field: string) =>
+    stored.fields
+      .find((entry) => entry.field === field)
+      ?.systems.map((line) => [line.system, ...line.columns.map((entry) => entry.column)]);
+
   test("per field one line per system, the physical model's storage; a references column is none", () => {
     const stored = defined(deriveStoredIn(EXAMPLE, "data:rechnung", SEMANTIC));
     const storage = SEMANTIC.physical.storage.fields.filter((entry) =>
@@ -669,14 +541,19 @@ describe("„Gespeichert in“", () => {
         storage.find((candidate) => candidate.field === entry.field)?.columns,
       );
     }
-    expect(storedInLines(stored, "field:rechnung.nummer")).toEqual([
-      "ERP · RECHNUNGSKOPF.RECHNUNG_NR, RECHNUNGSPOS.RECHNUNG_NR, UMSATZ.RECHNUNG_NR",
+    expect(storedIn(stored, "field:rechnung.nummer")).toEqual([
+      [
+        "element:erp",
+        "schema:erp_dbo.rechnungskopf.nummer",
+        "schema:erp_dbo.rechnungsposition.rechnung",
+        "schema:erp_report.umsatz.rechnung",
+      ],
     ]);
     // UMSATZ.KUNDE_KEY references the customer dimension: no storage of the Rechnungsempfänger.
-    expect(storedInLines(stored, "field:rechnung.kunde")).toEqual([
-      "ERP · RECHNUNGSKOPF.KUNDEN_NR",
+    expect(storedIn(stored, "field:rechnung.kunde")).toEqual([
+      ["element:erp", "schema:erp_dbo.rechnungskopf.kunde"],
     ]);
-    expect(storedInLines(stored, "field:rechnung.faelligkeit")).toEqual([]);
+    expect(stored.fields.map((entry) => entry.field)).not.toContain("field:rechnung.faelligkeit");
     expect(deriveStoredIn(EXAMPLE, "element:erp" as never)).toBeUndefined();
   });
 
@@ -699,32 +576,15 @@ describe("„Gespeichert in“", () => {
         ],
       },
     ]);
-    expect(storedInLines(stored, "field:kunde.nummer")).toEqual([
-      "CRM · ACCOUNT.ACCOUNT_NO",
-      "Berichtsplattform · DIM_CUSTOMER.CUSTOMER_NO",
-    ]);
     const kunde = defined(deriveStoredIn(EXAMPLE, "data:kunde", SEMANTIC));
-    expect(storedInLines(kunde, "field:kunde.branche")).toEqual([
-      "ERP · KUNDE.BRANCHE, DIM_KUNDE.BRANCHE",
-      "Lagerverwaltung (LVS) · KUNDE.BRANCHE",
+    expect(storedIn(kunde, "field:kunde.branche")).toEqual([
+      ["element:erp", "schema:erp_dbo.kunde.branche", "schema:erp_report.dim_kunde.branche"],
+      ["element:wms", "schema:wms_dbo.kunde.branche"],
     ]);
-  });
-
-  test("the field list's download gains „Gespeichert in“ after „Verweis auf“", () => {
-    const list = defined(deriveFieldList(platform(), "data:rechnung"));
-    const stored = defined(deriveStoredIn(platform(), "data:rechnung"));
-    expect(tableTexts(fieldListLabels(list), de)[0]).toHaveLength(FIELD_LIST_COLUMNS.length + 1);
-    const rows = tableTexts(fieldListLabels(list, false, stored), de);
-    expect(rows[0]?.slice(4, 6)).toEqual(["Verweis auf", "Gespeichert in"]);
-    expect(rows.slice(1).map((cells) => [cells[1], cells[5]])).toEqual([
-      ["Nettowert", "ERP · KOPF.NETTO\nBerichtsplattform · FACT_SALES.NET_AMOUNT"],
-      ["Rechnungsnummer", "ERP · KOPF.NR\nBerichtsplattform · FACT_SALES.INVOICE_NO"],
-    ]);
-    expect(tableTexts(fieldListLabels(list, false, stored), en)[0]?.[5]).toBe("Stored in");
   });
 });
 
-test("the downloads guard a text that starts like a formula (=, +, -, @)", () => {
+test("the download guards a text that starts like a formula (=, +, -, @)", () => {
   const formulas = model(
     system("erp", { name: "=ERP" }),
     masterData("kunde", { name: "+Kunde", leading: "erp" }),
@@ -739,22 +599,6 @@ test("the downloads guard a text that starts like a formula (=, +, -, @)", () =>
     "﻿Tabelle;System;Schema;Bildet ab;Spalten;Geladen in;Befunde\r\n" +
       "'=HYPERLINK(1);'=ERP;'-dbo;'+Kunde;1;;\r\n",
   );
-  const list = defined(deriveColumnList(formulas, "schema:dbo.kunde"));
-  expect(tableCsv(tableTexts(columnListLabels(list), t))).toContain(
-    "'@NR;;ja;;'@Nummer · +Kunde;;",
-  );
-  expect(
-    tableCsv(
-      tableTexts(
-        fieldListLabels(
-          defined(deriveFieldList(formulas, "data:kunde")),
-          false,
-          deriveStoredIn(formulas, "data:kunde"),
-        ),
-        t,
-      ),
-    ),
-  ).toContain(";'=ERP · =HYPERLINK(1).@NR;");
 });
 
 test("a data `holds` names twice is one entry of „Bildet ab“", () => {
@@ -807,7 +651,6 @@ test("the tables are deterministic and independent of the element order", () => 
       sources: deriveDataSources(built, DIAGNOSTICS, semantic),
       columns: deriveColumnList(built, "schema:erp_report.dim_kunde", DIAGNOSTICS, semantic),
       loads: deriveLoadTable(built, semantic),
-      coverage: deriveSourceCoverage(built, semantic),
       stored: deriveStoredIn(built, "data:kunde", semantic),
     };
   };

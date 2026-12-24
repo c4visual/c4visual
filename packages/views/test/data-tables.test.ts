@@ -2,15 +2,11 @@ import { getResources, type Locale } from "@c4visual/i18n";
 import { type CompanyModel, type DataField, semanticModel } from "@c4visual/model";
 import {
   busMatrixLabels,
-  DATA_COVERAGE_COLUMNS,
   DATA_COVERAGE_LINE,
-  dataCoverageLabels,
   dataCoverageLine,
   deriveBusMatrix,
   deriveDataCoverage,
   deriveFieldList,
-  FIELD_LIST_COLUMNS,
-  fieldListLabels,
   tableCsv,
   tableTexts,
   type ViewLabel,
@@ -22,7 +18,7 @@ import { exampleModel } from "./example";
 // The tables of the Datenmodell tab and the object pages: the bus
 // matrix, the field lists and the coverage, wrapping the derived business model
 // over the example (examples/muster-fertigung as test/example.ts mirrors it), and the label
-// rows of their downloads (CSV and the web's `.xlsx`).
+// rows of the bus matrix's download (CSV and the web's `.xlsx`).
 
 /** A label as the page shows it in `locale`: the text, or the key's text with its params. */
 function translator(locale: Locale): (label: ViewLabel) => string {
@@ -331,58 +327,6 @@ describe("field lists", () => {
     expect(deriveFieldList(exampleModel(), "data:kunde.kontakt")).toBeUndefined();
     expect(deriveFieldList(exampleModel(), "data:unbekannt")).toBeUndefined();
   });
-
-  test("the download's rows: type in words, „ja“ for a key, the reference, the code list", () => {
-    const list = deriveFieldList(exampleModel(), "data:kunde");
-    expect(tableTexts(fieldListLabels(defined(list)), translator("de"))).toEqual([
-      ["Datengruppe", "Feld", "Typ", "Schlüssel", "Verweis auf", "Werte", "Bedeutung"],
-      [
-        "Kontakt- und Vertriebsdaten",
-        "Branche",
-        "Code",
-        "",
-        "",
-        "MB – Maschinenbau, AU – Automotive, SO",
-        "",
-      ],
-      [
-        "Kontakt- und Vertriebsdaten",
-        "Kundennummer",
-        "Text",
-        "ja",
-        "",
-        "",
-        "Eindeutige Nummer des Kunden, vom CRM vergeben.",
-      ],
-    ]);
-    const record = deriveFieldList(exampleModel(), "data:rechnung");
-    const english = tableTexts(fieldListLabels(defined(record), true), translator("en"));
-    expect(english[0]).toEqual([
-      "Attribute group",
-      "Field",
-      "Type",
-      "Key",
-      "References",
-      "Values",
-      "Meaning",
-      "DSL path",
-      "Source",
-    ]);
-    expect(english.find((row) => row[1] === "Rechnungsempfänger")).toEqual([
-      "",
-      "Rechnungsempfänger",
-      "",
-      "",
-      "Kundenstamm",
-      "",
-      "",
-      "rechnung.kunde",
-      "catalog/test.c4v:1",
-    ]);
-    expect(english.find((row) => row[1] === "Rechnungsnummer")?.[3]).toBe("yes");
-    expect(english.find((row) => row[1] === "Lieferwerk")?.[2]).toBe("Site");
-    expect(FIELD_LIST_COLUMNS).toHaveLength(6);
-  });
 });
 
 describe("coverage", () => {
@@ -435,48 +379,20 @@ describe("coverage", () => {
     expect(DATA_COVERAGE_LINE).toHaveLength(4);
   });
 
-  test("the download's rows: fields per fact", () => {
-    const coverage = deriveDataCoverage(exampleModel());
-    expect(tableTexts(dataCoverageLabels(coverage), translator("de"))).toEqual([
-      ["Bewegungsdaten", "Felder", "mit Bedeutung"],
-      ["Ausgangsrechnung", "8", "0"],
-      ["Lagerbestand", "3", "0"],
-      ["Rechnungsposition", "5", "0"],
-    ]);
-    expect(
-      tableTexts(dataCoverageLabels(coverage, coverage.facts.slice(1, 2), true), translator("en")),
-    ).toEqual([
-      ["Transaction data", "Fields", "With a meaning", "DSL path", "Source"],
-      ["Lagerbestand", "3", "0", "lagerbestand", "catalog/test.c4v:1"],
-    ]);
-    expect(DATA_COVERAGE_COLUMNS).toHaveLength(3);
-    expect(deriveDataCoverage(reversed(exampleModel()))).toEqual(coverage);
+  test("the coverage does not depend on the element order", () => {
+    expect(deriveDataCoverage(reversed(exampleModel()))).toEqual(
+      deriveDataCoverage(exampleModel()),
+    );
   });
 });
 
-test("the downloads guard a text that starts like a formula (=, +, -, @)", () => {
+test("the download guards a text that starts like a formula (=, +, -, @)", () => {
   const formulas = model(
     masterData("kunde", { name: "=Kunde", leading: "erp" }),
-    field("kunde.nummer", {
-      name: "+Nummer",
-      key: true,
-      description: "-1 wenn unbekannt",
-      values: [{ code: "@A", label: "Alpha" }],
-    }),
+    field("kunde.nummer", { name: "+Nummer", key: true }),
     transactionData("auftrag", { name: "@Auftrag" }),
     field("auftrag.kunde", { name: "=HYPERLINK(1)", references: "kunde" }),
   );
-  const t = translator("de");
-  expect(tableCsv(tableTexts(busMatrixLabels(deriveBusMatrix(formulas)), t))).toBe(
-    "﻿Bewegungsdaten;'=Kunde\r\n'@Auftrag;'=HYPERLINK(1)\r\n",
-  );
-  expect(
-    tableCsv(tableTexts(fieldListLabels(defined(deriveFieldList(formulas, "data:kunde"))), t)),
-  ).toBe(
-    "﻿Datengruppe;Feld;Typ;Schlüssel;Verweis auf;Werte;Bedeutung\r\n" +
-      "'=Kunde;'+Nummer;;ja;;'@A – Alpha;'-1 wenn unbekannt\r\n",
-  );
-  expect(tableCsv(tableTexts(dataCoverageLabels(deriveDataCoverage(formulas)), t))).toBe(
-    "﻿Bewegungsdaten;Felder;mit Bedeutung\r\n'@Auftrag;1;0\r\n",
-  );
+  const rows = tableTexts(busMatrixLabels(deriveBusMatrix(formulas)), translator("de"));
+  expect(tableCsv(rows)).toBe("﻿Bewegungsdaten;'=Kunde\r\n'@Auftrag;'=HYPERLINK(1)\r\n");
 });

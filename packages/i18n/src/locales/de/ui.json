@@ -7842,13 +7842,11 @@
           "maps": "Bildet ab",
           "references": "Verweis auf"
         },
-        "dwhKey": "Schlüssel des DWH",
-        "role": "{{field}} (Rolle)"
+        "dwhKey": "Schlüssel des DWH"
       },
       "coverage": {
         "column": {
           "described": "mit Bedeutung",
-          "fact": "Bewegungsdaten",
           "fields": "Felder"
         },
         "line": {
@@ -7865,7 +7863,6 @@
       "fields": {
         "column": {
           "field": "Feld",
-          "group": "Datengruppe",
           "key": "Schlüssel",
           "meaning": "Bedeutung",
           "references": "Verweis auf",
@@ -7874,15 +7871,6 @@
           "values": "Werte"
         },
         "keyField": "ja"
-      },
-      "loads": {
-        "column": {
-          "data": "Daten",
-          "from": "Lädt aus",
-          "interface": "Schnittstelle",
-          "into": "Geladen in",
-          "rhythm": "Rhythmus"
-        }
       },
       "measureCoverage": {
         "column": {
@@ -7962,10 +7950,6 @@
       },
       "sourceCoverage": {
         "line": {
-          "dimensionTables_one": "{{count}} von {{total}} Dimensionen mit Dimensionstabelle",
-          "dimensionTables_other": "{{count}} von {{total}} Dimensionen mit Dimensionstabelle",
-          "factTables_one": "{{count}} von {{total}} Bewegungsdaten mit Faktentabelle",
-          "factTables_other": "{{count}} von {{total}} Bewegungsdaten mit Faktentabelle",
           "sourced_one": "{{count}} von {{total}} Kennzahlen bis zur Quelle belegt",
           "sourced_other": "{{count}} von {{total}} Kennzahlen bis zur Quelle belegt"
         }
