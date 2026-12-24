@@ -86,6 +86,15 @@ describe("decodeCsv", () => {
     expect(decodeCsv(cp1252)).toEqual({ text: "Müller;€ „x“", encoding: "windows-1252" });
   });
 
+  test("a file whose BOM declares UTF-8 is never read as Windows-1252", () => {
+    const bytes = [...strToU8("\uFEFFcrm;Größe\r\nerp;"), 0xfc];
+    expect(() => decodeCsv(new Uint8Array(bytes))).toThrow(
+      expect.objectContaining({ details: { reason: "unsupported_format" } }),
+    );
+    // Without the BOM the same bytes are a guess, as before.
+    expect(decodeCsv(new Uint8Array(bytes.slice(3))).encoding).toBe("windows-1252");
+  });
+
   test("UTF-16 with a BOM, both byte orders", () => {
     const le = new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0xe4, 0x00]);
     const be = new Uint8Array([0xfe, 0xff, 0x00, 0x41, 0x00, 0xe4]);

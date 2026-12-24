@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import type { TestProject } from "vitest/node";
-import { COMPILE_WORKER_MODE, HASH_PASSWORD_MODE } from "../vite.config.ts";
+import { COMPILE_WORKER_MODE, HASH_PASSWORD_MODE, IMPORT_WORKER_MODE } from "../vite.config.ts";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -21,7 +21,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   const outDir = await mkdtemp(join(tmpdir(), "c4visual-server-bundle-"));
   const root = fileURLToPath(new URL("..", import.meta.url));
   const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
-  for (const mode of ["production", HASH_PASSWORD_MODE, COMPILE_WORKER_MODE]) {
+  for (const mode of ["production", HASH_PASSWORD_MODE, COMPILE_WORKER_MODE, IMPORT_WORKER_MODE]) {
     await build({
       root,
       configFile,

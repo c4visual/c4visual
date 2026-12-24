@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "node --watch --import ./src/resolve-hooks.ts --env-file-if-exists=.env src/main.ts",
     "start": "node --import ./src/resolve-hooks.ts --env-file-if-exists=.env src/main.ts",
-    "build": "vite build && vite build --mode hash-password && vite build --mode compile-worker",
+    "build": "vite build && vite build --mode hash-password && vite build --mode compile-worker && vite build --mode import-worker",
     "db:generate": "drizzle-kit generate && biome format --write drizzle",
     "hash-password": "node src/cli/hash-password.ts",
     "typecheck": "tsc --noEmit -p .",

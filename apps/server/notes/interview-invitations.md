@@ -56,7 +56,7 @@ address and department; never a row of `interviews`, so grants, sessions and the
 always name an account). Create refuses an address of an account with a recorded sign-in (409
 `conflict`, `{ reason: "known_account", userId }`) and a second live one (`pending_exists`); an
 expired one for the same pair is replaced. `routes/oidc.ts` calls `bindPendingInvitations` after
-`upsertOidcUser`: an `email` claim marked `email_verified: false` binds nothing; each live match
+`upsertOidcUser`: an `email` claim whose `email_verified` is sent with any value but true binds nothing; each live match
 goes through `createInvitation` (same locks, policy and index as an Expert's invitation), then its
 pending row is deleted; an open interview for that department drops it (`conflict`), the assistant
 off leaves it waiting (`service_unavailable`). A bind failure is logged and never fails the

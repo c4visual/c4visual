@@ -32,6 +32,18 @@ export const SMTP_TIMEOUTS: SmtpTimeouts = {
 };
 
 /**
+ * `C4V_MAIL_FROM` as nodemailer takes it apart from the header's syntax: the name as it is written
+ * (nodemailer quotes or encodes it) and the address. As one text it would be read as an address
+ * list, where a colon starts a group and brackets hold a comment.
+ */
+function senderOf(from: string): { readonly name: string; readonly address: string } {
+  const named = /^(.*) <([^<>]+)>$/.exec(from);
+  return named === null
+    ? { name: "", address: from }
+    : { name: (named[1] ?? "").trim(), address: named[2] ?? "" };
+}
+
+/**
  * The SMTP transport (nodemailer, MIT-0): one connection per mail, closed after it. `smtps://` is
  * TLS from the first byte; `smtp://` upgrades with STARTTLS when the server offers it, and must
  * (`requireTls`) when the URL carries a password for a host other than this machine. No
@@ -56,7 +68,7 @@ export function smtpTransport(
   });
   return async (message) => {
     await transport.sendMail({
-      from: message.from,
+      from: senderOf(message.from),
       to: message.to,
       subject: message.subject,
       text: message.text,
@@ -67,6 +79,8 @@ export function smtpTransport(
   };
 }
 
+/** `AUTH <mechanism>` and the base64 text after it, in a command the server repeats. */
+const AUTH_ARGUMENT = /\b(AUTH\s+(?:PLAIN|LOGIN|CRAM-MD5|XOAUTH2)\s+)([a-z0-9+/=]{4,})/gi;
 const ADDRESS = /[^\s<>@"',;:()]+@[^\s<>@"',;:()]+/g;
 
 /**
@@ -92,6 +106,19 @@ function errorText(error: unknown): string {
  */
 export function sanitizeMailError(error: unknown, smtp: SmtpConfig | null): string {
   let text = errorText(error);
+  if (smtp?.auth) {
+    // The login in one piece, before its parts: `AUTH PLAIN` sends the first form.
+    const { user, pass } = smtp.auth;
+    const base64 = (login: string) => Buffer.from(login, "utf8").toString("base64");
+    const whole = [base64(`\0${user}\0${pass}`), base64(`${user}:${pass}`)];
+    for (const login of whole) text = text.split(login).join("***");
+    // Cut off by the server, the argument is the start of one of the forms; any other word after
+    // the command is the server's own ("AUTH LOGIN not supported").
+    const starts = [...whole, base64(user), base64(pass)].map((form) => form.toLowerCase());
+    text = text.replace(AUTH_ARGUMENT, (found, command: string, argument: string) =>
+      starts.some((form) => form.startsWith(argument.toLowerCase())) ? `${command}***` : found,
+    );
+  }
   const secrets = smtp?.auth ? [smtp.auth.pass, smtp.auth.user] : [];
   for (const secret of secrets) {
     if (secret === "") continue;

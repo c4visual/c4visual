@@ -2,6 +2,8 @@
 // stream `Workbook`, read by xls.ts) and of password-protected OOXML files ([MS-OFFCRYPTO]: the
 // encrypted `.xlsx` package is the stream `EncryptedPackage`).
 
+import { invalidImport } from "./errors";
+
 const MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const;
 
 /** Sector ids from here on are markers (end of chain, free, FAT or DIFAT sector), not sectors. */
@@ -32,7 +34,7 @@ interface DirectoryEntry {
 
 /**
  * A compound file's directory and streams. A damaged file yields the entries read up to the
- * damage and streams cut at it; every chain is bounded by the file's sector count and never visits
+ * damage; a stream that is not whole is refused. Every chain is bounded by the file's sector count and never visits
  * a sector twice, so a cyclic or oversized chain cannot run away and no stream is larger than the
  * file.
  */
@@ -52,7 +54,8 @@ class CompoundFile {
     const shift = view.getUint16(0x1e, true);
     if (shift !== 9 && shift !== 12) return;
     this.sectorSize = 1 << shift;
-    this.sectorCount = Math.floor(data.byteLength / this.sectorSize) - 1;
+    // A writer may leave the last sector unpadded: it counts with the bytes it has.
+    this.sectorCount = Math.ceil(data.byteLength / this.sectorSize) - 1;
     this.miniCutoff = view.getUint32(0x38, true);
     this.miniFatStart = view.getUint32(0x3c, true);
 
@@ -95,6 +98,8 @@ class CompoundFile {
   /**
    * The bytes of the named stream (case-insensitive, as [MS-CFB] compares names), `undefined`
    * when there is none: from the mini stream when it is smaller than the cutoff (4096 bytes).
+   *
+   * @throws ImportError `unsupported_format` when its chain holds less than the directory declares
    */
   stream(name: string): Uint8Array | undefined {
     const wanted = name.toUpperCase();
@@ -102,6 +107,15 @@ class CompoundFile {
       (candidate) => candidate.type === STREAM && candidate.name.toUpperCase() === wanted,
     );
     if (entry === undefined) return undefined;
+    const bytes = this.streamBytes(entry);
+    if (bytes.byteLength < entry.size) {
+      throw invalidImport("unsupported_format", "A stream of the compound file is cut off");
+    }
+    return bytes;
+  }
+
+  /** The bytes of a stream as far as its chain leads. */
+  private streamBytes(entry: DirectoryEntry): Uint8Array {
     const sectors = (id: number) => this.sectorBytes(id);
     if (entry.size >= this.miniCutoff) {
       return this.join(this.chain(entry.start), this.sectorSize, entry.size, sectors);
@@ -112,7 +126,7 @@ class CompoundFile {
     const miniFatIds = this.chain(this.miniFatStart);
     const miniFat = this.join(miniFatIds, this.sectorSize, Number.MAX_SAFE_INTEGER, sectors);
     const miniView = new DataView(miniFat.buffer, miniFat.byteOffset, miniFat.byteLength);
-    const miniCount = Math.floor(ministream.byteLength / MINI_SECTOR_BYTES);
+    const miniCount = Math.ceil(ministream.byteLength / MINI_SECTOR_BYTES);
     const miniChain = this.walk(entry.start, miniCount, (id) =>
       4 * id + 4 <= miniView.byteLength ? miniView.getUint32(4 * id, true) : MAX_REGULAR_SECTOR,
     );
@@ -121,12 +135,14 @@ class CompoundFile {
     );
   }
 
+  /** A whole sector of the FAT, the DIFAT or the directory; one cut short counts as missing. */
   private sector(id: number): DataView | undefined {
     const bytes = this.sectorBytes(id);
-    if (bytes === undefined) return undefined;
+    if (bytes === undefined || bytes.byteLength < this.sectorSize) return undefined;
     return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   }
 
+  /** The bytes of a sector, fewer for the file's last one when it is not padded. */
   private sectorBytes(id: number): Uint8Array | undefined {
     if (id >= MAX_REGULAR_SECTOR || id >= this.sectorCount) return undefined;
     const start = (id + 1) * this.sectorSize;
@@ -156,7 +172,7 @@ class CompoundFile {
     return ids;
   }
 
-  /** The units of a chain joined, cut at `size` bytes. */
+  /** The units of a chain joined, cut at `size` bytes; nothing follows a unit cut short. */
   private join(
     ids: readonly number[],
     unit: number,
@@ -172,6 +188,7 @@ class CompoundFile {
       const part = bytes.subarray(0, out.byteLength - at);
       out.set(part, at);
       at += part.byteLength;
+      if (bytes.byteLength < unit) break;
     }
     return out.subarray(0, at);
   }
@@ -187,8 +204,9 @@ export function compoundFileNames(data: Uint8Array): string[] {
 
 /**
  * The bytes of the named stream of a compound file (case-insensitive), `undefined` when the file
- * has no such stream. A stream cut by damage is returned as far as it could be read; it is never
- * larger than the file.
+ * has no such stream; never larger than the file.
+ *
+ * @throws ImportError `unsupported_format` for a stream cut by damage
  */
 export function compoundFileStream(data: Uint8Array, name: string): Uint8Array | undefined {
   return new CompoundFile(data).stream(name);

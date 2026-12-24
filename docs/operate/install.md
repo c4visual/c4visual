@@ -66,7 +66,9 @@ Experts.
   memory, lower `C4V_COMPILE_WORKERS`. `C4V_COMPILE_WORKER_MEMORY_MB` (64 to 65536, default no
   limit) caps each worker's heap: a compile that needs more fails and its worker is replaced,
   instead of one very large workspace running the whole server out of memory. Keep the workers
-  times the limit below the container's memory ([Compiling](running.md#compiling)).
+  times the limit below the container's memory ([Compiling](running.md#compiling)). A spreadsheet
+  import reads one file at a time in a worker of its own with up to 512 MB of heap, or 16 MB for
+  each MB of `C4V_UPLOAD_MAX_MB` when that is more (above 32): count it beside the compile workers.
 - **Disk:** the image is about 360 MB, but building it from source needs the base images, the
   pnpm store and the build cache: keep 10 GB free for Docker (`docker image prune` and
   `docker builder prune` reclaim space after upgrades). The data itself is small: the company
@@ -592,6 +594,9 @@ IIS 10 on Windows Server forwards with two Microsoft add-ons: **URL Rewrite** 2.
 1. **Enable the proxy** (server level, an elevated prompt). `responseBufferLimit` 0 passes `/git`
    and the streamed answers on as they arrive; `timeout` allows a large clone or push; the host
    header stays the one the browser sent. These settings apply to every site of this IIS server.
+   In IIS Manager (the server node, *Application Request Routing Cache* → *Server Proxy
+   Settings*), leave **Include TCP port from client IP** off: `X-Forwarded-For` then names the
+   client's address alone.
 
    ```bat
    %windir%\system32\inetsrv\appcmd.exe set config -section:system.webServer/proxy /enabled:"True" /preserveHostHeader:"True" /responseBufferLimit:"0" /timeout:"00:05:00" /commit:apphost

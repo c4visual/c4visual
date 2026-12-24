@@ -52,6 +52,25 @@ describe("smtpTransport", () => {
     expect(mail?.data).toMatch(/Subject: =\?UTF-8\?/);
   });
 
+  test("the sender's name goes out as it is written, quoted where the header needs it", async () => {
+    server = await startFakeSmtp();
+    const send = smtpTransport(smtpOf(`smtp://127.0.0.1:${server.port}`));
+    for (const from of [
+      "IT: C4visual <c4v@example.com>",
+      "Muster (IT) <c4v@example.com>",
+      "Muster, IT <c4v@example.com>",
+      "c4v@example.com",
+    ])
+      await send({ ...MESSAGE, from });
+    expect(server.received.map((mail) => mail.from)).toEqual(Array(4).fill("c4v@example.com"));
+    expect(server.received.map((mail) => /^From: .*$/m.exec(mail.data)?.[0].trim())).toEqual([
+      'From: "IT: C4visual" <c4v@example.com>',
+      'From: "Muster (IT)" <c4v@example.com>',
+      'From: "Muster, IT" <c4v@example.com>',
+      "From: c4v@example.com",
+    ]);
+  });
+
   test("logs in with the URL's user name and password, percent-decoded", async () => {
     server = await startFakeSmtp({ credentials: { user: USER, pass: PASS } });
     const url = `smtp://${USER}:${encodeURIComponent(PASS)}@127.0.0.1:${server.port}`;
@@ -146,6 +165,32 @@ describe("sanitizeMailError", () => {
       smtp,
     );
     expect(text).toBe("535 bad login *** *** *** *** for <<address>>, <address>");
+
+    // The refused command as the server repeats it: the whole login in one base64 text.
+    const plain = Buffer.from(`\0${USER}\0${PASS}`, "utf8").toString("base64");
+    const basic = Buffer.from(`${USER}:${PASS}`, "utf8").toString("base64");
+    const echoed = (line: string) => sanitizeMailError(new Error(line), smtp);
+    expect(echoed(`500 5.3.3 Unrecognized command 'AUTH PLAIN ${plain}'`)).toBe(
+      "500 5.3.3 Unrecognized command 'AUTH PLAIN ***'",
+    );
+    expect(echoed(`500 unknown: ${plain} ${basic}`)).toBe("500 unknown: *** ***");
+    // Cut off by the server, it is no known form any more; the command says what it is.
+    expect(echoed(`500 unknown: AUTH PLAIN ${plain.slice(0, 20)}`)).toBe(
+      "500 unknown: AUTH PLAIN ***",
+    );
+    const user = Buffer.from(USER, "utf8").toString("base64");
+    expect(echoed(`500 unknown: AUTH LOGIN ${user.slice(0, 6)}...`)).toBe(
+      "500 unknown: AUTH LOGIN ***...",
+    );
+  });
+
+  test("keeps the server's own words after an AUTH command", () => {
+    for (const line of [
+      "504 5.7.4 AUTH LOGIN not supported here",
+      "535 AUTH PLAIN mechanism disabled, enable TLS",
+    ]) {
+      expect(sanitizeMailError(new Error(line), smtp)).toBe(line);
+    }
   });
 
   test("is never empty: an error without a message shows its parts, its code or its name", () => {

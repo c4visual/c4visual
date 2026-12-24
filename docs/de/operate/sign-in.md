@@ -194,7 +194,10 @@ Wie sich die Rolle einer Person ergibt, bei jeder Anfrage:
 - **Einladungen über die E-Mail-Adresse verlassen sich auf den Claim `email`.** Bei der ersten
   Anmeldung einer Person vergleicht C4visual den Claim `email` mit den Adressen, auf die
   Einladungen warten, genau und ohne Groß- und Kleinschreibung, und macht aus einem Treffer ihre
-  Einladung. Ein Claim mit `email_verified: false` passt nie. Der IdP muss `email` daher aus einem
+  Einladung. Sendet der IdP auch `email_verified`, passt nur eine Adresse, die er mit
+  `true` markiert. C4visual liest diesen Claim aus dem ID-Token; den Userinfo-Endpunkt fragt es nur
+  ab, wenn das ID-Token keine Gruppen enthält. Stehen die Gruppen im ID-Token, muss also auch
+  `email_verified` dort stehen. Der IdP muss `email` aus einem
   Verzeichnisattribut ausgeben, das Personen nicht selbst ändern können: bei AD FS das
   AD-Attribut E-Mail (die Regel oben), bei Entra ID nur für Mitgliedskonten verifizierter
   Domänen, bei Keycloak nur bestätigte Adressen. C4visual kann das nicht prüfen; können Personen

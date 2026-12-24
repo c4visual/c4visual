@@ -14,6 +14,7 @@ import { hashToken } from "../auth/sessions.ts";
 import type { Database } from "../db/client.ts";
 import { ApiProblem } from "../errors.ts";
 import { CompilePoolError } from "../model/compile-pool.ts";
+import type { DiagramNodesFunction } from "../model/diagram-nodes.ts";
 import { readBriefingForInterview } from "./briefing.ts";
 import { runBudgetedCall } from "./budget.ts";
 import { freezeBudgetRequest } from "./budget-request.ts";
@@ -109,10 +110,11 @@ export interface InterviewAgentOptions {
    */
   readonly compiledCommit?: (commit: string) => Promise<CompileResult>;
   /**
-   * One file of a commit (`ModelService.readFile`): a process interview reads its drawn diagram
-   * there for the labels of the tasks without a step (#426). Without it they go by id.
+   * The flow nodes of a BPMN file of a commit (`ModelService.diagramNodes`), `null` without a
+   * readable one: a process interview takes the labels of the tasks without a step from them
+   * (#426). Without it they go by id.
    */
-  readonly readFile?: (commit: string, path: string) => Promise<string | null>;
+  readonly diagramNodes?: (commit: string, path: string) => ReturnType<DiagramNodesFunction>;
 }
 const TurnInput = z
   .strictObject({
@@ -245,9 +247,9 @@ export class InterviewAgent {
     const element = result.model.elements[process];
     const bpmnFile = element?.kind === "process" ? element.bpmnFile : undefined;
     const taskNames =
-      bpmnFile === undefined || this.options.readFile === undefined
+      bpmnFile === undefined || this.options.diagramNodes === undefined
         ? {}
-        : await bpmnTaskNames(await this.options.readFile(commit, bpmnFile));
+        : bpmnTaskNames(await this.options.diagramNodes(commit, bpmnFile));
     return interviewProcessContext(
       result,
       process,

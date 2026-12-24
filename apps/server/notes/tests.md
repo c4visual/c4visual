@@ -789,10 +789,11 @@
 - `test/bundle.test.ts` also pins the compiler boundary: the real Langium grammar/service
   symbols appear in `compile-worker.mjs` and stay out of `server.mjs`. Path-only callers use
   `@c4visual/engine/classify`; compiler imports belong in the compile worker.
-- `test/bundle.setup.ts` builds the three bundles once per run into a temp folder;
+- `test/bundle.setup.ts` builds the four bundles once per run into a temp folder;
   `test/bundle.test.ts` checks the layout (bundles, migrations, `git-hook.mjs` byte for byte
   where `defaultGitHooks()` of `server.mjs` looks), built-in-only imports,
-  `compile-worker.mjs` against `compile()` on the example, `hash-password.mjs`, a refused
+  `compile-worker.mjs` against `compile()` on the example, `import-worker.mjs` against
+  `readImportFile` on the workbook fixtures, `hash-password.mjs`, a refused
   config, and a start that creates the repository and fails only at the database. With
   `C4V_TEST_DATABASE_URL` it also starts `server.mjs` against a real PostgreSQL (health, app
   shell).

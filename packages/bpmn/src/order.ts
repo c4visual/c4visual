@@ -87,8 +87,9 @@ function selectProcesses(document: BpmnDocument, processId: string | undefined):
       );
     return process === undefined ? [] : [process];
   }
-  const poolBounds = (process: BpmnProcess) =>
-    document.participants.find((participant) => participant.id === process.participant)?.bounds;
+  const participants = new Map(document.participants.map((pool) => [pool.id, pool]));
+  const poolBounds = ({ participant }: BpmnProcess) =>
+    participant === undefined ? undefined : participants.get(participant)?.bounds;
   return [...document.processes].sort((a, b) => {
     const boundsA = poolBounds(a);
     const boundsB = poolBounds(b);
@@ -128,49 +129,51 @@ function orderContainer(
   const byId = new Map<string, BpmnFlowNode>();
   for (const node of nodes) if (!byId.has(node.id)) byId.set(node.id, node);
   const unique = [...byId.values()];
+  const sorted = unique.sort(compare);
+  // Every node by its place in the tie-break order: comparing two nodes is comparing two numbers.
+  const rankOf = new Map(sorted.map((node, rank) => [node.id, rank]));
   // Edges inside the container only, sorted by the tie-break and without duplicates.
-  const successors = new Map<string, readonly BpmnFlowNode[]>();
-  const predecessors = new Map<string, BpmnFlowNode[]>();
-  for (const node of unique) {
-    const targets = [...new Set(successorIds.get(node.id) ?? [])]
-      .map((id) => byId.get(id))
+  const successors: (readonly number[])[] = sorted.map((node) =>
+    [...new Set(successorIds.get(node.id) ?? [])]
+      .map((id) => rankOf.get(id))
       .filter((target) => target !== undefined)
-      .sort(compare);
-    successors.set(node.id, targets);
-    for (const target of targets) {
-      const list = predecessors.get(target.id);
-      if (list === undefined) predecessors.set(target.id, [node]);
-      else list.push(node);
-    }
+      .sort((a, b) => a - b),
+  );
+  /** How many predecessors of a node are not visited yet, itself included in a self-loop. */
+  const pending = new Array<number>(sorted.length).fill(0);
+  for (const targets of successors) for (const target of targets) add(pending, target, 1);
+  const free = new Heap();
+  const starts: number[] = [];
+  for (const [rank, node] of sorted.entries()) {
+    if (pending[rank] === 0) free.push(rank);
+    if (node.type === "bpmn:StartEvent") starts.push(rank);
   }
 
-  const sorted = unique.sort(compare);
-  const visited = new Set<string>();
+  const visited = new Array<boolean>(sorted.length).fill(false);
   const order: BpmnFlowNode[] = [];
 
   /** Visits everything reachable from `roots` that is not visited yet. */
-  const visitFrom = (roots: readonly BpmnFlowNode[]) => {
+  const visitFrom = (roots: readonly number[]) => {
     // 1. Depth-first walk: the reachable nodes, and the flows that close a loop.
-    const reached = new Set<string>();
+    const reached = new Set<number>();
     const loopEdges = new Set<string>();
-    const onPath = new Set<string>();
+    const onPath = new Set<number>();
     for (const root of roots) {
-      if (visited.has(root.id) || reached.has(root.id)) continue;
-      const stack: { node: BpmnFlowNode; next: number }[] = [{ node: root, next: 0 }];
-      reached.add(root.id);
-      onPath.add(root.id);
+      if (visited[root] || reached.has(root)) continue;
+      const stack: { node: number; next: number }[] = [{ node: root, next: 0 }];
+      reached.add(root);
+      onPath.add(root);
       while (stack.length > 0) {
-        const frame = stack[stack.length - 1] as { node: BpmnFlowNode; next: number };
-        const targets = successors.get(frame.node.id) ?? [];
-        const target = targets[frame.next++];
+        const frame = stack[stack.length - 1] as { node: number; next: number };
+        const target = successors[frame.node]?.[frame.next++];
         if (target === undefined) {
-          onPath.delete(frame.node.id);
+          onPath.delete(frame.node);
           stack.pop();
-        } else if (onPath.has(target.id)) {
-          loopEdges.add(edgeKey(frame.node.id, target.id));
-        } else if (!visited.has(target.id) && !reached.has(target.id)) {
-          reached.add(target.id);
-          onPath.add(target.id);
+        } else if (onPath.has(target)) {
+          loopEdges.add(edgeKey(frame.node, target));
+        } else if (!visited[target] && !reached.has(target)) {
+          reached.add(target);
+          onPath.add(target);
           stack.push({ node: target, next: 0 });
         }
       }
@@ -178,56 +181,95 @@ function orderContainer(
 
     // 2. Without the loop flows the reached nodes form a DAG: emit it in topological order,
     //    always taking the leftmost ready node.
-    const isEdge = (source: string, target: string) =>
+    const isEdge = (source: number, target: number) =>
       reached.has(target) && !loopEdges.has(edgeKey(source, target));
-    const waiting = new Map<string, number>();
-    for (const id of reached) {
-      for (const target of successors.get(id) ?? []) {
-        if (isEdge(id, target.id)) waiting.set(target.id, (waiting.get(target.id) ?? 0) + 1);
+    const waiting = new Map<number, number>();
+    for (const source of reached) {
+      for (const target of successors[source] ?? []) {
+        if (isEdge(source, target)) waiting.set(target, (waiting.get(target) ?? 0) + 1);
       }
     }
-    const ready = sorted.filter((node) => reached.has(node.id) && !waiting.has(node.id));
-    while (ready.length > 0) {
-      const node = ready.shift() as BpmnFlowNode;
-      visited.add(node.id);
-      order.push(node);
-      for (const target of successors.get(node.id) ?? []) {
-        if (!isEdge(node.id, target.id)) continue;
-        const count = (waiting.get(target.id) ?? 0) - 1;
-        waiting.set(target.id, count);
-        if (count === 0) insertSorted(ready, target, compare);
+    const ready = new Heap();
+    for (const rank of reached) if (!waiting.has(rank)) ready.push(rank);
+    for (let rank = ready.pop(); rank !== undefined; rank = ready.pop()) {
+      visited[rank] = true;
+      order.push(sorted[rank] as BpmnFlowNode);
+      for (const target of successors[rank] ?? []) {
+        if (add(pending, target, -1) === 0) free.push(target);
+        if (!isEdge(rank, target)) continue;
+        const count = (waiting.get(target) ?? 0) - 1;
+        waiting.set(target, count);
+        if (count === 0) ready.push(target);
       }
     }
   };
 
-  const starts = sorted.filter((node) => node.type === "bpmn:StartEvent");
-  visitFrom(starts.length > 0 ? starts : sorted.filter((node) => !predecessors.has(node.id)));
-  while (visited.size < sorted.length) {
-    const remaining = sorted.filter((node) => !visited.has(node.id));
-    const free = remaining.find((node) =>
-      (predecessors.get(node.id) ?? []).every((predecessor) => visited.has(predecessor.id)),
-    );
-    visitFrom([free ?? (remaining[0] as BpmnFlowNode)]);
+  // Nodes nothing leads to are the ones free before any visit.
+  visitFrom(starts.length > 0 ? starts : pending.flatMap((count, rank) => (count ? [] : [rank])));
+  // The rest, a fragment at a time: from the first node without a predecessor to wait for, else
+  // the first one left (`next` only moves on, since a visited node stays visited).
+  let next = 0;
+  while (order.length < sorted.length) {
+    while (visited[next]) next++;
+    let root = free.pop();
+    while (root !== undefined && visited[root]) root = free.pop();
+    const before = order.length;
+    visitFrom([root ?? next]);
     // A round always emits its root (flows back into it close a loop). Should that ever break,
     // keep the order complete and terminate instead of hanging the compile.
-    if (visited.size === sorted.length - remaining.length) {
-      order.push(...remaining);
+    if (order.length === before) {
+      order.push(...sorted.filter((_, rank) => !visited[rank]));
       break;
     }
   }
   return order;
 }
 
-function edgeKey(source: string, target: string): string {
-  return `${source}\u0000${target}`;
+function edgeKey(source: number, target: number): string {
+  return `${source}>${target}`;
 }
 
-function insertSorted(
-  list: BpmnFlowNode[],
-  node: BpmnFlowNode,
-  compare: (a: BpmnFlowNode, b: BpmnFlowNode) => number,
-): void {
-  let i = 0;
-  while (i < list.length && compare(list[i] as BpmnFlowNode, node) <= 0) i++;
-  list.splice(i, 0, node);
+/** Adds `value` to the count of `rank`; returns the new count. */
+function add(counts: number[], rank: number, value: number): number {
+  const count = (counts[rank] ?? 0) + value;
+  counts[rank] = count;
+  return count;
+}
+
+/** A binary heap of ranks: `pop` takes the lowest. */
+class Heap {
+  private readonly items: number[] = [];
+
+  push(rank: number): void {
+    const { items } = this;
+    let at = items.push(rank) - 1;
+    while (at > 0) {
+      const parent = (at - 1) >> 1;
+      const above = items[parent] as number;
+      if (above <= rank) break;
+      items[at] = above;
+      at = parent;
+    }
+    items[at] = rank;
+  }
+
+  pop(): number | undefined {
+    const { items } = this;
+    const lowest = items[0];
+    const last = items.pop();
+    if (last === undefined || items.length === 0) return lowest;
+    let at = 0;
+    for (;;) {
+      let child = 2 * at + 1;
+      if (child >= items.length) break;
+      if (child + 1 < items.length && (items[child + 1] as number) < (items[child] as number))
+        child++;
+      const below = items[child] as number;
+      if (below >= last) break;
+      items[at] = below;
+      at = child;
+    }
+    items[at] = last;
+    return lowest;
+  }
 }

@@ -41,9 +41,10 @@ RUN --mount=type=cache,id=c4visual-pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --offline --store-dir /pnpm-store
 
 # The bundles: apps/web/dist (index.html, assets/) and apps/server/dist (server.mjs,
-# compile-worker.mjs, hash-password.mjs, git-hook.mjs, drizzle/), and the documentation site in
-# apps/docs/dist/site, built for /help (the in-app help; its manifest lists the files the server
-# serves, and its Changelog page includes the root CHANGELOG.md, which `COPY . .` brings along).
+# compile-worker.mjs, import-worker.mjs, hash-password.mjs, git-hook.mjs, drizzle/), and the
+# documentation site in apps/docs/dist/site, built for /help (the in-app help; its manifest lists
+# the files the server serves, and its Changelog page includes the root CHANGELOG.md, which
+# `COPY . .` brings along).
 # Then the licenses of every package they include: the help's from the modules of its browser
 # bundle (apps/docs/dist/modules.json).
 RUN pnpm --filter @c4visual/web --filter @c4visual/server build \

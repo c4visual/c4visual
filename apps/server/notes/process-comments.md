@@ -6,7 +6,8 @@ host's `listProcessComments` reads through the same service.
 
 - **Anchor:** `create` reads `main`'s head (`ModelService.getCompiled("main")`): no commit is
   `ref_not_found`, no such process `element_not_found`, a step must be a DSL step of the process or
-  a flow node of its BPMN file at that head (`parseBpmn`). The row keeps the head (`commit`) and
+  a flow node of its BPMN file at that head (`ModelService.diagramNodes`: the compile worker
+  parses the file, never the request thread; the ids are kept per head). The row keeps the head (`commit`) and
   `processFingerprint` (`comments/fingerprint.ts`: SHA-256 of the process without `provenance`,
   `key`, `id` and the `review_status` property, plus its BPMN text). The insert runs under the
   advisory lock `RENAME_LOCK` that `followRenames` takes too, on the head read again there: a

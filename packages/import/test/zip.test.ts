@@ -1,4 +1,4 @@
-import { deflateRawSync } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, test } from "vitest";
 import {
@@ -21,6 +21,7 @@ interface Local {
   readonly method: number;
   readonly data: Uint8Array;
   readonly size: number;
+  readonly crc: number;
   readonly flags?: number;
 }
 
@@ -103,7 +104,7 @@ function handZip(
       u16(local.flags ?? 0),
       u16(local.method),
       u32(0),
-      u32(0),
+      u32(local.crc),
       u32(zip64 ? 0xffffffff : compressed),
       u32(zip64 ? 0xffffffff : size),
       u16(name.length),
@@ -155,11 +156,11 @@ function handZip(
 
 function stored(name: string, text: string): Local {
   const data = strToU8(text);
-  return { name, method: 0, data, size: data.length };
+  return { name, method: 0, data, size: data.length, crc: crc32(data) };
 }
 
 function deflated(name: string, content: Uint8Array, size = content.length): Local {
-  return { name, method: 8, data: deflateRawSync(content), size };
+  return { name, method: 8, data: deflateRawSync(content), size, crc: crc32(content) };
 }
 
 function texts(data: Uint8Array): Record<string, string> {
@@ -230,6 +231,36 @@ describe("readZipDirectory and inflateZipEntry", () => {
     const local = stored("a.xml", "abcdef");
     const lying = handZip([local], [{ name: "a.xml", local: 0, size: 1 }]);
     expect(() => texts(lying)).toThrow("does not have its declared size");
+  });
+
+  test("refuse an entry whose bytes changed: stored, deflated and beside a data descriptor", () => {
+    const text = "Schnittstellen;Größe;".repeat(20);
+    for (const entry of [stored("a.csv", text), deflated("a.csv", strToU8(text))]) {
+      const zip = handZip([entry]);
+      expect(texts(zip)).toEqual({ "a.csv": text });
+      const [read] = readZipDirectory(zip);
+      if (read === undefined) throw new Error("No entry");
+      let refused = 0;
+      for (let at = read.dataStart; at < read.dataStart + read.compressedSize; at++) {
+        const changed = zip.slice();
+        changed[at] = (changed[at] ?? 0) ^ 1;
+        // Refused, or a deflate stream that says the same in other words: never another text.
+        try {
+          expect(texts(changed)).toEqual({ "a.csv": text });
+        } catch (error) {
+          expect(error).toBeInstanceOf(ZipFormatError);
+          refused++;
+        }
+      }
+      expect(refused).toBeGreaterThan(0);
+    }
+    // The central directory holds the checksum also when the local header leaves it to a data
+    // descriptor (flag bit 3), as `handZip` writes 0 there.
+    const streamed = { ...stored("a.csv", text), flags: 8 };
+    expect(texts(handZip([streamed]))).toEqual({ "a.csv": text });
+    expect(() => texts(handZip([{ ...streamed, crc: 0 }]))).toThrow(
+      "does not have its declared checksum",
+    );
   });
 
   test("list an entry of another method or an encrypted one, but never inflate it", () => {

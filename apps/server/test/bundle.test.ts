@@ -12,19 +12,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyOperations, compile } from "@c4visual/engine";
+import { DEFAULT_IMPORT_READ_LIMITS, readImportFile } from "@c4visual/import";
 import type { EditOperation } from "@c4visual/model";
 import { Client } from "pg";
 import { afterEach, describe, expect, inject, test } from "vitest";
 import { verifyPassword } from "../src/auth/password.ts";
 import { defaultGitHooks, HOOK_SCRIPT_FILE } from "../src/git/receive.ts";
 import { COMPILE_WORKER_BUNDLE, CompilePool } from "../src/model/compile-pool.ts";
+import { IMPORT_WORKER_BUNDLE, ImportReader } from "../src/write/import-reader.ts";
 import {
   BUNDLE_FILE,
   COMPILE_WORKER_FILE,
   GIT_HOOK_SCRIPT_FILE,
   HASH_PASSWORD_FILE,
+  IMPORT_WORKER_FILE,
   MIGRATIONS_DIR,
 } from "../vite.config.ts";
+import { importFixture } from "./import-fixtures.ts";
 import { EXAMPLE_DIR, readTree } from "./model-fixtures.ts";
 
 const bundleDir = inject("bundleDir");
@@ -110,7 +114,7 @@ async function closedPort(): Promise<number> {
 }
 
 describe("bundle", () => {
-  test("dist holds the three bundles, the migrations and the copied git hook script", async () => {
+  test("dist holds the four bundles, the migrations and the copied git hook script", async () => {
     // No quick start script any more: the server creates the quick start's logins itself.
     expect((await readdir(bundleDir)).sort()).toEqual(
       [
@@ -118,11 +122,14 @@ describe("bundle", () => {
         COMPILE_WORKER_FILE,
         GIT_HOOK_SCRIPT_FILE,
         HASH_PASSWORD_FILE,
+        IMPORT_WORKER_FILE,
         MIGRATIONS_DIR,
       ].sort(),
     );
     // The server starts the compile worker by this name (src/model/compile-pool.ts).
     expect(COMPILE_WORKER_BUNDLE).toBe(COMPILE_WORKER_FILE);
+    // And the import worker by this one (src/write/import-reader.ts).
+    expect(IMPORT_WORKER_BUNDLE).toBe(IMPORT_WORKER_FILE);
     const copied = await readdir(join(bundleDir, MIGRATIONS_DIR), { recursive: true });
     const source = await readdir(MIGRATIONS_SOURCE, { recursive: true });
     expect(copied.sort()).toEqual(source.sort());
@@ -143,7 +150,7 @@ describe("bundle", () => {
 
   test("each bundle is one ES module that imports only Node built-ins", async () => {
     const builtins = new Set(builtinModules);
-    for (const file of [BUNDLE_FILE, HASH_PASSWORD_FILE, COMPILE_WORKER_FILE]) {
+    for (const file of [BUNDLE_FILE, HASH_PASSWORD_FILE, COMPILE_WORKER_FILE, IMPORT_WORKER_FILE]) {
       const specifiers = importsOf(await readFile(join(bundleDir, file), "utf8"));
       expect(specifiers.length).toBeGreaterThan(0);
       for (const specifier of specifiers) {
@@ -184,6 +191,28 @@ describe("bundle", () => {
       );
     } finally {
       await pool.close();
+    }
+  });
+
+  test("import-worker.mjs reads a workbook as the import does, and refuses as it does", async () => {
+    const reader = new ImportReader({
+      workerUrl: pathToFileURL(join(bundleDir, IMPORT_WORKER_FILE)),
+    });
+    try {
+      for (const name of ["excel.xls", "excel.xlsx", "libreoffice.ods"]) {
+        const file = { name, data: importFixture(name) };
+        expect(await reader.read(file, DEFAULT_IMPORT_READ_LIMITS), name).toStrictEqual(
+          readImportFile(file, DEFAULT_IMPORT_READ_LIMITS),
+        );
+      }
+      const text = { name: "x.pdf", data: new TextEncoder().encode("no spreadsheet") };
+      await expect(reader.read(text, DEFAULT_IMPORT_READ_LIMITS)).rejects.toMatchObject({
+        name: "ImportError",
+        code: "invalid_import",
+        details: { reason: "unsupported_format" },
+      });
+    } finally {
+      await reader.close();
     }
   });
 

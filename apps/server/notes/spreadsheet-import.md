@@ -5,8 +5,20 @@ planned like a form's (`write/imports.ts`, `routes/imports.ts`). The planning lo
 of `@c4visual/import`, a refused row skipped as `planner_failed` and the rest planned again) is the
 one `c4visual import` runs on a local folder too; `write/imports.ts` passes the compile
 pool's `applyOperations` and answers the package's `ImportError` as the `ApiProblem` of the same
-code and details. Every request sends the file again and is read
-with `readImportFile` (above); the server keeps nothing between preview and submit.
+code and details. Every request sends the file again; the server keeps nothing between preview and
+submit.
+
+- **Reading the file** (`ImportReader`, `write/import-reader.ts`): `readImportFile` runs in a worker
+  thread of its own per file (`write/import-worker.ts`, bundled as `import-worker.mjs`; from the
+  sources through `import-worker-source.ts`), never on the request thread and not in the compile
+  pool, whose queue serves saves and views. One file at a time, `MAX_WAITING_IMPORTS` (4) wait, a
+  further one is a retryable 503 `{ dependency: "import_reader", reason: "overloaded" }`. A read has
+  30 s and a 512 MB heap, both more with a larger `C4V_UPLOAD_MAX_MB` (`importTimeLimitMs`,
+  `importMemoryLimitMb`); past either the file is `invalid_import` `unsupported_format`. The worker
+  ends with the file. An `ImportError` crosses as code, message and details. `useTestServer` reads
+  in its own thread; `test/import-reader.test.ts` runs the worker from the sources and a stand-in,
+  `test/bundle.test.ts` the bundled one. The rows are matched and planned on the server's thread and
+  in the compile pool as before.
 
 - **An empty install** (ADR-0032 update 2026-11-14): on a `main` without a commit
   `previewImport` and `commitImport` plan the file as the first commit (`headOrStart`,

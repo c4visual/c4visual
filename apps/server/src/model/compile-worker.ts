@@ -12,6 +12,7 @@ import {
 } from "@c4visual/engine";
 import { compareDiagramPairs } from "./compare-diagram-pairs.ts";
 import { serveCompiles } from "./compile-pool.ts";
+import { diagramNodes } from "./diagram-nodes.ts";
 
 serveCompiles(
   compile,
@@ -23,4 +24,5 @@ serveCompiles(
     processDiagram: planProcessDiagram,
   },
   compareDiagramPairs,
+  diagramNodes,
 );

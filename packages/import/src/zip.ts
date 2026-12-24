@@ -1,4 +1,4 @@
-import { inflateRawSync } from "node:zlib";
+import { crc32, inflateRawSync } from "node:zlib";
 
 // A zip archive read by its central directory, each entry inflated no further than the size it
 // declares. Shared by the import's workbook packages (zip-xml.ts) and the server's uploads
@@ -18,6 +18,8 @@ export interface ZipEntry {
   readonly compressedSize: number;
   /** The uncompressed size the central directory declares. */
   readonly size: number;
+  /** The CRC-32 of the uncompressed bytes the central directory declares. */
+  readonly crc: number;
   /** Where the entry's data starts in the archive (after its local header). */
   readonly dataStart: number;
 }
@@ -147,6 +149,7 @@ export function readZipDirectory(data: Uint8Array, limit?: ZipFileLimit): ZipEnt
     }
     const flags = bytes.u16(offset + 8);
     const method = bytes.u16(offset + 10);
+    const crc = bytes.u32(offset + 16);
     let compressedSize = bytes.u32(offset + 20);
     let size = bytes.u32(offset + 24);
     const nameLength = bytes.u16(offset + 28);
@@ -181,7 +184,7 @@ export function readZipDirectory(data: Uint8Array, limit?: ZipFileLimit): ZipEnt
     }
     const dataStart = header + 30 + bytes.u16(header + 26) + bytes.u16(header + 28);
     bytes.slice(dataStart, compressedSize);
-    entries.push({ name, method, flags, compressedSize, size, dataStart });
+    entries.push({ name, method, flags, compressedSize, size, crc, dataStart });
     ranges.push([header, dataStart + compressedSize]);
     offset = extra + extraLength + commentLength;
   }
@@ -196,10 +199,10 @@ export function readZipDirectory(data: Uint8Array, limit?: ZipFileLimit): ZipEnt
 }
 
 /**
- * The uncompressed bytes of a stored or deflated entry, exactly its declared `size`: a deflate
- * stream is decoded no further than that size, and one that ends before or runs past it is
- * refused, as are an encrypted entry, another compression method and a stored entry whose
- * sizes differ. A stored entry's bytes are a view into `data`, not a copy.
+ * The uncompressed bytes of a stored or deflated entry, exactly its declared `size` and with its
+ * declared CRC-32: a deflate stream is decoded no further than that size, and one that ends before
+ * or runs past it is refused, as are bytes with another checksum, an encrypted entry, another
+ * compression method and a stored entry whose sizes differ. A stored entry's bytes are a view into `data`, not a copy.
  *
  * @throws ZipFormatError
  */
@@ -211,7 +214,7 @@ export function inflateZipEntry(data: Uint8Array, entry: ZipEntry): Uint8Array {
     if (entry.compressedSize !== entry.size) {
       throw new ZipFormatError(`Zip entry ${name} does not have its declared size`);
     }
-    return compressed;
+    return checked(compressed, entry);
   }
   if (entry.method !== 8) {
     throw new ZipFormatError(`Zip entry ${name} uses compression method ${entry.method}`);
@@ -228,5 +231,13 @@ export function inflateZipEntry(data: Uint8Array, entry: ZipEntry): Uint8Array {
   if (inflated.byteLength !== entry.size) {
     throw new ZipFormatError(`Zip entry ${name} does not have its declared size`);
   }
-  return inflated;
+  return checked(inflated, entry);
+}
+
+/** `content` when it has the checksum the entry declares: a changed byte is damage. */
+function checked(content: Uint8Array, entry: ZipEntry): Uint8Array {
+  if (crc32(content) !== entry.crc) {
+    throw new ZipFormatError(`Zip entry ${entry.name} does not have its declared checksum`);
+  }
+  return content;
 }

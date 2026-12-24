@@ -41,7 +41,8 @@ src/
                 `git gc --auto` schedule), preview-names (the names of every
                 change preview: uploads, the proposal review, edit previews),
                 compile-pool (worker threads: compiles and plans), compile-worker (+
-                compile-worker-source: from the sources), engine-version, repository (open or
+                compile-worker-source: from the sources), diagram-nodes (a BPMN file's flow
+                nodes, read in the worker), engine-version, repository (open or
                 create the bare repo), lru, workspace-locale (workspaceLocaleReader: the
                 defaultLocale of c4visual.json on main, read once per commit)
   upload/       extract (files or zip → checked files), staged-uploads (in memory),
@@ -71,6 +72,7 @@ src/
                 trailers (withTrailers; renamedKeysOf is @c4visual/model's), audit (the recordAudit port, recordAuditSafely),
                 commit-changes (commitChanges: editor and modeler saves), edits (planEdits,
                 previewEdits, commitEdits: the edit operations of forms and the review queue),
+                import-reader (ImportReader: reads the file in import-worker),
                 imports (previewImport, commitImport, proposeImport: the spreadsheet import;
                 previewLocalImport, proposeLocalImport: a department's local tools),
                 maintained-by (the ADR-0026 exception's entries: maintainedByOfPlan,

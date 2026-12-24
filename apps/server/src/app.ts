@@ -72,6 +72,7 @@ import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
 import { CompileCallers } from "./model/compile-callers.ts";
 import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
+import type { DiagramNodesFunction } from "./model/diagram-nodes.ts";
 import { DirectCommitIntents } from "./model/direct-commit-intents.ts";
 import { engineVersion } from "./model/engine-version.ts";
 import {
@@ -127,6 +128,7 @@ import { buildInfo } from "./version.ts";
 import { registerSecurityHeaders } from "./web/security-headers.ts";
 import { registerSpa } from "./web/spa.ts";
 import { type RecordAudit, recordAuditSafely } from "./write/audit.ts";
+import { ImportReader, type ReadImportFunction } from "./write/import-reader.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -214,6 +216,13 @@ export interface AppDependencies {
   readonly applyOperations?: ApplyOperationsFunction;
   /** Internal worker port for selected immutable diagram pairs; injectable in tests. */
   readonly compareDiagrams?: CompareDiagramsFunction;
+  /** Internal worker port for the flow nodes of one BPMN file; injectable in tests. */
+  readonly diagramNodes?: DiagramNodesFunction;
+  /**
+   * Reads an imported spreadsheet. Default: an `ImportReader` that the app closes. Tests read in
+   * their own thread: every read of the reader loads the import into a new one.
+   */
+  readonly readImport?: ReadImportFunction;
   /** Compile results kept in memory (LRU). Default: {@link DEFAULT_COMPILE_CACHE_SIZE}. */
   readonly compileCacheSize?: number;
   /**
@@ -536,6 +545,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     compile,
     applyOperations,
     compareDiagrams: deps.compareDiagrams ?? (compilePool ?? interviewPool).compareDiagrams,
+    diagramNodes: deps.diagramNodes ?? (compilePool ?? interviewPool).diagramNodes,
     recordAudit,
     recordAppCommit,
     directCommits,
@@ -640,8 +650,12 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       return reply.code(error.statusCode).send(error.body);
     }
     if (error instanceof CompilePoolError) {
+      const message =
+        error.reason === "execution_timeout"
+          ? "The content is too complex: compiling it took longer than the time limit"
+          : "Compiler temporarily unavailable";
       return reply.code(503).send(
-        apiError("service_unavailable", "Compiler temporarily unavailable", {
+        apiError("service_unavailable", message, {
           dependency: "compile_pool",
           reason: error.reason,
           retryable: error.retryable,
@@ -853,7 +867,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     anthropic: interviewAnthropic,
     providerFailed: (reason, at) => aiProviderStatus.recordFailure(reason, at),
     compiledCommit: (commit) => models.compiledCommit(commit),
-    readFile: (commit, path) => models.readFile(commit, path),
+    diagramNodes: async (commit, path) => {
+      const xml = await models.readFile(commit, path);
+      return xml === null ? null : models.diagramNodes(xml);
+    },
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
@@ -1035,12 +1052,20 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerCompareRoutes(app, { db, models, workspace });
   registerEditRoutes(app, { db, models, proposals, limits: config.upload, recordAudit });
   // Import from a spreadsheet (ADR-0032): Experts and admins, onto main or a scenario.
+  let { readImport } = deps;
+  if (readImport === undefined) {
+    // A worker starts with each file and ends with it.
+    const reader = new ImportReader();
+    readImport = reader.read;
+    app.addHook("onClose", () => reader.close());
+  }
   registerImportRoutes(app, {
     db,
     models,
     proposals,
     limits: config.upload,
     companyName: config.branding.name,
+    readImport,
   });
   registerInterviewProposalRoutes(app, {
     db,

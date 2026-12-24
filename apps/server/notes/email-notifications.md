@@ -46,8 +46,8 @@ error names the variable, never a value). nodemailer 10 (MIT-0), a server depend
   HTML-escaped in the HTML part. The settings link is `/account/notifications`, for an account
   without a role `/interviews/notifications`.
 - **Never an address or the login** in a log line, an audit row, the status or an error:
-  `sanitizeMailError` removes the SMTP user and password (plain, percent-encoded, base64) and
-  every address. Log lines name the proposal and the recipient's user id.
+  `sanitizeMailError` removes the SMTP user and password (plain, percent-encoded, base64, both
+  together as `AUTH PLAIN` sends them), a cut-off start of it after `AUTH <mechanism>` and every address. Log lines name the proposal and the recipient's user id.
 - **Routes** (`routes/mail.ts`): `mailStatus` and `sendTestMail` (admins, session only; the
   test goes to the caller's own address at once, `conflict` when off or without an address, one
   `mail-test` audit event) and `myMail` (every signed-in user: `configured`, their own

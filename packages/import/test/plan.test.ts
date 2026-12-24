@@ -7,6 +7,7 @@ import {
   DEFAULT_IMPORT_READ_LIMITS,
   ImportError,
   type ImportWorkbook,
+  importRows,
   planImport,
   readImportFile,
   rowId,
@@ -41,6 +42,21 @@ function systems(...rows: (readonly string[])[]): ImportWorkbook {
 }
 
 describe("planImport", () => {
+  test("a cell with half of a surrogate pair is the row's issue, not the submit's", async () => {
+    const { model } = await compile(FILES);
+    const workbook = systems(
+      ["", "A\ud800B", ""],
+      ["", "MES", "Vendor \udc00"],
+      ["", "Lager \u{1F4E6}", ""],
+    );
+    const rows = importRows({ model, workbook, excluded: new Set(), failed: new Map() });
+    expect(rows.rows.map((row) => [row.action, row.issues.map((issue) => issue.code)])).toEqual([
+      ["skipped", ["invalid_value"]],
+      ["skipped", ["invalid_value"]],
+      ["new", []],
+    ]);
+  });
+
   test("plans the rows' operations with apply, as the engine applies them", async () => {
     const base = await compile(FILES);
     const workbook = systems(["erp", "", "SAP"], ["mes", "MES", ""]);

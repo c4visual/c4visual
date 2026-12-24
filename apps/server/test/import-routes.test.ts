@@ -713,6 +713,9 @@ describe("import routes", () => {
             models: server.app.models,
             proposals: server.app.proposals,
             limits: { maxBytes: 1 << 24, maxFiles: 2000 },
+            readImport: async () => {
+              throw new Error("no file is read before the caller is checked");
+            },
           },
           { principal, transport, ref: "main", file: { name: "x.xlsx", data: SAMPLE } },
         ).then(

@@ -19,6 +19,7 @@ import type {
 } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
 import type { CompareDiagramPair, CompareDiagramsFunction } from "./compare-diagrams.ts";
+import type { DiagramNodesFunction } from "./diagram-nodes.ts";
 import type { ApplyOperationsFunction, CompileFunction } from "./model-service.ts";
 
 // Both ends of the compile workers: `CompilePool` on the server's thread, `serveCompiles` in each
@@ -66,6 +67,7 @@ interface ThrownError {
  */
 export type WorkerRequest =
   | { readonly kind: "compareDiagrams"; readonly pairs: readonly CompareDiagramPair[] }
+  | { readonly kind: "diagramNodes"; readonly xml: string }
   | { readonly kind: "compile"; readonly files: FileSet }
   | {
       readonly kind: "apply";
@@ -174,6 +176,7 @@ export function serveCompiles(
   applyOperations?: ApplyOperationsFunction,
   interview?: InterviewWorkerFunctions,
   compareDiagrams?: CompareDiagramsFunction,
+  diagramNodes?: DiagramNodesFunction,
 ): void {
   const port = parentPort;
   if (port === null) throw new Error("serveCompiles() runs in a worker thread");
@@ -181,6 +184,10 @@ export function serveCompiles(
     if (request.kind === "compareDiagrams") {
       if (compareDiagrams === undefined) throw new Error("this worker does not compare diagrams");
       return compareDiagrams(request.pairs);
+    }
+    if (request.kind === "diagramNodes") {
+      if (diagramNodes === undefined) throw new Error("this worker does not read diagrams");
+      return diagramNodes(request.xml);
     }
     if (request.kind === "compile") return compile(request.files);
     if (request.kind === "interviewApply" || request.kind === "interviewReplay") {
@@ -257,7 +264,9 @@ export class CompilePoolError extends Error {
     super(reason === "closed" ? "compile pool is closed" : `compile pool: ${reason}`);
     this.name = "CompilePoolError";
     this.reason = reason;
-    this.retryable = reason !== "closed" && reason !== "cancelled";
+    // The same content runs into the deadline again: only a change of it helps.
+    this.retryable =
+      reason !== "closed" && reason !== "cancelled" && reason !== "execution_timeout";
   }
 }
 
@@ -457,6 +466,9 @@ export class CompilePool {
   /** One interactive task under the same caller, queue, deadline and worker heap safeguards. */
   readonly compareDiagrams: CompareDiagramsFunction = (pairs) =>
     this.run({ kind: "compareDiagrams", pairs }) as ReturnType<CompareDiagramsFunction>;
+  /** The flow nodes of one BPMN file: an interactive task like a comparison. */
+  readonly diagramNodes: DiagramNodesFunction = (xml) =>
+    this.run({ kind: "diagramNodes", xml }) as ReturnType<DiagramNodesFunction>;
   readonly applyOperations: ApplyOperationsFunction = (files, operations, options = {}) =>
     this.run({
       kind: "apply",

@@ -6,6 +6,9 @@ import {
   closestCandidate,
   editDistance,
   isLowerSnakeCase,
+  MAX_SUGGESTION_DISTANCE,
+  MAX_SUGGESTION_LENGTH,
+  Suggestions,
   toLowerSnakeCase,
 } from "../src/suggestions.js";
 
@@ -28,31 +31,67 @@ describe("the work of a suggestion", () => {
     return counter;
   }
 
-  const long = "a".repeat(2_000);
+  // The longest names that are compared, with a character left to differ in.
+  const long = "a".repeat(MAX_SUGGESTION_LENGTH - 2);
+  const length = MAX_SUGGESTION_LENGTH - 1;
 
   test("a single candidate: one bounded comparison, no tie-break", () => {
     const work = counting();
     expect(closestCandidate(`${long}x`, [`${long}y`], work.distance)).toBe(`${long}y`);
     expect(work.calls).toBe(1);
-    // The band of the 40 % limit (800): less than half of the full 2001 × 2001 table.
-    expect(work.cells()).toBeLessThan(2_001 * 2_001 * 0.81);
+    // The band of the most characters that may differ, not of 40 % of the name.
+    expect(work.cells()).toBeLessThanOrEqual(length * (2 * MAX_SUGGESTION_DISTANCE + 1));
   });
 
   test("a candidate decided by the case-insensitive distance costs no tie-break", () => {
     const work = counting();
     const near = `${long}y`;
-    const far = `${long}yz`;
+    const far = `${long}yy`;
     expect(closestCandidate(`${long}x`, [near, far], work.distance)).toBe(near);
     // One comparison each; the second is bounded by the first's distance (1): a band of 3.
     expect(work.calls).toBe(2);
-    expect(work.cells()).toBeLessThan(2_001 * (2 * 800 + 1) + 2_001 * 3 + 1);
+    expect(work.cells()).toBeLessThanOrEqual(
+      length * (2 * MAX_SUGGESTION_DISTANCE + 1) + length * 3,
+    );
   });
 
-  test("a candidate whose length alone is too far costs nothing more than the check", () => {
+  test("a candidate too far by its length or its letters is not compared at all", () => {
     const work = counting();
     expect(closestCandidate(long, ["a", "b".repeat(5_000)], work.distance)).toBeUndefined();
-    expect(work.calls).toBe(2);
+    expect(closestCandidate("lager", ["pumpe", "1234"], work.distance)).toBeUndefined();
+    expect(work.calls).toBe(0);
     expect([boundedEditDistance("a", long, 1), boundedEditDistance(long, "a", 1)]).toEqual([2, 2]);
+  });
+
+  test("a name over the length limit gets no suggestion and is none, at no cost", () => {
+    const work = counting();
+    const over = "a".repeat(MAX_SUGGESTION_LENGTH);
+    expect(closestCandidate(`${over}x`, [over], work.distance)).toBeUndefined();
+    expect(closestCandidate(over, [`${over}x`], work.distance)).toBeUndefined();
+    expect(work.calls).toBe(0);
+    expect(closestCandidate(`${over.slice(1)}x`, [over])).toBe(over);
+  });
+
+  test("a file's repeated name is searched once per list of candidates", () => {
+    const suggestions = new Suggestions();
+    /** A list that counts the passes over it. */
+    let passes = 0;
+    const listOf = (names: readonly string[]) =>
+      new Proxy(names, {
+        get(target, property, receiver) {
+          if (property === Symbol.iterator) passes++;
+          return Reflect.get(target, property, receiver);
+        },
+      });
+    expect(suggestions.closest("crn", listOf(["crm", "erp"]))).toBe("crm");
+    expect(passes).toBe(1);
+    expect(suggestions.closest("crn", listOf(["crm", "erp"]))).toBe("crm");
+    expect(passes).toBe(1);
+    // Another scope sees other names: never the kept answer.
+    expect(suggestions.closest("crn", listOf(["cra", "erp"]))).toBe("cra");
+    expect(suggestions.closest("crn", listOf(["erp"]))).toBeUndefined();
+    expect(suggestions.closest("crn", listOf(["crm", "erp"]))).toBe("crm");
+    expect(passes).toBe(4);
   });
 
   test("a tie: the tie-breaks are bounded by the best candidate's values", () => {
@@ -84,6 +123,12 @@ describe("closestCandidate (did you mean …?)", () => {
     expect(closestCandidate("abcde", ["abcxy"])).toBe("abcxy");
     expect(closestCandidate("abcde", ["abxyz"])).toBeUndefined();
     expect(closestCandidate("ab", ["xy"])).toBeUndefined();
+  });
+
+  test("in a long name at most eight characters may differ", () => {
+    const name = "auftragsabwicklungsleitstand_nord";
+    expect(closestCandidate(`${name}_1234567`, [name])).toBe(name);
+    expect(closestCandidate(`${name}_12345678`, [name])).toBeUndefined();
   });
 
   test("does not depend on the order of the candidates", () => {
@@ -132,7 +177,7 @@ test("a long run of capitals is read once (no backtracking over the run)", () =>
 describe("the bounded search gives the same suggestion as comparing every candidate fully", () => {
   /** The full comparison: every distance of every candidate and tail, as before the bounds. */
   function reference(written: string, candidates: Iterable<string>): string | undefined {
-    const limit = Math.max(1, Math.floor(written.length * 0.4));
+    const limit = Math.min(MAX_SUGGESTION_DISTANCE, Math.max(1, Math.floor(written.length * 0.4)));
     const lower = written.toLowerCase();
     let best: { candidate: string; distance: number; exact: number; whole: number } | undefined;
     for (const candidate of new Set(candidates)) {
@@ -164,15 +209,14 @@ describe("the bounded search gives the same suggestion as comparing every candid
   }
 
   /** A fixed pseudo-random sequence (no fuzzing: the same words every run). */
-  function words(count: number, seed: number): string[] {
+  function words(count: number, seed: number, letters = "abAB.", longest = 7): string[] {
     let state = seed;
     const next = () => {
       state = (state * 1103515245 + 12345) % 2147483648;
       return state;
     };
-    const letters = "abAB.";
     return Array.from({ length: count }, () => {
-      const length = 1 + (next() % 7);
+      const length = 1 + (next() % longest);
       return Array.from({ length }, () => letters[next() % letters.length]).join("");
     });
   }
@@ -182,6 +226,16 @@ describe("the bounded search gives the same suggestion as comparing every candid
     for (const [index, text] of written.entries()) {
       const candidates = words(40, index + 2);
       expect(closestCandidate(text, candidates), text).toBe(reference(text, candidates));
+    }
+  });
+
+  test("on longer names over letters, digits and `_`, one after the other in one file", () => {
+    const candidates = words(60, 3, "aeRt_19.", 30);
+    const suggestions = new Suggestions();
+    for (const text of words(200, 4, "aeRt_19.", 30)) {
+      const expected = reference(text, candidates);
+      expect(closestCandidate(text, candidates), text).toBe(expected);
+      expect(suggestions.closest(text, candidates), text).toBe(expected);
     }
   });
 

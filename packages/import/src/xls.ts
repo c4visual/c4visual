@@ -231,6 +231,7 @@ function readGlobals(stream: Uint8Array): Globals {
   let sharedStrings: string[] = [];
   let date1904: true | undefined;
   let end = bof.next;
+  let ended = false;
   for (let record = recordAt(stream, bof.next); record !== undefined; ) {
     end = record.next;
     switch (record.type) {
@@ -266,9 +267,11 @@ function readGlobals(stream: Uint8Array): Globals {
       default:
         break;
     }
-    if (record.type === RECORD.eof) break;
+    ended = record.type === RECORD.eof;
+    if (ended) break;
     record = recordAt(stream, record.next);
   }
+  if (!ended) throw damaged("The globals of the .xls workbook are cut off");
   return {
     sheets,
     hiddenSheets,
@@ -332,7 +335,8 @@ function readWorksheet(
   if (view(bof.data).getUint16(2, true) !== WORKSHEET) {
     throw damaged(`Sheet ${JSON.stringify(sheet.name)} of the .xls file is no worksheet`);
   }
-  const byRow = new Map<number, { cells: string[]; numeric: Set<number> }>();
+  // The filled cells only, as they come: the rows are padded once `SheetRows` keeps them.
+  const byRow = new Map<number, SparseRow>();
   /** Sets a cell's text; `numeric` for a number's value (`ImportRow.numeric`). */
   const set = (row: number, column: number, text: string, numeric = false): void => {
     // BIFF8 sheets end at column IV (256 columns); a cell beyond it is damage, never padding.
@@ -344,14 +348,12 @@ function readWorksheet(
     requireCellLength(text, "xls");
     let entry = byRow.get(row);
     if (entry === undefined) {
-      entry = { cells: [], numeric: new Set() };
+      entry = { columns: [], texts: [], numeric: [] };
       byRow.set(row, entry);
     }
-    const { cells } = entry;
-    while (cells.length < column) cells.push("");
-    cells[column] = text;
-    if (numeric) entry.numeric.add(column);
-    else entry.numeric.delete(column);
+    entry.columns.push(column);
+    entry.texts.push(text);
+    entry.numeric.push(numeric);
   };
   const cellOf = (data: Uint8Array, size: number): DataView => {
     if (data.byteLength < size) {
@@ -364,11 +366,15 @@ function readWorksheet(
   /** A formula with a string result: its text is the next String record. */
   let pending: { row: number; column: number } | undefined;
   if (bof.next > limit) throw overlap();
+  let ended = false;
   for (let record = recordAt(stream, bof.next); record !== undefined; ) {
     const { type, data } = record;
     if (record.next > limit) throw overlap();
     if (type === RECORD.bof) depth++;
-    else if (type === RECORD.eof && --depth === 0) break;
+    else if (type === RECORD.eof && --depth === 0) {
+      ended = true;
+      break;
+    }
     if (depth === 1) {
       switch (type) {
         case RECORD.labelSst: {
@@ -452,13 +458,37 @@ function readWorksheet(
     record = recordAt(stream, record.next);
   }
 
+  if (!ended) {
+    throw damaged(`Sheet ${JSON.stringify(sheet.name)} of the .xls file is cut off`);
+  }
+
   const rows = new SheetRows(sheet.name, budget);
-  for (const row of [...byRow.keys()].sort((a, b) => a - b)) {
+  for (const [row, sparse] of [...byRow].sort(([a], [b]) => a - b)) {
     if (rows.full) break;
-    const entry = byRow.get(row);
-    rows.add(row + 1, entry?.cells ?? [], entry?.numeric);
+    const { cells, numeric } = padded(sparse);
+    rows.add(row + 1, cells, numeric);
   }
   return rows.sheet();
+}
+
+/** A row's cells in the order of their records: a later one of the same column replaces it. */
+interface SparseRow {
+  readonly columns: number[];
+  readonly texts: string[];
+  readonly numeric: boolean[];
+}
+
+/** The row from column A on, empty cells filled in, and its number cells. */
+function padded(row: SparseRow): { cells: string[]; numeric: Set<number> } {
+  const width = row.columns.reduce((most, column) => Math.max(most, column + 1), 0);
+  const cells = new Array<string>(width).fill("");
+  const numeric = new Set<number>();
+  for (const [index, column] of row.columns.entries()) {
+    cells[column] = row.texts[index] ?? "";
+    if (row.numeric[index]) numeric.add(column);
+    else numeric.delete(column);
+  }
+  return { cells, numeric };
 }
 
 /**
@@ -467,7 +497,8 @@ function readWorksheet(
  * `.xlsx`. Cell texts: shared and inline strings, numbers (NUMBER, RK, MULRK) in their
  * shortest form, booleans `TRUE` or `FALSE`, errors as Excel shows them (`#DIV/0!`) and cached
  * formula values; dates stay numbers, since formats are not read. The stream is never larger than
- * the file, which is within `maxBytes`. A password-protected workbook (FilePass) is `encrypted`;
+ * the file, which is within `maxBytes`. A stream shorter than its directory entry says, and globals
+ * or a worksheet without their EOF record, are damage, never a shorter sheet. A password-protected workbook (FilePass) is `encrypted`;
  * BIFF5 and older, and a damaged file, are `unsupported_format`, as is a workbook that keeps more
  * than `IMPORT_LIMITS.maxCells` cells (`budget`); a sheet with more than `IMPORT_LIMITS.maxRows`
  * data rows is not refused here but marked `overLimit`.

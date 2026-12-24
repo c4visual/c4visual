@@ -30,8 +30,10 @@
   none (`hopReachable`); a path that is only a line's header (`time rechnungsposition.rechnung`)
   is C4V-REF-002 `{ kind: transactionData, keyword, expected: [field], named }` (`headerWithoutHop`).
 - **C4V-REF-001** `{ reference }` as written, plus `suggestion` (`closestCandidate`: edit distance
-  at most 40 %, case-insensitive, also against trailing path parts, among the visible names of
-  accepted kinds; every distance banded and bounded, `boundedEditDistance`: the case-insensitive
+  at most 40 % and never more than 8 characters, case-insensitive, also against trailing path parts,
+  among the visible names of accepted kinds, none for or with a name over 100 characters; a file's
+  repeated name is searched once, `Suggestions`, which never changes a result, so a full and an
+  incremental linking agree; every distance banded and bounded, `boundedEditDistance`: the case-insensitive
   one by the limit and the best so far, the tie-breaks only on a tie and by the best's values, so a
   single or clearly closer candidate costs one bounded comparison, `test/suggestions.test.ts`) when one is close, and the hint param `prefix` (`resolvedPrefix`): the key
   of the declaration that the longest proper prefix of the dot path names in the reference's

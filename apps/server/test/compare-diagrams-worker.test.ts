@@ -61,6 +61,18 @@ test("production worker compares structural changes, malformed XML, unsupported 
   expect(pool.stats).toMatchObject({ completed: 1, failed: 0, workers: 1 });
 });
 
+test("production worker reads a diagram's flow nodes with their labels", async () => {
+  const pool = new CompilePool({ size: 1 });
+  pools.push(pool);
+  expect(await pool.diagramNodes(xml('<task id="New" name="Prüfen"/>'))).toEqual([
+    { id: "E", task: false },
+    { id: "New", name: "Prüfen", task: true },
+    { id: "S", task: false },
+    { id: "T", task: true },
+  ]);
+  expect(await pool.diagramNodes("<invalid")).toBeNull();
+});
+
 test("a comparison waiting behind an interactive compile propagates the existing queue refusal", async () => {
   const { pool, gate } = fixture("echo", { queueWaitMs: 10_000, executionMs: 20_000 });
   await pool.compile(new Map());
@@ -82,7 +94,7 @@ test("a running comparison propagates the existing execution deadline and retire
   const refused = pool.compareDiagrams([pair("deadline")]).catch((error) => error);
   await gate.waitForStarted(2);
   await vi.advanceTimersByTimeAsync(10_000);
-  expect(await refused).toMatchObject({ reason: "execution_timeout", retryable: true });
+  expect(await refused).toMatchObject({ reason: "execution_timeout", retryable: false });
   expect(pool.stats.executionTimeouts).toBe(1);
   gate.release();
 });

@@ -1,5 +1,9 @@
 # Tests
 
+`test/step-order-scaling.test.ts` holds `stepOrder` to the plain quadratic walk it replaced
+(`test/step-order-reference.ts`) on random graphs and counts its work on large ones: a rule change of
+the order changes both.
+
 Fixtures in `test/fixtures/*.bpmn`: the example's order-to-cash (a copy; `fixtures.test.ts` fails
 when it drifts from `examples/`), a Signavio-style export (`sid-…`, nested lanes, vendor
 metadata), gateways with a boundary event and a loop, a collaboration with three pools and

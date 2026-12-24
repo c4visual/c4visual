@@ -20,7 +20,7 @@ pnpm --filter @c4visual/server dev              # node --watch; creates .data/re
 pnpm --filter @c4visual/web build               # optional: the server then serves the SPA at :3000
 pnpm --silent --filter @c4visual/server hash-password   # hash for C4V_ADMIN_PASSWORD_HASH
 pnpm --filter @c4visual/server db:generate      # after editing src/db/schema.ts
-pnpm --filter @c4visual/server build            # dist/: the three bundles and drizzle/
+pnpm --filter @c4visual/server build            # dist/: the four bundles and drizzle/
 pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file (see Concurrency)
 ```
 

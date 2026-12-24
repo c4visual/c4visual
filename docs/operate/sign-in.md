@@ -178,12 +178,14 @@ How a person's role is worked out, on every request:
   invitation waits for their first sign-in.
 - **Invitations by email address rely on the `email` claim.** At a person's first sign-in,
   C4visual compares the `email` claim with the addresses that invitations wait for, exactly and
-  ignoring case, and turns a match into their invitation. A claim marked `email_verified: false`
-  never matches. So the IdP must issue `email` from a directory attribute people cannot change
-  themselves: with AD FS the AD mail attribute (the claim rule above), with Entra ID only for
-  member accounts of verified domains, with Keycloak only verified addresses. C4visual cannot
-  check this; if people can edit their own address in your directory, invite known accounts
-  only.
+  ignoring case, and turns a match into their invitation. When the IdP also sends
+  `email_verified`, only an address it marks `true` matches. C4visual reads that claim from the ID
+  token; it asks the userinfo endpoint only when the ID token carries no groups, so with the groups
+  in the ID token, `email_verified` must be there too. The IdP must issue `email` from a directory
+  attribute people cannot change themselves: with AD FS the AD mail attribute (the claim rule
+  above), with Entra ID only for member accounts of verified domains, with Keycloak only verified
+  addresses. C4visual cannot check this; if people can edit their own address in your directory,
+  invite known accounts only.
 
 ### Naming the groups
 

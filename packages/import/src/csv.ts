@@ -27,8 +27,9 @@ function decoder(encoding: Encoding) {
 
 /**
  * Decodes a CSV file: UTF-16 when it starts with a UTF-16 BOM (Excel's "Unicode-Text"), else UTF-8
- * with a BOM dropped, and Windows-1252 when the bytes are not valid UTF-8 (German Excel's "CSV
- * (Trennzeichen-getrennt)" writes the Windows code page). A NUL byte outside UTF-16 means a binary
+ * with a BOM dropped, and Windows-1252 when a file without a BOM is not valid UTF-8 (German Excel's
+ * "CSV (Trennzeichen-getrennt)" writes the Windows code page). A file whose BOM declares UTF-8 or
+ * UTF-16 and that is not valid in it is `unsupported_format`, never read another way. A NUL byte outside UTF-16 means a binary
  * file: `unsupported_format`.
  *
  * @throws ImportError `invalid_import`
@@ -43,13 +44,15 @@ export function decodeCsv(data: Uint8Array): CsvText {
       throw invalidImport("unsupported_format", "The file is not valid UTF-16 text");
     }
   }
-  const bytes = b0 === 0xef && b1 === 0xbb && b2 === 0xbf ? data.subarray(3) : data;
+  const declared = b0 === 0xef && b1 === 0xbb && b2 === 0xbf;
+  const bytes = declared ? data.subarray(3) : data;
   if (bytes.includes(0)) {
     throw invalidImport("unsupported_format", "The file is not a text file");
   }
   try {
     return { text: decoder("utf-8").decode(bytes), encoding: "utf-8" };
   } catch {
+    if (declared) throw invalidImport("unsupported_format", "The file is not valid UTF-8 text");
     // Every byte has a Windows-1252 meaning in the WHATWG decoder, so this one never throws.
     return { text: decoder("windows-1252").decode(bytes), encoding: "windows-1252" };
   }
