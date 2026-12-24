@@ -8,8 +8,7 @@ import type { EdgeKind, ViewEdge, ViewLabel, ViewNode } from "@c4visual/views";
 /** Edge kinds the canvas draws: those of `@c4visual/views` (`EDGE_KINDS`). */
 export type CanvasEdgeKind = EdgeKind;
 
-/** Capability coverage (`CoverageStatus`): no supporting system, exactly one, several. */
-export const COVERAGES = ["gap", "single", "overlap"] as const satisfies readonly CoverageStatus[];
+/** Capability coverage: no supporting system, exactly one, several. */
 export type Coverage = CoverageStatus;
 
 /** Translation function of the `ui` namespace (`useTranslation("ui").t`). */

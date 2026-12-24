@@ -132,11 +132,6 @@ export function headingNeed(texts: readonly string[], first = 0): ColumnNeed {
   };
 }
 
-/** A column's narrowest width for its heading texts (`first`: a chevron's room), with padding. */
-export function headingColumnWidth(texts: readonly string[], first = 0): number {
-  return Math.max(MATRIX_COLUMN_MIN, headingNeed(texts, first).wide + HEAD_PADDING);
-}
-
 /** A heading over several columns (an expanded object's): the columns under it together need it. */
 export interface ColumnSpanNeed extends ColumnNeed {
   /** The first column under it, an index into `MatrixColumnNeeds.columns`. */

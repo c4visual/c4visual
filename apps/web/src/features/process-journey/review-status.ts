@@ -17,7 +17,6 @@ import {
   type Process,
   processReviewStatus,
   REVIEW_STATUSES,
-  type ReviewStatus,
 } from "@c4visual/model";
 import { STANDARD_PROPERTY_COLOURS } from "@c4visual/views/export";
 import type { TFunction } from "i18next";
@@ -77,13 +76,4 @@ export function matchesReviewStatus(
   if (filter === undefined) return true;
   const status = processReviewStatus(model, process);
   return filter === "none" ? status === undefined : status === filter;
-}
-
-/** The status of a process if it is one of the four built-in ones. */
-export function builtInReviewStatus(
-  model: Pick<CompanyModel, "propertyScales">,
-  process: Process,
-): ReviewStatus | undefined {
-  const status = processReviewStatus(model, process);
-  return isReviewStatus(status) ? status : undefined;
 }

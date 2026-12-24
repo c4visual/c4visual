@@ -601,11 +601,6 @@ export function headsMoved(problem: Pick<RefreshProblem, "key">): boolean {
   );
 }
 
-/** Whether a refusal means the dialog's conflicts are out of date (reload them, keep the dialog). */
-export function reloadsConflicts(problem: RefreshProblem): boolean {
-  return problem.key === "proposals.refresh.problem.resolutionsStale";
-}
-
 /**
  * The conflict dialog's work: the choice and text per conflict as the dialog opened them
  * (`initial`) and now (`states`), the edits of merged files, and each conflict's target text

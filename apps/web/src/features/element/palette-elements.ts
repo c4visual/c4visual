@@ -400,11 +400,3 @@ export function rankPaletteElements(
   }
   return ranked.sort((a, b) => a.rank - b.rank);
 }
-
-/** The entries of `rankPaletteElements`, best first. */
-export function searchPaletteElements(
-  elements: readonly PaletteElement[],
-  search: string,
-): PaletteElement[] {
-  return rankPaletteElements(elements, search).map((match) => match.element);
-}

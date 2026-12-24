@@ -23,7 +23,6 @@ import {
   HEAD_PADDING,
   HEAD_PADDING_COMPACT,
   HEAD_TEXT_MAX,
-  headingColumnWidth,
   headingLines,
   headingNeed,
   headingTextWidth,
@@ -55,6 +54,15 @@ const DEMO_FILES: ReadonlyMap<string, string> = new Map(
 
 // Compiled once while this file loads, so no test spends its timeout on it.
 const demo = await compile(DEMO_FILES);
+
+/** The width the planner gives a column with this heading when the table has no room to share. */
+function columnWidth(text: string, first = 0): number {
+  const plan = planMatrixColumns(0, {
+    first: { wide: 0, narrow: 0 },
+    columns: [headingNeed([text], first)],
+  });
+  return plan.widths[0] ?? 0;
+}
 
 /** A heading text and the room a chevron takes before it. */
 interface Heading {
@@ -137,10 +145,10 @@ describe("a heading's words", () => {
 
 describe("a column's width", () => {
   test("its longest word, the chevron with the first word, at least 96px", () => {
-    expect(headingColumnWidth(["ERP"])).toBe(MATRIX_COLUMN_MIN);
-    const long = headingColumnWidth(["Zahlungsverkehrssoftware"]);
+    expect(columnWidth("ERP")).toBe(MATRIX_COLUMN_MIN);
+    const long = columnWidth("Zahlungsverkehrssoftware");
     expect(long).toBe(Math.ceil(width("Zahlungsverkehrssoftware")) + HEAD_PADDING);
-    expect(headingColumnWidth(["Mitarbeiterstamm"], CHEVRON_ROOM)).toBe(
+    expect(columnWidth("Mitarbeiterstamm", CHEVRON_ROOM)).toBe(
       Math.max(
         MATRIX_COLUMN_MIN,
         Math.ceil(width("Mitarbeiterstamm") + CHEVRON_ROOM) + HEAD_PADDING,
@@ -172,7 +180,7 @@ describe("the demo company's matrix headings", () => {
       const headings = demoHeadings(resources[locale].ui);
       expect(headings.length).toBeGreaterThan(80);
       for (const { text, first } of headings) {
-        const column = headingColumnWidth([text], first);
+        const column = columnWidth(text, first);
         const room = column - HEAD_PADDING;
         // Every word fits a line, the first beside the chevron: nothing breaks inside a word.
         const words = headingWords(text);

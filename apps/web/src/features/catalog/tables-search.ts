@@ -38,16 +38,6 @@ export const InterfacesSearch = z.object({
 
 export type InterfacesSearch = z.infer<typeof InterfacesSearch>;
 
-export const INTERFACES_PARAMS = [
-  "q",
-  "from",
-  "to",
-  "department",
-  "manual",
-  "findings",
-  "local",
-] as const satisfies readonly (keyof InterfacesSearch)[];
-
 /**
  * `validateSearch` of the route. An invalid value stays in the result as `undefined`: the router
  * lays the validated search over the raw one, so a missing key would keep the raw value.
@@ -68,11 +58,6 @@ export function interfacesSearch(search: InterfacesSearch): InterfacesSearch {
     ...(search.findings === true ? { findings: true as const } : {}),
     ...(search.local === true ? { local: true as const } : {}),
   };
-}
-
-/** Whether any filter is set ("Filter zurücksetzen" shows then). */
-export function interfacesFiltered(search: InterfacesSearch): boolean {
-  return Object.keys(interfacesSearch(search)).length > 0;
 }
 
 /** The catalogue's filter of the URL's params. */
