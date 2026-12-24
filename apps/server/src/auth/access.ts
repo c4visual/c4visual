@@ -7,6 +7,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Database } from "../db/client.ts";
 import { ApiProblem, apiError } from "../errors.ts";
+import { isLoopbackHost } from "../loopback.ts";
 import { resolveApiToken } from "./api-tokens.ts";
 import { clientKey } from "./client-key.ts";
 import type { SessionCookie } from "./cookie.ts";
@@ -117,8 +118,6 @@ export const GIT_CHALLENGE = `Basic realm="${AUTH_REALM}"`;
 /** The challenge for a missing, expired or revoked API token (RFC 6750), on every route. */
 export const INVALID_TOKEN_CHALLENGE = `Bearer realm="${AUTH_REALM}", error="invalid_token"`;
 
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 /**
  * Whether a state-changing request with a session cookie comes from the app's own pages.
  * `SameSite=Lax` keeps other sites out, but not other origins of the same site: an app on a
@@ -158,7 +157,7 @@ export function sameOriginRequest(
   }
   if (url.origin === "null" || url.host !== request.host) return false;
   if (ownOrigin === null || options.anyScheme === true) return true;
-  return url.protocol === new URL(ownOrigin).protocol || LOOPBACK_HOSTS.has(url.hostname);
+  return url.protocol === new URL(ownOrigin).protocol || isLoopbackHost(url.hostname);
 }
 
 /** Methods that change nothing: no `Origin` check (browsers send none on a same-origin GET). */
