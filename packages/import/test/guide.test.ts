@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { IMPORT_SHEET_KINDS, type ImportSheetKind } from "@c4visual/api-contract";
 import { getResources } from "@c4visual/i18n";
+import { describe, expect, test } from "vitest";
 import {
   booleanValue,
   columnOf,
@@ -9,8 +10,7 @@ import {
   matrixMarker,
   SHEET_COLUMNS,
   triggerValue,
-} from "@c4visual/import";
-import { describe, expect, test } from "vitest";
+} from "../src/index";
 
 // The import guide names the columns and values an Expert types; each one must be
 // what the import reads. The guide marks its tables with `<!-- import-guide: <table> -->`, and the

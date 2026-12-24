@@ -9,6 +9,7 @@ import type { GitWorkspace } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
+import { table, xlsx } from "../../../packages/import/test/import-fixtures.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { principalFromAuth, type Transport } from "../src/auth/permissions.ts";
 import { auditEvents, proposalOperations, proposals } from "../src/db/schema.ts";
@@ -16,7 +17,6 @@ import { ApiProblem } from "../src/errors.ts";
 import { previewImport } from "../src/write/imports.ts";
 import { useSeededRepository, writeCommit } from "./git-seed.ts";
 import { sessionFor, type TestServer, userWith, useTestServer } from "./helpers.ts";
-import { table, xlsx } from "./import-fixtures.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
 // The import routes (ADR-0032) on real git: an Expert previews a spreadsheet on `main` or a

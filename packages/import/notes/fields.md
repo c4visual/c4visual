@@ -53,5 +53,5 @@ Excel, an Expert imports them. The catalog's field operations (`addField`, `setE
 `test/fields.test.ts` (columns, cells, rows, the round trip on a small workspace, the local
 import); `apps/server/test/import-template.test.ts` (the golden example's fields re-import with
 zero operations), `import-routes.test.ts` (commit and proposal over REST, an empty cell leaves),
-`import-guide.test.ts` (the guide's table `columns fields` in `docs/model/import.md`);
+`test/guide.test.ts` (the guide's table `columns fields` in `docs/model/import.md`);
 `apps/cli/test/import.test.ts` (`c4visual import --content fields`).

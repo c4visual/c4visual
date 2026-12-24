@@ -83,6 +83,6 @@ export with the request's system, the issues, a 1,000-row list within 500 operat
 `addTable`, the local import); `apps/server/test/import-template.test.ts` (the golden example's
 physical columns re-import with zero operations), `import-routes.test.ts` (a raw export with the
 request's system as a commit and a proposal), `import-local-routes.test.ts` (a KeyUser's request
-with `content: "tables"` or a system is 400, a CSV of the sheet 422), `import-guide.test.ts`
+with `content: "tables"` or a system is 400, a CSV of the sheet 422), `test/guide.test.ts`
 (the guide's tables `columns tables` and `aliases tables`, the four filter queries);
 `apps/cli/test/args.test.ts` (`--content tables`).

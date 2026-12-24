@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { strToU8, zipSync } from "fflate";
 
-/** Spreadsheets saved by Excel and LibreOffice (test/fixtures/import/README.md). */
+/** Spreadsheets saved by Excel and LibreOffice (test/fixtures/README.md). */
 export function importFixture(name: string): Uint8Array {
-  return new Uint8Array(readFileSync(new URL(`./fixtures/import/${name}`, import.meta.url)));
+  return new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 }
 
 export const MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";

@@ -16,6 +16,7 @@ import { DEFAULT_IMPORT_READ_LIMITS, readImportFile } from "@c4visual/import";
 import type { EditOperation } from "@c4visual/model";
 import { Client } from "pg";
 import { afterEach, describe, expect, inject, test } from "vitest";
+import { importFixture } from "../../../packages/import/test/import-fixtures.ts";
 import { verifyPassword } from "../src/auth/password.ts";
 import { defaultGitHooks, HOOK_SCRIPT_FILE } from "../src/git/receive.ts";
 import { COMPILE_WORKER_BUNDLE, CompilePool } from "../src/model/compile-pool.ts";
@@ -28,7 +29,6 @@ import {
   IMPORT_WORKER_FILE,
   MIGRATIONS_DIR,
 } from "../vite.config.ts";
-import { importFixture } from "./import-fixtures.ts";
 import { EXAMPLE_DIR, readTree } from "./model-fixtures.ts";
 
 const bundleDir = inject("bundleDir");

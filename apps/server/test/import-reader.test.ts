@@ -1,7 +1,7 @@
 import { DEFAULT_IMPORT_READ_LIMITS, readImportFile } from "@c4visual/import";
 import { afterEach, expect, test } from "vitest";
+import { importFixture } from "../../../packages/import/test/import-fixtures.ts";
 import { ImportReader, type ImportReaderOptions } from "../src/write/import-reader.ts";
-import { importFixture } from "./import-fixtures.ts";
 
 // The reader of imported spreadsheets: a worker thread per file, one file at a time, with a time
 // and a memory limit. The first test runs the real worker from the sources; the others a stand-in

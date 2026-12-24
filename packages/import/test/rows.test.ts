@@ -7,6 +7,8 @@ import {
 } from "@c4visual/api-contract";
 import { applyOperations, compile } from "@c4visual/engine";
 import { getResources, locales } from "@c4visual/i18n";
+import { type CompanyModel, clearsCatalogValue } from "@c4visual/model";
+import { beforeAll, describe, expect, test } from "vitest";
 import {
   columnOf,
   detectKind,
@@ -16,16 +18,13 @@ import {
   importRows,
   readColumns,
   rowId,
-} from "@c4visual/import";
-import { type CompanyModel, clearsCatalogValue } from "@c4visual/model";
-import { beforeAll, describe, expect, test } from "vitest";
-import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
+} from "../src/index";
 
 // Rows → operations (ADR-0032) on a small catalog, without git: header aliases, matching by
 // ID then normalized name, the additive semantics, the row issues and the Stammdaten matrix.
 
 const FILES = new Map([
-  ["c4visual.json", WORKSPACE_CONFIG],
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
   [
     "catalog/organization.c4v",
     'company muster "Muster GmbH" {\n  site werk_a "Werk A" {}\n  site werk_b "Werk B" {}\n}\nactor kunde "Kunde" {}\n',

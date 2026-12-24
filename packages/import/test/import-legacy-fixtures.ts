@@ -1,7 +1,7 @@
-import { zip } from "./import-fixtures.ts";
+import { zip } from "./import-fixtures";
 
 // Builders for constructed `.ods` and `.xls` workbooks: what the real files of
-// fixtures/import/ do not show (hidden sheets, repeats, Continue records, limits, damage).
+// fixtures/ do not show (hidden sheets, repeats, Continue records, limits, damage).
 
 export const ODS_MIMETYPE = "application/vnd.oasis.opendocument.spreadsheet";
 

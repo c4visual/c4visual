@@ -2,6 +2,7 @@ import { ImportPreview, ProposalSummary } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
+import { table, xlsx } from "../../../packages/import/test/import-fixtures.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { principalFromAuth, type Transport } from "../src/auth/permissions.ts";
 import { proposalOperations } from "../src/db/schema.ts";
@@ -9,7 +10,6 @@ import { ApiProblem } from "../src/errors.ts";
 import { requireDepartmentPaths, requireLocalImporter } from "../src/write/imports.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
-import { table, xlsx } from "./import-fixtures.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
 // A department's import of local tools (ADR-0032 update 2026-11-14) on real git: a KeyUser
