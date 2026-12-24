@@ -221,7 +221,12 @@ export function BpmnModelerView({
   const loaded = useRef<Modeler | null>(null);
   /** The `xml` prop of the last import. */
   const importedXml = useRef<string | undefined>(undefined);
-  /** The drawing a language switch carries to the next modeler (see `CarriedDrawing`). */
+  /** The modeler of the current language: an import into one a switch replaced has no effect. */
+  const active = useRef<Modeler | null>(null);
+  /**
+   * The drawing a language switch carries to the next modeler (see `CarriedDrawing`), kept until
+   * an import has shown it: another switch may replace that modeler while it imports.
+   */
   const carried = useRef<CarriedDrawing | null>(null);
   /** The current diagram holds unsaved changes of a modeler a language switch replaced. */
   const carriedDirty = useRef(false);
@@ -325,6 +330,7 @@ export function BpmnModelerView({
                 if (element !== undefined) scrollToElement(created, host, element, padPending);
               });
         observer?.observe(host);
+        active.current = created;
         setModeler(created);
       },
       (error: unknown) => {
@@ -339,12 +345,14 @@ export function BpmnModelerView({
       shown.current = false;
       setDiagram(null);
       setModeler(null);
+      active.current = null;
       const old = instance;
       if (old === undefined) return;
       const from = importedXml.current;
-      const drawn = loaded.current === old;
+      // While an import runs, the drawing is neither the old nor the new diagram.
+      const drawn = loaded.current === old && !importing.current;
       // The handle has no diagram until the next modeler's import.
-      if (drawn) loaded.current = null;
+      if (loaded.current === old) loaded.current = null;
       if (!mounted.current || !drawn || from === undefined) {
         old.destroy();
         return;
@@ -378,15 +386,17 @@ export function BpmnModelerView({
   useEffect(() => {
     const host = hostRef.current;
     if (modeler === null || host === null) return;
-    let current = true;
+    let wanted = true;
+    // `active` too: a language switch destroys the modeler before this effect's cleanup runs.
+    const isCurrent = () => wanted && active.current === modeler;
     const run = async () => {
-      if (!current) return;
+      if (!isCurrent()) return;
       const canvas = modeler.get<CanvasService & ModelerCanvas>("canvas");
       // They were for the diagram this import replaces.
       waitingRedraws.current.clear();
       // The drawing of the modeler a language switch replaced, unless `xml` changed meanwhile.
-      const carry = carried.current?.from === xml ? carried.current : null;
-      carried.current = null;
+      if (carried.current?.from !== xml) carried.current = null;
+      const carry = carried.current;
       const viewbox = carry?.viewbox ?? (shown.current ? canvas.viewbox() : undefined);
       // The viewbox belongs to the plane shown; every import shows the main plane again.
       const root = carry === null ? (shown.current ? shownRoot(canvas) : undefined) : carry.root;
@@ -395,7 +405,8 @@ export function BpmnModelerView({
         importedXml.current = xml;
         carriedDirty.current = carry?.xml !== undefined;
         await modeler.importXML(carry?.xml ?? xml);
-        if (!current) return;
+        if (!isCurrent()) return;
+        carried.current = null;
         // A viewbox is kept only on its own plane: when the import no longer has that plane (a
         // sub-process expanded or removed), the main plane gets its first fit instead.
         if (viewbox !== undefined && showRoot(modeler, canvas, root)) canvas.viewbox(viewbox);
@@ -412,7 +423,8 @@ export function BpmnModelerView({
         callbacks.current.onChange?.(changeOf(modeler, carriedDirty.current));
         reportZoom(reportedZoom, callbacks.current.onZoomChange, canvas.zoom());
       } catch (error) {
-        if (!current) return;
+        if (!isCurrent()) return;
+        carried.current = null;
         loaded.current = null;
         setDiagram(null);
         setFailed(true);
@@ -423,7 +435,7 @@ export function BpmnModelerView({
     };
     importChain.current = importChain.current.then(run);
     return () => {
-      current = false;
+      wanted = false;
     };
   }, [modeler, xml]);
 
@@ -484,6 +496,11 @@ export function BpmnModelerView({
     eventBus.on("selection.changed", onSelection);
     eventBus.on("canvas.viewbox.changed", onViewbox);
     eventBus.on("contextPad.open", onContextPad);
+    // The handle works from the import on, some milliseconds before this effect: a command of that
+    // time (`retypeTask` for a link that just applied) is a change nobody has reported yet.
+    if (instance.get<CommandStackService>("commandStack").canUndo()) {
+      callbacks.current.onChange?.(changeOf(instance, carriedDirty.current));
+    }
     return () => {
       eventBus.off("commandStack.changed", onCommand);
       eventBus.off("directEditing.deactivate", onLabelEditEnd);
