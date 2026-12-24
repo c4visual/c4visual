@@ -31,6 +31,8 @@ here (dev dependency); the browser bundle it emits is listed in the image's thir
   Englisch“ note), the German sidebar and nav link there, and `markdown.ts` `siteLink` keeps a
   German page's links in the German site, with the German section of a translated page
   (`germanAnchor`: a German page has its English page's headings, one for one).
+- VitePress indexes only pages that are files, so `search.ts` gives the German search the sections of
+  the German-frame pages (their English text); the build fails when the German index lacks one.
 - A German page links German pages at their German anchors; a change to an English page's
   headings changes the German page's in the same change.
 - The look is the approved sketch (docs/design/README.md, "Documentation site"): VitePress's
@@ -60,6 +62,7 @@ here (dev dependency); the browser bundle it emits is listed in the image's thir
 .vitepress/config.mts   site config: base, locales, nav and sidebar from structure.ts, search
 .vitepress/structure.ts the five parts and their pages (en/de labels)
 .vitepress/markdown.ts  slugs, site and repository links, German anchors, placeholders, figures
+.vitepress/search.ts    the German search's sections of the English-only pages, and its build check
 .vitepress/build.ts     manifest (files, inline-script hashes), favicon, bundle modules
 .vitepress/theme/       the theme: fonts and tokens from diagram-ui, c4v.css (the approved look)
 ```
