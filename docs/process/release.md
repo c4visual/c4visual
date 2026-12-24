@@ -101,7 +101,8 @@ partial result, suppress the finding or increase a budget to make it pass.
    release most installs run (`Fetching release x.y.z`); for a release that installs may skip over,
    also run `pnpm docker-smoke --upgrade-from <older version>` (0.4.0 or later) on a machine with Docker. Compare
    what it showed with the changelog's upgrade notes. Run the existing **Images** workflow
-   on that commit and require its actual Trivy scan job green. The no-cache image build applies
+   on that commit and require both of its jobs green (`REQUIRED_IMAGES`): the actual Trivy scan, and
+   the image started on a native arm64 runner through the compose smoke test. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,

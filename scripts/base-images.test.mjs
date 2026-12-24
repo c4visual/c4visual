@@ -13,7 +13,8 @@
 //   images, the CI runner) use the same majors, and Node's major is .node-version's;
 // - .github/workflows/images.yml rebuilds the image weekly without the layer cache and scans it and
 //   compose.yaml's PostgreSQL with Trivy, on the runners the repository variable CI_RUNNER picks
-//   (ADR-0020, update 2026-12-01: the self-hosted ones or ubuntu-latest);
+//   (ADR-0020, update 2026-12-01: the self-hosted ones or ubuntu-latest), and starts the image on
+//   GitHub's native arm64 runner;
 // - every workflow pins its actions by commit SHA, and the release workflow its QEMU and BuildKit
 //   images by version and digest: Dependabot's github-actions entry keeps the SHAs current, the
 //   two images are bumped by hand. No Dockerfile names a frontend image (`# syntax=`): the
@@ -21,6 +22,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { REQUIRED_IMAGES } from "./release.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -275,6 +277,18 @@ test("the image scan runs weekly and by hand on the runners CI_RUNNER picks", ()
   expect(images).toMatch(/^permissions:\n {2}contents: read$/m);
   // The default shell with pipefail, so `trivy … | tee` fails the step when Trivy does.
   expect(images).toMatch(/^defaults:\n {2}run:\n {4}shell: bash$/m);
+});
+
+test("the Images run starts the image on a native arm64 runner, on the public repository only", () => {
+  const arm64 = images.slice(images.indexOf("\n  arm64:\n"));
+  expect(arm64).toMatch(/^ {4}if: github\.repository == 'c4visual\/c4visual'$/m);
+  expect(arm64).toMatch(/^ {4}runs-on: ubuntu-24\.04-arm$/m);
+  expect(run("Build the image, start compose.yaml and check it")).toBe(
+    `test "$(docker version --format '{{.Server.Arch}}')" = arm64\nnode scripts/docker-smoke.mjs`,
+  );
+  // The release's gate names the jobs (scripts/release.mjs).
+  const names = [...images.matchAll(/^ {2}[a-z0-9]+:\n {4}name: (.+)$/gm)].map((match) => match[1]);
+  expect(REQUIRED_IMAGES).toEqual(names);
 });
 
 test("the scan rebuilds without the layer cache and fails on fixable HIGH and CRITICAL findings", () => {

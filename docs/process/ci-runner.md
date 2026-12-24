@@ -274,6 +274,13 @@ or CRITICAL finding with a fix fails the run; compose.yaml's PostgreSQL image is
 reports are kept for 30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that
 fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
 
+**The job `arm64`** of the same workflow builds the image on GitHub's native arm64 runner
+(`ubuntu-24.04-arm`, free for public repositories, so only on `c4visual/c4visual`) and runs
+`scripts/docker-smoke.mjs` on it: `compose.yaml` with its health, sign-in, upload, git, backup and
+restore checks, then the quick start. `release.yml` only builds the arm64 image, under emulation. A
+release needs both jobs green on its commit (`REQUIRED_IMAGES` in `scripts/release.mjs`). It costs
+no pull request any time.
+
 ## Browser system packages on GitHub-hosted runners
 
 **The apt step on GitHub-hosted runners stops after 5 minutes.** On the public repository the

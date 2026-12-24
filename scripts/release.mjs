@@ -153,6 +153,12 @@ export const REQUIRED_CI = [
   "VS Code extension smoke test",
 ];
 
+/** The jobs of the Images run on the same commit: the scan, and the image started on arm64. */
+export const REQUIRED_IMAGES = [
+  "Rebuild the image and scan it with Trivy",
+  "Start the image on arm64 and smoke-test compose.yaml",
+];
+
 /** Validate inputs before a workflow can obtain write permissions. A manual run is always dry. */
 export function releaseMetadata({ version, ref, event, sha, changelog, repository }) {
   const imagePath =
@@ -213,18 +219,15 @@ export function assertReleaseGates(sha, ci, image) {
     if (!run || run.head_sha !== sha || run.status !== "completed" || run.conclusion !== "success")
       throw new Error(`${name} must be green on the exact release commit`);
   }
-  for (const name of REQUIRED_CI) {
-    const matching = ci.jobs.filter((job) => job.name === name);
-    if (matching.length !== 1 || matching[0].conclusion !== "success")
-      throw new Error(`Missing or unsuccessful CI gate: ${name}`);
-  }
-  if (
-    !image.jobs.some(
-      (job) =>
-        job.name === "Rebuild the image and scan it with Trivy" && job.conclusion === "success",
-    )
-  )
-    throw new Error("Images scan job must actually pass");
+  for (const [workflow, run, required] of [
+    ["CI", ci, REQUIRED_CI],
+    ["Images", image, REQUIRED_IMAGES],
+  ])
+    for (const name of required) {
+      const matching = run.jobs.filter((job) => job.name === name);
+      if (matching.length !== 1 || matching[0].conclusion !== "success")
+        throw new Error(`Missing or unsuccessful ${workflow} gate: ${name}`);
+    }
 }
 
 /** Follow annotated tags without accepting a moved or non-commit target. */

@@ -667,8 +667,9 @@ What C4visual does not do today. Plan around these.
   also on Kubernetes (one replica, `Recreate`). The Kubernetes base is tested in CI on a kind
   cluster (Kubernetes 1.37: health, a sign-in, an upload, a git clone over `/git` and a restart
   under the Pod Security Standard `restricted`); an ingress controller, other distributions and
-  backup and restore there are not. An external PostgreSQL and a native arm64 host are untested;
-  arm64 was tried under emulation only ([Platforms](install.md#platforms)).
+  backup and restore there are not. An external PostgreSQL is untested. On a native
+  arm64 host CI builds and starts the image weekly and before each release, without the end-to-end
+  tests ([Platforms](install.md#platforms)).
 - **No read restriction by department, no field-level permissions.** Everyone with a role reads
   the whole model, every scenario and every proposal. Who must not see the map gets no role.
 - **No second factor of its own.** Multi-factor sign-in comes from your IdP. The local admin

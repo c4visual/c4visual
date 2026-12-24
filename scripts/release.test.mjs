@@ -14,6 +14,7 @@ import {
   demoCompanyChangedSinceLastTag,
   NOTE_HEADINGS,
   REQUIRED_CI,
+  REQUIRED_IMAGES,
   releaseMetadata,
   UPGRADE_NOTE_FIELDS,
   untaggedVersion,
@@ -150,7 +151,7 @@ function gates() {
       head_sha: sha,
       status: "completed",
       conclusion: "success",
-      jobs: [{ name: "Rebuild the image and scan it with Trivy", conclusion: "success" }],
+      jobs: REQUIRED_IMAGES.map((name) => ({ name, conclusion: "success" })),
     },
   };
 }
@@ -212,6 +213,12 @@ test("release gates require every actual job and a scan on this exact commit", (
   }
   for (const broken of [null, { ...image, head_sha: "b".repeat(40) }, { ...image, jobs: [] }])
     expect(() => assertReleaseGates(sha, ci, broken)).toThrow();
+  // The scan and the arm64 start: a skipped job (a repository without arm64 runners) is no pass.
+  for (const name of REQUIRED_IMAGES) {
+    const others = image.jobs.filter((job) => job.name !== name);
+    for (const jobs of [others, [...others, { name, conclusion: "skipped" }]])
+      expect(() => assertReleaseGates(sha, ci, { ...image, jobs }), name).toThrow(name);
+  }
 });
 
 test("a tag must still resolve to the reviewed commit, including annotated tags", () => {
@@ -499,6 +506,22 @@ test("the publisher pushes by digest, signs, adds the version tag, and creates t
   // The signed assets survive a failed release creation; every copy container is removed.
   expect(publish).toContain("name: release-publication");
   expect(publish).toContain("for task in publication-copy publication-tag; do");
+});
+
+test("a slow download leaves the publisher at least 15 minutes for its writes", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const publish = workflow.split("\n  publish:\n")[1].split("\n  extension:\n")[0];
+  const minutes = (pattern) => Number(pattern.exec(publish)?.[1]);
+  const job = minutes(/^ {4}timeout-minutes: (\d+)$/m);
+  const download = minutes(
+    /- uses: actions\/download-artifact@\S+ # \S+\n {8}timeout-minutes: (\d+)\n/,
+  );
+  // The 0.4.5 download took 17 minutes and the release succeeded: the limit is not below that.
+  expect(download).toBeGreaterThanOrEqual(20);
+  expect(job - download).toBeGreaterThanOrEqual(15);
 });
 
 test("the extension job publishes the signed .vsix on the Marketplace after the release, never on a dry run (ADR-0047)", () => {
