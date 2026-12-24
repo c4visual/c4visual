@@ -49,7 +49,7 @@ import { BlocksPanel, BlocksRail, type BlocksTab } from "./blocks-panel";
 import { DiagnosticsPanel } from "./diagnostics-panel";
 import { DiscardDialog, LeaveDialog, ReplacedDraftNote, RestoredDraftNote } from "./draft-notes";
 import { isEmptyChanges } from "./editor-drafts";
-import { editorLanguageOf, isQuickOpenShortcut, isSaveShortcut } from "./editor-files";
+import { editorLanguageOf, isQuickOpenShortcut } from "./editor-files";
 import {
   BLOCKS_OPEN_WIDE_FROM,
   type EditorLayoutClasses,
@@ -93,6 +93,7 @@ import { RebaseDialog } from "./rebase-dialog";
 import { stashForReload, takeStash } from "./reload-stash";
 import { answersStore, changedSince, committedStore, hasFileChanges, saveTarget } from "./save";
 import { SaveDialog, type SavedCommit } from "./save-dialog";
+import { OPEN_DIALOG, useSaveShortcut } from "./save-shortcut";
 import { type DraftMode, useDraftAutosave, useDraftMode, useLeaveGuard } from "./use-editor-drafts";
 import {
   changedFiles,
@@ -728,22 +729,6 @@ function useQuickOpenShortcut(enabled: boolean, open: () => void): void {
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [enabled, open]);
-}
-
-/** A Radix dialog that is open (they render only while open, with `data-state`). */
-const OPEN_DIALOG = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
-
-/** Ctrl+S anywhere on the page saves (in Monaco too: the capture phase comes first). */
-function useSaveShortcut(save: () => void): void {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSaveShortcut(event)) return;
-      event.preventDefault();
-      save();
-    };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [save]);
 }
 
 function Subtitle(props: {

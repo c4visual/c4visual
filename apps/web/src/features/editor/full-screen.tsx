@@ -7,6 +7,7 @@ import { usePageTitle } from "../../theme/page-title";
 import { useOpenedArchive, useRefName } from "../scenarios/archived-scenarios";
 import { FindingChips } from "./file-tree";
 import type { SeverityCounts } from "./file-tree-model";
+import { OPEN_DIALOG } from "./save-shortcut";
 
 /**
  * The editor's full screen (docs/product/views.md, "The DSL editor: colouring, full screen, Bausteine"):
@@ -30,9 +31,6 @@ export function isFullScreenShortcut(event: KeyboardEvent): boolean {
     (event.code === "KeyV" || event.key.toLowerCase() === "v")
   );
 }
-
-/** A Radix dialog that is open (they render only while open, with `data-state`). */
-const OPEN_DIALOG = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
 
 /**
  * Where Esc belongs to something else: a dialog, a menu or a list box (Radix, the palette), or one

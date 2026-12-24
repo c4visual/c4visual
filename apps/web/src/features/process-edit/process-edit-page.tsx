@@ -77,8 +77,8 @@ import { cn } from "../../lib/utils";
 import { APP_VERSION } from "../../lib/version";
 import { useAudience } from "../../preferences/audience-provider";
 import type { LocalToolKind } from "../edit/forms/local-tool";
-import { isSaveShortcut } from "../editor/editor-files";
 import { refHead } from "../editor/rebase-dialog";
+import { useSaveShortcut } from "../editor/save-shortcut";
 import { bpmnTasks } from "../process-journey/journey-data";
 import { useRefName } from "../scenarios/archived-scenarios";
 import { otherRefSearch } from "../scenarios/ref-search";
@@ -1097,27 +1097,6 @@ function goneSaveMode(
 ): ProcessSaveMode | undefined {
   if (!gone || mode === undefined) return mode;
   return mode.kind === "proposal" ? undefined : { kind: "propose", ref: mode.ref };
-}
-
-/** A dialog of the page or the shell is open (Radix sets `data-state`), as the Editor's Ctrl+P. */
-const OPEN_DIALOG = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
-
-/**
- * Ctrl+S anywhere on the page saves, never the browser's "Save page" (as in the Editor). Not
- * while a dialog is open (the save dialog itself, "Neues Werkzeug", a leave question), and once
- * per press: a held key's repeats open nothing more.
- */
-function useSaveShortcut(save: () => void): void {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSaveShortcut(event)) return;
-      event.preventDefault();
-      if (event.repeat || document.querySelector(OPEN_DIALOG) !== null) return;
-      save();
-    };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [save]);
 }
 
 /** The `.bpmn` the process of `key` in `compiled` names. */
