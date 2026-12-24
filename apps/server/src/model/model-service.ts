@@ -354,6 +354,9 @@ export const DEFAULT_MERGE_CACHE_SIZE = 16;
  */
 export const DEFAULT_FILE_CACHE_BYTES = 64 * 1024 * 1024;
 
+/** The most bytes {@link ModelService.readFileVersions} reads at once. */
+const FILE_VERSIONS_BYTES = 32 * 1024 * 1024;
+
 /** What {@link ModelService} keeps by commit: every workspace file, or one file's text. */
 type FileRead = { readonly files: FileSet } | { readonly text: string | null };
 
@@ -588,6 +591,19 @@ export class ModelService {
     limit: number,
   ): Promise<PathCommit[]> {
     return (await this.workspace()).commitsChanging(head, paths, pattern, limit);
+  }
+
+  /**
+   * The texts of `paths` at many `commits` (full ids), by `<commit>:<path>`, with two git
+   * processes for all of them (`GitWorkspace.readFileVersions`): the „Statusverlauf“ reads a page
+   * of a file's history with it. Not kept in memory here; a version it does not answer is absent
+   * and read with {@link readFile}, as one past {@link FILE_VERSIONS_BYTES}.
+   */
+  async readFileVersions(
+    commits: Iterable<string>,
+    paths: Iterable<string>,
+  ): Promise<ReadonlyMap<string, string>> {
+    return (await this.workspace()).readFileVersions(commits, paths, FILE_VERSIONS_BYTES);
   }
 
   /**

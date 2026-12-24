@@ -82,7 +82,8 @@
   at one process (`init`) and hands its runner on to the workspace. Reads by full object id
   start git once per workspace (`readFiles`, `readCommit`, `listFiles`, `readFile`, a
   folder, `changedPaths`/`changedEntries`, `mergeBase`, `isAncestor`, `readTree`,
-  `readTreeEntries`, `readBlobs`, `blobSizes`; a commit on a parent read before has no `cat-file` and no
+  `readTreeEntries`, `readBlobs`, `blobSizes`, `readFileVersions` with two processes for any
+  number of commits; a commit on a parent read before has no `cat-file` and no
   `ls-tree`; a commit a ref listing named or the workspace wrote needs no type check), reads
   by ref name list the refs every time, a missing object is asked again once written, and
   `objectCacheBytes: 0` keeps nothing; `resolveAll`, `listRefs` and `listRefHeads` take one

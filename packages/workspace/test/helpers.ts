@@ -24,7 +24,7 @@ export async function emptyRepo(): Promise<GitWorkspace> {
 export async function rawGit(
   gitDir: string | undefined,
   args: readonly string[],
-  input?: string,
+  input?: string | Uint8Array,
 ): Promise<string> {
   const result = await runGit("git", gitDir, args, input === undefined ? {} : { input });
   return result.stdout.toString("utf8");
