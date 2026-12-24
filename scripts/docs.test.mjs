@@ -580,6 +580,14 @@ describe("public-repo files", () => {
       expect(bullets(section("CONTRIBUTING.md", heading)), heading).toBe(
         bullets(section(workflow, heading)),
       );
+    // Feature detail goes into a package's notes, its CLAUDE.md stays short (root CLAUDE.md).
+    const done = (file) => section(file, "Definition of Done").join(" ").replace(/\s+/g, " ");
+    for (const text of [
+      done("CONTRIBUTING.md"),
+      done(workflow),
+      read(".github/pull_request_template.md"),
+    ])
+      expect(text).toContain("i18n (de + en) and the package's `notes/` (");
   });
 
   test("CHANGELOG.md starts with an Unreleased section", () => {

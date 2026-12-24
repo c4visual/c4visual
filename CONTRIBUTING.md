@@ -16,12 +16,14 @@ time: answers are best effort.
 Read the [architecture overview](docs/architecture/overview.md), [DSL specification](docs/reference/language-specification.md)
 and [reference workspace](examples/muster-fertigung/README.md) for your change. The
 [ADRs](docs/adr/README.md) record binding decisions; a deviation needs a superseding ADR.
-The [roadmap](docs/product/roadmap.md) gives the scope. The [CLAUDE.md](CLAUDE.md) files are optional
-working notes for AI-assisted development; this page states the contributor requirements.
+The [roadmap](docs/product/roadmap.md) gives the scope. This page states the contributor
+requirements. Read the `CLAUDE.md` of the package you change too, also without AI tools: it holds the
+package's rules and an index of its notes.
 
 ## Set up
 
-Requires Node 24+, pnpm (through corepack) and, for the demo and the end-to-end tests, Docker.
+Requires Node 24+, pnpm (through corepack) and Docker, for the development database, the demo and the
+end-to-end tests.
 
 ```sh
 corepack enable        # once per machine; the pnpm version comes from package.json
@@ -30,9 +32,19 @@ pnpm lint              # Biome: lint and format check
 pnpm typecheck         # tsc --noEmit per package
 pnpm test              # Vitest per package, then the tests in scripts/
 pnpm build             # bundles the apps
-pnpm dev               # web and server in watch mode
 pnpm demo up           # the demo company with one test login per role, http://127.0.0.1:4100
 ```
+
+`pnpm dev` needs PostgreSQL and the server's environment file, once per checkout:
+
+```sh
+docker compose -f compose.dev.yaml up -d        # PostgreSQL on port 5432
+cp apps/server/.env.example apps/server/.env    # its database address and secret work as they are
+pnpm dev                                        # web and server in watch mode
+```
+
+Without `C4V_TEST_DATABASE_URL`, `pnpm test` skips the server tests that need a real PostgreSQL; CI
+runs them.
 
 The main development machine runs Windows, so scripts stay cross-platform: no bash-only npm
 scripts; use Node scripts or cross-platform tools.
@@ -110,7 +122,8 @@ Many changes touch the same few files. To keep them mergeable:
 
 - Acceptance criteria met and ticked; tests cover them.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test` pass.
-- Spec, example workspace, i18n (de + en) and package `CLAUDE.md` updated where affected.
+- Spec, example workspace, i18n (de + en) and the package's `notes/` (its `CLAUDE.md` only for a
+  package-wide rule) updated where affected.
 - No ADR contradicted; new decisions recorded as ADRs.
 - The pull request links the issue with `Closes #<n>`.
 

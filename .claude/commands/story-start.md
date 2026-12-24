@@ -11,7 +11,7 @@ failed check and report why.
 2. `git fetch origin`. If `git ls-remote --heads origin story/$ARGUMENTS` returns anything, the
    story is taken: stop.
 3. `git worktree add ../C4visual-story-$ARGUMENTS -b story/$ARGUMENTS origin/main`
-4. In the worktree: `git commit --allow-empty -m "chore: claim #$ARGUMENTS (<marker>)"`, where
+4. In the worktree: `git commit -s --allow-empty -m "chore: claim #$ARGUMENTS (<marker>)"`, where
    `<marker>` is unique to this session (e.g. hostname + timestamp), then
    `git push -u origin story/$ARGUMENTS`. **If the push is rejected, another session won: remove the
    worktree (`git worktree remove --force ../C4visual-story-$ARGUMENTS`), delete the local branch,
