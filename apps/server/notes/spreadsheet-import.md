@@ -209,3 +209,80 @@ submit.
   `examples/demo-company-layer/import/` on the demo's `main` and `scenario/soll-2027`: each
   row's action as their README lists it, the skipped rows' issues, the plan's findings, a re-import
   of the `.xlsx` and the `.csv` with 0 operations, the CSV's `;` and Windows-1252; no git).
+
+## The spreadsheet reader
+
+**Spreadsheet reader** (`packages/import`; its files are listed in
+[its CLAUDE.md](../../../packages/import/CLAUDE.md)): `readImportFile({ name, data }, config.upload)`
+→ `ImportWorkbook` (`format` `xlsx`, `xls` or `ods` with its `sheets` and `hiddenSheets`, or `csv` with one
+sheet, its `delimiter` and `encoding`); an `ImportSheet` is `{ name, rows, overLimit }`, a row
+`{ number, cells }`
+(only non-blank rows, numbered as the spreadsheet numbers them; cells from column A, `""` for an
+empty one, trailing empties dropped, texts not trimmed). The route stories build on it.
+- By content first: a zip is `.ods` when its `mimetype` entry says
+  `application/vnd.oasis.opendocument.spreadsheet`, else `.xlsx`; an OLE2 compound file is
+  `encrypted` when its directory has `EncryptedPackage`, else `.xls`; other bytes are CSV only
+  under `.csv`, `.tsv` or `.txt`. `.xlsb`, other OpenDocument files and damaged files are
+  `unsupported_format`. The same workbook as `.xlsx`, `.xls` and `.ods` reads into the same
+  sheets and cell texts (`packages/import/test/read.test.ts`, ADR-0032 update of 2026-11-14).
+- `.xlsx`: `_rels/.rels` → the workbook → its relationships → the visible worksheets in tab order
+  and the shared strings; hidden and very hidden worksheets are not read, only named in
+  `hiddenSheets` (so the import lists them as ignored, ADR-0032); chart sheets are left out; transitional
+  and strict namespaces. Cell text by type: `s`, `inlineStr` (rich text joined, `rPh` dropped,
+  `_xHHHH_` undone), `str`, `e`, `d` as written, `b` → `TRUE`/`FALSE`, `n` in its shortest
+  form (`String(Number(v))`); a formula gives its cached value; no styles (a date stays its
+  serial number). Literal CRLF in XML text reads as LF (Excel writes CRLF).
+- `.ods`: `content.xml` only (with `mimetype` and the manifest: encryption data for
+  `content.xml` → `encrypted`). Top-level `table:table`s in order; a table style with
+  `table:display="false"` is a hidden sheet. `table:number-rows-repeated` and
+  `table:number-columns-repeated` count; an empty repeat only moves on (LibreOffice's trailing
+  million rows), a filled one is expanded until the row limit; a filled cell beyond XFD or row
+  1048576 is `unsupported_format`. Cell text: `float`/`percentage`/`currency` the
+  `office:value` in its shortest form (a 1/0 shown as `TRUE`/`WAHR`/`FALSE`/`FALSCH` is a
+  LibreOffice boolean formula → `TRUE`/`FALSE`), `boolean` → `TRUE`/`FALSE`, `date`/`time`
+  their ISO value, `string` its `office:string-value` or the paragraphs, `calcext:value-type`
+  `error` the shown text; paragraphs joined by LF, white space collapsed (ODF §6.1.2), `text:s`,
+  `text:tab`, `text:line-break` kept; annotations, `draw:*` and nested tables not read.
+- `.xls`: the compound file's `Workbook` stream (regular sectors, or the mini stream
+  under 4096 bytes; `Book`, BIFF5 and older → `unsupported_format`), BIFF8 records: the globals'
+  BoundSheet8 (hsState 1/2 → `hiddenSheets`, chart and macro sheets left out), FilePass →
+  `encrypted`, the SST with its Continue records (a string running on starts the next segment
+  with a flags byte; rich runs and phonetic data skipped); per worksheet LabelSst, Label, RString,
+  Number, RK, MulRk, BoolErr (`TRUE`/`FALSE`, errors as `#DIV/0!`), Formula (cached number,
+  boolean, error, or the String record after it); embedded BOF…EOF substreams skipped; rows
+  sorted by number. Every sector chain is walked once and bounded by the sector count; a stream
+  shorter than its directory entry says, and globals or a worksheet without EOF, are
+  `unsupported_format`. A sheet's cells are collected without padding; only the rows `SheetRows`
+  keeps are filled up to their last cell.
+- CSV: UTF-16 with a BOM, else UTF-8 (BOM dropped), else Windows-1252 (German Excel, only
+  without a BOM: a declared UTF-8 file that is not valid is `unsupported_format`); a NUL byte
+  outside UTF-16 is `unsupported_format`. The delimiter is the one of `;`, tab and `,` the
+  first non-blank record holds most often outside quotes (tie or none: `;`). RFC 4180 with
+  Excel's leniency (text after a closing quote joins the field); a quote never closed is
+  `unsupported_format`; CRLF inside quotes becomes LF.
+- Limits: the file within `C4V_UPLOAD_MAX_MB`, and the declared uncompressed sizes of the zip
+  entries it inflates (only the parts above) within it before anything is inflated (zip bombs;
+  `inflateZipEntry` of `packages/import/src/zip.ts` decodes an entry no further than its
+  declared size, and one larger or smaller than declared, one whose CRC-32 is not the declared
+  one, a name listed twice and records that
+  share or overlap their data are `unsupported_format`) → 413
+  `payload_too_large` (`PayloadTooLargeDetails`, `tooLarge` of `upload/extract.ts`); more than
+  `IMPORT_LIMITS.maxRows` (1000) non-blank rows after a sheet's first one: `SheetRows` keeps no
+  further row and marks the sheet `overLimit`; a CSV file is then `too_many_rows` (`sheet`,
+  `maxRows`), a workbook sheet only when the import reads it as content (`requireRowLimit`;
+  ADR-0032 lists other sheets as ignored); no filled cell in any visible sheet → `empty` (all 422
+  `invalid_import`, `InvalidImportDetails`). One `CellBudget` per file: every kept
+  row's cells (column A to its last filled one) count, and past `IMPORT_LIMITS.maxCells`
+  (5 million) the file is `unsupported_format`. The bytes do not bound the cells: a repeated
+  `.ods` cell in repeated rows, or an `.xlsx` row with one cell in column XFD, is 16384 cells
+  per row, which read as gigabytes of rows on the server's own thread before. The budget
+  counts the kept cells' characters as well (`IMPORT_LIMITS.maxCharacters`, a shared string
+  once per cell), and a workbook cell over `IMPORT_LIMITS.cellCharacters` or a sheet name over
+  `IMPORT_LIMITS.sheetName` is `unsupported_format` (spreadsheet-import.md, "Cell bounds"). Past the row
+  limit a sheet's later rows are skipped, their cells neither read nor padded nor filled in.
+  Each part or substream is read once: an `.xlsx` sheet list naming one part twice, two `.xls`
+  BoundSheet8 records of one offset and `.xls` substreams that overlap (a worksheet's records
+  lie after the globals and end before the next sheet's substream starts, hidden and chart
+  sheets included) are `unsupported_format`.
+- saxen reads no DTD, so entities never expand; character references and the five predefined
+  entities are decoded by the reader (saxen's own decoder truncates code points above U+FFFF).
