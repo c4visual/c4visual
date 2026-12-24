@@ -145,6 +145,15 @@ export function anthropicRequest(): Anthropic.MessageCreateParamsStreaming {
   };
 }
 /** One scripted provider response: a tool call, several parallel ones, or a text reply. */
+/** `events` with another stop reason: an answer that is fine but for how it ended. */
+export function endedWith(events: readonly unknown[], stop: string): unknown[] {
+  return events.map((event) => {
+    const { type, delta } = event as { type: string; delta?: object };
+    return type === "message_delta"
+      ? { ...(event as object), delta: { ...delta, stop_reason: stop } }
+      : event;
+  });
+}
 export function scriptedEvents(
   tools: readonly { readonly name: string; readonly input: unknown }[],
   text = "Danke, das ist im Entwurf. Wer gibt bei Ihnen eine Bestellung frei?",

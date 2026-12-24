@@ -575,6 +575,12 @@ departments, each compared with the example's architecture. No other model, effo
 version was measured. Another model, also a newer or larger one, may ask differently, use the
 drafting tools differently or reject a setting; a passed connection check says nothing about that.
 
+**Claude Opus 5.6** (`claude-opus-5-6`) can be entered in „Model“ too. Its list prices are those of
+`claude-opus-5-5`; it has not been measured with C4visual yet. It requires that Anthropic keeps
+the requests for 30 days; an organization with zero data retention can use it only with Anthropic's
+approval ([Anthropic's data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)).
+Check that against your data protection rules before you switch.
+
 Before you change „Model“ for real interviews:
 
 1. **Check the connection** with the new name in „Model“, without saving. „Model not available“ or

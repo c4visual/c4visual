@@ -641,6 +641,13 @@ anderer Aufwand und keine spätere Version wurde gemessen. Ein anderes Modell, a
 größeres, fragt womöglich anders, nutzt die Entwurfswerkzeuge anders oder lehnt eine Einstellung
 ab; eine bestandene Verbindungsprüfung sagt darüber nichts.
 
+**Claude Opus 5.6** (`claude-opus-5-6`) können Sie ebenfalls in „Modell“ eintragen. Die Listenpreise
+sind die von `claude-opus-5-5`; mit C4visual gemessen wurde es noch nicht. Es setzt voraus, dass
+Anthropic die Anfragen 30 Tage lang aufbewahrt; eine Organisation ohne Datenaufbewahrung (Zero Data
+Retention) kann es nur mit Anthropics Zustimmung nutzen
+([Datenaufbewahrung bei Anthropic](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention),
+englisch). Prüfen Sie das vor dem Wechsel gegen Ihre Datenschutzvorgaben.
+
 Bevor Sie „Modell“ für echte Interviews ändern:
 
 1. **Prüfen Sie die Verbindung** mit dem neuen Namen in „Modell“, ohne zu speichern.

@@ -42,7 +42,12 @@ import {
   useSharedRepository,
   useTestServer,
 } from "./helpers.ts";
-import { anthropicEvents, scriptedAnthropic, scriptedEvents } from "./scripted-anthropic.ts";
+import {
+  anthropicEvents,
+  endedWith,
+  scriptedAnthropic,
+  scriptedEvents,
+} from "./scripted-anthropic.ts";
 
 const KEY = "test-secret-never-expose";
 
@@ -141,10 +146,10 @@ const counted: Reply = (response) => {
   response.end('{"input_tokens":1200}');
 };
 const answer =
-  (value: unknown): Reply =>
+  (value: unknown, stop = "end_turn"): Reply =>
   (response) => {
     response.writeHead(200, { "content-type": "text/event-stream" });
-    for (const event of scriptedEvents([], JSON.stringify(value)))
+    for (const event of endedWith(scriptedEvents([], JSON.stringify(value)), stop))
       response.write(
         `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`,
       );
@@ -452,6 +457,12 @@ describe("value stream reports", () => {
       code: "ai_report_failed",
       details: { reason: "invalid_response" },
     });
+    // An answer that reads well, but ended because it missed the schema (Claude Opus 5.6).
+    next = answer(ANSWER, "schema_enforcement_failed");
+    expect((await create(server, expert.cookie)).json()).toMatchObject({
+      code: "ai_report_failed",
+      details: { reason: "invalid_response" },
+    });
     expect(await server.db.select().from(valueStreamReports)).toEqual([]);
     // Nothing stored, but every call stays charged (#423): a failing answer is no free retry.
     const { usage } = AiSettingsResponse.parse(
@@ -465,7 +476,7 @@ describe("value stream reports", () => {
     );
     expect(usage.reportReservedTokens).toBe(0);
     // The scripted usage of each call: 11 + 5 + 6 input, 7 output.
-    expect(usage.reportConsumedTokens).toBe(3 * 29);
+    expect(usage.reportConsumedTokens).toBe(4 * 29);
   });
 });
 

@@ -100,6 +100,26 @@ test.each(["refusal", "max_tokens"])(
     expect(result.usage?.outputTokens).toBe(7);
   },
 );
+// Claude Opus 5.6 ends an answer that missed the request's JSON schema this way (HTTP 200).
+test.each([
+  ["whole", {}],
+  ["cut-off", { toolJson: '{"operations": [{"op":' }],
+])("a %s answer that missed its schema is not used, its usage is known", async (_name, options) => {
+  const fixture = await provider(
+    anthropicEvents({ ...options, stop: "schema_enforcement_failed" }),
+  );
+  const result = await fixture.client.generate(request(), { signal: signal() });
+  expect(result.message).toBeNull();
+  expect(result.problem).toBe("invalid_response");
+  expect(result.usage?.outputTokens).toBe(7);
+});
+test("a stop reason nobody knows yet is not used, and its usage stays unknown", async () => {
+  const fixture = await provider(anthropicEvents({ stop: "some_future_stop" }));
+  const result = await fixture.client.generate(request(), { signal: signal() });
+  expect(result.message).toBeNull();
+  expect(result.problem).toBe("unsupported_stop");
+  expect(result.usage).toBeUndefined();
+});
 test("absent explicit key refuses before ambient credential discovery or transport", () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "ambient-fictional-key");
   const transport = vi.fn();
