@@ -159,7 +159,7 @@ describe("Weitere Aktionen · „Prozess archivieren“", () => {
       "„Auftrag per Fax“ aus Vertrieb wird archiviert: Die Abteilung führt ihn nicht mehr aus.",
     );
     expect(dialog.textContent).toContain(
-      "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach einen Hinweis: Angebot.",
+      "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach eine Warnung: Angebot.",
     );
     expect(dialog.querySelector("[data-called-by]")?.textContent).toBe(
       "Diese Prozesse sind in einem Schritt mit ihm verknüpft und bekommen danach eine Warnung: Angebot, Versand.",
