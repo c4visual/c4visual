@@ -65,6 +65,7 @@ test("the package exports exactly the documented runtime API", () => {
     "SNAPSHOT_KINDS",
     "SOFT_KEYWORDS",
     "SOFT_KEYWORDS_1_1",
+    "SOFT_KEYWORDS_BY_VERSION",
     "SQL_DIALECTS",
     "STARTER_VALUE_STREAM",
     "SUGGESTED_ID_MAX_LENGTH",

@@ -229,7 +229,12 @@ export {
   type ScaleDiffSummary,
   summarizeDiff,
 } from "./diff-summary";
-export { DSL_RESERVED_WORDS, SOFT_KEYWORDS, SOFT_KEYWORDS_1_1 } from "./dsl-keywords";
+export {
+  DSL_RESERVED_WORDS,
+  SOFT_KEYWORDS,
+  SOFT_KEYWORDS_1_1,
+  SOFT_KEYWORDS_BY_VERSION,
+} from "./dsl-keywords";
 export {
   type AddCapability,
   type AddColumn,

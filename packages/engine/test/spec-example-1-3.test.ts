@@ -5,7 +5,7 @@ import {
   type FileSet,
   processHandOffs,
   processReviewStatus,
-  SOFT_KEYWORDS,
+  SOFT_KEYWORDS_BY_VERSION,
   valueStreamsInOrder,
 } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -17,9 +17,6 @@ import { beforeAll, describe, expect, test } from "vitest";
 // (packages/engine/turbo.json).
 
 const SPEC = new URL("../../../docs/reference/language-specification.md", import.meta.url);
-
-/** The words spec 1.3 adds (value streams, ADR-0043). */
-const SOFT_KEYWORDS_1_3 = ["notTriggers", "stage", "triggers", "valueStream"];
 
 /** The section `## 19. …` of the spec, up to the next `## ` heading or the end. */
 function exampleSection(): string {
@@ -75,11 +72,9 @@ describe("the spec's example of spec 1.3 (spec §19)", () => {
   });
 
   test("uses every word spec 1.3 adds", () => {
-    expect(SOFT_KEYWORDS.filter((word) => SOFT_KEYWORDS_1_3.includes(word))).toEqual(
-      SOFT_KEYWORDS_1_3,
-    );
     const text = [...files.values()].join("\n");
-    for (const word of SOFT_KEYWORDS_1_3) expect(text, word).toMatch(new RegExp(`\\b${word}\\b`));
+    for (const word of SOFT_KEYWORDS_BY_VERSION["1.3"])
+      expect(text, word).toMatch(new RegExp(`\\b${word}\\b`));
   });
 
   test("derives what the section says: the stages, places and predecessors, no hint", () => {

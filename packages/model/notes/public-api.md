@@ -381,10 +381,11 @@ change there is deliberate and updates this section.
 - **DSL reserved words** (`dsl-keywords.ts`): `DSL_RESERVED_WORDS`, compiler-free data for
   structured operation validation. A `dsl` test compares it with the grammar keywords;
   the soft value `manual` remains valid as a value, never as a declaration id. The list stays at
-  spec 1.0 (57 words). `SOFT_KEYWORDS` beside it (spec §2, ADR-0040; ADR-0042): the
-  words spec 1.1 to 1.5 add, sorted, keywords only at a statement start and valid ids everywhere
+  spec 1.0 (57 words). `SOFT_KEYWORDS_BY_VERSION` beside it (spec §2, ADR-0040) is the one record of
+  the words each later spec version adds, `SOFT_KEYWORDS` all of them, sorted: keywords only at a statement start and valid ids everywhere
   else; the dsl grammar's `Id` rule lists exactly them. Words are only added, never moved to the
-  reserved words. `SOFT_KEYWORDS_1_1` is spec 1.1's list, frozen (the spec §17 example's words). The
+  reserved words. A released version's words never change (written out once more in the dsl's
+  `test/dsl-keywords.test.ts`); `SOFT_KEYWORDS_1_1` is spec 1.1's list. The
   api-contract `Identifier`, the import's `isImportId` and `suggestId` accept them because they
   check `DSL_RESERVED_WORDS` only.
 - **`suggestId(name, taken?, prefix = "id")`** (`suggest-id.ts`, ADR-0022), `SUGGESTED_ID_MAX_LENGTH`,
