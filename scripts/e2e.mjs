@@ -3,7 +3,7 @@
 // `e2e`) and locally:
 //
 //   pnpm e2e [--port <n>] [--project <name>] [--image <tag>] [--no-build] [--keep]
-//            [--keep-image] [--interview-mock | --demo | --public-demo]
+//            [--keep-image] [--interview-mock | --demo | --public-demo | --retake-guides]
 //            [-- <playwright test arguments>]
 //
 // Builds the image (default tag c4visual:e2e), starts compose.yaml as a compose project (default
@@ -22,7 +22,9 @@
 // guides' screenshots of the demo company): `pnpm e2e --demo -- --project guides` (CI job e2e runs
 // it after the suite). `--public-demo` starts the stack as a public demo (C4V_PUBLIC_DEMO=true with
 // the local admin's flag, ADR-0037) without the mock IdP, which the mode refuses, and defines the
-// Playwright project `public-demo`: `pnpm e2e --public-demo -- --project public-demo`. Every run
+// Playwright project `public-demo`: `pnpm e2e --public-demo -- --project public-demo`.
+// `--retake-guides` starts the `--demo` stack and takes the changed pictures of docs/img/ again, in
+// Playwright's Linux image instead of on this machine (scripts/retake-guides.mjs). Every run
 // ends with the server's slow answers and what they waited for (scripts/slow-requests.mjs).
 
 import { randomBytes } from "node:crypto";
@@ -31,6 +33,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStack, parseStackArgs, ROOT, run } from "./compose-stack.mjs";
+import { retakeGuides } from "./retake-guides.mjs";
 import { slowRequestReport } from "./slow-requests.mjs";
 
 const WEB = path.join(ROOT, "apps", "web");
@@ -84,9 +87,13 @@ export function parseArgs(argv) {
   if (demoFlags > 1) throw new Error("--demo may occur once");
   const publicDemoFlags = before.filter((arg) => arg === "--public-demo").length;
   if (publicDemoFlags > 1) throw new Error("--public-demo may occur once");
-  if (mockFlags + demoFlags + publicDemoFlags > 1)
-    throw new Error("--demo, --interview-mock and --public-demo need stacks of their own");
-  const stackFlags = ["--interview-mock", "--demo", "--public-demo"];
+  const retakeFlags = before.filter((arg) => arg === "--retake-guides").length;
+  if (retakeFlags > 1) throw new Error("--retake-guides may occur once");
+  if (mockFlags + demoFlags + publicDemoFlags + retakeFlags > 1)
+    throw new Error(
+      "--demo, --interview-mock, --public-demo and --retake-guides need stacks of their own",
+    );
+  const stackFlags = ["--interview-mock", "--demo", "--public-demo", "--retake-guides"];
   const filtered = [
     ...before.filter((arg) => !stackFlags.includes(arg)),
     ...(separator === -1 ? [] : argv.slice(separator)),
@@ -103,7 +110,9 @@ export function parseArgs(argv) {
   return {
     ...options,
     ...(mockFlags ? { interviewMock: true } : {}),
-    ...(demoFlags ? { demo: true } : {}),
+    // The guides' pictures show the demo company: its stack.
+    ...(demoFlags || retakeFlags ? { demo: true } : {}),
+    ...(retakeFlags ? { retakeGuides: true } : {}),
     ...(publicDemoFlags ? { publicDemo: true } : {}),
     playwright: rest,
   };
@@ -170,31 +179,38 @@ async function main(options) {
     await stack.down();
     await stack.up({ timeout: 180 });
 
-    const cli = createRequire(path.join(WEB, "package.json")).resolve("@playwright/test/cli");
-    console.log("Running the Playwright suite (apps/web/e2e) ...");
-    await run(process.execPath, [cli, "test", ...options.playwright], {
-      cwd: WEB,
-      inherit: true,
-      env: {
-        ...process.env,
-        C4V_E2E_BASE_URL: stack.baseUrl,
-        C4V_E2E_ADMIN_USERNAME: stack.admin.username,
-        C4V_E2E_ADMIN_PASSWORD: stack.admin.password,
-        C4V_E2E_OIDC_URL: oidc.origin,
-        C4V_E2E_INTERVIEW_MOCK: options.interviewMock ? "1" : "",
-        C4V_E2E_MOCK_ORIGIN: options.interviewMock ? `http://127.0.0.1:${options.port + 1}` : "",
-        // The Playwright projects `demo` and `guides`: "Beispielunternehmen laden"
-        // needs a repository without refs, so it runs on a stack of its own, never beside the
-        // upload setup.
-        C4V_E2E_DEMO: options.demo ? "1" : "",
-        // The Playwright project `public-demo`: the stack is a public demo.
-        C4V_E2E_PUBLIC_DEMO: options.publicDemo ? "1" : "",
-        // Its browser's own output in the job log: Playwright reports a renderer that
-        // died only as "Target crashed"; Chromium's stderr says why (a fatal V8 error, a signal).
-        ...(options.publicDemo ? { DEBUG: "pw:browser" } : {}),
-      },
-    });
-    console.log("E2E suite passed.");
+    const env = {
+      C4V_E2E_BASE_URL: stack.baseUrl,
+      C4V_E2E_ADMIN_USERNAME: stack.admin.username,
+      C4V_E2E_ADMIN_PASSWORD: stack.admin.password,
+      C4V_E2E_OIDC_URL: oidc.origin,
+      C4V_E2E_INTERVIEW_MOCK: options.interviewMock ? "1" : "",
+      C4V_E2E_MOCK_ORIGIN: options.interviewMock ? `http://127.0.0.1:${options.port + 1}` : "",
+      // The Playwright projects `demo` and `guides`: "Beispielunternehmen laden"
+      // needs a repository without refs, so it runs on a stack of its own, never beside the
+      // upload setup.
+      C4V_E2E_DEMO: options.demo ? "1" : "",
+      // The Playwright project `public-demo`: the stack is a public demo.
+      C4V_E2E_PUBLIC_DEMO: options.publicDemo ? "1" : "",
+    };
+    if (options.retakeGuides) {
+      await retakeGuides({ stack, env, extra: options.playwright });
+    } else {
+      const cli = createRequire(path.join(WEB, "package.json")).resolve("@playwright/test/cli");
+      console.log("Running the Playwright suite (apps/web/e2e) ...");
+      await run(process.execPath, [cli, "test", ...options.playwright], {
+        cwd: WEB,
+        inherit: true,
+        env: {
+          ...process.env,
+          ...env,
+          // Its browser's own output in the job log: Playwright reports a renderer that
+          // died only as "Target crashed"; Chromium's stderr says why (a fatal V8 error, a signal).
+          ...(options.publicDemo ? { DEBUG: "pw:browser" } : {}),
+        },
+      });
+      console.log("E2E suite passed.");
+    }
   } catch (error) {
     failed = true;
     console.error(`\n${error instanceof Error ? error.message : error}`);

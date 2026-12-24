@@ -5,8 +5,8 @@
 // empty install) on the same stack (`pnpm e2e --demo -- --project guides`, CI job e2e). The local
 // admin signs in once per language (`beforeAll`, the session saved in e2e/.auth/), then one test
 // per screen uses that session. Only CI compares them (`ignoreSnapshots: !ci`), pixel for pixel:
-// a screen that changed fails the job, and its `-actual.png` (the uploaded
-// `guide-screenshots` or `test-results`) replaces the file (apps/web/CLAUDE.md, Guide screenshots).
+// a screen that changed fails the job. `pnpm e2e --retake-guides` takes the changed ones again
+// (apps/web/notes/compose-interview-lifecycle.md, Guide screenshots).
 
 import { fileURLToPath } from "node:url";
 import type { Locale } from "@c4visual/i18n";

@@ -4,7 +4,8 @@
 // - every Linux job takes its runner from the repository variable CI_RUNNER: the runners' labels
 //   (compose.yaml registers them) with `self-hosted`, `ubuntu-latest` otherwise;
 // - on hosted runners only, the job `windows` checks the generated code and the script tests on
-//   `windows-latest`, and `e2e` installs The browsers' system packages;
+//   `windows-latest` and runs the command line's tests there, and `e2e` installs the browsers'
+//   system packages;
 // - on pull requests to the public repository only, the job `dco` checks that every commit is
 //   signed off by its author (scripts/dco.mjs, CONTRIBUTING.md);
 // - on `main`, the jobs `verify` and `server` together run what `pnpm typecheck` and `pnpm test`
@@ -26,6 +27,8 @@
 // - `kubernetes` renders, validates and smoke-tests the Kubernetes base in a kind cluster
 //   (scripts/k8s-smoke.mjs) on `main` and on the pull requests scripts/ci-scope.mjs names
 //   (`kubernetes`), and ends by deleting the cluster and trimming the build cache;
+// - `extension` installs the built .vsix in a real VS Code (apps/vscode/smoke/extension-host.mjs) on
+//   `main`, on tags and on the pull requests scripts/ci-scope.mjs names (`extension`);
 // - on `main`, `verify` builds the VS Code extension and uploads its `.vsix` as the artifact
 //   `c4visual-vscode`, then the command line with its notices and npm
 //   inventory as the artifact `c4visual-cli`;
@@ -35,7 +38,7 @@
 // - `server` runs the real-PostgreSQL server tests against a disposable postgres:17 service that
 //   `C4V_TEST_DATABASE_URL` points them at, instead of skipping them.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { expect, test } from "vitest";
 import { DEFAULTS as SMOKE } from "./docker-smoke.mjs";
@@ -63,7 +66,7 @@ const jobIds = block("jobs")
   .filter(Boolean);
 
 /** The jobs that test the scope of a run on Linux; `windows` and `dco` are extra checks. */
-const LINUX_JOBS = ["verify", "server", "docker", "e2e", "kubernetes"];
+const LINUX_JOBS = ["verify", "server", "docker", "e2e", "kubernetes", "extension"];
 
 /** The lines of one job: from its key up to the next job or comment. */
 function job(id) {
@@ -107,6 +110,15 @@ test("CI runs once per commit: main, release tags, pull requests and manual runs
   ]);
 });
 
+test("a newer push cancels a pull request's run, and every commit on main keeps its own", () => {
+  // One group per ref; on main per commit, since a shared group keeps only the newest run of a
+  // batch of merges (also with cancel-in-progress off, which still drops all but one waiting run).
+  expect(block("concurrency")).toEqual([
+    `  group: ci-${expression("github.ref")}${expression("github.ref == 'refs/heads/main' && format('-{0}', github.sha) || ''")}`,
+    "  cancel-in-progress: true",
+  ]);
+});
+
 const DRAFT_SKIP = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
 
 test("a draft pull request runs no job until it is marked ready for review", () => {
@@ -134,7 +146,7 @@ test("every Linux job runs where CI_RUNNER says: the self-hosted runners or ubun
   // The other workflows choose the same way (scripts/ci-runner.test.mjs checks every job).
 });
 
-test("windows installs, generates and checks the generated code, then runs the script tests", () => {
+test("windows installs, generates and checks the generated code, then runs the script and the CLI tests", () => {
   const windows = job("windows");
   // bash, so every command's exit status counts (PowerShell would check only the last one).
   expect(windows).toMatch(/^ {4}defaults:\n {6}run:\n {8}shell: bash$/m);
@@ -152,7 +164,26 @@ test("windows installs, generates and checks the generated code, then runs the s
     'test -z "$status"',
   ]);
   expect(run(windows, "Test scripts")).toBe(TEST_SCRIPTS);
-  // Lean: no package tests, no lint, no images.
+  // The command line is a release asset people run on Windows, and the one package with tests that
+  // run only there: on Linux they are skipped.
+  expect(run(windows, "Test the command line")).toBe(TEST_CLI_WINDOWS);
+  const windowsOnly = ["packages", "apps"].flatMap((area) =>
+    readdirSync(new URL(`../${area}/`, import.meta.url)).filter((name) => {
+      const tests = new URL(`../${area}/${name}/test/`, import.meta.url);
+      return (
+        existsSync(tests) &&
+        readdirSync(tests).some(
+          (file) =>
+            file.endsWith(".test.ts") &&
+            readFileSync(new URL(file, tests), "utf8").includes(
+              'runIf(process.platform === "win32")',
+            ),
+        )
+      );
+    }),
+  );
+  expect(windowsOnly).toEqual(["cli"]);
+  // Lean: no other package's tests, no lint, no images.
   expect(windows).not.toMatch(/turbo run|pnpm lint|docker/);
 });
 
@@ -184,6 +215,7 @@ const TEST_AFFECTED =
 const TEST_READS =
   "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
 const TEST_SCRIPTS = "pnpm exec vitest run --dir scripts --maxWorkers=4";
+const TEST_CLI_WINDOWS = "pnpm --filter @c4visual/cli exec vitest run --maxWorkers=4";
 const TEST_SERVER = "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4";
 const TEST_SERVER_AFFECTED =
   "pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=4";
@@ -198,6 +230,10 @@ test("main runs what `pnpm typecheck` and `pnpm test` run, also when the scope i
   // The second half of `pnpm test` runs in every scope.
   expect(run(verify, "Test scripts")).toBe(TEST_SCRIPTS);
   expect(condition(verify, "Test scripts")).toBeUndefined();
+  // Its checkout has the release tags, so release.test.mjs must compare with the last release.
+  expect(step(verify, "Test scripts")).toContain(
+    `C4V_RELEASE_HISTORY: ${expression("github.repository == 'c4visual/c4visual' && 'required' || ''")}`,
+  );
   // The server's tests, the one package `verify` leaves out.
   const server = job("server");
   expect(run(server, "Test the server")).toBe(TEST_SERVER);
@@ -266,6 +302,7 @@ test("verify and server split the package tests: the server's in server, every o
       TEST_SCRIPTS,
       // The job windows.
       TEST_SCRIPTS,
+      TEST_CLI_WINDOWS,
       TEST_SERVER,
       TEST_SERVER,
       TEST_SERVER_AFFECTED,
@@ -303,11 +340,14 @@ test("every test step stays within one runner's share of the machine's threads",
   );
 });
 
-test("every Linux job computes the scope itself and sees the PR's base: two commits deep", () => {
+test("every Linux job computes the scope itself and sees the PR's base: two commits deep, verify the whole history", () => {
   for (const id of LINUX_JOBS) {
-    expect(job(id), id).toMatch(
-      /- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}fetch-depth: 2\n/,
-    );
+    expect(
+      /- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}fetch-depth: (\d+)\n/.exec(
+        job(id),
+      )?.[1],
+      id,
+    ).toBe(id === "verify" ? "0" : "2");
     expect(run(job(id), "Scope"), id).toBe(SCOPE);
     // No job waits for another one: each starts as soon as a runner is free.
     expect(job(id), id).not.toMatch(/^ {4}needs:/m);
@@ -343,56 +383,44 @@ test("docs-only pull requests skip the steps of server, docker and e2e, which th
   }
 });
 
-test("a failed guides step keeps its screenshots before the next browser run", () => {
+test("the guides' picture comparison runs last, and a failed one keeps its pictures", () => {
   const e2e = job("e2e");
   const capture = "Load the demo company into an empty install, then check the guides' screenshots";
   const upload = "Upload the guide screenshots";
-  const next = "Open the public read-only demo as an anonymous visitor";
   expect(step(e2e, capture)).toContain("id: guides");
+  // No functional browser run after it: a changed picture would skip that run (the public demo's
+  // proof that a visitor cannot write), and a later run would overwrite the report of this one.
+  const names = [...e2e.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+  const browserRuns = names.filter((name) => /pnpm e2e|e2e\.mjs/.test(run(e2e, name) ?? ""));
+  expect(browserRuns).toEqual([
+    "Build the image, start compose.yaml, run the suite, tear down",
+    "Prove the real interview lifecycle with the isolated local SDK provider",
+    "Open the public read-only demo as an anonymous visitor",
+    capture,
+  ]);
+  expect(names.slice(names.indexOf(capture))).toEqual([
+    capture,
+    upload,
+    "Upload the Playwright report",
+    "Remove the image and trim the Docker build cache",
+  ]);
   expect(condition(e2e, upload)).toBe("failure() && steps.guides.outcome == 'failure'");
-  expect(e2e.indexOf(`- name: ${capture}`)).toBeLessThan(e2e.indexOf(`- name: ${upload}`));
-  expect(e2e.indexOf(`- name: ${upload}`)).toBeLessThan(e2e.indexOf(`- name: ${next}`));
   const uploaded = step(e2e, upload);
   expect(uploaded).toContain("name: guide-screenshots");
   expect(uploaded).toContain("if-no-files-found: error");
   expect(uploaded).toContain("retention-days: 5");
-  const paths = uploaded
-    .split("\n")
-    .filter((line) => line.startsWith("            apps/"))
-    .map((line) => line.trim());
-  expect(paths).toEqual([
-    ...[
-      "landscape",
-      "process-journey",
-      "master-data-matrix",
-      "capability-map",
-      "data-model",
-      "compare-snapshot",
-      "data-sources",
-      "lineage",
-      "system-dependents",
-      // The process map (docs/use/process-map.md) and the 0.4.0 screens (#443).
-      "process-map",
-      "process-map-selected",
-      "process-map-present",
-      "process-map-status",
-      "value-stream-review",
-      "process-comments",
-      // The step a process of its own describes (docs/model/linked-processes.md).
-      "linked-step",
-    ].flatMap((name) =>
-      ["de", "en"].map((locale) => `apps/web/test-results/guides-*/${name}-${locale}-actual.png`),
-    ),
-    // The README's, in English only.
-    ...[
-      "hero",
-      "system-context",
-      "master-data-matrix",
-      "editor-dark",
-      "my-area-form",
-      "proposal-review",
-    ].map((name) => `apps/web/test-results/guides-*/readme-${name}-actual.png`),
-  ]);
+  // One pattern for every picture the specs retain (`<name>-actual.png` in the case's folder of
+  // the project `guides`): a new screen needs no line here.
+  const pattern = /^ {10}path: (.+)$/m.exec(uploaded)?.[1] ?? "";
+  for (const [file, kept] of [
+    ["guides-guide-screenshots-the-guides/linked-step-de-actual.png", true],
+    ["guides-readme-screenshots-the-guides/readme-hero-actual.png", true],
+    ["guides-guide-screenshots-the-guides/landscape-de-diff.png", false],
+    ["demo-demo-load-demo/landscape-actual.png", false],
+  ])
+    expect(matchesGlob(`apps/web/test-results/${file}`, pattern), file).toBe(kept);
+  for (const spec of ["e2e/guides/guide-screenshots.spec.ts", "e2e/support/guides.ts"])
+    expect(read(`apps/web/${spec}`), spec).toMatch(/\.outputPath\(`[^`]+-actual\.png`\)/);
 });
 
 test("docker and e2e build the image through the root scripts", () => {
@@ -484,6 +512,36 @@ test("kubernetes smoke-tests the base through the root script, when the scope sa
   for (const id of ["verify", "server", "docker", "e2e"]) {
     expect(job(id), id).not.toContain("k8s-smoke");
   }
+});
+
+test("extension installs the built .vsix in a pinned VS Code, when the scope says so", () => {
+  const extension = job("extension");
+  const smoke = "Run the installed .vsix in VS Code 1.149.0";
+  const upload = "Upload the smoke's trace and screenshot";
+  const names = [...extension.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+  expect(names).toEqual([
+    "Scope",
+    "Enable corepack (pnpm version from package.json)",
+    "Install",
+    "Build the VS Code extension",
+    smoke,
+    upload,
+  ]);
+  // Every run but a pull request that leaves the extension alone; when the scope step fails, the
+  // output is empty and the job runs.
+  for (const name of names.slice(1, -1)) {
+    expect(condition(extension, name), name).toBe("steps.scope.outputs.extension != 'false'");
+    expect(step(extension, name), name).not.toContain("continue-on-error");
+  }
+  expect(run(extension, "Build the VS Code extension")).toBe("pnpm --filter c4visual-vscode build");
+  // VS Code by version and checksum; the smoke test keeps its files where the upload looks.
+  expect(step(extension, smoke)).toMatch(
+    /https:\/\/update\.code\.visualstudio\.com\/1\.149\.0\/linux-x64\/stable --output vscode\.tar\.gz\n {10}echo '[0-9a-f]{64} {2}vscode\.tar\.gz' \| sha256sum --check\n/,
+  );
+  expect(step(extension, smoke)).toContain("/apps/vscode/smoke/extension-host.mjs");
+  expect(step(extension, smoke)).toContain('"$RUNNER_TEMP/smoke-artifacts"');
+  expect(step(extension, smoke)).toMatch(/^ {8}id: smoke$/m);
+  expect(step(extension, upload)).toContain(`path: ${expression("runner.temp")}/smoke-artifacts`);
 });
 
 test("docker and e2e end by trimming the build cache, also after a failed or cancelled run", () => {
@@ -836,6 +894,7 @@ test("every artifact is kept only as long as it is used and only when it is used
     ["review-screenshots", "failure() && steps.browser.outcome == 'failure'", 5],
     ["guide-screenshots", "failure() && steps.guides.outcome == 'failure'", 5],
     ["playwright-report", "failure()", 5],
+    ["extension-host-smoke", "failure() && steps.smoke.outcome == 'failure'", 5],
   ]);
   // The weekly scan's reports, also of a failed scan.
   expect(uploads(read(".github/workflows/images.yml"))).toEqual([

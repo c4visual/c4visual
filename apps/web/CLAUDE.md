@@ -97,9 +97,9 @@ pnpm e2e                               # root: Playwright E2E (e2e/) against the
   locate by role/name or the app's data attributes; import `test`/`expect` from
   `e2e/support/test.ts` (page errors and CSP violations fail). Deterministic: web-first waits,
   never time, no retries. Write specs use run-unique ids (`runId()`), never global counts.
-  Screenshot baselines and guide screenshots (`docs/img/`, the README's in its `readme/`) are compared only in CI and
-  retaken from the failed job's `playwright-report` after a Chromium, runner-image or intended
-  look change.
+  Screenshots are compared only in CI. After a Chromium, runner-image or intended look change,
+  retake the guide screenshots (`docs/img/`, the README's in its `readme/`) with
+  `pnpm e2e --retake-guides`, the baselines from the failed job's `playwright-report`.
 - The OIDC mock image's `node:24-trixie-slim` major follows the Dockerfile's base: bump both
   (`scripts/base-images.test.mjs`). `scripts/ci.test.mjs` pins the e2e artifact steps.
 

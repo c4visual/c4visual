@@ -48,3 +48,6 @@ jobs:
           path: coverage/workspaces/summary.*
           if-no-files-found: error
           retention-days: 30
+      # After the upload, so the report of a failed comparison is kept.
+      - name: Compare with the baseline
+        run: node scripts/coverage-baseline.mjs

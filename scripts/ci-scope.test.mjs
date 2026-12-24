@@ -9,9 +9,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import {
+  EXTENSION_FILES,
   filterOf,
   jobLines,
   readersOf,
+  runsExtension,
   runsKubernetes,
   runsUpgrade,
   scopeOf,
@@ -198,7 +200,9 @@ test("every run that is not a pull request runs everything", () => {
   for (const event of ["push", "workflow_dispatch"]) {
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
     expect(result.status, event).toBe(0);
-    expect(result.stdout, event).toBe("scope=full\nkubernetes=true\nupgrade=true\n");
+    expect(result.stdout, event).toBe(
+      "scope=full\nkubernetes=true\nextension=true\nupgrade=true\n",
+    );
   }
   expect(spawnSync(process.execPath, [script], { encoding: "utf8" }).status).toBe(2);
 });
@@ -231,6 +235,42 @@ test("a pull request runs the job kubernetes when it changes the base, the image
   }
   // ci.yml counts only when the job's own lines change.
   expect(runsKubernetes([".github/workflows/ci.yml"], { jobChanged: true })).toBe(true);
+});
+
+test("a pull request runs the extension's smoke test when it changes what the .vsix holds, the example or the job", () => {
+  for (const file of [
+    "apps/vscode/src/language-server.ts",
+    "apps/vscode/smoke/extension-host.mjs",
+    "packages/dsl/src/lsp/lsp-module.ts",
+    "packages/diagram-ui/src/index.ts",
+    "examples/muster-fertigung/catalog/systems.c4v",
+    "patches/vscode-languageclient@11.0.0.patch",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+  ])
+    expect(runsExtension(["docs/use/faq.md", file]), file).toBe(true);
+  for (const file of [
+    "apps/web/src/main.tsx",
+    "apps/server/src/main.ts",
+    "examples/demo-company/README.md",
+    "docs/operate/install.md",
+    "scripts/release.mjs",
+    ".github/workflows/ci.yml",
+  ])
+    expect(runsExtension([file]), file).toBe(false);
+  expect(runsExtension([".github/workflows/ci.yml"], { jobChanged: true })).toBe(true);
+  // What the packer reads outside its folder: the files the extension's build names in its turbo.json.
+  const { tasks } = JSON.parse(readFileSync(path.join(root, "apps/vscode/turbo.json"), "utf8"));
+  const packed = tasks.build.inputs
+    .filter((input) => input.startsWith("$TURBO_ROOT$/"))
+    .map((input) => input.slice("$TURBO_ROOT$/".length));
+  expect(packed).toEqual(expect.arrayContaining(["LICENSE", "CHANGELOG.md", "scripts/sbom.mjs"]));
+  for (const file of packed) expect(runsExtension([file]), file).toBe(true);
+  // Every entry names something that exists: a moved folder would silently stop the test.
+  for (const glob of EXTENSION_FILES) {
+    const file = fileURLToPath(new URL(`../${glob.replace(/\/\*\*$/, "")}`, import.meta.url));
+    expect(existsSync(file), glob).toBe(true);
+  }
 });
 
 test("a pull request runs the upgrade test when it changes the database, its readers, the deployment or the job", () => {

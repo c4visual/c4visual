@@ -9,11 +9,12 @@ the same workflows on four self-hosted runners instead ([ADR-0020](../adr/0020-s
 their setup is in [Private archive: self-hosted runners](#private-archive-self-hosted-runners).
 
 **Which runners a job gets**: the repository variable `CI_RUNNER` decides
-for every Linux job of `ci.yml`, `images.yml` and `release.yml`. Without it (the public
+for every Linux job of `ci.yml`, `images.yml` (but its job `arm64`, below) and `release.yml`. Without it (the public
 repository, every fork) a job asks for `ubuntu-latest`; with `self-hosted`, set on
 the private repository (`gh variable set CI_RUNNER --body self-hosted`), for
 `[self-hosted, c4visual]`. On GitHub-hosted runners, and only there, the job `windows` also
-checks the generated code and the script tests on `windows-latest`, `e2e` installs
+checks the generated code, the script tests and the command line's tests (some run only on Windows)
+on `windows-latest`, `e2e` installs
 the browsers' system packages (`playwright install-deps chromium firefox webkit`) and the weekly
 scan reaches the runner's Docker daemon through its socket. The job `dco` checks the sign-off of a
 pull request's commits on the public repository only.
@@ -28,8 +29,14 @@ hand ("Run workflow"). A push to a branch without a PR starts nothing; story bra
 `if: github.event_name != 'pull_request' || !github.event.pull_request.draft`; a skipped job
 counts as passed). Marking it ready for review (`ready_for_review`) starts the run. Sessions open
 their PR as a draft, apply their review round and mark it ready once, so a story usually costs one
-CI run instead of one per push. A PR's run already tests GitHub's merge commit with the current
-`main`, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+CI run instead of one per push. A PR's run tests GitHub's merge commit with `main` as it was when
+the run started, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+
+**Every merge gets its own finished run.** Pull requests merged within a few minutes were not tested
+together. A push to a pull request cancels its older run, but on `main` the concurrency group holds
+the commit too, so a batch of merges runs CI once per merge and a failure names the merge that
+caused it. It costs about 40 runner minutes per merge on GitHub-hosted runners, free for the public
+repository; a pull request opened right after a batch may wait for a runner.
 
 A pull request checks what its changes can break, and `main` keeps checking everything.
 [`scripts/ci-scope.mjs`](../../scripts/ci-scope.mjs) compares the PR's merge commit with its base
@@ -245,6 +252,21 @@ Dockerfile or `.dockerignore`, a root `compose*.yaml`, `ci-images/kustomize/` or
 `ci-images/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
 lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
 
+## The job `extension`
+
+The CI job `extension` ("VS Code extension smoke test") builds the `.vsix`, installs it into an
+empty profile of a checksummed VS Code under Xvfb and checks the example's findings and the preview
+([`extension-host.mjs`](../../apps/vscode/smoke/extension-host.mjs),
+[what it covers](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md)). It takes one to two
+minutes beside `e2e`, so it lengthens no run. Like `kubernetes` it does not follow the scope:
+`scripts/ci-scope.mjs` prints `extension=true` for every run that is not a pull request, and for a
+pull request only when it changes `apps/vscode/`, `packages/`, `examples/muster-fertigung/`, the
+installed packages (`pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`), what the packer reads
+from the repository's root (`package.json`, `LICENSE`, `CHANGELOG.md` and the notices' scripts, the
+`$TURBO_ROOT$` build inputs of `apps/vscode/turbo.json`) or the job's own lines in `ci.yml`.
+Otherwise it ends green after its `Scope` step, so it can be a required check. A release needs it
+green on its commit (`REQUIRED_CI`, [release.md](release.md)).
+
 ## The weekly image scan
 
 `.github/workflows/images.yml` runs every Monday at 04:17 UTC and by hand ("Run workflow" on
@@ -254,6 +276,13 @@ it reaches through the daemon's socket (on the archive's runners through `127.0.
 or CRITICAL finding with a fix fails the run; compose.yaml's PostgreSQL image is reported only. Both
 reports are kept for 30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that
 fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
+
+**The job `arm64`** of the same workflow builds the image on GitHub's native arm64 runner
+(`ubuntu-24.04-arm`, free for public repositories, so only on `c4visual/c4visual`) and runs
+`scripts/docker-smoke.mjs` on it: `compose.yaml` with its health, sign-in, upload, git, backup and
+restore checks, then the quick start. `release.yml` only builds the arm64 image, under emulation. A
+release needs both jobs green on its commit (`REQUIRED_IMAGES` in `scripts/release.mjs`). It costs
+no pull request any time.
 
 ## Browser system packages on GitHub-hosted runners
 
@@ -314,7 +343,7 @@ well over 10 GB at several dozen e2e runs a day.
 
 | Kind | When | Retention |
 |---|---|---|
-| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`) | only when the step it explains failed | 5 days |
+| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`, `extension-host-smoke`) | only when the step it explains failed | 5 days |
 | A build people download (`c4visual-vscode`, `c4visual-cli`) | `main` only | 7 days: only the latest build matters, a release carries its own copies |
 | A scheduled report (`trivy-reports`) | every run | 30 days |
 
