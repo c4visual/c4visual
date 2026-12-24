@@ -156,10 +156,13 @@ test("an expert's AI review becomes a draft, a proposal and, reviewed, a commit"
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/review/proposals/${number}`));
     await confirmMerge(page);
+    // The text without its markup: `<strong>…</strong>` as the page draws it.
     const merged = t("proposals.review.closed.merged", {
       name: OIDC_USERS.expert.name,
       target: "main",
-    }).replace(/<[^>]+>/g, "");
+    })
+      .split(/<[^>]*>/)
+      .join("");
     await expect(page.getByRole("status").filter({ hasText: merged })).toBeVisible();
     const main = await workspace(page, "main");
     expect(main.commit).not.toBe(base.commit);
