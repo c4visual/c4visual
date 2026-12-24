@@ -37,7 +37,7 @@ existing files.
 
 ## Unreleased
 
-## [0.5.0] - 2026-12-24
+## [0.5.0] - 2026-12-25
 
 ### Upgrade notes
 
@@ -74,6 +74,8 @@ existing files.
   return the linked process and the steps that call one (#492).
 - The demo company has four linked processes, the goods receipt with its incoming inspection among
   them (#493).
+- „Diagramm erzeugen“ draws a linked step as a BPMN call activity, and the findings about linked
+  processes show at the step that names the process, on the process page and in the review (#522).
 
 ### Changed
 
@@ -87,6 +89,14 @@ existing files.
   and a memory limit (30 seconds and 512 MB at the default upload size; the
   [sizing](docs/operate/install.md) counts it). While too many files wait, an import answers 503 (#527).
 - The hints C4V-VS-004 and C4V-VS-006 also name a linked process as an answer (#525).
+- The interview assistant's instructions explain linked processes. What is sent to the AI provider
+  stays the same, so nobody has to accept the data notice again (#523).
+- Lists with a search field mark the entry that Enter picks and are announced to screen readers as a
+  search field with options. The dialogs for archiving and deleting a process and for hand-offs tell
+  screen readers why their button is off (#508, #519).
+- The status history of a process with many changes loads much faster (#517).
+- Every release's image is started on a native arm64 machine before it is published, and an install of
+  the release before it is upgraded with its data (#511, #515).
 
 ### Fixed
 
@@ -101,12 +111,24 @@ existing files.
 - Ctrl+S in the DSL editor opens no save dialog over another dialog, data removed from a step and
   picked again is no unsaved change, and the dialogs for archiving and deleting a process return the
   focus to their menu (#526).
+- In the System and role lists, a short search and Enter no longer clear the field by accident (#508).
+- The review shows both change marks of a newly linked task in full, and long ids no longer widen Expert
+  pages beyond a phone's window (#522).
+- VS Code extension: a file that is not UTF-8 no longer hides the findings of the whole workspace; it
+  is named with a way to repair it, and the other files are checked. The language server also starts on
+  remote hosts of VS Code 1.91 to 1.100 (#524).
+- The German help search finds the Reference pages (#524).
+- Process editor: switching the language twice in quick succession keeps the unsaved drawing, and a task
+  linked while the language switches is saved as a call activity too (#539).
+- On Windows, creating, merging or closing proposals at the same moment could answer 503 because git's
+  reference file was busy; the server tries that step once more (#512).
 
 ### Security
 
 - Fastify 5.12.10 fixes CVE-2026-154395, which concerns HTTP/2 only; C4visual does not use HTTP/2 and
-  was not affected. nodemailer 10.6.8 fixes two flaws in its address parser (GHSA-2rr7-3r8j-j22f,
-  GHSA-7j7x-qp4q-rwj3).
+  was not affected. nodemailer 10.6.11 fixes several flaws in its address parser (GHSA-2rr7-3r8j-j22f,
+  GHSA-7j7x-qp4q-rwj3, GHSA-88gx-fmgj-xx9h, GHSA-x4pp-6hmm-9gm8, GHSA-ppgq-hq5v-jvjg); C4visual now names
+  each mail's one recipient as an address and no longer relies on that parser (#538).
 - The base images of Node and PostgreSQL are refreshed.
 - Findings of our own review: the handling of large diagrams and spreadsheets, of the client address
   behind some proxies and of mail errors is stricter (#527). Upgrade soon.
