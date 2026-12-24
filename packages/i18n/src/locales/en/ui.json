@@ -770,7 +770,6 @@
           "description": "{{person}} can sign in again with the password they had. Revoked API tokens do not come back.",
           "title": "Enable account?"
         },
-        "gone": "This account no longer exists.",
         "reset": {
           "confirm": "Reset password",
           "description": "{{person}} gets a new one-time password and is signed out in every browser. Their API tokens stay valid.",
@@ -5140,7 +5139,6 @@
       "correctionChanged": "The draft changed while this form was open. Close the form and select the entry again.",
       "correctionInvalid": "Check the highlighted fields.",
       "correctionNote": "The correction is checked before it replaces the accepted draft. It does not call the assistant or publish the model.",
-      "correctionSaved": "Correction checked and saved in the draft.",
       "correctionTitle": "Correct draft entry",
       "correctionUnchanged": "You have not changed anything. Change a field or close the form.",
       "correctionUnknown": "The correction response was interrupted. Retry the same correction to check its result; do not send it as a new change.",
@@ -5155,7 +5153,6 @@
       "draftNotice": "This is a draft for IT review. It can contain mistakes.",
       "edit": "Edit",
       "editNamed": "Edit {{name}}",
-      "failed": "The draft could not be loaded. Your accepted changes are retained.",
       "fields": "Fields",
       "findingGeneric": "A model issue needs Expert review. Technical details are omitted here.",
       "findingScope": "Findings for this department: “new” come from the draft, “resolved” are fixed by the draft, “already present before” existed in the checked base and remain.",
@@ -5166,7 +5163,6 @@
       },
       "findings": "Findings",
       "findingsUnavailable": "This older saved draft has no detailed findings comparison. The Expert can review its findings.",
-      "freeTextNote": "This technical text needs Expert attention. It is read-only here.",
       "jumpToLatest": "Jump to latest",
       "loading": "Loading the validated draft…",
       "local": "Local tools",
@@ -5195,7 +5191,6 @@
       "retry": "Reload draft",
       "roles": "Who works here",
       "save": "Check and apply correction",
-      "saved": "Validated draft saved",
       "shows": "Shows: {{names}}",
       "stale": "The model has changed. The last validated draft remains visible. Continue to check it against the current model before sending.",
       "stopsMaintenance": "This department will stop maintaining {{name}}.",
@@ -5205,7 +5200,6 @@
       "takesMaintenance": "This department will maintain {{name}}.",
       "target": "Target: {{target}}",
       "targetLabel": "Target",
-      "technicalFallback": "Free text — review carefully",
       "title": "Conversation",
       "unit": "Unit",
       "unknownName": "Unknown element",
@@ -7812,7 +7806,6 @@
       },
       "hintCount_one": "{{count}} hint",
       "hintCount_other": "{{count}} hints",
-      "partOf": "Part of {{department}}",
       "stageTarget": {
         "avoids": "Avoids: {{targets}}",
         "expects": "Expects: {{targets}}"
