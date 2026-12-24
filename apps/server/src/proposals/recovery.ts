@@ -28,7 +28,8 @@ import {
   requireStatusOpen,
 } from "./core.ts";
 import { type ProposalScope, scopeOf } from "./paths.ts";
-import type { Acting, ProposalPushPlan, RecordedPush } from "./proposal-service.ts";
+import type { Acting, RecordedPush } from "./proposal-service.ts";
+import type { ProposalPushPlan } from "./push-plan.ts";
 import { pushedProposalTexts } from "./push-texts.ts";
 import {
   closedProposalNumbers,

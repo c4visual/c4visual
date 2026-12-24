@@ -63,7 +63,8 @@ src/
                 (the c4visual.json parser, as the CLI)
   proposals/    proposal-service (ProposalService: the one writer of proposal/*) with its parts
                 core (ProposalCore, HeldProposal), recovery (ProposalRecovery: intents, reconcile)
-                and interview-submission (InterviewSubmissions), store (the proposal tables), comments (the comment table, reviewStateAfterDelete), paths
+                and interview-submission (InterviewSubmissions), push-plan (ProposalPushPlan, a leaf
+                the schema types its column with), store (the proposal tables), comments (the comment table, reviewStateAfterDelete), paths
                 (departments and catalog of changed paths: scopeOf, the stored proposalScope),
                 keyed-lock, review (reviewProposal: merge-tree, diff, delta, merge check;
                 reviewEtag; changesBetween, proposalRenamedKeys), review-cache (ReviewCache,

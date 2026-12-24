@@ -184,6 +184,14 @@ test("no cycle between packages, nor between a package's files at runtime", () =
   expect(cycles(fileGraph(repository))).toEqual([]);
 });
 
+test("the server's database schema is on no cycle, its types included", () => {
+  // A type from a service would tie every file that reads the schema to that service's imports.
+  const schema = "apps/server/src/db/schema.ts";
+  const graph = fileGraph(repository, { types: true });
+  expect(graph.get(schema)).toContain("apps/server/src/proposals/push-plan.ts");
+  expect(cycles(graph).filter((group) => group.includes(schema))).toEqual([]);
+});
+
 test("a cycle is found over several files; types and lazy imports make none", () => {
   const repo = planted({
     "apps/web/src/a.tsx": 'import { b } from "./b";\nexport const a = () => <p>{b}</p>;',

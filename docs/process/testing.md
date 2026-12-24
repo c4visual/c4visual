@@ -83,6 +83,7 @@ the files of a row in one pull request. A test of a single script has no row.
 - workspace imports are those the table allows, go only through `exports`, are declared in
   `dependencies` and none of those is unused; an `import()` takes a plain string only;
 - no relative import leaves its package, and there is no cycle between packages or, at runtime, files;
+  the server's `db/schema.ts` is on none through type imports either;
 - the isomorphic packages use no Node, DOM or network API, clock, randomness, `Intl` or
   `localeCompare`;
 - only the listed files may move a git ref ([ADR-0021](../adr/0021-one-write-path.md)).
