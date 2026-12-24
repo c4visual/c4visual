@@ -277,7 +277,7 @@
     `test/element.test.tsx` (a zone's assets and conduits, the source link's classes); the
     layout itself in `e2e/company-size.spec.ts`.
 - **The capability map in value-chain columns (`capabilities-page.tsx`):**
-  `useMapWidth` measures `main#content` (without its padding) before the first paint and on
+  `useMapCanvas` measures `main#content` (without its padding) before the first paint and on
   every resize (the window, the menu folding); the request waits for it, so the map is laid out
   once for the page. The layout canvas is the panel's inner width (less its 1px borders) and the
   most height a diagram area gets in the window (`diagramAreaHeight`: the window less 24px, at

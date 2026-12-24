@@ -64,4 +64,4 @@ Unternehmensstandard folgen“; the landscape's cards, legend, select and stored
 default entry that stores no choice and a later default; Standard's defaults on the landscape and
 in the editor; the capability map's tiles, legend and picker), `colour-palette.test.ts` (the
 contract's, the canvas's and the export's palette agree), `tokens.test.ts`; E2E
-`e2e/colour-profiles.spec.ts`.
+`e2e/writes/colour-profiles.spec.ts`.

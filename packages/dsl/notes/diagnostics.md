@@ -145,10 +145,10 @@
   unknown run of the word carries the same suggestion (`Müllerstraße`: at `ü` and at `ß`), and
   the parser errors whose token starts inside such a word (`ckliste`) are dropped: the word is
   reported once. Errors outside the word stay (`owner bär }` → also `}` expects `'->'`).
-  `isSyntaxError(code)` (`diagnostic.ts`) is true for C4V-SYN-001, -003, -004, -005 and -006:
+  `isSyntaxError(code)` (`diagnostic.ts`) is true for C4V-SYN-001, -003, -004, -005, -006 and -007:
   every `file_has_errors` check (planners, `metadata.ts`, `writeDepartmentText`, the rename) uses
   it, and `writeDepartmentText`'s `invalid_text` passes a SYN-003 `suggestion` on. The web
-  editor's `working-copy-store.ts` keeps its own copy of the five codes (it does not load this
+  editor's `working-copy-store.ts` keeps its own copy of the six codes (it does not load this
   package): add a new syntax code there too.
 - **C4V-SYN-004** (error) `{ found, example }`, `RESERVED_WORD_AS_ID`: a parser error whose
   token is a reserved word (`DSL_RESERVED_WORDS` of `@c4visual/model`, `manual` included) where
