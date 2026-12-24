@@ -12,7 +12,7 @@ import { FocusSummary } from "../interviews/interview-focus";
 import { outsideInterviewProcess } from "../interviews/process-scope";
 import { summaryLines } from "../interviews/summary-lines";
 import { interviewReviewQuery, interviewReviewQueryKey } from "./description-text";
-import { ReviewPanel } from "./proposal-review-page";
+import { ReviewPanel } from "./review-panel";
 
 /** Viewer-bound, no-store private evidence. A failed refetch never renders the older transcript. */
 interface InterviewReviewPanelProps {

@@ -52,11 +52,11 @@ import {
 import {
   type ProposalReviewContext,
   type ProposalReviewSlots,
-  ReviewPanel,
   useTime,
 } from "./proposal-review-page";
 import { userName } from "./proposal-text";
 import { PROPOSALS_QUERY_KEY, proposalCommentsQuery } from "./queries";
+import { ReviewPanel } from "./review-panel";
 
 // The Gespräch of a proposal's review page (web-proposal-comments, Proposal and ProposalKeyUser
 // designs, docs/design/README.md "Prüfung", Conversation): the thread with Rückfrage and anchor

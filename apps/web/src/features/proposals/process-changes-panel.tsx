@@ -38,7 +38,8 @@ import {
   type ReviewedProcess,
   reviewedProcesses,
 } from "./process-changes";
-import { type ProposalReviewContext, ReviewPanel } from "./proposal-review-page";
+import type { ProposalReviewContext } from "./proposal-review-page";
+import { ReviewPanel } from "./review-panel";
 
 /** The diagram's height on the ProcessReview design. */
 const DIAGRAM_HEIGHT = "basis-[412px]";
