@@ -29,7 +29,7 @@ const NEUTRAL_CARD = "border-border bg-surface-subtle";
 export function FindingCards(props: {
   /** The section's accessible name and h2 text. */
   readonly title: string;
-  /** After the title in `text-3` ("· 15 Warnungen, 11 Hinweise"). */
+  /** After the title in `text-3` ("· 15 Warnungen, 13 Hinweise"). */
   readonly summary?: string;
   /** On the right of the header (a text link). */
   readonly action?: ReactNode;

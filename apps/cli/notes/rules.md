@@ -19,7 +19,7 @@
   `renderMessage` passes `dslPath`, so element-key params become DSL paths (`erp.pps`) and step
   ids stay ids; lists are joined, `didYouMean` and `manualHandover` appended there. A
   human line is `path:line:column  Severity  CODE  message` (1-based, clickable in terminals),
-  followed by a blank line and `0 errors, 15 warnings, 11 infos`.
+  followed by a blank line and `0 errors, 15 warnings, 13 infos`.
 - Read through `@c4visual/workspace` (`FolderWorkspace`) and compile with `@c4visual/engine`.
   Never `process.exit`: `run` returns the code and the bin sets `process.exitCode`, so output is
   flushed first.

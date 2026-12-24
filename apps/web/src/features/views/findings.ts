@@ -4,10 +4,9 @@
  * on their own; `finding-cards.tsx` draws them.
  *
  * Following the Main design: its four cards are the example's Medienbruch, Stammdaten, OT and
- * capability gap findings, while the header counts every finding ("15 Warnungen, 11 Hinweise"
- * with the example's KPIs, reports and data links and its storage and load checks). The shadow-IT
- * review items (C4V-LOC-*,
- * the tab "Lokale Elemente" of Prüfung) and the
+ * capability gap findings, while the header counts every finding ("15 Warnungen, 13 Hinweise"
+ * with the example's KPIs, reports and data links, its storage and load checks and its value
+ * stream). The shadow-IT review items (C4V-LOC-*, the tab "Lokale Elemente" of Prüfung) and the
  * manual interfaces (C4V-IF-002) have KPI tiles of their own and get no card; "Alle Diagnosen"
  * leads to every finding. The KPI findings (C4V-KPI-*, spec 1.1) get no card either: their place
  * is the KPI catalogue of "Kennzahlen". Nor do
