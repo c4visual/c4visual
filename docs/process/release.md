@@ -2,7 +2,7 @@
 
 > **For contributors:** an internal project record. User docs start at the [docs index](../README.md).
 
-The source workflow is [release.yml](../../.github/workflows/release.yml). This page prepares a release; it does not select the first version/date, create a
+The source workflow is [release.yml](../../.github/workflows/release.yml). This page prepares a release; it does not select the version or date, create a
 tag, publish anything, change repository visibility/settings or activate an identity trust.
 The owner makes those release-day decisions. Its jobs, like CI's, take their runners from the
 repository variable `CI_RUNNER` ([ADR-0020](../adr/0020-self-hosted-ci-runners.md), update
@@ -57,21 +57,16 @@ copy the index digest into `ci-images/skopeo/Dockerfile` and run `scripts/base-i
 Dependabot's `docker` entry covers `/ci-images/skopeo` weekly.
 
 A passing focused test is source evidence. It does not replace a real green dry-run workflow,
-and the dry run does not replace the release-candidate rehearsal of step 5 below: no dry run
-reaches the publisher's write steps. If the dry run fails, fix the demonstrated failure and rehearse the new commit; do not publish a
+and no dry run reaches the publisher's write steps (they were rehearsed once with a release
+candidate, [Done with the first release](#done-with-the-first-release)). If the dry run fails, fix the demonstrated failure and rehearse the new commit; do not publish a
 partial result, suppress the finding or increase a budget to make it pass.
 
 ## Ordered release-day checklist
 
-1. **Owner decisions and public-repository prerequisites, before the first tag, release candidate
-   included.** Select the first release version and date. The supported-release policy is in
-   [SECURITY.md](../../SECURITY.md): the latest release only. Decide whether this
-   is a public release: keyless signing sends the repository/workflow identity and artifact
-   digest to Sigstore's public transparency infrastructure. Before making the repository public,
-   check that every workflow job, including Images and Release, has a green run on hosted runners
-   (they run there wherever `CI_RUNNER` is unset), and set up private vulnerability reporting,
-   fork-workflow approval and the owner's account privacy setting. These are owner actions, not
-   side effects of a rehearsal.
+1. **Owner decision.** Select the release version and date. The supported-release policy is in
+   [SECURITY.md](../../SECURITY.md): the latest release only. Keyless signing sends the
+   repository/workflow identity and artifact digest to Sigstore's public transparency
+   infrastructure.
 2. **Version and notes.** The root `package.json` version is canonical. Use its version
    consistently in package manifests and the `.vsix`, and as the default image tag of
    `compose.yaml`, `compose.quickstart.yaml` and the Kubernetes base
@@ -101,24 +96,7 @@ partial result, suppress the finding or increase a budget to make it pass.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
    both architecture inventories, labels and image attestations. Keep the actual logs/artifacts.
    The release preflight checks version/notes and the exact CI/Images run jobs before any write.
-5. **Rehearse publication once with a release candidate (before the first non-prerelease version
-   only).** The manual dry run cannot reach the publisher, so its write steps (GHCR token and
-   absence probe, Skopeo login and copy, Cosign keyless signing, `gh release create
-   --verify-tag`) first run against the real services here. Once step 1 is settled (the
-   public-release decision), run steps 2–4, 6 and 7 once with a prerelease
-   version, for example `0.9.0-rc.1`:
-   - set that version in the root `package.json` and give it its own
-     `## [0.9.0-rc.1] - YYYY-MM-DD` section in [CHANGELOG.md](../../CHANGELOG.md);
-   - push `v0.9.0-rc.1`, which publishes as a GitHub prerelease;
-   - check the GHCR image (both architectures, the remote index digest), `cosign verify`,
-     `cosign verify-blob` on `SHA256SUMS` and the release assets, as in
-     [Verify what was published](#verify-what-was-published), and the package's visibility and
-     anonymous pull of step 7.
-
-   Keep the rc tag, its image and its prerelease; never delete, move or reuse them. If the rc fails
-   after the copy, follow [Failed or withdrawn release](#failed-or-withdrawn-release) and try again
-   with `-rc.2`. Record the run URL. Only then pick the final version.
-6. **Owner creates the tag.** Only now create the agreed `v*` tag on that reviewed commit and push
+5. **Owner creates the tag.** Only now create the agreed `v*` tag on that reviewed commit and push
    it. This starts full CI and the release workflow. The release builds/validates its actual OCI
    and assets again, then the isolated publishing job rechecks the gates and hashes before it
    obtains registry credentials or requests a signature. A pre-existing GitHub release is refused
@@ -138,7 +116,7 @@ partial result, suppress the finding or increase a budget to make it pass.
    the publisher's authenticated [draft-aware listing](https://docs.github.com/en/rest/releases/releases#list-releases),
    and [Registry V2 error codes](https://distribution.github.io/distribution/spec/api/#errors),
    not a generic command failure.
-7. **Verify publication.** The publishing job works in this order: it copies the same
+6. **Verify publication.** The publishing job works in this order: it copies the same
    checked OCI archive with all manifests and preserved digests to
    `ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>`, by digest and without a tag, and compares the
    remote index digest; it signs that digest and `SHA256SUMS`; only then it adds the version tag
@@ -152,11 +130,8 @@ partial result, suppress the finding or increase a budget to make it pass.
    [The VS Code extension on the Marketplace](#the-vs-code-extension-on-the-marketplace)); there
    is no Open VSX or npm publication. The dry run exercises none of these external writes.
 
-   The first copy creates the `c4visual` container package on GHCR, and a package can start
-   private (for one first published while the repository is private, for example). Before any
-   doc points to the image, open the package settings on GitHub, check that the package is linked
-   to the repository and set its visibility to **Public**. Then check, as an anonymous visitor,
-   that the version tag lists both architectures and that its image downloads:
+   Then check, as an anonymous visitor, that the version tag lists both architectures and that its
+   image downloads:
 
    ```sh
    anon=$(mktemp -d)
@@ -173,18 +148,31 @@ partial result, suppress the finding or increase a budget to make it pass.
    local tag names one image only, the last pull keeps it, and a later `docker run` or
    `docker compose up`, which does not pull an image that is already there, then starts the
    other architecture under emulation.
-8. **Rollout and announce.** Once the anonymous pull of step 7 works, check the running
+7. **Rollout and announce.** Once the anonymous pull of step 6 works, check the running
    version/commit, CLI `--version` and installed `.vsix`; for a stable version, check the
    `extension` job's log ("published", "already published" or a notice that it was skipped) and
    that the Marketplace listing shows the version (it can take a few minutes). Check the
    documentation site as in [The documentation site](#the-documentation-site): the **Docs** run
-   on the release commit is green and the site's Changelog page shows the new version. Verify the signed checksums and image
-   identity as below. Only after an actual image exists, update the reference deployment,
-   quick-start and admin/Expert download instructions to pull/install the published version;
-  keep source-build instructions available. Update the support table. Change
-   [workflow.md](workflow.md) step 5, [CONTRIBUTING.md](../../CONTRIBUTING.md) and the root
-   `CLAUDE.md` to owner-reviewed merges **with the first release tag**, as already decided; the
-   preparation does not change today's merge policy. Then announce the tested release.
+   on the release commit is green and the site's Changelog page shows the new version.
+   Verify the signed checksums and image identity as below. Update the reference deployment and the
+   support table of [SECURITY.md](../../SECURITY.md). Then announce the tested release.
+
+## Done with the first release
+
+A record, nothing to repeat:
+
+- **Public repository:** the prerequisites were a green run of every workflow job on hosted
+  runners, private vulnerability reporting, fork-workflow approval and the owner's account privacy
+  setting.
+- **Release candidate:** the manual dry run cannot reach the publisher, so its write steps (GHCR
+  token and absence probe, Skopeo login and copy, Cosign keyless signing, `gh release create
+  --verify-tag`) first ran against the real services with the prerelease `v0.1.0-rc.1`. Its tag,
+  image and prerelease stay; they are never deleted, moved or reused.
+- **Package visibility:** the first copy created the `c4visual` container package on GHCR; it is
+  linked to the repository and **Public**.
+- **Merge rule:** owner-reviewed squash merges since `v0.1.1` ([workflow.md](workflow.md) step 5,
+  [CONTRIBUTING.md](../../CONTRIBUTING.md), the root `CLAUDE.md`).
+- **Install instructions:** the reference deployment and the quick start pull the published image.
 
 ## The VS Code extension on the Marketplace
 
@@ -234,7 +222,7 @@ Marketplace page alone.
 Every release deploys the documentation site: a release commit always changes `CHANGELOG.md`,
 one of the paths that start the **Docs** workflow (`.github/workflows/docs.yml`) on a push to
 `main`. That run starts after the release pull request is merged, so it is no check of the pull
-request, and the release preflight does not wait for it. Check it in step 8 with the release
+request, and the release preflight does not wait for it. Check it in step 7 with the release
 commit's full SHA (`gh run list` does not match a short one):
 
 ```sh

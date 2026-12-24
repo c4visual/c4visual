@@ -475,8 +475,7 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   ([ADR-0047](docs/adr/0047-vscode-extension-on-the-marketplace.md)): idempotent and
   re-runnable alone, skipped with a notice without `VSCODE_MARKETPLACE`, a prerelease never.
   The preparation chooses no version, tag, date, support policy or
-  go-public setting; [docs/process/release.md](docs/process/release.md) is the owner's runbook,
-  with a release-candidate rehearsal before the first non-prerelease version.
+  go-public setting; [docs/process/release.md](docs/process/release.md) is the owner's runbook.
 - **Pinned tools.** Every action in every workflow is pinned by commit SHA with a version comment;
   the privileged QEMU emulator (`tonistiigi/binfmt`) and BuildKit (`moby/buildkit`, which
   writes the SBOM and provenance) by version and digest, bumped by hand (Dependabot does not read
