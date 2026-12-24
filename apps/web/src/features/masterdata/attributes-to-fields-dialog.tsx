@@ -17,17 +17,21 @@ import { useSession } from "../../lib/api";
 import { type EditProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
-import { editSubmitModes } from "../edit/submit";
+import type { EditSubmitKind } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
 import {
+  expertSubmitModes,
   ReviewFooter,
+  ReviewProblem,
   ReviewProposalSection,
   ReviewSent,
-  type ReviewSubmitKind,
   reviewBlockers,
   reviewProposalTitle,
+  reviewSubmitRequest,
+  SEND_AS_PROPOSAL,
   Section,
+  sendsProposal,
 } from "../proposals/review-submit";
 import { nameOf } from "../views/text";
 
@@ -57,7 +61,7 @@ export function AttributesToFieldsDialog(props: {
   const { state, retry } = useEditPreview({ ref: currentRef, operations, context });
   const submit = useEditSubmit({ ref: currentRef, context });
   const [title, setTitle] = useState<string | undefined>(undefined);
-  const [sending, setSending] = useState<ReviewSubmitKind>("commit");
+  const [sending, setSending] = useState<EditSubmitKind>("commit");
   const preview = state.status === "ready" ? state.preview : undefined;
   const textOptions: EditTextOptions = { t, locale, audience: "expert", model };
   const text =
@@ -66,28 +70,17 @@ export function AttributesToFieldsDialog(props: {
     text === undefined ? undefined : shownSummaries(text, MAX_PANEL_SUMMARIES, textOptions);
   const problem: EditProblem | undefined =
     submit.problem ?? (state.status === "failed" ? state.problem : undefined);
-  const proposes = editSubmitModes(session?.role, currentRef)?.alternative === "propose";
+  const modes = expertSubmitModes(session?.role, currentRef);
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggestedTitle;
   const blockers = reviewBlockers(state, shownTitle);
   const close = () => {
     if (!submit.submitting) props.onClose();
   };
-  const send = (kind: ReviewSubmitKind) => {
+  const send = (kind: EditSubmitKind) => {
     if (state.status !== "ready") return;
     setSending(kind);
-    const { operations: checked, preview: planned } = state;
-    submit.submit(
-      kind === "commit"
-        ? { kind, operations: checked, preview: planned }
-        : {
-            kind,
-            operations: checked,
-            preview: planned,
-            title: shownTitle,
-            suggested: suggestedTitle,
-          },
-    );
+    submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
 
   return (
@@ -142,7 +135,7 @@ export function AttributesToFieldsDialog(props: {
                 <p className="m-0 text-[13px] text-text-3">{text.nothing}</p>
               )}
               {preview !== undefined && <Findings preview={preview} model={model} />}
-              {proposes && preview !== undefined && (
+              {sendsProposal(modes) && preview !== undefined && (
                 <ReviewProposalSection
                   title={shownTitle}
                   onTitle={(next) => {
@@ -153,33 +146,21 @@ export function AttributesToFieldsDialog(props: {
                 />
               )}
               {problem !== undefined && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
-                >
+                <ReviewProblem retry={problem.retry === true ? retry : undefined}>
                   {editProblemText(problem, textOptions, preview)}
-                  {problem.retry === true && (
-                    <>
-                      {" "}
-                      <button
-                        type="button"
-                        onClick={retry}
-                        className="cursor-pointer font-semibold text-accent hover:text-accent-hover"
-                      >
-                        {t("proposals.local.promote.retry")}
-                      </button>
-                    </>
-                  )}
-                </p>
+                </ReviewProblem>
               )}
             </div>
             <ReviewFooter
               blockers={blockers}
-              proposes={proposes}
+              modes={modes}
               submitting={submit.submitting ? sending : undefined}
-              commitLabel={{
-                idle: t("explore.masterData.convert.submit"),
-                running: t("explore.masterData.convert.submitting"),
+              labels={{
+                commit: {
+                  idle: "explore.masterData.convert.submit",
+                  running: "explore.masterData.convert.submitting",
+                },
+                propose: SEND_AS_PROPOSAL,
               }}
               onCancel={close}
               onSubmit={send}

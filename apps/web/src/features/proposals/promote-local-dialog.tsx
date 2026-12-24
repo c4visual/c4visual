@@ -26,7 +26,7 @@ import { type EditProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import type { EditFieldIssue } from "../edit/operations";
 import { type EditPreviewChip, editPreviewText } from "../edit/preview-text";
-import { editSubmitModes } from "../edit/submit";
+import type { EditSubmitKind } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { useWorkspaceFile } from "../views/compiled";
 import { nameOf } from "../views/names";
@@ -50,13 +50,17 @@ import {
   toggleAlong,
 } from "./promote-local";
 import {
+  expertSubmitModes,
   ReviewFooter,
+  ReviewProblem,
   ReviewProposalSection,
   ReviewSent,
-  type ReviewSubmitKind,
   reviewBlockers,
   reviewProposalTitle,
+  reviewSubmitRequest,
+  SEND_AS_PROPOSAL,
   Section,
+  sendsProposal,
 } from "./review-submit";
 
 const MONO = "font-mono text-xs";
@@ -107,7 +111,7 @@ export function PromoteDialog(props: {
   const [newPath, setNewPath] = useState("");
   // The typed proposal title; until one is typed, the preview's suggestion.
   const [title, setTitle] = useState<string | undefined>(undefined);
-  const [sending, setSending] = useState<ReviewSubmitKind>("commit");
+  const [sending, setSending] = useState<EditSubmitKind>("commit");
   const file = newFile ? newPath.trim() : form.file;
   const fileInvalid = newFile && newPath.trim() !== "" && !isCatalogFile(file);
   const idState = promoteIdState(model, element.key, form.id);
@@ -148,19 +152,14 @@ export function PromoteDialog(props: {
   const close = () => {
     if (!submit.submitting) props.onClose();
   };
-  const proposes = editSubmitModes(session?.role, currentRef)?.alternative === "propose";
+  const modes = expertSubmitModes(session?.role, currentRef);
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggestedTitle;
   const blockers = reviewBlockers(state, shownTitle);
-  const send = (kind: ReviewSubmitKind) => {
+  const send = (kind: EditSubmitKind) => {
     if (state.status !== "ready") return;
     setSending(kind);
-    const { operations, preview: planned } = state;
-    submit.submit(
-      kind === "commit"
-        ? { kind, operations, preview: planned }
-        : { kind, operations, preview: planned, title: shownTitle, suggested: suggestedTitle },
-    );
+    submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
   const retry = () => {
     if (submit.problem === undefined) retryPreview();
@@ -314,7 +313,7 @@ export function PromoteDialog(props: {
                 </Section>
               )}
               {preview !== undefined && <Findings preview={preview} model={model} />}
-              {proposes && preview !== undefined && (
+              {sendsProposal(modes) && preview !== undefined && (
                 <ReviewProposalSection
                   title={shownTitle}
                   onTitle={(next) => {
@@ -325,33 +324,21 @@ export function PromoteDialog(props: {
                 />
               )}
               {problem !== undefined && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
-                >
+                <ReviewProblem retry={problem.retry === true ? retry : undefined}>
                   {editProblemText(problem, textOptions, preview)}
-                  {problem.retry === true && (
-                    <>
-                      {" "}
-                      <button
-                        type="button"
-                        onClick={retry}
-                        className="cursor-pointer font-semibold text-accent hover:text-accent-hover"
-                      >
-                        {t("proposals.local.promote.retry")}
-                      </button>
-                    </>
-                  )}
-                </p>
+                </ReviewProblem>
               )}
             </div>
             <ReviewFooter
               blockers={blockers}
-              proposes={proposes}
+              modes={modes}
               submitting={submit.submitting ? sending : undefined}
-              commitLabel={{
-                idle: t("proposals.local.promote.submit"),
-                running: t("proposals.local.promote.submitting"),
+              labels={{
+                commit: {
+                  idle: "proposals.local.promote.submit",
+                  running: "proposals.local.promote.submitting",
+                },
+                propose: SEND_AS_PROPOSAL,
               }}
               onCancel={close}
               onSubmit={send}

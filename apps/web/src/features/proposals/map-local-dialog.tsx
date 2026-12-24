@@ -21,7 +21,7 @@ import { useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { type EditProblem, editProblemText } from "../edit/errors";
 import { type EditTextOptions, interpolate, NO_NAMES, plannedLabels } from "../edit/labels";
-import { editSubmitModes } from "../edit/submit";
+import type { EditSubmitKind } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { dslPath, nameOf } from "../views/names";
 import { enumLabel, usePlainT } from "../views/text";
@@ -37,13 +37,17 @@ import {
 } from "./map-local";
 import { Findings, KeyChanges, type PromoteTarget } from "./promote-local-dialog";
 import {
+  expertSubmitModes,
   ReviewFooter,
+  ReviewProblem,
   ReviewProposalSection,
   ReviewSent,
-  type ReviewSubmitKind,
   reviewBlockers,
   reviewProposalTitle,
+  reviewSubmitRequest,
+  SEND_AS_PROPOSAL,
   Section,
+  sendsProposal,
 } from "./review-submit";
 
 const MONO = "font-mono text-xs";
@@ -115,7 +119,7 @@ export function MapDialog(props: {
   const references = useMemo(() => rewrittenReferences(item, target), [item, target]);
   // The typed proposal title; until one is typed, the preview's suggestion.
   const [title, setTitle] = useState<string | undefined>(undefined);
-  const [sending, setSending] = useState<ReviewSubmitKind>("commit");
+  const [sending, setSending] = useState<EditSubmitKind>("commit");
 
   const context: EditContext = useMemo(
     () => ({ role: session?.role ?? null, technical: true }),
@@ -136,19 +140,14 @@ export function MapDialog(props: {
   const close = () => {
     if (!submit.submitting) props.onClose();
   };
-  const proposes = editSubmitModes(session?.role, currentRef)?.alternative === "propose";
+  const modes = expertSubmitModes(session?.role, currentRef);
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggestedTitle;
   const blockers = reviewBlockers(state, shownTitle);
-  const send = (kind: ReviewSubmitKind) => {
+  const send = (kind: EditSubmitKind) => {
     if (state.status !== "ready") return;
     setSending(kind);
-    const { operations, preview: planned } = state;
-    submit.submit(
-      kind === "commit"
-        ? { kind, operations, preview: planned }
-        : { kind, operations, preview: planned, title: shownTitle, suggested: suggestedTitle },
-    );
+    submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
   const retry = () => {
     if (submit.problem === undefined) retryPreview();
@@ -267,7 +266,7 @@ export function MapDialog(props: {
                 </Section>
               )}
               {preview !== undefined && <Findings preview={preview} model={model} />}
-              {proposes && preview !== undefined && (
+              {sendsProposal(modes) && preview !== undefined && (
                 <ReviewProposalSection
                   title={shownTitle}
                   onTitle={(next) => {
@@ -278,24 +277,9 @@ export function MapDialog(props: {
                 />
               )}
               {problem !== undefined && (
-                <p
-                  role="alert"
-                  className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
-                >
+                <ReviewProblem retry={problem.retry === true ? retry : undefined}>
                   {problemText(problem, textOptions, currentRef, preview)}
-                  {problem.retry === true && (
-                    <>
-                      {" "}
-                      <button
-                        type="button"
-                        onClick={retry}
-                        className="cursor-pointer font-semibold text-accent hover:text-accent-hover"
-                      >
-                        {t("proposals.local.promote.retry")}
-                      </button>
-                    </>
-                  )}
-                </p>
+                </ReviewProblem>
               )}
               <p className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
                 {t("proposals.local.map.note")}
@@ -303,11 +287,14 @@ export function MapDialog(props: {
             </div>
             <ReviewFooter
               blockers={blockers}
-              proposes={proposes}
+              modes={modes}
               submitting={submit.submitting ? sending : undefined}
-              commitLabel={{
-                idle: t("proposals.local.map.submit"),
-                running: t("proposals.local.map.submitting"),
+              labels={{
+                commit: {
+                  idle: "proposals.local.map.submit",
+                  running: "proposals.local.map.submitting",
+                },
+                propose: SEND_AS_PROPOSAL,
               }}
               onCancel={close}
               onSubmit={send}
