@@ -123,6 +123,19 @@ server's 8. What the caps change is CI's own share: before, one `verify` could s
 with up to 31 workers each, so four jobs at once asked for several hundred processes; now a run
 asks for at most 8 test workers per job. `e2e` still sets a run's wall time.
 
+**PostgreSQL for the server tests**. Most server tests run on PGlite inside the test process; the
+files `apps/server/test/*-postgres.test.ts` and the last case of `bundle.test.ts` need a real
+PostgreSQL and are skipped unless `C4V_TEST_DATABASE_URL` is set. The job `server` provides one, on
+either kind of runner: a `services:` entry `postgres` (`postgres:17`, the version of
+`compose.yaml`) that the runner starts in its Docker daemon before the first step, waits for until
+`pg_isready` reports it healthy, and removes after the job. It is published on the runner's
+`127.0.0.1:5432`, and its data directory is a tmpfs. The job's `env` sets
+`C4V_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres`, so each of its test
+steps runs these tests (`apps/server/turbo.json` lets the variable through turbo's strict env
+mode). Each test file creates and drops a database of its own, and every runner has a server of its
+own. Locally the same tests run against `compose.dev.yaml` (`apps/server/CLAUDE.md`).
+`scripts/ci.test.mjs` pins the service and the variable.
+
 ## The jobs `docker` and `e2e`
 
 The CI job `docker` runs [`scripts/docker-smoke.mjs`](../../scripts/docker-smoke.mjs)
@@ -190,6 +203,16 @@ is not a pull request, and for a pull request only when it changes `deploy/kuber
 Dockerfile or `.dockerignore`, a root `compose*.yaml`, `ci-images/kustomize/` or
 `ci-images/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
 lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
+
+## The weekly image scan
+
+`.github/workflows/images.yml` runs every Monday at 04:17 UTC and by hand ("Run workflow" on
+`main`). It rebuilds the image without the layer cache, then runs Trivy
+(`ci-images/trivy/Dockerfile`, pinned by digest) as a container in the runner's Docker daemon, which
+it reaches through the daemon's socket (on the archive's runners through `127.0.0.1:2375`). A HIGH
+or CRITICAL finding with a fix fails the run; compose.yaml's PostgreSQL image is reported only. Both
+reports are kept for 30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that
+fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
 
 ## Browser system packages on GitHub-hosted runners
 
@@ -329,20 +352,6 @@ job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
 - **Registration.** The entrypoint keeps the runner's registration in its volume `state-N`. A new
   runner waits until `pnpm ci-runner up` drops a registration token there (valid for an hour);
   the token never becomes part of the container's configuration.
-- **PostgreSQL for the server tests**. Most server tests run on PGlite inside the test
-  process; the files `apps/server/test/*-postgres.test.ts` and the last case of
-  `bundle.test.ts` need a real PostgreSQL and are skipped unless `C4V_TEST_DATABASE_URL` is set.
-  The job `server` provides one: a `services:` entry `postgres` (`postgres:17`, the version of
-  `compose.yaml`) that the runner starts in its own Docker daemon before the first step, waits
-  for until `pg_isready` reports it healthy, and removes after the job. It is published on
-  `127.0.0.1:5432` of the network namespace the runner shares with that daemon, and its data
-  directory is a tmpfs. The job's `env` sets
-  `C4V_TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres`, so both of its
-  test steps run these tests (`apps/server/turbo.json` lets the variable through
-  turbo's strict env mode). Each test file creates and drops a database of its own, and every
-  runner has a server of its own. Locally the same tests run against `compose.dev.yaml`
-  (`apps/server/CLAUDE.md`). `scripts/ci.test.mjs` pins the service and the variable; a switch
-  back to GitHub-hosted runners keeps them unchanged.
 - **Clean-up hooks.** Before each job, `job-started.sh` removes containers and volumes a cancelled
   job left in the runner's daemon, a `postgres` service container among them. The hook runs before
   the runner initializes the job's service containers ("Set up runner" comes before "Initialize
@@ -350,13 +359,6 @@ job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
   change that moves the clean-up later, into a step or into `job-completed.sh`, must keep that
   order. After each job, `job-completed.sh` drops untagged images and cuts the build cache back to
   15 GB ([Disk space](#disk-space)).
-- **Weekly image scan**. `.github/workflows/images.yml` runs every Monday at 04:17 UTC and
-  by hand ("Run workflow" on `main`). It rebuilds the image without the
-  layer cache, then runs Trivy (`ci-images/trivy/Dockerfile`, pinned by digest) as a container in
-  the runner's daemon, on the network of its `127.0.0.1:2375`. A HIGH or CRITICAL finding with a
-  fix fails the run; compose.yaml's PostgreSQL image is reported only. Both reports are kept for
-  30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that fails usually
-  waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
 
 ### Disk space
 
