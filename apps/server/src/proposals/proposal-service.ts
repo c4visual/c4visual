@@ -48,17 +48,15 @@ import {
   type ElementKey,
   type MovedPaths,
   type RenamedKeys,
-  summarizeDiff,
 } from "@c4visual/model";
 import {
-  type BranchInfo,
   type ChangedEntry,
   type ChangedPath,
   type GitWorkspace,
   type Signature,
   WorkspaceError,
 } from "@c4visual/workspace";
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { freezeInterviewIntent, requireInterviewSnapshot } from "../ai/interview-confirmation.ts";
 import { draftIntentHash, type PlannedInterviewDraft } from "../ai/interview-draft-plan.ts";
 import type { InterviewDraftActor } from "../ai/interview-drafts.ts";
@@ -85,15 +83,11 @@ import {
 import { branchCreatedAt } from "../audit/store.ts";
 import { matchesGitIdentity } from "../auth/author.ts";
 import {
-  ACTION_SCOPE,
-  authorizeChange,
-  type ChangeRequest,
   type MaintainedByChange,
   type Principal,
   TOKEN_SCOPES,
   type Transport,
 } from "../auth/permissions.ts";
-import { refusalMessage } from "../auth/refusal-messages.ts";
 import { hasRole } from "../auth/roles.ts";
 import { hashToken } from "../auth/sessions.ts";
 import type { Database } from "../db/client.ts";
@@ -105,11 +99,9 @@ import {
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { type AppCommit, databaseAppCommits } from "../model/app-commits.ts";
-import { LruCache } from "../model/lru.ts";
 import { fullRefName, type ModelService, type OverlayCompile } from "../model/model-service.ts";
 import {
   type AuditActor,
-  noAudit,
   type RecordAudit,
   type RefUpdateEvent,
   recordAuditSafely,
@@ -131,12 +123,7 @@ import {
   modelReviewStatusChanges,
   recordReviewStatusChanges,
 } from "../write/review-status-log.ts";
-import {
-  MOVED_PATH_TRAILER,
-  PROPOSAL_TRAILER,
-  RENAMED_KEY_TRAILER,
-  withTrailers,
-} from "../write/trailers.ts";
+import { PROPOSAL_TRAILER, withTrailers } from "../write/trailers.ts";
 import {
   type CommentRecord,
   commentIdOf,
@@ -149,8 +136,22 @@ import {
   updateComment,
 } from "./comments.ts";
 import { ConflictCheck } from "./conflict-check.ts";
+import {
+  ARCHIVE_PREFIX,
+  archiveRefOf,
+  authorize,
+  HEADS,
+  namedPaths,
+  ProposalCore,
+  type ProposalLog,
+  type ProposalPorts,
+  parseOrBadRequest,
+  proposalChanged,
+  requireStatusOpen,
+  targetHeads,
+} from "./core.ts";
 import { planCounterChange } from "./counter-change.ts";
-import { KeyedLock, type KeyWait } from "./keyed-lock.ts";
+import type { KeyedLock, KeyWait } from "./keyed-lock.ts";
 import { type ProposalScope, proposalScope, scopeOf } from "./paths.ts";
 import { pushedProposalTexts } from "./push-texts.ts";
 import {
@@ -161,8 +162,6 @@ import {
   refreshPreviewOf,
 } from "./refresh.ts";
 import {
-  type AppCommits,
-  appCommitsOf,
   changesBetween,
   headMissing,
   mergeOf,
@@ -171,14 +170,8 @@ import {
   type ReviewHeads,
   reviewProposal,
 } from "./review.ts";
+import { ReviewCache, type ReviewCacheStats, reviewCacheKey } from "./review-cache.ts";
 import {
-  REVIEW_CACHE_MAX,
-  ReviewCache,
-  type ReviewCacheStats,
-  reviewCacheKey,
-} from "./review-cache.ts";
-import {
-  appCommitsAmong,
   closedProposalNumbers,
   countActivity,
   counterChangesOf,
@@ -193,11 +186,9 @@ import {
   insertProposalOperations,
   insertWriteIntent,
   listProposalRecords,
-  loadCommitEvents,
   loadEvents,
   loadLatestCloseIntent,
   loadListRowFacts,
-  loadOperationCommits,
   loadProposal,
   loadProposalByRef,
   loadProposalOperationSummaries,
@@ -215,7 +206,6 @@ import {
   type ProposalRow,
   proposalRestoreFacts,
   type StoredOperations,
-  storeProposalChangeSummary,
   summaryOf,
   timelineOf,
   updateEventData,
@@ -228,30 +218,11 @@ import {
 // `propose_change`, git pushes and the interview all create and extend proposals here. Git
 // goes through GitWorkspace, compiles and commits through ModelService.
 
-/** Where the service logs: ids only, never titles, texts or comment bodies. */
-export interface ProposalLog {
-  info(object: object, message: string): void;
-  warn(object: object, message: string): void;
-  error(object: object, message: string): void;
-}
+export { archiveRefOf, type ProposalLog } from "./core.ts";
 
-export interface ProposalServiceOptions {
-  readonly db: Database;
-  readonly now?: () => Date;
-  readonly models: ModelService;
-  /** The company repository (the app's lazy one). */
-  readonly workspace: () => Promise<GitWorkspace>;
+export interface ProposalServiceOptions extends ProposalPorts {
   /** Limits of a change set; default `FILE_CHANGES_LIMITS` (the app passes `C4V_UPLOAD_*`). */
   readonly limits?: FileChangesLimits;
-  /** The audit port, for the ref updates the service writes itself (branch creations, closes). */
-  readonly recordAudit?: RecordAudit;
-  /**
-   * Whether the audit log holds a `ref-update` of `ref` (short name) to `commit`: a
-   * repair records the event of a merge or a create that a crash cut off only when this says no.
-   * Default: always "recorded", so a service without a readable audit log repairs no audit event.
-   */
-  readonly refUpdateRecorded?: (ref: string, commit: string) => Promise<boolean>;
-  readonly log?: ProposalLog;
 }
 
 /**
@@ -567,11 +538,6 @@ type ClosedStatus = Exclude<ProposalStatus, "open">;
 /** Numbers tried before a create gives up (each skip is logged). */
 const MAX_NUMBER_ATTEMPTS = 1000;
 
-/** The files of a compile read from the cache alone: {@link proposalRenamedKeys} reads none. */
-const NO_FILES: ReadonlyMap<string, string> = new Map();
-
-const HEADS = "refs/heads/";
-
 /**
  * How long the listings (`list`, `activity`, `refLabels`) skip a proposal whose half-done merge
  * last failed to finish: every client polls them every 60 s, and a close that stays stuck
@@ -592,18 +558,6 @@ const HEAD_FIELDS: Readonly<Record<string, string>> = {
   refreshed: "commit",
   review_restarted: "to",
 };
-
-/** Where the heads of closed proposals are kept: {@link archiveRefOf}. */
-const ARCHIVE_PREFIX = "refs/archive/proposal/";
-
-/** Where the head of a closed proposal is kept (create-only). */
-export function archiveRefOf(number: number): string {
-  return `${ARCHIVE_PREFIX}${number}`;
-}
-
-function proposalChanged(number: number, expected: string, actual: string | null): ApiProblem {
-  return new ApiProblem("proposal_changed", `#${number} moved; reload it`, { expected, actual });
-}
 
 /**
  * 409 `conflict`: an open proposal's archive ref holds another commit than its head, so no close
@@ -713,11 +667,6 @@ function compiledTexts(
   return staged === undefined && "stored" in overlay ? overlay.stored : sent;
 }
 
-/** Every path a change set names, sorted. */
-function namedPaths(changes: FileChanges): string[] {
-  return [...changes.upsert.map((file) => file.path), ...changes.delete].sort();
-}
-
 /**
  * The change set without upserts equal to the base.
  *
@@ -732,16 +681,6 @@ function effectiveChanges(changes: FileChanges, overlay: StagedCompile): FileCha
     throw invalidChanges("no-changes", "The change set changes nothing");
   }
   return { upsert, delete: changes.delete };
-}
-
-function parseOrBadRequest<T>(
-  schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
-  value: unknown,
-  what: string,
-): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new ApiProblem("bad_request", `Invalid ${what}`);
-  return parsed.data;
 }
 
 /** The audit event of a branch the service created (`old` null) or deleted (`new` null). */
@@ -834,14 +773,6 @@ function closeIntentOf(event: ProposalEventRecord): CloseIntent {
   };
 }
 
-/** The heads of the possible targets (`main`, `scenario/*`) among `branches`. */
-function targetHeads(branches: readonly BranchInfo[]): string[] {
-  return branches.flatMap((branch) => {
-    const kind = refKind(branch.name);
-    return kind === "main" || kind === "scenario" ? [branch.commit] : [];
-  });
-}
-
 /**
  * The `originRef`s of the proposals a principal may read (ADR-0023 "Permissions"), or `null` for
  * all of them: every role reads every proposal; a grant-only principal (no role, e.g. an ADR-0017
@@ -899,6 +830,7 @@ function matchesInterviewBlob(content: string | undefined, entry: ChangedEntry):
  * writes of one proposal run one after another.
  */
 export class ProposalService {
+  private readonly core: ProposalCore;
   private readonly db: Database;
   private readonly now: () => Date;
   private readonly models: ModelService;
@@ -907,7 +839,7 @@ export class ProposalService {
   private readonly recordAudit: RecordAudit;
   private readonly refUpdateRecorded: (ref: string, commit: string) => Promise<boolean>;
   private readonly log: ProposalLog;
-  private readonly lock = new KeyedLock();
+  private readonly lock: KeyedLock;
   /**
    * The proposals whose half-done merge failed to finish in {@link finishMergeLocked}, with when
    * it last failed (`now()` in ms), until a try goes through or the listings no longer find it.
@@ -918,26 +850,18 @@ export class ProposalService {
   private readonly conflictCheck = new ConflictCheck();
   /** The reviews, cached by both heads, the status and the app's commits. */
   private readonly reviews = new ReviewCache();
-  /**
-   * The scenario's commits with a renamed-key or moved-path trailer of a proposal made from a
-   * scenario ({@link scenarioAppCommits}), by `<base>.<source head>`: what git holds of fixed
-   * commits, never which of them the app wrote.
-   */
-  private readonly scenarioCommits = new LruCache<string, readonly string[]>(REVIEW_CACHE_MAX);
 
   constructor(options: ProposalServiceOptions) {
-    this.db = options.db;
-    this.now = options.now ?? (() => new Date());
-    this.models = options.models;
-    this.workspace = options.workspace;
+    this.core = new ProposalCore(options);
+    this.db = this.core.db;
+    this.now = this.core.now;
+    this.models = this.core.models;
+    this.workspace = this.core.workspace;
     this.limits = options.limits ?? FILE_CHANGES_LIMITS;
-    this.recordAudit = options.recordAudit ?? noAudit;
-    this.refUpdateRecorded = options.refUpdateRecorded ?? (async () => true);
-    this.log = options.log ?? {
-      info: () => {},
-      warn: (object, message) => console.warn(message, object),
-      error: (object, message) => console.error(message, object),
-    };
+    this.recordAudit = this.core.recordAudit;
+    this.refUpdateRecorded = this.core.refUpdateRecorded;
+    this.log = this.core.log;
+    this.lock = this.core.lock;
   }
 
   /**
@@ -1043,13 +967,13 @@ export class ProposalService {
       if (paths.length === 0) {
         throw invalidChanges("no-changes", `${source} changes nothing against ${target}`);
       }
-      this.authorize(principal, { action: "propose", target, paths, transport });
+      authorize(principal, { action: "propose", target, paths, transport });
       const scope = scopeOf(paths);
       const heads = targetHeads(branches);
       for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
         const number = await nextProposalNumber(this.db);
         const ref = `proposal/${number}`;
-        if (await this.numberTaken(workspace, number, branches, heads)) {
+        if (await this.core.numberTaken(workspace, number, branches, heads)) {
           this.log.warn({ number }, "proposal number skipped: git already knows it");
           continue;
         }
@@ -1087,10 +1011,10 @@ export class ProposalService {
           this.log.warn({ number }, "proposal number skipped: its branch appeared");
           continue;
         }
-        await this.audit(refUpdate(input, "scenario", ref, null, head));
+        await this.core.audit(refUpdate(input, "scenario", ref, null, head));
         this.log.info({ number, commit: head }, "proposal created from a scenario");
-        const record = await this.requireRecord(number);
-        await this.storeChangeSummary(record.row);
+        const record = await this.core.requireRecord(number);
+        await this.core.storeChangeSummary(record.row);
         return summaryOf(record, { head, targetHead });
       }
       throw new Error("No free proposal number");
@@ -1212,7 +1136,7 @@ export class ProposalService {
         head === scenarioHead &&
         row.headCommit === head &&
         row.sourceHead === head &&
-        (await this.isEarlierHead(workspace, input.expectedProposalHead, head));
+        (await this.core.isEarlierHead(workspace, input.expectedProposalHead, head));
       if (head !== input.expectedProposalHead && !again) {
         throw proposalChanged(row.number, input.expectedProposalHead, head);
       }
@@ -1227,11 +1151,11 @@ export class ProposalService {
       // The proposal head shares history with main and is an ancestor of the scenario head.
       if (base === null) throw new Error(`${source} shares no history with ${row.targetRef}`);
       const paths = (await workspace.changedPaths(base, scenarioHead)).map((entry) => entry.path);
-      this.authorize(principal, { action: "propose", target: row.targetRef, paths, transport });
-      if (again) return summaryOf(await this.requireRecord(row.number), { head, targetHead });
+      authorize(principal, { action: "propose", target: row.targetRef, paths, transport });
+      if (again) return summaryOf(await this.core.requireRecord(row.number), { head, targetHead });
       // Everything the records need before the branch moves, so nothing but the database write
       // itself can fail between the ref update and its records.
-      const scope = await this.storedScope(row, paths, scenarioHead);
+      const scope = await this.core.storedScope(row, paths, scenarioHead);
       const now = new Date();
       // The intent first: a failure after the branch moved is finished from it.
       const intent = await this.recordWriteIntent(row, input, now, {
@@ -1250,33 +1174,16 @@ export class ProposalService {
       // Checked above on the same commits; only a repository rewritten meanwhile gets here.
       if (moved.status === "not-fast-forward") throw diverged(row.number, head, scenarioHead);
       // The ref update's one audit event, right after it (ADR-0021), before any database write.
-      await this.audit(refUpdate(input, "scenario", row.ref, head, scenarioHead));
+      await this.core.audit(refUpdate(input, "scenario", row.ref, head, scenarioHead));
       await this.storeWrite(intent, scope);
       this.log.info(
         { number: row.number, from: head, commit: scenarioHead },
         "proposal followed its scenario",
       );
-      const record = await this.requireRecord(row.number);
-      await this.storeChangeSummary(record.row);
+      const record = await this.core.requireRecord(row.number);
+      await this.core.storeChangeSummary(record.row);
       return summaryOf(record, { head: scenarioHead, targetHead });
     });
-  }
-
-  /**
-   * Whether `commit` (a client's expected head) is a commit before `head` on its history: `false`
-   * also for a commit the repository does not have.
-   */
-  private async isEarlierHead(
-    workspace: GitWorkspace,
-    commit: string,
-    head: string,
-  ): Promise<boolean> {
-    try {
-      return commit !== head && (await workspace.isAncestor(commit, head));
-    } catch (error) {
-      if (error instanceof WorkspaceError && error.code === "not-found") return false;
-      throw error;
-    }
   }
 
   /**
@@ -1405,7 +1312,7 @@ export class ProposalService {
           const fresh = await input.actor.principal();
           if (fresh === null || fresh.userId !== owned.owner || fresh.tokenId !== null)
             throw new ApiProblem("forbidden", "Live interview authority is unavailable");
-          this.authorize(fresh, {
+          authorize(fresh, {
             action: "propose",
             target: "main",
             paths: namedPaths(plan.changes),
@@ -1785,7 +1692,7 @@ export class ProposalService {
     if (match.hash !== request.hash)
       throw new ApiProblem("conflict", "This request ID belongs to another proposal request");
     if (!match.created && !(await this.finishFailedRequest(match.number))) return undefined;
-    const record = await this.requireRecord(match.number);
+    const record = await this.core.requireRecord(match.number);
     return summaryOf(record, {
       head: record.row.headCommit,
       targetHead: await this.models.resolve(record.row.targetRef),
@@ -1851,7 +1758,7 @@ export class ProposalService {
     );
     requireValidChanges(input.changes, this.limits);
     const { principal, transport, target } = input;
-    this.authorize(principal, {
+    authorize(principal, {
       action: "propose",
       target,
       paths: namedPaths(input.changes),
@@ -1896,7 +1803,7 @@ export class ProposalService {
     for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
       const number = await nextProposalNumber(this.db);
       const ref = `proposal/${number}`;
-      if (await this.numberTaken(workspace, number, branches, heads)) {
+      if (await this.core.numberTaken(workspace, number, branches, heads)) {
         this.log.warn({ number }, "proposal number skipped: git already knows it");
         continue;
       }
@@ -2007,9 +1914,9 @@ export class ProposalService {
         });
       }
       this.log.info({ number, commit }, "proposal created");
-      const record = await this.requireRecord(number, interview !== undefined);
+      const record = await this.core.requireRecord(number, interview !== undefined);
       // A change set of files; one planned from operations reads its operation summaries.
-      if (input.operations === undefined) await this.storeChangeSummary(record.row);
+      if (input.operations === undefined) await this.core.storeChangeSummary(record.row);
       return summaryOf(record, { head: commit, targetHead });
     }
     throw new Error("No free proposal number");
@@ -2112,7 +2019,7 @@ export class ProposalService {
         throw error;
       });
       if (intent === undefined) throw new Error("The append recorded no write intent");
-      const scope = await this.storedScope(
+      const scope = await this.core.storedScope(
         row,
         (await workspace.changedPaths(mergeBase, commit)).map((entry) => entry.path),
         commit,
@@ -2121,10 +2028,10 @@ export class ProposalService {
       // One transaction: the operations, the row and the event stored and the intent removed.
       await this.storeWrite(intent, scope);
       this.log.info({ number: row.number, commit }, "proposal commit added");
-      const record = await this.requireRecord(row.number);
+      const record = await this.core.requireRecord(row.number);
       // Files, or operations on a proposal that has a commit of files: its summary is the diff's.
       if (input.operations === undefined || (await hasProposalChangeSummary(this.db, row.number))) {
-        await this.storeChangeSummary(record.row);
+        await this.core.storeChangeSummary(record.row);
       }
       return summaryOf(record, { head: commit, targetHead });
     });
@@ -2148,7 +2055,7 @@ export class ProposalService {
     readonly mergeBase: string | null;
   }> {
     // Outside the lock, so nothing is finished here: the append does that ({@link requireOpen}).
-    const { row } = requireStatusOpen(await this.requireRecord(input.number));
+    const { row } = requireStatusOpen(await this.core.requireRecord(input.number));
     this.requireAuthorOrReviewer(row, input.principal);
     const workspace = await this.workspace();
     const { head, targetHead } = await this.branchAndTarget(workspace, row);
@@ -2205,7 +2112,7 @@ export class ProposalService {
    */
   async activity(reader: Acting): Promise<ProposalActivity> {
     const { principal, transport } = reader;
-    this.authorize(principal, { action: "read", paths: [], transport });
+    authorize(principal, { action: "read", paths: [], transport });
     await this.finishMergesOnList();
     return countActivity(this.db, {
       reader: principal.userId,
@@ -2220,7 +2127,7 @@ export class ProposalService {
    * @throws ApiProblem `proposal_not_found`, `forbidden` (with the reason)
    */
   async requireReadable(number: number, reader: Acting): Promise<ProposalRecord> {
-    const record = await this.requireRecord(number);
+    const record = await this.core.requireRecord(number);
     if (reader.proposalAccess) {
       if (reader.transport !== "interview" || reader.principal.tokenId !== null)
         throw forbidden("transport", "A login session on the interview transport is required");
@@ -2233,7 +2140,7 @@ export class ProposalService {
       );
       return record;
     }
-    this.authorize(reader.principal, {
+    authorize(reader.principal, {
       action: "read",
       target: record.row.targetRef,
       paths: [],
@@ -2308,7 +2215,7 @@ export class ProposalService {
    * review of unchanged heads runs no git process, only the queries of the app's commits.
    */
   async review(heads: ReviewHeads, reader?: Acting): Promise<ProposalReview> {
-    const appCommits = await this.appCommits(heads.row);
+    const appCommits = await this.core.appCommits(heads.row);
     const key = reviewCacheKey(heads, this.models.engineVersion, appCommits);
     const result = await this.reviews.review(key, async () =>
       reviewProposal({ models: this.models, workspace: await this.workspace(), appCommits }, heads),
@@ -2320,59 +2227,6 @@ export class ProposalService {
   /** How often {@link review} answered from memory and how often it reviewed. */
   get reviewCacheStats(): ReviewCacheStats {
     return this.reviews.stats;
-  }
-
-  /**
-   * The commits the app wrote on proposal `row` (`appCommitsOf`): their renamed keys count. For a
-   * proposal made from a scenario also the scenario's commits the app wrote
-   * ({@link scenarioAppCommits}), so a rename inside the scenario counts once.
-   */
-  private async appCommits(row: ProposalRow): Promise<AppCommits> {
-    const [events, planned, scenario] = await Promise.all([
-      loadCommitEvents(this.db, row.number),
-      loadOperationCommits(this.db, row.number),
-      this.scenarioAppCommits(row),
-    ]);
-    const own = appCommitsOf(row.origin, events, planned);
-    return scenario.size === 0 ? own : new Map([...scenario, ...own]);
-  }
-
-  /**
-   * The commits of a proposal made from a scenario (origin `scenario`) that the app wrote on the
-   * scenario before the proposal was made (ADR-0023 update 2026-11-12, "Review"): among the
-   * commits of `base..sourceHead` that carry a `C4visual-Renamed-Key` or `C4visual-Moved-Path`
-   * trailer (two `git log`), those `app_commits` names (`appCommitsAmong`, the
-   * compare route's rule). A commit pushed to the scenario is the client's, whatever its message
-   * says (ADR-0024). None for any other proposal, or when the source head is gone from the
-   * repository (a partial restore): then the scenario's renames count as removals and additions.
-   *
-   * Only the commits with trailers are kept (by base and source head: git's answer for fixed
-   * commits), so a repeated review runs no `git log`; `app_commits` is asked on every call. Git
-   * moves a scenario's ref before its write records the commit there, so a review in between
-   * sees a commit of the app as none, and the next review, after the record, as the app's.
-   */
-  private async scenarioAppCommits(row: ProposalRow): Promise<AppCommits> {
-    const { sourceHead, baseCommit } = row;
-    if (row.origin !== "scenario" || sourceHead === null || sourceHead === baseCommit) {
-      return new Map();
-    }
-    const key = `${baseCommit}.${sourceHead}`;
-    let commits = this.scenarioCommits.get(key);
-    if (commits === undefined) {
-      const workspace = await this.workspace();
-      try {
-        const [renames, moves] = await Promise.all([
-          workspace.trailersBetween(baseCommit, sourceHead, RENAMED_KEY_TRAILER),
-          workspace.trailersBetween(baseCommit, sourceHead, MOVED_PATH_TRAILER),
-        ]);
-        commits = [...new Set([...renames, ...moves].map((entry) => entry.commit))];
-      } catch (error) {
-        if (error instanceof WorkspaceError && error.code === "not-found") return new Map();
-        throw error;
-      }
-      this.scenarioCommits.set(key, commits);
-    }
-    return appCommitsAmong(this.db, commits);
   }
 
   /**
@@ -2418,7 +2272,7 @@ export class ProposalService {
         this.now,
       );
     } else if (reader !== undefined) {
-      this.authorize(reader.principal, { action: "read", paths: [], transport: reader.transport });
+      authorize(reader.principal, { action: "read", paths: [], transport: reader.transport });
       originRefs = readableOriginRefs(reader.principal, reader.transport) ?? undefined;
     }
     const limit = query.limit ?? PROPOSALS_PAGE_MAX;
@@ -2741,7 +2595,7 @@ export class ProposalService {
       if (record.row.createdBy !== principal.userId || principal.role === null) {
         throw forbidden("role", "Only the author withdraws a proposal");
       }
-      this.authorize(principal, {
+      authorize(principal, {
         action: "propose",
         target: record.row.targetRef,
         paths: [],
@@ -2762,7 +2616,7 @@ export class ProposalService {
       throw new ApiProblem("bad_request", "Invalid reason");
     return this.lock.run(String(input.number), async () => {
       const record = await this.requireOpen(input.number);
-      this.authorize(input.principal, {
+      authorize(input.principal, {
         action: "merge",
         target: record.row.targetRef,
         paths: [],
@@ -2802,7 +2656,7 @@ export class ProposalService {
     return this.lock.run(String(input.number), async () => {
       const { row } = await this.requireOpen(input.number);
       const { principal, transport } = input;
-      this.authorize(principal, {
+      authorize(principal, {
         action: "merge",
         target: row.targetRef,
         paths: [],
@@ -2844,7 +2698,7 @@ export class ProposalService {
         this.models.compileTree(merge),
       ]);
       const range = { from: merge.mergeBase, to: head };
-      const appCommits = await this.appCommits(row);
+      const appCommits = await this.core.appCommits(row);
       const [renamedKeys, moves] = await Promise.all([
         proposalRenamedKeys(workspace, range, fromSide, toSide, appCommits),
         proposalMoves(workspace, range, appCommits),
@@ -2932,7 +2786,7 @@ export class ProposalService {
         this.log.warn({ number: row.number, commit, err: error }, "proposal merged on a retry");
         return this.mergedAnswer(row.number, head, commit);
       }
-      await this.audit(refUpdate(input, "merge", row.ref, head, null));
+      await this.core.audit(refUpdate(input, "merge", row.ref, head, null));
       this.log.info({ number: row.number, commit }, "proposal merged");
       return this.mergedAnswer(row.number, head, commit);
     });
@@ -3015,7 +2869,7 @@ export class ProposalService {
       }
       const { commit } = written;
       if (intent === undefined) throw new Error("The refresh recorded no write intent");
-      const scope = await this.storedScope(
+      const scope = await this.core.storedScope(
         row,
         (await workspace.changedPaths(targetHead, commit)).map((entry) => entry.path),
         commit,
@@ -3023,10 +2877,10 @@ export class ProposalService {
       // One transaction, as an append's: the row and the event stored, the intent removed.
       await this.storeWrite(intent, scope);
       this.log.info({ number: row.number, commit, targetHead }, "proposal refreshed");
-      const record = await this.requireRecord(row.number);
+      const record = await this.core.requireRecord(row.number);
       // The base moved, and a resolution may have changed what the proposal does.
       if (await hasProposalChangeSummary(this.db, row.number)) {
-        await this.storeChangeSummary(record.row);
+        await this.core.storeChangeSummary(record.row);
       }
       return { proposal: summaryOf(record, { head: commit, targetHead }), commit };
     });
@@ -3046,7 +2900,7 @@ export class ProposalService {
    */
   async previewRefresh(input: PreviewRefreshInput): Promise<RefreshPreview> {
     const { row } = requireStatusOpen(
-      await this.finishMergeOnRead(await this.requireRecord(input.number)),
+      await this.finishMergeOnRead(await this.core.requireRecord(input.number)),
     );
     const workspace = await this.workspace();
     const principal = { ...input.principal, scopes: TOKEN_SCOPES };
@@ -3068,7 +2922,7 @@ export class ProposalService {
     const given = input.resolutions ?? [];
     const resolving = given.length > 0;
     if (resolving) {
-      this.authorize(principal, { action: "merge", target: row.targetRef, paths: [], transport });
+      authorize(principal, { action: "merge", target: row.targetRef, paths: [], transport });
     }
     const isCreator = this.requireAuthorOrReviewer(row, principal);
     const { head, targetHead } = await this.branchAndTarget(workspace, row);
@@ -3086,10 +2940,10 @@ export class ProposalService {
         targetHead,
         names: { branch: `#${row.number}`, target: row.targetRef },
         resolutions: input.resolutions,
-        appCommits: () => this.appCommits(row),
+        appCommits: () => this.core.appCommits(row),
         // The edits of non-conflicted files: the resolve right on their paths too.
         authorizeEdits: (paths) =>
-          this.authorize(principal, {
+          authorize(principal, {
             action: "merge",
             target: row.targetRef,
             paths: [...paths],
@@ -3098,7 +2952,7 @@ export class ProposalService {
         // The scope of the creator or reviewer: the paths the proposal changed since the merge base.
         beforeMerge: async (mergeBase) => {
           const own = (await workspace.changedPaths(mergeBase, head)).map((entry) => entry.path);
-          this.authorize(principal, {
+          authorize(principal, {
             action: "propose",
             target: row.targetRef,
             paths: own,
@@ -3366,7 +3220,7 @@ export class ProposalService {
             : "Only the author or a reviewer edits a proposal's title and description",
         );
       }
-      this.authorize(principal, {
+      authorize(principal, {
         action: "propose",
         target: row.targetRef,
         paths: [],
@@ -3394,7 +3248,7 @@ export class ProposalService {
         this.log.info({ number: row.number, fields }, "proposal texts edited");
       }
       const workspace = await this.workspace();
-      return summaryOf(await this.requireRecord(row.number), {
+      return summaryOf(await this.core.requireRecord(row.number), {
         head: await this.headOf(workspace, row),
         targetHead: await this.models.resolve(row.targetRef),
       });
@@ -3417,7 +3271,7 @@ export class ProposalService {
       if (principal.role !== "admin") {
         throw forbidden("role", "Only an admin redacts a proposal");
       }
-      const { row } = await this.requireRecord(input.number);
+      const { row } = await this.core.requireRecord(input.number);
       if (row.status === "open") {
         throw new ApiProblem("proposal_open", `Proposal #${row.number} is open`);
       }
@@ -3476,7 +3330,7 @@ export class ProposalService {
         this.log.info({ number: row.number, fields, status }, "proposal redacted");
       }
       const workspace = await this.workspace();
-      return summaryOf(await this.requireRecord(row.number), {
+      return summaryOf(await this.core.requireRecord(row.number), {
         head: await this.headOf(workspace, row),
         targetHead: await this.models.resolve(row.targetRef),
       });
@@ -3665,7 +3519,7 @@ export class ProposalService {
         report.deleted.push(row.number);
         // The server's ref update: the create audits only at its end, so its branch
         // never was; the deletion is the one event of the repair.
-        await this.audit(serverRefDeletion(row.origin, row.ref, branchHead));
+        await this.core.audit(serverRefDeletion(row.origin, row.ref, branchHead));
         this.log.warn(
           { number: row.number },
           "reconcile: deleted a proposal whose create stopped before its first commit",
@@ -3719,7 +3573,7 @@ export class ProposalService {
    */
   async pushedProposal(branch: string): Promise<PushedProposal | null> {
     const row = await loadProposalByRef(this.db, branch);
-    if (row !== null) await this.requireNotPendingInterview(row.number);
+    if (row !== null) await this.core.requireNotPendingInterview(row.number);
     return row === null
       ? null
       : {
@@ -3779,7 +3633,7 @@ export class ProposalService {
       for (const branch of [...new Set(branches)].sort()) {
         releases.push(await this.lock.acquire(`push:${branch}`));
         let row = await loadProposalByRef(this.db, branch);
-        if (row !== null) await this.requireNotPendingInterview(row.number);
+        if (row !== null) await this.core.requireNotPendingInterview(row.number);
         if (row !== null) releases.push(await this.lock.acquire(String(row.number)));
         const [intent] = await this.db
           .select()
@@ -3874,7 +3728,7 @@ export class ProposalService {
    * The base becomes the merge base of the target and the pushed head, so a head that contains
    * the target head is not stale. The push records the audit event of the ref update itself.
    *
-   * After the row is written the change summary is stored ({@link storeChangeSummary}),
+   * After the row is written the change summary is stored ({@link ProposalCore.storeChangeSummary}),
    * which compiles the pushed head once, still under the push's lock (a push is not gated, so
    * nothing compiled it before; the review reads that compile from the cache). A failure there
    * is logged and the push stands recorded.
@@ -3905,7 +3759,7 @@ export class ProposalService {
       const heads = targetHeads(branches);
       for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
         const number = await nextProposalNumber(this.db);
-        if (await this.numberTaken(workspace, number, branches, heads)) {
+        if (await this.core.numberTaken(workspace, number, branches, heads)) {
           this.log.warn({ number }, "proposal number skipped: git already knows it");
           continue;
         }
@@ -3938,19 +3792,19 @@ export class ProposalService {
         });
         this.log.info({ number, commit: plan.head }, "proposal registered from a push");
         const created = await loadProposalByRef(this.db, plan.branch);
-        if (created !== null) await this.storeChangeSummary(created);
+        if (created !== null) await this.core.storeChangeSummary(created);
         return { number, target: plan.target, kind: plan.kind };
       }
       throw new Error("No free proposal number");
     }
     const row = await loadProposalByRef(this.db, plan.branch);
-    if (row !== null) await this.requireNotPendingInterview(row.number);
+    if (row !== null) await this.core.requireNotPendingInterview(row.number);
     if (row === null || row.number !== plan.number || row.status !== "open") {
       throw new Error(`${plan.branch} has no open proposal #${plan.number}`);
     }
     const restart = plan.kind === "restart";
     const resets = restart || row.createdBy === actor;
-    const stored = await this.storedScope(row, plan.paths, plan.head);
+    const stored = await this.core.storedScope(row, plan.paths, plan.head);
     await this.db.transaction(async (tx) => {
       await updateProposal(tx, row.number, {
         headCommit: plan.head,
@@ -3985,7 +3839,7 @@ export class ProposalService {
       { number: row.number, commit: plan.head, restart },
       restart ? "proposal force-pushed: review restarted" : "proposal commits pushed",
     );
-    await this.storeChangeSummary({ ...row, baseCommit: plan.base, headCommit: plan.head });
+    await this.core.storeChangeSummary({ ...row, baseCommit: plan.base, headCommit: plan.head });
     return { number: row.number, target: row.targetRef, kind: plan.kind };
   }
 
@@ -4137,7 +3991,7 @@ export class ProposalService {
       // The server's ref update, with the origin a close of that status audits; the
       // archive ref stays unaudited, as on a close.
       const origin = row.status === "merged" ? "merge" : "review";
-      await this.audit(serverRefDeletion(origin, row.ref, branchHead));
+      await this.core.audit(serverRefDeletion(origin, row.ref, branchHead));
     }
   }
 
@@ -4182,7 +4036,7 @@ export class ProposalService {
     try {
       if (!(await this.refUpdateRecorded(row.ref, branchHead))) {
         const paths = await workspace.changedPaths(row.baseCommit, branchHead);
-        await this.audit({
+        await this.core.audit({
           type: "ref-update",
           actor: null,
           origin: row.origin,
@@ -4319,7 +4173,7 @@ export class ProposalService {
     if (acting.proposalAccess) return readable;
     const current =
       readable.row.status === "open" && (await this.finishMergedClose(readable.row))
-        ? await this.requireRecord(number)
+        ? await this.core.requireRecord(number)
         : readable;
     const closedAdmitted = options.adminOnClosed === true && acting.principal.role === "admin";
     const record = closedAdmitted ? current : requireStatusOpen(current);
@@ -4354,60 +4208,6 @@ export class ProposalService {
     const comment = await loadComment(this.db, number, id);
     if (comment === null) throw new Error(`comment ${id} of #${number} vanished`);
     return comment;
-  }
-
-  /**
-   * Stores what a proposal with a commit of files changes, for its row in the lists
-   * (`proposal_change_summaries`): the lines of the model diff (`summarizeDiff`) from its base to
-   * its head, as `row` holds both right after the write. Called by every write that moves a
-   * proposal head to content from files (a change set of files on create and append, a push, a
-   * scenario's proposal and its follow), and by an append of operations or a refresh once the
-   * proposal has such a summary, so the stored summary is always of the proposal's whole change,
-   * never of one commit: saving one element twice is one line, and what a refresh brought in from
-   * the target is none.
-   *
-   * Both compiles come from the cache by commit (`ModelService.compiledCommit`: no git process
-   * on a hit): the head's is the write's own (a pushed or a scenario's head is compiled here,
-   * once, and the review reads it from the cache), the base was a target head, compiled by the
-   * create's gate. A rename shows in a diff as a removal and an addition, so only then the
-   * proposal's renamed keys are read (`proposalRenamedKeys`, one `git log`, as the review reads
-   * them) and the renamed element becomes one changed line.
-   *
-   * Derived data: a failure is logged and the write stands (a pushed head's compile can be
-   * refused by a busy compile pool). The stored summary is then of the previous head, and the
-   * lists show none until a later write stores one (`loadListRowFacts` reads a stored summary
-   * only while its commit is the row's head).
-   */
-  private async storeChangeSummary(row: ProposalRow): Promise<void> {
-    const { number, baseCommit: base, headCommit: head } = row;
-    try {
-      const [before, after] = await Promise.all([
-        this.models.compiledCommit(base),
-        this.models.compiledCommit(head),
-      ]);
-      const from = before.model;
-      const to = after.model;
-      let changes = diff(from, to);
-      if (changes.added.length > 0 && changes.removed.length > 0) {
-        const renamedKeys = await proposalRenamedKeys(
-          await this.workspace(),
-          { from: base, to: head },
-          { files: NO_FILES, result: before },
-          { files: NO_FILES, result: after },
-          await this.appCommits(row),
-        );
-        if (Object.keys(renamedKeys).length > 0) changes = diff(from, to, { renamedKeys });
-      }
-      await storeProposalChangeSummary(
-        this.db,
-        number,
-        head,
-        summarizeDiff(changes, from, to),
-        this.now(),
-      );
-    } catch (error) {
-      this.log.warn({ err: error, number, commit: head }, "proposal change summary not stored");
-    }
   }
 
   /**
@@ -4480,7 +4280,7 @@ export class ProposalService {
     const mergeBase = await workspace.mergeBase(targetHead, head);
     const own = (await workspace.changedPaths(mergeBase, head)).map((entry) => entry.path);
     const replayed = await this.ownMaintainedBy(row, acting.principal, mergeBase, head, own);
-    this.authorize(acting.principal, {
+    authorize(acting.principal, {
       action: "propose",
       target: row.targetRef,
       paths: [...new Set([...own, ...added.paths])].sort(),
@@ -4531,52 +4331,6 @@ export class ProposalService {
   }
 
   /**
-   * The scope proposal `number` is stored with for its changed `paths` ({@link proposalScope}):
-   * with the departments its stored `setMaintainedBy` operations name while a catalog file changes,
-   * and those its stored key-user field operations count for on the compile of `head`, the
-   * proposal's new head (ADR-0041). Reads `proposal_operations` only then, and the compile only for
-   * field operations.
-   */
-  private async storedScope(
-    row: Pick<ProposalRow, "number" | "departments">,
-    paths: readonly string[],
-    head: string,
-    /** Batches stored in the same transaction as the scope, after the stored ones. */
-    pending: readonly StoredOperations[] = [],
-  ): Promise<ProposalScope> {
-    const scope = scopeOf(paths);
-    if (!scope.touchesCatalog) return scope;
-    const operations = [...(await loadProposalOperations(this.db, row.number)), ...pending].flatMap(
-      (record) => record.operations,
-    );
-    const lists = operations.some((operation) => fieldOperation(operation) !== undefined)
-      ? fieldOperationLists(operations, (await this.models.compiledCommit(head)).model)
-      : [];
-    // The department the exception counted for the proposal: the one it is already listed under.
-    return proposalScope(paths, operations, lists, row.departments);
-  }
-
-  /**
-   * `authorizeChange`, or 403 `forbidden` with the refusal reason (and the missing `scope` for
-   * `token-scope`, as the access hook names it, ADR-0024), its message naming the reason
-   * (`refusalMessage`).
-   */
-  private authorize(principal: Principal, request: ChangeRequest): void {
-    const verdict = authorizeChange(principal, request);
-    if (!verdict.allowed) {
-      const details: ForbiddenDetails = {
-        reason: verdict.reason,
-        ...(verdict.reason === "token-scope" ? { scope: ACTION_SCOPE[request.action] } : {}),
-      };
-      throw new ApiProblem(
-        "forbidden",
-        refusalMessage(verdict.reason, "proposal", request),
-        details,
-      );
-    }
-  }
-
-  /**
    * `baseCommit` as a commit on the target's history (`targetHead` or an ancestor).
    *
    * @throws ApiProblem `invalid_changes` (`base-not-on-target`)
@@ -4598,24 +4352,6 @@ export class ProposalService {
       if (!(error instanceof WorkspaceError && error.code === "not-found")) throw error;
     }
     throw refused;
-  }
-
-  /** Whether git already uses `number`: its branch, its archive ref or a merge trailer. */
-  private async numberTaken(
-    workspace: GitWorkspace,
-    number: number,
-    branches: readonly BranchInfo[],
-    heads: readonly string[],
-  ): Promise<boolean> {
-    const [reservedAttempt] = await this.db
-      .select({ id: interviewSubmissionAttempts.id })
-      .from(interviewSubmissionAttempts)
-      .where(eq(interviewSubmissionAttempts.proposalNumber, number));
-    if (reservedAttempt) return true;
-    const ref = `proposal/${number}`;
-    if (branches.some((branch) => branch.name === ref)) return true;
-    if ((await workspace.resolve(archiveRefOf(number))) !== null) return true;
-    return (await workspace.findTrailer(heads, PROPOSAL_TRAILER, String(number))) !== null;
   }
 
   /**
@@ -4718,7 +4454,7 @@ export class ProposalService {
       const removed = await workspace.deleteBranch(ref, base).catch(() => null);
       if (removed?.status !== "deleted") {
         this.log.error({ number }, "proposal create failed and its branch stays");
-        await this.audit(refUpdate(acting, acting.origin, ref, null, base));
+        await this.core.audit(refUpdate(acting, acting.origin, ref, null, base));
       }
       throw error;
     }
@@ -4780,9 +4516,9 @@ export class ProposalService {
       at: new Date(),
       mergeCommit: null,
     });
-    await this.audit(refUpdate(acting, "review", row.ref, head, null));
+    await this.core.audit(refUpdate(acting, "review", row.ref, head, null));
     this.log.info({ number: row.number, status }, "proposal closed");
-    return summaryOf(await this.requireRecord(row.number), {
+    return summaryOf(await this.core.requireRecord(row.number), {
       head,
       targetHead: await this.models.resolve(row.targetRef),
     });
@@ -4860,7 +4596,7 @@ export class ProposalService {
       mergeCommit,
     });
     if (mergeCommit !== null) await this.recordCrashedMerge(row, intent, mergeCommit);
-    await this.audit({
+    await this.core.audit({
       type: "ref-update",
       actor: intent.auditActor,
       origin: merged ? "merge" : "review",
@@ -4946,14 +4682,6 @@ export class ProposalService {
       });
     } catch (error) {
       this.log.error({ err: error, number: row.number }, "review status log failed");
-    }
-  }
-
-  private async audit(event: RefUpdateEvent): Promise<void> {
-    try {
-      await this.recordAudit(event);
-    } catch (error) {
-      this.log.error({ err: error, ref: event.ref }, "audit record failed");
     }
   }
 
@@ -5064,26 +4792,6 @@ export class ProposalService {
     return null;
   }
 
-  private async requireNotPendingInterview(number: number): Promise<void> {
-    const [pending] = await this.db
-      .select({ id: interviewSubmissionAttempts.id })
-      .from(interviewSubmissionAttempts)
-      .where(
-        and(
-          eq(interviewSubmissionAttempts.proposalNumber, number),
-          ne(interviewSubmissionAttempts.state, "completed"),
-        ),
-      );
-    if (pending) throw new ApiProblem("proposal_not_found", `No proposal #${number}`);
-  }
-
-  private async requireRecord(number: number, includePending = false): Promise<ProposalRecord> {
-    const record = await loadProposal(this.db, number);
-    if (!includePending) await this.requireNotPendingInterview(number);
-    if (record === null) throw new ApiProblem("proposal_not_found", `No proposal #${number}`);
-    return record;
-  }
-
   /**
    * The open proposal `number`, for a write under its lock. A merge that moved the target but
    * whose close did not finish is finished first ({@link finishMergedClose}), so such a
@@ -5096,13 +4804,13 @@ export class ProposalService {
    * @throws ApiProblem `proposal_not_found`, `proposal_not_open`
    */
   private async requireOpen(number: number): Promise<ProposalRecord> {
-    const record = await this.requireRecord(number);
+    const record = await this.core.requireRecord(number);
     if (record.row.status !== "open") return requireStatusOpen(record);
     if (await this.finishMergedClose(record.row)) {
-      return requireStatusOpen(await this.requireRecord(number));
+      return requireStatusOpen(await this.core.requireRecord(number));
     }
     return (await this.requireWritesFinished(record.row))
-      ? requireStatusOpen(await this.requireRecord(number))
+      ? requireStatusOpen(await this.core.requireRecord(number))
       : record;
   }
 
@@ -5271,7 +4979,7 @@ export class ProposalService {
       const intent = writeIntentOf(entry);
       const reached =
         tip !== null &&
-        (intent.commit === tip || (await this.isEarlierHead(workspace, intent.commit, tip)));
+        (intent.commit === tip || (await this.core.isEarlierHead(workspace, intent.commit, tip)));
       if (!reached) {
         await deleteWriteIntent(this.db, intent.id);
         this.log.warn(
@@ -5299,7 +5007,7 @@ export class ProposalService {
       const head =
         tipChain.has(intent.id) &&
         (current.headCommit === intent.parent ||
-          (await this.isEarlierHead(workspace, current.headCommit, intent.parent)));
+          (await this.core.isEarlierHead(workspace, current.headCommit, intent.parent)));
       const owns = {
         head,
         review: head && current.updatedAt.getTime() <= intent.at.getTime(),
@@ -5327,7 +5035,7 @@ export class ProposalService {
         intent.kind === "follow" ||
         (intent.kind === "append" && intent.data.operations === undefined) ||
         (await hasProposalChangeSummary(this.db, row.number));
-      if (summary) await this.storeChangeSummary(current);
+      if (summary) await this.core.storeChangeSummary(current);
     }
     return finished;
   }
@@ -5347,7 +5055,7 @@ export class ProposalService {
       from = targetHead === null ? row.baseCommit : await workspace.mergeBase(targetHead, commit);
     }
     const paths = (await workspace.changedPaths(from, commit)).map((entry) => entry.path);
-    return this.storedScope(
+    return this.core.storedScope(
       row,
       paths,
       commit,
@@ -5369,7 +5077,7 @@ export class ProposalService {
       if (await this.refUpdateRecorded(row.ref, intent.commit)) return;
       const paths =
         intent.kind === "follow" ? [] : await workspace.changedPaths(intent.parent, intent.commit);
-      await this.audit({
+      await this.core.audit({
         type: "ref-update",
         actor: {
           userId: intent.actor,
@@ -5394,7 +5102,7 @@ export class ProposalService {
     commit: string,
   ): Promise<MergedProposal> {
     return {
-      proposal: summaryOf(await this.requireRecord(number), { head, targetHead: commit }),
+      proposal: summaryOf(await this.core.requireRecord(number), { head, targetHead: commit }),
       commit,
     };
   }
@@ -5406,7 +5114,7 @@ export class ProposalService {
    */
   private async retryMergedClose(number: number): Promise<boolean> {
     try {
-      const { row } = await this.requireRecord(number);
+      const { row } = await this.core.requireRecord(number);
       return row.status === "open" && (await this.finishMergedClose(row));
     } catch (error) {
       this.log.error({ number, err: error }, "retrying a merge's close failed");
@@ -5484,7 +5192,7 @@ export class ProposalService {
    */
   private async finishMergeLocked(number: number): Promise<ProposalRecord> {
     return this.lock.run(String(number), async () => {
-      const current = await this.requireRecord(number);
+      const current = await this.core.requireRecord(number);
       if (current.row.status !== "open") return current;
       let failed = false;
       try {
@@ -5501,7 +5209,7 @@ export class ProposalService {
         this.noteStuckClose(number, { err: error }, "could not finish a merge's close");
       }
       // Then a write whose records failed ({@link finishWriteIntents}).
-      const after = await this.requireRecord(number);
+      const after = await this.core.requireRecord(number);
       if (after.row.status === "open") {
         try {
           await this.finishWriteIntents(after.row);
@@ -5511,7 +5219,7 @@ export class ProposalService {
         }
       }
       if (!failed) this.stuckCloses.delete(number);
-      return this.requireRecord(number);
+      return this.core.requireRecord(number);
     });
   }
 
@@ -5676,16 +5384,4 @@ function writeIntentOf(row: WriteIntentRow): WriteIntent {
       ...(base === undefined ? {} : { base }),
     },
   };
-}
-
-/**
- * The record if its proposal is open.
- *
- * @throws ApiProblem `proposal_not_open`
- */
-function requireStatusOpen(record: ProposalRecord): ProposalRecord {
-  if (record.row.status !== "open") {
-    throw new ApiProblem("proposal_not_open", `#${record.row.number} is ${record.row.status}`);
-  }
-  return record;
 }
