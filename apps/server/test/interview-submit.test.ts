@@ -1702,6 +1702,43 @@ describe("durable submission recovery", () => {
       ).toEqual([]);
     },
   );
+  for (const loss of ["taken over", "expired"] as const)
+    confirmedTest(
+      `an execution ${loss} while the proposal branch is created writes no content`,
+      async (request) => {
+        const refused = refusals();
+        const create = s.repo.workspace.createBranch.bind(s.repo.workspace);
+        const hook = vi
+          .spyOn(s.repo.workspace, "createBranch")
+          .mockImplementationOnce(async (...args) => {
+            const result = await create(...args);
+            if (loss === "taken over")
+              await s.server.db.update(interviewSubmissionAttempts).set({ executionVersion: 2 });
+            else s.time(new Date(START.getTime() + 60_000));
+            return result;
+          });
+        const pending = await s.review.submit({ actor: s.actor, id: s.id, request });
+        expect(hook).toHaveBeenCalledTimes(1);
+        hook.mockRestore();
+        refused.restore();
+        expect(pending.state).toBe("submitting");
+        expect(refused.thrown).toMatchObject([
+          {
+            code: "conflict",
+            message: "Interview submission no longer permits content writes",
+            details: { reason: "submission_requires_recovery" },
+          },
+        ]);
+        const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+        if (!attempt?.proposalNumber) throw new Error("Missing actual reserved proposal");
+        expect(attempt.state).toBe("pending");
+        expect(await s.repo.workspace.resolve(`proposal/${attempt.proposalNumber}`)).toBe(
+          attempt.baseCommit,
+        );
+        expect(await s.server.db.select().from(proposalOperations)).toHaveLength(0);
+        expect(await s.server.db.select().from(proposalEvents)).toHaveLength(0);
+      },
+    );
   for (const evidence of [
     "a changed title",
     "a foreign event",
