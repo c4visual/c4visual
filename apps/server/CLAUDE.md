@@ -27,7 +27,7 @@ pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file 
 ## Rules
 
 - **Git is the source of truth** (root invariant 1): tables hold app data and caches only;
-  `compiled_models` and `search_index` must be rebuildable from git.
+  `compiled_models` must be rebuildable from git.
 - **Routes:** register only with `addContractRoute` (contract routes, `API.x`) or `addRoute`
   (server-only table in `routes/descriptors.ts`). Every route declares its role and `tokenScope`
   (`read`/`propose`/`commit`/`none` = session only, ADR-0024); `auth/access.ts` refuses a route

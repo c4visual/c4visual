@@ -1,7 +1,8 @@
 # Architecture overview
 
-The sections follow [ADR-0021](../adr/0021-one-write-path.md) to
-[ADR-0028](../adr/0028-monaco-without-monaco-languageclient.md).
+How C4visual is built: its context and containers, the compile pipeline, storage, permissions, the
+key flows, rendering and deployment. The decisions behind it are the [ADRs](../adr/README.md), linked
+where they apply.
 
 ## 1. Context
 
@@ -15,7 +16,7 @@ One C4visual install serves one company ([ADR-0001](../adr/0001-self-hosted-sing
 | **Admin** (role `admin`) | Users, role mapping, departments, settings, AI enablement |
 | OIDC provider | Login: Microsoft Entra ID, Keycloak, ADFS, any OIDC-compliant IdP |
 | External git remote *(optional)* | Push mirror of the company repo (GitHub, GitLab, Azure DevOps) |
-| SMTP server *(optional, off by default)* | Notification mails about change proposals (ADR-0036) |
+| SMTP server *(optional, off by default)* | Notification mails about change proposals, interview invitations and scheduled value stream reviews (ADR-0036) |
 | Anthropic API *(optional, off by default)* | Interview assistant and AI drafting of DSL changes (ADR-0017); the AI review of a value stream and the draft proposals from its ideas (ADR-0045) |
 | MCP clients | Claude, Copilot etc. query the model and propose changes |
 | Anonymous visitors *(public demo only)* | Read the demo company as one shared `viewer` ([ADR-0037](../adr/0037-public-read-only-demo.md)) |
@@ -130,6 +131,9 @@ flowchart LR
   - *OT boundary:* interfaces crossing ISA-95 levels, direct OT → level-4 connections
   - *Value streams:* the process map, predecessors and follow-ups, hand-off hints and the
     rule-based maturity score per value stream (ADR-0043)
+  - *Linked processes:* the process a step calls and, derived from it, where a process is used; the
+    data is not followed into the called process
+    ([ADR-0048](../adr/0048-a-step-calls-a-process.md))
   - *Business data model:* facts, dimensions and their roles, KPI lineage and, over the physical
     layer, join paths and column lineage (ADR-0040, ADR-0042)
 
@@ -464,7 +468,7 @@ become a `proposal/*` branch that stores the operations and their summaries (on 
 proposal ref, one more commit of it: `commitToProposal` with `source: "operations"`, planned on
 the previewed head) → compile + diff → an
 Expert reviews and merges. Promote and map commit with origin `review` and `C4visual-Renamed-Key`
-trailers. Planners refuse files with a syntax error (C4V-SYN-001, -003, -004, -005 or -006). Contract:
+trailers. Planners refuse files with a syntax error (C4V-SYN-001, -003, -004, -005, -006 or -007). Contract:
 [ADR-0022](../adr/0022-semantic-edit-operations.md).
 
 **Spreadsheet import.** An Expert or admin brings a system inventory, an interface list, a

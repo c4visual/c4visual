@@ -1,7 +1,7 @@
 # Rules
 
 - **Git is the source of truth** (root invariant 1). Tables hold app data and caches only;
-  `compiled_models` and `search_index` must be rebuildable from git.
+  `compiled_models` must be rebuildable from git.
 - Every route declares its required role and its token scope (`tokenScope`: `read`, `propose`,
   `commit`, or `none` for session only; ADR-0024), enforced centrally: register routes only with
   `addContractRoute` or `addRoute` (`routes/descriptors.ts`). `auth/access.ts` refuses a route
@@ -382,7 +382,7 @@
     carries a password (`test/local-accounts.test.ts` checks the logs).
   - **Mail** (ADR-0036): a local account is a recipient like any user, with the optional email
     of "Konto anlegen". Reset and disable go through `endUserSessions`, which pauses the
-    person's mails (`users.mail_paused`); `recordLocalSignIn` ends the pause, as the admin's and
+    person's mails (`users.mail_paused`); `signInLocalAccount` ends the pause, as the admin's and
     an OIDC user's sign-in do. A one-time password alone (no session) ends no pause.
   - **The quick start's logins**: the one ready account without a one-time password,
     created only by a successful demo load with `C4V_QUICKSTART_LOGINS`
