@@ -15,6 +15,7 @@
  */
 
 import type { ViewBox, ViewPoint } from "../types";
+import { distanceToRoute, through } from "./geometry";
 
 /**
  * The route without its loops: wherever it runs along `a → b` vertically, `b → c` across,
@@ -49,7 +50,7 @@ export function withoutBacktracks(
       e.x === f.x &&
       Math.sign(f.y - b.y) === direction;
     const across: ViewPoint = { x: e.x, y: b.y };
-    if (loop && !obstacles.some((box) => through(b, across, box))) {
+    if (loop && !obstacles.some((box) => through([b, across], box))) {
       route = straightened([...route.slice(0, i + 2), across, ...route.slice(i + 5)]);
       cut = true;
       continue;
@@ -110,25 +111,11 @@ function withoutStartStub(
   const y = Math.round(box.y + box.height / 2);
   const side = { x: left ? box.x : box.x + box.width, y };
   const turn = { x: p2.x, y };
-  if (around.obstacles.some((obstacle) => through(side, turn, obstacle))) return undefined;
+  if (around.obstacles.some((obstacle) => through([side, turn], obstacle))) return undefined;
   const next = straightened([side, turn, ...route.slice(3)]);
   if (around.label !== undefined && distanceToRoute(around.label, next) > around.labelGap)
     return undefined;
   return next;
-}
-
-/** Shortest distance from a box to an orthogonal route (0 when they touch or cross). */
-function distanceToRoute(box: ViewBox, points: readonly ViewPoint[]): number {
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (a === undefined || b === undefined) continue;
-    const dx = Math.max(0, box.x - Math.max(a.x, b.x), Math.min(a.x, b.x) - (box.x + box.width));
-    const dy = Math.max(0, box.y - Math.max(a.y, b.y), Math.min(a.y, b.y) - (box.y + box.height));
-    best = Math.min(best, Math.hypot(dx, dy));
-  }
-  return best;
 }
 
 /**
@@ -152,19 +139,4 @@ function onwards(a: ViewPoint, b: ViewPoint, c: ViewPoint): boolean {
   if (a.x === b.x && b.x === c.x) return Math.sign(b.y - a.y) === Math.sign(c.y - b.y);
   if (a.y === b.y && b.y === c.y) return Math.sign(b.x - a.x) === Math.sign(c.x - b.x);
   return false;
-}
-
-/** Whether the segment `a → b` runs through the inside of `box` (along its edge is fine). */
-function through(a: ViewPoint, b: ViewPoint, box: ViewBox): boolean {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  const width = Math.abs(a.x - b.x);
-  const height = Math.abs(a.y - b.y);
-  const inX =
-    width === 0 ? box.x < x && x < box.x + box.width : x < box.x + box.width && box.x < x + width;
-  const inY =
-    height === 0
-      ? box.y < y && y < box.y + box.height
-      : y < box.y + box.height && box.y < y + height;
-  return inX && inY;
 }

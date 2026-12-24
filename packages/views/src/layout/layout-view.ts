@@ -14,6 +14,7 @@ import type {
 import { withoutBacktracks, withoutStubs } from "./backtracks";
 import { layoutCapabilityMap } from "./capability-columns";
 import { centredLayout } from "./centred";
+import { ancestors } from "./geometry";
 import {
   cardBox,
   childrenBelowText,
@@ -1338,14 +1339,6 @@ function readLayout(
     });
   }
 
-  const ancestors = (id: string): string[] => {
-    const ids: string[] = [];
-    for (let parent = structure.parents.get(id); parent !== undefined; ) {
-      ids.push(parent);
-      parent = structure.parents.get(parent);
-    }
-    return ids;
-  };
   const elkEdges = result.edges ?? [];
   const nodes = new Map<string, ViewBox>();
   for (const node of graph.nodes) {
@@ -1361,7 +1354,13 @@ function readLayout(
   const elkRoutes: ElkRoute[] = elkEdges.map((edge) => {
     const source = edge.sources[0] ?? "";
     const target = edge.targets[0] ?? "";
-    const ends = new Set([source, target, ...ancestors(source), ...ancestors(target)]);
+    const { parents } = structure;
+    const ends = new Set([
+      source,
+      target,
+      ...ancestors(source, parents),
+      ...ancestors(target, parents),
+    ]);
     const obstacles = [...nodes].filter(([id]) => !ends.has(id)).map(([, nodeBox]) => nodeBox);
     const label = labels.get(edge.id);
     for (const [id, labelBox] of labels) if (id !== edge.id) obstacles.push(labelBox);
