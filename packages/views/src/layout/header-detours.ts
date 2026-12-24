@@ -1,5 +1,14 @@
 import { compareStrings } from "../compare";
 import type { ViewBox, ViewPoint } from "../types";
+import {
+  ancestors,
+  crosses,
+  distanceToRoute,
+  overlap,
+  type Parents,
+  type Segment,
+  through,
+} from "./geometry";
 import { BADGE_OVERHANG, GROUP_INSET, GROUP_LABEL_ROOM } from "./sizes";
 
 /**
@@ -154,17 +163,6 @@ export interface ElkRoute {
   readonly points: readonly ViewPoint[];
 }
 
-/** The enclosing item of every item that has one (a node's parent node or group). */
-export type Parents = ReadonlyMap<string, string>;
-
-function ancestorsOf(id: string, parents: Parents): string[] {
-  const ancestors: string[] = [];
-  for (let parent = parents.get(id); parent !== undefined; parent = parents.get(parent)) {
-    ancestors.push(parent);
-  }
-  return ancestors;
-}
-
 /**
  * The compounds an edge enters from outside: the `compounds` among the target's ancestors that do
  * not also contain the source (nearest first).
@@ -174,9 +172,9 @@ function enteredCompounds(
   parents: Parents,
   compounds: ReadonlySet<string>,
 ): string[] {
-  const around = new Set([route.source, ...ancestorsOf(route.source, parents)]);
+  const around = new Set([route.source, ...ancestors(route.source, parents)]);
   const entered: string[] = [];
-  for (const ancestor of ancestorsOf(route.target, parents)) {
+  for (const ancestor of ancestors(route.target, parents)) {
     if (around.has(ancestor)) break;
     if (compounds.has(ancestor)) entered.push(ancestor);
   }
@@ -219,8 +217,7 @@ export interface Surroundings {
   readonly parents: Parents;
 }
 
-type Segment = readonly [ViewPoint, ViewPoint];
-
+/** The route's segments, also those of no length (`geometry.ts`'s leaves them out). */
 function segmentsOf(points: readonly ViewPoint[]): Segment[] {
   const segments: Segment[] = [];
   for (let i = 1; i < points.length; i++) {
@@ -241,39 +238,21 @@ function boxAround(a: ViewPoint, b: ViewPoint): ViewBox {
   };
 }
 
-function overlaps(a: ViewBox, b: ViewBox): boolean {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
 /** Whether a route runs through one of the boxes (running along a box's edge is fine). */
-function crosses(points: readonly ViewPoint[], boxes: readonly ViewBox[]): boolean {
-  return segmentsOf(points).some(([a, b]) => boxes.some((box) => overlaps(boxAround(a, b), box)));
+function runsThrough(points: readonly ViewPoint[], boxes: readonly ViewBox[]): boolean {
+  return segmentsOf(points).some((segment) => boxes.some((box) => through(segment, box)));
 }
 
 /** Whether a node (other than `card` and the items around it) or a label lies in `area`. */
 function blocked(area: ViewBox, card: string, around: Surroundings): boolean {
-  const skip = new Set([card, ...ancestorsOf(card, around.parents)]);
+  const skip = new Set([card, ...ancestors(card, around.parents)]);
   for (const [id, box] of around.nodes) {
-    if (!skip.has(id) && overlaps(box, area)) return true;
+    if (!skip.has(id) && overlap(box, area)) return true;
   }
   for (const box of around.labels.values()) {
-    if (overlaps(box, area)) return true;
+    if (overlap(box, area)) return true;
   }
   return false;
-}
-
-/** Shortest distance from a box to an orthogonal route (0 when they touch or cross). */
-function distanceToRoute(box: ViewBox, points: readonly ViewPoint[]): number {
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (a === undefined || b === undefined) continue;
-    const dx = Math.max(0, box.x - Math.max(a.x, b.x), Math.min(a.x, b.x) - (box.x + box.width));
-    const dy = Math.max(0, box.y - Math.max(a.y, b.y), Math.min(a.y, b.y) - (box.y + box.height));
-    best = Math.min(best, Math.hypot(dx, dy));
-  }
-  return best;
 }
 
 /** Whether a route's label (if it has one) lies beside the given part of the route. */
@@ -284,7 +263,10 @@ function labelBeside(route: string, part: readonly ViewPoint[], around: Surround
 
 // --- Shifts ----------------------------------------------------------------------------------
 
-/** Whether two parallel segments run side by side less than a lane apart. */
+/**
+ * Whether two parallel segments run side by side less than a lane apart (`geometry.ts`'s keeps
+ * `ROUTE_GAP` and answers otherwise for segments of no length).
+ */
 function alongside([a, b]: Segment, [c, d]: Segment): boolean {
   const spans = (p: number, q: number, r: number, s: number) =>
     Math.max(Math.min(p, q), Math.min(r, s)) < Math.min(Math.max(p, q), Math.max(r, s));
@@ -477,8 +459,8 @@ function ownItems(route: ElkRoute, context: ShiftContext): ReadonlySet<string> {
     own = new Set([
       route.source,
       route.target,
-      ...ancestorsOf(route.source, parents),
-      ...ancestorsOf(route.target, parents),
+      ...ancestors(route.source, parents),
+      ...ancestors(route.target, parents),
     ]);
     context.own.set(route.id, own);
   }
@@ -506,12 +488,12 @@ function conflicts(
   for (const segment of segmentsOf(points.slice(Math.max(0, from - 1)))) {
     const area = boxAround(...segment);
     for (const [id, box] of along(context.nodes, segment)) {
-      if (overlaps(area, box) && !own.has(id)) return Number.POSITIVE_INFINITY;
+      if (overlap(area, box) && !own.has(id)) return Number.POSITIVE_INFINITY;
     }
-    if (along(context.text, segment).some((box) => overlaps(area, box)))
+    if (along(context.text, segment).some((box) => overlap(area, box)))
       return Number.POSITIVE_INFINITY;
     for (const box of along(context.labels, segment)) {
-      if (overlaps(area, box) && ++count >= limit) return count;
+      if (overlap(area, box) && ++count >= limit) return count;
     }
     // Each other route it runs alongside, once.
     const beside = new Set<string>();
@@ -539,18 +521,6 @@ function freeFrom(
   return conflicts(route, points, from, context, 1) === 0;
 }
 
-/** Whether two orthogonal segments cross (each one's inside, not at an end). */
-function crossing([a, b]: Segment, [c, d]: Segment): boolean {
-  const across = (h: Segment, v: Segment) =>
-    Math.min(h[0].x, h[1].x) < v[0].x &&
-    v[0].x < Math.max(h[0].x, h[1].x) &&
-    Math.min(v[0].y, v[1].y) < h[0].y &&
-    h[0].y < Math.max(v[0].y, v[1].y);
-  if (a.y === b.y && c.x === d.x) return across([a, b], [c, d]);
-  if (a.x === b.x && c.y === d.y) return across([c, d], [a, b]);
-  return false;
-}
-
 /** How often a route's points from `from` on cross the other routes. */
 function crossings(
   route: ElkRoute,
@@ -561,7 +531,7 @@ function crossings(
   let count = 0;
   for (const segment of segmentsOf(points.slice(Math.max(0, from - 1)))) {
     acrossParts(context.parts, segment, (part) => {
-      if (part.id !== route.id && crossing(segment, part.segment)) count++;
+      if (part.id !== route.id && crosses(segment, part.segment)) count++;
     });
   }
   return count;
@@ -746,7 +716,7 @@ function underLane(
   for (const reversed of [false, true]) {
     const way = reversed ? [...points].reverse() : [...points];
     const from = segmentsOf(way).findIndex(
-      ([a, b]) => vertical(a, b) && a.y < b.y && crosses([a, b], lane.text),
+      ([a, b]) => vertical(a, b) && a.y < b.y && runsThrough([a, b], lane.text),
     );
     const above = way[from];
     if (above === undefined) continue;
@@ -952,9 +922,7 @@ function findEntry(route: ElkRoute, card: DetourCard, around: Surroundings): Ent
       !around.routes.some(
         (other) =>
           other.id !== route.id &&
-          segmentsOf(other.points).some(
-            ([a, b]) => a.y === b.y && overlaps(boxAround(a, b), along),
-          ),
+          segmentsOf(other.points).some(([a, b]) => a.y === b.y && overlap(boxAround(a, b), along)),
       );
     if (free && labelBeside(route.id, points.slice(0, from), around)) arrival = before.x;
   }
@@ -1245,7 +1213,7 @@ function endsBesideMoved(
       const crossedByMoved = [...moved].some(
         (id) =>
           id !== route.id &&
-          segmentsOf(current.get(id) ?? []).some((part) => own.some((s) => crossing(s, part))),
+          segmentsOf(current.get(id) ?? []).some((part) => own.some((s) => crosses(s, part))),
       );
       if (!crossedByMoved) continue;
       const lo = endX(Number.NEGATIVE_INFINITY, card);
@@ -1309,7 +1277,7 @@ function byLabelDrop(
   const labels = [...cards.values()].filter((card) => card.lane).flatMap((card) => card.text);
   const dropX = (route: ElkRoute) => {
     const points = current?.get(route.id) ?? route.points;
-    const drop = segmentsOf(points).find(([a, b]) => vertical(a, b) && crosses([a, b], labels));
+    const drop = segmentsOf(points).find(([a, b]) => vertical(a, b) && runsThrough([a, b], labels));
     return drop?.[0].x;
   };
   const xs = new Map(routes.map((route) => [route.id, dropX(route)]));
@@ -1340,7 +1308,7 @@ export function clearHeaders(
   const ids = new Set([...cards.values()].filter((card) => !card.lane).map((card) => card.id));
   const text = [...cards.values()].flatMap((card) => card.text);
   const hitBy = (points: readonly ViewPoint[]) =>
-    [...cards.values()].filter((card) => crosses(points, card.text));
+    [...cards.values()].filter((card) => runsThrough(points, card.text));
 
   // Shifts first: each one keeps clear of the routes as they run by then.
   const context = shiftContext(around, text, routes, budget);
@@ -1427,7 +1395,7 @@ export function clearHeaders(
         { x: climb.x, y: climb.y },
         { x: end, y: climb.y },
       ];
-      const free = !blocked(over, card.id, around) && !crosses(across, card.text);
+      const free = !blocked(over, card.id, around) && !runsThrough(across, card.text);
       if (!labelBeside(route.id, kept, around) || !free) continue;
       climbing.add(key);
       const side = `${card.id} ${climb.left}`;
@@ -1485,7 +1453,7 @@ export function clearHeaders(
     routes: result,
     crossed: [...cards.values()]
       .filter((card) =>
-        routes.some((route) => crosses(current.get(route.id) ?? route.points, card.text)),
+        routes.some((route) => runsThrough(current.get(route.id) ?? route.points, card.text)),
       )
       .map((card) => card.id),
     levels: new Map([

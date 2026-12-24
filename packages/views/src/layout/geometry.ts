@@ -1,16 +1,20 @@
 /**
- * Plane geometry of orthogonal routes, shared by the passes over the routes after ELK
- * (`shortcuts.ts`, `trunks.ts`, `labels.ts`): segments, boxes and how they meet.
+ * Plane geometry of orthogonal routes, shared by every pass over the routes (`backtracks.ts`,
+ * `header-detours.ts`, `shortcuts.ts`, `trunks.ts`, `labels.ts`) and by the centred arrangement
+ * (`centred.ts`, `grid-route.ts`): segments, boxes and how they meet.
  */
 
 import type { ViewBox, ViewPoint } from "../types";
-import type { Parents } from "./header-detours";
 
 export type Segment = readonly [ViewPoint, ViewPoint];
+
+/** The enclosing item of every item that has one (a node's parent node or group). */
+export type Parents = ReadonlyMap<string, string>;
 
 /** Two parallel runs of different routes stay at least this far apart. */
 export const ROUTE_GAP = 10;
 
+/** The items around `id`, the nearest first. */
 export function ancestors(id: string, parents: Parents): string[] {
   const result: string[] = [];
   for (let parent = parents.get(id); parent !== undefined; parent = parents.get(parent)) {
@@ -55,6 +59,34 @@ export function through([a, b]: Segment, box: ViewBox): boolean {
 
 export function overlap(a: ViewBox, b: ViewBox): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/** Whether `inner` lies wholly inside `outer` (their edges may touch). */
+export function within(inner: ViewBox, outer: ViewBox): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
+}
+
+/** Shortest distance from a box to a segment (0 when they touch or cross). */
+export function distance(box: ViewBox, [a, b]: Segment): number {
+  const dx = Math.max(0, box.x - Math.max(a.x, b.x), Math.min(a.x, b.x) - (box.x + box.width));
+  const dy = Math.max(0, box.y - Math.max(a.y, b.y), Math.min(a.y, b.y) - (box.y + box.height));
+  return Math.hypot(dx, dy);
+}
+
+/** Shortest distance from a box to an orthogonal route (0 when they touch or cross). */
+export function distanceToRoute(box: ViewBox, points: readonly ViewPoint[]): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (a !== undefined && b !== undefined) best = Math.min(best, distance(box, [a, b]));
+  }
+  return best;
 }
 
 /** Two parallel segments closer than `gap` that share some of their extent. */

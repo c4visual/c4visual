@@ -27,12 +27,13 @@ import {
   ancestors,
   crosses,
   grown,
+  type Parents,
   type Segment,
   segmentsOf,
   simplified,
   through,
 } from "./geometry";
-import type { ElkRoute, Parents } from "./header-detours";
+import type { ElkRoute } from "./header-detours";
 
 /** The candidate joins one `joinTrunks` call may weigh at most. */
 export const TRUNK_BUDGET = 20_000;

@@ -48,7 +48,16 @@
 import { drawnEnds } from "../bundle-edges";
 import { compareStrings } from "../compare";
 import type { ViewBox, ViewEdge, ViewGraph, ViewGroup, ViewNode, ViewPoint } from "../types";
-import { grown, overlap, ROUTE_GAP, type Segment, segmentsOf, through } from "./geometry";
+import {
+  alongside,
+  crosses,
+  grown,
+  overlap,
+  type Segment,
+  segmentsOf,
+  through,
+  within,
+} from "./geometry";
 import { GRID_BUDGET, type GridRoute, gridRoute, type Port, type Side } from "./grid-route";
 import type { ElkRoute } from "./header-detours";
 import { placeLabels } from "./labels";
@@ -1130,7 +1139,7 @@ export async function centredLayout(
           const blocked = [...cardsFor(line), ...wallsFor(line), ...keepOut];
           const segments = segmentsOf(route);
           if (segments.some((segment) => blocked.some((box) => through(segment, box)))) return;
-          if (segments.some((segment) => laid.some((other) => along(segment, other)))) return;
+          if (segments.some((segment) => laid.some((other) => alongside(segment, other)))) return;
           routed.add(id);
           points.set(id, route);
           laid.push(...segments);
@@ -1448,41 +1457,14 @@ function arcs(
   return result;
 }
 
-/** Two parallel segments closer than `ROUTE_GAP` that share some of their extent. */
-function along([a, b]: Segment, [c, d]: Segment): boolean {
-  if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < ROUTE_GAP)
-    return (
-      Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) >
-      Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y))
-    );
-  if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < ROUTE_GAP)
-    return (
-      Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) >
-      Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x))
-    );
-  return false;
-}
-
 /** How many times two of `routes` cross. */
 function crossingsOf(routes: readonly (readonly ViewPoint[])[]): number {
   const all = routes.map((route) => segmentsOf(route));
   let count = 0;
   for (let i = 0; i < all.length; i++)
     for (let j = i + 1; j < all.length; j++)
-      for (const a of all[i] ?? []) for (const b of all[j] ?? []) if (crossing(a, b)) count++;
+      for (const a of all[i] ?? []) for (const b of all[j] ?? []) if (crosses(a, b)) count++;
   return count;
-}
-
-function crossing([a, b]: Segment, [c, d]: Segment): boolean {
-  const vertical = a.x === b.x;
-  if (vertical === (c.x === d.x)) return false;
-  const [v0, v1, h0, h1] = vertical ? [a, b, c, d] : [c, d, a, b];
-  return (
-    Math.min(h0.x, h1.x) < v0.x &&
-    v0.x < Math.max(h0.x, h1.x) &&
-    Math.min(v0.y, v1.y) < h0.y &&
-    h0.y < Math.max(v0.y, v1.y)
-  );
 }
 
 function withoutParent(node: ViewNode): ViewNode {
@@ -1516,13 +1498,4 @@ function portAt(box: ViewBox, side: Side, offset: number, cost = 0): Port {
     side,
     cost,
   };
-}
-
-function within(inner: ViewBox, outer: ViewBox): boolean {
-  return (
-    inner.x >= outer.x &&
-    inner.y >= outer.y &&
-    inner.x + inner.width <= outer.x + outer.width &&
-    inner.y + inner.height <= outer.y + outer.height
-  );
 }

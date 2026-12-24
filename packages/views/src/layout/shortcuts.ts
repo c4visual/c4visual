@@ -32,11 +32,12 @@ import {
   grown,
   length,
   overlap,
+  type Parents,
   type Segment,
   segmentsOf,
   through,
 } from "./geometry";
-import type { ElkRoute, Parents } from "./header-detours";
+import type { ElkRoute } from "./header-detours";
 import { freePlaceOnLine } from "./labels";
 
 /** Candidate shapes one `shortcutRoutes` call may weigh at most (each checked against the view). */
