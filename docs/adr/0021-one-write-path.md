@@ -19,7 +19,7 @@
   [Update 2026-11-12 (import channel)](#update-2026-11-12-import-channel)); 2026-11-14, the head
   side of a refresh maps no renamed keys (a clarification; see
   [Update 2026-11-14 (refresh renames)](#update-2026-11-14-refresh-renames)); 2026-12-24, a
-  workflow's role floor has named helpers (a clarification; see
+  workflow's role floors stay beside `authorizeChange` (a clarification; see
   [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)) and the section
   [Current decision](#current-decision)
 - **Exception:** [ADR-0035](0035-read-only-demo-refs.md#not-a-write-channel): the load of the read-only demo refs `refs/demo/*` writes the image's demo layer outside
@@ -47,9 +47,12 @@ Rewrite it with every update ([the ADR rule](README.md)).
 - **Transport and origin:** the server derives the transport from the endpoint and sets the origins a
   client may not send; trailers record the origin, renamed keys, the proposal and moved paths, and only
   those of commits the app wrote (`app_commits`) are trusted.
-- **One authorization function:** `authorizeChange` alone decides scope and paths. Its exceptions are
-  [ADR-0026](0026-keyuser-maintained-by.md), [ADR-0041](0041-keyuser-fields-of-department-data.md) and
-  ADR-0046. A workflow's role floor goes through a named helper beside it.
+- **One authorization function:** every write route, MCP tool, git hook and the interview asks
+  `authorizeChange`. Its exceptions are [ADR-0026](0026-keyuser-maintained-by.md),
+  [ADR-0041](0041-keyuser-fields-of-department-data.md) and ADR-0046. A workflow's floor beside it only
+  narrows: "Experts and admins only" goes through `requireReviewer`, "REST only" through
+  `requireRest`; the other floors stay with their step and are listed in
+  [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow).
 - **One audit port** records every ref update, 365 days by default.
 
 ## Context
@@ -201,9 +204,9 @@ decides what reaches `main`.
 - **[ADR-0017](0017-interview-assistant.md) invitations** become a grant of `read` and `propose` on
   one department's `departments/<id>/**`, over the `interview` transport only, until the interview
   is submitted, cancelled or expired.
-- Every write route, MCP tool, git hook and the interview call `authorizeChange`; no channel decides
-  scope or paths on its own. A workflow step it has no action for keeps its role floor in a named
-  helper beside it ([Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)).
+- Every write route, MCP tool, git hook and the interview call `authorizeChange`; no channel allows
+  what it refuses. A workflow step may have a floor of its own beside it
+  ([Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)).
   `authorizeMcp` delegates to it.
 
 ### Grant-only principals and the route hook
@@ -616,13 +619,27 @@ Rückfrage, who proposes a scenario or moves its proposal, who proposes a counte
 who reads the interview roster. Each wrote the same check for Experts and admins with its own refusal.
 No right changes, so it needs no superseding ADR.
 
-- **Scope and paths** (departments, token scopes, refs, transports of a read or write) are decided by
-  `authorizeChange` only, as before; a floor never replaces it on a write.
-- **A role floor** is refused only by a named helper beside it in `auth/permissions.ts`:
-  `requireReviewer(principal, message)` (Experts and admins, `forbidden` with the reason `role`) and
-  `requireRest(transport, message)` (`transport`). The import of a department's local tools
-  ([ADR-0032](0032-spreadsheet-import.md)) keeps its KeyUser floor in `requireLocalImporter`.
+- **Workspace content:** every write route, MCP tool, git hook and the interview asks `authorizeChange`
+  (role, departments, token scopes, refs, paths, transport), as before. A floor beside it only narrows a
+  step: it never allows what `authorizeChange` refuses, and never replaces it on a write.
+- **Two shared floors** have a helper beside it in `auth/permissions.ts`: "Experts and admins only" goes
+  through `requireReviewer(principal, message)` (`forbidden` with the reason `role`), "REST only"
+  through `requireRest(transport, message)` (`transport`).
+- **The other floors stay with their step**, today:
+  - `requireLocalImporter` (`write/imports.ts`): KeyUsers and up import local tools, a KeyUser into an
+    own department only ([ADR-0032](0032-spreadsheet-import.md)). `requireDepartmentPaths` there and
+    `requireOneDepartment` (`write/edits.ts`) narrow the paths further.
+  - `importTemplateOf` (`write/imports.ts`): the import template needs a reading role, not a grant alone.
+  - The proposal service: `isAuthorOrReviewer` for commits, title and description, the author alone for
+    withdrawing and for editing a comment, the author or an admin for deleting one, an admin alone for
+    redacting, and a grant-only principal on its own interview's proposal only
+    ([ADR-0023](0023-change-proposal-workflow.md)).
+  - The comments on processes (`comments/service.ts`): `mayResolve` (Experts, admins and the
+    department's KeyUsers), the author or an admin for deleting. They are app data and change no
+    workspace file, so `authorizeChange` is not asked, departments included
+    ([ADR-0044](0044-comments-on-processes-are-app-data.md)).
 - `canWritePaths`, a check of the paths alone that delegated to `authorizeChange`, is gone: nothing
   called it. Its path cases are tested on `authorizeChange`.
-- Why: a reader can tell a workflow's floor from a channel that decides on its own.
+- Why: a reader can tell a workflow's floor from a channel that decides on its own. A new floor for
+  Experts and admins or for REST uses the helper.
 - Alternatives: an action of `authorizeChange` per workflow step (each would only repeat the role).

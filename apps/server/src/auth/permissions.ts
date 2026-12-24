@@ -13,8 +13,9 @@ import { hasRole, type Role } from "./roles.ts";
 
 // The one authorization function of workspace content (ADR-0021 "One authorization function"):
 // every write route, MCP tool, git hook and the interview calls `authorizeChange`; no channel
-// decides scope or paths on its own. The role floor of a workflow that has no action there (who
-// asks a Rückfrage, who proposes a scenario) goes through `requireReviewer` and `requireRest`.
+// allows what it refuses. A workflow step's floor beside it only narrows: "Experts and admins only"
+// goes through `requireReviewer`, "REST only" through `requireRest`; ADR-0021 (update 2026-12-24)
+// lists the floors that stay with their step.
 
 /**
  * How a request reached the server. The server derives it from the endpoint (the route's
