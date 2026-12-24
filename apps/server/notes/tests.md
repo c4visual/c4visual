@@ -797,11 +797,12 @@
   daily schedule with fake timers and a failure); a failed insert (the table renamed away: logged
   at error, the role mapping and the commit stand); the startup revoke as the server's event.
 - `test/compile-cache.test.ts` covers the cache and `prune` on hand-inserted rows (fixed `now`, a
-  counting `refCommits`); `test/cache-prune.test.ts` the schedule (fake timers) and the app's
+  counting `refCommits`); `test/cache-prune.test.ts` what its schedule logs and the app's
   prune at startup, on the timer and on failure, with a repository stand-in that only lists refs
   (no git process). `test/token-prune.test.ts` covers `pruneExpiredApiTokens` (the 90-day
-  boundary, a token without expiry) and `scheduleTokenPrune` (startup with its log line, the
-  timer, overlap and failure).
+  boundary, a token without expiry) and `scheduleTokenPrune` (startup with its log line,
+  the timer and a failure). `test/schedule.test.ts` holds the timer of every recurring job
+  (`src/schedule.ts`: the interval, the start delay, overlap, failure, stop; fake timers).
 - `test/compile-pool-scheduling.test.ts`: deterministic one-worker three-session saturation,
   2/3-worker reservation, delayed real termination (physical/session/global quotas retained),
   abort/deadline recovery, native exit/crash reentrant queues, clone failures and close-retiring.

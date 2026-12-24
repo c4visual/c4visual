@@ -4,6 +4,8 @@
 // packed size on disk, and proposal lists, reviews and merges several times slower after some
 // ten thousand commits.
 
+import { type Schedule, schedule } from "../schedule.ts";
+
 /** How long after the server is ready the first maintenance runs. */
 export const REPOSITORY_MAINTENANCE_START_DELAY_MS = 60_000;
 
@@ -25,39 +27,19 @@ export interface RepositoryMaintenanceOptions {
   readonly log: Logger;
 }
 
-/** Runs the repository maintenance on a timer; see {@link scheduleRepositoryMaintenance}. */
-export interface RepositoryMaintenanceSchedule {
-  /**
-   * One maintenance now; while one runs, its promise. Never rejects: a failure is logged as a
-   * warning (`repository maintenance failed`) and the next run tries again.
-   */
-  run(): Promise<void>;
-  /** Starts the timers (`unref`'d, so they never keep the process alive); a second call does nothing. */
-  start(): void;
-  /** Stops the timers and waits for a running maintenance, so no git process outlives the app. */
-  stop(): Promise<void>;
-}
-
 /**
  * The schedule of `git gc --auto`: the app starts it when ready; the first run comes
  * `startDelayMs` later (the startup's own work, the migration, the reconcile and the prunes, runs
- * without a `gc` beside it), then one every `intervalMs`. Runs never overlap. git decides whether
- * there is something to pack (`gc.auto`, `gc.autoPackLimit`); a run that packed logs `repository
- * packed` with its duration, one that had nothing to do logs nothing.
+ * without a `gc` beside it), then one every `intervalMs`. git decides whether there is something
+ * to pack (`gc.auto`, `gc.autoPackLimit`); a run that packed logs `repository packed` with its
+ * duration, one that had nothing to do logs nothing, a failed one is a warning (`repository
+ * maintenance failed`) and the next run tries again. `stop` waits for a running maintenance, so
+ * no git process outlives the app.
  */
-export function scheduleRepositoryMaintenance(
-  options: RepositoryMaintenanceOptions,
-): RepositoryMaintenanceSchedule {
-  const startDelayMs = options.startDelayMs ?? REPOSITORY_MAINTENANCE_START_DELAY_MS;
-  const intervalMs = options.intervalMs ?? REPOSITORY_MAINTENANCE_INTERVAL_MS;
-  let running: Promise<void> | undefined;
-  let first: ReturnType<typeof setTimeout> | undefined;
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let started = false;
-
-  const once = async () => {
-    const start = performance.now();
-    try {
+export function scheduleRepositoryMaintenance(options: RepositoryMaintenanceOptions): Schedule {
+  return schedule({
+    job: async () => {
+      const start = performance.now();
       const { packed } = await options.maintain();
       if (packed) {
         options.log.info(
@@ -65,37 +47,9 @@ export function scheduleRepositoryMaintenance(
           "repository packed",
         );
       }
-    } catch (error) {
-      options.log.warn({ err: error }, "repository maintenance failed");
-    }
-  };
-
-  const run = () => {
-    running ??= once().finally(() => {
-      running = undefined;
-    });
-    return running;
-  };
-
-  return {
-    run,
-    start() {
-      if (started) return;
-      started = true;
-      first = setTimeout(() => {
-        first = undefined;
-        void run();
-        timer = setInterval(() => void run(), intervalMs);
-        timer.unref();
-      }, startDelayMs);
-      first.unref();
     },
-    async stop() {
-      clearTimeout(first);
-      clearInterval(timer);
-      first = undefined;
-      timer = undefined;
-      await running;
-    },
-  };
+    startDelayMs: options.startDelayMs ?? REPOSITORY_MAINTENANCE_START_DELAY_MS,
+    intervalMs: options.intervalMs ?? REPOSITORY_MAINTENANCE_INTERVAL_MS,
+    onError: (error) => options.log.warn({ err: error }, "repository maintenance failed"),
+  });
 }

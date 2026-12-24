@@ -20,6 +20,7 @@ import type { Database } from "../db/client.ts";
 import { valueStreamReportSchedules, valueStreamReports } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { CompiledRef } from "../model/model-service.ts";
+import { type Schedule, schedule } from "../schedule.ts";
 import { type AuditActor, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { readAiSettings } from "./settings.ts";
 import type { ValueStreamReportService } from "./value-stream-report.ts";
@@ -385,35 +386,12 @@ export function scheduleValueStreamReports(options: {
   readonly run: () => Promise<number>;
   readonly log: { error(details: object, message: string): void };
   readonly intervalMs?: number;
-}) {
-  let running: Promise<void> | undefined;
-  let timer: ReturnType<typeof setInterval> | undefined;
-  const run = () => {
-    running ??= (async () => {
-      try {
-        await options.run();
-      } catch (error) {
-        options.log.error({ err: error }, "value stream report schedule failed");
-      }
-    })().finally(() => {
-      running = undefined;
-    });
-    return running;
-  };
-  return {
-    run,
-    start() {
-      if (timer !== undefined) return;
-      timer = setInterval(
-        () => void run(),
-        options.intervalMs ?? VALUE_STREAM_REPORT_SCHEDULE_INTERVAL_MS,
-      );
-      timer.unref();
+}): Schedule {
+  return schedule({
+    job: async () => {
+      await options.run();
     },
-    async stop() {
-      clearInterval(timer);
-      timer = undefined;
-      await running;
-    },
-  };
+    intervalMs: options.intervalMs ?? VALUE_STREAM_REPORT_SCHEDULE_INTERVAL_MS,
+    onError: (error) => options.log.error({ err: error }, "value stream report schedule failed"),
+  });
 }

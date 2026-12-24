@@ -7,7 +7,7 @@ import {
 } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { afterEach, describe, expect, expectTypeOf, test, vi } from "vitest";
+import { describe, expect, expectTypeOf, test, vi } from "vitest";
 import { scheduleAuditPrune } from "../src/audit/prune.ts";
 import {
   databaseAudit,
@@ -550,10 +550,6 @@ describe("the port in the caller's transaction", () => {
 });
 
 describe("pruning (C4V_AUDIT_RETENTION_DAYS)", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   async function aged(db: TestServer["db"], days: readonly number[]) {
     const actor = randomUUID();
     for (const age of days) {
@@ -589,35 +585,25 @@ describe("pruning (C4V_AUDIT_RETENTION_DAYS)", () => {
     );
   });
 
-  test("the schedule prunes daily, never two at once; a failure is logged at error", async () => {
-    vi.useFakeTimers();
-    const lines: Array<{ level: string; message: string }> = [];
+  test("the schedule logs what a prune deleted, and a failure at error", async () => {
+    const lines: Array<{ level: string; object: object; message: string }> = [];
     const log = {
-      info: (_: object, message: string) => void lines.push({ level: "info", message }),
-      error: (_: object, message: string) => void lines.push({ level: "error", message }),
+      info: (object: object, message: string) =>
+        void lines.push({ level: "info", object, message }),
+      error: (object: object, message: string) =>
+        void lines.push({ level: "error", object, message }),
     };
-    let calls = 0;
-    const schedule = scheduleAuditPrune({
-      prune: async () => {
-        calls++;
-        if (calls === 2) throw new Error("database down");
-        return calls === 1 ? 3 : 0;
-      },
-      intervalMs: 86_400_000,
-      log,
-    });
-    const first = schedule.run();
-    expect(schedule.run()).toBe(first);
-    await first;
-    schedule.start();
-    await vi.advanceTimersByTimeAsync(86_400_000);
-    await vi.advanceTimersByTimeAsync(86_400_000);
-    await schedule.stop();
-    await vi.advanceTimersByTimeAsync(86_400_000);
-    expect(calls).toBe(3);
+    const error = new Error("database down");
+    const prune = vi
+      .fn<() => Promise<number>>()
+      .mockResolvedValueOnce(3)
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(0);
+    const schedule = scheduleAuditPrune({ prune, intervalMs: 86_400_000, log });
+    for (let run = 0; run < 3; run++) await schedule.run();
     expect(lines).toEqual([
-      { level: "info", message: "audit log pruned" },
-      { level: "error", message: "audit log: prune failed" },
+      { level: "info", object: { deleted: 3 }, message: "audit log pruned" },
+      { level: "error", object: { err: error }, message: "audit log: prune failed" },
     ]);
   });
 });

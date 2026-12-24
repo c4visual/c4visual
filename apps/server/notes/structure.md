@@ -7,6 +7,8 @@ src/
                 reachable yet, db/wait.ts; a database a newer build migrated is refused) → listen
   app.ts        buildApp(config, deps): the Fastify app without listening (tests use inject)
   logging.ts    root error serializer: safe SQL error output, public Pino default for ordinary errors
+  schedule.ts   schedule: the one timer of every recurring job (prunes, budget expiry, interview and
+                repository maintenance, value stream reports)
   load-monitor.ts  LoadMonitor: answers slower than 1 s logged as `slow request` with
                 the event loop's lag, the pool's waits and holders (db/client.ts watches the pool,
                 AsyncLocalStorage per request) and the git processes, also when the client gave up
