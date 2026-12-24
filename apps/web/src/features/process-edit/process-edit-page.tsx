@@ -1,27 +1,19 @@
 /**
  * The process editor (ProcessEdit designs, docs/design/README.md "Process editor"):
  * `/r/$ref/process/$id/edit` changes a process's BPMN diagram in the bpmn-js modeler, beside the
- * linking panel. Key-Users of the owning department, experts and admins edit on `main`,
- * `scenario/*` and open proposals (`processEditAccess`); everyone else reads, with a note that
- * says why. `?task=` selects a BPMN element and scrolls it into view, so BPMN tasks deep-link
- * here. The Verknüpfung panel links the selected task to its system and data (`StepLinkForm`):
- * each change applies `linkStep` to the working copy in the working-copy worker, and the badges,
- * the coverage chip and the panel show that working copy (`useLinkWorkingCopy`), on the loaded
- * commit's compile until the first change (`useLoadedCompiled`). A selected lane or pool sets
- * who works there (`setLanePerformer`), a task its own role (web-step-linking-lanes-expert).
- * ‹ › select the unlinked tasks of the drawing as it is (`processCoverage` over the drawing, so a
- * task drawn in this session counts at once); a `.bpmn` without a drawing lists its tasks, lanes
- * and pools instead of the canvas. Leaving or signing out with unsaved changes asks first;
- * "Verwerfen" restores the loaded diagram and links. The drawing goes to the working copy as well
- * (web-process-editor-live-findings), so the badges, the coverage chip and the save bar's live
- * findings follow both; a link whose element the drawing deleted shows as a link the save removes.
- * "Speichern" and Ctrl+S open the save (web-process-editor-save, `ProcessSaveDialog`): the diagram
- * and its links as one change set on the loaded commit, a proposal for Key-Users, a commit for
- * Experts, refused while the live check has a new error (`findings.blocking`, the dialog's gate).
- * When the ref moves under unsaved work (a refetch shows a newer head, or a save comes back with
- * `ref_changed`), `ProcessRebaseDialog` opens once per new head, as the Editor's "Stand geändert"
- * does: it moves the editor to the new head and applies the link and lane changes again; after
- * "Abbrechen", "Speichern" opens it again instead of a save the server would refuse.
+ * linking panel (`ProcessDiagramEditor`). Key-Users of the owning department, experts and admins
+ * edit on `main`, `scenario/*` and open proposals (`processEditAccess`); everyone else reads, with a
+ * note that says why. `?task=` selects a BPMN element and scrolls it into view, so BPMN tasks
+ * deep-link here.
+ *
+ * This file puts the parts together: what is edited (`loaded-diagram.ts`), the links and the
+ * drawing in the working copy (`useLinkWorkingCopy`, on the loaded commit's compile until the first
+ * change), the save (`useProcessSave`, `ProcessSaveDialog`: the diagram and its links as one change
+ * set on the loaded commit, a proposal for Key-Users, a commit for Experts, refused while the live
+ * check has a new error) and the ref that moves under unsaved work (`useProcessRebase`,
+ * `ProcessRebaseDialog`). Itself it keeps who edits, the new diagram, "Verwerfen" and the questions
+ * before unsaved work goes. The hooks stand in the order diagram, links, save, rebase: their
+ * effects run in it.
  *
  * A process without BPMN and without steps gets a new diagram (web-process-new-diagram,
  * `newDiagram`): the modeler starts from the template (one pool, one start event) and the save
@@ -32,7 +24,6 @@
  * that file), "Aktualisieren" moves it to a free path first (`rebasedDiagramPath`).
  * Its first commit, answered after the dialog was closed while the user went on editing, moves the
  * page to that commit, and from then on the page edits the committed `.bpmn` as any other.
- *
  *
  * The page keeps no draft, so unsaved work stays on screen until it is saved or dropped on purpose:
  * the save bar's "Verwerfen" asks first, and a session that ends under unsaved work
@@ -75,31 +66,25 @@ import {
   drew,
   followed,
   type LoadedDiagram,
-  movedToHead,
   opened,
   ownCommitSettled,
-  tookHeadsDiagram,
   useLoadedCompiled,
   useNewDiagram,
   usePageDiagram,
 } from "./loaded-diagram";
-import { diagramEntry, newDiagramPath, rebasedDiagramPath } from "./new-diagram";
+import { diagramEntry, newDiagramPath } from "./new-diagram";
 import { useNewInProposal } from "./new-in-proposal";
 import { GoneNote, KeptProposalNote, ReadOnlyNote, SessionEndedNote } from "./page-notes";
 import { ProcessDiagramEditor } from "./process-diagram-editor";
 import type { ProcessEditSearch } from "./process-edit-search";
 import { useProposalAuthor } from "./proposal-author";
-import {
-  type DiagramChoice,
-  diagramMeanwhile,
-  diagramRebase,
-  ProcessRebaseDialog,
-} from "./rebase-dialog";
+import { ProcessRebaseDialog } from "./rebase-dialog";
 import { type ProcessSaveMode, processSaveMode, unsavedCounts } from "./save";
 import { SaveBar } from "./save-bar";
 import { ProcessSaveDialog } from "./save-dialog";
 import type { PendingRedraws } from "./use-call-redraws";
 import { useGenerateDiagram } from "./use-generate-diagram";
+import { processBpmnFile, useProcessRebase } from "./use-process-rebase";
 import { useProcessSave } from "./use-process-save";
 
 export function ProcessEditPage(props: {
@@ -283,7 +268,6 @@ export function ProcessEditPage(props: {
   );
   // Raised by every report of the modeler.
   const drawingVersion = useRef(0);
-  const head = compiled.data?.commit;
   const save = useProcessSave({
     currentRef,
     process: key,
@@ -293,7 +277,7 @@ export function ProcessEditPage(props: {
     update,
     links,
     loadedCompiled,
-    head,
+    head: compiled.data?.commit,
     drawingDirty,
     readDrawing,
     drawingVersion,
@@ -408,25 +392,24 @@ export function ProcessEditPage(props: {
     links.files !== undefined &&
     loadedCompiled?.commit === diagram.commit;
 
-  // The ref moved under unsaved work (a refetch, or a save refused with `ref_changed` or
-  // `proposal_changed`): the rebase dialog opens once per new head, as the Editor's "Stand
-  // geändert" does. "Abbrechen" keeps everything on the loaded commit, and until the head moves
-  // again "Speichern" opens the rebase dialog instead of a save the server would refuse.
-  const upstream =
-    writable &&
-    dirty &&
-    !save.saved &&
-    !gone &&
-    diagram !== undefined &&
-    head !== undefined &&
-    head !== diagram.commit &&
-    head !== ownCommit?.from &&
-    head !== ownCommit?.to
-      ? head
-      : undefined;
-  const upstreamKey = upstream === undefined ? undefined : JSON.stringify([currentRef, upstream]);
-  const [dismissed, setDismissed] = useState<string>();
-  const rebasing = upstreamKey !== undefined && dismissed !== upstreamKey;
+  const rebase = useProcessRebase({
+    currentRef,
+    process,
+    processKey: key,
+    head: compiled.data,
+    holds: writable && dirty && !save.saved && !gone,
+    bpmnFile,
+    created,
+    page,
+    update,
+    links,
+    loadedCompiled,
+    drawingDirty,
+    readDrawing,
+    onOpen: closeSave,
+  });
+  const { reopen: reopenRebase } = rebase;
+  const moved = rebase.upstream !== undefined;
 
   const { lost: sessionLost, check: checkSession, release: releaseSession } = held;
   // Nothing unsaved any more (undone, saved or discarded): nothing is left to hold a session for,
@@ -440,133 +423,20 @@ export function ProcessEditPage(props: {
     if (!canSave || saveIsOpen()) return;
     // After the session ended: the user may be signed in again by now (another tab).
     if (sessionLost) void checkSession();
-    if (upstreamKey !== undefined) {
-      setDismissed(undefined);
-      return;
-    }
-    openSave();
-  }, [canSave, saveIsOpen, openSave, upstreamKey, sessionLost, checkSession]);
+    // The ref moved on: the server would refuse the save, so the rebase dialog asks again.
+    if (moved) reopenRebase();
+    else openSave();
+  }, [canSave, saveIsOpen, openSave, moved, reopenRebase, sessionLost, checkSession]);
   useSaveShortcut(requestSave);
   // The save was refused because the ref moved: the dialog opens once the refetch shows the new
   // head, also when "Abbrechen" dismissed an earlier one.
   const onRefChanged = () => {
     closeSave();
-    setDismissed(undefined);
+    reopenRebase();
     // The server read the head and it is not the page's own commit: the ref really moved (also
     // back to the commit the page's own one was made on), and the page follows it from here.
     update(ownCommitSettled);
   };
-  // The drawing as it is when the dialog opens (each opening reads it again: after "Abbrechen"
-  // the canvas may have changed).
-  const [rebase, setRebase] = useState<{
-    readonly key: string;
-    readonly mine: string | undefined;
-  }>();
-  useEffect(() => {
-    if (!rebasing || upstreamKey === undefined) return;
-    let current = true;
-    readDrawing().then(
-      (mine) => current && setRebase({ key: upstreamKey, mine }),
-      () => current && setRebase({ key: upstreamKey, mine: undefined }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [rebasing, upstreamKey, readDrawing]);
-  const upstreamFiles = useQuery({
-    ...commitFilesQuery(upstream ?? ""),
-    enabled: upstream !== undefined,
-  });
-  const read = rebase !== undefined && rebase.key === upstreamKey ? rebase : undefined;
-  const rebaseOpen = rebasing && read !== undefined && upstreamFiles.data !== undefined;
-  // The rebase dialog replaces an open save dialog: that save would go to the old head.
-  useEffect(() => {
-    if (rebaseOpen) closeSave();
-  }, [rebaseOpen, closeSave]);
-  const loadedBpmn = bpmnFile === undefined ? undefined : links.loaded?.get(bpmnFile);
-  // Where a new diagram goes on the new head: a path another process of the head names, or a file
-  // the head has, is taken, and the new diagram gets a free one again.
-  const nextBpmnFile =
-    created === undefined ||
-    upstream === undefined ||
-    upstreamFiles.data === undefined ||
-    compiled.data === undefined ||
-    process === undefined
-      ? bpmnFile
-      : rebasedDiagramPath(created.path, process, compiled.data.model, upstreamFiles.data);
-  const theirsBpmn =
-    nextBpmnFile === undefined || upstream === undefined
-      ? undefined
-      : upstreamFiles.data?.get(nextBpmnFile);
-  // A new diagram whose process the new head gave a diagram (another path or the same): the
-  // user picks which one stays, never a comparison against a missing base.
-  const meanwhile =
-    read === undefined || created === undefined || upstream === undefined
-      ? undefined
-      : diagramMeanwhile({
-          ours: nextBpmnFile,
-          theirs: process?.bpmnFile,
-          loaded: processBpmnFile(loadedCompiled, key),
-          files: upstreamFiles.data,
-        });
-  const diagramChange =
-    read === undefined || nextBpmnFile === undefined || meanwhile !== undefined
-      ? undefined
-      : diagramRebase({
-          path: nextBpmnFile,
-          base: loadedBpmn,
-          mine: read.mine ?? loadedBpmn,
-          theirs: theirsBpmn,
-        });
-  const onRebaseCancel = () => {
-    setDismissed(upstreamKey);
-    setRebase(undefined);
-  };
-  // "Aktualisieren" picked while a link change is still applying: the dialog is closed, and the
-  // update waits for the change. A head that moved on meanwhile asks again.
-  const [deferredRebase, setDeferredRebase] = useState<{
-    readonly key: string;
-    readonly choice: DiagramChoice;
-  }>();
-  const onRebase = (choice: DiagramChoice) => {
-    if (upstream === undefined || diagram === undefined) return;
-    if (meanwhile !== undefined && choice === "theirs") {
-      // The head's diagram: the page edits it as any other; the new drawing and its links go.
-      links.reset();
-      update(tookHeadsDiagram({ commit: upstream, xml: meanwhile.xml }));
-      setRebase(undefined);
-      return;
-    }
-    // A link change still applying would be dropped by the move's reload (as for a late save
-    // answer, `waiting`): the update runs once it has applied, so `carry` takes it along.
-    if (links.applying) {
-      if (upstreamKey !== undefined) setDeferredRebase({ key: upstreamKey, choice });
-      return;
-    }
-    setDeferredRebase(undefined);
-    // The link changes apply again on the new head, with the drawing that stays. "Mein neues
-    // Diagramm" (or no diagram meanwhile): `setProcessBpmn` with them, at a free path of the new head
-    // (moved with the commit, so the next load of the working copy names that path).
-    links.carry(readDrawing);
-    update(
-      movedToHead({
-        commit: upstream,
-        theirs: theirsBpmn,
-        choice,
-        drawingDirty,
-        movedPath:
-          created !== undefined && nextBpmnFile !== created.path ? nextBpmnFile : undefined,
-      }),
-    );
-    setRebase(undefined);
-  };
-  const rebaseAgain = useRef(onRebase);
-  rebaseAgain.current = onRebase;
-  useEffect(() => {
-    if (deferredRebase === undefined) return;
-    if (deferredRebase.key !== upstreamKey) setDeferredRebase(undefined);
-    else if (!links.applying) rebaseAgain.current(deferredRebase.choice);
-  }, [deferredRebase, upstreamKey, links.applying]);
 
   let body: ReactNode;
   if (compiled.data === undefined || proposal.pending) {
@@ -798,18 +668,18 @@ export function ProcessEditPage(props: {
           onSaved={save.onSaved}
         />
       )}
-      {upstream !== undefined && diagram !== undefined && (
+      {rebase.upstream !== undefined && diagram !== undefined && (
         <ProcessRebaseDialog
-          open={rebaseOpen && deferredRebase === undefined}
+          open={rebase.open}
           currentRef={currentRef}
           from={diagram.commit}
-          to={upstream}
-          head={refHead(refs.data?.refs, currentRef, upstream)}
-          diagram={diagramChange}
-          meanwhile={meanwhile}
+          to={rebase.upstream}
+          head={refHead(refs.data?.refs, currentRef, rebase.upstream)}
+          diagram={rebase.diagram}
+          meanwhile={rebase.meanwhile}
           changedLinks={links.changedSteps.length + links.changedLanes.length}
-          onCancel={onRebaseCancel}
-          onUpdate={onRebase}
+          onCancel={rebase.cancel}
+          onUpdate={rebase.choose}
         />
       )}
     </>
@@ -840,12 +710,6 @@ function goneSaveMode(
 ): ProcessSaveMode | undefined {
   if (!gone || mode === undefined) return mode;
   return mode.kind === "proposal" ? undefined : { kind: "propose", ref: mode.ref };
-}
-
-/** The `.bpmn` the process of `key` in `compiled` names. */
-function processBpmnFile(compiled: Compiled | undefined, key: ProcessKey): string | undefined {
-  const element = compiled === undefined ? undefined : findElement(compiled.model, key);
-  return element?.kind === "process" ? element.bpmnFile : undefined;
 }
 
 /** Whether the process of `key` in `compiled` names the `.bpmn` at `path`. */

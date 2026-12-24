@@ -1,8 +1,18 @@
 /**
  * The process editor's working surface: the Diagramm panel (the modeler, the read-only viewer, or
  * the task list of a `.bpmn` without a drawing) and the Verknüpfung panel beside it. The page
- * (`process-edit-page.tsx`) keeps the loaded diagram, the links and the save; it mounts this again
+ * (`process-edit-page.tsx`) keeps the loaded diagram, the links and the save, and mounts this again
  * to load the diagram anew.
+ *
+ * The panel links the selected task to its system and data (`StepLinkForm`): each change applies
+ * `linkStep` to the working copy, and the badges, the coverage chip and the panel show that
+ * working copy. A selected lane or pool sets who works there (`setLanePerformer`), a task its own
+ * role (web-step-linking-lanes-expert). ‹ › select the unlinked tasks of the drawing as it is
+ * (`processCoverage` over the drawing, so a task drawn in this session counts at once). The
+ * drawing goes to the working copy as well (web-process-editor-live-findings), so the badges, the
+ * chip and the save bar's live findings follow both; a link whose element the drawing deleted shows
+ * as a link the save removes. A link to a process draws its task as a call activity
+ * (`useCallRedraws`).
  */
 
 import { processCoverage } from "@c4visual/bpmn";
