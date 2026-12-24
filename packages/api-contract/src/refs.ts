@@ -1,3 +1,4 @@
+import { compareStrings } from "@c4visual/model";
 import { z } from "zod";
 import {
   CommitId,
@@ -98,7 +99,7 @@ export function compareRefs(a: Pick<RefInfo, "name">, b: Pick<RefInfo, "name">):
       return aNumber === undefined ? 1 : -1;
     }
   }
-  return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  return compareStrings(a.name, b.name);
 }
 
 function rank(name: string): number {

@@ -79,16 +79,6 @@ export function createWorkspaceEdit(parts: WorkspaceEditParts = {}): WorkspaceEd
   };
 }
 
-/** `true` if the plan changes nothing: no edits, creates, deletes or renamed keys. */
-export function isEmptyWorkspaceEdit(edit: WorkspaceEdit): boolean {
-  return (
-    edit.files.every((file) => file.edits.length === 0) &&
-    edit.creates.length === 0 &&
-    edit.deletes.length === 0 &&
-    Object.keys(edit.renamedKeys).length === 0
-  );
-}
-
 /**
  * Applies LSP text edits to `text`. The edits may come in any order: they are sorted by range
  * (stable, so inserts at one position keep their order, and an insert comes before a replacement

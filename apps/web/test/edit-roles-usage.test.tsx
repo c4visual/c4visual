@@ -161,12 +161,12 @@ function roleBox(section: HTMLElement, name: string): HTMLElement {
 async function addSystem(user: User, box: HTMLElement, name: string) {
   within(box).getByRole("button", { name: "System hinzufügen" }).focus();
   await user.keyboard("{Enter}");
-  const menu = await screen.findByRole("menu");
-  const search = within(menu).getByRole("textbox", { name: "Systeme suchen" });
+  const menu = await screen.findByRole("dialog");
+  const search = within(menu).getByRole("combobox", { name: "Systeme suchen" });
   await holds(() => document.activeElement === search);
   await user.paste(name);
   await user.keyboard("{Enter}");
-  await holds(() => document.querySelector("[role='menu']") === null);
+  await holds(() => document.querySelector('[data-slot="dropdown-menu-content"]') === null);
 }
 
 function footer(section: HTMLElement): HTMLElement {

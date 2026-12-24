@@ -86,7 +86,9 @@ lock:**
   `--no-build`. `pnpm e2e` also takes the port below `--port` for its
   mock OIDC provider, and with `--interview-mock` the port above for its stand-in AI.
   `pnpm docker-smoke` then runs the quick start on the same image and port as the compose
-  project `<project>-quickstart` (`scripts/quick-start-smoke.mjs`).
+  project `<project>-quickstart` (`scripts/quick-start-smoke.mjs`). With `--upgrade-from previous`
+  it tests an upgrade instead, as the project `<project>-upgrade`
+  ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)).
   `pnpm k8s-smoke` (the Kubernetes base in a kind cluster) defaults to the cluster
   `c4visual-k8s`, image `c4visual:k8s-smoke` and port 3990; a parallel session passes its own
   `--cluster`, `--image` and `--port`.
@@ -102,6 +104,8 @@ lock:**
   load the same cores: a timeout seen while they run is also rerun alone. One suite alone keeps
   the CPU at 88 %; two side by side pushed up to 19 tests over their timeouts
   ([measurement](../../apps/server/notes/tests.md)).
+- How tests are built and which files a test holds together: [testing.md](testing.md). Allowed
+  licences, overrides and what a version bump needs: [dependencies.md](dependencies.md).
 - If you learn the story is wrong or blocked: comment on the issue, set `status:blocked`, and stop.
   Don't silently widen the scope.
 
@@ -117,8 +121,10 @@ lock:**
 4. Push and open a PR titled `<type>(<area>): <summary> (#<n>)` with `Closes #<n>`, using the PR
    template, as a **draft** (`gh pr create --draft`): CI skips drafts. When the work and any review
    round are done, mark it ready (`gh pr ready <n>`), which starts the one CI run. Merge
-   `origin/main` into the branch only for a conflict: the PR's run already tests the merge with
-   the current `main`. Wait for the checks with `gh pr checks <n> --watch` (one blocking
+   `origin/main` into the branch only for a conflict: the PR's run tests the merge with `main` as it
+   was when the run started, and the run on `main` after the merge tests the result. When another
+   merge since then touched the same screens or files, update the branch first
+   (`gh pr update-branch <n>`; re-running the old run tests the old merge again). Wait for the checks with `gh pr checks <n> --watch` (one blocking
    command), not by polling. Label the issue `status:review`, remove `status:in-progress`.
 5. **Merge: the owner reviews and squash-merges** every PR (since the first release tag,
    `v0.1.1`), with a Conventional Commit subject (`gh pr merge <n> --squash --delete-branch`). The
@@ -148,7 +154,15 @@ sources. The overall percentages divide summed covered counts by summed totals. 
 the per-file missed branch outcomes and line numbers for recovery, imports or editor changes.
 The ordinary views suite enforces its two-second overview layout budget. The instrumented
 run repeats both layouts and checks their geometry and determinism, omitting only that elapsed-time
-assertion. The report has no percentage threshold.
+assertion.
+
+The run then compares each workspace with the committed baseline `scripts/coverage-baseline.json` and
+fails on a clear drop: more than one percentage point and more than five lines or branches
+(`node scripts/coverage-baseline.mjs`). Pull requests have no such gate. When the run fails, look at
+the workspace's uncovered branches in `summary.md` and add the missing tests. If the lower number is
+right, for example after a well-covered part was removed, unpack the run's artifact into
+`coverage/workspaces/`, run `node scripts/coverage-baseline.mjs --update` and say why in the pull
+request; do the same now and then to raise the baseline.
 
 ## Shared files (conflict hot spots)
 
@@ -156,7 +170,7 @@ Many stories touch the same few files. Rules:
 
 | File | Rule |
 |---|---|
-| Root `CLAUDE.md` | Only change it if the story changes a convention or a command; keep edits small and local |
+| Root `CLAUDE.md` | Only change it if the story changes a convention or a command; keep edits small and local, detail goes to the document that owns it (`scripts/claude-md.test.mjs` limits its size) |
 | `docs/reference/language-specification.md` | Only the story that owns a language change edits the relevant section |
 | `examples/muster-fertigung/**` | Additions only, plus updating the expected diagnostics list; rebase right before the PR |
 | `packages/i18n` resources | Add keys in sorted position; never reformat files |
@@ -179,5 +193,8 @@ Many stories touch the same few files. Rules:
   says).
 - Spec, example workspace, i18n (de + en) and the package's `notes/` (and its short `CLAUDE.md` for
   a package-wide rule only) updated where affected.
+- A change that a user or an operator notices has its entry under Unreleased in
+  [CHANGELOG.md](../../CHANGELOG.md); a migration, a changed variable, another PostgreSQL image or a manual
+  step also corrects the four upgrade notes there ([release notes](release.md#release-notes)).
 - No ADR contradicted; new decisions recorded as ADRs.
 - PR links the issue with `Closes #<n>`.

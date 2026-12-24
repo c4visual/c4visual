@@ -39,8 +39,15 @@ function allocator(value: ProcessDescription): (prefix: string, id: string) => s
     return result;
   };
 }
-/** New diagrams only. Structurally invalid typed input is refused with no partial XML. */
-export function generateBpmn(description: ProcessDescription): BpmnGenerationResult {
+/**
+ * New diagrams only. Structurally invalid typed input is refused with no partial XML.
+ * `callActivities`: the ids of the tasks to draw as call activities, those whose step names the
+ * process that describes it (ADR-0048). Only the element's tag differs.
+ */
+export function generateBpmn(
+  description: ProcessDescription,
+  callActivities: ReadonlySet<string> = new Set(),
+): BpmnGenerationResult {
   const issues = validateProcessDescription(description);
   if (issues.length > 0) return { ok: false, issues };
   const layout = layoutDraft(description);
@@ -75,7 +82,9 @@ export function generateBpmn(description: ProcessDescription): BpmnGenerationRes
         : node.kind === "noneEnd"
           ? "endEvent"
           : node.kind === "task"
-            ? "task"
+            ? callActivities.has(node.id)
+              ? "callActivity"
+              : "task"
             : node.kind === "parallelSplit" || node.kind === "parallelJoin"
               ? "parallelGateway"
               : "exclusiveGateway";

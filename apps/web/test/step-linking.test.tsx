@@ -35,7 +35,7 @@ import {
   newToolId,
   withToolId,
 } from "../src/features/process-edit/new-tool";
-import { unlinkedNeighbour } from "../src/features/process-edit/process-edit-page";
+import { unlinkedNeighbour } from "../src/features/process-edit/process-diagram-editor";
 import { nextStepLinkValue } from "../src/features/process-edit/step-link-form";
 import { findElement } from "../src/features/views/names";
 import { refQueryKey } from "../src/lib/api";
@@ -177,12 +177,14 @@ function saveBar(): HTMLElement {
 
 /** The open menu (a Radix menu renders on open, in a portal), once it is there. */
 function menuShown(): Promise<HTMLElement> {
-  return shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
+  return shown(() => document.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]'));
 }
 
 /** Waits until no menu is open. */
 function menuClosed(): Promise<true> {
-  return shown(() => (document.querySelector('[role="menu"]') === null ? true : null));
+  return shown(() =>
+    document.querySelector('[data-slot="dropdown-menu-content"]') === null ? true : null,
+  );
 }
 
 /** The vertrieb file as the working copy has it after the last applied change. */
@@ -248,7 +250,7 @@ async function openMenu(user: Awaited<ReturnType<typeof renderApp>>["user"], but
 
 /** Moves through an open menu with ↓ until `name` has focus, then picks it with Enter. */
 async function pick(user: Awaited<ReturnType<typeof renderApp>>["user"], name: string) {
-  const menu = selected('[role="menu"]');
+  const menu = selected('[data-slot="dropdown-menu-content"]');
   // Type-ahead to the first item with its letter (a menu with more than 15 entries filters by it
   // in its search field instead), then ↓.
   await user.keyboard(name.slice(0, 1));
@@ -311,13 +313,14 @@ describe("what the pickers offer", () => {
     const options = linkOptions(model, "de");
 
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    const items = within(menu).getAllByRole("menuitemradio");
+    const items = within(menu).getAllByRole("option");
     expect(items.map((item) => item.textContent)).toEqual([
       "Kein System",
       ...options.systems.map((option) => option.label),
+      "Neues Werkzeug…",
     ]);
-    expect(within(menu).getByRole("menuitemradio", { name: "ERP · Vertrieb" })).toHaveProperty(
-      "ariaChecked",
+    expect(within(menu).getByRole("option", { name: "ERP · Vertrieb" })).toHaveProperty(
+      "ariaSelected",
       "true",
     );
     await user.keyboard("{Escape}");
@@ -328,7 +331,7 @@ describe("what the pickers offer", () => {
       within(reads).getByRole("button", { name: "Daten hinzufügen" }),
     );
     const offered = within(data)
-      .getAllByRole("menuitem")
+      .getAllByRole("option")
       .map((item) => item.textContent);
     expect(offered).toEqual(
       options.data
@@ -421,15 +424,15 @@ describe("each change applies linkStep to the working copy", () => {
   test("the System menu (16 systems and modules) searches: typing filters, Enter links", async () => {
     const { user } = await openUnlinked();
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    const field = within(menu).getByRole("textbox", { name: "Systeme suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Systeme suchen" });
     await waitFor(() => expect(document.activeElement).toBe(field));
-    expect(within(menu).getAllByRole("menuitemradio").length).toBeGreaterThan(15);
+    expect(within(menu).getAllByRole("option").length).toBeGreaterThan(15);
     await user.keyboard("vertrieb erp");
     expect(
       within(menu)
-        .getAllByRole("menuitemradio")
+        .getAllByRole("option")
         .map((item) => item.textContent),
-    ).toEqual(["ERP · Vertrieb"]);
+    ).toEqual(["ERP · Vertrieb", "Neues Werkzeug…"]);
     await user.keyboard("{Enter}");
     await menuClosed();
     expect(within(panel()).getByRole("button", { name: "System ERP · Vertrieb" })).toBeDefined();
@@ -498,18 +501,12 @@ describe("each change applies linkStep to the working copy", () => {
     const requests = apiCalls(fetchMock).length;
     const field = () => within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ });
     const menu = await openMenu(user, field());
-    // The own department's and another one's, never the archived one.
+    // Every department's, but neither the archived one nor Order-to-Cash itself.
     expect(
       within(menu)
-        .getAllByRole("menuitemradio")
+        .getAllByRole("option")
         .map((item) => item.textContent),
-    ).toEqual([
-      "Kein Prozess",
-      "Procure-to-Pay",
-      "Ware annehmen und einlagern",
-      "Plan-to-Produce",
-      "Order-to-Cash",
-    ]);
+    ).toEqual(["Kein Prozess", "Procure-to-Pay", "Ware annehmen und einlagern", "Plan-to-Produce"]);
     await user.keyboard("logistik{Enter}");
     await menuClosed();
     expect(field().textContent).toContain("Ware annehmen und einlagern · Logistik");
@@ -953,7 +950,7 @@ describe("Neues Werkzeug…", () => {
   ) {
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
     // After the systems, apart from them: not one of the radio items.
-    expect(within(menu).getByRole("menuitem", { name: "Neues Werkzeug…" })).toBeDefined();
+    expect(within(menu).getByRole("option", { name: "Neues Werkzeug…" })).toBeDefined();
     await pick(user, "Neues Werkzeug…");
     const dialog = await screen.findByRole("dialog", { name: "Neues Werkzeug" });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), name);
@@ -1017,8 +1014,8 @@ describe("Neues Werkzeug…", () => {
 
     // The System menu offers the new tool now, like every system.
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    expect(within(menu).getByRole("menuitemradio", { name: "Messe-App" })).toHaveProperty(
-      "ariaChecked",
+    expect(within(menu).getByRole("option", { name: "Messe-App" })).toHaveProperty(
+      "ariaSelected",
       "true",
     );
     await user.keyboard("{Escape}");
@@ -1127,7 +1124,7 @@ describe("Neues Werkzeug…", () => {
     expect(within(panel()).queryByRole("alert")).toBeNull();
     // The menu has no leftover of the first id.
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    expect(within(menu).getAllByRole("menuitemradio", { name: "System" })).toHaveLength(1);
+    expect(within(menu).getAllByRole("option", { name: "System" })).toHaveLength(1);
     await user.keyboard("{Escape}");
   });
 

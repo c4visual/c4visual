@@ -43,7 +43,9 @@ import {
 import { appWrittenCommits } from "../model/app-commits.ts";
 
 // The proposal tables (ADR-0023): metadata, timeline and read markers. Git holds the content and
-// the heads; only proposals/proposal-service.ts writes these rows.
+// the heads; only ProposalService and its parts (proposal-service.ts, core.ts, recovery.ts,
+// interview-submission.ts) write these rows. One exception: ai/session-store.ts deletes the unused
+// row of a submission it aborts.
 
 export type ProposalRow = typeof proposals.$inferSelect;
 export type NewProposalRow = typeof proposals.$inferInsert;

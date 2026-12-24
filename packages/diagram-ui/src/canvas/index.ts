@@ -74,7 +74,6 @@ export {
 export { ViewCanvas, type ViewCanvasHandle, type ViewCanvasProps } from "./view-canvas";
 export {
   type CanvasEdgeKind,
-  COVERAGES,
   type Coverage,
   edgeSteps,
   nodeCoverage,

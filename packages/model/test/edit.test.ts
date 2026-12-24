@@ -17,8 +17,6 @@ import {
   HAND_OFF_OPERATION_KINDS,
   type HistoryRole,
   isCatalogOperationKind,
-  isHandOffOperationKind,
-  isReviewStatusBatch,
   MEASURE_DATA_LINK_FIELDS,
   MEASURE_FIELDS,
   propertyTargetKind,
@@ -112,9 +110,7 @@ test("value streams and stages are catalog operations, a process's place and han
   expect(CATALOG_OPERATION_KINDS.slice(-2)).toEqual(["addValueStream", "addStage"]);
   for (const op of HAND_OFF_OPERATION_KINDS) {
     expect(isCatalogOperationKind(op), op).toBe(false);
-    expect(isHandOffOperationKind(op), op).toBe(true);
   }
-  expect(isHandOffOperationKind("addValueStream")).toBe(false);
 });
 
 test("the schema operations are catalog operations with closed field lists", () => {
@@ -335,21 +331,6 @@ test("EDIT_FAILURE_REASONS is the closed list of ADR-0022", () => {
     "archived_process",
     "own_review_scale",
   ]);
-});
-
-test("a review status batch is exactly one setProcessReviewStatus (ADR-0046)", () => {
-  const status = {
-    op: "setProcessReviewStatus",
-    process: "process:o2c",
-    status: "approved",
-  } as const;
-  const archive = { op: "archiveProcess", process: "process:o2c" } as const;
-  expect(isReviewStatusBatch([status])).toBe(true);
-  expect(isReviewStatusBatch([{ ...status, status: null }])).toBe(true);
-  expect(isReviewStatusBatch([])).toBe(false);
-  expect(isReviewStatusBatch([status, status])).toBe(false);
-  expect(isReviewStatusBatch([status, archive])).toBe(false);
-  expect(isReviewStatusBatch([archive])).toBe(false);
 });
 
 test("the closed field list per kind (ADR-0032) and the kind a key addresses", () => {

@@ -224,6 +224,27 @@ describe("removeProcess", () => {
     });
   });
 
+  test("a second copy in another department's folder refuses the delete, whatever the order", async () => {
+    // One id declared twice (C4V-ID-001), once outside the department's own folder.
+    const copy = 'department einkauf "Einkauf" {\n  process x "X" {}\n}\n';
+    const own = "departments/einkauf/a.c4v";
+    for (const other of ["departments/lager/b.c4v", "departments/a_lager/b.c4v"]) {
+      const linked = await link({ [own]: copy, [other]: copy });
+      expect(planOperation(linked, remove("x"), {}), other).toEqual({
+        reason: "not_department_owned",
+        params: { element: "process:x" },
+      });
+    }
+    // Both copies in the department's own folder go together.
+    const both = { [own]: copy, "departments/einkauf/b.c4v": copy };
+    const edit = planned(await link(both), remove("x"));
+    const rest = 'department einkauf "Einkauf" {\n}\n';
+    expect([...applyWorkspaceEdit(Object.entries(both), edit)]).toEqual([
+      [own, rest],
+      ["departments/einkauf/b.c4v", rest],
+    ]);
+  });
+
   test("a second plan on the result is not_found (not idempotent)", async () => {
     const after = await link(applied(planned(before, remove("testprozess", true))));
     expect(planOperation(after, remove("testprozess", true), HINTS)).toMatchObject({

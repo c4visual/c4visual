@@ -68,7 +68,8 @@ details *following invariant 8*.
   With `noindex`, `registerSpa` reads `index.html` once and answers the app shell from memory
   with `NOINDEX_META` first in its `<head>` (`withNoindex`); the security headers are unchanged.
 - **Tests:** `test/public-demo.test.ts` (the content rule on seeded repositories; the start-up
-  refusals, also of a database with a proposal; the session, its lifetime and its limits; `visitorMayCall` over every descriptor of
+  refusals, also of a database with a proposal; a higher role taken from the visitor at the next
+  start; the session, its lifetime and its limits; `visitorMayCall` over every descriptor of
   the contract and of `routes/descriptors.ts`, then the same routes on a running demo with a
   visitor's cookie: `VISITOR_READS` names the reads, everything else must answer 403, git 401,
   and the public routes are named, so a new route fails the test until it is classified; reads

@@ -175,7 +175,7 @@ function checkbox(section: HTMLElement, name: string): HTMLInputElement {
 async function openAdd(user: Awaited<ReturnType<typeof renderApp>>["user"], section: HTMLElement) {
   within(section).getByRole("button", { name: "Gruppe hinzufügen" }).focus();
   await user.keyboard("{Enter}");
-  return screen.findByRole("menu");
+  return screen.findByRole("dialog");
 }
 
 /**
@@ -393,11 +393,11 @@ describe("the Key-User flow", () => {
       ),
     ).toEqual(["Materialstamm", "Weitere"]);
     // Its search field, as the EditSections design draws it: also for these 7 groups.
-    const search = within(menu).getByRole("textbox", { name: "Gruppe suchen" });
+    const search = within(menu).getByRole("combobox", { name: "Gruppe suchen" });
     expect((search as HTMLInputElement).placeholder).toBe("Gruppe suchen …");
-    const item = within(menu).getByRole("menuitem", { name: /Konstruktionsdaten/ });
+    const item = within(menu).getByRole("option", { name: /Konstruktionsdaten/ });
     expect(item.textContent).toBe("Materialstamm · Konstruktionsdatengepflegt von Konstruktion");
-    expect(within(menu).getByRole("menuitem", { name: /Arbeitsplan/ }).textContent).toBe(
+    expect(within(menu).getByRole("option", { name: /Arbeitsplan/ }).textContent).toBe(
       "Arbeitsplan · ohne Gruppengepflegt von Produktion",
     );
     await user.click(item);
@@ -483,7 +483,7 @@ describe("the Key-User flow", () => {
     expect(send().disabled).toBe(true);
 
     const menu = await openAdd(user, section);
-    await user.click(within(menu).getByRole("menuitem", { name: /Konstruktionsdaten/ }));
+    await user.click(within(menu).getByRole("option", { name: /Konstruktionsdaten/ }));
     expect(checkbox(section, "Materialstamm · Konstruktionsdaten").checked).toBe(true);
     // The plan of the uncheck alone arrives: it is not the input any more.
     alone.held.resolve();
@@ -757,12 +757,13 @@ describe("English", () => {
     );
     within(section).getByRole("button", { name: "Add group" }).focus();
     await user.keyboard("{Enter}");
-    const menu = await screen.findByRole("menu");
+    const menu = await screen.findByRole("dialog");
     expect(
-      (within(menu).getByRole("textbox", { name: "Search group" }) as HTMLInputElement).placeholder,
+      (within(menu).getByRole("combobox", { name: "Search group" }) as HTMLInputElement)
+        .placeholder,
     ).toBe("Search group …");
     expect(within(menu).getByText("More")).toBeTruthy();
-    expect(within(menu).getByRole("menuitem", { name: /Konstruktionsdaten/ }).textContent).toBe(
+    expect(within(menu).getByRole("option", { name: /Konstruktionsdaten/ }).textContent).toBe(
       "Materialstamm · Konstruktionsdatenmaintained by Konstruktion",
     );
     await user.keyboard("{Escape}");
@@ -829,7 +830,7 @@ describe("no hard-coded strings", () => {
     await user.click(within(section).getAllByRole("checkbox")[0] as HTMLElement);
     within(section).getByRole("button", { name: "⟦Gruppe hinzufügen⟧" }).focus();
     await user.keyboard("{Enter}");
-    const menu = await screen.findByRole("menu");
+    const menu = await screen.findByRole("dialog");
     expect(await unmarkedTexts(menu)).toEqual([]);
     await user.keyboard("{Escape}");
     await previewSettled();

@@ -256,3 +256,21 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   the locked transaction a save that changes texts and was edited from another version than the
   current one is refused (409 `conflict`, reason `briefing_changed`), so a stale page never drops
   another admin's notes. A site a department names twice is sent and counted once.
+
+## Linked processes (#523)
+
+- **Why.** The department excerpt carries a step's `calls` (spec 1.5, ADR-0048) and the catalog
+  summary the called process, but the fixed block did not say what the link means, while it asks
+  what follows each process.
+- **Prompt.** The fixed `SYSTEM` text's "Linked processes" line: the called process runs inside the
+  step, no follow-up is added or declined because of the link, the interview cannot set or remove
+  it (`refuseCalledProcess`; `removeStep` is never used only to drop it), and the step is still
+  asked for its system, performer and data, since a link hides no gap. The SHA-256 of `SYSTEM`
+  (UTF-8) goes from `0d15878bae9823a159364eb18e336caafd74ecb27b959516841d855585d90f14` to
+  `a3094b522052adaaed757de746ee30978fb8f4d3a1aef4584fb7fea84333bd48`. Running interviews keep their
+  frozen prefix.
+- **What is sent stays the same**, so the notice stays at version 7. `InterviewProcessStep` has no
+  `calls`: the excerpt of the same request carries it, and the line says so. The line is 459
+  characters in the cached fixed block, so the token limits stay.
+- **Tests:** `test/interview-agent-value-stream.test.ts` (the opening request carries the link in the
+  excerpt and the line in the fixed block).

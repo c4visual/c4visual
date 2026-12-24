@@ -7,6 +7,7 @@
 
 import {
   compareElementKeys,
+  compareStrings,
   type DataKey,
   type InterfaceKey,
   type LandscapeKey,
@@ -140,7 +141,7 @@ export function flowReaches(flow: StepFlow | undefined): StepReach {
       if (isWriter(id)) found.push(id);
       else queue.push(...(predecessors.get(id) ?? []));
     }
-    return found.sort(compareIds);
+    return found.sort(compareStrings);
   };
   const inFlow = (to: string): boolean => Object.hasOwn(flow.pools, to) && !unreached.has(to);
   return Object.assign(reaches, { lastWriters, inFlow });
@@ -148,10 +149,6 @@ export function flowReaches(flow: StepFlow | undefined): StepReach {
 
 function everyStepReaches(): boolean {
   return true;
-}
-
-function compareIds(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Step sequences by process key, for the rules that follow the step order (PR-003, PR-005). */

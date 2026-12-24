@@ -54,7 +54,6 @@ describe("scheduleRepositoryMaintenance", () => {
       log,
     });
     schedule.start();
-    schedule.start();
     await vi.advanceTimersByTimeAsync(REPOSITORY_MAINTENANCE_START_DELAY_MS - 1);
     expect(runs).toBe(0);
     await vi.advanceTimersByTimeAsync(1);
@@ -66,41 +65,16 @@ describe("scheduleRepositoryMaintenance", () => {
     expect(lines).toEqual([
       { level: "info", object: { durationMs: expect.any(Number) }, message: "repository packed" },
     ]);
-
     await schedule.stop();
-    await vi.advanceTimersByTimeAsync(3 * REPOSITORY_MAINTENANCE_INTERVAL_MS);
-    expect(runs).toBe(3);
   });
 
-  test("runs never overlap, a failure is a warning, and stop waits for the run in flight", async () => {
+  test("a failure is a warning", async () => {
     const { lines, log } = recordingLog();
-    let release: (() => void) | undefined;
-    let runs = 0;
-    const schedule = scheduleRepositoryMaintenance({
-      maintain: async () => {
-        runs++;
-        await new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        throw new Error("gc failed");
-      },
-      log,
-    });
-    const first = schedule.run();
-    expect(schedule.run()).toBe(first);
-    expect(runs).toBe(1);
-    let stopped = false;
-    const stopping = schedule.stop().then(() => {
-      stopped = true;
-    });
-    await Promise.resolve();
-    expect(stopped).toBe(false);
-    release?.();
-    await stopping;
-    expect(stopped).toBe(true);
-    expect(lines).toMatchObject([{ level: "warn", message: "repository maintenance failed" }]);
-    // Stopped before its first timer: nothing ran on its own.
-    expect(runs).toBe(1);
+    const error = new Error("gc failed");
+    await scheduleRepositoryMaintenance({ maintain: () => Promise.reject(error), log }).run();
+    expect(lines).toEqual([
+      { level: "warn", object: { err: error }, message: "repository maintenance failed" },
+    ]);
   });
 });
 

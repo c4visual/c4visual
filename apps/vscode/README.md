@@ -8,8 +8,10 @@ extension gives you:
 
 - **Highlighting** for `.c4v` files.
 - **A language server** with the same findings, codes and messages as the C4visual server and
-  `c4visual validate`, in the Problems panel while you type: completion, hover, go to declaration
-  (F12), references (Shift+F12), rename across files (F2) and the outline.
+  `c4visual validate`, except the two hints that depend on today's date (C4V-VAL-008,
+  C4V-VAL-009), in the Problems panel while you type: completion, hover, go to declaration
+  (F12), references (Shift+F12), rename across files (F2) and the outline. A file that is not
+  UTF-8 gets an error there and a notification; the other files are checked without it.
 - **A preview** of the declaration at the cursor ("C4visual: Open Preview"): a system's context, a
   process journey, a Stammdaten map, a capability map, drawn as in the app and following your
   unsaved edits.

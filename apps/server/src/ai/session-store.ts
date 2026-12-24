@@ -1,10 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import {
-  AiSettings,
-  INTERVIEW_NOTICE_VERSION,
-  InterviewProposalEvidence,
-  type InterviewStatus,
-} from "@c4visual/api-contract";
+import { AiSettings, INTERVIEW_NOTICE_VERSION, type InterviewStatus } from "@c4visual/api-contract";
 import { and, DrizzleQueryError, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { hashToken } from "../auth/sessions.ts";
 import type { Database } from "../db/client.ts";
@@ -28,6 +23,13 @@ import {
   requireInterviewSnapshot,
 } from "./interview-confirmation.ts";
 import { draftIntentHash } from "./interview-draft-plan.ts";
+import {
+  expectedBatch,
+  isCreatedEvent,
+  leaseExpired,
+  ownsExecution,
+  proposalEvidenceOf,
+} from "./interview-submission-proof.ts";
 import type {
   ConfirmedInterviewSnapshot,
   InterviewConfirmationSnapshot,
@@ -1618,13 +1620,7 @@ export class InterviewSessionStore {
         )
         .for("update");
       const now = this.options.now?.() ?? new Date();
-      if (
-        attempt?.state !== "pending" ||
-        attempt.executionVersion !== execution.version ||
-        attempt.executionTokenHash !== hashToken(execution.token) ||
-        attempt.executionExpiresAt === null ||
-        attempt.executionExpiresAt <= now
-      )
+      if (attempt?.state !== "pending" || !ownsExecution(attempt, execution, now))
         throw conflict("submission_execution_lost");
       await lock.tx
         .update(interviewSubmissionAttempts)
@@ -1666,13 +1662,7 @@ export class InterviewSessionStore {
         )
         .for("update");
       const now = this.options.now?.() ?? new Date();
-      if (
-        attempt?.state !== "pending" ||
-        attempt.executionVersion !== execution.version ||
-        attempt.executionTokenHash !== hashToken(execution.token) ||
-        attempt.executionExpiresAt === null ||
-        attempt.executionExpiresAt <= now
-      )
+      if (attempt?.state !== "pending" || !ownsExecution(attempt, execution, now))
         throw conflict("submission_execution_lost");
       if (attempt.proposalNumber !== null) {
         const [proposal] = await lock.tx
@@ -1765,12 +1755,7 @@ export class InterviewSessionStore {
         return attempt;
       }
       const execution = receipt.execution;
-      if (
-        attempt.executionVersion !== execution.version ||
-        attempt.executionTokenHash !== hashToken(execution.token) ||
-        attempt.executionExpiresAt === null ||
-        attempt.executionExpiresAt <= (this.options.now?.() ?? new Date())
-      )
+      if (!ownsExecution(attempt, execution, this.options.now?.() ?? new Date()))
         throw conflict("submission_execution_lost");
       const row = lock.session,
         intent = attempt.intent;
@@ -1810,36 +1795,19 @@ export class InterviewSessionStore {
         proposal.status !== "open" ||
         operations.length !== 1 ||
         draftIntentHash({
+          commit: operations[0]?.commit,
           operations: operations[0]?.operations,
           summaries: operations[0]?.summaries,
           extraPaths: operations[0]?.extraPaths,
-        }) !==
-          draftIntentHash({
-            operations: intent.plan.intent.operations,
-            summaries: intent.plan.intent.summaries,
-            extraPaths: intent.plan.intent.generatedBpmn.map((file) => file.path).sort(),
-          }) ||
+        }) !== draftIntentHash(expectedBatch(intent, receipt.commit)) ||
         events.length !== 1 ||
-        events[0]?.type !== "created" ||
-        events[0].actor !== userId ||
-        events[0].data.commit !== receipt.commit
+        !isCreatedEvent(events[0], userId, receipt.commit)
       )
         throw conflict("submission_changed");
       const now = this.options.now?.() ?? new Date();
       if (!Number.isFinite(now.getTime())) throw new RangeError("Invalid submission clock");
-      if (attempt.executionExpiresAt === null || attempt.executionExpiresAt <= now)
-        throw conflict("submission_execution_lost");
-      const evidence = InterviewProposalEvidence.parse({
-        confirmationHash: attempt.confirmationHash,
-        planHash: attempt.planHash,
-        resultHash: attempt.resultHash,
-        summaries: intent.plan.intent.summaries,
-        openPoints: intent.plan.intent.openPoints,
-        processSummaries: intent.plan.intent.draft?.processSummaries ?? [],
-        ...(intent.plan.intent.draft?.preview.findings === undefined
-          ? {}
-          : { findings: intent.plan.intent.draft.preview.findings }),
-      });
+      if (leaseExpired(attempt, now)) throw conflict("submission_execution_lost");
+      const evidence = proposalEvidenceOf(attempt, intent);
       await lock.tx.insert(interviewProposalEvidence).values({
         attemptId: attempt.id,
         proposalNumber: receipt.proposalNumber,

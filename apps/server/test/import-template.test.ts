@@ -21,10 +21,10 @@ import {
 import type { CompanyModel } from "@c4visual/model";
 import { strFromU8, unzipSync } from "fflate";
 import { beforeAll, describe, expect, test } from "vitest";
+import { importFixture } from "../../../packages/import/test/import-fixtures.ts";
 import type { UploadConfig } from "../src/config.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
-import { importFixture } from "./import-fixtures.ts";
 import { TEMPLATE_WORKSPACE } from "./import-template-model.ts";
 import { EXAMPLE_DIR, readTree, UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
@@ -32,7 +32,7 @@ import { EXAMPLE_DIR, readTree, UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 // content sheets and "Anleitung", or a `.csv` per content kind, headers in the UI locale. Written
 // so that importing it again plans zero operations; the `.csv` guards cells Excel would run as a
 // formula with an apostrophe, which the import drops again. Excel and LibreOffice open the
-// workbook (the fixtures they saved, test/fixtures/import/README.md).
+// workbook (the fixtures they saved, packages/import/test/fixtures/README.md).
 
 const LIMITS: UploadConfig = { maxBytes: 10 * 1024 * 1024, maxFiles: 1000 };
 const KINDS: readonly ImportSheetKind[] = ["systems", "interfaces", "masterData"];

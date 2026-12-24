@@ -14,9 +14,9 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { ApiRequestError, callApi } from "../../lib/api";
-import { DialogNote } from "../account/dialog-parts";
 import { Panel, PanelMessage } from "../views/ui/panel";
 import {
   InterviewConfirmationPanel,

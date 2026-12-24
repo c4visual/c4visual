@@ -15,7 +15,7 @@ plans, applies and compiles a batch of edit operations
 ## Rules
 
 - No IO, no Node or DOM APIs, no clock, no randomness; callers (`workspace`, server, CLI, web
-  worker) provide the `FileSet`. `test/isomorphic.test.ts` checks `src`; `tsconfig.json` leaves out
+  worker) provide the `FileSet`. `scripts/architecture.test.mjs` checks `src`; `tsconfig.json` leaves out
   the Node types (tests use `test/tsconfig.json`, with them).
 - Deterministic and idempotent: the same `FileSet` gives a deep-equal result whatever the order of
   its entries, and the result round-trips through JSON. Sort before returning. `CompileStats` hold

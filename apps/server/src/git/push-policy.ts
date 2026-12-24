@@ -20,11 +20,8 @@ import {
 } from "../auth/permissions.ts";
 import { ApiProblem } from "../errors.ts";
 import type { OverlayCompile } from "../model/model-service.ts";
-import {
-  isAuthorOrReviewer,
-  type ProposalPushPlan,
-  type PushedProposal,
-} from "../proposals/proposal-service.ts";
+import { isAuthorOrReviewer, type PushedProposal } from "../proposals/proposal-service.ts";
+import type { ProposalPushPlan } from "../proposals/push-plan.ts";
 import {
   cut,
   DESCRIPTION_MAX,

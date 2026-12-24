@@ -7,6 +7,8 @@ src/
                 reachable yet, db/wait.ts; a database a newer build migrated is refused) → listen
   app.ts        buildApp(config, deps): the Fastify app without listening (tests use inject)
   logging.ts    root error serializer: safe SQL error output, public Pino default for ordinary errors
+  schedule.ts   schedule: the one timer of every recurring job (prunes, budget expiry, interview and
+                repository maintenance, value stream reports)
   load-monitor.ts  LoadMonitor: answers slower than 1 s logged as `slow request` with
                 the event loop's lag, the pool's waits and holders (db/client.ts watches the pool,
                 AsyncLocalStorage per request) and the git processes, also when the client gave up
@@ -17,6 +19,8 @@ src/
   config.ts     env parsing (zod), every variable documented in .env.example; configErrorReport
                 (main.ts's refusal: names the compose .env and .env.example, docs/operate/install.md,
                 apps/server/.env.example, and customization.md for a C4V_BRAND_* issue)
+  loopback.ts   isLoopbackHost: which hosts are this machine, the one list for the OAuth redirect
+                URIs, the http issuer, the Origin check, the cookie warning and the SMTP login
   errors.ts     error body { code, message, details? }; ApiProblem (thrown contract errors)
   auth/         roles, access (the central role and token-scope hook, grantAware), grants
                 (effective roles), permissions (authorizeChange, principalFromAuth),
@@ -32,7 +36,6 @@ src/
                 api-tokens (scopes; pruneExpiredApiTokens: 90 days after expiry),
                 token-prune (its schedule: startup and daily), oauth (MCP sign-in, ADR-0034:
                 clients, codes, connections),
-                scope (canWritePaths, delegates to authorizeChange),
                 author (authorOf: the commit author of a write, the session user)
   model/        model-service (the compiled model of a ref), compare (compareRefModels: the
                 semantic diff of two refs), app-commits (the app_commits table:
@@ -59,8 +62,10 @@ src/
                 remote lines), git-hook.mjs (the hook script)
   locale.ts     localeFromAcceptLanguage (MCP tools, git push messages), workspaceLocale
                 (the c4visual.json parser, as the CLI)
-  proposals/    proposal-service (ProposalService: the one writer of proposal/*), store (the
-                proposal tables), comments (the comment table, reviewStateAfterDelete), paths
+  proposals/    proposal-service (ProposalService: the one writer of proposal/*) with its parts
+                core (ProposalCore, HeldProposal), recovery (ProposalRecovery: intents, reconcile)
+                and interview-submission (InterviewSubmissions), push-plan (ProposalPushPlan, a leaf
+                the schema types its column with), store (the proposal tables), comments (the comment table, reviewStateAfterDelete), paths
                 (departments and catalog of changed paths: scopeOf, the stored proposalScope),
                 keyed-lock, review (reviewProposal: merge-tree, diff, delta, merge check;
                 reviewEtag; changesBetween, proposalRenamedKeys), review-cache (ReviewCache,
@@ -82,11 +87,13 @@ src/
   audit/        the audit log: store (the audit_events table: databaseAudit,
                 listAuditEvents, pruneAuditEvents), prune (scheduleAuditPrune: daily)
   mirror/       the push mirror (ADR-0031): mirror-service (MirrorService, mirroredAudit)
-  mail/         email notifications (ADR-0036): mail-service (MailService: scan, deliver,
-                status, sendTest; the report mails), recipients (candidatesOf, recipientOf,
+  mail/         email notifications (ADR-0036): mail-service (MailService: scan, the
+                proposal digest, status, sendTest), delivery (deliverAll: claim, send, retry of
+                every queue), invitation-mails (the interview invitations), recipients
+                (candidatesOf, recipientOf,
                 accountsWithRole), texts (renderDigest, renderTestMail, the report mails),
                 transport (smtpTransport on nodemailer, sanitizeMailError),
-                value-stream-report-mails (#398: who gets a scheduled report's mail, the queue)
+                value-stream-report-mails (#398: who gets a scheduled report's mail, its queue)
   branding/     logo.ts: logoTypeOf (an SVG or PNG logo by its content)
   demo/         the demo company: demo-layer (readDemoLayer: the manifest, the example,
                 parsePatch/applyPatch), load-demo (loadDemo, createDemoLoader),

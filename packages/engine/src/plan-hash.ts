@@ -1,4 +1,4 @@
-import type { FileChangeSet } from "@c4visual/model";
+import { compareStrings, type FileChangeSet } from "@c4visual/model";
 
 // The `planHash` of `applyOperations` (ADR-0022): a stable hash of the resulting `FileChanges`.
 // `commitEdits` commits only if the re-plan on the head has the previewed hash, so two plans with
@@ -107,10 +107,6 @@ function utf8(text: string): Uint8Array {
     }
   }
   return Uint8Array.from(bytes);
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 const INITIAL = [

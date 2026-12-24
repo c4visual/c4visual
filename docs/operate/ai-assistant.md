@@ -659,7 +659,8 @@ stream: a follow-up that does not exist yet, or what starts a process from anoth
 becomes an open point. Without a value stream in the catalog it skips the stages and still asks
 what follows ([Value streams and hand-offs](../model/value-streams.md)). It neither asks which steps
 are described in a process of their own nor sets or removes that link
-([Linked processes](../model/linked-processes.md)).
+([Linked processes](../model/linked-processes.md)). Its instructions tell it that a linked process
+runs inside the step and is no follow-up because of the link.
 
 KPIs (Kennzahlen) and reports (Berichte) are the department's own: the assistant drafts them with
 their definition, unit, direction, target, other names, pitfalls and questions, and a report with

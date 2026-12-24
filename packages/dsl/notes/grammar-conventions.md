@@ -25,15 +25,16 @@
   values of the spec 1.1 sets (`aggregation count`, `type site`). As identifiers they are still
   reserved. A closed set of a spec 1.1 statement is a `Value` with its `closedValueSet` entry
   (C4V-VAL-001), never keywords.
-- **Soft keywords** (spec §2, ADR-0040; ADR-0042): the words spec 1.1 and 1.2 add
-  (the words came at once, before their statements) are the alternatives of
+- **Soft keywords** (spec §2, ADR-0040; ADR-0042): the words the language adds after
+  spec 1.0 (a version's at once, before their statements) are the alternatives of
   the datatype rule `Id returns string: ID | 'aggregation' | … | 'where'`, exactly
   `SOFT_KEYWORDS` of `@c4visual/model` (`test/dsl-keywords.test.ts`). Every id position is an
   `Id`, never a bare `ID`: `name=`, both `QualifiedName` segments, `BpmnId`, `PropertyEntry.key`,
   `PropertyScale.property` and `Value` (the test also checks that only `Id` calls `ID`). A new
   statement writes its keyword as `'field'` in its own rule; the word stays in `Id`, so it stays an
-  identifier everywhere else. A further word goes into `SOFT_KEYWORDS` and `Id` in the same
-  change, never into the reserved words. `reservedWords()` is the grammar's identifier keywords
+  identifier everywhere else. A further word goes into `SOFT_KEYWORDS_BY_VERSION` (its version's
+  list, from which `SOFT_KEYWORDS` derives) and `Id` in the same change, never into the reserved
+  words. `reservedWords()` is the grammar's identifier keywords
   minus `SOFT_KEYWORDS`. Since the ids are a rule, the parser's recovery at a keyword where an id
   goes no longer skips the keyword (single-token deletion): `system` above `masterData m "M"`
   leaves the system without id and parses the master data.

@@ -12,8 +12,9 @@
 - `test/maintenance.test.ts`: `maintain` below and past git's default threshold (28
   file contents whose blob ids start with `17`, the directory git samples, instead of thousands
   of commits), a leftover `main.lock` and `packed-refs.lock` (`git-failed` `locked` after
-  exactly two `update-ref`, a lock released before the retry, a ref that really moved stays a
-  conflict) and `removeStaleLocks`.
+  exactly two `update-ref`, a lock released before the retry, git's three "Permission
+  denied" messages for a file another process is replacing, retried for reads and updates, a ref
+  that really moved stays a conflict) and `removeStaleLocks`.
 - `test/proposal-refs.test.ts` builds one repository per file (`beforeAll`) for ancestry,
   `changedPaths`, `deleteBranch` (incl. a delete race, and `main` refused while a `proposal/*`
   branch is deleted) and archive refs; tests that delete or archive use branch and ref names of
@@ -82,7 +83,8 @@
   at one process (`init`) and hands its runner on to the workspace. Reads by full object id
   start git once per workspace (`readFiles`, `readCommit`, `listFiles`, `readFile`, a
   folder, `changedPaths`/`changedEntries`, `mergeBase`, `isAncestor`, `readTree`,
-  `readTreeEntries`, `readBlobs`, `blobSizes`; a commit on a parent read before has no `cat-file` and no
+  `readTreeEntries`, `readBlobs`, `blobSizes`, `readFileVersions` with two processes for any
+  number of commits; a commit on a parent read before has no `cat-file` and no
   `ls-tree`; a commit a ref listing named or the workspace wrote needs no type check), reads
   by ref name list the refs every time, a missing object is asked again once written, and
   `objectCacheBytes: 0` keeps nothing; `resolveAll`, `listRefs` and `listRefHeads` take one

@@ -1,9 +1,11 @@
+import { fileURLToPath } from "node:url";
 import {
   MAX_REVIEW_ADDED_ELEMENTS,
   MAX_REVIEW_ADDED_FIELDS,
   MAX_REVIEW_ADDED_JSON,
   ReviewAddedElements,
 } from "@c4visual/api-contract";
+import { compile } from "@c4visual/engine";
 import {
   type CompanyModel,
   diff,
@@ -14,6 +16,7 @@ import {
   type RoleKey,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
+import { readPersonaFixture } from "../src/ai/eval/persona-fixture.ts";
 import { previewNames } from "../src/model/preview-names.ts";
 import { addedElementReferences, reviewAddedElements } from "../src/proposals/review-additions.ts";
 
@@ -224,7 +227,7 @@ describe("bounded added-element projection", () => {
       path: ["steps", "pruefen", "calls"],
       value: "process:ware_pruefen",
     });
-    expect(addedElementReferences(result)).toEqual(["org:vertrieb", "process:ware_pruefen"]);
+    expect(addedElementReferences(after, result)).toEqual(["org:vertrieb", "process:ware_pruefen"]);
   });
   test("names referenced catalog facts without a client model; free text never drives lookup", () => {
     const after = model([
@@ -235,7 +238,7 @@ describe("bounded added-element projection", () => {
       }),
     ]);
     const result = snapshots(after);
-    expect(addedElementReferences(result)).toEqual(["element:erp", "org:vertrieb"]);
+    expect(addedElementReferences(after, result)).toEqual(["element:erp", "org:vertrieb"]);
     const names = previewNames(
       { elements: {} },
       {
@@ -259,7 +262,7 @@ describe("bounded added-element projection", () => {
       },
       { added: ["role:vertrieb.sales"], changed: [], removed: [] },
       [],
-      addedElementReferences(result),
+      addedElementReferences(after, result),
     );
     expect(names.names["element:erp"]).toBe("ERP");
     expect(Object.hasOwn(names.names, "org:secret")).toBe(false);
@@ -276,34 +279,101 @@ describe("bounded added-element projection", () => {
 });
 
 test("new sites name their actual legalEntity reference", () => {
-  expect(
-    addedElementReferences({
-      items: [
-        {
-          key: "org:west",
-          truncated: false,
-          fields: [{ path: ["legalEntity"], value: "org:gmbh" }],
-        },
-      ],
-      truncated: false,
-    }),
-  ).toEqual(["org:gmbh"]);
+  const after: CompanyModel = {
+    elements: {
+      "org:west": {
+        kind: "site",
+        key: "org:west",
+        id: "west",
+        name: "Werk West",
+        legalEntity: "org:gmbh",
+        tags: [],
+        properties: {},
+        provenance,
+      },
+    },
+  };
+  expect(addedElementReferences(after, snapshots(after))).toEqual(["org:gmbh"]);
 });
 
-test("a node named properties is not mistaken for an authored-property field", () => {
-  expect(
-    addedElementReferences({
-      items: [
-        {
-          key: "process:sales",
-          truncated: false,
-          fields: [
-            { path: ["steps", "properties", "system"], value: "element:erp" },
-            { path: ["steps", "properties", "properties", "owner"], value: "org:literal" },
-          ],
-        },
-      ],
-      truncated: false,
-    }),
-  ).toEqual(["element:erp"]);
+test("a step named properties is no authored property, a repeated step id keeps its references", () => {
+  const step = { tags: [], reads: [], writes: [], via: [], manual: false, provenance };
+  const after: CompanyModel = {
+    elements: {
+      "process:sales": {
+        kind: "process",
+        key: "process:sales",
+        id: "sales",
+        name: "Angebote",
+        tags: [],
+        properties: { owner: "org:literal" },
+        provenance,
+        department: "org:vertrieb",
+        capabilities: [],
+        stages: [],
+        triggers: [],
+        notTriggers: [],
+        lanes: [],
+        steps: [
+          {
+            ...step,
+            id: "properties",
+            properties: { owner: "org:literal" },
+            system: "element:erp",
+          },
+          { ...step, id: "properties", properties: {}, system: "element:crm" },
+        ],
+      },
+    },
+  };
+  const result = snapshots(after);
+  expect(result.items[0]?.fields.map((field) => field.path.join("."))).toContain(
+    "steps.properties#2.system",
+  );
+  expect(addedElementReferences(after, result)).toEqual([
+    "element:crm",
+    "element:erp",
+    "org:vertrieb",
+  ]);
+});
+
+test("a reference in a field the carrier left out names nothing", () => {
+  const after = model([role("sales", { uses: [{ target: "element:erp" }] })]);
+  const result = snapshots(after);
+  const items = result.items.map((item) => ({
+    ...item,
+    fields: item.fields.filter((field) => field.path[0] !== "uses"),
+  }));
+  expect(addedElementReferences(after, { ...result, items })).toEqual(["org:vertrieb"]);
+});
+
+test("the demo company: every element a carried field names is among the references", async () => {
+  const directory = fileURLToPath(new URL("../../../examples/demo-company", import.meta.url));
+  const { model: demo } = await compile(await readPersonaFixture(directory));
+  /** Every key of the demo in a value, at any depth. */
+  const keysIn = (value: unknown): string[] =>
+    typeof value === "string"
+      ? Object.hasOwn(demo.elements, value)
+        ? [value]
+        : []
+      : typeof value === "object" && value !== null
+        ? Object.values(value).flatMap(keysIn)
+        : [];
+  const named = new Set<string>();
+  const missed = new Set<string>();
+  // Element by element, so the carrier's bounds leave out as little as possible.
+  for (const entry of diff({ elements: {} }, demo).added) {
+    const result = reviewAddedElements(demo, [entry]);
+    const references = new Set<string>(addedElementReferences(demo, result));
+    for (const { path, value } of result.items[0]?.fields ?? [])
+      for (const key of keysIn(value)) {
+        const field = `${entry.kind}.${path[0] === "steps" ? `step.${path[2]}` : path[0]}`;
+        named.add(field);
+        if (!references.has(key)) missed.add(field);
+      }
+  }
+  expect([...missed]).toEqual([]);
+  // The language's later reference fields are among them.
+  for (const field of ["process.triggers", "process.stages", "measure.by", "column.maps"])
+    expect(named, field).toContain(field);
 });

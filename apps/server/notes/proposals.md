@@ -8,6 +8,20 @@
   cached compile, the audit port). The writes of one proposal run one after another
   (`KeyedLock`, keyed by number; one process per install). Logs hold numbers and commit ids
   only.
+- **Its parts** (all in `proposals/`; only the service calls them, and it keeps every public
+  method): `recovery.ts` (`ProposalRecovery`: the write, close and push intents, what finishes a
+  half-done write, merge or create, and the startup reconcile), `interview-submission.ts`
+  (`InterviewSubmissions`: the create of an interview's proposal, its proof and its recovery) and
+  `core.ts` (`ProposalCore`: the ports, the keys and the reads and records they share, e.g.
+  `freeNumbers`, `storedScope`, `storeChangeSummary`). The parts import only types from
+  `proposal-service.ts`, or the files would form a cycle (`scripts/architecture.test.mjs`).
+- **`HeldProposal`** (`core.ts`) is the proof that nobody else changes the proposal meanwhile. A
+  method that is only right under the proposal's key takes it first; three sources make one:
+  `hold` (runs a task under the key), `heldByPush` (a push's `lockPush` holds the key across
+  several calls) and `heldAtStartup` (the reconcile runs before the server listens, and takes no
+  key). The key is not re-entrant: under it, never call what takes it itself (`finishMergeOnRead`,
+  `finishMergesOnList`, `finishFailedRequest`), or the call waits for itself for ever. The type
+  cannot catch that.
 - **Tables** (`db/schema.ts`, migration `0004_proposals`): `proposals` (number from a
   by-default identity, taken with `nextval` before the insert; title, description, status,
   review state, target, ref, base and head commit, origin, `origin_ref`, department ids,
@@ -530,8 +544,8 @@
     names safe with own-property checks, and omits oversized values whole with explicit flags.
     The contract owns carrier/field/count bounds; incremental JSON accounting caps serialized
     carrier size without repeatedly serializing the whole response. `addedElementReferences`
-    names only actual reference fields (including usage endpoints), never authored prose or
-    properties. `previewNames` accepts these optional explicit references; `stageUpload` builds
+    takes the model's typed references (`elementReferences`, usage endpoints and formula operands
+    included) of the fields the carrier kept, never authored prose or properties. `previewNames` accepts these optional explicit references; `stageUpload` builds
     the same carrier from the staged compile and its references. Existing read
     authorization still precedes review building. Versioned `review.v3` ETags invalidate the
     previous response shape, while compiler/cache keys stay intact.
@@ -617,9 +631,9 @@
   it is, and the next row is still repaired; the closed rows of (g) likewise). Before the rows,
   every push intent (`proposal_push_intents`) whose branch is at the accepted commit is recorded,
   each on its own as well: one that throws is logged at error and kept (its push landed), see
-  [rules.md](rules.md), "A pushed proposal's texts always fit the contract". One whose branch is
+  [mcp-and-git-http.md](mcp-and-git-http.md#git-pushes), "A pushed proposal's texts always fit the contract". One whose branch is
   at neither of its commits and whose pushed commit the repository lacks is removed (`recoverPush`,
-  [rules.md](rules.md), "A push intent is kept until its push is settled"). Without a branch: no archive ref and no `created` event → the row is deleted; a close
+  [mcp-and-git-http.md](mcp-and-git-http.md#git-pushes), "A push intent is kept until its push is settled"). Without a branch: no archive ref and no `created` event → the row is deleted; a close
   intent and the archive ref → the intent is applied (and the branch deletion audited once, as
   the intent's actor over its transport, else as the server, `actor: null`); otherwise
   merged if the target's history carries `C4visual-Proposal: <n>`, else declined, with a

@@ -23,6 +23,7 @@ import {
 } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { apiTokens, oauthClients, oauthCodes, oauthRefreshHistory } from "../db/schema.ts";
+import { isLoopbackHost } from "../loopback.ts";
 import { type AuthContext, loadAuthContext } from "./grants.ts";
 import type { Role } from "./roles.ts";
 import { hashToken } from "./sessions.ts";
@@ -118,10 +119,6 @@ function cleanName(name: unknown): string | null {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point
   const cleaned = name.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
   return cleaned === "" ? null : cleaned.slice(0, MAX_CLIENT_NAME_LENGTH);
-}
-
-function isLoopbackHost(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 }
 
 /**

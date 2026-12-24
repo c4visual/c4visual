@@ -3,10 +3,10 @@ import { compile } from "@c4visual/engine";
 import { readImportFile } from "@c4visual/import";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
+import { table, xlsx } from "../../../packages/import/test/import-fixtures.ts";
 import { BRANDING_OFF } from "../src/config.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
-import { table, xlsx } from "./import-fixtures.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 // An empty install starts from a spreadsheet (ADR-0032 update 2026-11-14): on a `main`

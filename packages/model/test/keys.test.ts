@@ -1,5 +1,6 @@
 import {
   compareElementKeys,
+  compareStrings,
   type DataKey,
   type ElementKey,
   elementKey,
@@ -192,4 +193,21 @@ describe("compareElementKeys", () => {
     expect(compareElementKeys("element:erp", "element:erp")).toBe(0);
     expect(compareElementKeys("element:erp.pps", "element:erp")).toBeGreaterThan(0);
   });
+});
+
+test("compareStrings orders by code units, never by locale", () => {
+  // localeCompare would give a, ä, B, z, Z.
+  expect(["ä", "z", "a", "Z", "", "B", "a.b", "a"].sort(compareStrings)).toEqual([
+    "",
+    "B",
+    "Z",
+    "a",
+    "a",
+    "a.b",
+    "z",
+    "ä",
+  ]);
+  expect(compareStrings("a", "a")).toBe(0);
+  expect(compareStrings("a", "b")).toBe(-1);
+  expect(compareStrings("b", "a")).toBe(1);
 });

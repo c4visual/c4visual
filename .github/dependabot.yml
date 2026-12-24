@@ -14,8 +14,10 @@
 # tag is rebuilt with Debian, Node or PostgreSQL fixes, Dependabot proposes its new digest. The
 # quick start (compose.quickstart.yaml) pins the same `postgres:17` digest twice (its services
 # `quickstart` and `postgres`), and scripts/quick-start.test.mjs holds both to compose.yaml's; the
-# Kubernetes base (deploy/kubernetes/base/postgres.yaml) pins it too, which Dependabot does not
-# read: scripts/base-images.test.mjs fails until the same PR copies the new digest there. The
+# Kubernetes base (deploy/kubernetes/base/postgres.yaml) pins it too. Its own `docker` entry (that
+# ecosystem reads Kubernetes manifests) shares the multi-ecosystem group `postgres` with the
+# compose files, so both digests arrive in one PR; scripts/base-images.test.mjs holds them equal and
+# fails when a PR brings one alone (then copy the digest by hand). The
 # `docker-compose` entry reads every root file named like `compose*.yaml` and rewrites each
 # `image:` line of the old digest, so one PR moves all three pins (dependabot-core's docker_compose
 # fetcher and updater, read on 2026-11-15; the test holds the names and lines to that form).
@@ -26,6 +28,18 @@
 # images in apps/web/e2e/compose.*.yaml, .github/runner/Dockerfile) follow the same majors
 # (scripts/base-images.test.mjs).
 version: 2
+
+# One PR for the PostgreSQL digest across the compose files and the Kubernetes base. The schedule and
+# the commit message belong to the group: Dependabot refuses the whole file when a member sets its
+# own commit message.
+multi-ecosystem-groups:
+  postgres:
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+
 updates:
   - package-ecosystem: npm
     directory: /
@@ -55,9 +69,9 @@ updates:
       # apps/vscode pins @types/vscode to its engines.vscode minimum (~1.91.0), so no newer API
       # slips in (apps/vscode/test/manifest.test.ts). Raise both together by hand.
       - dependency-name: "@types/vscode"
-      # vscode-languageserver follows Langium's (~10.1 in langium 4.4): a newer major is a second
-      # copy beside Langium's in the worker and the extension (apps/web/CLAUDE.md). It moves
-      # with a Langium release that brings it.
+      # vscode-languageserver follows Langium's: a newer major is a second copy beside Langium's in
+      # the worker and the extension (apps/web/notes/editor.md, Integration). It moves with a
+      # Langium release that brings it.
       - dependency-name: "vscode-languageserver"
         update-types:
           - version-update:semver-major
@@ -129,21 +143,32 @@ updates:
 
   - package-ecosystem: docker-compose
     directory: /
-    schedule:
-      interval: weekly
+    patterns:
+      - "*"
+    multi-ecosystem-group: postgres
     # No wait for PostgreSQL, for the same reason as for Node above.
     cooldown:
       default-days: 3
       exclude:
         - postgres
-    commit-message:
-      prefix: chore
-      include: scope
-    groups:
-      docker-compose:
-        patterns:
-          - "*"
     ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+
+  # The Kubernetes base's PostgreSQL, by the same digest as compose.yaml's.
+  - package-ecosystem: docker
+    directory: /deploy/kubernetes/base
+    patterns:
+      - postgres
+    multi-ecosystem-group: postgres
+    cooldown:
+      default-days: 3
+      exclude:
+        - postgres
+    ignore:
+      # The project's own image moves with a release (scripts/version.test.mjs).
+      - dependency-name: "c4visual/c4visual"
       - dependency-name: "*"
         update-types:
           - version-update:semver-major

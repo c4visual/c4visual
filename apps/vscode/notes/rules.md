@@ -15,13 +15,20 @@
   transpiles syntax only. So `@types/node` is pinned to `~20.x` and `lib` to `ES2023` plus
   `ES2024.String` (test; `isWellFormed`, which `packages/dsl` uses, is in Node 20's V8 11.3): no
   Node 22+ API (`fs.glob`, `process.getBuiltinModule`) and no other ES2024 built-in
-  (`Object.groupBy`) in `src/` or the workspace code it bundles. `packaging/` and `test/` share the tsconfig and keep
+  (`Object.groupBy`) in `src/` or the workspace code it bundles. The desktop's Electron 29 has a
+  newer V8, but the remote server of VS Code 1.91 to 1.100 (SSH, WSL, Dev Container) is plain
+  Node 20; 1.101 is the first on Node 22. Of the bundled dependencies only chevrotain 13 calls a
+  built-in Node 20 lacks (`Object.groupBy`, when the server initializes), so
+  `src/object-group-by.ts` supplies it, `server.ts`'s first import, and the engine minimum stays.
+  `bundles.test.ts` runs both bundles with the newer built-ins removed (`test/node-20.cjs`): when a
+  dependency bump fails there, supply what is missing if it is as small, else raise
+  `engines.vscode` to 1.101 and drop the file. `packaging/` and `test/` share the tsconfig and keep
   to the same APIs. Raise them together with `engines.vscode`. One exception:
   `test/language-client-minimatch.test.ts` uses Node 24's `module.registerHooks` (typed in the
   file) to hand the client's own CommonJS `require("vscode")` `test/vscode-cjs-stub.cjs`; tests
   run on the repository's Node, never in VS Code.
-- `vscode-languageclient`'s minimatch is overridden to `^11.0.1` and the client patched for it
-  (`patches/vscode-languageclient@11.0.0.patch`, root CLAUDE.md "Dependencies and licensing"). A client bump drops the patch or makes a new one (`pnpm patch`), and
+- `vscode-languageclient`'s minimatch is overridden to `^11.0.8` and the client patched for it
+  (`patches/vscode-languageclient@11.0.0.patch`, [dependencies.md](../../../docs/process/dependencies.md#overrides-and-patches)). A client bump drops the patch or makes a new one (`pnpm patch`), and
   `test/language-client-minimatch.test.ts` says whether the client still calls a method minimatch
   lacks.
 - Runtime libraries (`vscode-languageclient`, `vscode-languageserver`, the workspace packages,

@@ -30,9 +30,10 @@ adds no extension-specific rules and runs no workspace code.
 - Node 20 (VS Code 1.91's): `@types/node` `~20.x`, `lib` `ES2023` + `ES2024.String`, bundles
   `target: "node20"` (syntax only). No Node 22+ API (`fs.glob`, `process.getBuiltinModule`) and no
   other ES2024 built-in (`Object.groupBy`) in `src/`, the bundled workspace code, `packaging/` or
-  `test/`; raise with `engines.vscode`. Only exception: `test/language-client-minimatch.test.ts`
+  `test/`; raise with `engines.vscode`. Chevrotain needs `Object.groupBy`: `src/object-group-by.ts`
+  supplies it; `test/node-20.cjs` runs the bundles without what Node 20 lacks. Only exception: `test/language-client-minimatch.test.ts`
   uses Node 24's `module.registerHooks` (tests run on the repo's Node, never in VS Code).
-- `vscode-languageclient`'s minimatch is overridden to `^11.0.1` and the client patched
+- `vscode-languageclient`'s minimatch is overridden to `^11.0.8` and the client patched
   (`patches/vscode-languageclient@11.0.0.patch`). A client bump drops the patch or makes a
   new one (`pnpm patch`); `test/language-client-minimatch.test.ts` tells whether it is still needed.
 - Runtime libraries (`vscode-languageclient`, `vscode-languageserver`, workspace packages, React,
@@ -93,9 +94,10 @@ src/uri-converters.ts    file:///<root>/<path> <-> c4visual:/<path>
 src/nested-roots.ts      selector globs outside nested roots, case variants
 src/protocol.ts          shared client/server names: scheme, init options, preview requests and types
 src/server.ts            server process entry
+src/object-group-by.ts   Object.groupBy for Node 20 (chevrotain)
 src/language-server.ts   startCheckoutLanguageServer: FolderWorkspace, compiler, LSP
 src/checkout-file-system.ts  the checkout in memory for Langium
-src/language-texts.ts    hover, rename, quick-fix and diagnostic texts from i18n
+src/language-texts.ts    hover, rename, quick-fix, unreadable-file and diagnostic texts from i18n
 src/preview*.ts          preview panel, session, server-side views, messages, page + CSP
 src/locale.ts            uiLocale
 src/webview/             the preview's browser bundle (React, Tailwind, theme.css)

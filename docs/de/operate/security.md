@@ -722,8 +722,9 @@ Was C4visual heute nicht tut. Planen Sie damit.
   kind-Cluster getestet (Kubernetes 1.37: Health, eine Anmeldung, ein Upload, ein git clone über
   `/git` und ein Neustart unter dem Pod Security Standard `restricted`); ein Ingress-Controller,
   andere Distributionen sowie Sicherung und Wiederherstellung dort nicht. Eine externe
-  PostgreSQL-Datenbank und ein nativer arm64-Host sind ungetestet; arm64 wurde nur in Emulation
-  erprobt ([Plattformen](install.md#plattformen)).
+  PostgreSQL-Datenbank ist ungetestet. Auf einem nativen arm64-Host baut und startet die CI das
+  Image wöchentlich und vor jedem Release, ohne die End-to-End-Tests
+  ([Plattformen](install.md#plattformen)).
 - **Keine Leseeinschränkung nach Abteilung, keine Berechtigungen auf Feldebene.** Alle mit einer
   Rolle lesen das ganze Modell, jedes Szenario und jeden Vorschlag. Wer die Landkarte nicht sehen
   darf, erhält keine Rolle.

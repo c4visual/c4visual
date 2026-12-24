@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { ConfigError, configErrorReport, loadConfig, MAIL_OFF } from "../src/config.ts";
+import {
+  ConfigError,
+  configErrorReport,
+  loadConfig,
+  MAIL_OFF,
+  parseSmtpUrl,
+} from "../src/config.ts";
 
 // The notifications' configuration (ADR-0036: environment only, off by default): an smtp:// or
 // smtps:// URL (or a file with it, only one), a sender, and the public URL the links start with.
@@ -72,6 +78,15 @@ describe("mail configuration", () => {
         C4V_PUBLIC_URL: "http://localhost:3000",
       }).mail.smtp,
     ).toEqual({ host: "localhost", port: 587, secure: false, requireTls: false, auth: null });
+  });
+
+  test.each([
+    ["localhost", false],
+    ["127.0.0.1", false],
+    ["[::1]", false],
+    ["mail.example.com", true],
+  ])("a login over smtp:// needs STARTTLS except on this machine: %s", (host, requireTls) => {
+    expect(parseSmtpUrl(`smtp://mailer:secret@${host}`)).toMatchObject({ requireTls });
   });
 
   test("one of the two alone leaves mail off and needs no public URL", () => {

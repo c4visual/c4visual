@@ -19,6 +19,22 @@ export async function mockState(request: APIRequestContext) {
     requests: { path: string; body: Record<string, unknown> }[];
   };
 }
+/** A scripted answer of the stand-in provider: a text, or a call of one of the app's tools. */
+export type MockStep =
+  { readonly text: string } | { readonly tool: { readonly name: string; readonly input: object } };
+
+/** Replaces the provider's script (and forgets its requests): one step per generation, in order. */
+export async function programSteps(
+  request: APIRequestContext,
+  steps: readonly MockStep[],
+): Promise<void> {
+  const response = await request.put(`${mockOrigin()}/mock/script`, {
+    headers: { authorization: `Bearer ${MOCK_KEY}` },
+    data: { steps },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 export async function programScenario(request: APIRequestContext, id: string) {
   const role = `role:vertrieb.${id}`;
   const process = `${id}_o2c`;
@@ -109,31 +125,25 @@ export async function programScenario(request: APIRequestContext, id: string) {
       },
     ],
   });
-  const response = await request.put(`${mockOrigin()}/mock/script`, {
-    headers: { authorization: `Bearer ${MOCK_KEY}` },
-    data: {
-      steps: [
-        {
-          tool: {
-            name: "draft_operation",
-            input: {
-              operation: {
-                op: "addRole",
-                department: "org:vertrieb",
-                id,
-                name: `Interview Innendienst ${id}`,
-                count: 12,
-              },
-            },
+  await programSteps(request, [
+    {
+      tool: {
+        name: "draft_operation",
+        input: {
+          operation: {
+            op: "addRole",
+            department: "org:vertrieb",
+            id,
+            name: `Interview Innendienst ${id}`,
+            count: 12,
           },
         },
-        { tool: { name: "draft_process", input: { description } } },
-        {
-          text: "Der Order-to-Cash-Entwurf ist gespeichert. Bitte prüfen Sie die Zusammenfassung und die offene Zuständigkeit der Logistik.",
-        },
-      ],
+      },
     },
-  });
-  expect(response.status(), await response.text()).toBe(200);
+    { tool: { name: "draft_process", input: { description } } },
+    {
+      text: "Der Order-to-Cash-Entwurf ist gespeichert. Bitte prüfen Sie die Zusammenfassung und die offene Zuständigkeit der Logistik.",
+    },
+  ]);
   return { role, process: `process:${process}`, processId: process, description };
 }

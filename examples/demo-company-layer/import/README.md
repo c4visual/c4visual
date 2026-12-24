@@ -16,7 +16,7 @@ the demo company, whose sites differ.
 
 Keep the bytes as they are (`.gitattributes` marks them binary). Excel saved them through its COM
 automation with personal information removed from the file properties
-(`Workbook.RemovePersonalInformation`), as the import fixtures of `apps/server/test/fixtures/import/`.
+(`Workbook.RemovePersonalInformation`), as the import fixtures of `packages/import/test/fixtures/`.
 To change a sample, edit the workbook in Excel, save it again (and the „Systeme“ sheet as CSV), and
 update the tables below and the tests that pin them in the same change.
 

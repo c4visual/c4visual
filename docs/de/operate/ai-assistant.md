@@ -736,7 +736,8 @@ gibt, oder was einen Prozess aus einer anderen Abteilung anstößt, wird ein off
 Wertstrom im Katalog überspringt er die Abschnitte und fragt trotzdem, was folgt
 ([Wertströme und Übergaben](../model/value-streams.md)). Er fragt nicht, welche Schritte in einem
 eigenen Prozess beschrieben sind, und setzt oder entfernt diese Verknüpfung nicht
-([Verknüpfte Prozesse](../model/linked-processes.md)).
+([Verknüpfte Prozesse](../model/linked-processes.md)). Seine Anweisungen sagen ihm, dass ein
+verknüpfter Prozess innerhalb des Schritts läuft und durch die Verknüpfung kein Nachfolger ist.
 
 Kennzahlen und Berichte gehören der Abteilung selbst: Der Assistent entwirft sie mit ihrer
 Definition, Einheit, Richtung, ihrem Zielwert, anderen Namen, Fallstricken und Fragen, und einen

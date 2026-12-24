@@ -107,21 +107,16 @@ export {
 } from "./tables/bus-matrix";
 export { columnBusinessName, tableBusinessLabel } from "./tables/business-names";
 export {
-  COLUMN_LIST_COLUMNS,
   type ColumnList,
   type ColumnListRow,
-  columnListLabels,
   columnLoadsFromLabel,
-  columnMapsLabel,
   deriveColumnList,
 } from "./tables/column-list";
 export { guardCsvFormula, tableCsv } from "./tables/csv";
 export {
-  DATA_COVERAGE_COLUMNS,
   DATA_COVERAGE_LINE,
   type DataCoverage,
   type DataCoverageFact,
-  dataCoverageLabels,
   dataCoverageLine,
   deriveDataCoverage,
 } from "./tables/data-coverage";
@@ -141,12 +136,9 @@ export {
 } from "./tables/data-sources";
 export {
   deriveFieldList,
-  FIELD_LIST_COLUMNS,
   type FieldList,
   type FieldListGroup,
   type FieldListRow,
-  fieldListLabels,
-  fieldValuesText,
 } from "./tables/field-list";
 export type { TableFindingCounts, TableFindings } from "./tables/findings";
 export {
@@ -167,13 +159,10 @@ export {
 export {
   deriveLoadTable,
   filterLoadTable,
-  LOAD_TABLE_COLUMNS,
   type LoadInterface,
   type LoadTable,
   type LoadTableFilter,
   type LoadTableRow,
-  loadDataText,
-  loadTableLabels,
 } from "./tables/load-table";
 export {
   deriveMeasureCatalog,
@@ -233,17 +222,10 @@ export {
   reportInventoryLabels,
 } from "./tables/report-inventory";
 export {
-  deriveSourceCoverage,
-  SOURCE_COVERAGE_LINE,
-  type SourceCoverage,
-  sourceCoverageLine,
-} from "./tables/source-coverage";
-export {
   deriveStoredIn,
   type StoredIn,
   type StoredInField,
   type StoredInSystem,
-  storedInLines,
 } from "./tables/stored-in";
 export {
   AUDIENCES,

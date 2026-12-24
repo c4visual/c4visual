@@ -2,7 +2,9 @@
 
 Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
 
-- **`generateBpmn(description: ProcessDescription): BpmnGenerationResult`** (synchronous, pure):
+- **`generateBpmn(description: ProcessDescription, callActivities?: ReadonlySet<string>):
+  BpmnGenerationResult`** (synchronous, pure; the tasks with an id in `callActivities` get the tag
+  `bpmn:callActivity`, nothing else differs):
   `{ ok: true, xml }` or `{ ok: false, issues }` from the model's structural validator, with no
   partial XML on refusal. Shape decoding belongs to `api-contract.ProcessDescriptionSchema`;
   workspace reference resolution/authorization lives elsewhere. This creates one collaboration,

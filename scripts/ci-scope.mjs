@@ -8,7 +8,7 @@
 //   names as a `$TURBO_ROOT$/...` input (`examples/**`, which every package's tests read).
 // - `affected`: the pull request changes only files in packages and apps, scripts/, .github/ and
 //   docs, among them files a package's own turbo.json names as a `$TURBO_ROOT$/...` test input
-//   (root CLAUDE.md Testing; `docs/reference/language-specification.md` and `docs/reference/glossary.md` for i18n's
+//   (docs/process/testing.md; `docs/reference/language-specification.md` and `docs/reference/glossary.md` for i18n's
 //   tests); a root file outside these stays `full`, also when a package names it (`LICENSE`).
 //   The job `verify` runs `turbo run typecheck --affected` and `turbo run test --affected`
 //   without the server against the PR's base plus the tests in scripts/, the job `server` the
@@ -28,6 +28,18 @@
 // not a pull request, and on a pull request that changes the base (`deploy/kubernetes/`), the
 // image (the Dockerfile, `.dockerignore`), a compose file, the job's tools, its scripts or the
 // job's own lines in ci.yml. If the script fails, the output stays empty and the job runs.
+//
+// `extension=true|false` says the same for the job `extension` (apps/vscode/smoke: the built .vsix
+// installed in a real VS Code): on every run that is not a pull request, and on a pull request
+// that changes the extension, a package it bundles, a file or script its packer reads from the
+// repository's root (the license, the changelog, the notices), the example the smoke test opens,
+// the installed packages or the job's lines.
+//
+// `upgrade=true|false` says the same for one step of the job `docker`: the upgrade from the
+// previous release (scripts/docker-smoke.mjs --upgrade-from previous). On every run that is not a
+// pull request, so on `main` and on a release tag, and on a pull request that changes the database
+// (the migrations, the schema), what reads the data an older version stored, the deployment, the
+// test itself or the job's lines.
 //
 // A pull request's checkout is GitHub's merge commit, whose first parent is the base the PR is
 // tested against; every job checks out two commits deep for it and runs this script in its own
@@ -227,6 +239,55 @@ export const KUBERNETES_FILES = [
   "scripts/compose-stack.mjs",
 ];
 
+/**
+ * The files whose change runs the job `extension` on a pull request: the extension and the packages
+ * it bundles, the example its smoke test opens, what decides the installed packages, and what its
+ * packer reads outside its folder (the `$TURBO_ROOT$` build inputs of apps/vscode/turbo.json).
+ */
+export const EXTENSION_FILES = [
+  "apps/vscode/**",
+  "packages/**",
+  "examples/muster-fertigung/**",
+  "patches/**",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "package.json",
+  "LICENSE",
+  "CHANGELOG.md",
+  "scripts/license-notices.mjs",
+  "scripts/embedded-licenses.mjs",
+  "scripts/sbom.mjs",
+];
+
+/**
+ * The files whose change runs the upgrade test on a pull request: the migrations and the schema;
+ * the code that reads stored interviews, reports, proposals, sessions, tokens and git refs, with
+ * the zod schemas it checks them with; the replay of a stored interview's operations; what
+ * starts on the old volumes (the image, compose.yaml with PostgreSQL's digest); the test's own
+ * scripts.
+ */
+export const UPGRADE_FILES = [
+  "apps/server/drizzle/**",
+  "apps/server/src/db/**",
+  "apps/server/src/ai/**",
+  "apps/server/src/auth/**",
+  "apps/server/src/proposals/**",
+  "packages/api-contract/src/**",
+  "packages/workspace/src/git/**",
+  "packages/model/src/process-description.ts",
+  "packages/model/src/validate-process-description.ts",
+  "packages/engine/src/apply-operations.ts",
+  "packages/engine/src/operation-summary.ts",
+  "packages/engine/src/plan-hash.ts",
+  "packages/dsl/src/edit/**",
+  "Dockerfile",
+  "compose.yaml",
+  "compose.build.yaml",
+  "scripts/docker-smoke.mjs",
+  "scripts/upgrade-from.mjs",
+  "scripts/compose-stack.mjs",
+];
+
 /** The lines of one job of a workflow: from its key up to the next job, comment or top-level key. */
 export function jobLines(workflow, id) {
   const lines = workflow.replaceAll("\r\n", "\n").split("\n");
@@ -244,11 +305,28 @@ export function jobLines(workflow, id) {
  * KUBERNETES_FILES, or `jobChanged`, the job's own lines in ci.yml.
  */
 export function runsKubernetes(files, { jobChanged = false } = {}) {
-  return (
-    jobChanged ||
-    files.some((file) => KUBERNETES_FILES.some((glob) => path.posix.matchesGlob(file, glob)))
-  );
+  return jobChanged || changesOneOf(files, KUBERNETES_FILES);
 }
+
+/**
+ * Whether a pull request that changes `files` runs the job `extension`: a file of EXTENSION_FILES,
+ * or `jobChanged`, the job's own lines in ci.yml.
+ */
+export function runsExtension(files, { jobChanged = false } = {}) {
+  return jobChanged || changesOneOf(files, EXTENSION_FILES);
+}
+
+/**
+ * Whether a pull request that changes `files` runs the upgrade test: a file of UPGRADE_FILES, or
+ * `jobChanged`, the lines of the job `docker` in ci.yml.
+ */
+export function runsUpgrade(files, { jobChanged = false } = {}) {
+  return jobChanged || changesOneOf(files, UPGRADE_FILES);
+}
+
+/** Whether one of `files` matches one of `globs`. */
+const changesOneOf = (files, globs) =>
+  files.some((file) => globs.some((glob) => path.posix.matchesGlob(file, glob)));
 
 /** The turbo filters that select exactly these packages: `--filter=<name>` each. */
 export const filterOf = (names) => names.map((name) => `--filter=${name}`).join(" ");
@@ -284,6 +362,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (event !== "pull_request") {
     console.log("scope=full");
     console.log("kubernetes=true");
+    console.log("extension=true");
+    console.log("upgrade=true");
   } else {
     const root = fileURLToPath(new URL("..", import.meta.url));
     const git = (...args) =>
@@ -307,10 +387,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const atHead = existsSync(path.join(root, workflow))
       ? readFileSync(path.join(root, workflow), "utf8")
       : "";
-    const jobChanged = jobLines(atBase, "kubernetes") !== jobLines(atHead, "kubernetes");
+    const jobChanged = (id) => jobLines(atBase, id) !== jobLines(atHead, id);
     console.log(`scope=${scope}`);
     console.log(`base=${base}`);
     if (readers.length > 0) console.log(`filter=${filterOf(readers)}`);
-    console.log(`kubernetes=${runsKubernetes(files, { jobChanged })}`);
+    console.log(`kubernetes=${runsKubernetes(files, { jobChanged: jobChanged("kubernetes") })}`);
+    console.log(`extension=${runsExtension(files, { jobChanged: jobChanged("extension") })}`);
+    console.log(`upgrade=${runsUpgrade(files, { jobChanged: jobChanged("docker") })}`);
   }
 }

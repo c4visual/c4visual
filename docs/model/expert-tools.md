@@ -482,11 +482,19 @@ demo` ([command line](#4-the-command-line-in-ci)) and open the folder `demo`.
 ### What it does
 
 - **Problems panel:** the findings of every file with the codes and messages of the server and
-  `c4visual validate`, while you type, before you save.
+  `c4visual validate`, while you type, before you save; except the two hints that depend on
+  today's date (C4V-VAL-008, C4V-VAL-009). A file that is not UTF-8 gets an error there and a
+  notification names it; the other files are checked without it, so they may show findings that
+  follow from it. To repair it, click the encoding in the status bar: first *Reopen with Encoding*
+  with the file's real encoding, often *Western (Windows 1252)*, then *Save with Encoding* and
+  *UTF-8*. Do not save the file while it shows `�` in place of umlauts and other special
+  characters: that writes the `�` into the file, and the original characters are lost.
 - **Language features:** completion, hover, F12 (go to the declaration, also in another file),
   Shift+F12 (references), F2 (rename across files; refused with a reason when it would break
   something), the quick fixes of the light bulb (promote or map a local element, a reference's
-  suggestion, as in the web editor) and the outline of a file's declarations.
+  suggestion, as in the web editor) and the outline of a file's declarations. While a `.c4v` file
+  is not UTF-8, F2 is refused, and promoting, mapping and deleting a process are not offered: the
+  references in that file would be left behind.
 - **Delete a process:** on a process's first line the light bulb's refactoring „Delete process
   o2c (with its own department's references and its diagram)“ does what it does in the
   [web editor](#write): it removes the process and its own department's `triggers`,

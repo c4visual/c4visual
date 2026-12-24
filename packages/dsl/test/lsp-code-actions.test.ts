@@ -276,6 +276,18 @@ system dms "DMS" {} // Dokumente
     expect(ws.actions(DEPARTMENT, [MAP_DOKUMENTE], ["quickfix"])).toHaveLength(1);
   });
 
+  test("while the host could not read a file, only the fix within the file is offered", async () => {
+    let unreadable: string | undefined = "departments/vertrieb/vertrieb.c4v";
+    const ws = await workspace(FILES, { unreadableFile: () => unreadable });
+    const findings = [PROMOTE_LISTE, MAP_DOKUMENTE, ...(ws.published.get(DEPARTMENT) ?? [])];
+    const offered = () => ws.actions(DEPARTMENT, findings).map(({ title }) => title);
+    const suggestion = "erp.ppz → erp.pps";
+    expect(offered()).toEqual([suggestion]);
+    unreadable = undefined;
+    expect(offered()).toHaveLength(3);
+    expect(offered()).toContain(suggestion);
+  });
+
   test("a promote into a new catalog file needs a client that creates files", async () => {
     const files = {
       [DEPARTMENT]: `department einkauf "Einkauf" {
@@ -354,6 +366,8 @@ describe("„Prozess löschen“ (#264): a refactoring on a process's header lin
     });
     expect(at(ws, 2)).toEqual([]);
     expect(at(ws, 5, ["quickfix"])).toEqual([]);
+    const incomplete = await workspace(PROCESSES, { unreadableFile: () => "departments/a/a.c4v" });
+    expect(at(incomplete, 5, ["refactor"])).toEqual([]);
     const [action, ...more] = at(ws, 5, ["refactor"]);
     expect(more).toEqual([]);
     expect(action?.title).toBe("Löschen process:testprozess");

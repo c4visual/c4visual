@@ -43,7 +43,9 @@ process/path/start/count and canonical operation hash. A drawn segment (the host
 `planInterviewProcessDiagram` derives the diagram of a DSL-only own process from the complete
 current intent, and its `setProcessBpmn` plus `setLanePerformer` operations are appended with the
 generated BPMN, so later operations and replays keep the diagram, its coverage and its process
-summary under the same checks. Its step links stay in the earlier DSL operations. An agent batch's
+summary under the same checks. Its step links stay in the earlier DSL operations. A step of the base
+that already has `calls` is drawn as a call activity there, also when redrawn (ADR-0025); the
+interview itself still sets none. An agent batch's
 link edit of a described process (`linkStep` with system, data, interfaces or `manual`) changes
 its description like a rename, so a later description edit wins and a removed step leaves no
 plain operation behind that would declare it again; only a performer taken off alone (`null`)

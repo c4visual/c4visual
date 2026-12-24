@@ -761,7 +761,10 @@ designed. The designs use only the tokens, sizes and shapes above.
   the menu's sizes: the 16px search icon in `text-muted`, a borderless 14px input with the
   placeholder "Suchen …" in `text-muted`, 1px `border` below, the row staying on top while the
   items scroll. The field has focus when the menu opens; typing filters the items (they keep the
-  menu's look, headings only with matches), ↓ moves into them, Enter picks the first, no match
+  menu's look, headings only with matches), ↓ moves into them, Enter picks the first, which has the
+  look of the item with focus while the field has it; "Kein System" and its like clear the field, so
+  while searching they show only for a query they begin with, last behind a line, or first once the
+  query reaches their second word and nothing else begins with it; no match
   shows "Keine Treffer" as the palette's empty state. An action after the entries (such as
   "Neues Werkzeug…") stays below them whatever the query, under "Keine Treffer"; Enter
   never picks it. Menus with 15 entries or fewer stay as drawn, with type-ahead. Drawn at the end of
@@ -861,7 +864,8 @@ the dialog has no design): the System menu ends, after a separator, in "Neues We
   and renamed lanes are listed under the diagram. Changes are not findings: no severity colours. In
   dark mode `text` equals the task stroke, so there only the chip marks a change. A task changed in several ways gets one chip
   per kind; on a task with findings the change chips come first in the same top row (so a task
-  keeps at most two badge rows); a warning's or error's line and the highlight win over the `text`
+  keeps at most two badge rows; chips wider than the task, as "Typ geändert" and "neu verknüpft" of a
+  newly linked one, wrap within that row); a warning's or error's line and the highlight win over the `text`
   outline (the chip still marks the change), "not linked" does not; the line under the diagram adds
   "Verschoben: <Aufgabe> (<Lane> → <Lane>)" and removed lanes; with several changed processes the
   panel repeats per process, titled "Änderungen im Ablauf: <Name>". *a task whose BPMN type changed (a task made a user task through the replace

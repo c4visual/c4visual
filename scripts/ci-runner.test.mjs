@@ -140,19 +140,21 @@ test("every workflow job asks for these runners only while CI_RUNNER is self-hos
       ([, job, value]) => [`${file} ${job}`, value],
     ),
   );
-  // Every job but ci.yml's Windows check, which only GitHub's hosted runners can run.
+  // Every job but ci.yml's Windows check and the start of the arm64 image, which only GitHub's
+  // hosted runners can run.
   const expected = {
     "ci.yml verify": runner,
     "ci.yml server": runner,
     "ci.yml docker": runner,
     "ci.yml e2e": runner,
     "ci.yml kubernetes": runner,
+    "ci.yml extension": runner,
     "ci.yml windows": "windows-latest",
     "ci.yml dco": runner,
     "coverage.yml coverage": runner,
     "docs.yml build": runner,
     "docs.yml deploy": runner,
-    "extension-host.yml smoke": runner,
+    "images.yml arm64": "ubuntu-24.04-arm",
     "images.yml scan": runner,
     "release.yml build": runner,
     "release.yml publish": runner,

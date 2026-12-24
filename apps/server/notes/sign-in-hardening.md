@@ -56,7 +56,7 @@
 - **A sign-in checks the account again when it starts the session** (`signInLocalAccount`,
   ADR-0038): the password check takes one scrypt run, and a disable, a reset or the person's own
   change may land meanwhile; the session starts in one transaction that holds the account's row
-  while it still has the verified hash and is enabled (see notes/rules.md, "Sign-in").
+  while it still has the verified hash and is enabled (see [sign-in-and-tokens.md](sign-in-and-tokens.md#local-accounts)).
   Credentials a live session mints (an API token, an MCP authorization code) are checked against
   the session again after their insert, and `endUserSessions` / `revokeUserApiTokens` delete the
   person's MCP codes that no connection is linked to (linked ones stay for the second-redemption
@@ -75,13 +75,17 @@
   a synchronous scheduler, and the native timer's unref/cancel behavior.
   Throttled attempts are not counted (no password was checked); the log has them.
 - **A `Secure` cookie over plain http:** with https in `C4V_PUBLIC_URL`, a login whose `Origin`
-  is plain http on a host other than loopback logs `local login over plain http: …` (warn): the
+  is plain http on a host other than loopback (`isLoopbackHost` in `src/loopback.ts`, the one list
+  of this machine's names) logs `local login over plain http: …` (warn, `warnDroppedCookie`, called
+  by the admin's sign-in, an account's and the one with a new password): the
   browser drops the cookie, and the web's form says so (apps/web, `SessionNotKeptError`). The
   cookie policy is unchanged.
 - **Tests:** `test/login-throttle.test.ts` (the two modules alone), `test/auth.test.ts` (the
   routes: the 11th failure, the window on `deps.now`, another address, `C4V_TRUST_PROXY`, the
   held queue, the audit events, the plain-http warning), `test/access.test.ts` (the `Origin`
-  cases), `test/oidc.test.ts` (the OIDC `login` event). **`useTestServer` drops the sign-in
+  cases), `test/loopback.test.ts`, `test/local-accounts.test.ts` (an account's two sign-ins: the
+  warning, earlier sessions ended, a password change refused after a reset or a disable),
+  `test/oidc.test.ts` (the OIDC `login` event). **`useTestServer` drops the sign-in
   events by default** (`TestServerOptions.signInAudit`): nearly every test logs in through the
   route, and the tests that count audit events look at what happened after it. A test about
   sign-ins passes `signInAudit: true`.

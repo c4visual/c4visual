@@ -4,8 +4,7 @@ import {
   type FileSet,
   findSource,
   joinPaths,
-  SOFT_KEYWORDS,
-  SOFT_KEYWORDS_1_1,
+  SOFT_KEYWORDS_BY_VERSION,
   semanticModel,
 } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -19,24 +18,6 @@ import { summary } from "./helpers";
 // frozen to the words of spec 1.1 (`spec-example.test.ts`).
 
 const SPEC = new URL("../../../docs/reference/language-specification.md", import.meta.url);
-
-/** The words spec 1.3 and 1.4 add (value streams and their targets, ADR-0043): not this example's. */
-const SOFT_KEYWORDS_LATER: readonly string[] = [
-  "notTriggers",
-  "stage",
-  "triggers",
-  "valueStream",
-  "avoids",
-  "expects",
-  "guideline",
-  "calls",
-];
-
-/** The words spec 1.2 adds: the soft keywords that neither spec 1.1 nor a later spec has. */
-const SOFT_KEYWORDS_1_2 = SOFT_KEYWORDS.filter(
-  (word) =>
-    !(SOFT_KEYWORDS_1_1 as readonly string[]).includes(word) && !SOFT_KEYWORDS_LATER.includes(word),
-);
 
 /** The section `## 18. …` of the spec, up to the next `## ` heading. */
 function exampleSection(): string {
@@ -96,22 +77,9 @@ describe("the spec's example of spec 1.2 (spec §18)", () => {
 
   test("uses every word spec 1.2 adds", () => {
     const text = [...files.values()].join("\n");
-    expect(SOFT_KEYWORDS_1_2).toEqual([
-      "column",
-      "database",
-      "datatype",
-      "dbt",
-      "dialect",
-      "history",
-      "holds",
-      "landing",
-      "loadsFrom",
-      "maps",
-      "schema",
-      "surrogate",
-      "table",
-    ]);
-    expect(SOFT_KEYWORDS_1_2.filter((word) => !new RegExp(`\\b${word}\\b`).test(text))).toEqual([]);
+    expect(
+      SOFT_KEYWORDS_BY_VERSION["1.2"].filter((word) => !new RegExp(`\\b${word}\\b`).test(text)),
+    ).toEqual([]);
     // And the values and forms the words take: every `history` value, the date dimension, an org
     // dimension, a physical foreign key and the org element's `code`.
     const forms = [

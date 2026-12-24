@@ -133,6 +133,26 @@ test("createStack layers extra compose files over compose.yaml", () => {
   }
 });
 
+test("createStack starts another release from its own compose file", async () => {
+  const calls = [];
+  const stack = createStack({
+    project: "c4visual-test",
+    image: "c4visual:test",
+    port: 3990,
+    composeFile: "/release/compose.yaml",
+    runner: async (command, args) => calls.push([command, ...args].join(" ")),
+  });
+  try {
+    await stack.up();
+    expect(calls).toEqual([
+      `docker compose -p c4visual-test -f /release/compose.yaml --env-file ${stack.envFile} up -d --wait`,
+    ]);
+    expect(stack.downCommand).toContain(" -f /release/compose.yaml ");
+  } finally {
+    stack.dispose();
+  }
+});
+
 test("createStack writes a fresh env file with random secrets and removes it on dispose", () => {
   const stacks = [1, 2].map(() =>
     createStack({ project: "c4visual-test", image: "c4visual:test", port: 3990, version: "t" }),

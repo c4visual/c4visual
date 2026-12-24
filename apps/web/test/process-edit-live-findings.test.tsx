@@ -227,7 +227,7 @@ async function openMenu(
 ): Promise<HTMLElement> {
   button.focus();
   await user.keyboard("{Enter}");
-  return shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
+  return shown(() => document.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]'));
 }
 
 /** Links the selected task to the process the search finds first for `query`. */
@@ -236,7 +236,7 @@ async function linkProcess(user: Awaited<ReturnType<typeof renderApp>>["user"], 
     user,
     within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ }),
   );
-  const field = within(menu).getByRole("textbox", { name: "Prozesse suchen" });
+  const field = within(menu).getByRole("combobox", { name: "Prozesse suchen" });
   await waitFor(() => expect(document.activeElement).toBe(field));
   await user.keyboard(`${query}{Enter}`);
   await compiled();
@@ -412,7 +412,7 @@ describe("live findings in the process editor", () => {
     expect(chips()).toEqual([]);
 
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(menu).getByRole("menuitemradio", { name: "Kein System" }));
+    await user.click(within(menu).getByRole("option", { name: "Kein System" }));
 
     // Without a system on the order entry, the quote is no longer re-typed: the Medienbruch goes.
     await compiled();
@@ -525,7 +525,7 @@ describe("live findings in the process editor", () => {
     act(() => modeler().onSelect?.("Task_Neu"));
     expect(panel().textContent).toContain("Neue Aufgabe");
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(menu).getByRole("menuitemradio", { name: "ERP · Vertrieb" }));
+    await user.click(within(menu).getByRole("option", { name: "ERP · Vertrieb" }));
     await compiled();
     expect(modeler().tasks?.Task_Neu?.mapped).toBe(true);
 
@@ -545,7 +545,7 @@ describe("live findings in the process editor", () => {
     await compiled();
     act(() => modeler().onSelect?.("Task_Neu"));
     const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(menu).getByRole("menuitemradio", { name: "ERP · Vertrieb" }));
+    await user.click(within(menu).getByRole("option", { name: "ERP · Vertrieb" }));
     await compiled();
     expect(modeler().tasks?.Task_Neu?.mapped).toBe(true);
 
@@ -597,7 +597,7 @@ describe("live findings in the process editor", () => {
     const { user, router } = await openEditor({ task: "Task_Auftrag" });
     const systems = () => modeler().tasks?.Task_Auftrag?.systems.map((item) => item.label);
     let menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(menu).getByRole("menuitemradio", { name: "Kein System" }));
+    await user.click(within(menu).getByRole("option", { name: "Kein System" }));
     await compiled();
     expect(systems()).toEqual([]);
 
@@ -619,7 +619,7 @@ describe("live findings in the process editor", () => {
 
     // The new working copy's first change has the same version as the earlier one.
     menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(menu).getByRole("menuitemradio", { name: /^CRM/ }));
+    await user.click(within(menu).getByRole("option", { name: /^CRM/ }));
     await compiled();
     expect(systems()).toHaveLength(1);
   });

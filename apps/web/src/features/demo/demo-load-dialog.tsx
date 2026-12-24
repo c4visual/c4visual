@@ -10,10 +10,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { callApi, refsQuery, useRefs, useSession } from "../../lib/api";
-import { DialogNote } from "../account/dialog-parts";
 import { useOtherRefSearch } from "../scenarios/ref-search";
 import { demoMayHaveWritten, demoProblem, offersDemo } from "./demo-load";
 

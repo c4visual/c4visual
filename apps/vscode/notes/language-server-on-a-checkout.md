@@ -89,10 +89,10 @@
   the nested client only, which maps it. On Linux everything keeps its case. and VS Code's matcher. A path relative to a root keeps the document's case.
 - **Server** (`startCheckoutLanguageServer`, written after the web editor's worker
   `apps/web/src/features/working-copy/worker/language-server.ts`, not imported: no app imports an
-  app): on `initialize` it reads the root once with `FolderWorkspace.readFiles()` (nested workspaces skipped) into
+  app): on `initialize` it reads the root once with `FolderWorkspace.readDecodableFiles()` (nested workspaces skipped) into
   `CheckoutFileSystem` and `compiler.load`s it (`createCompiler({ session })` on the LSP services'
   session). A buffer's text (`didOpen`/`didChange`) is the file's text: open buffers win. A file
-  event re-reads that one file (`FolderWorkspace.readFile`) unless a buffer holds it; closing a
+  event re-reads that one file (`FolderWorkspace.readFile`), whose text counts unless a buffer holds it; closing a
   buffer re-reads its file. An event for a folder (VS Code reports a deleted, created or renamed
   folder, not its files) reads the checkout again; events in `node_modules` and dot-folders are
   ignored. Changes wait `UPDATE_DEBOUNCE_MS` (150 ms, the web editor's; faster service sets
@@ -101,11 +101,24 @@
   outside the layout (C4V-FILE-006) stays ignored when a buffer or a file event makes Langium
   build its document: the compiler limits the session to the layout's files, so the document has
   no part in the compile and exports nothing (`outside-layout.test.ts`; its buffer still has
-  hovers and completion against the workspace). A root that cannot be read (missing, not UTF-8)
-  is logged to the output channel and served empty. Until a read of the whole checkout succeeds
-  (after the first read or a folder event's read failed), every file event and closed buffer
-  reads the checkout again instead of its one file, so fixing the file loads everything; a read
-  that fails the same way again is not logged again (`unreadable-checkout.test.ts`).
+  hovers and completion against the workspace).
+- **Files that cannot be read** (`unreadable-checkout.test.ts`). A clean Problems panel must mean
+  that everything was checked, so the user is told. A file that is not UTF-8 is left out
+  (`FolderWorkspace.readDecodableFiles`) and the rest is compiled without it, so files that refer to
+  it may show findings that follow; the texts say so. The file carries an error of the server's own
+  (`publishWorkspaceDiagnostics`' `hostErrors`, no `C4V-…` code: for the CLI it is a read error, not
+  a finding) and a `window/showMessage` notification names the files that became unreadable, once,
+  all of one debounce together (`publish`). The texts name both steps of the repair, reopening with
+  the real encoding before saving as UTF-8: VS Code opens such a file as UTF-8 and shows U+FFFD, and
+  saving that writes it for good. While a `.c4v` file is left out, a rename is refused
+  (`file_unreadable`) and the quick fixes that edit other files are not offered (`unreadableFile` of
+  `createC4visualLspServices`), since its references would be left behind. The same holds when a file turns bad later: it leaves the compile, as
+  after a restart. An open buffer's text is still compiled, and the error stays until the saved
+  file is UTF-8 again (every file event reads the file, also behind a buffer). A root that cannot be
+  read at all (missing, no permission) is logged, shown once per failure and served empty; until a
+  read of the whole checkout succeeds, every file event and closed buffer reads the checkout again
+  instead of its one file. A single file that a file event cannot read for another reason (locked)
+  is logged and the compiler keeps what it had. The texts are `ui:vscode.unreadable.*`.
 - **Words.** Findings are published per file after every compile with the CLI's messages:
   `renderDiagnosticWith(diagnostic, diagnosticTexts(locale), dslPath)` (ADR-0029). The hover's
   labels (`ui:editor.hover`, `enums:elementKind`) and a refused rename's reason

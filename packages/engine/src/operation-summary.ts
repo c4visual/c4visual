@@ -1,4 +1,5 @@
 import {
+  compareStrings,
   type DataPath,
   type EditParam,
   type FieldKey,
@@ -87,8 +88,4 @@ function pathEnds(name: "time" | "by" | "where", value: unknown): EditParam {
   if (name === "time") return end(value as DataPath);
   if (name === "by") return (value as readonly DataPath[]).map(end);
   return (value as readonly MeasureFilter[]).map(({ path }) => end(path));
-}
-
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }

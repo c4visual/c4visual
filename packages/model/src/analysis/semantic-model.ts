@@ -24,7 +24,7 @@
  * with a depth and a size limit, so a hostile file cannot make them slow.
  */
 
-import { ancestorsOf, fieldPathReach, recordOrigin } from "../field-paths";
+import { ancestorsOf, compareFieldPaths, fieldPathReach, recordOrigin } from "../field-paths";
 import { formulaOperands } from "../formula";
 import {
   compareElementKeys,
@@ -698,10 +698,10 @@ function walkRoles(
   }
   return {
     roles: roles.sort(
-      (a, b) => compareDimensions(a.dimension, b.dimension) || comparePaths(a.path, b.path),
+      (a, b) => compareDimensions(a.dimension, b.dimension) || compareFieldPaths(a.path, b.path),
     ),
     related: related.sort(
-      (a, b) => compareElementKeys(a.fact, b.fact) || comparePaths(a.path, b.path),
+      (a, b) => compareElementKeys(a.fact, b.fact) || compareFieldPaths(a.path, b.path),
     ),
   };
 }
@@ -867,16 +867,6 @@ function breakdownDimension(model: CompanyModel, path: DataPath): DimensionRef |
 }
 
 /**
- * The facts a measure's number comes from, by key: its own (`measureFact`) and, through
- * `formula`, its operands', transitively (`factsOfMeasures` of the one measure). One walk over
- * the measures it reaches, each once, into one set: asking for one KPI copies no intermediate
- * list.
- */
-export function measureFacts(model: CompanyModel, measure: Measure): DataKey[] {
-  return factsOfMeasures(model, [measure]);
-}
-
-/**
  * The facts the numbers of `measures` come from together, by key: one loop over a stack through
  * every measure they reach, each once, so a report's KPIs cost one walk (C4V-KPI-012). A measure
  * given that is not the model's own (a caller's copy) is read as given.
@@ -906,7 +896,7 @@ interface MeasureFrame {
 }
 
 /**
- * `measureFacts` of every measure of the model at once (the derived model's `facts` per measure),
+ * The facts of every measure of the model at once (the derived model's `facts` per measure),
  * by key: Tarjan's strongly connected components over a loop (no recursion), each component once,
  * its operands' components first. A component's list is built once and shared by its measures;
  * one that adds nothing to its largest operand list shares that list (a long chain of formulas
@@ -1116,15 +1106,6 @@ function compareDimensions(a: DimensionRef, b: DimensionRef): number {
   const orgB = isOrgDimension(b);
   if (orgA !== orgB) return orgA ? 1 : -1;
   return compareStrings(a, b);
-}
-
-/** Field paths segment by segment; a prefix first. */
-function comparePaths(a: DataPath, b: DataPath): number {
-  for (let at = 0; at < Math.min(a.length, b.length); at++) {
-    const order = compareElementKeys(a[at] as FieldKey, b[at] as FieldKey);
-    if (order !== 0) return order;
-  }
-  return a.length - b.length;
 }
 
 function sortedKeys(fields: readonly DataField[]): FieldKey[] {

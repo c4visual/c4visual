@@ -1,10 +1,10 @@
 import type { RoleMapping, UserRole } from "@c4visual/api-contract";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
-import { DialogNote } from "../account/dialog-parts";
 import { Label } from "../views/ui/panel";
 import { useCreateRoleMapping } from "./queries";
 import { departmentFocus, INPUT, RoleFields } from "./role-fields";

@@ -24,7 +24,6 @@ import {
 } from "@c4visual/model";
 import { type Signature, toStoredText } from "@c4visual/workspace";
 import {
-  ACTION_SCOPE,
   authorizeChange,
   type ChangeAction,
   type MaintainedByChange,
@@ -32,7 +31,7 @@ import {
   TOKEN_SCOPES,
   type Transport,
 } from "../auth/permissions.ts";
-import { refusalMessage } from "../auth/refusal-messages.ts";
+import { refusalDetails, refusalMessage } from "../auth/refusal-messages.ts";
 import { hasRole } from "../auth/roles.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService, OverlayFile } from "../model/model-service.ts";
@@ -347,9 +346,8 @@ export function authorizePlan(
   if (verdict.allowed) return;
   const refused = plan.paths.filter((path) => !ask([path]).allowed);
   const details: ForbiddenDetails = {
-    reason: verdict.reason,
+    ...refusalDetails(verdict.reason, request.action),
     paths: refused.length === 0 ? [...plan.paths] : refused,
-    ...(verdict.reason === "token-scope" ? { scope: ACTION_SCOPE[request.action] } : {}),
   };
   throw new ApiProblem("forbidden", refusalMessage(verdict.reason, "edit", request), details);
 }

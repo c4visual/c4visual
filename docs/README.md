@@ -80,7 +80,7 @@ the decisions and the design; they are not user guides, and the pages above do n
 | [architecture/overview.md](architecture/overview.md) | Containers, compile pipeline, git storage, auth, deployment |
 | [adr/README.md](adr/README.md) | Architecture decision records: why things are as they are |
 | [design/README.md](design/README.md) · [design/interview.md](design/interview.md) | The UI design reference: tokens, components, screens and rules |
-| [process/workflow.md](process/workflow.md) | How the maintainer works on issues; the CI runners and the release runbook sit beside it in `process/` |
+| [process/workflow.md](process/workflow.md) | How the maintainer works on issues; beside it in `process/`: [testing](process/testing.md), [dependencies](process/dependencies.md), the [CI runners](process/ci-runner.md) and the [release runbook](process/release.md) |
 
 ## Languages
 

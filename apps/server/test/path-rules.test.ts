@@ -5,7 +5,7 @@ import {
   WorkspaceError,
 } from "@c4visual/workspace";
 import { describe, expect, test } from "vitest";
-import { normalizeWorkspacePath as normalizeInServer } from "../src/auth/scope.ts";
+import { normalizeWorkspacePath as normalizeInServer } from "../src/auth/permissions.ts";
 
 /**
  * One list of paths for every layer's path check. `packages/workspace` keeps its own copy of

@@ -3,14 +3,15 @@ import { CompileErrorsDetails, type FileChanges, ProposalSummary } from "@c4visu
 import { applyOperations } from "@c4visual/engine";
 import type { EditOperation } from "@c4visual/model";
 import type { GitWorkspace } from "@c4visual/workspace";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
 import { type Grant, principalFromAuth } from "../src/auth/permissions.ts";
+import { proposalEvents } from "../src/db/schema.ts";
 import type { ApplyOperationsFunction } from "../src/model/model-service.ts";
 import { loadProposalOperations } from "../src/proposals/store.ts";
 import { proposeOperations } from "../src/write/edits.ts";
-import { useSeededRepository, writeCommit } from "./git-seed.ts";
+import { useSeededRepository, writeCommit, writeCommits } from "./git-seed.ts";
 import {
   sessionFor,
   type TestServer,
@@ -242,6 +243,36 @@ describe("createProposal from operations", () => {
       expect((await historyOf(workspace, main, created.head)).paths).toEqual([VERTRIEB]);
       expect((await proposalBranches()).sort()).toEqual([ref, created.ref].sort());
       expect(await propose(server.app, cookie, again)).toEqual(recreated);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
+    "a retry whose reserved proposal is in a state nobody can finish answers proposal_request_pending and changes nothing",
+    async () => {
+      const { server, workspace, main } = await setup();
+      const { cookie } = await sessionFor(server, [{ role: "keyuser", department: "vertrieb" }]);
+      const body = { base: main, operations: [addRechner], requestId: crypto.randomUUID() };
+      const created = await propose(server.app, cookie, body);
+      expect(created.status).toBe(201);
+      const { number, ref, head } = ProposalSummary.parse(created.body);
+      // Its records are gone, and the branch is two commits from the base: not a create's.
+      const [second] = await writeCommits(server.repoPath, [
+        { ref, parent: head, files: { "departments/vertrieb/neu.c4v": "// neu\n" } },
+      ]);
+      await server.db.delete(proposalEvents).where(eq(proposalEvents.number, number));
+
+      const retried = await propose(server.app, cookie, body);
+      expect([retried.status, retried.body.code, retried.body.details]).toEqual([
+        409,
+        "conflict",
+        { reason: "proposal_request_pending" },
+      ]);
+      expect(await workspace.resolve(`refs/heads/${ref}`)).toBe(second);
+      expect(
+        (await workspace.listBranches()).filter((branch) => branch.name.startsWith("proposal/")),
+      ).toHaveLength(1);
+      expect(await server.db.select().from(proposalEvents)).toEqual([]);
     },
     UPLOAD_TIMEOUT,
   );

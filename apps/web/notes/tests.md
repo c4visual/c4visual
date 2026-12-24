@@ -199,13 +199,15 @@
   without a drawing, the example's System menu (16 entries) searched and linked, English).
   `step-link-search.test.tsx` (`StepLinkForm` alone with made-up options): the threshold
   and `matchesPickerQuery`, 15 entries keeping type-ahead, the search field focused on open,
-  filtering, ↓ / ↑, Enter, "Kein System" and "Keine Treffer", Expert paths, the data menu under
-  its headings, "Über", "Beschrieben in Prozess" (always searched, also by department;
-  Enter clears only on "Kein Prozess" itself), English.
+  filtering, ↓ / ↑, Enter and the marked entry, where "Kein System" stands (German and English), the
+  checked entry, the combobox and listbox roles, "Keine Treffer", Expert paths, the data menu under
+  its headings, "Über", "Beschrieben in Prozess" (always searched, own names before departments,
+  without the own process, long names), the closed fields' title, English. How much of a name stays
+  beside a long path on a phone needs a layout: `e2e/writes/process-edit.spec.ts` measures it.
   `call-activity.test.ts`: `redrawForCalls`, what a link and a cleared link draw the task as.
   `called-process-findings.test.ts`: which findings a step's called process has a part in. `role-picker-search.test.tsx` (`StepRoleField` and
   `LaneLinks` alone with made-up performers): 15 entries keeping type-ahead, "Andere Rolle" and
-  "Wer arbeitet hier?" searched under their headings, "Rolle der Lane" as an entry, "Keine
+  "Wer arbeitet hier?" searched under their headings, where "Rolle der Lane" and "Keine Rolle" stand (German and English), the checked entry, "Keine
   Treffer", the query emptied on close, Expert paths, English. `step-linking-lanes.test.tsx`
   (the same stubs and probes; `saveXML` can return a changed drawing): the role and
   interface options, `laneChain` / `mappedLane` / `laneTasks`, "Wer arbeitet hier?" writing and
@@ -261,7 +263,10 @@
   is applying moves to the new head once it has applied and keeps it, without later changes the journey
   opens, a dialog opened again while pending cannot send; a new diagram's first commit, the
   pool renamed after the submit, moves to its commit with only that drawing change unsaved and no
-  longer "Neues Diagramm", and the next save sends just the `.bpmn` on that commit; on
+  longer "Neues Diagramm", and the next save sends just the `.bpmn` on that commit; an answer after
+  the page moved to another head or the user left it changes nothing, a changed drawing that cannot
+  be read (`modelerSurface.unreadable`) keeps the page, a third head drops a waiting
+  "Aktualisieren"; on
   `modeler-stub.tsx` and `workingCopySettled`; the page warmed up once at module level, no
   journey layout and no update debounce as below, every wait on the page's state with selectors,
   no `waitFor`) and `process-edit-save-answer.test.ts`

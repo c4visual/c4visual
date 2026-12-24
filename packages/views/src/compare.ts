@@ -1,10 +1,8 @@
-/**
- * Code-unit string order, independent of locale and runtime (never `localeCompare`): ids, keys
- * and labels sort the same in Node, browsers and workers.
- */
-export function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
+import { compareStrings } from "@c4visual/model";
+
+// Code-unit string order (never `localeCompare`): ids, keys and labels sort the same in Node,
+// browsers and workers.
+export { compareStrings };
 
 /** Sorted copy without duplicates. */
 export function sortedUnique<T extends string>(values: Iterable<T>): T[] {

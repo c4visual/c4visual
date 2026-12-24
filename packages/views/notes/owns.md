@@ -30,5 +30,5 @@
   bus matrix (`deriveBusMatrix`), the field lists (`deriveFieldList`) and the coverage
   (`deriveDataCoverage`, the last three wrapping `semanticModel`), with their filters, the label
   rows of a download (`measureCatalogLabels`, `reportInventoryLabels`, `busMatrixLabels`,
-  `fieldListLabels`, `dataCoverageLabels`, `tableTexts`) and the CSV text of a table
+  `tableTexts`) and the CSV text of a table
   (`tableCsv`). Plain data, no graph, no layout.

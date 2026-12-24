@@ -20,6 +20,8 @@ in the apps.
 - A UI text that repeats a whole sentence of another key nests it with `$t(<key>)` instead of
   copying it; only in `ui` texts the apps render with i18next, the nested key must exist in
   the same language (`test/resources.test.ts`). No cross-namespace nesting.
+- A renamed label also changes the guides that name it, in English and German
+  (`scripts/docs-labels.test.mjs`).
 - Each `ui.json` top-level section belongs to one package or app; a new section gets a row in the
   section table of [Layout](notes/layout.md) in the same change.
 - Diagnostic messages use i18next interpolation (`{{system}}`). A new code needs, in one change: the

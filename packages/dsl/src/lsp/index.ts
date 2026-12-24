@@ -66,6 +66,7 @@ export {
   C4visualRenameProvider,
   type RenameRefusal,
   RenameRefusedError,
+  type UnreadableFile,
 } from "./rename-provider.js";
 export {
   C4visualSemanticTokenProvider,
@@ -80,5 +81,6 @@ export {
   type DiagnosticsByFile,
   diagnosticsByFile,
   type LspDiagnostic,
+  type PublishWorkspaceDiagnostics,
   toLspDiagnostic,
 } from "./workspace-diagnostics.js";

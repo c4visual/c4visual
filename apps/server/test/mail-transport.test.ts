@@ -71,6 +71,27 @@ describe("smtpTransport", () => {
     ]);
   });
 
+  test("a mail has one recipient, with or without a name", async () => {
+    server = await startFakeSmtp();
+    const send = smtpTransport(smtpOf(`smtp://127.0.0.1:${server.port}`));
+    for (const to of [
+      "karl.key@example.com",
+      "Key, Karl (IT) <karl.key@example.com>",
+      "karl@müller.example",
+    ])
+      await send({ ...MESSAGE, to });
+    expect(server.received.map((mail) => mail.to)).toEqual([
+      ["karl.key@example.com"],
+      ["karl.key@example.com"],
+      ["karl@xn--mller-kva.example"],
+    ]);
+    // Two addresses in one text are no list: neither of them gets the mail alone or together.
+    await send({ ...MESSAGE, to: "karl@example.com, eva@example.org" }).catch(() => undefined);
+    const last = server.received.slice(3).flatMap((mail) => mail.to);
+    expect(last).not.toContain("karl@example.com");
+    expect(last).not.toContain("eva@example.org");
+  });
+
   test("logs in with the URL's user name and password, percent-decoded", async () => {
     server = await startFakeSmtp({ credentials: { user: USER, pass: PASS } });
     const url = `smtp://${USER}:${encodeURIComponent(PASS)}@127.0.0.1:${server.port}`;

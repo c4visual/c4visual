@@ -255,7 +255,5 @@ export function isIdentifier(name: unknown): name is string {
   return typeof name === "string" && IDENTIFIER.test(name);
 }
 
-/** Code-unit string order, independent of the locale (as `compareStrings` in the model). */
-export function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
+/** Code-unit string order, independent of the locale. */
+export { compareStrings } from "@c4visual/model";

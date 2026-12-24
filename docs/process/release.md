@@ -38,8 +38,10 @@ The workflow keeps `release-preparation` for seven days:
   package), the image notices, MIT license, build metadata, notes and `SHA256SUMS`.
 
 Download and retain these inputs and the run URL/head for review before any real publication.
-The CLI and `.vsix` inventories use their actual bundled module sets. The image embeds
-`/app/c4visual.cdx.json` from the same production package records as its notices, so a customer's
+`scripts/sbom.mjs` writes the npm inventories: deterministic CycloneDX 1.6 with npm purls, from the
+same package records as the notices. The CLI's and the `.vsix`'s come from their actual bundled module
+sets, with a sidecar for each release asset and an embedded copy in the `.vsix`; keep their turbo inputs
+current. The image embeds `/app/c4visual.cdx.json`, so a customer's
 scanner can see inlined npm code. This npm inventory complements the scanner-generated full
 image inventories; it does not pretend to be a Debian package list or a transitive dependency graph.
 
@@ -54,7 +56,8 @@ Skopeo uses its `-immutable` tag (`v<version>-immutable`): quay.io re-pushes the
 and then drops the old digest, which broke the dry run once (`not found`). If a pinned digest
 vanishes anyway, repin by hand: `docker buildx imagetools inspect quay.io/skopeo/stable:<tag>`,
 copy the index digest into `ci-images/skopeo/Dockerfile` and run `scripts/base-images.test.mjs`.
-Dependabot's `docker` entry covers `/ci-images/skopeo` weekly.
+Dependabot's `docker` entry covers `/ci-images/skopeo` weekly. `release.yml` keeps no build-cache prune
+of its own: a self-hosted runner's `job-completed.sh` trims the cache after every job.
 
 A passing focused test is source evidence. It does not replace a real green dry-run workflow,
 and no dry run reaches the publisher's write steps (they were rehearsed once with a release
@@ -73,24 +76,38 @@ partial result, suppress the finding or increase a budget to make it pass.
    (`deploy/kubernetes/base/c4visual.yaml`) (`ghcr.io/c4visual/c4visual:<version>`, which the
    quick start's readers download from `main`); keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
-   steps and language compatibility notes. It opens with the `### Upgrade notes` block (database
-   schema, PostgreSQL image, configuration, manual steps; "unchanged"/"none" written out), which
-   `scripts/release.mjs` parses into the release metadata (`upgradeNotes`) and the CHANGELOG lint
-   (`changelogProblems`, run by `scripts/release.test.mjs`) requires for every release after 0.3.4
-   and for a non-empty Unreleased section (#383). A tag must be exactly `v<root-version>`; placeholder
+   steps and language compatibility notes, in the form of [Release notes](#release-notes).
+   `scripts/version.test.mjs` holds the manifests, the default tags and the heading to the root
+   version. A tag must be exactly `v<root-version>`; placeholder
    `0.0.0`, mismatches and empty notes are refused. Numeric prerelease identifiers obey SemVer
    (no leading zeroes). A valid `+build` suffix remains in the canonical version/Git tag/labels;
    only the derived Docker tag encodes `+` as `_`, since registries do not permit `+` in tags.
    GitHub prerelease status is derived only from a prerelease suffix in the owner-chosen version;
    build metadata alone does not mark a release as a prerelease.
    `C4V_VERSION` is the canonical version and
-   `C4V_COMMIT` is the full release commit SHA, supplied as image build arguments. Neither an
-   ad-hoc environment label nor a tag changes the source version independently.
-3. **Review the release commit.** Require all five normal CI jobs on that exact commit, including
-   Docker smoke, E2E and the Kubernetes job (`REQUIRED_CI` in `scripts/release.mjs`, which the
-   preflight checks; on a push to `main` and a `v*` tag the Kubernetes job always runs its smoke
-   test, never only its scope step); no missing check counts as success. Run the existing **Images** workflow
-   on that commit and require its actual Trivy scan job green. The no-cache image build applies
+   `C4V_COMMIT` is the full release commit SHA, supplied as image build arguments (`.git` stays out of
+   the Docker build; the compose-stack builds resolve the checked-out SHA first). Neither an
+   ad-hoc environment label nor a tag changes the source version independently. Health, the sessions'
+   About data, the startup log and MCP name this one build
+   ([running build identity](../../apps/server/notes/running-build-identity.md)); that anyone can read
+   the version is a deliberate trade-off ([security.md](../operate/security.md)).
+3. **Review the release commit.** Require all six CI jobs of `REQUIRED_CI`
+   (`scripts/release.mjs`, which the preflight checks) on that exact commit, including Docker smoke,
+   E2E, the Kubernetes job and the **VS Code extension smoke test**; on a push to `main` and a `v*`
+   tag the last two always run their smoke tests, never only their scope step. No missing check
+   counts as success. The extension's smoke test installs the `.vsix` in a real VS Code and checks
+   its findings and the preview; do the wider
+   [manual checks](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md) before the tag too when
+   the extension or the language server changed, since a Marketplace version cannot be replaced. The
+   Docker job's step
+   **Upgrade an install of the previous release** runs there too: it fills the last published image
+   and starts this commit's image on its volumes
+   ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)). Check in its log that it names the
+   release most installs run (`Fetching release x.y.z`); for a release that installs may skip over,
+   also run `pnpm docker-smoke --upgrade-from <older version>` (0.4.0 or later) on a machine with Docker. Compare
+   what it showed with the changelog's upgrade notes. Run the existing **Images** workflow
+   on that commit and require both of its jobs green (`REQUIRED_IMAGES`): the actual Trivy scan, and
+   the image started on a native arm64 runner through the compose smoke test. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
@@ -156,6 +173,17 @@ partial result, suppress the finding or increase a budget to make it pass.
    on the release commit is green and the site's Changelog page shows the new version.
    Verify the signed checksums and image identity as below. Update the reference deployment and the
    support table of [SECURITY.md](../../SECURITY.md). Then announce the tested release.
+
+## Release notes
+
+`scripts/release.mjs prepare` copies the version's CHANGELOG section (`Unreleased` while the version is
+the placeholder `0.0.0`) byte for byte into the body of the GitHub release. It refuses text before the first `###`
+heading and any heading other than Added, Changed, Deprecated, Removed, Fixed and Security, except a
+first `### Upgrade notes` block. That block has exactly four entries, none empty ("unchanged" and
+"none" written out): `Database schema` (`unchanged` or `migrates forward (backup first)`),
+`PostgreSQL image`, `Configuration` and `Manual steps`. `upgradeNotesOf` parses it into the release
+metadata (`upgradeNotes`). The CHANGELOG lint (`changelogProblems`, run by `scripts/release.test.mjs`)
+requires it for every release after 0.3.4 and for a non-empty Unreleased section (#383).
 
 ## Done with the first release
 

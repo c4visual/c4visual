@@ -26,8 +26,8 @@ pnpm --filter @c4visual/dsl exec vitest run -u   # update snapshots, deliberatel
   (root checklist "adding a DSL concept").
 - Keep the reserved-word list short (57 words, spec 1.0): value sets (`category`, `protocol`,
   `format`, `trigger`, `kind`) are identifiers checked by the validator, not keywords; a new
-  keyword that collides with a value goes into `Value` as a soft keyword. Every keyword spec 1.1,
-  1.2, 1.3, 1.4 or 1.5 adds is a soft keyword (`SOFT_KEYWORDS` = the `Id` rule, ADR-0040, ADR-0042, ADR-0043, ADR-0048): every id position is an
+  keyword that collides with a value goes into `Value` as a soft keyword. Every keyword a
+  version after 1.0 adds is a soft keyword (`SOFT_KEYWORDS_BY_VERSION`; `SOFT_KEYWORDS` = the `Id` rule, ADR-0040): every id position is an
   `Id`, never a bare `ID`, and the reserved words never grow
   ([grammar conventions](notes/grammar-conventions.md)).
 - Grammar shape: `name` is the identifier, `displayName` the quoted name; statements go into

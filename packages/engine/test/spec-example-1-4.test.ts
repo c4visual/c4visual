@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { type CompileResult, compile } from "@c4visual/engine";
 import {
   type FileSet,
-  SOFT_KEYWORDS,
+  SOFT_KEYWORDS_BY_VERSION,
   stageTarget,
   valueStreamMaturity,
   valueStreamsInOrder,
@@ -15,9 +15,6 @@ import { beforeAll, describe, expect, test } from "vitest";
 // (packages/engine/turbo.json).
 
 const SPEC = new URL("../../../docs/reference/language-specification.md", import.meta.url);
-
-/** The words spec 1.4 adds (value stream targets, ADR-0043 update 2026-12-12). */
-const SOFT_KEYWORDS_1_4 = ["avoids", "expects", "guideline"];
 
 /** The section `## 19. …` of the spec, as a workspace (as `spec-example-1-3.test.ts` reads it). */
 function exampleFiles(): FileSet {
@@ -50,14 +47,14 @@ describe("the spec's example of spec 1.4 (spec §19)", () => {
   });
 
   test("uses every word spec 1.4 adds, and the forms they take", () => {
-    expect(SOFT_KEYWORDS.filter((word) => SOFT_KEYWORDS_1_4.includes(word))).toEqual(
-      SOFT_KEYWORDS_1_4,
-    );
     const text = [...files.values()].join("\n");
     for (const form of [/\bexpects system\b/, /\bexpects category\b/, /\bavoids category\b/]) {
       expect(text).toMatch(form);
     }
     expect(text).toMatch(/\bguideline "/);
+    for (const word of SOFT_KEYWORDS_BY_VERSION["1.4"]) {
+      expect(text, word).toMatch(new RegExp(`\\b${word}\\b`));
+    }
   });
 
   test("derives what the section says: the Angebot stage expects the CRM, the others the ERP", () => {

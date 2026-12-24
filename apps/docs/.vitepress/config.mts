@@ -1,11 +1,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type DefaultTheme, defineConfig, type MarkdownOptions, type Plugin } from "vitepress";
+import {
+  createMarkdownRenderer,
+  type DefaultTheme,
+  defineConfig,
+  type MarkdownOptions,
+  type Plugin,
+} from "vitepress";
 import { fontLicenseGuard } from "../../web/vite-plugins/font-license-guard.ts";
 import { sameOriginFonts } from "../../web/vite-plugins/same-origin-fonts.ts";
 import { siteFiles, writeManifest } from "./build.ts";
 import { configureMarkdown, INTERNAL, REPOSITORY, slugify } from "./markdown.ts";
+import { checkGermanSearch, germanFrameSections, type SearchSection } from "./search.ts";
 import { PARTS } from "./structure.ts";
 
 const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -56,6 +63,14 @@ const c4v: NonNullable<MarkdownOptions["languages"]>[number] = {
   name: "c4v",
 };
 
+const markdown: MarkdownOptions = {
+  theme: { light: "github-light", dark: "github-dark-dimmed" },
+  anchor: { slugify },
+  headers: { slugify },
+  languages: [c4v],
+  config: configureMarkdown,
+};
+
 const editLink = (text: string) => ({ pattern: `${REPOSITORY}/edit/main/docs/:path`, text });
 
 export default defineConfig({
@@ -75,13 +90,7 @@ export default defineConfig({
   // own theme on the same origin, so the help opens in the app's theme.
   appearance: true,
   head: [["link", { rel: "icon", type: "image/svg+xml", href: `${base}favicon.svg` }]],
-  markdown: {
-    theme: { light: "github-light", dark: "github-dark-dimmed" },
-    anchor: { slugify },
-    headers: { slugify },
-    languages: [c4v],
-    config: configureMarkdown,
-  },
+  markdown,
   vite: {
     plugins: [
       // The pages live outside this package (docs/), and pnpm links vue and vitepress only here:
@@ -111,7 +120,10 @@ export default defineConfig({
     const source = page.params?.source;
     if (typeof source === "string") page.filePath = `${source}.md`;
   },
-  buildEnd: (site) => writeManifest(site.outDir),
+  buildEnd: (site) => {
+    checkGermanSearch(site.outDir);
+    writeManifest(site.outDir);
+  },
   locales: {
     root: {
       label: "English",
@@ -158,6 +170,14 @@ export default defineConfig({
       provider: "local",
       options: {
         detailedView: true,
+        miniSearch: {
+          // `undefined` leaves a page to VitePress, which its types do not say. VitePress keeps one
+          // renderer: this is the one it indexes the other pages with.
+          _splitIntoSections: (path) =>
+            germanFrameSections(DOCS, path, () =>
+              createMarkdownRenderer(DOCS, markdown, base),
+            ) as Promise<SearchSection[]>,
+        },
         locales: {
           de: {
             translations: {

@@ -8,11 +8,11 @@ import {
 import type { DataKey, EditOperation, LandscapeKey, OrgKey } from "@c4visual/model";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, callApi } from "../../lib/api";
-import { DialogNote } from "../account/dialog-parts";
 import { editProblem, editProblemText } from "../edit/errors";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { stepLinkValue } from "../process-edit/link-options";

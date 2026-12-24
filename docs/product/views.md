@@ -774,13 +774,13 @@ editor page, every other role gets a read-only note instead of the save bar.
 
 "Beschrieben in Prozess" links the step to the process that describes it in full
 ([ADR-0048](../adr/0048-a-step-calls-a-process.md)). In both forms the field comes after the data
-(for Experts after "Über"); in the editor's panel Rolle follows it. Its menu lists every active
+(for Experts after "Über"); in the editor's panel Rolle follows it. Its menu lists every other active
 process of every department under its department, with a search by process or department (and by
-DSL path in Expert mode); "Kein Prozess" clears the link. A sentence below the field says that the
+DSL path in Expert mode), processes found by their own name first; "Kein Prozess" clears the link. A sentence below the field says that the
 step keeps its system, data and role: they say what it hands over and gets back. An archived
 process is not offered; a step that already names one shows its name and "Archiviert".
 While editing in the process editor, a process that leads back to this one (C4V-PR-010) and an
-archived one (C4V-PR-011) are named at the task and counted in the save bar; the form of a process
+archived one (C4V-PR-011) are named at the task, as on the process page, and counted in the save bar; the form of a process
 without a diagram names the first new finding in its footer. Both are warnings and block no save.
 The save dialog and the review say the change in words ("jetzt beschrieben in Prozess …"). The link
 is saved in the `.c4v` file. Creating the called process is not part of the form.
@@ -791,7 +791,8 @@ gives it its earlier type back, else a plain task; name, size and flows stay
 file too, and the save bar counts "1 Typ geändert" beside the link. Events, gateways, sub-processes
 and a task right after an event-based gateway keep their look, as does a step linked outside the
 editor. Undo on the canvas takes back the drawing only: the link stays, and the marker shows it. A
-call activity without a process is allowed and offers the link like any task.
+call activity without a process is allowed and offers the link like any task. "Diagramm erzeugen"
+draws the steps that name a process as call activities too.
 
 The modeler opens with the whole diagram beside the palette and the bpmn.io watermark;
 a diagram that would show smaller than the readable zoom (task text at about 9.6px) starts at that
@@ -1280,16 +1281,17 @@ path of field names („Auftraggeber → Kundengruppe“), several roles joined 
 as such for the page. The field list shows a field's type in words („Datum“), „ja“ for a key
 field, the referenced object's name and the code list as „MB – Maschinenbau, AU – Automotive, SO“.
 The coverage line reads „4 Kennzahlen · 3 mit Daten verknüpft · 3 mit Definition · 2 mit
-Zeitbezug“, beside a table of the fields per record (Felder, mit Bedeutung). All three download
-as CSV and Excel with the shown rows, with the formula guard of
-[ADR-0032](../adr/0032-spreadsheet-import.md); no scenario overlay.
+Zeitbezug“. The bus matrix downloads as CSV and Excel, each record with its number of fields and
+of fields with a meaning (Felder, mit Bedeutung), with the formula guard of
+[ADR-0032](../adr/0032-spreadsheet-import.md); the field lists and the coverage line have no
+download of their own. No scenario overlay.
 The columns are only the dimensions some record reaches, master data
 by name, then Werk, Gesellschaft and Zeit (the date fields of the record and its header); rows are
 the records by name; fields keep the order they are written in, groups are listed by name (a group
 without fields too, so the page can show its attributes), fields declared beside named groups
-(C4V-MD-006) come last without a group; a field list's download has a first column Datengruppe;
+(C4V-MD-006) come last without a group;
 the coverage line counts all KPIs, those linked to data, with a definition and with a time field,
-in that order; Expert mode adds the DSL path and the source to a download.
+in that order; Expert mode adds the DSL path and the source to the download.
 
 **The Kennzahlen screens**: the sidebar entry „Kennzahlen“ (lucide `gauge`) between
 Stammdaten and Fähigkeiten; the tabs „Kennzahlen | Berichte“ at `/r/$ref/kpis` and
@@ -1413,8 +1415,7 @@ palette lists „Datenmodell“ after „Bewegungsdaten“ in KeyUser and Expert
   header's field reads in `text-3`, with „über den Kopf Ausgangsrechnung“ as tooltip and for screen
   readers (no new cell colour). Under it the panel „Felder je Bewegungsdaten“ in the Schnittstellen
   table's look (Bewegungsdaten, Felder, Mit Bedeutung; Experts the DSL path and the source). The
-  page header's „Exportieren“ downloads the bus matrix, the second panel's its table (its
-  label rows, the shown rows). The tab opens on a diagram and the Busmatrix
+  page header's „Exportieren“ downloads the bus matrix. The tab opens on a diagram and the Busmatrix
   is its second view, laid out as the matrices are ([below](#the-data-model-diagram)); the panel „Felder je Bewegungsdaten“ is folded into the export, and the full-width rule keeps the
   roles as text, takes the fields off the matrix (they are on the record page) and drops its
   switch ([Matrices full width](#matrices-full-width-with-collapsible-objects)).
@@ -1962,10 +1963,8 @@ can share a physical name), and a surrogate key or a `references` column of a DW
 with commas („ERP · RECHNUNGSKOPF.RECHNUNG_NR, RECHNUNGSPOS.RECHNUNG_NR“), in the derived model's
 order: the leading (or origin) system first. The loads table lists each load (from → into) with
 the data it carries, the interfaces that cover it and their rhythm; what no interface carries is
-C4V-SRC-005's finding. The coverage line reads „1 von 4 Kennzahlen bis zur Quelle belegt · 3 von 3
-Bewegungsdaten mit Faktentabelle · 1 von 3 Dimensionen mit Dimensionstabelle“. Downloads (CSV with
-the formula guard, as the tables): a cell holds one value, so System and Schema are two
-columns, and a load covered by two interfaces is two rows, one rhythm each.
+C4V-SRC-005's finding. Of these only the table list downloads (CSV and Excel, with the formula guard, as the
+tables): a cell holds one value, so System and Schema are two columns.
 
 **The Datenquellen tab and the table page.** The tab
 „Datenquellen“ and its palette entry show in Expert mode only (`/r/$ref/e/data-sources`, the list

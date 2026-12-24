@@ -222,8 +222,8 @@ describes the inspection in a process of its own. Do not describe it a second ti
 that process.
 
 1. Click the task in the process editor, or the step and **Edit link** in a process without a diagram.
-2. Under **Described in process**, open **Choose a process**. The list holds the active processes of
-   every department. Search by the name of the process or the department, and choose it.
+2. Under **Described in process**, open **Choose a process**. The list holds the other active
+   processes, of every department. Search by the name of the process or the department, and choose it.
 3. Keep the step's **System**, data and **Role**. They say what your step hands over and what it gets
    back. C4visual checks them as before, but it does not check them against the linked process.
 4. Save as always. In the process editor the save names the linked process at the step.

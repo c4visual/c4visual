@@ -25,15 +25,24 @@ import { useContentLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { findingTexts } from "../catalog/table-texts";
-import { SourceLink } from "../editor/source-link";
 import { TableExportMenu } from "../export/export-menu";
 import { useImport } from "../import/import-provider";
 import { templateUrl } from "../import/templates";
 import { useCompiled } from "../views/compiled";
-import { dslPath, nameOf, type Translate, usePlainT } from "../views/text";
+import { nameOf, type Translate, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
-import { CELL, FIRST, HEAD, KpiFilters, KpiLinks, LAST, labelTexts, MIDDLE } from "./kpi-table";
+import {
+  CELL,
+  FIRST,
+  HEAD,
+  KpiFilters,
+  KpiLinks,
+  LAST,
+  labelTexts,
+  MIDDLE,
+  PathAndSourceCells,
+} from "./kpi-table";
 import { KpiTabs } from "./kpi-tabs";
 import { type MeasuresSearch, measuresFilter, measuresSearch } from "./kpis-search";
 import { hasLineage } from "./lineage-link";
@@ -327,24 +336,11 @@ function MeasureTable(props: {
                 </span>
               </td>
               {technical && (
-                <td className={cn(CELL, MIDDLE, "whitespace-nowrap font-mono text-xs leading-5")}>
-                  {dslPath(row.measure)}
-                </td>
-              )}
-              {technical && (
-                <td
-                  className={cn(
-                    CELL,
-                    LAST,
-                    "whitespace-nowrap font-mono text-text-3 text-xs leading-5",
-                  )}
-                >
-                  <SourceLink
-                    source={row.declaredAt}
-                    currentRef={currentRef}
-                    className="leading-5"
-                  />
-                </td>
+                <PathAndSourceCells
+                  element={row.measure}
+                  source={row.declaredAt}
+                  currentRef={currentRef}
+                />
               )}
             </tr>
           ))}

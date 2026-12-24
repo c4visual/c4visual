@@ -17,8 +17,9 @@ import {
 import type { LandscapeKey, OrgKey } from "@c4visual/model";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -520,7 +521,11 @@ function ImportFlow(props: {
             </p>
           </div>
         )}
-        {problem !== null && <Note role="alert">{t(problem.key, problem.params)}</Note>}
+        {problem !== null && (
+          <DialogNote className="leading-normal" role="alert">
+            {t(problem.key, problem.params)}
+          </DialogNote>
+        )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-[18px] py-3">
         {step.kind === "select" && (
@@ -833,7 +838,7 @@ function PreviewStep(props: {
           onChange={props.onSystem}
         />
       )}
-      <Section title={t("import.dialog.preview.title")}>
+      <DialogSection title={t("import.dialog.preview.title")}>
         {preview.sheets.length > 1 && (
           <div className="self-start">
             <Segmented
@@ -871,7 +876,7 @@ function PreviewStep(props: {
             {t("import.dialog.preview.replanning")}
           </p>
         )}
-      </Section>
+      </DialogSection>
       {preview.plan !== null && <Findings plan={preview.plan} model={props.model} />}
     </>
   );
@@ -1082,7 +1087,7 @@ function Findings(props: {
       : []),
   ].join(" · ");
   return (
-    <Section title={title}>
+    <DialogSection title={title}>
       {rows.length === 0 ? (
         <p className="text-[13px] text-text-3">{t("import.dialog.findings.none")}</p>
       ) : (
@@ -1108,7 +1113,7 @@ function Findings(props: {
           )}
         </>
       )}
-    </Section>
+    </DialogSection>
   );
 }
 
@@ -1187,29 +1192,5 @@ function PreviewFooter(props: {
         </>
       )}
     </>
-  );
-}
-
-function Section(props: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
-  );
-}
-
-/** A neutral inner note (`surface-subtle`), as in the upload dialog: these are not findings. */
-function Note(props: { readonly role: "alert" | "status"; readonly children: ReactNode }) {
-  return (
-    <p
-      role={props.role}
-      className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2"
-    >
-      {props.children}
-    </p>
   );
 }

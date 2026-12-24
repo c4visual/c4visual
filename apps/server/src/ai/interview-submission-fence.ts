@@ -1,6 +1,5 @@
 import { AiSettings } from "@c4visual/api-contract";
 import { and, eq } from "drizzle-orm";
-import { hashToken } from "../auth/sessions.ts";
 import type { Database } from "../db/client.ts";
 import {
   aiSettings,
@@ -12,6 +11,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import { freezeInterviewIntent, requireInterviewSnapshot } from "./interview-confirmation.ts";
 import { draftIntentHash } from "./interview-draft-plan.ts";
+import { holdsExecution, leaseExpired } from "./interview-submission-proof.ts";
 import type { InterviewSubmissionExecution } from "./interview-submit-types.ts";
 import { effectiveStartedDeadline } from "./session-deadlines.ts";
 
@@ -60,8 +60,7 @@ export async function requireInterviewSubmissionWrite(
       !session ||
       attempt?.state !== "pending" ||
       attempt.id !== input.execution.attemptId ||
-      attempt.executionVersion !== input.execution.version ||
-      attempt.executionTokenHash !== hashToken(input.execution.token) ||
+      !holdsExecution(attempt, input.execution) ||
       attempt.intent === null ||
       attempt.proposalNumber !== input.proposalNumber ||
       session.generation !== attempt.generation ||
@@ -91,8 +90,7 @@ export async function requireInterviewSubmissionWrite(
     if (!Number.isFinite(now.getTime())) throw new RangeError("Invalid submission clock");
     // AI availability and budget are deliberately irrelevant to human-confirmed submission.
     if (
-      attempt.executionExpiresAt === null ||
-      attempt.executionExpiresAt <= now ||
+      leaseExpired(attempt, now) ||
       !login ||
       login.expiresAt <= now ||
       effectiveStartedDeadline({ ...identity, ...session }, policy.retention).expiresAt <= now

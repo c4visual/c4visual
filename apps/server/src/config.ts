@@ -23,6 +23,7 @@ import { z } from "zod";
 import { DEFAULT_AI_MODEL } from "./ai/defaults.ts";
 import { isPasswordHash } from "./auth/password.ts";
 import { logoTypeOf } from "./branding/logo.ts";
+import { isLoopbackHost } from "./loopback.ts";
 import { defaultCompileWorkers } from "./model/compile-pool.ts";
 import { type QuickStartLogin, readQuickStartLogins } from "./quickstart/logins-list.ts";
 import { buildInfoProblems } from "./version.ts";
@@ -375,7 +376,6 @@ export function configErrorReport(error: ConfigError): string {
 const MIN_ADMIN_PASSWORD_LENGTH = 12;
 const DEFAULT_OIDC_SCOPES = ["openid", "profile", "email"] as const;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** Git-ignored (`.data/`) local runtime data; the Docker image sets `/data/repo`. */
 const DEFAULT_REPO_PATH = ".data/repo";
 /** `apps/web/dist` of this checkout; a bundled build (the Docker image) sets `C4V_WEB_DIR`. */
@@ -472,12 +472,11 @@ export function parseSmtpUrl(value: string): SmtpConfig | null {
     if (auth.user === "") return null;
   }
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
-  const loopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
   return {
     host,
     port: url.port === "" ? (secure ? 465 : 587) : Number(url.port),
     secure,
-    requireTls: !secure && auth !== null && !loopback,
+    requireTls: !secure && auth !== null && !isLoopbackHost(host),
     auth,
   };
 }
@@ -502,7 +501,7 @@ function isIssuerUrl(value: string): boolean {
   if (!URL.canParse(value)) return true;
   const url = new URL(value);
   if (url.search !== "" || url.hash !== "") return false;
-  return url.protocol === "https:" || LOOPBACK_HOSTS.has(url.hostname);
+  return url.protocol === "https:" || isLoopbackHost(url.hostname);
 }
 
 /** An IPv4 or IPv6 address, optionally with a prefix length (CIDR). */

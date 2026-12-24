@@ -40,6 +40,7 @@ import {
 import type { Database } from "../db/client.ts";
 import { users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
+import { isLoopbackHost } from "../loopback.ts";
 import { buildInfo } from "../version.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { addContractRoute } from "./descriptors.ts";
@@ -211,8 +212,6 @@ async function finishSession(
   return auth;
 }
 
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 /**
  * Whether the login came from a page opened over plain http on a host other than this machine: a
  * `Secure` cookie set for it is dropped by the browser (loopback counts as secure). Read from
@@ -222,7 +221,7 @@ function plainHttpOrigin(origin: string | undefined): boolean {
   if (origin === undefined) return false;
   try {
     const url = new URL(origin);
-    return url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname);
+    return url.protocol === "http:" && !isLoopbackHost(url.hostname);
   } catch {
     return false;
   }
@@ -314,6 +313,15 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     return finishSession(request, reply, deps, account.userId, "local", opened);
   };
 
+  /** A password sign-in just set a cookie its page's browser drops ({@link plainHttpOrigin}). */
+  const warnDroppedCookie = (request: FastifyRequest, userId: string): void => {
+    if (!deps.secureCookie || !plainHttpOrigin(request.headers.origin)) return;
+    request.log.warn(
+      { userId },
+      "local login over plain http: the browser drops the Secure session cookie; open the app at its https address (C4V_PUBLIC_URL)",
+    );
+  };
+
   addContractRoute(app, API.login, async ({ body }, request, reply) => {
     // Neither a local admin nor local accounts: nothing to guess and no scrypt to run.
     if (localAdmin === null && !deps.localAccounts) throw refused(request);
@@ -325,12 +333,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       const userId = await upsertLocalAdmin(db, localAdmin.username);
       const auth = await beginSession(request, reply, deps, userId, "local");
       request.log.info({ userId }, "local admin logged in");
-      if (deps.secureCookie && plainHttpOrigin(request.headers.origin)) {
-        request.log.warn(
-          { userId: auth.userId },
-          "local login over plain http: the browser drops the Secure session cookie; open the app at its https address (C4V_PUBLIC_URL)",
-        );
-      }
+      warnDroppedCookie(request, auth.userId);
       return describeSession(deps, auth, await deps.aiAvailable(), false);
     }
     if (outcome.mustChangePassword) {
@@ -347,12 +350,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     const auth = await beginLocalAccountSession(request, reply, outcome);
     if (auth === null) throw refused(request);
     request.log.info({ userId: outcome.userId }, "local account logged in");
-    if (deps.secureCookie && plainHttpOrigin(request.headers.origin)) {
-      request.log.warn(
-        { userId: auth.userId },
-        "local login over plain http: the browser drops the Secure session cookie; open the app at its https address (C4V_PUBLIC_URL)",
-      );
-    }
+    warnDroppedCookie(request, auth.userId);
     return describeSession(deps, auth, await deps.aiAvailable(), false);
   });
 
@@ -395,12 +393,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       request.log,
       { userId: outcome.userId, action: "password-change" },
     );
-    if (deps.secureCookie && plainHttpOrigin(request.headers.origin)) {
-      request.log.warn(
-        { userId: auth.userId },
-        "local login over plain http: the browser drops the Secure session cookie; open the app at its https address (C4V_PUBLIC_URL)",
-      );
-    }
+    warnDroppedCookie(request, auth.userId);
     return describeSession(deps, auth, await deps.aiAvailable(), false);
   });
 

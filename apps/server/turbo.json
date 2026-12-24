@@ -11,7 +11,6 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/examples/**",
         "$TURBO_ROOT$/docs/reference/language-specification.md",
-        "$TURBO_ROOT$/docs/model/import.md",
         "$TURBO_ROOT$/scripts/demo-seed.mjs",
         "$TURBO_ROOT$/scripts/demo-proposals.json"
       ]

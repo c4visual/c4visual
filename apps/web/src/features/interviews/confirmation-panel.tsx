@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { DialogNote } from "../account/dialog-parts";
 import { Chip, Panel } from "../views/ui/panel";
 import { useInterviewLaneNames } from "./bpmn-lanes";
 import { InterviewDraftCards } from "./draft-cards";

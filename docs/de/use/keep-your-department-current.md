@@ -238,9 +238,9 @@ einmal. Verknüpfen Sie Ihren Schritt mit diesem Prozess.
 
 1. Klicken Sie im Prozess-Editor auf die Aufgabe, bei einem Prozess ohne Diagramm auf den Schritt und
    auf **Verknüpfung bearbeiten**.
-2. Öffnen Sie unter **Beschrieben in Prozess** die Liste **Prozess wählen**. Sie enthält die aktiven
-   Prozesse aller Abteilungen. Suchen Sie nach dem Namen des Prozesses oder der Abteilung und wählen
-   Sie ihn.
+2. Öffnen Sie unter **Beschrieben in Prozess** die Liste **Prozess wählen**. Sie enthält die
+   anderen aktiven Prozesse, aus allen Abteilungen. Suchen Sie nach dem Namen des Prozesses oder der
+   Abteilung und wählen Sie ihn.
 3. Lassen Sie **System**, Daten und **Rolle** des Schritts stehen. Sie sagen, was Ihr Schritt
    übergibt und was er zurückbekommt. C4visual prüft sie wie bisher, aber nicht gegen den verknüpften
    Prozess.

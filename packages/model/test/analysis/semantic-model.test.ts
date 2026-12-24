@@ -4,12 +4,12 @@ import {
   type Measure,
   type ModelElement,
   measureAdditivity,
-  measureFacts,
   type SemanticModel,
   semanticModel,
 } from "@c4visual/model";
 import { describe, expect, test, vi } from "vitest";
 import {
+  factsOfMeasures,
   MAX_FACT_HEADERS,
   MAX_ROLE_PATH,
   MAX_ROLES_PER_FACT,
@@ -1079,7 +1079,7 @@ describe("semanticModel: shared per model, blank texts and long chains", () => {
     let added: number;
     let sorted: number;
     try {
-      facts = measureFacts(m, top);
+      facts = factsOfMeasures(m, [top]);
       added = adds.mock.calls.length;
       sorted = sorts.mock.calls.length;
     } finally {

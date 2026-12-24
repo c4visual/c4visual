@@ -9,7 +9,7 @@ import type {
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
@@ -53,6 +53,7 @@ import {
 } from "./proposal-review";
 import { HEAD_MISSING_KEY, ORIGIN_LABELS, statusChip, userName } from "./proposal-text";
 import { proposalQuery, proposalReviewQuery } from "./queries";
+import { ReviewPanel } from "./review-panel";
 
 /** What the slots of the page see. */
 export interface ProposalReviewContext {
@@ -253,28 +254,6 @@ function ReviewLayout(props: {
         </div>
       </div>
     </>
-  );
-}
-
-/** A panel as on the Proposal designs: header row (h2 16px, hint, extras), then the body. */
-export function ReviewPanel(props: {
-  readonly title: string;
-  readonly hint?: ReactNode;
-  readonly extra?: ReactNode;
-  readonly children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="min-w-0 rounded-xl border border-border bg-surface">
-      <div className="flex flex-wrap items-center gap-3 border-border border-b px-4 py-3">
-        <h2 id={id} className="font-semibold text-base">
-          {props.title}
-        </h2>
-        {props.hint}
-        {props.extra}
-      </div>
-      {props.children}
-    </section>
   );
 }
 

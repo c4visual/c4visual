@@ -1,6 +1,6 @@
 # Interview evidence in proposal review
 
-`features/proposals/interview-review-panel.tsx` reuses `ReviewPanel` in the ordinary interview-origin
+`features/proposals/interview-review-panel.tsx` reuses `ReviewPanel` (`review-panel.tsx`) in the ordinary interview-origin
 review and the roleless one-proposal conversation. Viewer-bound polling masks older transcript on
 a failed refresh, removes denied private cache and transfers focus when revoked content disappears.
 The scoped page uses display names and never requests the company model or ordinary proposal API;

@@ -16,7 +16,8 @@ const TITLE = "font-semibold text-[28px] leading-9 tracking-[-0.01em]";
  * Page header (docs/design/README.md): 13px eyebrow (section · context), the h1, then a 14px
  * subtitle; actions sit on the right and, where they do not fit beside the title, wrap below it
  * together: one group, so that no single button is left on a row of its own under the title
- * (the German "Hochladen" of the Expert landscape). A `titleChip` sits next to
+ * (the German "Hochladen" of the Expert landscape). A long word or key in the title breaks instead
+ * of widening the page on a phone. A `titleChip` sits next to
  * the h1, 10px after it (the process editor's "neu", the `ProcessEntry` design). On a
  * scenario the fork notice follows it (`ScenarioForkNotice`), so every scenario page has it under
  * its header, and under it the scenario note of its proposal for `main` (`ScenarioProposalNote`).
@@ -54,7 +55,9 @@ export function PageHeader(props: {
         <div className="min-w-0 flex-[1_1_420px]">
           {props.trail ?? <p className="mb-1 text-[13px] text-text-muted">{props.eyebrow}</p>}
           {/* One h1 element with or without the chip: it never remounts when the chip shows. */}
-          <h1 className={cn(TITLE, "inline align-middle")}>{props.title}</h1>
+          <h1 className={cn(TITLE, "inline align-middle [overflow-wrap:anywhere]")}>
+            {props.title}
+          </h1>
           {props.titleChip !== undefined && (
             <span className="ml-2.5 inline-block align-middle">{props.titleChip}</span>
           )}

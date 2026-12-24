@@ -18,12 +18,42 @@
   spreadsheet import joins the channels ([ADR-0032](0032-spreadsheet-import.md); see
   [Update 2026-11-12 (import channel)](#update-2026-11-12-import-channel)); 2026-11-14, the head
   side of a refresh maps no renamed keys (a clarification; see
-  [Update 2026-11-14 (refresh renames)](#update-2026-11-14-refresh-renames))
+  [Update 2026-11-14 (refresh renames)](#update-2026-11-14-refresh-renames)); 2026-12-24, a
+  workflow's role floors stay beside `authorizeChange` (a clarification; see
+  [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)) and the section
+  [Current decision](#current-decision)
 - **Exception:** [ADR-0035](0035-read-only-demo-refs.md#not-a-write-channel): the load of the read-only demo refs `refs/demo/*` writes the image's demo layer outside
   these channels; no channel writes a demo ref.
 - **Amended:** 2026-12-12 by [ADR-0046](0046-keyusers-commit-process-review-status.md): a KeyUser
   commits the review status of the own department's processes directly; `authorizeChange` allows
   that one `commit` (see [Update 2026-12-12 (review status)](#update-2026-12-12-review-status)).
+
+## Current decision
+
+What holds after the update of 2026-12-24, in short; the sections named are the detail and the record.
+Rewrite it with every update ([the ADR rule](README.md)).
+
+- **One change shape:** every channel (uploads, the DSL editor, forms and review actions, the modeler,
+  proposals, MCP, git push, the interview, the spreadsheet import, AI drafts) writes `FileChanges`, one
+  commit per save with compare-and-swap. A moved ref is 409 `ref_changed`; edit operations are
+  re-planned and land only as previewed.
+- **Who writes where:** Experts and admins commit to `main` and `scenario/*`; KeyUsers propose, except
+  the review status of their own processes ([ADR-0046](0046-keyusers-commit-process-review-status.md));
+  AI and MCP always propose.
+- **The "no new errors" gate:** errors the write introduces refuse it (422 `compile_errors`), inherited
+  ones never do, and nobody overrides it. Findings are compared without their range, the hint params and
+  the param `cycle`, after mapping renamed keys and moved paths. A refresh refuses only errors new
+  against both heads; a push to a proposal branch may carry errors, its merge may not.
+- **Transport and origin:** the server derives the transport from the endpoint and sets the origins a
+  client may not send; trailers record the origin, renamed keys, the proposal and moved paths, and only
+  those of commits the app wrote (`app_commits`) are trusted.
+- **One authorization function:** every write route, MCP tool, git hook and the interview asks
+  `authorizeChange`. Its exceptions are [ADR-0026](0026-keyuser-maintained-by.md),
+  [ADR-0041](0041-keyuser-fields-of-department-data.md) and ADR-0046. A workflow's floor beside it only
+  narrows: "Experts and admins only" goes through `requireReviewer`, "REST only" through
+  `requireRest`; the other floors stay with their step and are listed in
+  [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow).
+- **One audit port** records every ref update, 365 days by default.
 
 ## Context
 
@@ -174,8 +204,10 @@ decides what reaches `main`.
 - **[ADR-0017](0017-interview-assistant.md) invitations** become a grant of `read` and `propose` on
   one department's `departments/<id>/**`, over the `interview` transport only, until the interview
   is submitted, cancelled or expired.
-- Every write route, MCP tool, git hook and the interview call `authorizeChange`; no channel checks
-  roles on its own. `canWritePaths` and `authorizeMcp` delegate to it.
+- Every write route, MCP tool, git hook and the interview call `authorizeChange`; no channel allows
+  what it refuses. A workflow step may have a floor of its own beside it
+  ([Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)).
+  `authorizeMcp` delegates to it.
 
 ### Grant-only principals and the route hook
 
@@ -547,7 +579,8 @@ so a pure rename introduced an error. It changes no decision of this ADR.
 
 - **The comparison:** a cycle finding is compared by code, severity, target and file (and
   otherwise as every finding), without its `cycle`: it is the same finding as long as its element
-  is on a cycle (`CYCLE_CODES` in `packages/model/src/diagnostics-delta.ts`). A rename maps the
+  is on a cycle. The param `cycle` decides, not a list of codes
+  (`packages/model/src/diagnostics-delta.ts`, 2026-12-24). A rename maps the
   target as before, so a renamed member keeps its finding. The path is still shown.
 - Why: the finding says "this element is on a cycle"; the path is an explanation, chosen among
   many, and must not decide whether a change introduces an error.
@@ -555,7 +588,10 @@ so a pure rename introduced an error. It changes no decision of this ADR.
   survives every change of the other cycles through it, and a rename changes key order); a hint
   param (`HINT_PARAMS` are optional params no message interpolates; `cycle` is interpolated).
 - 2026-12-23: C4V-PR-010 (a process that calls itself, spec 1.5,
-  [ADR-0048](0048-a-step-calls-a-process.md)) joins `CYCLE_CODES`.
+  [ADR-0048](0048-a-step-calls-a-process.md)) is a cycle finding too.
+- 2026-12-24 (#521): the comparison leaves the param `cycle` out for every code, where it named the
+  five codes before (`CYCLE_CODES`). Exactly these have the param, so no comparison changes; a new
+  cycle rule can no longer be forgotten.
 
 ## Update 2026-12-12 (review status)
 
@@ -574,3 +610,36 @@ beside the proposal exceptions of ADR-0026 and ADR-0041.
   trailer (`form`) and the `ref-update` event; each status change also records one
   `process-review-status` event (actor, role, process key, old and new status, ref, commit,
   transport). A batch with any other operation is no exception: a KeyUser proposes it.
+
+## Update 2026-12-24 (role floors of a workflow)
+
+Update 2026-12-24 (#521): the rule "no channel checks roles on its own" was stricter than the code and
+than what `authorizeChange` can decide. It has no action for some steps of a workflow: who asks a
+Rückfrage, who proposes a scenario or moves its proposal, who proposes a counter-change, who imports,
+who reads the interview roster. Each wrote the same check for Experts and admins with its own refusal.
+No right changes, so it needs no superseding ADR.
+
+- **Workspace content:** every write route, MCP tool, git hook and the interview asks `authorizeChange`
+  (role, departments, token scopes, refs, paths, transport), as before. A floor beside it only narrows a
+  step: it never allows what `authorizeChange` refuses, and never replaces it on a write.
+- **Two shared floors** have a helper beside it in `auth/permissions.ts`: "Experts and admins only" goes
+  through `requireReviewer(principal, message)` (`forbidden` with the reason `role`), "REST only"
+  through `requireRest(transport, message)` (`transport`).
+- **The other floors stay with their step**, today:
+  - `requireLocalImporter` (`write/imports.ts`): KeyUsers and up import local tools, a KeyUser into an
+    own department only ([ADR-0032](0032-spreadsheet-import.md)). `requireDepartmentPaths` there and
+    `requireOneDepartment` (`write/edits.ts`) narrow the paths further.
+  - `importTemplateOf` (`write/imports.ts`): the import template needs a reading role, not a grant alone.
+  - The proposal service: `isAuthorOrReviewer` for commits, title and description, the author alone for
+    withdrawing and for editing a comment, the author or an admin for deleting one, an admin alone for
+    redacting, and a grant-only principal on its own interview's proposal only
+    ([ADR-0023](0023-change-proposal-workflow.md)).
+  - The comments on processes (`comments/service.ts`): `mayResolve` (Experts, admins and the
+    department's KeyUsers), the author or an admin for deleting. They are app data and change no
+    workspace file, so `authorizeChange` is not asked, departments included
+    ([ADR-0044](0044-comments-on-processes-are-app-data.md)).
+- `canWritePaths`, a check of the paths alone that delegated to `authorizeChange`, is gone: nothing
+  called it. Its path cases are tested on `authorizeChange`.
+- Why: a reader can tell a workflow's floor from a channel that decides on its own. A new floor for
+  Experts and admins or for REST uses the helper.
+- Alternatives: an action of `authorizeChange` per workflow step (each would only repeat the role).

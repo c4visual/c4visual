@@ -15,6 +15,7 @@ import {
   type CompanyModel,
   canonicalMapping,
   compareElementKeys,
+  compareStrings,
   type DataField,
   type DataKey,
   dependentsOf,
@@ -506,7 +507,7 @@ function exposureEntries(context: Context, target: LandscapeKey, prefix: string)
         ["owner", yamlMap([["name", department?.name ?? report.department]])],
         ["description", parts.length === 0 ? undefined : parts.join(" ")],
         ["url", report.url],
-        ["depends_on", [...models].sort(compareCodeUnits).map((dbt) => `ref('${dbt}')`)],
+        ["depends_on", [...models].sort(compareStrings).map((dbt) => `ref('${dbt}')`)],
         [
           "config",
           yamlMap([
@@ -523,10 +524,6 @@ function exposureEntries(context: Context, target: LandscapeKey, prefix: string)
     );
   }
   return entries;
-}
-
-function compareCodeUnits(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -16,8 +16,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run. On `main` each commit has a group of its
+# own, so every merge gets a finished run, also in a batch of merges, and a failure names its merge.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 # The repository variable CI_RUNNER picks the runners (ADR-0020 update 2026-12-01): with
@@ -45,9 +47,11 @@ jobs:
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
     steps:
+      # The whole history with its tags: the script tests compare the demo company with the last
+      # release's (C4V_RELEASE_HISTORY below). The scope reads the first parent, as in every job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -110,7 +114,12 @@ jobs:
         run: pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
 
       # Every scope: the tests in scripts/ (they pin docs and configs), the rest of `pnpm test`.
+      # C4V_RELEASE_HISTORY: here the last release's tag has to be in the history, so the check of
+      # the changelog against it (scripts/release.test.mjs) runs instead of passing unchecked. Not
+      # in a fork, which may have no tags.
       - name: Test scripts
+        env:
+          C4V_RELEASE_HISTORY: ${{ github.repository == 'c4visual/c4visual' && 'required' || '' }}
         run: pnpm exec vitest run --dir scripts --maxWorkers=4
 
       # Every scope: the documentation site (apps/docs) builds from docs/, and VitePress fails the
@@ -223,7 +232,7 @@ jobs:
 
       # Scope `affected`: only when the PR changes the server or a package it depends on; otherwise
       # turbo finds no task to run and the step ends green. When the PR changes a file outside the
-      # server that the server's turbo.json names (the spec, docs/model/import.md ...), the
+      # server that the server's turbo.json names (the language specification), the
       # scope's filter selects the server, and the next step tests it instead of this one.
       - name: Test the server if the pull request affects it
         if: steps.scope.outputs.scope == 'affected' && !contains(steps.scope.outputs.filter, '--filter=@c4visual/server')
@@ -237,8 +246,9 @@ jobs:
 
   # The deployment (ADR-0001): builds the image from the Dockerfile (the runner's Docker daemon
   # keeps the layer cache), starts compose.yaml and checks health, the web app, login, upload, MCP,
-  # the container, a git clone, push and fetch with an API token, and backup/restore. Needs git but
-  # no pnpm on the runner.
+  # the container, a git clone, push and fetch with an API token, and backup/restore. Then the
+  # upgrade: the last released image is filled, and the new image starts on its volumes. Needs git
+  # but no pnpm on the runner.
   docker:
     name: Docker image and compose smoke test
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -260,7 +270,16 @@ jobs:
 
       - name: Build the image and smoke-test compose.yaml
         if: steps.scope.outputs.scope != 'docs'
-        run: node scripts/docker-smoke.mjs
+        run: node scripts/docker-smoke.mjs --keep-image
+
+      # What every install does with a release: the previous release's published image (its version
+      # from CHANGELOG.md) is filled through its own API, then the image built above starts on the
+      # same volumes and everything has to be there. About a minute. On `main` and `v*` tags, and
+      # on a pull request that changes the migrations, the schema, what reads stored data, the
+      # deployment or this job (scripts/ci-scope.mjs, `upgrade`).
+      - name: Upgrade an install of the previous release
+        if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.upgrade != 'false'
+        run: node scripts/docker-smoke.mjs --upgrade-from previous --no-build
 
       # The dbt export of the demo company parses in a real dbt project beside the project's own
       # YAML, deprecations as errors: the CI-only image of ci-images/dbt (ADR-0016,
@@ -271,14 +290,15 @@ jobs:
         run: node scripts/dbt-parse.mjs
 
       # The daemon's layer cache makes the next build fast, and nothing else of a run stays: the
-      # script removes its stack, volumes and image, passed or failed. Each build adds layers,
+      # scripts remove their stacks and volumes, passed or failed, and the image the steps above
+      # shared goes here. Each build adds layers,
       # so the cache is cut back to 15 GB here, least recently used first: the size of the
       # daemon's own garbage collection (.github/runner/compose.yaml). Also after a failed or
       # cancelled run; a failure here never fails the job.
-      - name: Trim the Docker build cache
+      - name: Remove the image and trim the Docker build cache
         if: always() && steps.scope.outputs.scope != 'docs'
         continue-on-error: true
-        run: docker builder prune --force --reserved-space 15GB
+        run: docker image rm --force c4visual:smoke && docker builder prune --force --reserved-space 15GB
 
   # The core journeys end to end (docs/product/roadmap.md): builds the image, starts compose.yaml
   # with empty volumes, runs the Playwright suite of apps/web (e2e/) against it and tears the stack
@@ -426,6 +446,14 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: node scripts/e2e.mjs --interview-mock --no-build --project c4visual-e2e-interview --image c4visual:e2e --port 4344 -- --project interview
 
+      # The public read-only demo (ADR-0037) refuses OIDC: a stack of its own without the
+      # mock IdP, from the image the suite built. The admin loads the demo company, then an
+      # anonymous visitor reads it and is refused every write. Before the guides' step, whose
+      # picture comparison is what fails most often: a changed picture never hides this result.
+      - name: Open the public read-only demo as an anonymous visitor
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/e2e.mjs --public-demo --no-build --project c4visual-e2e-public-demo --image c4visual:e2e --port 4352 -- --project public-demo
+
       # "Beispielunternehmen laden" needs a repository without refs: a fresh stack of its
       # own, from the image the suite built. Then the user guides' screenshots of the demo company,
       # compared with docs/img/ (project `guides`).
@@ -434,62 +462,17 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo --image c4visual:e2e --port 4348 -- --project guides
 
-      # Capture the named guide images (and the README's) when the guides' step failed. A
-      # passing step's images equal the committed files (compared pixel for pixel), so a
-      # green run keeps none.
+      # Every picture the guides' specs took (the guides' and the README's) when their step failed.
+      # A passing step's pictures equal the committed files (compared pixel for pixel), so a
+      # green run keeps none. `pnpm e2e --retake-guides` takes them again without a failed run.
       - name: Upload the guide screenshots
         if: failure() && steps.guides.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guide-screenshots
-          path: |
-            apps/web/test-results/guides-*/landscape-de-actual.png
-            apps/web/test-results/guides-*/landscape-en-actual.png
-            apps/web/test-results/guides-*/process-journey-de-actual.png
-            apps/web/test-results/guides-*/process-journey-en-actual.png
-            apps/web/test-results/guides-*/master-data-matrix-de-actual.png
-            apps/web/test-results/guides-*/master-data-matrix-en-actual.png
-            apps/web/test-results/guides-*/capability-map-de-actual.png
-            apps/web/test-results/guides-*/capability-map-en-actual.png
-            apps/web/test-results/guides-*/data-model-de-actual.png
-            apps/web/test-results/guides-*/data-model-en-actual.png
-            apps/web/test-results/guides-*/compare-snapshot-de-actual.png
-            apps/web/test-results/guides-*/compare-snapshot-en-actual.png
-            apps/web/test-results/guides-*/data-sources-de-actual.png
-            apps/web/test-results/guides-*/data-sources-en-actual.png
-            apps/web/test-results/guides-*/lineage-de-actual.png
-            apps/web/test-results/guides-*/lineage-en-actual.png
-            apps/web/test-results/guides-*/system-dependents-de-actual.png
-            apps/web/test-results/guides-*/system-dependents-en-actual.png
-            apps/web/test-results/guides-*/process-map-de-actual.png
-            apps/web/test-results/guides-*/process-map-en-actual.png
-            apps/web/test-results/guides-*/process-map-selected-de-actual.png
-            apps/web/test-results/guides-*/process-map-selected-en-actual.png
-            apps/web/test-results/guides-*/process-map-present-de-actual.png
-            apps/web/test-results/guides-*/process-map-present-en-actual.png
-            apps/web/test-results/guides-*/process-map-status-de-actual.png
-            apps/web/test-results/guides-*/process-map-status-en-actual.png
-            apps/web/test-results/guides-*/value-stream-review-de-actual.png
-            apps/web/test-results/guides-*/value-stream-review-en-actual.png
-            apps/web/test-results/guides-*/process-comments-de-actual.png
-            apps/web/test-results/guides-*/process-comments-en-actual.png
-            apps/web/test-results/guides-*/linked-step-de-actual.png
-            apps/web/test-results/guides-*/linked-step-en-actual.png
-            apps/web/test-results/guides-*/readme-hero-actual.png
-            apps/web/test-results/guides-*/readme-system-context-actual.png
-            apps/web/test-results/guides-*/readme-master-data-matrix-actual.png
-            apps/web/test-results/guides-*/readme-editor-dark-actual.png
-            apps/web/test-results/guides-*/readme-my-area-form-actual.png
-            apps/web/test-results/guides-*/readme-proposal-review-actual.png
+          path: apps/web/test-results/guides-*/*-actual.png
           if-no-files-found: error
           retention-days: 5
-
-      # The public read-only demo (ADR-0037) refuses OIDC: a stack of its own without the
-      # mock IdP, from the image the suite built. The admin loads the demo company, then an
-      # anonymous visitor reads it and is refused every write.
-      - name: Open the public read-only demo as an anonymous visitor
-        if: steps.scope.outputs.scope != 'docs'
-        run: node scripts/e2e.mjs --public-demo --no-build --project c4visual-e2e-public-demo --image c4visual:e2e --port 4352 -- --project public-demo
 
       - name: Upload the Playwright report
         if: failure()
@@ -549,11 +532,73 @@ jobs:
         continue-on-error: true
         run: docker rm --force c4visual-k8s-control-plane; docker image rm --force c4visual:k8s-smoke; docker builder prune --force --reserved-space 15GB
 
+  # The VS Code extension in a real VS Code (apps/vscode/smoke/extension-host.mjs): installs the
+  # built .vsix into an empty profile, opens the example and checks its findings and the preview.
+  # A release needs this job green on its commit (scripts/release.mjs), because a version on the
+  # Marketplace is never replaced. On `main`, and on a pull request only when it changes the
+  # extension, a package, a root file or script its packer reads, the example, the installed
+  # packages or these lines (scripts/ci-scope.mjs, `extension`); otherwise the job ends green after
+  # the scope.
+  extension:
+    name: VS Code extension smoke test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Enable corepack (pnpm version from package.json)
+        if: steps.scope.outputs.extension != 'false'
+        run: corepack enable
+
+      - name: Install
+        if: steps.scope.outputs.extension != 'false'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the VS Code extension
+        if: steps.scope.outputs.extension != 'false'
+        run: pnpm --filter c4visual-vscode build
+
+      - name: Run the installed .vsix in VS Code 1.149.0
+        id: smoke
+        if: steps.scope.outputs.extension != 'false'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 https://update.code.visualstudio.com/1.149.0/linux-x64/stable --output vscode.tar.gz
+          echo 'f1ded37104f5e121d475256593bf47de8863ad404237e8c7110d8edf54e19d46  vscode.tar.gz' | sha256sum --check
+          tar -xzf vscode.tar.gz
+          sudo chown root:root VSCode-linux-x64/chrome-sandbox
+          sudo chmod 4755 VSCode-linux-x64/chrome-sandbox
+          xvfb-run -a node "$GITHUB_WORKSPACE/apps/vscode/smoke/extension-host.mjs" "$RUNNER_TEMP/VSCode-linux-x64/code" "$RUNNER_TEMP/smoke-artifacts"
+
+      # On a failure the smoke keeps a Playwright trace and a screenshot of the VS Code window.
+      - name: Upload the smoke's trace and screenshot
+        if: failure() && steps.smoke.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-host-smoke
+          path: ${{ runner.temp }}/smoke-artifacts
+          if-no-files-found: ignore
+          retention-days: 5
+
   # Windows, where the main development machine runs: Langium writes CRLF there, so a
   # generator that forgets `normalize-eol` leaves the committed generated code dirty, which
-  # ubuntu-latest never sees. Lean: install, generate, the generated-code check and the tests in
-  # scripts/ (they pin docs and configs and must pass on Windows too). Only on GitHub's hosted
-  # runners: the self-hosted runners are Linux containers.
+  # ubuntu-latest never sees. Lean: install, generate, the generated-code check, the tests in
+  # scripts/ (they pin docs and configs and must pass on Windows too) and the command line's, the
+  # one package with tests that run only on Windows (its file writes and paths there). Only on
+  # GitHub's hosted runners: the self-hosted runners are Linux containers.
   windows:
     name: Generated code and script tests on Windows
     if: vars.CI_RUNNER != 'self-hosted' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
@@ -589,6 +634,10 @@ jobs:
 
       - name: Test scripts
         run: pnpm exec vitest run --dir scripts --maxWorkers=4
+
+      # In every scope: a minute or two beside e2e. The job keeps its name, a required check.
+      - name: Test the command line
+        run: pnpm --filter @c4visual/cli exec vitest run --maxWorkers=4
 
   # The Developer Certificate of Origin (CONTRIBUTING.md, "Sign off your commits"): every commit a
   # pull request adds carries a `Signed-off-by:` line of its author (scripts/dco.mjs). Only on the

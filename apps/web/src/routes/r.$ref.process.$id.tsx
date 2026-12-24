@@ -42,7 +42,7 @@ function ProcessJourneyRoute() {
   const { changes, system, step } = Route.useSearch();
   const navigate = Route.useNavigate();
   const onStepChange = useCallback(
-    (next: string) =>
+    (next: string | undefined) =>
       void navigate({
         search: (previous) => ({ ...previous, step: next }),
         replace: true,

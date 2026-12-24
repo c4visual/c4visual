@@ -46,7 +46,7 @@ describe("authorizeMcp", () => {
     ).toBe(true);
   });
 
-  test("propose: department scope, enforced like REST writes (canWritePaths)", () => {
+  test("propose: department scope, enforced like REST writes (authorizeChange)", () => {
     const einkauf = caller("keyuser", ["einkauf"]);
     expect(authorizeMcp(einkauf, propose(["departments/einkauf/einkauf.c4v"]))).toBe(true);
     expect(authorizeMcp(einkauf, propose(["departments/vertrieb/vertrieb.c4v"]))).toBe(false);

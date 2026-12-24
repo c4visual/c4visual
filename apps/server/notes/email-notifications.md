@@ -34,12 +34,19 @@ error names the variable, never a value). nodemailer 10 (MIT-0), a server depend
   runs at queue time and again at delivery; a row that no longer qualifies is deleted.
 - **Digest** (`deliver`): the unsent rows of one user and proposal go out as one mail once the
   oldest is `MAIL_DIGEST_MS` (10 min) old, counted from the event's `at`, and no row of that
-  pair was sent within the window (a sent row stays a day as that mark). A delivery claims its
-  rows by moving `next_attempt_at` two minutes ahead, so a second process or a crashed round
-  leaves them alone. A failure sets `attempts` and the backoff (1 min doubling to 1 h) on that
-  mail's rows and ends the round (the next round tries the next waiting mail: a dead server is
-  asked once per round); `drop` deletes and logs what is 24 hours past its window. An interview's proposal
-  whose submission has not completed waits (its rows keep their claim).
+  pair was sent within the window (a sent row stays a day as that mark). `drop` deletes and logs
+  what is 24 hours past its window. An interview's proposal whose submission has not completed
+  waits (its rows keep their claim).
+- **One delivery routine for the three queues** (`mail/delivery.ts`, `deliverAll`): the digest
+  (`MailService.digestMail`), the invitations (`mail/invitation-mails.ts`) and the scheduled
+  reports (`mail/value-stream-report-mails.ts`) each describe a waiting mail (`WaitingMail`:
+  `claim`, `prepare`, `retry`, `sent`); claim time, backoff, the round's end and the log lines are
+  decided there only. A delivery claims its rows by moving `next_attempt_at` two minutes ahead, so
+  a second process or a crashed round leaves them alone; `prepare` then reads the recipient again
+  and deletes what no longer qualifies. A failure sets `attempts` and the backoff (1 min doubling
+  to 1 h) on that mail's rows and ends the queue's round (the next round tries the next waiting
+  mail: a dead server is asked once per round and queue). A new kind of mail adds a `WaitingMail`,
+  never a claim or retry of its own.
 - **Content** (`mail/texts.ts`): the `mail` section of `ui.json`, in the recipient's stored
   locale, else `workspaceLocaleReader`'s, else German; a comment's first 200 characters as one
   line, nothing of a deleted one; a redacted title reads "(Titel geschwärzt)"; every value is
@@ -57,9 +64,12 @@ error names the variable, never a value). nodemailer 10 (MIT-0), a server depend
 - **Rounds:** `start` (onReady) runs one round and then one every 30 s (`unref`); `tick` chains
   rounds, so tests call it and move the clock (`deps.now`, `deps.mail`: `transport`,
   `digestMs`, `settleMs`, `retryMs`). `stop()` waits for the running round, which ends after the
-  mail being sent (`deliver` checks `stopped` between groups).
+  mail being sent (`deliverAll` checks `stopped` between mails).
 - **Tests:** `test/mail-service.test.ts` (who gets what, opt-out, interview consent, digest,
   retries and drop, content and language, audit; rows written as `ProposalService` writes them),
+  `test/mail-queues.test.ts` (invitation and report mails: what is checked again when a mail goes
+  out; the claim of all three queues after a round that ended half-way), both on the harness of
+  `test/mail-fixture.ts`; `test/mail-delivery.test.ts` (the shared routine on a queue in memory),
   `test/mail-transport.test.ts` (nodemailer against `test/fake-smtp.ts`, a fake SMTP server on
   loopback), `test/mail-config.test.ts`, `test/mail-routes.test.ts`.
 
@@ -69,13 +79,13 @@ invitation, never both, and the department's display name; nothing while mail is
 Expert or admin invites a known account or an address, never for a KeyUser's own start, and
 records `interview-mail` (actor, the invitation's id, department, invitee's user id or `null`).
 `tick` runs `deliverInvitations` after `deliver`: rows past `dropAfterMs` are dropped and logged
-by invitation id; each due row is claimed (`next_attempt_at` + 2 min), its recipient read now
+by invitation id; each due row goes through the shared routine, its recipient read now
 (`invitationRecipient`: a known account's interview `invited`, unexpired, address, not paused; a
 pending row unexpired), rendered (`renderInvitation`: inviter, department, focus labels, note
 excerpt, expiry in UTC, `/interviews` link; the account's locale, else the workspace's) and sent;
 the row is deleted once sent or when the invitation no longer qualifies (a bound, revoked or
-expired invitation's row goes by cascade). A failure backs off as a notification does and ends
-the round. Tests: `test/interview-pending-invitations.test.ts` (the mail tests at its end).
+expired invitation's row goes by cascade). Tests: `test/interview-pending-invitations.test.ts`
+(the mail tests at its end), `test/mail-queues.test.ts`.
 
 **Scheduled value stream reports (ADR-0036, update 2026-12-12, #398).** The schedule's check calls
 `queueValueStreamReport` (a report made) and `queueValueStreamReportSkipped` (a budget skip);
@@ -86,8 +96,8 @@ check), `queueReportSkipped` (no row of that kind for the person within
 `REPORT_SKIP_MAIL_WINDOW_MS`, 7 days). Rows in `value_stream_report_mails`: kind, user, value
 stream key and name, report (cascade), score, previous score, reason; no address, no text.
 `tick` runs `deliverReportMails` after the invitations: drop unsent after `dropAfterMs`, delete
-sent after `REPORT_MAIL_KEEP_MS` (8 days, the skip mark), claim each due row, check the recipient
-again (else delete), render (`renderValueStreamReportAvailable`: name, score and its change as
+sent after `REPORT_MAIL_KEEP_MS` (8 days, the skip mark), then each due row through the shared
+routine: check the recipient again (else delete), render (`renderValueStreamReportAvailable`: name, score and its change as
 the app rounds them, `/r/main/process?stream=<id>&report=<id>`; `renderValueStreamReportSkipped`: the limit,
 `/admin/ai-settings`), send, set `sent_at`. No `mail-queue` audit event. Tests:
-`test/value-stream-report-schedule.test.ts`.
+`test/value-stream-report-schedule.test.ts`, `test/mail-queues.test.ts`.

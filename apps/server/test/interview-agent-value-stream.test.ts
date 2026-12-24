@@ -26,7 +26,7 @@ withAgentFiles({
     "",
   ].join("\n"),
   [AGENT_DSL]:
-    'department sales "Sales" { role clerk "Clerk" {} process order "Order" { category core step erfassen "Erfassen" { system erp } } }\n',
+    'department sales "Sales" { role clerk "Clerk" {} process order "Order" { category core step erfassen "Erfassen" { system erp } } process return "Return" { category support step nachliefern "Nachliefern" { calls liefern } } }\n',
   "departments/other/other.c4v":
     'department other "Other" { description "OTHER_PRIVATE_DETAIL" process liefern "Liefern" { category core stage o2c.versand description "OTHER_PROCESS_DETAIL" step packen "OTHER_STEP_NAME" { system erp } } }',
 });
@@ -144,6 +144,29 @@ test("the provider reads the value streams and other departments' processes as k
     "stage:o2c.auftrag",
     "stage:o2c.versand",
   ]);
+});
+
+test("a step's linked process reaches the provider as its key, and the fixed block says it is no follow-up", async () => {
+  script = () => scriptedEvents([], "Wer liefert nach, und in welchem System?");
+  expect((await s.turn({ opening: true, locale: "de" })).kind).toBe("complete");
+  const [opening] = generations();
+  const { currentDepartment } = JSON.parse(String(opening?.messages[0]?.content)) as {
+    currentDepartment: { elements: { key: string; steps?: { id: string; calls?: string }[] }[] };
+  };
+  // The link travels in the department's excerpt, without a follow-up between the two processes.
+  const caller = currentDepartment.elements.find((element) => element.key === "process:return");
+  expect(caller?.steps).toEqual([
+    expect.objectContaining({ id: "nachliefern", calls: "process:liefern" }),
+  ]);
+  expect(caller).toMatchObject({ triggers: [], notTriggers: [] });
+  const [fixed] = (opening?.system ?? []) as TextBlockParam[];
+  const rule = fixed?.text.split("\n").find((line) => line.startsWith("Linked processes:"));
+  expect(rule).toContain("a step's calls in currentDepartment.elements names the process");
+  expect(rule).toContain("runs inside the step and is no follow-up");
+  expect(rule).toContain("never add or decline a follow-up because of the link");
+  expect(rule).toContain("You cannot set or remove the link");
+  // A link hides no gap (ADR-0048 §3): the step is still asked for its system.
+  expect(rule).toContain("ask for its system, performer and data as for any other step");
 });
 
 test("a follow-up that does not exist and a change to another department's process are refused; nothing is drafted", async () => {

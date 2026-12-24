@@ -30,7 +30,8 @@ src/
                          (useSignInWhenSessionEnds, RefFreeLayout: the pages without a ref)
   components/auth/       sign-in page (OIDC redirect, local admin form)
   components/            leave-dialog.tsx (LeaveDialog: the one leave and discard dialog of the
-                         process editor, the Editor and the forms' DiscardDialog)
+                         process editor, the Editor and the forms' DiscardDialog), dialog-parts.tsx (DialogSection,
+                         DialogNote: a dialog's labelled sections and neutral notes)
   features/views/        shared by the view pages: compiled.ts (compiledQuery/useCompiled: model +
                          diagnostics + stepSequences + bpmnCoverage of a ref, the one model query
                          per ref; workspaceFileQuery; commitFilesQuery, every file at a
@@ -53,20 +54,28 @@ src/
                          "Auffälligkeiten" under L0; the filter bar: filters.ts
                          (FilterSearch, parseFilterSearch, filterSearch, withoutFilters,
                          viewFilters, filterOptions; no React), filter-bar.tsx (LandscapeFilterBar)
-  features/process-journey/  process list, journey page, BPMN task data (journey-data.ts); the
+  features/process-journey/  process list, journey page, BPMN task data (journey-data.ts), called-process-findings.ts; the
                          header's editor entry: journey-access.ts (journeyEditAccess, no React); the
                          step links of a process without BPMN (see Guided edits):
                          step-links.ts (stepLinkEntry, stepLinkAccess, stepLinkOperations; no React),
                          step-link-edit.tsx (StepLinkEdit, on useSectionEdit)
-  features/process-edit/ the process editor page (see Process editor): process-edit-page.tsx,
+  features/process-edit/ the process editor page (see Process editor): process-edit-page.tsx
+                         (puts the parts together), loaded-diagram.ts (PageDiagram and its pure
+                         transitions, usePageDiagram, useLoadedCompiled, useNewDiagram),
+                         process-diagram-editor.tsx (ProcessDiagramEditor: both panels),
+                         save-bar.tsx, page-notes.tsx, use-process-save.ts (useProcessSave),
+                         use-process-rebase.ts (useProcessRebase), use-call-redraws.ts
+                         (useCallRedraws),
                          access.ts (processEditAccess), process-edit-search.ts, process-modeler.tsx
                          (the lazy modeler surface), held-session.ts (useHeldSession: the page
                          keeps its last session when it ends), diagram-interchange.ts, new-diagram.ts
                          (diagramEntry, newDiagramPath, rebasedDiagramPath, newDiagramTemplate); the linking panel: link-panel.tsx, step-link-form.tsx
                          (StepLinkForm; its search is components/ui/dropdown-menu-search.tsx,
                          usePickerSearch), link-options.ts
-                         (linkOptions), link-working-copy.ts
-                         (useLinkWorkingCopy), drawing.ts (useDrawing), called-process-findings.ts, call-activity.ts (redrawForCalls); "Neues Werkzeug…"
+                         (linkOptions, STEP_LINK_FIELDS: the one list of a step's link fields),
+                         link-words.ts (a step's links and changes in words, also the review's),
+                         link-working-copy.ts
+                         (useLinkWorkingCopy), drawing.ts (useDrawing), call-activity.ts (redrawForCalls); "Neues Werkzeug…"
                         : new-tool.ts (newToolId, newToolBatch, withToolId,
                          localSystemKey; the replay's ToolReplay, toolReplay, replayedLink,
                          replayedToolBatch), new-tool-dialog.tsx (NewToolDialog); lane-roles.ts
@@ -158,7 +167,9 @@ src/
                          markProposalRead, refreshListsOnActivityChange),
                          activity-badge.tsx (the nav badge: useProposalActivityCount,
                          ActivityBadge, activityLabel),
-                         proposal-review-page.tsx (the review page and its slots), field-row.tsx
+                         proposal-review-page.tsx (the review page and its slots),
+                         review-panel.tsx (ReviewPanel, a panel's header row and body, also the
+                         comparison page's), field-row.tsx
                          (the one field-change renderer, FieldRow, also the upload
                          preview's; `narrow`: the edit panel's 112px labels; FieldLine, the save
                          dialog's sentence; ScaleRow and ScaleLine, a changed value scale in
@@ -216,8 +227,10 @@ src/
                          initialMapTarget, mapOperation, rewrittenReferences,
                          localReferenceText, no React), map-local-dialog.tsx (MapDialog);
                          both dialogs' submit: review-submit.tsx (reviewBlockers,
-                         reviewProposalTitle, ReviewProposalSection, ReviewFooter, ReviewSent,
-                         Section)
+                         reviewProposalTitle, ReviewProposalSection, ReviewFooter,
+                         ReviewProblem, ReviewSent, expertSubmitModes, reviewSubmitRequest);
+                         operation-dialog.tsx (OperationDialog: previews and sends one
+                         operation, for the process page's archive, delete and hand-off dialogs)
   features/editor/       the Expert DSL editor (see Editor): editor-page.tsx, access.ts
                          (editorAccess), editor-search.ts, editor-files.ts, working-copy-store.ts,
                          editor-tabs.ts, file-tree-model.ts, file-tree.tsx, file-tabs.tsx,

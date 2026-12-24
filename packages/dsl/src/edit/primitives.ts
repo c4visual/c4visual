@@ -668,14 +668,6 @@ export function valueTexts(node: AstNode, property: string): string[] {
 }
 
 /**
- * Removes the item at `index` from a comma-separated list with its separator; the only item
- * removes the whole statement (`removeNode`).
- */
-export function removeListItem(statement: AstNode, property: string, index: number): TextEdit[] {
-  return removeListItems(statement, property, [index]);
-}
-
-/**
  * Removes the items at `indices` from a comma-separated list with their separators, in one edit
  * per run of neighbouring items: a run after a staying item goes from that item's end to the
  * run's end, a run at the start goes up to the next staying item. Removing every item removes

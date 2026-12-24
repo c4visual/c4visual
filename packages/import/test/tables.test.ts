@@ -469,6 +469,112 @@ describe("a filled sheet", () => {
     expect(erp.operations.map(({ op }) => op)).toEqual(["addTable"]);
   });
 
+  describe("a row that names a schema without its database", () => {
+    const stage = (cells: Partial<Record<Column, string>>) =>
+      row({ system: "erp.db", schema: "stage", key: "ja", ...cells });
+
+    test("joins the one database the sheet gives the schema", () => {
+      const rows = rowsOf(
+        base.model,
+        workbook({
+          [SHEET]: [
+            HEADER,
+            stage({ table: "A", column: "ID" }),
+            stage({ database: "DWH", table: "B", column: "ID" }),
+          ],
+        }),
+      );
+      expect(issues(rows)).toEqual([]);
+      expect(rows.rows.map((entry) => entry.element)).toEqual([
+        "schema:erp_stage.a.id",
+        "schema:erp_stage.b.id",
+      ]);
+      expect(rows.operations.filter(({ op }) => op === "addSchema")).toEqual([
+        expect.objectContaining({ id: "erp_stage", name: "stage", database: "DWH" }),
+      ]);
+    });
+
+    test("joins neither of two databases that hold the schema", () => {
+      const rows = rowsOf(
+        base.model,
+        workbook({
+          [SHEET]: [
+            HEADER,
+            stage({ database: "ALPHA", table: "A", column: "ID" }),
+            stage({ database: "BETA", table: "B", column: "ID" }),
+            stage({ table: "C", column: "ID" }),
+          ],
+        }),
+      );
+      expect(issues(rows)).toEqual([]);
+      const schemas = rows.operations.flatMap((operation) =>
+        operation.op === "addSchema" ? [operation] : [],
+      );
+      expect(schemas.map(({ name, database }) => [name, database])).toEqual([
+        ["stage", "ALPHA"],
+        ["stage", "BETA"],
+        ["stage", undefined],
+      ]);
+      // Each table stands in the schema of the database its row names, C in the one without.
+      const databaseOf = new Map(schemas.map(({ id, database }) => [`schema:${id}`, database]));
+      expect(
+        rows.operations.flatMap((operation) =>
+          operation.op === "addTable"
+            ? [[operation.name, databaseOf.get(operation.schema) ?? null]]
+            : [],
+        ),
+      ).toEqual([
+        ["A", "ALPHA"],
+        ["B", "BETA"],
+        ["C", null],
+      ]);
+    });
+
+    test("is ambiguous_name with both keys when two catalog schemas have the name", async () => {
+      const twice = await compile(
+        new Map([
+          ...FILES,
+          [
+            "catalog/schemas/archiv.c4v",
+            'schema erp_archiv "dbo" {\n  system erp.db\n  database "ARCHIV"\n}\n',
+          ],
+        ]),
+      );
+      expect(twice.diagnostics.filter(({ severity }) => severity === "error")).toEqual([]);
+      const rows = rowsOf(
+        twice.model,
+        workbook({
+          [SHEET]: [
+            HEADER,
+            dbo({ database: "", table: "NEU", column: "ID", key: "ja" }),
+            dbo({ database: "ARCHIV", table: "NEU", column: "ID", key: "ja" }),
+          ],
+        }),
+      );
+      expect(issues(rows)).toEqual([
+        {
+          code: "ambiguous_name",
+          row: 2,
+          column: "Schema",
+          params: { value: "dbo", elements: ["schema:erp_archiv", "schema:erp_dbo"] },
+        },
+      ]);
+      // The row that names the database has one match; only it is planned.
+      expect(rows.operations).toEqual([
+        expect.objectContaining({ op: "addTable", schema: "schema:erp_archiv", name: "NEU" }),
+      ]);
+      // With one catalog schema of the name the row without a database is that schema's.
+      const once = rowsOf(
+        base.model,
+        workbook({
+          [SHEET]: [HEADER, dbo({ database: "", table: "NEU", column: "ID", key: "ja" })],
+        }),
+      );
+      expect(issues(once)).toEqual([]);
+      expect(once.rows.map((entry) => entry.element)).toEqual(["schema:erp_dbo.neu.id"]);
+    });
+  });
+
   test("a raw INFORMATION_SCHEMA export reads with the request's system; without one it names none", () => {
     const export_ = csv([
       ["TABLE_CATALOG", "TABLE_SCHEMA", "TABLE_NAME", "COLUMN_NAME", "DATA_TYPE", "IS_KEY"],

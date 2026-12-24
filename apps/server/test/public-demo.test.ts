@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   PUBLIC_DEMO_PROVIDER,
   RateLimit,
+  upsertPublicDemoVisitor,
   VISITOR_REQUESTS_PER_MINUTE,
   VISITOR_SESSIONS_PER_MINUTE,
   visitorMayCall,
@@ -353,6 +354,24 @@ describe("start-up", () => {
       .map((line) => JSON.parse(line))
       .find((line) => line.msg === "public demo: anonymous visitors read this install");
     expect(started).toMatchObject({ level: 40, content: "demo", adminLogin: false, noindex: true });
+  });
+
+  test("a start takes any higher role from the visitor again", async () => {
+    const server = await demoServer();
+    const userId = await upsertPublicDemoVisitor(server.db);
+    // Given to the shared visitor by mistake, on Administration · Rollen.
+    await server.db.insert(roleAssignments).values([
+      { userId, role: "keyuser", department: "vertrieb" },
+      { userId, role: "expert" },
+      { userId, role: "admin" },
+    ]);
+    // What every start of a public demo runs.
+    expect(await upsertPublicDemoVisitor(server.db)).toBe(userId);
+    const grants = await server.db
+      .select({ role: roleAssignments.role, department: roleAssignments.department })
+      .from(roleAssignments)
+      .where(eq(roleAssignments.userId, userId));
+    expect(grants).toEqual([{ role: "viewer", department: null }]);
   });
 
   test("without the mode there is no visitor session, and an earlier demo's visitor is retired", async () => {

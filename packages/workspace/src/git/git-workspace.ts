@@ -2,7 +2,7 @@ import { lstat, mkdtemp, readdir, realpath, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve as resolvePath, sep } from "node:path";
 import { mapLimit } from "../concurrency";
-import { WorkspaceError } from "../errors";
+import { GitCommandError, WorkspaceError } from "../errors";
 import {
   comparePaths,
   decodeText,
@@ -562,6 +562,60 @@ export class GitWorkspace {
   }
 
   /**
+   * The texts of the workspace files at `paths` in the trees of many `commits` (full ids), by
+   * `<commit>:<path>`, decoded as {@link readFile} decodes one: a file's versions along a history
+   * with two git processes however many commits there are, one `cat-file --batch-check` of every
+   * `<commit>:<path>` and one `cat-file --batch` of the distinct blobs. A version this read does
+   * not answer is absent, and `readFile` says why (no such file, no such commit, not valid
+   * UTF-8): so is a blob past `maxBytes`, the bytes of the distinct blobs read. A symlink's text is
+   * the path it names (`cat-file` gives no mode). Throws `invalid-commit-id` for an id that is not
+   * a full one.
+   */
+  async readFileVersions(
+    commits: Iterable<string>,
+    paths: Iterable<string>,
+    maxBytes: number,
+  ): Promise<Map<string, string>> {
+    const ids = [...new Set(commits)].map((commit) => assertObjectId(commit, "commit"));
+    const files = [...new Set(paths)].filter(
+      (path) => isWorkspaceFile(path) && isNormalizedWorkspacePath(path),
+    );
+    const names = ids.flatMap((commit) => files.map((path) => `${commit}:${path}`));
+    const versions = new Map<string, string>();
+    if (names.length === 0) return versions;
+    // One answer line per name, in order. Kept only when git found every one: a missing commit,
+    // which a later write may add, is asked again.
+    const check = await this.readById(
+      ["cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize)"],
+      { input: `${names.join("\n")}\n` },
+      (result) => result.exitCode === 0 && !/ missing$/m.test(result.stdout.toString("utf8")),
+    );
+    const blobOf = new Map<string, string>();
+    const wanted = new Set<string>();
+    let bytes = 0;
+    check.stdout
+      .toString("utf8")
+      .split("\n")
+      .forEach((line, index) => {
+        const name = names[index];
+        const [type, oid, size] = line.split(" ");
+        if (name === undefined || type !== "blob" || oid === undefined) return;
+        if (!wanted.has(oid)) {
+          if (bytes + Number(size) > maxBytes) return;
+          bytes += Number(size);
+          wanted.add(oid);
+        }
+        blobOf.set(name, oid);
+      });
+    const texts = await this.readBlobs(wanted);
+    for (const [name, oid] of blobOf) {
+      const text = texts.get(oid);
+      if (text !== undefined && text !== null) versions.set(name, text);
+    }
+    return versions;
+  }
+
+  /**
    * Workspace files in the tree `tree` (a full tree id, e.g. `MergeTreeResult.tree`), like
    * `readFiles`. A conflicted merge tree holds git's conflict markers. Throws `not-found` if there
    * is no such tree.
@@ -790,7 +844,7 @@ export class GitWorkspace {
    * runs only on a repository without one.
    */
   async hasRefs(): Promise<boolean> {
-    const result = await this.git(["for-each-ref", "--count=1", "--format=%(refname)"]);
+    const result = await this.forEachRef(["for-each-ref", "--count=1", "--format=%(refname)"]);
     return result.stdout.length > 0;
   }
 
@@ -866,7 +920,7 @@ export class GitWorkspace {
    */
   async listRefHeads(prefixes: readonly string[]): Promise<RefHead[]> {
     const checked = prefixes.map(checkRefPrefix);
-    const result = await this.git(["for-each-ref", REF_HEAD_FORMAT, ...checked]);
+    const result = await this.forEachRef(["for-each-ref", REF_HEAD_FORMAT, ...checked]);
     const records = parseRefHeads(result.stdout).filter((record) => record.commit !== null);
     for (const record of records) this.remember("commit", record.commit as string);
     const tags = await this.readObjects(
@@ -1783,6 +1837,16 @@ export class GitWorkspace {
     return this.runner.run(this.binary, this.gitDir, args, options);
   }
 
+  /** One `git for-each-ref`, run once more when `packed-refs` was busy ({@link REFS_BUSY}). */
+  private async forEachRef(args: readonly string[]): Promise<GitRunResult> {
+    try {
+      return await this.git(args);
+    } catch (error) {
+      if (!(error instanceof GitCommandError && REFS_BUSY.test(error.stderr))) throw error;
+      return this.git(args);
+    }
+  }
+
   private startGit(args: readonly string[], options?: GitStartOptions): GitProcess {
     return this.runner.start(this.binary, this.gitDir, args, options);
   }
@@ -1830,7 +1894,7 @@ export class GitWorkspace {
    * each leads to is a commit ({@link remember}).
    */
   private async readRefs(patterns: readonly string[]): Promise<Map<string, RefRecord>> {
-    const result = await this.git(["for-each-ref", REF_FORMAT, ...patterns]);
+    const result = await this.forEachRef(["for-each-ref", REF_FORMAT, ...patterns]);
     const records = parseRefs(result.stdout);
     for (const record of records) {
       if (record.commit !== null) this.remember("commit", record.commit);
@@ -2036,7 +2100,8 @@ export class GitWorkspace {
    * One `git update-ref` (`args`, `input` on stdin), never throwing for its exit status. When a
    * lock file is in the way (`refs/heads/main.lock`, `packed-refs.lock`: another git process is
    * writing, e.g. the `pack-refs` of a `gc`) git waits its lock timeout (100 ms for a ref, 1 s
-   * for `packed-refs`) and fails; the update then runs once more. A second failure for a lock
+   * for `packed-refs`) and fails; the update then runs once more, as it does when Windows refused
+   * such a file for a moment ({@link REFS_BUSY}). A second failure for a lock
    * means nobody released it: the callers throw `git-failed` (`details.reason` `locked`) once
    * they saw the refs hold what was expected, instead of a `RefConflict` that would read as
    * "the ref moved" for ever (the lock a killed git left is removed at startup,
@@ -2046,7 +2111,12 @@ export class GitWorkspace {
   private async updateRef(args: readonly string[], input?: string): Promise<GitRunResult> {
     const options = { allowFailure: true, ...(input === undefined ? {} : { input }) };
     const first = await this.git(args, options);
-    if (first.exitCode === 0 || !LOCK_FILE_EXISTS.test(first.stderr)) return first;
+    if (
+      first.exitCode === 0 ||
+      !(LOCK_FILE_EXISTS.test(first.stderr) || REFS_BUSY.test(first.stderr))
+    ) {
+      return first;
+    }
     return this.git(args, options);
   }
 
@@ -2166,6 +2236,14 @@ export class GitWorkspace {
 
 /** git's message when a lock file is in the way of a ref update (`LC_ALL=C`, run-git.ts). */
 const LOCK_FILE_EXISTS = /\.lock'?: File exists/;
+
+/**
+ * git's message when Windows refuses `packed-refs` or a lock file while another git process
+ * replaces or removes it, e.g. when several proposals close at once (each deletes its branch, which
+ * rewrites `packed-refs`). git does not wait for this as it does for a lock that exists, and it has
+ * changed nothing; a moment later the file can be opened again.
+ */
+const REFS_BUSY = /(?:packed-refs|\.lock)'?: Permission denied/;
 
 /** The `git-failed` of a ref update that a lock file blocked twice (`GitWorkspace.updateRef`). */
 function lockedRef(ref: string, result: GitRunResult): WorkspaceError {

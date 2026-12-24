@@ -42,7 +42,7 @@ import type {
 } from "@c4visual/model";
 import { proposalTitle } from "../editor/save";
 import { type ChangedFlow, changedFlows, changedMessageFlows } from "./diagram-names";
-import { sameStepLinks } from "./link-options";
+import { isLinked, sameStepLinks } from "./link-options";
 import type { OrphanedLinks } from "./live-findings";
 
 /**
@@ -429,19 +429,6 @@ export function linkChanges(before: Process | undefined, after: Process | undefi
     }
   }
   return changes;
-}
-
-/** True when the step links anything: a system, "ohne IT", data, interfaces, a role or a process. */
-export function isLinked(step: ProcessStep): boolean {
-  return (
-    step.system !== undefined ||
-    step.manual ||
-    step.reads.length > 0 ||
-    step.writes.length > 0 ||
-    step.via.length > 0 ||
-    step.performer !== undefined ||
-    step.calls !== undefined
-  );
 }
 
 /** One lane whose performer the save changes (VERKNÜPFUNGEN): as loaded and as saved. */

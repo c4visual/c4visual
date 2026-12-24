@@ -12,6 +12,18 @@ Texts: the `processEdit` section of `ui.json` (the save dialog reuses `editor.sa
 dialog `editor.rebase.*`). Live findings for drawing and link changes ("Live findings"
 below) are in; the save with "Speichern" and `Strg S` builds on them.
 
+- **Where the code is.** `ProcessEditPage` puts the parts together and keeps who edits, the new
+  diagram, "Verwerfen" with its focus and the questions before unsaved work goes. What the page
+  edits is one state, `PageDiagram` (`loaded-diagram.ts`), changed only by its pure transitions
+  (`followed`, `opened`, `drew`, `discarded`, `ownCommitAnswered`, `ownCommitSettled`,
+  `movedToOwnCommit`, `movedToHead`, `tookHeadsDiagram`): a new way to move the page is one more,
+  with its case in `test/loaded-diagram.test.ts`. `useProcessSave` holds the save around its
+  dialog, `useProcessRebase` the head that moved, `ProcessDiagramEditor` the two panels,
+  `useCallRedraws` the call activities, `save-bar.tsx` and `page-notes.tsx` what stands above.
+  Three rules no type holds: the page calls the hooks in the order diagram, links, save, rebase,
+  since their effects run in it; `LinkWorkingCopy.carry` runs before the commit moves and in the
+  same turn; and `onSaved` and `redraw` stay plain functions of their render (the dialog and the
+  waiting change keep the one of the click), never a `useCallback` that reads the newest one.
 - **Entry:** "BPMN bearbeiten" in the journey header, for processes with a BPMN file and only when
   `processEditAccess` is writable and the mode shows edit entries (`showsEditEntries`: not in
   Management mode; this also hides "Diagramm anlegen" and "Diagramm erzeugen"). BPMN tasks
@@ -286,7 +298,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     has applied, since the move's reload would drop it. Changes `carry` keeps count as applying
     (`LinkWorkingCopy.applying`) until the new commit's files are in and they applied, so the page
     stays dirty (the leave guard armed, "Speichern" off) meanwhile; "Verwerfen" (`reset`) drops
-    them too. The ref's refetch may still name the old head after the move: `useLoadedDiagram`
+    them too. The ref's refetch may still name the old head after the move: the page (`followed`)
     does not follow it from `ownCommit.to` back to `ownCommit.from`, only while the page waits for
     the refetch: once the ref named the page's own commit, or a save was refused because the head
     is another (`ref_changed`, `proposal_changed`), `ownCommit` is cleared, and a head at the parent
@@ -301,7 +313,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     saved ones; a new tool never twice), neither the commit left nor the new one counts as someone
     else's newer head (`ownCommit`, while the refetch catches up), and a polite status says
     "Gespeichert: …". A new diagram's first commit ends the new diagram there
-    (`committedDiagram`, set with the move): `created` is dropped, so `drawingDirty` follows the
+    (`PageDiagram.committedPath`, set with the move): `created` is dropped, so `drawingDirty` follows the
     modeler only (the drawing made after the submit stays unsaved and the save bar counts it against
     the committed `.bpmn`, as after "Meine Fassung"), the working copy of the commit starts from its
     files without the template and `setProcessBpmn`, and `bpmnFile` keeps the path until the ref's
@@ -329,19 +341,19 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     (`ProcessRebaseDialog`, 520px) opens once per new head, as the Editor's "Stand geändert"
     does, once the new head's files are there and the drawing is read (each opening reads it
     again); it replaces an open save dialog. Without unsaved work the page follows the new head
-    (`useLoadedDiagram`), and after a successful save it offers nothing. "Abbrechen" changes
+    (`followed`), and after a successful save it offers nothing. "Abbrechen" changes
     nothing; the dialog stays closed for that head, and "Speichern" and Ctrl+S open it again
     instead of the save dialog until the update (a newer head opens it on its own). The `.bpmn`
     at file level (`diagramRebase`: only mine stays, only theirs is taken, both changed is a
     conflict with "Meine Fassung | Fassung aus <ref>" through the Editor's `ConflictRow`, no
     comparison), the count of link changes applied again, the design's note. "Aktualisieren"
-    moves the loaded commit to the new head (`useLoadedDiagram`'s setter; "Fassung aus <ref>"
+    moves the loaded commit to the new head (`movedToHead`; "Fassung aus <ref>"
     remounts the modeler on the new drawing, "Meine Fassung" keeps it and sets `base` to the new
     head's `.bpmn` for the save bar's counts, the 'neu' chips and the orphan check) and
     `LinkWorkingCopy.carry` applies the recorded `operations` (`linkStep` and `setLanePerformer`,
     through the same queue) again once the new head's files are in the worker. While a link
     change is still applying (also changes an earlier `carry` keeps), "Aktualisieren" closes the
-    dialog and the update waits (`deferredRebase`) until it has applied, as a late save answer
+    dialog and the update waits (`deferred` in `useProcessRebase`) until it has applied, as a late save answer
     does: the move's reload would drop it. A head that moves on meanwhile drops the pick and asks
     again.
   - **The process got a diagram meanwhile**: for a new diagram whose process the new head
@@ -419,38 +431,53 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     chips with × ("Entfernen: <Name>", focus moves to the field's add button) and a "Daten
     hinzufügen" menu of the data not listed, under the headings Stammdaten and Bewegungsdaten.
     Last in `StepLinkForm`, "Beschrieben in Prozess" (`CalledProcessField`, `calls`, ADR-0048):
-    a menu button "<Prozess> · <Abteilung>" whose menu lists the active processes under their departments,
-    "Kein Prozess" first, always with the search field (it also matches the department, which
-    type-ahead cannot). While searching, "Kein Prozess" shows only for a query it begins with
-    (`startsWithPickerQuery`) and after the matches, so Enter on "pro" or "ein" never clears the
-    link; picking the checked entry again changes nothing. The sentence below it (`callsHint`)
+    a menu button "<Prozess> · <Abteilung>" whose menu lists the
+    active processes under their departments, "Kein Prozess" first, always with the search field (it
+    also matches the department, which type-ahead cannot). The process the step is part of
+    (`StepLinkForm`'s `process`) is left out unless the step names it. While searching, the
+    processes whose own name (for Experts also the path) matches come before those only their
+    department brings in, so a department can have two headings. The menu is at least 320px wide and
+    long names wrap. The sentence below it (`callsHint`)
     is the button's description. An archived process is in the options (`archived`) only so that
     a step that names it shows its name.
+  - **A closed field's value** is `FieldValue` (`step-link-form.tsx`; System, "Beschrieben in
+    Prozess", the lane panel's "Wer arbeitet hier?", the journey's Rolle): the name and in Expert
+    mode the path, both in full in its `title`. On a phone the path gives way before the name.
   - **Search in the pickers** (`components/ui/dropdown-menu-search.tsx`, part of the
     dropdown menu): a System, "Daten hinzufügen", "Schnittstelle hinzufügen" or role
     menu with more than `PICKER_SEARCH_THRESHOLD` (15) entries (`pickerSearchShown`; System
     counts "Kein System", the role menus their first entry, the data menus only what is not listed
     yet) gets a search row at its top, as the command palette's input; smaller menus keep
-    type-ahead. The menu stays a Radix menu and `usePickerSearch` only filters its items
+    type-ahead. It stays the Radix dropdown menu and `usePickerSearch` only filters its items
     (`matchesPickerQuery`: every word, any case, without diacritics, in the label and in Expert
-    mode the DSL path; "Kein System" like any entry, a heading only with matches, "Keine
-    Treffer"). Focus: the content's `onFocus` (open, pointer leaving the items) moves it to the
+    mode the DSL path; a heading only with matches, "Keine Treffer"). Its roles differ, since a
+    `menu` may hold no text field: with the search field the popup is a `dialog` named as the field,
+    the field a `combobox`, the items `option`s of the `listbox` under it (`DropdownMenuListbox` in
+    `dropdown-menu.tsx`, read by the item components; `search.triggerProps` on the trigger). So
+    Ctrl+S does nothing while it is open (`OPEN_DIALOG`), and a test looks for `option`, not
+    `menuitemradio`, above the threshold.
+    The clearing entry ("Kein System", "Kein Prozess", "Keine Rolle", "Rolle der Lane") stands where
+    `clearingEntryPlace` says: first without a query; while searching only for a query it begins
+    with and after the matches, so Enter on "sys", "pro" or "ein" never clears the field; first
+    again once the query reaches its second word ("no pro") and no entry begins with it. Picking the
+    checked entry again changes nothing. Focus: the content's `onFocus` (open, pointer leaving the items) moves it to the
     field and prevents the menu's entry focus; `onKeyDownCapture` keeps typed letters out of the
     menu's type-ahead (from an item, the typing goes on in the field) and takes ↑ on the first
     item back to the field; in the field ↓ focuses the first item and Enter clicks the first
-    entry (a Radix item selects on click). An action after the entries (such as "Neues
+    entry (a Radix item selects on click), which is marked meanwhile (`data-picker-enter`, the look
+    of the item with focus, and the field's `aria-activedescendant`). An action after the entries (such as "Neues
     Werkzeug…") carries `data-picker-extra`: the caller shows it whatever the query, below "Keine
     Treffer", ↓ reaches it, Enter never picks it. The query empties when the menu closes; a data
     menu with the field is 320px wide, so it keeps its width while it filters.
     The role menus (`StepRoleField`'s "Andere Rolle", the lane panel's "Wer arbeitet
     hier?", the journey's Rolle of a step without a lane) share `usePerformerSearch(options)`
     ("Rollen suchen"), `performerMenuClassName(search, triggerWidth?)` (the trigger's width, else
-    320px with the field) and `PerformerMenuItems({ search, … })` ("Rolle der Lane" / "Keine
-    Rolle" filtered like any entry, the headings Rollen, Externe Akteure and Abteilungen only
+    320px with the field) and `PerformerMenuItems({ search, … })` (the headings Rollen, Externe Akteure and Abteilungen only
     with matches, "Keine Treffer"); `role-picker-search.test.tsx` tests them.
     A local system (`LinkOption.local`) shows the warning chip "lokal (Schatten-IT)" under the
     System button; with `onNewTool` the System menu ends, after a separator, in "Neues
-    Werkzeug…" (a `menuitem`, not one of the radio items).
+    Werkzeug…" (a `menuitem`, not one of the radio items; an `option` with `data-picker-extra` above
+    the threshold).
     The menus' items are components of their own (`SystemMenuItems`, `ChipsMenuItems`, as
     `PerformerMenuItems`): Radix mounts a menu's content only while it is open, so the items are
     built only then, not on every render of the panel.
@@ -511,17 +538,25 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     removed goes back to its loaded place (`inLoadedOrder`), so the file is as loaded and nothing
     is unsaved; whether a step's links changed is `sameStepLinks` (`link-options.ts`) everywhere, the
     lists compared without their order, as the model's diff does.
+  - **A step's link fields** stand once, in `STEP_LINK_FIELDS` (`link-options.ts`) with their kind
+    (one key, a list, a flag), checked against the model's `ProcessStep`: a field the model adds
+    does not compile until it is listed there or named as no link. The comparison, "is it linked",
+    the form's next value, the `linkStep` operation (in the list's order) and the review's link
+    changes go through the list; its words in the save dialog and the review are records over the
+    same fields (`link-words.ts`, `process-changes.ts`), so they fail to compile too. `via` has two
+    readings on purpose: the save dialog says what stands now ("jetzt über …"), the review what came
+    and went ("jetzt auch über …").
   - **A linked task is drawn as a call activity** (ADR-0025, update 2026-12-23; `call-activity.ts`,
-    pure): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
+    pure, and `useCallRedraws`): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
     `redrawForCalls` and calls the modeler's `retypeTask`. While the modeler has no diagram (bpmn-js or
     its import still loading, the panel already usable; also after a language switch: `isLoaded`), the
-    change waits per task in `waitingRedraws`, several as one, and runs in an effect after the
-    import's report; meanwhile `redraws` holds the save back. "Verwerfen", another version of the
+    change waits per task in the hook, several as one, and runs in an effect after the
+    import's report; meanwhile the page's `redraws` holds the save back. "Verwerfen", another version of the
     `.bpmn` and a failed import drop it. `onApplied` runs in the same turn as the
     applied change, so no render has the link without a dirty drawing or a redraw that waits ("Speichern", a waiting save
     answer and a deferred rebase never see that state); a refusal, a reset and `carry` never run it.
     One that throws is logged and leaves the applied change as it is.
-    `typesBefore` (a ref of `Editor`, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
+    `typesBefore` (a ref of the hook, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
     task what a cleared link gives back: the type before the link, else the loaded one, else
     `bpmn:Task`; a loaded call activity without a link stays one. The modeler refuses events,
     gateways, sub-processes and a task behind an event-based gateway; without a canvas there is no
@@ -569,7 +604,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   `undefined` until the compile of the newest drawing and links is in (a modeler change unread,
   the worker compiling, an apply in flight, the newest compile failed), so the check never shows
   a stale OK. C4V-PR-010 and C4V-PR-011 stand at the process and name no step
-  (`called-process-findings.ts`): the panel's "Befunde dieser Aufgabe" matches them through the
+  (`features/process-journey/called-process-findings.ts`, shared with the process page): the panel's "Befunde dieser Aufgabe" matches them through the
   step's `calls` (`calledProcessFindings`), and a removed step takes along those no other call
   causes (`findingsOfRemovedCalls`). A new loaded commit loads its files into the working copy and keeps the drawing (the
   load sends it again); only "Verwerfen" (`reset`) drops it and loads the same files again. The save bar, while dirty: after the

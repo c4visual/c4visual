@@ -4,6 +4,7 @@ import {
   SetProcessReviewStatusResponse,
 } from "@c4visual/api-contract";
 import type { EditOperation } from "@c4visual/model";
+import { type GitRunner, processGitRunner } from "@c4visual/workspace";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
@@ -411,16 +412,33 @@ describe("„Statusverlauf“ after review (#424)", () => {
     ]);
 
   test("pages past other processes' changes, compiling no whole model of the history", async () => {
-    const { repoPath, workspace } = await paged().copy();
+    const processes: string[] = [];
+    const runner: GitRunner = {
+      run: (binary, gitDir, args, options) => {
+        processes.push(args.find((arg) => !arg.startsWith("-")) ?? "");
+        return processGitRunner.run(binary, gitDir, args, options);
+      },
+      start: (binary, gitDir, args, options) =>
+        processGitRunner.start(binary, gitDir, args, options),
+    };
+    const { repoPath, workspace } = await paged().copy({ runner });
     const server = await startServer({ config: { repoPath }, deps: { workspace } });
     const viewer = await sessionFor(server, [{ role: "viewer" }]);
     const readCompiled = vi.spyOn(server.app.models, "readCompiled");
+    processes.length = 0;
     const history = await historyOf(server.app, viewer.cookie, "angebot");
     expect(history.status, JSON.stringify(history.body)).toBe(200);
     expect(entriesOf(history.body)).toEqual([[null, "approved", "git", null]]);
     expect(history.body.complete).toBe(true);
     // The head's model only: the history's statuses come from one file at a time.
     expect(readCompiled).toHaveBeenCalledTimes(1);
+    // The 102 commits of two pages cost no git process each: the head's model, then per page the
+    // candidates, their files' blob ids and the blobs not read before.
+    expect(processes).toEqual([
+      ...["for-each-ref", "ls-tree", "cat-file"],
+      ...["log", "cat-file", "cat-file"],
+      ...["log", "cat-file"],
+    ]);
   });
 
   test("follows an F2 rename and a recorded move of the file", async () => {

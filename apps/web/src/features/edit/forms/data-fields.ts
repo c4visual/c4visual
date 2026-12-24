@@ -12,7 +12,6 @@ import {
   compareElementKeys,
   type DataKey,
   elementsOfKind,
-  type FieldKey,
   type FieldValue,
   fieldHolderDepartments,
   type LandscapeKey,
@@ -78,15 +77,6 @@ function departmentsOfHolder(
     .sort(compareElementKeys);
 }
 
-/** Whether `department` describes the fields of `holder`. */
-export function describesFieldsOf(
-  model: CompanyModel,
-  holder: DataKey,
-  department: OrgKey,
-): boolean {
-  return holderDepartments(model, holder).includes(department);
-}
-
 /**
  * The explicit attribute groups of every master-data object, by key: one pass over the model
  * (`elementsOfKind` sorts every element on each call, too slow once per object).
@@ -101,12 +91,6 @@ function groupsByObject(model: CompanyModel): ReadonlyMap<string, readonly DataK
   }
   for (const list of groups.values()) list.sort(compareElementKeys);
   return groups;
-}
-
-/** The holder of a field: the group it is declared in, else its object (ADR-0041). */
-export function holderOfField(model: CompanyModel, field: FieldKey): DataKey | undefined {
-  const element = elementOf(model, field);
-  return element?.kind === "field" ? (element.group ?? element.parent) : undefined;
 }
 
 /** A record's `origin`, else its header's (through `partOf`, each record once). */

@@ -2,6 +2,7 @@ import { asc, gt } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { interviews } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
+import { type Schedule, schedule } from "../schedule.ts";
 import type { InterviewSessionStore } from "./session-store.ts";
 
 export const INTERVIEW_MAINTENANCE_INTERVAL_MS = 86_400_000;
@@ -39,36 +40,13 @@ export function scheduleInterviewMaintenance(options: {
     error(details: object, message: string): void;
   };
   readonly intervalMs?: number;
-}) {
-  let running: Promise<void> | undefined;
-  let timer: ReturnType<typeof setInterval> | undefined;
-  const run = () => {
-    running ??= (async () => {
-      try {
-        const pruned = await options.run();
-        if (pruned > 0) options.log.info({ pruned }, "Interview sensitive contents pruned");
-      } catch (error) {
-        options.log.error({ err: error }, "Interview lifecycle maintenance failed");
-      }
-    })().finally(() => {
-      running = undefined;
-    });
-    return running;
-  };
-  return {
-    run,
-    start() {
-      if (timer !== undefined) return;
-      timer = setInterval(
-        () => void run(),
-        options.intervalMs ?? INTERVIEW_MAINTENANCE_INTERVAL_MS,
-      );
-      timer.unref();
+}): Schedule {
+  return schedule({
+    job: async () => {
+      const pruned = await options.run();
+      if (pruned > 0) options.log.info({ pruned }, "Interview sensitive contents pruned");
     },
-    async stop() {
-      clearInterval(timer);
-      timer = undefined;
-      await running;
-    },
-  };
+    intervalMs: options.intervalMs ?? INTERVIEW_MAINTENANCE_INTERVAL_MS,
+    onError: (error) => options.log.error({ err: error }, "Interview lifecycle maintenance failed"),
+  });
 }

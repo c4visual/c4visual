@@ -2,6 +2,7 @@ import { generateBpmn, parseBpmn, stepOrder } from "@c4visual/bpmn";
 import {
   type CompanyModel,
   caseFoldedPath,
+  compareStrings,
   type Diagnostic,
   type EditFailure,
   type EditOperation,
@@ -107,7 +108,7 @@ export async function planProcessDiagram(
   const base = await compile(files);
   const derived = descriptionOfDslProcess(base.model, process, options.department);
   if (!derived.ok) return { ok: false, reason: "invalid_context", issues: derived.issues };
-  const generated = generateBpmn(derived.description);
+  const generated = generateBpmn(derived.description, derived.callActivities);
   if (!generated.ok) return { ok: false, reason: "invalid_description", issues: generated.issues };
   return plan(files, derived.description, options, base, generated.xml, true);
 }
@@ -359,7 +360,7 @@ function sortedIssues(issues: readonly ProcessDraftIssue[]): readonly ProcessDra
     (a, b) => {
       const left = `${a.path}\u0000${a.reason}`;
       const right = `${b.path}\u0000${b.reason}`;
-      return left < right ? -1 : left > right ? 1 : 0;
+      return compareStrings(left, right);
     },
   );
 }

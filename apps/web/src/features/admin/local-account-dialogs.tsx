@@ -9,10 +9,11 @@ import { XIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
-import { CodeBlock, CopyButton, DialogNote } from "../account/dialog-parts";
+import { CodeBlock, CopyButton } from "../account/dialog-parts";
 import { Label } from "../views/ui/panel";
 import {
   type AccountAction,

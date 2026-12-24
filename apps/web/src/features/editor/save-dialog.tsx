@@ -1,8 +1,9 @@
 import { type ProposalSummary, ROUTES } from "@c4visual/api-contract";
 import type { ChangedElement, CompanyModel, Diagnostic, DiffEntry } from "@c4visual/model";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -273,7 +274,7 @@ function SaveFlow(props: SaveDialogProps & { readonly store: WorkingCopyStore })
         </div>
         <GateNote gate={gate} labels={labels.after} />
 
-        <Section title={t("editor.save.files")}>
+        <DialogSection title={t("editor.save.files")}>
           <ul className="flex flex-col gap-1">
             {files.map((file) => (
               <li key={file.path} className="flex flex-wrap items-center gap-2">
@@ -291,25 +292,25 @@ function SaveFlow(props: SaveDialogProps & { readonly store: WorkingCopyStore })
               </li>
             ))}
           </ul>
-        </Section>
+        </DialogSection>
         {gate.kind === "ready" && (
-          <Section title={t("editor.save.elements")}>
+          <DialogSection title={t("editor.save.elements")}>
             <ModelChanges
               check={gate.check}
               labels={labels}
               fieldNames={fieldLabels(labels, before?.model, gate.after.model)}
             />
-          </Section>
+          </DialogSection>
         )}
         {delta !== undefined && (
-          <Section
+          <DialogSection
             title={t("editor.save.diagnostics", {
               introduced: delta.introduced.length,
               resolved: delta.resolved.length,
             })}
           >
             <SaveDelta delta={delta} labels={labels} />
-          </Section>
+          </DialogSection>
         )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-message`} className="font-medium text-[13px]">
@@ -326,7 +327,9 @@ function SaveFlow(props: SaveDialogProps & { readonly store: WorkingCopyStore })
           />
         </div>
         {problem !== null && (
-          <Note role="alert">{t(problem.key, saveProblemParams(problem, t))}</Note>
+          <DialogNote className="leading-normal" role="alert">
+            {t(problem.key, saveProblemParams(problem, t))}
+          </DialogNote>
         )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -374,7 +377,11 @@ function GateNote(props: { readonly gate: Gate; readonly labels: DiagnosticLabel
   const { locale } = useLocale();
   const { gate } = props;
   if (gate.kind === "unavailable") {
-    return <Note role="status">{t("editor.save.gate.unavailable")}</Note>;
+    return (
+      <DialogNote className="leading-normal" role="status">
+        {t("editor.save.gate.unavailable")}
+      </DialogNote>
+    );
   }
   if (gate.kind !== "ready" || !gate.check.blocked) return null;
   const errors = gate.check.delta.introduced.filter(
@@ -588,29 +595,5 @@ function SaveDelta(props: { readonly delta: ShownDelta; readonly labels: SideLab
         </p>
       )}
     </>
-  );
-}
-
-function Section(props: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
-  );
-}
-
-/** A neutral inner note (`surface-subtle`), as in the upload dialog: these are not findings. */
-function Note(props: { readonly role: "alert" | "status"; readonly children: ReactNode }) {
-  return (
-    <p
-      role={props.role}
-      className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2"
-    >
-      {props.children}
-    </p>
   );
 }

@@ -16,10 +16,8 @@ import {
   findDeclarations,
   insertAfterValue,
   insertStatement,
-  isEmptyWorkspaceEdit,
   type LinkedWorkspace,
   prefixed,
-  removeListItem,
   removeListItems,
   removeNode,
   removeNodes,
@@ -160,10 +158,7 @@ describe("WorkspaceEdit", () => {
       renamedKeys: { "element:a": "element:b", "element:y": "element:z" },
     });
     expect(Object.keys(workspaceEdit.renamedKeys)).toEqual(["element:a", "element:y"]);
-    expect(isEmptyWorkspaceEdit(workspaceEdit)).toBe(false);
-    expect(isEmptyWorkspaceEdit(createWorkspaceEdit({ files: [{ file: "a", edits: [] }] }))).toBe(
-      true,
-    );
+    expect(createWorkspaceEdit({ files: [{ file: "a", edits: [] }] }).files).toEqual([]);
   });
 
   test("createWorkspaceEdit refuses a path named twice", () => {
@@ -763,7 +758,7 @@ describe("list items", () => {
       const node = findDeclaration(linked, key)?.node;
       const uses = node && statementsOf(node, ast.isUsesStatement)[0];
       const index = uses?.targets.findIndex((target) => target.$refText === item) ?? -1;
-      return uses === undefined || index < 0 ? [] : removeListItem(uses, "targets", index);
+      return uses === undefined || index < 0 ? [] : removeListItems(uses, "targets", [index]);
     });
   }
 

@@ -367,6 +367,72 @@ describe("git processes of reads by object id", () => {
     );
   });
 
+  test("readFileVersions reads a file at many commits with two processes", async () => {
+    const { workspace, commands, first, second } = await twoCommits();
+    const third = await mustCommit(workspace, "main", second, {
+      upsert: files({ "catalog/neu.c4v": 'system neu "Neu" {}\n' }),
+    });
+    commands();
+    const paths = [FILE, "c4visual.json"];
+    const all = Number.MAX_SAFE_INTEGER;
+    const read = () => workspace.readFileVersions([third, second, first, second], paths, all);
+    const versions = await read();
+    expect(commands()).toEqual(["cat-file", "cat-file"]);
+    expect(versions.size).toBe(6);
+    for (const commit of [first, second, third]) {
+      for (const path of paths) {
+        const text = await workspace.readFile(commit, path);
+        expect(text).not.toBeNull();
+        expect(versions.get(`${commit}:${path}`), `${commit}:${path}`).toBe(text);
+      }
+    }
+    commands();
+    expect(await read()).toEqual(versions);
+    expect(commands(), "again").toEqual([]);
+    expect(await workspace.readFileVersions([], paths, all)).toEqual(new Map());
+    expect(await workspace.readFileVersions([first], ["README.md", "../x.c4v"], all)).toEqual(
+      new Map(),
+    );
+    expect(commands(), "nothing to read").toEqual([]);
+    await expect(workspace.readFileVersions(["main"], paths, all)).rejects.toMatchObject({
+      code: "invalid-commit-id",
+    });
+  });
+
+  test("readFileVersions leaves out what it cannot answer: no file, no UTF-8, past the bytes", async () => {
+    const { workspace, commands, first, second } = await twoCommits();
+    const other = "departments/abteilung_001/abteilung_001.c4v";
+    const size = Buffer.byteLength((await workspace.readFile(first, FILE)) as string);
+    commands();
+    // Two files of the same size: the bytes allow one.
+    const versions = await workspace.readFileVersions(
+      [first],
+      [FILE, "catalog/fehlt.c4v", other],
+      size,
+    );
+    expect([...versions.keys()]).toEqual([`${first}:${FILE}`]);
+    const nothing = await workspace.readFileVersions(["0".repeat(40)], [FILE], size);
+    expect(nothing).toEqual(new Map());
+
+    const blob = (
+      await rawGit(workspace.gitDir, ["hash-object", "-w", "--stdin"], Buffer.from([0xff, 0x0a]))
+    ).trim();
+    const tree = (
+      await rawGit(workspace.gitDir, ["mktree"], `100644 blob ${blob}\tkaputt.c4v\n`)
+    ).trim();
+    const broken = (
+      await rawGit(
+        workspace.gitDir,
+        ["hash-object", "-w", "-t", "commit", "--stdin"],
+        `tree ${tree}\nparent ${second}\nauthor A <a@example.invalid> 0 +0000\ncommitter A <a@example.invalid> 0 +0000\n\nKaputt\n`,
+      )
+    ).trim();
+    expect(await workspace.readFileVersions([broken], ["kaputt.c4v"], 100)).toEqual(new Map());
+    await expect(workspace.readFile(broken, "kaputt.c4v")).rejects.toMatchObject({
+      code: "invalid-encoding",
+    });
+  });
+
   test("keep no missing object: one written later is found", async () => {
     const { workspace, commands, second } = await twoCommits();
     const tree = (await workspace.readCommit(second))?.tree as string;

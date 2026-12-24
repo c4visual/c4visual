@@ -3,6 +3,7 @@
  * React Flow children are placed relative to their parent), sizes are fixed, and every node
  * declares its handles so edges render without DOM measuring.
  */
+import { compareStrings } from "@c4visual/model";
 import {
   PROCESS_MAP_LABEL_INDENT,
   PROCESS_MAP_LABEL_INSET,
@@ -290,7 +291,9 @@ export function toFlow(graph: ViewGraph, t: Translate, actions: FlowActions = {}
       items.push({ id: edge.id, anchor: midpoint(view?.layout?.points ?? []) });
     }
   }
-  items.sort((a, b) => a.anchor.y - b.anchor.y || a.anchor.x - b.anchor.x || compare(a.id, b.id));
+  items.sort(
+    (a, b) => a.anchor.y - b.anchor.y || a.anchor.x - b.anchor.x || compareStrings(a.id, b.id),
+  );
   return { nodes, edges, items };
 }
 
@@ -533,8 +536,4 @@ function edgeAriaLabel(edge: ViewEdge, names: ReadonlyMap<string, string>, t: Tr
   ]
     .filter(Boolean)
     .join(", ");
-}
-
-function compare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }

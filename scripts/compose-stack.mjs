@@ -205,6 +205,8 @@ export function envFileContents({
  * server's C4V_PUBLIC_URL (default: the published address), `version` its C4V_VERSION.
  * `files` are compose files (relative to the repository) layered over compose.yaml, e.g. the
  * mock OIDC provider of the E2E; `env` are the extra variables they and the server read.
+ * `composeFile` is the base file instead of this checkout's compose.yaml: a release's own one, for
+ * the upgrade test.
  * `work` is a lasting directory for the env file instead of a temporary one, and `secrets` the
  * stack's earlier `postgresPassword`, `sessionSecret`, `adminPassword` and `adminPasswordHash`
  * (each random, the hash absent, when left out): a stack whose volumes outlive it, the demo, starts
@@ -218,6 +220,7 @@ export function createStack({
   port,
   version = project,
   publicUrl = `http://127.0.0.1:${port}`,
+  composeFile = "compose.yaml",
   files = [],
   env = {},
   work: lasting,
@@ -246,7 +249,10 @@ export function createStack({
   writeFileSync(envFile, envFileContents(settings));
 
   // Without additional files, compose finds compose.yaml in the repository by itself.
-  const fileArgs = files.length === 0 ? [] : ["compose.yaml", ...files].flatMap((f) => ["-f", f]);
+  const fileArgs =
+    files.length === 0 && composeFile === "compose.yaml"
+      ? []
+      : [composeFile, ...files].flatMap((f) => ["-f", f]);
   // The build adds compose.build.yaml, the build from this checkout (compose.yaml pulls the
   // released image), after compose.yaml and before the stack's own files.
   const buildFileArgs = ["compose.yaml", BUILD_FILE, ...files].flatMap((f) => ["-f", f]);

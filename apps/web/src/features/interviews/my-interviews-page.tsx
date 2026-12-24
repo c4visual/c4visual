@@ -1,11 +1,11 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { formatDateTime } from "../account/api-tokens";
-import { DialogNote } from "../account/dialog-parts";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { InterviewExpiryText } from "./interview-expiry";
 import { FocusSummary } from "./interview-focus";

@@ -4,16 +4,18 @@
  * Filter button with the Abteilung select and the tab's checkboxes), the translation of
  * the views' table labels and the links to a KPI's or a report's page.
  */
-import type { CompanyModel, ElementKey, OrgKey, ReportKey } from "@c4visual/model";
+import type { CompanyModel, ElementKey, OrgKey, ReportKey, SourceLocation } from "@c4visual/model";
 import { isElementKey } from "@c4visual/model";
 import { type TableLabelRows, tableTexts, type ViewLabel } from "@c4visual/views";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useContentLocale } from "../../i18n/use-locale";
+import { cn } from "../../lib/utils";
+import { SourceLink } from "../editor/source-link";
 import { type ActiveFilter, FilterMenu } from "../landscape/filter-menu";
 import { FilterSelect } from "../proposals/proposal-list-page";
-import { nameOf, type Translate } from "../views/text";
+import { dslPath, nameOf, type Translate } from "../views/text";
 import { MAX_TEXT } from "./kpis-search";
 
 export const HEAD =
@@ -23,6 +25,24 @@ export const CELL = "py-2.5 align-top";
 export const FIRST = "pr-1.5 pl-4";
 export const MIDDLE = "px-1.5";
 export const LAST = "pr-4 pl-1.5";
+
+/** The last two columns in Expert mode, "DSL-Pfad" and "Quelle": the path and the declaration. */
+export function PathAndSourceCells(props: {
+  readonly element: ElementKey;
+  readonly source: SourceLocation;
+  readonly currentRef: string;
+}) {
+  return (
+    <>
+      <td className={cn(CELL, MIDDLE, "whitespace-nowrap font-mono text-xs leading-5")}>
+        {dslPath(props.element)}
+      </td>
+      <td className={cn(CELL, LAST, "whitespace-nowrap font-mono text-text-3 text-xs leading-5")}>
+        <SourceLink source={props.source} currentRef={props.currentRef} className="leading-5" />
+      </td>
+    </>
+  );
+}
 
 /** The text rows of a table download: the views' labels in the page's language. */
 export function labelTexts(t: Translate, rows: TableLabelRows): string[][] {

@@ -91,7 +91,6 @@ export {
   type MeasureBreakdown,
   type MeasureOrigin,
   measureAdditivity,
-  measureFacts,
   type OrgDimension,
   type OrgLevel,
   type RelatedFact,
@@ -230,7 +229,12 @@ export {
   type ScaleDiffSummary,
   summarizeDiff,
 } from "./diff-summary";
-export { DSL_RESERVED_WORDS, SOFT_KEYWORDS, SOFT_KEYWORDS_1_1 } from "./dsl-keywords";
+export {
+  DSL_RESERVED_WORDS,
+  SOFT_KEYWORDS,
+  SOFT_KEYWORDS_1_1,
+  SOFT_KEYWORDS_BY_VERSION,
+} from "./dsl-keywords";
 export {
   type AddCapability,
   type AddColumn,
@@ -283,8 +287,6 @@ export {
   type InterviewOperation,
   type InterviewOperationKind,
   isCatalogOperationKind,
-  isHandOffOperationKind,
-  isReviewStatusBatch,
   type LinkStep,
   type MapLocal,
   MEASURE_DATA_LINK_FIELDS,
@@ -365,6 +367,7 @@ export {
 export {
   type CapabilityKey,
   compareElementKeys,
+  compareStrings,
   type DataKey,
   type ElementKey,
   elementKey,
@@ -389,7 +392,6 @@ export {
 export {
   DATE_FIELD_TYPES,
   DEFAULT_FISCAL_YEAR_START,
-  dateFieldsOf,
   fiscalYearStartMonth,
   fiscalYearStartOf,
   measureFact,

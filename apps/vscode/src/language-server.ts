@@ -4,17 +4,25 @@
  * (`apps/web/src/features/working-copy/worker/language-server.ts`, written again here: an app does
  * not import an app), with the checkout on disk instead of the page's working copy.
  *
- * - **Reading.** On `initialize` the server reads the checkout once (`FolderWorkspace.readFiles()`
- *   of `initializationOptions.root`, skipping nested workspaces: a checkout root inside it is
- *   read by its own server) into an in-memory file system (`CheckoutFileSystem`) and
- *   loads it into the compiler (`createCompiler({ session })`). Without a root it serves an empty
- *   workspace. Documents are `c4visual:/<path>`; the client's URI converters map them to the files.
+ * - **Reading.** On `initialize` the server reads the checkout once
+ *   (`FolderWorkspace.readDecodableFiles()` of `initializationOptions.root`, skipping nested
+ *   workspaces: a checkout root inside it is read by its own server) into an in-memory file system
+ *   (`CheckoutFileSystem`) and loads it into the compiler (`createCompiler({ session })`). Without
+ *   a root it serves an empty workspace. Documents are `c4visual:/<path>`; the client's URI
+ *   converters map them to the files.
  * - **Changes.** An open buffer's text (`didOpen`, `didChange`) is the file's text for the compile:
  *   open buffers win. A file event (`workspace/didChangeWatchedFiles`, the client's
- *   `synchronize.fileEvents`) reads that one file again (`FolderWorkspace.readFile`), unless a
- *   buffer holds it; closing a buffer reads its file again. An event for a folder (deleted, created
- *   or renamed: VS Code reports the folder, not its files) reads the checkout again and takes what
- *   changed. A read of the whole checkout that fails (a file that is not UTF-8) is logged once per
+ *   `synchronize.fileEvents`) reads that one file again (`FolderWorkspace.readFile`), whose text
+ *   counts unless a buffer holds it; closing a buffer reads its file again. An event for a folder
+ *   (deleted, created or renamed: VS Code reports the folder, not its files) reads the checkout
+ *   again and takes what changed. A file that is not UTF-8 is left out, and the rest is compiled
+ *   without it: the file carries an error of the server's own (no `C4V-…` code, as `c4visual
+ *   validate` ends with a read error and not a finding), also while a buffer holds it, until the
+ *   file on disk is UTF-8 again;
+ *   a notification (`window/showMessage`) names the files that became unreadable since the last
+ *   publish, together. While a `.c4v` file is left out, a rename is refused and the quick fixes
+ *   that edit other files are not offered: its references would be left behind. A read of the
+ *   whole checkout that fails (no such folder, no permission) is logged and shown once per
  *   failure, and until one succeeds every file event reads the checkout again instead of its one
  *   file: after the first read failed the server holds nothing, and the fixed file alone would
  *   not be the checkout. The server registers no file watcher of its own (Langium's watches every file of the
@@ -49,14 +57,28 @@ import {
 } from "@c4visual/dsl/lsp";
 import { type CompileResult, createCompiler } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
-import { FolderWorkspace, isNormalizedWorkspacePath, isWorkspaceFile } from "@c4visual/workspace";
-import { type Connection, LSPErrorCodes, ResponseError } from "vscode-languageserver";
+import {
+  FolderWorkspace,
+  isNormalizedWorkspacePath,
+  isWorkspaceFile,
+  WorkspaceError,
+} from "@c4visual/workspace";
+import {
+  type Connection,
+  LSPErrorCodes,
+  MessageType,
+  ResponseError,
+  ShowMessageNotification,
+} from "vscode-languageserver";
 import { CheckoutFileSystem, checkoutUriPath } from "./checkout-file-system";
 import {
   diagnosticTextsOf,
   hoverLabels,
   quickFixTitleText,
   renameRefusalMessage,
+  unreadableCheckoutMessage,
+  unreadableFileMessage,
+  unreadableFilesMessage,
 } from "./language-texts";
 import { PreviewViews } from "./preview-views";
 import {
@@ -88,8 +110,8 @@ export interface CheckoutLanguageServer {
 
 /**
  * What a URI the client sent names in the checkout: a workspace `file` that
- * `FolderWorkspace.readFiles()` would list, another `path` (maybe a folder) outside skipped
- * folders, or `undefined` (not `c4visual:/`, the root, not normalized, skipped).
+ * `FolderWorkspace.readDecodableFiles()` would read, another `path` (maybe a folder) outside
+ * skipped folders, or `undefined` (not `c4visual:/`, the root, not normalized, skipped).
  */
 function checkoutEntry(uri: string): { file?: string; path?: string } | undefined {
   const path = checkoutUriPath(uri);
@@ -123,6 +145,10 @@ export function startCheckoutLanguageServer(
   let unread = false;
   /** The failed read's line in the output channel: the same failure is not logged again. */
   let readFailure: string | undefined;
+  /** The workspace files that are not UTF-8 on disk: the compile has no text of theirs from disk. */
+  let undecodable = new Set<string>();
+  /** Those of them the user has been told about. */
+  let announced: ReadonlySet<string> = new Set();
 
   const { shared, publishWorkspaceDiagnostics } = createC4visualLspServices({
     connection,
@@ -139,6 +165,7 @@ export function startCheckoutLanguageServer(
         renameRefusalMessage(locale, failure),
         failure,
       ),
+    unreadableFile: () => [...undecodable].filter((path) => path.endsWith(".c4v")).sort()[0],
     codeActionTitle: (fix) => quickFixTitleText(locale, fix) ?? quickFixTitle(fix),
   });
   const session = createWorkspaceSession({ shared });
@@ -163,32 +190,63 @@ export function startCheckoutLanguageServer(
     });
   }
 
+  /**
+   * Publishes the newest compile's findings and the errors of the files that are not UTF-8; those
+   * the user has not been told about yet are logged and shown, together in one notification.
+   */
+  function publish(): void {
+    if (last === undefined || !initialized || disposed) return;
+    const added = [...undecodable].filter((path) => !announced.has(path)).sort();
+    announced = new Set(undecodable);
+    for (const path of added) connection.console.error(`C4visual: ${path} is not valid UTF-8`);
+    if (added.length > 0) notify(unreadableFilesMessage(locale, added));
+    publishWorkspaceDiagnostics(
+      diagnosticsByFile(last.diagnostics),
+      new Map([...undecodable].map((path) => [path, unreadableFileMessage(locale, path)])),
+    );
+  }
+
+  /** Shows `message` as an error notification: a notification, not a request that waits for a click. */
+  function notify(message: string): void {
+    void connection.sendNotification(ShowMessageNotification.type, {
+      type: MessageType.Error,
+      message,
+    });
+  }
+
   function show(result: CompileResult): void {
     if (result !== last) {
       last = result;
       version += 1;
     }
     if (initialized && !disposed) {
-      publishWorkspaceDiagnostics(diagnosticsByFile(result.diagnostics));
+      publish();
       const params: ModelChangedParams = { version };
       void connection.sendNotification(MODEL_CHANGED_NOTIFICATION, params);
     }
   }
 
-  /** The checkout's files, or `undefined` (logged, once per failure) when it cannot be read. */
+  /**
+   * The checkout's files that are UTF-8 (the others stand in `undecodable`), or `undefined`
+   * (logged and shown, once per failure) when the checkout cannot be read.
+   */
   async function readCheckout(
     folder: FolderWorkspace,
   ): Promise<ReadonlyMap<string, string> | undefined> {
     try {
-      const read = await folder.readFiles();
+      const read = await folder.readDecodableFiles();
       unread = false;
       readFailure = undefined;
-      return read;
+      undecodable = new Set(read.undecodable.keys());
+      return read.files;
     } catch (error) {
       unread = true;
-      const failure = `C4visual: ${folder.root}: ${error instanceof Error ? error.message : error}`;
-      if (failure !== readFailure) connection.console.error(failure);
-      readFailure = failure;
+      const reason = error instanceof Error ? error.message : String(error);
+      if (reason !== readFailure) {
+        connection.console.error(`C4visual: ${folder.root}: ${reason}`);
+        notify(unreadableCheckoutMessage(locale, folder.root, reason));
+      }
+      readFailure = reason;
       return undefined;
     }
   }
@@ -214,14 +272,17 @@ export function startCheckoutLanguageServer(
       files.set(path, text);
     }
     pending.clear();
-    if (upsert.length + deleted.length === 0) return;
+    if (upsert.length + deleted.length === 0) {
+      // The files are the compiled ones, but one may have become readable or unreadable.
+      publish();
+      return;
+    }
     show(await compiler.update({ upsert, delete: deleted }));
   }
 
-  /** Records a change of `path` for the next compile and restarts the debounce. */
-  function change(path: string, text: string | undefined): void {
+  /** Restarts the debounce: a `flush` compiles what waits by then, or only publishes. */
+  function schedule(): void {
     if (disposed) return;
-    pending.set(path, text);
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
@@ -229,29 +290,43 @@ export function startCheckoutLanguageServer(
     }, debounceMs);
   }
 
-  /** Reads `path` from disk again, unless an open buffer holds it (open buffers win). */
+  /** Records a change of `path` for the next compile. */
+  function change(path: string, text: string | undefined): void {
+    pending.set(path, text);
+    schedule();
+  }
+
+  /**
+   * Reads `path` from disk again. An open buffer's text stays the file's text (open buffers win);
+   * the read then only tells whether the saved file is UTF-8.
+   */
   function reread(path: string): void {
     enqueue(async () => {
       if (unread) {
         readAgain();
         return;
       }
-      if (documents.keys().some((uri) => checkoutFile(uri) === path)) return;
       let text: string | undefined;
       try {
         text = await checkout?.readFile(path);
+        undecodable.delete(path);
       } catch (error) {
-        // Not UTF-8 (`invalid-encoding`): the compiler keeps what it had.
-        connection.console.error(`C4visual: ${error instanceof Error ? error.message : error}`);
-        return;
+        if (!(error instanceof WorkspaceError && error.code === "invalid-encoding")) {
+          // Not read (locked, no permission): the compiler keeps what it had.
+          connection.console.error(`C4visual: ${error instanceof Error ? error.message : error}`);
+          return;
+        }
+        undecodable.add(path);
       }
-      change(path, text);
+      if (documents.keys().some((uri) => checkoutFile(uri) === path)) schedule();
+      else change(path, text);
     });
   }
 
-  /** True for a folder the checkout has files in or that is on disk now. */
+  /** True for a folder the checkout has files in (unreadable ones too) or that is on disk now. */
   async function isFolder(path: string): Promise<boolean> {
-    if (files.paths().some((file) => file.startsWith(`${path}/`))) return true;
+    const known = [...files.paths(), ...undecodable];
+    if (known.some((file) => file.startsWith(`${path}/`))) return true;
     if (checkout === undefined) return false;
     const info = await stat(join(checkout.root, ...path.split("/"))).catch(() => undefined);
     return info?.isDirectory() ?? false;
@@ -270,6 +345,8 @@ export function startCheckoutLanguageServer(
       for (const file of new Set([...files.paths(), ...read.keys()])) {
         if (!open.has(file)) change(file, read.get(file));
       }
+      // Also without a file to take: one may have become readable or unreadable.
+      schedule();
     });
   }
 

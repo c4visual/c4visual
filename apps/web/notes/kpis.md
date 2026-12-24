@@ -14,7 +14,7 @@
   search field, the Filter popover of with the Abteilung select and the tab's checkboxes),
   `labelTexts` (the views' `TableLabelRows` in the page's language for the Export menu),
   `KpiLink` / `KpiLinks` (a KPI or report to `/r/$ref/kpis/$key`, anything else to its element
-  page).
+  page), `PathAndSourceCells` (Expert mode's last two columns, also of Bewegungsdaten).
 - `measures-page.tsx`: the KPI catalogue on the main thread from `useCompiled` (no layout, so no
   worker): `deriveMeasureCatalog(model, diagnostics, collator.compare)`, rows
   `tr[data-measure=<key>]`, the Daten cell `[data-linked]` („ohne Daten“ in `text-3`, no severity

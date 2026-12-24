@@ -324,7 +324,7 @@ in their own ADR (see [Refresh and scope](#refresh-and-scope)).
 
 Update 2026-11-07: the startup reconcile above names
 the case for closed rows. It records what the reconcile already does (step (g),
-`archiveClosedHeads` in `apps/server/src/proposals/proposal-service.ts`, with the
+`archiveClosedHeads` in `apps/server/src/proposals/recovery.ts`, with the
 unrecoverable and merged cases pinned by tests) and changes no decision, so it needs no superseding
 ADR.
 
@@ -347,7 +347,7 @@ ADR.
 
 Update 2026-11-08: the startup reconcile above names
 the cases for open rows whose branch still exists, (d) to (f), and letters all cases (a) to (g) as
-the doc comment of `reconcile()` in `apps/server/src/proposals/proposal-service.ts` does ((g) is
+the doc comment of `reconcile()` in `apps/server/src/proposals/recovery.ts` does ((g) is
 the closed-row case of [Update 2026-11-07](#update-2026-11-07)). (a) now names the `created` event
 the reconcile checks, which the text called the commit event. It records what the reconcile
 already does and changes no decision, so it needs no superseding ADR.
@@ -545,7 +545,7 @@ Alternatives:
 Update 2026-11-14 (the operations review's crash gaps): the startup reconcile above names
 two more repairs, in (e) and in (b). *The fix:* it records
 what the reconcile does (`reconcile()`, `finishCrashedCreate` and `recordCrashedMerge` in
-`apps/server/src/proposals/proposal-service.ts`) and changes no decision, so it needs no
+`apps/server/src/proposals/recovery.ts`) and changes no decision, so it needs no
 superseding ADR, as the updates of [2026-11-07](#update-2026-11-07) and
 [2026-11-08](#update-2026-11-08).
 

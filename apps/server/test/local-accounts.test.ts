@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import {
   generateOneTimePassword,
   LOCAL_ACCOUNT_PROVIDER,
+  replacePassword,
   signInLocalAccount,
 } from "../src/auth/local-accounts.ts";
 import { createSession } from "../src/auth/sessions.ts";
@@ -283,6 +284,46 @@ describe("the first sign-in", () => {
     expect(server.logs.join("\n")).not.toContain(NEW_PASSWORD);
   });
 
+  test("signing in with a new password ends the sessions opened with the replaced one", async () => {
+    const { server, cookie } = await asAdmin();
+    const account = await createAccount(server, cookie);
+    const earlier = await firstSignIn(server, account);
+    expect(await sessionStatus(server, earlier)).toBe(200);
+    const now = await firstSignIn(
+      server,
+      { username: account.username, password: NEW_PASSWORD },
+      "mein neues langes passwort",
+    );
+    expect(await sessionStatus(server, now)).toBe(200);
+    expect(await sessionStatus(server, earlier)).toBe(401);
+  });
+
+  // Browsers drop the Secure cookie of an https install on a plain-http page (test/auth.test.ts
+  // has the origins that count and the bootstrap admin's sign-in).
+  test("both sign-ins of a local account warn when the page is plain http beside an https URL", async () => {
+    const { server, cookie } = await asAdmin({
+      config: { publicUrl: "https://c4visual.example.com" },
+    });
+    const account = await createAccount(server, cookie);
+    const warnings = () =>
+      server.logs.filter((line) => line.includes("local login over plain http:")).length;
+    const signIn = async (url: string, payload: object, origin: string) => {
+      const headers = { origin, host: new globalThis.URL(origin).host };
+      const response = await server.app.inject({ method: "POST", url, headers, payload });
+      expect(response.statusCode, response.body).toBe(200);
+    };
+    const { username } = account;
+    const changed = { username, password: account.password, newPassword: NEW_PASSWORD };
+    const plain = "http://c4visual.lan:3000";
+    await signIn(ROUTES.loginWithNewPassword.path, changed, plain);
+    expect(warnings()).toBe(1);
+    await signIn(ROUTES.login.path, { username, password: NEW_PASSWORD }, plain);
+    expect(warnings()).toBe(2);
+    const secure = "https://c4visual.example.com";
+    await signIn(ROUTES.login.path, { username, password: NEW_PASSWORD }, secure);
+    expect(warnings()).toBe(2);
+  });
+
   test("the new password follows the rules: 12 characters, not the user name, not a common one", async () => {
     const { server, cookie } = await asAdmin();
     const account = await createAccount(server, cookie, {
@@ -520,6 +561,38 @@ describe("reset, disable, enable and delete", () => {
       expect(await mailPaused(server, account.id), change).toBe(true);
     }
     expect(before).toBeGreaterThan(0);
+  });
+
+  test("a password change takes effect only while the proven password stands and the account is enabled", async () => {
+    const { server, cookie } = await asAdmin();
+    const account = await createAccount(server, cookie);
+    await firstSignIn(server, account);
+    const stored = async () => {
+      const [row] = await server.db
+        .select()
+        .from(localAccounts)
+        .where(eq(localAccounts.userId, account.id));
+      if (!row) throw new Error("no account row");
+      return row;
+    };
+    const proven = (await stored()).passwordHash;
+    const post = (action: string) => call(server, cookie, "POST", `${URL}/${account.id}/${action}`);
+
+    // A reset came in since the check: its one-time password stands.
+    expect((await post("password")).statusCode).toBe(200);
+    const reset = await stored();
+    expect(await replacePassword(server.db, account.id, proven, "late")).toBe(false);
+    expect(await stored()).toEqual(reset);
+
+    // A disable came in since the check.
+    expect((await post("disable")).statusCode).toBe(200);
+    const disabled = await stored();
+    expect(await replacePassword(server.db, account.id, reset.passwordHash, "late")).toBe(false);
+    expect(await stored()).toEqual(disabled);
+
+    expect((await post("enable")).statusCode).toBe(200);
+    expect(await replacePassword(server.db, account.id, reset.passwordHash, "new")).toBe(true);
+    expect(await stored()).toMatchObject({ passwordHash: "new", mustChangePassword: false });
   });
 
   test("an admin does not reset, disable or delete their own account", async () => {

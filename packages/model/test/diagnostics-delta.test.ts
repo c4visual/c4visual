@@ -529,6 +529,8 @@ describe("diagnosticsDelta", () => {
     });
     const codes = [
       "C4V-KPI-005",
+      // The param decides, not the code: a later cycle rule is compared like these.
+      "C4V-LOC-001",
       "C4V-MD-007",
       "C4V-ORG-001",
       "C4V-PR-010",

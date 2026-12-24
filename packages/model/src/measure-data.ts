@@ -1,7 +1,7 @@
 // The data a measure is computed from (spec §12, spec 1.1): its object, the object's date fields,
 // the default of `time` and the workspace's fiscal year. Pure: no rule reads a date (ADR-0009).
 
-import { compareElementKeys, type DataKey, type FieldKey } from "./keys";
+import type { DataKey, FieldKey } from "./keys";
 import { type CompanyModel, elementsOfKind } from "./model";
 import type { DataField, MasterData, TransactionData } from "./types/data";
 import type { Measure } from "./types/measure";
@@ -65,16 +65,6 @@ export function measureObject(
 export function measureFact(model: CompanyModel, measure: Measure): TransactionData | undefined {
   const object = measureObject(model, measure);
   return object?.kind === "transactionData" ? object : undefined;
-}
-
-/**
- * The date fields (`type date` or `datetime`) an object declares itself, by key. A line's header
- * (`partOf`) has its own: a measure over a line names the header's date with `time`.
- */
-export function dateFieldsOf(model: CompanyModel, object: DataKey): DataField[] {
-  return elementsOfKind(model, "field")
-    .filter((field) => field.parent === object && isDateField(field))
-    .sort((a, b) => compareElementKeys(a.key, b.key));
 }
 
 /**

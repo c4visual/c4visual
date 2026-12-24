@@ -3,12 +3,23 @@
 // files outside them select.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
-import { filterOf, jobLines, readersOf, runsKubernetes, scopeOf, testReads } from "./ci-scope.mjs";
+import {
+  EXTENSION_FILES,
+  filterOf,
+  jobLines,
+  readersOf,
+  runsExtension,
+  runsKubernetes,
+  runsUpgrade,
+  scopeOf,
+  testReads,
+  UPGRADE_FILES,
+} from "./ci-scope.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const reads = testReads(root);
@@ -38,6 +49,7 @@ test("the files tests read from outside their package come from scripts/ and the
       "@c4visual/server",
     ],
     "docs/reference/glossary.md": ["@c4visual/i18n"],
+    "docs/model/import.md": ["@c4visual/import"],
     "docs/model/tutorial.md": ["@c4visual/cli"],
   });
   expect(Object.keys(reads.readers)).not.toContain("examples/**");
@@ -188,7 +200,9 @@ test("every run that is not a pull request runs everything", () => {
   for (const event of ["push", "workflow_dispatch"]) {
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
     expect(result.status, event).toBe(0);
-    expect(result.stdout, event).toBe("scope=full\nkubernetes=true\n");
+    expect(result.stdout, event).toBe(
+      "scope=full\nkubernetes=true\nextension=true\nupgrade=true\n",
+    );
   }
   expect(spawnSync(process.execPath, [script], { encoding: "utf8" }).status).toBe(2);
 });
@@ -221,6 +235,92 @@ test("a pull request runs the job kubernetes when it changes the base, the image
   }
   // ci.yml counts only when the job's own lines change.
   expect(runsKubernetes([".github/workflows/ci.yml"], { jobChanged: true })).toBe(true);
+});
+
+test("a pull request runs the extension's smoke test when it changes what the .vsix holds, the example or the job", () => {
+  for (const file of [
+    "apps/vscode/src/language-server.ts",
+    "apps/vscode/smoke/extension-host.mjs",
+    "packages/dsl/src/lsp/lsp-module.ts",
+    "packages/diagram-ui/src/index.ts",
+    "examples/muster-fertigung/catalog/systems.c4v",
+    "patches/vscode-languageclient@11.0.0.patch",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+  ])
+    expect(runsExtension(["docs/use/faq.md", file]), file).toBe(true);
+  for (const file of [
+    "apps/web/src/main.tsx",
+    "apps/server/src/main.ts",
+    "examples/demo-company/README.md",
+    "docs/operate/install.md",
+    "scripts/release.mjs",
+    ".github/workflows/ci.yml",
+  ])
+    expect(runsExtension([file]), file).toBe(false);
+  expect(runsExtension([".github/workflows/ci.yml"], { jobChanged: true })).toBe(true);
+  // What the packer reads outside its folder: the files the extension's build names in its turbo.json.
+  const { tasks } = JSON.parse(readFileSync(path.join(root, "apps/vscode/turbo.json"), "utf8"));
+  const packed = tasks.build.inputs
+    .filter((input) => input.startsWith("$TURBO_ROOT$/"))
+    .map((input) => input.slice("$TURBO_ROOT$/".length));
+  expect(packed).toEqual(expect.arrayContaining(["LICENSE", "CHANGELOG.md", "scripts/sbom.mjs"]));
+  for (const file of packed) expect(runsExtension([file]), file).toBe(true);
+  // Every entry names something that exists: a moved folder would silently stop the test.
+  for (const glob of EXTENSION_FILES) {
+    const file = fileURLToPath(new URL(`../${glob.replace(/\/\*\*$/, "")}`, import.meta.url));
+    expect(existsSync(file), glob).toBe(true);
+  }
+});
+
+test("a pull request runs the upgrade test when it changes the database, its readers, the deployment or the job", () => {
+  for (const file of [
+    "apps/server/drizzle/0057_next.sql",
+    "apps/server/drizzle/meta/_journal.json",
+    "apps/server/src/db/schema.ts",
+    "apps/server/src/ai/interview-submission-recovery.ts",
+    "apps/server/src/proposals/proposal-service.ts",
+    // The schemas and readers of stored data outside the server's ai/ and proposals/.
+    "packages/api-contract/src/edits.ts",
+    "packages/api-contract/src/process-description.ts",
+    "packages/api-contract/src/process-draft-summary.ts",
+    "packages/api-contract/src/interview-proposals.ts",
+    "packages/api-contract/src/value-stream-reports.ts",
+    "packages/api-contract/src/ai-settings.ts",
+    "packages/model/src/validate-process-description.ts",
+    "packages/workspace/src/git/refs.ts",
+    "apps/server/src/auth/sessions.ts",
+    "packages/engine/src/apply-operations.ts",
+    "packages/engine/src/plan-hash.ts",
+    "packages/dsl/src/edit/index.ts",
+    "Dockerfile",
+    "compose.yaml",
+    "scripts/docker-smoke.mjs",
+    "scripts/upgrade-from.mjs",
+  ]) {
+    expect(runsUpgrade(["packages/model/src/index.ts", file]), file).toBe(true);
+    // The step needs the job's image, which a docs-only pull request does not build.
+    expect(scope(file), file).not.toBe("docs");
+  }
+  for (const file of [
+    "packages/model/src/index.ts",
+    "apps/server/src/routes/health.ts",
+    "apps/server/test/migration-journal.test.ts",
+    "packages/api-contract/test/edits.test.ts",
+    "apps/web/src/main.tsx",
+    "docs/operate/install.md",
+    "compose.quickstart.yaml",
+    "CHANGELOG.md",
+    ".github/workflows/ci.yml",
+  ]) {
+    expect(runsUpgrade([file]), file).toBe(false);
+  }
+  expect(runsUpgrade([".github/workflows/ci.yml"], { jobChanged: true })).toBe(true);
+  // Every entry names something that exists: a moved folder would silently stop the test.
+  for (const glob of UPGRADE_FILES) {
+    const file = fileURLToPath(new URL(`../${glob.replace(/\/\*\*$/, "")}`, import.meta.url));
+    expect(existsSync(file), glob).toBe(true);
+  }
 });
 
 test("the job's own lines: from its key to the next job or comment, line endings aside", () => {

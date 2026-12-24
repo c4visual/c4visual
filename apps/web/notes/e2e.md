@@ -5,7 +5,7 @@ login → upload the example → the four views render → the Order-to-Cash jou
 CRM → ERP Medienbruch; plus `get_process_journey("o2c")` over the MCP endpoint, and viewers,
 keyusers and experts signing in via OIDC. The specs that change the repository run
 after them in the `writes` project. "Write paths and their tests" at the end of this section maps
-every write path to its spec or test.
+the write paths to their specs and tests: a new one adds its row.
 
 - **Run:** `pnpm e2e` (root, `scripts/e2e.mjs`; CI job `e2e`) builds the image, starts
   `compose.yaml` as project `c4visual-e2e` with empty volumes and a random local admin, waits for
@@ -307,6 +307,12 @@ every write path to its spec or test.
   opens `?task=Task_Angebot` and `?task=Task_Rechnung` on a 390px phone: each task is
   scrolled in whole, clear of the palette and the watermark (`shownBesidePalette`), at the zoom
   of the start.
+- **Process editor rebase spec (`e2e/writes/process-edit-rebase.spec.ts`):** the `expert` links
+  `Task_Rechnung` of Order-to-Cash to Procure-to-Pay (drawn as a call activity) and does not save;
+  the local admin commits `catalog/<runId>.c4v` to main through the API. "Speichern" is refused
+  (`ref_changed`), "main wurde inzwischen geändert" names the new head, "Aktualisieren" keeps the
+  drawing and the link, and the next save goes onto that head with both files. `afterAll` puts both
+  files back and deletes the admin's, so the specs after it find Order-to-Cash as it was.
 - **Proposal flow spec (`e2e/writes/proposal-flow.spec.ts`):**
   ADR-0023, seven serial tests (`mode: "serial"`; each goes on from the one before) around
   `departments/einkauf/<runId>.c4v`, a contribution to Einkauf with one local system per line
@@ -544,7 +550,7 @@ every write path to its spec or test.
 
 ### Write paths and their tests
 
-Each write path and the spec or test that proves it. CI runs them all: the E2E specs in job `e2e` ("E2E (Playwright against
+The write paths and the spec or test that proves each. CI runs them all: the E2E specs in job `e2e` ("E2E (Playwright against
 compose)", `pnpm e2e`), the Vitest files in job `verify` ("Lint, typecheck, test, licenses",
 `pnpm test`), the server's in job `server` ("Server tests"). E2E paths are relative to
 `apps/web/e2e/`, server tests to `apps/server/test/`. A spec or test that a row names must
@@ -556,13 +562,22 @@ not be renamed or narrowed without updating this table.
 | 2 | First-run journey unchanged | `upload.setup.ts` (login, upload of the example, the README's counts); `views.spec.ts` (the four views, "the Order-to-Cash journey shows the Medienbruch between CRM and ERP"); `mcp.spec.ts` ('get_process_journey("o2c") returns …') |
 | 3 | Guided forms | `writes/keyuser-form-proposal.spec.ts`: "the Vertrieb keyuser adds a local tool with the form; …", "an expert reviews the proposal, only C4V-LOC-001 introduced, comments and merges it", "the expert promotes the tool from the review queue; C4V-LOC-001 disappears" |
 | 4 | Editor | `writes/editor.spec.ts`: "markers, hover, completion, a definition in another file, …" (the example's C4V-PR-003 as a warning squiggle and F8's marker; F12 into `catalog/systems.c4v`), "a new system: F2 renames it in every file, the preview follows the cursor, the save reaches the landscape" (one commit), "a save that adds an error is refused, in the browser and by the server", "a commit id opens read-only" |
-| 5 | Process editor | `writes/process-edit.spec.ts`: "a Key-User appends a task, links a system and data and saves it as a proposal" (the author is the Vertrieb keyuser, the channel's lowest role), "an expert merges the proposal; main's journey shows the task with its system badge", "the bpmn.io watermark stays visible and on top …, light and dark"; no CSP violation through `support/test.ts` and `workerErrors` |
+| 5 | Process editor | `writes/process-edit.spec.ts`: "a Key-User appends a task, links a system and data and saves it as a proposal" (the author is the Vertrieb keyuser, the channel's lowest role), "an expert merges the proposal; main's journey shows the task with its system badge", "the bpmn.io watermark stays visible and on top …, light and dark"; no CSP violation through `support/test.ts` and `workerErrors`; `writes/process-edit-rebase.spec.ts`: "main moved under a linked step: 'Aktualisieren' keeps the drawing and the link, and the save goes onto the new head" |
 | 6 | Proposals | `writes/proposal-flow.spec.ts`: its seven serial tests (upload as proposal, the `content` conflict after the first merge, file-by-file resolution in the comparison, the stale proposal refreshed and merged, no conflict marker on the branch or on main) |
 | 7 | MCP | `writes/mcp-propose-change.spec.ts`: "an Einkauf keyuser proposes a change over MCP, an expert merges it in the UI" (`get_file`, `forbidden` on a catalog path, `compile_errors`, main unchanged until the merge) |
 | 8 | Git | `writes/git-clone-push.spec.ts`: "an expert's commit token clones main and pushes a new department; the landscape shows it", "a push whose tip has an unknown reference is refused with C4V-REF-001; main stays", "an expert's read token clones, but its push stops at git's 403", "a viewer's read token cannot clone: 403, the role, not the scope" |
 | 9 | Least privilege | `token-scopes.test.ts`: "an Expert [read, propose] token is refused on every route that changes main" (403 `details.scope: "commit"` on `mergeProposal`, `declineProposal`, `commitEdits`, `commitChanges` and every other `commit` route); `permissions.test.ts`: "an Expert [read, propose] token is refused for commit and merge, on every write target"; `proposal-merge.test.ts`: "keyuser 403, an Expert [read, propose] token 403, a [read, commit] token merges"; `proposal-routes.test.ts`: "a reviewer declines with a reason; keyusers and [read, propose] tokens cannot" |
 | 10 | Audit | `auditFor` per origin: `form`, `merge`, `review` in `writes/keyuser-form-proposal.spec.ts`; `editor` in `writes/editor.spec.ts`; `bpmn` in `writes/process-edit.spec.ts`; `upload` and `merge` in `writes/proposal-flow.spec.ts`; `mcp` in `writes/mcp-propose-change.spec.ts`; `git` in `writes/git-clone-push.spec.ts`; the admin audit page: `writes/audit-page.spec.ts` (`form`, `editor`, `review`) |
 | 11 | Interview readiness | `propose-operations.test.ts`: "takes a principal and a transport, never a session: a Vertrieb interview invitee …" (operations plus a generated `.bpmn` in one proposal over `interview`, refused over `rest`); `proposals.test.ts`: "a Vertrieb invitee proposes over the interview only, in its department, and never reviews" (`ProposalService`; another department `department`, `rest` refused); `permissions.test.ts`: the `vertriebInvitee` rows of `authorizeChange` (propose over `rest` and `mcp`: `role`); `proposal-routes.test.ts`: "read only their own grant's proposals and nothing else" (GET of its own proposal, 403 on another) |
+| 12 | Interview submission | `interview/lifecycle.spec.ts` (`--interview-mock`): "AI-off consent submits once; a lost real response and original-payload retry recover one receipt", "Expert amends through the real editor, then merges the linked diagram with audit evidence" |
+| 13 | Review status and comments | `writes/process-review.spec.ts`: "the department's keyuser sets the status with one commit of its own and comments on a step" (the `process-review-status` audit event), "the expert answers the comment and sets it to done; main has one commit more" |
+| 14 | AI review of a value stream | `interview/value-stream-review.spec.ts` (`--interview-mock`): "an expert's AI review becomes a draft, a proposal and, reviewed, a commit" (`main` unchanged until the merge) |
+| 15 | Spreadsheet import | `writes/spreadsheet-import.spec.ts`: "the sample: Neu, Ändern, Unverändert and Übersprungen; Als Vorschlag speichern proposes it", "Übernehmen after the scenario moved: the new preview, one import commit, the new systems on the landscape", "a KeyUser gets only their department's local tools import; the catalog routes refuse" |
+| 16 | Scenarios and snapshots | `writes/scenario-lifecycle.spec.ts` (snapshot, create, edit, propose into, archive), `writes/scenario-sync.spec.ts` ("Aus main aktualisieren", "Als Vorschlag für main"), `writes/scenario-archives.spec.ts` (restore) |
+| 17 | Processes as a whole | `writes/process-generate.spec.ts` (generated diagram), `writes/process-hand-offs.spec.ts` (follow-ups), `writes/archive-process.spec.ts`, `writes/remove-process.spec.ts` |
+| 18 | Colour profiles | `writes/colour-profiles.spec.ts`: "an admin's profile colours SaaS red for a viewer; „Standard“ restores" |
+| 19 | Local accounts | `demo/local-accounts.spec.ts` (`--demo`): "the admin creates a Key-User account and gets its one-time password once", "the Key-User signs in, sets a new password first and sends a proposal" |
+| 20 | Demo company | `demo/demo-load.spec.ts` (`--demo`) |
 
 ### Proposal operation summaries
 

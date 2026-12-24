@@ -26,7 +26,6 @@ import {
   refreshProblem,
   refreshRequest,
   refreshVerdict,
-  reloadsConflicts,
   shownMergedFiles,
   showsStaleNotice,
   startText,
@@ -332,7 +331,6 @@ describe("refreshProblem", () => {
       "main",
     );
     expect(stale.key).toBe("proposals.refresh.problem.resolutionsStale");
-    expect(reloadsConflicts(stale)).toBe(true);
     const compile = refreshProblem(
       error(422, "compile_errors", { introduced: [REF_ERROR] }),
       "main",
@@ -345,7 +343,6 @@ describe("refreshProblem", () => {
       errors: [REF_ERROR],
     });
     expect(isCompileErrors(compile)).toBe(true);
-    expect(reloadsConflicts(compile)).toBe(false);
     // Only errors refuse: a warning in the list is neither counted nor listed.
     const mixed = refreshProblem(
       error(422, "compile_errors", { introduced: [MEDIENBRUCH, REF_ERROR] }),
@@ -421,7 +418,6 @@ describe("refreshProblem", () => {
       params: { target: "main" },
       reload: false,
     });
-    expect(reloadsConflicts(gone)).toBe(false);
   });
 
   test("a failed conflicts request: the head commit gone has its text, the rest a retry", () => {

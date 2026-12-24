@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   createApiToken,
   EXPIRED_TOKEN_RETENTION_DAYS,
@@ -82,56 +82,22 @@ describe("the app's token prune", () => {
   });
 });
 
-describe("scheduleTokenPrune", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test("runs on the timer, never two at once; a failure is a warning and never rejects", async () => {
-    vi.useFakeTimers();
-    const lines: Array<{ level: string; message: string }> = [];
-    const log = {
-      info: (_: object, message: string) => void lines.push({ level: "info", message }),
-      warn: (_: object, message: string) => void lines.push({ level: "warn", message }),
-    };
-    let calls = 0;
-    let release: (() => void) | undefined;
-    const schedule = scheduleTokenPrune({
-      prune: async () => {
-        calls++;
-        await new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        if (calls === 2) throw new Error("database down");
-        return calls === 1 ? 3 : 0;
-      },
-      intervalMs: 1000,
-      log,
-    });
-
-    const first = schedule.run();
-    expect(schedule.run()).toBe(first);
-    release?.();
-    await first;
-    expect(calls).toBe(1);
-
-    schedule.start();
-    schedule.start();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(calls).toBe(2);
-    // The running prune is shared by the next tick.
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(calls).toBe(2);
-    release?.();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(calls).toBe(3);
-    release?.();
-    await schedule.stop();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(calls).toBe(3);
-    expect(lines).toEqual([
-      { level: "info", message: "expired API tokens pruned" },
-      { level: "warn", message: "API tokens: prune failed" },
-    ]);
-  });
+test("the schedule logs what a prune deleted; a failure is a warning", async () => {
+  const lines: Array<{ level: string; object: object; message: string }> = [];
+  const log = {
+    info: (object: object, message: string) => void lines.push({ level: "info", object, message }),
+    warn: (object: object, message: string) => void lines.push({ level: "warn", object, message }),
+  };
+  const error = new Error("database down");
+  const prune = vi
+    .fn<() => Promise<number>>()
+    .mockResolvedValueOnce(3)
+    .mockRejectedValueOnce(error)
+    .mockResolvedValueOnce(0);
+  const schedule = scheduleTokenPrune({ prune, intervalMs: 1000, log });
+  for (let run = 0; run < 3; run++) await schedule.run();
+  expect(lines).toEqual([
+    { level: "info", object: { deleted: 3 }, message: "expired API tokens pruned" },
+    { level: "warn", object: { err: error }, message: "API tokens: prune failed" },
+  ]);
 });

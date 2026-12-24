@@ -9,6 +9,10 @@ name: Images
 #   (docs/operate/install.md, "Upgrade");
 # - compose.yaml's PostgreSQL image, report only: the official image ships its own binaries (gosu)
 #   whose findings only a new digest of the image fixes.
+# The job `arm64` then starts what no other run starts: the image built on a native arm64 machine,
+# through the smoke test of compose.yaml and the quick start (scripts/docker-smoke.mjs). Only on the
+# public repository, where GitHub's arm64 runners are free. A release needs both jobs green on its
+# commit (scripts/release.mjs, REQUIRED_IMAGES).
 # Both reports are kept for 30 days as the artifact `trivy-reports`. It runs where the
 # repository variable CI_RUNNER says, as ci.yml does (ADR-0020, update 2026-12-01): on the
 # self-hosted runners with `self-hosted`, else on `ubuntu-latest`. Trivy (Apache-2.0) runs as a
@@ -71,3 +75,21 @@ jobs:
           path: trivy-*.txt
           if-no-files-found: ignore
           retention-days: 30
+
+  arm64:
+    name: Start the image on arm64 and smoke-test compose.yaml
+    if: github.repository == 'c4visual/c4visual'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # A machine that is not arm64 would only repeat ci.yml's job `docker`.
+      - name: Build the image, start compose.yaml and check it
+        run: |
+          test "$(docker version --format '{{.Server.Arch}}')" = arm64
+          node scripts/docker-smoke.mjs

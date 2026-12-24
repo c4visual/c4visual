@@ -4,12 +4,19 @@ import {
   ProposalDetail,
   ProposalSummary,
 } from "@c4visual/api-contract";
-import type { GitWorkspace } from "@c4visual/workspace";
+import { type GitWorkspace, processGitRunner } from "@c4visual/workspace";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
+import { proposals } from "../src/db/schema.ts";
 import { ORIGIN_TRAILER } from "../src/write/trailers.ts";
-import { refsOf, seedProposal, useSeededRepository, writeCommit } from "./git-seed.ts";
+import {
+  refsMovedOutside,
+  refsOf,
+  seedProposal,
+  useSeededRepository,
+  writeCommit,
+} from "./git-seed.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
@@ -227,6 +234,37 @@ describe("counter-change of a merged proposal", () => {
       code: "invalid_changes",
       details: { reason: "no-changes" },
     });
+  });
+
+  test("a merge that is no longer on the target: preview and create are base-not-on-target, nothing is created", async () => {
+    const fixture = await setup();
+    const { repoPath, server } = fixture;
+    const [main] = seeded().commits as [string];
+    // Only direct access to the repository moves main back (the push policy refuses it).
+    await processGitRunner.run("git", repoPath, [
+      "update-ref",
+      "refs/heads/main",
+      main,
+      fixture.merged,
+    ]);
+    refsMovedOutside(repoPath);
+    for (const answer of [
+      await preview(fixture),
+      await create(fixture, { title: "Gegenänderung", expectedTargetHead: main }),
+    ]) {
+      expect(answer.status, JSON.stringify(answer.body)).toBe(422);
+      expect(answer.body).toMatchObject({
+        code: "invalid_changes",
+        details: { reason: "base-not-on-target" },
+      });
+    }
+    expect(await server.db.select({ number: proposals.number }).from(proposals)).toEqual([
+      { number: 1 },
+    ]);
+    expect([...(await refsOf(repoPath)).keys()]).toEqual([
+      "refs/archive/proposal/1",
+      "refs/heads/main",
+    ]);
   });
 
   test("Experts and admins over a session or a propose token; never a KeyUser", async () => {

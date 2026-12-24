@@ -235,9 +235,7 @@ export function renamedKeysOf(
       maps.push([from, to]);
     }
   }
-  const entries = [...planned, ...accepted, ...maps].sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  );
+  const entries = [...planned, ...accepted, ...maps].sort(([a], [b]) => compareStrings(a, b));
   return Object.fromEntries(entries) as RenamedKeys;
 }
 
@@ -324,9 +322,7 @@ export function composeRenames(
     ([old, next]) => old !== next && declared(before, old) && declared(after, next),
   );
   const applying = applyingRenames(candidates, (key) => declared(before, key));
-  return Object.fromEntries(
-    [...applying].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-  ) as RenamedKeys;
+  return Object.fromEntries([...applying].sort(([a], [b]) => compareStrings(a, b))) as RenamedKeys;
 }
 
 /**

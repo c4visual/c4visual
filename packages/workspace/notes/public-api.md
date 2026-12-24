@@ -11,7 +11,9 @@
   Only the VS Code language server sets it; by default (the CLI) such a folder is read as
   `GitWorkspace` reads it, so a folder read and a ref read agree. `readFile(path)` reads one of
   those files again (`undefined` for a path `readFiles` would not list), for a caller that follows
-  single changes (the VS Code language server).
+  single changes (the VS Code language server). `readDecodableFiles()` is `readFiles` without
+  failing on a file that is not UTF-8: `{ files, undecodable }`, the latter path →
+  `invalid-encoding` error, sorted; `readFiles` throws the first of them.
 - `GitWorkspace.init(dir, options?)` / `GitWorkspace.open(dir, options?)` (`gitBinary`, `runner`,
   `objectCacheBytes`; `init` also `initialBranch`). `init` is one git process (`git init --bare`); `open` checks the
   directory with `rev-parse --is-bare-repository`. `init` expects a missing or empty
@@ -63,6 +65,11 @@
     decoded as `readFiles` decodes, from one `--literal-pathspecs ls-tree` of that path and one
     `cat-file`; `null` for no such file, a directory, a symlink, a submodule or a path that
     is no normalized workspace file path. Both throw `not-found` for an unknown `rev`.
+    `readFileVersions(commits, paths, maxBytes)` → `Map<"<commit>:<path>", string>`: the same
+    files at many commits (full ids) with one `cat-file --batch-check` and one `cat-file --batch`
+    of the distinct blobs (at most `maxBytes`). What it cannot answer (no file, no commit, no
+    UTF-8, past the bytes) is absent: ask `readFile`. A symlink's text is the path it names. The
+    server's „Statusverlauf“ reads a page of history with it.
   - `resolveRevision(rev)` → commit id | `null`: any revision git understands (`HEAD`,
     `origin/main`, `main~1`, an abbreviated id; annotated tags peeled), one `rev-parse --verify
     --quiet --end-of-options <rev>^{commit}`, so a `rev` is never read as an option. An empty
@@ -88,6 +95,10 @@
     `details.reason` `locked` (the server's 503 "Repository unavailable"). Before, it returned
     a conflict whose `actual` equals `expected`, which the server answered as "main moved;
     reload" for as long as the file stayed.
+    On Windows git gives up at once ("Permission denied") while another git process replaces
+    `packed-refs` or removes a lock file, e.g. when several branches are deleted at the same
+    moment: every ref update and every `for-each-ref` runs once more then, too. A refusal that
+    stays (no write permission) is git's error (`git-failed`).
   - `hasRefs()`: whether any ref exists below `refs/` (branches, tags, archive refs; one
     `for-each-ref --count=1`), for the server's demo loader, which runs on an empty repository only.
 

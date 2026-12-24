@@ -15,9 +15,21 @@
  * count of the places weighed (`LABEL_BUDGET`), never time (root invariant 2).
  */
 
+import { compareStrings } from "../compare";
 import type { ViewBox, ViewPoint } from "../types";
-import { ancestors, grown, overlap, type Segment, segmentsOf, through } from "./geometry";
-import type { ElkRoute, Parents } from "./header-detours";
+import {
+  ancestors,
+  distance,
+  grown,
+  length,
+  overlap,
+  type Parents,
+  type Segment,
+  segmentsOf,
+  through,
+  within,
+} from "./geometry";
+import type { ElkRoute } from "./header-detours";
 
 /** Places one `placeLabels` call may weigh at most. */
 export const LABEL_BUDGET = 60_000;
@@ -80,7 +92,7 @@ export function placeLabels(
 ): PlacedLabels {
   const labels = new Map<string, ViewBox>();
   let work = 0;
-  const sorted = [...routes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const sorted = [...routes].sort((a, b) => compareStrings(a.id, b.id));
   const segments = new Map(sorted.map((route) => [route.id, segmentsOf(route.points)]));
   /** The cost of a place for the route's label against what is placed so far. */
   const costOf = (route: ElkRoute, relaxed = false) => {
@@ -169,7 +181,7 @@ export function placeLabels(
       const least = onTheLine(own, size, around.gap, relaxed.cost, () => work < budget);
       if (least !== undefined) return least.place;
       if (elkBox !== undefined && elkRun !== undefined) return elkBox;
-      const [a, b] = [...own].sort((x, y) => runLength(y) - runLength(x))[0] ?? [];
+      const [a, b] = [...own].sort((x, y) => length(y) - length(x))[0] ?? [];
       if (a === undefined || b === undefined) return undefined;
       return {
         x: Math.round((a.x + b.x - size.width) / 2),
@@ -198,7 +210,7 @@ function onTheLine(
   more: () => boolean,
 ): { readonly place: ViewBox; readonly cost: number } | undefined {
   let least: { place: ViewBox; cost: number } | undefined;
-  const total = segments.reduce((sum, segment) => sum + runLength(segment), 0);
+  const total = segments.reduce((sum, segment) => sum + length(segment), 0);
   if (total === 0) return undefined;
   const middle = total / 2;
   // Arc positions from the middle outwards.
@@ -242,7 +254,7 @@ function countFree(
   cost: (place: ViewBox, run: Segment, beside: boolean) => number | undefined,
   more: () => boolean,
 ): number {
-  const total = segments.reduce((sum, segment) => sum + runLength(segment), 0);
+  const total = segments.reduce((sum, segment) => sum + length(segment), 0);
   let free = 0;
   for (let p = 0; p <= total && free < FREE_CAP; p += STEP) {
     if (!more()) break;
@@ -265,13 +277,6 @@ function countFree(
   return free;
 }
 
-/** Shortest distance from a box to a segment (0 when they touch or cross). */
-function distance(box: ViewBox, [a, b]: Segment): number {
-  const dx = Math.max(0, box.x - Math.max(a.x, b.x), Math.min(a.x, b.x) - (box.x + box.width));
-  const dy = Math.max(0, box.y - Math.max(a.y, b.y), Math.min(a.y, b.y) - (box.y + box.height));
-  return Math.hypot(dx, dy);
-}
-
 /** The run at arc length `p` along the route, its index and the point there. */
 function pointAt(
   segments: readonly Segment[],
@@ -279,7 +284,7 @@ function pointAt(
 ): { run: Segment; index: number; point: ViewPoint } | undefined {
   let start = 0;
   for (const [index, run] of segments.entries()) {
-    const l = runLength(run);
+    const l = length(run);
     if (p <= start + l) {
       const [a, b] = run;
       const t = l === 0 ? 0 : (p - start) / l;
@@ -348,10 +353,6 @@ function shares(other: Segment, run: Segment, place: ViewBox): boolean {
   return Math.min(c.x, d.x) < place.x + place.width && place.x < Math.max(c.x, d.x);
 }
 
-function runLength([a, b]: Segment): number {
-  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-}
-
 /**
  * Whether a label of `size` finds a free place on (or beside) the line `points`, as
  * `placeLabels` looks for one, against `obstacles` (cards, headings, other labels) and the
@@ -380,14 +381,4 @@ export function freePlaceOnLine(
   };
   const found = onTheLine(own, size, around.gap, cost, () => true);
   return found?.cost === 0 ? found.place : undefined;
-}
-
-/** Whether `inner` lies wholly inside `outer`. */
-function within(inner: ViewBox, outer: ViewBox): boolean {
-  return (
-    inner.x >= outer.x &&
-    inner.y >= outer.y &&
-    inner.x + inner.width <= outer.x + outer.width &&
-    inner.y + inner.height <= outer.y + outer.height
-  );
 }

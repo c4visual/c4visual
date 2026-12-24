@@ -37,7 +37,7 @@
   the engine's tests in CI.
 - **The spec 1.2 example** (`test/spec-example-1-2.test.ts`): the same reader on
   section 18 (the schema files under `catalog/schemas/`), zero diagnostics, every word spec 1.2
-  adds (`SOFT_KEYWORDS` without `SOFT_KEYWORDS_1_1`, pinned as a list) and the forms they take
+  adds (`SOFT_KEYWORDS_BY_VERSION`) and the forms they take
   (`history from|to|current`, `kind date`, `holds legalEntity`, a `references`, an org `code`),
   and what its closing paragraph derives: the table roles, Nettoumsatz from `RECHNUNGSPOS.NETTO`
   to `FACT_SALES.NET_AMOUNT`, the DWH join fragments (surrogate, business key with the validity

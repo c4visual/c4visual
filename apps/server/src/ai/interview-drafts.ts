@@ -185,17 +185,10 @@ function changesDiagram(operation: InterviewOperation): boolean {
 
 /** A `linkStep` that only takes a step's performer off (`null`), changing nothing else. */
 function clearsPerformerOnly(operation: InterviewOperation): boolean {
-  return (
-    operation.op === "linkStep" &&
-    operation.performer === null &&
-    operation.name === undefined &&
-    operation.system === undefined &&
-    operation.reads === undefined &&
-    operation.writes === undefined &&
-    operation.via === undefined &&
-    operation.manual === undefined &&
-    operation.calls === undefined
-  );
+  if (operation.op !== "linkStep") return false;
+  const { op: _op, process: _process, step: _step, performer, ...others } = operation;
+  // Every other field, also one a later version adds.
+  return performer === null && Object.values(others).every((value) => value === undefined);
 }
 
 /** Whether `binding` is a drawn segment (`draw_process_diagram`), not a described process. */

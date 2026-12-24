@@ -1,7 +1,7 @@
 /**
  * The security rules for workspace-relative file paths, in one place: uploads
- * (`api-contract`, `server`), the `FileChanges` check (`api-contract`), the server's write scope
- * (`canWritePaths`) and the MCP tools `validate_dsl`, `get_file` and `propose_change` (`mcp`)
+ * (`api-contract`, `server`), the `FileChanges` check (`api-contract`), the server's authorization
+ * (`authorizeChange`) and the MCP tools `validate_dsl`, `get_file` and `propose_change` (`mcp`)
  * check paths with these.
  * `packages/workspace` normalizes paths at its own boundary with a deliberate copy of these rules
  * as a second line of defence; `apps/server/test/path-rules.test.ts` keeps them in step.

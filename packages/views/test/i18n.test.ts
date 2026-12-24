@@ -10,10 +10,9 @@ import {
 import {
   AUDIENCES,
   busMatrixLabels,
-  columnListLabels,
+  columnLoadsFromLabel,
   DATA_MODEL_COLOR_BY,
   DATA_SOURCE_SIDES,
-  dataCoverageLabels,
   dataCoverageLine,
   dataSourcesLabels,
   dataSourcesLine,
@@ -21,19 +20,14 @@ import {
   deriveColumnList,
   deriveDataCoverage,
   deriveDataSources,
-  deriveFieldList,
-  deriveLoadTable,
   deriveMeasureCatalog,
   deriveMeasureCoverage,
   deriveProcessCommentOverview,
   deriveReportInventory,
-  deriveSourceCoverage,
-  deriveStoredIn,
   deriveView,
   EDGE_KINDS,
   EMPHASES,
   elementFacts,
-  fieldListLabels,
   GROUP_COUNT_KINDS,
   HEATMAP_COLOR_BY,
   HEATMAP_LOCAL_SHARES,
@@ -42,7 +36,6 @@ import {
   type LandscapeRequest,
   LINEAGE_COLOR_BY,
   LINEAGE_STAGES,
-  loadTableLabels,
   MATRIX_CELL_KINDS,
   MATRIX_COLUMN_ORDERS,
   measureCatalogLabels,
@@ -51,7 +44,6 @@ import {
   NODE_CATEGORIES,
   processCommentLabels,
   reportInventoryLabels,
-  sourceCoverageLine,
   VIEW_CHANGES,
   VIEW_STATUSES,
   type ViewBadge,
@@ -152,6 +144,27 @@ function vocabularyKeys(): EmittedKey[] {
     ...keys("enums:trigger", ["event", "manual", "ondemand"]),
     // the bus matrix's org columns: the example reaches a site, no legal entity
     ...keys("views.table.busMatrix.column", ["legalEntity", "site", "time"]),
+    // the field lists, a table's columns and the bus matrix export's two counts: drawn by the web
+    ...keys("views.table.fields.column", [
+      "field",
+      "key",
+      "meaning",
+      "references",
+      "storedIn",
+      "type",
+      "values",
+    ]),
+    { key: "views.table.fields.keyField", plural: false },
+    ...keys("views.table.columns.column", [
+      "caveats",
+      "column",
+      "datatype",
+      "key",
+      "loadsFrom",
+      "maps",
+      "references",
+    ]),
+    ...keys("views.table.coverage.column", ["described", "fields"]),
     // a field's type in words: every type, the example declares some
     ...FIELD_TYPES.map((type) => ({ key: `enums:fieldType.${type}`, plural: false })),
     // the Datenquellen lists' Rolle and Bildet ab: every role, every org dimension
@@ -172,10 +185,9 @@ function vocabularyKeys(): EmittedKey[] {
     { key: "views.lineage.traced", plural: false },
     { key: "views.lineage.untraced.kpi", plural: false },
     { key: "views.lineage.untraced.title", plural: true },
-    // the process map: its bands and row, a sub-department's and „Nicht zugeordnet“'s lines and
+    // the process map: its bands and row, „Nicht zugeordnet“'s and an empty band's lines and
     // a card's hint count (drawn by the export and the canvas, not in the graph)
     ...keys("views.processMap.group", ["managementBand", "supportBand", "unplaced"]),
-    { key: "views.processMap.partOf", plural: false },
     { key: "views.processMap.unplacedMeta", plural: false },
     { key: "views.processMap.emptyBand", plural: false },
     { key: "views.processMap.hintCount", plural: true },
@@ -203,8 +215,8 @@ function comment(process: string, kind: string, state: string, changedSince: boo
 }
 
 /**
- * The download rows of the KPI and report tables and of the data tables (the bus
- * matrix, every field list, the coverage and its line) over the example, Expert columns too.
+ * The labels of the KPI and report tables and of the data tables over the example: the download
+ * rows with the Expert columns, the coverage lines and the „Lädt aus“ cells of every column.
  */
 function exampleTableLabels(): unknown[] {
   const measures = deriveMeasureCatalog(exampleModel(), exampleDiagnostics());
@@ -212,25 +224,10 @@ function exampleTableLabels(): unknown[] {
   const measureCoverage = deriveMeasureCoverage(exampleModel());
   const busMatrix = deriveBusMatrix(exampleModel());
   const coverage = deriveDataCoverage(exampleModel());
-  const fieldLists = [
-    ...elementsOfKind(exampleModel(), "masterData"),
-    ...elementsOfKind(exampleModel(), "transactionData"),
-  ].flatMap((data) => {
-    const list = deriveFieldList(exampleModel(), data.key);
-    return list === undefined ? [] : [fieldListLabels(list, true)];
-  });
   const sources = deriveDataSources(exampleModel(), exampleDiagnostics());
   const tables = elementsOfKind(exampleModel(), "table").flatMap((table) => {
     const list = deriveColumnList(exampleModel(), table.key, exampleDiagnostics());
-    return list === undefined ? [] : [columnListLabels(list, true)];
-  });
-  const storedFieldLists = [
-    ...elementsOfKind(exampleModel(), "masterData"),
-    ...elementsOfKind(exampleModel(), "transactionData"),
-  ].flatMap((data) => {
-    const list = deriveFieldList(exampleModel(), data.key);
-    const stored = deriveStoredIn(exampleModel(), data.key);
-    return list === undefined ? [] : [fieldListLabels(list, true, stored)];
+    return list === undefined ? [] : list.rows.map((row) => columnLoadsFromLabel(list, row));
   });
   return [
     ...DATA_SOURCE_SIDES.flatMap((side) => [
@@ -238,9 +235,6 @@ function exampleTableLabels(): unknown[] {
       dataSourcesLine(sources.rows, side),
     ]),
     ...tables,
-    ...storedFieldLists,
-    loadTableLabels(deriveLoadTable(exampleModel())),
-    sourceCoverageLine(deriveSourceCoverage(exampleModel())),
     measureCatalogLabels(measures, measures.rows, true),
     measureCoverageLabels(measureCoverage, measureCoverage.rows, true),
     measureCoverageLine(measureCoverage.rows),
@@ -255,9 +249,7 @@ function exampleTableLabels(): unknown[] {
       ]),
     ),
     busMatrixLabels(busMatrix, busMatrix.rows, true),
-    dataCoverageLabels(coverage, coverage.facts, true),
     dataCoverageLine(coverage),
-    ...fieldLists,
   ];
 }
 
@@ -429,10 +421,6 @@ describe("i18n keys of the views", () => {
       "views.table.busMatrix.column.fact",
       "views.table.busMatrix.column.site",
       "views.table.busMatrix.column.time",
-      "views.table.fields.column.references",
-      "views.table.fields.keyField",
-      "enums:fieldType.code",
-      "views.table.coverage.column.described",
       "views.table.coverage.line.measures",
     ]) {
       expect(keys.has(key), key).toBe(true);
@@ -446,11 +434,7 @@ describe("i18n keys of the views", () => {
       "views.table.sources.role.date",
       "views.table.sources.holds.site",
       "views.table.sources.line.systems",
-      "views.table.columns.column.maps",
-      "views.table.columns.role",
       "views.table.columns.dwhKey",
-      "views.table.fields.column.storedIn",
-      "views.table.loads.column.rhythm",
       "views.table.sourceCoverage.line.sourced",
     ]) {
       expect(keys.has(key), key).toBe(true);

@@ -9,11 +9,12 @@ the same workflows on four self-hosted runners instead ([ADR-0020](../adr/0020-s
 their setup is in [Private archive: self-hosted runners](#private-archive-self-hosted-runners).
 
 **Which runners a job gets**: the repository variable `CI_RUNNER` decides
-for every Linux job of `ci.yml`, `images.yml` and `release.yml`. Without it (the public
+for every Linux job of `ci.yml`, `images.yml` (but its job `arm64`, below) and `release.yml`. Without it (the public
 repository, every fork) a job asks for `ubuntu-latest`; with `self-hosted`, set on
 the private repository (`gh variable set CI_RUNNER --body self-hosted`), for
 `[self-hosted, c4visual]`. On GitHub-hosted runners, and only there, the job `windows` also
-checks the generated code and the script tests on `windows-latest`, `e2e` installs
+checks the generated code, the script tests and the command line's tests (some run only on Windows)
+on `windows-latest`, `e2e` installs
 the browsers' system packages (`playwright install-deps chromium firefox webkit`) and the weekly
 scan reaches the runner's Docker daemon through its socket. The job `dco` checks the sign-off of a
 pull request's commits on the public repository only.
@@ -28,8 +29,14 @@ hand ("Run workflow"). A push to a branch without a PR starts nothing; story bra
 `if: github.event_name != 'pull_request' || !github.event.pull_request.draft`; a skipped job
 counts as passed). Marking it ready for review (`ready_for_review`) starts the run. Sessions open
 their PR as a draft, apply their review round and mark it ready once, so a story usually costs one
-CI run instead of one per push. A PR's run already tests GitHub's merge commit with the current
-`main`, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+CI run instead of one per push. A PR's run tests GitHub's merge commit with `main` as it was when
+the run started, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+
+**Every merge gets its own finished run.** Pull requests merged within a few minutes were not tested
+together. A push to a pull request cancels its older run, but on `main` the concurrency group holds
+the commit too, so a batch of merges runs CI once per merge and a failure names the merge that
+caused it. It costs about 40 runner minutes per merge on GitHub-hosted runners, free for the public
+repository; a pull request opened right after a batch may wait for a runner.
 
 A pull request checks what its changes can break, and `main` keeps checking everything.
 [`scripts/ci-scope.mjs`](../../scripts/ci-scope.mjs) compares the PR's merge commit with its base
@@ -47,7 +54,7 @@ of three scopes:
   missed shows up there right after the merge.
 - **`turbo --affected`** takes the packages with a changed file plus everything that depends on
   them. It maps a file only to the package it lies in, so a test that reads a file elsewhere names
-  it as a `$TURBO_ROOT$/…` input in its `turbo.json` (root CLAUDE.md, Testing). `ci-scope.mjs`
+  it as a `$TURBO_ROOT$/…` input in its `turbo.json` ([testing.md](testing.md#task-inputs-and-the-task-graph-turborepo)). `ci-scope.mjs`
   reads those inputs. One of the root `turbo.json` (`examples/**`, which every package's tests
   read) picks `full`. One of a package's own `turbo.json` (its `test` task's inputs) in `docs/`
   or `scripts/` picks `affected` and adds that package to the scope's `filter` (`--filter=<name>`
@@ -141,7 +148,8 @@ own. Locally the same tests run against `compose.dev.yaml` (`apps/server/CLAUDE.
 The CI job `docker` runs [`scripts/docker-smoke.mjs`](../../scripts/docker-smoke.mjs)
 (`pnpm docker-smoke`): it builds the image, starts the stack of
 [`compose.yaml`](../../compose.yaml) ([install.md](../operate/install.md)) and checks
-health, the web app, a login, an upload, the MCP endpoint, a git clone, push and fetch with an API
+health, the web app, a login, an upload, the MCP endpoint, a PostgreSQL restart under the running
+server (health 503 meanwhile, then the first signed-in request), a git clone, push and fetch with an API
 token, change proposals (one open with a comment, one declined), and default-off/keyless AI
 settings. It creates two real deterministic own-department drafts, pauses one and explicitly
 confirms/submits the other with AI disabled, without calling a provider. It quiesces the app,
@@ -162,7 +170,8 @@ stack, its volumes, the images compose built for it (the E2E's mock IdP and mock
 image it built (`stack.remove`; the smoke test's image goes after its quick start, which runs on
 it). `--keep-image` leaves the image for a run with `--no-build`: the job `e2e` starts every stack
 from one build (`pnpm e2e --keep-image`, then the runs with `--no-build`), and its last step
-removes `c4visual:e2e`. The last step of both jobs cuts the
+removes `c4visual:e2e`. The job `docker` does the same with `c4visual:smoke` for its two steps, the
+smoke test and the upgrade below. The last step of both jobs cuts the
 daemon's build cache back to 15 GB, also after a failed or cancelled run
 ([Disk space](#disk-space)).
 
@@ -173,7 +182,46 @@ ended since the runner started. `/dev/shm` (Docker's 64 MB) is not it: Playwrigh
 with `--disable-dev-shm-usage`. The public-demo run prints the browser's own output
 (`DEBUG=pw:browser`), where Chromium says why a renderer ended.
 
-After the smoke test, the job `docker` runs `dbt parse` on the dbt export's fixture project
+**The upgrade from the previous release.** After the smoke test, the job `docker` does what every
+install does with a release (`node scripts/docker-smoke.mjs --upgrade-from previous --no-build`):
+
+- It starts the published image of the previous release from that tag's own `compose.yaml` (with its
+  PostgreSQL digest) and fills it through its API, with the smoke test's own seeding: the tag's
+  example workspace, a local account, an API token and a pushed commit, an open proposal with a
+  comment, a declined one, a submitted and a paused interview. Two things need SQL: a stored value
+  stream report (a fictional row, no provider call), and an interview left in `submitting` (a
+  trigger stops the submission after its proposal commit, as a server that stops at that moment
+  would). It describes a process as the assistant does, through the route for a process
+  description, so its stored draft holds the description, the generated diagram and the summary.
+- Then this checkout's `compose.yaml` and the image just built start on the same volumes, with only
+  `C4V_IMAGE` changed in the env file. Main, the session, the account's sign-in, git with the old
+  token, the proposals, comments, interviews and the report have to be there, the workspace compiles
+  without a new error, the interrupted submission is finished with the commit the old version
+  wrote, and both old proposals merge.
+- Stored rows may gain columns, never lose or change one. A migration that does so on purpose
+  changes the check in `scripts/docker-smoke.mjs` in the same pull request.
+- **The previous release** comes from `CHANGELOG.md` (`previousReleases` in
+  [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs)): the root version while
+  `## Unreleased` has entries; otherwise, as on the commit that is tagged, the newest stable
+  release below it. A version whose image the registry does not have yet (a change merged between
+  the release commit and its publication) is passed over for the one before it; any other answer of
+  the registry fails the step. `--upgrade-from 0.4.4` tests another one, from
+  0.4.0 on (the first with value stream reports). The step
+  downloads the image from ghcr.io and the tag's files from the public repository, and removes the
+  images it downloaded.
+- **When:** on every run that is not a pull request, so on `main` and on the `v*` tag a release is
+  published from, and on a pull request that changes the migrations or the schema, the code
+  that reads stored interviews, reports, proposals, sessions, tokens and git refs, the schemas of
+  `packages/api-contract` it checks them with, the replay of edit operations, the
+  Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in
+  `ci.yml` (`UPGRADE_FILES` in `scripts/ci-scope.mjs`, printed as `upgrade=true`). It takes about a
+  minute on an image that is already built.
+
+Locally: `pnpm docker-smoke --upgrade-from previous` with a `--project`, `--image` and `--port` of
+your own; it builds the image unless `--no-build` is given and runs as the compose project
+`<project>-upgrade`.
+
+After the upgrade, the job `docker` runs `dbt parse` on the dbt export's fixture project
 (`packages/context-pack/test/dbt-fixture`) with deprecations as errors
 ([`scripts/dbt-parse.mjs`](../../scripts/dbt-parse.mjs), `pnpm dbt-parse`). It builds the
 CI-only image of `ci-images/dbt` (dbt Labs' dbt-core image by digest plus a hash-pinned
@@ -196,13 +244,30 @@ base with an overlay of throwaway secrets in a namespace under the Pod Security 
 checks health, the pod's user and read-only root file system, a sign-in, an upload, a git clone
 over `/git` with an API token, a restart and a second clone; `kubectl` is the one inside the kind
 node (`docker exec`). The script deletes the cluster and the image, passed or failed; the job's
-last step deletes them again after a cancelled run and trims the build cache to 15 GB.
+last step deletes them again after a cancelled run and trims the build cache to 15 GB. Locally
+`--render-only` stops after the render and the validation; `--cluster`, `--image` and `--port` keep
+parallel runs apart ([workflow.md](workflow.md#3-work)).
 
 It does not follow the scope: `scripts/ci-scope.mjs` prints `kubernetes=true` for every run that
 is not a pull request, and for a pull request only when it changes `deploy/kubernetes/`, the
 Dockerfile or `.dockerignore`, a root `compose*.yaml`, `ci-images/kustomize/` or
 `ci-images/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
 lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
+
+## The job `extension`
+
+The CI job `extension` ("VS Code extension smoke test") builds the `.vsix`, installs it into an
+empty profile of a checksummed VS Code under Xvfb and checks the example's findings and the preview
+([`extension-host.mjs`](../../apps/vscode/smoke/extension-host.mjs),
+[what it covers](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md)). It takes one to two
+minutes beside `e2e`, so it lengthens no run. Like `kubernetes` it does not follow the scope:
+`scripts/ci-scope.mjs` prints `extension=true` for every run that is not a pull request, and for a
+pull request only when it changes `apps/vscode/`, `packages/`, `examples/muster-fertigung/`, the
+installed packages (`pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`), what the packer reads
+from the repository's root (`package.json`, `LICENSE`, `CHANGELOG.md` and the notices' scripts, the
+`$TURBO_ROOT$` build inputs of `apps/vscode/turbo.json`) or the job's own lines in `ci.yml`.
+Otherwise it ends green after its `Scope` step, so it can be a required check. A release needs it
+green on its commit (`REQUIRED_CI`, [release.md](release.md)).
 
 ## The weekly image scan
 
@@ -213,6 +278,13 @@ it reaches through the daemon's socket (on the archive's runners through `127.0.
 or CRITICAL finding with a fix fails the run; compose.yaml's PostgreSQL image is reported only. Both
 reports are kept for 30 days as the artifact `trivy-reports` ([Artifacts](#artifacts)). A run that
 fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`) or an npm bump.
+
+**The job `arm64`** of the same workflow builds the image on GitHub's native arm64 runner
+(`ubuntu-24.04-arm`, free for public repositories, so only on `c4visual/c4visual`) and runs
+`scripts/docker-smoke.mjs` on it: `compose.yaml` with its health, sign-in, upload, git, backup and
+restore checks, then the quick start. `release.yml` only builds the arm64 image, under emulation. A
+release needs both jobs green on its commit (`REQUIRED_IMAGES` in `scripts/release.mjs`). It costs
+no pull request any time.
 
 ## Browser system packages on GitHub-hosted runners
 
@@ -273,7 +345,7 @@ well over 10 GB at several dozen e2e runs a day.
 
 | Kind | When | Retention |
 |---|---|---|
-| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`) | only when the step it explains failed | 5 days |
+| A failure's files (`playwright-report`, `review-screenshots`, `guide-screenshots`, `extension-host-smoke`) | only when the step it explains failed | 5 days |
 | A build people download (`c4visual-vscode`, `c4visual-cli`) | `main` only | 7 days: only the latest build matters, a release carries its own copies |
 | A scheduled report (`trivy-reports`) | every run | 30 days |
 
@@ -333,7 +405,7 @@ at login, the runners come back after a reboot without any command.
 Chromium's system packages for that version) and after a change in `.github/runner/`. A runner
 whose container is recreated while it runs a job fails that job; re-run it. A Chromium or
 runner-image change may also need the BpmnView screenshot baselines retaken from the failed e2e
-job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
+job's `playwright-report` artifact ([e2e.md](../../apps/web/notes/e2e.md), Screenshot baselines).
 
 ### How it works
 
@@ -457,7 +529,7 @@ runners have 2 vCPUs and their minutes count, and the test caps are sized for th
 slow run may need `--concurrency=2` with fewer Vitest workers. The last steps of
 `docker` and `e2e` (image removal, build cache trim) do no harm there: such a runner is thrown
 away after the job. Its e2e job may fail on the BpmnView screenshot baselines (another image, other
-fonts), which are then retaken from that job's `playwright-report` artifact (apps/web/CLAUDE.md,
+fonts), which are then retaken from that job's `playwright-report` artifact ([e2e.md](../../apps/web/notes/e2e.md),
 Screenshot baselines). `gh variable set CI_RUNNER --body self-hosted` switches back.
 
 ### Security and licenses

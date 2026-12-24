@@ -2,7 +2,7 @@ import { compareDiagnostics } from "../../diagnostic";
 import { compareElementKeys, type SchemaKey } from "../../keys";
 import { type CompanyModel, elementsOfKind } from "../../model";
 import { tableDirectLoadSources } from "../../table-roles";
-import { type CycleGraph, componentCycles, cyclicComponents } from "../cycles";
+import { type CycleGraph, keysOnCycles } from "../cycles";
 import { finding, type Rule } from "../rule";
 
 /** Each table's direct load sources (without itself), sorted by key; tables in key order. */
@@ -29,17 +29,10 @@ export const src006: Rule = {
   code: "C4V-SRC-006",
   severity: "error",
   check(model) {
-    const graph = loadGraph(model);
-    return cyclicComponents(graph)
-      .flatMap((component) => {
-        const cycles = componentCycles(graph, component);
-        return component.flatMap((key) => {
-          const table = model.elements[key];
-          const cycle = cycles.get(key);
-          return cycle === undefined || table?.kind !== "table"
-            ? []
-            : [finding(src006, table, { cycle })];
-        });
+    return keysOnCycles(loadGraph(model))
+      .flatMap(({ key, cycle }) => {
+        const table = model.elements[key];
+        return table?.kind === "table" ? [finding(src006, table, { cycle })] : [];
       })
       .sort(compareDiagnostics);
   },

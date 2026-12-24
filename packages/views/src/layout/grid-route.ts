@@ -8,7 +8,7 @@
  */
 
 import type { ViewBox, ViewPoint } from "../types";
-import { type Segment, simplified, through } from "./geometry";
+import { crosses, grown, type Segment, simplified, through } from "./geometry";
 
 /** Expansions one `gridRoute` call may make at most. */
 export const GRID_BUDGET = 40_000;
@@ -141,19 +141,13 @@ export function gridRoute(
   };
   const xs = middles([...xsSet]);
   const ys = middles([...ysSet]);
-  const grow = (box: ViewBox, by: number) => ({
-    x: box.x - by,
-    y: box.y - by,
-    width: box.width + 2 * by,
-    height: box.height + 2 * by,
-  });
   // Through a card, a heading or a wall never; closer to a card than `CLEARANCE` only at a cost.
   const blocked = [
-    ...around.cards.map((box) => grow(box, 2)),
-    ...around.keepOut.map((box) => grow(box, 2)),
-    ...walls.map((box) => grow(box, 2)),
+    ...around.cards.map((box) => grown(box, 2)),
+    ...around.keepOut.map((box) => grown(box, 2)),
+    ...walls.map((box) => grown(box, 2)),
   ];
-  const near = [...around.cards, ...walls].map((box) => grow(box, CLEARANCE - 1));
+  const near = [...around.cards, ...walls].map((box) => grown(box, CLEARANCE - 1));
   // What a step along one grid line can meet, gathered once per line (row `y` or column `x`):
   // the blocked and near boxes it may run through, the routes it may cross or run along.
   interface Line {
@@ -287,7 +281,7 @@ export function gridRoute(
       let extra = nd === d ? 0 : BEND;
       for (const box of line.near) extra += NEAR * overlapLength([here, there], box);
       for (const other of line.routes) {
-        if (crossesInside([here, there], other)) extra += CROSSING;
+        if (crosses([here, there], other)) extra += CROSSING;
         extra += ALONG * alongLength([here, there], other);
       }
       // Arriving at an end costs that port's own cost (the cheapest port of the cell).
@@ -344,19 +338,6 @@ function less(a: Readonly<HeapItem>, b: Readonly<HeapItem>): boolean {
     if ((a[i] as number) !== (b[i] as number)) return (a[i] as number) < (b[i] as number);
   }
   return false;
-}
-
-/** A vertical and a horizontal segment that cross inside both. */
-function crossesInside([a, b]: Segment, [c, d]: Segment): boolean {
-  const vertical = a.x === b.x;
-  if (vertical === (c.x === d.x)) return false;
-  const [v0, v1, h0, h1] = vertical ? [a, b, c, d] : [c, d, a, b];
-  return (
-    Math.min(h0.x, h1.x) < v0.x &&
-    v0.x < Math.max(h0.x, h1.x) &&
-    Math.min(v0.y, v1.y) < h0.y &&
-    h0.y < Math.max(v0.y, v1.y)
-  );
 }
 
 /** How long a segment runs inside a box. */

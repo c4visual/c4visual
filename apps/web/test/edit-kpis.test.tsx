@@ -125,15 +125,18 @@ type User = Awaited<ReturnType<typeof renderApp>>["user"];
 async function pick(user: User, field: HTMLElement, button: string, name: string) {
   within(field).getByRole("button", { name: button }).focus();
   await user.keyboard("{Enter}");
-  const menu = await screen.findByRole("menu");
-  const search = within(menu).queryByRole("textbox");
+  const open = () => document.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]');
+  await holds(() => open() !== null);
+  const menu = open() as HTMLElement;
+  const search = within(menu).queryByRole("combobox");
   if (search !== null) {
     await holds(() => document.activeElement === search);
     await user.paste(name);
   }
   // Expert mode adds the DSL path to an entry's name.
-  await user.click(within(menu).getByRole("menuitem", { name: new RegExp(`^${name}`, "u") }));
-  await holds(() => document.querySelector("[role='menu']") === null);
+  const role = search === null ? "menuitem" : "option";
+  await user.click(within(menu).getByRole(role, { name: new RegExp(`^${name}`, "u") }));
+  await holds(() => open() === null);
 }
 
 function chipsField(panel: HTMLElement, name: string): HTMLElement {

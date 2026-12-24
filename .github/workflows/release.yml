@@ -126,7 +126,8 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    # The download below may take up to 25 minutes and still leave the writes at least 15.
+    timeout-minutes: 45
     # The only write/OIDC capability in this workflow, never granted to a dry run.
     permissions:
       contents: write
@@ -140,7 +141,10 @@ jobs:
         with:
           node-version-file: .node-version
 
+      # Usually seconds, once 17 minutes (0.4.5). Its own limit ends the job before any write, which
+      # is safe to rerun; the job's limit alone could end it between the version tag and the release.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 25
         with:
           name: release-preparation
           path: release

@@ -126,8 +126,13 @@ round-trips and starts no formula, the writer's quotes, the reader, the template
 `test/cell-budget.test.ts` covers the cell budget (the 16-sheet `.ods` of repeated cells
 and the `.xlsx` of cells in column XFD, each refused without being expanded) and the rows past
 the row limit, which are skipped unread; `test/zip.test.ts` the zip reader and `ZipPackage`
-(shared and overlapping records, sizes other than declared, zip64, a name twice). The reader's, rows' and template's tests stay in `apps/server/test/import-*.test.ts`, because they exercise the server's import route; they import this package. `apps/cli/test/import.test.ts`
-runs the demo company's samples through `c4visual import`.
+(shared and overlapping records, sizes other than declared, zip64, a name twice). `test/{csv,xlsx,xls,ods,read}.test.ts` cover the readers, on the files Excel and LibreOffice
+saved ([test/fixtures/](test/fixtures/README.md)) and on `test/import-*fixtures.ts`, which server
+tests import too; `test/rows.test.ts` and `test/local-rows.test.ts` the rows,
+`test/import-ids.test.ts` every sheet's ID columns, `test/guide.test.ts` the tables of
+`docs/model/import.md` (an input in `turbo.json`). `apps/server/test/import-*.test.ts` keeps what
+needs the server: the routes, the reader's worker, the template with its route, the demo
+company's samples; `apps/cli/test/import.test.ts` runs those through `c4visual import`.
 `test/system-level.test.ts` covers a systems row that changes the category and fills the level
 (`planLevel`: the model has no declared flag, so a level equal to the old category's default is
 always written when the default moves, and one import is final); `test/line-breaks.test.ts` a multi-line cell with `\r\n` or `\r` (`RowReader.text` with

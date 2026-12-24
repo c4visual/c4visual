@@ -1,3 +1,4 @@
+import { compareStrings } from "../compare";
 import type { ViewBox, ViewEdge, ViewPoint } from "../types";
 import { simplified } from "./geometry";
 
@@ -168,7 +169,7 @@ function relieve(lines: Line[], cards: readonly { readonly id: string; readonly 
           end.end === "from" ? end.line.b : end.line.a;
         const distance = (end: { line: Line; end: "from" | "to" }) =>
           Math.abs(other(end).y + other(end).height / 2 - centre);
-        return distance(y) - distance(x) || compare(x.line.edge.id, y.line.edge.id);
+        return distance(y) - distance(x) || compareStrings(x.line.edge.id, y.line.edge.id);
       });
       for (const end of far) {
         if (left <= 0) break;
@@ -406,7 +407,7 @@ function place(lines: readonly Line[]): Map<string, ViewPoint[]> {
         (x, y) =>
           x.order[0] - y.order[0] ||
           x.order[1] - y.order[1] ||
-          compare(x.line.edge.id, y.line.edge.id),
+          compareStrings(x.line.edge.id, y.line.edge.id),
       );
     const hints = ends.filter((end) => end.line.hint);
     // The side's hints share the last port: only one of them shows at a time.
@@ -517,7 +518,7 @@ function spreadTracks(lines: readonly Line[], drafts: Map<Line, ViewPoint[]>): v
       r.at - s.at ||
       r.low - s.low ||
       r.high - s.high ||
-      compare(r.line.edge.id, s.line.edge.id),
+      compareStrings(r.line.edge.id, s.line.edge.id),
   );
   const shares = (l: Line, m: Line) =>
     l.edge.source === m.edge.source ||
@@ -622,8 +623,4 @@ function blocked(points: readonly ViewPoint[], cards: readonly ViewBox[]): boole
         return true;
   }
   return false;
-}
-
-function compare(x: string, y: string): number {
-  return x < y ? -1 : x > y ? 1 : 0;
 }

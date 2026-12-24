@@ -1,4 +1,4 @@
-import { MAX_PATH_LENGTH } from "@c4visual/model";
+import { compareStrings, MAX_PATH_LENGTH } from "@c4visual/model";
 import { z } from "zod";
 import * as out from "./output";
 import { cursorArgument, defineTool, paginate, refArgument, refOf, unknownRef } from "./tool";
@@ -54,7 +54,7 @@ export const listFilesTool = defineTool({
     // Sorted here too, so the pages do not depend on the host's order (invariant 2).
     const matching = listing.files
       .filter((file) => prefix === undefined || file.path.startsWith(prefix))
-      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+      .sort((a, b) => compareStrings(a.path, b.path));
     const { page, nextCursor } = paginate(matching, args.limit, args.cursor);
     return {
       ...refOf(listing),

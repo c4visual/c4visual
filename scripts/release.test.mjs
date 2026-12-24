@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,8 +14,10 @@ import {
   demoCompanyChangedSinceLastTag,
   NOTE_HEADINGS,
   REQUIRED_CI,
+  REQUIRED_IMAGES,
   releaseMetadata,
   UPGRADE_NOTE_FIELDS,
+  untaggedVersion,
   upgradeNotesOf,
 } from "./release.mjs";
 import {
@@ -149,7 +151,7 @@ function gates() {
       head_sha: sha,
       status: "completed",
       conclusion: "success",
-      jobs: [{ name: "Rebuild the image and scan it with Trivy", conclusion: "success" }],
+      jobs: REQUIRED_IMAGES.map((name) => ({ name, conclusion: "success" })),
     },
   };
 }
@@ -166,24 +168,30 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
     "Docker image and compose smoke test",
     "E2E (Playwright against compose)",
     "Kubernetes manifests and kind smoke test",
+    "VS Code extension smoke test",
   ]);
   for (const name of REQUIRED_CI) expect(ids[name], name).toBeDefined();
-  // The kubernetes job's smoke test depends on the scope's `kubernetes`, which every run that is
-  // not a pull request sets to true (a push to main, a v tag): the gate never takes a skipped
-  // step for a run.
+  // The smoke tests of kubernetes and extension depend on the scope's output of the job's name,
+  // which every run that is not a pull request sets to true (a push to main, a v tag): the gate
+  // never takes a skipped step for a run.
   const kubernetes = ci.slice(
     ci.indexOf(`  ${ids["Kubernetes manifests and kind smoke test"]}:\n`),
   );
   expect(kubernetes).toContain("        if: steps.scope.outputs.kubernetes != 'false'\n");
+  const extension = ci.slice(ci.indexOf(`  ${ids["VS Code extension smoke test"]}:\n`));
+  expect(extension).toContain(
+    "        id: smoke\n        if: steps.scope.outputs.extension != 'false'\n",
+  );
   expect(ci).toMatch(/^ {4}tags: \["v\*"\]$/m);
   const script = fileURLToPath(new URL("./ci-scope.mjs", import.meta.url));
   for (const event of ["push", "workflow_dispatch"]) {
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
     expect(result.stdout, event).toContain("kubernetes=true\n");
+    expect(result.stdout, event).toContain("extension=true\n");
   }
 });
 
-test("release gates require all five actual jobs and a scan on this exact commit", () => {
+test("release gates require every actual job and a scan on this exact commit", () => {
   const { ci, image } = gates();
   expect(() => assertReleaseGates(sha, ci, image)).not.toThrow();
   for (const broken of [
@@ -197,8 +205,20 @@ test("release gates require all five actual jobs and a scan on this exact commit
     { ...ci, jobs: ci.jobs.map((j) => ({ ...j, conclusion: "skipped" })) },
   ])
     expect(() => assertReleaseGates(sha, broken, image)).toThrow();
+  // Each job alone, by name: a red or missing extension smoke test stops the Marketplace version.
+  for (const name of REQUIRED_CI) {
+    const others = ci.jobs.filter((job) => job.name !== name);
+    for (const jobs of [others, [...others, { name, conclusion: "failure" }]])
+      expect(() => assertReleaseGates(sha, { ...ci, jobs }, image), name).toThrow(name);
+  }
   for (const broken of [null, { ...image, head_sha: "b".repeat(40) }, { ...image, jobs: [] }])
     expect(() => assertReleaseGates(sha, ci, broken)).toThrow();
+  // The scan and the arm64 start: a skipped job (a repository without arm64 runners) is no pass.
+  for (const name of REQUIRED_IMAGES) {
+    const others = image.jobs.filter((job) => job.name !== name);
+    for (const jobs of [others, [...others, { name, conclusion: "skipped" }]])
+      expect(() => assertReleaseGates(sha, ci, { ...image, jobs }), name).toThrow(name);
+  }
 });
 
 test("a tag must still resolve to the reviewed commit, including annotated tags", () => {
@@ -488,6 +508,22 @@ test("the publisher pushes by digest, signs, adds the version tag, and creates t
   expect(publish).toContain("for task in publication-copy publication-tag; do");
 });
 
+test("a slow download leaves the publisher at least 15 minutes for its writes", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const publish = workflow.split("\n  publish:\n")[1].split("\n  extension:\n")[0];
+  const minutes = (pattern) => Number(pattern.exec(publish)?.[1]);
+  const job = minutes(/^ {4}timeout-minutes: (\d+)$/m);
+  const download = minutes(
+    /- uses: actions\/download-artifact@\S+ # \S+\n {8}timeout-minutes: (\d+)\n/,
+  );
+  // The 0.4.5 download took 17 minutes and the release succeeded: the limit is not below that.
+  expect(download).toBeGreaterThanOrEqual(20);
+  expect(job - download).toBeGreaterThanOrEqual(15);
+});
+
 test("the extension job publishes the signed .vsix on the Marketplace after the release, never on a dry run (ADR-0047)", () => {
   const workflow = readFileSync(
     new URL("../.github/workflows/release.yml", import.meta.url),
@@ -666,7 +702,7 @@ test("the CHANGELOG lint: every release after 0.3.4 and a non-empty Unreleased s
   expect(changelogProblems(real)).toEqual([]);
 });
 
-test("a changed demo company needs the public demo's step in the Unreleased manual steps (#420)", () => {
+test("a changed demo company needs the public demo's step in the next release's manual steps (#420)", () => {
   const changelog = (steps) =>
     `# Changelog\n\n## Unreleased\n\n${UPGRADE.replace("Manual steps: none", `Manual steps: ${steps}`)}\n\n### Added\n\n- A.\n`;
   const problem =
@@ -676,9 +712,81 @@ test("a changed demo company needs the public demo's step in the Unreleased manu
   expect(
     changelogProblems(changelog("a public demo starts over"), { demoCompanyChanged: true }),
   ).toEqual([]);
-  // The real CHANGELOG against the history, where the tags are there (not in a shallow clone).
+  // On the release commit the notes stand under the version, which has no tag yet, and Unreleased
+  // is empty; an entry added to Unreleased meanwhile belongs to the release after it.
+  const released = (steps, unreleased = "") =>
+    `# Changelog\n\n## Unreleased\n\n${unreleased}\n\n${changelog(steps).split("## Unreleased\n\n")[1].replace(/^/, "## [0.5.0] - 2026-12-24\n\n")}`;
+  const pending = { demoCompanyChanged: true, pendingVersion: "0.5.0" };
+  expect(changelogProblems(released("none"), pending)).toEqual([
+    problem.replace("Unreleased", "[0.5.0]"),
+  ]);
+  expect(changelogProblems(released("a public demo starts over"), pending)).toEqual([]);
+  expect(
+    changelogProblems(
+      released("a public demo starts over", `${UPGRADE}\n\n### Added\n\n- B.`),
+      pending,
+    ),
+  ).toEqual([]);
+  // Once the version is tagged, its notes are final and the rule looks at Unreleased again.
+  expect(changelogProblems(released("none"), { demoCompanyChanged: true })).toEqual([]);
+});
+
+test("the real CHANGELOG names the public demo's step when the demo company changed since the last tag", () => {
   const changed = demoCompanyChangedSinceLastTag();
-  if (changed === null) return;
+  // Without the history (a shallow clone, a fork without tags) there is nothing to compare with.
+  // CI's job verify on the public repository has it and says so: there `null` is a failure.
+  if (changed === null) {
+    expect({ ...process.env }.C4V_RELEASE_HISTORY || "optional").toBe("optional");
+    return;
+  }
   const real = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
-  expect(changelogProblems(real, { demoCompanyChanged: changed })).toEqual([]);
+  expect(
+    changelogProblems(real, { demoCompanyChanged: changed, pendingVersion: untaggedVersion() }),
+  ).toEqual([]);
+});
+
+test("the comparison with the last release needs its tag in the history", () => {
+  const dir = mkdtempSync(join(tmpdir(), "c4visual-release-history-"));
+  const git = (...args) => {
+    const result = spawnSync(
+      "git",
+      [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd: dir, encoding: "utf8" },
+    );
+    expect(result.status, `git ${args.join(" ")}: ${result.stderr}`).toBe(0);
+  };
+  const commit = (file, text) => {
+    mkdirSync(join(dir, file, ".."), { recursive: true });
+    writeFileSync(join(dir, file), text);
+    git("add", "-A");
+    git("commit", "--quiet", "--message", file);
+  };
+  try {
+    git("init", "--quiet");
+    commit("package.json", '{ "version": "1.0.0" }');
+    // No tag, as in CI's shallow checkouts: unknown, never "unchanged".
+    expect(demoCompanyChangedSinceLastTag(dir)).toBeNull();
+    expect(untaggedVersion(dir)).toBe("1.0.0");
+    git("tag", "v1.0.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    expect(untaggedVersion(dir)).toBeNull();
+    commit("examples/demo-company/catalog/systems.c4v", "system erp {}\n");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+    // The release commit: the next version, no tag yet.
+    commit("package.json", '{ "version": "1.1.0" }');
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+    expect(untaggedVersion(dir)).toBe("1.1.0");
+    git("tag", "v1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
