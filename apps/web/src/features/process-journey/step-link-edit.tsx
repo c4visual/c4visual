@@ -38,6 +38,7 @@ import {
   stepOf,
 } from "../process-edit/link-options";
 import {
+  FIELD_PATH,
   nextStepLinkValue,
   PerformerMenuItems,
   performerMenuClassName,
@@ -218,7 +219,7 @@ function RoleField(props: {
               {performer === undefined ? t("processEdit.lane.choose") : props.label(performer)}
             </span>
             {props.technical && performer !== undefined && (
-              <span className="font-mono text-text-muted text-xs">{dslPath(performer)}</span>
+              <span className={FIELD_PATH}>{dslPath(performer)}</span>
             )}
             <span aria-hidden="true" className="text-text-muted">
               ▾

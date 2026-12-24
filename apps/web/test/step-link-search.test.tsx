@@ -274,7 +274,7 @@ describe("the System menu with more than 15 entries", () => {
     await user.keyboard("{Escape}");
   });
 
-  test("'Kein System' is an entry like the others; no match says so", async () => {
+  test("'Kein System' clears the field; no match says so", async () => {
     const { user, onChange } = renderForm({
       options: { systems: systems(30) },
       value: { ...EMPTY, system: "element:sys_00" as LandscapeKey },
@@ -758,11 +758,11 @@ describe("Beschrieben in Prozess", () => {
   });
 });
 
-test("a chip's long id breaks, and its remove button keeps its size", () => {
+test("a long id never widens the page: a chip's breaks beside its remove button, a field's is cut", () => {
   const id = "auftragsbestaetigung_lieferant_mit_sehr_langer_kennung";
   renderForm({
-    options: { data: [] },
-    value: { ...EMPTY, reads: [`data:${id}`] },
+    options: { systems: systems(1) },
+    value: { ...EMPTY, system: "element:sys_00", reads: [`data:${id}`] },
     technical: true,
   });
   const reads = screen.getByRole("group", { name: "Liest" });
@@ -770,6 +770,9 @@ test("a chip's long id breaks, and its remove button keeps its size", () => {
   expect(remove.className).toContain("shrink-0");
   expect(remove.parentElement?.className).toContain("max-w-full");
   expect(remove.previousElementSibling?.className).toContain("[overflow-wrap:anywhere]");
+  // A closed field cuts its path instead.
+  const system = within(screen.getByRole("button", { name: /^System/ })).getByText("sys_00");
+  expect(system.className).toContain("min-w-0 truncate");
 });
 
 describe("English", () => {

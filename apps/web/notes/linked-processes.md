@@ -11,6 +11,10 @@ never compares the two: data is not checked across it, and the card says so.
   (`proposals/process-changes-panel.tsx`) is the second builder of that map, for the proposal review:
   change them together. The step list has `LinkedProcessChip`. The label is always the process's
   name, for Experts too (`linkedProcessName`, not `refLabel`). No link inside a step's button.
+- **Findings:** C4V-PR-010 and C4V-PR-011 stand at the process and name no step.
+  `shownStepFindings` (`journey-data.ts`) adds them (`calledProcessFindings`) to the step that names
+  the process, in the step details and in both builders of the diagram's map. The step list without a
+  diagram colours a step by the view's own severity, which does not count them.
 - **Card:** `LinkedProcessCard` in the step details. Management gets the name only, there and in
   `UsedBySection` (process and step), as in „Vorher / Nachher“.
 - **`?step=`:** the page keeps the chosen step's id in its own state and mirrors it to the address

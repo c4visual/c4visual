@@ -419,11 +419,13 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     chips with × ("Entfernen: <Name>", focus moves to the field's add button) and a "Daten
     hinzufügen" menu of the data not listed, under the headings Stammdaten and Bewegungsdaten.
     Last in `StepLinkForm`, "Beschrieben in Prozess" (`CalledProcessField`, `calls`, ADR-0048):
-    a menu button "<Prozess> · <Abteilung>" whose menu lists the active processes under their departments,
-    "Kein Prozess" first, always with the search field (it also matches the department, which
-    type-ahead cannot). While searching, "Kein Prozess" shows only for a query it begins with
-    (`startsWithPickerQuery`) and after the matches, so Enter on "pro" or "ein" never clears the
-    link; picking the checked entry again changes nothing. The sentence below it (`callsHint`)
+    a menu button "<Prozess> · <Abteilung>" (its `title` too, since the field cuts it) whose menu lists the
+    active processes under their departments, "Kein Prozess" first, always with the search field (it
+    also matches the department, which type-ahead cannot). The process the step is part of
+    (`StepLinkForm`'s `process`) is left out unless the step names it. While searching, the
+    processes whose own name (for Experts also the path) matches come before those only their
+    department brings in, so a department can have two headings. The menu is at least 320px wide and
+    long names wrap. The sentence below it (`callsHint`)
     is the button's description. An archived process is in the options (`archived`) only so that
     a step that names it shows its name.
   - **Search in the pickers** (`components/ui/dropdown-menu-search.tsx`, part of the
@@ -431,26 +433,36 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     menu with more than `PICKER_SEARCH_THRESHOLD` (15) entries (`pickerSearchShown`; System
     counts "Kein System", the role menus their first entry, the data menus only what is not listed
     yet) gets a search row at its top, as the command palette's input; smaller menus keep
-    type-ahead. The menu stays a Radix menu and `usePickerSearch` only filters its items
+    type-ahead. It stays the Radix dropdown menu and `usePickerSearch` only filters its items
     (`matchesPickerQuery`: every word, any case, without diacritics, in the label and in Expert
-    mode the DSL path; "Kein System" like any entry, a heading only with matches, "Keine
-    Treffer"). Focus: the content's `onFocus` (open, pointer leaving the items) moves it to the
+    mode the DSL path; a heading only with matches, "Keine Treffer"). Its roles differ, since a
+    `menu` may hold no text field: with the search field the popup is a `dialog` named as the field,
+    the field a `combobox`, the items `option`s of the `listbox` under it (`DropdownMenuListbox` in
+    `dropdown-menu.tsx`, read by the item components; `search.triggerProps` on the trigger). So
+    Ctrl+S does nothing while it is open (`OPEN_DIALOG`), and a test looks for `option`, not
+    `menuitemradio`, above the threshold.
+    The clearing entry ("Kein System", "Kein Prozess", "Keine Rolle", "Rolle der Lane") stands where
+    `clearingEntryPlace` says: first without a query; while searching only for a query it begins
+    with and after the matches, so Enter on "sys", "pro" or "ein" never clears the field; first
+    again once the query reaches its second word ("no pro") and no entry begins with it. Picking the
+    checked entry again changes nothing. Focus: the content's `onFocus` (open, pointer leaving the items) moves it to the
     field and prevents the menu's entry focus; `onKeyDownCapture` keeps typed letters out of the
     menu's type-ahead (from an item, the typing goes on in the field) and takes ↑ on the first
     item back to the field; in the field ↓ focuses the first item and Enter clicks the first
-    entry (a Radix item selects on click). An action after the entries (such as "Neues
+    entry (a Radix item selects on click), which is marked meanwhile (`data-picker-enter`, the look
+    of the item with focus, and the field's `aria-activedescendant`). An action after the entries (such as "Neues
     Werkzeug…") carries `data-picker-extra`: the caller shows it whatever the query, below "Keine
     Treffer", ↓ reaches it, Enter never picks it. The query empties when the menu closes; a data
     menu with the field is 320px wide, so it keeps its width while it filters.
     The role menus (`StepRoleField`'s "Andere Rolle", the lane panel's "Wer arbeitet
     hier?", the journey's Rolle of a step without a lane) share `usePerformerSearch(options)`
     ("Rollen suchen"), `performerMenuClassName(search, triggerWidth?)` (the trigger's width, else
-    320px with the field) and `PerformerMenuItems({ search, … })` ("Rolle der Lane" / "Keine
-    Rolle" filtered like any entry, the headings Rollen, Externe Akteure and Abteilungen only
+    320px with the field) and `PerformerMenuItems({ search, … })` (the headings Rollen, Externe Akteure and Abteilungen only
     with matches, "Keine Treffer"); `role-picker-search.test.tsx` tests them.
     A local system (`LinkOption.local`) shows the warning chip "lokal (Schatten-IT)" under the
     System button; with `onNewTool` the System menu ends, after a separator, in "Neues
-    Werkzeug…" (a `menuitem`, not one of the radio items).
+    Werkzeug…" (a `menuitem`, not one of the radio items; an `option` with `data-picker-extra` above
+    the threshold).
     The menus' items are components of their own (`SystemMenuItems`, `ChipsMenuItems`, as
     `PerformerMenuItems`): Radix mounts a menu's content only while it is open, so the items are
     built only then, not on every render of the panel.
@@ -569,7 +581,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   `undefined` until the compile of the newest drawing and links is in (a modeler change unread,
   the worker compiling, an apply in flight, the newest compile failed), so the check never shows
   a stale OK. C4V-PR-010 and C4V-PR-011 stand at the process and name no step
-  (`called-process-findings.ts`): the panel's "Befunde dieser Aufgabe" matches them through the
+  (`features/process-journey/called-process-findings.ts`, shared with the process page): the panel's "Befunde dieser Aufgabe" matches them through the
   step's `calls` (`calledProcessFindings`), and a removed step takes along those no other call
   causes (`findingsOfRemovedCalls`). A new loaded commit loads its files into the working copy and keeps the drawing (the
   load sends it again); only "Verwerfen" (`reset`) drops it and loads the same files again. The save bar, while dirty: after the

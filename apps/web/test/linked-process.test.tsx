@@ -179,6 +179,10 @@ describe("a linked step", () => {
     expect(card(region)?.textContent).toContain("process:ware_pruefen");
     expect(rows(region)).toMatchObject({ Department: "Qualität", Systems: "lvs, qms" });
     expect(card(region)?.textContent).toContain("Data is not checked across the link");
+    // The page's heading shows the key too, which breaks instead of widening the page on a phone.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toContain("process:wareneingang");
+    expect(heading.className).toContain("[overflow-wrap:anywhere]");
   });
 });
 

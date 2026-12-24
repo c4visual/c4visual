@@ -100,8 +100,8 @@ in process“:
 - in the process editor under „Link“, after the task's data;
 - for a process without a diagram in the form that „Edit link“ opens in the step's details.
 
-Open the list and search by process or department. It offers the active processes of every
-department. „No process“ removes the link. The linked process must exist already; the form does not
+Open the list and search by process or department. It offers the other active processes, of every
+department; a process cannot be part of its own step. „No process“ removes the link. The linked process must exist already; the form does not
 create it. [Keep your department current](../use/keep-your-department-current.md#link-a-step-to-the-process-that-describes-it)
 goes through it step by step.
 
@@ -116,7 +116,8 @@ draft sets the link.
 ### In the diagram
 
 In the process editor, a task you link is drawn as a BPMN call activity: a thick border and a small
-plus sign. Name, size, arrows and the step's other links stay.
+plus sign. Name, size, arrows and the step's other links stay. „Generate diagram“ draws the linked
+steps of a process without a diagram the same way.
 
 Remove the link before you save, and the task gets its earlier type back. If the link was already
 saved when you opened the editor, the task becomes a plain task: set its type again if you need it.
@@ -128,7 +129,7 @@ saved when you opened the editor, the task becomes a plain task: set its type ag
   read them, but a tool that runs the diagram may need them.
 - Undo on the canvas takes back the drawing only. The link stays until you choose „No process“.
 - Events, gateways, sub-processes and a task right after an event-based gateway keep their look. So
-  does a step whose link was written in the `.c4v` file.
+  does a drawn step whose link was written in the `.c4v` file.
 - The drawing alone is no link: C4visual does not read the process a call activity names in the
   `.bpmn` file. Choose the process in the form, or write `calls`.
 

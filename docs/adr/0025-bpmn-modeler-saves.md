@@ -201,6 +201,10 @@ The link itself stays in the `.c4v`.
   saved in the `.c4v` alone, and in a drawn diagram the marker shows it. A step linked outside the editor (the DSL
   editor, git, MCP), or whose link is applied again onto another version of the drawing, keeps its
   drawing until its link changes in the editor.
+- **A diagram C4visual generates** from the steps of a process without one ("Diagramm erzeugen")
+  draws every step that has `calls` as a `bpmn:callActivity` from the start (added 2026-12-24, #522):
+  there is no drawing yet whose look could be kept. Ids, names, flows and links are the same either
+  way. The interview's own diagrams have none, since it sets no call.
 - **Undo covers the drawing only,** as for every link. The redraw is one command of the modeler;
   undoing it leaves the link and its marker. With no other drawing change left, the save then
   leaves the `.bpmn` byte-identical.

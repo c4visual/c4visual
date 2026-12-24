@@ -43,7 +43,9 @@ interface links, manual flags, step performers and existing own role/department 
 An unassigned DSL step remains semantically unknown and therefore refuses `unsupported_performer`;
 ownership must never be inferred as performance. Explicit own-department step performers remain
 supported. Lane labels come from existing model names; synthetic start/end/pool/flow/lane IDs avoid
-authored IDs. It changes
+authored IDs. A step with `calls` is drawn as a `bpmn:callActivity` (ADR-0025, update 2026-12-23):
+`descriptionOfDslProcess` returns those ids as `callActivities` beside the description, because the
+description is also the interview's input shape, which never names a call. It changes
 only `setProcessBpmn` and needed lane declarations via existing operations. Missing names/performers, existing
 BPMN/imports, actor/foreign performers, duplicate lane-performer mappings or unsupported/colliding
 authored IDs refuse rather than inventing facts, merging identities or renaming steps.

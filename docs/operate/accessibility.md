@@ -12,7 +12,9 @@ and this help run inside your installation; reading them contacts no external se
 ## What was tested
 
 - **Automated page checks:** in November 2026, axe-core 4.10 checked 30 pages for every role, in
-  the light and the dark theme, in Chromium. What it found is fixed.
+  the light and the dark theme, in Chromium. What it found is fixed. In December 2026 it also checked
+  the lists with a search field in the form that links a step (system, role, data and process) while
+  they were open, in both themes, without a violation.
 - **Keyboard:** the command palette, the navigation, filters, forms and dialogs, the way from an
   element to its interfaces, the editor and the process modeler's selection, linking and saving
   work without a mouse. Browser tests check a selection of these paths on every change.

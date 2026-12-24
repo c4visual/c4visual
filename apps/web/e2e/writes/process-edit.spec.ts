@@ -463,7 +463,7 @@ test("a process that leads back shows while editing and blocks nothing", async (
   const form = page.getByRole("region", { name: t("edit.forms.stepLinks.label") });
   await linkProcess(page, form, "procure");
   await expect(form.locator("[data-section-footer]")).toContainText(
-    "Ware annehmen und einlagern → Procure-to-Pay → Ware annehmen und einlagern",
+    "Procure-to-Pay → Ware annehmen und einlagern → Procure-to-Pay",
   );
   await expect(
     form.getByRole("button", { name: t("edit.submit.proposeAsExpert"), exact: true }),

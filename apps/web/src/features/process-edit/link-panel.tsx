@@ -42,6 +42,7 @@ import { mappedLane } from "./lane-roles";
 import type { LinkOptions, StepLinkValue } from "./link-options";
 import type { LinkRefusal } from "./link-working-copy";
 import {
+  FIELD_PATH,
   nextStepLinkValue,
   PerformerMenuItems,
   performerMenuClassName,
@@ -382,7 +383,9 @@ export function LaneLinks(props: {
                 <span id={`${id}-value`} className="flex min-w-0 flex-1">
                   {shown}
                 </span>
-                {technical && value !== undefined && <span className={PATH}>{dslPath(value)}</span>}
+                {technical && value !== undefined && (
+                  <span className={FIELD_PATH}>{dslPath(value)}</span>
+                )}
                 <span aria-hidden="true" className="text-text-muted">
                   ▾
                 </span>

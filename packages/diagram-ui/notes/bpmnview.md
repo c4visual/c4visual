@@ -56,7 +56,8 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   in `BPMN_CHANGE_KINDS` order, each kind once, unknown ids ignored; an event or gateway with an
   entry gets an overlay too). Each kind is a neutral chip (`track` / `text-2`, no border, never
   shrinks; `data-change`) at the start of the top badge row, before the findings, so a task keeps at
-  most its two rows; the `c4v-bpmn-changed` marker strokes the outline in `text` (after the info
+  most its two rows; with change chips that row wraps (`changesRowClass`), since a newly linked task
+  has two that are wider than it; the `c4v-bpmn-changed` marker strokes the outline in `text` (after the info
   rule, so it wins over "not linked"; warning and error lines and the highlight win over it: changes
   are not findings); the description starts with `bpmn.change.describe` ("Geändert gegenüber main:
   neu"); the legend starts with the five chips and `bpmn.change.legend`. Never colour alone. Without
@@ -222,8 +223,8 @@ the page) gives the overlay a neutral chip (`data-chip="linkedProcess"`) with tw
 (`LinkedProcessIcon`) and the name, after the comments and before the change chips, on any element:
 tasks, call activities, sub-processes, events and gateways. The name truncates at the row's width.
 The icon stands alone beside a finding or a change chip and on an event or a gateway, which are too
-narrow; that chip never shrinks (`linkedProcessIconChipClass`), and as the row cuts off what comes
-last (change chips never shrink either), it stays visible whatever stands beside it;
+narrow; that chip never shrinks (`linkedProcessIconChipClass`), and as the row cuts off or wraps what comes
+last, it stays visible whatever stands beside it;
 the description always says „beschrieben im Prozess …“. Comments do not shorten the chip, because
 an export leaves them out and must draw the same chip. A link is no finding: no severity colour, no
 canvas marker, no effect on "not linked". The legend names the chip while a step has one. It is

@@ -212,6 +212,8 @@ export function StepLinkForm(props: StepLinkFormProps) {
 
 const FIELD_LABEL = "font-medium text-[13px] leading-[19px]";
 const PATH = "font-mono text-text-muted text-xs";
+/** The path in a closed field's button: cut before it widens the page on a phone. */
+export const FIELD_PATH = `${PATH} min-w-0 truncate`;
 
 function SystemField(props: {
   readonly value: StepLinkValue;
@@ -266,7 +268,7 @@ function SystemField(props: {
                 : props.label(system)}
             </span>
             {props.technical && system !== undefined && (
-              <span className={PATH}>{dslPath(system)}</span>
+              <span className={FIELD_PATH}>{dslPath(system)}</span>
             )}
             <span aria-hidden="true" className="text-text-muted">
               ▾
@@ -441,7 +443,7 @@ function CalledProcessField(props: {
             >
               {text ?? t("processEdit.link.chooseProcess")}
             </span>
-            {technical && called !== undefined && <span className={PATH}>{called.path}</span>}
+            {technical && called !== undefined && <span className={FIELD_PATH}>{called.path}</span>}
             <span aria-hidden="true" className="text-text-muted">
               ▾
             </span>
