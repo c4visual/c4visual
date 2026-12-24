@@ -131,6 +131,7 @@ export function StepLinkEdit(props: StepLinkEditProps) {
         className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-4 gap-y-3.5"
       >
         <StepLinkForm
+          process={process.key}
           value={value}
           options={options}
           technical={technical}
@@ -199,7 +200,7 @@ function RoleField(props: {
         {t("processEdit.link.role")}
       </label>
       <DropdownMenu onOpenChange={search.onOpenChange}>
-        <DropdownMenuTrigger asChild>
+        <DropdownMenuTrigger asChild {...search.triggerProps}>
           <button
             type="button"
             id={`${id}-role`}

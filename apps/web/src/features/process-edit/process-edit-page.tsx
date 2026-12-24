@@ -1659,9 +1659,8 @@ function Editor(props: {
   }, [initialTask]);
 
   const tasks = useMemo(
-    () =>
-      journey === undefined ? undefined : bpmnTasks(journey, compiled.diagnostics, pt, technical),
-    [journey, compiled.diagnostics, pt, technical],
+    () => (journey === undefined ? undefined : bpmnTasks(journey, compiled, pt, technical)),
+    [journey, compiled, pt, technical],
   );
   // Per task, the link change to draw once the modeler has the diagram: its first load, or the
   // import after a language switch. `xml` is the diagram it was made on.

@@ -174,7 +174,9 @@ function panelButton(name: string | RegExp): Promise<HTMLElement> {
 
 /** Waits until no menu is open. */
 function menuClosed(): Promise<true> {
-  return shown(() => (document.querySelector('[role="menu"]') === null ? true : null));
+  return shown(() =>
+    document.querySelector('[data-slot="dropdown-menu-content"]') === null ? true : null,
+  );
 }
 
 function workingCopyText(): string | undefined {
@@ -210,7 +212,7 @@ async function openMenu(user: User, button: HTMLElement) {
   await menuClosed();
   button.focus();
   await user.keyboard("{Enter}");
-  return shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
+  return shown(() => document.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]'));
 }
 
 /**
@@ -442,8 +444,8 @@ describe("a step's own role", () => {
       user,
       within(panel()).getByRole("button", { name: "Andere Rolle" }),
     );
-    expect(within(menu).getByRole("menuitemradio", { name: "Rolle der Lane" })).toHaveProperty(
-      "ariaChecked",
+    expect(within(menu).getByRole("option", { name: "Rolle der Lane" })).toHaveProperty(
+      "ariaSelected",
       "true",
     );
     await pick(user, "Außendienst");

@@ -37,15 +37,16 @@ function performers(roles: number, actors: number, departments: number): Perform
 
 function renderRole(props: {
   readonly options: readonly PerformerOption[];
+  readonly performer?: PerformerKey;
   readonly inherited?: PerformerKey;
   readonly technical?: boolean;
   readonly locale?: Locale;
 }) {
   const onChange = vi.fn<(performer: PerformerKey | null) => void>();
-  render(
+  const { unmount } = render(
     <I18nextProvider i18n={createI18n(props.locale ?? "de")}>
       <StepRoleField
-        performer={undefined}
+        performer={props.performer}
         inherited={props.inherited}
         options={props.options}
         label={(key) => props.options.find((option) => option.key === key)?.label ?? key}
@@ -55,18 +56,24 @@ function renderRole(props: {
       />
     </I18nextProvider>,
   );
-  return { user: userEvent.setup({ delay: null }), onChange };
+  return { user: userEvent.setup({ delay: null }), onChange, unmount };
 }
 
-/** Opens a menu from its button with the keyboard. */
-async function openMenu(user: ReturnType<typeof userEvent.setup>, button: HTMLElement) {
+/** Opens a menu from its button with the keyboard; `searched`: one with the search field. */
+async function openMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  button: HTMLElement,
+  searched = true,
+) {
   button.focus();
   await user.keyboard("{Enter}");
-  return screen.findByRole("menu");
+  return screen.findByRole(searched ? "dialog" : "menu");
 }
 
 function itemNames(menu: HTMLElement): (string | null)[] {
-  return [...menu.querySelectorAll('[role="menuitemradio"]')].map((item) => item.textContent);
+  return [...menu.querySelectorAll('[role="menuitemradio"], [role="option"]')].map(
+    (item) => item.textContent,
+  );
 }
 
 function otherRole(): HTMLElement {
@@ -79,8 +86,8 @@ describe("a role menu with 15 entries or fewer", () => {
   test("stays the Radix menu with type-ahead", async () => {
     // "Keine eigene Rolle" and 14 performers.
     const { user } = renderRole({ options: performers(8, 3, 3) });
-    const menu = await openMenu(user, otherRole());
-    expect(within(menu).queryByRole("textbox")).toBeNull();
+    const menu = await openMenu(user, otherRole(), false);
+    expect(within(menu).queryByRole("combobox")).toBeNull();
     expect(itemNames(menu)).toHaveLength(15);
     await user.keyboard("A");
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Abteilung 1"));
@@ -91,7 +98,7 @@ describe("'Andere Rolle' with more than 15 entries", () => {
   test("opens with the search field focused; typing filters under the headings, Enter picks", async () => {
     const { user, onChange } = renderRole({ options: MANY });
     const menu = await openMenu(user, otherRole());
-    const field = within(menu).getByRole("textbox", { name: "Rollen suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Rollen suchen" });
     expect(field.getAttribute("placeholder")).toBe("Suchen …");
     await waitFor(() => expect(document.activeElement).toBe(field));
     expect(itemNames(menu)).toHaveLength(19);
@@ -108,25 +115,29 @@ describe("'Andere Rolle' with more than 15 entries", () => {
     expect(menu.textContent).not.toContain("Abteilungen");
 
     await user.keyboard(" 3{Enter}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange).toHaveBeenCalledExactlyOnceWith("element:kunde_3");
   });
 
-  test("'Rolle der Lane' is an entry like the others; no match says so; the query empties", async () => {
+  test("'Rolle der Lane' by its beginning; no match says so; the query empties", async () => {
     const { user, onChange } = renderRole({
       options: MANY,
+      performer: "element:kunde_1" as PerformerKey,
       inherited: "element:sachbearbeiter_1" as PerformerKey,
     });
     const menu = await openMenu(user, otherRole());
     await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
     await user.keyboard("lane");
+    expect(itemNames(menu)).toEqual([]);
+    await user.clear(within(menu).getByRole("combobox"));
+    await user.keyboard("rolle");
     expect(itemNames(menu)).toEqual(["Rolle der Lane"]);
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
 
     const again = await openMenu(user, otherRole());
-    const field = within(again).getByRole("textbox");
+    const field = within(again).getByRole("combobox");
     expect(field).toHaveProperty("value", "");
     expect(itemNames(again)).toHaveLength(19);
     await waitFor(() => expect(document.activeElement).toBe(field));
@@ -137,7 +148,88 @@ describe("'Andere Rolle' with more than 15 entries", () => {
     await user.keyboard("{Enter}");
     expect(onChange).toHaveBeenCalledOnce();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  /** Names that share letters with the clearing entries; the rest makes the field show. */
+  const NAMED: PerformerOption[] = [
+    ...["Einkäufer", "Controlling", "Noah Beispiel (extern)"].map(
+      (label): PerformerOption => ({
+        key: `role:${label.toLowerCase().slice(0, 4)}` as PerformerKey,
+        label,
+        path: label.toLowerCase().slice(0, 4),
+        group: "role",
+      }),
+    ),
+    ...performers(0, 6, 8),
+  ];
+
+  test.each([
+    { locale: "de", query: "rolle", items: ["Keine Treffer"], picks: undefined },
+    { locale: "de", query: "ein", items: ["Einkäufer"], picks: "role:eink" },
+    {
+      locale: "de",
+      query: "k",
+      items: [
+        "Einkäufer",
+        ...Array.from({ length: 6 }, (_, i) => `Kunde ${i + 1}`),
+        "Keine eigene Rolle",
+      ],
+      picks: "role:eink",
+    },
+    { locale: "de", query: "keine e", items: ["Keine eigene Rolle"], picks: null },
+    { locale: "en", query: "role", items: ["No results"], picks: undefined },
+    {
+      locale: "en",
+      query: "no",
+      items: ["Noah Beispiel (extern)", "No role of its own"],
+      picks: "role:noah",
+    },
+    {
+      locale: "en",
+      query: "no r",
+      items: ["No role of its own", "Noah Beispiel (extern)"],
+      picks: null,
+    },
+  ] as const)(
+    "Enter on '$query' ($locale) picks $picks",
+    async ({ locale, query, items, picks }) => {
+      const { user, onChange } = renderRole({
+        options: NAMED,
+        performer: "element:kunde_1" as PerformerKey,
+        locale,
+      });
+      const menu = await openMenu(
+        user,
+        screen.getByRole("button", { name: locale === "de" ? "Andere Rolle" : "Other role" }),
+      );
+      await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+      await user.keyboard(query);
+      if (picks === undefined) expect(menu.textContent).toBe(items[0]);
+      else expect(itemNames(menu)).toEqual(items);
+      await user.keyboard("{Enter}");
+      expect(onChange.mock.calls).toEqual(picks === undefined ? [] : [[picks]]);
+      await user.keyboard("{Escape}");
+    },
+  );
+
+  test("picking the checked entry changes nothing", async () => {
+    for (const { performer, name } of [
+      { performer: undefined, name: "Keine eigene Rolle" },
+      { performer: "element:kunde_2" as PerformerKey, name: "Kunde 2" },
+    ]) {
+      const { user, onChange, unmount } = renderRole({
+        options: MANY,
+        ...(performer === undefined ? {} : { performer }),
+      });
+      const menu = await openMenu(user, otherRole());
+      const item = within(menu).getByRole("option", { name });
+      expect(item.ariaSelected).toBe("true");
+      await user.click(item);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(onChange).not.toHaveBeenCalled();
+      unmount();
+    }
   });
 
   test("Experts also find a performer by its DSL path", async () => {
@@ -173,14 +265,14 @@ describe("the lane's 'Wer arbeitet hier?' with more than 15 entries", () => {
     );
     const user = userEvent.setup({ delay: null });
     const menu = await openMenu(user, screen.getByRole("button", { name: /^Wer arbeitet hier\?/ }));
-    const field = within(menu).getByRole("textbox", { name: "Rollen suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Rollen suchen" });
     await waitFor(() => expect(document.activeElement).toBe(field));
     expect(itemNames(menu)[0]).toBe("Keine Rolle");
     await user.keyboard("abteilung 2");
     expect(itemNames(menu)).toEqual(["Abteilung 2"]);
     expect(menu.textContent).not.toContain("Externe Akteure");
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange).toHaveBeenCalledExactlyOnceWith("org:abteilung_2");
   });
 });
@@ -189,7 +281,7 @@ describe("English", () => {
   test("the search field and its empty state", async () => {
     const { user } = renderRole({ options: MANY, locale: "en" });
     const menu = await openMenu(user, screen.getByRole("button", { name: "Other role" }));
-    const field = within(menu).getByRole("textbox", { name: "Search roles" });
+    const field = within(menu).getByRole("combobox", { name: "Search roles" });
     expect(field.getAttribute("placeholder")).toBe("Search …");
     await waitFor(() => expect(document.activeElement).toBe(field));
     await user.keyboard("xyz");

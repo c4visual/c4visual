@@ -30,12 +30,12 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { OpenInEditorButton, SourceLink } from "../editor/source-link";
+import { calledProcessFindings } from "../process-journey/called-process-findings";
 import { findingChipLabel, stepFindings } from "../process-journey/journey-data";
 import type { Compiled } from "../views/compiled";
 import { dslPath, qualifiedName, type Translate } from "../views/names";
 import { usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, Label, SEVERITY_TEXT } from "../views/ui/panel";
-import { calledProcessFindings } from "./called-process-findings";
 import { unnamedLane } from "./diagram-names";
 import type { DrawingLane, DrawingTask } from "./drawing";
 import { mappedLane } from "./lane-roles";
@@ -122,6 +122,7 @@ export function TaskLinks(props: {
       {props.writable ? (
         <>
           <StepLinkForm
+            process={process.key}
             value={props.value}
             options={props.options}
             onChange={props.onChange}
@@ -371,7 +372,7 @@ export function LaneLinks(props: {
         </label>
         {props.writable ? (
           <DropdownMenu onOpenChange={search.onOpenChange}>
-            <DropdownMenuTrigger asChild>
+            <DropdownMenuTrigger asChild {...search.triggerProps}>
               <button
                 type="button"
                 id={`${id}-performer`}

@@ -187,10 +187,10 @@ describe("'Wer nutzt was': input that plans nothing asks first", () => {
     const { user } = rendered;
     const { box } = await editUsage(rendered);
     await user.click(within(box).getByRole("button", { name: "System hinzufügen" }));
-    const menu = await screen.findByRole("menu");
-    await user.type(within(menu).getByRole("textbox", { name: "Systeme suchen" }), "DMS");
+    const menu = await screen.findByRole("dialog");
+    await user.type(within(menu).getByRole("combobox", { name: "Systeme suchen" }), "DMS");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await openMaintenance(rendered);
     await settle();
@@ -233,13 +233,13 @@ describe("'Pflege ändern' holds no input that is no change", () => {
     const section = rendered.masterData();
     const before = within(section).getAllByRole("checkbox").length;
     await user.click(within(section).getByRole("button", { name: "Gruppe hinzufügen" }));
-    const menu = await screen.findByRole("menu");
+    const menu = await screen.findByRole("dialog");
     // The menu always has its search field (the EditSections design): typing into it filters
     // the groups and is no input.
-    await user.type(within(menu).getByRole("textbox", { name: "Gruppe suchen" }), "Dispo");
-    await waitFor(() => expect(within(menu).getAllByRole("menuitem").length).toBe(1));
-    await user.click(within(menu).getAllByRole("menuitem")[0] as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await user.type(within(menu).getByRole("combobox", { name: "Gruppe suchen" }), "Dispo");
+    await waitFor(() => expect(within(menu).getAllByRole("option").length).toBe(1));
+    await user.click(within(menu).getAllByRole("option")[0] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const boxes = within(section).getAllByRole("checkbox") as HTMLInputElement[];
     expect(boxes.length).toBe(before + 1);
     const added = boxes[boxes.length - 1] as HTMLInputElement;
@@ -290,10 +290,10 @@ describe("the step-link form holds no input that is no change", () => {
     const manual = within(form).getByRole("checkbox", { name: "ohne IT (von Hand)" });
     await user.click(manual);
     await user.click(within(form).getByRole("button", { name: /^System/ }));
-    const menu = await screen.findByRole("menu");
-    await user.type(within(menu).getByRole("textbox", { name: "Systeme suchen" }), "ERP");
+    const menu = await screen.findByRole("dialog");
+    await user.type(within(menu).getByRole("combobox", { name: "Systeme suchen" }), "ERP");
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(manual);
     expect((manual as HTMLInputElement).checked).toBe(true);
 

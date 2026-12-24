@@ -96,8 +96,8 @@ import {
   linkedProcessName,
   processSummary,
   refLabel,
+  shownStepFindings,
   stepById,
-  stepFindings,
   stepsOfItem,
 } from "./journey-data";
 import { type JourneySystem, NO_SYSTEM, stepsOnSystem } from "./journey-search";
@@ -628,8 +628,8 @@ function Journey(props: {
   );
 
   const tasks = useMemo(
-    () => withComments(bpmnTasks(journey, compiled.diagnostics, pt, technical), comments.perStep),
-    [journey, compiled.diagnostics, pt, technical, comments.perStep],
+    () => withComments(bpmnTasks(journey, compiled, pt, technical), comments.perStep),
+    [journey, compiled, pt, technical, comments.perStep],
   );
   const hovered = hoveredTask === null ? undefined : stepById(journey, hoveredTask);
   // A matrix cell selects its system in the journey pane (a system with modules: its own card).
@@ -1072,7 +1072,12 @@ function StepDetails(props: {
   const labels = diagnosticLabels(props.compiled.model, audience);
   const label = (key: string) => refLabel(journey.refs, key, technical);
   const list = (keys: readonly string[]) => (keys.length === 0 ? "–" : keys.map(label).join(", "));
-  const findings: Diagnostic[] = stepFindings(props.compiled.diagnostics, journey.process, step.id);
+  const findings: Diagnostic[] = shownStepFindings(
+    props.compiled.model,
+    props.compiled.diagnostics,
+    journey.process,
+    step,
+  );
   const called = journey.called?.find((entry) => entry.process === step.calls);
   const heading = (
     <>

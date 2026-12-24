@@ -595,7 +595,7 @@ function selected(selector: string): HTMLElement {
 
 /** The open menu (a Radix menu renders on open, in a portal). */
 function openMenu(): HTMLElement {
-  return selected('[role="menu"]');
+  return selected('[data-slot="dropdown-menu-content"]');
 }
 
 /** How many dialogs are open: a selector, polled cheaply while one closes. */
@@ -685,8 +685,10 @@ async function linkProcess(user: Awaited<ReturnType<typeof renderApp>>["user"], 
     .getByRole("button", { name: /^Beschrieben in Prozess/ })
     .focus();
   await user.keyboard("{Enter}");
-  const menu = await shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
-  const field = within(menu).getByRole("textbox", { name: "Prozesse suchen" });
+  const menu = await shown(() =>
+    document.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]'),
+  );
+  const field = within(menu).getByRole("combobox", { name: "Prozesse suchen" });
   await shown(() => (document.activeElement === field ? true : null));
   await user.keyboard(`${query}{Enter}`);
   await settled();
@@ -1125,8 +1127,8 @@ describe("saving", () => {
       expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
       within(group()).getByRole("button", { name: "Daten hinzufügen" }).focus();
       await user.keyboard("{Enter}");
-      const menu = await shown(() => document.querySelector<HTMLElement>('[role="menu"]'));
-      await user.click(within(menu).getByRole("menuitem", { name }));
+      const menu = await shown(() => document.querySelector<HTMLElement>('[role="listbox"]'));
+      await user.click(within(menu).getByRole("option", { name }));
       await settled();
       expect(saveButton().disabled).toBe(true);
       expect(document.body.textContent).not.toContain("ungespeicherte Änderung");
@@ -2405,7 +2407,7 @@ describe("errors", () => {
     });
     picker.focus();
     await user.keyboard("{Enter}");
-    await user.click(within(openMenu()).getByRole("menuitemradio", { name: /^Außendienst/ }));
+    await user.click(within(openMenu()).getByRole("option", { name: /^Außendienst/ }));
     await settled();
     expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
     expect(saveButton().disabled).toBe(false);
@@ -2459,7 +2461,7 @@ describe("errors", () => {
       },
     });
     await user.click(within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(openMenu()).getByRole("menuitem", { name: "Neues Werkzeug…" }));
+    await user.click(within(openMenu()).getByRole("option", { name: "Neues Werkzeug…" }));
     const create = screen.getByRole("dialog", { name: "Neues Werkzeug" });
     await typeInto(user, within(create).getByRole("textbox", { name: "Name" }), "Messe-App");
     await clickInDialog(user, create, "Anlegen und verknüpfen");
@@ -2497,7 +2499,7 @@ describe("errors", () => {
     const { user } = app;
     // Task A (Task_Auftrag): "Neues Werkzeug…" Messe-App, declared as messe_app.
     await user.click(within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(openMenu()).getByRole("menuitem", { name: "Neues Werkzeug…" }));
+    await user.click(within(openMenu()).getByRole("option", { name: "Neues Werkzeug…" }));
     const create = screen.getByRole("dialog", { name: "Neues Werkzeug" });
     await typeInto(user, within(create).getByRole("textbox", { name: "Name" }), "Messe-App");
     await clickInDialog(user, create, "Anlegen und verknüpfen");
@@ -2509,7 +2511,7 @@ describe("errors", () => {
     act(() => modeler().onSelect?.("Task_Auftragsbestaetigung"));
     expect(panel().textContent).toContain("Auftragsbestätigung");
     await user.click(within(panel()).getByRole("button", { name: /^System/ }));
-    await user.click(within(openMenu()).getByRole("menuitemradio", { name: /^Messe-App/ }));
+    await user.click(within(openMenu()).getByRole("option", { name: /^Messe-App/ }));
     await settled();
     expect(saveBar().textContent).toContain("2 Verknüpfungen geändert");
     expect(saveButton().disabled).toBe(false);

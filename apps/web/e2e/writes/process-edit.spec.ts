@@ -5,7 +5,8 @@
 // and data and the process of Einkauf that describes it in the Verknüpfung panel, which draws the
 // task as a call activity (undo takes back the drawing, not the link), and saves it as a proposal; its journey shows the badge while main stays as it was. The expert reads the linked
 // process in the review and merges it, and main's journey shows the task with its badge.
-// The next links a step of a process without a diagram to a process, in the journey's form.
+// The next links a step of a process without a diagram to a process, in the journey's form, and one
+// more closes a loop there.
 // The watermark test checks the bpmn.io watermark (its license) with the palette and context pad
 // open, light and dark; the next a link to a task on a phone, scrolled in beside the palette;
 // the last one the first fit of the imported diagram beside the palette
@@ -63,7 +64,7 @@ function calledProcessButton(form: Locator): Locator {
 /** Picks what `query` finds first in the process menu of `form`. */
 async function linkProcess(page: Page, form: Locator, query: string): Promise<void> {
   await calledProcessButton(form).click();
-  const search = page.getByRole("textbox", { name: t("processEdit.link.searchProcesses") });
+  const search = page.getByRole("combobox", { name: t("processEdit.link.searchProcesses") });
   await expect(search).toBeFocused();
   await search.fill(query);
   await search.press("Enter");
@@ -209,7 +210,7 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
           exact: true,
         })
         .click();
-      await page.getByRole("menuitemradio", { name: SYSTEM.label, exact: true }).click();
+      await page.getByRole("option", { name: SYSTEM.label, exact: true }).click();
       await expect(
         panel.getByRole("button", {
           name: `${t("processEdit.link.system")} ${SYSTEM.label}`,
@@ -219,7 +220,7 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
 
       const reads = panel.getByRole("group", { name: t("processEdit.link.reads"), exact: true });
       await reads.getByRole("button", { name: t("processEdit.link.addData"), exact: true }).click();
-      await page.getByRole("menuitem", { name: READS, exact: true }).click();
+      await page.getByRole("option", { name: READS, exact: true }).click();
       await expect(
         reads.getByRole("button", { name: t("processEdit.link.remove", { name: READS }) }),
       ).toBeVisible();
@@ -236,20 +237,20 @@ test.describe("Order-to-Cash: a new task as a proposal, merged by an expert", ()
     });
 
     await expect(rectanglesOf(diagram, taskId)).toHaveCount(1);
-    await test.step("link the process that describes it; a loop shows while editing", async () => {
-      const loop = panel.locator('[data-code="C4V-PR-010"]');
-      // The own process first: it would be part of its own step.
-      await linkProcess(page, panel, "Order-to-Cash");
-      await expect(loop).toBeVisible();
-      await expect(
-        saveBar.getByRole("button", { name: t("editor.save.action"), exact: true }),
-      ).toBeEnabled();
-      // Then Einkauf's, found by its department.
+    await test.step("link the process that describes it", async () => {
+      // The own process is not offered: it would be part of its own step.
+      await calledProcessButton(panel).click();
+      const list = page.getByRole("dialog", { name: t("processEdit.link.searchProcesses") });
+      await list.getByRole("combobox").fill("Order-to-Cash");
+      await expect(list.getByRole("option")).toHaveCount(0);
+      await expect(list).toContainText(t("processEdit.link.noMatch"));
+      await list.getByRole("combobox").press("Escape");
+      await expect(list).toHaveCount(0);
+      // Einkauf's, found by its department.
       await linkProcess(page, panel, CALLED.department);
       await expect(calledProcessButton(panel)).toContainText(
         `${CALLED.name} · ${CALLED.department}`,
       );
-      await expect(loop).toHaveCount(0);
       await expect(calledProcessButton(panel)).toHaveAccessibleDescription(
         t("processEdit.link.callsHint"),
       );
@@ -448,6 +449,25 @@ test("a step of a process without a diagram links a process in the journey's for
   await expect(calledProcessButton(form)).toContainText(t("processEdit.link.chooseProcess"));
   await expect(changes).toContainText("Wareneingang buchen");
   await expect(changes).not.toContainText("Plan-to-Produce");
+  await form.getByRole("button", { name: t("edit.panel.cancel"), exact: true }).click();
+  await expect(form).toHaveCount(0);
+});
+
+test("a process that leads back shows while editing and blocks nothing", async ({ page }) => {
+  await page.route("**/api/v1/me/preferences", (route) =>
+    route.fulfill({ json: { audience: "keyuser" } }),
+  );
+  // Procure-to-Pay names this process, so naming Procure-to-Pay here closes a loop.
+  await signIn(page, "expert", "/r/main/process/ware_annehmen?step=einlagern");
+  await page.getByRole("button", { name: t("edit.forms.stepLinks.edit"), exact: true }).click();
+  const form = page.getByRole("region", { name: t("edit.forms.stepLinks.label") });
+  await linkProcess(page, form, "procure");
+  await expect(form.locator("[data-section-footer]")).toContainText(
+    "Ware annehmen und einlagern → Procure-to-Pay → Ware annehmen und einlagern",
+  );
+  await expect(
+    form.getByRole("button", { name: t("edit.submit.proposeAsExpert"), exact: true }),
+  ).toBeEnabled();
   await form.getByRole("button", { name: t("edit.panel.cancel"), exact: true }).click();
   await expect(form).toHaveCount(0);
 });

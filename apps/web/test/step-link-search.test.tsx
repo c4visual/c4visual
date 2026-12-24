@@ -1,6 +1,7 @@
 // The search field of the step-linking pickers: a System, data or interface menu with more
 // than 15 entries gets a search row at its top (focused on open, filters as you type, ↓ / ↑
-// between the field and the items, Enter picks the first match, "Keine Treffer"); a menu with 15
+// between the field and the items, Enter picks the first match, which is marked, "Keine Treffer"); it
+// is a combobox with a listbox then, no menu. A menu with 15
 // or fewer stays the Radix menu with type-ahead. StepLinkForm alone, with made-up options.
 // "Beschrieben in Prozess" (#490) always searches, by process and by department. The process
 // editor's own menus (the example has 16 systems) are in step-linking.test.tsx.
@@ -19,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "../src/components/ui/dropdown-menu";
 import {
+  clearingEntryPlace,
   matchesPickerQuery,
   PICKER_SEARCH_THRESHOLD,
   pickerSearchShown,
@@ -111,9 +113,10 @@ function renderForm(props: {
     processes: [],
     ...props.options,
   };
-  render(
+  const { unmount } = render(
     <I18nextProvider i18n={createI18n(props.locale ?? "de")}>
       <StepLinkForm
+        process="process:eigener"
         value={props.value ?? EMPTY}
         options={options}
         technical={props.technical}
@@ -123,14 +126,18 @@ function renderForm(props: {
     </I18nextProvider>,
   );
   const user = userEvent.setup({ delay: null });
-  return { user, onChange };
+  return { user, onChange, unmount };
 }
 
-/** Opens a menu from its button with the keyboard. */
-async function openMenu(user: ReturnType<typeof userEvent.setup>, button: HTMLElement) {
+/** Opens a menu from its button with the keyboard; `searched`: one with the search field. */
+async function openMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  button: HTMLElement,
+  searched = true,
+) {
   button.focus();
   await user.keyboard("{Enter}");
-  return screen.findByRole("menu");
+  return screen.findByRole(searched ? "dialog" : "menu");
 }
 
 /** Presses `key` and waits until the item named `name` has focus. */
@@ -140,9 +147,9 @@ async function press(user: ReturnType<typeof userEvent.setup>, key: string, name
 }
 
 function itemNames(menu: HTMLElement): (string | null)[] {
-  return [...menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].map(
-    (item) => item.textContent,
-  );
+  return [
+    ...menu.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="option"]'),
+  ].map((item) => item.textContent);
 }
 
 describe("when a picker gets the search field", () => {
@@ -172,12 +179,27 @@ test("a 'none' entry is searched by its beginning only", () => {
   expect(startsWithPickerQuery("Kein Prozess", " ")).toBe(false);
 });
 
+test("where a 'none' entry stands: a query for something else never puts it first", () => {
+  const place = (query: string, ...labels: string[]) =>
+    clearingEntryPlace("Kein System", query, labels);
+  expect(place("", "ERP")).toBe("first");
+  expect(place(" ", "ERP")).toBe("first");
+  expect(place("sys", "SysLog")).toBe("hidden");
+  expect(place("ein")).toBe("hidden");
+  // One word may still be the start of something else: after the matches.
+  expect(place("k", "Einkauf")).toBe("last");
+  expect(place("kein ", "Kein-Papier-App")).toBe("last");
+  // Into its second word it is meant, unless an entry begins the same way.
+  expect(place("kein s", "Lager kein Sonderfall")).toBe("first");
+  expect(place("KEIN S", "Kein Stau")).toBe("last");
+});
+
 describe("a menu with 15 entries or fewer", () => {
   test("stays the Radix menu with type-ahead", async () => {
     // "Kein System" and 14 systems.
     const { user } = renderForm({ options: { systems: systems(14) } });
-    const menu = await openMenu(user, screen.getByRole("button", { name: /^System/ }));
-    expect(within(menu).queryByRole("textbox")).toBeNull();
+    const menu = await openMenu(user, screen.getByRole("button", { name: /^System/ }), false);
+    expect(within(menu).queryByRole("combobox")).toBeNull();
     expect(itemNames(menu)).toHaveLength(15);
     await user.keyboard("P");
     expect(document.activeElement?.textContent).toBe("PLM Werk 1");
@@ -193,8 +215,9 @@ describe("a menu with 15 entries or fewer", () => {
     const menu = await openMenu(
       user,
       within(reads).getByRole("button", { name: "Daten hinzufügen" }),
+      false,
     );
-    expect(within(menu).queryByRole("textbox")).toBeNull();
+    expect(within(menu).queryByRole("combobox")).toBeNull();
     expect(itemNames(menu)).toHaveLength(15);
   });
 });
@@ -204,7 +227,7 @@ describe("the System menu with more than 15 entries", () => {
     const { user, onChange } = renderForm({ options: { systems: systems(30) } });
     const button = screen.getByRole("button", { name: /^System/ });
     const menu = await openMenu(user, button);
-    const field = within(menu).getByRole("textbox", { name: "Systeme suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Systeme suchen" });
     expect(field.getAttribute("placeholder")).toBe("Suchen …");
     await waitFor(() => expect(document.activeElement).toBe(field));
     expect(itemNames(menu)).toHaveLength(31);
@@ -217,7 +240,7 @@ describe("the System menu with more than 15 entries", () => {
     expect(itemNames(menu)).toEqual(["MES Werk 2"]);
 
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0]?.[0]).toEqual({ system: "element:sys_09" });
   });
@@ -226,7 +249,7 @@ describe("the System menu with more than 15 entries", () => {
     const { user, onChange } = renderForm({ options: { systems: systems(30) } });
     const button = screen.getByRole("button", { name: /^System/ });
     let menu = await openMenu(user, button);
-    const field = within(menu).getByRole("textbox");
+    const field = within(menu).getByRole("combobox");
     await waitFor(() => expect(document.activeElement).toBe(field));
     await user.keyboard("crm");
     expect(itemNames(menu)).toEqual(["CRM Werk 1", "CRM Werk 2", "CRM Werk 3", "CRM Werk 4"]);
@@ -242,11 +265,11 @@ describe("the System menu with more than 15 entries", () => {
     await user.keyboard("{ArrowDown}");
     await press(user, "{ArrowDown}", "CRM Werk 2");
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange.mock.calls[0]?.[0]).toEqual({ system: "element:sys_11" });
 
     menu = await openMenu(user, button);
-    expect(within(menu).getByRole("textbox")).toHaveProperty("value", "");
+    expect(within(menu).getByRole("combobox")).toHaveProperty("value", "");
     expect(itemNames(menu)).toHaveLength(31);
     await user.keyboard("{Escape}");
   });
@@ -271,7 +294,134 @@ describe("the System menu with more than 15 entries", () => {
     await user.keyboard("{Enter}");
     expect(onChange).toHaveBeenCalledTimes(1);
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  /** Names that share letters with "Kein System" and "No system"; 13 more make the field show. */
+  const NAMED: LinkOption<LandscapeKey>[] = [
+    ...["Einkaufsportal", "Knowledge Base", "Paketportal", "SysLog"].map((label) => {
+      const path = label.toLowerCase().replace(" ", "_");
+      return { key: `element:${path}` as LandscapeKey, label, path };
+    }),
+    ...systems(13),
+  ];
+  const LINKED: StepLinkValue = { ...EMPTY, system: "element:sys_00" };
+
+  test.each([
+    { locale: "de", query: "sys", items: ["SysLog"], system: "element:syslog" },
+    { locale: "de", query: "ein", items: ["Einkaufsportal"], system: "element:einkaufsportal" },
+    {
+      locale: "de",
+      query: "ke",
+      items: ["Paketportal", "Kein System"],
+      system: "element:paketportal",
+    },
+    { locale: "de", query: "kein s", items: ["Kein System"], system: null },
+    { locale: "en", query: "sys", items: ["SysLog"], system: "element:syslog" },
+    {
+      locale: "en",
+      query: "no",
+      items: ["Knowledge Base", "No system"],
+      system: "element:knowledge_base",
+    },
+    { locale: "en", query: "no s", items: ["No system", "Knowledge Base"], system: null },
+  ] as const)(
+    "Enter on '$query' ($locale) picks $system",
+    async ({ locale, query, items, system }) => {
+      const { user, onChange } = renderForm({ options: { systems: NAMED }, value: LINKED, locale });
+      const menu = await openMenu(user, screen.getByRole("button", { name: /^System/ }));
+      await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+      await user.keyboard(query);
+      expect(itemNames(menu)).toEqual(items);
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(onChange.mock.calls.map(([change]) => change)).toEqual([{ system }]);
+    },
+  );
+
+  test("a query inside 'Kein System' without a system picks nothing", async () => {
+    const { user, onChange } = renderForm({ options: { systems: systems(30) }, value: LINKED });
+    const menu = await openMenu(user, screen.getByRole("button", { name: /^System/ }));
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+    await user.keyboard("system");
+    expect(itemNames(menu)).toEqual([]);
+    expect(menu.textContent).toContain("Keine Treffer");
+    await user.keyboard("{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+  });
+
+  test.each([
+    { value: EMPTY, name: "Kein System" },
+    { value: LINKED, name: "ERP Werk 1" },
+  ])("picking '$name', the checked entry, changes nothing", async ({ value, name }) => {
+    for (const count of [14, 30]) {
+      const { user, onChange, unmount } = renderForm({
+        options: { systems: systems(count) },
+        value,
+      });
+      await openMenu(user, screen.getByRole("button", { name: /^System/ }), count > 14);
+      const item = screen.getByRole(count > 14 ? "option" : "menuitemradio", { name });
+      expect(count > 14 ? item.ariaSelected : item.ariaChecked).toBe("true");
+      await user.click(item);
+      await waitFor(() => expect(document.querySelector("[data-radix-menu-content]")).toBeNull());
+      expect(onChange).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  test("the entry Enter picks is marked while the field has focus, and is its active option", async () => {
+    const onNewTool = vi.fn<() => void>();
+    const { user } = renderForm({ options: { systems: systems(30) }, onNewTool });
+    const menu = await openMenu(user, screen.getByRole("button", { name: /^System/ }));
+    const field = within(menu).getByRole("combobox");
+    const marked = () => {
+      const items = [...menu.querySelectorAll("[data-picker-enter]")];
+      expect(items.map(({ id }) => id)).toEqual(
+        [field.getAttribute("aria-activedescendant")].filter((id) => id !== null),
+      );
+      return items.map((item) => item.textContent);
+    };
+    await waitFor(() => expect(marked()).toEqual(["Kein System"]));
+    await user.keyboard("crm");
+    expect(marked()).toEqual(["CRM Werk 1"]);
+    // Enter goes to the item with focus now, not to the first.
+    await user.keyboard("{ArrowDown}");
+    expect(marked()).toEqual([]);
+    await user.keyboard("{ArrowUp}");
+    expect(marked()).toEqual(["CRM Werk 1"]);
+    // The action after the entries is never what Enter picks.
+    await user.keyboard("x");
+    expect(itemNames(menu)).toEqual(["Neues Werkzeug…"]);
+    expect(marked()).toEqual([]);
+    await user.keyboard("{Escape}");
+  });
+
+  test("is a combobox with a listbox: no menu holds the search field", async () => {
+    const { user } = renderForm({
+      options: { systems: systems(30) },
+      value: LINKED,
+      onNewTool: () => undefined,
+    });
+    const button = screen.getByRole("button", { name: /^System/ });
+    expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+    const popup = await openMenu(user, button);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(button.getAttribute("aria-controls")).toBe(popup.id);
+    expect(popup.getAttribute("aria-label")).toBe("Systeme suchen");
+    const field = within(popup).getByRole("combobox", { name: "Systeme suchen", expanded: true });
+    const list = within(popup).getByRole("listbox");
+    expect(field.getAttribute("aria-controls")).toBe(list.id);
+    expect(list.contains(field)).toBe(false);
+    // Options and their group alone: no menu item, no separator.
+    const roles = new Set([...list.querySelectorAll("[role]")].map((item) => item.role));
+    expect([...roles].sort()).toEqual(["group", "option", "presentation"]);
+    expect(
+      within(list)
+        .getAllByRole("option", { selected: true })
+        .map((o) => o.textContent),
+    ).toEqual(["ERP Werk 1"]);
+    await user.keyboard("{Escape}");
   });
 
   test("'Neues Werkzeug…' stays offered whatever the query, and Enter never picks it", async () => {
@@ -312,7 +462,7 @@ describe("the data and interface menus with more than 15 entries", () => {
       user,
       within(writes).getByRole("button", { name: "Daten hinzufügen" }),
     );
-    const field = within(menu).getByRole("textbox", { name: "Daten suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Daten suchen" });
     await waitFor(() => expect(document.activeElement).toBe(field));
     expect(menu.textContent).toContain("Stammdaten");
     expect(menu.textContent).toContain("Bewegungsdaten");
@@ -325,7 +475,7 @@ describe("the data and interface menus with more than 15 entries", () => {
     await user.keyboard("{ArrowDown}");
     await press(user, "{ArrowDown}", "Stückliste 10");
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange.mock.calls[0]?.[0]).toEqual({ writes: ["data:stückliste_10"] });
   });
 
@@ -339,7 +489,7 @@ describe("the data and interface menus with more than 15 entries", () => {
       user,
       within(via).getByRole("button", { name: "Schnittstelle hinzufügen" }),
     );
-    const field = within(menu).getByRole("textbox", { name: "Schnittstellen suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Schnittstellen suchen" });
     await waitFor(() => expect(document.activeElement).toBe(field));
     await user.keyboard("if_17");
     expect(itemNames(menu)).toEqual(["Schnittstelle 17if_17"]);
@@ -352,7 +502,7 @@ describe("Beschrieben in Prozess", () => {
   const processButton = () => screen.getByRole("button", { name: /^Beschrieben in Prozess/ });
   /** The headings and items of the menu, in order. */
   const rows = (menu: HTMLElement) =>
-    [...menu.querySelectorAll('[data-slot="dropdown-menu-label"], [role="menuitemradio"]')].map(
+    [...menu.querySelectorAll('[data-slot="dropdown-menu-label"], [role="option"]')].map(
       (row) => row.textContent,
     );
 
@@ -373,7 +523,7 @@ describe("Beschrieben in Prozess", () => {
       "Prüfen 2",
     ]);
     // Also a short list has the search: type-ahead would not find a department.
-    expect(within(menu).getByRole("textbox", { name: "Prozesse suchen" })).toBeDefined();
+    expect(within(menu).getByRole("combobox", { name: "Prozesse suchen" })).toBeDefined();
     await user.keyboard("{Escape}");
   });
 
@@ -388,7 +538,7 @@ describe("Beschrieben in Prozess", () => {
     };
     const { user, onChange } = renderForm({ options: { processes: processes(8) }, value });
     const menu = await openMenu(user, processButton());
-    const field = within(menu).getByRole("textbox", { name: "Prozesse suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Prozesse suchen" });
     await waitFor(() => expect(document.activeElement).toBe(field));
     await user.keyboard("qualitat");
     expect(rows(menu)).toEqual([
@@ -404,7 +554,7 @@ describe("Beschrieben in Prozess", () => {
     await user.keyboard("logistik 3");
     expect(rows(menu)).toEqual(["Logistik", "Einlagern 3"]);
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange).toHaveBeenCalledExactlyOnceWith(
       { calls: "process:logistik_einlagern_3" },
       { ...value, calls: "process:logistik_einlagern_3" },
@@ -418,10 +568,8 @@ describe("Beschrieben in Prozess", () => {
       name: "Beschrieben in Prozess Bestellen 2 · Einkauf",
     });
     const menu = await openMenu(user, button);
-    expect(within(menu).getByRole("menuitemradio", { name: "Bestellen 2" }).ariaChecked).toBe(
-      "true",
-    );
-    await user.click(within(menu).getByRole("menuitemradio", { name: "Kein Prozess" }));
+    expect(within(menu).getByRole("option", { name: "Bestellen 2" }).ariaSelected).toBe("true");
+    await user.click(within(menu).getByRole("option", { name: "Kein Prozess" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ calls: null }, { ...EMPTY, manual: true });
   });
 
@@ -441,19 +589,21 @@ describe("Beschrieben in Prozess", () => {
       departmentName,
     }),
   );
-  const LINKED: StepLinkValue = { ...EMPTY, calls: "process:ware_annehmen" };
+  const LINKED: StepLinkValue = { ...EMPTY, calls: "process:zuvor" };
 
   test.each([
     { locale: "de", query: "pro", items: ["Procure-to-Pay"], calls: "process:p2p" },
     {
       locale: "de",
       query: "ein",
-      items: ["Procure-to-Pay", "Ware annehmen und einlagern"],
-      calls: "process:p2p",
+      // The own name before a match in the department, "Einkauf".
+      items: ["Ware annehmen und einlagern", "Procure-to-Pay"],
+      calls: "process:ware_annehmen",
     },
     { locale: "en", query: "proc", items: ["Procure-to-Pay"], calls: "process:p2p" },
     // The query begins both: the process comes first.
     { locale: "en", query: "no", items: ["Normen prüfen", "No process"], calls: "process:normen" },
+    { locale: "en", query: "no pr", items: ["No process", "Normen prüfen"], calls: null },
     { locale: "de", query: "kein", items: ["Kein Prozess"], calls: null },
   ] as const)(
     "Enter on '$query' ($locale) picks $calls",
@@ -470,10 +620,79 @@ describe("Beschrieben in Prozess", () => {
       await user.keyboard(query);
       expect(itemNames(menu)).toEqual(items);
       await user.keyboard("{Enter}");
-      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(onChange.mock.calls.map(([change]) => change)).toEqual([{ calls }]);
     },
   );
+
+  test("finds a process by its own name before those its department brings in", async () => {
+    const option = (department: string, departmentName: string, path: string, label: string) => ({
+      key: `process:${path}` as ProcessKey,
+      label,
+      path,
+      department: `org:${department}` as const,
+      departmentName,
+    });
+    const { user, onChange } = renderForm({
+      options: {
+        processes: [
+          option("montage", "Montage und Endprüfung", "motoren", "Getriebemotoren montieren"),
+          option("montage", "Montage und Endprüfung", "getriebe", "Getriebe endprüfen"),
+          option("qs", "Qualität", "pruefstand", "Endprüfung am Prüfstand"),
+        ],
+      },
+    });
+    const menu = await openMenu(user, processButton());
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
+    await user.keyboard("endpr");
+    expect(rows(menu)).toEqual([
+      "Montage und Endprüfung",
+      "Getriebe endprüfen",
+      "Qualität",
+      "Endprüfung am Prüfstand",
+      "Montage und Endprüfung",
+      "Getriebemotoren montieren",
+    ]);
+    await user.keyboard("{Enter}");
+    expect(onChange.mock.calls[0]?.[0]).toEqual({ calls: "process:getriebe" });
+  });
+
+  test("does not offer the process the step is part of, unless the step names it", async () => {
+    const own: ProcessOption = {
+      key: "process:eigener",
+      label: "Eigener Prozess",
+      path: "eigener",
+      department: "org:einkauf",
+      departmentName: "Einkauf",
+    };
+    const options = { processes: [own, ...processes(1)] };
+    const offered = async (value: StepLinkValue) => {
+      const { user, unmount } = renderForm({ options, value });
+      const names = itemNames(await openMenu(user, processButton()));
+      unmount();
+      return names;
+    };
+    expect(await offered(EMPTY)).not.toContain("Eigener Prozess");
+    expect(await offered({ ...EMPTY, calls: own.key })).toContain("Eigener Prozess");
+  });
+
+  test("a long name can be read: it wraps in the list, and the field has it as a title", async () => {
+    const [first] = processes(1);
+    const long = {
+      ...(first as ProcessOption),
+      label: "Neue Variante konstruieren und in den Baukasten aufnehmen",
+    };
+    const { user } = renderForm({
+      options: { processes: [long] },
+      value: { ...EMPTY, calls: long.key },
+    });
+    expect(within(processButton()).getByTitle(`${long.label} · Einkauf`)).toBeDefined();
+    const menu = await openMenu(user, processButton());
+    expect(menu.className).toContain("min-w-80");
+    const name = within(menu).getByTitle(long.label);
+    expect(name.closest(".truncate")).toBeNull();
+    await user.keyboard("{Escape}");
+  });
 
   test("a query without a process picks nothing, also one inside 'Kein Prozess'", async () => {
     const { user, onChange } = renderForm({ options: { processes: NAMED }, value: LINKED });
@@ -490,8 +709,8 @@ describe("Beschrieben in Prozess", () => {
   test("'Kein Prozess' on a step without one changes nothing", async () => {
     const { user, onChange } = renderForm({ options: { processes: NAMED } });
     const menu = await openMenu(user, processButton());
-    await user.click(within(menu).getByRole("menuitemradio", { name: "Kein Prozess" }));
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await user.click(within(menu).getByRole("option", { name: "Kein Prozess" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -534,16 +753,30 @@ describe("Beschrieben in Prozess", () => {
     ).toBe("The step keeps its system, data and role: they say what it hands over and gets back.");
     const menu = await openMenu(user, button);
     expect(itemNames(menu)[0]).toBe("No process");
-    expect(within(menu).getByRole("textbox", { name: "Search processes" })).toBeDefined();
+    expect(within(menu).getByRole("combobox", { name: "Search processes" })).toBeDefined();
     await user.keyboard("{Escape}");
   });
+});
+
+test("a chip's long id breaks, and its remove button keeps its size", () => {
+  const id = "auftragsbestaetigung_lieferant_mit_sehr_langer_kennung";
+  renderForm({
+    options: { data: [] },
+    value: { ...EMPTY, reads: [`data:${id}`] },
+    technical: true,
+  });
+  const reads = screen.getByRole("group", { name: "Liest" });
+  const remove = within(reads).getByRole("button", { name: `Entfernen: ${id}` });
+  expect(remove.className).toContain("shrink-0");
+  expect(remove.parentElement?.className).toContain("max-w-full");
+  expect(remove.previousElementSibling?.className).toContain("[overflow-wrap:anywhere]");
 });
 
 describe("English", () => {
   test("the search field and its empty state", async () => {
     const { user } = renderForm({ options: { systems: systems(20) }, locale: "en" });
     const menu = await openMenu(user, screen.getByRole("button", { name: /^System/ }));
-    const field = within(menu).getByRole("textbox", { name: "Search systems" });
+    const field = within(menu).getByRole("combobox", { name: "Search systems" });
     expect(field.getAttribute("placeholder")).toBe("Search …");
     await waitFor(() => expect(document.activeElement).toBe(field));
     await user.keyboard("xyz");
@@ -604,7 +837,7 @@ describe("an action after the entries (data-picker-extra)", () => {
   test("is no match: Enter without matches picks nothing, and the action stays offered", async () => {
     const { user, onPick, onExtra } = renderMenu();
     const menu = await openMenu(user, screen.getByRole("button", { name: "Menü" }));
-    const field = within(menu).getByRole("textbox", { name: "Einträge suchen" });
+    const field = within(menu).getByRole("combobox", { name: "Einträge suchen" });
     await waitFor(() => expect(document.activeElement).toBe(field));
     await user.keyboard("xyz");
     expect(itemNames(menu)).toEqual(["Neu …"]);
@@ -612,7 +845,7 @@ describe("an action after the entries (data-picker-extra)", () => {
     await user.keyboard("{Enter}");
     expect(onExtra).not.toHaveBeenCalled();
     expect(onPick).not.toHaveBeenCalled();
-    expect(screen.getByRole("menu")).toBeDefined();
+    expect(screen.getByRole("dialog")).toBeDefined();
 
     // ↓ still reaches it.
     await press(user, "{ArrowDown}", "Neu …");
@@ -623,7 +856,7 @@ describe("an action after the entries (data-picker-extra)", () => {
   test("Enter with matches picks the first match, not the action", async () => {
     const { user, onPick, onExtra } = renderMenu();
     const menu = await openMenu(user, screen.getByRole("button", { name: "Menü" }));
-    await waitFor(() => expect(document.activeElement).toBe(within(menu).getByRole("textbox")));
+    await waitFor(() => expect(document.activeElement).toBe(within(menu).getByRole("combobox")));
     await user.keyboard("eintrag 16");
     expect(itemNames(menu)).toEqual(["Eintrag 16", "Neu …"]);
     await user.keyboard("{Enter}");

@@ -135,6 +135,12 @@ const rowWidth = "max-w-[calc(100%+1.5rem)]";
 /** Comments, the linked process, changes, findings and the unmapped marker share one compact row above the systems. */
 const rowClass = "flex max-w-full items-center gap-1 overflow-hidden whitespace-nowrap";
 
+/**
+ * With change chips the row wraps between chips: a newly linked task has two of them ("Typ
+ * geändert", "neu verknüpft"), which are wider than a task.
+ */
+const changesRowClass = `${rowClass} flex-wrap`;
+
 /** Wrap whole chips and allow individual names to span lines within the task width. */
 const systemsClass = "flex min-w-0 max-w-full flex-wrap items-start gap-x-1 gap-y-0.5";
 
@@ -283,7 +289,10 @@ export function TaskOverlay({
           className={`absolute bottom-full left-0 mb-1 flex w-max ${rowWidth} flex-col items-start gap-0.5`}
         >
           {top ? (
-            <div className={rowClass} data-row="findings">
+            <div
+              className={overlay.changes.length > 0 ? changesRowClass : rowClass}
+              data-row="findings"
+            >
               {overlay.comments > 0 ? (
                 <span className={commentChipClass} data-chip="comments" data-export-skip="">
                   <CommentIcon />
@@ -291,7 +300,7 @@ export function TaskOverlay({
                 </span>
               ) : null}
               {overlay.linkedProcess === undefined ? null : (
-                // Before the change chips: they never shrink, and the row cuts off what comes last.
+                // Before the change chips, which never shrink: the icon stays on the first line.
                 <span
                   className={
                     linkedProcessName ? linkedProcessChipClass : linkedProcessIconChipClass

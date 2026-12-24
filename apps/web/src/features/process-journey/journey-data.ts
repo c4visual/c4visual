@@ -14,7 +14,9 @@ import {
   sequenceOf,
 } from "@c4visual/model";
 import type { ViewElementRefs, ViewGraph, ViewJourney, ViewJourneyStep } from "@c4visual/views";
+import type { Compiled } from "../views/compiled";
 import { dslPath, type Translate } from "../views/text";
+import { calledProcessFindings } from "./called-process-findings";
 
 export const MEDIENBRUCH = "C4V-PR-003";
 
@@ -33,6 +35,22 @@ export function stepFindings(
   return diagnostics.filter(
     (diagnostic) => diagnostic.target === process && stepIdsOf(diagnostic).includes(stepId),
   );
+}
+
+/**
+ * The findings a step shows: those that name it, then what the process it names causes (a loop, an
+ * archived process), which stand at the process alone.
+ */
+export function shownStepFindings(
+  model: CompanyModel,
+  diagnostics: readonly Diagnostic[],
+  process: ProcessKey,
+  step: { readonly id: string; readonly calls?: ProcessKey },
+): Diagnostic[] {
+  return [
+    ...stepFindings(diagnostics, process, step.id),
+    ...calledProcessFindings(model, diagnostics, process, step.calls),
+  ];
 }
 
 /** Short chip text of a step finding: what it is (Medienbruch, outside the target), else its severity. */
@@ -68,24 +86,27 @@ export function linkedProcessName(refs: ViewElementRefs, key: string): string {
 
 /**
  * Badges and findings per BPMN element id for `<BpmnView tasks>`: the system a step runs on, the
- * data it reads and writes, the process that describes it, and its findings (C4V-PR-003 on the
- * reading step). Tasks without a step get no entry, so the view marks them as not linked.
+ * data it reads and writes, the process that describes it, and its findings (`shownStepFindings`:
+ * C4V-PR-003 on the reading step). Tasks without a step get no entry, so the view marks them as not linked.
  */
 export function bpmnTasks(
   journey: ViewJourney,
-  diagnostics: readonly Diagnostic[],
+  { model, diagnostics }: Pick<Compiled, "model" | "diagnostics">,
   t: Translate,
   technical: boolean,
 ): BpmnTaskInfoMap {
   const tasks: Record<string, BpmnTaskInfoMap[string]> = {};
   for (const step of journey.steps) {
-    const findings: BpmnTaskFinding[] = stepFindings(diagnostics, journey.process, step.id).map(
-      (diagnostic) => ({
-        severity: diagnostic.severity,
-        label: findingChipLabel(t, diagnostic),
-        code: diagnostic.code,
-      }),
-    );
+    const findings: BpmnTaskFinding[] = shownStepFindings(
+      model,
+      diagnostics,
+      journey.process,
+      step,
+    ).map((diagnostic) => ({
+      severity: diagnostic.severity,
+      label: findingChipLabel(t, diagnostic),
+      code: diagnostic.code,
+    }));
     tasks[step.id] = {
       systems:
         step.element === undefined

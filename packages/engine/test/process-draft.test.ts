@@ -258,6 +258,25 @@ test("DSL-only generation preserves authored step order, ids, links and manual/r
   expect(newJourney.handovers).toEqual(oldJourney.handovers);
 });
 
+test("DSL-only generation draws a step that names its process as a call activity", async () => {
+  const base = files(
+    '  process check "Check goods" { step look "Look" { role clerk } }\n  process order_flow "Order flow" {\n    step take "Take" { system crm role clerk }\n    step inspect "Inspect" { system erp reads order role clerk calls check }\n  }\n',
+  );
+  const result = await planProcessDiagram(base, "process:order_flow", { department: "org:sales" });
+  if (!result.ok) throw new Error(JSON.stringify(result));
+  const xml = [...result.extraChanges.upsert][0]?.content ?? "";
+  expect(xml).toContain('<bpmn:callActivity id="inspect" name="Inspect">');
+  expect(xml).toContain('<bpmn:task id="take" name="Take">');
+  expect(xml.match(/callActivity id=/g)).toHaveLength(1);
+  // The links stay in the .c4v as written, and the drawn call activity covers its step.
+  expect(result.applied.files.get(DSL)).toContain(
+    'step inspect "Inspect" { system erp reads order role clerk calls check }',
+  );
+  expect(
+    result.applied.result.bpmnCoverage.find(({ process }) => process === "process:order_flow"),
+  ).toMatchObject({ mapped: ["take", "inspect"], unmapped: [] });
+});
+
 test("the safety validator refuses a generated BPMN ignored by the compiler because no process names it", async () => {
   const applied = await applyOperations(files(), [], {
     extraChanges: { upsert: [{ path: BPMN, content: "<not-even-parsed/>" }], delete: [] },
