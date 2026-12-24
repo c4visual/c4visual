@@ -63,7 +63,8 @@ Rewrite it with every update ([the ADR rule](README.md)).
 - **One closed, additive vocabulary** of edit operations (`op`) for forms, the review queue, the BPMN
   panel, the interview, the import and AI drafts. A variant is never renamed, removed or given another
   meaning. The planner in `packages/dsl` turns it into minimal text edits or fails as a whole.
-- **Authorization is the planned path**, never the department an operation names. The exceptions are
+- **Authorization is the planned path**, never the department an operation names. "By path" in the table:
+  Experts and admins everywhere, a KeyUser in the own department's files. The exceptions are
   [ADR-0026](0026-keyuser-maintained-by.md) (`setMaintainedBy`) and
   [ADR-0041](0041-keyuser-fields-of-department-data.md) (fields of the department's data).
 - **How many at once**, chosen by the server's route, never by a client: 1–50; the interview's confirmed
@@ -75,18 +76,19 @@ Rewrite it with every update ([the ADR rule](README.md)).
 |---|---|---|
 | First set | `setDescription`, `ensureDepartment`, `addRole`, `updateRole`, `addUsage`, `removeUsage`, `addLocalSystem`, `addLocalInterface`, `addProcess` (with `reviewStatus`), `removeDeclaration`, `linkStep` (with `calls`), `setLanePerformer`, `removeStep`, `setProcessBpmn` | by path |
 | Department and process data | `setDepartmentPartOf`, `setDepartmentSites`, `setProcessCategory`, `setProcessCapabilities` (existing statements only, `null` or an empty list clears) | by path |
-| Process | `renameProcess`, `removeProcess`, `archiveProcess`, `restoreProcess`, `setProcessReviewStatus` (alone it may be [committed directly](0046-keyusers-commit-process-review-status.md)) | the own department; delete and archive never in the interview |
-| Hand-offs | `setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff` | the own department's processes |
-| KPIs and reports | `addMeasure`, `addReport`, `setMeasureField`, `setReportField` | the own department |
+| Process | `renameProcess`, `removeProcess`, `archiveProcess`, `restoreProcess`, `setProcessReviewStatus` (alone it may be [committed directly](0046-keyusers-commit-process-review-status.md)) | by path; delete and archive never in the interview |
+| Hand-offs | `setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff` | by path (the file of the process) |
+| KPIs and reports | `addMeasure`, `addReport`, `setMeasureField`, `setReportField` | by path |
 | Review queue | `promoteLocal`, `mapLocal` (origin `review`, renamed keys as trailers) | Experts and admins |
-| Catalog | `addSystem`, `addInterface`, `addMasterData`, `addMasterDataGroup`, `addTransactionData`, `setOrigin`, `setElementField`, `setProperty`, `addSite`, `addCapability`, `supportCapability`, `setMaintainedBy` | Experts and admins; KeyUsers `setMaintainedBy` per ADR-0026 |
-| Fields and records | `addField`, `setElementField` kind `field`, `attributesToFields`, `setGrain`, `setPartOf`, `setSnapshot` | Experts and admins; KeyUsers per ADR-0041 |
+| Catalog | `addSystem`, `addInterface`, `addMasterData`, `addMasterDataGroup`, `addTransactionData`, `setOrigin`, `setElementField`, `setProperty`, `addSite`, `addCapability`, `supportCapability`, `setMaintainedBy` | Experts and admins; KeyUsers `setMaintainedBy` per ADR-0026 and `setProperty` by path (their department's own block) |
+| Fields and records | `addField`, `setElementField` kind `field`, `attributesToFields`, `setGrain`, `setPartOf`, `setSnapshot` | on a department's `local` data by path; in the catalog Experts and admins, KeyUsers only the first two per ADR-0041 |
 | Physical | `addSchema`, `addTable`, `addColumn`, `setSchemaField`, `setTableField`, `setColumnField` | Experts and admins only |
 | Value streams | `addValueStream`, `addStage` | Experts and admins only |
 | Free text | `writeDepartmentText` | the interview only, own department, marked |
 
-- **AI never writes a called process:** a `linkStep` with `calls` is refused in the interview and in a
-  report's draft. A draft from a report's idea uses `VALUE_STREAM_DRAFT_OPERATIONS` only.
+- **The interview and a report's draft never write a called process:** a `linkStep` with `calls` is refused
+  there. MCP's `propose_change` takes files, not operations: `calls` in them passes the usual path check and
+  gate. A draft from a report's idea uses `VALUE_STREAM_DRAFT_OPERATIONS` only.
 - **Deleting breaks references visibly:** another department's reference stays and the gate refuses; the
   own department's go along only when asked (`removeReferences`).
 

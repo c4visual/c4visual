@@ -40,7 +40,9 @@ Rewrite it with every update ([the ADR rule](README.md)).
 - **Additive:** it never deletes, clears or renames an ID; an empty cell leaves the value, a list cell only
   adds. What would replace a decision is a row issue (`leading_changed`, `origin_changed`,
   `endpoint_changed`, `parent_changed`, `department_changed`, `field_changed`, `column_changed`,
-  `schema_changed`, `local_changed`). A row matches by ID, then by normalized name, never a `local` element.
+  `schema_changed`, `local_changed`).
+- **Matching:** by ID, then by normalized name. The catalog's import matches catalog elements, never a `local`
+  one; a department's import matches only that department's own `local` tools, never a catalog element.
 - **Formats:** `.xlsx`, `.xls`, `.ods` and CSV with our own readers in `packages/import` (Node only). A
   damaged file is refused, never read in part; a UTF-8 byte-order mark is binding; the server reads each
   file in a worker thread of its own.
