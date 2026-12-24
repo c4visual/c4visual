@@ -1,9 +1,8 @@
-import type { MailKind } from "@c4visual/api-contract";
 import { eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { upsertOidcUser } from "../src/auth/oidc-users.ts";
 import { endUserSessions } from "../src/auth/sessions.ts";
-import { MAIL_OFF, type MailConfig, parseSmtpUrl } from "../src/config.ts";
+import { MAIL_OFF } from "../src/config.ts";
 import type { Database } from "../src/db/client.ts";
 import {
   interviewSessions,
@@ -23,8 +22,19 @@ import {
 import { MAIL_DROP_AFTER_MS, MailService } from "../src/mail/mail-service.ts";
 import type { MailMessage } from "../src/mail/transport.ts";
 import { insertEvent, insertProposal } from "../src/proposals/store.ts";
-import type { AuditEvent } from "../src/write/audit.ts";
 import { useTestDatabases } from "./helpers.ts";
+import {
+  addressOf,
+  COMMIT,
+  CONFIG,
+  DIGEST,
+  digest,
+  type MailHarness,
+  MINUTE,
+  mailHarness,
+  PASSWORD,
+  PUBLIC_URL,
+} from "./mail-fixture.ts";
 
 // MailService (ADR-0036) on PGlite with a recording transport and a clock the test moves: who
 // gets a mail for which timeline event (never the one who did it, only who may open the proposal,
@@ -35,181 +45,7 @@ import { useTestDatabases } from "./helpers.ts";
 
 const newDatabase = useTestDatabases();
 
-const PASSWORD = "smtp-pass-for-mail-service-test";
-const CONFIG: MailConfig = {
-  smtp: parseSmtpUrl(`smtp://mailer:${PASSWORD}@mail.example.com:587`),
-  from: "C4visual <c4visual@example.com>",
-};
-const PUBLIC_URL = "https://c4visual.example.com";
-const COMMIT = "a".repeat(40);
-const MINUTE = 60_000;
-const DIGEST = 10 * MINUTE;
-
-interface Harness {
-  readonly db: Database;
-  readonly mail: MailService;
-  readonly sent: MailMessage[];
-  readonly audits: AuditEvent[];
-  readonly logs: { level: string; object: object; message: string }[];
-  /** Moves the clock. */
-  advance(ms: number): void;
-  /** The clock. */
-  now(): number;
-  /** The transport refuses mails while set. */
-  fail: string | null;
-  /** Runs as the transport takes a mail, before it is recorded. */
-  onSend: (() => void) | null;
-  person(options?: {
-    name?: string | null;
-    email?: string | null;
-    role?: "viewer" | "keyuser" | "expert" | "admin";
-    department?: string;
-  }): Promise<string>;
-  proposal(author: string, values?: Partial<typeof proposals.$inferInsert>): Promise<number>;
-  event(
-    number: number,
-    type: "created" | "commented" | "merged" | "declined" | "refreshed" | "committed" | "withdrawn",
-    actor: string | null,
-    data?: Record<string, unknown>,
-  ): Promise<void>;
-  comment(number: number, author: string, body: string, requestsChanges?: boolean): Promise<void>;
-  /** One round, then the kinds queued (unsent) per recipient. */
-  queued(): Promise<{ userId: string; kind: MailKind }[]>;
-}
-
-async function harness(
-  options: {
-    config?: MailConfig;
-    locale?: "de" | "en";
-    product?: string | null;
-    settleMs?: number;
-  } = {},
-): Promise<Harness> {
-  const { db } = await newDatabase();
-  let now = new Date("2026-11-14T08:00:00.000Z").getTime();
-  const sent: MailMessage[] = [];
-  const audits: AuditEvent[] = [];
-  const logs: Harness["logs"] = [];
-  const log = (level: string) => (object: object, message: string) => {
-    logs.push({ level, object, message });
-  };
-  let nextNumber = 1;
-  const state = { fail: null as string | null, onSend: null as (() => void) | null };
-  const mail = new MailService({
-    config: options.config ?? CONFIG,
-    publicUrl: PUBLIC_URL,
-    product: options.product ?? null,
-    db,
-    log: { info: log("info"), warn: log("warn"), error: log("error") },
-    recordAudit: async (event) => {
-      audits.push(event);
-    },
-    workspaceLocale: async () => options.locale,
-    transport: async (message) => {
-      if (state.fail !== null) throw new Error(state.fail);
-      state.onSend?.();
-      sent.push(message);
-    },
-    now: () => new Date(now),
-    settleMs: options.settleMs ?? 0,
-  });
-  // The first round only sets the cursor (nothing from before is mailed).
-  await mail.tick();
-  const harnessed: Harness = {
-    db,
-    mail,
-    sent,
-    audits,
-    logs,
-    advance: (ms) => {
-      now += ms;
-    },
-    now: () => now,
-    get fail() {
-      return state.fail;
-    },
-    set fail(value) {
-      state.fail = value;
-    },
-    get onSend() {
-      return state.onSend;
-    },
-    set onSend(value) {
-      state.onSend = value;
-    },
-    person: async ({ name, email, role, department } = {}) => {
-      const subject = crypto.randomUUID();
-      const [user] = await db
-        .insert(users)
-        .values({
-          provider: "test",
-          subject,
-          displayName: name === undefined ? `Person ${subject.slice(0, 4)}` : name,
-          email: email === undefined ? `${subject}@example.com` : email,
-        })
-        .returning({ id: users.id });
-      if (!user) throw new Error("no user");
-      if (role !== undefined) {
-        await db
-          .insert(roleAssignments)
-          .values({ userId: user.id, role, department: department ?? null });
-      }
-      return user.id;
-    },
-    proposal: async (author, values = {}) => {
-      const number = nextNumber++;
-      await insertProposal(db, {
-        number,
-        title: `Vorschlag ${number}`,
-        targetRef: "main",
-        ref: `proposal/${number}`,
-        baseCommit: COMMIT,
-        headCommit: COMMIT,
-        origin: "form",
-        departments: ["vertrieb"],
-        createdBy: author,
-        ...values,
-      });
-      return number;
-    },
-    event: async (number, type, actor, data = {}) => {
-      await insertEvent(db, { number, type, actor, data, at: new Date(now) });
-    },
-    comment: async (number, author, body, requestsChanges = false) => {
-      const [row] = await db
-        .insert(proposalComments)
-        .values({ number, author, body, requestsChanges })
-        .returning({ id: proposalComments.id });
-      if (!row) throw new Error("no comment");
-      await insertEvent(db, {
-        number,
-        type: "commented",
-        actor: author,
-        data: { comment: String(row.id), requestsChanges },
-        at: new Date(now),
-      });
-    },
-    queued: async () => {
-      await mail.tick();
-      const rows = await db
-        .select({ userId: mailOutbox.userId, kind: mailOutbox.kind, sentAt: mailOutbox.sentAt })
-        .from(mailOutbox)
-        .orderBy(mailOutbox.id);
-      return rows
-        .filter((row) => row.sentAt === null)
-        .map(({ userId, kind }) => ({ userId, kind }));
-    },
-  };
-  return harnessed;
-}
-
-/** Lets the digest window pass and runs a round; answers the mails sent in it. */
-async function digest(h: Harness): Promise<MailMessage[]> {
-  const before = h.sent.length;
-  h.advance(DIGEST);
-  await h.mail.tick();
-  return h.sent.slice(before);
-}
+const harness = mailHarness(newDatabase);
 
 /** Takes a sequence id without committing an event, as an open or rolled-back writer would. */
 async function reserveEventId(db: Database, number: number): Promise<number> {
@@ -219,11 +55,6 @@ async function reserveEventId(db: Database, number: number): Promise<number> {
     .where(eq(proposals.number, number));
   if (!row) throw new Error("no proposal");
   return row.id;
-}
-
-async function addressOf(db: Database, userId: string): Promise<string> {
-  const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
-  return user?.email ?? "";
 }
 
 describe("who gets what (ADR-0036)", () => {
@@ -419,7 +250,7 @@ describe("who gets what (ADR-0036)", () => {
 
 describe("leavers (ADR-0036: ending a person's sessions pauses their mails)", () => {
   /** An Expert by an IdP group mapping only, as the groups of their last sign-in say. */
-  async function mappedExpert(h: Harness) {
+  async function mappedExpert(h: MailHarness) {
     const userId = await h.person();
     await h.db
       .update(users)
@@ -521,7 +352,7 @@ describe("opt-out per person (Konto → Benachrichtigungen)", () => {
 });
 
 describe("interview participants", () => {
-  async function interviewProposal(h: Harness, consent: boolean, role = false) {
+  async function interviewProposal(h: MailHarness, consent: boolean, role = false) {
     const participant = await h.person(
       role ? { role: "keyuser", department: "vertrieb" } : { name: "Petra Teilnehmerin" },
     );
@@ -987,7 +818,7 @@ describe("stopping", () => {
 });
 
 describe("content and language", () => {
-  async function oneMail(h: Harness, prepare?: (author: string) => Promise<void>) {
+  async function oneMail(h: MailHarness, prepare?: (author: string) => Promise<void>) {
     const author = await h.person({ role: "keyuser", department: "vertrieb", name: "Karl Key" });
     const expert = await h.person({ role: "expert", name: "Erika <b>Expertin</b>" });
     await prepare?.(author);
@@ -1021,6 +852,16 @@ describe("content and language", () => {
       await h.db.insert(userPreferences).values({ userId: author, locale: "de" });
     });
     expect(german.text).toContain("Guten Tag Karl Key,");
+  });
+
+  test("line breaks in a proposal title become spaces: the subject stays one line", async () => {
+    const h = await harness();
+    const author = await h.person({ role: "keyuser", department: "vertrieb" });
+    const expert = await h.person({ role: "expert" });
+    const number = await h.proposal(author, { title: "Erste Zeile\r\nzweite Zeile\n\tEnde" });
+    await h.event(number, "merged", expert, { commit: COMMIT });
+    const [mail] = await digest(h);
+    expect(mail?.subject).toBe(`C4visual: Vorschlag #${number} „Erste Zeile zweite Zeile Ende“`);
   });
 
   test("a title redacted meanwhile reads as in the app, in the subject and the text", async () => {

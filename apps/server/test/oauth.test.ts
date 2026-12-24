@@ -8,24 +8,27 @@ import { decodeAuthorizationRequest, type OAuthRefusal, ROUTES } from "@c4visual
 import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import * as oauth from "../src/auth/oauth.ts";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   CONNECTION_TTL_DAYS,
   IDLE_CLIENT_TTL_DAYS,
   issueCode,
   MAX_SUPERSEDED_REFRESH_TOKENS,
+  MAX_UNUSED_CLIENTS,
   OAuthError,
   redeemCode,
 } from "../src/auth/oauth.ts";
 import type { Role } from "../src/auth/roles.ts";
-import { createSession, deleteUnlinkedOAuthCodes } from "../src/auth/sessions.ts";
+import { createSession, deleteUnlinkedOAuthCodes, endUserSessions } from "../src/auth/sessions.ts";
 import type { Database } from "../src/db/client.ts";
 import { apiTokens, oauthClients, oauthCodes, oauthRefreshHistory } from "../src/db/schema.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { sessionFor, type TestServer, type TestServerOptions, useTestServer } from "./helpers.ts";
 
 const startServer = useTestServer({ warm: true });
+afterEach(() => vi.restoreAllMocks());
 
 const ISSUER = "http://localhost:3000";
 const RESOURCE = `${ISSUER}/mcp`;
@@ -330,6 +333,27 @@ describe("POST /oauth/register", () => {
   });
 });
 
+describe("registrations nobody approved", () => {
+  test("are limited; an approved client does not count and pruned ones make room", async () => {
+    const server = await oauthServer();
+    // One approved client beside them.
+    await connect(server);
+    await server.db.insert(oauthClients).values(
+      Array.from({ length: MAX_UNUSED_CLIENTS - 1 }, (_, index) => ({
+        id: `waiting-${index}`,
+        redirectUris: [CLAUDE_REDIRECT],
+      })),
+    );
+    expect((await register(server.app)).statusCode).toBe(201);
+    const refused = await register(server.app);
+    expect([refused.statusCode, refused.json().error]).toEqual([503, "temporarily_unavailable"]);
+    expect(await server.db.$count(oauthClients)).toBe(MAX_UNUSED_CLIENTS + 1);
+
+    server.advance(DAY_MS + 1000);
+    expect((await register(server.app)).statusCode).toBe(201);
+  });
+});
+
 describe("GET /oauth/authorize", () => {
   test("hands a valid request to the consent page, exactly as the client sent it", async () => {
     const { app } = await oauthServer();
@@ -455,6 +479,22 @@ describe("the consent page's API", () => {
         });
       }
     }
+  });
+
+  test("a login that ended while its approval was stored gives no code", async () => {
+    const server = await oauthServer();
+    const { cookie, userId } = await sessionFor(server, [{ role: "viewer" }]);
+    const query = authorization(await clientId(server.app), pkce().challenge, { scope: "read" });
+    const store = oauth.issueCode;
+    const issue = vi.spyOn(oauth, "issueCode").mockImplementationOnce(async (...args) => {
+      // The offboarding ends the sessions and deletes the codes just before this one is stored.
+      await endUserSessions(server.db, userId);
+      return store(...args);
+    });
+    const response = await decide(server.app, cookie, query);
+    expect(issue).toHaveBeenCalledTimes(1);
+    expect([response.statusCode, response.json().code]).toEqual([401, "unauthenticated"]);
+    expect(await server.db.select().from(oauthCodes)).toEqual([]);
   });
 
   test("deny answers access_denied; the session is required", async () => {
@@ -599,6 +639,86 @@ describe("POST /oauth/token", () => {
     expect((await tokenRequest(server.app, { grant_type: "password" })).json().error).toBe(
       "unsupported_grant_type",
     );
+  });
+
+  test("a code is redeemed with the redirect URI of its approval only", async () => {
+    const server = await oauthServer();
+    const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+    const other = "http://localhost:6274/callback";
+    const registered = await register(server.app, { redirect_uris: [CLAUDE_REDIRECT, other] });
+    const client = registered.json().client_id as string;
+    // Another URI the client registered, and none at all.
+    const redirects: Record<string, string>[] = [{ redirect_uri: other }, {}];
+    for (const redirect of redirects) {
+      const { verifier, challenge } = pkce();
+      const response = await tokenRequest(server.app, {
+        grant_type: "authorization_code",
+        code: await approve(server.app, cookie, authorization(client, challenge)),
+        client_id: client,
+        code_verifier: verifier,
+        ...redirect,
+      });
+      expect([response.statusCode, response.json().error]).toEqual([400, "invalid_grant"]);
+      expect(response.json().error_description).toContain("redirect_uri");
+    }
+    expect(await server.db.select().from(apiTokens)).toEqual([]);
+  });
+
+  test("a code is redeemed for this server's resource only", async () => {
+    const server = await oauthServer();
+    const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+    const client = await clientId(server.app);
+    const { verifier, challenge } = pkce();
+    const code = await approve(server.app, cookie, authorization(client, challenge));
+    const redeem = (resource: string) =>
+      tokenRequest(server.app, {
+        grant_type: "authorization_code",
+        code,
+        client_id: client,
+        redirect_uri: CLAUDE_REDIRECT,
+        code_verifier: verifier,
+        resource,
+      });
+    const refused = await redeem("https://other.example.com/mcp");
+    expect([refused.statusCode, refused.json().error]).toEqual([400, "invalid_target"]);
+    // Refused before the code was used.
+    expect((await redeem(RESOURCE)).statusCode).toBe(200);
+  });
+
+  test("a refresh token serves the client it was given to only", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const refresh = (client: string) =>
+      tokenRequest(server.app, {
+        grant_type: "refresh_token",
+        refresh_token: connected.refreshToken,
+        client_id: client,
+      });
+    const refused = await refresh(await clientId(server.app));
+    expect([refused.statusCode, refused.json().error]).toEqual([400, "invalid_grant"]);
+    // The connection goes on for its own client.
+    expect((await mcp(server.app, connected.accessToken)).statusCode).toBe(200);
+    expect((await refresh(connected.client)).statusCode).toBe(200);
+  });
+
+  test("an access token ends with its connection, and expires_in says so", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    // Half an hour before the connection's end, less than an access token's lifetime.
+    const left = ACCESS_TOKEN_TTL_SECONDS / 2;
+    server.advance(CONNECTION_TTL_DAYS * DAY_MS - left * 1000);
+    const refreshed = await tokenRequest(server.app, {
+      grant_type: "refresh_token",
+      refresh_token: connected.refreshToken,
+      client_id: connected.client,
+    });
+    expect(refreshed.statusCode, refreshed.body).toBe(200);
+    expect(refreshed.json().expires_in).toBe(left);
+    const { access_token: accessToken } = refreshed.json();
+    server.advance(left * 1000 - 1);
+    expect((await mcp(server.app, accessToken)).statusCode).toBe(200);
+    server.advance(1);
+    expect((await mcp(server.app, accessToken)).statusCode).toBe(401);
   });
 
   test("refresh tokens rotate; a replaced one used again ends the connection", async () => {

@@ -2,11 +2,13 @@ import { randomBytes } from "node:crypto";
 import { ROLE_TOKEN_SCOPES, ROUTES, TOKEN_SCOPES, type TokenScope } from "@c4visual/api-contract";
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import * as tokens from "../src/auth/api-tokens.ts";
 import { resolveApiToken } from "../src/auth/api-tokens.ts";
-import { hashToken } from "../src/auth/sessions.ts";
+import { endUserSessions, hashToken } from "../src/auth/sessions.ts";
 import { MIGRATIONS_FOLDER } from "../src/db/migrate.ts";
 import { apiTokens, roleAssignments } from "../src/db/schema.ts";
+import type { AuditEvent } from "../src/write/audit.ts";
 import {
   databaseBefore,
   insertUserBefore,
@@ -18,6 +20,7 @@ import {
 } from "./helpers.ts";
 
 const startServer = useTestServer();
+afterEach(() => vi.restoreAllMocks());
 const DAY = 24 * 60 * 60 * 1000;
 
 async function createToken(
@@ -152,6 +155,25 @@ describe("POST /api/v1/api-tokens", () => {
       expect(response.statusCode, JSON.stringify(scopes)).toBe(400);
       expect(response.json()).toMatchObject({ code: "bad_request" });
     }
+  });
+
+  test("a login that ended while its token was stored gives no token", async () => {
+    const events: AuditEvent[] = [];
+    const server = await startServer({
+      deps: { recordAudit: async (event) => void events.push(event) },
+    });
+    const { cookie, userId } = await sessionFor(server, [{ role: "expert" }]);
+    const store = tokens.createApiToken;
+    const create = vi.spyOn(tokens, "createApiToken").mockImplementationOnce(async (...args) => {
+      // The offboarding ends the sessions and revokes the tokens just before this one is stored.
+      await endUserSessions(server.db, userId);
+      return store(...args);
+    });
+    const response = await createToken(server, { cookie });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect([response.statusCode, response.json().code]).toEqual([401, "unauthenticated"]);
+    expect(await server.db.select().from(apiTokens)).toEqual([]);
+    expect(events).toEqual([]);
   });
 
   test("a user without a role creates none", async () => {
