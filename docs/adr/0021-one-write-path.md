@@ -547,7 +547,8 @@ so a pure rename introduced an error. It changes no decision of this ADR.
 
 - **The comparison:** a cycle finding is compared by code, severity, target and file (and
   otherwise as every finding), without its `cycle`: it is the same finding as long as its element
-  is on a cycle (`CYCLE_CODES` in `packages/model/src/diagnostics-delta.ts`). A rename maps the
+  is on a cycle. The param `cycle` decides, not a list of codes
+  (`packages/model/src/diagnostics-delta.ts`, 2026-12-24). A rename maps the
   target as before, so a renamed member keeps its finding. The path is still shown.
 - Why: the finding says "this element is on a cycle"; the path is an explanation, chosen among
   many, and must not decide whether a change introduces an error.
@@ -555,7 +556,10 @@ so a pure rename introduced an error. It changes no decision of this ADR.
   survives every change of the other cycles through it, and a rename changes key order); a hint
   param (`HINT_PARAMS` are optional params no message interpolates; `cycle` is interpolated).
 - 2026-12-23: C4V-PR-010 (a process that calls itself, spec 1.5,
-  [ADR-0048](0048-a-step-calls-a-process.md)) joins `CYCLE_CODES`.
+  [ADR-0048](0048-a-step-calls-a-process.md)) is a cycle finding too.
+- 2026-12-24 (#521): the comparison leaves the param `cycle` out for every code, where it named the
+  five codes before (`CYCLE_CODES`). Exactly these have the param, so no comparison changes; a new
+  cycle rule can no longer be forgotten.
 
 ## Update 2026-12-12 (review status)
 

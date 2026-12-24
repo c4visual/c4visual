@@ -2,7 +2,7 @@ import { compareDiagnostics } from "../../diagnostic";
 import { formulaOperands } from "../../formula";
 import { compareElementKeys, type MeasureKey } from "../../keys";
 import { type CompanyModel, elementsOfKind } from "../../model";
-import { type CycleGraph, componentCycles, cyclicComponents } from "../cycles";
+import { type CycleGraph, keysOnCycles } from "../cycles";
 import { finding, type Rule } from "../rule";
 
 /** Each measure's operands that are measures of the model, each once, sorted by key. */
@@ -28,17 +28,10 @@ export const kpi005: Rule = {
   code: "C4V-KPI-005",
   severity: "error",
   check(model) {
-    const graph = operandGraph(model);
-    return cyclicComponents(graph)
-      .flatMap((component) => {
-        const cycles = componentCycles(graph, component);
-        return component.flatMap((key) => {
-          const measure = model.elements[key];
-          const cycle = cycles.get(key);
-          return cycle === undefined || measure?.kind !== "measure"
-            ? []
-            : [finding(kpi005, measure, { cycle })];
-        });
+    return keysOnCycles(operandGraph(model))
+      .flatMap(({ key, cycle }) => {
+        const measure = model.elements[key];
+        return measure?.kind === "measure" ? [finding(kpi005, measure, { cycle })] : [];
       })
       .sort(compareDiagnostics);
   },

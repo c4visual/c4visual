@@ -110,6 +110,15 @@ export function componentCycles<K extends ElementKey>(
   return cycles;
 }
 
+/** Every key of `graph` on a cycle with its cycle (`componentCycles`), component by component. */
+export function keysOnCycles<K extends ElementKey>(
+  graph: CycleGraph<K>,
+): { readonly key: K; readonly cycle: readonly K[] }[] {
+  return cyclicComponents(graph).flatMap((component) =>
+    [...componentCycles(graph, component)].map(([key, cycle]) => ({ key, cycle })),
+  );
+}
+
 /**
  * Every cycle of a graph in which each node has at most one successor (`partOf`), each once, in
  * successor order from the first node of `starts` that reaches it. Each node is visited once: a

@@ -267,7 +267,7 @@ change there is deliberate and updates this section.
   key the longest resolving prefix of an unknown dot path names, which an added or removed
   element shifts) and `suggestion` (which a rename or an added element shifts); messages never
   interpolate a hint param. The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005,
-  C4V-PR-010, C4V-SRC-006, `CYCLE_CODES`, not exported) are compared without their `cycle`: the path shown
+  C4V-PR-010, C4V-SRC-006: every finding with a param `cycle`) are compared without their `cycle`: the path shown
   changes with the rest of the component and with renames, the finding stays (ADR-0021 update
   2026-12-02). The `before`
   findings are first mapped through `RenamedKeys` (old → new key, every renamed key listed, parts
