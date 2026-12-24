@@ -1402,7 +1402,9 @@ async function upgradeSmoke(options) {
     if (logs) console.error(`\n--- docker compose logs ---\n${logs}`);
   }
   if (options.keep) {
-    console.log(`Kept ${project} at ${stack.publicUrl}. To sign in, put a hash of your own password`);
+    console.log(
+      `Kept ${project} at ${stack.publicUrl}. To sign in, put a hash of your own password`,
+    );
     console.log(`(hash-password.mjs) into C4V_ADMIN_PASSWORD_HASH of ${stack.envFile}.`);
     console.log(`Remove it:\n  ${stack.downCommand}`);
     return failed ? 1 : 0;
