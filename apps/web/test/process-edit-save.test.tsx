@@ -2,6 +2,7 @@
 // modeler's `saveXML` answers the drawing a test sets) and the working copies compiled in
 // process (jsdom has no Worker), against a server whose per-ref routes follow a moving head:
 // a links-only save sends the `.c4v` alone, a drawing change sends the `.bpmn` too (ADR-0025),
+// also the call activity a link to a process draws (undone, the `.c4v` alone again),
 // links of deleted tasks are removed before saving and listed, Key-Users propose
 // (`createProposal`) or add to their own proposal (`commitToProposal`), Experts commit
 // (`commitChanges`), all with origin `bpmn`; compile_errors, 403, a gone proposal head (the
@@ -34,7 +35,7 @@ import type {
   Session,
 } from "@c4visual/api-contract";
 import { parseBpmn } from "@c4visual/bpmn";
-import type { BpmnModelerViewProps } from "@c4visual/diagram-ui";
+import type { BpmnModelerViewProps, BpmnTaskType } from "@c4visual/diagram-ui";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
 import type { Process, ProcessStep } from "@c4visual/model";
@@ -83,6 +84,8 @@ const surfaces = vi.hoisted(() => ({
   /** What the stub's `saveXML` answers; `undefined`: the imported diagram. */
   drawing: undefined as string | undefined,
   mounts: 0,
+  /** Whether "Speichern" was enabled at each `retypeTask`, in order. */
+  savable: [] as boolean[],
   /** The diagram each mount imported, in order. */
   imports: [] as string[],
   /** Called after every mount (`modelerMounts`). */
@@ -180,6 +183,14 @@ vi.mock("@c4visual/diagram-ui", async (importOriginal) => {
         zoom: () => true,
         fit: () => true,
         zoomLevel: () => 1,
+        isLoaded: () => true,
+        elementType: (id: string) => drawnType(surfaces.drawing ?? latest.current.xml, id),
+        retypeTask: (id: string, type: BpmnTaskType) => {
+          surfaces.savable.push(!saveButton().disabled);
+          surfaces.drawing = drawnAs(surfaces.drawing ?? latest.current.xml, id, type);
+          latest.current.onChange?.({ dirty: true, flowNodeIds: [], laneIds: [] });
+          return true;
+        },
       }));
       useEffect(() => {
         surfaces.mounts += 1;
@@ -213,10 +224,26 @@ const CALLING = ORIGINAL.replace(
 const RENAMED = XML.replace('name="Angebot erstellen"', 'name="Angebot schreiben"');
 
 /** The drawing with Task_Auftrag made a plain task through the replace menu. */
-const RETYPED = XML.replace(
-  /<bpmn:userTask id="Task_Auftrag"([\s\S]*?)<\/bpmn:userTask>/,
-  '<bpmn:task id="Task_Auftrag"$1</bpmn:task>',
-);
+const RETYPED = drawnAs(XML, "Task_Auftrag", "bpmn:Task");
+
+/** The drawing with Task_Auftrag as a call activity: linked to a process. */
+const CALLED = drawnAs(XML, "Task_Auftrag", "bpmn:CallActivity");
+
+/** The BPMN type element `id` has in `xml` (the stub's `elementType`). */
+function drawnType(xml: string, id: string): string | undefined {
+  const tag = new RegExp(`<bpmn:(\\w+) id="${id}"`).exec(xml)?.[1];
+  return tag === undefined ? undefined : `bpmn:${tag.charAt(0).toUpperCase()}${tag.slice(1)}`;
+}
+
+/** `xml` with element `id` as `type`, only its tag changed, as the modeler's `retypeTask` does. */
+function drawnAs(xml: string, id: string, type: BpmnTaskType): string {
+  const name = type.slice("bpmn:".length);
+  const tag = `bpmn:${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+  return xml.replace(
+    new RegExp(`<(bpmn:\\w+) id="${id}"([\\s\\S]*?)</\\1>`),
+    `<${tag} id="${id}"$2</${tag}>`,
+  );
+}
 
 /**
  * The drawing with Rechnung before Versand: the same flow ids reconnected, as bpmn-js keeps a flow's
@@ -372,6 +399,7 @@ async function openEditor(options: OpenOptions = {}) {
   surfaces.modeler = undefined;
   surfaces.drawing = undefined;
   surfaces.mounts = 0;
+  surfaces.savable = [];
   surfaces.imports = [];
   const user = options.session ?? KEYUSER;
   const server: Server = {
@@ -1081,15 +1109,18 @@ describe("saving", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  test("a linked process alone: the .c4v alone, and the dialog says it in words", async () => {
+  test("a linked process draws the task as a call activity: both files, and the dialog says it in words", async () => {
     const { user, server } = await openEditor();
     await linkProcess(user, "logistik");
+    // Drawn before the page shows the link as applied: no save has the link without the drawing.
+    expect(surfaces.savable).toEqual([false]);
     expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(saveBar().textContent).toContain("1 Typ geändert");
     const dialog = await openDialog("Als Vorschlag speichern");
     expect(sectionText(dialog, "Verknüpfungen")).toBe(
       "Auftrag erfassenjetzt beschrieben in Prozess Ware annehmen und einlagern",
     );
-    expect(within(dialog).queryByRole("region", { name: "Änderungen am Diagramm" })).toBeNull();
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe("Typ geändert · 1Auftrag erfassen");
     await typeInto(
       user,
       within(dialog).getByRole("textbox", { name: "Titel des Vorschlags" }),
@@ -1098,24 +1129,97 @@ describe("saving", () => {
     await user.click(within(dialog).getByRole("button", { name: "Vorschlag senden" }));
     await idle();
     expect(server.proposals[0]?.changes).toEqual({
+      upsert: [
+        { path: BPMN_FILE, content: CALLED },
+        { path: VERTRIEB, content: CALLING },
+      ],
+      delete: [],
+    });
+  });
+
+  test("undoing the redraw keeps the link and its marker: the .c4v alone; redo draws it again", async () => {
+    const { user, server } = await openEditor({ session: EXPERT });
+    await linkProcess(user, "logistik");
+    expect(saveBar().textContent).toContain("1 Typ geändert");
+
+    // Undo on the canvas takes back the one command of the redraw: the drawing is as loaded.
+    surfaces.drawing = undefined;
+    act(() => modeler().onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] }));
+    await settled();
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(saveBar().textContent).not.toContain("Typ geändert");
+    expect(modeler().tasks?.Task_Auftrag?.linkedProcess).toEqual({
+      label: "Ware annehmen und einlagern",
+    });
+    expect(
+      within(panel()).getByRole("button", { name: /^Beschrieben in Prozess/ }).textContent,
+    ).toContain("Ware annehmen und einlagern · Logistik");
+
+    draw(CALLED);
+    await settled();
+    expect(saveBar().textContent).toContain("1 Typ geändert");
+    surfaces.drawing = undefined;
+    act(() => modeler().onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] }));
+    await settled();
+
+    const dialog = await openDialog("Änderungen speichern");
+    expect(within(dialog).queryByRole("region", { name: "Änderungen am Diagramm" })).toBeNull();
+    await clickInDialog(user, dialog, "Speichern");
+    await idle();
+    expect(server.commits[0]?.changes).toEqual({
       upsert: [{ path: VERTRIEB, content: CALLING }],
       delete: [],
     });
   });
 
-  test("an Expert commits a removed process link", async () => {
+  test("an Expert clears the link of a call activity: a plain task, both files", async () => {
     const { user, server } = await openEditor({
       session: EXPERT,
-      files: new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING),
+      files: new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING).set(BPMN_FILE, CALLED),
     });
     await linkProcess(user, "kein");
     const dialog = await openDialog("Änderungen speichern");
     expect(sectionText(dialog, "Verknüpfungen")).toBe(
       "Auftrag erfassennicht mehr in einem Prozess beschrieben",
     );
+    expect(section(dialog, "Dateien").textContent).toContain(
+      "Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; ohne die Verknüpfung bekommt sie ihren früheren Typ zurück. Beides ändert auch das Diagramm.",
+    );
     await clickInDialog(user, dialog, "Speichern");
     await idle();
     expect(server.commits[0]?.changes).toEqual({
+      upsert: [
+        { path: BPMN_FILE, content: RETYPED },
+        { path: VERTRIEB, content: ORIGINAL },
+      ],
+      delete: [],
+    });
+  });
+
+  test("a link change that redraws nothing sends the .c4v alone", async () => {
+    // Another process for a call activity.
+    const target = await openEditor({
+      session: EXPERT,
+      files: new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING).set(BPMN_FILE, CALLED),
+    });
+    await linkProcess(target.user, "einkauf");
+    await clickInDialog(target.user, await openDialog("Änderungen speichern"), "Speichern");
+    await idle();
+    expect(target.server.commits[0]?.changes).toEqual({
+      upsert: [{ path: VERTRIEB, content: CALLING.replace("calls ware_annehmen", "calls p2p") }],
+      delete: [],
+    });
+    target.unmount();
+
+    // The link of a task that was linked outside the editor and kept its drawing.
+    const cleared = await openEditor({
+      session: EXPERT,
+      files: new Map(EXAMPLE_FILES).set(VERTRIEB, CALLING),
+    });
+    await linkProcess(cleared.user, "kein");
+    await clickInDialog(cleared.user, await openDialog("Änderungen speichern"), "Speichern");
+    await idle();
+    expect(cleared.server.commits[0]?.changes).toEqual({
       upsert: [{ path: VERTRIEB, content: ORIGINAL }],
       delete: [],
     });
@@ -2203,9 +2307,15 @@ describe("errors", () => {
     expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
     await clickInDialog(user, await openDialog("Änderungen speichern"), "Speichern");
     await idle();
+    // The modeler kept its drawing, so the call activity goes there too.
     expect(server.commits[0]).toMatchObject({
       expectedParent: NEXT,
-      changes: { upsert: [{ path: VERTRIEB, content: CALLING }] },
+      changes: {
+        upsert: [
+          { path: BPMN_FILE, content: CALLED },
+          { path: VERTRIEB, content: CALLING },
+        ],
+      },
     });
   });
 

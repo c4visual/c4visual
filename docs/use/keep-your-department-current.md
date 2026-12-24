@@ -190,6 +190,8 @@ in and to the data it reads and writes.
      visible. If the tool is missing, **New tool…** creates it as your department's tool (**Add
      and link**).
    - **Reads** and **Writes**: with **Add data**, the data the task needs and produces.
+   - **Described in process**: the process that describes the task in full, if there is one
+     ([below](#link-a-step-to-the-process-that-describes-it)).
    - The role comes from the lane the task sits in. Click a lane: under **Who works here?** you
      choose the role.
 4. Every change applies at once. The bar **Unsaved changes** at the top counts along and shows the
@@ -210,7 +212,39 @@ page itself instead, they are lost.
 :::
 
 A process without a diagram, only a list of steps, is linked in its journey: click a step, **Edit
-link**, choose system, role and data in the form **Link step** and **Send proposal**.
+link**, choose system, role and data in the form **Link step** and **Send proposal**. **Described in
+process** is there as well.
+
+### Link a step to the process that describes it
+
+Sometimes a step stands for a whole procedure: the goods receipt has the goods inspected, and Quality
+describes the inspection in a process of its own. Do not describe it a second time. Link your step to
+that process.
+
+1. Click the task in the process editor, or the step and **Edit link** in a process without a diagram.
+2. Under **Described in process**, open **Choose a process**. The list holds the active processes of
+   every department. Search by the name of the process or the department, and choose it.
+3. Keep the step's **System**, data and **Role**. They say what your step hands over and what it gets
+   back. C4visual checks them as before, but it does not check them against the linked process.
+4. Save as always. In the process editor the save names the linked process at the step.
+
+**No process** in the same list removes the link. The process must exist already: the form does not
+create it. If it is missing, ask the department it belongs to, or create it first when it is your own.
+
+- *The diagram changes too.* The process editor draws a linked task as a BPMN call activity, with a
+  thick border and a small plus sign, and counts **1 type changed** beside the link. Undo on the
+  drawing takes back only the drawing: the link stays until you choose **No process**. Do that
+  before you save, and the task gets its earlier type back. If the link was already saved when you
+  opened the editor, the task becomes a plain task: set its type again if you need it.
+- *Two warnings are possible.* The process leads back to itself through its links, or a step still
+  names a process that is **Archived**. You can save all the same; choose another process, or remove
+  the link.
+- *The other department has nothing to do.* It sees your step under **Used by** on the page of its
+  process.
+
+Not every step needs this. Someone from another department doing one step needs only their role on
+it, and a process that starts after yours is a follow-up. [Linked
+processes](../model/linked-processes.md#which-one-fits) helps you choose.
 
 ## Delete a process
 
@@ -220,9 +254,10 @@ page:
 1. Open the process under **Processes** or **My processes** and choose **More actions** (⋯) › **Delete
    process**.
 2. The dialog names the process and lists **What still names the process**: other processes that
-   name it as a follow-up or declined the hand-off to it.
+   name it as a follow-up, declined the hand-off to it or link one of their steps to it.
    - Your own department's are taken along while **Also remove these references in <department>**
-     is ticked. Without them the process cannot be deleted: the references would point nowhere.
+     is ticked. Without them the process cannot be deleted: the references would point nowhere. A
+     step that was linked to it stays and only loses the link.
    - Another department's are listed with that department. It removes them itself; while they
      stand, the delete is refused, and the dialog says why.
 3. **What ends with the process** shows what goes with it: its diagram, the capabilities it
@@ -242,7 +277,8 @@ archived instead of deleted:
 2. **What this means** says what happens: the process keeps its steps, its diagram and its
    history, but leaves the process list, the process map and the hand-offs. Processes that still
    name it as a follow-up are listed; they get a hint afterwards, and their department removes the
-   follow-up or names another one.
+   follow-up or names another one. Processes with a step linked to it are listed too; they get a
+   warning, and their department links the step to another process or removes the link.
 3. Check the **Change** and the **Proposal title**, then **Send proposal**. Experts and admins may
    also **Save** at once.
 

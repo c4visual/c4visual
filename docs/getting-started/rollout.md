@@ -97,6 +97,8 @@ Then hold review sessions along the **Process map**, one value stream or one are
 2. Set the process's review status as the discussion ends: **In review** while it is being agreed,
    **Approved** once it matches how the department works, **Needs rework** when something has to
    change ([Mark how far a process is agreed](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)).
+   When two departments describe the same work, one describes it and the other links its step to
+   that process ([Linked processes](../model/linked-processes.md)).
 3. Colour the map by **Review status** to see the progress; Experts follow up the open comments
    under **Architecture** › **Comments**.
 

@@ -47,7 +47,7 @@ inside its system.
 
 The keywords of spec 1.0, such as `owner` or `site`, cannot be identifiers. C4visual says so and
 proposes another one (`owner_id`). The words added later for KPIs, the data layer and value
-streams (`measure`, `field`, `schema`, `valueStream`, `stage`, `triggers`, ...) stay valid identifiers
+streams (`measure`, `field`, `schema`, `valueStream`, `stage`, `triggers`, `calls`, ...) stay valid identifiers
 ([spec §2](../reference/language-specification.md#2-lexical-structure)).
 
 ## Refer to other elements
@@ -301,6 +301,20 @@ process q2o "Quote-to-Order" {
 }
 ```
 
+A step that a process of its own describes names it with `calls`. That process runs inside the step,
+then this one continues; the step keeps its own system, data and role
+([Linked processes](linked-processes.md)):
+
+```c4v
+process goods_receipt "Goods receipt" {
+  step inspect "Have the goods inspected" {
+    system wms
+    reads inspection_result
+    calls incoming_inspection
+  }
+}
+```
+
 A process the department no longer runs can be **archived** instead of deleted: its `lifecycle` is
 `end_of_life`. It keeps its files and history and stays in search, the editor and the diff, but
 leaves the process list, the process map, the hand-offs and the findings about value streams and
@@ -316,8 +330,8 @@ process quote_by_fax "Quote by fax" {
 ```
 
 `lifecycle_until` gives the date the current phase ends, as on a system. A process that still
-names an archived one as its follow-up (`triggers`) gets a warning
-([Value streams and hand-offs](value-streams.md)).
+names an archived one as its follow-up (`triggers`) or in a step (`calls`) gets a warning
+([Value streams and hand-offs](value-streams.md), [Linked processes](linked-processes.md)).
 
 How far a process's modelling has got is its **review status**, `review_status`: `draft`,
 `in_review`, `approved` or `rework`. Another value is a warning. A process without it has no

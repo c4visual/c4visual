@@ -207,6 +207,18 @@ export interface BpmnModelerChange {
   readonly laneIds: readonly string[];
 }
 
+/** The BPMN types `BpmnModelerHandle.retypeTask` changes between: every task and the call activity. */
+export type BpmnTaskType =
+  | "bpmn:Task"
+  | "bpmn:BusinessRuleTask"
+  | "bpmn:ManualTask"
+  | "bpmn:ReceiveTask"
+  | "bpmn:ScriptTask"
+  | "bpmn:SendTask"
+  | "bpmn:ServiceTask"
+  | "bpmn:UserTask"
+  | "bpmn:CallActivity";
+
 /** The imperative handle of `BpmnModelerView` (its `ref`). */
 export interface BpmnModelerHandle {
   /**
@@ -243,6 +255,29 @@ export interface BpmnModelerHandle {
   fit(): boolean;
   /** The canvas's zoom now (1 is 100 %); `undefined` while no diagram is loaded. */
   zoomLevel(): number | undefined;
+  /**
+   * Whether a diagram is loaded: false until the first import is through (bpmn-js itself loads
+   * first), again between a language switch and the next modeler's import, and after a failed
+   * import. True from the `onChange` that reports the import on.
+   */
+  isLoaded(): boolean;
+  /**
+   * The BPMN type the element is drawn as now (`bpmn:UserTask`), or will be once a waiting
+   * `retypeTask` has run; `undefined` when the diagram has no element with this id or none is loaded.
+   */
+  elementType(id: string): string | undefined;
+  /**
+   * Draws a task as another task type or as a call activity, in place, as one command the user can
+   * undo: id, name, size, flows, lane, boundary events, vendor data and the selection stay. While a
+   * label edit is open, on any element, the redraw waits until the user ends it (or `saveXML` or
+   * a language switch does), so typing goes on; the drawing counts as changed from the call on.
+   * `onChange` reports it as any other command, but not one run inside the `onChange` of an
+   * import: wait for an effect after it. False, and nothing changes, for an unknown id, any element but a task or call
+   * activity (events, gateways and sub-processes are never redrawn), an element that already has
+   * this type, and one behind an event-based gateway, whose targets BPMN limits to receive tasks
+   * and catch events; also while no diagram is loaded.
+   */
+  retypeTask(id: string, type: BpmnTaskType): boolean;
 }
 
 export interface BpmnModelerViewProps {
@@ -292,6 +327,9 @@ export interface BpmnModelerViewProps {
   readonly minFitZoom?: number;
   /** Classes of the outer element; size the view here (it fills its parent by default). */
   readonly className?: string;
-  /** `saveXML()`, `scrollTo(id)`, `focusCanvas()`, `zoom(step)`, `fit()` and `zoomLevel()`. */
+  /**
+   * `saveXML()`, `scrollTo(id)`, `focusCanvas()`, `zoom(step)`, `fit()`, `zoomLevel()`,
+   * `isLoaded()`, `elementType(id)` and `retypeTask(id, type)`.
+   */
   readonly ref?: Ref<BpmnModelerHandle>;
 }

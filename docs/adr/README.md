@@ -35,7 +35,7 @@ maintainer's to decide.
 | [0022](0022-semantic-edit-operations.md) | Semantic edit operations for forms, review actions, the BPMN panel and the interview | Accepted |
 | [0023](0023-change-proposal-workflow.md) | Change proposal workflow | Accepted |
 | [0024](0024-api-tokens-and-git-access.md) | External access: API tokens with scopes and git over smart HTTP | Accepted |
-| [0025](0025-bpmn-modeler-saves.md) | BPMN files saved by the modeler | Accepted |
+| [0025](0025-bpmn-modeler-saves.md) | BPMN files saved by the modeler (2026-12-23: a step linked to a process is drawn as a call activity) | Accepted |
 | [0026](0026-keyuser-maintained-by.md) | KeyUser proposals may change their department's maintenance of catalog Stammdaten | Accepted |
 | [0027](0027-codicon-font-file.md) | CC-BY-4.0 for Monaco's unmodified codicon font file | Accepted |
 | [0028](0028-monaco-without-monaco-languageclient.md) | Monaco integration without monaco-languageclient | Accepted |

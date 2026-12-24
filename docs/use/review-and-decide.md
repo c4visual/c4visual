@@ -46,7 +46,7 @@ The header names the proposal's number, title, target (*into main*) and author, 
 |---|---|
 | **Description** | The author's words. Titles, descriptions and comments are company data and never translated. |
 | **Changes to the model** | Each element under **New**, **Changed** or **Removed**, one line per changed field (old → new, added and removed items). A renamed ID shows as **Renamed**, one change; the references that only follow the new ID are not listed. A changed order of a property's values follows as a block of its own. |
-| **Changes to the flow** | For a changed BPMN diagram, the proposed drawing (read-only) and its added, moved, renamed and relinked steps |
+| **Changes to the flow** | For a changed BPMN diagram, the proposed drawing (read-only) and its added, moved, renamed and relinked steps. A step newly linked to the process that describes it names that process; the process editor also draws it as a call activity, so its type changes with it ([Linked processes](../model/linked-processes.md)). |
 | **Files** | The changed files, each **new**, **changed** or **deleted**. **Show changes** opens a read-only text comparison, comments and formatting included, between two fixed commits; **Open in editor** opens the file. |
 | **Diagnostics** | The findings the merge would bring (**new**) and remove (**fixed**). A proposal with a new error cannot be merged. |
 | **Merge** | The merge check, such as *Checked against main, commit 3f2a91c*, **No conflicts**, **No new errors** |

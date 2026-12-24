@@ -98,9 +98,12 @@ er an den zweiten übergibt. Im Beispielunternehmen schreibt die Angebotskalkula
 Lieferantenanfragen, die der Einkauf liest, wenn er Komponenten beschafft, aber kein Nachfolger
 führt vom Auftrag in den Einkauf.
 
-Eine Karte mit offenen Hinweisen trägt ihre Zahl, etwa **1 Hinweis**. Ein Hinweis ist eine Frage
-an die Abteilung, der der erste Prozess gehört: Sie trägt den zweiten Prozess als Nachfolger ein
-oder lehnt den Hinweis dauerhaft ab. Beide Antworten lassen den Hinweis verschwinden.
+Eine Karte mit offenen Hinweisen trägt ihre Zahl, etwa **1 Hinweis**. Ein Hinweis ist eine Frage an
+die Abteilung, der der erste Prozess gehört: Sie trägt den zweiten Prozess als Nachfolger ein oder
+lehnt den Hinweis dauerhaft ab. Läuft dagegen einer der beiden Prozesse innerhalb eines Schritts des
+anderen, verknüpft die Abteilung, der dieser Schritt gehört, ihn mit jenem Prozess, auch wenn der
+Hinweis nicht bei ihr steht ([Verknüpfte Prozesse](../model/linked-processes.md)). Jede dieser
+Antworten lässt den Hinweis verschwinden.
 
 - **Hinweise aus Datenflüssen** blendet sie ein und aus.
 - Im Modus **Management** zeigt die Karte keine Hinweise, nur, was die Abteilungen eingetragen

@@ -154,12 +154,15 @@ export interface LinkWorkingCopy {
   readonly pendingLanes: Readonly<Record<string, PerformerKey | null>>;
   /**
    * Applies `operation` after the changes before it. `next` is what the form shows meanwhile;
-   * `bpmn` reads the drawing (the `.bpmn` text the planner and the compile see).
+   * `bpmn` reads the drawing (the `.bpmn` text the planner and the compile see). `onApplied` runs
+   * once the change has applied, in the same turn, so no render shows the link without what it
+   * does to the drawing; never for a refused or dropped change, nor when `carry` applies it again.
    */
   readonly apply: (
     operation: LinkStep,
     next: StepLinkValue | undefined,
     bpmn: () => Promise<string | undefined>,
+    onApplied?: () => void,
   ) => void;
   /** As `apply`, for a lane's performer; the picker shows `operation.performer` meanwhile. */
   readonly applyLane: (
@@ -442,6 +445,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
       pend: (state: State) => State,
       bpmn: () => Promise<string | undefined>,
       replay?: ToolReplay,
+      onApplied?: () => void,
     ) => {
       if (!enabled) return;
       const ownGeneration = generation.current;
@@ -534,6 +538,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
             batches: applied.initialization === true ? state.batches : [...state.batches, applied],
           };
         });
+        if (answer.type === "applied") onApplied?.();
       };
       chain.current = chain.current.then(run).catch(() => {
         if (generation.current !== ownGeneration) return;
@@ -557,6 +562,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
       operation: LinkStep,
       next: StepLinkValue | undefined,
       bpmn: () => Promise<string | undefined>,
+      onApplied?: () => void,
     ) =>
       enqueue(
         linkApply(operation),
@@ -565,6 +571,8 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
             ? state
             : { ...state, pending: { ...state.pending, [operation.step]: next } },
         bpmn,
+        undefined,
+        onApplied,
       ),
     [enqueue],
   );

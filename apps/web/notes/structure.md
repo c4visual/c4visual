@@ -66,7 +66,7 @@ src/
                          (StepLinkForm; its search is components/ui/dropdown-menu-search.tsx,
                          usePickerSearch), link-options.ts
                          (linkOptions), link-working-copy.ts
-                         (useLinkWorkingCopy), drawing.ts (useDrawing), called-process-findings.ts; "Neues Werkzeug…"
+                         (useLinkWorkingCopy), drawing.ts (useDrawing), called-process-findings.ts, call-activity.ts (redrawForCalls); "Neues Werkzeug…"
                         : new-tool.ts (newToolId, newToolBatch, withToolId,
                          localSystemKey; the replay's ToolReplay, toolReplay, replayedLink,
                          replayedToolBatch), new-tool-dialog.tsx (NewToolDialog); lane-roles.ts

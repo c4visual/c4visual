@@ -374,6 +374,8 @@ test("a failed guides step keeps its screenshots before the next browser run", (
       "process-map-status",
       "value-stream-review",
       "process-comments",
+      // The step a process of its own describes (docs/model/linked-processes.md).
+      "linked-step",
     ].flatMap((name) =>
       ["de", "en"].map((locale) => `apps/web/test-results/guides-*/${name}-${locale}-actual.png`),
     ),

@@ -136,9 +136,10 @@ The department of A answers in A's process, in one of two ways:
 - **B does not follow A:** add B to `notTriggers`. The hint is gone for good, and the reason is
   recorded in git like every other statement.
 
-When B runs *inside* a step of A, it is neither: that step names it with `calls`
-([linked processes](../reference/language-specification.md#linked-processes-spec-15)). This ends the
-hint in both directions, and B is still no follow-up of A.
+When B runs *inside* a step of A, it is neither: that step names it with `calls` ([linked
+processes](linked-processes.md)). When A runs inside a step of B, B's department writes the `calls`
+in that step: an inspection that writes the result the goods receipt reads is such a case. Either
+way the hint ends, and B is still no follow-up of A.
 
 ```c4v
 process reklamation "Kundenreklamation bearbeiten (8D)" {
@@ -171,6 +172,10 @@ Each button opens a dialog that names the change and the findings it would leave
 every guided form: key users as a proposal for review, Experts and admins directly
 or as a proposal ([Keep your department current](../use/keep-your-department-current.md)). The
 form changes only the process it is on; it never touches another department's process.
+
+When one of the two processes runs inside a step of the other, there is no button for it: the
+department that owns the step links it to that process ([Link a
+step](linked-processes.md#link-a-step)), and the hint ends.
 
 Placing a process on a stage has no form yet: write the `stage` line in the editor, in VS Code or
 over git ([Editor, git, VS Code and MCP](expert-tools.md)). Two proposals can place it as well:
@@ -300,8 +305,9 @@ yet).
 
 - Place a process on every stage, and the departments' core processes on a value stream; draw a
   BPMN diagram for the processes; agree on them and set their status to approved.
-- Answer each hand-off hint with `triggers` or `notTriggers`; name a follow-up for every process
-  in the middle of the stream.
+- Answer each hand-off hint with `triggers` or `notTriggers`, or with `calls` when one of the two
+  processes runs inside a step of the other; name a follow-up for every process in the middle of the
+  stream.
 - Link every step that runs on a system to it; replace a Medienbruch by an interface; promote
   or map local systems and interfaces.
 - Describe the fields of the data that flows along the stream; give each Stammdaten group
@@ -381,5 +387,6 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
 ## Where next
 
 - [Read the process map](../use/process-map.md): what the map shows its readers.
+- [Linked processes](linked-processes.md): when a process runs inside a step instead of after it.
 - [The .c4v language](language.md): processes, steps and the data they read and write.
 - [Concepts](concepts.md): catalog and departments, and who may change what.

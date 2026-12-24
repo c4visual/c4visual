@@ -23,6 +23,10 @@ next. It is a direction, not a promise of dates.
   Each process carries a review status from draft to approved, which key users set for their own
   department without a proposal; comments on processes and steps collect what a review session
   finds; a process the department no longer runs is archived.
+- **Process hierarchies.** A step that a process of its own describes, in the same department or
+  another one, is linked to it, with or without a BPMN diagram; the process page shows the link in
+  both directions and the process editor draws the step as a call activity
+  ([linked processes](../model/linked-processes.md)). Data is not followed across the link.
 - **Editing and review.** Experts edit the DSL in the browser editor, in VS Code or over git;
   KeyUsers use guided forms and the process editor. Changes go through change proposals with
   review, comments and a Rückfrage; one write path checks every channel.
@@ -63,5 +67,5 @@ next. It is a direction, not a promise of dates.
   processes and steps, department
   renames, app data that follows renamed keys, server-side drafts, a four-eyes switch for `main`,
   service accounts.
-- **Language:** a `sameAs` alias for local elements, process hierarchies (BPMN call activities),
-  documents and decisions attached to elements, translated display names.
+- **Language:** a `sameAs` alias for local elements, documents and decisions attached to elements,
+  translated display names.

@@ -782,7 +782,15 @@ While editing in the process editor, a process that leads back to this one (C4V-
 archived one (C4V-PR-011) are named at the task and counted in the save bar; the form of a process
 without a diagram names the first new finding in its footer. Both are warnings and block no save.
 The save dialog and the review say the change in words ("jetzt beschrieben in Prozess …"). The link
-is saved in the `.c4v` file only. Creating the called process is not part of the form.
+is saved in the `.c4v` file. Creating the called process is not part of the form.
+
+In the process editor, linking a task also draws it as a BPMN call activity, and "Kein Prozess"
+gives it its earlier type back, else a plain task; name, size and flows stay
+([ADR-0025](../adr/0025-bpmn-modeler-saves.md#update-2026-12-23)). Such a save changes the diagram
+file too, and the save bar counts "1 Typ geändert" beside the link. Events, gateways, sub-processes
+and a task right after an event-based gateway keep their look, as does a step linked outside the
+editor. Undo on the canvas takes back the drawing only: the link stays, and the marker shows it. A
+call activity without a process is allowed and offers the link like any task.
 
 The modeler opens with the whole diagram beside the palette and the bpmn.io watermark;
 a diagram that would show smaller than the readable zoom (task text at about 9.6px) starts at that

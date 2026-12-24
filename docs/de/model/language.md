@@ -51,7 +51,7 @@ eigene Deklaration, innerhalb seines Systems.
 Die Schlüsselwörter von Spezifikation 1.0, etwa `owner` oder `site`, können keine Kennungen sein.
 C4visual sagt es und schlägt eine andere vor (`owner_id`). Die später für Kennzahlen, die
 Datenschicht und Wertströme hinzugekommenen Wörter (`measure`, `field`, `schema`, `valueStream`,
-`stage`, `triggers`, ...) bleiben gültige Kennungen
+`stage`, `triggers`, `calls`, ...) bleiben gültige Kennungen
 ([Spezifikation §2](../../reference/language-specification.md#2-lexical-structure)).
 
 ## Auf andere Elemente verweisen
@@ -308,6 +308,20 @@ process q2o "Quote-to-Order" {
 }
 ```
 
+Ein Schritt, den ein eigener Prozess beschreibt, nennt ihn mit `calls`. Dieser Prozess läuft
+innerhalb des Schritts, danach geht der erste weiter; der Schritt behält sein eigenes System, seine
+Daten und seine Rolle ([Verknüpfte Prozesse](linked-processes.md)):
+
+```c4v
+process goods_receipt "Goods receipt" {
+  step inspect "Have the goods inspected" {
+    system wms
+    reads inspection_result
+    calls incoming_inspection
+  }
+}
+```
+
 Einen Prozess, den die Abteilung nicht mehr ausführt, können Sie **archivieren**, statt ihn zu
 löschen: Sein `lifecycle` ist `end_of_life`. Er behält seine Dateien und seine Geschichte und bleibt
 in der Suche, im Editor und im Vergleich, verlässt aber die Prozessliste, die Prozesslandkarte, die
@@ -324,8 +338,9 @@ process quote_by_fax "Angebot per Fax" {
 ```
 
 `lifecycle_until` nennt wie bei einem System das Datum, an dem die aktuelle Phase endet. Ein
-Prozess, der einen archivierten noch als Nachfolger nennt (`triggers`), bekommt eine Warnung
-([Wertströme und Übergaben](value-streams.md)).
+Prozess, der einen archivierten noch als Nachfolger (`triggers`) oder in einem Schritt (`calls`)
+nennt, bekommt eine Warnung ([Wertströme und Übergaben](value-streams.md),
+[Verknüpfte Prozesse](linked-processes.md)).
 
 Wie weit die Modellierung eines Prozesses ist, sagt sein **Status**, `review_status`: `draft`
 (Entwurf), `in_review` (In Abstimmung), `approved` (Abgestimmt) oder `rework` (Überarbeitung

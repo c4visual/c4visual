@@ -8,6 +8,8 @@
 - **Updated:** 2026-11-08, the translate module (a clarification; see [Update 2026-11-08](#update-2026-11-08))
 - **Updated:** 2026-11-17, the interview and drawn diagrams (see
   [Update 2026-11-17](#update-2026-11-17))
+- **Updated:** 2026-12-23, a step linked to a process is drawn as a call activity (see
+  [Update 2026-12-23](#update-2026-12-23))
 
 ## Context
 
@@ -172,3 +174,43 @@ generate itself in the same interview.
   or reordered step would make the DSL disagree with the drawing (a DSL step name wins over the
   drawn label), so it is refused and recorded as an open point (`drawn_diagram`) for the Expert,
   who changes the drawing in the modeler under the rules above.
+
+## Update 2026-12-23
+
+Following [ADR-0048](0048-a-step-calls-a-process.md) (`calls`) and #491. BPMN readers expect a step
+that another process describes to look like a call activity, so the process editor draws it as one.
+The link itself stays in the `.c4v`.
+
+- **A link change that redraws a task is a drawing change.** Setting a called process in the
+  process editor draws the task, of any type, as a `bpmn:CallActivity`; clearing it gives the task its
+  earlier type back. That save writes the `.bpmn` as well as the `.c4v`, and the first one of a
+  hand-written file rewrites it like any drawing change. Every other link-only save still leaves
+  the `.bpmn` byte-identical, also one that only names another process for a call activity.
+- **The type given back** is the one the task had before it was linked in this session, else the one
+  it had when the editor loaded, else a plain task. So a step that was already linked and drawn as
+  a call activity at load becomes a plain task, and a call activity that had no link stays one. A
+  call activity without a link is valid. One exception: a task that was linked and cleared in this
+  session, then made a call activity by hand and linked again, gets its first type back when it is
+  cleared again; the editor cannot tell it from the undone redraw of the cleared link.
+- **A link set before the canvas has the diagram** (it is still loading, also after a language
+  switch) is drawn once it has, and the save waits for it. **During a label edit** the redraw waits
+  until the user ends the edit, on this task or another.
+- **Never redrawn:** events, gateways and sub-processes; an element that is a call activity already;
+  a task that a flow from an event-based gateway reaches (BPMN allows only receive tasks and catch
+  events there); a file without diagram interchange, which has no canvas. Their link is
+  saved in the `.c4v` alone, and in a drawn diagram the marker shows it. A step linked outside the editor (the DSL
+  editor, git, MCP), or whose link is applied again onto another version of the drawing, keeps its
+  drawing until its link changes in the editor.
+- **Undo covers the drawing only,** as for every link. The redraw is one command of the modeler;
+  undoing it leaves the link and its marker. With no other drawing change left, the save then
+  leaves the `.bpmn` byte-identical.
+- **How:** a command of our own (`packages/diagram-ui/src/bpmn/retype-activity.ts`), registered on the
+  modeler's command stack. It changes the type in place: in the XML only the element's tag
+  changes. bpmn-js's replace, which the replace menu uses, is no option here: it resets the
+  size to 100 x 80 and drops vendor extension elements and attributes, which the table above
+  promises to keep. It is no additional module and no moddle extension, so "default modules only"
+  holds.
+- **What a type cannot hold leaves the file:** a user task's `implementation`, a script task's
+  `script`, and the `calledElement` of a call activity whose link is cleared. ADR-0048 keeps
+  `calledElement` and never reads it; a plain task has no place for it. Until the diagram is
+  imported again, changing the type back writes the value again.

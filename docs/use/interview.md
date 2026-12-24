@@ -95,6 +95,10 @@ also one in another department. It records only processes that exist: a follow-u
 described yet becomes an open point for IT. **What will be sent as a proposal** lists these
 placements with the rest.
 
+The assistant does not ask whether a step is described in a process of its own. Link such a step
+afterwards in the process editor
+([Link a step to the process that describes it](keep-your-department-current.md#link-a-step-to-the-process-that-describes-it)).
+
 ### When the focus is KPIs and reports
 
 If the invitation names the focus **KPIs and reports**, the assistant asks about the figures your

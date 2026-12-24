@@ -313,8 +313,8 @@ interview carries:
 - other departments' names;
 - the value streams with their stages;
 - other departments' process names with the stages they sit on;
-- in an interview about one process, that process in full (its steps, links, hand-offs and
-  findings);
+- in an interview about one process, that process in full (its steps with their
+  systems and data, its hand-offs and findings);
 - the project briefing with the notes on the department and the units above it (its parent
   departments, sites, legal entities and the company), and the interview's focus, when an admin
   or the inviter set them;

@@ -6,6 +6,7 @@
   exporterVersion={version} minFitZoom={READABLE_ZOOM} />
 await handle.current?.saveXML(); handle.current?.scrollTo("Task_Auftrag"); handle.current?.focusCanvas();
 handle.current?.zoom(1); handle.current?.fit(); handle.current?.zoomLevel();
+handle.current?.isLoaded(); handle.current?.elementType(id); handle.current?.retypeTask(id, "bpmn:CallActivity");
 ```
 
 The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the same
@@ -25,7 +26,8 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
   `additionalModules`, no `moddleExtensions`, no properties panel. The test compares its modules
   and moddle packages with a plain `new Modeler()` and fails on either word in `src` beyond
   `additionalModules: [modelerTranslateModule(modelerT)]` here and BpmnView's
-  `additionalModules: [modelerTranslateModule(viewerT)]`.
+  `additionalModules: [modelerTranslateModule(viewerT)]`. The view's own command (`retypeTask`,
+  below) is no module: it is registered on the created Modeler's `commandStack`.
 - **German and English (`modeler-translate.ts`):** `MODELER_TEMPLATES` maps every text
   bpmn-js and diagram-js pass to `translate` (the English template, e.g. `"Create task"`) to a key
   under `bpmn.modeler` in `ui.json` (`tool`, `create`, `append`, `action`, `align`, `marker`,
@@ -86,6 +88,37 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
   is bpmn-js's element search). bpmn-js's replace menu keeps the id (`ReplaceElementBehaviour`
   re-claims it); the test pins it for a task (through the context pad's wrench), an event and a
   gateway.
+- **A task drawn as a call activity (`retypeTask(id, type)`, `retype-activity.ts`):** the page draws a
+  step linked to a process ([ADR-0048](../../../docs/adr/0048-a-step-calls-a-process.md)) as a
+  `bpmn:CallActivity` and gives it its type back when the link is cleared; which type that is, is
+  the page's rule (`elementType(id)` reads the one drawn now). `BpmnTaskType` is the eight task types
+  and the call activity.
+  - **In place, not with `bpmnReplace`.** bpmn-js's replace makes a new shape: size back to 100 × 80,
+    vendor attributes and `extensionElements` dropped, new ids for nested elements, the element moved
+    to the end of the file, the selection changed (two `onSelect` calls). `RetypeActivityHandler`
+    puts a new business object into the same shape instead: it copies every own value the new type
+    has and the `$attrs`, and swaps the object in `flowElements` (same index), the lanes'
+    `flowNodeRef`, the flows' and associations' ends, the boundary events' `attachedToRef`, the DI
+    and the claimed id. In the saved XML only the element's tag changes; `onSelect` is not called,
+    badges and context pad stay.
+  - **What only the old type has** (`implementation`, `script`, `calledElement`, …) is kept beside the
+    new object, so changing back writes it again; a new import (another `xml`, a language switch) or
+    bpmn-js's replace menu in between loses it.
+  - **One command of the stack:** `onChange` reports `dirty` like any other command (so a save writes
+    the `.bpmn`, ADR-0025), undo returns to the byte-identical drawing, redo reuses the object of the
+    first run, which later commands refer to.
+  - **An open label edit is left alone,** also one on another task: a command would make bpmn-js cancel
+    it, and completing it would cut the name off and send the next keys to the canvas (Backspace
+    deletes there). The redraw waits (`waitingRedraws`) and runs a microtask after
+    `directEditing.deactivate`, or with `saveXML()` and a language switch, which complete the edit;
+    until then `elementType` answers the type to come and `onChange` reports `dirty`.
+  - **After an import** call it from an effect, not inside the `onChange` that reports the import: the
+    view ignores commands until the import is through. `isLoaded()` says whether there is a diagram.
+  - **`false` and no command** for an unknown id, events, gateways, sub-processes, an element that has
+    the type already, and one a flow from an event-based gateway reaches (BPMN allows only receive
+    tasks and catch events there; bpmn-js's rules would refuse that flow).
+  - Registered for every Modeler, so also after a language switch. After a bpmn-js upgrade
+    `test/bpmn-modeler-retype.test.tsx` checks the services and moddle parts it relies on.
 - **Handle:** `saveXML()` completes an open label edit, sets `exporter="C4visual"`
   (`BPMN_EXPORTER`) and `exporterVersion` (the required `exporterVersion` prop, the running
   C4visual version per ADR-0025, which replaces an earlier tool's version) on `bpmn:definitions` and returns

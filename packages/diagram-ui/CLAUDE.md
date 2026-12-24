@@ -77,8 +77,8 @@ events out, never data fetching or business rules.
 - `src/bpmn/`: `bpmn-view.tsx` (viewer), `bpmn-modeler-view.tsx` (Modeler), `overlay-layer.tsx`
   (`useBpmnOverlayLayer`), `overlay-model.ts`, `task-overlay.tsx`, `diagram-nodes.ts`,
   `initial-viewport.ts`, `modeler-fit.ts` (fit and scroll beside the palette),
-  `modeler-translate.ts`, `viewer-options.ts`, `viewer-services.ts`, `modeler-services.ts`,
-  `types.ts`, `bpmn-view.css`, `bpmn-modeler.css`.
+  `modeler-translate.ts`, `retype-activity.ts` (a task's type changed in place),
+  `viewer-options.ts`, `viewer-services.ts`, `modeler-services.ts`, `types.ts`, `bpmn-view.css`, `bpmn-modeler.css`.
 - `src/shared/`: `page-wheel.tsx` (wheel scrolls the page, zoom keys), `platform.ts`,
   `severity.tsx`.
 - `src/theme/`: `tokens.css`, `fonts.css`, `theme.css`.
@@ -99,8 +99,9 @@ events out, never data fetching or business rules.
   task props, findings, overlays and badge rows, changes, highlight, low zoom, initial view,
   wheel, theme, sub-processes, watermark, overlay layer, drill-down titles.
 - [BpmnModelerView (`src/bpmn/`)](notes/bpmnmodelerview.md): read before changing the Modeler:
-  lazy load, modules, translations, language switch, selection, `onChange`, ids, the handle, fit
-  and scroll beside the palette, keyboard, theme, watermark.
+  lazy load, modules, translations, language switch, selection, `onChange`, ids, a task drawn as a
+  call activity (`retypeTask`), the handle, fit and scroll beside the palette, keyboard, theme,
+  watermark.
 - [Tests](notes/tests.md): read before changing test setup, shared workers, the raw-colour and
   comment scanners, theme build test or the BPMN test utils.
 - [Release-review legend and labels](notes/release-review-legend-and-labels.md): read

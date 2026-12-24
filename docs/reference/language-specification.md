@@ -1787,7 +1787,8 @@ process wareneingang_buchen "Wareneingang buchen" {
 - **Removing** a called process leaves C4V-REF-001 at its callers; **archiving** it leaves
   C4V-PR-011.
 - **Drawing.** A BPMN call activity is only a way to draw the step. `calledElement` in a `.bpmn`
-  file is kept but not read as a link.
+  file is not read as a link; it is kept while the step is drawn as a call activity
+  ([ADR-0025](../adr/0025-bpmn-modeler-saves.md#update-2026-12-23)).
 
 **How deep to go.** Give a step a process of its own when it has another owner, is used in more than
 one place, or makes the diagram hard to read. Stop where one role finishes the step in one go in one
