@@ -107,7 +107,7 @@ export async function planProcessDiagram(
   const base = await compile(files);
   const derived = descriptionOfDslProcess(base.model, process, options.department);
   if (!derived.ok) return { ok: false, reason: "invalid_context", issues: derived.issues };
-  const generated = generateBpmn(derived.description);
+  const generated = generateBpmn(derived.description, derived.callActivities);
   if (!generated.ok) return { ok: false, reason: "invalid_description", issues: generated.issues };
   return plan(files, derived.description, options, base, generated.xml, true);
 }

@@ -18,7 +18,15 @@ export function descriptionOfDslProcess(
   key: ProcessKey,
   department: OrgKey,
 ):
-  | { readonly ok: true; readonly description: ProcessDescription }
+  | {
+      readonly ok: true;
+      readonly description: ProcessDescription;
+      /**
+       * The steps that name the process that describes them (`calls`, ADR-0048), to draw as call
+       * activities. Beside the description, which the interview shares: it never sets a call.
+       */
+      readonly callActivities: ReadonlySet<string>;
+    }
   | { readonly ok: false; readonly issues: readonly ProcessDraftIssue[] } {
   const process = model.elements[key];
   if (process?.kind !== "process") return refuse("not_found", key);
@@ -128,6 +136,9 @@ export function descriptionOfDslProcess(
       flows,
       openPoints: [],
     },
+    callActivities: new Set(
+      process.steps.filter((step) => step.calls !== undefined).map(({ id }) => id),
+    ),
   };
 }
 function refuse(reason: ProcessDraftIssue["reason"], path: string) {

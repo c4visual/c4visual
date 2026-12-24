@@ -20,8 +20,8 @@ import {
   type Process,
   type ProcessKey,
 } from "@c4visual/model";
+import { findingsOfRemovedCalls } from "../process-journey/called-process-findings";
 import { stepFindings } from "../process-journey/journey-data";
-import { findingsOfRemovedCalls } from "./called-process-findings";
 
 /** One side of the comparison: a compile's findings. */
 export interface FindingsSide {

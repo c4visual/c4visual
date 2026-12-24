@@ -103,8 +103,9 @@ Die Key-User der Abteilung des Prozesses, Experten und Admins setzen die Verknü
 - bei einem Prozess ohne Diagramm im Formular, das „Verknüpfung bearbeiten“ in den Schritt-Details
   öffnet.
 
-Öffnen Sie die Liste und suchen Sie nach Prozess oder Abteilung. Sie bietet die aktiven Prozesse
-aller Abteilungen an. „Kein Prozess“ entfernt die Verknüpfung. Den verknüpften Prozess muss es schon
+Öffnen Sie die Liste und suchen Sie nach Prozess oder Abteilung. Sie bietet die anderen
+aktiven Prozesse aller Abteilungen an; ein Prozess kann nicht Teil seines eigenen Schritts sein.
+„Kein Prozess“ entfernt die Verknüpfung. Den verknüpften Prozess muss es schon
 geben; das Formular legt ihn nicht an. [Den eigenen Bereich
 pflegen](../use/keep-your-department-current.md#einen-schritt-mit-dem-prozess-verknüpfen-der-ihn-beschreibt)
 geht es Schritt für Schritt durch.
@@ -122,7 +123,8 @@ und kein KI-Entwurf setzt die Verknüpfung.
 
 Im Prozess-Editor wird eine Aufgabe, die Sie verknüpfen, als BPMN-Aufrufaktivität gezeichnet: mit
 dickem Rand und einem kleinen Pluszeichen. Name, Größe, Pfeile und die übrigen Verknüpfungen des
-Schritts bleiben.
+Schritts bleiben. „Diagramm erzeugen“ zeichnet die verknüpften Schritte eines Prozesses ohne Diagramm
+genauso.
 
 Entfernen Sie die Verknüpfung noch vor dem Speichern, bekommt die Aufgabe ihren früheren Typ zurück.
 War die Verknüpfung beim Öffnen des Editors schon gespeichert, wird daraus eine einfache Aufgabe:
@@ -137,7 +139,7 @@ Setzen Sie den Typ neu, wenn Sie ihn brauchen.
 - Rückgängig auf der Zeichenfläche nimmt nur die Zeichnung zurück. Die Verknüpfung bleibt, bis Sie
   „Kein Prozess“ wählen.
 - Ereignisse, Gateways, Teilprozesse und eine Aufgabe direkt nach einem ereignisbasierten Gateway
-  behalten ihr Aussehen. Das gilt auch für einen Schritt, dessen Verknüpfung in der `.c4v`-Datei
+  behalten ihr Aussehen. Das gilt auch für einen gezeichneten Schritt, dessen Verknüpfung in der `.c4v`-Datei
   eingetragen wurde.
 - Die Zeichnung allein ist keine Verknüpfung: Den Prozess, den eine Aufrufaktivität in der
   `.bpmn`-Datei nennt, liest C4visual nicht. Wählen Sie den Prozess im Formular oder schreiben Sie

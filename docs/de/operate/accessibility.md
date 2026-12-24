@@ -14,6 +14,9 @@ Dienst.
 
 - **Automatische Seitenprüfungen:** Im November 2026 hat axe-core 4.10 30 Seiten für jede Rolle
   geprüft, im hellen und im dunklen Farbschema, in Chromium. Was es gefunden hat, ist behoben.
+  Im Dezember 2026 hat es auch die Listen mit Suchfeld im Formular, das einen Schritt verknüpft
+  (System, Rolle, Daten und Prozess), im geöffneten Zustand geprüft, in beiden Farbschemata, ohne
+  Verstoß.
 - **Tastatur:** Die Befehlspalette, die Navigation, Filter, Formulare und Dialoge, der Weg von einem
   Element zu seinen Schnittstellen, der Editor sowie Auswahl, Verknüpfen und Speichern im
   Prozess-Editor funktionieren ohne Maus. Browsertests prüfen eine Auswahl dieser Wege bei jeder

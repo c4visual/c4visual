@@ -13,6 +13,7 @@ import type {
   EditPreview,
   PreviewEditsRequest,
   RefInfo,
+  UserPreferences,
 } from "@c4visual/api-contract";
 import { type LocaleResources, resources } from "@c4visual/i18n";
 import type { Diagnostic, LinkStep, Provenance } from "@c4visual/model";
@@ -127,6 +128,7 @@ async function renderJourney(options: {
   /** Default: main. */
   readonly ref?: string;
   readonly refs?: readonly RefInfo[];
+  readonly preferences?: UserPreferences;
 }) {
   const rendered = await renderApp({
     url: `/r/${encodeURIComponent(options.ref ?? "main")}/process/${options.process ?? "p2p"}`,
@@ -134,6 +136,7 @@ async function renderJourney(options: {
     workspace: await workspace(),
     routes: options.routes ?? (() => undefined),
     ...(options.refs === undefined ? {} : { refs: options.refs }),
+    ...(options.preferences === undefined ? {} : { preferences: options.preferences }),
   });
   if (options.step !== undefined) {
     const list = await screen.findByRole("region", { name: "Ablauf" });
@@ -151,10 +154,10 @@ async function linkFreigabeToDms(rendered: Awaited<ReturnType<typeof renderJourn
   // "ohne IT" off, then the DMS.
   await user.click(within(form).getByRole("checkbox", { name: "ohne IT (von Hand)" }));
   await user.click(within(form).getByRole("button", { name: /^System/ }));
-  const menu = await screen.findByRole("menu");
-  await user.type(within(menu).getByRole("textbox", { name: "Systeme suchen" }), "DMS");
-  await user.click(within(menu).getByRole("menuitemradio", { name: /DMS/ }));
-  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  const menu = await screen.findByRole("dialog");
+  await user.type(within(menu).getByRole("combobox", { name: "Systeme suchen" }), "DMS");
+  await user.click(within(menu).getByRole("option", { name: /DMS/ }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   return form;
 }
 
@@ -469,10 +472,10 @@ describe("the journey", () => {
     };
     const pickProcess = async (form: HTMLElement, query: string) => {
       await user.click(process(form));
-      const menu = await screen.findByRole("menu");
-      await user.type(within(menu).getByRole("textbox", { name: "Prozesse suchen" }), query);
+      const menu = await screen.findByRole("dialog");
+      await user.type(within(menu).getByRole("combobox", { name: "Prozesse suchen" }), query);
       await user.keyboard("{Enter}");
-      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     };
 
     const form = await openForm(rendered.details);
@@ -519,8 +522,8 @@ describe("the journey", () => {
     await user.click(within(details).getByRole("button", { name: "Verknüpfung bearbeiten" }));
     const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
     await user.click(within(form).getByRole("button", { name: /^Beschrieben in Prozess/ }));
-    const menu = await screen.findByRole("menu");
-    await user.click(within(menu).getByRole("menuitemradio", { name: "Order-to-Cash" }));
+    const menu = await screen.findByRole("dialog");
+    await user.click(within(menu).getByRole("option", { name: "Order-to-Cash" }));
     await ready(form, "Vorschlag senden");
     const footer = form.querySelector<HTMLElement>("[data-section-footer]");
     expect(footer?.textContent).toContain("1 neu");
@@ -606,12 +609,24 @@ describe("the journey", () => {
     await user.click(within(details).getByRole("button", { name: "Verknüpfung bearbeiten" }));
     const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
     await user.click(within(form).getByRole("button", { name: "Rolle Einkäufer/in" }));
-    const menu = await screen.findByRole("menu");
-    const none = within(menu).getAllByRole("menuitemradio")[0] as HTMLElement;
+    const menu = await screen.findByRole("dialog");
+    const none = within(menu).getAllByRole("option")[0] as HTMLElement;
     expect(none.textContent).toBe("Keine Rolle");
     await user.click(none);
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(within(form).getByRole("button", { name: "Rolle Rolle wählen" })).toBeTruthy();
+  });
+
+  test("for Experts the closed Rolle field has name and path as a title", async () => {
+    const { user, details } = await renderJourney({
+      step: /Bestellung freigeben/,
+      session: EXPERT,
+      preferences: { audience: "expert" },
+    });
+    await user.click(within(details).getByRole("button", { name: "Verknüpfung bearbeiten" }));
+    const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
+    const role = within(form).getByRole("button", { name: "Rolle Einkäufer/in" });
+    expect(within(role).getByTitle("Einkäufer/in · einkauf.einkaeufer")).toBeTruthy();
   });
 
   test("'Abbrechen' closes the form; focus returns to 'Verknüpfung bearbeiten'", async () => {
@@ -826,9 +841,9 @@ describe("the journey", () => {
     // A new pick previews again: still only the system, never the other user's read undone.
     const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
     await rendered.user.click(within(form).getByRole("button", { name: "Rolle Einkäufer/in" }));
-    const menu = await screen.findByRole("menu");
-    await rendered.user.click(within(menu).getAllByRole("menuitemradio")[0] as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    const menu = await screen.findByRole("dialog");
+    await rendered.user.click(within(menu).getAllByRole("option")[0] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await previewSettled();
     await waitFor(() =>
       expect(previews.at(-1)).toEqual({ operations: [{ ...FREIGABE, performer: null }] }),
@@ -884,7 +899,8 @@ async function unmarkedTexts(root: HTMLElement): Promise<string[]> {
   for (const element of root.querySelectorAll("[aria-label], [title], [placeholder]")) {
     for (const attribute of ["aria-label", "title", "placeholder"]) {
       const value = element.getAttribute(attribute);
-      if (value !== null && /\p{L}/u.test(value) && !value.includes("⟦")) found.push(value);
+      if (value === null || known.has(value)) continue;
+      if (/\p{L}/u.test(value) && !value.includes("⟦")) found.push(value);
     }
   }
   return found;

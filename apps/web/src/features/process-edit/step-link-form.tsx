@@ -44,9 +44,9 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import {
+  clearingEntryPlace,
   type PickerSearch,
   pickerSearchShown,
-  startsWithPickerQuery,
   usePickerSearch,
 } from "../../components/ui/dropdown-menu-search";
 import { cn } from "../../lib/utils";
@@ -114,6 +114,11 @@ export interface StepLinkFormProps {
   readonly options: LinkOptions;
   /** A pick: the fields it changes and the value to show next (`nextStepLinkValue`). */
   readonly onChange: (change: StepLinkChange, next: StepLinkValue) => void;
+  /**
+   * The process the step is part of: "Beschrieben in Prozess" does not offer it, since a process
+   * that is part of its own step always gets C4V-PR-010.
+   */
+  readonly process: ProcessKey;
   /** Expert mode: DSL paths beside the names. */
   readonly technical?: boolean;
   /** The System field's button, e.g. to move focus there (the unlinked-task navigation). */
@@ -194,6 +199,7 @@ export function StepLinkForm(props: StepLinkFormProps) {
         />
       )}
       <CalledProcessField
+        own={props.process}
         calls={value.calls}
         options={options.processes}
         technical={technical}
@@ -206,6 +212,39 @@ export function StepLinkForm(props: StepLinkFormProps) {
 
 const FIELD_LABEL = "font-medium text-[13px] leading-[19px]";
 const PATH = "font-mono text-text-muted text-xs";
+
+/**
+ * What a closed field's button shows: the picked entry's name and, in Expert mode, its path, or
+ * the placeholder. Where both do not fit (a phone), the path gives way before the name
+ * (`shrink-[999]`), and neither widens the page; the title has both in full. `id` is the name's,
+ * for the button's `aria-labelledby`.
+ */
+export function FieldValue(props: {
+  readonly id: string;
+  readonly name: string | undefined;
+  readonly path?: string | undefined;
+  readonly placeholder: string;
+}) {
+  const { id, name, path } = props;
+  return (
+    <span
+      title={name === undefined || path === undefined ? name : `${name} · ${path}`}
+      className="flex min-w-0 flex-1 items-center gap-2"
+    >
+      <span
+        id={id}
+        className={cn("min-w-0 flex-auto truncate", name === undefined && "text-text-muted")}
+      >
+        {name ?? props.placeholder}
+      </span>
+      {path !== undefined && (
+        <span data-field-path="" className={cn(PATH, "min-w-0 shrink-[999] truncate")}>
+          {path}
+        </span>
+      )}
+    </span>
+  );
+}
 
 function SystemField(props: {
   readonly value: StepLinkValue;
@@ -235,7 +274,7 @@ function SystemField(props: {
         {t("processEdit.link.system")}
       </label>
       <DropdownMenu onOpenChange={search.onOpenChange}>
-        <DropdownMenuTrigger asChild disabled={value.manual}>
+        <DropdownMenuTrigger asChild disabled={value.manual} {...search.triggerProps}>
           <button
             ref={props.systemRef}
             type="button"
@@ -243,25 +282,14 @@ function SystemField(props: {
             aria-labelledby={`${id}-label ${id}-value`}
             className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text disabled:cursor-default disabled:opacity-50"
           >
-            <span
+            <FieldValue
               id={`${id}-value`}
-              className={
-                system === undefined
-                  ? "min-w-0 flex-1 truncate text-text-muted"
-                  : "min-w-0 flex-1 truncate"
-              }
-            >
-              {system === undefined
-                ? t(
-                    value.manual
-                      ? "processEdit.link.manualSystem"
-                      : "processEdit.link.chooseSystem",
-                  )
-                : props.label(system)}
-            </span>
-            {props.technical && system !== undefined && (
-              <span className={PATH}>{dslPath(system)}</span>
-            )}
+              name={system === undefined ? undefined : props.label(system)}
+              path={technical && system !== undefined ? dslPath(system) : undefined}
+              placeholder={t(
+                value.manual ? "processEdit.link.manualSystem" : "processEdit.link.chooseSystem",
+              )}
+            />
             <span aria-hidden="true" className="text-text-muted">
               ▾
             </span>
@@ -329,30 +357,39 @@ function SystemMenuItems(props: {
   const { search, system, noSystem, t } = props;
   const texts = (option: LinkOption<string>) =>
     props.technical ? [option.label, option.path] : [option.label];
-  const showNoSystem = search.matches([noSystem]);
   const shown = props.options.filter((option) => search.matches(texts(option)));
+  const place = clearingEntryPlace(
+    noSystem,
+    search.query,
+    shown.map(({ label }) => label),
+  );
+  const noSystemItem = (
+    <DropdownMenuRadioItem value={NO_SYSTEM} className="text-text-2">
+      {noSystem}
+    </DropdownMenuRadioItem>
+  );
   return search.list(
     <>
-      {!showNoSystem && shown.length === 0 && (
+      {place === "hidden" && shown.length === 0 && (
         <DropdownMenuLabel>{t("processEdit.link.noMatch")}</DropdownMenuLabel>
       )}
       <DropdownMenuRadioGroup
         value={system ?? NO_SYSTEM}
-        onValueChange={(key) =>
-          props.onChange({ system: key === NO_SYSTEM ? null : (key as LandscapeKey) })
-        }
+        onValueChange={(key) => {
+          // Radix also reports the checked item: picking it again changes nothing.
+          if (key === (system ?? NO_SYSTEM)) return;
+          props.onChange({ system: key === NO_SYSTEM ? null : (key as LandscapeKey) });
+        }}
       >
-        {showNoSystem && (
-          <DropdownMenuRadioItem value={NO_SYSTEM} className="text-text-2">
-            {noSystem}
-          </DropdownMenuRadioItem>
-        )}
+        {place === "first" && noSystemItem}
         {shown.map((option) => (
           <DropdownMenuRadioItem key={option.key} value={option.key}>
             <span className="min-w-0 flex-1 truncate">{option.label}</span>
             {props.technical && <span className={PATH}>{option.path}</span>}
           </DropdownMenuRadioItem>
         ))}
+        {place === "last" && shown.length > 0 && <DropdownMenuSeparator />}
+        {place === "last" && noSystemItem}
       </DropdownMenuRadioGroup>
       {props.onNewTool !== undefined && (
         <>
@@ -373,12 +410,14 @@ const NO_PROCESS = "";
 
 /**
  * "Beschrieben in Prozess" (`calls`, ADR-0048): the process that describes the step in full, a
- * menu of every active process under its department, "Kein Prozess" first (while searching last,
- * see `CalledProcessMenuItems`). The sentence below it always stands: the step keeps its own
+ * menu of every active process but the step's own under its department, "Kein Prozess" first (while
+ * searching see `clearingEntryPlace`). The sentence below it always stands: the step keeps its own
  * system, data and role. An archived process is not offered; one the step names already shows its
  * name and "Archiviert".
  */
 function CalledProcessField(props: {
+  /** The process the step is part of. */
+  readonly own: ProcessKey;
   readonly calls: ProcessKey | undefined;
   readonly options: readonly ProcessOption[];
   readonly technical: boolean;
@@ -393,13 +432,19 @@ function CalledProcessField(props: {
     label: t("processEdit.link.searchProcesses"),
     placeholder: t("processEdit.link.searchPlaceholder"),
   });
+  const text =
+    calls === undefined
+      ? undefined
+      : called === undefined
+        ? dslPath(calls)
+        : `${called.label} · ${called.departmentName}`;
   return (
     <div className="flex flex-col gap-1.5" data-called-process-field="">
       <label id={`${id}-label`} htmlFor={`${id}-process`} className={FIELD_LABEL}>
         {t("processEdit.link.calls")}
       </label>
       <DropdownMenu onOpenChange={search.onOpenChange}>
-        <DropdownMenuTrigger asChild>
+        <DropdownMenuTrigger asChild {...search.triggerProps}>
           <button
             type="button"
             id={`${id}-process`}
@@ -407,21 +452,12 @@ function CalledProcessField(props: {
             aria-describedby={`${id}-hint`}
             className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text"
           >
-            <span
+            <FieldValue
               id={`${id}-value`}
-              className={
-                calls === undefined
-                  ? "min-w-0 flex-1 truncate text-text-muted"
-                  : "min-w-0 flex-1 truncate"
-              }
-            >
-              {calls === undefined
-                ? t("processEdit.link.chooseProcess")
-                : called === undefined
-                  ? dslPath(calls)
-                  : `${called.label} · ${called.departmentName}`}
-            </span>
-            {technical && called !== undefined && <span className={PATH}>{called.path}</span>}
+              name={text}
+              path={technical ? called?.path : undefined}
+              placeholder={t("processEdit.link.chooseProcess")}
+            />
             <span aria-hidden="true" className="text-text-muted">
               ▾
             </span>
@@ -430,13 +466,14 @@ function CalledProcessField(props: {
         <DropdownMenuContent
           align="start"
           className={cn(
-            "w-(--radix-dropdown-menu-trigger-width) max-w-[calc(100vw-32px)]",
+            "w-(--radix-dropdown-menu-trigger-width) min-w-80 max-w-[calc(100vw-32px)]",
             search.contentClassName,
           )}
           {...search.contentProps}
         >
           <CalledProcessMenuItems
             search={search}
+            own={props.own}
             options={props.options}
             calls={calls}
             technical={technical}
@@ -460,12 +497,14 @@ function CalledProcessField(props: {
 }
 
 /**
- * The process menu's items: built only while the menu is open (`SystemMenuItems`). Enter in the
- * search picks the first entry, so "Kein Prozess" never stands before a match and shows only for
- * a query it begins with: "pro" or "ein" looks for a process and must not clear the link.
+ * The process menu's items: built only while the menu is open (`SystemMenuItems`). A search also
+ * matches the department, and Enter picks the first entry: the processes whose own name matches
+ * come before those only their department brings in, each part sorted as the options are.
  */
 function CalledProcessMenuItems(props: {
   readonly search: PickerSearch;
+  /** The process the step is part of: left out, unless the step names it already. */
+  readonly own: ProcessKey;
   /** Sorted by department (`linkOptions`); the archived ones are left out here. */
   readonly options: readonly ProcessOption[];
   readonly calls: ProcessKey | undefined;
@@ -475,23 +514,35 @@ function CalledProcessMenuItems(props: {
 }) {
   const { search, t } = props;
   const none = t("processEdit.link.noProcess");
-  const searching = search.query !== "";
-  const showNone = !searching || startsWithPickerQuery(none, search.query);
-  const groups = new Map<string, ProcessOption[]>();
+  const byName: ProcessOption[] = [];
+  const byDepartment: ProcessOption[] = [];
   for (const option of props.options) {
     if (option.archived === true) continue;
-    const texts = [option.label, option.departmentName];
-    if (!search.matches(props.technical ? [...texts, option.path] : texts)) continue;
-    groups.set(option.department, [...(groups.get(option.department) ?? []), option]);
+    if (option.key === props.own && option.key !== props.calls) continue;
+    const texts = props.technical ? [option.label, option.path] : [option.label];
+    if (search.matches(texts)) byName.push(option);
+    else if (search.matches([...texts, option.departmentName])) byDepartment.push(option);
   }
-  const noneItem = showNone && (
+  const shown = [...byName, ...byDepartment];
+  const groups: ProcessOption[][] = [];
+  for (const option of shown) {
+    const last = groups.at(-1);
+    if (last?.[0]?.department === option.department) last.push(option);
+    else groups.push([option]);
+  }
+  const place = clearingEntryPlace(
+    none,
+    search.query,
+    shown.map(({ label }) => label),
+  );
+  const noneItem = (
     <DropdownMenuRadioItem value={NO_PROCESS} className="text-text-2">
       {none}
     </DropdownMenuRadioItem>
   );
   return search.list(
     <>
-      {!showNone && groups.size === 0 && (
+      {place === "hidden" && shown.length === 0 && (
         <DropdownMenuLabel>{t("processEdit.link.noMatch")}</DropdownMenuLabel>
       )}
       <DropdownMenuRadioGroup
@@ -503,22 +554,31 @@ function CalledProcessMenuItems(props: {
           props.onChange({ calls: key === NO_PROCESS ? null : (key as ProcessKey) });
         }}
       >
-        {!searching && noneItem}
-        {[...groups].map(([department, options]) => (
-          <Fragment key={department}>
+        {place === "first" && noneItem}
+        {groups.map((options) => (
+          <Fragment key={options[0]?.key}>
             <DropdownMenuLabel className={MENU_HEADING}>
               {options[0]?.departmentName}
             </DropdownMenuLabel>
             {options.map((option) => (
               <DropdownMenuRadioItem key={option.key} value={option.key}>
-                <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                {props.technical && <span className={PATH}>{option.path}</span>}
+                {/* A long name wraps; a path without room beside it goes to the next line. */}
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                  <span title={option.label} className="min-w-0 grow [overflow-wrap:anywhere]">
+                    {option.label}
+                  </span>
+                  {props.technical && (
+                    <span className={cn(PATH, "min-w-0 [overflow-wrap:anywhere]")}>
+                      {option.path}
+                    </span>
+                  )}
+                </span>
               </DropdownMenuRadioItem>
             ))}
           </Fragment>
         ))}
-        {searching && showNone && groups.size > 0 && <DropdownMenuSeparator />}
-        {searching && noneItem}
+        {place === "last" && shown.length > 0 && <DropdownMenuSeparator />}
+        {place === "last" && noneItem}
       </DropdownMenuRadioGroup>
     </>,
   );
@@ -627,10 +687,12 @@ export function ChipsField(props: {
           return (
             <span
               key={key}
-              className="inline-flex min-h-7 items-center gap-1.5 rounded bg-track py-0 pr-1 pl-2 text-[13px] text-text-2"
+              className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded bg-track py-0 pr-1 pl-2 text-[13px] text-text-2"
             >
-              {name}
-              {props.technical && <span className={PATH}>{dslPath(key)}</span>}
+              <span className="break-words">{name}</span>
+              {props.technical && (
+                <span className={cn(PATH, "min-w-0 [overflow-wrap:anywhere]")}>{dslPath(key)}</span>
+              )}
               <button
                 type="button"
                 aria-label={t("processEdit.link.remove", { name })}
@@ -640,7 +702,7 @@ export function ChipsField(props: {
                   // The chip goes; keyboard focus stays in the field.
                   add.current?.focus();
                 }}
-                className="inline-flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-sm text-text-2 hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"
+                className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-sm text-text-2 hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"
               >
                 ×
               </button>
@@ -648,7 +710,7 @@ export function ChipsField(props: {
           );
         })}
         <DropdownMenu onOpenChange={search.onOpenChange}>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild {...search.triggerProps}>
             <button
               ref={add}
               type="button"
@@ -772,7 +834,7 @@ export function performerMenuClassName(search: PickerSearch, triggerWidth = fals
 /**
  * The items of a performer menu: `first` ("Rolle der Lane", "Keine Rolle"), then the roles,
  * actors and departments under their headings, as radio items checked by `value`, filtered by
- * `search` (`usePerformerSearch`; `first` like any entry, a heading only with matches).
+ * `search` (`usePerformerSearch`; `first` by `clearingEntryPlace`, a heading only with matches).
  */
 export function PerformerMenuItems(props: {
   readonly search: PickerSearch;
@@ -785,7 +847,6 @@ export function PerformerMenuItems(props: {
 }) {
   const { search } = props;
   const t = usePlainT();
-  const showFirst = search.matches([props.first]);
   const groups = PERFORMER_GROUPS.map((group) => ({
     group,
     options: props.options.filter(
@@ -794,20 +855,30 @@ export function PerformerMenuItems(props: {
         search.matches(props.technical ? [option.label, option.path] : [option.label]),
     ),
   })).filter(({ options }) => options.length > 0);
+  const place = clearingEntryPlace(
+    props.first,
+    search.query,
+    groups.flatMap(({ options }) => options.map(({ label }) => label)),
+  );
+  const firstItem = (
+    <DropdownMenuRadioItem value={NO_PERFORMER} className="text-text-2">
+      {props.first}
+    </DropdownMenuRadioItem>
+  );
   return search.list(
     <>
-      {!showFirst && groups.length === 0 && (
+      {place === "hidden" && groups.length === 0 && (
         <DropdownMenuLabel>{t("processEdit.link.noMatch")}</DropdownMenuLabel>
       )}
       <DropdownMenuRadioGroup
         value={props.value ?? NO_PERFORMER}
-        onValueChange={(key) => props.onChange(key === NO_PERFORMER ? null : (key as PerformerKey))}
+        onValueChange={(key) => {
+          // Radix also reports the checked item: picking it again changes nothing.
+          if (key === (props.value ?? NO_PERFORMER)) return;
+          props.onChange(key === NO_PERFORMER ? null : (key as PerformerKey));
+        }}
       >
-        {showFirst && (
-          <DropdownMenuRadioItem value={NO_PERFORMER} className="text-text-2">
-            {props.first}
-          </DropdownMenuRadioItem>
-        )}
+        {place === "first" && firstItem}
         {groups.map(({ group, options }) => (
           <Fragment key={group}>
             <DropdownMenuLabel className={MENU_HEADING}>
@@ -821,6 +892,8 @@ export function PerformerMenuItems(props: {
             ))}
           </Fragment>
         ))}
+        {place === "last" && groups.length > 0 && <DropdownMenuSeparator />}
+        {place === "last" && firstItem}
       </DropdownMenuRadioGroup>
     </>,
   );
@@ -871,7 +944,7 @@ export function StepRoleField(props: StepRoleFieldProps) {
       </p>
       {props.writable && (
         <DropdownMenu onOpenChange={search.onOpenChange}>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild {...search.triggerProps}>
             <button
               type="button"
               aria-describedby={`${id}-label ${id}-value`}

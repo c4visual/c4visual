@@ -1,9 +1,33 @@
 // shadcn/ui dropdown menu (Radix), adapted to the design tokens. Only the parts the shell uses.
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { CheckIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, createContext, useContext, useId } from "react";
 import { usePortalContainer } from "../../lib/fullscreen";
 import { cn } from "../../lib/utils";
+
+/**
+ * Set inside the list of a menu with a search field (`usePickerSearch`): the popup is a combobox
+ * with a listbox then, so its items are options, not menu items. `enter` is the id of the option
+ * that Enter in the search field picks, which is marked like the item with focus.
+ */
+export const DropdownMenuListbox = createContext<
+  { readonly enter: string | undefined } | undefined
+>(undefined);
+
+/** The value of the radio group around an item: which option of a listbox is the chosen one. */
+const RadioGroupValue = createContext<string | undefined>(undefined);
+
+/** What makes an item an option of the listbox around it; nothing in an ordinary menu. */
+function useOptionProps() {
+  const id = useId();
+  const listbox = useContext(DropdownMenuListbox);
+  if (listbox === undefined) return undefined;
+  return {
+    id,
+    role: "option",
+    "data-picker-enter": listbox.enter === id ? "" : undefined,
+  } as const;
+}
 
 export function DropdownMenu(props: ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -52,14 +76,16 @@ export function DropdownMenuItem({
   className,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Item>) {
+  const option = useOptionProps();
   return (
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "relative flex min-h-10 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-surface-subtle data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "relative flex min-h-10 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-surface-subtle data-[picker-enter]:bg-surface-subtle data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}
+      {...option}
     />
   );
 }
@@ -67,7 +93,11 @@ export function DropdownMenuItem({
 export function DropdownMenuRadioGroup(
   props: ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>,
 ) {
-  return <DropdownMenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
+  return (
+    <RadioGroupValue value={props.value}>
+      <DropdownMenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />
+    </RadioGroupValue>
+  );
 }
 
 export function DropdownMenuRadioItem({
@@ -75,14 +105,18 @@ export function DropdownMenuRadioItem({
   children,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+  const option = useOptionProps();
+  const chosen = useContext(RadioGroupValue) === props.value;
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex min-h-10 cursor-pointer select-none items-center gap-2 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-surface-subtle data-[disabled]:opacity-50",
+        "relative flex min-h-10 cursor-pointer select-none items-center gap-2 rounded-lg py-1.5 pr-2.5 pl-8 text-[13px] outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-surface-subtle data-[picker-enter]:bg-surface-subtle data-[disabled]:opacity-50",
         className,
       )}
       {...props}
+      {...option}
+      {...(option === undefined ? {} : { "aria-selected": chosen, "aria-checked": undefined })}
     >
       <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
@@ -124,11 +158,14 @@ export function DropdownMenuSeparator({
   className,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Separator>) {
+  // A listbox holds options only: there the line is decoration.
+  const listbox = useContext(DropdownMenuListbox) !== undefined;
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
       className={cn("-mx-1 my-1 h-px bg-border", className)}
       {...props}
+      {...(listbox ? { role: "presentation", "aria-orientation": undefined } : {})}
     />
   );
 }

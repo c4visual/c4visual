@@ -22,7 +22,7 @@ import {
   typeName,
 } from "../process-edit/diagram-names";
 import { BPMN_ID_CLASS, idMarks } from "../process-edit/diagram-sentence";
-import { findingChipLabel, stepFindings } from "../process-journey/journey-data";
+import { findingChipLabel, shownStepFindings } from "../process-journey/journey-data";
 import { bpmnDocumentQuery, type Compiled, useCompiled, useWorkspaceFile } from "../views/compiled";
 import { nameOf, type Translate, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
@@ -226,13 +226,16 @@ export function reviewTasks(
 ): BpmnTaskInfoMap {
   const tasks: Record<string, BpmnTaskInfoMap[string]> = {};
   for (const step of process.steps) {
-    const findings: BpmnTaskFinding[] = stepFindings(diagnostics, process.key, step.id).map(
-      (diagnostic) => ({
-        severity: diagnostic.severity,
-        label: findingChipLabel(t, diagnostic),
-        code: diagnostic.code,
-      }),
-    );
+    const findings: BpmnTaskFinding[] = shownStepFindings(
+      model,
+      diagnostics,
+      process.key,
+      step,
+    ).map((diagnostic) => ({
+      severity: diagnostic.severity,
+      label: findingChipLabel(t, diagnostic),
+      code: diagnostic.code,
+    }));
     const called = step.calls === undefined ? undefined : model.elements[step.calls];
     tasks[step.id] = {
       systems: step.system === undefined ? [] : [{ label: labels.element(step.system) }],

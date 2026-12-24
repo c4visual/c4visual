@@ -38,6 +38,7 @@ import {
   stepOf,
 } from "../process-edit/link-options";
 import {
+  FieldValue,
   nextStepLinkValue,
   PerformerMenuItems,
   performerMenuClassName,
@@ -131,6 +132,7 @@ export function StepLinkEdit(props: StepLinkEditProps) {
         className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-4 gap-y-3.5"
       >
         <StepLinkForm
+          process={process.key}
           value={value}
           options={options}
           technical={technical}
@@ -199,26 +201,19 @@ function RoleField(props: {
         {t("processEdit.link.role")}
       </label>
       <DropdownMenu onOpenChange={search.onOpenChange}>
-        <DropdownMenuTrigger asChild>
+        <DropdownMenuTrigger asChild {...search.triggerProps}>
           <button
             type="button"
             id={`${id}-role`}
             aria-labelledby={`${id}-label ${id}-value`}
             className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text"
           >
-            <span
+            <FieldValue
               id={`${id}-value`}
-              className={
-                performer === undefined
-                  ? "min-w-0 flex-1 truncate text-text-muted"
-                  : "min-w-0 flex-1 truncate"
-              }
-            >
-              {performer === undefined ? t("processEdit.lane.choose") : props.label(performer)}
-            </span>
-            {props.technical && performer !== undefined && (
-              <span className="font-mono text-text-muted text-xs">{dslPath(performer)}</span>
-            )}
+              name={performer === undefined ? undefined : props.label(performer)}
+              path={props.technical && performer !== undefined ? dslPath(performer) : undefined}
+              placeholder={t("processEdit.lane.choose")}
+            />
             <span aria-hidden="true" className="text-text-muted">
               ▾
             </span>

@@ -1,9 +1,9 @@
 /**
  * The findings about a step's called process (`calls`, ADR-0048 §5): C4V-PR-010 (a process that
  * calls itself) and C4V-PR-011 (an active process that calls an archived one). Both stand at the
- * process and name no step, so `stepFindings` never has them: the panel matches them through the
- * process the step names, and the live findings leave out those that only a step the save removes
- * causes. Pure.
+ * process and name no step, so `stepFindings` never has them: the step details, the diagram's marks
+ * and the process editor's panel match them through the process the step names, and the editor's live
+ * findings leave out those that only a step the save removes causes. Pure.
  */
 import {
   type CompanyModel,

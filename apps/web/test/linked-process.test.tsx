@@ -179,6 +179,49 @@ describe("a linked step", () => {
     expect(card(region)?.textContent).toContain("process:ware_pruefen");
     expect(rows(region)).toMatchObject({ Department: "Qualität", Systems: "lvs, qms" });
     expect(card(region)?.textContent).toContain("Data is not checked across the link");
+    // The page's heading shows the key too, which breaks instead of widening the page on a phone.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toContain("process:wareneingang");
+    expect(heading.className).toContain("[overflow-wrap:anywhere]");
+  });
+});
+
+describe("the findings about the linked process, which name no step", () => {
+  /** The codes of the finding cards in the step details. */
+  const codes = (region = details()) =>
+    [...region.querySelectorAll("[data-code]")].map((shown) => shown.getAttribute("data-code"));
+
+  test("an archived process is named at the step that calls it, and only there", async () => {
+    const { user } = await open("/r/main/process/wareneingang?step=fax");
+    expect(codes()).toEqual(["C4V-PR-011"]);
+    expect(details().querySelector("[data-code]")?.textContent).toContain("Fax ablegen");
+    await user.click(screen.getByRole("button", { name: /Nachprüfen lassen/ }));
+    expect(codes()).toEqual([]);
+  });
+
+  test("a loop is named at the step that closes it", async () => {
+    // „Ware sperren“ has the goods inspected again: Ware prüfen → Ware sperren → Ware prüfen.
+    const file = "departments/qualitaet/qualitaet.c4v";
+    const files = new Map(FILES).set(
+      file,
+      (FILES.get(file) ?? "").replace("{ system lvs }", "{ system lvs calls ware_pruefen }"),
+    );
+    const app = await renderApp({
+      url: "/r/main/process/ware_pruefen?step=sperren",
+      locale: "en",
+      session: session({ role: "expert" }),
+      preferences: { audience: "keyuser" },
+      workspace: { result: await compile(files), files, commit: COMMIT },
+    });
+    await journeyShown(app);
+    const region = details("Step details");
+    // After what the step itself causes.
+    expect(codes(region)).toEqual(["C4V-PR-003", "C4V-PR-010"]);
+    expect(region.querySelector('[data-code="C4V-PR-010"]')?.textContent).toContain(
+      "Ware prüfen → Ware sperren → Ware prüfen",
+    );
+    await app.user.click(screen.getByRole("button", { name: /Messen/ }));
+    expect(codes(region)).not.toContain("C4V-PR-010");
   });
 });
 
@@ -305,7 +348,7 @@ describe("the chosen step in the address", () => {
   });
 });
 
-test("the proposal review's task map names the linked process", () => {
+test("the proposal review's task map names the linked process and its findings", () => {
   const process = small.model.elements["process:wareneingang"];
   if (process?.kind !== "process") throw new Error("no process");
   const tasks = reviewTasks(
@@ -317,4 +360,6 @@ test("the proposal review's task map names the linked process", () => {
   );
   expect(tasks.pruefen?.linkedProcess).toEqual({ label: "Ware prüfen" });
   expect(tasks.annehmen).not.toHaveProperty("linkedProcess");
+  expect(tasks.fax?.findings?.map(({ code }) => code)).toEqual(["C4V-PR-011"]);
+  expect(tasks.pruefen).not.toHaveProperty("findings");
 });

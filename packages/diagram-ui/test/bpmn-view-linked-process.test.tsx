@@ -115,7 +115,7 @@ describe("BpmnView with linked processes", () => {
     }
   });
 
-  test("the icon stands before change chips and findings, which the row cuts off instead", async () => {
+  test("the icon stands before change chips and findings, which wrap or are cut off instead", async () => {
     const { container } = await renderBpmnView({
       xml: orderToCashXml,
       tasks: {
@@ -142,6 +142,11 @@ describe("BpmnView with linked processes", () => {
       "neu verknüpft",
     ]);
     expect(row("StartEvent_Anfrage")).toEqual(["linkedProcess", "Medienbruch"]);
+    // Change chips never shrink and two are wider than a task: that row wraps, no other does.
+    const wraps = (id: string) =>
+      chipOf(container, id)?.parentElement?.classList.contains("flex-wrap");
+    expect(wraps("Task_Versand")).toBe(true);
+    expect(wraps("StartEvent_Anfrage")).toBe(false);
     expect(chipOf(container, "StartEvent_Anfrage")?.classList).toContain("shrink-0");
   });
 

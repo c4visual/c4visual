@@ -181,7 +181,7 @@ function AddGroup(props: {
   return (
     <span>
       <DropdownMenu onOpenChange={search.onOpenChange}>
-        <DropdownMenuTrigger asChild disabled={props.disabled}>
+        <DropdownMenuTrigger asChild disabled={props.disabled} {...search.triggerProps}>
           <button
             type="button"
             className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border-control bg-surface px-2 text-[13px] text-text hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"

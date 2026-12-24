@@ -53,7 +53,7 @@ src/
                          "Auffälligkeiten" under L0; the filter bar: filters.ts
                          (FilterSearch, parseFilterSearch, filterSearch, withoutFilters,
                          viewFilters, filterOptions; no React), filter-bar.tsx (LandscapeFilterBar)
-  features/process-journey/  process list, journey page, BPMN task data (journey-data.ts); the
+  features/process-journey/  process list, journey page, BPMN task data (journey-data.ts), called-process-findings.ts; the
                          header's editor entry: journey-access.ts (journeyEditAccess, no React); the
                          step links of a process without BPMN (see Guided edits):
                          step-links.ts (stepLinkEntry, stepLinkAccess, stepLinkOperations; no React),
@@ -66,7 +66,7 @@ src/
                          (StepLinkForm; its search is components/ui/dropdown-menu-search.tsx,
                          usePickerSearch), link-options.ts
                          (linkOptions), link-working-copy.ts
-                         (useLinkWorkingCopy), drawing.ts (useDrawing), called-process-findings.ts, call-activity.ts (redrawForCalls); "Neues Werkzeug…"
+                         (useLinkWorkingCopy), drawing.ts (useDrawing), call-activity.ts (redrawForCalls); "Neues Werkzeug…"
                         : new-tool.ts (newToolId, newToolBatch, withToolId,
                          localSystemKey; the replay's ToolReplay, toolReplay, replayedLink,
                          replayedToolBatch), new-tool-dialog.tsx (NewToolDialog); lane-roles.ts

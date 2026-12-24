@@ -65,7 +65,7 @@ async function journeyGraph() {
 describe("BPMN task data", () => {
   test("every step's task gets its system, data and findings; the Medienbruch sits on the reading step", async () => {
     const { compiled, journey } = await journeyGraph();
-    const tasks = bpmnTasks(journey, compiled.diagnostics, plain("de"), false);
+    const tasks = bpmnTasks(journey, compiled, plain("de"), false);
     expect(Object.keys(tasks).sort()).toEqual(
       [
         "Task_Angebot",
@@ -92,10 +92,49 @@ describe("BPMN task data", () => {
     ]);
     expect(tasks.Task_Auftragsbestaetigung?.findings).toBeUndefined();
 
-    const english = bpmnTasks(journey, compiled.diagnostics, plain("en"), true);
+    const english = bpmnTasks(journey, compiled, plain("en"), true);
     expect(english.Task_Auftrag?.findings?.[0]?.label).toBe("Manual handover");
     // Experts read DSL paths.
     expect(english.Task_Auftrag?.systems).toEqual([{ label: "erp.vertrieb" }]);
+  });
+
+  test("a task is marked with what the process it names causes, which names no step", async () => {
+    const compiled = await exampleCompiled();
+    const o2c = compiled.model.elements["process:o2c"];
+    if (o2c?.kind !== "process") throw new Error("no process");
+    const calls = "process:o2c" as const;
+    const model = {
+      ...compiled.model,
+      elements: {
+        ...compiled.model.elements,
+        [o2c.key]: {
+          ...o2c,
+          steps: o2c.steps.map((step) => (step.id === "Task_Angebot" ? { ...step, calls } : step)),
+        },
+      },
+    };
+    const { journey } = await journeyGraph();
+    const steps = journey.steps.map((step) =>
+      step.id === "Task_Angebot" ? { ...step, calls } : step,
+    );
+    const loop = {
+      code: "C4V-PR-010",
+      severity: "warning",
+      params: { process: calls, cycle: [calls, calls] },
+      target: calls,
+      source: o2c.provenance,
+    } as const;
+    const tasks = bpmnTasks(
+      { ...journey, steps },
+      { model, diagnostics: [loop] },
+      plain("de"),
+      false,
+    );
+    expect(tasks.Task_Angebot?.findings).toEqual([
+      { severity: "warning", label: "Warnung", code: "C4V-PR-010" },
+    ]);
+    // The other steps have no part in it.
+    expect(tasks.Task_Auftrag?.findings).toBeUndefined();
   });
 
   test("the summary has the BPMN coverage, the Medienbrüche and the system path", async () => {

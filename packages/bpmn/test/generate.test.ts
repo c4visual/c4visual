@@ -60,6 +60,23 @@ function xml(value: ProcessDescription): string {
   if (!result.ok) throw Error(JSON.stringify(result.issues));
   return result.xml;
 }
+test("a task to draw as a call activity differs in its tag only, and stays a task", async () => {
+  const description = sequential(2);
+  const plain = xml(description);
+  const [called, other] = description.nodes.filter(({ kind }) => kind === "task");
+  if (called === undefined || other === undefined) throw Error("no tasks");
+  const result = generateBpmn(description, new Set([called.id]));
+  if (!result.ok) throw Error(JSON.stringify(result.issues));
+  expect(result.xml).toContain(`<bpmn:callActivity id="${called.id}"`);
+  expect(result.xml).toContain(`<bpmn:task id="${other.id}"`);
+  expect(result.xml.replaceAll("bpmn:callActivity", "bpmn:task")).toBe(plain);
+  const parsed = await parseBpmn(result.xml);
+  if (!parsed.ok) throw Error(parsed.error.message);
+  expect(parsed.document.flowNodes.find(({ id }) => id === called.id)).toMatchObject({
+    type: "bpmn:CallActivity",
+    task: true,
+  });
+});
 test("byte-identical output preserves supplied IDs, Unicode and all escaped attribute text", async () => {
   const base = sequential();
   const name = `Prüfen "Kunde" & <Auftrag> 'intern' 🌍`;

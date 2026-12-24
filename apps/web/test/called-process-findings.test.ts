@@ -6,7 +6,7 @@ import { beforeAll, expect, test } from "vitest";
 import {
   calledProcessFindings,
   findingsOfRemovedCalls,
-} from "../src/features/process-edit/called-process-findings";
+} from "../src/features/process-journey/called-process-findings";
 
 let result: CompileResult;
 

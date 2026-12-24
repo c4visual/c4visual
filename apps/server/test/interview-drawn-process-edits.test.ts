@@ -1,12 +1,25 @@
 import type { MessageCreateParamsStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { beforeEach, expect, test } from "vitest";
-import { agentFixture } from "./interview-agent-fixture.ts";
+import { AGENT_DSL, agentFixture, withAgentFiles } from "./interview-agent-fixture.ts";
 import { anthropicEvents, scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 
 // A process whose diagram this interview drew (draw_process_diagram) stays editable like a
 // described one: its diagram is derived from the DSL steps, so an edit changes the DSL and the
 // diagram is drawn again, never the process declared a second time (`id_taken`). A scripted
 // provider drives the real turn, SQL session and worker planner.
+
+// `main` also has a process without a diagram whose step names the process that describes it.
+withAgentFiles({
+  [AGENT_DSL]: `department sales "Sales" {
+  role clerk "Clerk" {}
+  process order "Order" {}
+  process claim "Claim" {
+    step check "Check claim" { role clerk calls order }
+    step answer "Answer claim" { role clerk }
+  }
+}
+`,
+});
 let s: Awaited<ReturnType<typeof agentFixture>>;
 let bodies: MessageCreateParamsStreaming[];
 let script: (index: number) => unknown[];
@@ -118,6 +131,49 @@ test("linkStep, renameProcess, setLanePerformer and a role rename redraw a drawn
   row = await s.current();
   expect(row.content.generatedBpmn[0]?.content).toContain('name="Sales"');
   expect(row.content.generatedBpmn[0]?.content).not.toContain('name="Sales clerk"');
+});
+
+test("an existing step that names its process is drawn as a call activity, also when redrawn", async () => {
+  const CLAIM = "process:claim";
+  const turns: unknown[][] = [
+    scriptedEvents([{ name: "draw_process_diagram", input: { process: CLAIM } }]),
+    anthropicEvents(),
+    scriptedEvents([
+      {
+        name: "draft_operations",
+        input: {
+          operations: [{ op: "linkStep", process: CLAIM, step: "check", system: "element:crm" }],
+        },
+      },
+    ]),
+    anthropicEvents(),
+  ];
+  script = (index) => turns[index] ?? anthropicEvents();
+  const drawn = async () => {
+    const { content } = await s.current();
+    const xml = content.generatedBpmn[0]?.content ?? "";
+    const claim = content.draft?.preview.elements.find((element) => element.key === CLAIM) as
+      | { steps: { id: string; calls?: string; system?: string }[] }
+      | undefined;
+    return {
+      tags: [...xml.matchAll(/<bpmn:(\w+) id="(?:check|answer)"/g)].map((match) => match[1]),
+      check: claim?.steps.find((step) => step.id === "check"),
+    };
+  };
+
+  expect((await s.turn({ text: "Please draw the claim process." })).kind).toBe("complete");
+  expect(toolResults(1)).toEqual([{ ok: true, data: { accepted: true, kind: "process" } }]);
+  expect(await drawn()).toEqual({
+    tags: ["callActivity", "task"],
+    check: expect.objectContaining({ calls: "process:order" }),
+  });
+
+  expect((await s.turn({ text: "The clerk checks it in the CRM." })).kind).toBe("complete");
+  expect(toolResults(3)).toEqual([{ ok: true, data: { accepted: true, operations: 1 } }]);
+  expect(await drawn()).toEqual({
+    tags: ["callActivity", "task"],
+    check: expect.objectContaining({ calls: "process:order", system: "element:crm" }),
+  });
 });
 
 test("a lane the drawn diagram does not have is refused as that operation", async () => {
