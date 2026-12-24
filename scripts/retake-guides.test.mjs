@@ -56,7 +56,10 @@ test("only pictures that differ are replaced, with CI's comparison", () => {
 test("the forwarder hands a request on the public port to the server's port", async () => {
   const listen = (server) =>
     new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
-  const server = createServer((request, response) => response.end(`served ${request.url}`));
+  const server = createServer((request, response) => {
+    response.writeHead(200, { "Content-Type": "text/plain" });
+    response.end(`served ${request.url}`);
+  });
   const target = await listen(server);
   // A free port: taken and given back.
   const probe = createServer();
