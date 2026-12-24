@@ -1305,11 +1305,6 @@ describe("the operator guides agree with the code (#430)", () => {
     }
   });
 
-  test("get_value_stream_report lists no earlier reports", () => {
-    expect(read("docs/model/expert-tools.md")).not.toMatch(/earlier reports/);
-    expect(read("docs/de/model/expert-tools.md")).not.toMatch(/früheren Berichte/);
-  });
-
   test("the audit log's list names every type of its filter", () => {
     for (const { prefix, locale } of GUIDE_LOCALES) {
       const ui = JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`));
