@@ -37,6 +37,19 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Fixed
+
+- Claude Opus 5.6 can end an AI review of a value stream, or a draft from one of its ideas, because its
+  answer missed the required form. Such an answer is still not used, and now only the tokens it really
+  used count against the limits (#545).
+
 ## [0.5.0] - 2026-12-25
 
 ### Upgrade notes
