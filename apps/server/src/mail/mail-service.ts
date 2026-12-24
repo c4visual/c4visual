@@ -106,6 +106,13 @@ const FALLBACK_LOCALE: Locale = "de";
 /** The timeline events that may ask for a mail (`candidatesOf`). */
 const NOTIFYING_EVENTS = ["created", "commented", "merged", "declined", "refreshed"] as const;
 
+/** `C4V_PUBLIC_URL` as the start of a link: `https://c4v.example/` → `https://c4v.example`. */
+function withoutTrailingSlash(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end -= 1;
+  return url.slice(0, end);
+}
+
 /**
  * Email notifications for proposals (ADR-0036): off unless `C4V_SMTP_URL` and `C4V_MAIL_FROM` are
  * set.
@@ -169,7 +176,7 @@ export class MailService {
       db: this.db,
       log: this.log,
       product: options.product ?? "C4visual",
-      baseUrl: this.publicUrl.replace(/\/+$/, ""),
+      baseUrl: withoutTrailingSlash(this.publicUrl),
       retryMs: options.retryMs ?? MAIL_RETRY_MS,
       dropAfterMs: this.dropAfterMs,
       now: this.now,
