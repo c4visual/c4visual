@@ -80,8 +80,36 @@ existing files.
 - The AI review of a value stream is told which process a step links to, by key and name, and does
   not take a link for a missing hand-off. The next review of an unchanged value stream is made
   anew and uses tokens (#497).
-- Every person's avatar has a colour of its own, the same in the top bar and in the conversation
-  of a proposal. The initials leave out a department in brackets („Mertens Dirk (IT)“ shows „MD“, #481).
+- Avatars are coloured by the person's name, in one of ten colours: the same person has the same
+  colour in the top bar and in the conversation of a proposal. The initials leave out a department
+  in brackets („Mertens Dirk (IT)“ shows „MD“, #481).
+- The server reads an imported spreadsheet in a worker of its own, one file at a time, with a time
+  and a memory limit (30 seconds and 512 MB at the default upload size; the
+  [sizing](docs/operate/install.md) counts it). While too many files wait, an import answers 503 (#527).
+- The hints C4V-VS-004 and C4V-VS-006 also name a linked process as an answer (#525).
+
+### Fixed
+
+- Admins who use the leaver steps of the sign-in guide: the order is now to end the sessions first,
+  then revoke the tokens, then remove the direct roles. Please update a checklist of your own (#525).
+- A damaged `.xls`, `.xlsx` or `.ods` file or upload archive is refused, never read in part. A CSV
+  that declares UTF-8 is never read with another encoding (#527).
+- A compile past its time limit says so and is no longer marked as worth a retry; very large
+  diagrams and files compile faster (#527).
+- `C4V_MAIL_FROM` may hold a colon or brackets in the sender's name. An `email_verified` claim with any
+  value but true counts as unverified for invitations by email address (#527).
+- Ctrl+S in the DSL editor opens no save dialog over another dialog, data removed from a step and
+  picked again is no unsaved change, and the dialogs for archiving and deleting a process return the
+  focus to their menu (#526).
+
+### Security
+
+- Fastify 5.12.10 fixes CVE-2026-154395, which concerns HTTP/2 only; C4visual does not use HTTP/2 and
+  was not affected. nodemailer 10.6.8 fixes two flaws in its address parser (GHSA-2rr7-3r8j-j22f,
+  GHSA-7j7x-qp4q-rwj3).
+- The base images of Node and PostgreSQL are refreshed.
+- Findings of our own review: the handling of large diagrams and spreadsheets, of the client address
+  behind some proxies and of mail errors is stricter (#527). Upgrade soon.
 
 ## [0.4.5] - 2026-12-21
 
