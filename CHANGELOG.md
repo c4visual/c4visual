@@ -37,6 +37,8 @@ existing files.
 
 ## Unreleased
 
+## [0.5.0] - 2026-12-25
+
 ### Upgrade notes
 
 - Database schema: unchanged
@@ -44,10 +46,92 @@ existing files.
 - Configuration: none
 - Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades))
 
+### Added
+
+- Linked processes (language spec 1.5, additive): a step names the process that describes it in
+  full with `calls <process>`, a process of the same department or of another one. The step keeps
+  its own system, data and role, and every finding about them. Data is not followed into the
+  linked process. Existing files keep their meaning and their findings; `calls` is a new soft
+  keyword, so files that use it as an id keep compiling. A server before 0.5.0 refuses files with
+  `calls`: upgrade the server before anyone writes it with the VS Code extension 0.5.0. The new
+  guide [Linked processes](docs/model/linked-processes.md) says when to link a step and when a
+  role, a sub-process or a follow-up fits better (#485, #486, #494).
+- The process page marks a linked step in the diagram, in the step list, in the presentation and in
+  the exports of the flow. The step's details show the linked process with its department, status,
+  systems and data. **Used by** lists the steps that link to a process. The page's address names the
+  chosen step, so the browser's Back returns to it. The dialogs for archiving and deleting a process
+  name the steps that link to it (#489).
+- Key users link a step with **Described in process** in the step form, with a search over the
+  active processes of every department (#490). In the process editor a linked task is drawn as a
+  BPMN call activity, and **No process** gives it back its earlier type or makes it a plain task;
+  such a save changes the `.bpmn` file as well (#491).
+- Two findings, both warnings and only where a step has `calls`: C4V-PR-010 for a process that calls
+  itself, directly or through others, and C4V-PR-011 for a step that calls an archived process. A
+  call answers the hand-off hint C4V-VS-004 between the two processes, and C4V-VS-006 stays silent
+  for a process that a process on a value stream calls; the maturity score follows (#487).
+- `linkStep` over REST sets and clears the linked process, and deleting a process with its references
+  clears the own department's links to it (#488). MCP's `get_process_journey` and `get_element`
+  return the linked process and the steps that call one (#492).
+- The demo company has four linked processes, the goods receipt with its incoming inspection among
+  them (#493).
+- „Diagramm erzeugen“ draws a linked step as a BPMN call activity, and the findings about linked
+  processes show at the step that names the process, on the process page and in the review (#522).
+
 ### Changed
 
-- Every person's avatar has a colour of its own, the same in the top bar and in the conversation
-  of a proposal. The initials leave out a department in brackets („Mertens Dirk (IT)“ shows „MD“).
+- The AI review of a value stream is told which process a step links to, by key and name, and does
+  not take a link for a missing hand-off. The next review of an unchanged value stream is made
+  anew and uses tokens (#497).
+- Avatars are coloured by the person's name, in one of ten colours: the same person has the same
+  colour in the top bar and in the conversation of a proposal. The initials leave out a department
+  in brackets („Mertens Dirk (IT)“ shows „MD“, #481).
+- The server reads an imported spreadsheet in a worker of its own, one file at a time, with a time
+  and a memory limit (30 seconds and 512 MB at the default upload size; the
+  [sizing](docs/operate/install.md) counts it). While too many files wait, an import answers 503 (#527).
+- The hints C4V-VS-004 and C4V-VS-006 also name a linked process as an answer (#525).
+- The interview assistant's instructions explain linked processes. What is sent to the AI provider
+  stays the same, so nobody has to accept the data notice again (#523).
+- Lists with a search field mark the entry that Enter picks and are announced to screen readers as a
+  search field with options. The dialogs for archiving and deleting a process and for hand-offs tell
+  screen readers why their button is off (#508, #519).
+- The status history of a process with many changes loads much faster (#517).
+- Every release's image is started on a native arm64 machine before it is published, and an install of
+  the release before it is upgraded with its data (#511, #515).
+
+### Fixed
+
+- Admins who use the leaver steps of the sign-in guide: the order is now to end the sessions first,
+  then revoke the tokens, then remove the direct roles. Please update a checklist of your own (#525).
+- A damaged `.xls`, `.xlsx` or `.ods` file or upload archive is refused, never read in part. A CSV
+  that declares UTF-8 is never read with another encoding (#527).
+- A compile past its time limit says so and is no longer marked as worth a retry; very large
+  diagrams and files compile faster (#527).
+- `C4V_MAIL_FROM` may hold a colon or brackets in the sender's name. An `email_verified` claim with any
+  value but true counts as unverified for invitations by email address (#527).
+- Ctrl+S in the DSL editor opens no save dialog over another dialog, data removed from a step and
+  picked again is no unsaved change, and the dialogs for archiving and deleting a process return the
+  focus to their menu (#526).
+- In the System and role lists, a short search and Enter no longer clear the field by accident (#508).
+- The review shows both change marks of a newly linked task in full, and long ids no longer widen Expert
+  pages beyond a phone's window (#522).
+- VS Code extension: a file that is not UTF-8 no longer hides the findings of the whole workspace; it
+  is named with a way to repair it, and the other files are checked. The language server also starts on
+  remote hosts of VS Code 1.91 to 1.100 (#524).
+- The German help search finds the Reference pages (#524).
+- Process editor: switching the language twice in quick succession keeps the unsaved drawing, and a task
+  linked while the language switches is saved as a call activity too (#539).
+- On Windows, creating, merging or closing proposals at the same moment could answer 503 because git's
+  reference file was busy; the server tries that step once more (#512).
+
+### Security
+
+- Fastify 5.12.10 fixes CVE-2026-154395, which concerns HTTP/2 only; C4visual does not use HTTP/2 and
+  was not affected. nodemailer 10.6.11 fixes several flaws in its address parser (GHSA-2rr7-3r8j-j22f,
+  GHSA-7j7x-qp4q-rwj3, GHSA-88gx-fmgj-xx9h, GHSA-x4pp-6hmm-9gm8, GHSA-ppgq-hq5v-jvjg); C4visual now names
+  each mail's one recipient as an address and no longer relies on that parser (#538).
+- The base images of Node and PostgreSQL are refreshed.
+- Findings of our own review: the handling of large diagrams and spreadsheets, of the client address
+  behind some proxies and of mail errors is stricter (#527). Upgrade soon.
 
 ## [0.4.5] - 2026-12-21
 
