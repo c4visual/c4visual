@@ -3,6 +3,10 @@
  * page's own selections go there with replace, so the browser's Back returns to the selection, and
  * an address that changed from outside (a link to the same page while it is open) reaches the page
  * once. The page keeps the selection in its own state: a router navigation lands a render later.
+ *
+ * One link is missed: the page goes from the value shown to another and back before the router
+ * shows the other, so `param` never changes. The other value may still come as a late echo, which
+ * looks like a link to it, so the next change to it is taken for the page's own.
  */
 import { useCallback, useEffect, useRef } from "react";
 

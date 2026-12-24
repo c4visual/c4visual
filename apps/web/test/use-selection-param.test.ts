@@ -1,7 +1,8 @@
 // A page's selection in its address (use-selection-param.ts): the page's own values coming back
 // through the router, in order or skipped, are never taken for a link from outside, and a link from
-// outside always is, also to a value the page wrote before; while writing is held the address waits
-// for the last value.
+// outside is one, also to a value the page wrote before, but for one case: the page left the value
+// shown and came back to it before the router showed anything. While writing is held the address
+// waits for the last value.
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { useSelectionParam } from "../src/lib/use-selection-param";
@@ -64,6 +65,23 @@ describe("the page's own selections", () => {
     expect(page.outside).toEqual([]);
     page.shows("b");
     expect(page.outside).toEqual(["b"]);
+  });
+
+  test("away from the value shown and back (b, a) before the router shows b: the next b counts as its echo", () => {
+    const late = selection("a");
+    late.select("b", "a");
+    expect(late.written).toEqual(["b", "a"]);
+    late.shows("b", "a");
+    expect(late.outside).toEqual([]);
+
+    // The router skipped b, so the address never changed: a link to b looks like the late echo above
+    // and is missed once. The one after it reaches the page.
+    const skipped = selection("a");
+    skipped.select("b", "a");
+    skipped.shows("a", "b");
+    expect(skipped.outside).toEqual([]);
+    skipped.shows("a", "b");
+    expect(skipped.outside).toEqual(["b"]);
   });
 
   test("the middle one shown: a link to one before it is from outside, the last one still its own", () => {
