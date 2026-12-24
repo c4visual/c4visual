@@ -73,11 +73,19 @@ import { useHeldSession } from "./held-session";
 import { useLinkWorkingCopy } from "./link-working-copy";
 import { orphanCount } from "./live-findings";
 import {
+  discarded,
+  drew,
+  followed,
   type LoadedDiagram,
-  type OwnCommit,
+  movedToHead,
+  movedToOwnCommit,
+  opened,
+  ownCommitAnswered,
+  ownCommitSettled,
+  tookHeadsDiagram,
   useLoadedCompiled,
-  useLoadedDiagram,
   useNewDiagram,
+  usePageDiagram,
 } from "./loaded-diagram";
 import { diagramEntry, newDiagramPath, rebasedDiagramPath } from "./new-diagram";
 import { useNewInProposal } from "./new-in-proposal";
@@ -170,12 +178,11 @@ export function ProcessEditPage(props: {
     ...commitFilesQuery(compiled.data?.commit ?? ""),
     enabled: (creates || generates) && access?.writable === true && compiled.data !== undefined,
   });
+  // What the page edits: the loaded diagram, its modeler and a new diagram's path, one state.
+  const [page, update] = usePageDiagram();
+  const { diagram, ownCommit, generation, modelerDirty, movedPath } = page;
   // The template, at the path the save writes it. Only who may save it starts a new diagram;
   // everyone else reads that there is none.
-  // Dropped when the user takes the diagram the process got meanwhile.
-  const [ownDiagram, setOwnDiagram] = useState(true);
-  // The path a rebase moved it to: another process of the new head took its own.
-  const [movedPath, setMovedPath] = useState<string>();
   const decided = useNewDiagram(compiled.data?.model, process, headFiles.data, movedPath);
   const generated = useGenerateDiagram({
     identity: JSON.stringify([currentRef, key, process?.department]),
@@ -197,16 +204,15 @@ export function ProcessEditPage(props: {
   // moved to that commit, which names the `.bpmn` (the save sent it with `setProcessBpmn`). From
   // then on the page edits the committed file as any other: the drawing is unsaved only while the
   // modeler says so, and the working copy starts from that file, not from the template.
-  const [committedDiagram, setCommittedDiagram] = useState<string>();
   const fresh =
-    ownDiagram && committedDiagram === undefined ? (generatedAtPath ?? decided) : undefined;
+    page.ownDiagram && page.committedPath === undefined ? (generatedAtPath ?? decided) : undefined;
   const created = access?.writable === true ? fresh : undefined;
   // A new diagram waits for the files that decide its path.
   const deciding = creates && access?.writable === true && decided === undefined;
   // A decided new diagram keeps its own path, also when the head gains a `bpmn` meanwhile; only a
   // path another process (or file) of the new head took moves on "Aktualisieren". Its first
   // commit's path holds until the ref's refetch names it too.
-  const bpmnFile = created?.path ?? process?.bpmnFile ?? committedDiagram;
+  const bpmnFile = created?.path ?? process?.bpmnFile ?? page.committedPath;
 
   const request = useMemo(
     (): ProcessJourneyRequest => ({
@@ -219,22 +225,20 @@ export function ProcessEditPage(props: {
     [key, audience, currentRef],
   );
   const file = useWorkspaceFile(compiled.data?.commit, process?.bpmnFile);
-  // The modeler's drawing differs from the one it imported (its `onChange`).
-  const [modelerDirty, setModelerDirty] = useState(false);
   // The links differ from the loaded commit's, or a change is applying (from the working copy).
   const [linksDirty, setLinksDirty] = useState(false);
   // Links applied while the modeler had no diagram: their tasks are still to be redrawn.
   const [redraws, setRedraws] = useState<PendingRedraws>("none");
-  // The page's own commit, answered after its dialog was closed, and the commit it was
-  // made on: neither is a newer head of someone else's while the page moves to it, and the page
-  // never follows the ref back from the one to the other while the refetch catches up.
-  const [ownCommit, setOwnCommit] = useState<OwnCommit>();
-  const [diagram, setDiagram] = useLoadedDiagram(
-    created?.generated === true ? generated.generated?.commit : compiled.data?.commit,
-    created?.xml ?? file.data,
-    modelerDirty || created !== undefined || linksDirty,
-    ownCommit,
-  );
+  // The loaded diagram follows the ref while nothing is unsaved.
+  const headCommit =
+    created?.generated === true ? generated.generated?.commit : compiled.data?.commit;
+  const headXml = created?.xml ?? file.data;
+  const holdsDiagram = modelerDirty || created !== undefined || linksDirty;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `ownCommit`: once it is settled, the ref's head counts again
+  useEffect(() => {
+    if (headCommit === undefined || headXml === undefined) return;
+    update(followed({ commit: headCommit, xml: headXml, dirty: holdsDiagram }));
+  }, [headCommit, headXml, holdsDiagram, ownCommit, update]);
   // The drawing differs from the loaded one: the modeler says so, a new diagram is unsaved from
   // the start, and a modeler that kept its import source over a move of the loaded commit
   // (`LoadedDiagram.base`) shows another drawing than the loaded one also with everything undone.
@@ -244,8 +248,8 @@ export function ProcessEditPage(props: {
   drawingDirtyRef.current = drawingDirty;
   useEffect(() => {
     if (generated.generated !== undefined)
-      setDiagram({ commit: generated.generated.commit, xml: generated.generated.diagram.xml });
-  }, [generated.generated, setDiagram]);
+      update(opened({ commit: generated.generated.commit, xml: generated.generated.diagram.xml }));
+  }, [generated.generated, update]);
   const loadedCompiled = useLoadedCompiled(compiled.data, diagram?.commit);
   const links = useLinkWorkingCopy({
     commit: diagram?.commit,
@@ -291,26 +295,20 @@ export function ProcessEditPage(props: {
   // Remounting the modeler imports the loaded diagram again, and the links go back to the loaded
   // commit's: that is "Verwerfen". After a rebase that kept "Meine Fassung" the loaded diagram is
   // the new head's (`base`): the one remount imports it, never the old commit's first.
-  const [generation, setGeneration] = useState(0);
   const { reset } = links;
   // A proposal created while the user went on editing: its note shows until the next
   // save answer or "Verwerfen".
   const [kept, setKept] = useState<KeptProposal>();
   const discard = useCallback(() => {
     setKept(undefined);
-    setGeneration((current) => current + 1);
-    setModelerDirty(false);
-    if (created?.generated === true) {
-      generated.discard();
-      setMovedPath(undefined);
-      setDiagram(undefined);
-    } else if (diagram?.base !== undefined)
-      setDiagram({ commit: diagram.commit, xml: diagram.base });
+    const drops = created?.generated === true;
+    if (drops) generated.discard();
+    update(discarded({ generated: drops }));
     reset();
-  }, [reset, diagram, setDiagram, created, generated.discard]);
+  }, [reset, update, created, generated.discard]);
   // "Verwerfen" asks first: the modeler remounts, so nothing brings the drawing back.
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  const discarded = useRef(false);
+  const hasDiscarded = useRef(false);
   // After a confirmed discard "Verwerfen" is off, so the focus moves on: to the canvas, or to
   // "Diagramm erzeugen" when a generated diagram went. When the dialog has closed the remounted
   // modeler has not loaded the diagram yet (`focusCanvas` answers false), so the page waits for
@@ -540,7 +538,7 @@ export function ProcessEditPage(props: {
     if (latest.current.diagram?.commit !== snapshot.commit) return;
     // The refetch of the saved ref may show the new head before the page moves to it.
     const commit = result.commit;
-    if (commit !== undefined) setOwnCommit({ from: snapshot.commit, to: commit });
+    if (commit !== undefined) update(ownCommitAnswered({ from: snapshot.commit, to: commit }));
     // Without a modeler change since, the drawing is the one sent (as when the dialog stays open:
     // the page leaves at once); else it is read again.
     if (drawingVersion.current === version) {
@@ -598,24 +596,20 @@ export function ProcessEditPage(props: {
     // and only the link changes made after the submit apply again on it.
     setSaving(undefined);
     setKept(undefined);
-    // A new diagram's first commit: the page no longer treats the diagram as new.
-    if (created !== undefined) setCommittedDiagram(created.path);
     working.carry(readDrawing, snapshot.operations);
     const theirs = bpmnFile === undefined ? undefined : sent.files.get(bpmnFile);
     // The modeler the save read is still the one on screen (no "Verwerfen" since): the canvas
     // is the user's, also when the modeler reports no change. With the saved drawing undone it
-    // shows its import source, which is not the committed `.bpmn`: it stays, unsaved against
-    // that file (`base`), and is never replaced by an import of the commit.
+    // shows its import source, which is not the committed `.bpmn`.
     const sameModeler = snapshots.current.get(sent)?.generation === latest.current.generation;
-    if (drawn || sameModeler || theirs === undefined) {
-      setDiagram({
+    update(
+      movedToOwnCommit({
         commit: result.commit,
-        xml: current.xml,
-        ...(theirs === undefined || theirs === current.xml ? {} : { base: theirs }),
-      });
-    } else {
-      setDiagram({ commit: result.commit, xml: theirs });
-    }
+        theirs,
+        keepsCanvas: drawn || sameModeler,
+        createdPath: created?.path,
+      }),
+    );
     setStatus(
       t("editor.save.saved", {
         ref: refDisplayName(result.ref),
@@ -639,15 +633,15 @@ export function ProcessEditPage(props: {
     setDismissed(undefined);
     // The server read the head and it is not the page's own commit: the ref really moved (also
     // back to the commit the page's own one was made on), and the page follows it from here.
-    setOwnCommit(undefined);
+    update(ownCommitSettled);
   };
   // The ref's refetch caught up with the page's own commit: from here on a head at its parent is a
   // real move (a proposal rewound to it), not a late answer, and the page follows it as any other.
   useEffect(() => {
     if (ownCommit !== undefined && head === ownCommit.to && diagram?.commit === ownCommit.to) {
-      setOwnCommit(undefined);
+      update(ownCommitSettled);
     }
-  }, [ownCommit, head, diagram?.commit]);
+  }, [ownCommit, head, diagram?.commit, update]);
   // The drawing as it is when the dialog opens (each opening reads it again: after "Abbrechen"
   // the canvas may have changed).
   const [rebase, setRebase] = useState<{
@@ -724,11 +718,8 @@ export function ProcessEditPage(props: {
     if (upstream === undefined || diagram === undefined) return;
     if (meanwhile !== undefined && choice === "theirs") {
       // The head's diagram: the page edits it as any other; the new drawing and its links go.
-      setOwnDiagram(false);
-      setGeneration((current) => current + 1);
-      setModelerDirty(false);
       links.reset();
-      setDiagram({ commit: upstream, xml: meanwhile.xml });
+      update(tookHeadsDiagram({ commit: upstream, xml: meanwhile.xml }));
       setRebase(undefined);
       return;
     }
@@ -739,28 +730,20 @@ export function ProcessEditPage(props: {
       return;
     }
     setDeferredRebase(undefined);
-    // "Mein neues Diagramm" (or no diagram meanwhile): `setProcessBpmn` applies again on the new
-    // head with the carried changes, at a free path of the new head (moved with the commit, so
-    // the next load of the working copy names that path).
-    if (created !== undefined && nextBpmnFile !== created.path) setMovedPath(nextBpmnFile);
-    const theirs = theirsBpmn ?? diagram.xml;
-    // The link changes apply again on the new head, with the drawing that stays.
+    // The link changes apply again on the new head, with the drawing that stays. "Mein neues
+    // Diagramm" (or no diagram meanwhile): `setProcessBpmn` with them, at a free path of the new head
+    // (moved with the commit, so the next load of the working copy names that path).
     links.carry(readDrawing);
-    if (drawingDirty && choice === "theirs") {
-      setGeneration((current) => current + 1);
-      setModelerDirty(false);
-      setDiagram({ commit: upstream, xml: theirs });
-    } else if (drawingDirty) {
-      // "Meine Fassung": the modeler keeps the drawing (and its import source); the save bar
-      // counts against the new head's `.bpmn`, as the save diffs against it.
-      setDiagram({
+    update(
+      movedToHead({
         commit: upstream,
-        xml: diagram.xml,
-        ...(theirs === diagram.xml ? {} : { base: theirs }),
-      });
-    } else {
-      setDiagram({ commit: upstream, xml: theirs });
-    }
+        theirs: theirsBpmn,
+        choice,
+        drawingDirty,
+        movedPath:
+          created !== undefined && nextBpmnFile !== created.path ? nextBpmnFile : undefined,
+      }),
+    );
     setRebase(undefined);
   };
   const rebaseAgain = useRef(onRebase);
@@ -863,7 +846,7 @@ export function ProcessEditPage(props: {
           modelerRef={modeler}
           onChange={(change) => {
             drawingVersion.current += 1;
-            setModelerDirty(change.dirty);
+            update(drew(change.dirty));
             // The modeler's first report after a discard: the diagram is loaded again.
             takeDiscardFocus();
           }}
@@ -965,7 +948,7 @@ export function ProcessEditPage(props: {
         leaveLabel={t("processEdit.leave.discard")}
         keepLabel={t("processEdit.leave.keep")}
         onLeave={() => {
-          discarded.current = true;
+          hasDiscarded.current = true;
           setConfirmingDiscard(false);
           discard();
           // Explicitly discarded: the current account and its grants may take over now.
@@ -976,8 +959,8 @@ export function ProcessEditPage(props: {
           // After "Weiter bearbeiten" the focus goes back to "Verwerfen"; after a discard that
           // button is off, and the canvas takes it, at once or when the modeler has loaded the
           // diagram again (`takeDiscardFocus`).
-          if (!discarded.current) return undefined;
-          discarded.current = false;
+          if (!hasDiscarded.current) return undefined;
+          hasDiscarded.current = false;
           return () => {
             focusAfterDiscard.current = true;
             takeDiscardFocus();
