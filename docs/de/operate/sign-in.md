@@ -618,38 +618,41 @@ unten durch. Administration · Personen (`/admin/people`) zeigt den Zugriff eine
 an einer Stelle: ihre direkten Rollen und die Rollen, die ihre IdP-Gruppen ihr geben, die Gruppen
 ihrer letzten Anmeldung, ihre offenen Sitzungen und ihre API-Tokens, und bietet jeden Schritt für
 diese Person an (`GET /api/v1/admin/users/<user id>/access` antwortet mit den Gruppen, den
-passenden Rollen-Zuordnungen und der Zahl der offenen Sitzungen). Die Schritte einzeln:
+passenden Rollen-Zuordnungen und der Zahl der offenen Sitzungen). Die Schritte einzeln, in
+dieser Reihenfolge: Wer noch angemeldet ist, kann ein neues API-Token erstellen, daher enden die
+Sitzungen, bevor Sie die Tokens widerrufen.
 
-1. **Alle ihre Tokens widerrufen:** Administration · API-Tokens (`/admin/api-tokens`),
-   nach der Person suchen, „Alle Tokens widerrufen“ unter ihrem Namen (ein einzelnes Token: sein
-   „Widerrufen“). Das löscht jedes Token der Person, auch abgelaufene, und die MCP-Freigaben, aus
-   denen noch keine Verbindung wurde; jeder Widerruf ist ein Ereignis `token-revoke` im Protokoll. Mit der Anmeldesitzung eines Admins (API-Tokens bekommen
-   403 `session_required`): `DELETE /api/v1/admin/users/<user id>/api-tokens` antwortet mit
-   `{"revoked": <count>}`.
-2. **Ihre direkten Rollen entfernen:** Administration · Direkte Rollen (`/admin/role-assignments`),
-   „Entfernen“ bei jeder Zeile der Person; jedes Entfernen ist ein Ereignis
-   `role-assignment-delete`.
-3. **Ihre Anmeldesitzungen beenden:** auf derselben Seite „Sitzungen beenden“, die Person wählen,
-   „Sitzungen beenden“. Jeder Browser der Person wird ab seiner nächsten Anfrage abgemeldet.
+1. **Ihre Anmeldesitzungen beenden:** Administration · Direkte Rollen (`/admin/role-assignments`),
+   „Sitzungen beenden“, die Person wählen, „Sitzungen beenden“. Jeder Browser der Person
+   wird ab seiner nächsten Anfrage abgemeldet.
    Ohne diesen Schritt behält eine offene Sitzung die IdP-Gruppen der letzten Anmeldung der Person,
    bis sie abläuft (`C4V_SESSION_TTL_HOURS`, standardmäßig 12 Stunden). Das ist ein Ereignis
    `sessions-end` im Protokoll, mit der Zahl der beendeten Sitzungen. MCP-Freigaben, aus denen noch
-   keine Verbindung wurde, enden mit den Sitzungen; API-Tokens bleiben unberührt (Schritt 1). Beim IdP meldet es die Person nicht ab: Sobald der IdP sie nicht mehr hineinlässt,
+   keine Verbindung wurde, enden mit den Sitzungen; API-Tokens bleiben unberührt (Schritt 2). Beim IdP meldet es die Person nicht ab: Sobald der IdP sie nicht mehr hineinlässt,
    kann sie sich nicht wieder anmelden. Es stoppt auch die
    [Benachrichtigungs-Mails](email-notifications.md) der Person, bis sie sich wieder
    anmeldet: Eine Rolle, die eine IdP-Gruppe gibt, bleibt beim Konto, und eine Mail braucht keine
    Sitzung. Mit der Anmeldesitzung eines Admins (API-Tokens bekommen 403 `session_required`):
    `DELETE /api/v1/admin/users/<user id>/sessions` antwortet mit `{"ended": <count>}`.
+2. **Alle ihre Tokens widerrufen:** Administration · API-Tokens (`/admin/api-tokens`),
+   nach der Person suchen, „Alle Tokens widerrufen“ unter ihrem Namen (ein einzelnes Token: sein
+   „Widerrufen“). Das löscht jedes Token der Person, auch abgelaufene, und die MCP-Freigaben, aus
+   denen noch keine Verbindung wurde; jeder Widerruf ist ein Ereignis `token-revoke` im Protokoll. Mit der Anmeldesitzung eines Admins (API-Tokens bekommen
+   403 `session_required`): `DELETE /api/v1/admin/users/<user id>/api-tokens` antwortet mit
+   `{"revoked": <count>}`.
+3. **Ihre direkten Rollen entfernen:** auf der Seite aus Schritt 1 (Administration · Direkte Rollen)
+   „Entfernen“ bei jeder Zeile der Person; jedes Entfernen ist ein Ereignis
+   `role-assignment-delete`.
 
 Die Person nur im IdP zu entfernen genügt nicht: OIDC-Gruppen werden nur bei der Anmeldung
 aufgefrischt, also behalten ihre offenen Sitzungen und ihre Tokens die Gruppen (und die ihnen
 zugeordneten Rollen) ihrer letzten Anmeldung, bis jede Sitzung endet oder abläuft und jedes Token
 abläuft oder widerrufen wird, und direkte Rollen hängen überhaupt nicht vom IdP ab. Ist Mail
 eingerichtet, bekäme das Konto außerdem Benachrichtigungs-Mails, solange es eine Rolle hat;
-Schritt 3 stoppt sie.
+Schritt 1 stoppt sie.
 
 **Jemand wechselt in eine andere Abteilung:** Ändern Sie die Gruppen im IdP und beenden Sie die
-Sitzungen der Person (Schritt 3). Die neuen Gruppen gelten ab ihrer nächsten Anmeldung, für ihre
+Sitzungen der Person (Schritt 1). Die neuen Gruppen gelten ab ihrer nächsten Anmeldung, für ihre
 Sitzungen und ihre API-Tokens gleichermaßen; bis dahin behalten beide die Gruppen der letzten
 Anmeldung, und die Person bekommt keine Benachrichtigungs-Mails.
 

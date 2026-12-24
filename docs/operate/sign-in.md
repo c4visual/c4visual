@@ -577,37 +577,38 @@ People („Personen“, `/admin/people`) shows one person's access in one place:
 and the roles their IdP groups give them, the groups of their last sign-in, their open sessions and
 their API tokens, and it offers each step for that person (`GET
 /api/v1/admin/users/<user id>/access` answers the groups, the matching role mappings and the
-number of open sessions). The steps one by one:
+number of open sessions). The steps one by one, in this order: a person who is still signed in can
+create a new API token, so end the sessions before you revoke the tokens.
 
-1. **Revoke all their tokens:** Administration · API tokens („API-Tokens“, `/admin/api-tokens`),
+1. **End their login sessions:** Administration · Direct roles (`/admin/role-assignments`), „End
+   sessions“ („Sitzungen beenden“), choose the person, „End sessions“. Every browser of
+   the person is signed out from its next request on. Without this step, an open session keeps the IdP groups of the person's last sign-in until it
+   expires (`C4V_SESSION_TTL_HOURS`, 12 hours by default). This is one `sessions-end` event in the
+   audit log, with the number of sessions ended. MCP approvals not yet turned into a connection
+   end with the sessions; API tokens are not touched (step 2). It does not
+   sign the person out at the IdP: once the IdP no longer lets them in, they cannot sign in
+   again. It also stops the person's [notification mails](email-notifications.md) until they
+   sign in again: a role that an IdP group gives stays with the account, and a mail needs no
+   session. With an admin's login session (API tokens get 403 `session_required`): `DELETE
+   /api/v1/admin/users/<user id>/sessions` answers `{"ended": <count>}`.
+2. **Revoke all their tokens:** Administration · API tokens („API-Tokens“, `/admin/api-tokens`),
    search for the person, „Revoke all tokens“ („Alle Tokens widerrufen“) under their name (one
    token: its „Revoke“). This deletes every token of the person, expired ones too, and the MCP
    approvals they have not yet turned into a connection; each revoke is one `token-revoke` event
    in the audit log. With an admin's login session (API tokens get 403
    `session_required`): `DELETE /api/v1/admin/users/<user id>/api-tokens` answers
    `{"revoked": <count>}`.
-2. **Remove their direct roles:** Administration · Direct roles (`/admin/role-assignments`),
+3. **Remove their direct roles:** on the page of step 1 (Administration · Direct roles),
    „Remove“ on each of the person's rows; each removal is one `role-assignment-delete` event.
-3. **End their login sessions:** on the same page, „End sessions“ („Sitzungen beenden“), choose
-   the person, „End sessions“. Every browser of the person is signed out from its next request on.
-   Without this step, an open session keeps the IdP groups of the person's last sign-in until it
-   expires (`C4V_SESSION_TTL_HOURS`, 12 hours by default). This is one `sessions-end` event in the
-   audit log, with the number of sessions ended. MCP approvals not yet turned into a connection
-   end with the sessions; API tokens are not touched (step 1). It does not
-   sign the person out at the IdP: once the IdP no longer lets them in, they cannot sign in
-   again. It also stops the person's [notification mails](email-notifications.md) until they
-   sign in again: a role that an IdP group gives stays with the account, and a mail needs no
-   session. With an admin's login session (API tokens get 403 `session_required`): `DELETE
-   /api/v1/admin/users/<user id>/sessions` answers `{"ended": <count>}`.
 
 Removing the person in the IdP alone is not enough: OIDC groups refresh only at sign-in, so
 their open sessions and their tokens keep the groups (and the roles mapped to them) of their
 last sign-in until each session ends or expires and each token expires or is revoked, and
 direct roles do not depend on the IdP at all. With mail configured, the account would also keep
-getting notification mails for as long as it has a role; step 3 stops them.
+getting notification mails for as long as it has a role; step 1 stops them.
 
 **Someone moves to another department:** change their groups in the IdP and end their sessions
-(step 3). The new groups apply from their next sign-in, for their sessions and their API tokens
+(step 1). The new groups apply from their next sign-in, for their sessions and their API tokens
 alike; until then, both keep the groups of the last sign-in, and the person gets no notification
 mails.
 
