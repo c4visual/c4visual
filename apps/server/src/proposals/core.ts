@@ -134,6 +134,25 @@ export function authorize(principal: Principal, request: ChangeRequest): void {
   }
 }
 
+declare const held: unique symbol;
+
+/**
+ * Proof that nobody else changes proposal `number` meanwhile: what a method takes that is only
+ * right under the proposal's key. Only {@link ProposalCore} makes one, from three sources: a task
+ * that holds the key ({@link ProposalCore.hold}), a push, which holds it across several calls
+ * ({@link ProposalCore.heldByPush}), and the startup reconcile, which runs before anyone else
+ * ({@link ProposalCore.heldAtStartup}).
+ *
+ * The type cannot say when the key is released: never keep the proof beyond its task. Nor does it
+ * stop a call that takes the key itself, which would wait for its own caller for ever (the key is
+ * not re-entrant): under the key call none of `finishMergeOnRead`, `finishMergesOnList` and
+ * `finishFailedRequest` of the recovery.
+ */
+export interface HeldProposal {
+  readonly number: number;
+  readonly [held]: true;
+}
+
 /**
  * What the proposal service and its parts share (proposal-service.ts): the ports with their
  * defaults, the proposals' keys and the reads and derived records that more than one of them needs.
@@ -167,6 +186,28 @@ export class ProposalCore {
       warn: (object, message) => console.warn(message, object),
       error: (object, message) => console.error(message, object),
     };
+  }
+
+  /** Runs `task` once every earlier write of proposal `number` has settled, holding its key. */
+  hold<T>(number: number, task: (held: HeldProposal) => Promise<T>): Promise<T> {
+    return this.lock.run(String(number), () => task(this.proof(number)));
+  }
+
+  /**
+   * The proof of a push, between `ProposalService.lockPush`, which takes the key of every pushed
+   * proposal, and its release: git's hooks call the service in between.
+   */
+  heldByPush(number: number): HeldProposal {
+    return this.proof(number);
+  }
+
+  /** The proof of the startup reconcile: it runs before the server listens and takes no key. */
+  heldAtStartup(number: number): HeldProposal {
+    return this.proof(number);
+  }
+
+  private proof(number: number): HeldProposal {
+    return { number } as HeldProposal;
   }
 
   async requireRecord(number: number, includePending = false): Promise<ProposalRecord> {

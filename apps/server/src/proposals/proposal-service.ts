@@ -117,6 +117,7 @@ import {
   archiveRefOf,
   authorize,
   HEADS,
+  type HeldProposal,
   namedPaths,
   ProposalCore,
   type ProposalLog,
@@ -941,9 +942,9 @@ export class ProposalService {
     if (number === undefined) {
       throw new ApiProblem("proposal_not_found", `No open proposal made from ${source}`);
     }
-    return this.lock.run(String(number), async () => {
+    return this.core.hold(number, async (held) => {
       // A follow whose records failed after the branch moved is finished here first.
-      const { row } = await this.recovery.requireOpen(number);
+      const { row } = await this.recovery.requireOpen(held);
       const workspace = await this.workspace();
       const { head, targetHead } = await this.branchAndTarget(workspace, row);
       if (head === null) throw proposalChanged(row.number, input.expectedProposalHead, head);
@@ -979,7 +980,7 @@ export class ProposalService {
       const scope = await this.core.storedScope(row, paths, scenarioHead);
       const now = new Date();
       // The intent first: a failure after the branch moved is finished from it.
-      const intent = await this.recovery.recordWriteIntent(row, input, now, {
+      const intent = await this.recovery.recordWriteIntent(held, input, now, {
         kind: "follow",
         parent: head,
         commit: scenarioHead,
@@ -996,7 +997,7 @@ export class ProposalService {
       if (moved.status === "not-fast-forward") throw diverged(row.number, head, scenarioHead);
       // The ref update's one audit event, right after it (ADR-0021), before any database write.
       await this.core.audit(refUpdate(input, "scenario", row.ref, head, scenarioHead));
-      await this.recovery.storeWrite(intent, scope);
+      await this.recovery.storeWrite(held, intent, scope);
       this.log.info(
         { number: row.number, from: head, commit: scenarioHead },
         "proposal followed its scenario",
@@ -1283,8 +1284,8 @@ export class ProposalService {
    * author's commit resets a 'Rückfrage'.
    */
   async append(input: AppendToProposalInput): Promise<ProposalSummary> {
-    return this.lock.run(String(input.number), async () => {
-      const { row } = await this.recovery.requireOpen(input.number);
+    return this.core.hold(input.number, async (held) => {
+      const { row } = await this.recovery.requireOpen(held);
       requireValidChanges(input.changes, this.limits);
       const { principal } = input;
       const isCreator = this.requireAuthorOrReviewer(row, principal);
@@ -1334,7 +1335,7 @@ export class ProposalService {
         undefined,
         undefined,
         async (written) => {
-          intent = await this.recovery.recordWriteIntent(row, input, now, {
+          intent = await this.recovery.recordWriteIntent(held, input, now, {
             kind: "append",
             parent: head,
             commit: written,
@@ -1359,7 +1360,7 @@ export class ProposalService {
         operations === undefined ? [] : [operations],
       );
       // One transaction: the operations, the row and the event stored and the intent removed.
-      await this.recovery.storeWrite(intent, scope);
+      await this.recovery.storeWrite(held, intent, scope);
       this.log.info({ number: row.number, commit }, "proposal commit added");
       const record = await this.core.requireRecord(row.number);
       // Files, or operations on a proposal that has a commit of files: its summary is the diff's.
@@ -1925,8 +1926,8 @@ export class ProposalService {
    * {@link decline} with a reason.
    */
   async withdraw(input: WithdrawProposalInput): Promise<ProposalSummary> {
-    return this.lock.run(String(input.number), async () => {
-      const record = await this.recovery.requireOpen(input.number);
+    return this.core.hold(input.number, async (held) => {
+      const record = await this.recovery.requireOpen(held);
       const { principal, transport } = input;
       if (record.row.origin === "interview") {
         throw forbidden("role", "Only a reviewer closes an interview proposal, by declining it");
@@ -1940,7 +1941,7 @@ export class ProposalService {
         paths: [],
         transport,
       });
-      return this.close(record, input, "withdrawn", null);
+      return this.close(held, record, input, "withdrawn", null);
     });
   }
 
@@ -1953,15 +1954,15 @@ export class ProposalService {
     // No NUL: `close_reason` is PostgreSQL text, written only after the branch is archived.
     if (reason === "" || reason.length > 4000 || reason.includes("\u0000"))
       throw new ApiProblem("bad_request", "Invalid reason");
-    return this.lock.run(String(input.number), async () => {
-      const record = await this.recovery.requireOpen(input.number);
+    return this.core.hold(input.number, async (held) => {
+      const record = await this.recovery.requireOpen(held);
       authorize(input.principal, {
         action: "merge",
         target: record.row.targetRef,
         paths: [],
         transport: input.transport,
       });
-      return this.close(record, input, "declined", reason);
+      return this.close(held, record, input, "declined", reason);
     });
   }
 
@@ -1993,8 +1994,8 @@ export class ProposalService {
    * the startup reconcile does.
    */
   async merge(input: MergeProposalInput): Promise<MergedProposal> {
-    return this.lock.run(String(input.number), async () => {
-      const { row } = await this.recovery.requireOpen(input.number);
+    return this.core.hold(input.number, async (held) => {
+      const { row } = await this.recovery.requireOpen(held);
       const { principal, transport } = input;
       authorize(principal, {
         action: "merge",
@@ -2047,7 +2048,7 @@ export class ProposalService {
       requireGate(gate);
       await this.models.requireNoMergeCaseTwin(merge, toSide.files.keys());
       // The target moves only for a proposal whose close can finish.
-      await this.recovery.requireArchiveFree(workspace, row, head);
+      await this.recovery.requireArchiveFree(held, workspace, head);
 
       const actor: AuditActor = {
         userId: principal.userId,
@@ -2103,8 +2104,8 @@ export class ProposalService {
       );
       try {
         await updateEventData(this.db, intent, { ...intentData, commit });
-        await this.recovery.archiveAndDelete(workspace, row, head);
-        await this.recovery.finishClose(row, {
+        await this.recovery.archiveAndDelete(held, workspace, row, head);
+        await this.recovery.finishClose(held, {
           status: "merged",
           actor: principal.userId,
           reason: null,
@@ -2116,7 +2117,7 @@ export class ProposalService {
         // One retry: a passing failure (a locked ref, a dropped connection) need not leave
         // the merge half done until the next write or the startup reconcile. The retry audits the
         // branch deletion itself (`applyCloseIntent`).
-        if (!(await this.recovery.retryMergedClose(row.number))) {
+        if (!(await this.recovery.retryMergedClose(held))) {
           this.log.error(
             { number: row.number, commit, err: error },
             "proposal merged, but its close did not finish; its next read or write or the startup reconcile finishes it",
@@ -2162,8 +2163,8 @@ export class ProposalService {
    * `targetHead`, `resolved`).
    */
   async refresh(input: RefreshProposalInput): Promise<RefreshedProposal> {
-    return this.lock.run(String(input.number), async () => {
-      const { row } = await this.recovery.requireOpen(input.number);
+    return this.core.hold(input.number, async (held) => {
+      const { row } = await this.recovery.requireOpen(held);
       const { principal, transport } = input;
       const workspace = await this.workspace();
       const planned = await this.planRefresh(workspace, row, input);
@@ -2188,7 +2189,7 @@ export class ProposalService {
           mergedPaths: [...result.files.keys()],
           paths: files.map((file) => file.path),
           beforeRefUpdate: async (commit) => {
-            intent = await this.recovery.recordWriteIntent(row, input, now, {
+            intent = await this.recovery.recordWriteIntent(held, input, now, {
               kind: "refresh",
               parent: head,
               commit,
@@ -2215,7 +2216,7 @@ export class ProposalService {
         commit,
       );
       // One transaction, as an append's: the row and the event stored, the intent removed.
-      await this.recovery.storeWrite(intent, scope);
+      await this.recovery.storeWrite(held, intent, scope);
       this.log.info({ number: row.number, commit, targetHead }, "proposal refreshed");
       const record = await this.core.requireRecord(row.number);
       // The base moved, and a resolution may have changed what the proposal does.
@@ -2365,8 +2366,8 @@ export class ProposalService {
    */
   async addComment(input: CreateCommentInput): Promise<ProposalComment> {
     const body = parseOrBadRequest(CommentBody, input.body, "comment");
-    return this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireCommenter(input.number, input);
+    return this.core.hold(input.number, async (held) => {
+      const { row } = await this.requireCommenter(held, input);
       const { principal } = input;
       const isCreator = row.createdBy === principal.userId;
       const requestsChanges = input.requestsChanges === true;
@@ -2436,8 +2437,8 @@ export class ProposalService {
    */
   async editComment(input: EditCommentInput): Promise<ProposalComment> {
     const body = parseOrBadRequest(CommentBody, input.body, "comment");
-    return this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireCommenter(input.number, input);
+    return this.core.hold(input.number, async (held) => {
+      const { row } = await this.requireCommenter(held, input);
       const comment = await this.requireLiveComment(row.number, input.comment);
       if (comment.row.author !== input.principal.userId) {
         throw forbidden("role", "Only its author edits a comment");
@@ -2461,8 +2462,8 @@ export class ProposalService {
    * it commits only with the delete; a failed record is logged and the delete stands.
    */
   async deleteComment(input: DeleteCommentInput): Promise<void> {
-    await this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireCommenter(input.number, input, { adminOnClosed: true });
+    await this.core.hold(input.number, async (held) => {
+      const { row } = await this.requireCommenter(held, input, { adminOnClosed: true });
       const comment = await this.requireLiveComment(row.number, input.comment);
       const { principal } = input;
       if (comment.row.author !== principal.userId && principal.role !== "admin") {
@@ -2549,8 +2550,8 @@ export class ProposalService {
     if (title === undefined && description === undefined) {
       throw new ApiProblem("bad_request", "Expected a title or a description");
     }
-    return this.lock.run(String(input.number), async () => {
-      const { row } = await this.recovery.requireOpen(input.number);
+    return this.core.hold(input.number, async (held) => {
+      const { row } = await this.recovery.requireOpen(held);
       const { principal, transport } = input;
       if (principal.role === null || !isAuthorOrReviewer(row, principal)) {
         throw forbidden(
@@ -2606,7 +2607,7 @@ export class ProposalService {
    * commit messages, a merge's subject) stays as it is: that needs a history rewrite.
    */
   async redact(input: RedactProposalInput): Promise<ProposalSummary> {
-    return this.lock.run(String(input.number), async () => {
+    return this.core.hold(input.number, async () => {
       const { principal } = input;
       if (principal.role !== "admin") {
         throw forbidden("role", "Only an admin redacts a proposal");
@@ -2710,15 +2711,16 @@ export class ProposalService {
    */
   private async pushedStatus(row: ProposalRow): Promise<ProposalStatus> {
     if (row.status !== "open") return row.status;
+    const held = this.core.heldByPush(row.number);
     const event = await loadLatestCloseIntent(this.db, row.number);
     if (event === null || closeIntentOf(event).status !== "merged") {
       // A write whose records failed is finished before the push is judged and recorded; while
       // that fails the push is refused (`requireWritesFinished` throws).
-      await this.recovery.requireWritesFinished(row);
+      await this.recovery.requireWritesFinished(held, row);
       return row.status;
     }
     try {
-      if ((await this.recovery.closeMergedIntent(row)) === "none") return row.status;
+      if ((await this.recovery.closeMergedIntent(held, row)) === "none") return row.status;
     } catch (error) {
       this.log.warn({ number: row.number, err: error }, "git push: a merge's close did not finish");
     }
@@ -2851,20 +2853,21 @@ export class ProposalService {
    * too.
    */
   private async requireCommenter(
-    number: number,
+    held: HeldProposal,
     acting: Acting,
     options: { readonly adminOnClosed?: boolean } = {},
   ): Promise<ProposalRecord> {
+    const { number } = held;
     const readActing = readingToWrite(acting);
     const read = await this.requireReadable(number, readActing);
     // A comment changes the row (its time, a Rückfrage): pending writes are finished first.
-    const readable = (await this.recovery.requireWritesFinished(read.row))
+    const readable = (await this.recovery.requireWritesFinished(held, read.row))
       ? await this.requireReadable(number, readActing)
       : read;
     // ADR-0017's reference read-only access grants a reply only; it does not revive the department propose scope.
     if (acting.proposalAccess) return readable;
     const current =
-      readable.row.status === "open" && (await this.recovery.finishMergedClose(readable.row))
+      readable.row.status === "open" && (await this.recovery.finishMergedClose(held, readable.row))
         ? await this.core.requireRecord(number)
         : readable;
     const closedAdmitted = options.adminOnClosed === true && acting.principal.role === "admin";
@@ -3166,6 +3169,7 @@ export class ProposalService {
    *   decline declare both
    */
   private async close(
+    held: HeldProposal,
     record: ProposalRecord,
     acting: Acting,
     status: "withdrawn" | "declined",
@@ -3181,7 +3185,7 @@ export class ProposalService {
     if (head === null) {
       throw new ApiProblem("proposal_changed", `The branch of #${row.number} is gone`);
     }
-    await this.recovery.requireArchiveFree(workspace, row, head);
+    await this.recovery.requireArchiveFree(held, workspace, head);
     // The token and transport let a reconcile that finishes this close audit it as the actor's.
     const intent = await insertEvent(this.db, {
       number: row.number,
@@ -3195,12 +3199,12 @@ export class ProposalService {
       },
     });
     try {
-      await this.recovery.archiveAndDelete(workspace, row, head);
+      await this.recovery.archiveAndDelete(held, workspace, row, head);
     } catch (error) {
       await deleteEvent(this.db, intent);
       throw error;
     }
-    await this.recovery.finishClose(row, {
+    await this.recovery.finishClose(held, {
       status,
       actor: acting.principal.userId,
       reason,

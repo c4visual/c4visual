@@ -20,13 +20,13 @@ import {
   ARCHIVE_PREFIX,
   archiveRefOf,
   HEADS,
+  type HeldProposal,
   type ProposalCore,
   type ProposalLog,
   parseOrBadRequest,
   proposalChanged,
   requireStatusOpen,
 } from "./core.ts";
-import type { KeyedLock } from "./keyed-lock.ts";
 import { type ProposalScope, scopeOf } from "./paths.ts";
 import type { Acting, ProposalPushPlan, RecordedPush } from "./proposal-service.ts";
 import { pushedProposalTexts } from "./push-texts.ts";
@@ -241,7 +241,6 @@ export class ProposalRecovery {
   private readonly workspace: () => Promise<GitWorkspace>;
   private readonly refUpdateRecorded: (ref: string, commit: string) => Promise<boolean>;
   private readonly log: ProposalLog;
-  private readonly lock: KeyedLock;
   /**
    * The proposals whose half-done merge failed to finish in {@link finishMergeLocked}, with when
    * it last failed (`now()` in ms), until a try goes through or the listings no longer find it.
@@ -257,7 +256,6 @@ export class ProposalRecovery {
     this.workspace = core.workspace;
     this.refUpdateRecorded = core.refUpdateRecorded;
     this.log = core.log;
-    this.lock = core.lock;
   }
 
   // ---------------------------------------------------------------- before a write
@@ -273,13 +271,14 @@ export class ProposalRecovery {
    *
    * @throws ApiProblem `proposal_not_found`, `proposal_not_open`
    */
-  async requireOpen(number: number): Promise<ProposalRecord> {
+  async requireOpen(held: HeldProposal): Promise<ProposalRecord> {
+    const { number } = held;
     const record = await this.core.requireRecord(number);
     if (record.row.status !== "open") return requireStatusOpen(record);
-    if (await this.finishMergedClose(record.row)) {
+    if (await this.finishMergedClose(held, record.row)) {
       return requireStatusOpen(await this.core.requireRecord(number));
     }
-    return (await this.requireWritesFinished(record.row))
+    return (await this.requireWritesFinished(held, record.row))
       ? requireStatusOpen(await this.core.requireRecord(number))
       : record;
   }
@@ -293,7 +292,7 @@ export class ProposalRecovery {
    * while an older write is pending, so finishing it later never meets one. Returns whether it
    * finished one.
    */
-  async requireWritesFinished(row: ProposalRow): Promise<boolean> {
+  async requireWritesFinished(held: HeldProposal, row: ProposalRow): Promise<boolean> {
     if (row.status !== "open") return false;
     try {
       const [push] = await this.db
@@ -301,7 +300,7 @@ export class ProposalRecovery {
         .from(proposalPushIntents)
         .where(eq(proposalPushIntents.branch, row.ref));
       const pushed = push !== undefined && (await this.recoverPush(push, true));
-      return (await this.finishWriteIntents(row)) || pushed;
+      return (await this.finishWriteIntents(held, row)) || pushed;
     } catch (error) {
       this.log.error(
         { number: row.number, err: error },
@@ -319,7 +318,7 @@ export class ProposalRecovery {
    * what the write's records need. {@link storeWrite} removes it with those records.
    */
   async recordWriteIntent(
-    row: ProposalRow,
+    held: HeldProposal,
     acting: Acting,
     at: Date,
     write: {
@@ -335,7 +334,7 @@ export class ProposalRecovery {
       transport: acting.transport,
     };
     const id = await insertWriteIntent(this.db, {
-      number: row.number,
+      number: held.number,
       kind: write.kind,
       parent: write.parent,
       commit: write.commit,
@@ -343,7 +342,7 @@ export class ProposalRecovery {
       data: { ...data },
       createdAt: at,
     });
-    return { id, number: row.number, ...write, actor: acting.principal.userId, at, data };
+    return { id, number: held.number, ...write, actor: acting.principal.userId, at, data };
   }
 
   /** Removes the intent of a write whose branch did not move (a lost compare-and-swap). */
@@ -365,6 +364,7 @@ export class ProposalRecovery {
    * ({@link finishWriteIntents}): it never rewinds the head or undoes a later Rückfrage.
    */
   async storeWrite(
+    _held: HeldProposal,
     intent: WriteIntent,
     scope: ProposalScope,
     owns: { readonly head: boolean; readonly review: boolean } = { head: true, review: true },
@@ -408,9 +408,9 @@ export class ProposalRecovery {
   }
 
   /** {@link finishWriteIntents}, a failure logged: whether it finished one. */
-  private async finishWriteIntentsSafely(row: ProposalRow): Promise<boolean> {
+  private async finishWriteIntentsSafely(held: HeldProposal, row: ProposalRow): Promise<boolean> {
     try {
-      return await this.finishWriteIntents(row);
+      return await this.finishWriteIntents(held, row);
     } catch (error) {
       this.log.error({ number: row.number, err: error }, "could not finish a proposal write");
       return false;
@@ -429,7 +429,7 @@ export class ProposalRecovery {
    * commit the branch never reached (a lost compare-and-swap, a process stopped before the ref
    * moved) is removed. Returns whether it finished one.
    */
-  private async finishWriteIntents(row: ProposalRow): Promise<boolean> {
+  private async finishWriteIntents(held: HeldProposal, row: ProposalRow): Promise<boolean> {
     if (row.status !== "open") return false;
     const stored = await loadWriteIntents(this.db, row.number);
     if (stored.length === 0) return false;
@@ -491,6 +491,7 @@ export class ProposalRecovery {
         );
       }
       await this.storeWrite(
+        held,
         intent,
         await this.intentScope(workspace, current, intent),
         owns,
@@ -576,14 +577,18 @@ export class ProposalRecovery {
    * could not finish: it throws before anything is written, and a merge never moves the target
    * for a proposal it cannot close. Logged for an admin.
    */
-  async requireArchiveFree(workspace: GitWorkspace, row: ProposalRow, head: string): Promise<void> {
-    const archived = await workspace.resolve(archiveRefOf(row.number));
+  async requireArchiveFree(
+    held: HeldProposal,
+    workspace: GitWorkspace,
+    head: string,
+  ): Promise<void> {
+    const archived = await workspace.resolve(archiveRefOf(held.number));
     if (archived === null || archived === head) return;
     this.log.error(
-      { number: row.number, ref: archiveRefOf(row.number), archived, head },
+      { number: held.number, ref: archiveRefOf(held.number), archived, head },
       "an open proposal's archive ref holds another commit; an admin must resolve it",
     );
-    throw archiveTaken(row.number, archived, head);
+    throw archiveTaken(held.number, archived, head);
   }
 
   /**
@@ -594,7 +599,12 @@ export class ProposalRecovery {
    * (left by a close of an older version, which wrote the two refs one after the other) is kept
    * and only the branch is deleted; one at another commit throws ({@link requireArchiveFree}).
    */
-  async archiveAndDelete(workspace: GitWorkspace, row: ProposalRow, head: string): Promise<void> {
+  async archiveAndDelete(
+    _held: HeldProposal,
+    workspace: GitWorkspace,
+    row: ProposalRow,
+    head: string,
+  ): Promise<void> {
     const archive = archiveRefOf(row.number);
     const archived = await workspace.archiveBranch(row.ref, archive, head);
     if (archived.status === "archived") return;
@@ -612,7 +622,7 @@ export class ProposalRecovery {
    * holds (an intent stored before the contract refused it stays finishable).
    */
   async finishClose(
-    row: ProposalRow,
+    held: HeldProposal,
     close: {
       readonly status: ClosedStatus;
       readonly actor: string | null;
@@ -625,7 +635,7 @@ export class ProposalRecovery {
     const merged = close.status === "merged";
     const reason = close.reason?.replaceAll("\u0000", "") ?? null;
     await this.db.transaction(async (tx) => {
-      await updateProposal(tx, row.number, {
+      await updateProposal(tx, held.number, {
         status: close.status,
         headCommit: close.head,
         updatedAt: close.at,
@@ -634,7 +644,7 @@ export class ProposalRecovery {
           : { closedAt: close.at, closedBy: close.actor, closeReason: reason }),
       });
       await insertEvent(tx, {
-        number: row.number,
+        number: held.number,
         type: close.status,
         actor: close.actor,
         data:
@@ -656,6 +666,7 @@ export class ProposalRecovery {
    * the target's ref update when the audit log misses it ({@link recordCrashedMerge}).
    */
   private async applyCloseIntent(
+    held: HeldProposal,
     row: ProposalRow,
     intent: CloseIntent,
     head: string,
@@ -668,7 +679,7 @@ export class ProposalRecovery {
     if (merged && mergeCommit === null) {
       throw new Error(`The merge of #${row.number} is not on ${row.targetRef}`);
     }
-    await this.finishClose(row, {
+    await this.finishClose(held, {
       status: intent.status,
       actor: intent.actor,
       reason: intent.reason,
@@ -700,6 +711,7 @@ export class ProposalRecovery {
    * close could not finish (the branch moved since, or archiving or deleting failed), logged.
    */
   private async finishCrashedMerge(
+    held: HeldProposal,
     workspace: GitWorkspace,
     row: ProposalRow,
     branchHead: string,
@@ -726,12 +738,18 @@ export class ProposalRecovery {
       return "stuck";
     }
     try {
-      await this.archiveAndDelete(workspace, row, branchHead);
+      await this.archiveAndDelete(held, workspace, row, branchHead);
     } catch (error) {
       this.log.error({ number: row.number, err: error }, "finishing a merge's close failed");
       return "stuck";
     }
-    await this.applyCloseIntent(row, { ...intent, commit: mergeCommit }, branchHead, mergeCommitOf);
+    await this.applyCloseIntent(
+      held,
+      row,
+      { ...intent, commit: mergeCommit },
+      branchHead,
+      mergeCommitOf,
+    );
     this.log.warn({ number: row.number }, "finished a merge's close");
     return "finished";
   }
@@ -783,10 +801,11 @@ export class ProposalRecovery {
    * {@link finishMergedClose} finished it now. A row a failed database write left closed, a failed
    * retry or one that throws answers `false` (logged), so the merge answers its first error.
    */
-  async retryMergedClose(number: number): Promise<boolean> {
+  async retryMergedClose(held: HeldProposal): Promise<boolean> {
+    const { number } = held;
     try {
       const { row } = await this.core.requireRecord(number);
-      return row.status === "open" && (await this.finishMergedClose(row));
+      return row.status === "open" && (await this.finishMergedClose(held, row));
     } catch (error) {
       this.log.error({ number, err: error }, "retrying a merge's close failed");
       return false;
@@ -807,8 +826,8 @@ export class ProposalRecovery {
    * @throws ApiProblem `proposal_not_open` when the merge is on the target but its close cannot
    *   finish now, so no decline, withdraw, append or comment goes on over it
    */
-  async finishMergedClose(row: ProposalRow): Promise<boolean> {
-    return (await this.closeMergedIntent(row)) === "merged";
+  async finishMergedClose(held: HeldProposal, row: ProposalRow): Promise<boolean> {
+    return (await this.closeMergedIntent(held, row)) === "merged";
   }
 
   /**
@@ -817,7 +836,7 @@ export class ProposalRecovery {
    * removed), `unfinished` when the merged intent stays without the branch and without the
    * archive ref or the merge commit: every listing would find it again.
    */
-  async closeMergedIntent(row: ProposalRow): Promise<MergedClose> {
+  async closeMergedIntent(held: HeldProposal, row: ProposalRow): Promise<MergedClose> {
     // The newest close intent is enough: a merge that reached the target always holds it.
     // Only `merge` and `close` write intents, each under this lock and after `requireOpen` ran this
     // method. With a merged intent newest, this method finishes the merge (the write then answers
@@ -845,6 +864,7 @@ export class ProposalRecovery {
     const branchHead = await workspace.resolve(HEADS + row.ref);
     if (branchHead !== null) {
       const outcome = await this.finishCrashedMerge(
+        held,
         workspace,
         row,
         branchHead,
@@ -864,7 +884,13 @@ export class ProposalRecovery {
       );
       throw stuck();
     }
-    await this.applyCloseIntent(row, { ...intent, commit: mergeCommit }, archived, mergeCommitOf);
+    await this.applyCloseIntent(
+      held,
+      row,
+      { ...intent, commit: mergeCommit },
+      archived,
+      mergeCommitOf,
+    );
     this.log.warn({ number: row.number, commit: mergeCommit }, "finished a merge's close");
     return "merged";
   }
@@ -938,12 +964,12 @@ export class ProposalRecovery {
    * until a try goes through.
    */
   private async finishMergeLocked(number: number): Promise<ProposalRecord> {
-    return this.lock.run(String(number), async () => {
+    return this.core.hold(number, async (held) => {
       const current = await this.core.requireRecord(number);
       if (current.row.status !== "open") return current;
       let failed = false;
       try {
-        if ((await this.closeMergedIntent(current.row)) === "unfinished") {
+        if ((await this.closeMergedIntent(held, current.row)) === "unfinished") {
           failed = true;
           this.noteStuckClose(
             number,
@@ -959,7 +985,7 @@ export class ProposalRecovery {
       const after = await this.core.requireRecord(number);
       if (after.row.status === "open") {
         try {
-          await this.finishWriteIntents(after.row);
+          await this.finishWriteIntents(held, after.row);
         } catch (error) {
           failed = true;
           this.noteStuckClose(number, { err: error }, "could not finish a proposal write");
@@ -1235,12 +1261,13 @@ export class ProposalRecovery {
     // others are still repaired.
     for (const { row: listed } of open.reverse()) {
       // A write whose records failed after its branch moved is finished first, from its intent.
+      const held = this.core.heldAtStartup(listed.number);
       let row = listed;
-      if (await this.finishWriteIntentsSafely(listed)) {
+      if (await this.finishWriteIntentsSafely(held, listed)) {
         row = (await loadProposal(this.db, listed.number))?.row ?? listed;
       }
       try {
-        await this.reconcileOpen(workspace, row, branches, archives, report);
+        await this.reconcileOpen(held, workspace, row, branches, archives, report);
       } catch (error) {
         this.log.error(
           { number: row.number, err: error },
@@ -1260,6 +1287,7 @@ export class ProposalRecovery {
    * when a repair fails (the reconcile logs it and goes on with the next row).
    */
   private async reconcileOpen(
+    held: HeldProposal,
     workspace: GitWorkspace,
     row: ProposalRow,
     branches: ReadonlyMap<string, string>,
@@ -1287,6 +1315,7 @@ export class ProposalRecovery {
         (archived === null || (archived === branchHead && mergeIntent))
       ) {
         const outcome = await this.finishCrashedMerge(
+          held,
           workspace,
           row,
           branchHead,
@@ -1310,7 +1339,7 @@ export class ProposalRecovery {
           return;
         }
         const intent = closeIntentOf(intentEvent);
-        await this.applyCloseIntent(row, intent, archived, mergeCommitOf);
+        await this.applyCloseIntent(held, row, intent, archived, mergeCommitOf);
         report.closed.push({ number: row.number, status: intent.status, reconciled: false });
         this.log.warn({ number: row.number }, "reconcile: finished a close that crashed");
       } else if (!created && branchHead === row.baseCommit) {
@@ -1328,7 +1357,7 @@ export class ProposalRecovery {
       } else if (!created && intentEvent === undefined && row.origin !== "interview") {
         // An interview's partial create belongs to the submission recovery, which ran
         // before this reconcile and verifies far more than one commit on the base.
-        await this.finishCrashedCreate(workspace, row, branchHead);
+        await this.finishCrashedCreate(held, workspace, row, branchHead);
       }
       return;
     }
@@ -1340,7 +1369,7 @@ export class ProposalRecovery {
     }
     if (intentEvent !== undefined && archived !== null) {
       const intent = closeIntentOf(intentEvent);
-      await this.applyCloseIntent(row, intent, archived, mergeCommitOf);
+      await this.applyCloseIntent(held, row, intent, archived, mergeCommitOf);
       report.closed.push({ number: row.number, status: intent.status, reconciled: false });
     } else {
       const mergeCommit = await mergeCommitOf();
@@ -1510,6 +1539,7 @@ export class ProposalRecovery {
    * the base) is logged as an error and left for an admin.
    */
   private async finishCrashedCreate(
+    _held: HeldProposal,
     workspace: GitWorkspace,
     row: ProposalRow,
     branchHead: string,
@@ -1566,7 +1596,7 @@ export class ProposalRecovery {
    *   (another state the reconcile leaves for an admin)
    */
   async finishFailedRequest(number: number): Promise<boolean> {
-    return this.lock.run(String(number), async () => {
+    return this.core.hold(number, async (held) => {
       const record = await loadProposal(this.db, number);
       if (record === null) return false;
       const { row } = record;
@@ -1586,7 +1616,7 @@ export class ProposalRecovery {
         const archives = new Map<string, string>();
         if (archived) archives.set(archiveRefOf(number), archived);
         const report: ReconcileReport = { deleted: [], closed: [] };
-        await this.reconcileOpen(workspace, row, branches, archives, report);
+        await this.reconcileOpen(held, workspace, row, branches, archives, report);
         if (report.deleted.includes(number)) return false;
         if (await created()) return true;
       }
