@@ -202,7 +202,8 @@
   filtering, ↓ / ↑, Enter and the marked entry, where "Kein System" stands (German and English), the
   checked entry, the combobox and listbox roles, "Keine Treffer", Expert paths, the data menu under
   its headings, "Über", "Beschrieben in Prozess" (always searched, own names before departments,
-  without the own process, long names), English.
+  without the own process, long names), the closed fields' title, English. How much of a name stays
+  beside a long path on a phone needs a layout: `e2e/writes/process-edit.spec.ts` measures it.
   `call-activity.test.ts`: `redrawForCalls`, what a link and a cleared link draw the task as.
   `called-process-findings.test.ts`: which findings a step's called process has a part in. `role-picker-search.test.tsx` (`StepRoleField` and
   `LaneLinks` alone with made-up performers): 15 entries keeping type-ahead, "Andere Rolle" and

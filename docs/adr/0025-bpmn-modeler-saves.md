@@ -204,7 +204,9 @@ The link itself stays in the `.c4v`.
 - **A diagram C4visual generates** from the steps of a process without one ("Diagramm erzeugen")
   draws every step that has `calls` as a `bpmn:callActivity` from the start (added 2026-12-24, #522):
   there is no drawing yet whose look could be kept. Ids, names, flows and links are the same either
-  way. The interview's own diagrams have none, since it sets no call.
+  way. The interview draws through the same generator: a process it describes itself has none, since
+  it sets no call, but when it draws the diagram of an existing process without one, the steps that
+  already have `calls` are drawn as call activities too, also when a later change redraws it.
 - **Undo covers the drawing only,** as for every link. The redraw is one command of the modeler;
   undoing it leaves the link and its marker. With no other drawing change left, the save then
   leaves the `.bpmn` byte-identical.

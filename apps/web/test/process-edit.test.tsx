@@ -1052,7 +1052,8 @@ function unmarkedTexts(root: HTMLElement, messages: ReadonlySet<string>): string
   for (const element of root.querySelectorAll("[aria-label], [title], [placeholder]")) {
     for (const attribute of ["aria-label", "title", "placeholder"]) {
       const value = element.getAttribute(attribute);
-      if (value !== null && /\p{L}/u.test(value) && !value.includes("⟦")) found.push(value);
+      if (value === null || DATA.test(value)) continue;
+      if (/\p{L}/u.test(value) && !value.includes("⟦")) found.push(value);
     }
   }
   return found;

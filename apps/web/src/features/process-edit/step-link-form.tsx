@@ -212,8 +212,39 @@ export function StepLinkForm(props: StepLinkFormProps) {
 
 const FIELD_LABEL = "font-medium text-[13px] leading-[19px]";
 const PATH = "font-mono text-text-muted text-xs";
-/** The path in a closed field's button: cut before it widens the page on a phone. */
-export const FIELD_PATH = `${PATH} min-w-0 truncate`;
+
+/**
+ * What a closed field's button shows: the picked entry's name and, in Expert mode, its path, or
+ * the placeholder. Where both do not fit (a phone), the path gives way before the name
+ * (`shrink-[999]`), and neither widens the page; the title has both in full. `id` is the name's,
+ * for the button's `aria-labelledby`.
+ */
+export function FieldValue(props: {
+  readonly id: string;
+  readonly name: string | undefined;
+  readonly path?: string | undefined;
+  readonly placeholder: string;
+}) {
+  const { id, name, path } = props;
+  return (
+    <span
+      title={name === undefined || path === undefined ? name : `${name} · ${path}`}
+      className="flex min-w-0 flex-1 items-center gap-2"
+    >
+      <span
+        id={id}
+        className={cn("min-w-0 flex-auto truncate", name === undefined && "text-text-muted")}
+      >
+        {name ?? props.placeholder}
+      </span>
+      {path !== undefined && (
+        <span data-field-path="" className={cn(PATH, "min-w-0 shrink-[999] truncate")}>
+          {path}
+        </span>
+      )}
+    </span>
+  );
+}
 
 function SystemField(props: {
   readonly value: StepLinkValue;
@@ -251,25 +282,14 @@ function SystemField(props: {
             aria-labelledby={`${id}-label ${id}-value`}
             className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text disabled:cursor-default disabled:opacity-50"
           >
-            <span
+            <FieldValue
               id={`${id}-value`}
-              className={
-                system === undefined
-                  ? "min-w-0 flex-1 truncate text-text-muted"
-                  : "min-w-0 flex-1 truncate"
-              }
-            >
-              {system === undefined
-                ? t(
-                    value.manual
-                      ? "processEdit.link.manualSystem"
-                      : "processEdit.link.chooseSystem",
-                  )
-                : props.label(system)}
-            </span>
-            {props.technical && system !== undefined && (
-              <span className={FIELD_PATH}>{dslPath(system)}</span>
-            )}
+              name={system === undefined ? undefined : props.label(system)}
+              path={technical && system !== undefined ? dslPath(system) : undefined}
+              placeholder={t(
+                value.manual ? "processEdit.link.manualSystem" : "processEdit.link.chooseSystem",
+              )}
+            />
             <span aria-hidden="true" className="text-text-muted">
               ▾
             </span>
@@ -432,18 +452,12 @@ function CalledProcessField(props: {
             aria-describedby={`${id}-hint`}
             className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text"
           >
-            <span
+            <FieldValue
               id={`${id}-value`}
-              title={text}
-              className={
-                text === undefined
-                  ? "min-w-0 flex-1 truncate text-text-muted"
-                  : "min-w-0 flex-1 truncate"
-              }
-            >
-              {text ?? t("processEdit.link.chooseProcess")}
-            </span>
-            {technical && called !== undefined && <span className={FIELD_PATH}>{called.path}</span>}
+              name={text}
+              path={technical ? called?.path : undefined}
+              placeholder={t("processEdit.link.chooseProcess")}
+            />
             <span aria-hidden="true" className="text-text-muted">
               ▾
             </span>

@@ -38,7 +38,7 @@ import {
   stepOf,
 } from "../process-edit/link-options";
 import {
-  FIELD_PATH,
+  FieldValue,
   nextStepLinkValue,
   PerformerMenuItems,
   performerMenuClassName,
@@ -208,19 +208,12 @@ function RoleField(props: {
             aria-labelledby={`${id}-label ${id}-value`}
             className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text"
           >
-            <span
+            <FieldValue
               id={`${id}-value`}
-              className={
-                performer === undefined
-                  ? "min-w-0 flex-1 truncate text-text-muted"
-                  : "min-w-0 flex-1 truncate"
-              }
-            >
-              {performer === undefined ? t("processEdit.lane.choose") : props.label(performer)}
-            </span>
-            {props.technical && performer !== undefined && (
-              <span className={FIELD_PATH}>{dslPath(performer)}</span>
-            )}
+              name={performer === undefined ? undefined : props.label(performer)}
+              path={props.technical && performer !== undefined ? dslPath(performer) : undefined}
+              placeholder={t("processEdit.lane.choose")}
+            />
             <span aria-hidden="true" className="text-text-muted">
               ▾
             </span>

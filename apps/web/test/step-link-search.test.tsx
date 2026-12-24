@@ -694,6 +694,30 @@ describe("Beschrieben in Prozess", () => {
     await user.keyboard("{Escape}");
   });
 
+  test("for Experts the closed System and process fields have name and path as a title", () => {
+    const [system] = systems(1);
+    const [called] = processes(1);
+    const options = { systems: [system as LinkOption<LandscapeKey>], processes: processes(1) };
+    const value: StepLinkValue = {
+      ...EMPTY,
+      system: "element:sys_00" as LandscapeKey,
+      calls: (called as ProcessOption).key,
+    };
+    const { unmount } = renderForm({ options, value, technical: true });
+    const systemButton = () => screen.getByRole("button", { name: "System ERP Werk 1" });
+    expect(within(systemButton()).getByTitle("ERP Werk 1 · sys_00")).toBeDefined();
+    expect(
+      within(processButton()).getByTitle("Bestellen 1 · Einkauf · einkauf_bestellen_1"),
+    ).toBeDefined();
+    unmount();
+    // Without the paths the name alone, and an empty field has no title.
+    const other = renderForm({ options, value });
+    expect(within(systemButton()).getByTitle("ERP Werk 1")).toBeDefined();
+    other.unmount();
+    renderForm({ options, technical: true });
+    expect(processButton().querySelector("[title]")).toBeNull();
+  });
+
   test("a query without a process picks nothing, also one inside 'Kein Prozess'", async () => {
     const { user, onChange } = renderForm({ options: { processes: NAMED }, value: LINKED });
     const menu = await openMenu(user, processButton());
@@ -770,9 +794,10 @@ test("a long id never widens the page: a chip's breaks beside its remove button,
   expect(remove.className).toContain("shrink-0");
   expect(remove.parentElement?.className).toContain("max-w-full");
   expect(remove.previousElementSibling?.className).toContain("[overflow-wrap:anywhere]");
-  // A closed field cuts its path instead.
+  // A closed field cuts its path instead, and long before the name (measured in a browser by
+  // e2e/writes/process-edit.spec.ts).
   const system = within(screen.getByRole("button", { name: /^System/ })).getByText("sys_00");
-  expect(system.className).toContain("min-w-0 truncate");
+  expect(system.className).toContain("min-w-0 shrink-[999] truncate");
 });
 
 describe("English", () => {

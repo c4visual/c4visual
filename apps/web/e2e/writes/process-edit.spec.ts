@@ -6,7 +6,7 @@
 // task as a call activity (undo takes back the drawing, not the link), and saves it as a proposal; its journey shows the badge while main stays as it was. The expert reads the linked
 // process in the review and merges it, and main's journey shows the task with its badge.
 // The next links a step of a process without a diagram to a process, in the journey's form, and one
-// more closes a loop there.
+// more closes a loop there; between them the form's fields with long paths on a phone.
 // The watermark test checks the bpmn.io watermark (its license) with the palette and context pad
 // open, light and dark; the next a link to a task on a phone, scrolled in beside the palette;
 // the last one the first fit of the imported diagram beside the palette
@@ -449,6 +449,39 @@ test("a step of a process without a diagram links a process in the journey's for
   await expect(calledProcessButton(form)).toContainText(t("processEdit.link.chooseProcess"));
   await expect(changes).toContainText("Wareneingang buchen");
   await expect(changes).not.toContainText("Plan-to-Produce");
+  await form.getByRole("button", { name: t("edit.panel.cancel"), exact: true }).click();
+  await expect(form).toHaveCount(0);
+});
+
+// The step form's closed fields in Expert mode on a phone: where a name and its path do not fit side
+// by side, the path gives way. The example's ids are short, so the test lengthens the shown ones.
+test("a long path leaves a step field's name readable on a phone", async ({ page }) => {
+  await page.route("**/api/v1/me/preferences", (route) =>
+    route.fulfill({ json: { audience: "expert" } }),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page, "expert", `/r/main/process/${CALLED.id}?step=wareneingang`);
+  await page.getByRole("button", { name: t("edit.forms.stepLinks.edit"), exact: true }).click();
+  const form = page.getByRole("region", { name: t("edit.forms.stepLinks.label") });
+  const paths = form.locator("[data-field-path]");
+  // System, Rolle and "Beschrieben in Prozess".
+  await expect(paths).toHaveCount(3);
+  const fields = await paths.evaluateAll((elements) =>
+    elements.map((path) => {
+      path.textContent = "erp_produktivsystem_werk_sued.materialwirtschaft_bestandsfuehrung";
+      const name = path.previousElementSibling as HTMLElement;
+      const field = path.closest("button") as HTMLElement;
+      return {
+        name: name.textContent,
+        shown: name.clientWidth / Math.min(name.scrollWidth, field.clientWidth),
+        overflow: field.scrollWidth - field.clientWidth,
+      };
+    }),
+  );
+  for (const { name, shown, overflow } of fields) {
+    expect(shown, `the part of "${name}" that shows`).toBeGreaterThan(0.75);
+    expect(overflow, `"${name}" stays in its field`).toBeLessThanOrEqual(0);
+  }
   await form.getByRole("button", { name: t("edit.panel.cancel"), exact: true }).click();
   await expect(form).toHaveCount(0);
 });

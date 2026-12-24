@@ -13,6 +13,7 @@ import type {
   EditPreview,
   PreviewEditsRequest,
   RefInfo,
+  UserPreferences,
 } from "@c4visual/api-contract";
 import { type LocaleResources, resources } from "@c4visual/i18n";
 import type { Diagnostic, LinkStep, Provenance } from "@c4visual/model";
@@ -127,6 +128,7 @@ async function renderJourney(options: {
   /** Default: main. */
   readonly ref?: string;
   readonly refs?: readonly RefInfo[];
+  readonly preferences?: UserPreferences;
 }) {
   const rendered = await renderApp({
     url: `/r/${encodeURIComponent(options.ref ?? "main")}/process/${options.process ?? "p2p"}`,
@@ -134,6 +136,7 @@ async function renderJourney(options: {
     workspace: await workspace(),
     routes: options.routes ?? (() => undefined),
     ...(options.refs === undefined ? {} : { refs: options.refs }),
+    ...(options.preferences === undefined ? {} : { preferences: options.preferences }),
   });
   if (options.step !== undefined) {
     const list = await screen.findByRole("region", { name: "Ablauf" });
@@ -614,6 +617,18 @@ describe("the journey", () => {
     expect(within(form).getByRole("button", { name: "Rolle Rolle wählen" })).toBeTruthy();
   });
 
+  test("for Experts the closed Rolle field has name and path as a title", async () => {
+    const { user, details } = await renderJourney({
+      step: /Bestellung freigeben/,
+      session: EXPERT,
+      preferences: { audience: "expert" },
+    });
+    await user.click(within(details).getByRole("button", { name: "Verknüpfung bearbeiten" }));
+    const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
+    const role = within(form).getByRole("button", { name: "Rolle Einkäufer/in" });
+    expect(within(role).getByTitle("Einkäufer/in · einkauf.einkaeufer")).toBeTruthy();
+  });
+
   test("'Abbrechen' closes the form; focus returns to 'Verknüpfung bearbeiten'", async () => {
     const rendered = await renderJourney({
       step: /Bestellung freigeben/,
@@ -884,7 +899,8 @@ async function unmarkedTexts(root: HTMLElement): Promise<string[]> {
   for (const element of root.querySelectorAll("[aria-label], [title], [placeholder]")) {
     for (const attribute of ["aria-label", "title", "placeholder"]) {
       const value = element.getAttribute(attribute);
-      if (value !== null && /\p{L}/u.test(value) && !value.includes("⟦")) found.push(value);
+      if (value === null || known.has(value)) continue;
+      if (/\p{L}/u.test(value) && !value.includes("⟦")) found.push(value);
     }
   }
   return found;

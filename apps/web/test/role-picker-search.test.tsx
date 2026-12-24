@@ -275,6 +275,29 @@ describe("the lane's 'Wer arbeitet hier?' with more than 15 entries", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(onChange).toHaveBeenCalledExactlyOnceWith("org:abteilung_2");
   });
+
+  test("for Experts the closed field has name and path as a title", async () => {
+    const compiled = await exampleCompiled();
+    render(
+      <I18nextProvider i18n={createI18n("de")}>
+        <LaneLinks
+          lane={{ id: "Lane_Vertrieb", name: "Vertrieb", pool: false }}
+          compiled={compiled}
+          writable
+          technical
+          options={{ systems: [], data: [], interfaces: [], performers: MANY, processes: [] }}
+          value={"org:abteilung_2" as PerformerKey}
+          onChange={() => {}}
+          tasks={3}
+          refusal={undefined}
+          source={undefined}
+          currentRef="main"
+        />
+      </I18nextProvider>,
+    );
+    const field = screen.getByRole("button", { name: "Wer arbeitet hier? Abteilung 2" });
+    expect(within(field).getByTitle("Abteilung 2 · abteilung_2")).toBeDefined();
+  });
 });
 
 describe("English", () => {

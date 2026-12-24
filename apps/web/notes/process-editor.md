@@ -419,7 +419,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     chips with × ("Entfernen: <Name>", focus moves to the field's add button) and a "Daten
     hinzufügen" menu of the data not listed, under the headings Stammdaten and Bewegungsdaten.
     Last in `StepLinkForm`, "Beschrieben in Prozess" (`CalledProcessField`, `calls`, ADR-0048):
-    a menu button "<Prozess> · <Abteilung>" (its `title` too, since the field cuts it) whose menu lists the
+    a menu button "<Prozess> · <Abteilung>" whose menu lists the
     active processes under their departments, "Kein Prozess" first, always with the search field (it
     also matches the department, which type-ahead cannot). The process the step is part of
     (`StepLinkForm`'s `process`) is left out unless the step names it. While searching, the
@@ -428,6 +428,9 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     long names wrap. The sentence below it (`callsHint`)
     is the button's description. An archived process is in the options (`archived`) only so that
     a step that names it shows its name.
+  - **A closed field's value** is `FieldValue` (`step-link-form.tsx`; System, "Beschrieben in
+    Prozess", the lane panel's "Wer arbeitet hier?", the journey's Rolle): the name and in Expert
+    mode the path, both in full in its `title`. On a phone the path gives way before the name.
   - **Search in the pickers** (`components/ui/dropdown-menu-search.tsx`, part of the
     dropdown menu): a System, "Daten hinzufügen", "Schnittstelle hinzufügen" or role
     menu with more than `PICKER_SEARCH_THRESHOLD` (15) entries (`pickerSearchShown`; System

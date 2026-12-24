@@ -42,7 +42,7 @@ import { mappedLane } from "./lane-roles";
 import type { LinkOptions, StepLinkValue } from "./link-options";
 import type { LinkRefusal } from "./link-working-copy";
 import {
-  FIELD_PATH,
+  FieldValue,
   nextStepLinkValue,
   PerformerMenuItems,
   performerMenuClassName,
@@ -350,14 +350,6 @@ export function LaneLinks(props: {
   const id = useId();
   const label = usePerformerLabel(props.options, props.compiled.model);
   const search = usePerformerSearch(props.options.performers);
-  const shown =
-    value === undefined ? (
-      <span className="min-w-0 flex-1 truncate text-text-muted">
-        {t(props.writable ? "processEdit.lane.choose" : "processEdit.lane.nobody")}
-      </span>
-    ) : (
-      <span className="min-w-0 flex-1 truncate">{label(value)}</span>
-    );
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -380,12 +372,12 @@ export function LaneLinks(props: {
                 aria-labelledby={`${id}-label ${id}-value`}
                 className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-surface px-2.5 text-left text-sm text-text"
               >
-                <span id={`${id}-value`} className="flex min-w-0 flex-1">
-                  {shown}
-                </span>
-                {technical && value !== undefined && (
-                  <span className={FIELD_PATH}>{dslPath(value)}</span>
-                )}
+                <FieldValue
+                  id={`${id}-value`}
+                  name={value === undefined ? undefined : label(value)}
+                  path={technical && value !== undefined ? dslPath(value) : undefined}
+                  placeholder={t("processEdit.lane.choose")}
+                />
                 <span aria-hidden="true" className="text-text-muted">
                   ▾
                 </span>
@@ -408,7 +400,11 @@ export function LaneLinks(props: {
           </DropdownMenu>
         ) : (
           <p id={`${id}-performer`} className="m-0 flex text-sm">
-            {shown}
+            <span
+              className={cn("min-w-0 flex-1 truncate", value === undefined && "text-text-muted")}
+            >
+              {value === undefined ? t("processEdit.lane.nobody") : label(value)}
+            </span>
             {technical && value !== undefined && (
               <span className={cn("ml-2", PATH)}>{dslPath(value)}</span>
             )}
