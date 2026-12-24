@@ -4940,10 +4940,10 @@ export class ProposalService {
   }
 
   /**
-   * One `process-review-status` event per process whose status a merged proposal's stored
-   * `setProcessReviewStatus` operations changed (ADR-0046): the merger as actor, the channel the
-   * proposal came through (`channelOfOrigin`). Never rejects; nothing to log without such an
-   * operation (an editor, upload or git proposal stores none).
+   * One `process-review-status` event per process whose status the merge changes, whatever the
+   * proposal's channel (ADR-0046, #424): the target head and the merged model compared under the
+   * keys after its renames, the merger as actor, the channel the proposal came through
+   * (`channelOfOrigin`). Never rejects.
    */
   private async logReviewStatuses(
     row: { readonly number: number; readonly origin: Origin; readonly targetRef: string },

@@ -47,6 +47,31 @@ function byPath(a: { readonly path: string }, b: { readonly path: string }): num
 }
 
 /**
+ * `authorizeChange` of a change set's commit onto `ref` over REST, or 403 `forbidden` with
+ * `details.reason` (and the missing `scope` for `token-scope`), its message naming the reason
+ * (`refusalMessage`).
+ */
+export function authorizeCommit(
+  principal: Principal,
+  ref: string,
+  changes: Pick<FileChanges, "upsert" | "delete">,
+): void {
+  const verdict = authorizeChange(principal, {
+    action: "commit",
+    target: ref,
+    paths: [...changes.upsert.map((file) => file.path), ...changes.delete],
+    transport: COMMIT_TRANSPORT,
+  });
+  if (!verdict.allowed) {
+    throw new ApiProblem(
+      "forbidden",
+      refusalMessage(verdict.reason, "change set", { action: "commit", target: ref }),
+      refusalDetails(verdict.reason, "commit"),
+    );
+  }
+}
+
+/**
  * Commits a change set from the DSL editor or the BPMN modeler onto `main` or a scenario
  * (ADR-0021, overview §7 "Edit"). Stateless: everything is checked again here.
  *
@@ -76,31 +101,6 @@ function byPath(a: { readonly path: string }, b: { readonly path: string }): num
  * @throws ApiProblem `invalid_changes`, `payload_too_large`, `forbidden`, `ref_not_found`,
  *   `ref_changed`, `compile_errors`
  */
-/**
- * `authorizeChange` of a change set's commit onto `ref` over REST, or 403 `forbidden` with
- * `details.reason` (and the missing `scope` for `token-scope`), its message naming the reason
- * (`refusalMessage`).
- */
-export function authorizeCommit(
-  principal: Principal,
-  ref: string,
-  changes: Pick<FileChanges, "upsert" | "delete">,
-): void {
-  const verdict = authorizeChange(principal, {
-    action: "commit",
-    target: ref,
-    paths: [...changes.upsert.map((file) => file.path), ...changes.delete],
-    transport: COMMIT_TRANSPORT,
-  });
-  if (!verdict.allowed) {
-    throw new ApiProblem(
-      "forbidden",
-      refusalMessage(verdict.reason, "change set", { action: "commit", target: ref }),
-      refusalDetails(verdict.reason, "commit"),
-    );
-  }
-}
-
 export async function commitChanges(
   deps: CommitChangesDependencies,
   input: CommitChangesInput,
