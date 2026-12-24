@@ -26,7 +26,16 @@ import type {
   ProcessKey,
 } from "@c4visual/model";
 import { type ChangedFlow, changedFlows, changedMessageFlows } from "../process-edit/diagram-names";
-import { STEP_LINK_FIELDS } from "../process-edit/link-options";
+import {
+  isLinked,
+  linksFrom,
+  STEP_LINK_FIELD_NAMES,
+  STEP_LINK_FIELDS,
+  type StepLinkField,
+  type StepLinkValue,
+  UNLINKED,
+} from "../process-edit/link-options";
+import { type ChangeWord, type LinkWord, linkWords } from "../process-edit/link-words";
 import { baseId } from "./proposal-review";
 
 /** A process with a BPMN diagram that the compared change touches. */
@@ -110,41 +119,6 @@ export function reviewedProcesses(
     (a, b) => comparePaths(a.bpmnFile, b.bpmnFile) || comparePaths(a.process, b.process),
   );
 }
-
-/**
- * What a step links, for "verknüpft mit …" and "Verknüpfung mit … entfernt". Keys, not names.
- */
-export type LinkWord =
-  | { readonly kind: "system"; readonly key: string }
-  | { readonly kind: "manual" }
-  | { readonly kind: "reads" | "writes" | "via"; readonly keys: readonly string[] }
-  | { readonly kind: "role"; readonly key: string }
-  /** The process that describes the step (`calls`, ADR-0048). */
-  | { readonly kind: "calls"; readonly key: string };
-
-/** How a kept task's links changed ("liest jetzt auch Kundenstamm"). Keys, not names. */
-export type ChangeWord =
-  | { readonly kind: "systemNow"; readonly key: string }
-  | { readonly kind: "systemNone" }
-  | { readonly kind: "manualNow" }
-  | {
-      readonly kind:
-        | "readsAdded"
-        | "readsRemoved"
-        | "writesAdded"
-        | "writesRemoved"
-        | "viaAdded"
-        | "viaRemoved";
-      readonly keys: readonly string[];
-    }
-  | { readonly kind: "roleNow"; readonly key: string }
-  | { readonly kind: "roleNone" }
-  | { readonly kind: "callsNow"; readonly key: string }
-  | { readonly kind: "callsNone" }
-  /** A step for the task is new: what it links. */
-  | { readonly kind: "linked"; readonly links: readonly LinkWord[] }
-  /** The task's step is gone: it is no longer linked. */
-  | { readonly kind: "unlinked" };
 
 /**
  * A lane as the lines name it: its BPMN id, and its name when it has one. The id is only for Expert
@@ -309,7 +283,7 @@ export function processChanges(
   const removed = removedNodes.map((node): RemovedTask => {
     const lane = node.lane === undefined ? undefined : beforeLanes.get(node.lane);
     const step = steps.get(node.id);
-    const links = step?.removed === undefined ? [] : linkWords(step.removed);
+    const links = step?.removed === undefined ? [] : linkWords(linksOf(step.removed));
     return { id: node.id, ...nameOf(node), ...(lane === undefined ? {} : { lane }), links };
   });
   const renamed: RenamedItem[] = [
@@ -551,74 +525,80 @@ function keysOf(value: DiffValue | undefined): string[] {
     : [];
 }
 
-/** What a whole step (a diff value) links, in the save dialog's order. */
-export function linkWords(step: DiffValue): LinkWord[] {
-  if (!isRecord(step)) return [];
-  const words: LinkWord[] = [];
-  if (typeof step.system === "string") words.push({ kind: "system", key: step.system });
-  else if (step.manual === true) words.push({ kind: "manual" });
-  for (const kind of ["reads", "writes", "via"] as const) {
-    const keys = keysOf(step[kind]);
-    if (keys.length > 0) words.push({ kind, keys });
-  }
-  if (typeof step.performer === "string") words.push({ kind: "role", key: step.performer });
-  if (typeof step.calls === "string") words.push({ kind: "calls", key: step.calls });
-  return words;
+/** The links of a whole step, a diff value: each field read by its kind. */
+function linksOf(step: DiffValue): StepLinkValue {
+  if (!isRecord(step)) return UNLINKED;
+  return linksFrom((field) => {
+    const value = step[field];
+    const kind = STEP_LINK_FIELDS[field];
+    if (kind === "list") return keysOf(value);
+    if (kind === "flag") return value === true;
+    return typeof value === "string" ? value : undefined;
+  });
 }
 
-const ITEM_WORDS = {
-  reads: ["readsAdded", "readsRemoved"],
-  writes: ["writesAdded", "writesRemoved"],
-  via: ["viaAdded", "viaRemoved"],
-} as const;
+/** The change of one step field, if the diff has one. */
+type FieldOf = (field: StepLinkField) => FieldChange | undefined;
 
-/** How a kept task's links changed, in the save dialog's order: system, data, interfaces, role, process. */
+function itemWords(
+  change: FieldChange | undefined,
+  more: "readsAdded" | "writesAdded" | "viaAdded",
+  fewer: "readsRemoved" | "writesRemoved" | "viaRemoved",
+): ChangeWord[] {
+  if (change?.type !== "items") return [];
+  const plus = keysOf(change.added);
+  const minus = keysOf(change.removed);
+  return [
+    ...(plus.length === 0 ? [] : [{ kind: more, keys: plus }]),
+    ...(minus.length === 0 ? [] : [{ kind: fewer, keys: minus }]),
+  ];
+}
+
+const FIELD_WORDS: Readonly<Record<StepLinkField, (field: FieldOf) => readonly ChangeWord[]>> = {
+  // The system and "ohne IT" are one sentence.
+  system: (field) => {
+    const [system, manual] = [field("system"), field("manual")];
+    if (system?.type === "value" && typeof system.after === "string") {
+      return [{ kind: "systemNow", key: system.after }];
+    }
+    if (manual?.type === "value" && manual.after === true) return [{ kind: "manualNow" }];
+    return system === undefined && manual === undefined ? [] : [{ kind: "systemNone" }];
+  },
+  manual: () => [],
+  reads: (field) => itemWords(field("reads"), "readsAdded", "readsRemoved"),
+  writes: (field) => itemWords(field("writes"), "writesAdded", "writesRemoved"),
+  via: (field) => itemWords(field("via"), "viaAdded", "viaRemoved"),
+  performer: (field) => {
+    const change = field("performer");
+    if (change?.type !== "value") return [];
+    return [
+      typeof change.after === "string"
+        ? { kind: "roleNow", key: change.after }
+        : { kind: "roleNone" },
+    ];
+  },
+  calls: (field) => {
+    const change = field("calls");
+    if (change?.type !== "value") return [];
+    return [
+      typeof change.after === "string"
+        ? { kind: "callsNow", key: change.after }
+        : { kind: "callsNone" },
+    ];
+  },
+};
+
+/** How a kept task's links changed: system, data, interfaces, role, process. */
 function changeWords(step: StepChange): ChangeWord[] {
   if (step.added !== undefined) {
-    const links = linkWords(step.added);
+    const links = linkWords(linksOf(step.added));
     return links.length === 0 ? [] : [{ kind: "linked", links }];
   }
   if (step.removed !== undefined) {
-    return linkWords(step.removed).length === 0 ? [] : [{ kind: "unlinked" }];
+    return isLinked(linksOf(step.removed)) ? [{ kind: "unlinked" }] : [];
   }
-  const field = (name: string) => step.fields.find((change) => change.path[2] === name);
-  const words: ChangeWord[] = [];
-  const system = field("system");
-  const manual = field("manual");
-  const manualNow = manual?.type === "value" && manual.after === true;
-  if (system?.type === "value" && typeof system.after === "string") {
-    words.push({ kind: "systemNow", key: system.after });
-  } else if (manualNow) {
-    words.push({ kind: "manualNow" });
-  } else if (system !== undefined || manual !== undefined) {
-    words.push({ kind: "systemNone" });
-  }
-  for (const name of ["reads", "writes", "via"] as const) {
-    const change = field(name);
-    if (change?.type !== "items") continue;
-    const [more, fewer] = ITEM_WORDS[name];
-    const plus = keysOf(change.added);
-    const minus = keysOf(change.removed);
-    if (plus.length > 0) words.push({ kind: more, keys: plus });
-    if (minus.length > 0) words.push({ kind: fewer, keys: minus });
-  }
-  const performer = field("performer");
-  if (performer?.type === "value") {
-    words.push(
-      typeof performer.after === "string"
-        ? { kind: "roleNow", key: performer.after }
-        : { kind: "roleNone" },
-    );
-  }
-  const calls = field("calls");
-  if (calls?.type === "value") {
-    words.push(
-      typeof calls.after === "string"
-        ? { kind: "callsNow", key: calls.after }
-        : { kind: "callsNone" },
-    );
-  }
-  return words;
+  const field: FieldOf = (name) => step.fields.find((change) => change.path[2] === name);
+  return STEP_LINK_FIELD_NAMES.flatMap((name) => FIELD_WORDS[name](field));
 }
 
 /**

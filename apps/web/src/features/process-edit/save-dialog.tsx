@@ -33,6 +33,7 @@ import { usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
 import { flowsSentence, messageFlowsSentence, typeName, unnamedLane } from "./diagram-names";
 import { idMarks } from "./diagram-sentence";
+import { changeText, type LinkNames, linkText, linkWords, stepChangeWords } from "./link-words";
 import {
   diagramChanges,
   hasChanges,
@@ -606,96 +607,11 @@ function DiagramList(props: { readonly ready: PreparedProcessSave; readonly tech
   );
 }
 
-/** Display names of data, interfaces or a role, joined. */
-function namesOf(model: CompanyModel, keys: readonly string[]): string {
-  return keys.map((key) => nameOf(model, key)).join(", ");
-}
-
-/** A step's links in words ("ERP · Vertrieb, liest Kundenstamm"), for a new or removed step. */
-function useLinkWords() {
-  const { t } = useTranslation();
-  return (model: CompanyModel, step: ProcessStep): string[] => {
-    const words: string[] = [];
-    if (step.system !== undefined) words.push(qualifiedName(model, step.system));
-    else if (step.manual) words.push(t("processEdit.link.manual"));
-    if (step.reads.length > 0) {
-      words.push(t("processEdit.saveDialog.reads", { names: namesOf(model, step.reads) }));
-    }
-    if (step.writes.length > 0) {
-      words.push(t("processEdit.saveDialog.writes", { names: namesOf(model, step.writes) }));
-    }
-    if (step.via.length > 0) {
-      words.push(t("processEdit.saveDialog.via", { names: namesOf(model, step.via) }));
-    }
-    if (step.performer !== undefined) {
-      words.push(t("processEdit.saveDialog.role", { name: nameOf(model, step.performer) }));
-    }
-    if (step.calls !== undefined) {
-      words.push(t("processEdit.saveDialog.calls", { name: nameOf(model, step.calls) }));
-    }
-    return words;
-  };
-}
-
-function added<T>(before: readonly T[], after: readonly T[]): T[] {
-  return after.filter((item) => !before.includes(item));
-}
-
-/** What changed on a step in words: "liest jetzt auch Kundenstamm". */
-function useChangeWords() {
-  const { t } = useTranslation();
-  const linkWords = useLinkWords();
-  return (model: CompanyModel, change: LinkChange): string[] => {
-    const { before, after } = change;
-    if (before === undefined) return linkWords(model, after);
-    const words: string[] = [];
-    if (before.system !== after.system || before.manual !== after.manual) {
-      if (after.system !== undefined) {
-        words.push(
-          t("processEdit.saveDialog.systemNow", { system: qualifiedName(model, after.system) }),
-        );
-      } else if (after.manual) {
-        words.push(t("processEdit.saveDialog.manualNow"));
-      } else {
-        words.push(t("processEdit.saveDialog.systemNone"));
-      }
-    }
-    const lists = [
-      ["reads", "readsAdded", "readsRemoved"],
-      ["writes", "writesAdded", "writesRemoved"],
-    ] as const;
-    for (const [field, more, fewer] of lists) {
-      const plus = added(before[field], after[field]);
-      const minus = added(after[field], before[field]);
-      if (plus.length > 0) {
-        words.push(t(`processEdit.saveDialog.${more}`, { names: namesOf(model, plus) }));
-      }
-      if (minus.length > 0) {
-        words.push(t(`processEdit.saveDialog.${fewer}`, { names: namesOf(model, minus) }));
-      }
-    }
-    if (JSON.stringify(before.via) !== JSON.stringify(after.via)) {
-      words.push(
-        after.via.length > 0
-          ? t("processEdit.saveDialog.viaNow", { names: namesOf(model, after.via) })
-          : t("processEdit.saveDialog.viaNone"),
-      );
-    }
-    if (before.performer !== after.performer) {
-      words.push(
-        after.performer !== undefined
-          ? t("processEdit.saveDialog.roleNow", { name: nameOf(model, after.performer) })
-          : t("processEdit.saveDialog.roleNone"),
-      );
-    }
-    if (before.calls !== after.calls) {
-      words.push(
-        after.calls !== undefined
-          ? t("processEdit.saveDialog.callsNow", { name: nameOf(model, after.calls) })
-          : t("processEdit.saveDialog.callsNone"),
-      );
-    }
-    return words;
+/** How the links' words name things here: a system with its modules' system, the rest by name. */
+function linkNames(model: CompanyModel): LinkNames {
+  return {
+    system: (key) => qualifiedName(model, key),
+    element: (key) => nameOf(model, key),
   };
 }
 
@@ -707,8 +623,14 @@ function useChangeWords() {
 function LinkList(props: { readonly ready: PreparedProcessSave; readonly technical: boolean }) {
   const { t } = useTranslation();
   const names = useNodeName(props.ready, props.technical);
-  const words = useChangeWords();
+  const plain = usePlainT();
   const { ready } = props;
+  const linked = linkNames(ready.result.model);
+  // A new step says what it links, a kept one what changed.
+  const words = ({ before, after }: LinkChange): string[] =>
+    before === undefined
+      ? linkWords(after).map((word) => linkText(word, linked, plain))
+      : stepChangeWords(before, after).map((word) => changeText(word, linked, plain));
   const changes = linkChanges(ready.before.process, ready.after.process);
   const orphanedLanes = new Set(ready.orphans.lanes);
   const lanes = laneChanges(ready.before.process, ready.after.process).filter(
@@ -722,9 +644,7 @@ function LinkList(props: { readonly ready: PreparedProcessSave; readonly technic
       {changes.map((change) => (
         <li key={change.id} className="flex flex-wrap items-center gap-1.5">
           <Chip className={cn(props.technical && "font-mono")}>{names.node(change.id)}</Chip>
-          <span className="text-[13px] text-text-2">
-            {words(ready.result.model, change).join(", ")}
-          </span>
+          <span className="text-[13px] text-text-2">{words(change).join(", ")}</span>
         </li>
       ))}
       {lanes.map((change) => (
@@ -749,7 +669,7 @@ function LinkList(props: { readonly ready: PreparedProcessSave; readonly technic
  */
 function OrphanList(props: { readonly ready: PreparedProcessSave; readonly technical: boolean }) {
   const names = useNodeName(props.ready, props.technical);
-  const linkWords = useLinkWords();
+  const plain = usePlainT();
   const { ready } = props;
   const { model } = ready.orphaned;
   const process: Process | undefined = ready.orphaned.process ?? ready.before.process;
@@ -758,7 +678,10 @@ function OrphanList(props: { readonly ready: PreparedProcessSave; readonly techn
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
       {ready.orphans.steps.map((id) => {
         const step = process?.steps.find((candidate) => candidate.id === id);
-        const [first, ...rest] = step === undefined ? [] : linkWords(model, step);
+        const [first, ...rest] =
+          step === undefined
+            ? []
+            : linkWords(step).map((word) => linkText(word, linkNames(model), plain));
         const links =
           first === undefined
             ? undefined
