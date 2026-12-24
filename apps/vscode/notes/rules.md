@@ -27,8 +27,8 @@
   `test/language-client-minimatch.test.ts` uses Node 24's `module.registerHooks` (typed in the
   file) to hand the client's own CommonJS `require("vscode")` `test/vscode-cjs-stub.cjs`; tests
   run on the repository's Node, never in VS Code.
-- `vscode-languageclient`'s minimatch is overridden to `^11.0.1` and the client patched for it
-  (`patches/vscode-languageclient@11.0.0.patch`, root CLAUDE.md "Dependencies and licensing"). A client bump drops the patch or makes a new one (`pnpm patch`), and
+- `vscode-languageclient`'s minimatch is overridden to `^11.0.8` and the client patched for it
+  (`patches/vscode-languageclient@11.0.0.patch`, [dependencies.md](../../../docs/process/dependencies.md#overrides-and-patches)). A client bump drops the patch or makes a new one (`pnpm patch`), and
   `test/language-client-minimatch.test.ts` says whether the client still calls a method minimatch
   lacks.
 - Runtime libraries (`vscode-languageclient`, `vscode-languageserver`, the workspace packages,

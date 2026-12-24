@@ -815,7 +815,7 @@ test("server runs the real-PostgreSQL server tests against a postgres:17 service
     "5432",
   ]);
   // The PostgreSQL the deployment runs (compose.yaml, pinned by digest): the same major,
-  // bumped by hand together (root CLAUDE.md, scripts/base-images.test.mjs).
+  // bumped by hand together (docs/process/dependencies.md, scripts/base-images.test.mjs).
   expect(read("compose.yaml")).toMatch(/^ {4}image: postgres:17@sha256:[0-9a-f]{64}$/m);
   // Only server has a service and the variable: verify runs no server test, docker and e2e start
   // their own stacks in the runner's daemon.

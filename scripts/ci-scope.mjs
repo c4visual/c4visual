@@ -8,7 +8,7 @@
 //   names as a `$TURBO_ROOT$/...` input (`examples/**`, which every package's tests read).
 // - `affected`: the pull request changes only files in packages and apps, scripts/, .github/ and
 //   docs, among them files a package's own turbo.json names as a `$TURBO_ROOT$/...` test input
-//   (root CLAUDE.md Testing; `docs/reference/language-specification.md` and `docs/reference/glossary.md` for i18n's
+//   (docs/process/testing.md; `docs/reference/language-specification.md` and `docs/reference/glossary.md` for i18n's
 //   tests); a root file outside these stays `full`, also when a package names it (`LICENSE`).
 //   The job `verify` runs `turbo run typecheck --affected` and `turbo run test --affected`
 //   without the server against the PR's base plus the tests in scripts/, the job `server` the

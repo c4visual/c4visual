@@ -46,4 +46,4 @@ workspace in `ws/`): validate, `--json`, the cwd inside it, a commit without it,
 README read from `HEAD` too, so an uncommitted edit of the example does not break it), and
 `build` and `mcp` take the same folder. acceptance criterion:
 this is the only test on this repository's own git; it reads `HEAD` and never writes, so the rule
-against the developer's repos (root CLAUDE.md Testing) still holds.
+against the developer's repos (docs/process/testing.md) still holds.

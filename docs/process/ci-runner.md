@@ -54,7 +54,7 @@ of three scopes:
   missed shows up there right after the merge.
 - **`turbo --affected`** takes the packages with a changed file plus everything that depends on
   them. It maps a file only to the package it lies in, so a test that reads a file elsewhere names
-  it as a `$TURBO_ROOT$/…` input in its `turbo.json` (root CLAUDE.md, Testing). `ci-scope.mjs`
+  it as a `$TURBO_ROOT$/…` input in its `turbo.json` ([testing.md](testing.md#task-inputs-and-the-task-graph-turborepo)). `ci-scope.mjs`
   reads those inputs. One of the root `turbo.json` (`examples/**`, which every package's tests
   read) picks `full`. One of a package's own `turbo.json` (its `test` task's inputs) in `docs/`
   or `scripts/` picks `affected` and adds that package to the scope's `filter` (`--filter=<name>`
@@ -244,7 +244,9 @@ base with an overlay of throwaway secrets in a namespace under the Pod Security 
 checks health, the pod's user and read-only root file system, a sign-in, an upload, a git clone
 over `/git` with an API token, a restart and a second clone; `kubectl` is the one inside the kind
 node (`docker exec`). The script deletes the cluster and the image, passed or failed; the job's
-last step deletes them again after a cancelled run and trims the build cache to 15 GB.
+last step deletes them again after a cancelled run and trims the build cache to 15 GB. Locally
+`--render-only` stops after the render and the validation; `--cluster`, `--image` and `--port` keep
+parallel runs apart ([workflow.md](workflow.md#3-work)).
 
 It does not follow the scope: `scripts/ci-scope.mjs` prints `kubernetes=true` for every run that
 is not a pull request, and for a pull request only when it changes `deploy/kubernetes/`, the
@@ -403,7 +405,7 @@ at login, the runners come back after a reboot without any command.
 Chromium's system packages for that version) and after a change in `.github/runner/`. A runner
 whose container is recreated while it runs a job fails that job; re-run it. A Chromium or
 runner-image change may also need the BpmnView screenshot baselines retaken from the failed e2e
-job's `playwright-report` artifact (apps/web/CLAUDE.md, Screenshot baselines).
+job's `playwright-report` artifact ([e2e.md](../../apps/web/notes/e2e.md), Screenshot baselines).
 
 ### How it works
 
@@ -527,7 +529,7 @@ runners have 2 vCPUs and their minutes count, and the test caps are sized for th
 slow run may need `--concurrency=2` with fewer Vitest workers. The last steps of
 `docker` and `e2e` (image removal, build cache trim) do no harm there: such a runner is thrown
 away after the job. Its e2e job may fail on the BpmnView screenshot baselines (another image, other
-fonts), which are then retaken from that job's `playwright-report` artifact (apps/web/CLAUDE.md,
+fonts), which are then retaken from that job's `playwright-report` artifact ([e2e.md](../../apps/web/notes/e2e.md),
 Screenshot baselines). `gh variable set CI_RUNNER --body self-hosted` switches back.
 
 ### Security and licenses

@@ -33,7 +33,7 @@ adds no extension-specific rules and runs no workspace code.
   `test/`; raise with `engines.vscode`. Chevrotain needs `Object.groupBy`: `src/object-group-by.ts`
   supplies it; `test/node-20.cjs` runs the bundles without what Node 20 lacks. Only exception: `test/language-client-minimatch.test.ts`
   uses Node 24's `module.registerHooks` (tests run on the repo's Node, never in VS Code).
-- `vscode-languageclient`'s minimatch is overridden to `^11.0.1` and the client patched
+- `vscode-languageclient`'s minimatch is overridden to `^11.0.8` and the client patched
   (`patches/vscode-languageclient@11.0.0.patch`). A client bump drops the patch or makes a
   new one (`pnpm patch`); `test/language-client-minimatch.test.ts` tells whether it is still needed.
 - Runtime libraries (`vscode-languageclient`, `vscode-languageserver`, workspace packages, React,

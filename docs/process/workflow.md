@@ -104,6 +104,8 @@ lock:**
   load the same cores: a timeout seen while they run is also rerun alone. One suite alone keeps
   the CPU at 88 %; two side by side pushed up to 19 tests over their timeouts
   ([measurement](../../apps/server/notes/tests.md)).
+- How tests are built and which files a test holds together: [testing.md](testing.md). Allowed
+  licences, overrides and what a version bump needs: [dependencies.md](dependencies.md).
 - If you learn the story is wrong or blocked: comment on the issue, set `status:blocked`, and stop.
   Don't silently widen the scope.
 
@@ -168,7 +170,7 @@ Many stories touch the same few files. Rules:
 
 | File | Rule |
 |---|---|
-| Root `CLAUDE.md` | Only change it if the story changes a convention or a command; keep edits small and local |
+| Root `CLAUDE.md` | Only change it if the story changes a convention or a command; keep edits small and local, detail goes to the document that owns it (`scripts/claude-md.test.mjs` limits its size) |
 | `docs/reference/language-specification.md` | Only the story that owns a language change edits the relevant section |
 | `examples/muster-fertigung/**` | Additions only, plus updating the expected diagnostics list; rebase right before the PR |
 | `packages/i18n` resources | Add keys in sorted position; never reformat files |
