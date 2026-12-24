@@ -4,7 +4,8 @@
 // - every Linux job takes its runner from the repository variable CI_RUNNER: the runners' labels
 //   (compose.yaml registers them) with `self-hosted`, `ubuntu-latest` otherwise;
 // - on hosted runners only, the job `windows` checks the generated code and the script tests on
-//   `windows-latest`, and `e2e` installs The browsers' system packages;
+//   `windows-latest` and runs the command line's tests there, and `e2e` installs the browsers'
+//   system packages;
 // - on pull requests to the public repository only, the job `dco` checks that every commit is
 //   signed off by its author (scripts/dco.mjs, CONTRIBUTING.md);
 // - on `main`, the jobs `verify` and `server` together run what `pnpm typecheck` and `pnpm test`
@@ -37,7 +38,7 @@
 // - `server` runs the real-PostgreSQL server tests against a disposable postgres:17 service that
 //   `C4V_TEST_DATABASE_URL` points them at, instead of skipping them.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { expect, test } from "vitest";
 import { DEFAULTS as SMOKE } from "./docker-smoke.mjs";
@@ -145,7 +146,7 @@ test("every Linux job runs where CI_RUNNER says: the self-hosted runners or ubun
   // The other workflows choose the same way (scripts/ci-runner.test.mjs checks every job).
 });
 
-test("windows installs, generates and checks the generated code, then runs the script tests", () => {
+test("windows installs, generates and checks the generated code, then runs the script and the CLI tests", () => {
   const windows = job("windows");
   // bash, so every command's exit status counts (PowerShell would check only the last one).
   expect(windows).toMatch(/^ {4}defaults:\n {6}run:\n {8}shell: bash$/m);
@@ -163,7 +164,26 @@ test("windows installs, generates and checks the generated code, then runs the s
     'test -z "$status"',
   ]);
   expect(run(windows, "Test scripts")).toBe(TEST_SCRIPTS);
-  // Lean: no package tests, no lint, no images.
+  // The command line is a release asset people run on Windows, and the one package with tests that
+  // run only there: on Linux they are skipped.
+  expect(run(windows, "Test the command line")).toBe(TEST_CLI_WINDOWS);
+  const windowsOnly = ["packages", "apps"].flatMap((area) =>
+    readdirSync(new URL(`../${area}/`, import.meta.url)).filter((name) => {
+      const tests = new URL(`../${area}/${name}/test/`, import.meta.url);
+      return (
+        existsSync(tests) &&
+        readdirSync(tests).some(
+          (file) =>
+            file.endsWith(".test.ts") &&
+            readFileSync(new URL(file, tests), "utf8").includes(
+              'runIf(process.platform === "win32")',
+            ),
+        )
+      );
+    }),
+  );
+  expect(windowsOnly).toEqual(["cli"]);
+  // Lean: no other package's tests, no lint, no images.
   expect(windows).not.toMatch(/turbo run|pnpm lint|docker/);
 });
 
@@ -195,6 +215,7 @@ const TEST_AFFECTED =
 const TEST_READS =
   "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
 const TEST_SCRIPTS = "pnpm exec vitest run --dir scripts --maxWorkers=4";
+const TEST_CLI_WINDOWS = "pnpm --filter @c4visual/cli exec vitest run --maxWorkers=4";
 const TEST_SERVER = "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4";
 const TEST_SERVER_AFFECTED =
   "pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=4";
@@ -281,6 +302,7 @@ test("verify and server split the package tests: the server's in server, every o
       TEST_SCRIPTS,
       // The job windows.
       TEST_SCRIPTS,
+      TEST_CLI_WINDOWS,
       TEST_SERVER,
       TEST_SERVER,
       TEST_SERVER_AFFECTED,

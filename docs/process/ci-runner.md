@@ -13,7 +13,8 @@ for every Linux job of `ci.yml`, `images.yml` and `release.yml`. Without it (the
 repository, every fork) a job asks for `ubuntu-latest`; with `self-hosted`, set on
 the private repository (`gh variable set CI_RUNNER --body self-hosted`), for
 `[self-hosted, c4visual]`. On GitHub-hosted runners, and only there, the job `windows` also
-checks the generated code and the script tests on `windows-latest`, `e2e` installs
+checks the generated code, the script tests and the command line's tests (some run only on Windows)
+on `windows-latest`, `e2e` installs
 the browsers' system packages (`playwright install-deps chromium firefox webkit`) and the weekly
 scan reaches the runner's Docker daemon through its socket. The job `dco` checks the sign-off of a
 pull request's commits on the public repository only.

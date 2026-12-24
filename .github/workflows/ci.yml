@@ -594,9 +594,10 @@ jobs:
 
   # Windows, where the main development machine runs: Langium writes CRLF there, so a
   # generator that forgets `normalize-eol` leaves the committed generated code dirty, which
-  # ubuntu-latest never sees. Lean: install, generate, the generated-code check and the tests in
-  # scripts/ (they pin docs and configs and must pass on Windows too). Only on GitHub's hosted
-  # runners: the self-hosted runners are Linux containers.
+  # ubuntu-latest never sees. Lean: install, generate, the generated-code check, the tests in
+  # scripts/ (they pin docs and configs and must pass on Windows too) and the command line's, the
+  # one package with tests that run only on Windows (its file writes and paths there). Only on
+  # GitHub's hosted runners: the self-hosted runners are Linux containers.
   windows:
     name: Generated code and script tests on Windows
     if: vars.CI_RUNNER != 'self-hosted' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
@@ -632,6 +633,10 @@ jobs:
 
       - name: Test scripts
         run: pnpm exec vitest run --dir scripts --maxWorkers=4
+
+      # In every scope: a minute or two beside e2e. The job keeps its name, a required check.
+      - name: Test the command line
+        run: pnpm --filter @c4visual/cli exec vitest run --maxWorkers=4
 
   # The Developer Certificate of Origin (CONTRIBUTING.md, "Sign off your commits"): every commit a
   # pull request adds carries a `Signed-off-by:` line of its author (scripts/dco.mjs). Only on the
