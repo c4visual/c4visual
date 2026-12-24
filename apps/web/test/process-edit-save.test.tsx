@@ -1054,6 +1054,10 @@ describe("the save's rules", () => {
 
 // --- saving -------------------------------------------------------------------------------------
 
+/** The Key-User's sentence on a task that its process link redraws. */
+const REDRAWN =
+  "Eine Aufgabe wurde wegen ihrer Verknüpfung mit einem Prozess umgezeichnet. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus dem Diagramm entfernt.";
+
 describe("saving", () => {
   test("links only: a Key-User's proposal sends the .c4v alone and opens its journey", async () => {
     const { user, router, server } = await openEditor();
@@ -1140,7 +1144,10 @@ describe("saving", () => {
     expect(sectionText(dialog, "Verknüpfungen")).toBe(
       "Auftrag erfassenjetzt beschrieben in Prozess Ware annehmen und einlagern",
     );
-    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe("Typ geändert · 1Auftrag erfassen");
+    // A Key-User has no file list: the diagram's changes say what the new type drops.
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe(
+      `Typ geändert · 1Auftrag erfassen${REDRAWN}`,
+    );
     await typeInto(
       user,
       within(dialog).getByRole("textbox", { name: "Titel des Vorschlags" }),
@@ -1203,8 +1210,10 @@ describe("saving", () => {
       "Auftrag erfassennicht mehr in einem Prozess beschrieben",
     );
     expect(section(dialog, "Dateien").textContent).toContain(
-      "Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet; ohne die Verknüpfung bekommt sie ihren früheren Typ zurück. Beides ändert auch das Diagramm.",
+      "Eine Aufgabe, die mit einem Prozess verknüpft wird, wird als Aufrufaktivität gezeichnet. Entfernen Sie die Verknüpfung noch vor dem Speichern, bekommt sie ihren früheren Typ zurück; war die Verknüpfung schon gespeichert, wird aus der Aufrufaktivität eine einfache Aufgabe. Beides ändert auch das Diagramm. Technische Angaben, für die der neue Typ keinen Platz hat, etwa ein Skript oder eine Implementierung, werden dabei aus der Datei entfernt.",
     );
+    // Said once: the note on the file has it, not the list of changes too.
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe("Typ geändert · 1Auftrag erfassen");
     await clickInDialog(user, dialog, "Speichern");
     await idle();
     expect(server.commits[0]?.changes).toEqual({

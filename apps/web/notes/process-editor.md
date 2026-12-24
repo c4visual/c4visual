@@ -239,7 +239,8 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     on a proposal ref "… auf Vorschlag #<n>". "Geprüft gegen den aktuellen Stand von <ref>"
     (Expert mode: `editor.save.base` with the commit) with the gate chip or the error note;
     DATEIEN (Expert mode: the upserted paths, and the ADR-0025 note when the `.bpmn` is
-    rewritten); ÄNDERUNGEN AM DIAGRAMM when the drawing changed (`diagramChanges`: Neu, Entfernt
+    rewritten, which also says that a retyped task loses what its new type has no place for; the
+    other modes say that under ÄNDERUNGEN AM DIAGRAMM when a process link redrew a task); ÄNDERUNGEN AM DIAGRAMM when the drawing changed (`diagramChanges`: Neu, Entfernt
     as chips (flow nodes, then lanes, then pools), Umbenannt as "alt → neu" (an unnamed side
     by its kind: "Aufgabe ohne Namen", the type of an event or gateway, "Unbenannte Lane",
     "Unbenannter Pool"; the id in Expert mode), Typ geändert (every
