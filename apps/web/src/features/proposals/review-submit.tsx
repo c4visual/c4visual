@@ -8,11 +8,13 @@
  * (`source: "operations"`); the server re-plans them on the target's head and sets the origin
  * (`editOrigin`).
  */
+
 import { type EditPreview, ProposalTitle, type UserRole } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText } from "../edit/preview-text";
@@ -87,7 +89,7 @@ export function ReviewProposalSection(props: {
   const { t } = useTranslation();
   const id = useId();
   return (
-    <Section title={t("proposals.local.proposal.section")}>
+    <DialogSection title={t("proposals.local.proposal.section")}>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-title`} className="font-medium text-[13px] leading-[19px]">
           {t("proposals.local.proposal.title")}
@@ -106,7 +108,7 @@ export function ReviewProposalSection(props: {
           {t("proposals.local.proposal.titleHint", { max: PROPOSAL_TITLE_MAX })}
         </span>
       </div>
-    </Section>
+    </DialogSection>
   );
 }
 
@@ -148,10 +150,7 @@ export function ReviewProblem(props: {
 }) {
   const { t } = useTranslation();
   return (
-    <p
-      role="alert"
-      className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
-    >
+    <DialogNote role="alert">
       {props.children}
       {props.retry !== undefined && (
         <>
@@ -165,7 +164,7 @@ export function ReviewProblem(props: {
           </button>
         </>
       )}
-    </p>
+    </DialogNote>
   );
 }
 
@@ -282,18 +281,5 @@ export function ReviewSent(props: {
         )}
       </div>
     </>
-  );
-}
-
-/** A dialog section with its 12px uppercase label (SCHLÜSSEL, DATEIEN, VORSCHLAG, …). */
-export function Section(props: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
   );
 }

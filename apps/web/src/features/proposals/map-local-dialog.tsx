@@ -12,9 +12,11 @@
  * map as a new proposal with origin `review` instead, under the VORSCHLAG title (`review-submit`).
  * Disabled while the change would add an error.
  */
+
 import type { EditFailureReason, ElementKey } from "@c4visual/model";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
@@ -46,7 +48,6 @@ import {
   reviewProposalTitle,
   reviewSubmitRequest,
   SEND_AS_PROPOSAL,
-  Section,
   sendsProposal,
 } from "./review-submit";
 
@@ -216,7 +217,7 @@ export function MapDialog(props: {
                     : t("proposals.local.map.target.hint")}
                 </span>
               </div>
-              <Section
+              <DialogSection
                 title={t("proposals.local.map.references.heading", { number: references.length })}
               >
                 {references.length === 0 ? (
@@ -236,11 +237,11 @@ export function MapDialog(props: {
                     ))}
                   </ul>
                 )}
-              </Section>
+              </DialogSection>
               {target !== undefined && (
-                <Section title={t("proposals.local.promote.keys.heading")}>
+                <DialogSection title={t("proposals.local.promote.keys.heading")}>
                   <KeyChanges preview={preview} fallback={{ [element.key]: target }} />
-                </Section>
+                </DialogSection>
               )}
               {state.status === "pending" && (
                 <p role="status" className="text-[13px] text-text-3">
@@ -248,7 +249,7 @@ export function MapDialog(props: {
                 </p>
               )}
               {preview !== undefined && (
-                <Section title={t("proposals.review.files.title")}>
+                <DialogSection title={t("proposals.review.files.title")}>
                   <ul className="flex flex-col gap-2">
                     {preview.files.map((entry) => (
                       <li
@@ -263,7 +264,7 @@ export function MapDialog(props: {
                       </li>
                     ))}
                   </ul>
-                </Section>
+                </DialogSection>
               )}
               {preview !== undefined && <Findings preview={preview} model={model} />}
               {sendsProposal(modes) && preview !== undefined && (
@@ -281,9 +282,7 @@ export function MapDialog(props: {
                   {problemText(problem, textOptions, currentRef, preview)}
                 </ReviewProblem>
               )}
-              <p className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
-                {t("proposals.local.map.note")}
-              </p>
+              <DialogNote>{t("proposals.local.map.note")}</DialogNote>
             </div>
             <ReviewFooter
               blockers={blockers}

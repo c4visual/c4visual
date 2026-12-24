@@ -7,14 +7,15 @@
  * previews and sends `removeProcess` (`OperationDialog`). Once saved, the process is gone at this
  * ref: closing goes to the process list.
  */
+
 import type { ProcessKey } from "@c4visual/model";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogSection } from "../../components/dialog-parts";
 import { useAudience } from "../../preferences/audience-provider";
 import type { EditSubmitModes } from "../edit/submit";
 import { OperationDialog } from "../proposals/operation-dialog";
-import { Section } from "../proposals/review-submit";
 import type { Compiled } from "../views/compiled";
 import { placeText } from "./hand-offs-section";
 import {
@@ -95,7 +96,7 @@ function References(props: {
   const { view } = props;
   const nothing = view.own.length === 0 && view.others.length === 0;
   return (
-    <Section title={t("explore.removeProcess.references.title")}>
+    <DialogSection title={t("explore.removeProcess.references.title")}>
       {nothing && (
         <p className="m-0 text-[13px] text-text-3">{t("explore.removeProcess.references.none")}</p>
       )}
@@ -130,7 +131,7 @@ function References(props: {
           </p>
         </div>
       ))}
-    </Section>
+    </DialogSection>
   );
 }
 
@@ -189,7 +190,7 @@ function Ends(props: { readonly view: RemoveProcessView; readonly technical: boo
     );
   }
   return (
-    <Section title={t("explore.removeProcess.ends.title")}>
+    <DialogSection title={t("explore.removeProcess.ends.title")}>
       {lines.length === 0 ? (
         <p className="m-0 text-[13px] text-text-3">{t("explore.removeProcess.ends.nothing")}</p>
       ) : (
@@ -199,6 +200,6 @@ function Ends(props: { readonly view: RemoveProcessView; readonly technical: boo
           ))}
         </ul>
       )}
-    </Section>
+    </DialogSection>
   );
 }

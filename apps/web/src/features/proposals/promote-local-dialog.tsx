@@ -11,10 +11,12 @@
  * new proposal with origin `review` instead, under the VORSCHLAG title (`review-submit`). Disabled
  * while the change would add an error.
  */
+
 import type { EditPreview } from "@c4visual/api-contract";
 import type { CompanyModel, ElementKey } from "@c4visual/model";
 import { useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
@@ -59,7 +61,6 @@ import {
   reviewProposalTitle,
   reviewSubmitRequest,
   SEND_AS_PROPOSAL,
-  Section,
   sendsProposal,
 } from "./review-submit";
 
@@ -273,7 +274,7 @@ export function PromoteDialog(props: {
                   </span>
                 </div>
               </div>
-              <Section title={t("proposals.local.promote.keys.heading")}>
+              <DialogSection title={t("proposals.local.promote.keys.heading")}>
                 <KeyChanges
                   preview={preview}
                   fallback={
@@ -286,7 +287,7 @@ export function PromoteDialog(props: {
                   {t("proposals.local.promote.keys.note")}
                   <OwnerSentence target={target} />
                 </p>
-              </Section>
+              </DialogSection>
               <Related
                 kind={element.kind}
                 name={element.name}
@@ -295,7 +296,7 @@ export function PromoteDialog(props: {
                 onToggle={toggle}
               />
               {preview !== undefined && (
-                <Section title={t("proposals.review.files.title")}>
+                <DialogSection title={t("proposals.review.files.title")}>
                   <ul className="flex flex-col gap-2">
                     {preview.files.map((entry) => (
                       <li
@@ -310,7 +311,7 @@ export function PromoteDialog(props: {
                       </li>
                     ))}
                   </ul>
-                </Section>
+                </DialogSection>
               )}
               {preview !== undefined && <Findings preview={preview} model={model} />}
               {sendsProposal(modes) && preview !== undefined && (
@@ -476,7 +477,7 @@ function Related(props: {
   return (
     <>
       {related.requires.length > 0 && (
-        <Section title={t("proposals.local.promote.requires.heading")}>
+        <DialogSection title={t("proposals.local.promote.requires.heading")}>
           {related.requires.map((other) => (
             <AlongBox
               key={other.element.key}
@@ -486,10 +487,10 @@ function Related(props: {
               hint={t("proposals.local.promote.requires.hint", { name: props.name })}
             />
           ))}
-        </Section>
+        </DialogSection>
       )}
       {related.dependents.length > 0 && (
-        <Section title={t("proposals.local.promote.dependents.heading")}>
+        <DialogSection title={t("proposals.local.promote.dependents.heading")}>
           {related.dependents.map((other) => (
             <AlongBox
               key={other.element.key}
@@ -502,10 +503,10 @@ function Related(props: {
               })}
             />
           ))}
-        </Section>
+        </DialogSection>
       )}
       {related.needed.length > 0 && (
-        <Section title={t("proposals.local.promote.needed.heading")}>
+        <DialogSection title={t("proposals.local.promote.needed.heading")}>
           {related.needed.map((other) => (
             <AlongBox
               key={other.element.key}
@@ -515,7 +516,7 @@ function Related(props: {
               hint={t("proposals.local.promote.needed.hint")}
             />
           ))}
-        </Section>
+        </DialogSection>
       )}
     </>
   );
@@ -571,7 +572,7 @@ export function Findings(props: { readonly preview: EditPreview; readonly model:
       : []),
   ].join(" · ");
   return (
-    <Section title={title}>
+    <DialogSection title={title}>
       {rows.length === 0 ? (
         <p className="text-[13px] text-text-3">{t("proposals.local.promote.findings.none")}</p>
       ) : (
@@ -596,6 +597,6 @@ export function Findings(props: { readonly preview: EditPreview; readonly model:
           )}
         </>
       )}
-    </Section>
+    </DialogSection>
   );
 }

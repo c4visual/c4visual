@@ -8,9 +8,11 @@
  * a new proposal instead. Disabled while the change would add an error. The server decides
  * (invariant 8).
  */
+
 import type { CompanyModel, DataKey } from "@c4visual/model";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
@@ -30,7 +32,6 @@ import {
   reviewProposalTitle,
   reviewSubmitRequest,
   SEND_AS_PROPOSAL,
-  Section,
   sendsProposal,
 } from "../proposals/review-submit";
 import { nameOf } from "../views/text";
@@ -110,7 +111,7 @@ export function AttributesToFieldsDialog(props: {
                 preview={preview}
                 chip={text?.chips[0]}
               />
-              <Section title={t("explore.masterData.convert.attributes")}>
+              <DialogSection title={t("explore.masterData.convert.attributes")}>
                 <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-[13px]">
                   {props.attributes.map((attribute) => (
                     <li key={attribute} lang={content}>
@@ -121,15 +122,15 @@ export function AttributesToFieldsDialog(props: {
                 <p className="m-0 text-text-muted text-xs leading-[18px]">
                   {t("explore.masterData.convert.note")}
                 </p>
-              </Section>
+              </DialogSection>
               {summaries !== undefined && summaries.shown.length > 0 && (
-                <Section title={t("explore.masterData.convert.changes")}>
+                <DialogSection title={t("explore.masterData.convert.changes")}>
                   <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
                     {summaries.shown.map((summary) => (
                       <li key={summary}>{summary}</li>
                     ))}
                   </ul>
-                </Section>
+                </DialogSection>
               )}
               {text?.nothing !== undefined && (
                 <p className="m-0 text-[13px] text-text-3">{text.nothing}</p>

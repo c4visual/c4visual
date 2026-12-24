@@ -11,12 +11,14 @@
  * A new error disables both save buttons; the server runs the gate again. A 401 (the session
  * ended) is reported as that, and the dialog stays for the next try.
  */
+
 import { type ProposalSummary, ROUTES } from "@c4visual/api-contract";
 import type { BpmnFlowNode } from "@c4visual/bpmn";
 import type { CompanyModel, Process, ProcessKey, ProcessStep } from "@c4visual/model";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -270,7 +272,7 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
         {ready !== undefined && (
           <>
             {technical && (
-              <Section title={t("editor.save.files")}>
+              <DialogSection title={t("editor.save.files")}>
                 <ul className="flex flex-col gap-1">
                   {ready.changes.upsert.map((file) => (
                     <li key={file.path} className="flex flex-wrap items-center gap-2">
@@ -294,29 +296,29 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
                     )}
                   </p>
                 )}
-              </Section>
+              </DialogSection>
             )}
             {ready.drawingChanged && (
-              <Section title={t("processEdit.saveDialog.diagram")}>
+              <DialogSection title={t("processEdit.saveDialog.diagram")}>
                 <DiagramList ready={ready} technical={technical} />
-              </Section>
+              </DialogSection>
             )}
-            <Section title={t("processEdit.saveDialog.links")}>
+            <DialogSection title={t("processEdit.saveDialog.links")}>
               <LinkList ready={ready} technical={technical} />
-            </Section>
+            </DialogSection>
             {(ready.orphans.steps.length > 0 || ready.orphans.lanes.length > 0) && (
-              <Section title={t("processEdit.saveDialog.orphans")}>
+              <DialogSection title={t("processEdit.saveDialog.orphans")}>
                 <OrphanList ready={ready} technical={technical} />
-              </Section>
+              </DialogSection>
             )}
-            <Section
+            <DialogSection
               title={t("editor.save.diagnostics", {
                 introduced: ready.delta.introduced.length,
                 resolved: ready.delta.resolved.length,
               })}
             >
               <SaveDelta ready={ready} labels={labels} />
-            </Section>
+            </DialogSection>
           </>
         )}
 
@@ -349,9 +351,15 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
             className={cn(INPUT, "resize-y py-2 leading-5")}
           />
         </div>
-        {nothing && <Note role="status">{t("editor.save.errors.noChanges", { ref })}</Note>}
+        {nothing && (
+          <DialogNote className="leading-normal" role="status">
+            {t("editor.save.errors.noChanges", { ref })}
+          </DialogNote>
+        )}
         {problem !== null && (
-          <Note role="alert">{t(problem.key, saveProblemParams(problem, t))}</Note>
+          <DialogNote className="leading-normal" role="alert">
+            {t(problem.key, saveProblemParams(problem, t))}
+          </DialogNote>
         )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -417,16 +425,20 @@ function GateNote(props: { readonly preparation: Preparation; readonly labels: D
   const { locale } = useLocale();
   const { preparation } = props;
   if (preparation.kind === "failed") {
-    return <Note role="alert">{t("processEdit.saveDialog.failed")}</Note>;
+    return (
+      <DialogNote className="leading-normal" role="alert">
+        {t("processEdit.saveDialog.failed")}
+      </DialogNote>
+    );
   }
   if (preparation.kind === "refused") {
     const file = preparation.failure.params.file;
     return (
-      <Note role="alert">
+      <DialogNote className="leading-normal" role="alert">
         {preparation.failure.reason === "file_has_errors" && typeof file === "string"
           ? t("processEdit.link.refusedFile", { file })
           : t("processEdit.saveDialog.orphansRefused")}
-      </Note>
+      </DialogNote>
     );
   }
   if (preparation.kind !== "ready" || !preparation.blocked) return null;
@@ -749,29 +761,5 @@ function SaveDelta(props: {
         </p>
       )}
     </>
-  );
-}
-
-function Section(props: { readonly title: string; readonly children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
-  );
-}
-
-/** A neutral inner note (`surface-subtle`), as in the upload dialog. */
-function Note(props: { readonly role: "alert" | "status"; readonly children: ReactNode }) {
-  return (
-    <p
-      role={props.role}
-      className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2"
-    >
-      {props.children}
-    </p>
   );
 }

@@ -9,8 +9,9 @@ import {
 import { type CompanyModel, type Diagnostic, elementsOfKind } from "@c4visual/model";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -462,7 +463,13 @@ function ProblemNote(props: {
     problem.scope === undefined
       ? problem.params
       : { ...problem.params, scope: t(`scope.${problem.scope}`) };
-  if (problem.introduced === undefined) return <Note role="alert">{t(problem.key, params)}</Note>;
+  if (problem.introduced === undefined) {
+    return (
+      <DialogNote className="leading-normal" role="alert">
+        {t(problem.key, params)}
+      </DialogNote>
+    );
+  }
   return (
     <IntroducedNote
       text={t(problem.key, params)}
@@ -564,7 +571,11 @@ function SelectStep(props: {
       {selection.kind === "none" && (
         <p className="text-[13px] text-text-3">{t("review.upload.files.none")}</p>
       )}
-      {selection.kind === "mixed" && <Note role="alert">{t("review.upload.errors.mixed")}</Note>}
+      {selection.kind === "mixed" && (
+        <DialogNote className="leading-normal" role="alert">
+          {t("review.upload.errors.mixed")}
+        </DialogNote>
+      )}
       {selection.kind === "zip" && (
         <div className="flex flex-col gap-1">
           <span className="font-mono text-xs">{selection.file.name}</span>
@@ -616,9 +627,9 @@ function SelectStep(props: {
             </ul>
           )}
           {props.duplicate !== undefined && (
-            <Note role="alert">
+            <DialogNote className="leading-normal" role="alert">
               {t("review.upload.errors.duplicatePath", { path: props.duplicate })}
-            </Note>
+            </DialogNote>
           )}
         </>
       )}
@@ -673,10 +684,12 @@ function PreviewStep(props: {
               : t("review.upload.preview.blockedProposal", { count: preview.introduced.length })}
           </p>
         ) : (
-          <Note role="status">{t("review.upload.errors.noChanges", { ref: preview.ref })}</Note>
+          <DialogNote className="leading-normal" role="status">
+            {t("review.upload.errors.noChanges", { ref: preview.ref })}
+          </DialogNote>
         ))}
 
-      <Section title={t("review.upload.preview.files")}>
+      <DialogSection title={t("review.upload.preview.files")}>
         <ul className="flex flex-col gap-1">
           {preview.files.map((file) => (
             <li key={file.path} className="flex flex-wrap items-center gap-2">
@@ -685,9 +698,9 @@ function PreviewStep(props: {
             </li>
           ))}
         </ul>
-      </Section>
+      </DialogSection>
       {preview.ignored.length > 0 && (
-        <Section title={t("review.upload.preview.ignored")}>
+        <DialogSection title={t("review.upload.preview.ignored")}>
           <ul className="flex flex-col gap-1">
             {preview.ignored.map((path) => (
               <li key={path} className="font-mono text-text-3 text-xs">
@@ -695,9 +708,9 @@ function PreviewStep(props: {
               </li>
             ))}
           </ul>
-        </Section>
+        </DialogSection>
       )}
-      <Section title={t("review.upload.preview.elements")}>
+      <DialogSection title={t("review.upload.preview.elements")}>
         <ElementChangeList
           changes={preview.elements}
           diff={preview.diff}
@@ -705,12 +718,14 @@ function PreviewStep(props: {
           steps={preview.steps}
           labels={labels}
         />
-      </Section>
-      <Section title={t("review.upload.preview.diagnostics")}>
+      </DialogSection>
+      <DialogSection title={t("review.upload.preview.diagnostics")}>
         <PreviewFindings preview={preview} labels={labels} />
-      </Section>
+      </DialogSection>
       {needsBase && (
-        <Note role="status">{t("review.upload.proposal.needsBase", { ref: preview.ref })}</Note>
+        <DialogNote className="leading-normal" role="status">
+          {t("review.upload.proposal.needsBase", { ref: preview.ref })}
+        </DialogNote>
       )}
       {showMessage && (
         <div className="flex flex-col gap-1.5">
@@ -729,7 +744,7 @@ function PreviewStep(props: {
         </div>
       )}
       {showProposal && (
-        <Section title={t("review.upload.proposal.section")} className="gap-3">
+        <DialogSection title={t("review.upload.proposal.section")} className="gap-3">
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-title`} className="font-medium text-[13px]">
               {t("review.upload.proposal.title")}
@@ -763,7 +778,7 @@ function PreviewStep(props: {
               className="resize-y rounded-lg border border-border-input bg-surface px-2.5 py-2 text-sm text-text leading-5"
             />
           </div>
-        </Section>
+        </DialogSection>
       )}
     </>
   );
@@ -814,33 +829,5 @@ function PreviewFindings(props: {
       remainder={remainder}
       className="rounded-lg border border-border"
     />
-  );
-}
-
-function Section(props: {
-  readonly title: string;
-  readonly children: ReactNode;
-  readonly className?: string;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className={cn("flex flex-col gap-2", props.className)}>
-      <h3 id={id} className="font-semibold text-text-muted text-xs uppercase tracking-[0.04em]">
-        {props.title}
-      </h3>
-      {props.children}
-    </section>
-  );
-}
-
-/** A neutral inner note (`surface-subtle`), as on the sign-in page: these are not findings. */
-function Note(props: { readonly role: "alert" | "status"; readonly children: ReactNode }) {
-  return (
-    <p
-      role={props.role}
-      className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2"
-    >
-      {props.children}
-    </p>
   );
 }

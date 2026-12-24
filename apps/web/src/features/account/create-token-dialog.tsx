@@ -10,6 +10,7 @@ import {
 import { XIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -24,7 +25,7 @@ import {
   gitSetup,
   setupLines,
 } from "./api-tokens";
-import { CodeBlock, CopyButton, DialogNote } from "./dialog-parts";
+import { CodeBlock, CopyButton } from "./dialog-parts";
 import { sortScopes, tokenProblem } from "./errors";
 import { scopeList, useProblemText } from "./problem-text";
 import { useCreateApiToken } from "./queries";

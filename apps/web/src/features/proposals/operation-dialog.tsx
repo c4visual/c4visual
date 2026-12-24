@@ -7,9 +7,11 @@
  * archivieren“ and „wiederherstellen“, „Prozess löschen“ and the hand-off edits give it their texts
  * and what they show above the gate.
  */
+
 import type { EditOperation } from "@c4visual/model";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
@@ -29,7 +31,6 @@ import {
   reviewBlockers,
   reviewProposalTitle,
   reviewSubmitRequest,
-  Section,
   sendsProposal,
 } from "./review-submit";
 
@@ -134,13 +135,13 @@ export function OperationDialog(props: {
                 chip={text?.chips[0]}
               />
               {summaries.length > 0 && (
-                <Section title={props.changesTitle}>
+                <DialogSection title={props.changesTitle}>
                   <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
                     {summaries.map((summary) => (
                       <li key={summary}>{summary}</li>
                     ))}
                   </ul>
-                </Section>
+                </DialogSection>
               )}
               {props.saysNothing === true && text?.nothing !== undefined && (
                 <p className="m-0 text-[13px] text-text-3">{text.nothing}</p>

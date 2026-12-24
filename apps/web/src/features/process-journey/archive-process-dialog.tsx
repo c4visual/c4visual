@@ -6,12 +6,13 @@
  * `archiveProcess` or `restoreProcess` (`OperationDialog`). The process stays at its address either
  * way.
  */
+
 import type { ProcessKey } from "@c4visual/model";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogSection } from "../../components/dialog-parts";
 import type { EditSubmitModes } from "../edit/submit";
 import { OperationDialog } from "../proposals/operation-dialog";
-import { Section } from "../proposals/review-submit";
 import type { Compiled } from "../views/compiled";
 import { archiveOperation, archiveProcessView } from "./archive-process";
 
@@ -48,7 +49,7 @@ export function ArchiveProcessDialog(props: {
       changesTitle={t("explore.archiveProcess.changes")}
       modes={props.modes}
       sections={() => (
-        <Section title={t("explore.archiveProcess.effects")}>
+        <DialogSection title={t("explore.archiveProcess.effects")}>
           <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px] text-text-2">
             {effects.map((line) => (
               <li key={line}>{line}</li>
@@ -68,7 +69,7 @@ export function ArchiveProcessDialog(props: {
               </li>
             )}
           </ul>
-        </Section>
+        </DialogSection>
       )}
       onClose={props.onClose}
       onCloseAutoFocus={props.onCloseAutoFocus}

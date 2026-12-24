@@ -2,21 +2,6 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 
-/** A neutral inner note (`surface-subtle`), as in the upload dialog: these are not findings. */
-export function DialogNote(props: {
-  readonly role?: "alert" | "status";
-  readonly children: ReactNode;
-}) {
-  return (
-    <p
-      role={props.role}
-      className="rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
-    >
-      {props.children}
-    </p>
-  );
-}
-
 /** How long "Kopiert" shows after a copy. */
 export const COPIED_MS = 2000;
 

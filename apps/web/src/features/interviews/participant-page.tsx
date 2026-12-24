@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import {
@@ -30,7 +31,6 @@ import {
 } from "../../components/ui/dialog";
 import { ApiRequestError, callApi, sessionQuery, useSession } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
-import { DialogNote } from "../account/dialog-parts";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { AnswerComposer, LiveAnswer } from "./answer-composer";
 import { useAnswerExit } from "./answer-exit";
