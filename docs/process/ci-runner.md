@@ -28,8 +28,14 @@ hand ("Run workflow"). A push to a branch without a PR starts nothing; story bra
 `if: github.event_name != 'pull_request' || !github.event.pull_request.draft`; a skipped job
 counts as passed). Marking it ready for review (`ready_for_review`) starts the run. Sessions open
 their PR as a draft, apply their review round and mark it ready once, so a story usually costs one
-CI run instead of one per push. A PR's run already tests GitHub's merge commit with the current
-`main`, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+CI run instead of one per push. A PR's run tests GitHub's merge commit with `main` as it was when
+the run started, so merging `main` into a branch is needed only for a conflict, not to "stay current".
+
+**Every merge gets its own finished run.** Pull requests merged within a few minutes were not tested
+together. A push to a pull request cancels its older run, but on `main` the concurrency group holds
+the commit too, so a batch of merges runs CI once per merge and a failure names the merge that
+caused it. It costs about 40 runner minutes per merge on GitHub-hosted runners, free for the public
+repository; a pull request opened right after a batch may wait for a runner.
 
 A pull request checks what its changes can break, and `main` keeps checking everything.
 [`scripts/ci-scope.mjs`](../../scripts/ci-scope.mjs) compares the PR's merge commit with its base

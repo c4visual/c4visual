@@ -16,8 +16,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run. On `main` each commit has a group of its
+# own, so every merge gets a finished run, also in a batch of merges, and a failure names its merge.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 # The repository variable CI_RUNNER picks the runners (ADR-0020 update 2026-12-01): with

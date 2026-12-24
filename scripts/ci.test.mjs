@@ -109,6 +109,15 @@ test("CI runs once per commit: main, release tags, pull requests and manual runs
   ]);
 });
 
+test("a newer push cancels a pull request's run, and every commit on main keeps its own", () => {
+  // One group per ref; on main per commit, since a shared group keeps only the newest run of a
+  // batch of merges (also with cancel-in-progress off, which still drops all but one waiting run).
+  expect(block("concurrency")).toEqual([
+    `  group: ci-${expression("github.ref")}${expression("github.ref == 'refs/heads/main' && format('-{0}', github.sha) || ''")}`,
+    "  cancel-in-progress: true",
+  ]);
+});
+
 const DRAFT_SKIP = "github.event_name != 'pull_request' || !github.event.pull_request.draft";
 
 test("a draft pull request runs no job until it is marked ready for review", () => {

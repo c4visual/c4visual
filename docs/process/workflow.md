@@ -119,8 +119,10 @@ lock:**
 4. Push and open a PR titled `<type>(<area>): <summary> (#<n>)` with `Closes #<n>`, using the PR
    template, as a **draft** (`gh pr create --draft`): CI skips drafts. When the work and any review
    round are done, mark it ready (`gh pr ready <n>`), which starts the one CI run. Merge
-   `origin/main` into the branch only for a conflict: the PR's run already tests the merge with
-   the current `main`. Wait for the checks with `gh pr checks <n> --watch` (one blocking
+   `origin/main` into the branch only for a conflict: the PR's run tests the merge with `main` as it
+   was when the run started, and the run on `main` after the merge tests the result. When another
+   merge since then touched the same screens or files, update the branch first
+   (`gh pr update-branch <n>`; re-running the old run tests the old merge again). Wait for the checks with `gh pr checks <n> --watch` (one blocking
    command), not by polling. Label the issue `status:review`, remove `status:in-progress`.
 5. **Merge: the owner reviews and squash-merges** every PR (since the first release tag,
    `v0.1.1`), with a Conventional Commit subject (`gh pr merge <n> --squash --delete-branch`). The
