@@ -18,7 +18,7 @@ import {
   MessagesSquareIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -57,6 +57,14 @@ export function ProcessEditMenu(props: {
   const [archiving, setArchiving] = useState<
     { readonly modes: EditSubmitModes; readonly restore: boolean } | undefined
   >(undefined);
+  // The dialogs open from a menu item, which is gone when they close: the focus goes back to the
+  // menu's button (none once the process is deleted here).
+  const menu = useRef<HTMLButtonElement>(null);
+  const focusMenu = (event: Event) => {
+    if (menu.current === null) return;
+    event.preventDefault();
+    menu.current.focus();
+  };
   const element = props.compiled.model.elements[props.process];
   const archived = element !== undefined && isArchivedProcess(props.compiled.model, element);
   const modes =
@@ -84,7 +92,13 @@ export function ProcessEditMenu(props: {
       {(modes !== undefined || interview !== undefined) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" aria-label={menuLabel} title={menuLabel} data-process-edit-menu="">
+            <Button
+              ref={menu}
+              size="icon"
+              aria-label={menuLabel}
+              title={menuLabel}
+              data-process-edit-menu=""
+            >
               <EllipsisIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
             </Button>
           </DropdownMenuTrigger>
@@ -150,6 +164,7 @@ export function ProcessEditMenu(props: {
           restore={archiving.restore}
           modes={archiving.modes}
           onClose={() => setArchiving(undefined)}
+          onCloseAutoFocus={focusMenu}
         />
       )}
       {removing !== undefined && (
@@ -159,6 +174,7 @@ export function ProcessEditMenu(props: {
           process={props.process}
           modes={removing}
           onClose={() => setRemoving(undefined)}
+          onCloseAutoFocus={focusMenu}
         />
       )}
     </>
