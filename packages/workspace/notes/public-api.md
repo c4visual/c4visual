@@ -11,7 +11,9 @@
   Only the VS Code language server sets it; by default (the CLI) such a folder is read as
   `GitWorkspace` reads it, so a folder read and a ref read agree. `readFile(path)` reads one of
   those files again (`undefined` for a path `readFiles` would not list), for a caller that follows
-  single changes (the VS Code language server).
+  single changes (the VS Code language server). `readDecodableFiles()` is `readFiles` without
+  failing on a file that is not UTF-8: `{ files, undecodable }`, the latter path →
+  `invalid-encoding` error, sorted; `readFiles` throws the first of them.
 - `GitWorkspace.init(dir, options?)` / `GitWorkspace.open(dir, options?)` (`gitBinary`, `runner`,
   `objectCacheBytes`; `init` also `initialBranch`). `init` is one git process (`git init --bare`); `open` checks the
   directory with `rev-parse --is-bare-repository`. `init` expects a missing or empty

@@ -8032,6 +8032,11 @@
         "reference": "Ein Verweis, der aufgelöst wird; seine Familie ist sein Modifikator",
         "unresolvedReference": "Ein Verweis, der nicht aufgelöst wird"
       }
+    },
+    "unreadable": {
+      "checkout": "C4visual kann den Ordner „{{root}}“ nicht lesen, deshalb fehlen seine Befunde oder sind veraltet: {{reason}}",
+      "file": "„{{path}}“ ist kein gültiges UTF-8, deshalb kann C4visual die Datei nicht prüfen. Speichern Sie sie mit der Kodierung UTF-8; bis dahin können andere Dateien Befunde zeigen, die daraus folgen.",
+      "files": "{{count}} Dateien sind kein gültiges UTF-8, deshalb kann C4visual sie nicht prüfen: {{paths}}. Speichern Sie sie mit der Kodierung UTF-8; bis dahin können andere Dateien Befunde zeigen, die daraus folgen."
     }
   }
 }

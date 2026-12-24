@@ -1,5 +1,5 @@
 /**
- * The language server's words in the VS Code language (the quick fixes' titles), from
+ * The language server's words in the VS Code language (the quick fixes' titles, what it cannot read), from
  * `packages/i18n` as the web editor's worker gets them from its page
  * (`apps/web/src/features/working-copy/worker/language-texts.ts`, written again here: an app does
  * not import an app). Diagnostics are the CLI's: `@c4visual/diagnostic-text` with element keys as
@@ -87,4 +87,31 @@ export function quickFixTitleText(locale: Locale, fix: QuickFix): string | undef
           ? { process: dslPath(fix.process) }
           : { local: dslPath(fix.local) };
   return interpolate(template, params);
+}
+
+/** How many files `unreadableFilesMessage` names. */
+const NAMED_FILES = 3;
+
+/** The error at a workspace file that is not UTF-8 (`ui:vscode.unreadable.file`). */
+export function unreadableFileMessage(locale: Locale, path: string): string {
+  return interpolate(getResources(locale, "ui").vscode.unreadable.file, { path });
+}
+
+/**
+ * The notification about the workspace files `paths` that are not UTF-8: the one file's message, or
+ * their number and the first names (`ui:vscode.unreadable.files`).
+ */
+export function unreadableFilesMessage(locale: Locale, paths: readonly string[]): string {
+  const [first] = paths;
+  if (first !== undefined && paths.length === 1) return unreadableFileMessage(locale, first);
+  const names = paths.slice(0, NAMED_FILES).join(", ");
+  return interpolate(getResources(locale, "ui").vscode.unreadable.files, {
+    count: paths.length,
+    paths: paths.length > NAMED_FILES ? `${names}, …` : names,
+  });
+}
+
+/** The notification about a checkout folder that cannot be read (`ui:vscode.unreadable.checkout`). */
+export function unreadableCheckoutMessage(locale: Locale, root: string, reason: string): string {
+  return interpolate(getResources(locale, "ui").vscode.unreadable.checkout, { root, reason });
 }

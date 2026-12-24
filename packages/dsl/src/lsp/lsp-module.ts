@@ -30,7 +30,7 @@ import { C4visualSemanticTokenProvider } from "./semantic-tokens.js";
 import {
   createDiagnosticsPublisher,
   type DiagnosticMessage,
-  type DiagnosticsByFile,
+  type PublishWorkspaceDiagnostics,
 } from "./workspace-diagnostics.js";
 
 /** The language services with the LSP features. */
@@ -81,9 +81,10 @@ export interface C4visualLspServicesResult {
   readonly C4visual: C4visualLspServices;
   /**
    * Sends the engine's findings to the client (`textDocument/publishDiagnostics`), see
-   * `createDiagnosticsPublisher`. Langium's validation is off, so these are the only diagnostics.
+   * `createDiagnosticsPublisher`. Langium's validation is off, so these and the host's own errors
+   * are the only diagnostics.
    */
-  readonly publishWorkspaceDiagnostics: (byFile: DiagnosticsByFile) => void;
+  readonly publishWorkspaceDiagnostics: PublishWorkspaceDiagnostics;
 }
 
 /**

@@ -10,7 +10,9 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   `C4visualSharedModule`, so a workspace session (`createWorkspaceSession({ shared })`) and the
   engine's compiler run on them, and the editor's `didOpen`/`didChange` texts win over held ones.
   **Langium's validation is off** (`updateBuildOptions` and `initialBuildOptions`); documents stop
-  at `IndexedReferences`. The engine's findings are the only diagnostics:
+  at `IndexedReferences`. The engine's findings are the only diagnostics, beside a host's own errors
+  about a file (the second argument `hostErrors`, file → message, sent without a code before the
+  file's findings: the VS Code extension's files that are not UTF-8):
   `publishWorkspaceDiagnostics(diagnosticsByFile(result.diagnostics))` sends one
   `textDocument/publishDiagnostics` per file whose findings changed (URI `c4visual:/<path>`, code
   `C4V-…`, `source` `c4visual`, `data` `{ params, target? }`, message from `diagnosticMessage`,

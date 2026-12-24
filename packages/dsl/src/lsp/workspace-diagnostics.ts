@@ -71,19 +71,39 @@ export function toLspDiagnostic(diagnostic: Diagnostic, message: DiagnosticMessa
   };
 }
 
+/** A host's error about a whole file, at its first position (`createDiagnosticsPublisher`). */
+function hostErrorDiagnostic(message: string): LspDiagnostic {
+  const start = { line: 0, character: 0 };
+  return {
+    range: { start, end: start },
+    severity: LSP_SEVERITY.error,
+    source: DIAGNOSTIC_SOURCE,
+    message,
+  };
+}
+
+/** What `createDiagnosticsPublisher` returns: every finding of the workspace, sent per file. */
+export type PublishWorkspaceDiagnostics = (
+  byFile: DiagnosticsByFile,
+  hostErrors?: ReadonlyMap<string, string>,
+) => void;
+
 /**
  * Publishes the engine's findings over `connection` (`textDocument/publishDiagnostics`) to the
  * workspace URIs `c4visual:/<path>`: one notification per file whose findings differ from the last
  * ones sent, in path order. `byFile` holds every finding of the workspace; a file published before
- * and missing now gets an empty list, so fixed and deleted files lose their markers.
+ * and missing now gets an empty list, so fixed and deleted files lose their markers. `hostErrors`
+ * are the host's own errors about a file, not findings of the engine and so without a `C4V-…` code
+ * (the VS Code extension: a file that is not UTF-8): file → message in the viewer's language, shown
+ * at the file's first position before its findings.
  */
 export function createDiagnosticsPublisher(
   connection: () => Connection | undefined,
   message: DiagnosticMessage,
-): (byFile: DiagnosticsByFile) => void {
+): PublishWorkspaceDiagnostics {
   /** The diagnostics last sent per file, serialized; files without findings are not kept. */
   let sent = new Map<string, string>();
-  return (byFile) => {
+  return (byFile, hostErrors = new Map()) => {
     const target = connection();
     if (target === undefined) throw new Error("the language services have no connection");
     const current = new Map<string, Diagnostic[]>();
@@ -91,10 +111,15 @@ export function createDiagnosticsPublisher(
       current.set(file, [...(current.get(file) ?? []), ...diagnostics]);
     }
     const next = new Map<string, string>();
-    for (const file of [...new Set([...sent.keys(), ...current.keys()])].sort(compareStrings)) {
-      const diagnostics = (current.get(file) ?? [])
-        .sort(compareDiagnostics)
-        .map((diagnostic) => toLspDiagnostic(diagnostic, message));
+    const files = new Set([...sent.keys(), ...current.keys(), ...hostErrors.keys()]);
+    for (const file of [...files].sort(compareStrings)) {
+      const hostError = hostErrors.get(file);
+      const diagnostics = [
+        ...(hostError === undefined ? [] : [hostErrorDiagnostic(hostError)]),
+        ...(current.get(file) ?? [])
+          .sort(compareDiagnostics)
+          .map((diagnostic) => toLspDiagnostic(diagnostic, message)),
+      ];
       const serialized = JSON.stringify(diagnostics);
       if (diagnostics.length > 0) next.set(file, serialized);
       if ((sent.get(file) ?? "[]") === serialized) continue;

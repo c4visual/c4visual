@@ -33,7 +33,8 @@ const READ_CONCURRENCY = 16;
  *
  * Reads `c4visual.json`, `**\/*.c4v` and `**\/*.bpmn` into a `FileSet` with POSIX paths, sorted by
  * path. Symbolic links, `node_modules` and directories starting with `.` are skipped. With
- * `skipNestedWorkspaces`, so is a nested workspace. `readFile` reads one of those files again.
+ * `skipNestedWorkspaces`, so is a nested workspace. `readFile` reads one of those files again,
+ * `readDecodableFiles` leaves out the files that are not UTF-8 and names them.
  */
 export class FolderWorkspace {
   /** Absolute path of the workspace root. */
@@ -45,7 +46,22 @@ export class FolderWorkspace {
     this.skipNested = options.skipNestedWorkspaces === true;
   }
 
+  /** Every workspace file. One that is not valid UTF-8 throws `invalid-encoding`. */
   async readFiles(): Promise<FileSet> {
+    const { files, undecodable } = await this.readDecodableFiles();
+    for (const error of undecodable.values()) throw error;
+    return files;
+  }
+
+  /**
+   * As `readFiles`, without failing on a file that is not valid UTF-8: such files are missing from
+   * `files` and stand in `undecodable`, sorted by path, each with its `invalid-encoding` error. For
+   * a caller that shows what it can read and names the rest (the VS Code language server).
+   */
+  async readDecodableFiles(): Promise<{
+    readonly files: FileSet;
+    readonly undecodable: ReadonlyMap<string, WorkspaceError>;
+  }> {
     const info = await stat(this.root).catch(() => undefined);
     if (!info?.isDirectory()) {
       throw new WorkspaceError("not-found", `Workspace directory not found: ${this.root}`, {
@@ -55,10 +71,23 @@ export class FolderWorkspace {
     const paths: string[] = [];
     await collect(this.root, "", paths, this.skipNested);
     paths.sort(comparePaths);
-    const contents = await mapLimit(paths, READ_CONCURRENCY, async (path) =>
-      decodeText(await readFile(this.osPath(path)), path),
-    );
-    return toFileSet(paths.map((path, index) => [path, contents[index] as string]));
+    const contents = await mapLimit(paths, READ_CONCURRENCY, async (path) => {
+      const bytes = await readFile(this.osPath(path));
+      try {
+        return decodeText(bytes, path);
+      } catch (error) {
+        if (error instanceof WorkspaceError && error.code === "invalid-encoding") return error;
+        throw error;
+      }
+    });
+    const files: [string, string][] = [];
+    const undecodable = new Map<string, WorkspaceError>();
+    for (const [index, path] of paths.entries()) {
+      const content = contents[index] as string | WorkspaceError;
+      if (typeof content === "string") files.push([path, content]);
+      else undecodable.set(path, content);
+    }
+    return { files: toFileSet(files), undecodable };
   }
 
   /**

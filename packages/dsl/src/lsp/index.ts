@@ -80,5 +80,6 @@ export {
   type DiagnosticsByFile,
   diagnosticsByFile,
   type LspDiagnostic,
+  type PublishWorkspaceDiagnostics,
   toLspDiagnostic,
 } from "./workspace-diagnostics.js";

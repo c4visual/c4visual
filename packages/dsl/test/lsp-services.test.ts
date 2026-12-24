@@ -209,6 +209,42 @@ describe("publishWorkspaceDiagnostics", () => {
     const { publishWorkspaceDiagnostics } = createC4visualLspServices();
     expect(() => publishWorkspaceDiagnostics([])).toThrow(/no connection/);
   });
+
+  test("puts the host's own error about a file before its findings and takes it back alone", () => {
+    const { connection, sent } = recordingConnection();
+    const { publishWorkspaceDiagnostics } = createC4visualLspServices({ connection });
+    const start = { line: 0, character: 0 };
+    const hostError = {
+      range: { start, end: start },
+      severity: 1,
+      source: DIAGNOSTIC_SOURCE,
+      message: "not UTF-8",
+    };
+    const findings = diagnosticsByFile([warning]);
+    publishWorkspaceDiagnostics(
+      findings,
+      new Map([
+        ["catalog/systems.c4v", "not UTF-8"],
+        ["a.bpmn", "not UTF-8"],
+      ]),
+    );
+    expect(sent).toEqual([
+      { uri: "c4visual:/a.bpmn", diagnostics: [hostError] },
+      {
+        uri: "c4visual:/catalog/systems.c4v",
+        diagnostics: [hostError, expect.objectContaining({ code: "C4V-SYS-001" })],
+      },
+    ]);
+    sent.length = 0;
+    publishWorkspaceDiagnostics(findings);
+    expect(sent).toEqual([
+      { uri: "c4visual:/a.bpmn", diagnostics: [] },
+      {
+        uri: "c4visual:/catalog/systems.c4v",
+        diagnostics: [expect.objectContaining({ code: "C4V-SYS-001" })],
+      },
+    ]);
+  });
 });
 
 test("the Monarch grammar highlights exactly the grammar's keywords", () => {

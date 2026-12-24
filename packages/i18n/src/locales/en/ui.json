@@ -8032,6 +8032,11 @@
         "reference": "A reference that resolves; its family is its modifier",
         "unresolvedReference": "A reference that does not resolve"
       }
+    },
+    "unreadable": {
+      "checkout": "C4visual cannot read the folder “{{root}}”, so its findings are missing or out of date: {{reason}}",
+      "file": "“{{path}}” is not valid UTF-8, so C4visual cannot check it. Save the file with the encoding UTF-8; until then, other files may show findings that follow from it.",
+      "files": "{{count}} files are not valid UTF-8, so C4visual cannot check them: {{paths}}. Save them with the encoding UTF-8; until then, other files may show findings that follow from them."
     }
   }
 }

@@ -121,6 +121,22 @@ describe("FolderWorkspace", () => {
     });
   });
 
+  test("readDecodableFiles leaves out the files that are not valid UTF-8 and names them", async () => {
+    const root = await tempDir();
+    await write(root, "catalog/systems.c4v", "system erp {}\n");
+    await write(root, "catalog/latin1.c4v", Buffer.from([0x22, 0xfc, 0x22]));
+    await write(root, "catalog/a.bpmn", Buffer.from([0xe4]));
+
+    const { files, undecodable } = await new FolderWorkspace(root).readDecodableFiles();
+
+    expect([...files]).toEqual([["catalog/systems.c4v", "system erp {}\n"]]);
+    expect([...undecodable.keys()]).toEqual(["catalog/a.bpmn", "catalog/latin1.c4v"]);
+    expect(undecodable.get("catalog/latin1.c4v")).toMatchObject({
+      code: "invalid-encoding",
+      details: { path: "catalog/latin1.c4v" },
+    });
+  });
+
   test("fails with not-found for a missing directory", async () => {
     const root = join(await tempDir(), "missing");
 
