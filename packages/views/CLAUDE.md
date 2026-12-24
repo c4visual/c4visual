@@ -117,8 +117,10 @@ src/
                          process-map-columns.ts (the process map's columns and rows, no ELK),
                          backtracks.ts, shortcuts.ts (the short
                          way), trunks.ts (lines that end side by side join), labels.ts (labels on
-                         their line), geometry.ts (the one set of segment/box helpers: no
-                         private copies in a pass), centred.ts with centred/ (its steps),
+                         their line), geometry.ts (the segment/box helpers the passes share: no
+                         private copies in a pass; the one exception is header-detours.ts with
+                         its own segmentsOf and alongside, which treat segments of no length
+                         differently), centred.ts with centred/ (its steps),
                          grid-route.ts and arrangement.ts (the centred system contexts and the
                          rule that chooses them), plex-advances.ts
                          (generated)

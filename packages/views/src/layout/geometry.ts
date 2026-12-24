@@ -1,7 +1,8 @@
 /**
  * Plane geometry of orthogonal routes, shared by every pass over the routes (`backtracks.ts`,
- * `header-detours.ts`, `shortcuts.ts`, `trunks.ts`, `labels.ts`) and by the centred arrangement
- * (`centred.ts`, `grid-route.ts`): segments, boxes and how they meet.
+ * `header-detours.ts`, `shortcuts.ts`, `trunks.ts`, `labels.ts`), by `layout-view.ts`, which runs
+ * them, and by the centred arrangement (`centred.ts`, `grid-route.ts`): segments, boxes and how
+ * they meet.
  */
 
 import type { ViewBox, ViewPoint } from "../types";
@@ -102,21 +103,16 @@ export function alongside([a, b]: Segment, [c, d]: Segment, gap: number = ROUTE_
   return false;
 }
 
-/** A vertical and a horizontal segment that cross inside both (touching ends do not count). */
+/**
+ * A vertical and a horizontal segment that cross inside both (touching ends do not count). The
+ * inner loop of `gridRoute` calls it for every step beside every route: keep it cheap (no nested
+ * arrays, the parallel case first).
+ */
 export function crosses([a, b]: Segment, [c, d]: Segment): boolean {
-  const [v, h] =
-    a.x === b.x && c.y === d.y
-      ? [
-          [a, b],
-          [c, d],
-        ]
-      : [
-          [c, d],
-          [a, b],
-        ];
-  const [v0, v1] = v as [ViewPoint, ViewPoint];
-  const [h0, h1] = h as [ViewPoint, ViewPoint];
-  if (v0.x !== v1.x || h0.y !== h1.y) return false;
+  const vertical = a.x === b.x;
+  if (vertical === (c.x === d.x)) return false;
+  const [v0, v1, h0, h1] = vertical ? [a, b, c, d] : [c, d, a, b];
+  if (h0.y !== h1.y) return false;
   return (
     Math.min(h0.x, h1.x) < v0.x &&
     v0.x < Math.max(h0.x, h1.x) &&

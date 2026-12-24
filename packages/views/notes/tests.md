@@ -43,7 +43,8 @@
   like the layout).
 - Shared geometry (`test/geometry.test.ts`): the segment and box helpers of every pass at their
   edges (touching is not crossing, segments of no length). The steps of the centred arrangement
-  (`test/centred-steps.test.ts`): each alone on a hand-made graph of equal cards, no layout run;
+  (`test/centred-steps.test.ts`): each alone on a hand-made graph of equal cards, no layout run (the
+  units' own layout and the order in a lane, `centred/units.ts`, get a stub layout function);
   the whole drawing in `test/centred.test.ts`.
 - Header text (`test/header-detours.test.ts`, hand-built graphs): routes beside the text come
   straight down, the one into a child below the title shifts past it, and no two routes meet; no

@@ -1,7 +1,7 @@
 /**
  * The steps of the centred arrangement (`src/layout/centred/`), each on its own on a small
  * hand-made graph: `test/centred.test.ts` checks the whole drawing. Every unit is a card of
- * 100 × 40, so no layout run is needed.
+ * 100 × 40, so no layout run is needed; the steps that lay out the units get a stub.
  */
 
 import type { ElementKey } from "@c4visual/model";
@@ -19,9 +19,10 @@ import { type CentredPlan, placeUnits } from "../src/layout/centred/placement";
 import { type EndSides, portOf, spreadPorts } from "../src/layout/centred/ports";
 import { type Scene, sceneOf } from "../src/layout/centred/scene";
 import { balancedSides, baseGaps } from "../src/layout/centred/sides";
-import type { Unit } from "../src/layout/centred/units";
+import { type LayoutPart, laidOutUnits, laneOrders, type Unit } from "../src/layout/centred/units";
 import { crosses, segmentsOf } from "../src/layout/geometry";
 import type { Port, Side } from "../src/layout/grid-route";
+import { nodeSize } from "../src/layout/sizes";
 
 const CARD = { width: 100, height: 40 };
 
@@ -143,6 +144,122 @@ describe("which views are centred (centredContext)", () => {
     expect(context.focusBlock).toBe("a");
     expect(context.mates).toEqual(["a/y"]);
     expect(context.outer).toEqual(["b"]);
+  });
+});
+
+/** A layout that gives every item the box `boxes` has for it, and keeps the parts it got. */
+function stubLayout(boxes: Readonly<Record<string, ViewBox>>) {
+  const parts: ViewGraph[] = [];
+  const placed = <T extends { readonly id: string }>(item: T): T => {
+    const layout = boxes[item.id];
+    return layout === undefined ? item : { ...item, layout };
+  };
+  const layout: LayoutPart = async (part) => {
+    parts.push(part);
+    return { ...part, nodes: part.nodes.map(placed), groups: part.groups.map(placed) };
+  };
+  return { layout, parts };
+}
+
+const idsOf = (items: readonly { readonly id: string }[]) => items.map((item) => item.id);
+
+describe("the units laid out (laidOutUnits)", () => {
+  /** A lane's card `l/hub` with a child, a collapsed group `far` and a card `b`. */
+  const graph = (): ViewGraph => {
+    const base = graphOf("l/hub", ["l/hub", "b"], ["b>l/hub", "part>l/hub", "far>b"]);
+    const [hub] = base.nodes as [ViewNode];
+    return {
+      ...base,
+      nodes: [...base.nodes, { ...hub, id: "part", parent: "l/hub", emphasis: undefined }],
+      groups: [
+        ...base.groups,
+        {
+          id: "far",
+          kind: "department",
+          label: { text: "far" },
+          collapsed: { counts: [] },
+        },
+      ],
+      badges: ["l/hub", "part>l/hub", "b"].map((target) => ({
+        id: `badge:${target}`,
+        target,
+        kind: "finding",
+        code: "C4V-SYS-001",
+        severity: "warning",
+        count: 1,
+        label: { key: "views.badge.finding" },
+      })),
+    };
+  };
+  const boxes = {
+    "l/hub": { x: 5, y: 6, width: 200, height: 90 },
+    part: { x: 20, y: 40, ...CARD },
+    far: { x: 7, y: 8, width: 150, height: 50 },
+  };
+
+  test("each unit with what lies in it, and its own box in its sub-view", async () => {
+    const { layout, parts } = stubLayout(boxes);
+    const units = await laidOutUnits(contextOf(graph()), layout);
+    expect([...(units?.keys() ?? [])]).toEqual(["b", "far", "l/hub"]);
+    expect(units?.get("l/hub")?.box).toEqual(boxes["l/hub"]);
+    expect(units?.get("far")?.box).toEqual(boxes.far);
+    const [far, hub] = parts as [ViewGraph, ViewGraph];
+    expect([idsOf(far.nodes), idsOf(far.groups), idsOf(far.edges)]).toEqual([[], ["far"], []]);
+    // The card without its lane, with its child, the line between the two and their badges.
+    expect(hub.nodes.map(({ id, parent }) => [id, parent])).toEqual([
+      ["l/hub", undefined],
+      ["part", "l/hub"],
+    ]);
+    expect([idsOf(hub.groups), idsOf(hub.edges)]).toEqual([[], ["part>l/hub"]]);
+    expect(idsOf(hub.badges)).toEqual(["badge:l/hub", "badge:part>l/hub"]);
+  });
+
+  test("a card without children needs no layout run", async () => {
+    const { layout, parts } = stubLayout(boxes);
+    const context = contextOf(graph());
+    const units = await laidOutUnits(context, layout);
+    expect(parts).toHaveLength(2);
+    const card = context.graph.nodes.find((node) => node.id === "b") as ViewNode;
+    const size = nodeSize(card, context.badgesOf.get("b") ?? [], undefined);
+    expect(units?.get("b")?.box).toEqual({ x: 0, y: 0, ...size });
+  });
+
+  test("undefined where the layout gives a unit no box", async () => {
+    const { far: _far, ...rest } = boxes;
+    expect(await laidOutUnits(contextOf(graph()), stubLayout(rest).layout)).toBeUndefined();
+  });
+});
+
+describe("the order in a lane (laneOrders)", () => {
+  const orderIn = (orders: Awaited<ReturnType<typeof laneOrders>>, lane: string) =>
+    [...(orders.get(lane) ?? [])].sort(([, a], [, b]) => a - b).map(([unit]) => unit);
+
+  test("by layer, then across, then by id where lines join more than two units", async () => {
+    const cards = ["l/a", "l/b", "l/c", "l/d"];
+    const graph = graphOf("hub", ["hub", ...cards], ["hub>l/a", "l/d>l/b", "l/d>l/c"]);
+    const { layout, parts } = stubLayout({
+      "l/a": { x: 50, y: 100, ...CARD },
+      "l/b": { x: 50, y: 100, ...CARD },
+      "l/c": { x: 0, y: 100, ...CARD },
+      "l/d": { x: 90, y: 0, ...CARD },
+    });
+    const orders = await laneOrders(contextOf(graph), layout);
+    expect(orderIn(orders, "l")).toEqual(["l/d", "l/c", "l/a", "l/b"]);
+    // Laid out once, with the lane, its cards and the lines between them only.
+    expect(parts).toHaveLength(1);
+    const [part] = parts as [ViewGraph];
+    expect([idsOf(part.nodes), idsOf(part.groups)]).toEqual([cards, ["l"]]);
+    expect(idsOf(part.edges)).toEqual(["l/d>l/b", "l/d>l/c"]);
+  });
+
+  test("by id without a layout run for two units, or without a line between them", async () => {
+    const { layout, parts } = stubLayout({});
+    const cards = ["hub", "two/b", "two/a", "free/c", "free/b", "free/a"];
+    const lines = ["two/b>two/a", "hub>two/a", "hub>free/c"];
+    const orders = await laneOrders(contextOf(graphOf("hub", cards, lines)), layout);
+    expect(parts).toEqual([]);
+    expect(orderIn(orders, "two")).toEqual(["two/a", "two/b"]);
+    expect(orderIn(orders, "free")).toEqual(["free/a", "free/b", "free/c"]);
   });
 });
 

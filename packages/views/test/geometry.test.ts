@@ -78,6 +78,13 @@ describe("two segments", () => {
     expect(crosses(segment(10, 10, 10, 10), segment(10, 0, 10, 20))).toBe(false);
   });
 
+  test("a slanted one crosses nothing: the routes are orthogonal", () => {
+    const slanted = segment(0, 5, 20, 15);
+    expect(crosses(segment(10, 0, 10, 20), slanted)).toBe(false);
+    expect(crosses(slanted, segment(10, 0, 10, 20))).toBe(false);
+    expect(crosses(slanted, segment(0, 10, 20, 10))).toBe(false);
+  });
+
   test("they run alongside closer than the gap where they share some extent", () => {
     const down = segment(0, 0, 0, 40);
     expect(alongside(down, segment(ROUTE_GAP - 1, 20, ROUTE_GAP - 1, 60))).toBe(true);

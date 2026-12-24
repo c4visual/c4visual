@@ -243,7 +243,8 @@ is keyed to a view, an element or the example.
   a view never switches its arrangement). Measured on this machine: the example's and the demo company's
   other system contexts 0.1–0.5 s each.
 
-Tests: `test/centred-steps.test.ts` (each step alone, on hand-made graphs of equal cards) and
+Tests: `test/centred-steps.test.ts` (each step alone, on hand-made graphs of equal cards; the
+layout of the units and the order in a lane with a stub layout function) and
 `test/centred.test.ts` (the rules on the example's ERP, Vertrieb and Werk A contexts,
 synthetic foci with 1, 2, 5 and 20 neighbours, a focus with more than 30 lines, the layered
 layout without the option or a focus (on a synthetic focus with 5 neighbours), the rule
