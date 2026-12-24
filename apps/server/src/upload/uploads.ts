@@ -11,7 +11,6 @@ import {
 import { type CompanyModel, diff } from "@c4visual/model";
 import type { Signature } from "@c4visual/workspace";
 import {
-  ACTION_SCOPE,
   authorizeChange,
   type Principal,
   type PrincipalSource,
@@ -19,7 +18,7 @@ import {
   TOKEN_SCOPES,
   type Transport,
 } from "../auth/permissions.ts";
-import { refusalMessage } from "../auth/refusal-messages.ts";
+import { refusalDetails, refusalMessage } from "../auth/refusal-messages.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { UploadConfig } from "../config.ts";
 import { ApiProblem } from "../errors.ts";
@@ -81,11 +80,7 @@ function authorizeUpload(
     throw new ApiProblem(
       "forbidden",
       refusalMessage(verdict.reason, "upload", { action, target: ref }),
-      {
-        reason: verdict.reason,
-        // As the access hook names a missing token scope (ADR-0024).
-        ...(verdict.reason === "token-scope" ? { scope: ACTION_SCOPE[action] } : {}),
-      },
+      refusalDetails(verdict.reason, action),
     );
   }
 }

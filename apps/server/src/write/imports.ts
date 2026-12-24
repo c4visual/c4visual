@@ -29,6 +29,8 @@ import {
   authorizeChange,
   departmentOf,
   type Principal,
+  requireRest,
+  requireReviewer,
   TOKEN_SCOPES,
 } from "../auth/permissions.ts";
 import { hasRole } from "../auth/roles.ts";
@@ -152,16 +154,8 @@ export interface ImportPlan {
  * @throws ApiProblem `forbidden` (`reason` `transport` or `role`)
  */
 export function requireImporter(principal: Principal, transport: EditActing["transport"]): void {
-  if (transport !== "rest") {
-    throw new ApiProblem("forbidden", "Spreadsheets are imported over REST only", {
-      reason: "transport",
-    });
-  }
-  if (principal.role === null || !hasRole(principal.role, "expert")) {
-    throw new ApiProblem("forbidden", "Only Experts and admins import spreadsheets", {
-      reason: "role",
-    });
-  }
+  requireRest(transport, "Spreadsheets are imported over REST only");
+  requireReviewer(principal, "Only Experts and admins import spreadsheets");
 }
 
 /**
@@ -177,11 +171,7 @@ export function requireLocalImporter(
   transport: EditActing["transport"],
   department: OrgKey,
 ): void {
-  if (transport !== "rest") {
-    throw new ApiProblem("forbidden", "Spreadsheets are imported over REST only", {
-      reason: "transport",
-    });
-  }
+  requireRest(transport, "Spreadsheets are imported over REST only");
   if (principal.role === null || !hasRole(principal.role, "keyuser")) {
     throw new ApiProblem("forbidden", "Only KeyUsers and up import a department's local tools", {
       reason: "role",
@@ -663,8 +653,7 @@ export async function importTemplateOf(
   input: EditActing & { readonly ref: string; readonly query: ImportTemplateQuery },
 ): Promise<TemplateFile> {
   // Read-only catalog output is not an import: every reading role may download it.
-  if (input.transport !== "rest")
-    throw new ApiProblem("forbidden", "Catalog exports use REST", { reason: "transport" });
+  requireRest(input.transport, "Catalog exports use REST");
   if (input.principal.role === null || !hasRole(input.principal.role, "viewer"))
     throw new ApiProblem("forbidden", "A reading role is required", { reason: "role" });
   const allowed = authorizeChange(input.principal, {

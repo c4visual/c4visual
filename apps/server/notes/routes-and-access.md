@@ -107,7 +107,10 @@ fence or canonical proposal capability/write checks. Do not log AuthContext.
 every write route, MCP tool, git hook and the interview calls
 `authorizeChange(principal, { action, target?, paths, transport, maintainedBy? })` (`auth/permissions.ts`)
 → `{ allowed: true }` or `{ allowed: false, reason }` (`role`, `department`, `token-scope`,
-`ref`, `path`, `transport`); no channel checks roles on its own. A handler gets the principal
+`ref`, `path`, `transport`); no channel decides scope or paths on its own. A workflow step without an
+action there keeps its role floor in a named helper: `requireReviewer` (Experts and admins: a scenario's
+proposal, a counter-change, a Rückfrage, the import, the interview roster) and `requireRest`, beside
+`authorizeChange`, and `requireLocalImporter` (`write/imports.ts`, a KeyUser's own department). A handler gets the principal
 with `principalOf(request)` (`auth/access.ts`), which is `principalFromAuth(auth, transport)`:
 `{ userId, role | null, departments, scopes, grants, tokenId }`, only the grants bound to the
 transport. **The transport comes from the route's descriptor** (`transport`, default `rest`;

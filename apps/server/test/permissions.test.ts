@@ -7,10 +7,13 @@ import {
   type PrincipalSource,
   principalFromAuth,
   type RefusalReason,
+  requireRest,
+  requireReviewer,
   TOKEN_SCOPES,
   type TokenScope,
   type Transport,
 } from "../src/auth/permissions.ts";
+import { ApiProblem } from "../src/errors.ts";
 
 // authorizeChange (ADR-0021 "One authorization function"), table-driven:
 // role × action × target × paths × transport × scopes.
@@ -960,5 +963,40 @@ describe("principalFromAuth", () => {
         transport: "rest",
       }),
     ).toEqual({ allowed: false, reason: "role" });
+  });
+});
+
+describe("the role floors beside authorizeChange", () => {
+  /** The refusal's code, message and details; `null` when it passes. */
+  const refusal = (run: () => void) => {
+    try {
+      run();
+      return null;
+    } catch (error) {
+      if (!(error instanceof ApiProblem)) throw error;
+      return { code: error.code, message: error.message, details: error.details };
+    }
+  };
+
+  test("requireReviewer lets Experts and admins pass, by role alone", () => {
+    const check = (who: Who) =>
+      refusal(() => requireReviewer(principalFromAuth(SOURCES[who], "rest"), "Experts only"));
+    for (const who of ["expert", "admin", "expertProposeToken"] as const)
+      expect(check(who), who).toBeNull();
+    for (const who of ["viewer", "keyuser", "nobody", "vertriebInvitee"] as const)
+      expect(check(who), who).toEqual({
+        code: "forbidden",
+        message: "Experts only",
+        details: { reason: "role" },
+      });
+  });
+
+  test("requireRest refuses every other transport", () => {
+    expect(refusal(() => requireRest("rest", "REST only"))).toBeNull();
+    for (const transport of ["mcp", "git", "interview"] as const)
+      expect(
+        refusal(() => requireRest(transport, "REST only")),
+        transport,
+      ).toEqual({ code: "forbidden", message: "REST only", details: { reason: "transport" } });
   });
 });

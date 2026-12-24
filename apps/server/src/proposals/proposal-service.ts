@@ -69,6 +69,8 @@ import { branchCreatedAt } from "../audit/store.ts";
 import {
   type MaintainedByChange,
   type Principal,
+  requireRest,
+  requireReviewer,
   TOKEN_SCOPES,
   type Transport,
 } from "../auth/permissions.ts";
@@ -482,12 +484,8 @@ function invalidChanges(reason: InvalidChangesReason, message: string): ApiProbl
  * KeyUser's, a grant-only principal's, MCP's or the interview's.
  */
 function requireCounterChangeRights({ principal, transport }: Acting): void {
-  if (transport !== "rest") {
-    throw forbidden("transport", "A counter-change is proposed over REST only");
-  }
-  if (principal.role === null || !hasRole(principal.role, "expert")) {
-    throw forbidden("role", "Only Experts and admins propose a counter-change");
-  }
+  requireRest(transport, "A counter-change is proposed over REST only");
+  requireReviewer(principal, "Only Experts and admins propose a counter-change");
 }
 
 /**
@@ -720,12 +718,8 @@ export class ProposalService {
       "description",
     );
     const { principal, transport } = input;
-    if (transport !== "rest") {
-      throw forbidden("transport", "A scenario is proposed over REST only");
-    }
-    if (principal.role === null || !hasRole(principal.role, "expert")) {
-      throw forbidden("role", "Only Experts and admins propose a scenario for main");
-    }
+    requireRest(transport, "A scenario is proposed over REST only");
+    requireReviewer(principal, "Only Experts and admins propose a scenario for main");
     const source = `scenario/${input.slug}`;
     const target = "main";
     return this.holdTarget(source, async () => {
@@ -889,12 +883,8 @@ export class ProposalService {
    */
   async followScenario(input: FollowScenarioInput): Promise<ProposalSummary> {
     const { principal, transport } = input;
-    if (transport !== "rest") {
-      throw forbidden("transport", "A scenario's proposal follows it over REST only");
-    }
-    if (principal.role === null || !hasRole(principal.role, "expert")) {
-      throw forbidden("role", "Only Experts and admins move a scenario's proposal");
-    }
+    requireRest(transport, "A scenario's proposal follows it over REST only");
+    requireReviewer(principal, "Only Experts and admins move a scenario's proposal");
     const source = `scenario/${input.slug}`;
     const [scenarioHead, since] = await Promise.all([
       this.models.resolve(source),
@@ -2343,9 +2333,7 @@ export class ProposalService {
       const isCreator = row.createdBy === principal.userId;
       const requestsChanges = input.requestsChanges === true;
       if (requestsChanges) {
-        if (principal.role === null || !hasRole(principal.role, "expert")) {
-          throw forbidden("role", "Only Experts and admins ask a Rückfrage");
-        }
+        requireReviewer(principal, "Only Experts and admins ask a Rückfrage");
         if (isCreator) throw forbidden("role", "A Rückfrage goes to the proposal's author");
       }
       let elementKey: ElementKey | null = null;

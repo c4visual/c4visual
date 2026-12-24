@@ -1,5 +1,6 @@
 import {
   DepartmentId,
+  type ForbiddenDetails,
   REFUSAL_REASONS,
   type RefusalReason,
   refKind,
@@ -7,11 +8,13 @@ import {
   type TokenScope,
 } from "@c4visual/api-contract";
 import { isSafeWorkspacePath } from "@c4visual/model";
+import { ApiProblem } from "../errors.ts";
 import { hasRole, type Role } from "./roles.ts";
 
 // The one authorization function of workspace content (ADR-0021 "One authorization function"):
-// every write route, MCP tool, git hook and the interview calls `authorizeChange`; no
-// channel checks roles on its own.
+// every write route, MCP tool, git hook and the interview calls `authorizeChange`; no channel
+// decides scope or paths on its own. The role floor of a workflow that has no action there (who
+// asks a Rückfrage, who proposes a scenario) goes through `requireReviewer` and `requireRest`.
 
 /**
  * How a request reached the server. The server derives it from the endpoint (the route's
@@ -331,6 +334,29 @@ export function authorizeChange(principal: Principal, request: ChangeRequest): A
   if (viaGrants.allowed) return ALLOWED;
   // A role that covers the action names its own refusal; else the grants' reason stands.
   return roleRefusal === null ? viaGrants : refuse(roleRefusal);
+}
+
+/**
+ * The role floor of a workflow step for Experts and admins only, where {@link authorizeChange} has no
+ * action for the step or is asked besides. `message` names the step.
+ *
+ * @throws ApiProblem `forbidden` (`reason` `role`)
+ */
+export function requireReviewer(principal: Pick<Principal, "role">, message: string): void {
+  if (principal.role === null || !hasRole(principal.role, "expert")) {
+    throw new ApiProblem("forbidden", message, { reason: "role" } satisfies ForbiddenDetails);
+  }
+}
+
+/**
+ * A step of the web app only: refused over MCP, git and the interview. `message` names the step.
+ *
+ * @throws ApiProblem `forbidden` (`reason` `transport`)
+ */
+export function requireRest(transport: Transport, message: string): void {
+  if (transport !== "rest") {
+    throw new ApiProblem("forbidden", message, { reason: "transport" } satisfies ForbiddenDetails);
+  }
 }
 
 /**

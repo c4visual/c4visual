@@ -21,7 +21,7 @@ import { describeAiSettings } from "../ai/settings.ts";
 import { livePrincipalOf, principalOf, requireAuth, transportOf } from "../auth/access.ts";
 import { LOCAL_ACCOUNT_PROVIDER } from "../auth/local-accounts.ts";
 import { LOCAL_PROVIDER } from "../auth/local-admin.ts";
-import { authorizeChange } from "../auth/permissions.ts";
+import { authorizeChange, requireReviewer } from "../auth/permissions.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { aiSettings, interviews, users } from "../db/schema.ts";
@@ -216,8 +216,7 @@ export function registerInterviewRoutes(
     // Names may require a compile wait: the roster is still Expert-only at disclosure time.
     const principal = await livePrincipalOf(request, db, undefined, now);
     if (principal === null) throw new ApiProblem("unauthenticated", "Login session ended");
-    if (principal.role === null || !hasRole(principal.role, "expert"))
-      throw new ApiProblem("forbidden", "Interview administration requires an Expert role");
+    requireReviewer(principal, "Interview administration requires an Expert role");
     return { ...page, items };
   });
   addContractRoute(
@@ -338,8 +337,7 @@ export function registerInterviewRoutes(
     // The addresses are disclosed to a live Expert or admin only, as the invitation roster is.
     const principal = await livePrincipalOf(request, db, undefined, now);
     if (principal === null) throw new ApiProblem("unauthenticated", "Login session ended");
-    if (principal.role === null || !hasRole(principal.role, "expert"))
-      throw new ApiProblem("forbidden", "Interview administration requires an Expert role");
+    requireReviewer(principal, "Interview administration requires an Expert role");
     return {
       items: page.rows.map((row) => {
         const element = compiled?.result.model.elements[`org:${row.department}`];

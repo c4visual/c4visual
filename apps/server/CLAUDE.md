@@ -39,7 +39,8 @@ pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file 
 - **No view route**: the server serves no derived views; web and VS Code derive them from
   `GET …/model`. A server-side view needs a story of its own.
 - **One authorization function** (ADR-0021): every write route, MCP tool, git hook and the
-  interview calls `authorizeChange(principal, …)`; no channel checks roles on its own. The
+  interview calls `authorizeChange(principal, …)`; no channel decides scope or paths on its own, and
+  a workflow's role floor goes through `requireReviewer` and `requireRest` beside it. The
   transport comes from the route's descriptor, never from a request. Token scopes cap the role;
   an API token never acts over `interview`. Grants add to the role and are checked after
   it, never merged into one department set. Paths are normalized and must pass

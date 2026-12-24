@@ -14,8 +14,9 @@ New directions are the maintainer's to decide. How an accepted ADR changes:
 - **An ADR whose updates are longer than its decision** starts with a "Current decision" section: what
   holds now, in short, rewritten with every update. It adds no decision; the updates below it are the
   record and the detail. [ADR-0017](0017-interview-assistant.md),
-  [ADR-0022](0022-semantic-edit-operations.md) and [ADR-0032](0032-spreadsheet-import.md) have one; the
-  other large ones get theirs when they are next changed.
+  [ADR-0021](0021-one-write-path.md), [ADR-0022](0022-semantic-edit-operations.md) and
+  [ADR-0032](0032-spreadsheet-import.md) have one; the other large ones get theirs when they are next
+  changed.
 - Typos and broken links are fixed in place.
 
 The root `CLAUDE.md` names each ADR in one or two sentences: an update changes that row only when the
