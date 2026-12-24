@@ -54,7 +54,7 @@ test("--upgrade-from <version> tests an upgrade, beside the stack's options", ()
     build: false,
     upgradeFrom: "0.4.5",
   });
-  expect(parseArgs(["--upgrade-from", "previous"]).upgradeFrom).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(parseArgs(["--upgrade-from", "previous"]).upgradeFrom).toBe("previous");
   expect(() => parseArgs(["--upgrade-from"])).toThrow(/--upgrade-from needs/);
   expect(() => parseArgs(["--upgrade-from", "--no-build"])).toThrow(/--upgrade-from needs/);
 });

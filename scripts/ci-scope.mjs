@@ -235,7 +235,8 @@ export const KUBERNETES_FILES = [
 
 /**
  * The files whose change runs the upgrade test on a pull request: the migrations and the schema;
- * the code that reads stored interviews, reports and proposals and replays their operations; what
+ * the code that reads stored interviews, reports, proposals, sessions, tokens and git refs, with
+ * the zod schemas it checks them with; the replay of a stored interview's operations; what
  * starts on the old volumes (the image, compose.yaml with PostgreSQL's digest); the test's own
  * scripts.
  */
@@ -243,8 +244,15 @@ export const UPGRADE_FILES = [
   "apps/server/drizzle/**",
   "apps/server/src/db/**",
   "apps/server/src/ai/**",
+  "apps/server/src/auth/**",
   "apps/server/src/proposals/**",
+  "packages/api-contract/src/**",
+  "packages/workspace/src/git/**",
+  "packages/model/src/process-description.ts",
+  "packages/model/src/validate-process-description.ts",
   "packages/engine/src/apply-operations.ts",
+  "packages/engine/src/operation-summary.ts",
+  "packages/engine/src/plan-hash.ts",
   "packages/dsl/src/edit/**",
   "Dockerfile",
   "compose.yaml",

@@ -1,5 +1,5 @@
 // The helpers of the upgrade test (scripts/upgrade-from.mjs): the previous release from
-// CHANGELOG.md, that release's files, and the comparison across two versions. The upgrade itself
+// CHANGELOG.md and the registry, that release's files, and the comparison across two versions. The upgrade itself
 // needs Docker: CI job `docker` runs it.
 
 import { readFileSync } from "node:fs";
@@ -7,10 +7,12 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import {
   holds,
-  previousRelease,
+  isPublished,
+  previousReleases,
   RELEASE_REPOSITORY,
   releaseFiles,
   releaseImage,
+  resolveUpgradeVersion,
   upgradeVersion,
   withImage,
 } from "./upgrade-from.mjs";
@@ -23,30 +25,95 @@ const changelog = (unreleased, ...versions) =>
     ...versions.map((version) => `## [${version}] - 2026-12-01\n\n### Fixed\n\n- A fix.\n`),
   ].join("\n");
 
-test("between two releases the root version is the previous one: its image is out", () => {
-  const entries = "### Added\n\n- Something.\n";
-  expect(previousRelease("0.4.5", changelog(entries, "0.4.5", "0.4.4"))).toBe("0.4.5");
+const entries = "### Added\n\n- Something.\n";
+
+test("between two releases the root version is the previous one", () => {
+  expect(previousReleases("0.4.5", changelog(entries, "0.4.5", "0.4.4"))).toEqual([
+    "0.4.5",
+    "0.4.4",
+  ]);
 });
 
 test("on the commit that releases a version the one before it is, in file order", () => {
-  expect(previousRelease("0.5.0", changelog("", "0.5.0", "0.4.10", "0.4.9"))).toBe("0.4.10");
+  expect(previousReleases("0.5.0", changelog("", "0.5.0", "0.4.10", "0.4.9"))[0]).toBe("0.4.10");
 });
 
 test("a release candidate is never the previous release, and may have one", () => {
-  expect(previousRelease("0.5.0", changelog("", "0.5.0", "0.5.0-rc.1", "0.4.5"))).toBe("0.4.5");
-  expect(previousRelease("0.5.0-rc.1", changelog("- x", "0.5.0-rc.1", "0.4.5"))).toBe("0.4.5");
+  expect(previousReleases("0.5.0", changelog("", "0.5.0", "0.5.0-rc.1", "0.4.5"))).toEqual([
+    "0.4.5",
+  ]);
+  expect(previousReleases("0.5.0-rc.1", changelog("- x", "0.5.0-rc.1", "0.4.5"))).toEqual([
+    "0.4.5",
+  ]);
 });
 
 test("a changelog without the root version or without an older release is refused", () => {
-  expect(() => previousRelease("0.6.0", changelog("", "0.5.0"))).toThrow(/no \[0\.6\.0\] section/);
-  expect(() => previousRelease("0.5.0", changelog("", "0.5.0"))).toThrow(/no release before/);
+  expect(() => previousReleases("0.6.0", changelog("", "0.5.0"))).toThrow(/no \[0\.6\.0\] section/);
+  expect(() => previousReleases("0.5.0", changelog("", "0.5.0"))).toThrow(/no release before/);
 });
 
-test("--upgrade-from takes a version, or previous for this checkout's changelog", () => {
+test("previous is the newest published release: a root version still being released is passed over", async () => {
+  const files = {
+    "package.json": JSON.stringify({ version: "0.5.0" }),
+    "CHANGELOG.md": changelog(entries, "0.5.0", "0.4.5", "0.4.4"),
+  };
+  const resolve = (out, value = "previous") =>
+    resolveUpgradeVersion(value, {
+      read: (file) => files[file],
+      published: async (version) => out.includes(version),
+    });
+  expect(await resolve(["0.5.0", "0.4.5", "0.4.4"])).toBe("0.5.0");
+  expect(await resolve(["0.4.5", "0.4.4"])).toBe("0.4.5");
+  await expect(resolve([])).rejects.toThrow(/No release before 0\.5\.0 is published/);
+  // A version named by hand is taken as it is.
+  expect(await resolve([], "0.4.4")).toBe("0.4.4");
+  // An unclear answer of the registry stops the test instead of taking an older release.
+  const unclear = async () => {
+    throw new Error("unknown");
+  };
+  await expect(
+    resolveUpgradeVersion("previous", { read: (file) => files[file], published: unclear }),
+  ).rejects.toThrow("unknown");
+});
+
+test("a release is published when the registry has its image, and only MANIFEST_UNKNOWN says no", async () => {
+  const registry = (status, body, token = 200) => {
+    const urls = [];
+    const fetcher = async (url) => {
+      urls.push(url);
+      return url.includes("/token?")
+        ? Response.json({ token: "t" }, { status: token })
+        : Response.json(body, { status });
+    };
+    return { urls, fetcher };
+  };
+  const out = registry(200, {});
+  expect(await isPublished("0.4.5", out.fetcher)).toBe(true);
+  expect(out.urls).toEqual([
+    "https://ghcr.io/token?service=ghcr.io&scope=repository:c4visual/c4visual:pull",
+    "https://ghcr.io/v2/c4visual/c4visual/manifests/0.4.5",
+  ]);
+  const unknown = { errors: [{ code: "MANIFEST_UNKNOWN", message: "manifest unknown" }] };
+  expect(await isPublished("0.5.0", registry(404, unknown).fetcher)).toBe(false);
+  const other = { errors: [{ code: "NAME_UNKNOWN", message: "repository name not known" }] };
+  for (const { fetcher } of [
+    registry(404, other),
+    registry(404, {}),
+    registry(401, unknown),
+    registry(503, {}),
+    registry(200, {}, 403),
+  ]) {
+    await expect(isPublished("0.5.0", fetcher)).rejects.toThrow(/HTTP \d+/);
+  }
+});
+
+test("--upgrade-from takes a version or previous", () => {
   expect(upgradeVersion("0.4.5")).toBe("0.4.5");
   expect(upgradeVersion("0.5.0-rc.1")).toBe("0.5.0-rc.1");
+  expect(upgradeVersion("previous")).toBe("previous");
+  // This checkout's own changelog names one.
   const { version } = JSON.parse(read("package.json"));
-  expect(upgradeVersion("previous")).toBe(previousRelease(version, read("CHANGELOG.md")));
+  expect(previousReleases(version, read("CHANGELOG.md"))[0]).toMatch(/^\d+\.\d+\.\d+$/);
   for (const bad of [undefined, "", "v0.4.5", "latest", "--port", "0.4.5 --upload-pack=x"]) {
     expect(() => upgradeVersion(bad), String(bad)).toThrow(/--upgrade-from needs/);
   }

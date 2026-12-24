@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { composeEnv, ROOT, run } from "./compose-stack.mjs";
 import { changelogSections } from "./release.mjs";
+import { MANIFEST_TYPES } from "./release-publication.mjs";
 
 /** Where the releases are published: their tags and, as ghcr.io/c4visual/c4visual, their images. */
 export const RELEASE_REPOSITORY = "https://github.com/c4visual/c4visual.git";
@@ -17,34 +18,76 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 export const releaseImage = (version) => `ghcr.io/c4visual/c4visual:${version}`;
 
 /**
- * The release an install runs before it upgrades to this checkout, from CHANGELOG.md, so nobody
- * maintains it by hand. While `## Unreleased` has entries, the root `version` is out and its data
- * is what the next release meets. While it is empty (the commit that prepares or tags a release),
- * the root version's image may not exist yet: the newest stable release below it.
+ * The stable releases an install may run before it upgrades to this checkout, newest first, from
+ * CHANGELOG.md, so nobody maintains them by hand. While `## Unreleased` has entries, the root
+ * `version` is the first: its data is what the next release meets. While it is empty (the commit
+ * that prepares or tags a release), this checkout is that version: the releases below it.
  */
-export function previousRelease(version, changelog) {
+export function previousReleases(version, changelog) {
   const sections = changelogSections(changelog);
   const own = sections.findIndex((section) => section.title === `[${version}]`);
   if (own === -1) throw new Error(`CHANGELOG.md has no [${version}] section`);
   const unreleased = sections.find((section) => section.title === "Unreleased");
-  const older = sections
+  const releases = sections
     .slice(unreleased?.notes ? own : own + 1)
     .map((section) => section.title.slice(1, -1))
-    .find((title) => STABLE.test(title));
-  if (older === undefined) throw new Error(`CHANGELOG.md names no release before ${version}`);
-  return older;
+    .filter((title) => STABLE.test(title));
+  if (releases.length === 0) throw new Error(`CHANGELOG.md names no release before ${version}`);
+  return releases;
 }
 
-/** The version `--upgrade-from` names: a release, or `previous` for {@link previousRelease}. */
-export function upgradeVersion(value) {
-  if (value === "previous") {
-    const { version } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    return previousRelease(version, readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8"));
+/**
+ * Whether the registry has the image of release `version`, asked anonymously, as an install's
+ * pull does. Only the registry's own "manifest unknown" means no; any other answer throws, so an
+ * outage never makes the test quietly take an older release.
+ */
+export async function isPublished(version, fetcher = fetch) {
+  const [registry, ...name] = releaseImage(version).split(":")[0].split("/");
+  const repository = name.join("/");
+  const get = (url, headers) =>
+    fetcher(url, { headers, redirect: "error", signal: AbortSignal.timeout(30_000) });
+  const auth = await get(
+    `https://${registry}/token?service=${registry}&scope=repository:${repository}:pull`,
+    {},
+  );
+  if (auth.status !== 200) throw new Error(`${registry} gave no pull token (HTTP ${auth.status})`);
+  const { token } = await auth.json();
+  const manifest = await get(`https://${registry}/v2/${repository}/manifests/${version}`, {
+    accept: MANIFEST_TYPES,
+    authorization: `Bearer ${token}`,
+  });
+  if (manifest.status === 200) return true;
+  if (manifest.status === 404) {
+    const { errors } = await manifest.json();
+    if (errors?.[0]?.code === "MANIFEST_UNKNOWN") return false;
   }
-  if (typeof value !== "string" || !VERSION.test(value)) {
+  throw new Error(`Whether release ${version} is published is unknown (HTTP ${manifest.status})`);
+}
+
+/** Checks the value of `--upgrade-from`: a release, or `previous`. */
+export function upgradeVersion(value) {
+  if (value !== "previous" && (typeof value !== "string" || !VERSION.test(value))) {
     throw new Error("--upgrade-from needs a released version such as 0.4.5, or previous");
   }
   return value;
+}
+
+/**
+ * The release to upgrade from: the one named, or for `previous` the newest of
+ * {@link previousReleases} that is published. The root version is not yet, from the merge of the
+ * release commit to the end of its publication, when another change merges in between.
+ */
+export async function resolveUpgradeVersion(
+  value,
+  { published = isPublished, read = (file) => readFileSync(path.join(ROOT, file), "utf8") } = {},
+) {
+  if (value !== "previous") return value;
+  const { version } = JSON.parse(read("package.json"));
+  for (const release of previousReleases(version, read("CHANGELOG.md"))) {
+    if (await published(release)) return release;
+    console.log(`Release ${release} is not published yet; trying the one before it.`);
+  }
+  throw new Error(`No release before ${version} is published`);
 }
 
 /**

@@ -28,7 +28,7 @@
 // seeding (the tag's example, a local account, an API token, proposals with a comment, interviews)
 // plus an interview whose submission stopped halfway and a stored value stream report. Then this
 // checkout's image and compose.yaml start on the same volumes, and everything has to be there and
-// usable. `previous` is the release before this checkout, from CHANGELOG.md
+// usable. `previous` is the newest published release before this checkout, from CHANGELOG.md
 // (scripts/upgrade-from.mjs). No provider call in either mode.
 // Needs Docker with Compose v2, git and Node 24+; no shell, so it runs on Windows too.
 
@@ -48,7 +48,14 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { createStack, parseStackArgs, ROOT, removeImage, run } from "./compose-stack.mjs";
 import { quickStartSmoke } from "./quick-start-smoke.mjs";
-import { holds, releaseFiles, releaseImage, upgradeVersion, withImage } from "./upgrade-from.mjs";
+import {
+  holds,
+  releaseFiles,
+  releaseImage,
+  resolveUpgradeVersion,
+  upgradeVersion,
+  withImage,
+} from "./upgrade-from.mjs";
 
 /** The example workspace the test uploads: this checkout's, or the old release's in an upgrade. */
 let example = path.join(ROOT, "examples", "muster-fertigung");
@@ -557,8 +564,15 @@ async function checkKeylessAi(cookie) {
   return identity.json.user.id;
 }
 
-/** One invited, begun interview with one accepted draft operation; `key` is what it creates. */
-async function draftInterview(cookie, { userId, noticeVersion, department, operation, key }) {
+/**
+ * One invited, begun interview with one accepted draft: an `operation`, or a process `description`
+ * as the assistant's `draft_process` sends it (the server generates its diagram); `key` is what
+ * it creates.
+ */
+async function draftInterview(
+  cookie,
+  { userId, noticeVersion, department, operation, description, key },
+) {
   const invitation = await request("POST", "/api/v1/interview-invitations", {
     cookie,
     body: { userId, department },
@@ -580,9 +594,11 @@ async function draftInterview(cookie, { userId, noticeVersion, department, opera
   );
   const writer = acquired.json.writer,
     requestId = randomUUID();
-  const corrected = await request("POST", `/api/v1/interviews/${interviewId}/draft`, {
+  const route = description === undefined ? "draft" : "draft/process";
+  const change = description === undefined ? { operations: [operation] } : { description };
+  const corrected = await request("POST", `/api/v1/interviews/${interviewId}/${route}`, {
     cookie,
-    body: { writer, revision: 0, requestId, operations: [operation] },
+    body: { writer, revision: 0, requestId, ...change },
   });
   check(
     corrected.status === 200 &&
@@ -634,29 +650,21 @@ async function createInterviewData(cookie, userId, { withProcess = false } = {})
       "the owned smoke-only fictional key does not enable AI by itself",
     );
     await aiPolicy(cookie, true);
-    const draft = (department, operation, key) =>
+    const draft = (interview) =>
       draftInterview(cookie, {
         userId,
         noticeVersion: configured.dataNotice.version,
-        department,
-        operation,
-        key,
+        ...interview,
       });
     const role = (department, id) =>
-      draft(
+      draft({
         department,
-        { op: "addRole", department, id, name: "Smoke interview role" },
-        `role:${department.slice(4)}.${id}`,
-      );
+        operation: { op: "addRole", department, id, name: "Smoke interview role" },
+        key: `role:${department.slice(4)}.${id}`,
+      });
     const submitted = await role("org:vertrieb", "smoke_interview");
     const paused = await role("org:einkauf", "smoke_interview_paused");
-    const process = withProcess
-      ? await draft(
-          PENDING_INTERVIEW.department,
-          PENDING_INTERVIEW.operation,
-          PENDING_INTERVIEW.key,
-        )
-      : undefined;
+    const process = withProcess ? await draft(PENDING_INTERVIEW) : undefined;
     const pause = await request("POST", `/api/v1/interviews/${paused.id}/pause`, {
       cookie,
       body: { writer: paused.writer },
@@ -1073,19 +1081,36 @@ async function backupAndRestore(cookie, commit, proposals, interview) {
 }
 
 /**
- * The interview the upgrade test leaves in `submitting`: its intent adds a process, the operation
- * with the most derived output (steps, a generated diagram, the review status), so the new version
+ * The interview the upgrade test leaves in `submitting`: a described process, as the assistant
+ * drafts every one. The server stores the most for it (the description, its operations with the
+ * review status, the generated diagram, the summary with its open point), so the new version
  * proves that it replays the old version's stored intent to the same files (#420).
  */
 const PENDING_INTERVIEW = {
   department: "org:logistik",
   key: "process:smoke_upgrade",
-  operation: {
-    op: "addProcess",
-    department: "org:logistik",
+  description: {
     id: "smoke_upgrade",
     name: "Smoke upgrade process",
-    steps: [{ name: "Ware annehmen" }, { name: "Ware einlagern" }],
+    department: "org:logistik",
+    pool: { id: "Pool" },
+    lanes: [{ id: "Lane", name: "Logistik", performer: "org:logistik" }],
+    nodes: [
+      { id: "Start", kind: "noneStart", lane: "Lane" },
+      {
+        id: "Einlagern",
+        kind: "task",
+        name: "Ware einlagern",
+        lane: "Lane",
+        links: { system: "element:wms" },
+      },
+      { id: "End", kind: "noneEnd", lane: "Lane" },
+    ],
+    flows: [
+      { id: "FlowStart", source: "Start", target: "Einlagern" },
+      { id: "FlowEnd", source: "Einlagern", target: "End" },
+    ],
+    openPoints: [{ reason: "unknown_reference", statement: "Smoke test: wer lagert ein?" }],
   },
 };
 
@@ -1169,7 +1194,10 @@ async function submitHalfway(cookie, drafted) {
   const attempt = JSON.parse(
     await fixtureSql(`SELECT jsonb_build_object('state',a.state,'number',a.proposal_number,
         'base',a.base_commit,'interview',i.status,
-        'addsProcess',a.intent #> '{plan,intent,operations}' @> '[{"op":"addProcess"}]')
+        'addsProcess',a.intent #> '{plan,intent,operations}' @> '[{"op":"addProcess"}]',
+        'diagrams',jsonb_array_length(a.intent #> '{plan,intent,generatedBpmn}'),
+        'processes',jsonb_array_length(a.intent #> '{plan,intent,draft,processes}'),
+        'summaries',jsonb_array_length(a.intent #> '{plan,intent,draft,processSummaries}'))
       FROM interview_submission_attempts a JOIN interviews i ON i.id=a.interview_id
       WHERE a.interview_id=${sqlString(drafted.id)};`),
   );
@@ -1178,8 +1206,11 @@ async function submitHalfway(cookie, drafted) {
       attempt.state === "pending" &&
       attempt.interview === "submitting" &&
       attempt.addsProcess === true &&
+      attempt.diagrams === 1 &&
+      attempt.processes === 1 &&
+      attempt.summaries === 1 &&
       attempt.number !== null,
-    "an interview that adds a process is left in submitting",
+    "an interview that adds a process with its generated diagram is left in submitting",
   );
   const commit = await archivedHead(`refs/heads/proposal/${attempt.number}`);
   check(commit !== attempt.base, `its proposal branch #${attempt.number} already holds the commit`);
@@ -1290,13 +1321,14 @@ async function upgradeSmoke(options) {
       await next.build({ echo: true, detailLines: 5 });
     }
     await next.down();
-    console.log(`Fetching release ${options.upgradeFrom} ...`);
-    const release = await releaseFiles(options.upgradeFrom, path.join(next.work, "release"));
+    const from = await resolveUpgradeVersion(options.upgradeFrom);
+    console.log(`Fetching release ${from} ...`);
+    const release = await releaseFiles(from, path.join(next.work, "release"));
     example = release.example;
     old = createStack({
       ...common,
-      image: releaseImage(options.upgradeFrom),
-      version: options.upgradeFrom,
+      image: releaseImage(from),
+      version: from,
       composeFile: release.composeFile,
       secrets: { adminPassword: next.admin.password },
     });
@@ -1308,9 +1340,9 @@ async function upgradeSmoke(options) {
     }
     await old.compose(["pull", "--quiet"], { detailLines: 5 });
     await old.hashAdmin({ detailLines: 5 });
-    console.log(`Starting release ${options.upgradeFrom} as ${project} on ${old.publicUrl} ...`);
+    console.log(`Starting release ${from} as ${project} on ${old.publicUrl} ...`);
     const released = await waitHealthy();
-    check(released.version === options.upgradeFrom, `release ${released.version} is running`);
+    check(released.version === from, `release ${released.version} is running`);
     const before = await fillRelease();
 
     await old.compose(["stop", "c4visual"]);
@@ -1328,7 +1360,7 @@ async function upgradeSmoke(options) {
       `the new version runs on the volumes of ${released.version} (${upgraded.version})`,
     );
     await checkUpgraded(before);
-    console.log(`Upgrade test from ${options.upgradeFrom} passed.`);
+    console.log(`Upgrade test from ${from} passed.`);
   } catch (error) {
     failed = true;
     console.error(`\n${error instanceof Error ? error.message : error}`);

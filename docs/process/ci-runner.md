@@ -181,9 +181,10 @@ install does with a release (`node scripts/docker-smoke.mjs --upgrade-from previ
   PostgreSQL digest) and fills it through its API, with the smoke test's own seeding: the tag's
   example workspace, a local account, an API token and a pushed commit, an open proposal with a
   comment, a declined one, a submitted and a paused interview. Two things need SQL: a stored value
-  stream report (a fictional row, no provider call), and an interview left in `submitting` whose
-  operations add a process (a trigger stops the submission after its proposal commit, as a server
-  that stops at that moment would).
+  stream report (a fictional row, no provider call), and an interview left in `submitting` (a
+  trigger stops the submission after its proposal commit, as a server that stops at that moment
+  would). It describes a process as the assistant does, through the route for a process
+  description, so its stored draft holds the description, the generated diagram and the summary.
 - Then this checkout's `compose.yaml` and the image just built start on the same volumes, with only
   `C4V_IMAGE` changed in the env file. Main, the session, the account's sign-in, git with the old
   token, the proposals, comments, interviews and the report have to be there, the workspace compiles
@@ -191,16 +192,19 @@ install does with a release (`node scripts/docker-smoke.mjs --upgrade-from previ
   wrote, and both old proposals merge.
 - Stored rows may gain columns, never lose or change one. A migration that does so on purpose
   changes the check in `scripts/docker-smoke.mjs` in the same pull request.
-- **The previous release** comes from `CHANGELOG.md` (`previousRelease` in
+- **The previous release** comes from `CHANGELOG.md` (`previousReleases` in
   [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs)): the root version while
-  `## Unreleased` has entries, since that version is out; otherwise, as on the commit that is
-  tagged, the newest stable release below it. `--upgrade-from 0.4.4` tests another one, from
+  `## Unreleased` has entries; otherwise, as on the commit that is tagged, the newest stable
+  release below it. A version whose image the registry does not have yet (a change merged between
+  the release commit and its publication) is passed over for the one before it; any other answer of
+  the registry fails the step. `--upgrade-from 0.4.4` tests another one, from
   0.4.0 on (the first with value stream reports). The step
   downloads the image from ghcr.io and the tag's files from the public repository, and removes the
   images it downloaded.
 - **When:** on every run that is not a pull request, so on `main` and on the `v*` tag a release is
-  published from, and on a pull request that changes the migrations or the schema, the server code
-  that reads stored interviews, reports and proposals, the replay of edit operations, the
+  published from, and on a pull request that changes the migrations or the schema, the code
+  that reads stored interviews, reports, proposals, sessions, tokens and git refs, the schemas of
+  `packages/api-contract` it checks them with, the replay of edit operations, the
   Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in
   `ci.yml` (`UPGRADE_FILES` in `scripts/ci-scope.mjs`, printed as `upgrade=true`). It takes about a
   minute on an image that is already built.
