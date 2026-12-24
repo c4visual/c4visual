@@ -9,7 +9,7 @@ import {
   type BpmnTaskType,
 } from "@c4visual/diagram-ui";
 import { act, screen } from "@testing-library/react";
-import type Modeler from "bpmn-js/lib/Modeler";
+import Modeler from "bpmn-js/lib/Modeler";
 import { createRef, useEffect, useState } from "react";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -438,6 +438,55 @@ describe("retypeTask", () => {
     expect(handle().elementType("Task_Pruefen")).toBe("bpmn:CallActivity");
     expect(await retype("Task_Pruefen", "bpmn:Task")).toBe(true);
     expect(handle().elementType("Task_Pruefen")).toBe("bpmn:Task");
+  });
+
+  test("a redraw right after an import, before the view has rendered it, is reported as a change", async () => {
+    const ref = createRef<BpmnModelerHandle>();
+    const dirty: boolean[] = [];
+    const onChange = (change: BpmnModelerChange) => {
+      dirty.push(change.dirty);
+      if (dirty.length === 1) {
+        queueMicrotask(() => ref.current?.retypeTask("Task_Pruefen", "bpmn:CallActivity"));
+      }
+    };
+    await renderBpmnModeler({ xml: taskXml("userTask"), ref, onChange });
+    expect(ref.current?.elementType("Task_Pruefen")).toBe("bpmn:CallActivity");
+    expect(dirty).toEqual([false, true]);
+  });
+
+  test("a second language switch during the first one's import keeps the unsaved drawing", async () => {
+    const onChange = vi.fn<(change: BpmnModelerChange) => void>();
+    const onError = vi.fn();
+    const { handle, i18n, retype, switchLanguage } = await render({
+      xml: taskXml("userTask"),
+      onChange,
+      onError,
+    });
+    await retype("Task_Pruefen", "bpmn:CallActivity");
+    const imports = vi.mocked(Modeler.prototype.importXML);
+    const importXml = imports.getMockImplementation();
+    const before = imports.mock.calls.length;
+    let second: Promise<unknown> | undefined;
+    // The second switch renders while the first one's modeler imports, and destroys it.
+    imports.mockImplementationOnce(async function (this: Modeler, xml) {
+      second = i18n.changeLanguage("de");
+      await vi.waitFor(() => {
+        // A destroyed canvas has no container any more.
+        const canvas = this.get<{ getContainer(): HTMLElement | undefined }>("canvas");
+        if (canvas.getContainer() !== undefined) throw new Error("not destroyed yet");
+      });
+      if (importXml === undefined) throw new Error("importXML is not spied on");
+      return importXml.call(this, xml);
+    });
+    await switchLanguage("en");
+    await act(async () => {
+      await second;
+      await vi.waitFor(() => expect(handle().isLoaded()).toBe(true));
+    });
+    expect(imports.mock.calls.length).toBe(before + 2);
+    expect(onError).not.toHaveBeenCalled();
+    expect(handle().elementType("Task_Pruefen")).toBe("bpmn:CallActivity");
+    expect(onChange.mock.lastCall?.[0].dirty).toBe(true);
   });
 
   test("without a diagram there is no type and nothing to redraw", async () => {

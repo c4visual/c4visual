@@ -76,7 +76,9 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
   and redo: `commandStack.changed`, not the import's `clear`). `dirty` is
   `commandStack.canUndo()`: every import clears the stack, so undoing to the start clears it, and
   only a dirty drawing rewrites the `.bpmn` (ADR-0025); changes a language switch carried over
-  keep it `true` until the next `xml` import. `flowNodeIds` and `laneIds` are sorted, so
+  keep it `true` until the next `xml` import, also through a second switch while the first one's
+  modeler imports. A command between an import and the listeners' effect is reported by that effect.
+  `flowNodeIds` and `laneIds` are sorted, so
   the page finds the step and lane links a drawing orphaned.
 - **Badges follow the diagram:** the layer recomputes on every `elements.changed`; a moved task
   keeps its overlay box (diagram-js moves it), a new task gets the "not linked" marker, a replaced
