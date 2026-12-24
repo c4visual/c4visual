@@ -269,6 +269,8 @@ const PROPOSALS = "apps/server/src/proposals/proposal-service.ts";
 // A part of the proposal service: it restores a branch only at a commit it has verified against the
 // participant's accepted attempt, and removes one only at its base.
 const INTERVIEW_SUBMISSION = "apps/server/src/proposals/interview-submission.ts";
+// Another part of it: it finishes only writes that were authorized and gated before their intent.
+const RECOVERY = "apps/server/src/proposals/recovery.ts";
 const MODELS = "apps/server/src/model/model-service.ts";
 const INTENTS = "apps/server/src/model/direct-commit-intents.ts";
 const SCENARIOS = "apps/server/src/write/scenarios.ts";
@@ -290,10 +292,10 @@ const REF_WRITERS = {
   commitMerge: [MODELS, PROPOSALS, SCENARIOS],
   createBranch: [INTERVIEW_SUBMISSION, PROPOSALS, SCENARIOS],
   fastForwardBranch: [PROPOSALS],
-  deleteBranch: [INTERVIEW_SUBMISSION, PROPOSALS, SCENARIOS],
-  createRef: [PROPOSALS],
+  deleteBranch: [INTERVIEW_SUBMISSION, PROPOSALS, RECOVERY, SCENARIOS],
+  createRef: [RECOVERY],
   createDemoRefs: ["apps/server/src/demo/load-demo-refs.ts"],
-  archiveBranch: [PROPOSALS, SCENARIOS],
+  archiveBranch: [RECOVERY, SCENARIOS],
   restoreBranch: [SCENARIOS],
   createTag: [MODELS],
   removeCommitReceipt: [INTENTS],

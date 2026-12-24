@@ -115,7 +115,7 @@ function matchesInterviewBlob(content: string | undefined, entry: ChangedEntry):
   );
 }
 
-/** The interview submission's create, proof and recovery (`ProposalService` owns the one instance). */
+/** The interview submission's create, proof and recovery. `ProposalService` owns the one. */
 export class InterviewSubmissions {
   private readonly db: Database;
   private readonly now: () => Date;
