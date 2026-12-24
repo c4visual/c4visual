@@ -16,9 +16,9 @@ systems, data, KPIs, findings and maturity breakdown as one deterministic JSON t
 - **Isomorphic:** no Node or DOM API, no IO, no clock, no randomness, no LLM call; runtime
   dependencies `@c4visual/model`, `@c4visual/i18n` and `@c4visual/diagnostic-text` (the review
   context's finding messages) only (`workspace:*`), no external one
-  (ADR-0014; ask first). `test/isomorphic.test.ts` checks the imports and the manifest;
-  `tsconfig.json` leaves out the Node types. `@c4visual/engine` is a devDependency (the tests
-  compile the example), `yaml` too (ISC, the YAML 1.1 reader of `test/yaml.test.ts`).
+  (ADR-0014; ask first). `test/isomorphic.test.ts` checks the manifest,
+  `scripts/architecture.test.mjs` checks `src`; `tsconfig.json` leaves out the Node types.
+  `@c4visual/engine` is a devDependency (the tests compile the example), `yaml` too (ISC, the YAML 1.1 reader of `test/yaml.test.ts`).
 - **Deterministic (invariant 2):** the same model, commit and locale give byte-identical
   Markdown and JSON. Chunks by kind (header, Stammdaten, facts, KPIs, physical), then by key; every list in
   the model's order. The pack names no time, user, ref name or install address; the commit only

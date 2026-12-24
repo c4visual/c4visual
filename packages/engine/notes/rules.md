@@ -1,7 +1,7 @@
 # Rules
 
 - No IO, no Node or DOM APIs, no clock, no randomness. Callers (`workspace`, server, CLI, web
-  worker) provide the `FileSet`. `test/isomorphic.test.ts` checks `src`; `tsconfig.json` leaves out
+  worker) provide the `FileSet`. `scripts/architecture.test.mjs` checks `src`; `tsconfig.json` leaves out
   the Node types (tests use `test/tsconfig.json`, with them).
 - Deterministic and idempotent: the same `FileSet` gives a deep-equal result, whatever the order
   of its entries. Sort before returning.
