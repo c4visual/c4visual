@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { diagnosticsDelta } from "../../../src/diagnostics-delta";
 import { MAX_CYCLE_KEYS } from "../../../src/rules/cycles";
-import { pr010 } from "../../../src/rules/pr/pr-010";
+import { pr010, processesOnCallLoops } from "../../../src/rules/pr/pr-010";
 import { model, type ProcessOptions, process, range } from "../../builders";
 
 /** A process of `department` (default Logistik) with one step per called process. */
@@ -177,5 +177,33 @@ describe("C4V-PR-010: a process that calls itself", () => {
     const delta = diagnosticsDelta(loops(["a"]), loops([]));
     expect(delta.introduced).toEqual([]);
     expect(delta.resolved.map((d) => d.target)).toEqual(["process:b"]);
+  });
+});
+
+describe("processesOnCallLoops: the processes on a loop, without some steps' calls", () => {
+  // a → b → a, a → c → a; d only leads into a loop.
+  const workspace = model(
+    calling("a", ["b", "c"]),
+    calling("b", ["a"]),
+    calling("c", ["a"]),
+    calling("d", ["a"]),
+    calling("selbst", ["selbst"]),
+  );
+  const without = (process: "process:a" | "process:selbst", ...steps: string[]) =>
+    [...processesOnCallLoops(workspace, { process, steps: new Set(steps) })].sort();
+
+  test("the processes C4V-PR-010 names", () => {
+    expect([...processesOnCallLoops(workspace)].sort()).toEqual(
+      pr010
+        .check(workspace)
+        .map((found) => found.target)
+        .sort(),
+    );
+  });
+
+  test("without a step's call only the loops it does not close stay", () => {
+    expect(without("process:a", "s0")).toEqual(["process:a", "process:c", "process:selbst"]);
+    expect(without("process:a", "s0", "s1")).toEqual(["process:selbst"]);
+    expect(without("process:selbst", "s0")).toEqual(["process:a", "process:b", "process:c"]);
   });
 });

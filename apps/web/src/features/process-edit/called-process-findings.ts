@@ -11,46 +11,29 @@ import {
   isArchivedProcess,
   type Process,
   type ProcessKey,
+  processesOnCallLoops,
+  type StepsWithoutCalls,
 } from "@c4visual/model";
 
 const CALL_LOOP = "C4V-PR-010";
 const CALLS_ARCHIVED = "C4V-PR-011";
-
-/** Steps of one process that do not count: the ones the save removes. */
-interface LeftOut {
-  readonly process: ProcessKey;
-  readonly steps: ReadonlySet<string>;
-}
 
 function processAt(model: CompanyModel, key: ProcessKey): Process | undefined {
   const element = model.elements[key];
   return element?.kind === "process" ? element : undefined;
 }
 
-function calledBy(process: Process, leftOut: LeftOut | undefined): ProcessKey[] {
-  return process.steps.flatMap((step) =>
-    step.calls === undefined || (leftOut?.process === process.key && leftOut.steps.has(step.id))
-      ? []
-      : [step.calls],
-  );
-}
-
-/** Whether the calls of active processes lead from one of `from` to `to` (one of them is `to`, too). */
-function leadsTo(
-  model: CompanyModel,
-  from: readonly ProcessKey[],
-  to: ProcessKey,
-  leftOut?: LeftOut,
-): boolean {
+/** Whether the calls of active processes lead from `from` to `to` (`from` may be `to`, too). */
+function leadsTo(model: CompanyModel, from: ProcessKey, to: ProcessKey): boolean {
   const seen = new Set<ProcessKey>();
-  const open = [...from];
+  const open = [from];
   for (let key = open.pop(); key !== undefined; key = open.pop()) {
     if (key === to) return true;
     if (seen.has(key)) continue;
     seen.add(key);
     const process = processAt(model, key);
     if (process === undefined || isArchivedProcess(model, process)) continue;
-    open.push(...calledBy(process, leftOut));
+    for (const step of process.steps) if (step.calls !== undefined) open.push(step.calls);
   }
   return false;
 }
@@ -70,7 +53,7 @@ export function calledProcessFindings(
     (diagnostic) =>
       diagnostic.target === process &&
       ((diagnostic.code === CALLS_ARCHIVED && diagnostic.params.calledProcess === calls) ||
-        (diagnostic.code === CALL_LOOP && leadsTo(model, [calls], process))),
+        (diagnostic.code === CALL_LOOP && leadsTo(model, calls, process))),
   );
 }
 
@@ -84,21 +67,21 @@ export function findingsOfRemovedCalls(
   process: ProcessKey,
   steps: readonly string[],
 ): Diagnostic[] {
-  const leftOut: LeftOut = { process, steps: new Set(steps) };
+  const leftOut: StepsWithoutCalls = { process, steps: new Set(steps) };
   const caller = processAt(model, process);
   if (!caller?.steps.some((step) => step.calls !== undefined && leftOut.steps.has(step.id))) {
     return [];
   }
-  const kept = calledBy(caller, leftOut);
+  const kept = caller.steps.filter((step) => !leftOut.steps.has(step.id));
+  // Once for all loop findings, not once per finding.
+  const looping = processesOnCallLoops(model, leftOut);
   return diagnostics.filter((diagnostic) => {
     if (diagnostic.code === CALLS_ARCHIVED) {
       return (
         diagnostic.target === process &&
-        !kept.some((key) => key === diagnostic.params.calledProcess)
+        !kept.some((step) => step.calls === diagnostic.params.calledProcess)
       );
     }
-    if (diagnostic.code !== CALL_LOOP) return false;
-    const at = processAt(model, diagnostic.target as ProcessKey);
-    return at !== undefined && !leadsTo(model, calledBy(at, leftOut), at.key, leftOut);
+    return diagnostic.code === CALL_LOOP && !looping.has(diagnostic.target as ProcessKey);
   });
 }

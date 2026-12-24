@@ -499,6 +499,7 @@ export {
 } from "./renamed-keys";
 export { RULES, runRules } from "./rules";
 export { normalizeName } from "./rules/loc/loc-002";
+export { processesOnCallLoops, type StepsWithoutCalls } from "./rules/pr/pr-010";
 export type { Rule, RuleContext } from "./rules/rule";
 export {
   canonicalMapping,

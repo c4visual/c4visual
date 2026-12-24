@@ -114,7 +114,9 @@ change there is deliberate and updates this section.
   callers. A direct call answers the hint between two processes in either direction and keeps
   C4V-VS-006 silent for a process that a placed one calls (`placedThroughCaller`, not exported,
   shared with the maturity score). Deleting a process breaks archived callers too, so a delete
-  reads the raw `calls` of every process, not this list.
+  reads the raw `calls` of every process, not this list. `processesOnCallLoops(model, without?)`
+  (`rules/pr/pr-010.ts`) is the set of processes C4V-PR-010 names, `without` the calls of some steps
+  of one process (`StepsWithoutCalls`).
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`
