@@ -18,7 +18,7 @@ never compares the two: data is not checked across it, and the card says so.
 - **Card:** `LinkedProcessCard` in the step details. Management gets the name only, there and in
   `UsedBySection` (process and step), as in „Vorher / Nachher“.
 - **`?step=`:** the page keeps the chosen step's id in its own state and mirrors it to the address
-  (`use-step-param.ts`, as the process editor's `?task=`): with `replace`, so Back returns to the
+  (`lib/use-selection-param.ts`, also the process editor's `?task=`): with `replace`, so Back returns to the
   step, and `resetScroll: false`, or every click would jump to the top. Written inside
   `oneForm.claim`, so „Weiter bearbeiten“ leaves the address alone. An address changed from outside
   goes through the same claim. An id the journey does not have chooses nothing and stays in the

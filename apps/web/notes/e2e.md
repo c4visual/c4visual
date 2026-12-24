@@ -307,6 +307,12 @@ the write paths to their specs and tests: a new one adds its row.
   opens `?task=Task_Angebot` and `?task=Task_Rechnung` on a 390px phone: each task is
   scrolled in whole, clear of the palette and the watermark (`shownBesidePalette`), at the zoom
   of the start.
+- **Process editor rebase spec (`e2e/writes/process-edit-rebase.spec.ts`):** the `expert` links
+  `Task_Rechnung` of Order-to-Cash to Procure-to-Pay (drawn as a call activity) and does not save;
+  the local admin commits `catalog/<runId>.c4v` to main through the API. "Speichern" is refused
+  (`ref_changed`), "main wurde inzwischen geändert" names the new head, "Aktualisieren" keeps the
+  drawing and the link, and the next save goes onto that head with both files. `afterAll` puts both
+  files back and deletes the admin's, so the specs after it find Order-to-Cash as it was.
 - **Proposal flow spec (`e2e/writes/proposal-flow.spec.ts`):**
   ADR-0023, seven serial tests (`mode: "serial"`; each goes on from the one before) around
   `departments/einkauf/<runId>.c4v`, a contribution to Einkauf with one local system per line
@@ -556,7 +562,7 @@ not be renamed or narrowed without updating this table.
 | 2 | First-run journey unchanged | `upload.setup.ts` (login, upload of the example, the README's counts); `views.spec.ts` (the four views, "the Order-to-Cash journey shows the Medienbruch between CRM and ERP"); `mcp.spec.ts` ('get_process_journey("o2c") returns …') |
 | 3 | Guided forms | `writes/keyuser-form-proposal.spec.ts`: "the Vertrieb keyuser adds a local tool with the form; …", "an expert reviews the proposal, only C4V-LOC-001 introduced, comments and merges it", "the expert promotes the tool from the review queue; C4V-LOC-001 disappears" |
 | 4 | Editor | `writes/editor.spec.ts`: "markers, hover, completion, a definition in another file, …" (the example's C4V-PR-003 as a warning squiggle and F8's marker; F12 into `catalog/systems.c4v`), "a new system: F2 renames it in every file, the preview follows the cursor, the save reaches the landscape" (one commit), "a save that adds an error is refused, in the browser and by the server", "a commit id opens read-only" |
-| 5 | Process editor | `writes/process-edit.spec.ts`: "a Key-User appends a task, links a system and data and saves it as a proposal" (the author is the Vertrieb keyuser, the channel's lowest role), "an expert merges the proposal; main's journey shows the task with its system badge", "the bpmn.io watermark stays visible and on top …, light and dark"; no CSP violation through `support/test.ts` and `workerErrors` |
+| 5 | Process editor | `writes/process-edit.spec.ts`: "a Key-User appends a task, links a system and data and saves it as a proposal" (the author is the Vertrieb keyuser, the channel's lowest role), "an expert merges the proposal; main's journey shows the task with its system badge", "the bpmn.io watermark stays visible and on top …, light and dark"; no CSP violation through `support/test.ts` and `workerErrors`; `writes/process-edit-rebase.spec.ts`: "main moved under a linked step: 'Aktualisieren' keeps the drawing and the link, and the save goes onto the new head" |
 | 6 | Proposals | `writes/proposal-flow.spec.ts`: its seven serial tests (upload as proposal, the `content` conflict after the first merge, file-by-file resolution in the comparison, the stale proposal refreshed and merged, no conflict marker on the branch or on main) |
 | 7 | MCP | `writes/mcp-propose-change.spec.ts`: "an Einkauf keyuser proposes a change over MCP, an expert merges it in the UI" (`get_file`, `forbidden` on a catalog path, `compile_errors`, main unchanged until the merge) |
 | 8 | Git | `writes/git-clone-push.spec.ts`: "an expert's commit token clones main and pushes a new department; the landscape shows it", "a push whose tip has an unknown reference is refused with C4V-REF-001; main stays", "an expert's read token clones, but its push stops at git's 403", "a viewer's read token cannot clone: 403, the role, not the scope" |

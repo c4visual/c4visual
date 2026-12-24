@@ -12,6 +12,18 @@ Texts: the `processEdit` section of `ui.json` (the save dialog reuses `editor.sa
 dialog `editor.rebase.*`). Live findings for drawing and link changes ("Live findings"
 below) are in; the save with "Speichern" and `Strg S` builds on them.
 
+- **Where the code is.** `ProcessEditPage` puts the parts together and keeps who edits, the new
+  diagram, "Verwerfen" with its focus and the questions before unsaved work goes. What the page
+  edits is one state, `PageDiagram` (`loaded-diagram.ts`), changed only by its pure transitions
+  (`followed`, `opened`, `drew`, `discarded`, `ownCommitAnswered`, `ownCommitSettled`,
+  `movedToOwnCommit`, `movedToHead`, `tookHeadsDiagram`): a new way to move the page is one more,
+  with its case in `test/loaded-diagram.test.ts`. `useProcessSave` holds the save around its
+  dialog, `useProcessRebase` the head that moved, `ProcessDiagramEditor` the two panels,
+  `useCallRedraws` the call activities, `save-bar.tsx` and `page-notes.tsx` what stands above.
+  Three rules no type holds: the page calls the hooks in the order diagram, links, save, rebase,
+  since their effects run in it; `LinkWorkingCopy.carry` runs before the commit moves and in the
+  same turn; and `onSaved` and `redraw` stay plain functions of their render (the dialog and the
+  waiting change keep the one of the click), never a `useCallback` that reads the newest one.
 - **Entry:** "BPMN bearbeiten" in the journey header, for processes with a BPMN file and only when
   `processEditAccess` is writable and the mode shows edit entries (`showsEditEntries`: not in
   Management mode; this also hides "Diagramm anlegen" and "Diagramm erzeugen"). BPMN tasks
@@ -286,7 +298,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     has applied, since the move's reload would drop it. Changes `carry` keeps count as applying
     (`LinkWorkingCopy.applying`) until the new commit's files are in and they applied, so the page
     stays dirty (the leave guard armed, "Speichern" off) meanwhile; "Verwerfen" (`reset`) drops
-    them too. The ref's refetch may still name the old head after the move: `useLoadedDiagram`
+    them too. The ref's refetch may still name the old head after the move: the page (`followed`)
     does not follow it from `ownCommit.to` back to `ownCommit.from`, only while the page waits for
     the refetch: once the ref named the page's own commit, or a save was refused because the head
     is another (`ref_changed`, `proposal_changed`), `ownCommit` is cleared, and a head at the parent
@@ -301,7 +313,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     saved ones; a new tool never twice), neither the commit left nor the new one counts as someone
     else's newer head (`ownCommit`, while the refetch catches up), and a polite status says
     "Gespeichert: …". A new diagram's first commit ends the new diagram there
-    (`committedDiagram`, set with the move): `created` is dropped, so `drawingDirty` follows the
+    (`PageDiagram.committedPath`, set with the move): `created` is dropped, so `drawingDirty` follows the
     modeler only (the drawing made after the submit stays unsaved and the save bar counts it against
     the committed `.bpmn`, as after "Meine Fassung"), the working copy of the commit starts from its
     files without the template and `setProcessBpmn`, and `bpmnFile` keeps the path until the ref's
@@ -329,19 +341,19 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     (`ProcessRebaseDialog`, 520px) opens once per new head, as the Editor's "Stand geändert"
     does, once the new head's files are there and the drawing is read (each opening reads it
     again); it replaces an open save dialog. Without unsaved work the page follows the new head
-    (`useLoadedDiagram`), and after a successful save it offers nothing. "Abbrechen" changes
+    (`followed`), and after a successful save it offers nothing. "Abbrechen" changes
     nothing; the dialog stays closed for that head, and "Speichern" and Ctrl+S open it again
     instead of the save dialog until the update (a newer head opens it on its own). The `.bpmn`
     at file level (`diagramRebase`: only mine stays, only theirs is taken, both changed is a
     conflict with "Meine Fassung | Fassung aus <ref>" through the Editor's `ConflictRow`, no
     comparison), the count of link changes applied again, the design's note. "Aktualisieren"
-    moves the loaded commit to the new head (`useLoadedDiagram`'s setter; "Fassung aus <ref>"
+    moves the loaded commit to the new head (`movedToHead`; "Fassung aus <ref>"
     remounts the modeler on the new drawing, "Meine Fassung" keeps it and sets `base` to the new
     head's `.bpmn` for the save bar's counts, the 'neu' chips and the orphan check) and
     `LinkWorkingCopy.carry` applies the recorded `operations` (`linkStep` and `setLanePerformer`,
     through the same queue) again once the new head's files are in the worker. While a link
     change is still applying (also changes an earlier `carry` keeps), "Aktualisieren" closes the
-    dialog and the update waits (`deferredRebase`) until it has applied, as a late save answer
+    dialog and the update waits (`deferred` in `useProcessRebase`) until it has applied, as a late save answer
     does: the move's reload would drop it. A head that moves on meanwhile drops the pick and asks
     again.
   - **The process got a diagram meanwhile**: for a new diagram whose process the new head
@@ -526,17 +538,25 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     removed goes back to its loaded place (`inLoadedOrder`), so the file is as loaded and nothing
     is unsaved; whether a step's links changed is `sameStepLinks` (`link-options.ts`) everywhere, the
     lists compared without their order, as the model's diff does.
+  - **A step's link fields** stand once, in `STEP_LINK_FIELDS` (`link-options.ts`) with their kind
+    (one key, a list, a flag), checked against the model's `ProcessStep`: a field the model adds
+    does not compile until it is listed there or named as no link. The comparison, "is it linked",
+    the form's next value, the `linkStep` operation (in the list's order) and the review's link
+    changes go through the list; its words in the save dialog and the review are records over the
+    same fields (`link-words.ts`, `process-changes.ts`), so they fail to compile too. `via` has two
+    readings on purpose: the save dialog says what stands now ("jetzt über …"), the review what came
+    and went ("jetzt auch über …").
   - **A linked task is drawn as a call activity** (ADR-0025, update 2026-12-23; `call-activity.ts`,
-    pure): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
+    pure, and `useCallRedraws`): `TaskLinks`' `onChange` with `calls` passes `apply` an `onApplied`, which asks
     `redrawForCalls` and calls the modeler's `retypeTask`. While the modeler has no diagram (bpmn-js or
     its import still loading, the panel already usable; also after a language switch: `isLoaded`), the
-    change waits per task in `waitingRedraws`, several as one, and runs in an effect after the
-    import's report; meanwhile `redraws` holds the save back. "Verwerfen", another version of the
+    change waits per task in the hook, several as one, and runs in an effect after the
+    import's report; meanwhile the page's `redraws` holds the save back. "Verwerfen", another version of the
     `.bpmn` and a failed import drop it. `onApplied` runs in the same turn as the
     applied change, so no render has the link without a dirty drawing or a redraw that waits ("Speichern", a waiting save
     answer and a deferred rebase never see that state); a refusal, a reset and `carry` never run it.
     One that throws is logged and leaves the applied change as it is.
-    `typesBefore` (a ref of `Editor`, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
+    `typesBefore` (a ref of the hook, so "Verwerfen" and "Fassung aus <ref>" clear it) keeps per
     task what a cleared link gives back: the type before the link, else the loaded one, else
     `bpmn:Task`; a loaded call activity without a link stays one. The modeler refuses events,
     gateways, sub-processes and a task behind an event-based gateway; without a canvas there is no
