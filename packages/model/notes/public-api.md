@@ -346,7 +346,7 @@ change there is deliberate and updates this section.
   (U+200C-U+200F, U+202A-U+202E, U+206A-U+206F, U+FEFF) anywhere in it; `.github`, `.gitkeep` and
   `git~2` stay allowed. It is the rule for a path written into the repository (upload workspace
   files, `checkFileChanges`, the `validate_dsl` overlay, the MCP `get_file` and `propose_change`
-  paths, the server's `canWritePaths` after normalizing).
+  paths, the server's `authorizeChange` after normalizing).
   `isSafeRelativePath` alone is for paths that are only listed (an upload's ignored `.git/HEAD`).
   **Write-side rules**, beside `isSafeWorkspacePath` and never part of it:
   `isPortableWorkspacePath(path)` = every segment a name Windows can check out

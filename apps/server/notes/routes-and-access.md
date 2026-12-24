@@ -168,8 +168,6 @@ transport. **The transport comes from the route's descriptor** (`transport`, def
     (`combineMaintainedBy`); a commit from files never has it, so it must not touch that file.
   - Below `expert`, `proposeOperations`' one-department rule also counts the departments the
     batch's `setMaintainedBy` operations name (`maintainedDepartments`).
-- `canWritePaths(auth, paths)` (`auth/scope.ts`) is the `propose` path check alone, for callers
-  that ask only about paths.
 
 ## `grantAware` routes
 

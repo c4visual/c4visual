@@ -1,13 +1,8 @@
 /** Fastify API server: auth, git-backed workspace, compile cache, REST API, MCP. */
 export { type AppDependencies, buildApp } from "./app.ts";
 export type { AuthContext } from "./auth/grants.ts";
+export { isDepartmentId, normalizeWorkspacePath } from "./auth/permissions.ts";
 export { hasRole, ROLES, type Role, type RouteRole } from "./auth/roles.ts";
-export {
-  canWritePaths,
-  isDepartmentId,
-  normalizeWorkspacePath,
-  type WriteScope,
-} from "./auth/scope.ts";
 export {
   type Config,
   ConfigError,

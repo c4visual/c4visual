@@ -36,7 +36,6 @@ src/
                 api-tokens (scopes; pruneExpiredApiTokens: 90 days after expiry),
                 token-prune (its schedule: startup and daily), oauth (MCP sign-in, ADR-0034:
                 clients, codes, connections),
-                scope (canWritePaths, delegates to authorizeChange),
                 author (authorOf: the commit author of a write, the session user)
   model/        model-service (the compiled model of a ref), compare (compareRefModels: the
                 semantic diff of two refs), app-commits (the app_commits table:

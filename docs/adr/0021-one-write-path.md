@@ -204,7 +204,7 @@ decides what reaches `main`.
 - Every write route, MCP tool, git hook and the interview call `authorizeChange`; no channel decides
   scope or paths on its own. A workflow step it has no action for keeps its role floor in a named
   helper beside it ([Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)).
-  `canWritePaths` and `authorizeMcp` delegate to it.
+  `authorizeMcp` delegates to it.
 
 ### Grant-only principals and the route hook
 
@@ -622,5 +622,7 @@ No right changes, so it needs no superseding ADR.
   `requireReviewer(principal, message)` (Experts and admins, `forbidden` with the reason `role`) and
   `requireRest(transport, message)` (`transport`). The import of a department's local tools
   ([ADR-0032](0032-spreadsheet-import.md)) keeps its KeyUser floor in `requireLocalImporter`.
+- `canWritePaths`, a check of the paths alone that delegated to `authorizeChange`, is gone: nothing
+  called it. Its path cases are tested on `authorizeChange`.
 - Why: a reader can tell a workflow's floor from a channel that decides on its own.
 - Alternatives: an action of `authorizeChange` per workflow step (each would only repeat the role).

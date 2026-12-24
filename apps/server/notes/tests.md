@@ -454,7 +454,7 @@
   whose proposal moved on.
 - Path rules: `test/path-rules.test.ts` runs one shared list of paths through model's
   `isSafeWorkspacePath`, workspace's copy (`isNormalizedWorkspacePath`, `normalizeWorkspacePath`)
-  and the server's `normalizeWorkspacePath` (`auth/permissions.ts`, re-exported by `auth/scope.ts`),
+  and the server's `normalizeWorkspacePath` (`auth/permissions.ts`),
   and expects the same answers; it pins the two rules only model has (`:` that is no drive letter,
   `MAX_PATH_LENGTH`). The server is the one package that depends on both.
 - Git over smart HTTP: `test/git-http.test.ts` clones and fetches with the git CLI against a
