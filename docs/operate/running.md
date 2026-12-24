@@ -407,8 +407,8 @@ protection officer; keep such data out of titles and commit messages in the firs
 
 When mail is configured, C4visual uses the email address from a person's sign-in for three
 kinds of mail: about proposals, an invitation to an interview (also to an address whose person has
-not signed in yet, as the Expert or admin entered it), and the weekly value stream reviews. What a mail contains, who receives one and what the
-database keeps is in [Email notifications](email-notifications.md#personal-data-and-the-audit-log).
+not signed in yet, as the Expert or admin entered it), and the weekly value stream reviews. What a
+mail contains, who receives one and what the database keeps is in [Email notifications](email-notifications.md#personal-data-and-the-audit-log).
 A redaction or a deleted comment does not reach a mail that was already sent.
 
 ### Leavers (offboarding)
