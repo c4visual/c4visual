@@ -172,7 +172,7 @@ Ersatzteil-Webshop and the ERP's line to Ebene 3 still run around (a straight wa
 "Artikel und Preise" or "Umsätze je Lieferant" no free place); the ERP's top in its own context
 keeps one line per kind.
 
-## Centred context views (`centred.ts`, `grid-route.ts`, `arrangement.ts`)
+## Centred context views (`centred.ts`, `centred/`, `grid-route.ts`, `arrangement.ts`)
 
 **Decided by the maintainer: centred for system contexts only** (after the pictures: department and site contexts crossed more than layered).
 `LayoutViewOptions.arrangement: "centred"` (default `layered`) lays out a landscape with a focus
@@ -181,6 +181,14 @@ context (L2 with a focus) and for nothing else. The web's view worker (canvas an
 `c4visual export` call it, so the canvas and the exports draw the same layout. Generic: nothing
 is keyed to a view, an element or the example.
 
+- **The steps** (`layout/centred/`), each a module function that takes what the steps before it
+  returned, read-only, and returns its own result: `centredContext` (lanes, blocks, units, focus,
+  the lines between units; undefined where the view stays layered) → `laidOutUnits`, `laneOrders`
+  → `balancedSides`, `baseGaps` → per attempt `placeUnits` → `sceneOf` (boxes, headings, gaps,
+  lanes, lines) → `linesOnTheirWays` (`candidatePorts`, `spreadPorts`, then `arcs`, `channels`,
+  `gridRoute`; both layings are returned and compared, nothing is rolled back) → the centred
+  drawing, its labels and its problems (`centred.ts`). The one shared counter is `WayWork`, the
+  expansions over every attempt.
 - **Units and blocks.** A card outside a card (with its children) or a collapsed group is a unit,
   laid out alone by the layered layout (a card without children just takes `nodeSize`). A lane
   (a group drawn open) is a block of its units side by side, at most `ROW_MAX` (6) in a row,
@@ -235,7 +243,8 @@ is keyed to a view, an element or the example.
   a view never switches its arrangement). Measured on this machine: the example's and the demo company's
   other system contexts 0.1–0.5 s each.
 
-Tests: `test/centred.test.ts` (the rules on the example's ERP, Vertrieb and Werk A contexts,
+Tests: `test/centred-steps.test.ts` (each step alone, on hand-made graphs of equal cards) and
+`test/centred.test.ts` (the rules on the example's ERP, Vertrieb and Werk A contexts,
 synthetic foci with 1, 2, 5 and 20 neighbours, a focus with more than 30 lines, the layered
 layout without the option or a focus (on a synthetic focus with 5 neighbours), the rule
 that chooses the arrangement), with the measure in

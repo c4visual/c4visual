@@ -20,5 +20,6 @@ src/
   tables/                interface catalogue, process × system matrix, CSV text
   layout/                layoutView, fixed ELK options, size estimates, header detours, rows,
                          routes without loops and stubs (backtracks.ts); the retry, the large
-                         views and the detour budget
+                         views and the detour budget; geometry.ts: the segment and box helpers of
+                         every pass; centred.ts and centred/: the centred contexts, a file per step
 ```

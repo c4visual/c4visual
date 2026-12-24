@@ -41,6 +41,10 @@
   `expectRoutesClearOf(graph, boxes)`, which takes any named boxes. `expectRoutesClearOfLaneLabels`:
   no route segment crosses the label row of a group lane (`laneLabelText`, from `laneLabelBox`
   like the layout).
+- Shared geometry (`test/geometry.test.ts`): the segment and box helpers of every pass at their
+  edges (touching is not crossing, segments of no length). The steps of the centred arrangement
+  (`test/centred-steps.test.ts`): each alone on a hand-made graph of equal cards, no layout run;
+  the whole drawing in `test/centred.test.ts`.
 - Header text (`test/header-detours.test.ts`, hand-built graphs): routes beside the text come
   straight down, the one into a child below the title shifts past it, and no two routes meet; no
   detour room when every route stays or shifts; a route into a child below a long title goes
