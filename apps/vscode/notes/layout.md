@@ -21,9 +21,10 @@ src/
                            readCollapsed, toggledGroups, PreviewGraph, MODEL_CHANGED_NOTIFICATION,
                            PREVIEW_AUDIENCE, CHECKOUT_REF
   server.ts                the server process: startCheckoutLanguageServer on the Node connection
+  object-group-by.ts       Object.groupBy where Node 20 lacks it (chevrotain needs it; rules.md)
   language-server.ts       startCheckoutLanguageServer(connection): FolderWorkspace, createCompiler, LSP
   checkout-file-system.ts  CheckoutFileSystem (the checkout in memory for Langium), checkoutUriPath
-  language-texts.ts        hover labels, rename refusals, quick-fix titles and diagnostic texts
+  language-texts.ts        hover labels, rename refusals, quick-fix titles, unreadable files and diagnostic texts
                            from packages/i18n
   preview-views.ts         server: PreviewViews (c4v/view: previewTarget, deriveView, layoutView), qualifiedName
   preview.ts               "C4visual: Vorschau öffnen": Preview, one webview panel beside the editor

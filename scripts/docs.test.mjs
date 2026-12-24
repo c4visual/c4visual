@@ -6,7 +6,8 @@
 // `docs/de/<path>.md` has its English page `docs/<path>.md` (ADR-0011, update 2026-11-12). The
 // documentation site (apps/docs) lists every user page in its structure, and the "Start here" paths
 // of its home pages open pages that exist; VitePress fails the site's build on a dead link
-// (CI's step "Build the documentation site"). The public-repo files
+// (CI's step "Build the documentation site"), and the German search finds the English-only pages. The
+// public-repo files
 // CONTRIBUTING.md, SECURITY.md and CHANGELOG.md exist, README.md links them, and CONTRIBUTING.md
 // carries no agent specifics. The admin guides describe API tokens through the app,
 // not through the token routes. The AI assistant admin guide carries no issue
@@ -27,8 +28,18 @@
 // severity, Configuration every variable the deployment and the server read, and Command line
 // every command with its options.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { posix } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
@@ -1105,6 +1116,55 @@ describe("the documentation site (apps/docs)", () => {
       expect(englishSource(`de/${page.path}.md`), page.path).toBe(
         page.german ? undefined : `${page.path}.md`,
       );
+  });
+
+  test("the German search finds the English-only pages by their sections", async () => {
+    const { createMarkdownRenderer, disposeMdItInstance } = await import(
+      "../apps/docs/node_modules/vitepress/dist/node/index.js"
+    );
+    const { configureMarkdown, headingAnchors, slugify } = await import(
+      "../apps/docs/.vitepress/markdown.ts"
+    );
+    const { germanFrameSections } = await import("../apps/docs/.vitepress/search.ts");
+    const { englishOnlyPages } = await import("../apps/docs/.vitepress/structure.ts");
+    const docs = fileURLToPath(url("docs"));
+    // VitePress keeps the first renderer it made: here the site's anchors, not another test's.
+    disposeMdItInstance();
+    const renderer = () =>
+      createMarkdownRenderer(docs, { anchor: { slugify }, config: configureMarkdown });
+    const sections = (page) => germanFrameSections(docs, `${docs}/${page}`, renderer);
+    for (const { path, text } of englishOnlyPages()) {
+      const anchors = (await sections(`de/${path}.md`))?.map(({ anchor }) => anchor);
+      expect(anchors, path).toEqual(headingAnchors(text));
+    }
+    const diagnostics = await sections("de/reference/diagnostics.md");
+    const [files] = diagnostics.filter(({ text }) => text.includes("C4V-FILE-006"));
+    expect(files).toMatchObject({
+      anchor: "file-files-and-layout",
+      titles: ["Diagnostics", "FILE: Files and layout"],
+    });
+    // Every other page is VitePress's: it splits what it renders.
+    for (const page of ["reference/diagnostics.md", "de/use/kpis.md", "de/index.md"])
+      expect(await sections(page), page).toBeUndefined();
+  });
+
+  test("the site's build fails when the German search index lacks an English-only page", async () => {
+    const { checkGermanSearch } = await import("../apps/docs/.vitepress/search.ts");
+    const { englishOnlyPages } = await import("../apps/docs/.vitepress/structure.ts");
+    const site = mkdtempSync(join(tmpdir(), "c4v-german-search-"));
+    try {
+      const chunks = join(site, "assets", "chunks");
+      mkdirSync(chunks, { recursive: true });
+      const ids = englishOnlyPages().map(({ path }) => `"/help/de/${path}#section"`);
+      const write = (list) =>
+        writeFileSync(join(chunks, "@localSearchIndexde.Ab1.js"), `export default '${list}'`);
+      write(ids);
+      expect(() => checkGermanSearch(site)).not.toThrow();
+      write(ids.filter((id) => !id.includes("/glossary")));
+      expect(() => checkGermanSearch(site)).toThrow(/does not find: de\/reference\/glossary$/);
+    } finally {
+      rmSync(site, { recursive: true, force: true });
+    }
   });
 
   test("its pages leave the internal records out", async () => {

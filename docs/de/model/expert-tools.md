@@ -547,12 +547,22 @@ Um sie ohne Unternehmens-Repository auszuprobieren, schreiben Sie das Beispielun
 ### Was sie kann
 
 - **Problemansicht:** die Befunde jeder Datei mit den Codes und Meldungen des Servers und von
-  `c4visual validate`, während Sie tippen, bevor Sie speichern.
+  `c4visual validate`, während Sie tippen, bevor Sie speichern; ausgenommen die beiden Hinweise,
+  die vom heutigen Datum abhängen (C4V-VAL-008, C4V-VAL-009). Eine Datei, die kein gültiges UTF-8
+  ist, bekommt dort einen Fehler, und eine Benachrichtigung nennt sie; die anderen Dateien werden
+  ohne sie geprüft und können deshalb Befunde zeigen, die daraus folgen. Um sie zu reparieren,
+  klicken Sie in der Statusleiste auf die Codierung: zuerst *Mit Codierung erneut öffnen* (englisch
+  *Reopen with Encoding*) mit der tatsächlichen Codierung der Datei, oft *Western (Windows 1252)*,
+  dann *Mit Codierung speichern* (englisch *Save with Encoding*) und *UTF-8*. Speichern Sie die
+  Datei nicht, solange sie `�` anstelle von Umlauten und anderen Sonderzeichen zeigt: Das schreibt
+  die `�` in die Datei, und die ursprünglichen Zeichen sind verloren.
 - **Sprachfunktionen:** Vervollständigung, Hover, F12 (zur Deklaration springen, auch in einer
   anderen Datei), Umschalt+F12 (Verweise), F2 (dateiübergreifend umbenennen; mit Grund abgelehnt,
   wenn es etwas zerstören würde), die Schnellkorrekturen der Glühbirne (ein lokales Element
   übernehmen oder zuordnen, der Vorschlag eines Verweises, wie im Web-Editor) und die Gliederung
-  der Deklarationen einer Datei.
+  der Deklarationen einer Datei. Solange eine `.c4v`-Datei kein gültiges UTF-8 ist, wird F2
+  abgelehnt, und das Übernehmen, das Zuordnen und das Löschen eines Prozesses werden nicht
+  angeboten: Die Verweise in dieser Datei blieben sonst zurück.
 - **Einen Prozess löschen:** In der ersten Zeile eines Prozesses tut das Refactoring der Glühbirne
   „Prozess o2c löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)“ dasselbe wie im
   [Web-Editor](#schreiben): Es entfernt den Prozess und die `triggers`, `notTriggers` und `calls` der

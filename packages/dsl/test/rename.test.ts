@@ -881,6 +881,7 @@ describe("renameDeclaration refuses", () => {
       "id_taken",
       "reference_conflict",
       "file_has_errors",
+      "file_unreadable",
     ]);
   });
 

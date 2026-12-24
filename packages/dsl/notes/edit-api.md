@@ -805,7 +805,8 @@ byte-identical.
     grammar; `suggestion` = the lower_snake_case form if valid; a valid non-snake id is allowed
     and gets C4V-ID-002), `id_taken` (`id`, `key`: a new key declared elsewhere, or for a
     top-level element or data object the department `org:<newId>`, C4V-ID-003), `reference_conflict` (`file`,
-    `reference`), `file_has_errors` (`file`).
+    `reference`), `file_has_errors` (`file`), `file_unreadable` (`file`; only the language server's
+    provider gives it, notes/language-server.md).
   - **Verified by relinking:** the renamed texts are linked again (`linkWorkspace`), and every
     reference must name its old target mapped through `renamedKeys`, pairwise per file in stream
     order; otherwise `reference_conflict`. What a reference names is `namedKey`, the key of
