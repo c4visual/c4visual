@@ -63,6 +63,11 @@
     decoded as `readFiles` decodes, from one `--literal-pathspecs ls-tree` of that path and one
     `cat-file`; `null` for no such file, a directory, a symlink, a submodule or a path that
     is no normalized workspace file path. Both throw `not-found` for an unknown `rev`.
+    `readFileVersions(commits, paths, maxBytes)` → `Map<"<commit>:<path>", string>`: the same
+    files at many commits (full ids) with one `cat-file --batch-check` and one `cat-file --batch`
+    of the distinct blobs (at most `maxBytes`). What it cannot answer (no file, no commit, no
+    UTF-8, past the bytes) is absent: ask `readFile`. A symlink's text is the path it names. The
+    server's „Statusverlauf“ reads a page of history with it.
   - `resolveRevision(rev)` → commit id | `null`: any revision git understands (`HEAD`,
     `origin/main`, `main~1`, an abbreviated id; annotated tags peeled), one `rev-parse --verify
     --quiet --end-of-options <rev>^{commit}`, so a `rev` is never read as an option. An empty

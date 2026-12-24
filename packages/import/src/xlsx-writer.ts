@@ -3,7 +3,7 @@ import { strToU8, zipSync } from "fflate";
 // A small `.xlsx` writer (ECMA-376 SpreadsheetML, transitional) for the import template (
 // ADR-0032 "The own reader"): worksheets of text cells as inline strings, a bold and frozen header
 // row, no other styles, no formulas, no shared strings. The reader beside it (`xlsx.ts`) reads
-// what it writes; Excel and LibreOffice open it (test/fixtures/import/README.md).
+// what it writes; Excel and LibreOffice open it (test/fixtures/README.md).
 
 /** One worksheet: its tab name and its rows of cell texts, the first row the header. */
 export interface XlsxSheetInput {

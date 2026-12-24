@@ -8,6 +8,8 @@ import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
 const startServer = useTestServer({ warm: true, compiles: true });
+/** The only file of its folder: a side that deletes it empties the folder. */
+const FOLDER_FILE = "catalog/teile/a.c4v";
 const seeded = useSeededRepository([
   {
     ref: "main",
@@ -16,6 +18,7 @@ const seeded = useSeededRepository([
     files: {
       "c4visual.json": WORKSPACE_CONFIG,
       "catalog/organization.c4v": 'company demo "Demo" {}\n',
+      [FOLDER_FILE]: 'masterData teil "Teilestamm" {\n  key "Teilenummer"\n}\n',
     },
   },
 ]);
@@ -44,6 +47,8 @@ async function split(
   right: string,
   withLegacy = false,
   withConflict = false,
+  /** Files the left side also deletes. */
+  leftDeletes: readonly string[] = [],
 ) {
   const source = withLegacy ? legacy() : seeded();
   const { workspace, repoPath } = await source.copy();
@@ -58,14 +63,14 @@ async function split(
   }
   const send = (url: string, payload: object) =>
     server.app.inject({ method: "POST", url, headers: { cookie }, payload });
-  const changes = (path: string) => ({
+  const changes = (path: string, deletes: readonly string[] = []) => ({
     upsert: [
       { path, content: `// ${path}\n` },
       ...(withConflict
         ? [{ path: "catalog/organization.c4v", content: `company demo "${path}" {}\n` }]
         : []),
     ],
-    delete: [],
+    delete: deletes,
   });
   let own: string;
   let number: number | undefined;
@@ -77,7 +82,7 @@ async function split(
     const written = await send("/api/v1/refs/scenario%2Ffuture/commits", {
       expectedParent: base,
       origin: "editor",
-      changes: changes(left),
+      changes: changes(left, leftDeletes),
     });
     expect(written.statusCode, written.body).toBe(201);
     expectedHead = (await workspace.resolve(own)) as string;
@@ -87,7 +92,7 @@ async function split(
       target: "main",
       baseCommit: base,
       origin: "editor",
-      changes: changes(left),
+      changes: changes(left, leftDeletes),
     });
     expect(made.statusCode, made.body).toBe(201);
     const proposal = ProposalSummary.parse(made.json());
@@ -152,6 +157,33 @@ test.each(CHANNELS)(
     expect(answer.statusCode, answer.body).toBe(422);
     expect([answer.json().details.path, answer.json().details.twin].sort()).toEqual(
       ["catalog/Reports/a.c4v", "catalog/reports/b.c4v"].sort(),
+    );
+    expect(await fixture.snapshot()).toEqual(before);
+  },
+);
+
+test.each(CHANNELS)(
+  "%s refuses a folder twin of a folder its own side emptied for the other spelling",
+  async (channel) => {
+    // The new file shares no text with the deleted one, so git sees a delete and an add, no
+    // rename (a renamed folder is a conflict of git's own), and merges both spellings cleanly.
+    const fixture = await split(
+      channel,
+      "catalog/Teile/b.c4v",
+      "catalog/teile/neu.c4v",
+      false,
+      false,
+      [FOLDER_FILE],
+    );
+    const before = await fixture.snapshot();
+    const answer = await fixture.apply();
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json()).toMatchObject({
+      code: "invalid_changes",
+      details: { reason: "unsafe-path" },
+    });
+    expect([answer.json().details.path, answer.json().details.twin].sort()).toEqual(
+      ["catalog/Teile/b.c4v", "catalog/teile/neu.c4v"].sort(),
     );
     expect(await fixture.snapshot()).toEqual(before);
   },

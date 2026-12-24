@@ -5,21 +5,29 @@
 // The migrations and the app's first build run once in `beforeAll`, not in the test: on a loaded
 // CI machine the two alone took most of the test's five seconds.
 
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ProposalSummary } from "@c4visual/api-contract";
+import { applyOperations, compile } from "@c4visual/engine";
+import { GitWorkspace } from "@c4visual/workspace";
+import { asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { Client } from "pg";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { proposalEvents, proposals } from "../src/db/schema.ts";
 import {
   buildApp,
   connectDatabase,
   type DatabaseConnection,
   migrateDatabase,
 } from "../src/index.ts";
+import { createBareRepository, unflushed, writeCommits } from "./git-seed.ts";
 import { FAST_SCRYPT, login, testConfig } from "./helpers.ts";
+import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 import { dropOwnedPostgresDatabase } from "./owned-postgres.ts";
+import { eventually } from "./waiting.ts";
 
 const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_test_${randomBytes(6).toString("hex")}`;
@@ -113,4 +121,137 @@ test.skipIf(!adminUrl)("admins setting different default colour profiles at once
     });
     expect(ids).toContain(list.json().defaultProfile);
   }
+});
+
+// PGlite answers every query on one connection, so only a real pool lets the writes of one server
+// meet in the database: the numbers, the events' foreign keys and the closes of proposals.
+describe.skipIf(!adminUrl)("proposals written at once", () => {
+  let proposalApp: FastifyInstance | undefined;
+  let gitDir: string | undefined;
+  let main = "";
+
+  beforeAll(async () => {
+    if (!connection) return;
+    gitDir = join(tmpdir(), `c4v-test-repo-${randomUUID()}`);
+    await createBareRepository(gitDir);
+    [main = ""] = await writeCommits(gitDir, [
+      {
+        ref: "main",
+        parent: null,
+        files: {
+          "c4visual.json": WORKSPACE_CONFIG,
+          "catalog/organization.c4v": 'company muster "Muster GmbH" {\n}\n',
+        },
+      },
+    ]);
+    proposalApp = await buildApp(testConfig({ logLevel: "silent", repoPath: gitDir }), {
+      applyOperations,
+      compile,
+      db: connection.db,
+      gitRunner: unflushed(),
+      scryptParams: FAST_SCRYPT,
+    });
+    await proposalApp.ready();
+  });
+
+  afterAll(async () => {
+    await proposalApp?.close();
+    if (gitDir) await rm(gitDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+
+  test(
+    "creates get a number each; merges and declines at once leave one winner per proposal",
+    async () => {
+      if (!connection || !proposalApp || !gitDir) throw new Error("no app");
+      const server = proposalApp;
+      const { db } = connection;
+      const repository = await GitWorkspace.open(gitDir);
+      const cookie = await login(server);
+      const post = async (url: string, payload: object) => {
+        const response = await server.inject({ method: "POST", url, headers: { cookie }, payload });
+        return { status: response.statusCode, body: response.json() };
+      };
+      const merge = ({ number, head }: ProposalSummary, expectedTargetHead: string) =>
+        post(`/api/v1/proposals/${number}/merge`, { expectedHead: head, expectedTargetHead });
+      const decline = ({ number }: ProposalSummary) =>
+        post(`/api/v1/proposals/${number}/decline`, { reason: "Nicht nötig" });
+      const eventsOf = async (number: number) =>
+        (
+          await db
+            .select({ type: proposalEvents.type })
+            .from(proposalEvents)
+            .where(eq(proposalEvents.number, number))
+            .orderBy(asc(proposalEvents.id))
+        ).map(({ type }) => type);
+      /** The proposal is closed as `status`, once, in the database and in git. */
+      const expectClosed = async (number: number, status: "merged" | "declined") => {
+        const [row] = await db.select().from(proposals).where(eq(proposals.number, number));
+        expect(row?.status, `#${number}`).toBe(status);
+        expect(await eventsOf(number), `#${number}`).toEqual(["created", "close_intent", status]);
+        expect(await repository.resolve(`refs/heads/proposal/${number}`), `#${number}`).toBeNull();
+      };
+
+      // Fewer than one caller's share of the compile pool (3 running and 8 waiting).
+      const created = await Promise.all(
+        Array.from({ length: 8 }, async (_, index) => {
+          const id = `abteilung_${index}`;
+          const answer = await post("/api/v1/proposals", {
+            title: `Abteilung ${index}`,
+            target: "main",
+            baseCommit: main,
+            origin: "editor",
+            changes: {
+              upsert: [
+                {
+                  path: `departments/${id}/${id}.c4v`,
+                  content: `department ${id} "Abteilung ${index}" {\n}\n`,
+                },
+              ],
+              delete: [],
+            },
+          });
+          expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+          return ProposalSummary.parse(answer.body);
+        }),
+      );
+      expect(new Set(created.map(({ number }) => number)).size).toBe(created.length);
+      for (const { number, head } of created) {
+        expect(await repository.resolve(`refs/heads/proposal/${number}`)).toBe(head);
+      }
+
+      // A merge and a decline at once: whichever comes first closes the proposal, once. One
+      // proposal after the other, since closes also share git's `packed-refs.lock`.
+      const [last, ...rest] = created as [ProposalSummary, ...ProposalSummary[]];
+      for (const proposal of rest.slice(0, 4)) {
+        const before = (await repository.resolve("refs/heads/main")) as string;
+        const pair = await Promise.all([merge(proposal, before), decline(proposal)]);
+        const [merged] = pair;
+        expect(pair.map(({ status, body }) => [status, body.code]).sort()).toEqual([
+          [200, undefined],
+          [409, "proposal_not_open"],
+        ]);
+        await expectClosed(proposal.number, merged.status === 200 ? "merged" : "declined");
+        expect(await repository.resolve("refs/heads/main")).toBe(
+          merged.status === 200 ? merged.body.commit : before,
+        );
+      }
+
+      // Two merges at once, and a decline once one of them has announced its close.
+      const target = (await repository.resolve("refs/heads/main")) as string;
+      const both = Promise.all([merge(last, target), merge(last, target)]);
+      await eventually(async () => (await eventsOf(last.number)).includes("close_intent"));
+      const late = await decline(last);
+      expect([late.status, late.body.code]).toEqual([409, "proposal_not_open"]);
+      const pair = await both;
+      expect(pair.map(({ status, body }) => [status, body.code]).sort()).toEqual([
+        [200, undefined],
+        [409, "proposal_not_open"],
+      ]);
+      await expectClosed(last.number, "merged");
+      const commit = (await repository.resolve("refs/heads/main")) as string;
+      expect(pair.map(({ body }) => body.commit)).toContain(commit);
+      expect((await repository.readCommit(commit))?.parents).toEqual([target, last.head]);
+    },
+    UPLOAD_TIMEOUT,
+  );
 });

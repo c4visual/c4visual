@@ -491,7 +491,7 @@ stays.
   listed as ignored, the sheet's kind from its header row, cell texts as an `.xlsx` gives them
   (strings, numbers in their shortest form, `TRUE`/`FALSE`, errors as shown, a formula's cached
   value, never evaluated; formats not read). The same file saved as `.xlsx`, `.xls` and `.ods`
-  reads into the same sheets and cell texts (`test/import-read.test.ts` on the fixtures Excel and
+  reads into the same sheets and cell texts (`packages/import/test/read.test.ts` on the fixtures Excel and
   LibreOffice saved), except date and time cells and error cells: an `.ods` stores a date or time
   as its ISO value (`2026-11-12`, `PT08H30M00S`), which it gives, where `.xlsx` and `.xls` give
   the serial number, and an error as the text LibreOffice shows (`#WERT!`). `ImportPreview.format` names the format: `xlsx`, `xls`, `ods` or `csv`.

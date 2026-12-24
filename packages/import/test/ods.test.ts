@@ -1,8 +1,8 @@
 import { IMPORT_LIMITS } from "@c4visual/api-contract";
-import { readOds } from "@c4visual/import";
 import { describe, expect, test } from "vitest";
-import { withDeclaredSize } from "./import-fixtures.ts";
-import { ods, odsCell, odsContent } from "./import-legacy-fixtures.ts";
+import { readOds } from "../src/index";
+import { withDeclaredSize } from "./import-fixtures";
+import { ods, odsCell, odsContent } from "./import-legacy-fixtures";
 
 const LIMITS = { maxBytes: 1024 * 1024, maxFiles: 2000 };
 

@@ -743,7 +743,7 @@
     `encrypted` when its directory has `EncryptedPackage`, else `.xls`; other bytes are CSV only
     under `.csv`, `.tsv` or `.txt`. `.xlsb`, other OpenDocument files and damaged files are
     `unsupported_format`. The same workbook as `.xlsx`, `.xls` and `.ods` reads into the same
-    sheets and cell texts (`test/import-read.test.ts`, ADR-0032 update of 2026-11-14).
+    sheets and cell texts (`packages/import/test/read.test.ts`, ADR-0032 update of 2026-11-14).
   - `.xlsx`: `_rels/.rels` → the workbook → its relationships → the visible worksheets in tab order
     and the shared strings; hidden and very hidden worksheets are not read, only named in
     `hiddenSheets` (so the import lists them as ignored, ADR-0032); chart sheets are left out; transitional

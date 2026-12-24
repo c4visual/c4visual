@@ -1,12 +1,7 @@
 import { IMPORT_LIMITS, PayloadTooLargeDetails } from "@c4visual/api-contract";
-import {
-  type ImportFile,
-  type ImportSheet,
-  readImportFile,
-  requireRowLimit,
-} from "@c4visual/import";
 import { strToU8 } from "fflate";
 import { describe, expect, test } from "vitest";
+import { type ImportFile, type ImportSheet, readImportFile, requireRowLimit } from "../src/index";
 import {
   importFixture,
   inlineRows,
@@ -14,8 +9,8 @@ import {
   xlsx,
   xlsxParts,
   zip,
-} from "./import-fixtures.ts";
-import { ods } from "./import-legacy-fixtures.ts";
+} from "./import-fixtures";
+import { ods } from "./import-legacy-fixtures";
 
 const LIMITS = { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 };
 
@@ -37,7 +32,7 @@ function rowsOf(sheet: ImportSheet | undefined): Array<[number, readonly string[
 }
 
 /**
- * The cell texts both workbooks hold (fixtures/import/README.md): shared strings with umlauts,
+ * The cell texts both workbooks hold (fixtures/README.md): shared strings with umlauts,
  * typographic quotes, `&` and `<>`, a line break and leading spaces; numbers; booleans (a constant
  * and a formula); a number, a string and an error as cached formula values; a blank row 5; a cell
  * far right on the second sheet.

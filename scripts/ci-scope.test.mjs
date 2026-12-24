@@ -47,6 +47,7 @@ test("the files tests read from outside their package come from scripts/ and the
       "@c4visual/server",
     ],
     "docs/reference/glossary.md": ["@c4visual/i18n"],
+    "docs/model/import.md": ["@c4visual/import"],
     "docs/model/tutorial.md": ["@c4visual/cli"],
   });
   expect(Object.keys(reads.readers)).not.toContain("examples/**");

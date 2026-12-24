@@ -446,6 +446,40 @@ describe("references (spec §4, §16)", () => {
     }
   });
 
+  test("keeps a longer path the author wrote: in a changed list, and for the same target", async () => {
+    const line = (reads: string) =>
+      `    step bedarf "Bedarf" { system erp reads ${reads} role einkauf.einkaeufer }`;
+    const written = {
+      ...files,
+      "departments/einkauf/einkauf.c4v": [
+        'department einkauf "Einkauf" {',
+        '  role einkaeufer "Einkäufer"',
+        '  local masterData zettel "Bestellzettel" {}',
+        '  process p2p "P2P" {',
+        line("einkauf.zettel, material.dispo"),
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    };
+    const reads = ["data:einkauf.zettel", "data:material.dispo"];
+    // The same role with a new list item: the list grows, both longer paths stay.
+    const { files: after } = await roundTrip(
+      written,
+      planned(step({ performer: "role:einkauf.einkaeufer", reads: [...reads, "data:material"] })),
+    );
+    expect((after["departments/einkauf/einkauf.c4v"] ?? "").split("\n")).toContain(
+      line("einkauf.zettel, material.dispo, material"),
+    );
+    // The same role and list alone are nothing to do.
+    const same = await roundTrip(
+      written,
+      planned(step({ performer: "role:einkauf.einkaeufer", reads })),
+    );
+    expect(same.edit.files).toEqual([]);
+    expect(same.files).toEqual(written);
+  });
+
   test("refuses kinds a position does not accept, unknown keys and shadowed ones", async () => {
     const linked = await link(files);
     const cases: [Partial<Record<string, unknown>>, string, string][] = [

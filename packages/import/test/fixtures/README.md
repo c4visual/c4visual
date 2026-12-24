@@ -1,6 +1,6 @@
 # Import fixtures
 
-Spreadsheets saved by the real applications, read by `test/import-read.test.ts` (the `.xls` and
+Spreadsheets saved by the real applications, read by `test/read.test.ts` (the `.xls` and
 the `.ods` into the same sheets as the `.xlsx`). Keep the bytes as
 they are (`.gitattributes` marks them binary).
 
@@ -20,7 +20,7 @@ number, a string and an error `#DIV/0!` as cached formula values; a blank row 5)
 | `excel-unicode.txt` | "Unicode-Text": tab, UTF-16LE with BOM |
 | `libreoffice.xlsx` | LibreOffice Calc 7.4 (headless), `excel.xlsx` opened and saved as "Excel 2007-365" |
 | `libreoffice.ods` | LibreOffice Calc 7.4, the same workbook as ODF spreadsheet |
-| `template-excel.xlsx` | Excel for Microsoft 365 (de-DE): the German import template of `test/import-template-model.ts` opened and saved as "Excel-Arbeitsmappe" |
+| `template-excel.xlsx` | Excel for Microsoft 365 (de-DE): the German import template of `apps/server/test/import-template-model.ts` opened and saved as "Excel-Arbeitsmappe" |
 | `template-excel-from-csv.xlsx` | Excel for Microsoft 365 (de-DE): that template's systems `.csv` opened as on a double click (`;`) and saved as "Excel-Arbeitsmappe" |
 | `template-libreoffice.xlsx` | LibreOffice Calc 7.4 (headless): the same German template opened and saved as "Excel 2007-365" |
 

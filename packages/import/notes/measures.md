@@ -56,7 +56,7 @@ template route (one writer, not two).
 
 `test/measures.test.ts` (columns, rows, the round trip on a small workspace, the local import);
 `apps/server/test/import-template.test.ts` (the golden example's handbook re-imports with zero
-operations), `import-routes.test.ts` (commit and proposal over REST), `import-guide.test.ts`
+operations), `import-routes.test.ts` (commit and proposal over REST), `test/guide.test.ts`
 (the guide's table `columns measures` in `docs/model/import.md`); `test/demo-handbook.test.ts`
 (the demo company's template lists its 19 KPIs and re-imports with zero operations in de
 and en, the round trip `apps/web/e2e/demo/kpi-data-context.spec.ts` drives in the browser).

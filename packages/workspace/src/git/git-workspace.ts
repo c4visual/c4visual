@@ -562,6 +562,60 @@ export class GitWorkspace {
   }
 
   /**
+   * The texts of the workspace files at `paths` in the trees of many `commits` (full ids), by
+   * `<commit>:<path>`, decoded as {@link readFile} decodes one: a file's versions along a history
+   * with two git processes however many commits there are, one `cat-file --batch-check` of every
+   * `<commit>:<path>` and one `cat-file --batch` of the distinct blobs. A version this read does
+   * not answer is absent, and `readFile` says why (no such file, no such commit, not valid
+   * UTF-8): so is a blob past `maxBytes`, the bytes of the distinct blobs read. A symlink's text is
+   * the path it names (`cat-file` gives no mode). Throws `invalid-commit-id` for an id that is not
+   * a full one.
+   */
+  async readFileVersions(
+    commits: Iterable<string>,
+    paths: Iterable<string>,
+    maxBytes: number,
+  ): Promise<Map<string, string>> {
+    const ids = [...new Set(commits)].map((commit) => assertObjectId(commit, "commit"));
+    const files = [...new Set(paths)].filter(
+      (path) => isWorkspaceFile(path) && isNormalizedWorkspacePath(path),
+    );
+    const names = ids.flatMap((commit) => files.map((path) => `${commit}:${path}`));
+    const versions = new Map<string, string>();
+    if (names.length === 0) return versions;
+    // One answer line per name, in order. Kept only when git found every one: a missing commit,
+    // which a later write may add, is asked again.
+    const check = await this.readById(
+      ["cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize)"],
+      { input: `${names.join("\n")}\n` },
+      (result) => result.exitCode === 0 && !/ missing$/m.test(result.stdout.toString("utf8")),
+    );
+    const blobOf = new Map<string, string>();
+    const wanted = new Set<string>();
+    let bytes = 0;
+    check.stdout
+      .toString("utf8")
+      .split("\n")
+      .forEach((line, index) => {
+        const name = names[index];
+        const [type, oid, size] = line.split(" ");
+        if (name === undefined || type !== "blob" || oid === undefined) return;
+        if (!wanted.has(oid)) {
+          if (bytes + Number(size) > maxBytes) return;
+          bytes += Number(size);
+          wanted.add(oid);
+        }
+        blobOf.set(name, oid);
+      });
+    const texts = await this.readBlobs(wanted);
+    for (const [name, oid] of blobOf) {
+      const text = texts.get(oid);
+      if (text !== undefined && text !== null) versions.set(name, text);
+    }
+    return versions;
+  }
+
+  /**
    * Workspace files in the tree `tree` (a full tree id, e.g. `MergeTreeResult.tree`), like
    * `readFiles`. A conflicted merge tree holds git's conflict markers. Throws `not-found` if there
    * is no such tree.

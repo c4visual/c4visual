@@ -200,9 +200,8 @@ submit.
   keeps it text. Answered with the format's `Content-Type`, `Content-Disposition: attachment`
   (`c4visual-vorlage-<ref>.xlsx`, `c4visual-vorlage-<kind>-<ref>.csv`, the ref's `/` as `-`)
   and `Cache-Control: private, no-store`.
-- Tests: `test/import-rows.test.ts` (headers, matching, semantics, issues, the matrix, the list
-  form; no git),
-  `test/import-routes.test.ts` (real git: commit with origin and audit, re-import, the gate, 409,
+- Tests: the readers', the rows' and the import guide's are in `packages/import/test/` with the
+  spreadsheet fixtures the tests here import from there; here `test/import-routes.test.ts` (real git: commit with origin and audit, re-import, the gate, 409,
   the limit, a proposal, access), `test/import-limit.test.ts` (500 operations),
   `test/import-template.test.ts` (the golden example's and `import-template-model.ts`'s template
   re-import with 0 operations in de and en, the formula guard, the Excel and LibreOffice

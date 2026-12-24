@@ -105,16 +105,17 @@ export async function reviewHistory(
       PAGE,
     );
     cursor = commits.length < PAGE ? null : (commits.at(-1)?.parent ?? null);
+    await seen.load(commits, identity.path);
     for (const commit of commits) {
       if (changes.length >= REVIEW_HISTORY_MAX) {
         complete = false;
         break walk;
       }
-      let after = await seen(commit.commit, identity);
+      let after = await seen.at(commit.commit, identity);
       if (!after.exists) {
         // Renamed or moved after this commit (by a commit that changed no status line).
         const renamed = await earlierIdentity(deps, commit.commit, newer, identity);
-        if (renamed !== identity) after = await seen(commit.commit, renamed);
+        if (renamed !== identity) after = await seen.at(commit.commit, renamed);
         if (!after.exists) {
           // Not recorded (a push): no history to follow.
           complete = false;
@@ -130,11 +131,11 @@ export async function reviewHistory(
         }
       }
       newer = commit.commit;
-      let before: Seen = commit.parent === null ? ABSENT : await seen(commit.parent, identity);
+      let before: Seen = commit.parent === null ? ABSENT : await seen.at(commit.parent, identity);
       let earlier = identity;
       if (!before.exists && commit.parent !== null) {
         earlier = await earlierIdentity(deps, commit.parent, commit.commit, identity);
-        if (earlier !== identity) before = await seen(commit.parent, earlier);
+        if (earlier !== identity) before = await seen.at(commit.parent, earlier);
         if (!before.exists) {
           // Declared here: the history starts with this commit, unless it came from elsewhere.
           if (await declaredElsewhere(deps.models, commit.parent, identity)) complete = false;
@@ -191,18 +192,30 @@ const ABSENT: Seen = { exists: false, status: null };
 /**
  * Reads the process at a commit from its one file, compiled alone outside the compile cache
  * (`compileUncached`), each commit and file once per history; the statuses read with the head's
- * scales, so an own `propertyScale review_status` reads as at the head.
+ * scales, so an own `propertyScale review_status` reads as at the head. `load` reads the files of
+ * a page's commits and their parents at once (`readFileVersions`): a git process per file and
+ * commit took most of the request's time. What it does not answer is read one by one.
  */
 function seenReader(models: ModelService, headModel: CompanyModel) {
   const compiled = new Map<string, Promise<CompanyModel | null>>();
+  /** The texts of the page being compared, by `<commit>:<path>`. */
+  let loaded: ReadonlyMap<string, string> = new Map();
+  const load = async (commits: readonly PathCommit[], path: string): Promise<void> => {
+    loaded = await models.readFileVersions(
+      commits.flatMap(({ commit, parent }) => (parent === null ? [commit] : [commit, parent])),
+      [path, WORKSPACE_CONFIG_FILE],
+    );
+  };
+  const textOf = async (commit: string, path: string): Promise<string | null> =>
+    loaded.get(`${commit}:${path}`) ?? (await models.readFile(commit, path));
   const modelOf = (commit: string, path: string) => {
     const key = `${commit}\0${path}`;
     let model = compiled.get(key);
     if (model === undefined) {
       model = (async () => {
-        const text = await models.readFile(commit, path);
+        const text = await textOf(commit, path);
         if (text === null) return null;
-        const config = await models.readFile(commit, WORKSPACE_CONFIG_FILE);
+        const config = await textOf(commit, WORKSPACE_CONFIG_FILE);
         const files = new Map([[path, text]]);
         if (config !== null) files.set(WORKSPACE_CONFIG_FILE, config);
         return (await models.compileUncached(files)).model;
@@ -211,7 +224,7 @@ function seenReader(models: ModelService, headModel: CompanyModel) {
     }
     return model;
   };
-  return async (commit: string, identity: Identity): Promise<Seen> => {
+  const at = async (commit: string, identity: Identity): Promise<Seen> => {
     const model = await modelOf(commit, identity.path);
     const element = model?.elements[identity.key];
     if (element?.kind !== "process") return ABSENT;
@@ -220,6 +233,7 @@ function seenReader(models: ModelService, headModel: CompanyModel) {
       status: statusText(processReviewStatus(headModel, element)),
     };
   };
+  return { load, at };
 }
 
 /**

@@ -254,7 +254,9 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   touches a `review_status` line of the process's file (`GitWorkspace.commitsChanging`,
   `ModelService.commitsChanging`), page by page (100 candidates, at most 10 pages), each compared
   on the process itself from a compile of that one file at the commit and its first parent
-  (`ModelService.compileUncached`, never the compile cache), following the renames and moves the
+  (`ModelService.compileUncached`, never the compile cache; a page's versions of the file and of
+  `c4visual.json` are read at once, `ModelService.readFileVersions`: two git processes per page,
+  not some per commit), following the renames and moves the
   app's own commits recorded (`C4visual-Renamed-Key`, `C4visual-Moved-Path`,
   `appWrittenCommits`); a merge's change is told by the events of the commits it brought in.
   Each change carries the audit event's actor and channel where one exists (`reviewStatusLog`)

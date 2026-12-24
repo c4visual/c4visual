@@ -748,7 +748,10 @@
   `interviews.mail_notifications`), other tables from their own `sql` insert.
 - `test/postgres.test.ts` runs against a real PostgreSQL through node-postgres when
   `C4V_TEST_DATABASE_URL` is set (e.g. `postgres://c4visual:c4visual@localhost:5432/postgres`
-  with `compose.dev.yaml`); it creates and drops its own database. Skipped otherwise.
+  with `compose.dev.yaml`); it creates and drops its own database. Skipped otherwise. Its
+  proposals run over HTTP on the pool's own connections: eight creates at once, a merge and a
+  decline of one proposal at once, two merges and a late decline, one winner each. One proposal
+  is closed after the other: closes at once also meet at git's `packed-refs.lock`.
 - CI runs the server's tests in a job of their own, `server`, with at most 8 Vitest workers,
  and sets `C4V_TEST_DATABASE_URL` there, against a disposable `postgres:17`
   service (docs/process/ci-runner.md), so `test/postgres.test.ts`, every

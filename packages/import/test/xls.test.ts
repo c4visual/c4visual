@@ -1,14 +1,14 @@
 import { IMPORT_LIMITS } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
+import { describe, expect, test } from "vitest";
 import {
   compoundFileStream,
   DEFAULT_IMPORT_READ_LIMITS,
   importRows,
   readImportFile,
   readXls,
-} from "@c4visual/import";
-import { describe, expect, test } from "vitest";
-import { importFixture } from "./import-fixtures.ts";
+} from "../src/index";
+import { importFixture } from "./import-fixtures";
 import {
   bof,
   chars,
@@ -23,7 +23,7 @@ import {
   XLS,
   xlString,
   xls,
-} from "./import-legacy-fixtures.ts";
+} from "./import-legacy-fixtures";
 
 function rowsOf(data: Uint8Array): Array<Array<[number, readonly string[]]>> {
   return readXls(data).sheets.map((sheet) => sheet.rows.map((row) => [row.number, row.cells]));

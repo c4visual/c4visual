@@ -1,9 +1,8 @@
 import type { ImportRowPreview } from "@c4visual/api-contract";
 import { applyOperations, compile } from "@c4visual/engine";
-import { type ImportSheet, type ImportWorkbook, importRows } from "@c4visual/import";
 import type { CompanyModel } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
-import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
+import { type ImportSheet, type ImportWorkbook, importRows } from "../src/index";
 
 // A department's import of local tools (ADR-0032 update 2026-11-14), without git: the rows
 // of a systems and an interfaces sheet become the department's `local` elements, matched by ID
@@ -13,7 +12,7 @@ import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
 const DEPARTMENT = "departments/einkauf/einkauf.c4v";
 
 const FILES = new Map([
-  ["c4visual.json", WORKSPACE_CONFIG],
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
   ["catalog/organization.c4v", 'company muster "Muster GmbH" {\n  site werk_a "Werk A" {}\n}\n'],
   [
     "catalog/systems.c4v",

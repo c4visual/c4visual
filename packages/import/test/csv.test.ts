@@ -1,6 +1,6 @@
-import { csvSheetName, decodeCsv, detectDelimiter, parseCsv } from "@c4visual/import";
 import { strToU8 } from "fflate";
 import { describe, expect, test } from "vitest";
+import { csvSheetName, decodeCsv, detectDelimiter, parseCsv } from "../src/index";
 
 function rows(text: string, delimiter: ";" | "," | "\t" = ";") {
   return parseCsv(text, delimiter, "t").rows.map((row) => [row.number, row.cells]);

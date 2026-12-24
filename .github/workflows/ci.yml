@@ -223,7 +223,7 @@ jobs:
 
       # Scope `affected`: only when the PR changes the server or a package it depends on; otherwise
       # turbo finds no task to run and the step ends green. When the PR changes a file outside the
-      # server that the server's turbo.json names (the spec, docs/model/import.md ...), the
+      # server that the server's turbo.json names (the language specification), the
       # scope's filter selects the server, and the next step tests it instead of this one.
       - name: Test the server if the pull request affects it
         if: steps.scope.outputs.scope == 'affected' && !contains(steps.scope.outputs.filter, '--filter=@c4visual/server')

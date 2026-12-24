@@ -1,8 +1,8 @@
 import { CommitImportResponse, IMPORT_LIMITS, ImportPreview } from "@c4visual/api-contract";
 import { describe, expect, test } from "vitest";
+import { table, xlsx } from "../../../packages/import/test/import-fixtures.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
-import { table, xlsx } from "./import-fixtures.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
 // The import's limit (ADR-0032): an import of exactly 500 operations is previewed and committed

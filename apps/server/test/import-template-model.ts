@@ -5,7 +5,7 @@ import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
 // module that leads a group, a system whose ID reads as a Stammdaten column (`pflege`), an
 // object-level consumers row next to named groups, a multi-line description, XML specials, a
 // literal `_x0041_`, and a value starting with each formula character (`=`, `+`, `-`, `@`, and
-// `'=`). `test/fixtures/import/template-*.xlsx` are its German template saved by Excel and
+// `'=`). `packages/import/test/fixtures/template-*.xlsx` are its German template saved by Excel and
 // LibreOffice (README there).
 
 export const TEMPLATE_WORKSPACE: ReadonlyMap<string, string> = new Map([

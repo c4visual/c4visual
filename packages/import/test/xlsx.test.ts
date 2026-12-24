@@ -1,6 +1,6 @@
-import { readXlsx } from "@c4visual/import";
 import { describe, expect, test } from "vitest";
-import { inlineRows, MAIN_NS, withDeclaredSize, xlsx, xlsxParts, zip } from "./import-fixtures.ts";
+import { readXlsx } from "../src/index";
+import { inlineRows, MAIN_NS, withDeclaredSize, xlsx, xlsxParts, zip } from "./import-fixtures";
 
 const LIMITS = { maxBytes: 1024 * 1024, maxFiles: 2000 };
 
