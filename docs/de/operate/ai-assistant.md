@@ -386,7 +386,7 @@ C4visual zählen sie wie jedes Eingabe-Token: Die Zählung vor einem Aufruf kann
 der Anbieter in seinem Cache finden wird, ein Preisverhältnis unterscheidet sich zwischen Modellen
 und ändert sich mit der Zeit, und die Grenzen bleiben mit dem Nutzungsbericht des Anbieters
 vergleichbar (der jedes Eingabe-Token aufführt). Die Grenzen sind also eine Obergrenze für das, was
-gesendet wird, keine Rechnung. Zu den Listenpreisen von `claude-opus-5-5` (USD 4 je Million
+gesendet wird, keine Rechnung. Zu den Listenpreisen von `claude-opus-5-6` (USD 4 je Million
 Eingabe-Tokens, USD 0,20 je Million Cache-Lesezugriffe, USD 5 je Million Cache-Schreibzugriffe,
 USD 20 je Million Ausgabe-Tokens) kostet ein Interview mit 40 Antworten etwa USD 5, wenn die Person
 jedes Mal innerhalb von fünf Minuten antwortet, und bis zu etwa USD 20, wenn jede Antwort nach
@@ -448,7 +448,8 @@ Nachdenkens des Modells. Der Kontext wächst mit den Prozessen und Schritten auf
 | Der Maschinenauftrag-Strom des Beispielunternehmens, 23 Prozesse | etwa 82 KB | 40.549 gesendet, 5.409 empfangen | etwa 0,27 USD |
 
 Gemessen am 12.12.2026 mit `claude-opus-5-5` bei Aufwand mittel; eine Bewertung dauerte etwa 45
-Sekunden. Vor dem Aufruf reserviert C4visual die gezählte Größe, eine Sicherheitsmarge und die
+Sekunden. Eine Bewertung des größeren Stroms mit `claude-opus-5-6` am 25.12.2026 brauchte etwa gleich
+viel: 41.734 Tokens gesendet, 5.009 empfangen, USD 0,27, 36 Sekunden. Vor dem Aufruf reserviert C4visual die gezählte Größe, eine Sicherheitsmarge und die
 volle Antwortgrenze, für den größeren Strom etwa 61.000 Tokens, und berechnet danach, was der
 Anbieter meldet. Der Standard je Bewertung lässt Platz für einen mehr als doppelt so großen
 Wertstrom (die Bewertung liest höchstens 60 Prozesse und je 80 Schritte). Der Monatsstandard reicht
@@ -467,7 +468,7 @@ Ein Entwurf aus einer Idee ist ein weiterer Aufruf derselben Größe: der Kontex
 dazu die wenigen hundert Bytes der Idee, die Anweisungen und eine kurze Antwort aus Änderungen. Er
 zählt gegen dieselben Grenzen wie eine Bewertung (je Bewertung, der Monat der Bewertungen, der
 Monat der Installation) und erscheint in derselben „Nutzung“; zu den Listenpreisen von
-`claude-opus-5-5` kostet ein Entwurf für den größeren Wertstrom etwa so viel wie seine Bewertung.
+`claude-opus-5-6` kostet ein Entwurf für den größeren Wertstrom etwa so viel wie seine Bewertung.
 Ein fertiger Entwurf derselben Idee auf demselben Stand von `main` wird ohne Aufruf wieder
 gezeigt; ein abgelehnter Entwurf gilt nicht als Antwort, eine neue Anforderung sendet also eine neue
 Anfrage.
@@ -637,9 +638,10 @@ Ursache noch besteht.
 ## Wechsel zu einem anderen oder neu erschienenen Modell
 
 Die Belege für die Qualität gelten **je Modell**. Die Entwürfe des Assistenten wurden mit
-`claude-opus-5-5` bei Aufwand `medium` gemessen: 21 simulierte Interviews der sieben
-Beispielabteilungen, jedes mit der Architektur des Beispiels verglichen. Kein anderes Modell, kein
-anderer Aufwand und keine spätere Version wurde gemessen. Ein anderes Modell, auch ein neueres oder
+`claude-opus-5-6` bei Aufwand `medium` am 25.12.2026 gemessen: 21 simulierte Interviews der sieben
+Beispielabteilungen, jedes mit der Architektur des Beispiels verglichen. Alle automatischen
+Qualitätsprüfungen waren bestanden. Der frühere Standard, `claude-opus-5-5`, wurde vorher genauso
+gemessen. Kein anderes Modell, kein anderer Aufwand und keine spätere Version wurde gemessen. Ein anderes Modell, auch ein neueres oder
 größeres, fragt womöglich anders, nutzt die Entwurfswerkzeuge anders oder lehnt eine Einstellung
 ab; eine bestandene Verbindungsprüfung sagt darüber nichts.
 
@@ -674,8 +676,8 @@ Bevor Sie „Modell“ für echte Interviews ändern:
    `node scripts/compile-loop.mjs`: Es kompiliert das Beispielunternehmen 400-mal im
    Compile-Worker des Servers, 20-mal hintereinander, und zählt die Läufe, die abstürzen. Ein
    Absturz dort liegt am Node-Build oder am Rechner, nicht an der Evaluation oder am Beispiel.
-3. **Kennen Sie die Kosten.** Der gemessene Lauf verbrauchte etwa 6,3 Millionen Tokens in
-   270 Modellaufrufen und dauerte 20 Minuten; zu den Listenpreisen von `claude-opus-5-5` waren das
+3. **Kennen Sie die Kosten.** Der gemessene Lauf verbrauchte etwa 8,8 Millionen Tokens in
+   279 Modellaufrufen und dauerte 15 Minuten; zu den Listenpreisen von `claude-opus-5-6` waren das
    etwa USD 5. Die meisten dieser Tokens waren Cache-Lesezugriffe, die günstig sind; ein Modell mit
    anderen Preisen oder eines, das mehr nachdenkt oder redet, kostet entsprechend mehr.
    `--total-tokens` begrenzt, was der Lauf verbrauchen darf, in Tokens, nicht in Geld.

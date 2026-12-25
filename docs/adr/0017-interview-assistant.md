@@ -36,13 +36,14 @@
   [Update 2026-12-12](#update-2026-12-12--review-status)).
 - **Updated:** 2026-12-10: an invitation by email address before the person's first sign-in;
   2026-12-12: a process interview (notice version 7) and the briefing's notes along `main`'s org
-  structure; 2026-12-24: the section [Current decision](#current-decision).
+  structure; 2026-12-24: the section [Current decision](#current-decision); 2026-12-25: the default
+  model `claude-opus-5-6` and how an install hears of a new default.
 - **Narrows:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (AI drafting: provider, milestone).
   **Extends:** [ADR-0008](0008-roles-department-scope-oidc.md) (interview invitations).
 
 ## Current decision
 
-What holds after the update of 2026-12-12, in short; the sections named are the detail and the record.
+What holds after the update of 2026-12-25, in short; the sections named are the detail and the record.
 Rewrite it with every update ([the ADR rule](README.md)).
 
 - **One interview, one department, one proposal.** The assistant asks one person about one department
@@ -77,6 +78,9 @@ Rewrite it with every update ([the ADR rule](README.md)).
 - **After submit:** the invitee reads and comments on that one proposal until it closes; merge and
   decline are its closures. Every session has a finite expiry, and transcripts are deleted after the
   configured time.
+- **Model:** the default of a new install is `claude-opus-5-6`, set with `C4V_AI_MODEL` or by an admin.
+  An upgrade never changes a stored model; an install on an earlier default is told of the new one
+  ([2026-12-25](#update-2026-12-25--claude-opus-56-as-the-default-model)).
 - **Evidence:** scripted tests are the acceptance of a focus; a live run needs the maintainer's explicit
   cost approval each time and never runs in CI.
 
@@ -799,6 +803,28 @@ held the demo company the admin took the demo's departments for a fixed list (st
 
 Following the update of 2026-11-16 (the briefing: background only, admins only, versions) and of
 2026-12-12 (the session's accepted base as the model the context is read on).
+
+## Update 2026-12-25 — Claude Opus 5.6 as the default model
+
+The maintainer decided to make `claude-opus-5-6` the default and approved the cost of measuring it.
+
+- **Measured first:** the general interview (`interview-d4/11`, `muster-persona/8`), effort `medium`,
+  the seven example departments three times each. All 21 interviews were measured, every automated
+  gate passed, no run needed a recovery. The manual Freitext padding review passes: no draft holds a
+  free-text operation, so there is no share that padding could hide. 279 calls, 8.8 M tokens, 95.9 %
+  of them cache reads, USD 4.75 at list prices, 15 minutes.
+- **What changes for a company:** the list prices are those of `claude-opus-5-5`, but the provider keeps
+  the requests for 30 days, and an organization with zero data retention needs its approval. So:
+- **An upgrade never changes a stored model.** An install on an earlier default shows its admins a notice
+  on the AI page: the new model, what its terms change, and one button that checks the connection and
+  saves the model only when the provider accepts it. A model the company chose, in the app or with
+  `C4V_AI_MODEL`, brings no notice. Decided against: following the default automatically, because a
+  provider's terms can change with the model and nobody would have agreed to them.
+- **The next default** goes the same way: measure, then change `DEFAULT_AI_MODEL`, add the old one to
+  `EARLIER_DEFAULT_AI_MODELS`, and name what the provider's terms change.
+
+Following the update of 2026-11-08 to [ADR-0013](0013-mcp-server-and-ai-assistance.md) (one
+server-owned default).
 
 ## Consequences
 

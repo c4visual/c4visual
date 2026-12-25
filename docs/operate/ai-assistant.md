@@ -347,7 +347,7 @@ interview's tokens are such reads. C4visual's limits count them like any input t
 before a call cannot know what the provider will find in its cache, a price ratio differs between
 models and changes over time, and the limits stay comparable with the provider's usage report
 (which lists every input token). So the limits are a cap on what is sent, not a bill. At the list
-prices of `claude-opus-5-5` (USD 4 per million input tokens, USD 0.20 per million
+prices of `claude-opus-5-6` (USD 4 per million input tokens, USD 0.20 per million
 cache reads, USD 5 per million cache writes, USD 20 per million output tokens) a 40-answer
 interview costs about USD 5 when the person answers within five minutes each time, and up to
 about USD 20 when each answer comes after a longer pause, because the conversation's cache is then
@@ -400,7 +400,9 @@ thinking. The context grows with the processes and steps on the value stream:
 | The demo company's after-sales stream, 9 processes | about 33 KB | 17,288 sent, 5,143 received | about USD 0.17 |
 | The demo company's machine order stream, 23 processes | about 82 KB | 40,549 sent, 5,409 received | about USD 0.27 |
 
-Measured on 2026-12-12 with `claude-opus-5-5` at effort medium; a review took about 45 seconds.
+Measured on 2026-12-12 with `claude-opus-5-5` at effort medium; a review took about 45 seconds. One
+review of the larger stream with `claude-opus-5-6` on 2026-12-25 used about as much: 41,734 tokens
+sent, 5,009 received, USD 0.27, 36 seconds.
 Before the call C4visual reserves the counted size, a safety margin and the full reply allowance,
 about 61,000 tokens for the larger stream, and charges what the provider reports afterwards. The
 per-review default leaves room for a value stream more than twice as large (the review reads at
@@ -417,7 +419,7 @@ for its answer. [Weekly reviews](#weekly-reviews) cost only in a week in which `
 A draft from an idea is one more call of the same size: the value stream's context plus the
 idea's few hundred bytes, the instructions and a short answer of operations. It counts against
 the same limits as a review (per review, the reviews' month, the install's month) and appears in
-the same „Usage“; at the list prices of `claude-opus-5-5` a draft of the larger stream costs
+the same „Usage“; at the list prices of `claude-opus-5-6` a draft of the larger stream costs
 about as much as its review. A ready draft of the same idea on the same version of `main` is
 shown again without a call; a refused draft is not kept as an answer, so asking again sends a new
 request.
@@ -572,9 +574,10 @@ still there.
 ## Switching to another or a newly released model
 
 The quality evidence is **per model**. The assistant's drafts were measured with
-`claude-opus-5-5` at effort `medium`: 21 simulated interviews of the seven example
-departments, each compared with the example's architecture. No other model, effort or later
-version was measured. Another model, also a newer or larger one, may ask differently, use the
+`claude-opus-5-6` at effort `medium` on 2026-12-25: 21 simulated interviews of the seven example
+departments, each compared with the example's architecture. Every automated quality gate passed.
+The earlier default, `claude-opus-5-5`, was measured the same way before. No other model, effort or
+later version was measured. Another model, also a newer or larger one, may ask differently, use the
 drafting tools differently or reject a setting; a passed connection check says nothing about that.
 
 Before you change „Model“ for real interviews:
@@ -606,8 +609,8 @@ Before you change „Model“ for real interviews:
    example company 400 times in the server's compile worker, 20 times in a row, and counts the
    runs that crash. A crash there lies with the Node build or the machine, not with the
    evaluation or the example.
-3. **Know the cost.** The measured run used about 6.3 million tokens in 270 model calls and took
-   20 minutes; at the list prices of `claude-opus-5-5` that was about USD 5. Most of those tokens
+3. **Know the cost.** The measured run used about 8.8 million tokens in 279 model calls and took
+   15 minutes; at the list prices of `claude-opus-5-6` that was about USD 5. Most of those tokens
    were cache reads, which are cheap; a model with other prices, or one that thinks or talks more,
    costs accordingly more. `--total-tokens` caps what the run may use, in tokens, not in money.
 4. **Then change the setting**: enter the model, check the connection once more, save, and run
