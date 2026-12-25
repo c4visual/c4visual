@@ -1,7 +1,30 @@
-import { AI_REPORT_TOKEN_DEFAULTS, type AiSettings } from "@c4visual/api-contract";
+import {
+  AI_REPORT_TOKEN_DEFAULTS,
+  type AiRecommendedModel,
+  type AiSettings,
+} from "@c4visual/api-contract";
 
-/** Provider docs verified 2026-11-08; see apps/server/CLAUDE.md. One server default only. */
-export const DEFAULT_AI_MODEL = "claude-opus-5-5";
+/**
+ * Provider docs verified 2026-12-25; see apps/server/CLAUDE.md. One server default only. A new one
+ * is measured first (docs/operate/ai-assistant.md), and the old one joins the list below.
+ */
+export const DEFAULT_AI_MODEL = "claude-opus-5-6";
+/** What the provider asks for beyond the earlier defaults: Claude Opus 5.6 keeps requests 30 days. */
+const DEFAULT_AI_MODEL_RETENTION_DAYS = 30;
+/** The defaults of earlier releases: an install that stored one hears of the new one. */
+const EARLIER_DEFAULT_AI_MODELS: ReadonlySet<string> = new Set(["claude-opus-5-5"]);
+/**
+ * The model to recommend to an install that stored `model`: an upgrade never changes a stored
+ * model, so its admins are told instead. None for a model the company chose, in the app or with
+ * `C4V_AI_MODEL` (`defaultModel`).
+ */
+export function recommendedAiModel(
+  model: string,
+  defaultModel: string = DEFAULT_AI_MODEL,
+): AiRecommendedModel | undefined {
+  if (defaultModel !== DEFAULT_AI_MODEL || !EARLIER_DEFAULT_AI_MODELS.has(model)) return undefined;
+  return { model: DEFAULT_AI_MODEL, providerRetentionDays: DEFAULT_AI_MODEL_RETENTION_DAYS };
+}
 /**
  * Lifecycle periods: implementation choices that the session lifecycle enforces. Token limits:
  * sized from the measured cost of an interview turn (ADR-0017). With one draft step per answer

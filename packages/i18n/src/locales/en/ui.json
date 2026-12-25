@@ -402,6 +402,16 @@
         "used": "Used"
       },
       "provider": "An interview sends the following data to {{provider}}:",
+      "recommended": {
+        "action": "Check and switch to {{model}}",
+        "done": "Switched to {{model}}.",
+        "kept": "Not switched, {{current}} stays set.",
+        "pending": "Switching …",
+        "retention_one": "What changes for data protection: {{provider}} keeps requests to this model for {{count}} day. Check that against your rules.",
+        "retention_other": "What changes for data protection: {{provider}} keeps requests to this model for {{count}} days. Check that against your rules.",
+        "text": "This install still uses {{current}}, the earlier default model. C4visual now recommends {{model}}. Nothing changes without your consent.",
+        "title": "Newer model recommended"
+      },
       "reloadError": "The settings could not be reloaded. Your input is kept.",
       "reportLimitsHint": "An AI review of a value stream is one model call with the value stream's model (processes, steps, systems, data, findings, maturity). A review of the demo company's larger value stream used about 46,000 tokens (measured). The reviews' monthly limit applies within the monthly limit above.",
       "reportMonthlyLimit": "Monthly limit of value stream reviews · tokens",

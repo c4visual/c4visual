@@ -42,3 +42,7 @@ interview call. The audit log has `ai-connection-check` (kind `ai-settings`) wit
 `INTERVIEW_TURN_STOP_REASONS` ends with the failure classes a generation call can stop with
 (`timeout` was there); a failed token count stays `count_failed`. Tests:
 `test/ai-settings.test.ts`.
+
+`AiSettingsResponse.recommendedModel` (optional, #549): the new default for an install whose stored
+model is an earlier default, with `providerRetentionDays` when the provider keeps requests longer
+for it. Absent for a chosen model and from older servers.

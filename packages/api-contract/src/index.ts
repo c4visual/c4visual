@@ -18,6 +18,7 @@ export {
   AiLastFailure,
   AiMonthlyUsage,
   AiProviderFailure,
+  AiRecommendedModel,
   AiSettings,
   AiSettingsResponse,
   INTERVIEW_NOTICE_VERSION,

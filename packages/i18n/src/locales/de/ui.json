@@ -402,6 +402,16 @@
         "used": "Verbraucht"
       },
       "provider": "Bei einem Interview werden die folgenden Daten an {{provider}} übermittelt:",
+      "recommended": {
+        "action": "Prüfen und auf {{model}} umstellen",
+        "done": "Auf {{model}} umgestellt.",
+        "kept": "Nicht umgestellt, {{current}} bleibt eingestellt.",
+        "pending": "Wird umgestellt …",
+        "retention_one": "Das ändert sich beim Datenschutz: {{provider}} bewahrt Anfragen an dieses Modell {{count}} Tag lang auf. Prüfen Sie das gegen Ihre Vorgaben.",
+        "retention_other": "Das ändert sich beim Datenschutz: {{provider}} bewahrt Anfragen an dieses Modell {{count}} Tage lang auf. Prüfen Sie das gegen Ihre Vorgaben.",
+        "text": "Diese Installation nutzt noch {{current}}, das frühere Standardmodell. C4visual empfiehlt jetzt {{model}}. Ohne Ihre Zustimmung ändert sich nichts.",
+        "title": "Neueres Modell empfohlen"
+      },
       "reloadError": "Die Einstellungen konnten nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
       "reportLimitsHint": "Eine KI-Bewertung eines Wertstroms ist ein Modellaufruf mit dem Modell des Wertstroms (Prozesse, Schritte, Systeme, Daten, Befunde, Reifegrad). Eine Bewertung des größeren Wertstroms des Beispielunternehmens hat gemessen etwa 46.000 Tokens verbraucht. Die Monatsgrenze der Bewertungen gilt innerhalb der Monatsgrenze oben.",
       "reportMonthlyLimit": "Monatsgrenze Wertstrom-Bewertungen · Tokens",

@@ -167,6 +167,15 @@ export type AiProviderFailure = z.infer<typeof AiProviderFailure>;
  */
 export const AiLastFailure = z.strictObject({ reason: AiProviderFailure, at: IsoDateTime });
 export type AiLastFailure = z.infer<typeof AiLastFailure>;
+/**
+ * The model C4visual recommends to an install that still uses an earlier default, with the days its
+ * provider keeps the requests when that is more than the earlier default asked for.
+ */
+export const AiRecommendedModel = z.object({
+  model: AiSettings.shape.model,
+  providerRetentionDays: z.int().min(1).optional(),
+});
+export type AiRecommendedModel = z.infer<typeof AiRecommendedModel>;
 export const AiSettingsResponse = z.object({
   settings: AiSettings,
   keyConfigured: z.boolean(),
@@ -178,6 +187,8 @@ export const AiSettingsResponse = z.object({
   lastFailure: AiLastFailure.nullable().optional(),
   /** Open interviews at 80 % of their limit or more, most used first; left out by older servers. */
   interviewsNearLimit: z.array(AiInterviewNearLimit).optional(),
+  /** Only for an install on an earlier default; a model the company chose brings none. */
+  recommendedModel: AiRecommendedModel.optional(),
 });
 export type AiSettingsResponse = z.infer<typeof AiSettingsResponse>;
 /**
