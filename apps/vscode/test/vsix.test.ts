@@ -118,6 +118,11 @@ describe("the .vsix", () => {
     expect(grammar).not.toContain("\r");
   });
 
+  test("is the production build, as `pnpm build` ships it, also from a test run", () => {
+    // A warning only React's development build holds.
+    expect(text(entries, "extension/dist/webview/main.js")).not.toContain("Each child in a list");
+  });
+
   test("stays under the size budget", () => {
     expect(statSync(vsix).size).toBeLessThan(VSIX_BUDGET_BYTES);
   });

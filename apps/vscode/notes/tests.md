@@ -1,7 +1,8 @@
 # Tests
 
 Vitest only (a real-VS-Code smoke is manual). `test/vsix.setup.ts` builds
-the `.vsix` with the config of `pnpm build` into a temporary folder once per run.
+the `.vsix` with the config of `pnpm build` into a temporary folder once per run; `buildVsix` builds
+for production whatever `NODE_ENV` says, so the budget is checked on what ships.
 
 - `vsix.test.ts`: exactly the expected entries and no `node_modules`, the shipped bundles equal to
   the setup's `dist/` (`differingFromDist` in `test/helpers.ts`: `Buffer.equals`, never a deep
