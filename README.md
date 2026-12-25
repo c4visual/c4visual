@@ -65,6 +65,9 @@ builder.
 **[Open the public demo](https://demo.c4visual.de/?src=github)**: the demo company in your browser,
 read only, no sign-up.
 
+**[Read the documentation](https://c4visual.github.io/c4visual/)**: every guide, searchable, in English
+and [German](https://c4visual.github.io/c4visual/de/).
+
 The quick start runs C4visual with the demo company on your own machine. It needs Docker,
 nothing else, not even a checkout: one file, and the first start pulls the released, signed image
 `ghcr.io/c4visual/c4visual`. Later starts take seconds.
@@ -208,7 +211,9 @@ is [examples/demo-company](examples/demo-company/README.md).
 
 ## Documentation
 
-The [documentation index](docs/README.md) sorts every page into four parts:
+Read it on the [documentation site](https://c4visual.github.io/c4visual/)
+([Deutsch](https://c4visual.github.io/c4visual/de/)), or here in the repository, where the
+[documentation index](docs/README.md) sorts every page into four parts:
 
 - [Use C4visual](docs/README.md#use-c4visual): the tour and the guides for working in the app
 - [Run C4visual](docs/README.md#run-c4visual): installation, sign-in, operations
