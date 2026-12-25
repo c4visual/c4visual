@@ -44,6 +44,21 @@ existing files.
 - Configuration: none
 - Manual steps: none
 
+### Added
+
+- An install that still uses an earlier default model of the AI assistant tells its admins on
+  **Administration · AI assistant** that a newer model is recommended and what its terms change. One
+  button checks the connection and switches. An upgrade never changes the stored model by itself, and a
+  model the company chose brings no notice (#549).
+
+### Changed
+
+- New installs start with Claude Opus 5.6 as the AI model (`C4V_AI_MODEL`, before: Opus 5.5), at the
+  same list prices and measured on 21 simulated interviews. **It requires that Anthropic keeps the
+  requests for 30 days.** If your rules do not allow that, set `C4V_AI_MODEL=claude-opus-5-5` before the
+  first start ([What the default model asks for](docs/operate/ai-assistant.md#what-the-default-model-asks-for)).
+  AI stays off until an admin enables it (#549).
+
 ### Fixed
 
 - Claude Opus 5.6 can end an AI review of a value stream, or a draft from one of its ideas, because its

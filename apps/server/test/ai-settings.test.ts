@@ -67,6 +67,38 @@ describe("session-only AI settings", () => {
     );
   });
 
+  test("an install on an earlier default hears of the new one, and nothing changes by itself (#549)", async () => {
+    const stored = (model: string) => ({
+      id: 1,
+      settings: { ...defaultAiSettings(model), enabled: true },
+    });
+    const answered = async (model: string, defaultModel = "claude-opus-5-6") => {
+      const server = await startServer({
+        config: { ai: { apiKey: "test-key", defaultModel } },
+      });
+      await server.db
+        .insert(aiSettings)
+        .values(stored(model))
+        .onConflictDoUpdate({
+          target: aiSettings.id,
+          set: stored(model),
+        });
+      const response = await server.app.inject({
+        method: "GET",
+        url,
+        headers: { cookie: await login(server.app) },
+      });
+      return AiSettingsResponse.parse(response.json());
+    };
+    const old = await answered("claude-opus-5-5");
+    expect(old.settings.model).toBe("claude-opus-5-5");
+    expect(old.recommendedModel).toEqual({ model: "claude-opus-5-6", providerRetentionDays: 30 });
+    // On the new default, or on a model the company chose, in the app or for the install: nothing.
+    expect((await answered("claude-opus-5-6")).recommendedModel).toBeUndefined();
+    expect((await answered("claude-chosen")).recommendedModel).toBeUndefined();
+    expect((await answered("claude-opus-5-5", "claude-opus-5-5")).recommendedModel).toBeUndefined();
+  });
+
   test("key alone does not enable AI; changes persist and never expose keys in responses, DB or audit", async () => {
     const server = await startServer({
       config: { ai: { apiKey: "test-secret-never-expose", defaultModel: "claude-installation" } },

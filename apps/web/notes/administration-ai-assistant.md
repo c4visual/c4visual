@@ -65,3 +65,10 @@ button against the stand-in provider.
 **Projektbriefing (ADR-0017, update 2026-11-16).** Below these panels the page shows the
 interview's project briefing and its versions, outside the settings form:
 [interview-project-briefing.md](interview-project-briefing.md).
+
+**„Neueres Modell empfohlen“** (`recommended-model.tsx`, #549) stands above the form while the answer
+has `recommendedModel`: the install stored an earlier default, and an upgrade never changes it. The
+button checks the connection with the new model (`checkAiConnection`) and saves the stored settings
+with only `model` replaced when the outcome is `ok`; the form's unsaved changes stay (they follow
+`rebaseSettingsDraft`). A refused check keeps the model and says why with the check's own texts;
+without a key it saves at once. Afterwards the focus goes to the sentence that says it is done.

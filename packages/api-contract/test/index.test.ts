@@ -41,6 +41,7 @@ test("the package exports exactly the documented runtime API", () => {
     "AiLastFailure",
     "AiMonthlyUsage",
     "AiProviderFailure",
+    "AiRecommendedModel",
     "AiReportFailedDetails",
     "AiSettings",
     "AiSettingsResponse",

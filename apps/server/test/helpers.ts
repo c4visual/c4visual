@@ -67,7 +67,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     mcpOAuth: true,
     gitMaxPushBytes: 100 * 1024 * 1024,
     auditRetentionDays: 365,
-    ai: { apiKey: null, defaultModel: "claude-opus-5-5" },
+    ai: { apiKey: null, defaultModel: "claude-opus-5-6" },
     mirror: MIRROR_OFF,
     mail: MAIL_OFF,
     branding: BRANDING_OFF,

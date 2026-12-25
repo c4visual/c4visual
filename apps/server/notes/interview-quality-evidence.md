@@ -10,4 +10,6 @@ never label it live model quality. The quality gates are in force (see
 `d4:pending` is historical. The 21 live outcomes were measured on
 2026-11-11 in a paid run;
 the 21 live outcomes of the focus `kpis-and-reports` on 2026-11-29 in another
-paid run; missing observations are not a pass.
+paid run; the 21 live outcomes of the general interview with `claude-opus-5-6` on 2026-12-25 in a
+third (every automated gate passed, no free text in any draft; ADR-0017 update 2026-12-25); missing
+observations are not a pass.

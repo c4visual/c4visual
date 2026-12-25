@@ -16,6 +16,8 @@
 - **Updated:** 2026-11-29: the physical read tools `get_join_path` and `find_source`, storage,
   joins and lineage in the data-model tools, and the context pack's physical chunk
   (see [Update 2026-11-29](#update-2026-11-29--physical-tools-and-the-physical-chunk)).
+- **Updated:** 2026-12-25: the default model is `claude-opus-5-6`
+  ([ADR-0017](0017-interview-assistant.md#update-2026-12-25--claude-opus-56-as-the-default-model)).
 - **Updated:** 2026-12-23: the process a step calls, in `get_process_journey` and `get_element`
   ([ADR-0048](0048-a-step-calls-a-process.md)).
 
@@ -51,7 +53,7 @@ not leave the install without consent.
 - **Use case:** interview notes, process descriptions or documents → a draft **change proposal**
   (new department content, roles, usage, steps, `local` elements).
 - **Provider:** the official Anthropic TypeScript SDK (`@anthropic-ai/sdk`). The default model is
-  **`claude-opus-5-5`**, configurable. A provider interface lets companies use Claude through their
+  **`claude-opus-5-6`** since 0.5.1 (before: `claude-opus-5-5`), configurable. A provider interface lets companies use Claude through their
   existing cloud contract (Microsoft Foundry, Amazon Bedrock) later.
 - **Output contract:** the model returns **structured output** (a JSON schema derived from our zod
   contracts) made of the same semantic edit operations the guided forms use, plus DSL fragments

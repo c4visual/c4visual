@@ -2,6 +2,7 @@ import { type AiConnectionOutcome, ROUTES as API } from "@c4visual/api-contract"
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { interviewsNearLimit } from "../ai/budget-state.ts";
+import { recommendedAiModel } from "../ai/defaults.ts";
 import type { InterviewAnthropic } from "../ai/interview-anthropic.ts";
 import { AiProviderStatus } from "../ai/provider-status.ts";
 import { describeAiSettings, readAiSettings } from "../ai/settings.ts";
@@ -32,10 +33,12 @@ export function registerAiSettingsRoutes(
   const providerStatus = deps.providerStatus ?? new AiProviderStatus();
   const describe = async () => {
     const described = await describeAiSettings(db, keyConfigured, defaultModel, deps.now?.());
+    const recommendedModel = recommendedAiModel(described.settings.model, defaultModel);
     return {
       ...described,
       lastFailure: providerStatus.lastFailure(),
       interviewsNearLimit: await interviewsNearLimit(db, described.settings),
+      ...(recommendedModel === undefined ? {} : { recommendedModel }),
     };
   };
   // A check in flight ends when the server starts to close (its own deadline is 15 s):

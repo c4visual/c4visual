@@ -20,7 +20,11 @@
   no participant, no turn). Tests: `test/ai-connection-check.test.ts`,
   `test/interview-agent-provider-failures.test.ts`.
 - **Settings**: `ai_settings` is one nonsecret singleton, initialized lazily with
-  `ai/defaults.ts`; `C4V_AI_MODEL` supplies only its first-install model. `GET`/`PUT /api/v1/admin/ai`
+  `ai/defaults.ts`; `C4V_AI_MODEL` supplies only its first-install model. An upgrade never changes a
+  stored model: `recommendedAiModel` names the new default (`recommendedModel` of the response) to an
+  install on one of `EARLIER_DEFAULT_AI_MODELS`, never for a chosen model or with another
+  `C4V_AI_MODEL`; the page checks the connection, then saves (#549). A new default is measured first,
+  the old one joins that list, and what its provider terms change is named. `GET`/`PUT /api/v1/admin/ai`
   are admin/session-only (`tokenScope: none`), reachable without enablement or a key. PUT replaces
   the strict complete policy and records `ai-settings-change` (actor/time only; no setting values).
   `Session.aiAvailable` is exactly enabled AND key configured, never an authorization grant or
@@ -139,10 +143,13 @@
   `ANTHROPIC_API_KEY_FILE`, never the database, browser, tools or logs.
 - **Before writing any Claude API code, load the `claude-api` skill** and follow it (SDK usage,
   current model behavior).
-- SDK `@anthropic-ai/sdk`. The recorded initial model convention is `claude-opus-5-5`;
+- SDK `@anthropic-ai/sdk`. The recorded initial model convention is `claude-opus-5-6` (since 0.5.1);
   verify current provider availability before implementing API calls. Keep one configurable
   server default via `C4V_AI_MODEL`; do not hard-code ids in tools, browser or domain packages.
   Snapshot the selected model for each budgeted request (ADR-0013 update 2026-11-08).
+- Known Claude Opus 5.6 constraints, beyond those of Opus 5.5 below: 30 days of data retention at the
+  provider; a request with a JSON schema can end with `schema_enforcement_failed` (#545); an edit to
+  `system`, `tools` or an earlier message with replayed thinking blocks is a 400 on every account.
 - Known Claude Opus 5.5 constraints: thinking can't be disabled (control depth with
   `output_config.effort`; the default is `medium`, so set it explicitly); forced `tool_choice`
   (`any`/`tool`) returns 400, so use `auto` + instructions or structured outputs; check

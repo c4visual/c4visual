@@ -1,0 +1,101 @@
+import type { AiConnectionCheckResponse, AiSettingsResponse } from "@c4visual/api-contract";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
+import { isForbidden } from "../../lib/auth";
+import { Panel } from "../views/ui/panel";
+import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
+
+/**
+ * „Neueres Modell empfohlen“: an install keeps its stored model over an upgrade, so its admins hear
+ * of a new default here. The button checks the connection with the new model first and saves it
+ * only when the provider accepts it; the form's unsaved changes stay as they are.
+ */
+export function RecommendedModel({
+  data,
+  onForbidden,
+}: {
+  readonly data: AiSettingsResponse;
+  readonly onForbidden: () => void;
+}) {
+  const { t } = useTranslation();
+  const check = useCheckAiConnection();
+  const update = useUpdateAiSettings();
+  const [refused, setRefused] = useState<AiConnectionCheckResponse>();
+  const [failed, setFailed] = useState(false);
+  const [switched, setSwitched] = useState<string>();
+  const done = useRef<HTMLParagraphElement>(null);
+  const recommended = data.recommendedModel;
+  const finished =
+    recommended === undefined && switched !== undefined && switched === data.settings.model;
+  // The button goes with the notice: its focus moves to what it did.
+  useEffect(() => {
+    if (finished) done.current?.focus();
+  }, [finished]);
+  if (recommended === undefined)
+    return !finished ? null : (
+      <p ref={done} role="status" tabIndex={-1} className="text-sm text-text-2">
+        {t("admin.aiSettings.recommended.done", { model: switched })}
+      </p>
+    );
+  const { model, providerRetentionDays } = recommended;
+  const pending = check.isPending || update.isPending;
+  async function change() {
+    if (pending) return;
+    setRefused(undefined);
+    setFailed(false);
+    try {
+      if (data.keyConfigured) {
+        const answer = await check.mutateAsync({ model, effort: data.settings.effort });
+        if (answer.outcome !== "ok") {
+          setRefused(answer);
+          return;
+        }
+      }
+      await update.mutateAsync({ ...data.settings, model });
+      setSwitched(model);
+    } catch (error) {
+      if (isForbidden(error)) onForbidden();
+      else setFailed(true);
+    }
+  }
+  return (
+    <Panel
+      title={t("admin.aiSettings.recommended.title")}
+      bodyClassName="flex flex-col items-start gap-3 p-[18px] text-sm"
+    >
+      <p>{t("admin.aiSettings.recommended.text", { model, current: data.settings.model })}</p>
+      {providerRetentionDays !== undefined && (
+        <p>
+          {t("admin.aiSettings.recommended.retention", {
+            provider: data.dataNotice.provider,
+            count: providerRetentionDays,
+          })}
+        </p>
+      )}
+      <Button disabled={pending} onClick={() => void change()}>
+        {t(
+          pending ? "admin.aiSettings.recommended.pending" : "admin.aiSettings.recommended.action",
+          { model },
+        )}
+      </Button>
+      {/* Always in the page, so that an answer is announced when it arrives. */}
+      <div role="status">
+        {refused !== undefined && (
+          <p>
+            {t("admin.aiSettings.recommended.kept", { current: data.settings.model })}{" "}
+            {t(`admin.aiSettings.check.outcome.${refused.outcome}.text`, {
+              model,
+              count: refused.retryAfterSeconds ?? 0,
+            })}
+          </p>
+        )}
+      </div>
+      {failed && (
+        <p role="alert" className="text-error-text">
+          {t("admin.aiSettings.saveError")}
+        </p>
+      )}
+    </Panel>
+  );
+}
