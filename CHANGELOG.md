@@ -37,11 +37,13 @@ existing files.
 
 ## Unreleased
 
+## [0.5.1] - 2026-12-25
+
 ### Upgrade notes
 
 - Database schema: unchanged
 - PostgreSQL image: unchanged
-- Configuration: none
+- Configuration: `C4V_AI_MODEL` defaults to `claude-opus-5-6` (before: `claude-opus-5-5`); an install whose AI settings are stored keeps its model
 - Manual steps: none
 
 ### Added
