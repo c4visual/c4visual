@@ -472,7 +472,7 @@ Ein fertiger Entwurf derselben Idee auf demselben Stand von `main` wird ohne Auf
 gezeigt; ein abgelehnter Entwurf gilt nicht als Antwort, eine neue Anforderung sendet also eine neue
 Anfrage.
 
-Das Modell ist eine Einstellung („Modell“, Standard `claude-opus-5-5`). Ein kleineres Modell
+Das Modell ist eine Einstellung („Modell“, Standard `claude-opus-5-6`). Ein kleineres Modell
 kostet weniger je Token, aber die Qualität des Assistenten wurde nur für den Standard gemessen:
 Lesen Sie
 [Wechsel zu einem anderen oder neu erschienenen Modell](#wechsel-zu-einem-anderen-oder-neu-erschienenen-modell),
@@ -567,7 +567,9 @@ zeigt sofort, ob der Anbieter den Schlüssel annimmt, und funktioniert schon, be
 eingeschaltet ist.
 
 **2. Das Modell wählen (optional).** `C4V_AI_MODEL` in `.env` legt das Modell nur für den ersten
-Start fest; danach gilt die Einstellung „Modell“ auf der Admin-Seite.
+Start fest; danach gilt die Einstellung „Modell“ auf der Admin-Seite. Der Standard,
+`claude-opus-5-6`, setzt voraus, dass Anthropic die Anfragen 30 Tage lang aufbewahrt: Lesen Sie
+zuerst [Was das Standardmodell voraussetzt](#was-das-standardmodell-voraussetzt).
 
 **3. Einschalten.** Öffnen Sie **Administration · KI-Assistent**, prüfen Sie die Grenzen und
 Fristen, haken Sie „KI-Assistent aktivieren“ an und wählen Sie „Einstellungen speichern“. Experten
@@ -641,13 +643,6 @@ anderer Aufwand und keine spätere Version wurde gemessen. Ein anderes Modell, a
 größeres, fragt womöglich anders, nutzt die Entwurfswerkzeuge anders oder lehnt eine Einstellung
 ab; eine bestandene Verbindungsprüfung sagt darüber nichts.
 
-**Claude Opus 5.6** (`claude-opus-5-6`) können Sie ebenfalls in „Modell“ eintragen. Die Listenpreise
-sind die von `claude-opus-5-5`; mit C4visual gemessen wurde es noch nicht. Es setzt voraus, dass
-Anthropic die Anfragen 30 Tage lang aufbewahrt; eine Organisation ohne Datenaufbewahrung (Zero Data
-Retention) kann es nur mit Anthropics Zustimmung nutzen
-([Datenaufbewahrung bei Anthropic](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention),
-englisch). Prüfen Sie das vor dem Wechsel gegen Ihre Datenschutzvorgaben.
-
 Bevor Sie „Modell“ für echte Interviews ändern:
 
 1. **Prüfen Sie die Verbindung** mit dem neuen Namen in „Modell“, ohne zu speichern.
@@ -690,6 +685,22 @@ Bevor Sie „Modell“ für echte Interviews ändern:
 
 Besteht das neue Modell eine Schwelle nicht, behalten Sie das gemessene Modell. Ein anderer
 `effort` ist eine Änderung derselben Art: Messen Sie ihn auf dieselbe Weise (`--effort`).
+
+## Was das Standardmodell voraussetzt
+
+Seit C4visual 0.5.1 ist **Claude Opus 5.6** (`claude-opus-5-6`) der Standard, davor war es
+`claude-opus-5-5`. Beide haben dieselben Listenpreise.
+
+Opus 5.6 setzt voraus, dass Anthropic die Anfragen 30 Tage lang aufbewahrt; eine Organisation ohne
+Datenaufbewahrung (Zero Data Retention) kann es nur mit Anthropics Zustimmung nutzen
+([Datenaufbewahrung bei Anthropic](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention),
+englisch). Lassen Ihre Vorgaben das nicht zu, setzen Sie vor dem ersten Start
+`C4V_AI_MODEL=claude-opus-5-5` oder tragen Sie `claude-opus-5-5` in „Modell“ ein.
+
+**Ein Upgrade ändert Ihr Modell nie.** Eine Installation, die noch einen früheren Standard nutzt,
+zeigt auf **Administration · KI-Assistent** den Hinweis „Neueres Modell empfohlen“ und was sich
+ändert. „Prüfen und auf … umstellen“ prüft die Verbindung mit dem neuen Modell und speichert es nur,
+wenn Anthropic es annimmt. Ein Modell, das Sie selbst gewählt haben, löst keinen Hinweis aus.
 
 ## Ausschalten
 

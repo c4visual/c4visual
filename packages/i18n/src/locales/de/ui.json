@@ -417,7 +417,17 @@
       "subtitle": "Einstellungen, Datenhinweis und Nutzung",
       "title": "KI-Assistent",
       "usage": "Nutzung",
-      "usageHint": "Ausstehende Aufrufe und unbekannter Verbrauch bleiben angerechnet. Diese Token-Zähler sind keine Zusage über die Abrechnung des Anbieters."
+      "usageHint": "Ausstehende Aufrufe und unbekannter Verbrauch bleiben angerechnet. Diese Token-Zähler sind keine Zusage über die Abrechnung des Anbieters.",
+      "recommended": {
+        "title": "Neueres Modell empfohlen",
+        "text": "Diese Installation nutzt noch {{current}}, das frühere Standardmodell. C4visual empfiehlt jetzt {{model}}. Ohne Ihre Zustimmung ändert sich nichts.",
+        "retention_one": "Das ändert sich beim Datenschutz: {{provider}} bewahrt Anfragen an dieses Modell {{count}} Tag lang auf. Prüfen Sie das gegen Ihre Vorgaben.",
+        "retention_other": "Das ändert sich beim Datenschutz: {{provider}} bewahrt Anfragen an dieses Modell {{count}} Tage lang auf. Prüfen Sie das gegen Ihre Vorgaben.",
+        "action": "Prüfen und auf {{model}} umstellen",
+        "pending": "Wird umgestellt …",
+        "kept": "Nicht umgestellt, {{current}} bleibt eingestellt.",
+        "done": "Auf {{model}} umgestellt."
+      }
     },
     "allTokens": {
       "alreadyRemoved": "Token „{{name}}“ von {{owner}} war schon entfernt.",

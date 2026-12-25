@@ -26,6 +26,7 @@ import {
 } from "./ai-settings";
 import { aiSettingsQuery, useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 import { InterviewBriefingSection } from "./interview-briefing-section";
+import { RecommendedModel } from "./recommended-model";
 import { lookUpDepartment } from "./role-mappings";
 import { useMainDepartments } from "./role-mappings-page";
 
@@ -73,6 +74,7 @@ export function AiSettingsPage() {
               <Button onClick={() => void query.refetch()}>{t("admin.aiSettings.retry")}</Button>
             </div>
           )}
+          <RecommendedModel data={query.data} onForbidden={markForbidden} />
           <SettingsForm data={query.data} onForbidden={() => setSaveForbidden(true)} />
         </>
       ) : query.isError ? (

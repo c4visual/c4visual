@@ -422,7 +422,7 @@ about as much as its review. A ready draft of the same idea on the same version 
 shown again without a call; a refused draft is not kept as an answer, so asking again sends a new
 request.
 
-The model is a setting („Model“, default `claude-opus-5-5`). A smaller model costs less per token,
+The model is a setting („Model“, default `claude-opus-5-6`). A smaller model costs less per token,
 but the assistant's quality was measured for the default only: read
 [Switching to another or a newly released model](#switching-to-another-or-a-newly-released-model)
 before you change it.
@@ -507,7 +507,9 @@ Then open **Administration · AI assistant** and choose „Check connection“
 at once whether the provider accepts the key, and it works before the assistant is switched on.
 
 **2. Choose the model (optional).** `C4V_AI_MODEL` in `.env` sets the model only for the first
-start; after that the admin page's „Model“ setting wins.
+start; after that the admin page's „Model“ setting wins. The default, `claude-opus-5-6`, requires that
+Anthropic keeps the requests for 30 days: read
+[What the default model asks for](#what-the-default-model-asks-for) first.
 
 **3. Switch it on.** Open **Administration · AI assistant**, check the limits and periods, tick
 „Enable AI assistant“ and choose „Save settings“. Experts and admins can now invite people (tab
@@ -575,12 +577,6 @@ departments, each compared with the example's architecture. No other model, effo
 version was measured. Another model, also a newer or larger one, may ask differently, use the
 drafting tools differently or reject a setting; a passed connection check says nothing about that.
 
-**Claude Opus 5.6** (`claude-opus-5-6`) can be entered in „Model“ too. Its list prices are those of
-`claude-opus-5-5`; it has not been measured with C4visual yet. It requires that Anthropic keeps
-the requests for 30 days; an organization with zero data retention can use it only with Anthropic's
-approval ([Anthropic's data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)).
-Check that against your data protection rules before you switch.
-
 Before you change „Model“ for real interviews:
 
 1. **Check the connection** with the new name in „Model“, without saving. „Model not available“ or
@@ -619,6 +615,22 @@ Before you change „Model“ for real interviews:
 
 If the new model fails a gate, keep the measured model. A different `effort` is a change of the
 same kind: measure it the same way (`--effort`).
+
+## What the default model asks for
+
+Since C4visual 0.5.1 the default is **Claude Opus 5.6** (`claude-opus-5-6`), before that it was
+`claude-opus-5-5`. Both have the same list prices.
+
+Opus 5.6 requires that Anthropic keeps the requests for 30 days; an organization with zero data
+retention can use it only with Anthropic's approval
+([Anthropic's data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)).
+If your rules do not allow that, set `C4V_AI_MODEL=claude-opus-5-5` before the first start, or enter
+`claude-opus-5-5` in „Model“.
+
+**An upgrade never changes your model.** An install that still uses an earlier default shows
+„Newer model recommended“ on **Administration · AI assistant**, with what changes. „Check and
+switch to …“ checks the connection with the new model and saves it only when Anthropic accepts it.
+A model you chose yourself brings no such notice.
 
 ## Switch it off
 

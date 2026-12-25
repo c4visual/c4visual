@@ -128,7 +128,7 @@ off until an admin turns it on in the app. Before you set a key:
 |---|---|---|
 | `ANTHROPIC_API_KEY` | empty | The provider key. |
 | `ANTHROPIC_API_KEY_FILE` | empty | Or the file inside the container that holds it. Set one of the two. |
-| `C4V_AI_MODEL` | `claude-opus-5-5` | The model of a new install. Once an admin picks one in the app, their choice counts. |
+| `C4V_AI_MODEL` | `claude-opus-5-6` | The model of a new install. The install stores it at the first start and keeps it over upgrades; after that the setting „Model“ in the app counts. |
 
 ## Push mirror
 

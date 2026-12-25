@@ -1,6 +1,6 @@
 import type { AiSettingsResponse, UpdateAiSettingsRequest } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { aiSettingsQuery } from "../src/features/admin/ai-settings-query";
 import { sessionQuery } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
@@ -666,4 +666,80 @@ test("the value stream reviews' limits are edited and saved, and their month's u
     | undefined;
   expect(put?.reportTokenLimit).toBe(300000);
   expect(put?.reportMonthlyTokenLimit).toBe(500000);
+});
+
+describe("a newer recommended model (#549)", () => {
+  const RECOMMENDED = { model: "claude-new-model", providerRetentionDays: 30 };
+  async function open(outcome: string, options: { key?: boolean } = {}) {
+    const initial = settings({ enabled: true, key: options.key ?? true });
+    const api = server({ ...initial, recommendedModel: RECOMMENDED });
+    const checks: unknown[] = [];
+    const rendered = await renderApp({
+      url: URL,
+      session: api.auth,
+      routes: (request) => {
+        if (request.url === `${API}/check`) {
+          checks.push(request.body);
+          const ok = outcome === "ok";
+          return json(200, {
+            outcome,
+            model: ok ? RECOMMENDED.model : null,
+            checkedAt: "2026-12-25T10:00:00Z",
+          });
+        }
+        // The server recommends nothing any more once the model is the recommended one.
+        if (request.method === "PUT") api.replace({ ...initial });
+        return api.routes(request);
+      },
+    });
+    await screen.findByRole("heading", { name: "Neueres Modell empfohlen" });
+    const puts = () => api.requests.filter((request) => request.method === "PUT");
+    return { ...rendered, checks, puts };
+  }
+  const button = () =>
+    screen.getByRole("button", { name: "Prüfen und auf claude-new-model umstellen" });
+
+  test("says what changes; the button checks, then saves only the model, and unsaved input stays", async () => {
+    const { user, checks, puts } = await open("ok");
+    expect(screen.getByText(/Anthropic bewahrt Anfragen an dieses Modell 30 Tage/)).not.toBeNull();
+    const limit = screen.getByRole("spinbutton", { name: "Monatsgrenze · Tokens" });
+    await user.clear(limit);
+    await user.type(limit, "999999");
+    expect(puts()).toEqual([]);
+    await user.click(button());
+    const done = await screen.findByText("Auf claude-new-model umgestellt.");
+    expect(document.activeElement).toBe(done);
+    expect(checks).toEqual([{ model: "claude-new-model", effort: "high" }]);
+    expect(puts().map((put) => put.body)).toEqual([
+      { ...settings({ enabled: true, key: true }).settings, model: "claude-new-model" },
+    ]);
+    expect(screen.queryByRole("heading", { name: "Neueres Modell empfohlen" })).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
+      "claude-new-model",
+    );
+    expect((limit as HTMLInputElement).value).toBe("999999");
+  });
+
+  test("a model the provider refuses is not saved, and the page says why", async () => {
+    const { user, puts } = await open("model_unavailable");
+    await user.click(button());
+    await screen.findByText(/Nicht umgestellt, claude-configured-model bleibt eingestellt\./);
+    expect(puts()).toEqual([]);
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("without a key there is nothing to check: the model is saved for later", async () => {
+    const { user, checks, puts } = await open("no_key", { key: false });
+    await user.click(button());
+    await screen.findByText("Auf claude-new-model umgestellt.");
+    expect(checks).toEqual([]);
+    expect(puts()).toHaveLength(1);
+  });
+
+  test("without a recommendation there is no notice", async () => {
+    const api = server(settings({ enabled: true, key: true }));
+    await renderApp({ url: URL, session: api.auth, routes: api.routes });
+    await screen.findByRole("textbox", { name: "Modell" });
+    expect(screen.queryByRole("heading", { name: "Neueres Modell empfohlen" })).toBeNull();
+  });
 });
