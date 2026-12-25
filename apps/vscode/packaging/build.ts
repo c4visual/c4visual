@@ -142,6 +142,19 @@ export interface VsixBuild {
  * (vite.config.ts), with the same config: for tests, which build into a temporary folder.
  */
 export async function buildVsix(outDir: string, logLevel: LogLevel = "warn"): Promise<VsixBuild> {
+  // Vitest sets NODE_ENV to "test", with which Vite bundles React's development build: 68 KB more
+  // than what ships, and other code.
+  const before = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    return await build(outDir, logLevel);
+  } finally {
+    if (before === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = before;
+  }
+}
+
+async function build(outDir: string, logLevel: LogLevel): Promise<VsixBuild> {
   let result: VsixBuild | undefined;
   const builder = await createBuilder({
     configFile: false,
