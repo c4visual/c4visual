@@ -37,6 +37,8 @@ existing files.
 
 ## Unreleased
 
+## [0.5.1] - 2026-12-25
+
 ### Upgrade notes
 
 - Database schema: unchanged
@@ -48,7 +50,8 @@ existing files.
 
 - Claude Opus 5.6 can end an AI review of a value stream, or a draft from one of its ideas, because its
   answer missed the required form. Such an answer is still not used, and now only the tokens it really
-  used count against the limits (#545).
+  used count against the limits. The [AI guide](docs/operate/ai-assistant.md#switching-to-another-or-a-newly-released-model)
+  says what to check before you choose Opus 5.6; the default stays Opus 5.5 (#545).
 
 ## [0.5.0] - 2026-12-25
 
