@@ -40,8 +40,10 @@ the DSL path), as the designs' breadcrumb does.
   text has none, never an empty one; "changed" compares content ids (`comparable`, the server's
   `documentMark`), and `fileChanges` throws rather than sending a change without its text. So a move
   loads every text first, all or nothing (`withDocumentTexts`; the dialog says it waits, or that it
-  failed), and an unreadable one can be deleted or replaced, not moved (`unreadable`). A discard while a save runs
-  drops the edited text; `committedStore` then takes such a document as the commit has it. Plain text, as
+  failed), and an unreadable one can be deleted or replaced, not moved (`unreadable`). The base keeps the
+  loaded texts too, so a discard has them at once, as for a `.c4v`. Only a document deleted unopened and
+  discarded while its save runs has none: `committedStore` then takes it as the
+  commit has it. Plain text, as
   `.bpmn`: a line ending of a lone CR becomes LF when the file is edited (Monaco knows LF and CRLF).
 - **Working-copy store** (`working-copy-store.ts`, pure): the one place of unsaved work.
   `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys, newFiles? }`: the loaded

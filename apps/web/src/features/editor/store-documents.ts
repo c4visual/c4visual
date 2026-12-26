@@ -76,10 +76,10 @@ export function comparable(files: FileSet, documents: WorkingDocuments | undefin
 
 /** `documents` with the texts `known` has loaded for the same content at the same path. */
 export function withKnownTexts(
-  documents: WorkingDocuments | undefined,
+  documents: WorkingDocuments,
   known: WorkingDocuments | undefined,
-): WorkingDocuments | undefined {
-  if (documents === undefined || known === undefined) return documents;
+): WorkingDocuments {
+  if (known === undefined) return documents;
   const next = new Map(documents);
   for (const { path, id, text } of known.values()) {
     const document = next.get(path);
@@ -87,13 +87,6 @@ export function withKnownTexts(
     if (document.id === id && document.text === undefined) next.set(path, { ...document, text });
   }
   return next;
-}
-
-/** `documents` as a commit has them: without the loaded texts. */
-export function committedDocuments(
-  documents: WorkingDocuments | undefined,
-): WorkingDocuments | undefined {
-  return workingDocuments(documentListOf(documents));
 }
 
 /** True when two lists name the same files with the same content ids and problems. */

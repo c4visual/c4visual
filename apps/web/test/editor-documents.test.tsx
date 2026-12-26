@@ -190,7 +190,7 @@ describe("changing", () => {
     expect(editorProps().files.get(EDI)).toBe(edited);
   });
 
-  test("a discard while the save runs: the answer shows the text the commit has", async () => {
+  test("a discard while the save runs: the loaded text is an unsaved change, as for a .c4v", async () => {
     let answer: (response: Response) => void = () => {};
     const held = new Promise<Response>((resolve) => {
       answer = resolve;
@@ -198,9 +198,6 @@ describe("changing", () => {
     const { user } = await openEditor(EDI, {
       routes: ({ method, url }) => {
         if (method === "POST" && url.endsWith("/commits")) return held;
-        if (url.includes(NEXT) && FILE_ROUTE.test(url)) {
-          return json(200, { commit: NEXT, path: EDI, content: "neu\n" });
-        }
         return undefined;
       },
     });
@@ -220,10 +217,10 @@ describe("changing", () => {
       await held;
     });
     await workingCopySettled();
-    expect(row(EDI)).toBeTruthy();
-    expect(screen.queryByText(/\d Dateien? ungespeichert/)).toBeNull();
     await user.click(row(EDI));
-    await waitFor(() => expect(editorProps().files.get(EDI)).toBe("neu\n"));
+    await waitFor(() => expect(editorProps().path).toBe(EDI));
+    expect(editorProps().files.get(EDI)).toBe(TEXT);
+    expect(screen.getByText(/1 Datei ungespeichert/)).toBeTruthy();
   });
 
   test("a move loads the text first; without it nothing moves", async () => {

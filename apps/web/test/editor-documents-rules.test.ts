@@ -231,6 +231,9 @@ describe("changing", () => {
     );
     const draft = { upsert: [[created, "<b/>"]], delete: [], moves: [], renamedKeys: [] } as const;
     expect(fileChanges(withChanges(store, draft)).upsert).toHaveLength(1);
+    // One the same save writes is compared too: the server refuses the pair.
+    const touched = editFile(withDocumentText(store, COMMIT, readme, "alt\n"), readme, "neu\n");
+    expect(checkPath(touched, created)).toBe("caseTwin");
     // A new document is compared with every file, as the server does.
     expect(checkPath(store, "departments/einkauf/prozesse/neu.md")).toBe("caseTwin");
     expect(checkPath(store, "departments/einkauf/Prozesse/README.md/x.md")).toBe("folder");
@@ -284,29 +287,118 @@ describe("a save", () => {
     expect(changedSince(later, saved)).toBe(true);
     expect(hasChanges(committedStore(saved, saved, NEXT))).toBe(false);
     const after = committedStore(later, saved, NEXT);
-    expect(after.baseDocuments?.get(EDI)).toEqual(documentFileOf(EDI, "gespeichert\n"));
+    expect(after.baseDocuments?.get(EDI)).toMatchObject(documentFileOf(EDI, "gespeichert\n"));
     expect(fileChanges(after)).toEqual({
       upsert: [{ path: EDI, content: "später\n" }],
       delete: [],
     });
   });
 
-  test("a discard while it ran: what the commit has now, never a change without a text", () => {
+  test("a discard while it ran brings the loaded texts back as unsaved changes, as for a .c4v", () => {
+    const saved = editFile(load(listed(), EDI), EDI, "gespeichert\n");
+    const after = committedStore(discardChanges(saved), saved, NEXT);
+    expect(fileChanges(after)).toEqual({
+      upsert: [{ path: EDI, content: TEXTS[EDI] }],
+      delete: [],
+    });
+  });
+
+  test("a discarded deletion of a text nobody opened: the commit stands, moved texts included", () => {
+    const deleted = deleteFile(listed(), EDI);
+    const after = committedStore(discardChanges(deleted), deleted, NEXT);
+    expect(filePaths(after)).toEqual(filePaths(deleted));
+    expect(hasFileChanges(after)).toBe(false);
+
+    // The path taken by a moved text: both places have it, so neither the commit nor the discard
+    // loses one, and later work stays unsaved.
+    const shifted = moved(deleteFile(load(listed(), ANNAHME), EDI), ANNAHME, EDI);
+    const typed = editFile(load(discardChanges(shifted), TESTPLAN), TESTPLAN, "später\n");
+    const next = committedStore(typed, shifted, NEXT);
+    expect(textAt(next, EDI)).toBe(TEXTS[ANNAHME]);
+    expect(textAt(next, ANNAHME)).toBe(TEXTS[ANNAHME]);
+    expect(textAt(next, TESTPLAN)).toBe("später\n");
+    expect(fileChanges(next).delete).toEqual([]);
+  });
+
+  test("a moved text whose loaded version was never read goes back with what the save moved", () => {
     const target = "catalog/edi.md";
-    const cases: [string, WorkingCopyStore][] = [
-      ["edited", editFile(load(listed(), EDI), EDI, "gespeichert\n")],
-      ["deleted unopened", deleteFile(listed(), EDI)],
-      ["deleted unreadable", deleteFile(listed(), LATIN)],
-      ["moved", moved(load(listed(), EDI), EDI, target)],
-      ["moved and edited", editFile(moved(load(listed(), EDI), EDI, target), target, "neu\n")],
-    ];
-    for (const [name, saved] of cases) {
-      // The discarded text is gone, as after an edit; a moved one is loaded again or not.
-      const bare = { ...discardChanges(saved), documents: listed().documents };
-      const after = committedStore(bare as WorkingCopyStore, saved, NEXT);
-      expect(changedFiles(after), name).toEqual([]);
-      expect(filePaths(after), name).toEqual(filePaths(saved));
-      expect(hasFileChanges(after), name).toBe(false);
+    // After an update that kept „Meine Fassung“, the source has another person's text, unread.
+    const mine = editFile(moved(load(listed(), EDI), EDI, target), target, "meine\n");
+    const head = workspace(NEXT, { ...TEXTS, [EDI]: "ihre\n" });
+    const saved = rebaseStore(mine, head, { [EDI]: "mine" }).store;
+    const after = committedStore(discardChanges(saved), saved, "c".repeat(40));
+    expect(textAt(after, EDI)).toBe("meine\n");
+    expect(recordedMoves(after)).toEqual({ [target]: EDI });
+  });
+
+  test("a text renamed to a model file and back by a discard is in the working copy again", () => {
+    const saved = moved(load(listed(), EDI), EDI, "catalog/edi.c4v");
+    const after = committedStore(discardChanges(saved), saved, NEXT);
+    expect(textAt(after, EDI)).toBe(TEXTS[EDI]);
+  });
+
+  test("whatever the order of steps, no text is lost and none is sent that is not there", () => {
+    // A fixed linear congruential generator: the same 3000 orders on every run.
+    let seed = 20261226;
+    const pick = <T>(items: readonly T[]): T => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return items[Math.floor((seed / 2147483648) * items.length)] as T;
+    };
+    const free = ["catalog/x.md", "departments/logistik/y.md", "catalog/z.md"];
+    const written = Object.keys(TEXTS);
+    const step = (store: WorkingCopyStore, typed: string, deletes: boolean): WorkingCopyStore => {
+      const paths = filePaths(store).filter((path) => path.endsWith(".md") && path !== LATIN);
+      const path = pick(paths);
+      if (path === undefined) return store;
+      const opened = written.includes(path)
+        ? withDocumentText(store, COMMIT, path, TEXTS[path] ?? "")
+        : store;
+      switch (pick(["open", "edit", "move", "move", "delete", "create"])) {
+        case "edit":
+          return editFile(opened, path, typed);
+        case "move": {
+          const edit = moveFile(opened, path, pick([...free, ...written]));
+          return edit.ok ? edit.store : opened;
+        }
+        case "delete":
+          return deletes ? deleteFile(store, path) : store;
+        case "create": {
+          const edit = createFile(store, pick([...free, ...written]), typed);
+          return edit.ok ? edit.store : store;
+        }
+        default:
+          return opened;
+      }
+    };
+    const textsOf = (store: WorkingCopyStore) =>
+      new Set([...(store.documents?.values() ?? [])].map(({ id }) => id));
+    for (let run = 0; run < 3000; run += 1) {
+      let store = listed();
+      for (let n = pick([1, 2, 3, 4, 5]); n > 0; n -= 1) store = step(store, `vor ${n}\n`, true);
+      const saved = store;
+      if (pick([true, true, false])) store = discardChanges(store);
+      const beforeLater = store;
+      for (let n = pick([0, 1, 2, 3]); n > 0; n -= 1) store = step(store, `nach ${n}\n`, false);
+      const after = committedStore(store, saved, NEXT);
+      const has = textsOf(after);
+      // Never a throw, and every text sent is the one the list names.
+      for (const { path, content } of fileChanges(after).upsert) {
+        if (path.endsWith(".md"))
+          expect(documentFileOf(path, content).id).toBe(after.documents?.get(path)?.id);
+      }
+      // What was typed after the submit is there.
+      for (const { path, id, text } of store.documents?.values() ?? []) {
+        if (text !== undefined && beforeLater.documents?.get(path)?.id !== id)
+          expect(has).toContain(id);
+      }
+      // A loaded text the save kept somewhere is still somewhere, unless a later edit replaced it.
+      const edited = [...(store.documents?.values() ?? [])].some(({ text }) =>
+        text?.startsWith("nach"),
+      );
+      if (edited) continue;
+      for (const { id } of listed().documents?.values() ?? []) {
+        if (textsOf(saved).has(id)) expect(has, `run ${run}`).toContain(id);
+      }
     }
   });
 

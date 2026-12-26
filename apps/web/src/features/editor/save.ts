@@ -34,14 +34,14 @@ import { z } from "zod";
 import { ApiRequestError } from "../../lib/api";
 import { refusalOf } from "../../lib/refusal";
 import { HEAD_MISSING_KEY } from "../proposals/proposal-text";
-import { committedDocuments, comparable } from "./store-documents";
+import { comparable, writtenDocument } from "./store-documents";
 import {
   changedPaths,
   fileChanges,
   hasFile,
   movedPaths,
   recordedMoves,
-  sortedByPath,
+  textAt,
   type WorkingCopyStore,
 } from "./working-copy-store";
 
@@ -299,15 +299,14 @@ export function committedStore(
   saved: WorkingCopyStore,
   commit: string,
 ): WorkingCopyStore {
-  const kept = withCommittedTexts(current, saved);
+  const kept = withSavedTexts(current, saved);
   const { moves, newFiles } = laterMoves(kept, saved);
   const { newFiles: _, ...rest } = kept;
-  const documents = committedDocuments(saved.documents);
   return {
     ...rest,
     base: commit,
     baseFiles: saved.files,
-    ...(documents === undefined ? {} : { baseDocuments: documents }),
+    ...(saved.documents === undefined ? {} : { baseDocuments: saved.documents }),
     moves,
     renamedKeys: laterRenamedKeys(current.renamedKeys, saved.renamedKeys),
     ...(Object.keys(newFiles).length === 0 ? {} : { newFiles }),
@@ -315,23 +314,24 @@ export function committedStore(
 }
 
 /**
- * `current` without a document that would differ from the new commit and has no text to say how: after
- * a "Verwerfen" while the save ran, a document the save changed, moved or deleted is back as loaded, but
- * its text of then is gone. The commit has it by now, so it is taken as the commit has it.
+ * `current` with a text for each document that differs from the new commit. Only a "Verwerfen" while the
+ * save ran leaves one without: back as loaded, its text never read (a document deleted unopened, or one
+ * another person changed). If the save had moved it, it gets the text it had there, else it is as the
+ * commit has it: a change nobody can write is none.
  */
-function withCommittedTexts(current: WorkingCopyStore, saved: WorkingCopyStore): WorkingCopyStore {
+function withSavedTexts(current: WorkingCopyStore, saved: WorkingCopyStore): WorkingCopyStore {
   if (current.documents === undefined) return current;
   const documents = new Map(current.documents);
   for (const { path, id, text } of current.documents.values()) {
     const committed = saved.documents?.get(path);
     if (text !== undefined || (committed !== undefined && committed.id === id)) continue;
-    if (committed === undefined) documents.delete(path);
-    else documents.set(path, committed);
     const to = saved.moves[path];
-    const moved = to === undefined ? undefined : saved.documents?.get(to);
-    if (moved !== undefined && !hasFile(current, moved.path)) documents.set(moved.path, moved);
+    const moved = to === undefined ? undefined : textAt(saved, to);
+    if (moved !== undefined) documents.set(path, writtenDocument(path, moved));
+    else if (committed !== undefined) documents.set(path, committed);
+    else documents.delete(path);
   }
-  return { ...current, documents: sortedByPath(documents) };
+  return { ...current, documents };
 }
 
 /**

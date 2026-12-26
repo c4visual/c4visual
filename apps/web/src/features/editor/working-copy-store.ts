@@ -50,8 +50,9 @@ export interface WorkingCopyStore {
   /** Every file with its current text, sorted by path (UTF-16 code units, as the route sends them). */
   readonly files: FileSet;
   /**
-   * The loaded commit's documents (`.md`) by path, without their texts (`store-documents.ts`). Absent
-   * when the server listed none at all (an older one): the editor then keeps documents out.
+   * The loaded commit's documents (`.md`) by path, with the texts loaded so far, so a discard has them
+   * again (`store-documents.ts`). Absent when the server listed none at all (an older one): the editor
+   * then keeps documents out.
    */
   readonly baseDocuments?: WorkingDocuments;
   /**
@@ -143,7 +144,7 @@ function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-export function sortedByPath<Content>(
+function sortedByPath<Content>(
   entries: Iterable<readonly [string, Content]>,
 ): ReadonlyMap<string, Content> {
   return new Map([...entries].sort(([a], [b]) => comparePaths(a, b)));
@@ -251,7 +252,11 @@ export function withDocumentText(
   if (store.base !== commit || document === undefined || document.text !== undefined) return store;
   if (document.id !== store.baseDocuments?.get(path)?.id) return store;
   const loaded: WorkingDocument = { ...document, text };
-  return { ...store, documents: new Map(store.documents).set(path, loaded) };
+  return {
+    ...store,
+    baseDocuments: new Map(store.baseDocuments).set(path, loaded),
+    documents: new Map(store.documents).set(path, loaded),
+  };
 }
 
 /** `store` with the document texts `known` has loaded for the same content (another commit's). */
@@ -259,8 +264,13 @@ export function keepingTexts(
   store: WorkingCopyStore,
   known: WorkingCopyStore | undefined,
 ): WorkingCopyStore {
-  const documents = withKnownTexts(store.documents, known?.documents);
-  return documents === undefined ? store : { ...store, documents };
+  if (store.documents === undefined || store.baseDocuments === undefined) return store;
+  const from = [known?.baseDocuments, known?.documents];
+  return {
+    ...store,
+    baseDocuments: from.reduce(withKnownTexts, store.baseDocuments),
+    documents: from.reduce(withKnownTexts, store.documents),
+  };
 }
 
 /** The store with `text` as the content of the existing file `path`; the same store otherwise. */
@@ -292,9 +302,7 @@ export function checkPath(
   if (!isPortableWorkspacePath(path)) return "notPortable";
   if (!isWorkspaceFilePath(path)) return "notWorkspaceFile";
   if (isDocumentPath(path) && store.documents === undefined) return "notWorkspaceFile";
-  return (others ?? otherPaths(filePaths(store).filter((existing) => existing !== from))).problem(
-    path,
-  );
+  return (others ?? otherPaths(store, new Set(from === undefined ? [] : [from]))).problem(path);
 }
 
 /** The files a new path is checked against, looked at once for all new paths of a folder's move. */
@@ -303,14 +311,20 @@ interface OtherPaths {
 }
 
 /**
- * The checks against the files at `paths`. As on the server (`caseTwinOf`), a `.c4v` or `.bpmn` is
- * compared in letter case with its like only: a README that has always stood in a folder spelled
- * otherwise keeps nobody from working beside it. A document is compared with every file.
+ * The checks against the files of the working copy without those at `leaving`. As on the server
+ * (`caseTwinOf`), a `.c4v` or `.bpmn` is compared in letter case with its like, and with the documents the
+ * same save writes: a README that has always stood in a folder spelled otherwise keeps nobody from
+ * working beside it. A document is compared with every file.
  */
-function otherPaths(paths: readonly string[]): OtherPaths {
+function otherPaths(store: WorkingCopyStore, leaving: ReadonlySet<string>): OtherPaths {
+  const paths = filePaths(store).filter((path) => !leaving.has(path));
+  const before = comparable(new Map(), store.baseDocuments);
+  const now = comparable(new Map(), store.documents);
   const files = new Set(paths);
   const folders = new Set(paths.flatMap(foldersOf));
-  const modelSpellings = caseSpellings(paths.filter((path) => !isDocumentPath(path)));
+  const modelSpellings = caseSpellings(
+    paths.filter((path) => !isDocumentPath(path) || now.get(path) !== before.get(path)),
+  );
   const allSpellings = caseSpellings(paths);
   return {
     problem(path) {
@@ -501,7 +515,7 @@ export function checkFolderPath(
   const unreadable = targets.find(([source]) => isUnreadable(store.documents?.get(source)));
   if (unreadable !== undefined) return { problem: "unreadable", path: unreadable[0] };
   const sources = new Set(targets.map(([source]) => source));
-  const others = otherPaths(filePaths(store).filter((path) => !sources.has(path)));
+  const others = otherPaths(store, sources);
   for (const [, target] of targets) {
     const problem = checkPath(store, target, undefined, others);
     if (problem !== undefined) return { problem, path: target };
@@ -617,7 +631,7 @@ export function discardChanges(store: WorkingCopyStore): WorkingCopyStore {
   return changedFiles(store).length === 0 && Object.keys(store.renamedKeys).length === 0
     ? store
     : withNewFiles(
-        keepingTexts({ ...store, ...baseSide(store), moves: {}, renamedKeys: {} }, store),
+        { ...store, ...baseSide(store), moves: {}, renamedKeys: {} },
         // The new files are gone; their ids stay taken (a save in flight may name them).
         new Map(Object.keys(store.newFiles ?? {}).map((id) => [id, ""])),
       );
