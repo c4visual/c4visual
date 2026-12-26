@@ -463,8 +463,12 @@ export class CompilePool {
   }
 
   /** Interactive default, including caller-independent single-flight cache compiles. */
-  readonly compile: CompileFunction = (files, documents = []) =>
-    this.run({ kind: "compile", files, documents }) as Promise<CompileResult>;
+  readonly compile: CompileFunction = (files, documents) =>
+    this.run({
+      kind: "compile",
+      files,
+      ...(documents === undefined ? {} : { documents }),
+    }) as Promise<CompileResult>;
   /** One interactive task under the same caller, queue, deadline and worker heap safeguards. */
   readonly compareDiagrams: CompareDiagramsFunction = (pairs) =>
     this.run({ kind: "compareDiagrams", pairs }) as ReturnType<CompareDiagramsFunction>;

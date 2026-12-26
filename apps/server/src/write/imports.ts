@@ -272,8 +272,8 @@ async function planFirstImport(
   });
   const none: FileSet = new Map();
   const [empty, seeded] = await Promise.all([
-    deps.models.compileFiles(none),
-    deps.models.compileFiles(starter),
+    deps.models.compileFiles(none, []),
+    deps.models.compileFiles(starter, []),
   ]);
   const excluded = new Set((input.excludedRows ?? []).map((row) => rowId(row.sheet, row.row)));
   const { rows, applied } = await asProblem(() =>

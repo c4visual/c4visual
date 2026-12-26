@@ -70,7 +70,10 @@ import { ByteLruCache, LruCache } from "./lru.ts";
  */
 export type CompileFunction = (
   files: FileSet,
-  /** The Markdown files (spec 1.6), with their content ids, never their texts; default none. */
+  /**
+   * The Markdown files (spec 1.6), with their content ids, never their texts. Without a list the engine
+   * takes them for unknown and calls none missing, so whoever gates or shows findings passes one.
+   */
   documents?: DocumentList,
 ) => Promise<CompileResult>;
 
@@ -844,7 +847,7 @@ export class ModelService {
    * them), through the injected compile function: the demo load checks its steps with it before
    * its first write (`checkDemoSteps`). Nothing is written or cached.
    */
-  compileFiles(files: FileSet, documents: DocumentList = []): Promise<CompileResult> {
+  compileFiles(files: FileSet, documents: DocumentList): Promise<CompileResult> {
     const sorted = new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
     return this.compile(sorted, documents);
   }

@@ -1,5 +1,6 @@
 import type { DemoRefusalReason, RefInfo, UploadRequest } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
+import { documentFileOf, isDocumentPath } from "@c4visual/model";
 import type { FileSet, GitWorkspace, Signature } from "@c4visual/workspace";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import { ApiProblem } from "../errors.ts";
@@ -250,7 +251,10 @@ async function checkDemoSteps(deps: DemoDependencies, steps: readonly DemoStep[]
       if (files.get(path) !== content) changes++;
       files.set(path, content);
     }
-    const compiled = await deps.models.compileFiles(files);
+    const documents = [...files]
+      .filter(([path]) => isDocumentPath(path))
+      .map(([path, text]) => documentFileOf(path, text));
+    const compiled = await deps.models.compileFiles(files, documents);
     requireGate(writeGate(base?.compiled ?? null, compiled));
     if (changes === 0) {
       const reason: InvalidUploadReason = "no-changes";

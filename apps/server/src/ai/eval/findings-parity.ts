@@ -6,6 +6,7 @@ import {
   diagnosticsDelta,
   type ElementKey,
   type FileSet,
+  isDocumentFinding,
   isElementKey,
   type OrgKey,
   parseElementKey,
@@ -301,8 +302,11 @@ export async function findingsParity(input: {
   const leaveOut = (diagnostics: readonly Diagnostic[], side: LeftOutKpiFinding["side"]) => {
     const rest: Diagnostic[] = [];
     const valueStream: Diagnostic[] = [];
-    for (const d of diagnostics)
+    for (const d of diagnostics) {
+      // An interview neither writes a document nor hears of one (ADR-0049 §8).
+      if (isDocumentFinding(d)) continue;
       (d.code.startsWith(VALUE_STREAM_CODE) ? valueStream : rest).push(d);
+    }
     return { ...leaveOutKpis(rest, side), valueStream };
   };
   const valueStreamOf = (...sides: readonly { readonly valueStream: readonly Diagnostic[] }[]) =>
