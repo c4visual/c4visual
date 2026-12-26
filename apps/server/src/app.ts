@@ -127,17 +127,30 @@ import { registerScenarioRoutes } from "./routes/scenarios.ts";
 import { registerSnapshotRoutes } from "./routes/snapshots.ts";
 import { registerUploadRoutes } from "./routes/uploads.ts";
 import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.ts";
+import { registerWordImportRoutes } from "./routes/word-imports.ts";
+import { schedule } from "./schedule.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
 import { buildInfo } from "./version.ts";
 import { registerSecurityHeaders } from "./web/security-headers.ts";
 import { registerSpa } from "./web/spa.ts";
+import {
+  WORD_IMPORT_PRUNE_INTERVAL_MS,
+  type WordImportLimits,
+  WordImportService,
+} from "./word-imports/service.ts";
 import { type RecordAudit, recordAuditSafely } from "./write/audit.ts";
-import { ImportReader, type ReadImportFunction } from "./write/import-reader.ts";
+import {
+  ImportReader,
+  type ReadImportFunction,
+  type ReadWordFunction,
+} from "./write/import-reader.ts";
 
 declare module "fastify" {
   interface FastifyInstance {
     /** The compiled model of any ref (model/model-service.ts), shared with the MCP endpoint. */
     readonly models: ModelService;
+    /** Word files on their way to becoming documents; saving one has no route yet (#564). */
+    readonly wordImports: WordImportService;
     /** Trusted session/worker draft host for the provider loop; not a client-selected transport. */
     readonly interviewDrafts: InterviewDraftService;
     /**
@@ -229,6 +242,10 @@ export interface AppDependencies {
    * their own thread: every read of the reader loads the import into a new one.
    */
   readonly readImport?: ReadImportFunction;
+  /** Reads a Word file, as {@link readImport} reads a spreadsheet; by default the same `ImportReader`. */
+  readonly readWord?: ReadWordFunction;
+  /** The size limits of Word imports. Default: `WORD_IMPORT_LIMITS`. */
+  readonly wordImportLimits?: WordImportLimits;
   /** Compile results kept in memory (LRU). Default: {@link DEFAULT_COMPILE_CACHE_SIZE}. */
   readonly compileCacheSize?: number;
   /**
@@ -1093,21 +1110,38 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerCompareRoutes(app, { db, models, workspace });
   registerEditRoutes(app, { db, models, proposals, limits: config.upload, recordAudit });
   // Import from a spreadsheet (ADR-0032): Experts and admins, onto main or a scenario.
-  let { readImport } = deps;
-  if (readImport === undefined) {
-    // A worker starts with each file and ends with it.
-    const reader = new ImportReader();
-    readImport = reader.read;
-    app.addHook("onClose", () => reader.close());
-  }
+  // A worker starts with each file and ends with it. One reader for both kinds, so one file at a time.
+  const importReader = new ImportReader();
+  app.addHook("onClose", () => importReader.close());
   registerImportRoutes(app, {
     db,
     models,
     proposals,
     limits: config.upload,
     companyName: config.branding.name,
-    readImport,
+    readImport: deps.readImport ?? importReader.read,
   });
+  // Word files on their way to becoming documents (ADR-0049): KeyUsers, Experts and admins.
+  const wordImports = new WordImportService({
+    db,
+    readWord: deps.readWord ?? importReader.readWord,
+    pictures,
+    uploads: config.upload,
+    pictureLimits: config.pictures,
+    ...(deps.wordImportLimits === undefined ? {} : { limits: deps.wordImportLimits }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("wordImports", wordImports);
+  registerWordImportRoutes(app, { imports: wordImports, uploads: config.upload });
+  const wordImportPrune = schedule({
+    job: async () => {
+      const deleted = await wordImports.prune();
+      if (deleted > 0) app.log.info({ deleted }, "word imports deleted: their time was over");
+    },
+    intervalMs: WORD_IMPORT_PRUNE_INTERVAL_MS,
+    onError: (error) => app.log.error({ err: error }, "word imports: prune failed"),
+  });
+  app.addHook("onClose", () => wordImportPrune.stop());
   registerInterviewProposalRoutes(app, {
     db,
     proposals,
@@ -1201,6 +1235,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     auditPrune.start();
     await tokenPrune.run();
     tokenPrune.start();
+    await wordImportPrune.run();
+    wordImportPrune.start();
     await budgetExpiry.run();
     budgetExpiry.start();
     // Finish canonical interview content before generic proposal reconciliation/retention.

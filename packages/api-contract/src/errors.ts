@@ -52,6 +52,9 @@ export const API_ERROR_CODES = [
   "picture_removed",
   "picture_refused",
   "picture_store_full",
+  "invalid_word_file",
+  "word_import_not_found",
+  "word_import_full",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -271,6 +274,15 @@ export const API_ERROR_STATUS = {
    * `PictureStoreFullDetails` (`maxTotalBytes`). Nothing was stored.
    */
   picture_store_full: 409,
+  /**
+   * A Word file that is not read: `details` is `InvalidWordFileDetails` (`reason` from
+   * `INVALID_WORD_FILE_REASONS`). Nothing of it was kept.
+   */
+  invalid_word_file: 422,
+  /** No such import, file or picture of an import: saved, discarded, over, or another person's. */
+  word_import_not_found: 404,
+  /** The import, or all of the install together, takes no more. `details` is `WordImportFullDetails`. */
+  word_import_full: 409,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

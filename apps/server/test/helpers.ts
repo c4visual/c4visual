@@ -25,6 +25,7 @@ import { CompilePool } from "../src/model/compile-pool.ts";
 import { diagramNodes } from "../src/model/diagram-nodes.ts";
 import { engineVersion } from "../src/model/engine-version.ts";
 import type { RecordAudit } from "../src/write/audit.ts";
+import { readWordWithCleanPictures } from "../src/write/word-reader.ts";
 import type { MigrationBefore } from "./database.setup.ts";
 import { unflushed } from "./git-seed.ts";
 
@@ -483,6 +484,7 @@ export function useTestServer(hooks: UseTestServerOptions = {}): StartTestServer
           }),
       ...(ownInterviewPool ? {} : { interviewPool: compilePool }),
       readImport: async (file, limits) => readImportFile(file, limits),
+      readWord: async (data, limits) => readWordWithCleanPictures(data, limits),
       gitRunner: unflushed(),
       ...options.deps,
       ...(options.signInAudit

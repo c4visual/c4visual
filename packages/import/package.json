@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "The spreadsheet import (ADR-0032): reads .xlsx and .csv files, turns their rows into edit operations on a model and writes the import template. Shared by the server and the c4visual CLI; not for the browser.",
+  "description": "The spreadsheet import (ADR-0032): reads .xlsx and .csv files, turns their rows into edit operations on a model and writes the import template; and the reader of Word files (ADR-0049). Shared by the server and the c4visual CLI; not for the browser.",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -21,6 +21,8 @@
   },
   "devDependencies": {
     "@c4visual/engine": "workspace:*",
-    "@types/node": "^24.19.2"
+    "@types/node": "^24.19.2",
+    "micromark": "^4.0.3",
+    "micromark-extension-gfm": "^3.0.0"
   }
 }

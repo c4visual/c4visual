@@ -1337,6 +1337,31 @@ async function storePicture(cookie) {
   return { hash: answer.json.hash, bytes: answer.json.bytes };
 }
 
+/** A Word file saved by Word, with one picture and a tracked change (packages/import/test/fixtures). */
+const WORD_FILE = new URL("../packages/import/test/fixtures/word.docx", import.meta.url);
+
+/**
+ * The image reads a Word file in its worker (ADR-0049, `import-worker.mjs`), keeps it for its author and
+ * deletes it when the import is discarded.
+ */
+async function readWordFile(cookie, label) {
+  const url = "/api/v1/word-imports";
+  const { id } = (await request("POST", url, { cookie })).json;
+  const file = await request("POST", `${url}/${id}/files`, {
+    cookie,
+    body: { name: "word.docx", data: readFileSync(WORD_FILE).toString("base64") },
+  });
+  check(
+    file.status === 201 &&
+      file.json.markdown.startsWith("# Bestellung im ERP anlegen") &&
+      file.json.pictures.length === 1,
+    `${label}: a Word file is read into its text and its picture`,
+  );
+  const discarded = await request("DELETE", `${url}/${id}`, { cookie });
+  const gone = await request("GET", `${url}/${id}`, { cookie });
+  check(discarded.status === 204 && gone.status === 404, `${label}: a discarded import is gone`);
+}
+
 /** The picture {@link storePicture} stored is delivered with its type and all its bytes. */
 async function checkPicture(cookie, picture, label) {
   const answer = await fetch(`${base}/api/v1/pictures/${picture.hash}`, { headers: { cookie } });
@@ -1440,6 +1465,7 @@ async function checkUpgraded(before) {
       "upgrade: the approval of a document and its facts are unchanged",
     );
   }
+  await readWordFile(cookie, "upgrade");
 
   let head = before.main;
   for (const { number, head: expectedHead } of [
@@ -1577,6 +1603,7 @@ async function main(options) {
     const interview = await createInterviewData(cookie, userId);
     const picture = await storePicture(cookie);
     await checkPicture(cookie, picture, "pictures");
+    await readWordFile(cookie, "import");
     const document = await documentApproval(cookie);
     check(
       document?.approval?.person !== null && document?.basis.length > 0,

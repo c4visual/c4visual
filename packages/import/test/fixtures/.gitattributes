@@ -4,3 +4,6 @@
 *.ods  binary
 *.csv  binary
 *.txt  binary
+# Saved by Word.
+*.docx binary
+*.doc  binary

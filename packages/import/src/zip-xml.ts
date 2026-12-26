@@ -124,6 +124,31 @@ export class ZipPackage {
     return this.entries.has(name);
   }
 
+  /** The names of all files in the package. */
+  names(): IterableIterator<string> {
+    return this.entries.keys();
+  }
+
+  /** The uncompressed size the package declares for a file, `undefined` when it has none of the name. */
+  declaredSize(name: string): number | undefined {
+    return this.entries.get(name)?.size;
+  }
+
+  /** Whether any file carries the zip format's own password protection. */
+  get encrypted(): boolean {
+    return [...this.entries.values()].some((entry) => (entry.flags & 0x0001) !== 0);
+  }
+
+  /**
+   * The bytes of a file that exists. They do not count against `maxBytes`: the caller checks
+   * {@link declaredSize} first, past which nothing is inflated.
+   */
+  readBytes(name: string): Uint8Array {
+    const entry = this.entries.get(name);
+    if (entry === undefined) throw damaged(`Missing zip entry: ${name}`);
+    return this.inflate(entry);
+  }
+
   /**
    * The texts of the named entries that exist. Their declared uncompressed sizes count against
    * `maxBytes` (with everything inflated before) before any byte is inflated (413
@@ -142,13 +167,7 @@ export class ZipPackage {
     }
     const texts = new Map<string, string>();
     for (const entry of wanted) {
-      let bytes: Uint8Array;
-      try {
-        bytes = inflateZipEntry(this.data, entry);
-      } catch (error) {
-        if (error instanceof ZipFormatError) throw damaged(`Unreadable zip entry: ${entry.name}`);
-        throw error;
-      }
+      const bytes = this.inflate(entry);
       try {
         const text = utf8.decode(bytes);
         texts.set(entry.name, text.startsWith("﻿") ? text.slice(1) : text);
@@ -157,5 +176,14 @@ export class ZipPackage {
       }
     }
     return texts;
+  }
+
+  private inflate(entry: ZipEntry): Uint8Array {
+    try {
+      return inflateZipEntry(this.data, entry);
+    } catch (error) {
+      if (error instanceof ZipFormatError) throw damaged(`Unreadable zip entry: ${entry.name}`);
+      throw error;
+    }
   }
 }
