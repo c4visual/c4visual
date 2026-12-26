@@ -320,6 +320,20 @@ describe("a save", () => {
     expect(fileChanges(next).delete).toEqual([]);
   });
 
+  test("a restored draft of chained renames, saved and discarded: every text is still there", () => {
+    const chained = moved(
+      moved(load(listed(), EDI, ANNAHME), EDI, "catalog/edi-alt.md"),
+      ANNAHME,
+      EDI,
+    );
+    // The draft cannot say that edi.md moved: another text took its path.
+    const saved = withChanges(listed(), storeChanges(chained));
+    expect(saved.moves).toEqual({ [ANNAHME]: EDI });
+    const after = committedStore(discardChanges(saved), saved, NEXT);
+    expect(textAt(after, EDI)).toBe(TEXTS[EDI]);
+    expect(textAt(after, ANNAHME)).toBe(TEXTS[ANNAHME]);
+  });
+
   test("a moved text whose loaded version was never read goes back with what the save moved", () => {
     const target = "catalog/edi.md";
     // After an update that kept „Meine Fassung“, the source has another person's text, unread.
@@ -338,68 +352,94 @@ describe("a save", () => {
   });
 
   test("whatever the order of steps, no text is lost and none is sent that is not there", () => {
-    // A fixed linear congruential generator: the same 3000 orders on every run.
+    // A fixed generator (mulberry32): the same 3000 orders on every run.
     let seed = 20261226;
     const pick = <T>(items: readonly T[]): T => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return items[Math.floor((seed / 2147483648) * items.length)] as T;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let bits = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      bits = (bits + Math.imul(bits ^ (bits >>> 7), 61 | bits)) ^ bits;
+      return items[Math.floor((((bits ^ (bits >>> 14)) >>> 0) / 2 ** 32) * items.length)] as T;
     };
     const free = ["catalog/x.md", "departments/logistik/y.md", "catalog/z.md"];
     const written = Object.keys(TEXTS);
-    const step = (store: WorkingCopyStore, typed: string, deletes: boolean): WorkingCopyStore => {
+    // What each commit has: the loaded one, and a newer one where another person changed a text.
+    const texts: Record<string, Readonly<Record<string, string>>> = { [COMMIT]: TEXTS };
+    const opened = (store: WorkingCopyStore, path: string) =>
+      withDocumentText(store, store.base ?? "", path, texts[store.base ?? ""]?.[path] ?? "");
+    type Kind = "open" | "edit" | "move" | "delete" | "create";
+    const step = (
+      store: WorkingCopyStore,
+      typed: string,
+      kinds: readonly Kind[],
+    ): WorkingCopyStore => {
       const paths = filePaths(store).filter((path) => path.endsWith(".md") && path !== LATIN);
       const path = pick(paths);
       if (path === undefined) return store;
-      const opened = written.includes(path)
-        ? withDocumentText(store, COMMIT, path, TEXTS[path] ?? "")
-        : store;
-      switch (pick(["open", "edit", "move", "move", "delete", "create"])) {
+      const ready = opened(store, path);
+      switch (pick(kinds)) {
         case "edit":
-          return editFile(opened, path, typed);
+          return editFile(ready, path, typed);
         case "move": {
-          const edit = moveFile(opened, path, pick([...free, ...written]));
-          return edit.ok ? edit.store : opened;
+          const edit = moveFile(ready, path, pick([...free, ...written]));
+          return edit.ok ? edit.store : ready;
         }
         case "delete":
-          return deletes ? deleteFile(store, path) : store;
+          return deleteFile(store, path);
         case "create": {
           const edit = createFile(store, pick([...free, ...written]), typed);
           return edit.ok ? edit.store : store;
         }
         default:
-          return opened;
+          return ready;
       }
     };
     const textsOf = (store: WorkingCopyStore) =>
       new Set([...(store.documents?.values() ?? [])].map(({ id }) => id));
+    const all: readonly Kind[] = ["open", "edit", "move", "move", "delete", "create"];
+    let checked = 0;
     for (let run = 0; run < 3000; run += 1) {
       let store = listed();
-      for (let n = pick([1, 2, 3, 4, 5]); n > 0; n -= 1) store = step(store, `vor ${n}\n`, true);
+      for (let n = pick([1, 2, 3, 4, 5]); n > 0; n -= 1) store = step(store, `vor ${n}\n`, all);
+      // Half the runs reload the page here, or update onto another person's change.
+      const between = pick(["none", "none", "draft", "update"]);
+      if (between === "draft") store = withChanges(listed(), storeChanges(store));
+      if (between === "update") {
+        const changed = { ...TEXTS, [pick(written)]: `andere ${run}\n` };
+        texts[NEXT] = changed;
+        const head = workspace(NEXT, changed);
+        const paths = conflictsOf(planRebase(store, head)).map(({ path }) => path);
+        const chosen = paths.map((path) => [path, pick(["mine", "theirs"] as const)] as const);
+        store = rebaseStore(store, head, Object.fromEntries(chosen)).store;
+        for (let n = pick([0, 1, 2]); n > 0; n -= 1) store = step(store, `danach ${n}\n`, all);
+      }
       const saved = store;
       if (pick([true, true, false])) store = discardChanges(store);
-      const beforeLater = store;
-      for (let n = pick([0, 1, 2, 3]); n > 0; n -= 1) store = step(store, `nach ${n}\n`, false);
-      const after = committedStore(store, saved, NEXT);
+      const submitted = store;
+      // In two of three runs nothing replaces or deletes a text any more, so each must still be there.
+      const later = pick<readonly Kind[]>([all, ["open", "move"], ["open", "move"]]);
+      for (let n = pick([0, 1, 2, 3]); n > 0; n -= 1) store = step(store, `nach ${n}\n`, later);
+      const after = committedStore(store, saved, "c".repeat(40));
       const has = textsOf(after);
       // Never a throw, and every text sent is the one the list names.
       for (const { path, content } of fileChanges(after).upsert) {
-        if (path.endsWith(".md"))
+        if (path.endsWith(".md")) {
           expect(documentFileOf(path, content).id).toBe(after.documents?.get(path)?.id);
+        }
       }
       // What was typed after the submit is there.
       for (const { path, id, text } of store.documents?.values() ?? []) {
-        if (text !== undefined && beforeLater.documents?.get(path)?.id !== id)
-          expect(has).toContain(id);
+        if (text === undefined || submitted.documents?.get(path)?.id === id) continue;
+        expect(has, `run ${run}`).toContain(id);
       }
-      // A loaded text the save kept somewhere is still somewhere, unless a later edit replaced it.
-      const edited = [...(store.documents?.values() ?? [])].some(({ text }) =>
-        text?.startsWith("nach"),
-      );
-      if (edited) continue;
-      for (const { id } of listed().documents?.values() ?? []) {
-        if (textsOf(saved).has(id)) expect(has, `run ${run}`).toContain(id);
+      if (later === all) continue;
+      // A text of the loaded commit that the save kept, wherever it is, is still somewhere.
+      for (const { id } of saved.baseDocuments?.values() ?? []) {
+        if (!textsOf(saved).has(id)) continue;
+        checked += 1;
+        expect(has, `run ${run}`).toContain(id);
       }
     }
+    expect(checked).toBeGreaterThan(5000);
   });
 
   test("a document moved while the save ran is a move of the new commit", () => {

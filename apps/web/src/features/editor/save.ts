@@ -316,18 +316,25 @@ export function committedStore(
 /**
  * `current` with a text for each document that differs from the new commit. Only a "Verwerfen" while the
  * save ran leaves one without: back as loaded, its text never read (a document deleted unopened, or one
- * another person changed). If the save had moved it, it gets the text it had there, else it is as the
- * commit has it: a change nobody can write is none.
+ * another person changed). It gets its own text if the save has that at another path, else the text the
+ * save moved from its path, else it is as the commit has it: a change nobody can write is none.
  */
 function withSavedTexts(current: WorkingCopyStore, saved: WorkingCopyStore): WorkingCopyStore {
   if (current.documents === undefined) return current;
   const documents = new Map(current.documents);
+  const written = new Map(
+    [...(saved.documents?.values() ?? [])].flatMap(({ id, text }) =>
+      id === null || text === undefined ? [] : [[id, text] as const],
+    ),
+  );
   for (const { path, id, text } of current.documents.values()) {
     const committed = saved.documents?.get(path);
     if (text !== undefined || (committed !== undefined && committed.id === id)) continue;
     const to = saved.moves[path];
-    const moved = to === undefined ? undefined : textAt(saved, to);
-    if (moved !== undefined) documents.set(path, writtenDocument(path, moved));
+    const own =
+      (id === null ? undefined : written.get(id)) ??
+      (to === undefined ? undefined : textAt(saved, to));
+    if (own !== undefined) documents.set(path, writtenDocument(path, own));
     else if (committed !== undefined) documents.set(path, committed);
     else documents.delete(path);
   }
