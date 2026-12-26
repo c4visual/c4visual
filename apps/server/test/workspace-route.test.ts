@@ -81,16 +81,21 @@ describe("GET /api/v1/refs/:ref/workspace", () => {
     const { server, cookie, main } = await seeded();
     const url = "/api/v1/refs/main/workspace";
     const first = await getJson(server.app, cookie, url);
-    expect(first.headers.etag).toBe(`"${main}"`);
+    expect(first.headers.etag).toBe(`"${main}.v2"`);
     expect(first.headers["cache-control"]).toBe("private, no-cache");
-    const again = await getJson(server.app, cookie, url, { "if-none-match": `W/"x", "${main}"` });
+    const again = await getJson(server.app, cookie, url, {
+      "if-none-match": `W/"x", "${main}.v2"`,
+    });
     expect(again.status).toBe(304);
-    expect(again.headers.etag).toBe(`"${main}"`);
+    expect(again.headers.etag).toBe(`"${main}.v2"`);
     expect(again.headers["cache-control"]).toBe("private, no-cache");
     const byCommit = await getJson(server.app, cookie, `/api/v1/refs/${main}/workspace`, {
-      "if-none-match": `"${main}"`,
+      "if-none-match": `"${main}.v2"`,
     });
     expect(byCommit.status).toBe(304);
+    // A browser that kept the answer of a release without documents gets a new one.
+    const before = await getJson(server.app, cookie, url, { "if-none-match": `"${main}"` });
+    expect(before.status).toBe(200);
     const other = await getJson(server.app, cookie, url, { "if-none-match": '"other"' });
     expect(other.status).toBe(200);
   });
@@ -113,7 +118,11 @@ describe("GET /api/v1/refs/:ref/workspace", () => {
     const cookie = await login(server.app);
     const answer = await getJson(server.app, cookie, "/api/v1/refs/main/workspace");
     expect(answer).toMatchObject({ status: 200, body: { commit: null, files: [] } });
-    expect(WorkspaceResponse.parse(answer.body)).toEqual({ commit: null, files: [] });
+    expect(WorkspaceResponse.parse(answer.body)).toEqual({
+      commit: null,
+      files: [],
+      documents: [],
+    });
     expect(answer.headers.etag).toBeUndefined();
     expect(answer.headers["cache-control"]).toBe("private, no-cache");
     const scenario = await getJson(server.app, cookie, "/api/v1/refs/scenario%2Fx/workspace");

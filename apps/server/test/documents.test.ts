@@ -1,0 +1,340 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { UploadPreview, WorkspaceResponse } from "@c4visual/api-contract";
+import { contentIdOf, isDocumentPath } from "@c4visual/model";
+import { FolderWorkspace, isDocumentFile } from "@c4visual/workspace";
+import type { FastifyInstance } from "fastify";
+import { describe, expect, test, vi } from "vitest";
+import { caseTwinOf } from "../src/write/case-twins.ts";
+import { useSeededRepository } from "./git-seed.ts";
+import { sessionFor, useTestServer } from "./helpers.ts";
+import {
+  commitStaged,
+  filesBody,
+  getJson,
+  stage,
+  UPLOAD_TIMEOUT,
+  WORKSPACE_CONFIG,
+  zipBase64,
+} from "./model-fixtures.ts";
+
+// The texts of documents (`.md` below `catalog/` and `departments/<id>/`, ADR-0049) in the one write
+// path, over REST on real git: an older repository that holds some keeps loading and saving; a KeyUser
+// proposes them in the own department; an upload leaves out what it cannot store; the answers grow by
+// the list, never by the texts.
+vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+
+const startServer = useTestServer({ warm: true, compiles: true });
+
+const TEXT = "1. Bestellung öffnen\n2. Speichern\n";
+const EINKAUF_FILE = "departments/einkauf/einkauf.c4v";
+const DOCUMENT = "departments/einkauf/anleitungen/bestellen.md";
+const MODEL: Readonly<Record<string, string>> = {
+  "c4visual.json": WORKSPACE_CONFIG,
+  "catalog/organization.c4v": 'company muster "Muster GmbH" {\n}\n',
+  "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n}\n',
+  [EINKAUF_FILE]: 'department einkauf "Einkauf" {\n  uses erp\n}\n',
+};
+const EINKAUF_CHANGED = MODEL[EINKAUF_FILE]?.replace('"Einkauf"', '"Einkauf und Logistik"') ?? "";
+
+/**
+ * A repository from before spec 1.6 that holds Markdown files nobody checked: `scenario/alt`.
+ */
+const seeded = useSeededRepository([
+  { ref: "main", parent: null, files: { ...MODEL, [DOCUMENT]: TEXT } },
+  {
+    ref: "scenario/alt",
+    parent: 0,
+    files: {
+      "README.md": "# Workspace\n",
+      "catalog/aux.md": TEXT,
+      "departments/einkauf/README.md": TEXT,
+      "departments/einkauf/crlf.md": TEXT.replaceAll("\n", "\r\n"),
+      "departments/einkauf/gross.md": "x".repeat(1024 * 1024 + 1),
+    },
+    entries: {
+      "departments/einkauf/latin1.md": {
+        mode: "100644",
+        content: Buffer.from("Schlüssel\n", "latin1"),
+      },
+    },
+  },
+]);
+
+async function start(grants: Parameters<typeof sessionFor>[1] = [{ role: "expert" }]) {
+  const { commits, copy } = seeded();
+  const { repoPath, workspace } = await copy();
+  const server = await startServer({ config: { repoPath }, deps: { workspace } });
+  const { cookie } = await sessionFor(server, grants);
+  return { app: server.app, server, workspace, cookie, main: commits[0] as string };
+}
+
+async function post(app: FastifyInstance, cookie: string, url: string, payload: object) {
+  const answer = await app.inject({ method: "POST", url, headers: { cookie }, payload });
+  return { status: answer.statusCode, body: answer.json() };
+}
+
+const commit = (
+  app: FastifyInstance,
+  cookie: string,
+  ref: string,
+  parent: string,
+  changes: object,
+) =>
+  post(app, cookie, `/api/v1/refs/${encodeURIComponent(ref)}/commits`, {
+    expectedParent: parent,
+    changes,
+    origin: "editor",
+  });
+
+const fileUrl = (ref: string, path: string) =>
+  `/api/v1/refs/${encodeURIComponent(ref)}/files/${encodeURIComponent(path)}`;
+
+describe("a repository from before spec 1.6 that holds Markdown files", () => {
+  const ref = "scenario/alt";
+
+  test("loads with the same model and findings, its texts listed", async () => {
+    const { app, cookie } = await start();
+    const answer = await getJson(app, cookie, `/api/v1/refs/${encodeURIComponent(ref)}/workspace`);
+    const body = WorkspaceResponse.parse(answer.body);
+    expect(body.files.map(({ path }) => path)).toEqual(Object.keys(MODEL).sort());
+    const id = contentIdOf(TEXT);
+    expect(body.documents).toEqual([
+      { path: "catalog/aux.md", id, unreadable: "name" },
+      { path: "departments/einkauf/README.md", id },
+      { path: DOCUMENT, id },
+      { path: "departments/einkauf/crlf.md", id },
+      { path: "departments/einkauf/gross.md", id: null, unreadable: "size" },
+      { path: "departments/einkauf/latin1.md", id: null, unreadable: "encoding" },
+    ]);
+    const [old, main] = await Promise.all(
+      [ref, "main"].map((name) =>
+        getJson(app, cookie, `/api/v1/refs/${encodeURIComponent(name)}/diagnostics`),
+      ),
+    );
+    expect(old?.status).toBe(200);
+    expect(old?.body.diagnostics).toEqual(main?.body.diagnostics);
+  });
+
+  test("takes the save of a .c4v file and leaves the texts alone", async () => {
+    const { app, cookie, workspace } = await start();
+    const parent = (await workspace.resolve(`refs/heads/${ref}`)) as string;
+    const saved = await commit(app, cookie, ref, parent, {
+      upsert: [{ path: EINKAUF_FILE, content: EINKAUF_CHANGED }],
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    // The unreadable texts are still there, byte by byte.
+    const left = await workspace.changedPaths(parent, saved.body.commit);
+    expect(left).toEqual([{ path: EINKAUF_FILE, status: "M" }]);
+  });
+
+  test("an unreadable text can be deleted or replaced, and is not opened", async () => {
+    const { app, cookie, workspace } = await start();
+    for (const path of ["departments/einkauf/latin1.md", "departments/einkauf/gross.md"]) {
+      expect((await getJson(app, cookie, fileUrl(ref, path))).status).toBe(404);
+    }
+    const parent = (await workspace.resolve(`refs/heads/${ref}`)) as string;
+    const saved = await commit(app, cookie, ref, parent, {
+      delete: ["departments/einkauf/latin1.md"],
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+  });
+});
+
+test("an old text in a folder spelled otherwise refuses no save of a .c4v file, only one of a text", () => {
+  const base = [EINKAUF_FILE, "departments/Einkauf/README.md"];
+  const change = (path: string) => ({ upsert: [{ path, content: "" }], delete: [] });
+  expect(caseTwinOf(change(EINKAUF_FILE), base)).toBeUndefined();
+  expect(caseTwinOf(change(DOCUMENT), base)).toMatchObject({ path: DOCUMENT });
+  expect(caseTwinOf(change("departments/EINKAUF/neu.c4v"), base)).toMatchObject({
+    twin: EINKAUF_FILE,
+  });
+});
+
+describe("one write path", () => {
+  test("a commit stores the text and the file route returns it when it is opened", async () => {
+    const { app, cookie, main } = await start();
+    const path = "catalog/anleitungen/erp.md";
+    const saved = await commit(app, cookie, "main", main, {
+      upsert: [
+        { path, content: `\ufeff${TEXT.replaceAll("\n", "\r\n")}` },
+        // Equal to the stored text but for its line endings: no change.
+        { path: DOCUMENT, content: TEXT.replaceAll("\n", "\r\n") },
+      ],
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    expect(saved.body.files).toEqual([{ path, change: "added" }]);
+    expect((await getJson(app, cookie, fileUrl("main", path))).body).toMatchObject({
+      content: TEXT,
+    });
+  });
+
+  test("a text above 1 MiB and a README in the root are refused", async () => {
+    const { app, cookie, main } = await start();
+    const refused = async (path: string, content: string) =>
+      (await commit(app, cookie, "main", main, { upsert: [{ path, content }] })).body;
+    expect(await refused(DOCUMENT, "x".repeat(1024 * 1024 + 1))).toMatchObject({
+      code: "invalid_changes",
+      details: { reason: "document-too-large", path: DOCUMENT },
+    });
+    expect(await refused("README.md", TEXT)).toMatchObject({
+      details: { reason: "not-workspace-file" },
+    });
+    expect(await refused("departments/einkauf/Anleitungen/b.md", TEXT)).toMatchObject({
+      details: { reason: "unsafe-path" },
+    });
+  });
+
+  test("a KeyUser proposes texts of the own department only", async () => {
+    const { app, cookie, main } = await start([{ role: "keyuser", department: "einkauf" }]);
+    const propose = (path: string) =>
+      post(app, cookie, "/api/v1/proposals", {
+        title: "Anleitung",
+        target: "main",
+        baseCommit: main,
+        changes: { upsert: [{ path, content: "Neu\n" }] },
+        origin: "editor",
+      });
+    const proposed = await propose(DOCUMENT);
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(201);
+    const review = await getJson<{ files: unknown }>(
+      app,
+      cookie,
+      `/api/v1/proposals/${proposed.body.number}/review`,
+    );
+    expect(review.body.files).toEqual([{ path: DOCUMENT, change: "modified" }]);
+    for (const path of ["catalog/erp.md", "departments/vertrieb/x.md"]) {
+      expect(await propose(path), path).toMatchObject({ status: 403, body: { code: "forbidden" } });
+    }
+  });
+});
+
+describe("an upload", () => {
+  const latin1 = Buffer.from("Schlüssel\n", "latin1");
+
+  test("leaves out the texts it cannot store, names them and saves the rest", async () => {
+    const { app, cookie } = await start();
+    const zip = zipBase64([
+      [EINKAUF_FILE, EINKAUF_CHANGED],
+      ["README.md", "# Workspace\n"],
+      ["departments/einkauf/neu.md", TEXT],
+      ["departments/einkauf/latin1.md", latin1],
+      ["departments/einkauf/gross.md", "x".repeat(1024 * 1024 + 1)],
+      ["departments/einkauf/aux.md", TEXT],
+      ["departments/einkauf/NEU.md", TEXT],
+      ["departments/einkauf/Anleitungen/x.md", TEXT],
+    ]);
+    const staged = await stage(app, cookie, "main", { kind: "zip", data: zip });
+    expect(staged.status, JSON.stringify(staged.body)).toBe(201);
+    const preview = UploadPreview.parse(staged.body);
+    expect(preview.files).toEqual([
+      { path: "departments/einkauf/NEU.md", change: "added" },
+      { path: EINKAUF_FILE, change: "modified" },
+    ]);
+    expect(preview.skippedDocuments).toEqual([
+      { path: "departments/einkauf/Anleitungen/x.md", reason: "name" },
+      { path: "departments/einkauf/aux.md", reason: "name" },
+      { path: "departments/einkauf/gross.md", reason: "size" },
+      { path: "departments/einkauf/latin1.md", reason: "encoding" },
+      { path: "departments/einkauf/neu.md", reason: "name" },
+    ]);
+    // Listed as every Markdown file was before.
+    expect(preview.ignored).toEqual(
+      ["README.md", ...(preview.skippedDocuments ?? []).map(({ path }) => path)].sort(),
+    );
+    const committed = await commitStaged(app, cookie, "main", staged.body.id);
+    expect(committed.status, JSON.stringify(committed.body)).toBe(200);
+  });
+
+  test("a single file whose text is no Unicode is left out too", async () => {
+    const { app, cookie } = await start();
+    const body = filesBody({ [EINKAUF_FILE]: EINKAUF_CHANGED, [DOCUMENT]: "\ud800" });
+    const staged = await stage(app, cookie, "main", body);
+    expect(staged.body.skippedDocuments).toEqual([{ path: DOCUMENT, reason: "encoding" }]);
+  });
+});
+
+test("a server and a folder give the same documents the same ids", async () => {
+  const { workspace, main } = await start();
+  const folder = await mkdtemp(join(tmpdir(), "c4v-server-documents-"));
+  try {
+    const files = { [DOCUMENT]: TEXT.replaceAll("\n", "\r\n") };
+    for (const [path, content] of Object.entries(files)) {
+      await mkdir(dirname(join(folder, path)), { recursive: true });
+      await writeFile(join(folder, path), content);
+    }
+    expect(await new FolderWorkspace(folder).readDocuments(contentIdOf)).toEqual(
+      await workspace.readDocuments(main, contentIdOf),
+    );
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("the workspace package judges a document's path as the model does", () => {
+  for (const path of [
+    "README.md",
+    "catalog/erp.md",
+    "catalog/a/b.md",
+    "catalog/.md",
+    "catalog/erp.MD",
+    "Catalog/erp.md",
+    "departments/x.md",
+    "departments/einkauf/x.md",
+    "departments/ein-kauf/x.md",
+    "departments/einkauf/a/b/x.md",
+    "departments/einkauf/x.md.bak",
+    "docs/departments/einkauf/x.md",
+  ]) {
+    expect(isDocumentFile(path), path).toBe(isDocumentPath(path));
+  }
+});
+
+describe("500 documents of 20 KB", () => {
+  const COUNT = 500;
+  const many = useSeededRepository([
+    { ref: "main", parent: null, files: MODEL },
+    {
+      ref: "scenario/viele",
+      parent: 0,
+      files: Object.fromEntries(
+        Array.from({ length: COUNT }, (_, index) => [
+          `departments/einkauf/anleitung-${String(index).padStart(3, "0")}.md`,
+          `${index}\n${"x".repeat(20 * 1024)}`,
+        ]),
+      ),
+    },
+  ]);
+
+  test("the compile and the workspace answer grow by the list only", async () => {
+    const { repoPath, workspace } = await many().copy();
+    const inputs: { files: number; documents: number }[] = [];
+    const { compile } = await import("@c4visual/engine");
+    const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+    const server = await startServer({
+      config: { repoPath },
+      deps: {
+        workspace,
+        compile: (files, documents) => {
+          inputs.push({ files: size([...files]), documents: size(documents ?? []) });
+          return compile(files, documents);
+        },
+      },
+    });
+    const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+    const bytes = async (ref: string) => {
+      const base = `/api/v1/refs/${encodeURIComponent(ref)}`;
+      expect((await getJson(server.app, cookie, `${base}/diagnostics`)).status).toBe(200);
+      return size((await getJson(server.app, cookie, `${base}/workspace`)).body);
+    };
+    const without = await bytes("main");
+    const withDocuments = await bytes("scenario/viele");
+    // One entry: a path of 39 characters, an id of 40 and the JSON around them.
+    expect(withDocuments - without).toBeLessThan(COUNT * 120);
+    const [small, large] = inputs;
+    expect(large?.files).toBe(small?.files);
+    expect(large?.documents).toBeLessThan(COUNT * 120);
+    expect(large?.documents).toBeGreaterThan(COUNT * 40);
+  });
+});

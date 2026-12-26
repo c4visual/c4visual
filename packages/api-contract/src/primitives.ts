@@ -1,6 +1,7 @@
 import {
   type DiagnosticCode,
   type ElementKey,
+  isDocumentPath,
   isElementKey,
   isSafeRelativePath,
   MAX_PATH_LENGTH,
@@ -163,11 +164,12 @@ const WORKSPACE_FILE = new RegExp(
 
 /**
  * True for a safe path that belongs to the workspace layout (spec §3): `c4visual.json`,
- * `catalog/**\/*.c4v`, `departments/<id>/**\/*.c4v` and `departments/<id>/**\/*.bpmn`. Other files
- * (README, images) are ignored by the compiler and are not committed from uploads.
+ * `catalog/**\/*.c4v`, `departments/<id>/**\/*.c4v`, `departments/<id>/**\/*.bpmn` and the texts of
+ * documents (`isDocumentPath` of `@c4visual/model`: `.md` below either folder, spec 1.6). Other files
+ * (a README in the root, images) are ignored by the compiler and are not committed from uploads.
  */
 export function isWorkspaceFilePath(path: string): boolean {
-  return isSafeRelativePath(path) && WORKSPACE_FILE.test(path);
+  return isSafeRelativePath(path) && (WORKSPACE_FILE.test(path) || isDocumentPath(path));
 }
 
 /** A path for uploads: see `isSafeRelativePath` (`@c4visual/model`). */

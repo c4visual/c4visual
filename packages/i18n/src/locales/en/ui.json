@@ -2914,6 +2914,7 @@
       "elementsRemoved": "Removed",
       "errors": {
         "compileErrors": "The server refused the save: the changes bring new errors. Fix them and save again.",
+        "documentTooLarge": "{{path}} is too large: the text of a document may have at most 1 MB.",
         "duplicatePath": "The path {{path}} occurs twice.",
         "failed": "Saving did not work. Please try again.",
         "forbidden": "You may not save to {{ref}}.",
@@ -4541,6 +4542,7 @@
     "refused": "C4visual refused the push. Nothing was written.",
     "rule": {
       "delete": "A push never deletes a branch.",
+      "documentTooLarge": "The text of the document “{{path}}” is too large; at most 1 MB is allowed.",
       "forbidden": "Not allowed ({{reason}}).",
       "interviewProposalRole": "Proposal #{{number}} comes from an interview; only experts and admins push to it.",
       "invalidTarget": "The push option target= names exactly one target: main or scenario/<name>.",
@@ -5594,6 +5596,7 @@
       "baseRequired_one": "Replacing or deleting an existing file needs `base`: {{paths}}; nothing was proposed. Pass the `commit` get_file answered when you read it, or use `edits`.",
       "baseRequired_other": "Replacing or deleting an existing file needs `base`: {{paths}}; nothing was proposed. Pass the `commit` get_file answered when you read them, or use `edits`.",
       "change": {
+        "documentTooLarge": "The text of a document is too large (at most 1 MB): \"{{path}}\"; nothing was proposed.",
         "duplicatePath": "Path occurs twice in the change set: \"{{path}}\"; nothing was proposed.",
         "missingDelete": "The file to delete does not exist: \"{{path}}\"; nothing was proposed.",
         "notUnicode": "Not valid Unicode text (a lone surrogate): \"{{path}}\"; nothing was proposed.",

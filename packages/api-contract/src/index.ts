@@ -195,6 +195,7 @@ export {
   FileParams,
   FileResponse,
   ModelResponse,
+  WorkspaceDocument,
   WorkspaceFile,
   WorkspaceResponse,
 } from "./compiled";
@@ -748,6 +749,8 @@ export {
   FileChange,
   ProposeUploadParams,
   ProposeUploadRequest,
+  SKIPPED_DOCUMENT_REASONS,
+  SkippedDocumentReason,
   StepNames,
   UploadDelta,
   UploadFile,

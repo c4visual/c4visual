@@ -2,8 +2,10 @@ import {
   type CaseTwin,
   compareStrings,
   findCaseTwin,
+  isDocumentPath,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
+  MAX_DOCUMENT_BYTES,
   type MovedPaths,
   RENAMED_KEY_CHECKS,
 } from "@c4visual/model";
@@ -142,6 +144,8 @@ export const INVALID_CHANGES_REASONS = [
    * or its `to` is the target of another entry. `details.path` is the entry's `from`.
    */
   "invalid-moved-path",
+  /** The text of a document (`.md`) is larger than `MAX_DOCUMENT_BYTES` (1 MiB, spec §3). */
+  "document-too-large",
 ] as const;
 
 export const InvalidChangesReason = z.enum(INVALID_CHANGES_REASONS);
@@ -304,17 +308,23 @@ function tooLarge(limits: FileChangesLimits, limit: "maxBytes" | "maxFiles"): Fi
   };
 }
 
+/** The bytes of a document's text as it is stored: without a byte order mark, CRLF as LF. */
+function storedBytes(text: string): number {
+  return utf8Length((text.startsWith("\ufeff") ? text.slice(1) : text).replaceAll("\r\n", "\n"));
+}
+
 /**
  * The rules every write channel applies to a change set, before it touches git: every path safe
  * (`isSafeWorkspacePath`: no `.git` segment in any case, nor an NTFS/HFS+ alias of it) and a
- * workspace file (`isWorkspaceFilePath`: `c4visual.json`, `*.c4v`, `*.bpmn` in the layout of spec
+ * workspace file (`isWorkspaceFilePath`: `c4visual.json`, `*.c4v`, `*.bpmn`, `*.md` in the layout of spec
  * §3); every upserted path one Windows can check out (`isPortableWorkspacePath`, `unsafe-path`:
  * no device name, none of `< > " | ? *`, no dot or space at the end of a segment; a deleted path
  * is not checked, so a file with such a name can be moved away); each path once across
  * `upsert` and `delete`; no two upserts that differ only in letter case (`findCaseTwin`,
  * `unsafe-path` at the first of them); at least one entry; at most `limits.maxFiles`
  * entries; every upserted content well-formed Unicode (`isWellFormed`: no lone surrogate, which
- * UTF-8 would store as U+FFFD; `not-unicode` with the path); at most `limits.maxBytes` UTF-8 bytes
+ * UTF-8 would store as U+FFFD; `not-unicode` with the path); every document's text at most
+ * `MAX_DOCUMENT_BYTES` as it is stored (`document-too-large`); at most `limits.maxBytes` UTF-8 bytes
  * of content. Returns the first problem in that order, entries in list order (upserts first), or
  * `undefined`. What needs the repository (`missing-delete`, `base-not-on-target`, `up-to-date`,
  * an upsert equal to the base, an upsert with a case twin in the resulting tree) the server checks.
@@ -358,6 +368,15 @@ export function checkFileChanges(
       return invalidChanges(
         "not-unicode",
         `Not valid Unicode text (a lone surrogate): ${file.path}`,
+        file.path,
+      );
+    }
+  }
+  for (const file of changes.upsert) {
+    if (isDocumentPath(file.path) && storedBytes(file.content) > MAX_DOCUMENT_BYTES) {
+      return invalidChanges(
+        "document-too-large",
+        `The text of a document holds at most ${MAX_DOCUMENT_BYTES} bytes: ${file.path}`,
         file.path,
       );
     }

@@ -17,7 +17,14 @@ test("the lightweight entry exposes the classifier without loading the compiler"
     "classifyFile",
   ]);
   expect(classification.WORKSPACE_CONFIG_FILE).toBe("c4visual.json");
-  expect(classification.FILE_KINDS).toEqual(["config", "catalog", "department", "bpmn", "ignored"]);
+  expect(classification.FILE_KINDS).toEqual([
+    "config",
+    "catalog",
+    "department",
+    "bpmn",
+    "document",
+    "ignored",
+  ]);
   expect(classification.classifyFile("c4visual.json")).toEqual({ kind: "config" });
   expect(classification.classifyFile("catalog/systems.c4v")).toEqual({ kind: "catalog" });
   expect(classification.classifyFile("departments/einkauf/einkauf.c4v")).toEqual({

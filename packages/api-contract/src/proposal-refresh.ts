@@ -161,8 +161,17 @@ export const ProposalConflict = z.object({
   /** Repository-relative POSIX path, as in the merged tree. */
   path: SafeRelativePath,
   kind: MergeConflictKind,
-  /** A `.bpmn` (ADR-0025): one whole-file conflict, resolved only by taking a side. */
+  /**
+   * A `.bpmn` (ADR-0025) or the text of a document (`.md`, ADR-0049): one whole-file conflict,
+   * resolved only by taking a side.
+   */
   wholeFile: z.boolean(),
+  /**
+   * The side the dialog starts with: the scenario's own text (`proposal`) of a document when a
+   * scenario is updated from its source. Absent: nothing is preselected, as in the refresh of a
+   * proposal, where an Expert chooses. The refresh itself always needs the resolution.
+   */
+  preselected: z.enum(["proposal", "target"]).optional(),
   /** The merge base's version. */
   base: z.string().nullable(),
   /** The proposal head's version (`take: "proposal"`). */
@@ -208,7 +217,7 @@ export const RefreshConflicts = z.object({
   mergeBase: CommitId.nullable(),
   conflicts: z.array(ProposalConflict),
   /**
-   * The workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`) the refreshed branch changed since
+   * The workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`, `*.md`) the refreshed branch changed since
    * the merge base and the other side did not, sorted by path: the refresh keeps the branch's
    * version (a deletion included). `[]` when the two share no history.
    */

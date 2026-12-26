@@ -1,10 +1,18 @@
 import {
   isWorkspaceFilePath,
   type PayloadTooLargeDetails,
+  type SkippedDocumentReason,
   type UploadRequest,
 } from "@c4visual/api-contract";
 import { inflateZipEntry, readZipDirectory, type ZipEntry, ZipFormatError } from "@c4visual/import";
-import { isPortableWorkspacePath, isSafeRelativePath, isSafeWorkspacePath } from "@c4visual/model";
+import {
+  documentFileOf,
+  isDocumentPath,
+  isPortableWorkspacePath,
+  isSafeRelativePath,
+  isSafeWorkspacePath,
+  MAX_DOCUMENT_BYTES,
+} from "@c4visual/model";
 import { type FileSet, toStoredText } from "@c4visual/workspace";
 import type { UploadConfig } from "../config.ts";
 import { ApiProblem } from "../errors.ts";
@@ -16,8 +24,22 @@ export interface ExtractedUpload {
    * BOM and with LF line endings, exactly as git will store and return it.
    */
   readonly files: FileSet;
-  /** Uploaded paths outside the workspace layout, sorted; not committed. */
+  /**
+   * Uploaded paths outside the workspace layout and the documents of `skippedDocuments`, sorted; not
+   * committed.
+   */
   readonly ignored: readonly string[];
+  /**
+   * The texts of documents that cannot be stored, sorted by path: left out with the reason, so an
+   * upload that worked before spec 1.6, which ignored them, still does (ADR-0049).
+   */
+  readonly skippedDocuments: readonly SkippedDocument[];
+}
+
+/** A document's text an upload leaves out, and why. */
+export interface SkippedDocument {
+  readonly path: string;
+  readonly reason: SkippedDocumentReason;
 }
 
 /** Why an upload is unusable: `details.reason` of `invalid_upload`. */
@@ -68,7 +90,8 @@ function byPath(a: string, b: string): number {
  * `aux.c4v`, none of `< > " | ? *`, no dot or space at the end of a name), while other entries may
  * sit in `.git/` or have such a name and are ignored; no duplicates; workspace files valid UTF-8; at
  * least one workspace file (`invalid_upload`, with `details.reason` and `path`). Files outside the
- * layout are only listed in `ignored`.
+ * layout are only listed in `ignored`. A Markdown file of the layout (the text of a document) that
+ * breaks one of these rules or is larger than 1 MiB is left out alone (`skippedDocuments`).
  *
  * A zip whose entries all sit in one top-level folder (as when the workspace folder itself was
  * zipped) and that has no workspace file outside it is read relative to that folder.
@@ -80,9 +103,13 @@ export function extractUpload(request: UploadRequest, limits: UploadConfig): Ext
     request.kind === "files" ? fromFiles(request.files, limits) : fromZip(request.data, limits);
   const files = new Map<string, string>();
   const ignored: string[] = [];
+  const skippedDocuments: SkippedDocument[] = [];
   for (const [path, content] of entries) {
-    if (content === null) ignored.push(path);
-    else files.set(path, content);
+    if (typeof content === "string") files.set(path, content);
+    else {
+      ignored.push(path);
+      if (content !== null) skippedDocuments.push({ path, reason: content.skipped });
+    }
   }
   if (files.size === 0) {
     throw invalid(
@@ -93,11 +120,28 @@ export function extractUpload(request: UploadRequest, limits: UploadConfig): Ext
   return {
     files: new Map([...files].sort(([a], [b]) => byPath(a, b))),
     ignored: ignored.sort(byPath),
+    skippedDocuments: skippedDocuments.sort((a, b) => byPath(a.path, b.path)),
   };
 }
 
-/** Paths with their text, or `null` for files outside the workspace layout. */
-type Entries = ReadonlyArray<readonly [string, string | null]>;
+/**
+ * What an entry of the upload gives: its text, `null` for a file outside the workspace layout, or
+ * why a document's text is left out.
+ */
+type Entry = string | null | { readonly skipped: SkippedDocumentReason };
+
+/** Paths with what each gives. */
+type Entries = ReadonlyArray<readonly [string, Entry]>;
+
+/** A document's name the server refuses to write. */
+function isRefusedDocumentName(path: string): boolean {
+  return isDocumentPath(path) && !(isSafeWorkspacePath(path) && isPortableWorkspacePath(path));
+}
+
+/** The entry of a document's stored text: the text, or `size` above the limit. */
+function documentEntry(path: string, text: string): Entry {
+  return documentFileOf(path, text).unreadable === "size" ? { skipped: "size" } : text;
+}
 
 function isWorkspacePath(path: string): boolean {
   if (!isWorkspaceFilePath(path)) return false;
@@ -121,7 +165,13 @@ function fromFiles(
   if (files.length > limits.maxFiles) throw tooLarge(limits, "maxFiles");
   let bytes = 0;
   return files.map((file) => {
+    if (isRefusedDocumentName(file.path)) return [file.path, { skipped: "name" }] as const;
     if (!isWorkspacePath(file.path)) return [file.path, null] as const;
+    if (isDocumentPath(file.path)) {
+      if (!file.content.isWellFormed()) return [file.path, { skipped: "encoding" }] as const;
+      const entry = documentEntry(file.path, toStoredText(file.content));
+      if (typeof entry !== "string") return [file.path, entry] as const;
+    }
     // JSON strings may hold lone surrogates, which have no UTF-8 encoding.
     if (!file.content.isWellFormed()) {
       throw invalid("not-utf8", `${file.path} is not valid Unicode text`, file.path);
@@ -163,7 +213,7 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
   const prefix = wrapperFolder(listed.map((entry) => entry.name));
   /** The entries to inflate, with their workspace paths. */
   const selected: Array<readonly [ZipEntry, string]> = [];
-  const entries: Array<readonly [string, string | null]> = [];
+  const entries: Array<readonly [string, Entry]> = [];
   const paths = new Set<string>();
   let bytes = 0;
   for (const entry of listed) {
@@ -173,8 +223,17 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
       throw invalid("duplicate-path", `Duplicate path in the zip: ${path}`, path);
     }
     paths.add(path);
+    if (!name.startsWith(MACOS_METADATA) && isRefusedDocumentName(path)) {
+      entries.push([path, { skipped: "name" }]);
+      continue;
+    }
     if (name.startsWith(MACOS_METADATA) || !isWorkspacePath(path)) {
       entries.push([path, null]);
+      continue;
+    }
+    // A CRLF is stored as one byte and a BOM is dropped: anything larger cannot fit.
+    if (isDocumentPath(path) && entry.size > 2 * MAX_DOCUMENT_BYTES + 3) {
+      entries.push([path, { skipped: "size" }]);
       continue;
     }
     bytes += entry.size;
@@ -191,15 +250,25 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
       content = inflateZipEntry(data, entry);
     } catch (error) {
       if (error instanceof ZipFormatError) {
+        if (isDocumentPath(path)) {
+          entries.push([path, { skipped: "encoding" }]);
+          continue;
+        }
         throw invalid("invalid-zip", `Unreadable zip entry: ${entry.name}`, path);
       }
       throw error;
     }
+    let text: string;
     try {
-      entries.push([path, toStoredText(utf8.decode(content))]);
+      text = toStoredText(utf8.decode(content));
     } catch {
+      if (isDocumentPath(path)) {
+        entries.push([path, { skipped: "encoding" }]);
+        continue;
+      }
       throw invalid("not-utf8", `${path} is not valid UTF-8`, path);
     }
+    entries.push([path, isDocumentPath(path) ? documentEntry(path, text) : text]);
   }
   return entries;
 }

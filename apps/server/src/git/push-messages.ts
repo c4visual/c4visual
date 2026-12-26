@@ -35,6 +35,7 @@ const RULE_TEXT: Readonly<Record<Exclude<PushRule, "compile-errors" | "too-large
   submodule: "submodule",
   "unsafe-path": "unsafePath",
   "not-workspace-file": "notWorkspaceFile",
+  "document-too-large": "documentTooLarge",
   unreadable: "unreadable",
 };
 

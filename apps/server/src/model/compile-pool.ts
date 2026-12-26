@@ -11,6 +11,7 @@ import type {
   ProcessDraftResult,
 } from "@c4visual/engine";
 import type {
+  DocumentList,
   EditOperation,
   InterviewOperation,
   OrgKey,
@@ -68,7 +69,7 @@ interface ThrownError {
 export type WorkerRequest =
   | { readonly kind: "compareDiagrams"; readonly pairs: readonly CompareDiagramPair[] }
   | { readonly kind: "diagramNodes"; readonly xml: string }
-  | { readonly kind: "compile"; readonly files: FileSet }
+  | { readonly kind: "compile"; readonly files: FileSet; readonly documents?: DocumentList }
   | {
       readonly kind: "apply";
       readonly files: FileSet;
@@ -189,12 +190,12 @@ export function serveCompiles(
       if (diagramNodes === undefined) throw new Error("this worker does not read diagrams");
       return diagramNodes(request.xml);
     }
-    if (request.kind === "compile") return compile(request.files);
+    if (request.kind === "compile") return compile(request.files, request.documents);
     if (request.kind === "interviewApply" || request.kind === "interviewReplay") {
       if (interview === undefined)
         throw new Error("this worker does not plan trusted interview operations");
       if (request.kind === "interviewReplay") {
-        const base = await compile(request.files);
+        const base = await compile(request.files, request.options.documents);
         return {
           base,
           applied: await interview.apply(request.files, request.operations, {
@@ -461,8 +462,8 @@ export class CompilePool {
   }
 
   /** Interactive default, including caller-independent single-flight cache compiles. */
-  readonly compile: CompileFunction = (files) =>
-    this.run({ kind: "compile", files }) as Promise<CompileResult>;
+  readonly compile: CompileFunction = (files, documents = []) =>
+    this.run({ kind: "compile", files, documents }) as Promise<CompileResult>;
   /** One interactive task under the same caller, queue, deadline and worker heap safeguards. */
   readonly compareDiagrams: CompareDiagramsFunction = (pairs) =>
     this.run({ kind: "compareDiagrams", pairs }) as ReturnType<CompareDiagramsFunction>;

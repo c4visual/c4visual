@@ -34,6 +34,8 @@ function context(
         isAncestor: async () => true,
         changedEntries: async () => [...entries],
         readCommit: async () => null,
+        documentPaths: async () => [],
+        readBlobs: async () => new Map(),
         blobSizes: async (oids) =>
           new Map([...oids].flatMap((oid) => (sizes.has(oid) ? [[oid, sizes.get(oid) ?? 0]] : []))),
         readFiles: async (rev) => {

@@ -680,6 +680,11 @@ describe("file changes", () => {
     },
     "invalid-renamed-key": { accept: { upsert: [systems] } },
     "invalid-moved-path": { accept: { upsert: [systems] } },
+    "document-too-large": {
+      accept: { upsert: [{ path: "catalog/erp.md", content: "\r\n".repeat(1024 * 1024) }] },
+      reject: { upsert: [{ path: "catalog/erp.md", content: "x".repeat(1024 * 1024 + 1) }] },
+      path: "catalog/erp.md",
+    },
   };
 
   test.each(INVALID_CHANGES_REASONS)("%s: one accepted and one refused case", (reason) => {

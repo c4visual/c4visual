@@ -1,5 +1,5 @@
 import type { FileChanges } from "@c4visual/api-contract";
-import { type CaseTwin, findCaseTwin } from "@c4visual/model";
+import { type CaseTwin, findCaseTwin, isDocumentPath } from "@c4visual/model";
 import { ApiProblem } from "../errors.ts";
 
 /**
@@ -10,6 +10,9 @@ import { ApiProblem } from "../errors.ts";
  * are one file on Windows and macOS: a checkout there keeps one of them. A twin pair the base
  * already has is refused only once a change writes one of the two; deleting or moving one away
  * passes, and so does a rename that changes only the letter case (the old path is deleted).
+ *
+ * The text of a document the base holds is a twin only for another document the change writes: an old
+ * README in a folder spelled otherwise never refuses the save of a `.c4v` file (ADR-0049).
  *
  * What a pure `checkFileChanges` cannot see (it has no tree; it finds twins among the upserts).
  */
@@ -22,7 +25,14 @@ export function caseTwinOf(
   const tree = new Set(base);
   for (const path of changes.delete) tree.delete(path);
   for (const path of written) tree.add(path);
-  return findCaseTwin(written, tree);
+  const documents = written.filter(isDocumentPath);
+  const files = written.filter((path) => !isDocumentPath(path));
+  return (
+    findCaseTwin(
+      files,
+      [...tree].filter((path) => !isDocumentPath(path)),
+    ) ?? (documents.length === 0 ? undefined : findCaseTwin(documents, tree))
+  );
 }
 
 /**

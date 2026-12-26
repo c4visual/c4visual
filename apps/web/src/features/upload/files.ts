@@ -8,6 +8,7 @@ import {
   isWorkspaceFilePath,
   type UploadRequest,
 } from "@c4visual/api-contract";
+import { isDocumentPath } from "@c4visual/model";
 
 /** File types the picker offers. */
 export const UPLOAD_ACCEPT = ".c4v,.bpmn,.zip";
@@ -110,6 +111,22 @@ async function workspaceText(file: File, path: string): Promise<string> {
   }
 }
 
+/** Stands for a text that is not UTF-8: no text a file can hold, so the server cannot store it. */
+const NOT_UTF8 = "\ud800";
+
+/**
+ * The text of a document. One that is not UTF-8 does not stop the upload (ADR-0049): it goes as
+ * {@link NOT_UTF8}, and the server leaves the file out and lists it with the reason.
+ */
+async function documentText(file: File, path: string): Promise<string> {
+  try {
+    return await workspaceText(file, path);
+  } catch (error) {
+    if (error instanceof NotUtf8Error) return NOT_UTF8;
+    throw error;
+  }
+}
+
 /**
  * Reads the picked files into the stage body. `folder` must be normalized. A workspace file
  * (`isWorkspaceFilePath`) that is not UTF-8 text throws `NotUtf8Error`; the server ignores the
@@ -127,6 +144,7 @@ export async function readUploadRequest(
   const files = await Promise.all(
     selection.files.map(async (file) => {
       const path = uploadPath(folder, file.name);
+      if (isDocumentPath(path)) return { path, content: await documentText(file, path) };
       const content = isWorkspaceFilePath(path)
         ? await workspaceText(file, path)
         : await file.text();

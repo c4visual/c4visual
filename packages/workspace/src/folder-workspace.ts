@@ -3,12 +3,18 @@ import { join, resolve } from "node:path";
 import { mapLimit } from "./concurrency";
 import { WorkspaceError } from "./errors";
 import {
+  type ContentId,
   comparePaths,
   decodeText,
+  describeDocument,
   type FileSet,
+  isDocumentFile,
   isWorkspaceFile,
+  LARGE_DOCUMENT,
+  MAX_DOCUMENT_FILE_BYTES,
   toFileSet,
   WORKSPACE_CONFIG_FILE,
+  type WorkspaceDocument,
 } from "./file-set";
 import { isNormalizedWorkspacePath } from "./paths";
 
@@ -32,7 +38,7 @@ const READ_CONCURRENCY = 16;
  * A workspace in a plain directory (CLI, examples, tests). Read-only.
  *
  * Reads `c4visual.json`, `**\/*.c4v` and `**\/*.bpmn` into a `FileSet` with POSIX paths, sorted by
- * path. Symbolic links, `node_modules` and directories starting with `.` are skipped. With
+ * path; `readDocuments` lists the texts of documents. Symbolic links, `node_modules` and directories starting with `.` are skipped. With
  * `skipNestedWorkspaces`, so is a nested workspace. `readFile` reads one of those files again,
  * `readDecodableFiles` leaves out the files that are not UTF-8 and names them.
  */
@@ -62,15 +68,17 @@ export class FolderWorkspace {
     readonly files: FileSet;
     readonly undecodable: ReadonlyMap<string, WorkspaceError>;
   }> {
-    const info = await stat(this.root).catch(() => undefined);
-    if (!info?.isDirectory()) {
-      throw new WorkspaceError("not-found", `Workspace directory not found: ${this.root}`, {
-        path: this.root,
-      });
-    }
-    const paths: string[] = [];
-    await collect(this.root, "", paths, this.skipNested);
-    paths.sort(comparePaths);
+    const paths = await this.list((path) => {
+      if (!isWorkspaceFile(path)) return false;
+      // A POSIX file name may contain `\` or control characters; such paths are not portable.
+      if (!isNormalizedWorkspacePath(path)) {
+        throw new WorkspaceError("invalid-path", `Unsupported file name: ${path}`, {
+          path,
+          reason: "unsupported-name",
+        });
+      }
+      return true;
+    });
     const contents = await mapLimit(paths, READ_CONCURRENCY, async (path) => {
       const bytes = await readFile(this.osPath(path));
       try {
@@ -88,6 +96,33 @@ export class FolderWorkspace {
       else undecodable.set(path, content);
     }
     return { files: toFileSet(files), undecodable };
+  }
+
+  /**
+   * The texts of documents (`isDocumentFile`), sorted by path, as `GitWorkspace.readDocuments` lists
+   * those of a commit: each with its content id, or why it cannot be read. Never throws for one of
+   * them, whatever its bytes, size or name. The files are read one group at a time and not kept.
+   */
+  async readDocuments(contentId: ContentId): Promise<WorkspaceDocument[]> {
+    const paths = await this.list(isDocumentFile);
+    return mapLimit(paths, READ_CONCURRENCY, async (path) => {
+      const { size } = await stat(this.osPath(path));
+      if (size > MAX_DOCUMENT_FILE_BYTES) return { path, ...LARGE_DOCUMENT };
+      return { path, ...describeDocument(await readFile(this.osPath(path)), contentId) };
+    });
+  }
+
+  /** The files of the folder `wanted` accepts, sorted by path. */
+  private async list(wanted: (path: string) => boolean): Promise<string[]> {
+    const info = await stat(this.root).catch(() => undefined);
+    if (!info?.isDirectory()) {
+      throw new WorkspaceError("not-found", `Workspace directory not found: ${this.root}`, {
+        path: this.root,
+      });
+    }
+    const paths: string[] = [];
+    await collect(this.root, "", paths, this.skipNested, wanted);
+    return paths.sort(comparePaths);
   }
 
   /**
@@ -141,6 +176,7 @@ async function collect(
   dir: string,
   out: string[],
   skipNested: boolean,
+  wanted: (path: string) => boolean,
 ): Promise<void> {
   const entries = await readdir(join(root, ...dir.split("/")), { withFileTypes: true });
   // A folder below the root with its own `c4visual.json` is another workspace.
@@ -149,15 +185,8 @@ async function collect(
     const path = dir === "" ? entry.name : `${dir}/${entry.name}`;
     if (entry.isDirectory()) {
       if (entry.name.startsWith(".") || SKIPPED_DIRECTORIES.has(entry.name)) continue;
-      await collect(root, path, out, skipNested);
-    } else if (entry.isFile() && isWorkspaceFile(path)) {
-      // A POSIX file name may contain `\` or control characters; such paths are not portable.
-      if (!isNormalizedWorkspacePath(path)) {
-        throw new WorkspaceError("invalid-path", `Unsupported file name: ${path}`, {
-          path,
-          reason: "unsupported-name",
-        });
-      }
+      await collect(root, path, out, skipNested, wanted);
+    } else if (entry.isFile() && wanted(path)) {
       out.push(path);
     }
   }

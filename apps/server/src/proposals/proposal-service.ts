@@ -78,6 +78,7 @@ import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { proposalPushIntents } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
+import { workspacePaths } from "../model/documents.ts";
 import { fullRefName, type ModelService, type OverlayCompile } from "../model/model-service.ts";
 import {
   type AuditActor,
@@ -2007,7 +2008,7 @@ export class ProposalService {
       ]);
       const { files, gate } = changesBetween(fromSide, toSide, renamedKeys, moves);
       requireGate(gate);
-      await this.models.requireNoMergeCaseTwin(merge, toSide.files.keys());
+      await this.models.requireNoMergeCaseTwin(merge, workspacePaths(toSide));
       // The target moves only for a proposal whose close can finish.
       await this.recovery.requireArchiveFree(held, workspace, head);
 
@@ -2036,7 +2037,7 @@ export class ProposalService {
               input.message ??
               `${row.title}\n\nMerges proposal #${row.number} (${row.ref}) into ${row.targetRef}.`,
             compiled: toSide.result,
-            mergedPaths: [...toSide.files.keys()],
+            mergedPaths: workspacePaths(toSide),
             paths: files.map((file) => file.path),
             renamedKeys,
           },
@@ -2147,7 +2148,7 @@ export class ProposalService {
           author: input.author,
           message: `Merge ${row.targetRef} into ${row.ref}`,
           compiled: result.result,
-          mergedPaths: [...result.files.keys()],
+          mergedPaths: workspacePaths(result),
           paths: files.map((file) => file.path),
           beforeRefUpdate: async (commit) => {
             intent = await this.recovery.recordWriteIntent(held, input, now, {
@@ -3039,7 +3040,7 @@ export class ProposalService {
    * @throws ApiProblem `invalid_changes` (`unsafe-path`, the written path)
    */
   private async requireNoCaseTwin(base: string, changes: FileChanges): Promise<void> {
-    const twin = caseTwinOf(changes, (await this.models.readFiles(base)).keys());
+    const twin = caseTwinOf(changes, await this.models.paths(base));
     if (twin !== undefined) throw caseTwinProblem(twin);
   }
 

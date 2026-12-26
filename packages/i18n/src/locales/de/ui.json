@@ -2914,6 +2914,7 @@
       "elementsRemoved": "Entfernt",
       "errors": {
         "compileErrors": "Der Server lehnt das Speichern ab: Die Änderungen bringen neue Fehler. Beheben Sie sie und speichern Sie erneut.",
+        "documentTooLarge": "{{path}} ist zu groß: Der Text eines Dokuments darf höchstens 1 MB haben.",
         "duplicatePath": "Der Pfad {{path}} kommt doppelt vor.",
         "failed": "Das Speichern hat nicht geklappt. Versuchen Sie es erneut.",
         "forbidden": "Sie dürfen in {{ref}} nicht speichern.",
@@ -4541,6 +4542,7 @@
     "refused": "C4visual hat den Push abgelehnt. Nichts wurde geschrieben.",
     "rule": {
       "delete": "Ein Push löscht keine Branches.",
+      "documentTooLarge": "Der Text des Dokuments „{{path}}“ ist zu groß; erlaubt ist höchstens 1 MB.",
       "forbidden": "Nicht erlaubt ({{reason}}).",
       "interviewProposalRole": "Vorschlag #{{number}} stammt aus einem Interview; darauf pushen nur Experten und Admins.",
       "invalidTarget": "Die Push-Option target= nennt genau ein Ziel: main oder scenario/<name>.",
@@ -5594,6 +5596,7 @@
       "baseRequired_one": "Wer eine bestehende Datei ersetzt oder löscht, braucht `base`: {{paths}}; nichts wurde vorgeschlagen. Übergeben Sie den `commit`, den get_file beim Lesen genannt hat, oder verwenden Sie `edits`.",
       "baseRequired_other": "Wer bestehende Dateien ersetzt oder löscht, braucht `base`: {{paths}}; nichts wurde vorgeschlagen. Übergeben Sie den `commit`, den get_file beim Lesen genannt hat, oder verwenden Sie `edits`.",
       "change": {
+        "documentTooLarge": "Der Text eines Dokuments ist zu groß (höchstens 1 MB): „{{path}}“; nichts wurde vorgeschlagen.",
         "duplicatePath": "Der Pfad steht doppelt in der Änderung: „{{path}}“; nichts wurde vorgeschlagen.",
         "missingDelete": "Die zu löschende Datei gibt es nicht: „{{path}}“; nichts wurde vorgeschlagen.",
         "notUnicode": "Kein gültiger Unicode-Text (ein einzelnes Surrogat): „{{path}}“; nichts wurde vorgeschlagen.",

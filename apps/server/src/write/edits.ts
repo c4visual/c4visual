@@ -15,10 +15,13 @@ import {
 } from "@c4visual/api-contract";
 import type { AppliedOperations, CompileResult } from "@c4visual/engine";
 import {
+  type DocumentList,
   diff,
+  documentFileOf,
   type EditOperation,
   type ElementKey,
   type FileSet,
+  isDocumentPath,
   isElementKey,
   movedPathsOf,
 } from "@c4visual/model";
@@ -34,7 +37,8 @@ import {
 import { refusalDetails, refusalMessage } from "../auth/refusal-messages.ts";
 import { hasRole } from "../auth/roles.ts";
 import { ApiProblem } from "../errors.ts";
-import type { ModelService, OverlayFile } from "../model/model-service.ts";
+import { comparableFiles, documentMark } from "../model/documents.ts";
+import type { CompiledFiles, ModelService, OverlayFile } from "../model/model-service.ts";
 import { elementChanges, previewNames } from "../model/preview-names.ts";
 import { scopeOf } from "../proposals/paths.ts";
 import type {
@@ -128,6 +132,8 @@ export interface EditPlan {
   readonly head: string;
   /** The head's workspace files. */
   readonly files: FileSet;
+  /** The head's Markdown files. */
+  readonly documents: DocumentList;
   /** The head's compile (from the compile cache). */
   readonly base: CompileResult;
   readonly applied: AppliedOperations;
@@ -181,8 +187,8 @@ export async function planEdits(
   operations: readonly EditOperation[],
   extraChanges?: FileChanges,
 ): Promise<EditPlan> {
-  const { files, result: base } = await models.readCompiled(head);
-  const applied = await applyWithExtras(models, files, operations, base, extraChanges);
+  const compiled = await models.readCompiled(head);
+  const applied = await applyWithExtras(models, compiled, operations, extraChanges);
   if (!applied.ok) {
     const details: InvalidEditDetails = {
       index: applied.index,
@@ -195,7 +201,7 @@ export async function planEdits(
       details,
     );
   }
-  return editPlanOf(head, files, base, applied);
+  return editPlanOf(head, compiled, applied);
 }
 
 /**
@@ -206,8 +212,7 @@ export async function planEdits(
  */
 export function editPlanOf(
   head: string,
-  files: FileSet,
-  base: CompileResult,
+  { files, documents, result: base }: CompiledFiles,
   applied: AppliedOperations,
 ): EditPlan {
   const changes: FileChanges = {
@@ -223,7 +228,7 @@ export function editPlanOf(
     renamedKeys: applied.renamedKeys,
     movedPaths: movedPathsOf(changes, files),
   });
-  return { head, files, base, applied, changes, paths, gate };
+  return { head, files, documents, base, applied, changes, paths, gate };
 }
 
 /**
@@ -233,16 +238,16 @@ export function editPlanOf(
  */
 async function applyWithExtras(
   models: ModelService,
-  files: FileSet,
+  { files, documents, result: base }: CompiledFiles,
   operations: readonly EditOperation[],
-  base: CompileResult,
   extraChanges: FileChanges | undefined,
 ) {
-  if (extraChanges === undefined) return models.applyOperations(files, operations, { base });
+  const options = { base, documents };
+  if (extraChanges === undefined) return models.applyOperations(files, operations, options);
   try {
-    return await models.applyOperations(files, operations, { base, extraChanges });
+    return await models.applyOperations(files, operations, { ...options, extraChanges });
   } catch (error) {
-    const alone = await models.applyOperations(files, operations, { base });
+    const alone = await models.applyOperations(files, operations, options);
     if (!alone.ok) return alone;
     const extraPaths = new Set(namedPaths(extraChanges));
     const planned = alone.edits.flatMap((edit) => [
@@ -865,11 +870,15 @@ export function stagedOf(plan: EditPlan): StagedCompile {
  * (an upsert equal to the head's text, which the service drops) and `deleted`, sorted by path.
  */
 function overlayFilesOf(plan: EditPlan): OverlayFile[] {
+  const known = comparableFiles(plan);
   return [
     ...plan.changes.upsert.map((file) => {
-      const before = plan.files.get(file.path);
+      const before = known.get(file.path);
+      const content = isDocumentPath(file.path)
+        ? documentMark(documentFileOf(file.path, file.content))
+        : file.content;
       const change: OverlayFile["change"] =
-        before === undefined ? "added" : before === file.content ? "unchanged" : "modified";
+        before === undefined ? "added" : before === content ? "unchanged" : "modified";
       return { path: file.path, change };
     }),
     ...plan.changes.delete.map((path) => ({ path, change: "deleted" as const })),

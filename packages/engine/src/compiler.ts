@@ -6,7 +6,7 @@ import {
   type ParsedFile,
   type WorkspaceSession,
 } from "@c4visual/dsl";
-import type { FileSet, PartialModel } from "@c4visual/model";
+import type { DocumentList, FileSet, PartialModel } from "@c4visual/model";
 import { classifyFile, WORKSPACE_CONFIG_FILE } from "./classify";
 import { type CompileResult, classifyFiles, compileLinked, unsupportedVersion } from "./compile";
 import { checkDslVersion } from "./workspace-config";
@@ -28,17 +28,20 @@ export interface CompilerChange {
   readonly upsert?: Iterable<readonly [path: string, content: string]>;
   /** Paths of deleted files; unknown paths are skipped. A path must not be upserted as well. */
   readonly delete?: Iterable<string>;
+  /** The whole new list of Markdown files (spec 1.6); absent: the list stays as it is. */
+  readonly documents?: DocumentList;
 }
 
 /**
- * A workspace compiled incrementally: every result deep-equals `compile(files())`, but a change
+ * A workspace compiled incrementally: every result deep-equals `compile(files(), documents)` with
+ * the list of documents given last, but a change
  * re-parses only the changed files. Calls to `load` and `update` run one after another.
  */
 export interface Compiler {
   /** The workspace session that links the `.c4v` files (the given one or the compiler's own). */
   readonly session: WorkspaceSession;
   /** Replaces the workspace with `files` and compiles it. */
-  load(files: FileSet): Promise<CompileResult>;
+  load(files: FileSet, documents?: DocumentList): Promise<CompileResult>;
   /** Applies a change to the workspace and compiles it. */
   update(change: CompilerChange): Promise<CompileResult>;
   /** The current files of the workspace: a copy, as of the last completed `load` or `update`. */
@@ -80,6 +83,7 @@ function isSourceFile(path: string): boolean {
 class IncrementalCompiler implements Compiler {
   readonly session: WorkspaceSession;
   #files: ReadonlyMap<string, string> = new Map();
+  #documents: DocumentList = [];
   /** By `.c4v` path: the partial model of the `ParsedFile` the session gave last. */
   #partials = new Map<string, CachedPartial>();
   /** By `.bpmn` path: the parse result of the content it was parsed from. */
@@ -93,11 +97,11 @@ class IncrementalCompiler implements Compiler {
     session.limitTo(isSourceFile);
   }
 
-  load(files: FileSet): Promise<CompileResult> {
+  load(files: FileSet, documents: DocumentList = []): Promise<CompileResult> {
     const next = new Map(files);
     return this.#enqueue(async () => {
       const linked = await this.session.load([...next].filter(([path]) => isSourceFile(path)));
-      return this.#compile(next, linked.linked);
+      return this.#compile(next, documents, linked.linked);
     });
   }
 
@@ -116,7 +120,7 @@ class IncrementalCompiler implements Compiler {
         upsert: [...upsert].filter(([path]) => isSourceFile(path)),
         delete: deleted.filter(isSourceFile),
       });
-      return this.#compile(next, linked.linked);
+      return this.#compile(next, change.documents ?? this.#documents, linked.linked);
     });
   }
 
@@ -132,10 +136,12 @@ class IncrementalCompiler implements Compiler {
 
   async #compile(
     files: ReadonlyMap<string, string>,
+    documents: DocumentList,
     linked: LinkedWorkspace,
   ): Promise<CompileResult> {
     this.#files = files;
-    const input = classifyFiles(files);
+    this.#documents = documents;
+    const input = classifyFiles(files, documents);
     for (const [path, cached] of this.#bpmn) {
       if (input.bpmnSources.get(path) !== cached.content) this.#bpmn.delete(path);
     }

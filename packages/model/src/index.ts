@@ -173,6 +173,7 @@ export {
   targetFit,
   valueStreamHasTarget,
 } from "./analysis/value-stream-targets";
+export { contentIdOf } from "./content-id";
 export {
   compareDiagnostics,
   type Diagnostic,
@@ -229,6 +230,15 @@ export {
   type ScaleDiffSummary,
   summarizeDiff,
 } from "./diff-summary";
+export {
+  type DocumentFile,
+  type DocumentList,
+  type DocumentProblem,
+  documentFileOf,
+  documentList,
+  isDocumentPath,
+  MAX_DOCUMENT_BYTES,
+} from "./document-files";
 export {
   DSL_RESERVED_WORDS,
   SOFT_KEYWORDS,

@@ -12,13 +12,19 @@ describe("classifyFile", () => {
     ["departments/einkauf/prozesse/p2p.c4v", { kind: "department", department: "einkauf" }],
     ["departments/vertrieb/processes/order-to-cash.bpmn", { kind: "bpmn", department: "vertrieb" }],
     ["departments/vertrieb/o2c.bpmn", { kind: "bpmn", department: "vertrieb" }],
+    // the texts of documents (spec 1.6)
+    ["catalog/README.md", { kind: "document" }],
+    ["departments/einkauf/anleitungen/bestellen.md", { kind: "document" }],
   ])("%s", (path, expected) => {
     expect(classifyFile(path)).toEqual(expected);
   });
 
   test.each([
     "README.md",
-    "catalog/README.md",
+    "docs/catalog/README.md",
+    "catalog/README.MD",
+    "departments/README.md",
+    "departments/ein-kauf/README.md",
     "departments/einkauf/logo.png",
     // .c4v and .bpmn files outside the layout
     "model.c4v",
@@ -40,7 +46,7 @@ describe("classifyFile", () => {
 });
 
 describe("compile: which files take part", () => {
-  test("ignored files are not parsed, even when they are not valid; a .c4v one is reported", async () => {
+  test("ignored files and texts are not parsed, even when they are not valid; a .c4v one is reported", async () => {
     const result = await compile(
       fileSet({
         "catalog/org.c4v": `company muster "Muster GmbH" { }`,
@@ -58,7 +64,8 @@ describe("compile: which files take part", () => {
       catalog: 1,
       department: 0,
       bpmn: 0,
-      ignored: 3,
+      document: 0,
+      ignored: 2,
     });
   });
 

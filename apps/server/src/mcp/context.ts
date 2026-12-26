@@ -127,6 +127,7 @@ const INVALID_CHANGES_CODES: Readonly<
   "duplicate-path": "invalid_path",
   "missing-delete": "not_found",
   "not-unicode": "invalid_content",
+  "document-too-large": "too_large",
 };
 
 function refused(
