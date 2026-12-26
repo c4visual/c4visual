@@ -27,16 +27,16 @@ between that commit and the version, must be the document's (`RefHistory.laterKe
 a renamed one's old key inherits nothing.
 
 **`RefHistory`** (`history.ts`) reads a head's whole commit graph once (`git rev-list --parents`) and the renames
-and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain; one on another
-side of a merge is only possible, since the trailers do not say whether the name meant the same element there:
-`laterKeys` and `earlierKeys` answer every possible name, and the text or the file in the version decides. After
-conflicting renames on both sides and a further one a name may stay unknown: then the text counts as taken over,
-never as approved.
+and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain. One on another
+side of a merge is about the same element when the version both sides left from had that name (`Graph.existed`, read
+on demand by `settle`); the old name stays possible, since a conflict may have been decided for it, and then the
+text decides. After conflicting renames on both sides and a further one a name may stay unknown: the text then
+counts as taken over, never as approved.
 
-**The ref's own line** (`Graph.lineParent`) is the first parent, but at a merge made outside the app the side that has
-versions of the ref: the app's commits (by trailer) or commits a write was recorded for. So a pushed `git pull`
-loses none of main's versions. Where neither side has any (an adopted repository), `otherSide` follows the parent the
-text came from as it is, and `complete` is false when the first one had a text of its own.
+**The ref's own line** (`Graph.lineParent`) is the first parent, but at a merge made outside the app the side `main` or a
+scenario stood on by the audit log or a recorded write, else the only side with commits of the app (by trailer).
+So a pushed `git pull` loses none of main's versions. Where nothing tells (an adopted repository), `otherSide` follows
+the parent the text came from as it is, and `complete` is false when a side with a text of its own is left out.
 
 **`documentChanges`** walks that line from two `git log`s, the text's file and the declaring file. `DocumentReader`
 reads a page of versions with two git processes and compiles the declaring file alone; the last 1000 texts of such

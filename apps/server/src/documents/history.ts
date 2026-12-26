@@ -13,9 +13,9 @@ import {
   WORKSPACE_CONFIG_FILE,
   WorkspaceError,
 } from "@c4visual/workspace";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, like, or } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { documentApprovals } from "../db/schema.ts";
+import { auditEvents, documentApprovals } from "../db/schema.ts";
 import { appWrittenCommits } from "../model/app-commits.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { MOVED_PATH_TRAILER, ORIGIN_TRAILER } from "../write/trailers.ts";
@@ -29,7 +29,7 @@ export type HistoryModels = Pick<
   | "commitParents"
   | "trailersBetween"
   | "commitsChanging"
-  | "pathCommit"
+  | "commitsChangingAlong"
   | "mergeBase"
   | "readFile"
   | "readFileVersions"
@@ -90,14 +90,23 @@ class Graph {
   readonly parents: ReadonlyMap<string, readonly string[]>;
   readonly keys: Steps;
   readonly paths: Steps;
-  /** Commits known to have been versions of a ref: the app's own, and those a write was recorded for. */
-  private readonly versions: ReadonlySet<string>;
+  /** Commits `main` or a scenario is known to have stood on. */
+  private readonly heads: ReadonlySet<string>;
+  /** These and the app's own commits, one bit for each commit's number. */
+  private readonly versions: Uint8Array;
   /** The app's merges: their first parent is the ref they were merged into. */
   private readonly ownMerges: ReadonlySet<string>;
   private readonly before = new Map<string, LineParent>();
   /** The histories of single commits of it, by their head. */
   readonly views = new Map<string, RefHistory>();
   private readonly numbers = new Map<string, number>();
+  private readonly order: readonly string[];
+  private readonly bases = new Map<string, string | undefined>();
+  /** The elements of the versions two branches left from, as far as they were read. */
+  private readonly elements = new Map<string, { has(key: string): boolean }>();
+  private readonly read: (commit: string) => Promise<{ has(key: string): boolean }>;
+  private asked = new Set<string>();
+  private prepared = false;
   /** What a commit contains, one bit for each commit's number. */
   private readonly contained = new Map<string, Uint8Array>();
 
@@ -106,20 +115,28 @@ class Graph {
     keys: Steps,
     paths: Steps,
     own: ReadonlySet<string>,
-    recorded: ReadonlySet<string>,
+    heads: ReadonlySet<string>,
+    read: (commit: string) => Promise<{ has(key: string): boolean }>,
   ) {
     this.parents = parents;
     this.keys = keys;
     this.paths = paths;
     this.ownMerges = own;
-    this.versions = new Set([...own, ...recorded]);
+    this.heads = heads;
+    this.read = read;
+    this.order = [...parents.keys()];
     for (const commit of parents.keys()) this.numbers.set(commit, this.numbers.size);
+    this.versions = new Uint8Array((this.numbers.size >> 3) + 1);
+    for (const commit of [...own, ...heads]) {
+      const number = this.numbers.get(commit);
+      if (number !== undefined) setBit(this.versions, number);
+    }
   }
 
   /**
-   * The version before `commit` on a ref: its first parent, but for a merge made outside the app whose other side
-   * is the one with versions of the ref (a `git pull` that was pushed). `open` when neither side is known to have
-   * any, as in a repository adopted from elsewhere.
+   * The version before `commit` on a ref: its first parent, but for a merge made outside the app the side the ref
+   * is known to have stood on (a `git pull` that was pushed has it as the second parent), else the only side with
+   * versions of a ref. `open` when nothing tells, as in a repository adopted from elsewhere.
    */
   lineParent(commit: string): LineParent {
     let found = this.before.get(commit);
@@ -127,24 +144,80 @@ class Graph {
       const [first, ...others] = this.parents.get(commit) ?? [];
       found = { parent: first, open: false };
       if (first !== undefined && others.length > 0 && !this.ownMerges.has(commit)) {
-        const published = (side: string, other: string) =>
-          [...this.versions].some((one) => this.reaches(side, one) && !this.reaches(other, one));
-        // With nothing of its own the first parent is where the branch was merged into (`--no-ff`).
-        const sides = others.filter((other) => !this.reaches(other, first));
-        const none = !sides.some((other) => published(first, other));
-        const other = none ? sides.find((side) => published(side, first)) : undefined;
-        found =
-          other === undefined ? { parent: first, open: none } : { parent: other, open: false };
+        found = this.sideOf(first, others);
       }
       this.before.set(commit, found);
     }
     return found;
   }
 
+  private sideOf(first: string, others: readonly string[]): LineParent {
+    const known = [first, ...others].find((side) => this.heads.has(side));
+    if (known !== undefined) return { parent: known, open: false };
+    const here = others.some((other) => this.hasVersions(first, other));
+    const there = others.filter((other) => this.hasVersions(other, first));
+    if (here && there.length === 0) return { parent: first, open: false };
+    // With nothing of its own the first parent is what the branch was merged into (`--no-ff`).
+    const [only] = there;
+    if (!here && only !== undefined && !this.reaches(only, first)) {
+      return { parent: only, open: false };
+    }
+    return { parent: first, open: true };
+  }
+
+  /** Whether `side` contains a version of a ref that `other` does not. */
+  private hasVersions(side: string, other: string): boolean {
+    if (!this.prepared) {
+      // The oldest first: each set is then made of the ones before.
+      this.prepared = true;
+      for (const commit of this.order.toReversed()) {
+        const parents = this.parents.get(commit) ?? [];
+        if (parents.length > 1 && !this.ownMerges.has(commit)) {
+          for (const parent of parents) this.contentsOf(parent);
+        }
+      }
+    }
+    const [mine, theirs] = [this.contentsOf(side), this.contentsOf(other)];
+    return this.versions.some(
+      (bits, at) => (bits & (mine[at] as number) & ~(theirs[at] as number)) !== 0,
+    );
+  }
+
+  /** The newest commit two commits both contain. */
+  base(a: string, b: string): string | undefined {
+    const pair = `${a} ${b}`;
+    if (!this.bases.has(pair)) {
+      const both = this.order.find((commit) => this.reaches(a, commit) && this.reaches(b, commit));
+      this.bases.set(pair, both);
+    }
+    return this.bases.get(pair);
+  }
+
+  /** Whether the version `commit` has an element `key`; yes as long as {@link settle} has not read it. */
+  existed(commit: string, key: string): boolean {
+    const elements = this.elements.get(commit);
+    if (elements === undefined) this.asked.add(commit);
+    return elements?.has(key) ?? true;
+  }
+
+  /** The result of `work` once every version it asked for with {@link existed} is read. */
+  async settle<T>(work: () => T): Promise<T> {
+    for (;;) {
+      this.asked = new Set();
+      const result = work();
+      const { asked } = this;
+      if (asked.size === 0) return result;
+      for (const commit of asked) this.elements.set(commit, await this.read(commit));
+    }
+  }
+
   /** Whether `commit` is, or contains, `other`. */
   reaches(commit: string, other: string): boolean {
     const wanted = this.numbers.get(other);
-    if (wanted === undefined) return false;
+    return wanted !== undefined && hasBit(this.contentsOf(commit), wanted);
+  }
+
+  private contentsOf(commit: string): Uint8Array {
     let bits = this.contained.get(commit);
     if (bits === undefined) {
       bits = new Uint8Array((this.numbers.size >> 3) + 1);
@@ -152,12 +225,17 @@ class Graph {
       for (let at = open.pop(); at !== undefined; at = open.pop()) {
         const number = this.numbers.get(at);
         if (number === undefined || hasBit(bits, number)) continue;
-        bits[number >> 3] = (bits[number >> 3] as number) | (1 << (number & 7));
+        const known = this.contained.get(at);
+        if (known !== undefined) {
+          for (const [index, byte] of known.entries()) bits[index] = (bits[index] as number) | byte;
+          continue;
+        }
+        setBit(bits, number);
         open.push(...(this.parents.get(at) ?? []));
       }
       this.contained.set(commit, bits);
     }
-    return hasBit(bits, wanted);
+    return bits;
   }
 }
 
@@ -165,6 +243,10 @@ interface LineParent {
   readonly parent: string | undefined;
   readonly open: boolean;
 }
+
+const setBit = (bits: Uint8Array, number: number) => {
+  bits[number >> 3] = (bits[number >> 3] as number) | (1 << (number & 7));
+};
 
 const hasBit = (bits: Uint8Array, number: number) =>
   ((bits[number >> 3] as number) & (1 << (number & 7))) !== 0;
@@ -179,6 +261,7 @@ export class RefHistory {
   /** The largest index whose version contains each commit. */
   private readonly since = new Map<string, number>();
   private readonly graph: Graph;
+  private lastTurn: number | undefined;
 
   private constructor(head: string, graph: Graph) {
     this.head = head;
@@ -213,22 +296,21 @@ export class RefHistory {
     // Which side of a merge is shown as the ref's own is told by the trailer alone, so it is the same after a
     // restore without the database; both sides are true, and nothing else depends on it.
     const app = new Set(origins.map(({ commit }) => commit));
-    const outside = [...parents].some(([commit, before]) => before.length > 1 && !app.has(commit));
-    const recorded = outside
-      ? await deps.db
-          .selectDistinct({ commit: documentApprovals.commit })
-          .from(documentApprovals)
-          .where(eq(documentApprovals.fromCommit, false))
-      : [];
+    const outside = [...parents].filter(
+      ([commit, before]) => before.length > 1 && !app.has(commit),
+    );
+    const heads = await knownHeads(deps.db, [...new Set(outside.flatMap(([, before]) => before))]);
     return new RefHistory(
       head,
-      new Graph(
-        parents,
-        new Steps(renamed, own),
-        new Steps(moved, own),
-        app,
-        new Set(recorded.map(({ commit }) => commit)),
-      ),
+      new Graph(parents, new Steps(renamed, own), new Steps(moved, own), app, heads, async (at) => {
+        try {
+          const { elements } = (await deps.models.readCompiled(at)).result.model;
+          return { has: (key) => Object.hasOwn(elements, key) };
+        } catch (error) {
+          if (isUnreadable(error)) return { has: () => true };
+          throw error;
+        }
+      }),
     );
   }
 
@@ -254,13 +336,25 @@ export class RefHistory {
     return index !== undefined && this.line[index] === commit ? index : undefined;
   }
 
-  /** The first place from `index` on that is followed by another commit than its first parent. */
-  turnFrom(index: number): number | undefined {
-    for (let at = index; at < this.line.length - 1; at++) {
-      const commit = this.line[at] as string;
-      if (this.graph.parents.get(commit)?.[0] !== this.line[at + 1]) return at;
-    }
-    return undefined;
+  /** Whether the line leaves the first parents somewhere from `index` on: git's own log does not follow it. */
+  turnsAfter(index: number): boolean {
+    this.lastTurn ??= this.line.findLastIndex(
+      (commit, at) =>
+        at < this.line.length - 1 && this.graph.parents.get(commit)?.[0] !== this.line[at + 1],
+    );
+    return this.lastTurn >= index;
+  }
+
+  parentsOf(commit: string): readonly string[] {
+    return this.graph.parents.get(commit) ?? [];
+  }
+
+  /**
+   * The result of `work`, which asks for names ({@link laterKeys}, {@link earlierKeys}) and must do nothing else: it
+   * runs again when an older version had to be read to tell whether two branches mean the same element.
+   */
+  settle<T>(work: () => T): Promise<T> {
+    return this.graph.settle(work);
   }
 
   /** Whether `commit` is a merge of which nobody can say which side is the ref's own. */
@@ -278,7 +372,7 @@ export class RefHistory {
    * when it was renamed on one side of a merge only, or differently on both, where only the version tells.
    */
   laterKeys(key: string, commit: string, index = 0): ReadonlySet<string> {
-    return this.later(this.graph.keys, key, commit, index);
+    return new Set(this.later(this.graph.keys, key, commit, index).keys());
   }
 
   /**
@@ -296,14 +390,19 @@ export class RefHistory {
   }
 
   /**
-   * Follows the renames after `commit` along the graph. One that contains `commit` is certain. One beside it, on
-   * another side of a merge, is possible: the trailers do not say whether the name meant the same element
-   * there, or whose name the merge kept.
+   * Follows the renames after `commit` along the graph; `false` for a name that is only possible. A rename on
+   * another side of a merge is one of the same element when the version both sides left from had the name. It
+   * is then the likely name; the old one stays possible, since a conflict may have been decided for it.
    */
-  private later(steps: Steps, name: string, commit: string, index: number): ReadonlySet<string> {
-    if (steps.naming(name).length === 0) return new Set([name]);
+  private later(
+    steps: Steps,
+    name: string,
+    commit: string,
+    index: number,
+  ): ReadonlyMap<string, boolean> {
+    if (steps.naming(name).length === 0) return new Map([[name, true]]);
     const names: KnownName[] = [
-      { name, since: commit, until: undefined, gone: false },
+      { name, since: commit, until: undefined, gone: false, likely: true },
       ...this.formerNames(steps, name, commit),
     ];
     for (const step of steps.all) {
@@ -329,14 +428,33 @@ export class RefHistory {
             !this.reaches(known.since, other.commit),
         );
         if (reused) continue;
+        let { likely } = known;
         if (!beside) known.gone = true;
-        found.push({ name: to, since: step.commit, until: undefined, gone: false });
+        else {
+          const base = this.graph.base(commit, step.commit);
+          if (base === undefined) continue;
+          if (steps === this.graph.keys && !this.graph.existed(base, known.name)) continue;
+          if (known.until === undefined) {
+            // Given away and back, or anew, on this side: whether it is the same one is not told.
+            likely = !steps
+              .naming(name)
+              .some(
+                (other) =>
+                  this.reaches(commit, other.commit) && !this.reaches(step.commit, other.commit),
+              );
+            if (likely) known.likely = false;
+          }
+        }
+        found.push({ name: to, since: step.commit, until: undefined, gone: false, likely });
       }
       names.push(...found);
     }
-    return new Set(
-      names.filter(({ gone, until }) => !gone && until === undefined).map((known) => known.name),
-    );
+    const later = new Map<string, boolean>();
+    for (const known of names) {
+      if (known.gone || known.until !== undefined) continue;
+      later.set(known.name, known.likely || later.get(known.name) === true);
+    }
+    return later;
   }
 
   /** What `name` was called before `commit`: a branch that left before then knows it by such a name. */
@@ -347,7 +465,7 @@ export class RefHistory {
       if (!this.reaches(commit, step.commit)) continue;
       const from = [...step.later].find(([, to]) => to === current)?.[0];
       if (from !== undefined) {
-        names.push({ name: from, since: commit, until: step.commit, gone: false });
+        names.push({ name: from, since: commit, until: step.commit, gone: false, likely: true });
         current = from;
         // Given away there: whatever bears the name since is something new.
       } else if (step.later.has(current)) break;
@@ -356,7 +474,7 @@ export class RefHistory {
   }
 
   private earlier(steps: Steps, name: string, older: string, index: number): EarlierName[] {
-    if (steps.naming(name).length === 0) return [{ name, certain: true }];
+    if (steps.naming(name).length === 0) return [{ name, certain: true, instead: [] }];
     const names = new Set([name]);
     for (const step of steps.all.toReversed()) {
       if (!this.contains(step.commit, index) || this.reaches(older, step.commit)) continue;
@@ -370,14 +488,18 @@ export class RefHistory {
     return [...names]
       .map((earlier) => ({ earlier, now: this.later(steps, earlier, older, index) }))
       .filter(({ now }) => now.has(name))
-      .map(({ earlier, now }) => ({
-        name: earlier,
-        certain: now.size === 1,
-        // Of two certain ones the renamed one: the element that bore the name itself is gone.
-        rank: (now.size === 1 ? 0 : 2) + ((earlier === name) === (now.size === 1) ? 1 : 0),
-      }))
+      .map(({ earlier, now }) => {
+        const certain = now.get(name) === true;
+        return {
+          name: earlier,
+          certain,
+          instead: [...now].flatMap(([other, likely]) => (likely && other !== name ? [other] : [])),
+          // Of two certain ones the renamed one: the element that bore the name itself is gone.
+          rank: (certain ? 0 : 2) + ((earlier === name) === certain ? 1 : 0),
+        };
+      })
       .sort((a, b) => a.rank - b.rank)
-      .map(({ name: earlier, certain }) => ({ name: earlier, certain }));
+      .map(({ rank: _, ...earlier }) => earlier);
   }
 }
 
@@ -388,12 +510,42 @@ interface KnownName {
   /** For a former name: the commit whose rename ended it. */
   readonly until: string | undefined;
   gone: boolean;
+  likely: boolean;
 }
 
-/** A possible name in an older version; `certain` when nothing but the asked one can have become of it. */
+/** A name in an older version that may have become the asked one. */
 export interface EarlierName {
   readonly name: string;
+  /** It did, unless a conflict was decided against its rename. */
   readonly certain: boolean;
+  /** The other names it more likely has now: where one of them exists, this is the earlier name of that one. */
+  readonly instead: readonly string[];
+}
+
+/** Which of `commits` `main` or a scenario stood on: by the audit log, and by the writes recorded here. */
+async function knownHeads(
+  db: HistoryDependencies["db"],
+  commits: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (commits.length === 0) return new Set();
+  const approving = or(eq(auditEvents.ref, "main"), like(auditEvents.ref, "scenario/%"));
+  const updates = and(eq(auditEvents.type, "ref-update"), approving);
+  const wanted = [...commits];
+  const [after, before, recorded] = await Promise.all([
+    db
+      .selectDistinct({ commit: auditEvents.newCommit })
+      .from(auditEvents)
+      .where(and(updates, inArray(auditEvents.newCommit, wanted))),
+    db
+      .selectDistinct({ commit: auditEvents.oldCommit })
+      .from(auditEvents)
+      .where(and(updates, inArray(auditEvents.oldCommit, wanted))),
+    db
+      .selectDistinct({ commit: documentApprovals.commit })
+      .from(documentApprovals)
+      .where(eq(documentApprovals.fromCommit, false)),
+  ]);
+  return new Set([...after, ...before, ...recorded].flatMap(({ commit }) => commit ?? []));
 }
 
 /** A document in one version: under which key, where it is declared, and its text. */
@@ -480,8 +632,11 @@ export async function* documentChanges(
       } else if (parent !== null && before?.content !== place.content && history.isOpen(last)) {
         const other = await otherSide(models, reader, history, { commit, index }, place, before);
         if (other !== undefined) {
-          ({ parent, place: before, skipped } = other);
-          view = history.at(other.parent);
+          skipped = other.skipped;
+          if (other.side !== undefined) {
+            ({ parent, place: before } = other.side);
+            view = history.at(other.side.parent);
+          }
         }
       }
       yield {
@@ -510,10 +665,8 @@ export async function* documentChanges(
     }
   }
   const index = history.indexOf(from ?? last) ?? 0;
-  const [text] =
-    place.file === undefined
-      ? []
-      : await models.commitsChanging(history.line[index] as string, [place.file], null, 1);
+  const files = place.file === undefined ? [] : [place.file];
+  const [text] = (await changing(models, history, index, files, null, 1)).found;
   if (text !== undefined) {
     const end = { before: null, parent: null, unreadable: true, skipped: false };
     yield { commit: text, history, index, after: place, ...end };
@@ -540,9 +693,9 @@ async function lastReadable(
 }
 
 /**
- * For a merge of which nobody can say which side is the ref's own: the parent it took the text from as it is, when
- * that is not the first one. The text is then its author's, not the one's who merged. `skipped` when the first
- * parent had a text of its own, which the list then leaves out.
+ * For a merge of which nobody can say which side is the ref's own: `side` is the parent it took the text from as it
+ * is, when that is not the first one. The text is then its author's, not the one's who merged. `skipped` when
+ * the list leaves out a side that had a text of its own.
  */
 async function otherSide(
   models: HistoryModels,
@@ -551,17 +704,60 @@ async function otherSide(
   { commit, index }: Candidate,
   place: DocumentPlace,
   first: DocumentPlace | null,
-): Promise<{ parent: string; place: DocumentPlace; skipped: boolean } | undefined> {
+): Promise<
+  { side?: { parent: string; place: DocumentPlace } | undefined; skipped: boolean } | undefined
+> {
   if (place.content === undefined || commit.parent === null) return undefined;
+  const at = (older: string) => reader.before(history, index, place, older);
+  let skipped = false;
   for (const parent of commit.parents.slice(1)) {
-    const then = await reader.before(history, index, place, parent);
-    if (then === UNREADABLE || then?.content !== place.content) continue;
+    const then = await at(parent);
+    if (then === UNREADABLE || then === null) continue;
     const base = await models.mergeBase(commit.parent, parent);
-    const common = base === null ? null : await reader.before(history, index, place, base);
+    const common = base === null ? null : await at(base);
     const left = common === UNREADABLE ? undefined : common?.content;
-    return { parent, place: then, skipped: first !== null && first.content !== left };
+    if (then.content === place.content) {
+      return { side: { parent, place: then }, skipped: first !== null && first.content !== left };
+    }
+    if (then.content !== left) skipped = true;
   }
-  return undefined;
+  return { skipped };
+}
+
+/** Commits of a line that left the first parents looked at by one git process. */
+const LINE_PAGE = 2000;
+
+/** The commits of the history's line from `from` on that changed one of `paths`, newest first. */
+async function changing(
+  models: HistoryModels,
+  history: RefHistory,
+  from: number,
+  paths: readonly string[],
+  pattern: string | null,
+  limit: number,
+): Promise<{ found: PathCommit[]; end: number }> {
+  if (paths.length === 0) return { found: [], end: Number.POSITIVE_INFINITY };
+  const ended = (found: PathCommit[], end: number) => {
+    const last = found.length === limit ? found.at(-1) : undefined;
+    return { found, end: Math.min(end, history.indexOf(last?.commit ?? "") ?? end) };
+  };
+  if (!history.turnsAfter(from)) {
+    const head = history.line[from] as string;
+    return ended(
+      await models.commitsChanging(head, paths, pattern, limit),
+      Number.POSITIVE_INFINITY,
+    );
+  }
+  const line = history.line.slice(from, from + LINE_PAGE + 1);
+  const found = await models.commitsChangingAlong(line, paths, pattern);
+  const whole = line.length <= LINE_PAGE;
+  return ended(
+    found.slice(0, limit).map((commit) => {
+      const parents = history.parentsOf(commit.commit);
+      return { ...commit, parents, parent: parents[0] ?? null };
+    }),
+    whole ? Number.POSITIVE_INFINITY : from + LINE_PAGE - 1,
+  );
 }
 
 interface Candidate {
@@ -579,30 +775,18 @@ async function candidates(
   from: string,
   place: DocumentPlace,
 ): Promise<{ commits: Candidate[]; next: number | undefined }> {
-  const [texts, declarations] = await Promise.all([
-    place.file === undefined ? [] : models.commitsChanging(from, [place.file], null, PAGE),
-    models.commitsChanging(from, [place.source], DECLARATION_LINE, PAGE),
+  const start = history.indexOf(from) ?? 0;
+  const lists = await Promise.all([
+    changing(models, history, start, place.file === undefined ? [] : [place.file], null, PAGE),
+    changing(models, history, start, [place.source], DECLARATION_LINE, PAGE),
   ]);
   const found = new Map<string, Candidate>();
-  const turn = history.turnFrom(history.indexOf(from) ?? 0);
+  for (const commit of lists.flatMap((list) => list.found)) {
+    const index = history.indexOf(commit.commit);
+    if (index !== undefined) found.set(commit.commit, { commit, index });
+  }
   /** The newest index at which one of the two lists was cut. */
-  let end = Number.POSITIVE_INFINITY;
-  for (const list of [texts, declarations]) {
-    for (const commit of list) {
-      const index = history.indexOf(commit.commit);
-      if (index !== undefined) found.set(commit.commit, { commit, index });
-    }
-    const last = list.at(-1);
-    if (list.length === PAGE && last !== undefined) {
-      end = Math.min(end, history.indexOf(last.commit) ?? end);
-    }
-  }
-  if (turn !== undefined && turn <= end) {
-    // Git compares a merge with its first parent, and knows nothing of the other side from there on.
-    end = turn;
-    const commit = await models.pathCommit(history.line[turn] as string);
-    found.set(commit.commit, { commit, index: turn });
-  }
+  const end = Math.min(...lists.map((list) => list.end));
   return {
     commits: [...found.values()]
       .filter(({ index }) => index <= end)
@@ -662,19 +846,22 @@ export class DocumentReader {
   ): Promise<DocumentPlace | null | typeof UNREADABLE> {
     let unreadable = false;
     const found: { place: DocumentPlace; certain: boolean }[] = [];
-    for (const { name, certain } of history.earlierKeys(place.key, older, index)) {
+    const names = await history.settle(() => history.earlierKeys(place.key, older, index));
+    for (const { name, certain } of names) {
       for (const source of history.earlierPaths(place.source, older, index)) {
         const read = await this.at(older, name, source);
         if (read === UNREADABLE) unreadable = true;
         else if (read !== null) found.push({ place: read, certain });
       }
     }
-    // Where names leave a choice, the same text or the same file tells.
+    // Where names leave a choice, the same text tells, then the same file. A name that is only possible needs the
+    // text: the file may have been given to a new document as well.
     const files = place.file === undefined ? [] : history.earlierPaths(place.file, older, index);
+    const certain = found.filter((one) => one.certain);
     const chosen =
       found.find((one) => place.content !== undefined && one.place.content === place.content) ??
-      found.find((one) => one.place.file !== undefined && files.includes(one.place.file)) ??
-      found.find(({ certain }) => certain);
+      certain.find((one) => one.place.file !== undefined && files.includes(one.place.file)) ??
+      certain[0];
     return chosen?.place ?? (unreadable ? UNREADABLE : null);
   }
 
@@ -774,8 +961,13 @@ export async function cameFromElsewhere(
     if (isUnreadable(error)) return true;
     throw error;
   }
-  return elementsOfKind(then, "document").some((document) => {
-    const names = history.laterKeys(document.key, parent, index);
+  const later = await history.settle(() =>
+    elementsOfKind(then, "document").map((document) => ({
+      document,
+      names: history.laterKeys(document.key, parent, index),
+    })),
+  );
+  return later.some(({ document, names }) => {
     // Still there: another document, whose name, file or text this one only shares.
     const still = [...names].some(
       (name) => name !== after.key && now.elements[name as ElementKey]?.kind === "document",

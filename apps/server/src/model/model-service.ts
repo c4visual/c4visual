@@ -629,6 +629,15 @@ export class ModelService {
     return (await this.workspace()).commitsChanging(head, paths, pattern, limit);
   }
 
+  /** The commits of `line` that changed `paths` (`GitWorkspace.commitsChangingAlong`). */
+  async commitsChangingAlong(
+    line: readonly string[],
+    paths: readonly string[],
+    pattern: string | null,
+  ): Promise<PathCommit[]> {
+    return (await this.workspace()).commitsChangingAlong(line, paths, pattern);
+  }
+
   /**
    * The texts of `paths` at many `commits` (full ids), by `<commit>:<path>`, with two git
    * processes for all of them (`GitWorkspace.readFileVersions`): the „Statusverlauf“ reads a page
@@ -1269,15 +1278,6 @@ export class ModelService {
   /** The texts of a commit's documents, one after the other (`GitWorkspace.documentTexts`). */
   async *documentTexts(commit: string): AsyncGenerator<{ path: string; text: string | null }> {
     yield* (await this.workspace()).documentTexts(commit);
-  }
-
-  /** One commit as {@link commitsChanging} lists it. */
-  async pathCommit(commit: string): Promise<PathCommit> {
-    const info = await (await this.workspace()).readCommit(commit);
-    if (info === null) throw new ApiProblem("ref_not_found", `No commit ${commit}`);
-    const { name, email, date } = info.author;
-    const parent = info.parents[0] ?? null;
-    return { commit, parent, parents: info.parents, author: { name, email }, date };
   }
 
   /** When the commit was made (`resolve` it first). */

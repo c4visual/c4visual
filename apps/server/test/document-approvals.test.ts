@@ -203,6 +203,15 @@ const intoMain = async (s: Started, who: Person) => {
   return merge(s, who, proposed.body.number, proposed.body.head);
 };
 
+/** A runner that notes each git command it starts. */
+const counting = (processes: string[]): GitRunner => ({
+  run: (binary, gitDir, args, options) => {
+    processes.push(args.find((arg) => !arg.startsWith("-")) ?? "");
+    return processGitRunner.run(binary, gitDir, args, options);
+  },
+  start: (binary, gitDir, args, options) => processGitRunner.start(binary, gitDir, args, options),
+});
+
 /** A push as the server records it: `ref` moved from `old` to `head`, by `who`. */
 const pushed = (s: Started, who: { userId: string }, ref: string, old: string, head: string) =>
   s.app.documentApprovals.refUpdated({
@@ -1169,6 +1178,71 @@ describe("merges made with a git client", () => {
     expect(complete).toBe(true);
   });
 
+  test("a scenario merged on an older main, then `git pull`: main's versions stay listed", async () => {
+    const s = await start();
+    await scenario(s);
+    const theirs = await commit(s, s.expert, SCENARIO, { "catalog/stoerungen.md": "Anders.\n" });
+    const one = await commit(s, s.both, "main", { [TEXT_FILE]: "Eins.\n" });
+    const two = await commit(s, s.both, "main", { [TEXT_FILE]: "Zwei.\n" });
+    const files = { "catalog/stoerungen.md": "Anders.\n" };
+    const [, pull] = (await writeCommits(s.repoPath, [
+      { ref: null, parent: s.main, merge: theirs, files, author: LOCAL },
+      {
+        ref: "main",
+        parent: 0,
+        merge: two,
+        files: { ...files, [TEXT_FILE]: "Zwei.\n" },
+        author: LOCAL,
+      },
+    ])) as [string, string];
+    await pushed(s, s.expert, "main", two, pull);
+    const { versions, complete } = await versionsAt(s, "main");
+    expect(versions.map(({ commit }) => commit)).toEqual([two, one, s.main]);
+    expect(complete).toBe(true);
+  });
+
+  test("many of them cost no git process each", async () => {
+    const processes: string[] = [];
+    const s = await start({ runner: counting(processes) });
+    let main = await commit(s, s.both, "main", { [TEXT_FILE]: "Eins.\n" });
+    const entries: Parameters<typeof writeCommits>[1][number][] = [];
+    for (let index = 0; index < 30; index++) {
+      const files = { "catalog/organization.c4v": `company m "M${index}" { }\n` };
+      const at = entries.length;
+      entries.push(
+        { ref: null, parent: index === 0 ? s.main : at - 1, files, author: LOCAL },
+        {
+          ref: "main",
+          parent: at,
+          merge: index === 0 ? main : at - 1,
+          files: { ...files, [TEXT_FILE]: "Eins.\n" },
+          author: LOCAL,
+        },
+      );
+    }
+    const old = main;
+    main = (await writeCommits(s.repoPath, entries)).at(-1) as string;
+    await pushed(s, s.expert, "main", old, main);
+    await textAt(s, "main");
+    processes.length = 0;
+    const { versions, complete } = await versionsAt(s, "main");
+    expect(versions.map(({ commit }) => commit)).toEqual([old, s.main]);
+    expect(complete).toBe(true);
+    expect(processes.length).toBeLessThan(25);
+  });
+
+  test("where nobody knows the ref's own side, a text of both says that one is left out", async () => {
+    const s = await start();
+    await writeCommits(s.repoPath, [
+      { ref: null, parent: s.main, files: { [TEXT_FILE]: "Lokal.\n" }, author: LOCAL },
+      { ref: null, parent: s.main, files: { [TEXT_FILE]: "Main.\n" } },
+      { ref: "main", parent: 0, merge: 1, files: { [TEXT_FILE]: "Beides.\n" } },
+    ]);
+    const { versions, complete } = await versionsAt(s, "main");
+    expect(versions).toHaveLength(3);
+    expect(complete).toBe(false);
+  });
+
   test("where nobody knows the ref's own side, what is left out is said", async () => {
     const s = await start();
     const [side, , merged] = (await writeCommits(s.repoPath, [
@@ -1227,6 +1301,62 @@ describe("after a version that cannot be read", () => {
   });
 });
 
+describe("a rename in a scenario while main moves on", () => {
+  const moveMain = (s: Started) =>
+    commit(s, s.expert, "main", { "catalog/stoerungen.md": "Inzwischen.\n" });
+
+  test("with a new text in a new file: main's versions stay listed", async () => {
+    const s = await start();
+    const given = await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });
+    await scenario(s);
+    await renameDocument(s, SCENARIO, "bestellen", "bestellung");
+    await commit(
+      s,
+      s.expert,
+      SCENARIO,
+      {
+        [EINKAUF]: einkauf({ id: "bestellung", file: "neu.md" }),
+        "departments/einkauf/neu.md": "Neu.\n",
+      },
+      { delete: [TEXT_FILE] },
+    );
+    await moveMain(s);
+    const merged = await intoMain(s, s.expert);
+    const { versions, complete } = await versionsAt(s, "main", "document:einkauf.bestellung");
+    expect(versions.map(({ commit }) => commit)).toEqual([merged, given, s.main]);
+    expect(complete).toBe(true);
+  });
+
+  test("a new document under the old id and the old file name has none of the old versions", async () => {
+    const s = await start();
+    const given = await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });
+    await scenario(s);
+    const alt = "departments/einkauf/alt.md";
+    await commit(
+      s,
+      s.expert,
+      SCENARIO,
+      { [EINKAUF]: einkauf({ id: "alt", file: "alt.md" }), [alt]: "Freigegeben.\n" },
+      {
+        delete: [TEXT_FILE],
+        renamedKeys: { [DOCUMENT]: "document:einkauf.alt" },
+        movedPaths: { [TEXT_FILE]: alt },
+      },
+    );
+    await commit(s, s.expert, SCENARIO, {
+      [EINKAUF]: withSecond("bestellen", "bestellen.md", einkauf({ id: "alt", file: "alt.md" })),
+      [TEXT_FILE]: "Ganz neu.\n",
+    });
+    await moveMain(s);
+    const merged = await intoMain(s, s.expert);
+    const fresh = await versionsAt(s, "main");
+    expect(fresh.versions.map(({ commit }) => commit)).toEqual([merged]);
+    expect(fresh.complete).toBe(true);
+    const old = await versionsAt(s, "main", "document:einkauf.alt");
+    expect(old.versions.map(({ commit }) => commit)).toEqual([given, s.main]);
+  });
+});
+
 describe("one text recorded twice", () => {
   const BOTH_STEPS = 'describes p2p step "bestellen"\n    describes p2p step "freigeben"';
 
@@ -1241,6 +1371,28 @@ describe("one text recorded twice", () => {
     const { approval, basis } = await textAt(s, "main");
     expect(approval).toMatchObject({ person: "Kai Keyuser" });
     expect(told(basis)[1]).toEqual(expect.arrayContaining(["system element:neu", "changed true"]));
+  });
+
+  test("the same text and line on main and in a scenario: the approval keeps its own facts", async () => {
+    const s = await start();
+    await scenario(s);
+    const lines = einkauf({ describes: BOTH_STEPS });
+    await commit(s, s.expert, SCENARIO, {
+      [TEXT_FILE]: "Gleich.\n",
+      [EINKAUF]: lines.replace("{ manual }", "{ system neu }"),
+    });
+    const given = await commit(s, s.both, "main", { [TEXT_FILE]: "Gleich.\n", [EINKAUF]: lines });
+    await call(s, s.expert, "POST", "/api/v1/scenarios/neues-erp/refresh", {
+      expectedHead: await s.workspace.resolve(SCENARIO),
+      expectedMainHead: given,
+    });
+    await intoMain(s, s.expert);
+    for (const ref of [SCENARIO, "main"]) {
+      const { approval, basis } = await textAt(s, ref);
+      expect(approval, ref).toMatchObject({ person: "Kai Keyuser", commit: given });
+      expect(basis.map(({ commit }) => commit)).toEqual([given, given]);
+      expect(told(basis)[1]?.join(" ")).toContain("manual");
+    }
   });
 
   test("an update from main keeps the facts the scenario's push stored", async () => {
@@ -1291,14 +1443,7 @@ test("a history longer than what is read still lists the text at hand", async ()
 
 test("the versions among many neighbours cost a few git processes, not some for each", async () => {
   const processes: string[] = [];
-  const runner: GitRunner = {
-    run: (binary, gitDir, args, options) => {
-      processes.push(args.find((arg) => !arg.startsWith("-")) ?? "");
-      return processGitRunner.run(binary, gitDir, args, options);
-    },
-    start: (binary, gitDir, args, options) => processGitRunner.start(binary, gitDir, args, options),
-  };
-  const s = await start({ runner });
+  const s = await start({ runner: counting(processes) });
   await writeCommits(s.repoPath, [
     ...Array.from({ length: 40 }, (_, index) => ({
       ref: "main",
