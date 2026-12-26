@@ -31,10 +31,13 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   last state it shares with the target ("Gemeinsamer Stand mit <Ziel>", the merge base, which after
   an earlier refresh is the last merged target head); DATEIEN: per conflict the path in 600, its `CONFLICT_LABELS` chip and the
   segmented control "Fassung des Vorschlags | Fassung aus <Ziel> | Im Vergleich bearbeiten"
-  (`conflictChoices`; the edit is the default; a `.bpmn`, `wholeFile`, only takes a side and starts
-  without a choice, ADR-0025; so does a file where the proposal or the target has a binary file
-  or a symlink, `takesSideOnly`, no text to compare, and an edit would replace it with a
-  text; and one too large to show, `large`, above the server's `MAX_CONFLICT_TEXT_BYTES`,
+  (`conflictChoices`; the edit is the default; a `.bpmn` (ADR-0025) and the text of a document
+  (`.md`, ADR-0049), both `wholeFile`, only take a side and start without a choice, except a side the
+  server preselects (`preselected`: a document's own text in a scenario's update); a document's hints
+  `document`, `documentProposal` and `documentTarget` say that its text is not merged, before and
+  after the choice; neither text is shown; a file where the proposal or the target has a
+  binary file or a symlink only takes a side too (`takesSideOnly`), no text to compare, and an edit would replace it with a
+  text; and so does one too large to show, `large`, above the server's `MAX_CONFLICT_TEXT_BYTES`,
   whose texts the server does not send; its hint before the choice says so, `noText`), a 12px
   line on what the choice does (`choiceHint`, by the taken side's `ProposalConflict.files`
   entry, a side without the file (`none`) deletes it, a binary file, a symlink or a large
@@ -45,7 +48,7 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   its conflict chip's), the proposal's other files "nur im Vorschlag geändert · bleibt"
   (`proposalOnly`; `data-kept`), then the files only the target changed "nur in <Ziel> geändert ·
   wird übernommen" (`targetOnly`; `data-target-only`). The edit starts from git's merge with
-  markers (`startText`). "Aktualisieren" stays disabled while a `.bpmn`, a binary file or a
+  markers (`startText`). "Aktualisieren" stays disabled while a `.bpmn`, a document, a binary file or a
   symlink waits for a side or an edited text still holds a conflict marker
   (`hasConflictMarkers` of `api-contract`: `<<<<<<<`, `>>>>>>>` or `|||||||` at a line start, the
   server's one rule):
@@ -125,8 +128,8 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
 - **Refusals** (`refreshProblem`): every 409, a gone proposal or target and nothing to bring in
   (`invalid_changes`) close the dialog, show their note under the header (the actions' notice,
   `useActionNotice`) and reload the proposal; new errors (`compile_errors`, with the error chip in
-  the dialog's gate line), unusable resolutions (`invalid_resolution`: markers, `.bpmn`, text that
-  is not valid Unicode (`not-unicode`), a text for a binary file or a symlink (`not-text`), or conflicts that changed, with "Konflikte neu laden"),
+  the dialog's gate line), unusable resolutions (`invalid_resolution`: markers, a `.bpmn` or a document
+  (`wholeFile`, `wholeDocument`), text that is not valid Unicode (`not-unicode`), a text for a binary file or a symlink (`not-text`), or conflicts that changed, with "Konflikte neu laden"),
   resolutions past the server's limits (`payload_too_large`: `tooLargeBytes` with the MB of
   `C4V_UPLOAD_MAX_MB`, `tooManyFiles` with `C4V_UPLOAD_MAX_FILES`, `tooLarge` without details;
   no retry helps, so a refused preview reads as refused, not as "checked on Aktualisieren")

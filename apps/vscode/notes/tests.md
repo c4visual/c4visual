@@ -16,6 +16,10 @@ for production whatever `NODE_ENV` says, so the budget is checked on what ships.
   exports `activate` and `deactivate`; the server answers `initialize` over stdio and publishes the
   findings of `examples/tutorial`. Both run with `test/node-20.cjs` preloaded, which removes the
   built-ins Node 20 lacks (a stand-in, not a run on Node 20).
+- `documents.test.ts`: the list of documents every compile gets, seen through the wrapped compiler of
+  the engine, on a root with a root inside it: content ids, a saved, created, deleted, renamed (letter
+  case only) and unreadable text, a moved and a deleted folder of texts, no compile without a change,
+  and a text or a list that cannot be read holding up nothing else.
 - `unreadable-checkout.test.ts`: a file that is not UTF-8 (at the start, after a file or folder
   event, behind an open buffer, fixed, deleted alone or with its folder): the rest compiled, its
   error, one notification for the files of one event, no rename or cross-file quick fix meanwhile; a
@@ -85,7 +89,7 @@ for production whatever `NODE_ENV` says, so the budget is checked on what ships.
   server, one that brings none leaves every client alone.
 - `uri-converters.test.ts` (drive letters `c%3A` in either case, spaces and umlauts, UNC, the
   pass-throughs, a nested root's paths, folders in other cases) and `client-options.test.ts` (roots,
-  nested roots, selector, the three watchers and their event kinds, the dropped events of a
+  nested roots, selector, the four watchers and their event kinds, the dropped events of a
   nested root (in any case but on Linux), `node_modules` and dot-folders, converters, init options) run against
   `test/vscode-stub.ts`, the Vitest alias for `vscode`: `Uri` is
   `vscode-uri` (VS Code's own Uri, a devDependency), `RelativePattern`, `workspace.findFiles` and

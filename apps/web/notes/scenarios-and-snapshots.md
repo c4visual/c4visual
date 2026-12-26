@@ -58,7 +58,10 @@ The ScenarioRefs and Scenario designs (docs/design/README.md "Szenarien und Snap
   (Plex Mono) and that later changes stay, then the preview's files (`counterChangePreviewQuery`,
   never cached) with the review's "neu"/"geändert"/"gelöscht" chips. Disabled with a 12px reason:
   "Konflikt mit späteren Änderungen" (a neutral note names the files and says to make it by hand),
-  "Nichts zurückzunehmen", "Offene Gegenänderung #n" (a note with "Vorschlag öffnen").
+  "Nichts zurückzunehmen", "Offene Gegenänderung #n" (a note with "Vorschlag öffnen"). A neutral note
+  (`data-counter-omitted`) names the texts of documents it leaves as they are because the app cannot
+  store their earlier version (`CounterChangePreview.omitted`, ADR-0049); with nothing else to take
+  back the reason is "Nichts, was sich zurückschreiben lässt".
   "Vorschlag anlegen" posts `createCounterChange` with the preview's `targetHead` and opens the new
   proposal's review page at its target, after reading the proposals and the ref list again; while
   it runs, "Abbrechen", Escape and the overlay do not close the dialog. `ref_changed`, `merge_conflict`, `no-changes` and

@@ -30,6 +30,13 @@
  *   `node_modules` and dot-folders (`.git`) are ignored, as `FolderWorkspace` skips them. Changes
  *   are debounced (`UPDATE_DEBOUNCE_MS`) and compiled together with `compiler.update`: a `.c4v`, a
  *   `.bpmn` and `c4visual.json` alike.
+ * - **Texts of documents** (`.md`, ADR-0049). The compiler gets their list with their content ids
+ *   (`FolderWorkspace.readDocuments`), never the texts, so they are not in `CheckoutFileSystem`. A text
+ *   counts once it is saved: the client sends no `.md` buffer. A changed one is read alone, a created
+ *   or deleted one lists the texts again, and the same list as before compiles nothing. One that is
+ *   not UTF-8 or too large stands in the list as unreadable, which is no error of the server's; one
+ *   that cannot be read at all (locked, no permission) is logged and keeps what the list had. Neither
+ *   holds up the rest of the checkout.
  * - **Findings.** Langium's validation is off. After every compile, once the client is
  *   initialized, the server publishes the engine's findings per file
  *   (`textDocument/publishDiagnostics`, only files whose findings changed) with the CLI's messages
@@ -57,14 +64,17 @@ import {
 } from "@c4visual/dsl/lsp";
 import { type CompileResult, createCompiler } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
+import { contentIdOf, type DocumentFile } from "@c4visual/model";
 import {
   FolderWorkspace,
+  isDocumentFile,
   isNormalizedWorkspacePath,
   isWorkspaceFile,
   WorkspaceError,
 } from "@c4visual/workspace";
 import {
   type Connection,
+  FileChangeType,
   LSPErrorCodes,
   MessageType,
   ResponseError,
@@ -110,21 +120,35 @@ export interface CheckoutLanguageServer {
 
 /**
  * What a URI the client sent names in the checkout: a workspace `file` that
- * `FolderWorkspace.readDecodableFiles()` would read, another `path` (maybe a folder) outside
- * skipped folders, or `undefined` (not `c4visual:/`, the root, not normalized, skipped).
+ * `FolderWorkspace.readDecodableFiles()` would read, the `text` of a document that
+ * `readDocuments()` would list, another `path` (maybe a folder) outside skipped folders, or
+ * `undefined` (not `c4visual:/`, the root, not normalized, skipped).
  */
-function checkoutEntry(uri: string): { file?: string; path?: string } | undefined {
+function checkoutEntry(uri: string): { file?: string; text?: string; path?: string } | undefined {
   const path = checkoutUriPath(uri);
   if (path === undefined || !isNormalizedWorkspacePath(path)) return undefined;
   const segments = path.split("/");
   if (segments.slice(0, -1).some(isSkippedFolder)) return undefined;
   if (isWorkspaceFile(path)) return { file: path };
+  if (isDocumentFile(path)) return { text: path };
   return isSkippedFolder(segments.at(-1) ?? "") ? undefined : { path };
 }
 
 /** The workspace file a document URI names, or `undefined`. */
 function checkoutFile(uri: string): string | undefined {
   return checkoutEntry(uri)?.file;
+}
+
+/** True when both lists hold the same documents with the same content. */
+function sameTexts(
+  a: ReadonlyMap<string, DocumentFile>,
+  b: ReadonlyMap<string, DocumentFile>,
+): boolean {
+  if (a.size !== b.size) return false;
+  return [...a.values()].every(({ path, id, unreadable }) => {
+    const other = b.get(path);
+    return other !== undefined && other.id === id && other.unreadable === unreadable;
+  });
 }
 
 /** Starts the language server on `connection`. */
@@ -149,6 +173,12 @@ export function startCheckoutLanguageServer(
   let undecodable = new Set<string>();
   /** Those of them the user has been told about. */
   let announced: ReadonlySet<string> = new Set();
+  /** The texts of documents on disk with their content ids, by path. */
+  let texts: ReadonlyMap<string, DocumentFile> = new Map();
+  /** The compiler does not have `texts` yet. */
+  let textsChanged = false;
+  /** A re-read of all texts is waiting (one is enough for any number). */
+  let relisting = false;
 
   const { shared, publishWorkspaceDiagnostics } = createC4visualLspServices({
     connection,
@@ -251,14 +281,55 @@ export function startCheckoutLanguageServer(
     }
   }
 
+  /** Logs why the text of a document was not read; never an error, the rest is as usual. */
+  function logUnreadText(error: unknown): void {
+    connection.console.warn(`C4visual: ${error instanceof Error ? error.message : error}`);
+  }
+
+  /** The text at `path` as it is on disk now; what the list had when it cannot be read. */
+  async function readText(
+    folder: FolderWorkspace,
+    path: string,
+  ): Promise<DocumentFile | undefined> {
+    try {
+      return await folder.readDocument(path, contentIdOf);
+    } catch (error) {
+      logUnreadText(error);
+      return texts.get(path);
+    }
+  }
+
+  /** The texts of documents as they are on disk now. */
+  async function readTexts(folder: FolderWorkspace): Promise<ReadonlyMap<string, DocumentFile>> {
+    try {
+      const read = await folder.readDocuments(contentIdOf);
+      return new Map(read.map((document) => [document.path, document]));
+    } catch (error) {
+      logUnreadText(error);
+      return texts;
+    }
+  }
+
+  /** Takes `read` as the texts for the next compile, unless they are the ones it has. */
+  function takeTexts(read: ReadonlyMap<string, DocumentFile>): void {
+    if (sameTexts(texts, read)) return;
+    texts = read;
+    textsChanged = true;
+    schedule();
+  }
+
   async function load(root: string | undefined): Promise<void> {
     let read: ReadonlyMap<string, string> = new Map();
     if (root !== undefined) {
       checkout = new FolderWorkspace(root, { skipNestedWorkspaces: true });
-      read = (await readCheckout(checkout)) ?? read;
+      const onDisk = await readCheckout(checkout);
+      if (onDisk !== undefined) {
+        read = onDisk;
+        texts = await readTexts(checkout);
+      }
     }
     files.replace(read);
-    show(await compiler.load(read));
+    show(await compiler.load(read, [...texts.values()]));
   }
 
   /** Compiles the waiting changes that differ from what the compiler has. */
@@ -272,12 +343,13 @@ export function startCheckoutLanguageServer(
       files.set(path, text);
     }
     pending.clear();
-    if (upsert.length + deleted.length === 0) {
+    if (upsert.length + deleted.length === 0 && !textsChanged) {
       // The files are the compiled ones, but one may have become readable or unreadable.
       publish();
       return;
     }
-    show(await compiler.update({ upsert, delete: deleted }));
+    textsChanged = false;
+    show(await compiler.update({ upsert, delete: deleted, documents: [...texts.values()] }));
   }
 
   /** Restarts the debounce: a `flush` compiles what waits by then, or only publishes. */
@@ -323,16 +395,51 @@ export function startCheckoutLanguageServer(
     });
   }
 
+  /** Reads the changed text of the document at `path` again. */
+  function rereadText(path: string): void {
+    enqueue(async () => {
+      if (checkout === undefined) return;
+      if (unread) {
+        readAgain();
+        return;
+      }
+      const read = new Map(texts);
+      const document = await readText(checkout, path);
+      if (document === undefined) read.delete(path);
+      else read.set(path, document);
+      takeTexts(read);
+    });
+  }
+
+  /**
+   * Reads all texts again (once for any number of calls) after one was created or deleted. Not that
+   * one alone: after a rename that changes only the letter case, Windows and macOS still find the file
+   * by its old name.
+   */
+  function relistTexts(): void {
+    if (relisting) return;
+    relisting = true;
+    enqueue(async () => {
+      relisting = false;
+      if (checkout === undefined) return;
+      if (unread) readAgain();
+      else takeTexts(await readTexts(checkout));
+    });
+  }
+
   /** True for a folder the checkout has files in (unreadable ones too) or that is on disk now. */
   async function isFolder(path: string): Promise<boolean> {
-    const known = [...files.paths(), ...undecodable];
+    const known = [...files.paths(), ...undecodable, ...texts.keys()];
     if (known.some((file) => file.startsWith(`${path}/`))) return true;
     if (checkout === undefined) return false;
     const info = await stat(join(checkout.root, ...path.split("/"))).catch(() => undefined);
     return info?.isDirectory() ?? false;
   }
 
-  /** Reads the checkout again (once for any number of calls) and takes every file a buffer does not hold. */
+  /**
+   * Reads the checkout again (once for any number of calls) and takes the texts of documents and
+   * every file a buffer does not hold.
+   */
   function readAgain(): void {
     const folder = checkout;
     if (rescanning || folder === undefined) return;
@@ -341,6 +448,7 @@ export function startCheckoutLanguageServer(
       rescanning = false;
       const read = await readCheckout(folder);
       if (read === undefined) return;
+      takeTexts(await readTexts(folder));
       const open = new Set(documents.keys().map(checkoutFile));
       for (const file of new Set([...files.paths(), ...read.keys()])) {
         if (!open.has(file)) change(file, read.get(file));
@@ -386,13 +494,15 @@ export function startCheckoutLanguageServer(
     }),
     shared.lsp.DocumentUpdateHandler.onWatchedFilesChange(({ changes }) => {
       const seen = new Set<string>();
-      for (const { uri } of changes) {
+      for (const { uri, type } of changes) {
         const entry = checkoutEntry(uri);
-        const path = entry?.file ?? entry?.path;
+        const path = entry?.file ?? entry?.text ?? entry?.path;
         if (path === undefined || seen.has(path)) continue;
         seen.add(path);
-        if (entry?.file !== undefined) reread(entry.file);
-        else rescan(path);
+        if (entry?.file !== undefined) reread(path);
+        else if (entry?.text === undefined) rescan(path);
+        else if (type === FileChangeType.Changed) rereadText(path);
+        else relistTexts();
       }
     }),
   ];

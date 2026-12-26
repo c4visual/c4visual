@@ -108,7 +108,7 @@ export type CommitResult =
     }
   | RefConflict;
 
-/** A workspace file of a commit as `GitWorkspace.listFiles` lists it: no blob read. */
+/** A workspace file or a document's text as `GitWorkspace.listFiles` lists it: not read. */
 export interface WorkspaceFileInfo {
   /** Workspace-relative POSIX path. */
   readonly path: string;

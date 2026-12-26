@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { diagnosticsByFile } from "@c4visual/dsl/lsp";
 import { compile } from "@c4visual/engine";
+import { contentIdOf } from "@c4visual/model";
 import { FolderWorkspace } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
@@ -86,9 +87,10 @@ function findings(): string[] {
 
 /** What the server should publish: the checkout on disk (with `buffers`) as the CLI compiles it. */
 async function expected(buffers: Record<string, string> = {}): Promise<string[]> {
-  const files = new Map(await new FolderWorkspace(root).readFiles());
+  const folder = new FolderWorkspace(root);
+  const files = new Map(await folder.readFiles());
   for (const [path, text] of Object.entries(buffers)) files.set(path, text);
-  const result = await compile(files);
+  const result = await compile(files, await folder.readDocuments(contentIdOf));
   return [...diagnosticsByFile(result.diagnostics)]
     .flatMap(([path, diagnostics]) =>
       diagnostics.map(({ code, source }) => `${uri(path)} ${code} ${source?.range.start.line}`),

@@ -109,6 +109,7 @@ src/
   example.ts         init --example: the example's files, inlined at build time
   mcp-context.ts     folderMcpContext
   git-mcp-context.ts gitMcpContext (mcp --ref)
+  mcp-overlay.ts     the changed files and document texts of a tool call over the workspace
   git-refs.ts        listManagedRefs, resolveRef (--ref)
   workspace.ts       FolderWorkspace and GitWorkspace reads + error mapping
   locale.ts, paths.ts, messages.ts, io.ts, errors.ts, version.ts

@@ -80,6 +80,11 @@ export interface EditorSession {
    */
   open(path: string, reveal?: RevealTarget): void;
   /**
+   * Shows no file, because the open one has no text to show (a document still loading, or unreadable):
+   * no key typed into the covered editor reaches the file shown before. `open` shows a file again.
+   */
+  showNothing(): void;
+  /**
    * Shows the open file in Monaco's diff editor: `original` read-only on the left, the file's own
    * model (still edited, the language client's) on the right, side by side where there is room.
    * `undefined` goes back to the plain editor. The editor that shows the file next continues where
@@ -274,6 +279,8 @@ export function createEditorSession(
     models.delete(path);
     synced.delete(path);
     viewStates.delete(path);
+    // Monaco shows nothing now: a model that comes back for the path is attached again by `open`.
+    if (path === openPath) openPath = undefined;
   };
 
   const editors = (): readonly editor.ICodeEditor[] => {
@@ -336,6 +343,13 @@ export function createEditorSession(
       const position = shown.getPosition();
       if (position) options.onCursor({ line: position.lineNumber, column: position.column });
       if (reveal?.focus === true) shown.focus();
+    },
+    showNothing() {
+      if (openPath === undefined) return;
+      showPlain();
+      viewStates.set(openPath, instance.saveViewState());
+      instance.setModel(null);
+      openPath = undefined;
     },
     compare(original) {
       const model = openPath === undefined ? undefined : models.get(openPath);

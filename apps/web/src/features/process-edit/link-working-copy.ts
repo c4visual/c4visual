@@ -44,6 +44,7 @@ import type { Audience, BpmnCoverage, WorkspaceFile } from "@c4visual/api-contra
 import { type BpmnDocument, parseBpmn } from "@c4visual/bpmn";
 import type {
   AddLocalSystem,
+  DocumentList,
   EditFailure,
   EditOperation,
   FileSet,
@@ -58,7 +59,7 @@ import type {
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { type Compiled, commitFilesQuery } from "../views/compiled";
+import { type Compiled, commitWorkspaceQuery } from "../views/compiled";
 import { findElement } from "../views/names";
 import type { WorkerFactory } from "../working-copy/client";
 import { useWorkingCopy } from "../working-copy/use-working-copy";
@@ -194,6 +195,8 @@ export interface LinkWorkingCopy {
   readonly loaded: FileSet | undefined;
   /** The working copy's files: `loaded` plus every applied change. */
   readonly files: FileSet | undefined;
+  /** The loaded commit's documents (their content ids): the process editor never changes one. */
+  readonly documents: DocumentList | undefined;
   /** The applied link, lane and new-tool changes since the loaded commit, in order. */
   readonly operations: readonly ProcessEditOperation[];
   /**
@@ -324,10 +327,11 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
   const base = options.base?.commit === commit ? options.base : undefined;
   // Loaded with the page, so no change waits for (or causes) a server call.
   const loaded = useQuery({
-    ...commitFilesQuery(commit ?? ""),
+    ...commitWorkspaceQuery(commit ?? ""),
     enabled: enabled && commit !== undefined,
   });
-  const loadedFiles = enabled ? loaded.data : undefined;
+  const loadedFiles = enabled ? loaded.data?.files : undefined;
+  const documents = enabled ? loaded.data?.documents : undefined;
   // What the working copy starts from: the loaded files, with a new diagram's template.
   const startFiles = useMemo(
     () =>
@@ -357,6 +361,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     version: newestVersion,
   } = useWorkingCopy({
     files: workingFiles,
+    documents,
     audience,
     ...(factory === undefined ? {} : { factory }),
   });
@@ -759,6 +764,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     reset,
     loaded: loadedFiles,
     files: state.files ?? loadedFiles,
+    documents,
     operations,
     carry,
   };

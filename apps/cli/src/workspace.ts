@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Locale } from "@c4visual/i18n";
+import { contentIdOf, type DocumentList, documentList } from "@c4visual/model";
 import {
   type FileSet,
   FolderWorkspace,
@@ -13,16 +14,25 @@ import { resolveRef } from "./git-refs";
 import { workspaceLocale } from "./locale";
 import { workspaceFilePath } from "./paths";
 
-/** A workspace folder, or a commit of a git repository (`--ref`), read into memory. */
-export interface LoadedWorkspace {
-  /** Absolute OS path of the folder, as given (with `--ref`: the repository or a folder in it). */
-  readonly root: string;
+/** What a compile takes (`compile(files, documents)`), read from a folder or a commit. */
+export interface WorkspaceContent {
   /**
    * `c4visual.json`, `**\/*.c4v`, `**\/*.bpmn` with POSIX paths, sorted (`FolderWorkspace`, or
    * `GitWorkspace.readFiles` of the commit, with `--ref` on a folder in a clone that folder's
    * files by their paths in it).
    */
   readonly files: FileSet;
+  /**
+   * The texts of documents (spec §3) with their content ids, as the server lists them: never their
+   * text, and one that cannot be read is marked, not refused.
+   */
+  readonly documents: DocumentList;
+}
+
+/** A workspace folder, or a commit of a git repository (`--ref`), read into memory. */
+export interface LoadedWorkspace extends WorkspaceContent {
+  /** Absolute OS path of the folder, as given (with `--ref`: the repository or a folder in it). */
+  readonly root: string;
   /** `defaultLocale` of `c4visual.json`, if it is `de` or `en`. */
   readonly defaultLocale?: Locale;
   /** With `--ref`: the commit the files were read from. Absent for a folder. */
@@ -50,6 +60,28 @@ export interface OpenedRepository {
   readonly path: string;
 }
 
+/** The files and documents of a folder. */
+export async function readFolderContent(workspace: FolderWorkspace): Promise<WorkspaceContent> {
+  const [files, documents] = await Promise.all([
+    workspace.readFiles(),
+    workspace.readDocuments(contentIdOf),
+  ]);
+  return { files, documents: documentList(documents) };
+}
+
+/** The files and documents of `folder` (`""` for the whole tree) at `commit`. */
+export async function readCommitContent(
+  workspace: GitWorkspace,
+  commit: string,
+  folder: string,
+): Promise<WorkspaceContent> {
+  const [files, documents] = await Promise.all([
+    workspace.readFiles(commit, { folder }),
+    workspace.readDocuments(commit, contentIdOf, { folder }),
+  ]);
+  return { files, documents: documentList(documents) };
+}
+
 /**
  * Reads a workspace folder through `FolderWorkspace`. Failures become a `CliError` (exit code 2);
  * `show` turns an absolute path into the one printed.
@@ -58,14 +90,14 @@ export async function readWorkspace(
   root: string,
   show: (absolute: string) => string,
 ): Promise<LoadedWorkspace> {
-  let files: FileSet;
+  let content: WorkspaceContent;
   try {
-    files = await new FolderWorkspace(root).readFiles();
+    content = await readFolderContent(new FolderWorkspace(root));
   } catch (error) {
     throw readError(error, root, show);
   }
-  const defaultLocale = workspaceLocale(files.get(WORKSPACE_CONFIG_FILE));
-  return { root, files, ...(defaultLocale === undefined ? {} : { defaultLocale }) };
+  const defaultLocale = workspaceLocale(content.files.get(WORKSPACE_CONFIG_FILE));
+  return { root, ...content, ...(defaultLocale === undefined ? {} : { defaultLocale }) };
 }
 
 /**
@@ -115,25 +147,26 @@ export async function readGitWorkspace(
   show: (absolute: string) => string,
 ): Promise<LoadedWorkspace> {
   const repository = await openRepository(root, show);
-  const { commit, files } = await readCommitFiles(repository, ref, show);
+  const { commit, files, documents } = await readCommitFiles(repository, ref, show);
   const defaultLocale = workspaceLocale(files.get(WORKSPACE_CONFIG_FILE));
   return {
     root,
     files,
+    documents,
     ...(defaultLocale === undefined ? {} : { defaultLocale }),
     git: { ref, commit, folder: repository.folder, repository: repository.path },
   };
 }
 
 /**
- * The commit of `ref` in `repository` and the workspace files of its folder; failures as
+ * The commit of `ref` in `repository` and the files and documents of its folder; failures as
  * `readGitWorkspace` (`cli.error.unknownRef`, `cli.error.refFolderMissing`).
  */
 export async function readCommitFiles(
   repository: OpenedRepository,
   ref: string,
   show: (absolute: string) => string,
-): Promise<{ readonly commit: string; readonly files: FileSet }> {
+): Promise<WorkspaceContent & { readonly commit: string }> {
   const { workspace, folder, path } = repository;
   let commit: string | null;
   try {
@@ -143,7 +176,7 @@ export async function readCommitFiles(
   }
   if (commit === null) throw new CliError("cli.error.unknownRef", { ref, path: show(path) });
   try {
-    return { commit, files: await workspace.readFiles(commit, { folder }) };
+    return { commit, ...(await readCommitContent(workspace, commit, folder)) };
   } catch (error) {
     if (error instanceof WorkspaceError && error.code === "not-found" && "path" in error.details) {
       throw new CliError(

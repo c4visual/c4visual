@@ -75,7 +75,8 @@ export function changeSetProblem(changes: FileChanges): PathProblem | undefined 
  * The first written path of `changes` with a case twin in the tree the change results in (the
  * folder's files `tree`, less the deleted, plus the written ones), as the server's `caseTwinOf`
  * finds it on every commit (`findCaseTwin` of `@c4visual/model`): on Windows and macOS such a
- * path would open the other file.
+ * path would open the other file. An import writes no text of a document, and one in the folder is no
+ * twin of what it writes, as on the server.
  */
 export function treeCaseTwin(changes: FileChanges, tree: Iterable<string>): CaseTwin | undefined {
   const written = changes.upsert.map((file) => file.path);

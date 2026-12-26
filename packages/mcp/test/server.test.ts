@@ -7,6 +7,7 @@ import {
   WRITE_TOOL_NAMES,
 } from "@c4visual/mcp";
 import { afterAll, describe, expect, test } from "vitest";
+import { DOCUMENT_TEXT_NOTE } from "../src/tools/tool";
 import { addedComment, connect, createdProposal, exampleContext, PROPOSAL_STORE } from "./helpers";
 
 const session = await connect();
@@ -117,6 +118,11 @@ test("the proposal, compare and write tools are described for LLMs like the read
     propose_change: ["title", "changes"],
     comment_on_proposal: ["proposal", "body"],
   });
+  // Every tool that hands out or takes the text of a document says what that text is (ADR-0049).
+  const files = ["list_files", "get_file", "validate_dsl", "propose_change"];
+  const noted = all.filter((tool) => tool.description?.includes(DOCUMENT_TEXT_NOTE));
+  expect(noted.map((tool) => tool.name).sort()).toEqual([...files].sort());
+  for (const tool of noted) expect(tool.description, tool.name).toContain(".md");
   for (const tool of writeTools) {
     expect(tool.title).toBeTruthy();
     expect(tool.description).toMatch(/returns /i);

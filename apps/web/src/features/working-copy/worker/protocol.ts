@@ -17,18 +17,24 @@ import type { DeclarationAt, HoverFactName } from "@c4visual/dsl/lsp";
 import type { CompileResult } from "@c4visual/engine";
 import {
   type Diagnostic,
+  type DocumentList,
   type EditFailure,
   type EditOperation,
   type FileSet,
   isElementKey,
 } from "@c4visual/model";
 
-/** A change of working-copy files, any kind (`.c4v`, `.bpmn`, `c4visual.json`, ignored files). */
+/**
+ * A change of working-copy files, any kind (`.c4v`, `.bpmn`, `c4visual.json`, ignored files). The texts of
+ * documents (`.md`, ADR-0049) never reach the worker: only their paths and content ids do.
+ */
 export interface WorkingCopyChange {
   /** New or changed files: workspace-relative POSIX path and content (the last entry wins). */
   readonly upsert?: readonly (readonly [path: string, content: string])[];
   /** Deleted files; unknown paths are skipped. A path must not be upserted in the same change. */
   readonly delete?: readonly string[];
+  /** The whole list of documents as it is now; absent: the list did not change. */
+  readonly documents?: DocumentList;
 }
 
 /**
@@ -76,11 +82,13 @@ export interface RenderSettings {
 
 /** Page → worker. */
 export type WorkingCopyRequest =
-  /** Replaces the working copy with `files` and compiles it at once (no debounce). */
+  /** Replaces the working copy with `files` and `documents` and compiles it at once (no debounce). */
   | {
       readonly type: "load";
       readonly version: number;
       readonly files: FileSet;
+      /** The documents with their content ids; absent when there are none. */
+      readonly documents?: DocumentList;
       readonly render: RenderSettings;
     }
   /** Applies a change. Debounced; changes that arrive meanwhile are compiled together. */

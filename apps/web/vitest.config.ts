@@ -10,6 +10,7 @@ const MOCKING = [
   "test/edit-step-links.test.tsx",
   "test/editor.test.tsx",
   "test/editor-blocks.test.tsx",
+  "test/editor-documents.test.tsx",
   "test/editor-drafts-page.test.tsx",
   "test/editor-drafts-ref-switch.test.tsx",
   "test/editor-files.test.tsx",

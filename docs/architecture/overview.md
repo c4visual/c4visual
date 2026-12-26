@@ -405,7 +405,7 @@ interview transport. The full matrix is in
 
 ## 7. Key flows
 
-**Upload.** An Expert uploads `.c4v`/`.bpmn` files or a zip → the server overlays them on the
+**Upload.** An Expert uploads `.c4v`/`.bpmn`/`.md` files or a zip → the server overlays them on the
 target ref's tree → compiles → shows diagnostics and the semantic diff → on confirmation (and no
 errors) commits to the target ref. The upload uses the "no new errors" gate of the edit
 flow below instead of "no errors". A KeyUser stages an upload of their own department's

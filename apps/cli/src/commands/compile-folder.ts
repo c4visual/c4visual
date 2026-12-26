@@ -74,7 +74,7 @@ export async function compileFolder(
       : await readGitWorkspace(root, options.ref, context.show);
   const locale = options.lang ?? workspace.defaultLocale ?? context.fallbackLocale;
   context.locale = locale;
-  const result = await compile(workspace.files);
+  const result = await compile(workspace.files, workspace.documents);
   return {
     workspace,
     locale,

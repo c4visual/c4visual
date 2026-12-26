@@ -147,24 +147,30 @@ Exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
     (`isSafeWorkspacePath` of `@c4visual/model`: relative POSIX path of at most 512 characters
     without `..`, `.` or empty segments, without `.git` and its NTFS/HFS+ aliases such as
     `.git.` or `git~1` in any letter case, no `\`, `:` or control characters; unique; at
-    most 50 files of 1 MB each and 5 MB in total). The host may add its own limits. `deleted`
+    most 50 files of 1 MB each and 5 MB in total). The host may add its own limits. The text of a
+    document (`isDocumentPath`) goes into the compile's list of documents, by the content id of the
+    text as it is stored. `deleted`
     (only from `propose_change`) are paths to remove as well; a host with `propose` must honor it
     and answers a deleted path the ref does not have (any more: the ref moved on after the tool's
     `readFile`) with `McpOverlayRefused` `{ refused: "not_found", path }`, not a throw (server: `ApiProblem` `invalid_changes` `missing-delete` of `ModelService.compileOverlay`).
   - `listFiles(ref)` lists the workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`: what the
-    model is compiled from) with their sizes; `readFile(ref, path)` returns one with its exact
-    LF text, `content: null` when the ref has none at `path` (files outside the layout count as
-    absent). Server: the commit's tree (`ModelService`, `ls-tree`); CLI: the folder's
-    `FileSet`. `get_file` checks `path` (`isSafeWorkspacePath`) before `readFile` sees it.
+    model is compiled from) and the `.md` texts of documents (ADR-0049) with their sizes;
+    `readFile(ref, path)` returns one with its exact LF text, `content: null` when the ref has none
+    at `path` (files outside the layout count as absent). The text of a document that is there but
+    cannot be read also has `content: null`, with `unreadable`: `encoding` (not UTF-8) or `size`
+    (above `MAX_DOCUMENT_BYTES`). A host that never sets it is still valid: such a text then reads as
+    missing. A document whose name alone is refused is read as usual. Server: the commit's tree
+    (`ModelService`, `ls-tree`); CLI: the folder's `FileSet`. `get_file` checks `path` (`isSafeWorkspacePath`) before `readFile` sees it.
     For a commit, `listFiles` is one `ls-tree -r -l` that reads no blob
     (`GitWorkspace.listFiles`, server and CLI `--ref`). The server's `readFile` reads one
     blob (`GitWorkspace.readFile`); the CLI's `--ref` `readFile` answers from the commit's kept
-    `readFiles` (its `CommitCache`).
+    `readFiles` (its `CommitCache`), for a document by reading its one blob.
   - **`size`:** for a commit, `listFiles` reports the `ls-tree` blob size, which equals
     the UTF-8 bytes of the LF text for the files the app and `.gitattributes` keep LF (the app's
     commits store LF); a blob pushed with CRLF or a BOM counts those bytes, so its listed size
     can exceed `get_file`'s. `get_file` keeps measuring the content it returns (`utf8Length`,
-    also for `too_large`); a folder's sizes are the UTF-8 bytes of the LF text.
+    also for `too_large`); a folder's sizes are the UTF-8 bytes of the LF text, for a
+    document the file's own bytes (it is not read).
     Measuring would read every blob, which this avoids.
   - `propose(request)` (optional) creates a proposal from a change the tool already checked
     against `baseCommit` (the one commit the reads and the overlay compile saw; absent for a

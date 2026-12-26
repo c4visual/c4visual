@@ -15,7 +15,7 @@ import type {
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
-import type { Diagnostic, FileSet } from "@c4visual/model";
+import type { Diagnostic, DocumentProblem, FileSet } from "@c4visual/model";
 import type { McpErrorCode, McpMessage } from "./errors";
 
 /**
@@ -119,7 +119,7 @@ export interface McpFileInfo {
    * Size in bytes. For a commit: the stored blob's (`ls-tree -l`, no blob read), which
    * equals the UTF-8 bytes of the LF text `readFile` returns for the files the app and
    * `.gitattributes` keep LF without a BOM; a blob pushed with CRLF or a BOM counts those bytes.
-   * For a folder: the UTF-8 bytes of the LF text.
+   * For a folder: the UTF-8 bytes of the LF text, for the text of a document the file's own bytes.
    */
   readonly size: number;
 }
@@ -130,7 +130,10 @@ export interface McpFileListing {
   readonly ref: string;
   /** The commit whose tree was listed. Absent for a folder. */
   readonly commit?: string;
-  /** Every workspace file (`c4visual.json`, `*.c4v`, `*.bpmn`), sorted by path. */
+  /**
+   * Every workspace file (`c4visual.json`, `*.c4v`, `*.bpmn`) and every text of a document
+   * (`isDocumentPath` of `@c4visual/model`), an unreadable one too, sorted by path.
+   */
   readonly files: readonly McpFileInfo[];
 }
 
@@ -142,9 +145,14 @@ export interface McpFile {
   readonly commit?: string;
   /**
    * The exact text of the file (UTF-8, LF line endings), as the model is compiled from it, or
-   * `null` if the ref has no workspace file at the path.
+   * `null` if the ref has no workspace file at the path or its text cannot be read (`unreadable`).
    */
   readonly content: string | null;
+  /**
+   * Set only with `content: null`: the ref has the text of a document at the path, but it is not
+   * UTF-8 (`encoding`) or larger than `MAX_DOCUMENT_BYTES` (`size`). Without it the file is missing.
+   */
+  readonly unreadable?: Exclude<DocumentProblem, "name">;
 }
 
 /**
@@ -419,7 +427,8 @@ export interface McpContext {
   compiled(ref: string): Promise<McpCompiled | undefined>;
   /**
    * Compiles the files of `ref` with `files` laid over them (added or replaced by path) and the
-   * `deleted` paths removed, without writing anything. `undefined` if `ref` is unknown. `files`
+   * `deleted` paths removed, without writing anything. The text of a document goes into the
+   * compile's list of documents, by its content id. `undefined` if `ref` is unknown. `files`
    * holds only the overlay; paths are checked by the tool (relative POSIX, no `..`). Only
    * `propose_change` passes `deleted`; a host that implements `propose` must honor it, and answers
    * a deleted path that `ref` does not have with an {@link McpOverlayRefused}, not a throw.
@@ -431,12 +440,13 @@ export interface McpContext {
   ): Promise<McpCompiled | McpOverlayRefused | undefined>;
   /**
    * The workspace files of `ref` (`c4visual.json`, `*.c4v`, `*.bpmn`: the files the model is
-   * compiled from), sorted by path, or `undefined` if `ref` is unknown. Server: the commit's
-   * tree (`ls-tree`); CLI: the folder.
+   * compiled from) and the texts of its documents, sorted by path, or `undefined` if `ref` is
+   * unknown. Server: the commit's tree (`ls-tree`); CLI: the folder.
    */
   listFiles(ref: string): Promise<McpFileListing | undefined>;
   /**
-   * One workspace file of `ref` (`content: null` if there is none at `path`), or `undefined` if
+   * One workspace file or text of a document of `ref` (`content: null` if there is none at `path`,
+   * with `unreadable` if there is one that cannot be read), or `undefined` if
    * `ref` is unknown. `path` is checked by the tool first (`isSafeWorkspacePath` of
    * `@c4visual/model`); files outside the workspace layout count as absent.
    */

@@ -199,6 +199,31 @@ describe("the dialog's choices", () => {
     expect(choiceHint(files("text", "large"), "target")).toBe("targetLarge");
   });
 
+  test("a document's hint says that its text is not merged, before and after the choice", () => {
+    const path = "departments/einkauf/anleitungen/bestellen.md";
+    const document = conflict({ path, wholeFile: true, marked: null });
+    expect(conflictChoices(document)).toEqual(["proposal", "target"]);
+    expect(defaultChoice(document)).toBeUndefined();
+    expect(choiceHint(document, undefined)).toBe("document");
+    expect(choiceHint(document, "proposal")).toBe("documentProposal");
+    expect(choiceHint(document, "target")).toBe("documentTarget");
+    // A side without the text still deletes it; one that cannot be read has no text to choose by.
+    const gone = {
+      ...document,
+      files: { base: "text", proposal: "text", target: "none" },
+    } as const;
+    expect(choiceHint(gone, undefined)).toBe("document");
+    expect(choiceHint(gone, "target")).toBe("targetDeletes");
+    const large = {
+      ...document,
+      files: { base: "text", proposal: "text", target: "large" },
+    } as const;
+    expect(choiceHint(large, undefined)).toBe("noText");
+    expect(choiceHint(large, "target")).toBe("targetLarge");
+    // A Markdown file outside the layout is no document: git merges it.
+    expect(choiceHint(conflict({ path: "README.md" }), "proposal")).toBe("proposal");
+  });
+
   test("the edit starts from git's merge, else the proposal's, else the target's text", () => {
     expect(startText(conflict())).toContain("<<<<<<<");
     expect(startText(conflict({ marked: null }))).toBe("b\n");
@@ -303,6 +328,12 @@ describe("refreshProblem", () => {
         "main",
       ).key,
     ).toBe("proposals.refresh.problem.wholeFile");
+    expect(
+      refreshProblem(
+        error(422, "invalid_resolution", { reason: "whole-file", path: "catalog/erp.md" }),
+        "main",
+      ).key,
+    ).toBe("proposals.refresh.problem.wholeDocument");
     expect(
       refreshProblem(
         error(422, "invalid_resolution", { reason: "not-unicode", path: "a.c4v" }),

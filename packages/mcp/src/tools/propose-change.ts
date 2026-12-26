@@ -14,6 +14,7 @@ import {
   type Diagnostic,
   diagnosticsDelta,
   isSafeWorkspacePath,
+  MAX_DOCUMENT_BYTES,
   MAX_PATH_LENGTH,
   movedPathsOf,
 } from "@c4visual/model";
@@ -24,14 +25,20 @@ import { type McpErrorCode, McpToolError } from "../errors";
 import { type DiagnosticOutput, diagnosticOutput } from "../format/diagnostics";
 import { readProposal } from "./get-proposal";
 import * as out from "./output";
-import { defineTool, refArgument, unknownRef } from "./tool";
+import {
+  DOCUMENT_TEXT_NOTE,
+  defineTool,
+  FILE_TEXT_PROBLEM,
+  fitsFileText,
+  MAX_FILE_TEXT,
+  refArgument,
+  unknownRef,
+} from "./tool";
 
 /** At most this many entries in `changes`. */
 const MAX_CHANGES = 50;
 /** At most this many edits per file. */
 const MAX_EDITS = 100;
-/** Largest `content` or `replace` text, in characters (as `validate_dsl`). */
-const MAX_TEXT = 1_000_000;
 /** Largest `find` text, in characters. */
 const MAX_FIND = 100_000;
 /** All `content`, `find` and `replace` texts of one call together, in characters. */
@@ -48,13 +55,15 @@ const path = z
   .describe("Workspace-relative path with '/', e.g. 'departments/einkauf/einkauf.c4v'.");
 
 const change = z.union([
-  z.strictObject({
-    path,
-    content: z
-      .string()
-      .max(MAX_TEXT)
-      .describe("The complete new file content (UTF-8, LF): creates the file or replaces it."),
-  }),
+  z
+    .strictObject({
+      path,
+      content: z
+        .string()
+        .max(MAX_DOCUMENT_BYTES)
+        .describe("The complete new file content (UTF-8, LF): creates the file or replaces it."),
+    })
+    .refine(fitsFileText, FILE_TEXT_PROBLEM),
   z.strictObject({
     path,
     edits: z
@@ -65,7 +74,7 @@ const change = z.union([
             .min(1)
             .max(MAX_FIND)
             .describe("Text of the current file that occurs exactly once (copy it from get_file)."),
-          replace: z.string().max(MAX_TEXT).describe("The text that takes its place."),
+          replace: z.string().max(MAX_FILE_TEXT).describe("The text that takes its place."),
         }),
       )
       .min(1)
@@ -87,6 +96,7 @@ export const proposeChangeTool = defineTool({
     "Submits a change of workspace files as a change proposal for review by an Expert: a new proposal branch, never a write to the ref itself. Read the files first (get_file), then pass per file either `content` (create or replace the whole file), `edits` (each `find` must occur exactly once in the current file; nothing outside the edits changes) or `delete: true`.",
     "Pass `base` = the `commit` get_file (or list_files) answered when you read the files. If a file in `changes` changed on the ref since `base` (a colleague's edit), nothing is created and the error ref_changed names the files: read them again, redo your change on the new text and pass the new commit. Replacing an existing file with `content`, or deleting one, without `base` answers base_required; `edits` and new files may leave it out.",
     "The change is compiled against `ref` first (main or a scenario: the branch the proposal will merge into). If it introduces errors, nothing is created and the error compile_errors lists them in `diagnostics`; check drafts with validate_dsl. A change that leaves every file as it is answers no_changes; an edit that cannot be placed answers edit_failed.",
+    `The .md text of a document (below catalog/ or departments/<id>/, at most 1 MB) can be proposed like any file; a \`document\` in a .c4v file of the same area names it. One that cannot be read (not UTF-8, too large) can only be replaced with \`content\` or deleted. ${DOCUMENT_TEXT_NOTE}`,
     "To answer review comments on an open proposal (get_proposal), pass `proposal` = its number: the change is read and compiled on the proposal's branch and added to it as one commit (title = the commit message) instead of opening a new proposal. Read its files with get_file and `ref` = the proposal's ref first, and pass that answer's `commit` as `base`: if the proposal got another commit since, the answer is ref_changed. A merged, declined or withdrawn proposal answers proposal_closed.",
     "Returns { ref, commit, proposal: { number, ref, url? }, appended?, files: [{ path, change }], counts: { error, warning, info }, resolved, warnings? }: commit = the proposal's commit; proposal.ref is readable by every tool; appended = the change was added to the given proposal; files = what changes (created, updated, deleted); counts = findings of the whole workspace with the change; resolved = findings of the ref that no longer occur; warnings = the warnings the change introduces (messages localized, at most 100).",
     'Example: propose_change {"title":"Einkauf nutzt das Lieferantenportal","base":"4f2a9c1e4f2a9c1e4f2a9c1e4f2a9c1e4f2a9c1e","changes":[{"path":"departments/einkauf/einkauf.c4v","edits":[{"find":"uses erp","replace":"uses erp\\n  uses lieferantenportal"}]}]} -> {"ref":"main","commit":"7d3e…","proposal":{"number":42,"ref":"proposal/42","url":"https://c4visual.example.com/r/main/review/proposals/42"},"files":[{"path":"departments/einkauf/einkauf.c4v","change":"updated"}],"counts":{"error":0,"warning":6,"info":3},"resolved":0}',
@@ -162,8 +172,9 @@ export const proposeChangeTool = defineTool({
     args.changes.forEach((entry, index) => {
       const read = reads[index] as McpFile;
       const before = read.content;
+      const exists = isThere(read);
       if ("delete" in entry) {
-        if (before === null) throw missing(read.ref, entry.path, "delete");
+        if (!exists) throw missing(read.ref, entry.path, "delete");
         changes.delete.push(entry.path);
         files.push({ path: entry.path, change: "deleted" });
         replaced.push(entry.path);
@@ -171,13 +182,14 @@ export const proposeChangeTool = defineTool({
       }
       let content: string;
       if ("edits" in entry) {
-        if (before === null) throw missing(read.ref, entry.path, "edit");
+        if (!exists) throw missing(read.ref, entry.path, "edit");
+        if (before === null) throw unreadableEdit(entry.path);
         content = applyEdits(entry.path, before, entry.edits);
       } else content = entry.content;
       if (content === before) return;
       changes.upsert.push({ path: entry.path, content });
-      files.push({ path: entry.path, change: before === null ? "created" : "updated" });
-      if (before !== null && "content" in entry) replaced.push(entry.path);
+      files.push({ path: entry.path, change: exists ? "updated" : "created" });
+      if (exists && "content" in entry) replaced.push(entry.path);
     });
     // A folder host has no commits to name: nothing to pass, nothing to check against.
     if (args.base === undefined && head !== undefined && replaced.length > 0) {
@@ -200,10 +212,12 @@ export const proposeChangeTool = defineTool({
     const baseCommit = sameCommit([base, result, ...reads]);
     const { model, diagnostics, stats } = result.result;
     // As the server's gate: findings of a moved file (delete + identical new file) stay the same.
+    // An unreadable text gets a mark no file has as its text: it is there, and never moved.
     const before = new Map(
-      reads.flatMap((read, index) =>
-        read?.content == null ? [] : [[args.changes[index]?.path ?? "", read.content] as const],
-      ),
+      reads.flatMap((read, index) => {
+        const path = args.changes[index]?.path ?? "";
+        return isThere(read) ? [[path, read.content ?? `\0${path}`] as const] : [];
+      }),
     );
     const delta = diagnosticsDelta(base.result.diagnostics, diagnostics, {
       movedPaths: movedPathsOf(changes, before),
@@ -279,7 +293,8 @@ async function openProposal(
  * loaded, never moved onto a newer head by itself), for a `base` that is not the head the reads
  * saw. On a proposal any other commit is refused (the append's compare-and-swap); on a target the
  * paths of `changes` must read the same at `base` as on the head, so only changes to other files
- * may have happened since. A file that was created, changed or deleted since counts as changed.
+ * may have happened since. A file that was created, changed or deleted since counts as changed, and
+ * so does one whose text cannot be read on either side: nobody can tell whether it is the same.
  *
  * @throws McpToolError `ref_changed` naming the proposal or every changed path, `unknown_ref` for
  *   a `base` the host does not know
@@ -307,7 +322,14 @@ async function checkBase(
     throw new McpToolError("unknown_ref", { key: "unknownBase", params: { base } });
   }
   const changed = entries
-    .filter((_entry, index) => before[index]?.content !== reads[index]?.content)
+    .filter((_entry, index) => {
+      const [then, now] = [before[index], reads[index]];
+      return (
+        then?.content !== now?.content ||
+        then?.unreadable !== undefined ||
+        now?.unreadable !== undefined
+      );
+    })
     .map((entry) => entry.path);
   if (changed.length > 0) {
     const ref = reads[0]?.ref ?? "";
@@ -407,6 +429,16 @@ function countOccurrences(text: string, find: string, first: number): number {
   let count = 0;
   for (let at = first; at !== -1; at = text.indexOf(find, at + 1)) count++;
   return count;
+}
+
+/** Whether the ref has the file, readable or not. */
+function isThere(read: McpFile): boolean {
+  return read.content !== null || read.unreadable !== undefined;
+}
+
+/** `edits` on the text of a document that cannot be read: there is no text to find anything in. */
+function unreadableEdit(path: string): McpToolError {
+  return new McpToolError("edit_failed", { key: "editUnreadable", params: { path } });
 }
 
 function missing(ref: string, path: string, action: "edit" | "delete"): McpToolError {

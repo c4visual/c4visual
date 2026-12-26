@@ -108,7 +108,8 @@ anlegen** legt einen neuen Vorschlag `Gegenänderung zu #12` an, den Sie wie jed
 
 | Der Dialog sagt | Warum, und was zu tun ist |
 |---|---|
-| **Nicht automatisch möglich.** mit Dateien | Eine spätere Änderung berührt dieselben Zeilen (oder dasselbe `.bpmn`). Machen Sie die Gegenänderung von Hand, im **Editor** oder als neuen Vorschlag. |
+| **Nicht automatisch möglich.** mit Dateien | Eine spätere Änderung berührt dieselben Zeilen (oder dasselbe `.bpmn` oder denselben Text eines Dokuments). Machen Sie die Gegenänderung von Hand, im **Editor** oder als neuen Vorschlag. |
+| **Ein Text wird nicht zurückgenommen:** mit einer Datei | Die Übernahme hat den Text eines Dokuments ersetzt oder entfernt, den die App nicht speichern kann: Er ist kein UTF-8-Text, größer als 1 MB, oder sein Dateiname ist nicht erlaubt. Er bleibt, wie er auf dem Ziel ist, alles andere wird zurückgenommen. Bleibt sonst nichts übrig, ist **Vorschlag anlegen** gesperrt. Brauchen Sie den früheren Text, speichern Sie ihn als UTF-8 und laden Sie ihn hoch. |
 | **Nichts zurückzunehmen** | Das Ziel enthält nichts mehr von der Übernahme, etwa nach einer früheren Gegenänderung. |
 | *Offene Gegenänderung #13* | Eine Gegenänderung zur Zeit: Erledigen oder schließen Sie zuerst die offene. |
 | Eine Liste neuer Fehler | Eine spätere Änderung nutzt, was die Übernahme hinzugefügt hat. Ändern Sie das zuerst, oder nehmen Sie die Übernahme von Hand zurück. |
@@ -159,13 +160,17 @@ So lösen Sie ihn:
    Wählen Sie eine Fassung.** Nehmen Sie eine Seite und zeichnen Sie die Änderung der anderen Seite im
    Prozess-Editor auf dem Vorschlag nach. Eine Binärdatei, ein symbolischer Link oder eine Datei über
    1 MiB wird ebenfalls nicht zusammengeführt; die gewählte Seite bleibt, wie sie ist.
-5. Liegt ein Fehler in einer Datei ohne Konflikt (der Vorschlag verweist etwa auf ein System, das
+5. Der Text eines Dokuments (eine `.md`-Datei, etwa eine Arbeitsanweisung) wird nie zusammengeführt,
+   auch wenn die beiden Änderungen in verschiedenen Absätzen stehen: Sie nehmen einen der beiden
+   ganzen Texte. Vorausgewählt ist keiner. Was Sie aus dem nicht gewählten Text noch brauchen,
+   schreiben Sie danach in das Dokument.
+6. Liegt ein Fehler in einer Datei ohne Konflikt (der Vorschlag verweist etwa auf ein System, das
    `main` entfernt hat), listet der Dialog diese Datei mit **Ergebnis der Zusammenführung** und **Im
    Vergleich bearbeiten**: Beheben Sie den Fehler in der zusammengeführten Fassung, und die Prüfung
    läuft erneut. Eine solche Bearbeitung legt nie eine Datei an, löscht oder verschiebt keine. Liegt
    sie außerhalb der Abteilung des Autors, kann ein Key-User den Vorschlag danach nicht mehr selbst
    aktualisieren oder ergänzen.
-6. **Aktualisieren** prüft das Ergebnis gegen das Ziel; ein neuer Fehler verhindert es, und der
+7. **Aktualisieren** prüft das Ergebnis gegen das Ziel; ein neuer Fehler verhindert es, und der
    Dialog nennt ihn. Danach ist **Übernehmen** frei.
 
 Meldet der Dialog **Die Konflikte haben sich geändert.**, hat inzwischen jemand anders aktualisiert:

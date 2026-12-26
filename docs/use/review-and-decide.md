@@ -103,7 +103,8 @@ any other. The app makes it only when it can do so cleanly:
 
 | The dialog says | Why, and what to do |
 |---|---|
-| **Not possible automatically.** with files | A later change touched the same lines (or the same `.bpmn`). Make the opposite change by hand, in the **Editor** or as a new proposal. |
+| **Not possible automatically.** with files | A later change touched the same lines (or the same `.bpmn` or document text). Make the opposite change by hand, in the **Editor** or as a new proposal. |
+| **One text is not taken back:** with a file | The merge replaced or removed the text of a document that the app cannot store: it is not a UTF-8 text, is larger than 1 MB, or has a file name that is not allowed. It stays as it is on the target, and everything else is taken back. When nothing else is left, **Create proposal** stays disabled. If you need the earlier text, save it as UTF-8 and upload it. |
 | **Nothing to take back** | The target no longer holds anything of the merge, for example after an earlier counter-change. |
 | *Open counter-change #13* | One counter-change at a time: finish or close the open one first. |
 | A list of new errors | A later change uses what the merge added. Change that first, or take the merge back by hand. |
@@ -152,12 +153,16 @@ To resolve:
 4. A BPMN diagram is not merged as text: **Diagrams are not merged: choose a version.** Take one
    side, then redraw the other side's change in the process editor on the proposal. A binary file, a
    symbolic link or a file over 1 MiB is not merged either; the side you take is kept as it is.
-5. When an error sits in a file without a conflict (the proposal references a system that `main`
+5. The text of a document (a `.md` file, such as a work instruction) is never merged, even when the
+   two changes stand in different paragraphs: you take one of the two whole texts. Nothing is
+   selected for you. What you still need from the text you did not take, write into the document
+   afterwards.
+6. When an error sits in a file without a conflict (the proposal references a system that `main`
    removed, say), the dialog lists that file with **Merged result** and **Edit side by side**: fix
    the error in the merged version, and the check runs again. Such an edit never adds, deletes or
    moves a file. If it lies outside the author's department, a key user can no longer update or add
    to the proposal themselves.
-6. **Update** checks the result against the target; a new error prevents it, and the dialog names
+7. **Update** checks the result against the target; a new error prevents it, and the dialog names
    it. Afterwards **Merge** is enabled.
 
 When the dialog reports **The conflicts have changed.**, someone else updated meanwhile: **Reload

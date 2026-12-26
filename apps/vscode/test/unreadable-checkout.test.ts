@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { diagnosticsByFile } from "@c4visual/dsl/lsp";
 import { compile } from "@c4visual/engine";
+import { contentIdOf } from "@c4visual/model";
 import { FolderWorkspace } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
@@ -110,7 +111,7 @@ async function expected(
   const folder = new FolderWorkspace(root, { skipNestedWorkspaces: true });
   const { files, undecodable } = await folder.readDecodableFiles();
   expect([...undecodable.keys()]).toEqual(unreadable);
-  const result = await compile(files);
+  const result = await compile(files, await folder.readDocuments(contentIdOf));
   return {
     files: [...files].sort(([a], [b]) => (a < b ? -1 : 1)),
     findings: [

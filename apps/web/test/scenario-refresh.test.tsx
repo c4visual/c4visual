@@ -445,6 +445,39 @@ describe("a conflicting refresh", () => {
     await waitFor(() => expect(screen.queryByText(/seit dem Abzweig/)).toBeNull());
   });
 
+  test("a document starts with the scenario's own text and says that it is not merged", async () => {
+    const path = "departments/vertrieb/anleitungen/angebot.md";
+    const document = { ...textConflict(), path, wholeFile: true, marked: null };
+    const server = scenarioServer({ conflicts: [{ ...document, preselected: "proposal" }] });
+    const { user } = await openScenario("expert", server, { audience: "expert" });
+    await screen.findByText(NOTICE);
+    await user.click(within(notice()).getByRole("button", { name: BUTTON }));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Szenario erp-2027 aus main aktualisieren",
+    });
+    const box = await waitFor(() => {
+      const found = dialog.querySelector(`[data-conflict-file="${path}"]`);
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(
+      within(box)
+        .getAllByRole("button")
+        .map((option) => [option.textContent, option.getAttribute("aria-pressed")]),
+    ).toEqual([
+      ["Fassung des Szenarios", "true"],
+      ["Fassung aus main", "false"],
+    ]);
+    expect(box.textContent).toContain(
+      "Der Text eines Dokuments wird nicht zusammengeführt: Die Fassung des Szenarios bleibt ganz, die aus main entfällt.",
+    );
+    await within(dialog).findByText("Keine neuen Fehler");
+    expect(server.state.previews.at(-1)).toMatchObject({
+      resolutions: [{ path, take: "proposal" }],
+    });
+  });
+
   test("a moved head keeps typed resolutions and offers the new heads", async () => {
     const server = scenarioServer({
       conflicts: [textConflict()],

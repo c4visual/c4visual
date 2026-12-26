@@ -207,6 +207,39 @@ describe("the dialog", () => {
     expect(within(dialog).getByText("Konflikt mit späteren Änderungen")).toBeTruthy();
   });
 
+  test("texts it cannot bring back are named; the rest is still taken back", async () => {
+    const omitted = ["catalog/alt.md", "departments/vertrieb/latin1.md"];
+    const { user } = await open(EXPERT, counterServer({ previews: [preview({ omitted })] }));
+    const dialog = await openDialog(user);
+    await within(dialog).findByText("1 Datei ändert sich:");
+    expect(dialog.querySelector("[data-counter-omitted]")?.textContent).toBe(
+      "2 Texte werden nicht zurückgenommen: catalog/alt.md, departments/vertrieb/latin1.md. Sie bleiben, wie sie auf main sind, denn die App kann ihre früheren Fassungen nicht speichern: Sie sind kein UTF-8-Text, größer als 1 MB, oder der Dateiname ist nicht erlaubt.",
+    );
+    const confirm = within(dialog).getByRole("button", { name: "Vorschlag anlegen" });
+    expect((confirm as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("with only such a text left it does not say that there is nothing to take back", async () => {
+    const only = counterServer({ previews: [preview({ files: [], omitted: ["catalog/alt.md"] })] });
+    const first = await open(EXPERT, only);
+    const dialog = await openDialog(first.user);
+    await within(dialog).findByText("Nichts, was sich zurückschreiben lässt");
+    expect(dialog.querySelector("[data-counter-omitted]")?.textContent).toContain(
+      "Ein Text wird nicht zurückgenommen: catalog/alt.md.",
+    );
+    expect(dialog.textContent).not.toContain("nichts zurückzunehmen");
+    expect(dialog.textContent).not.toContain("Nichts zurückzunehmen");
+    const confirm = within(dialog).getByRole("button", { name: "Vorschlag anlegen" });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    first.unmount();
+
+    // Nothing at all left, as before.
+    const second = await open(EXPERT, counterServer({ previews: [preview({ files: [] })] }));
+    const again = await openDialog(second.user);
+    await within(again).findByText("Nichts zurückzunehmen");
+    expect(again.querySelector("[data-counter-omitted]")).toBeNull();
+  });
+
   test("an open counter-change is named; a moved target reads the preview again", async () => {
     const openOne = counterServer({ previews: [preview({ open: 12 })] });
     const first = await open(EXPERT, openOne);

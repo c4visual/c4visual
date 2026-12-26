@@ -348,7 +348,7 @@ change there is deliberate and updates this section.
   (POSIX path → content), structurally the same type as in `workspace`.
 - **Texts of documents** (`document-files.ts`, `content-id.ts`, ADR-0049): `isDocumentPath(path)` (`.md`
   below `catalog/` or `departments/<id>/`), `DocumentFile { path, id, unreadable? }`,
-  `documentFileOf(path, storedText)`, `contentIdOf(storedText)` (git's blob id, SHA-1 written out),
+  `storedText(text)` (no byte order mark, LF), `documentFileOf(path, storedText)`, `contentIdOf(storedText)` (git's blob id, SHA-1 written out),
   `MAX_DOCUMENT_BYTES` (1 MiB). `documentList(files)` is what a compile takes: sorted, each path once,
   names the server refuses marked `name` anew on every call. `textBytes(text)` is a text's UTF-8 length,
   `caseSpellings(paths)` judges many paths for case twins in one pass.

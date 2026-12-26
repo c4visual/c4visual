@@ -114,7 +114,9 @@
   English), Ctrl+K and Ctrl+S, Ctrl+P and the palette's "Datei öffnen" with its key per
   platform (only on this page), the focus after Ctrl+P (into the picked file, back after
   Esc; the stub honours `focusRequest` as the editor does), the language reload with the stash, sidebar and palette entries, the rail, no
-  hard-coded strings), `editor-files.test.tsx` (`web-mocking`, the same stub: the tree and its
+  hard-coded strings), `editor-documents-rules.test.ts` (documents in the working copy: loading, moves,
+  drafts, saves, updates) and `editor-documents.test.tsx` (`web-mocking`, the same stub: a text loads on
+  opening and before a move), `editor-files.test.tsx` (`web-mocking`, the same stub: the tree and its
   keys, tabs, new, rename/move and delete with invalid paths, read-only, an empty `main`, the
   markers from the in-process working-copy compile, no hard-coded strings in the tree, menu and
   dialogs, the polite live region, the surface's language-server props: another file opens in a

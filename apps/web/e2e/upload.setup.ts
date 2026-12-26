@@ -62,7 +62,14 @@ setup("the local admin signs in and uploads the example workspace", async ({ pag
         }),
       ).toBeVisible();
     }
-    // The workspace files are new; the README is outside the layout.
+    // The workspace files are new, a document's text among them; the README is outside the layout.
+    const document = dialog
+      .getByRole("listitem")
+      .filter({ hasText: "catalog/anleitungen/edi-stoerungen.md" });
+    await expect(document).toHaveCount(1);
+    await expect(
+      document.getByText(t("review.upload.preview.change.added"), { exact: true }),
+    ).toBeVisible();
     await expect(dialog.getByText("c4visual.json", { exact: true })).toBeVisible();
     await expect(dialog.getByText("catalog/systems.c4v", { exact: true })).toBeVisible();
     await expect(dialog.getByText("README.md", { exact: true })).toBeVisible();

@@ -34,10 +34,14 @@ import { z } from "zod";
 import { ApiRequestError } from "../../lib/api";
 import { refusalOf } from "../../lib/refusal";
 import { HEAD_MISSING_KEY } from "../proposals/proposal-text";
+import { comparable, writtenDocument } from "./store-documents";
 import {
+  changedPaths,
   fileChanges,
+  hasFile,
   movedPaths,
   recordedMoves,
+  textAt,
   type WorkingCopyStore,
 } from "./working-copy-store";
 
@@ -98,8 +102,7 @@ export function proposalNumberAt(
 
 /** True when the working copy has something to commit: an upsert or a delete. */
 export function hasFileChanges(store: WorkingCopyStore): boolean {
-  const changes = fileChanges(store);
-  return changes.upsert.length > 0 || changes.delete.length > 0;
+  return changedPaths(store).length > 0;
 }
 
 /**
@@ -296,16 +299,46 @@ export function committedStore(
   saved: WorkingCopyStore,
   commit: string,
 ): WorkingCopyStore {
-  const { moves, newFiles } = laterMoves(current, saved);
-  const { newFiles: _, ...rest } = current;
+  const kept = withSavedTexts(current, saved);
+  const { moves, newFiles } = laterMoves(kept, saved);
+  const { newFiles: _, ...rest } = kept;
   return {
     ...rest,
     base: commit,
     baseFiles: saved.files,
+    ...(saved.documents === undefined ? {} : { baseDocuments: saved.documents }),
     moves,
     renamedKeys: laterRenamedKeys(current.renamedKeys, saved.renamedKeys),
     ...(Object.keys(newFiles).length === 0 ? {} : { newFiles }),
   };
+}
+
+/**
+ * `current` with a text for each document that differs from the new commit. Only a "Verwerfen" while the
+ * save ran leaves one without: back as loaded, its text never read (a document deleted unopened, or one
+ * another person changed). It gets its own text if the save has that at another path, else the text the
+ * save moved from its path, else it is as the commit has it: a change nobody can write is none.
+ */
+function withSavedTexts(current: WorkingCopyStore, saved: WorkingCopyStore): WorkingCopyStore {
+  if (current.documents === undefined) return current;
+  const documents = new Map(current.documents);
+  const written = new Map(
+    [...(saved.documents?.values() ?? [])].flatMap(({ id, text }) =>
+      id === null || text === undefined ? [] : [[id, text] as const],
+    ),
+  );
+  for (const { path, id, text } of current.documents.values()) {
+    const committed = saved.documents?.get(path);
+    if (text !== undefined || (committed !== undefined && committed.id === id)) continue;
+    const to = saved.moves[path];
+    const own =
+      (id === null ? undefined : written.get(id)) ??
+      (to === undefined ? undefined : textAt(saved, to));
+    if (own !== undefined) documents.set(path, writtenDocument(path, own));
+    else if (committed !== undefined) documents.set(path, committed);
+    else documents.delete(path);
+  }
+  return { ...current, documents };
 }
 
 /**
@@ -326,7 +359,7 @@ function laterMoves(
     moves.set(saved.moves[origin] ?? origin, to);
   }
   for (const [origin, at] of Object.entries(saved.moves)) {
-    if (!Object.hasOwn(current.moves, origin) && current.files.has(origin)) moves.set(at, origin);
+    if (!Object.hasOwn(current.moves, origin) && hasFile(current, origin)) moves.set(at, origin);
   }
   const savedIds = saved.newFiles ?? {};
   const stillNew = new Map<string, string>();
@@ -338,7 +371,7 @@ function laterMoves(
   const kept = [...moves]
     .filter(
       ([from, to]) =>
-        from !== to && saved.files.has(from) && !current.files.has(from) && current.files.has(to),
+        from !== to && hasFile(saved, from) && !hasFile(current, from) && hasFile(current, to),
     )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const sortedNew = [...stillNew].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -392,8 +425,10 @@ function sameEntries(
  */
 export function changedSince(current: WorkingCopyStore, saved: WorkingCopyStore): boolean {
   return (
-    !sameEntries(current.files, saved.files) ||
-    !sameEntries(Object.entries(current.moves), Object.entries(saved.moves))
+    !sameEntries(
+      comparable(current.files, current.documents),
+      comparable(saved.files, saved.documents),
+    ) || !sameEntries(Object.entries(current.moves), Object.entries(saved.moves))
   );
 }
 

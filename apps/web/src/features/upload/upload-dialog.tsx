@@ -32,7 +32,7 @@ import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { useCompiled } from "../views/compiled";
 import { dslPath } from "../views/text";
 import { Chip } from "../views/ui/panel";
-import { type UploadProblem, uploadProblem } from "./errors";
+import { type SkippedDocuments, type UploadProblem, uploadProblem } from "./errors";
 import {
   classifySelection,
   duplicatePath,
@@ -66,8 +66,8 @@ const DESCRIPTION_MAX = 4000;
 const MESSAGE_MAX = 4000;
 
 /**
- * Upload (overview §7) in one dialog: pick `.c4v`/`.bpmn` files (placed into a workspace folder)
- * or a zip → the server stages and compiles them → preview of diagnostics, file changes and the
+ * Upload (overview §7) in one dialog: pick `.c4v`/`.bpmn`/`.md` files (placed into a workspace
+ * folder) or a zip → the server stages and compiles them → preview of diagnostics, file changes and the
  * element diff (with field lines under "Geändert") → send it, as `mode` allows: Experts and
  * admins commit to `main` or a scenario ("Übernehmen") or send it as a proposal ("Als Vorschlag
  * senden"), KeyUsers send it as a proposal ("Vorschlag senden", the title required), and on a
@@ -446,12 +446,13 @@ function ProposedNote(props: {
   );
 }
 
-/** How many new errors a refusal names; the rest is counted. */
+/** How many new errors or skipped texts a refusal names; the rest is counted. */
 const NAMED_ERRORS = 5;
 
 /**
- * Why a call failed: a neutral note; a refused send for new errors (`compile_errors`) is the
- * error note naming them, as the blocked preview and the save dialog do.
+ * Why a call failed: a neutral note, which names the texts that cannot be stored when the upload
+ * held nothing else; a refused send for new errors (`compile_errors`) is the error note naming
+ * them, as the blocked preview and the save dialog do.
  */
 function ProblemNote(props: {
   readonly problem: UploadProblem;
@@ -463,6 +464,19 @@ function ProblemNote(props: {
     problem.scope === undefined
       ? problem.params
       : { ...problem.params, scope: t(`scope.${problem.scope}`) };
+  if (problem.skipped !== undefined) {
+    const more = problem.skipped.length - NAMED_ERRORS;
+    return (
+      <div
+        role="alert"
+        className="flex flex-col gap-1 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-normal"
+      >
+        <p>{t(problem.key, params)}</p>
+        <SkippedDocumentList documents={problem.skipped.slice(0, NAMED_ERRORS)} />
+        {more > 0 && <p>{t("review.upload.preview.more", { number: more })}</p>}
+      </div>
+    );
+  }
   if (problem.introduced === undefined) {
     return (
       <DialogNote className="leading-normal" role="alert">
@@ -476,6 +490,23 @@ function ProblemNote(props: {
       errors={problem.introduced}
       labels={props.labels}
     />
+  );
+}
+
+/** The texts of documents the upload leaves out, each with why it cannot be stored (ADR-0049). */
+function SkippedDocumentList(props: { readonly documents: SkippedDocuments }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="flex flex-col gap-1">
+      {props.documents.map(({ path, reason }) => (
+        <li key={path} className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-mono text-xs">{path}</span>
+          <span className="text-[13px] text-text-3">
+            {t(`review.upload.preview.skippedReason.${reason}`)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -652,6 +683,10 @@ function PreviewStep(props: {
   const id = useId();
   const { preview, labels, mode } = props;
   const counts = countSeverities(preview.diagnostics);
+  // An older server names no texts: they stay among the ignored paths.
+  const skipped = preview.skippedDocuments ?? [];
+  const skippedPaths = new Set(skipped.map(({ path }) => path));
+  const ignored = preview.ignored.filter((path) => !skippedPaths.has(path));
   // KeyUsers send a proposal: its title and description stand in for the commit message.
   const commits = mode.kind === "branch" && mode.commit;
   const showMessage = preview.canCommit && (commits || mode.kind === "proposal");
@@ -685,24 +720,34 @@ function PreviewStep(props: {
           </p>
         ) : (
           <DialogNote className="leading-normal" role="status">
-            {t("review.upload.errors.noChanges", { ref: preview.ref })}
+            {/* No file is left when every text differs from another only in letter case. */}
+            {preview.files.length === 0
+              ? t("review.upload.errors.noneStorable")
+              : t("review.upload.errors.noChanges", { ref: preview.ref })}
           </DialogNote>
         ))}
 
-      <DialogSection title={t("review.upload.preview.files")}>
-        <ul className="flex flex-col gap-1">
-          {preview.files.map((file) => (
-            <li key={file.path} className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs">{file.path}</span>
-              <Chip>{t(`review.upload.preview.change.${file.change}`)}</Chip>
-            </li>
-          ))}
-        </ul>
-      </DialogSection>
-      {preview.ignored.length > 0 && (
+      {preview.files.length > 0 && (
+        <DialogSection title={t("review.upload.preview.files")}>
+          <ul className="flex flex-col gap-1">
+            {preview.files.map((file) => (
+              <li key={file.path} className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs">{file.path}</span>
+                <Chip>{t(`review.upload.preview.change.${file.change}`)}</Chip>
+              </li>
+            ))}
+          </ul>
+        </DialogSection>
+      )}
+      {skipped.length > 0 && (
+        <DialogSection title={t("review.upload.preview.skipped")}>
+          <SkippedDocumentList documents={skipped} />
+        </DialogSection>
+      )}
+      {ignored.length > 0 && (
         <DialogSection title={t("review.upload.preview.ignored")}>
           <ul className="flex flex-col gap-1">
-            {preview.ignored.map((path) => (
+            {ignored.map((path) => (
               <li key={path} className="font-mono text-text-3 text-xs">
                 {path}
               </li>

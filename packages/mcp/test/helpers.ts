@@ -8,6 +8,7 @@ import {
   type McpCommentResult,
   type McpCompiled,
   type McpContext,
+  type McpFile,
   type McpOverlayRefused,
   type McpProposal,
   type McpProposalsQuery,
@@ -15,7 +16,7 @@ import {
   type McpProposeResult,
   type McpRef,
 } from "@c4visual/mcp";
-import type { ElementKey, FileSet } from "@c4visual/model";
+import { type ElementKey, type FileSet, isDocumentPath } from "@c4visual/model";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { expect } from "vitest";
@@ -34,12 +35,22 @@ export function readExample(): FileSet {
 
 export const EXAMPLE_FILES = readExample();
 
-/** The workspace files of the example (what a host lists): `c4visual.json`, `*.c4v`, `*.bpmn`. */
+/**
+ * The workspace files of the example (what a host lists): `c4visual.json`, `*.c4v`, `*.bpmn` and the
+ * `.md` texts of documents.
+ */
 export const WORKSPACE_FILES: FileSet = new Map(
   [...EXAMPLE_FILES].filter(
-    ([path]) => path === "c4visual.json" || path.endsWith(".c4v") || path.endsWith(".bpmn"),
+    ([path]) =>
+      path === "c4visual.json" ||
+      path.endsWith(".c4v") ||
+      path.endsWith(".bpmn") ||
+      isDocumentPath(path),
   ),
 );
+
+/** A text of a document that is there and cannot be read. */
+export type Unreadable = Required<Pick<McpFile, "unreadable">>;
 
 /** UTF-8 bytes, as a Node host measures them. */
 export function bytesOf(text: string): number {
@@ -128,7 +139,9 @@ export function exampleContext(
      * Older commits `readFile` also reads (a `propose_change` `base` behind the head): commit
      * id → that commit's workspace files.
      */
-    readonly history?: Readonly<Record<string, FileSet>>;
+    readonly history?: Readonly<Record<string, ReadonlyMap<string, string | Unreadable>>>;
+    /** Texts of documents the ref has besides the example's files. */
+    readonly documents?: Readonly<Record<string, string | Unreadable>>;
     /**
      * Paths deleted from the ref between the tool's `readFile` and its compile: `readFile`
      * still finds them, `compileOverlay` no longer has them and refuses a delete of one.
@@ -156,6 +169,13 @@ export function exampleContext(
     proposalStore !== undefined && (ref === "proposal/42" || ref === PROPOSAL_COMMIT);
   const known = (ref: string) => ref === "main" || ref === MAIN_COMMIT || onProposal(ref);
   const commitOf = (ref: string) => (onProposal(ref) ? PROPOSAL_COMMIT : MAIN_COMMIT);
+  const head = new Map([...WORKSPACE_FILES, ...Object.entries(options.documents ?? {})]);
+  const fileOf = (files: ReadonlyMap<string, string | Unreadable>, path: string) => {
+    const file = files.get(path) ?? null;
+    return typeof file === "string" || file === null
+      ? { content: file }
+      : { content: null, ...file };
+  };
   return {
     locale: options.locale ?? "en",
     defaultRef: "main",
@@ -191,6 +211,7 @@ export function exampleContext(
       compiledRefs.push(`overlay:${ref}`);
       if (!known(ref)) return undefined;
       const all = new Map(EXAMPLE_FILES);
+      for (const path of Object.keys(options.documents ?? {})) all.set(path, "");
       for (const path of options.goneBeforeCompile ?? []) all.delete(path);
       for (const path of deleted) {
         // As the server's host: a delete of a path the ref does not have is a refusal.
@@ -205,9 +226,9 @@ export function exampleContext(
       compiledRefs.push(`files:${ref}`);
       if (options.fail) throw new Error("repository down: secret detail");
       if (!known(ref)) return undefined;
-      const files = [...WORKSPACE_FILES].map(([path, content]) => ({
+      const files = [...head].map(([path, content]) => ({
         path,
-        size: bytesOf(content),
+        size: typeof content === "string" ? bytesOf(content) : 1,
       }));
       return { ref, commit: commitOf(ref), files };
     },
@@ -215,9 +236,9 @@ export function exampleContext(
       compiledRefs.push(`file:${ref}:${path}`);
       if (options.fail) throw new Error("repository down: secret detail");
       const older = options.history?.[ref];
-      if (older !== undefined) return { ref, commit: ref, content: older.get(path) ?? null };
+      if (older !== undefined) return { ref, commit: ref, ...fileOf(older, path) };
       if (!known(ref)) return undefined;
-      return { ref, commit: commitOf(ref), content: WORKSPACE_FILES.get(path) ?? null };
+      return { ref, commit: commitOf(ref), ...fileOf(head, path) };
     },
     ...(propose === undefined
       ? {}

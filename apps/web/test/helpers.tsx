@@ -8,6 +8,7 @@ import type {
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
+import { documentFileOf, documentList } from "@c4visual/model";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -158,6 +159,11 @@ export interface MockWorkspace {
   readonly result: CompileResult;
   readonly files: ReadonlyMap<string, string>;
   readonly commit: string;
+  /**
+   * The texts of documents (`.md`) by path, `null` for one that is not UTF-8: listed with their content
+   * ids, a text answered by the file route only, as the server does. Absent: no list.
+   */
+  readonly documents?: ReadonlyMap<string, string | null>;
 }
 
 const REF_ROUTE =
@@ -192,13 +198,21 @@ function workspaceAnswer(
     }
     return apiErrorResponse(workspace === "ref_not_found" ? 404 : 500, workspace);
   }
-  const { result, files, commit } = workspace;
+  const { result, files, commit, documents } = workspace;
   if (route === "workspace") {
     // Sorted by path in UTF-16 code units, as the server (`comparePaths`).
     const sorted = [...files]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([path, content]) => ({ path, content }));
-    return json(200, { commit, files: sorted });
+    if (documents === undefined) return json(200, { commit, files: sorted });
+    const listed = documentList(
+      [...documents].map(([path, text]) =>
+        text === null
+          ? { path, id: null, unreadable: "encoding" as const }
+          : documentFileOf(path, text),
+      ),
+    );
+    return json(200, { commit, files: sorted, documents: listed });
   }
   if (route === "model") {
     return json(200, {
@@ -210,7 +224,7 @@ function workspaceAnswer(
   }
   if (route === "diagnostics") return json(200, { commit, diagnostics: result.diagnostics });
   const path = decodeURIComponent(encodedPath ?? "");
-  const content = files.get(path);
+  const content = files.get(path) ?? documents?.get(path) ?? undefined;
   return content === undefined
     ? apiErrorResponse(404, "file_not_found")
     : json(200, { commit, path, content });

@@ -45,7 +45,7 @@ from the git repository “<dir>”.` (`cli.ref.read`) and a blank line, and pri
 paths in the commit's tree (they have no OS path); `--json` adds `ref` (as given) and `commit`.
 
 **A folder inside a clone** reads only that folder of the commit's tree, by the paths in
-it (`readFiles(commit, { folder })`), so `c4visual validate examples/muster-fertigung --ref
+it (`readCommitContent`), so `c4visual validate examples/muster-fertigung --ref
 HEAD` in this repository reports the README's diagnostics. The folder's path in the tree is the
 way down from the clone's top level to `[dir]`'s real path (the file system's letter case). The
 first line is `Read the folder “<folder>” of <rev> (commit <id>) from the git repository

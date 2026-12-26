@@ -26,7 +26,7 @@ import {
   roleAllows,
   type TokenScope,
 } from "@c4visual/api-contract";
-import type { Diagnostic } from "@c4visual/model";
+import { type Diagnostic, isDocumentPath } from "@c4visual/model";
 import { ApiRequestError } from "../../lib/api";
 import { changesAsAuthor } from "./author-rights";
 import { type ActionViewer, type ForbiddenProblemKey, forbiddenProblem } from "./proposal-actions";
@@ -110,10 +110,10 @@ export function refreshRequest(
 export type ConflictChoice = "proposal" | "target" | "edit";
 
 /**
- * Whether a file only takes a side: a `.bpmn` (ADR-0025, `wholeFile`), and a file where the
- * proposal or the target has a binary file or a symlink (`files`), which has no
- * text to compare or edit (an edit would replace it with a text), or a file too large to show
- * (`large`), whose text the server does not send.
+ * Whether a file only takes a side: a `.bpmn` (ADR-0025) and the text of a document (ADR-0049), both
+ * `wholeFile`, and a file where the proposal or the target has a binary file or a symlink
+ * (`files`), which has no text to compare or edit (an edit would replace it with a text), or a file
+ * too large to show (`large`), whose text the server does not send.
  */
 export function takesSideOnly(conflict: Pick<ProposalConflict, "wholeFile" | "files">): boolean {
   return conflict.wholeFile || !hasTextSides(conflict);
@@ -134,9 +134,9 @@ export function conflictChoices(
 
 /**
  * The choice a file starts with: the comparison where it is offered (the designs' default), none
- * for a file that only takes a side (`takesSideOnly`: a `.bpmn`, a binary file or a symlink),
- * which waits for the Expert to pick a side. A side the server preselects wins: the scenario's own
- * text of a document when a scenario is updated from its source (ADR-0049).
+ * for a file that only takes a side (`takesSideOnly`: a `.bpmn`, a document, a binary file or a
+ * symlink), which waits for the Expert to pick a side. A side the server preselects wins: the
+ * scenario's own text of a document when a scenario is updated from its source (ADR-0049).
  */
 export function defaultChoice(
   conflict: Pick<ProposalConflict, "wholeFile" | "files" | "preselected">,
@@ -147,6 +147,9 @@ export function defaultChoice(
 /** What the 12px line under a file's choices says (`proposals.refresh.dialog.hint.*`). */
 export type ChoiceHint =
   | "bpmn"
+  | "document"
+  | "documentProposal"
+  | "documentTarget"
   | "noText"
   | "edit"
   | "proposal"
@@ -161,17 +164,22 @@ export type ChoiceHint =
   | "targetLarge";
 
 /**
- * The hint for a file's choice: none yet (a `.bpmn` waits for a side; so does a file where a side
- * has a binary file, a symlink or a file too large to show, whose hint says there is
+ * The hint for a file's choice: none yet (a `.bpmn` or a document waits for a side; so does a file
+ * where a side has a binary file, a symlink or a file too large to show, whose hint says there is
  * no text to merge), the edit, or the taken side by what that side has at the path (`files`): no
  * file deletes it, a binary file, a symlink or a large file stays as that side has it (its text is
- * `null` too, but it is no deletion), a text is that side's version.
+ * `null` too, but it is no deletion), a text is that side's version. A document's hint says that its
+ * text is not merged also once a side is taken: a scenario's own text starts preselected.
  */
 export function choiceHint(
-  conflict: Pick<ProposalConflict, "files">,
+  conflict: Pick<ProposalConflict, "path" | "wholeFile" | "files">,
   choice: ConflictChoice | undefined,
 ): ChoiceHint {
-  if (choice === undefined) return hasTextSides(conflict) ? "bpmn" : "noText";
+  const document = conflict.wholeFile && isDocumentPath(conflict.path);
+  if (choice === undefined) {
+    if (!hasTextSides(conflict)) return "noText";
+    return document ? "document" : "bpmn";
+  }
   if (choice === "edit") return "edit";
   switch (conflict.files[choice]) {
     case "none":
@@ -183,7 +191,8 @@ export function choiceHint(
     case "large":
       return `${choice}Large`;
     case "text":
-      return choice;
+      if (!document) return choice;
+      return choice === "proposal" ? "documentProposal" : "documentTarget";
   }
 }
 
@@ -400,6 +409,7 @@ export type RefreshProblemKey =
   | "compileErrors"
   | "resolutionsStale"
   | "wholeFile"
+  | "wholeDocument"
   | "markers"
   | "notUnicode"
   | "notText"
@@ -531,7 +541,10 @@ export function refreshProblem(error: unknown, target: string): RefreshProblem {
       const details = InvalidResolutionDetails.safeParse(error.details);
       if (!details.success) return own("resolutionsStale", { target }, false);
       const { reason, path } = details.data;
-      if (reason === "whole-file") return own("wholeFile", { target, path }, false);
+      if (reason === "whole-file") {
+        const key = isDocumentPath(path) ? "wholeDocument" : "wholeFile";
+        return own(key, { target, path }, false);
+      }
       if (reason === "conflict-markers") return own("markers", { target, path }, false);
       if (reason === "not-unicode") return own("notUnicode", { target, path }, false);
       if (reason === "not-text") return own("notText", { target, path }, false);

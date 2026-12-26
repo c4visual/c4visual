@@ -8,6 +8,7 @@ import {
   MAX_DOCUMENT_BYTES,
   type MovedPaths,
   RENAMED_KEY_CHECKS,
+  storedText,
   textBytes,
 } from "@c4visual/model";
 import { z } from "zod";
@@ -289,14 +290,6 @@ function tooLarge(limits: FileChangesLimits, limit: "maxBytes" | "maxFiles"): Fi
 }
 
 /**
- * The bytes of a document's text as it is stored (`toStoredText` of `@c4visual/workspace`, which is Node
- * only): without a byte order mark, CRLF as LF.
- */
-function storedBytes(text: string): number {
-  return textBytes((text.startsWith("\ufeff") ? text.slice(1) : text).replaceAll("\r\n", "\n"));
-}
-
-/**
  * The rules every write channel applies to a change set, before it touches git: every path safe
  * (`isSafeWorkspacePath`: no `.git` segment in any case, nor an NTFS/HFS+ alias of it) and a
  * workspace file (`isWorkspaceFilePath`: `c4visual.json`, `*.c4v`, `*.bpmn`, `*.md` in the layout of spec
@@ -356,7 +349,7 @@ export function checkFileChanges(
     }
   }
   for (const file of changes.upsert) {
-    if (isDocumentPath(file.path) && storedBytes(file.content) > MAX_DOCUMENT_BYTES) {
+    if (isDocumentPath(file.path) && textBytes(storedText(file.content)) > MAX_DOCUMENT_BYTES) {
       return invalidChanges(
         "document-too-large",
         `The text of a document holds at most ${MAX_DOCUMENT_BYTES} bytes: ${file.path}`,

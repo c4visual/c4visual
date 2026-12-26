@@ -174,13 +174,13 @@ async function planFolderImport(
   } catch (error) {
     throw refused(error);
   }
-  const { files } = workspace;
-  const base = await compile(files);
+  const { files, documents } = workspace;
+  const base = await compile(files, documents);
   const { rows, applied } = await planImport({
     model: base.model,
     workbook,
     content: options.content,
-    apply: (operations) => applyOperations(files, operations, { base }),
+    apply: (operations) => applyOperations(files, operations, { base, documents }),
   }).catch((error: unknown) => {
     throw refused(error);
   });

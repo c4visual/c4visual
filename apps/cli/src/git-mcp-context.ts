@@ -2,14 +2,16 @@ import { compareRefs } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import type { McpCompiled, McpContext, McpFile, McpFileListing, McpRef } from "@c4visual/mcp";
+import { isDocumentPath } from "@c4visual/model";
 import {
-  type FileSet,
   type GitWorkspace,
   toFileSet,
   WorkspaceError,
   type WorkspaceFileInfo,
 } from "@c4visual/workspace";
 import { listManagedRefs, resolveRef } from "./git-refs";
+import { withOverlay } from "./mcp-overlay";
+import { readCommitContent, type WorkspaceContent } from "./workspace";
 
 export interface GitMcpContextOptions {
   /** The repository (`GitWorkspace.open` with `nonBare`: bare, a clone or its `.git` folder). */
@@ -27,7 +29,7 @@ export interface GitMcpContextOptions {
   readonly onError?: (error: unknown, tool: string) => void;
 }
 
-/** Commits whose files and compile result stay in memory, the most recently used ones. */
+/** Commits whose content and compile result stay in memory, the most recently used ones. */
 const CACHED_COMMITS = 16;
 
 /**
@@ -52,7 +54,8 @@ const CACHED_COMMITS = 16;
  * - `compileOverlay` lays the `validate_dsl` files over the commit's files in memory; nothing is
  *   written. `listFiles` lists the commit's workspace files with their blob sizes, as the server
  *   does (`GitWorkspace.listFiles`: `ls-tree -l`, no blob read); `readFile` answers from
- *   the commit's kept workspace files (`GitWorkspace.readFiles`).
+ *   the commit's kept workspace files (`GitWorkspace.readFiles`), the text of a document by reading
+ *   its one blob.
  * - **A folder** (`folder`): every tool reads that folder of the commit's tree, by the
  *   paths in it. A commit without the folder (from before it was added, or after it moved) reads
  *   as an empty workspace; `c4visual mcp --ref` refuses to start when the default ref has none.
@@ -82,11 +85,8 @@ export function gitMcpContext(options: GitMcpContextOptions): McpContext {
     async compileOverlay(ref, files, deleted = []): Promise<McpCompiled | undefined> {
       const commit = await resolve(ref);
       if (commit === undefined) return undefined;
-      const merged = new Map([...(await commits.files(commit)), ...files]);
-      for (const path of deleted) merged.delete(path);
-      // An overlay file replaces the commit's file of the same path; new paths are added. The
-      // merged set is sorted by path again, like every `FileSet`.
-      return { ref, commit, result: await compile(toFileSet(merged)) };
+      const merged = withOverlay(await commits.content(commit), files, deleted);
+      return { ref, commit, result: await compile(merged.files, merged.documents) };
     },
     async listFiles(ref): Promise<McpFileListing | undefined> {
       const commit = await resolve(ref);
@@ -97,7 +97,15 @@ export function gitMcpContext(options: GitMcpContextOptions): McpContext {
     async readFile(ref, path): Promise<McpFile | undefined> {
       const commit = await resolve(ref);
       if (commit === undefined) return undefined;
-      return { ref, commit, content: (await commits.files(commit)).get(path) ?? null };
+      const { files, documents } = await commits.content(commit);
+      if (!isDocumentPath(path)) return { ref, commit, content: files.get(path) ?? null };
+      const document = documents.find((file) => file.path === path);
+      if (document === undefined) return { ref, commit, content: null };
+      const { unreadable } = document;
+      if (unreadable === "encoding" || unreadable === "size") {
+        return { ref, commit, content: null, unreadable };
+      }
+      return { ref, commit, content: await workspace.readFile(commit, path, { folder }) };
     },
     ...(options.onError === undefined ? {} : { onError: options.onError }),
   };
@@ -119,11 +127,11 @@ async function orEmpty<T>(read: Promise<T>, empty: () => T): Promise<T> {
 }
 
 interface CommitEntry {
-  readonly files: Promise<FileSet>;
+  readonly content: Promise<WorkspaceContent>;
   result?: Promise<CompileResult>;
 }
 
-/** The files and compile results of the most recently used commits. A failure is not kept. */
+/** The content and compile results of the most recently used commits. A failure is not kept. */
 class CommitCache {
   private readonly entries = new Map<string, CommitEntry>();
 
@@ -132,14 +140,14 @@ class CommitCache {
     private readonly folder: string,
   ) {}
 
-  files(commit: string): Promise<FileSet> {
-    return this.entry(commit).files;
+  content(commit: string): Promise<WorkspaceContent> {
+    return this.entry(commit).content;
   }
 
   compiled(commit: string): Promise<CompileResult> {
     const entry = this.entry(commit);
     if (entry.result === undefined) {
-      const result = entry.files.then((files) => compile(files));
+      const result = entry.content.then(({ files, documents }) => compile(files, documents));
       entry.result = result;
       result.catch(() => {
         if (entry.result === result) delete entry.result;
@@ -156,9 +164,10 @@ class CommitCache {
       this.entries.set(commit, known);
       return known;
     }
-    const files = this.workspace.readFiles(commit, { folder: this.folder });
-    const entry: CommitEntry = { files: orEmpty(files, () => toFileSet([])) };
-    entry.files.catch(() => {
+    const content = readCommitContent(this.workspace, commit, this.folder);
+    const empty = (): WorkspaceContent => ({ files: toFileSet([]), documents: [] });
+    const entry: CommitEntry = { content: orEmpty(content, empty) };
+    entry.content.catch(() => {
       if (this.entries.get(commit) === entry) this.entries.delete(commit);
     });
     this.entries.set(commit, entry);

@@ -47,6 +47,8 @@ async function app(
   options: {
     change?: "added" | "modified" | "deleted";
     fail?: boolean;
+    /** The commits at which the file cannot be read (`file_not_found`). */
+    unreadable?: readonly string[];
     locale?: "de" | "en";
     path?: string;
     review?: Partial<ProposalReview>;
@@ -72,6 +74,8 @@ async function app(
       if (request.method === "GET" && match) {
         const commit = decodeURIComponent(match[1] ?? "");
         const file = decodeURIComponent(match[2] ?? "");
+        if (file === path && options.unreadable?.includes(commit))
+          return apiErrorResponse(404, "file_not_found");
         if (file === path)
           return options.fail
             ? apiErrorResponse(404, "not_found")
@@ -153,6 +157,38 @@ test("a failed file read is an explicit error, never an invented empty/unchanged
   const dialog = await screen.findByRole("dialog");
   expect((await within(dialog).findByRole("alert")).textContent).toContain("nicht geladen");
   expect(within(dialog).queryByTestId("read-only-diff")).toBeNull();
+});
+
+test("a document's text that cannot be read is named by its version, without asking to try again", async () => {
+  const path = "departments/vertrieb/anleitungen/angebot.md";
+  const one = await app({ path, unreadable: [MERGE_BASE] });
+  await one.user.click(within(one.files).getByRole("button", { name: "Änderungen anzeigen" }));
+  const text = (await within(await screen.findByRole("dialog")).findByRole("alert")).textContent;
+  expect(text).toBe(
+    `Der Text in Stand ${MERGE_BASE.slice(0, 7)} lässt sich nicht anzeigen: Er ist kein UTF-8-Text oder größer als 1 MB.`,
+  );
+  expect(screen.queryByTestId("read-only-diff")).toBeNull();
+  one.unmount();
+
+  const both = await app({ path, unreadable: [MERGE_BASE, HEAD], locale: "en" });
+  await both.user.click(within(both.files).getByRole("button", { name: "Show changes" }));
+  await screen.findByText(
+    `The texts at ${MERGE_BASE.slice(0, 7)}, ${HEAD.slice(0, 7)} cannot be shown: they are not UTF-8 texts or they are larger than 1 MB.`,
+  );
+  both.unmount();
+
+  // A readable one compares as any text; another file that is missing stays a failed read.
+  const readable = await app({ path });
+  await readable.user.click(
+    within(readable.files).getByRole("button", { name: "Änderungen anzeigen" }),
+  );
+  await screen.findByTestId("read-only-diff");
+  expect(surface.props).toMatchObject({ path, original: OLD, value: NEW });
+  readable.unmount();
+  const other = await app({ unreadable: [HEAD] });
+  await other.user.click(within(other.files).getByRole("button", { name: "Änderungen anzeigen" }));
+  const dialog = await screen.findByRole("dialog");
+  expect((await within(dialog).findByRole("alert")).textContent).toContain("nicht geladen");
 });
 
 test("comparison commit selection covers clean, conflict, empty-base and merged proposals; missing merge evidence is unavailable", () => {

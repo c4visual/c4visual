@@ -23,7 +23,12 @@ import { writeJson, writeLines } from "../io";
 import { workspaceLocale } from "../locale";
 import { type Messages, messagesFor } from "../messages";
 import { resolveArgument } from "../paths";
-import { type OpenedRepository, openRepository, readCommitFiles } from "../workspace";
+import {
+  type OpenedRepository,
+  openRepository,
+  readCommitContent,
+  readCommitFiles,
+} from "../workspace";
 
 /** One side of `diff`: the revision as given and the commit it resolved to. */
 export interface DiffSideJson {
@@ -73,8 +78,8 @@ export const diffCommand: Command = async (dir, options, context) => {
     context.fallbackLocale;
   context.locale = locale;
 
-  const before = (await compile(base.files)).model;
-  const after = (await compile(head.files)).model;
+  const before = (await compile(base.files, base.documents)).model;
+  const after = (await compile(head.files, head.documents)).model;
   const mergeBase = await repository.workspace.mergeBase(base.commit, head.commit);
   const renamedKeys = await renamesBetween(repository, {
     mergeBase,
@@ -165,8 +170,9 @@ async function renamesBetween(
 /** The compiled model of the folder at `commit`; empty when the commit lacks the folder. */
 async function modelAt(repository: OpenedRepository, commit: string): Promise<CompanyModel> {
   try {
-    const files = await repository.workspace.readFiles(commit, { folder: repository.folder });
-    return (await compile(files)).model;
+    const { workspace, folder } = repository;
+    const { files, documents } = await readCommitContent(workspace, commit, folder);
+    return (await compile(files, documents)).model;
   } catch (error) {
     if (error instanceof WorkspaceError && error.code === "not-found") return { elements: {} };
     throw error;

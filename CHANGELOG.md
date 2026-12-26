@@ -52,6 +52,14 @@ existing files.
   search and the element page show it, and a changed text shows as a changed document when versions are
   compared. The new words stay free as IDs, so existing files need no change. The AI interview does not
   work with documents; it still reads its department's own `.c4v` files as they are (#554).
+- Every client works with the texts of documents. The Expert editor lists them, opens and saves them as plain
+  text and moves them; when somebody else changed the same text, you choose one of the two whole versions. The
+  upload takes `.md` files, alone or in a zip, and names each one it cannot store with the reason. The
+  `c4visual` command line and the VS Code extension read them (in VS Code a text counts once you save it), so
+  `c4visual diff` shows a changed text as a changed document, and `c4visual build` counts the texts among the
+  files. MCP clients can list, read, check and propose them with `list_files`, `get_file`, `validate_dsl` and
+  `propose_change`. Document texts are free text and can leave your install this way, as with a clone or the
+  mirror: see [the security overview](docs/operate/security.md#trust-boundaries) (#555).
 
 ### Changed
 

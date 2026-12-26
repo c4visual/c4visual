@@ -24,7 +24,7 @@ import {
   replayedToolBatch,
   toolReplay,
 } from "../src/features/process-edit/new-tool";
-import { commitFilesQuery } from "../src/features/views/compiled";
+import { commitWorkspaceQuery } from "../src/features/views/compiled";
 import { createI18n } from "../src/i18n";
 import { EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { workingCopySettled } from "./working-copy-probe";
@@ -94,7 +94,7 @@ async function noDrawing(): Promise<undefined> {
 function renderLinks(more: ReadonlyMap<string, FileSet>) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   for (const [commit, files] of [[EXAMPLE_COMMIT, EXAMPLE_FILES] as const, ...more]) {
-    queryClient.setQueryData(commitFilesQuery(commit).queryKey, files);
+    queryClient.setQueryData(commitWorkspaceQuery(commit).queryKey, { files });
   }
   const i18n = createI18n("de");
   const wrapper = ({ children }: { readonly children: ReactNode }) => (

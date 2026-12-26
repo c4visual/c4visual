@@ -18,9 +18,10 @@ import {
   applyOperations,
   type CompileResult,
   type Compiler,
+  type CompilerChange,
   createCompiler,
 } from "@c4visual/engine";
-import type { FileSet } from "@c4visual/model";
+import type { DocumentList, FileSet } from "@c4visual/model";
 import { conflictingPaths, PendingChanges } from "./changes";
 import {
   type RenderSettings,
@@ -67,11 +68,15 @@ type Step =
   | { readonly kind: "update"; readonly version: number; readonly changes: PendingChanges }
   | { readonly kind: "apply"; readonly request: ApplyRequest };
 
-/** The part of `change` that changes `files`: upserts of new content, deletes of present paths. */
+/**
+ * The part of `change` that changes `files`: upserts of new content, deletes of present paths. A list of
+ * documents counts as a change.
+ */
 function effectiveChange(files: FileSet, change: WorkingCopyChange | undefined): WorkingCopyChange {
   return {
     upsert: (change?.upsert ?? []).filter(([path, content]) => files.get(path) !== content),
     delete: (change?.delete ?? []).filter((path) => files.has(path)),
+    ...(change?.documents === undefined ? {} : { documents: change.documents }),
   };
 }
 
@@ -85,7 +90,9 @@ export function createWorkingCopyHandler(
   let render: RenderSettings | undefined;
   /** The newest result answered, for a re-render in another locale. */
   let last: { readonly version: number; readonly result: CompileResult } | undefined;
-  let nextLoad: { readonly version: number; readonly files: FileSet } | undefined;
+  let nextLoad: Omit<Extract<WorkingCopyRequest, { type: "load" }>, "type" | "render"> | undefined;
+  /** The documents of the compiler's current files, as the last load or change listed them. */
+  let documents: DocumentList | undefined;
   let pending: Pending | undefined;
   /** Steps in arrival order, run before the pending updates. */
   let queue: Step[] = [];
@@ -121,6 +128,12 @@ export function createWorkingCopyHandler(
     }
   }
 
+  /** The compiler's update, which also remembers the documents it now compiles with. */
+  function updated(change: CompilerChange): Promise<CompileResult> {
+    documents = change.documents ?? documents;
+    return compiler.update(change);
+  }
+
   async function runApply({ version, operations, change }: ApplyRequest): Promise<void> {
     try {
       if (!loaded) throw new Error("no working copy is loaded");
@@ -129,13 +142,15 @@ export function createWorkingCopyHandler(
       const input = new Map(files);
       for (const path of drawn.delete ?? []) input.delete(path);
       for (const [path, content] of drawn.upsert ?? []) input.set(path, content);
-      const unchanged = (drawn.upsert?.length ?? 0) + (drawn.delete?.length ?? 0) === 0;
+      const listed = drawn.documents ?? documents;
+      const unchanged =
+        drawn.documents === undefined &&
+        (drawn.upsert?.length ?? 0) + (drawn.delete?.length ?? 0) === 0;
       const base = unchanged && current && last !== undefined ? last.result : undefined;
-      const applied = await applyOperations(
-        input,
-        operations,
-        base === undefined ? {} : { base: { diagnostics: base.diagnostics } },
-      );
+      const applied = await applyOperations(input, operations, {
+        ...(base === undefined ? {} : { base: { diagnostics: base.diagnostics } }),
+        ...(listed === undefined ? {} : { documents: listed }),
+      });
       if (!applied.ok) {
         post({ type: "refused", version, failure: applied.failure });
         return;
@@ -145,7 +160,7 @@ export function createWorkingCopyHandler(
       changes.add({ upsert: [...applied.files], delete: applied.deleted });
       const step = changes.toCompilerChange();
       current = false;
-      const result = await compiler.update(step);
+      const result = await updated(step);
       last = { version, result };
       current = true;
       post({
@@ -174,13 +189,14 @@ export function createWorkingCopyHandler(
     for (;;) {
       if (nextLoad !== undefined) {
         const { version, files } = nextLoad;
+        documents = nextLoad.documents;
         nextLoad = undefined;
         loaded = true;
-        await compileAs(version, () => compiler.load(files));
+        await compileAs(version, () => compiler.load(files, documents));
       } else if (queue.length > 0) {
         const [step] = queue.splice(0, 1);
         if (step?.kind === "update") {
-          await compileAs(step.version, () => compiler.update(step.changes.toCompilerChange()));
+          await compileAs(step.version, () => updated(step.changes.toCompilerChange()));
         } else if (step?.kind === "apply") {
           await runApply(step.request);
         }
@@ -188,7 +204,7 @@ export function createWorkingCopyHandler(
         const { version, changes } = pending;
         pending = undefined;
         due = false;
-        await compileAs(version, () => compiler.update(changes.toCompilerChange()));
+        await compileAs(version, () => updated(changes.toCompilerChange()));
       } else {
         break;
       }
@@ -258,7 +274,7 @@ export function createWorkingCopyHandler(
           queue = [];
           due = false;
           render = message.render;
-          nextLoad = { version: message.version, files: message.files };
+          nextLoad = message;
           void pump();
           return;
         case "update":

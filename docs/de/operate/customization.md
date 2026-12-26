@@ -133,7 +133,8 @@ Abteilungen) erscheinen so, wie das Unternehmen sie geschrieben hat; sie werden 
 Ein Upload ist ein Ordner oder ein Zip mit Dateien des Arbeitsbereichs, aus der App („Hochladen“).
 
 - `C4V_UPLOAD_MAX_MB` (1 bis 200, Voreinstellung 20): die gesamte unkomprimierte Größe der Dateien
-  `.c4v`, `.bpmn` und `c4visual.json` des Uploads, in MB.
+  `.c4v`, `.bpmn` und `c4visual.json` und der `.md`-Texte von Dokumenten des Uploads, in MB. Der Text
+  eines Dokuments darf höchstens 1 MiB groß sein, unabhängig von dieser Grenze.
 - `C4V_UPLOAD_MAX_FILES` (1 bis 100000, Voreinstellung 2000): die Zahl der Dateien oder Zip-Einträge.
 - **Der Reverse Proxy** muss Request-Bodys von zweimal `C4V_UPLOAD_MAX_MB` plus 1 MB zulassen (41 MB
   mit der Voreinstellung), siehe [Reverse Proxy](install.md#reverse-proxy).

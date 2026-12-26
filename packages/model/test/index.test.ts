@@ -195,6 +195,7 @@ test("the package exports exactly the documented runtime API", () => {
     "sequenceOf",
     "stageTarget",
     "starterValueStream",
+    "storedText",
     "suggestId",
     "suggestionCandidates",
     "summarizeDiff",

@@ -824,7 +824,7 @@ describe("no hard-coded strings", () => {
     const computed = () =>
       expect(within(panel).queryByText("⟦Diagnosen werden berechnet …⟧")).toBeNull();
     await waitFor(computed);
-    if (role === "expert") act(() => editorProps().onChange(editorProps().path, "changed\n"));
+    if (role === "expert") act(() => editorProps().onChange("c4visual.json", "changed\n"));
     await workingCopySettled();
     await waitFor(computed);
 

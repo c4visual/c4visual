@@ -126,7 +126,8 @@ departments) appear as the company wrote them; they are never translated.
 An upload is a folder or a zip of workspace files, from the app („Upload“, „Hochladen“).
 
 - `C4V_UPLOAD_MAX_MB` (1 to 200, default 20): the total uncompressed size of the upload's
-  `.c4v`, `.bpmn` and `c4visual.json` files, in MB.
+  `.c4v`, `.bpmn` and `c4visual.json` files and of the `.md` texts of documents, in MB. A document's text
+  may have at most 1 MiB, whatever this limit is.
 - `C4V_UPLOAD_MAX_FILES` (1 to 100000, default 2000): the number of files or zip entries.
 - **The reverse proxy** must allow request bodies of twice `C4V_UPLOAD_MAX_MB` plus 1 MB (41 MB
   with the default), see [Reverse proxy](install.md#reverse-proxy).

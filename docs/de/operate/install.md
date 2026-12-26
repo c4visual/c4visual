@@ -258,8 +258,8 @@ Proxy. Die Installation führt das veröffentlichte, signierte Image
        eine Start-Fähigkeitslandkarte stehen im Dialog zum Herunterladen bereit
        ([Import-Leitfaden](../model/import.md#mit-einer-leeren-installation-beginnen)).
      - **Upload:** „Hochladen“ nimmt ein Zip mit `c4visual.json`, `catalog/` und `departments/`
-       an, oder einzelne `.c4v`- und `.bpmn`-Dateien, die in einen Ordner gelegt werden, den Sie
-       eingeben. `c4visual.json` selbst kommt nur in einem Zip an. Wie man einen Arbeitsbereich
+       an, oder einzelne `.c4v`-, `.bpmn`- und `.md`-Dateien, die in einen Ordner gelegt werden, den
+       Sie eingeben. `c4visual.json` selbst kommt nur in einem Zip an. Wie man einen Arbeitsbereich
        schreibt: [das Tutorial](../model/tutorial.md).
      - **Der Editor:** „Architektur“ → „Editor“, „Neue Datei“: Legen Sie `c4visual.json` mit
        `{ "dslVersion": "0" }` an, dann `catalog/organization.c4v` mit
@@ -1281,7 +1281,7 @@ ausdrücklich da). Lesen Sie sie auch für jedes Release, das Sie überspringen.
    eines Builds aus dem Quellcode) bleiben auf der Festplatte, bis `docker image prune` (und
    `docker builder prune`) sie entfernen.
 
-**Ihre Architekturdateien.** Eine Aktualisierung schreibt die `.c4v`- und `.bpmn`-Dateien im
+**Ihre Architekturdateien.** Eine Aktualisierung schreibt die `.c4v`-, `.bpmn`- und `.md`-Dateien im
 Git-Repository nie um. Ein Arbeitsbereich, der kompiliert, kompiliert auch mit späteren Releases;
 ein Release, das die Sprache ändert, sagt das in seinen Release Notes, und eine inkompatible
 Änderung kommt mit einer neuen Hauptversion der Sprache und einem Migrationshinweis für bestehende

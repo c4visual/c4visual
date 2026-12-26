@@ -133,6 +133,28 @@ describe("working-copy client", () => {
     client.terminate();
   });
 
+  test("a new worker gets the documents as last listed, a load without them none", async () => {
+    const workers: FakeWorker[] = [];
+    const client = createWorkingCopyClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    const loaded = [{ path: "catalog/a.md", id: "1".repeat(40) }];
+    const changed = [{ path: "catalog/a.md", id: "2".repeat(40) }];
+    client.load(FILES, GERMAN, loaded);
+    client.update({ documents: changed });
+    expect(client.documents()).toEqual(changed);
+    await workers[0]?.handler.idle();
+    workers[0]?.crash();
+    expect(workers[1]?.received[0]).toMatchObject({ type: "load", documents: changed });
+    client.load(FILES, GERMAN);
+    expect(client.documents()).toBeUndefined();
+    expect(workers[1]?.received.at(-1)).not.toHaveProperty("documents");
+    await workers[1]?.handler.idle();
+    client.terminate();
+  });
+
   test("hands the language server's port of every worker to the language client", async () => {
     const workers: FakeWorker[] = [];
     const client = createWorkingCopyClient(() => {

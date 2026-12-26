@@ -178,7 +178,7 @@ export {
   targetFit,
   valueStreamHasTarget,
 } from "./analysis/value-stream-targets";
-export { contentIdOf, textBytes } from "./content-id";
+export { contentIdOf, storedText, textBytes } from "./content-id";
 export {
   compareDiagnostics,
   type Diagnostic,

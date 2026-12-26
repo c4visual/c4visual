@@ -1,16 +1,20 @@
 // The options of scripts/docker-smoke.mjs (`pnpm docker-smoke`), the order of its restore and its
 // bundle header reader. The run itself needs Docker: CI job `docker` does it.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
+import { isDocumentPath } from "../packages/model/src/document-files.ts";
 import {
   backupBundleArgs,
   backupHelperArgs,
   bundleRefs,
   DEMO_FOLDERS,
   demoChecksums,
+  exampleFiles,
   POSTGRES_READY,
   parseArgs,
+  parseBlobIds,
   parseChecksums,
   processStart,
 } from "./docker-smoke.mjs";
@@ -174,6 +178,50 @@ test("the demo files check: the checkout's two demo folders against sha256sum's 
     "demo-company/c4visual.json": hash,
   });
   expect(() => parseChecksums(`${hash}  /app/web/index.html`)).toThrow(/Unexpected/);
+});
+
+test("the upload holds the example's documents, never its README", () => {
+  const example = fileURLToPath(new URL("../examples/muster-fertigung", import.meta.url));
+  const files = exampleFiles(example);
+  const paths = files.map((file) => file.path);
+  const markdown = paths.filter((path) => path.endsWith(".md"));
+  // Every .md of the example that the server takes as a document's text, and no other.
+  const documents = readdirSync(example, { recursive: true, encoding: "utf8" })
+    .map((path) => path.replaceAll("\\", "/"))
+    .filter(isDocumentPath);
+  expect(markdown).toEqual(documents.sort());
+  expect(markdown).toContain("catalog/anleitungen/edi-stoerungen.md");
+  expect(paths).toContain("c4visual.json");
+  expect(paths).toEqual([...paths].sort());
+});
+
+test("parseBlobIds reads git ls-tree -r -z: every blob id by its path", () => {
+  const id = "0123456789abcdef0123456789abcdef01234567";
+  expect(
+    parseBlobIds(
+      [`100644 blob ${id}\tcatalog/a b.md`, `100755 blob ${id}\tdepartments/ä.md`, ""].join("\0"),
+    ),
+  ).toEqual(
+    new Map([
+      ["catalog/a b.md", id],
+      ["departments/ä.md", id],
+    ]),
+  );
+  expect(() => parseBlobIds("fatal: not a tree")).toThrow(/Unexpected git ls-tree entry/);
+});
+
+test("the documents are checked against the example, so an older release without any passes", () => {
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  const body = (name) => {
+    const start = source.indexOf(`async function ${name}(`);
+    return source.slice(start, source.indexOf("\n}\n", start));
+  };
+  expect(body("checkDocuments")).toContain("if (documents.length === 0) return;");
+  expect(body("uploadExample")).toContain("await checkDocuments(cookie, files);");
+  // The seeding the upgrade shares writes no .md of its own: 0.5.1 does not take one.
+  for (const name of ["fillRelease", "createProposals", "gitPush"]) {
+    expect(body(name), name).not.toMatch(/\.md\b/);
+  }
 });
 
 test("processStart reads field 22 of /proc/<pid>/stat, whatever the command's name holds", () => {

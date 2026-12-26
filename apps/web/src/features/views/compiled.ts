@@ -5,7 +5,13 @@
  */
 import { type BpmnCoverage, ROUTES } from "@c4visual/api-contract";
 import { type BpmnDocument, parseBpmn } from "@c4visual/bpmn";
-import type { CompanyModel, Diagnostic, FileSet, StepSequences } from "@c4visual/model";
+import type {
+  CompanyModel,
+  Diagnostic,
+  DocumentList,
+  FileSet,
+  StepSequences,
+} from "@c4visual/model";
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { ApiRequestError, callApi, refQueryKey, useRefs } from "../../lib/api";
 
@@ -93,16 +99,35 @@ export function bpmnDocumentQuery(commit: string, path: string) {
   });
 }
 
-/** Every workspace file at a commit (`GET …/workspace` by commit id): immutable, never stale. */
-export function commitFilesQuery(commit: string) {
+/** A commit's workspace as a working copy starts from it. */
+export interface CommitWorkspace {
+  readonly files: FileSet;
+  /** The documents with their content ids, without their texts; absent from an older server. */
+  readonly documents?: DocumentList | undefined;
+}
+
+/** The workspace at a commit (`GET …/workspace` by commit id): immutable, never stale. */
+export function commitWorkspaceQuery(commit: string) {
   return queryOptions({
     queryKey: ["workspace", commit],
-    queryFn: async ({ signal }): Promise<FileSet> => {
+    queryFn: async ({ signal }): Promise<CommitWorkspace> => {
       const answer = await callApi(ROUTES.workspace, { params: { ref: commit }, signal });
-      return new Map(answer.files.map(({ path, content }) => [path, content]));
+      return {
+        files: new Map(answer.files.map(({ path, content }) => [path, content])),
+        documents: answer.documents,
+      };
     },
     staleTime: Number.POSITIVE_INFINITY,
   });
+}
+
+function filesOf(workspace: CommitWorkspace): FileSet {
+  return workspace.files;
+}
+
+/** Every workspace file at a commit, from {@link commitWorkspaceQuery}'s one request. */
+export function commitFilesQuery(commit: string) {
+  return queryOptions({ ...commitWorkspaceQuery(commit), select: filesOf });
 }
 
 /**

@@ -57,6 +57,23 @@ const MACOS_METADATA = "__MACOSX/";
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
+/**
+ * 422 `invalid_upload` `no-workspace-files`. When the upload did hold texts of documents and none of
+ * them can be stored, `details.skippedDocuments` names each with its reason, as the preview does.
+ */
+function noWorkspaceFiles(skippedDocuments: readonly SkippedDocument[]): ApiProblem {
+  const reason: InvalidUploadReason = "no-workspace-files";
+  return skippedDocuments.length === 0
+    ? invalid(
+        reason,
+        "The upload has no workspace file (c4visual.json, catalog/**/*.c4v, departments/<id>/**)",
+      )
+    : new ApiProblem("invalid_upload", "The upload has no file that can be stored", {
+        reason,
+        skippedDocuments,
+      });
+}
+
 /** 422 `invalid_upload` with `details.reason` and, for a path reason, the path. */
 export function invalid(reason: InvalidUploadReason, message: string, path?: string): ApiProblem {
   return new ApiProblem(
@@ -91,7 +108,8 @@ function byPath(a: string, b: string): number {
  * sit in `.git/` or have such a name and are ignored; no duplicates; workspace files valid UTF-8; at
  * least one workspace file (`invalid_upload`, with `details.reason` and `path`). Files outside the
  * layout are only listed in `ignored`. A Markdown file of the layout (the text of a document) that
- * breaks one of these rules or is larger than 1 MiB is left out alone (`skippedDocuments`).
+ * breaks one of these rules or is larger than 1 MiB is left out alone (`skippedDocuments`); an upload
+ * of nothing else is refused with that list in the details.
  *
  * A zip whose entries all sit in one top-level folder (as when the workspace folder itself was
  * zipped) and that has no workspace file outside it is read relative to that folder.
@@ -111,16 +129,12 @@ export function extractUpload(request: UploadRequest, limits: UploadConfig): Ext
       if (content !== null) skippedDocuments.push({ path, reason: content.skipped });
     }
   }
-  if (files.size === 0) {
-    throw invalid(
-      "no-workspace-files",
-      "The upload has no workspace file (c4visual.json, catalog/**/*.c4v, departments/<id>/**)",
-    );
-  }
+  skippedDocuments.sort((a, b) => byPath(a.path, b.path));
+  if (files.size === 0) throw noWorkspaceFiles(skippedDocuments);
   return {
     files: new Map([...files].sort(([a], [b]) => byPath(a, b))),
     ignored: ignored.sort(byPath),
-    skippedDocuments: skippedDocuments.sort((a, b) => byPath(a.path, b.path)),
+    skippedDocuments,
   };
 }
 

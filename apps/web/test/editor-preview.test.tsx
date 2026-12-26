@@ -45,7 +45,7 @@ vi.mock("../src/features/editor/monaco/code-editor", () => ({
     const first = useRef(props);
     useEffect(() => first.current.onReady({ locale: first.current.locale }), []);
     // Runs when CodeEditor's open effect runs (the same dependencies) and records the place.
-    const { path, line, column, endLine, endColumn, reveal } = props;
+    const { path = "", line, column, endLine, endColumn, reveal } = props;
     useEffect(() => {
       void reveal;
       if (line !== undefined) surface.revealed.push({ path, line, column, endLine, endColumn });

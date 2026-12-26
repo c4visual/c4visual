@@ -1,7 +1,15 @@
 import { compareStrings, MAX_PATH_LENGTH } from "@c4visual/model";
 import { z } from "zod";
 import * as out from "./output";
-import { cursorArgument, defineTool, paginate, refArgument, refOf, unknownRef } from "./tool";
+import {
+  cursorArgument,
+  DOCUMENT_TEXT_NOTE,
+  defineTool,
+  paginate,
+  refArgument,
+  refOf,
+  unknownRef,
+} from "./tool";
 
 /** The successful list_files result, also registered as its MCP output schema. */
 export const ListFilesOutputSchema = z.strictObject({
@@ -22,7 +30,8 @@ export const listFilesTool = defineTool({
   name: "list_files",
   title: "List files",
   description: [
-    "Lists the workspace files of a ref: c4visual.json, the .c4v DSL files (catalog/*.c4v for IT's shared elements, departments/<id>/*.c4v per department) and the .bpmn process diagrams. Read one with get_file to edit it.",
+    "Lists the workspace files of a ref: c4visual.json, the .c4v DSL files (catalog/*.c4v for IT's shared elements, departments/<id>/*.c4v per department), the .bpmn process diagrams and the .md texts of documents (work instructions, test cases and system guides, below catalog/ or departments/<id>/). Read one with get_file to edit it.",
+    DOCUMENT_TEXT_NOTE,
     "Sorted by path; `prefix` keeps the paths that start with it (a folder ends with '/').",
     "Returns { ref, commit?, total (matching), files: [{ path, size }], nextCursor? }: `size` in bytes (UTF-8). Pass `commit` as `ref` to get_file to read the same version.",
     'Example: list_files {"prefix":"departments/einkauf/"} -> {"ref":"main","commit":"4f2a…","total":2,"files":[{"path":"departments/einkauf/einkauf.c4v","size":2140},{"path":"departments/einkauf/prozesse/bestellung.bpmn","size":5310}]}',

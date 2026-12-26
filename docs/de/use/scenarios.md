@@ -159,7 +159,8 @@ aktualisieren.**; der Modus **Management** zeigt nur den Hinweis. Der Hinweis st
 So lösen Sie einen Konflikt:
 
 1. Wählen Sie für jede auf beiden Seiten geänderte Datei **Fassung des Szenarios**, **Fassung aus
-   main** oder **Im Vergleich bearbeiten** (Standard), wo Sie beide von Hand zusammenführen.
+   main** oder **Im Vergleich bearbeiten** (Standard, außer bei Diagrammen und Dokumenten), wo Sie
+   beide von Hand zusammenführen.
 2. Im Vergleich behalten Sie, was beide Seiten hinzugefügt haben, und entfernen jede Konfliktmarke
    (die Zeilen mit `<<<<<<<`, `|||||||` oder `>>>>>>>`). Ein Text, der noch Marken enthält, wird nie
    gespeichert.
@@ -167,10 +168,15 @@ So lösen Sie einen Konflikt:
    Wählen Sie eine Fassung.** Nehmen Sie eine Seite und zeichnen Sie die Änderung der anderen im
    Prozess-Editor nach. Eine Binärdatei, ein symbolischer Link oder eine Datei über 1 MiB wird
    ebenfalls nicht zusammengeführt.
-4. Prüfen Sie die Zeile *Ergebnis geprüft gegen main*: **Keine neuen Fehler**, oder die Fehler, die
+4. Der Text eines Dokuments (eine `.md`-Datei, etwa eine Arbeitsanweisung) wird nie zusammengeführt,
+   auch wenn die beiden Änderungen in verschiedenen Absätzen stehen: Sie nehmen einen der beiden
+   ganzen Texte. Der eigene Text des Szenarios ist schon ausgewählt, denn er wurde für den Stand
+   geschrieben, den das Szenario plant; für den anderen wählen Sie **Fassung aus main**. Was Sie aus
+   dem nicht gewählten Text noch brauchen, schreiben Sie danach in das Dokument.
+5. Prüfen Sie die Zeile *Ergebnis geprüft gegen main*: **Keine neuen Fehler**, oder die Fehler, die
    das Ergebnis brächte. Ein Fehler sperrt die Aktualisierung nur, wenn er gegenüber dem Szenario und
    `main` neu ist.
-5. **Aktualisieren** schreibt den Merge-Commit. **Abbrechen** lässt das Szenario, wie es war.
+6. **Aktualisieren** schreibt den Merge-Commit. **Abbrechen** lässt das Szenario, wie es war.
 
 Wird die Aktualisierung abgelehnt, sagt der Hinweis, warum:
 

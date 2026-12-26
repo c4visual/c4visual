@@ -314,6 +314,42 @@ describe("the shipped TextMate grammar", () => {
     ]);
   });
 
+  // The statements of spec 1.6's documents at a statement start (first on their line or after `{`).
+  // As ids, references, values and keys `document`, `file` and `describes` stay names; `kind` and
+  // `step` are reserved words, so no name can be spelled so.
+  test("documents colour their statements, not names or values", () => {
+    const source = [
+      "department logistik {",
+      '  document file "Datei" {',
+      "    kind work_instruction",
+      '    file "anleitungen/document.md"',
+      '    describes ware_annehmen step "annehmen" }',
+      '  document document "Dokument" { kind test_case',
+      "    describes describes",
+      "    owner file",
+      '    properties { describes "x"',
+      '      file "y" } }',
+      '  document.app -> file "SQL"',
+      "}",
+    ].join("\n");
+    const keywords = tokenize(shipped, source)
+      .filter((token) => token.scopes.includes(KEYWORD))
+      .map((token) => `${token.line}:${token.text.trim()}`);
+    expect(keywords).toEqual([
+      "0:department",
+      "1:document",
+      "2:kind",
+      "3:file",
+      "4:describes",
+      "4:step",
+      "5:document",
+      "5:kind",
+      "6:describes",
+      "7:owner",
+      "8:properties",
+    ]);
+  });
+
   test("refuses a generated grammar it cannot follow", () => {
     const raw = generatedGrammar();
     const noString = {

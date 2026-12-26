@@ -257,7 +257,9 @@ export function ConflictRow(props: {
         ? t("editor.rebase.hint.bpmn")
         : file.mine === undefined
           ? t("editor.rebase.hint.deletedMine")
-          : t("editor.rebase.hint.deletedTheirs", { ref: refName });
+          : file.theirs === undefined
+            ? t("editor.rebase.hint.deletedTheirs", { ref: refName })
+            : t("editor.rebase.hint.document");
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border-control px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">

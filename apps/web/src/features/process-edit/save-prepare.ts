@@ -19,6 +19,7 @@ import {
   type CompanyModel,
   type Diagnostic,
   type DiagnosticsDelta,
+  type DocumentList,
   diagnosticsDelta,
   type EditFailure,
   type FileSet,
@@ -39,6 +40,8 @@ export interface ProcessSaveInput {
   readonly loaded: FileSet;
   /** The working copy's files: the loaded ones with every applied link change. */
   readonly working: FileSet;
+  /** The loaded commit's documents: the save compiles with them, as the server's gate does. */
+  readonly documents?: DocumentList | undefined;
   /** The drawing (`saveXML`) when it changed; `undefined` saves the loaded `.bpmn` unchanged. */
   readonly drawing: string | undefined;
   /**
@@ -115,7 +118,7 @@ export async function prepareProcessSave(input: ProcessSaveInput): Promise<Proce
       answers.push(response);
       notify?.();
     });
-    const version = client.load(files, input.render);
+    const version = client.load(files, input.render, input.documents);
     const compiled = await new Promise<CompileResult>((resolve, reject) => {
       const check = () => {
         for (const answer of answers) {

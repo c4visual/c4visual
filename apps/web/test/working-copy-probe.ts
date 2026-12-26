@@ -63,7 +63,7 @@ export function trackWorkingCopy(client: WorkingCopyClient): WorkingCopyClient {
   };
   return {
     ...client,
-    load: (files, render) => sent(client.load(files, render)),
+    load: (...args) => sent(client.load(...args)),
     update: (change) => sent(client.update(change)),
     apply(operations, change) {
       live.add(tracked);

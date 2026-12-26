@@ -148,7 +148,8 @@ own. Locally the same tests run against `compose.dev.yaml` (`apps/server/CLAUDE.
 The CI job `docker` runs [`scripts/docker-smoke.mjs`](../../scripts/docker-smoke.mjs)
 (`pnpm docker-smoke`): it builds the image, starts the stack of
 [`compose.yaml`](../../compose.yaml) ([install.md](../operate/install.md)) and checks
-health, the web app, a login, an upload, the MCP endpoint, a PostgreSQL restart under the running
+health, the web app, a login, an upload with its documents (listed with git's blob ids, each text
+read back), the MCP endpoint, a PostgreSQL restart under the running
 server (health 503 meanwhile, then the first signed-in request), a git clone, push and fetch with an API
 token, change proposals (one open with a comment, one declined), and default-off/keyless AI
 settings. It creates two real deterministic own-department drafts, pauses one and explicitly

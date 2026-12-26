@@ -34,7 +34,7 @@ src/
                          DialogNote: a dialog's labelled sections and neutral notes)
   features/views/        shared by the view pages: compiled.ts (compiledQuery/useCompiled: model +
                          diagnostics + stepSequences + bpmnCoverage of a ref, the one model query
-                         per ref; workspaceFileQuery; commitFilesQuery, every file at a
+                         per ref; workspaceFileQuery; commitWorkspaceQuery and commitFilesQuery, every file at a
                          commit), use-view-graph.ts (useViewGraph,
                          viewAudience), worker/ (the view worker), text.ts (usePlainT, enumLabel,
                          and re-exported from names.ts, which has no React so the working-copy

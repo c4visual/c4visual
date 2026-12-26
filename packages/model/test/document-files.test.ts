@@ -4,6 +4,7 @@ import {
   documentList,
   isDocumentPath,
   MAX_DOCUMENT_BYTES,
+  storedText,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 
@@ -14,6 +15,12 @@ describe("contentIdOf", () => {
     ["one line", "hello\n", "ce013625030ba8dba906f756967f9e9ca394464a"],
     ["umlauts", "Übergabe prüfen\n", "43ce1ea853d11e1781335fe648e567443b5f4446"],
   ])("%s", (_name, text, id) => expect(contentIdOf(text)).toBe(id));
+});
+
+test("storedText drops one byte order mark and writes CRLF as LF, nothing else", () => {
+  expect(storedText("\ufeffa\r\nb\r\n")).toBe("a\nb\n");
+  expect(storedText("\ufeff\ufeffa\rb\n")).toBe("\ufeffa\rb\n");
+  expect(storedText("")).toBe("");
 });
 
 describe("isDocumentPath", () => {

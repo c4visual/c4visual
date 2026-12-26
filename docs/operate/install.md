@@ -235,7 +235,7 @@ Registry; [building it from source](#build-the-image-from-source) instead is pos
        template and a starter capability map download from the dialog
        ([import guide](../model/import.md#starting-an-empty-install)).
      - **Upload:** „Hochladen“ („Upload“) takes a zip with `c4visual.json`, `catalog/` and
-       `departments/`, or single `.c4v` and `.bpmn` files placed into one folder you type.
+       `departments/`, or single `.c4v`, `.bpmn` and `.md` files placed into one folder you type.
        `c4visual.json` itself arrives only inside a zip. How to write a workspace:
        [the tutorial](../model/tutorial.md).
      - **The editor:** Architektur → Editor (Architecture → Editor), „Neue Datei“ („New
@@ -1208,7 +1208,7 @@ release you skip over, too.
    source build's cache) stay on the disk until `docker image prune` (and `docker builder prune`)
    remove them.
 
-**Your architecture files.** An upgrade never rewrites the `.c4v` and `.bpmn` files in the git
+**Your architecture files.** An upgrade never rewrites the `.c4v`, `.bpmn` and `.md` files in the git
 repository. A workspace that compiles keeps compiling with later releases; a release that changes
 the language says so in its release notes, and a breaking change comes with a new major version
 of the language and a migration note for existing files (the

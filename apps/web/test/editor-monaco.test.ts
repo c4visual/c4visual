@@ -598,7 +598,7 @@ function fakeMonaco() {
     model: undefined as FakeModel | undefined,
     position: { lineNumber: 1, column: 1 },
     views: new Map<string, unknown>(),
-    setModel(model: FakeModel) {
+    setModel(model: FakeModel | undefined) {
       editor.model = model;
       editor.position = { lineNumber: 1, column: 1 };
       editor.selection = undefined;
@@ -693,7 +693,7 @@ function fakeMonaco() {
         editor.options = options;
         return {
           ...editor,
-          setModel: (handle: ReturnType<typeof textModel>) => editor.setModel(handle.model),
+          setModel: (handle: ReturnType<typeof textModel> | null) => editor.setModel(handle?.model),
         };
       },
       createDiffEditor(_: HTMLElement, options: unknown) {
@@ -880,6 +880,26 @@ describe("editor session", () => {
     expect(cursors.at(-1)).toBe("1:8");
     session.open("missing.c4v");
     expect(editor.model?.uri).toBe("c4visual:/catalog/systems.c4v");
+  });
+
+  test("a file whose text is gone for a moment gets its new model; nothing shown takes no file", () => {
+    const { session, editor, models, cursors } = start();
+    session.syncFiles(FILES);
+    session.open("catalog/systems.c4v", { line: 1, column: 8 });
+
+    session.showNothing();
+    expect(editor.model).toBeUndefined();
+    session.open("catalog/systems.c4v");
+    expect(editor.model?.uri).toBe("c4visual:/catalog/systems.c4v");
+    expect(cursors.at(-1)).toBe("1:8");
+
+    // Discarded and loaded again (a document): the old model is gone, so the new one is attached.
+    session.syncFiles(new Map([["c4visual.json", "{}\n"]]));
+    session.showNothing();
+    session.syncFiles(FILES);
+    session.open("catalog/systems.c4v");
+    expect(editor.model).toBe(models.get("c4visual:/catalog/systems.c4v"));
+    expect(editor.model?.disposed).not.toBe(true);
   });
 
   test("open with an end selects the range from the position, as the problems panel does", () => {

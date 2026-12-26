@@ -321,14 +321,14 @@ In the files the status is `review_status` ([The .c4v language](../model/languag
 
 ## Upload files
 
-If you write your department's files yourself (`.c4v` and `.bpmn`), you can upload them. Most key
-users do not need this: the forms cover the usual changes.
+If you write your department's files yourself (`.c4v`, `.bpmn` and the `.md` texts of documents), you
+can upload them. Most key users do not need this: the forms cover the usual changes.
 
 1. **Upload** sits at the top of **Landscape**, **Diagnostics** and **Review**; in the command
    palette it is **Upload files**.
-2. **Choose files**: single `.c4v` and `.bpmn` files or a zip archive of the workspace. For single
-   files, enter your department's folder under **Folder in the workspace**, for example
-   `departments/vertrieb`. A zip archive brings its own paths.
+2. **Choose files**: single `.c4v`, `.bpmn` and `.md` files or a zip archive of the workspace. For
+   single files, enter your department's folder under **Folder in the workspace**, for example
+   `departments/vertrieb`, or a folder below it. A zip archive brings its own paths.
 3. **Check** shows the **Files**, the **Changes to the model** and the **Diagnostics**.
 4. Enter a **Proposal title** and, if needed, a **Description (optional)**, then **Send
    proposal**. **Other files** goes back to the choice.
@@ -337,6 +337,7 @@ users do not need this: the forms cover the usual changes.
 |---|---|
 | Stays in your departments | You upload only files under `departments/<your department>/`. A file elsewhere, such as under `catalog/`, makes the server refuse the whole upload. |
 | Is text only | Every file must be a UTF-8 text file. Files outside the workspace are listed under **Ignored (outside the workspace)** and not taken over. |
+| Leaves out a document it cannot store | The `.md` text of a document that is not UTF-8, is larger than 1 MiB or has a name that cannot be stored is left out and named with the reason. The other files are taken over all the same. |
 | Has a size limit | At most 20 MB and 2000 files, unless your administrator set other limits |
 | Adds no new errors | Otherwise it cannot be sent: correct the files and check again. |
 

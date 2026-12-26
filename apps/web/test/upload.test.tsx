@@ -1,4 +1,4 @@
-import type { Audience, UserRole } from "@c4visual/api-contract";
+import type { Audience, UploadPreview, UserRole } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
@@ -335,6 +335,93 @@ describe("upload dialog", () => {
       ).toEqual(["README.md", "notes/todo.txt"]);
     },
   );
+
+  test("texts that cannot be stored are listed with their reason, not as outside the workspace", async () => {
+    const skippedDocuments: NonNullable<UploadPreview["skippedDocuments"]> = [
+      { path: "departments/vertrieb/Alt.md", reason: "name" },
+      { path: "departments/vertrieb/gross.md", reason: "size" },
+      { path: "departments/vertrieb/latin1.md", reason: "encoding" },
+    ];
+    const ignored = ["README.md", ...skippedDocuments.map(({ path }) => path)];
+    const { user } = await openExpertList({
+      stage: () => json(201, uploadPreview({ ignored, skippedDocuments })),
+    });
+    const dialog = await openDialog(user);
+    await user.upload(fileInput(dialog), c4v("vertrieb.c4v"));
+    await user.click(within(dialog).getByRole("button", { name: "Prüfen" }));
+
+    const items = (region: HTMLElement) =>
+      within(region)
+        .getAllByRole("listitem")
+        .map((item) => [...item.children].map((part) => part.textContent));
+    const skipped = await within(dialog).findByRole("region", {
+      name: "Texte, die nicht übernommen werden",
+    });
+    expect(items(skipped)).toEqual([
+      [
+        "departments/vertrieb/Alt.md",
+        "Dateiname nicht erlaubt oder nur in der Groß- und Kleinschreibung anders als ein anderer",
+      ],
+      ["departments/vertrieb/gross.md", "größer als 1 MB"],
+      ["departments/vertrieb/latin1.md", "kein UTF-8-Text"],
+    ]);
+    const outside = within(dialog).getByRole("region", {
+      name: "Ignoriert (außerhalb des Workspace)",
+    });
+    expect(
+      within(outside)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["README.md"]);
+  });
+
+  test("a check that keeps no file says so instead of naming no changes", async () => {
+    const path = "departments/vertrieb/Alt.md";
+    const { user } = await openExpertList({
+      stage: () =>
+        json(
+          201,
+          uploadPreview({
+            files: [],
+            ignored: [path],
+            skippedDocuments: [{ path, reason: "name" }],
+            diagnostics: [],
+            canCommit: false,
+          }),
+        ),
+    });
+    const dialog = await openDialog(user);
+    await user.upload(fileInput(dialog), new File(["x"], "Alt.md"));
+    await user.click(within(dialog).getByRole("button", { name: "Prüfen" }));
+    expect(
+      await within(dialog).findByText("Keine der Dateien lässt sich übernehmen."),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole("region", { name: "Dateien" })).toBeNull();
+    expect(within(dialog).queryByText(/ändern nichts/)).toBeNull();
+  });
+
+  test("an upload of nothing but texts that cannot be stored names each reason, at most five", async () => {
+    const skippedDocuments = Array.from({ length: 7 }, (_, index) => ({
+      path: `catalog/${index}.md`,
+      reason: index === 0 ? "size" : "encoding",
+    }));
+    const { user } = await openExpertList({
+      stage: () =>
+        apiErrorResponse(422, "invalid_upload", { reason: "no-workspace-files", skippedDocuments }),
+    });
+    const dialog = await openDialog(user);
+    await user.upload(fileInput(dialog), new File(["x"], "0.md"));
+    await user.click(within(dialog).getByRole("button", { name: "Prüfen" }));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.querySelector("p")?.textContent).toBe("Keine der Dateien lässt sich übernehmen.");
+    const rows = within(alert).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "catalog/0.mdgrößer als 1 MB",
+      ...[1, 2, 3, 4].map((index) => `catalog/${index}.mdkein UTF-8-Text`),
+    ]);
+    expect(alert.textContent).toContain("und 2 weitere");
+    expect(alert.textContent).not.toContain("gehört zum Workspace");
+  });
 
   test("without a message the server writes the default one", async () => {
     const bodies: unknown[] = [];

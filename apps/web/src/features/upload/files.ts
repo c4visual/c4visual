@@ -1,7 +1,7 @@
 /**
  * What the user picked, turned into the body of the stage route (`UploadRequest`): one zip archive
- * (its entries carry the workspace paths), or `.c4v`/`.bpmn` files placed into one folder of the
- * workspace (the browser only knows their names).
+ * (its entries carry the workspace paths), or `.c4v`/`.bpmn`/`.md` files placed into one folder of
+ * the workspace (the browser only knows their names).
  */
 import {
   isSafeRelativePath,
@@ -11,7 +11,7 @@ import {
 import { isDocumentPath } from "@c4visual/model";
 
 /** File types the picker offers. */
-export const UPLOAD_ACCEPT = ".c4v,.bpmn,.zip";
+export const UPLOAD_ACCEPT = ".c4v,.bpmn,.md,.zip";
 
 export type UploadSelection =
   | { readonly kind: "none" }
