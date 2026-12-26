@@ -32,9 +32,16 @@ const decoded = (html: string) =>
     .replaceAll("&quot;", '"')
     .replaceAll("&amp;", "&");
 
+/** The text between the tags. In it `<` is always written `&lt;`, so each one starts a tag. */
+const betweenTags = (html: string) =>
+  html
+    .split("<")
+    .map((part) => part.slice(part.indexOf(">") + 1))
+    .join("");
+
 /** The text a reader sees. */
 const shown = (blocks: readonly Block[]) =>
-  decoded(htmlOf(writeMarkdown(blocks)).replace(/<[^>]*>/g, ""))
+  decoded(betweenTags(htmlOf(writeMarkdown(blocks))))
     .replace(/\s+/g, " ")
     .trim();
 
