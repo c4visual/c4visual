@@ -36,7 +36,7 @@ function unknown(text: string): [string, string, string, string | undefined][] {
 
 const TOP_LEVEL =
   "'company', 'actor', 'system', 'masterData', 'transactionData', 'interface', 'capability', " +
-  "'zone', 'asset', 'schema', 'valueStream', 'department', 'propertyScale', EOF";
+  "'zone', 'asset', 'document', 'schema', 'valueStream', 'department', 'propertyScale', EOF";
 
 const COMMON = "'description', 'tags', 'url', 'properties'";
 /** The target statements of a value stream and a stage (spec 1.4). */
@@ -125,13 +125,13 @@ describe("C4V-SYN-001 (spec §15)", () => {
       "department",
       `department d "D" {\n  owner it\n}`,
       "1:2",
-      `'role', 'local', 'process', 'measure', 'report', 'partOf', 'sites', 'uses', ${COMMON}, '}'`,
+      `'role', 'local', 'process', 'measure', 'report', 'document', 'partOf', 'sites', 'uses', ${COMMON}, '}'`,
     ],
     [
       "department contribution",
       `department d {\n  owner it\n}`,
       "1:2",
-      `'role', 'local', 'process', 'measure', 'report', 'partOf', 'sites', 'uses', ${COMMON}, '}'`,
+      `'role', 'local', 'process', 'measure', 'report', 'document', 'partOf', 'sites', 'uses', ${COMMON}, '}'`,
     ],
     [
       "role",

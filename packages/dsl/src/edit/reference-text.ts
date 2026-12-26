@@ -14,6 +14,7 @@ import type { LinkedWorkspace } from "../link.js";
 import {
   declarationPath,
   elementKeyOf,
+  enclosingDepartment,
   isKeyedDeclaration,
   type KeyedDeclaration,
   namespaceOf,
@@ -28,6 +29,7 @@ import {
   headerText,
   inNamespaces,
   lineHeader,
+  placeReferenceType,
   preferredDeclaration,
   recordFields,
   type ScopeLevel,
@@ -60,10 +62,11 @@ export type ReferenceType =
   | "PathStartTarget"
   | "PhysicalElement"
   | "Process"
-  | "Stage";
+  | "Stage"
+  | "DescribedElement";
 
 /**
- * The reference type of a key's namespace; reports and value streams are never referenced,
+ * The reference type of a key's namespace; reports, value streams and documents are never referenced,
  * measures by a report's `measures` (spec 1.1), fields by a field's `unit` and a measure's `time`
  * (spec 1.1), processes by `triggers` and `notTriggers` (spec 1.3) and by a step's `calls` (spec
  * 1.5), stages by a process's `stage` (spec 1.3).
@@ -82,6 +85,7 @@ const TYPE_OF_NAMESPACE: Readonly<Record<Namespace, ReferenceType | undefined>> 
   schema: "PhysicalElement",
   valueStream: undefined,
   stage: "Stage",
+  document: undefined,
 };
 
 /** Where a reference is (or will be) written. */
@@ -137,7 +141,7 @@ export function referenceText(
   if (declared === undefined) return editFailure("not_found", { element: key });
   const { parsed, target, keyOf } = declared;
   const type = site.type ?? TYPE_OF_NAMESPACE[parsed.namespace];
-  if (type === undefined || !inNamespaces(target.$type, type)) {
+  if (type === undefined || !inNamespaces(target.$type, placeReferenceType(site.node, type))) {
     return editFailure("wrong_kind", { element: key });
   }
   for (let start = parsed.segments.length - 1; start >= 0; start--) {
@@ -170,7 +174,9 @@ export function namingReferenceText(
   const declared = declaredKey(linked, key, options);
   if (declared === undefined) return editFailure("not_found", { element: key });
   const { parsed, target, keyOf } = declared;
-  if (inNamespaces(target.$type, site.type)) return referenceText(linked, site, key, options);
+  if (inNamespaces(target.$type, placeReferenceType(site.node, site.type))) {
+    return referenceText(linked, site, key, options);
+  }
   for (let start = parsed.segments.length - 1; start >= 0; start--) {
     const text = parsed.segments.slice(start).join(".");
     if (resolveReferenceText(linked, site, text, options) !== undefined) continue;
@@ -261,8 +267,9 @@ export function resolveReferenceText(
   const without = options.without;
   const promoted = promotionOf(options.promoted);
   const kinds = site.accepts ?? referencePosition(site.node)?.accepts;
+  const type = site.type === undefined ? undefined : placeReferenceType(site.node, site.type);
   const counts = (node: AstNode): boolean =>
-    inNamespaces(node.$type, site.type) && without?.has(node) !== true;
+    inNamespaces(node.$type, type) && without?.has(node) !== true;
   // Beyond the system level, a promoted declaration resolves only under its new path.
   const stays = (entry: IndexEntry): boolean =>
     counts(entry.node) && promoted?.moved.has(entry.node) !== true;
@@ -296,6 +303,15 @@ export function resolveReferenceText(
             .map((entry) => entry.node),
         );
       }
+      case "processes":
+        return (index.byPath.get(text) ?? []).find(
+          ({ node }) =>
+            stays({ node, path: text }) && enclosingDepartment(node)?.name === level.department,
+        )?.node;
+      case "everyProcess":
+        return (index.byPath.get(text) ?? []).find(
+          (entry) => ast.isProcess(entry.node) && stays(entry),
+        )?.node;
       case "global": {
         const found = (index.byPath.get(text) ?? []).filter(stays);
         const moved = (promoted?.entries ?? []).filter(

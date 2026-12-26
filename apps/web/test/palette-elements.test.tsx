@@ -126,6 +126,12 @@ describe("paletteElements", () => {
       hint: { key: "stage", params: { valueStream: "Order-to-Cash" } },
       target: { page: "element", key: "stage:o2c.auftrag" },
     });
+    // Spec 1.6: a department's document names it, one of the catalog only its kind.
+    expect(byKey.get("document:logistik.lieferung_annehmen")).toMatchObject({
+      hint: { key: "documentIn", params: { department: "Logistik" } },
+      target: { page: "element", key: "document:logistik.lieferung_annehmen" },
+    });
+    expect(byKey.get("document:edi_stoerungen")?.hint).toEqual({ key: "document", params: {} });
     expect(byKey.get("capability:kundenbetreuung")).toMatchObject({
       hint: { key: "capabilityIn", params: { parent: "Vertrieb & Service" } },
       target: { page: "element", key: "capability:kundenbetreuung" },

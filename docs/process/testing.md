@@ -28,9 +28,9 @@ its `notes/tests.md`.
 - `apps/cli/test/tutorial.test.ts` replays [docs/model/tutorial.md](../model/tutorial.md) (every
   command's output, file by file onto `examples/tutorial`): change them together.
 - The spec's examples compile with zero diagnostics: `packages/engine/test/spec-example.test.ts` (§17),
-  `spec-example-1-2.test.ts` (§18), `spec-example-1-3.test.ts` and `spec-example-1-4.test.ts` (§19)
-  and `spec-example-1-5.test.ts` (§20). A language change that adds a finding there updates that
-  section in the same change. `packages/context-pack/test/spec-example-dbt.test.ts` checks §18's dbt
+  `spec-example-1-2.test.ts` (§18), `spec-example-1-3.test.ts` and `spec-example-1-4.test.ts` (§19),
+  `spec-example-1-5.test.ts` (§20) and `spec-example-1-6.test.ts` (§21). A language change that adds a
+  finding there updates that section in the same change. `packages/context-pack/test/spec-example-dbt.test.ts` checks §18's dbt
   sentence. The spec is a test input of both packages.
 
 ## Task inputs and the task graph (Turborepo)

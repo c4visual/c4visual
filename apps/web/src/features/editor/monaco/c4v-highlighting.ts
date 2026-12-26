@@ -35,6 +35,7 @@ export const DECLARATION_KEYWORDS = [
   "component",
   "container",
   "department",
+  "document",
   "field",
   "group",
   "interface",
@@ -63,6 +64,7 @@ export const DECLARATION_KEYWORDS = [
 export const STATEMENT_DECLARATION_KEYWORDS = [
   "actor",
   "department",
+  "interface",
   "legalEntity",
   "role",
   "site",
@@ -110,9 +112,13 @@ const generated = c4visualMonarch as unknown as {
 const statementKeywords = new Set<string>(STATEMENT_DECLARATION_KEYWORDS);
 const softKeywords = new Set<string>(generated.softKeywords);
 
-/** A declaration keyword in its declaration form: a name, then `"` or `{` on the same line. */
+/**
+ * A declaration keyword in its declaration form: a name, then `"` or `{` on the same line; an
+ * interface's name comes before its source (`interface crm_erp crm -> erp`, where a document's
+ * `describes interface crm_erp` ends, spec 1.6).
+ */
 const STATEMENT_DECLARATION = new RegExp(
-  `(?:${STATEMENT_DECLARATION_KEYWORDS.join("|")})(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*["{])`,
+  `(?:${STATEMENT_DECLARATION_KEYWORDS.join("|")})(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*["{])|interface(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s+[A-Za-z_])`,
 );
 
 function rewrite(rule: Rule): Rule[] {

@@ -50,6 +50,8 @@ const FAMILY_OF_TYPE: Readonly<Record<string, ReferenceFamily>> = {
   // Spec 1.3: a value stream and its stages, beside the processes placed on them.
   ValueStream: "architecture",
   Stage: "architecture",
+  // Spec 1.6: a document, beside the process or the system it describes.
+  Document: "architecture",
   Lane: "architecture",
   Step: "architecture",
   MasterData: "data",

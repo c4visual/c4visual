@@ -43,14 +43,18 @@
   does (`prefixReferenceType`: `MeasureSource`), so `time rechnung.fehlt` carries
   `data:rechnung` like `from rechnung.fehlt`; the rename rewrites that prefix, and
   `diagnosticsDelta` maps `reference` through it. **C4V-REF-002** `{ reference, kind, keyword, expected }`:
-  `kind` and `expected` are declaration keywords (`group`, not `attributeGroup`), `keyword` is the
-  position (`leading`, `interface` for endpoints, `->` for relationships), plus `suggestion` like
+  `kind` and `expected` are declaration keywords (`group`, not `attributeGroup`; `kind` is `local system`,
+  `local module` or `local interface` where only an element of the catalog is accepted, `refusedKind`),
+  `keyword` is the position (`leading`, `interface` for endpoints, `->` for relationships; a document's
+  `describes`, `describes interface` and `describes … step`, spec 1.6), plus `suggestion` like
   REF-001 (`uses einkauf`, a department → `erp.einkauf`) and the hint param `named`: the
   key of the declaration the text names (`data:material.dispo`, `org:einkauf`), the resolved
   target or the one found in any namespace; the rename rewrites the segments naming it, a
   promote or map writes the new key's text, and `diagnosticsDelta` then compares the
   finding by that key instead of its `reference`. A name that exists only in another
-  namespace is REF-002, not REF-001. **C4V-REF-003** `{ element, system }` (keys): a relationship
+  namespace is REF-002, not REF-001. A document's `describes` names a process of another department
+  first (level `everyProcess`): REF-001 with `named`, also beside an own document, role or local of that
+  id. **C4V-REF-003** `{ element, system }` (keys): a relationship
   endpoint of an accepted kind whose key does not lie below the enclosing system's key
   (`app -> erp.db` inside `system mes`), at the endpoint, targeting the system; a wrong kind stays
   REF-002 only. Keys, not nodes, so a duplicated system's parts are its own. Plus `suggestion`
@@ -80,7 +84,8 @@
   value, targeting the enclosing keyed declaration.
 - **C4V-VAL-001** (error) `{ value, keyword, expected }` + `suggestion` (`closestCandidate`
   among the allowed values, dropped when it would replace every character written: `level 11` →
-  `1`, `level 7` → none): asset `kind` (`ASSET_KINDS`), process `category` (`PROCESS_CATEGORIES`;
+  `1`, `level 7` → none): asset `kind` (`ASSET_KINDS`), document `kind` (spec 1.6, another set in a department
+  than in the catalog), process `category` (`PROCESS_CATEGORIES`;
   a system `category` is an open set), interface `trigger` (`TRIGGER_KINDS`; `schedule "<text>"`
   is the keyword form and always valid; a trigger close to `schedule` suggests `schedule "…"`,
   the form it is written in) and `level` outside 0-4 (`ISA_LEVELS`) on a system, zone
@@ -135,7 +140,9 @@
   (instead of its C4V-VAL-001) that is exactly a soft keyword, starts a later line than the
   statement keyword right before it in the same statement ends (a lone `owner` above `unit …`),
   targets the element like the finding it replaces. A word that resolves or is a valid value, a
-  list item after a comma and a declaration id get nothing: they compiled under spec 1.0. Only
+  list item after a comma and a declaration id get nothing: they compiled under spec 1.0.
+  **A document without `kind`** (spec 1.6) is C4V-SYN-001 `{ found: "document", expected: "'kind'" }` at its
+  id, also from the linking checks (`kindlessDocuments`), unless a syntax error lies in the document. Only
   `linkWorkspace` and the workspace session report it (`parseSource` and the language server's
   `linkedDocuments` see the parse-level syntax errors only).
 - **C4V-SYN-003** (error) `{ found }` + `suggestion`: every other lexer error, a

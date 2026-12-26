@@ -11,13 +11,25 @@ import { scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 // on the real local SDK path with a scripted provider (no provider
 // contact, no live run): the department writes a record a catalog table holds and a column maps,
 // yet no request of a turn carries a `schema:` key or a physical name, and the six schema
-// operations a model might draft are refused, so nothing is drafted.
+// operations a model might draft are refused, so nothing is drafted. Neither does a document of the
+// catalog reach the provider (spec 1.6, ADR-0049).
 
-const SCHEMA_SENTINELS = ["PHYSICAL_SCHEMA_SENTINEL", "PHYSICAL_TABLE_SENTINEL", "PHYSICAL_COLUMN"];
+/** The catalog's physical names, and a document of the catalog (spec 1.6, ADR-0049). */
+const SCHEMA_SENTINELS = [
+  "PHYSICAL_SCHEMA_SENTINEL",
+  "PHYSICAL_TABLE_SENTINEL",
+  "PHYSICAL_COLUMN",
+  "DOCUMENT_SENTINEL",
+];
 /** A key of namespace `schema` (a schema, a table, a column), as the model keys print them. */
 const SCHEMA_KEY = /schema:[a-z0-9_]/;
 
 withAgentFiles({
+  "catalog/documents.c4v":
+    'document erp_guide "DOCUMENT_SENTINEL_CATALOG" { kind system_guide describes erp }\n',
+  // Its own file: `get_file` returns the department's main file whole.
+  "departments/sales/documents.c4v":
+    'department sales { document own "DOCUMENT_SENTINEL_OWN" { kind test_case kind test_case describes order } }\n',
   "catalog/data.c4v":
     'transactionData auftrag "Auftrag" { origin erp field nummer "Auftragsnummer" { key } }\n',
   "catalog/schemas.c4v": [
@@ -99,9 +111,15 @@ test("the provider payload of the opening and of an answer holds no schema: key"
   for (const request of s.provider.requests) withoutPhysicalLayer(request.body);
   // The department's record reaches the provider, its tables and columns do not.
   expect(JSON.stringify(generations()[0])).toContain("data:auftrag");
-  expect((await s.current()).content.operations).toEqual([
+  const { content } = await s.current();
+  expect(content.operations).toEqual([
     { op: "addRole", department: "org:sales", id: "disponent", name: "Disponent" },
   ]);
+  // Nor does the draft the participant sees name a document: a finding at one keeps its code only.
+  const preview = content.draft?.preview;
+  expect(preview?.elements.map(({ key }) => key)).toContain("process:order");
+  expect(preview?.findings?.current).toContainEqual({ code: "C4V-SYN-002", severity: "warning" });
+  expect(JSON.stringify(preview)).not.toMatch(/document:|DOCUMENT_SENTINEL/);
 });
 
 test("a schema operation the model drafts is refused and nothing is drafted", async () => {

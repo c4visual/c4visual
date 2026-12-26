@@ -353,3 +353,52 @@ describe("mapLocal: a wrong-kind reference that names the local", () => {
     ).toEqual({ reason: "shadowed_reference", params: { element: "data:kunde" } });
   });
 });
+
+describe("a document that describes the local system (spec 1.6)", () => {
+  // In a department `describes` looks up processes only: a system is of the wrong kind there.
+  const FILES = {
+    [SYSTEMS]: 'system wms "WMS" {}\n',
+    [EINKAUF]: `department einkauf "Einkauf" {
+  local system liste "Liste" {}
+  document d "D" { kind test_case describes liste }
+}
+`,
+    [VERTRIEB]: `department vertrieb "Vertrieb" {
+  document d "D" { kind test_case describes einkauf.liste }
+}
+`,
+    "catalog/documents.c4v": 'document d "D" { kind system_guide describes einkauf.liste }\n',
+  };
+
+  test.each([
+    [{ op: "promoteLocal", local: "element:einkauf.liste" }, "liste"],
+    [{ op: "promoteLocal", local: "element:einkauf.liste", id: "neu" }, "neu"],
+    [{ op: "mapLocal", local: "element:einkauf.liste", target: "element:wms" }, "wms"],
+  ] as const)("%j: every line follows, no new error", async (operation, id) => {
+    const result = await apply(FILES, operation as EditOperation);
+    for (const file of [EINKAUF, VERTRIEB, "catalog/documents.c4v"]) {
+      expect(result.files[file], file).toContain(`describes ${id} }`);
+    }
+    // In the catalog the element is described now that it is there; in a department never.
+    expect(references(result.linked)).toEqual([
+      `C4V-REF-002 ${EINKAUF} ${id} → element:${id}`,
+      `C4V-REF-002 ${VERTRIEB} ${id} → element:${id}`,
+    ]);
+    expect(await gate(FILES, result)).toMatchObject({ introduced: [], refused: false });
+  });
+
+  test("a line with a step in the catalog is as wrong after the move as before", async () => {
+    const files = {
+      ...FILES,
+      "catalog/documents.c4v":
+        'document d "D" { kind system_guide describes einkauf.liste step "x" }\n',
+    };
+    for (const operation of [
+      { op: "promoteLocal", local: "element:einkauf.liste" },
+      { op: "mapLocal", local: "element:einkauf.liste", target: "element:wms" },
+    ] as const) {
+      const result = await apply(files, operation);
+      expect(await gate(files, result)).toMatchObject({ introduced: [], refused: false });
+    }
+  });
+});

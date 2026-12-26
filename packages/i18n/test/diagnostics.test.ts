@@ -280,12 +280,17 @@ describe("diagnostic params", () => {
       expected: ["system"],
       named: "data:erp.kopf",
     };
-    const other: DiagnosticParams<"C4V-REF-001"> = {
-      reference: "erp.fehlt",
-      // @ts-expect-error only C4V-REF-002 carries `named`
+    // A document that describes another department's process (spec 1.6).
+    const outOfReach: DiagnosticParams<"C4V-REF-001"> = {
+      reference: "versand",
+      named: "process:versand",
+    };
+    const other: DiagnosticParams<"C4V-ID-002"> = {
+      id: "Erp",
+      // @ts-expect-error only C4V-REF-001 and C4V-REF-002 carry `named`
       named: "element:erp",
     };
-    expect([wrongKind, other]).toHaveLength(2);
+    expect([wrongKind, outOfReach, other]).toHaveLength(3);
   });
 
   test("the optional `manualInterfaces` of C4V-PR-003 is a key param rendered by ui:diagnostics.manualHandover only", () => {

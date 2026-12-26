@@ -1,6 +1,8 @@
 import { contentIdOf, textBytes } from "./content-id";
 import { compareStrings } from "./keys";
+import type { CompanyModel, ElementIndex, ModelElement } from "./model";
 import { caseSpellings, isPortableWorkspacePath, isSafeWorkspacePath } from "./paths";
+import type { ModelDocument } from "./types/document";
 
 // The Markdown files of a workspace (spec §3, ADR-0049): the texts of documents. A compile gets
 // their names and content ids as a list of its own, never their texts.
@@ -52,6 +54,36 @@ export function documentFileOf(path: string, text: string): DocumentFile {
  */
 function isRefusedName(path: string): boolean {
   return path.includes("\ufffd") || !isSafeWorkspacePath(path) || !isPortableWorkspacePath(path);
+}
+
+/**
+ * The folder a document's text lies below (spec §13): `departments/<id>/` of its department, for a
+ * document of the catalog `catalog/`.
+ */
+export function documentFolder(document: Pick<ModelDocument, "department">): string {
+  return document.department === undefined
+    ? "catalog/"
+    : `departments/${document.department.slice("org:".length)}/`;
+}
+
+/**
+ * The model with the content id of each document's text (`ModelDocument.content`), looked up in the
+ * Markdown files of the workspace: only a file below the document's own folder counts, and one that
+ * cannot be read has none. The same model when no document has one.
+ */
+export function withDocumentContents(model: CompanyModel, files: DocumentList): CompanyModel {
+  let ids: Map<string, string | null> | undefined;
+  let elements: Record<string, ModelElement> | undefined;
+  for (const [key, element] of Object.entries(model.elements) as [string, ModelElement][]) {
+    if (element.kind !== "document" || element.file === undefined) continue;
+    if (!element.file.startsWith(documentFolder(element))) continue;
+    ids ??= new Map(files.map(({ path, id }) => [path, id]));
+    const content = ids.get(element.file);
+    if (content === undefined || content === null) continue;
+    elements ??= { ...model.elements } as Record<string, ModelElement>;
+    elements[key] = { ...element, content };
+  }
+  return elements === undefined ? model : { ...model, elements: elements as ElementIndex };
 }
 
 /**

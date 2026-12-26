@@ -1,9 +1,10 @@
 // elementFacts and elementDetails: what the web app's element panel and both live previews list
 // about an element (moved from apps/web for the VS Code preview; apps/web's element tests
 // cover them on the golden example).
-import { elementDetails, elementFacts } from "@c4visual/views";
+import type { ModelDocument } from "@c4visual/model";
+import { elementDetails, elementFacts, previewTarget } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
-import { iface, model as modelOf, system } from "./builders";
+import { department, iface, model as modelOf, process, system } from "./builders";
 import { exampleDiagnostics, exampleModel } from "./example";
 
 const model = exampleModel();
@@ -269,5 +270,91 @@ describe("schemas, tables and columns", () => {
     expect(factLines("schema:erp_report.dim_kunde.kunde_key", "usage")).toEqual([
       "referencedBy: schema:erp_report.umsatz.kunde_key, schema:erp_report.umsatz_tag.kunde_key",
     ]);
+  });
+});
+
+describe("documents (spec 1.6)", () => {
+  const document = (
+    path: string,
+    fields: Partial<ModelDocument> & Pick<ModelDocument, "describes">,
+  ): ModelDocument => ({
+    kind: "document",
+    key: `document:${path}`,
+    id: path.slice(path.lastIndexOf(".") + 1),
+    name: path,
+    tags: [],
+    properties: {},
+    provenance: system("x").provenance,
+    ...fields,
+  });
+  const company = modelOf(
+    department("einkauf"),
+    system("erp"),
+    system("wms"),
+    iface("erp_wms", "erp", "wms"),
+    process("p2p", { department: "einkauf", steps: [] }),
+    process("versand", { department: "logistik", steps: [] }),
+    document("einkauf.bestellen", {
+      department: "org:einkauf",
+      documentKind: "work_instruction",
+      file: "departments/einkauf/bestellen.md",
+      describes: [
+        // Another department's process relates nothing (C4V-REF-001).
+        { target: "process:versand" },
+        { target: "process:p2p", step: "a" },
+        { target: "process:p2p", step: "b" },
+      ],
+    }),
+    document("einkauf.reklamation", { department: "org:einkauf", describes: [] }),
+    document("hilfe", {
+      documentKind: "system_guide",
+      describes: [{ target: "element:erp" }, { target: "interface:erp_wms" }],
+    }),
+  );
+
+  test("a document: owner, kind, what it describes, its file (technical)", () => {
+    expect(elementDetails(company, "document:einkauf.bestellen")).toEqual([
+      { name: "department", values: [{ kind: "element", key: "org:einkauf" }] },
+      {
+        name: "documentKind",
+        values: [{ kind: "enum", set: "documentKind", value: "work_instruction" }],
+      },
+      { name: "describes", values: [{ kind: "element", key: "process:p2p" }] },
+      {
+        name: "file",
+        technical: true,
+        values: [{ kind: "text", text: "departments/einkauf/bestellen.md", mono: true }],
+      },
+    ]);
+  });
+
+  test("a process, a system and an interface name their documents", () => {
+    const documents = (key: string) =>
+      elementFacts(company, [], key)?.usage.find((fact) => fact.name === "documents")?.values;
+    expect(documents("process:p2p")).toEqual([
+      { kind: "element", key: "document:einkauf.bestellen" },
+    ]);
+    for (const key of ["element:erp", "interface:erp_wms"]) {
+      expect(documents(key)).toEqual([{ kind: "element", key: "document:hilfe" }]);
+    }
+    expect(documents("process:versand")).toBeUndefined();
+  });
+
+  test("the preview: what it describes first, else its department, else the company", () => {
+    const preview = (key: `document:${string}`) =>
+      previewTarget(company, key, { audience: "expert", ref: "main" });
+    expect(preview("document:einkauf.bestellen")).toMatchObject({
+      key: "document:einkauf.bestellen",
+      view: "journey",
+      focus: "process:p2p",
+    });
+    expect(preview("document:hilfe")).toMatchObject({
+      view: "systemContext",
+      focus: "element:erp",
+    });
+    expect(preview("document:einkauf.reklamation")).toMatchObject({
+      view: "landscape",
+      focus: "org:einkauf",
+    });
   });
 });

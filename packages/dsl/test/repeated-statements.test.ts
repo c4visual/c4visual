@@ -371,6 +371,19 @@ const CASES: ReadonlyArray<readonly [string, string, string, string]> = [
 }`,
     "schema:s.t",
   ],
+  // A document's `file` (spec 1.6); its `kind`: documents.test.ts.
+  [
+    "file",
+    DEPARTMENT,
+    `department p "P" {
+  document d "D" {
+    kind test_case
+    file "a.md"
+    file "b.md"
+  }
+}`,
+    "document:p.d",
+  ],
   // A table's `dbt` (spec 1.2).
   [
     "dbt",
@@ -618,6 +631,8 @@ describe("the statement table", () => {
     "ColumnKeyStatement", // a column's `key` flag (spec 1.2)
     "ConsumersStatement",
     "DepartmentStatement", // a lane's one performer
+    "DescribesInterfaceStatement", // what a document describes (spec 1.6), one target per line
+    "DescribesStatement",
     "ExpectsStatement", // a value stream's or stage's expected systems and categories (spec 1.4)
     "ExternalStatement",
     "FieldKeyStatement", // a field's `key` flag

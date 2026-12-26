@@ -562,6 +562,12 @@ function Value(props: {
     ) : (
       props.names.element(key)
     );
+  /** A step a document describes: its name, in Expert mode its id; ids show in Expert mode only. */
+  const step = (process: string, id: string) => {
+    if (expert) return <span className={MONO}>{id}</span>;
+    const name = props.names.step(process, id);
+    return name === id ? t("proposals.review.changes.unnamedStep") : name;
+  };
   switch (value.kind) {
     case "text":
       return <>{value.text}</>;
@@ -570,6 +576,7 @@ function Value(props: {
         <>
           {element(value.key)}
           {value.purpose !== undefined && <> ({value.purpose})</>}
+          {value.step !== undefined && <> · {step(value.key, value.step)}</>}
         </>
       );
     case "relationship": {

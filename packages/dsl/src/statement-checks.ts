@@ -31,6 +31,7 @@ export const SINGLE_VALUED_STATEMENTS = {
   DialectStatement: "dialect",
   DirectionStatement: "direction",
   FieldUnitStatement: "unit",
+  FileStatement: "file",
   FormatStatement: "format",
   FormulaStatement: "formula",
   FromStatement: "from",

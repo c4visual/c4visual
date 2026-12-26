@@ -207,7 +207,8 @@ function compareTotal(a: Diagnostic, b: Diagnostic): number {
  * - `named` (C4V-REF-002): the key of the declaration that a reference of the wrong kind names
  *   (`data:erp.kopf` for `uses erp.kopf`). The identity is the text, as for C4V-REF-001, except
  *   under a change that renames to that key (a rename, promote or map of the declaration, which
- *   rewrites the text): then it is the key (`identityOf`).
+ *   rewrites the text): then it is the key (`identityOf`). A C4V-REF-001 has it too when a document
+ *   describes a process of another department (spec 1.6), which is out of its reach.
  * - `prefix` (C4V-REF-001): the key that the longest resolving prefix of an unknown dot path
  *   names (`element:erp` for `erp.fehlt`), which an added or removed element shifts. A rename of
  *   that key maps the finding's `reference` (`renamedReference`).

@@ -396,6 +396,39 @@ exports[`examples/muster-fertigung: builder > catalog/capabilities.c4v 1`] = `
 }
 `;
 
+exports[`examples/muster-fertigung: builder > catalog/documents.c4v 1`] = `
+{
+  "contributions": [],
+  "elements": [
+    {
+      "describes": [
+        {
+          "target": "element:edi",
+        },
+        {
+          "target": "interface:erp_edi_bestellung",
+        },
+      ],
+      "documentKind": "system_guide",
+      "file": "catalog/anleitungen/edi-stoerungen.md",
+      "id": "edi_stoerungen",
+      "key": "document:edi_stoerungen",
+      "kind": "document",
+      "name": "Bekannte Störungen im EDI",
+      "properties": {},
+      "provenance": {
+        "file": "catalog/documents.c4v",
+        "local": false,
+        "range": "1:0-6:1",
+        "selectionRange": "1:9-1:23",
+      },
+      "tags": [],
+    },
+  ],
+  "file": "catalog/documents.c4v",
+}
+`;
+
 exports[`examples/muster-fertigung: builder > catalog/interfaces.c4v 1`] = `
 {
   "contributions": [],
@@ -4272,7 +4305,7 @@ exports[`examples/muster-fertigung: builder > departments/logistik/logistik.c4v 
         "department": "org:logistik",
         "file": "departments/logistik/logistik.c4v",
         "local": false,
-        "range": "0:0-40:1",
+        "range": "0:0-52:1",
         "selectionRange": "0:11-0:19",
       },
       "sites": [
@@ -4419,6 +4452,53 @@ exports[`examples/muster-fertigung: builder > departments/logistik/logistik.c4v 
       "tags": [],
       "unit": "Stück",
       "where": [],
+    },
+    {
+      "department": "org:logistik",
+      "describes": [
+        {
+          "step": "annehmen",
+          "target": "process:ware_annehmen",
+        },
+      ],
+      "documentKind": "work_instruction",
+      "file": "departments/logistik/anleitungen/lieferung-annehmen.md",
+      "id": "lieferung_annehmen",
+      "key": "document:logistik.lieferung_annehmen",
+      "kind": "document",
+      "name": "Lieferung annehmen",
+      "properties": {},
+      "provenance": {
+        "department": "org:logistik",
+        "file": "departments/logistik/logistik.c4v",
+        "local": false,
+        "range": "42:2-46:3",
+        "selectionRange": "42:11-42:29",
+      },
+      "tags": [],
+    },
+    {
+      "department": "org:logistik",
+      "describes": [
+        {
+          "target": "process:ware_annehmen",
+        },
+      ],
+      "documentKind": "test_case",
+      "file": "departments/logistik/testfaelle/wareneingang.md",
+      "id": "wareneingang_testen",
+      "key": "document:logistik.wareneingang_testen",
+      "kind": "document",
+      "name": "Testfall: Wareneingang mit Mindermenge",
+      "properties": {},
+      "provenance": {
+        "department": "org:logistik",
+        "file": "departments/logistik/logistik.c4v",
+        "local": false,
+        "range": "47:2-51:3",
+        "selectionRange": "47:11-47:30",
+      },
+      "tags": [],
     },
   ],
   "file": "departments/logistik/logistik.c4v",

@@ -1655,6 +1655,7 @@ describe("reference field names", () => {
       "carries",
       "consumers",
       "department",
+      "describes",
       "expectsSystems",
       "formula",
       "from",
@@ -1705,7 +1706,7 @@ describe("reference field names", () => {
       ({
         ...system("user"),
         [name]:
-          name === "relationships" || name === "uses"
+          name === "relationships" || name === "uses" || name === "describes"
             ? [{ target: key }]
             : name === "where"
               ? [{ path: [key], operator: "in", values: [] }]

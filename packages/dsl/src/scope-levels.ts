@@ -29,6 +29,11 @@ import {
  * 2. `department`: inside a department block, the department-scoped declarations of that
  *    department (roles, `local` declarations and their parts, from every file of the workspace) by
  *    their path relative to it (`departmentRelativeName`: `innendienst`, `lieferantenbewertung`).
+ *    `processes`: in a document of a department (spec 1.6, ADR-0049) the only level of its
+ *    `describes`: the processes of that department by their id. A process of another department is
+ *    out of reach (C4V-REF-001). `everyProcess`: the first level when such a line is looked up in
+ *    every namespace: a process of another department is what it names, also when the department
+ *    has a document, a role or a `local` element of the same id.
  * 3. `global`: every declaration by its full path (`erp.pps`, `logistik.versand`,
  *    `einkauf.lieferantenbewertung`, `werk_a`).
  * 4. `header`: after the global level, at the start of a field path (spec 1.1, ADR-0040 §4), a
@@ -51,6 +56,8 @@ export type ScopeLevel =
   | { readonly kind: "system"; readonly system: ast.System }
   | { readonly kind: "schema"; readonly schema: ast.Schema }
   | { readonly kind: "department"; readonly department: string }
+  | { readonly kind: "processes"; readonly department: string }
+  | { readonly kind: "everyProcess" }
   | { readonly kind: "global" }
   | { readonly kind: "header" };
 
@@ -58,7 +65,10 @@ export type ScopeLevel =
  * A level inside the global one: the record's fields, a hop's fields, the system's parts, the
  * schema's tables and columns or the department-scoped declarations.
  */
-export type InnerScopeLevel = Exclude<ScopeLevel, { readonly kind: "global" | "header" }>;
+export type InnerScopeLevel = Exclude<
+  ScopeLevel,
+  { readonly kind: "global" | "header" | "processes" | "everyProcess" }
+>;
 
 const GLOBAL: ScopeLevel = { kind: "global" };
 
@@ -77,7 +87,19 @@ export function scopeLevelsAt(node: AstNode, referenceType?: string): readonly S
     const object = hopObject(node);
     return object === undefined ? [] : [{ kind: "path", object }];
   }
+  if (referenceType === DESCRIBED) {
+    const department = enclosingDepartment(node)?.name;
+    if (department === undefined) return [GLOBAL];
+    return isIdentifier(department) ? [{ kind: "processes", department }] : [];
+  }
   const levels: ScopeLevel[] = [];
+  if (
+    referenceType === undefined &&
+    ast.isDescribesStatement(node) &&
+    enclosingDepartment(node) !== undefined
+  ) {
+    levels.push({ kind: "everyProcess" });
+  }
   const record = enclosingRecord(node);
   // Only a field reference or the type-less C4V-REF-002 lookup can match a record field; any other
   // reference (`references`) would build the record's descriptions for nothing.
@@ -99,6 +121,22 @@ export function scopeLevelsAt(node: AstNode, referenceType?: string): readonly S
 }
 
 const HEADER: ScopeLevel = { kind: "header" };
+
+/** The reference type of a document's `describes` (spec 1.6). */
+const DESCRIBED = "DescribedElement";
+
+/**
+ * The reference type a name written inside `node` is looked up with. Only `describes` depends on its
+ * place (spec 1.6, §16): in a department it names a process, in the catalog a system or a module, so
+ * neither sees a namesake of the other's namespace. Every other type is its own.
+ */
+export function placeReferenceType<T extends string>(
+  node: AstNode,
+  referenceType: T,
+): T | "Process" | "ArchitectureElement" {
+  if (referenceType !== DESCRIBED) return referenceType;
+  return enclosingDepartment(node) === undefined ? "ArchitectureElement" : "Process";
+}
 
 /** The reference type of a field reference: inside a field it resolves in the record level only. */
 const FIELD_REFERENCE = "DataField";

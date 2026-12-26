@@ -10,7 +10,13 @@ import {
   MultiMap,
   type ScopeComputation,
 } from "langium";
-import { declarationPath, isKeyedDeclaration, scopingDepartment } from "./names.js";
+import * as ast from "./generated/ast.js";
+import {
+  declarationPath,
+  enclosingDepartment,
+  isKeyedDeclaration,
+  scopingDepartment,
+} from "./names.js";
 
 /**
  * An exported symbol: a keyed declaration under its full dot path (`erp.pps`,
@@ -18,11 +24,25 @@ import { declarationPath, isKeyedDeclaration, scopingDepartment } from "./names.
  */
 export interface C4visualDescription extends AstNodeDescription {
   /**
-   * Id of the department block that scopes the declaration (roles, `local` declarations and their
-   * parts). Inside that department the declaration is also visible by its path relative to the
+   * Id of the department block that scopes the declaration (roles, documents, `local` declarations
+   * and their parts). Inside that department the declaration is also visible by its path relative to the
    * department (`innendienst`, `lieferantenbewertung`).
    */
   readonly department?: string;
+  /**
+   * Of a process, the id of the department block that declares it: a document's `describes` sees only
+   * the processes of its own department (spec 1.6).
+   */
+  readonly processOf?: string;
+}
+
+/** `isLocalDeclaration` of an exported symbol: a `local` declaration of a department or a part of one. */
+export function isLocalDescription(description: AstNodeDescription): boolean {
+  return (
+    (description as C4visualDescription).department !== undefined &&
+    description.type !== ast.Role.$type &&
+    description.type !== ast.Document.$type
+  );
 }
 
 /**
@@ -50,7 +70,12 @@ export class C4visualScopeComputation implements ScopeComputation {
       if (path === undefined) continue;
       const description = this.#descriptions.createDescription(node, path, document);
       const department = scopingDepartment(node)?.name;
-      exports.push(department === undefined ? description : { ...description, department });
+      const processOf = ast.isProcess(node) ? enclosingDepartment(node)?.name : undefined;
+      exports.push({
+        ...description,
+        ...(department === undefined ? {} : { department }),
+        ...(processOf === undefined ? {} : { processOf }),
+      });
     }
     return exports;
   }

@@ -25,6 +25,7 @@ import {
   component,
   container,
   department,
+  document,
   field,
   group,
   iface,
@@ -138,6 +139,7 @@ function sampleCompany(): CompanyModel {
     column("erp_dbo.kunde.nummer", { name: "KUNDEN_NR" }),
     valueStream("o2c", { name: "Order-to-Cash" }),
     stage("o2c.auftrag", 0, { name: "Auftrag" }),
+    document("erp_fehler", { kind: "system_guide", describes: [{ target: "element:erp" }] }),
   );
 }
 

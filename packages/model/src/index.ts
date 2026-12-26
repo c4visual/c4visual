@@ -7,6 +7,11 @@ export {
 } from "./analysis/coverage";
 export { departmentFindingFilter } from "./analysis/department-findings";
 export {
+  type DescribingDocument,
+  describedTarget,
+  documentsByElement,
+} from "./analysis/documents";
+export {
   flowReaches,
   type Handover,
   type JourneyStep,
@@ -235,9 +240,11 @@ export {
   type DocumentList,
   type DocumentProblem,
   documentFileOf,
+  documentFolder,
   documentList,
   isDocumentPath,
   MAX_DOCUMENT_BYTES,
+  withDocumentContents,
 } from "./document-files";
 export {
   DSL_RESERVED_WORDS,
@@ -379,6 +386,7 @@ export {
   compareElementKeys,
   compareStrings,
   type DataKey,
+  type DocumentKey,
   type ElementKey,
   elementKey,
   type FieldKey,
@@ -565,6 +573,7 @@ export type {
   MasterData,
   TransactionData,
 } from "./types/data";
+export type { DocumentTarget, ModelDocument } from "./types/document";
 export type { Interface } from "./types/interface";
 export type {
   Actor,
@@ -607,6 +616,10 @@ export type { Stage, ValueStream, ValueStreamTarget } from "./types/value-stream
 export {
   ASSET_KINDS,
   type AssetKind,
+  CATALOG_DOCUMENT_KINDS,
+  DEPARTMENT_DOCUMENT_KINDS,
+  DOCUMENT_KINDS,
+  type DocumentKind,
   defaultAssetLevel,
   defaultSystemLevel,
   FIELD_TYPES,

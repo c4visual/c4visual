@@ -917,7 +917,10 @@ export function compiledDraftPreview(
     !ownDiagram(element.bpmnFile, department);
   const elements = allElements(compiled.model)
     .filter(
-      (element) => element.key === department || ownDraftPath(element.provenance.file, department),
+      (element) =>
+        // No document as an element (ADR-0049): the interview works with none.
+        element.kind !== "document" &&
+        (element.key === department || ownDraftPath(element.provenance.file, department)),
     )
     .map((element) =>
       element.kind === "process" && foreignDiagram(element)
@@ -931,6 +934,7 @@ export function compiledDraftPreview(
       (element) =>
         isSafeWorkspacePath(element.provenance.file) &&
         element.provenance.file.startsWith("catalog/") &&
+        element.kind !== "document" &&
         // No physical layer leaves through the interview.
         parseElementKey(element.key)?.namespace !== "schema" &&
         (element.kind !== "field" ||
@@ -1088,16 +1092,20 @@ function scopedInterviewFindings(
   base: CompileResult,
   applied: AppliedOperations,
 ): NonNullable<InterviewDraftPreview["findings"]> {
-  const own = [...allElements(base.model), ...allElements(applied.result.model)].filter(
+  // Without the documents, as the preview's elements.
+  const all = [...allElements(base.model), ...allElements(applied.result.model)].filter(
+    (element) => element.kind !== "document",
+  );
+  const own = all.filter(
     (element) => element.key === department || ownDraftPath(element.provenance.file, department),
   );
-  const catalog = [...allElements(base.model), ...allElements(applied.result.model)].filter(
+  const catalog = all.filter(
     (element) =>
       isSafeWorkspacePath(element.provenance.file) &&
       element.provenance.file.startsWith("catalog/"),
   );
-  const ownKeys = new Set(own.map((element) => element.key));
-  const allowedKeys = new Set([...own, ...catalog].map((element) => element.key));
+  const ownKeys = new Set<string>(own.map((element) => element.key));
+  const allowedKeys = new Set<string>([...own, ...catalog].map((element) => element.key));
   const names = Object.fromEntries([...catalog, ...own].map(({ key, name }) => [key, name]));
   // As in the preview's elements: no step names of a process whose diagram lies outside the
   // department (in the base or the draft), since they may come from that diagram.

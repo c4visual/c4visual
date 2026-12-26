@@ -46,6 +46,11 @@
     "migrate": "Migrate",
     "retire": "Retire"
   },
+  "documentKind": {
+    "system_guide": "System guide",
+    "test_case": "Test case",
+    "work_instruction": "Work instruction"
+  },
   "elementKind": {
     "actor": "Actor",
     "asset": "Asset",
@@ -55,6 +60,7 @@
     "component": "Component",
     "container": "Container",
     "department": "Department",
+    "document": "Document",
     "field": "Field",
     "group": "Attribute group",
     "interface": "Interface",

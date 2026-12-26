@@ -94,6 +94,7 @@ test("each spec version's soft keywords stay as released, and together they are 
     "1.3": ["notTriggers", "stage", "triggers", "valueStream"],
     "1.4": ["avoids", "expects", "guideline"],
     "1.5": ["calls"],
+    "1.6": ["describes", "document", "file"],
   });
   expect(SOFT_KEYWORDS).toHaveLength(new Set(SOFT_KEYWORDS).size);
 });

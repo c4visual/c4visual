@@ -14,6 +14,8 @@
 
 import {
   ASSET_KINDS,
+  CATALOG_DOCUMENT_KINDS,
+  DEPARTMENT_DOCUMENT_KINDS,
   FIELD_TYPES,
   HISTORY_ROLES,
   ISA_LEVELS,
@@ -32,6 +34,7 @@ import {
 import { type AstNode, type CstNode, GrammarUtils } from "langium";
 import type { Diagnostic, SourceRange } from "./diagnostic.js";
 import * as ast from "./generated/ast.js";
+import { enclosingDepartment } from "./names.js";
 import { boundedEditDistance, closestCandidate } from "./suggestions.js";
 
 const UNKNOWN_VALUE = "C4V-VAL-001";
@@ -51,7 +54,7 @@ export interface ValueFinding {
 
 /**
  * The C4V-VAL-001 finding of `node`, if it is a statement of a closed value set whose value is
- * outside the set: asset `kind`, process `category`, interface and report `trigger` (`schedule "<text>"` is
+ * outside the set: asset and document `kind`, process `category`, interface and report `trigger` (`schedule "<text>"` is
  * valid), measure `direction`, `aggregation` and `overTime`, field `type`, transaction data `snapshot` (spec 1.1), schema `dialect`, table `kind` and column `history` (spec 1.2) and `level`
  * (0–4) on a system, zone or asset. Params: `value`
  * (the source text),
@@ -148,7 +151,8 @@ export interface ClosedValueSet {
 }
 
 /**
- * The closed value set of `node`'s value, if `node` is a statement of one: asset `kind`, process
+ * The closed value set of `node`'s value, if `node` is a statement of one: asset `kind`, document
+ * `kind` (spec 1.6: another set in a department than in the catalog), process
  * `category`, interface `trigger` (with `schedule`, written `schedule "<text>"`), measure
  * `direction`, `aggregation` and `overTime`, field `type`, transaction data `snapshot`, schema
  * `dialect`, table `kind` and column `history` (spec 1.2) and `level` (0–4) on a system, zone or
@@ -163,6 +167,11 @@ export function closedValueSet(node: AstNode): ClosedValueSet | undefined {
   }
   if (ast.isKindStatement(node) && ast.isTable(node.$container)) {
     return { keyword: "kind", values: TABLE_KINDS };
+  }
+  if (ast.isKindStatement(node) && ast.isDocument(node.$container)) {
+    const values =
+      enclosingDepartment(node) === undefined ? CATALOG_DOCUMENT_KINDS : DEPARTMENT_DOCUMENT_KINDS;
+    return { keyword: "kind", values };
   }
   if (ast.isCategoryStatement(node) && ast.isProcess(node.$container)) {
     return { keyword: "category", values: PROCESS_CATEGORIES };

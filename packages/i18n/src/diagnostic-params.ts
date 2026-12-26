@@ -51,7 +51,8 @@
  *   the reference of the wrong kind names (`data:erp.kopf` for `uses erp.kopf`). Like `prefix`:
  *   no message interpolates it, nothing is appended and it is not in `diagnosticKeyParams`; under
  *   a rename, promote or map of that declaration, which rewrite the text, the diagnostics delta
- *   compares the finding by this key.
+ *   compares the finding by this key. C4V-REF-001 carries it too for a document that describes a
+ *   process of another department (spec 1.6): the text names it, but it is out of reach there.
  * - All four are hint params (`HINT_PARAMS` in `@c4visual/model`): a diagnostics delta ignores
  *   them.
  */
@@ -539,8 +540,8 @@ export type DiagnosticParamValue = string | number | readonly string[];
 
 /**
  * The params a rule passes for diagnostic `C`, plus the optional `suggestion`, for C4V-PR-003 the
- * optional `manualInterfaces`, for C4V-REF-001 the optional `prefix` and for C4V-REF-002 the
- * optional `named`.
+ * optional `manualInterfaces`, for C4V-REF-001 the optional `prefix` and for C4V-REF-001 and
+ * C4V-REF-002 the optional `named`.
  */
 export type DiagnosticParams<C extends DiagnosticCode> = {
   readonly [P in (typeof diagnosticParams)[C][number]]: DiagnosticParamValue;
@@ -548,4 +549,4 @@ export type DiagnosticParams<C extends DiagnosticCode> = {
     ? { readonly manualInterfaces?: readonly string[] }
     : unknown) &
   (C extends "C4V-REF-001" ? { readonly prefix?: string } : unknown) &
-  (C extends "C4V-REF-002" ? { readonly named?: string } : unknown);
+  (C extends "C4V-REF-001" | "C4V-REF-002" ? { readonly named?: string } : unknown);

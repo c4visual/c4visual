@@ -1,7 +1,7 @@
 {
   "C4V-CAP-001": "No system or module supports the capability “{{capability}}” (gap).",
   "C4V-FILE-001": "The department “{{department}}” is in the folder “departments/{{folder}}/”. The block's ID must match the folder name.",
-  "C4V-FILE-002": "“{{kind}} {{id}}” is not allowed here. Catalog elements belong in “catalog/” (in department files only with “local”), departments in their folder under “departments/”.",
+  "C4V-FILE-002": "“{{kind}} {{id}}” is not allowed here. Catalog elements belong in “catalog/” (in department files only with “local”), departments in their folder under “departments/”, and the documents of a department inside its “department” block.",
   "C4V-FILE-003": "The department “{{department}}” must be declared exactly once with a display name. Further blocks without a name only add to that declaration.",
   "C4V-FILE-004": "A contribution block of the department “{{department}}” sets “{{keyword}}”. Only the declaration with a display name may set it; its value stays in effect.",
   "C4V-FILE-005": "“{{file}}” is missing or does not set a supported DSL version (“dslVersion”: “{{dslVersion}}”; supported: {{supported}}). Nothing else is checked until it does.",

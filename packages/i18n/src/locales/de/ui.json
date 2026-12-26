@@ -2345,6 +2345,7 @@
           "component": "Komponenten",
           "container": "Container",
           "department": "Abteilungen",
+          "document": "Dokumente",
           "field": "Felder",
           "interface": "Schnittstellen",
           "legalEntity": "Gesellschaften",
@@ -2356,9 +2357,11 @@
           "role": "Rollen",
           "schema": "Schemas",
           "site": "Standorte",
+          "stage": "Abschnitte",
           "system": "Systeme",
           "table": "Tabellen",
           "transactionData": "Bewegungsdaten",
+          "valueStream": "Wertströme",
           "zone": "Zonen"
         },
         "placeholder": "Name, Id oder Pfad",
@@ -2412,6 +2415,7 @@
         "datatype": "NVARCHAR(20)",
         "department": "abteilung",
         "description": "Beschreibung",
+        "documentFile": "anleitungen/name.md",
         "id": "id",
         "keyLabel": "Schlüssel",
         "localSystemDescription": "Wofür die Abteilung es nutzt",
@@ -2420,6 +2424,7 @@
         "measureDescription": "Was die Kennzahl misst",
         "measures": "kennzahl",
         "name": "Name",
+        "process": "prozess",
         "recipient": "empfaenger",
         "role": "rolle",
         "scaleHigh": "hoch",
@@ -2474,6 +2479,10 @@
         "department": {
           "line": "Der Block der Abteilung mit Beschreibung",
           "name": "Abteilung"
+        },
+        "document": {
+          "line": "Arbeitsanweisung oder Testfall zu einem Prozess",
+          "name": "Dokument"
         },
         "field": {
           "line": "Ein Feld des Datensatzes mit Typ",
@@ -2562,6 +2571,10 @@
         "system": {
           "line": "Mit Kategorie, Hersteller und Eigentümer",
           "name": "System"
+        },
+        "systemGuide": {
+          "line": "Einrichtung und bekannte Fehler eines Systems",
+          "name": "Systemanleitung"
         },
         "table": {
           "line": "Eine Tabelle des Schemas, was sie speichert",
@@ -2722,7 +2735,9 @@
         "avoids": "Gemieden",
         "datatype": "Datentyp",
         "dbt": "dbt-Modell",
+        "describes": "Beschreibt",
         "dialect": "Dialekt",
+        "documentKind": "Art",
         "expects": "Erwartet",
         "history": "Gültigkeit",
         "holds": "Bildet ab",
@@ -2738,6 +2753,7 @@
         "references": "Verweis auf",
         "surrogate": "Surrogatschlüssel",
         "system": "System",
+        "text": "Text",
         "tool": "Werkzeug",
         "type": "Typ",
         "unit": "Einheit"
@@ -3444,9 +3460,13 @@
         "datatype": "Datentyp",
         "dbt": "dbt-Modell",
         "department": "Abteilung",
+        "describes": "Beschreibt",
         "dialect": "Dialekt",
         "direction": "Richtung",
+        "documentKind": "Art",
+        "documents": "Dokumente",
         "fieldType": "Typ",
+        "file": "Datei",
         "format": "Format",
         "formula": "Formel",
         "from": "Berechnet aus",
@@ -6633,6 +6653,7 @@
         "calls": "Verknüpfter Prozess",
         "caveats": "Hinweise",
         "city": "Ort",
+        "content": "Stand des Textes",
         "datatype": "Datentyp",
         "dbt": "dbt-Modell",
         "description": "Beschreibung",
@@ -7376,6 +7397,8 @@
         "component": "{{kind}} in {{parent}}",
         "container": "{{kind}} in {{parent}}",
         "department": "{{kind}}",
+        "document": "{{kind}}",
+        "documentIn": "{{kind}} · {{department}}",
         "field": "{{kind}} in {{parent}}",
         "interface": "{{kind}} · {{source}} {{direction}} {{target}}",
         "legalEntity": "{{kind}}",
@@ -7673,6 +7696,7 @@
         "component": "Komponente",
         "container": "Container",
         "department": "Abteilung",
+        "document": "Dokument",
         "field": "Feld",
         "interface": "Schnittstelle",
         "legalEntity": "Gesellschaft",

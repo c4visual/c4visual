@@ -103,6 +103,7 @@ export const PLACEHOLDER_ROLES = {
   scaleLow: "text",
   scaleMedium: "text",
   scaleHigh: "text",
+  documentFile: "text",
   department: "architecture",
   system: "architecture",
   source: "architecture",
@@ -110,6 +111,7 @@ export const PLACEHOLDER_ROLES = {
   site: "architecture",
   role: "architecture",
   recipient: "architecture",
+  process: "architecture",
   data: "data",
   dataField: "data",
   dataDate: "data",
@@ -220,6 +222,19 @@ export const DECLARATION_TEMPLATES: readonly DeclarationTemplate[] = [
       'propertyScale ${1:=criticality} "${2:scaleLow}", "${3:scaleMedium}", "${4:scaleHigh}"',
     ],
   },
+  {
+    id: "systemGuide",
+    group: "systems",
+    keyword: "document",
+    places: ["catalog"],
+    lines: [
+      'document ${1:id} "${2:name}" {',
+      "\tkind ${3:=system_guide}",
+      '\tfile "${4:documentFile}"',
+      "\tdescribes ${5:system}",
+      "}",
+    ],
+  },
   // ── Schnittstellen ──
   {
     id: "interface",
@@ -277,6 +292,19 @@ export const DECLARATION_TEMPLATES: readonly DeclarationTemplate[] = [
     keyword: "step",
     places: ["process"],
     lines: ['step ${1:id} "${2:name}" {', "\tsystem ${3:system}", "}"],
+  },
+  {
+    id: "document",
+    group: "processes",
+    keyword: "document",
+    places: ["department"],
+    lines: [
+      'document ${1:id} "${2:name}" {',
+      "\tkind ${3:=work_instruction}",
+      '\tfile "${4:documentFile}"',
+      "\tdescribes ${5:process}",
+      "}",
+    ],
   },
   {
     id: "capability",
@@ -507,6 +535,7 @@ export const DECLARATION_KEYWORDS: readonly string[] = [
   "component",
   "container",
   "department",
+  "document",
   "field",
   "group",
   "interface",

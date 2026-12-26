@@ -123,7 +123,11 @@
   `isSubtype` on `OrgElement`, `ArchitectureElement`, …) and is ordered by file path, then
   position, so a duplicated id resolves to the declaration the merge keeps.
   `scopeLevels(container, type)` returns the same levels as arrays, innermost first (completion
-  ranks by them).
+  ranks by them). A document's `describes` (reference type `DescribedElement`, spec 1.6) looks its name
+  up by place (`placeReferenceType`): in the catalog as `ArchitectureElement` at the global level, in a
+  department as `Process` at the **processes** level alone, the processes that department declares
+  (`C4visualDescription.processOf`, part of the export signature, so a process that moves to another
+  department relinks the documents naming it). A process of another department is C4V-REF-001.
 - **One name in several namespaces** (`preferredDeclaration` in `scope-levels.ts`): a reference
   type that spans namespaces (`MeasureSource` = data and field at `from`; `Performer` = role,
   element and org at `role` and `recipients`) can find one name twice at a level: a field and a

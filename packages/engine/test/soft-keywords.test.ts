@@ -3,8 +3,8 @@ import { compile } from "@c4visual/engine";
 import { type FileSet, SOFT_KEYWORDS } from "@c4visual/model";
 import { beforeAll, expect, test } from "vitest";
 
-// The compatibility fixture of spec 1.1 to 1.5 (ADR-0040 §1, ADR-0042, ADR-0043, ADR-0048): a
-// workspace that uses every soft keyword (`SOFT_KEYWORDS`, the words of spec 1.1 to 1.5) as a declaration id, a
+// The compatibility fixture of spec 1.1 to 1.6 (ADR-0040 §1, ADR-0042, ADR-0043, ADR-0048, ADR-0049): a
+// workspace that uses every soft keyword (`SOFT_KEYWORDS`, the words of spec 1.1 to 1.6) as a declaration id, a
 // reference, an unquoted property key and a BPMN id
 // compiles with zero diagnostics, as it does under spec 1.0. The fixture lives with the grammar:
 // packages/dsl/test/fixtures/soft-keywords.

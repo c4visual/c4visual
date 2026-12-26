@@ -20,7 +20,8 @@ export type KeyedDeclaration =
   | ast.DataField
   | ast.PhysicalElement
   | ast.ValueStream
-  | ast.Stage;
+  | ast.Stage
+  | ast.Document;
 
 /** The namespace of each declaration type (spec §4), by AST `$type`. */
 const NAMESPACE_OF_TYPE: Readonly<Record<KeyedDeclaration["$type"], Namespace>> = {
@@ -50,6 +51,7 @@ const NAMESPACE_OF_TYPE: Readonly<Record<KeyedDeclaration["$type"], Namespace>> 
   Column: "schema",
   ValueStream: "valueStream",
   Stage: "stage",
+  Document: "document",
 };
 
 /**
@@ -83,6 +85,7 @@ const KEYWORD_OF_TYPE: Readonly<Record<KeyedDeclaration["$type"], string>> = {
   Column: "column",
   ValueStream: "valueStream",
   Stage: "stage",
+  Document: "document",
 };
 
 export function isKeyedDeclaration(node: unknown): node is KeyedDeclaration {
@@ -120,9 +123,9 @@ export function keywordOfType(type: string): string | undefined {
 }
 
 /**
- * The department block that scopes a declaration: for roles and `local` declarations (and the
- * parts of local systems and local master data) the enclosing department; `undefined` for
- * everything else, including departments themselves, processes, measures and reports (whose
+ * The department block that scopes a declaration: for roles, a department's documents (spec 1.6) and
+ * `local` declarations (and the parts of local systems and local master data) the enclosing
+ * department; `undefined` for everything else, including the catalog's documents, departments themselves, processes, measures and reports (whose
  * ids are global).
  */
 export function scopingDepartment(node: AstNode): ast.Department | undefined {
@@ -138,7 +141,7 @@ export function scopingDepartment(node: AstNode): ast.Department | undefined {
   for (let parent = partOwner(owner); parent !== undefined; parent = partOwner(parent)) {
     owner = parent;
   }
-  // Roles and `local` declarations (`Department.locals`): no other keyed declaration but processes,
+  // Roles, documents and `local` declarations (`Department.locals`): no other keyed declaration but processes,
   // measures and reports sits directly in a department.
   const container = owner.$container;
   return ast.isDepartment(container) ? container : undefined;
@@ -171,7 +174,8 @@ export function declarationPath(node: AstNode): string | undefined {
  * The element key of a declaration as `@c4visual/model` uses it: `<namespace>:<path>`, e.g.
  * `element:erp.pps`, `data:material.dispo`, `role:vertrieb.innendienst`,
  * `element:einkauf.lieferantenbewertung`, `org:werk_a`, `process:o2c`, `measure:liefertreue`,
- * `report:monatsbericht`, `field:kunde.nummer`, `schema:erp_dbo.rechnungskopf`.
+ * `report:monatsbericht`, `field:kunde.nummer`, `schema:erp_dbo.rechnungskopf`,
+ * `document:einkauf.bestellung_anlegen` (a department's), `document:erp_fehler` (the catalog's).
  * `undefined` for nodes
  * without a key.
  */
@@ -208,6 +212,14 @@ export function enclosingSystem(node: AstNode): ast.System | undefined {
   return current;
 }
 
+/**
+ * `true` for a `local` declaration of a department or a part of one: department-scoped, and neither a
+ * role nor a document.
+ */
+export function isLocalDeclaration(node: AstNode): boolean {
+  return !ast.isRole(node) && !ast.isDocument(node) && scopingDepartment(node) !== undefined;
+}
+
 /** The department block that contains `node` (or `node` itself). */
 export function enclosingDepartment(node: AstNode): ast.Department | undefined {
   let current: AstNode | undefined = node;
@@ -220,7 +232,7 @@ export function enclosingDepartment(node: AstNode): ast.Department | undefined {
  * `erp.app`, `erp.app` for `erp.app.api`, `material` for `material.dispo`, the object for a field,
  * also one in a group: `kunde` for `kunde.nummer`; the schema of a table, the table of a column)
  * or the department of a
- * role or `local` declaration (`vertrieb` for `vertrieb.innendienst`); `undefined` for top-level
+ * role, a document or a `local` declaration (`vertrieb` for `vertrieb.innendienst`); `undefined` for top-level
  * declarations, processes, measures, reports and capabilities (their paths are bare ids).
  */
 export function pathOwner(node: AstNode): KeyedDeclaration | undefined {

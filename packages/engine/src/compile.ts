@@ -26,6 +26,7 @@ import {
   SEVERITIES,
   type Severity,
   type StepSequences,
+  withDocumentContents,
   withMeasureTimes,
 } from "@c4visual/model";
 import { classifyFile, FILE_KINDS, type FileKind, WORKSPACE_CONFIG_FILE } from "./classify";
@@ -79,7 +80,8 @@ export interface CompileStats {
  *    VAL-004. Check the property values against the merged property scales (`dsl`): VAL-003, and
  *    the well-known properties without a scale against their built-in types: VAL-005/006. The
  *    model takes its `currency` and `fiscalYearStart` from `c4visual.json` (spec §3), and each
- *    measure without `time` its fact's only date field (`withMeasureTimes`, spec 1.1).
+ *    measure without `time` its fact's only date field (`withMeasureTimes`, spec 1.1), and each
+ *    document the content id of its text (`withDocumentContents`, spec 1.6).
  * 4. Parse the BPMN files the processes reference: steps without a DSL name get the name of
  *    their flow node. Check the links (`bpmn`): PR-001/002/004/007, coverage and the step order per
  *    process.
@@ -192,7 +194,10 @@ export async function compileLinked(input: LinkedInput): Promise<CompileResult> 
   const bpmnFiles = await input.readBpmn(bpmnFilePaths(merged.model));
   const settings = workspaceSettings(classified.config);
   const model: CompanyModel = {
-    ...withMeasureTimes(withBpmnStepNames(merged.model, bpmnFiles)),
+    ...withDocumentContents(
+      withMeasureTimes(withBpmnStepNames(merged.model, bpmnFiles)),
+      classified.documents,
+    ),
     ...settings,
   };
   const links = checkBpmnLinks(model, bpmnFiles);

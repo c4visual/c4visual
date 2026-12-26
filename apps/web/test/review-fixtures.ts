@@ -8,7 +8,10 @@ export const BASE_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 export const NEW_COMMIT = "89abcdef0123456789abcdef0123456789abcdef";
 
 function element(kind: string, key: string, name: string, extra: object = {}) {
-  return { kind, key, id: key.split(/[:.]/).at(-1), name, tags: [], properties: {}, ...extra };
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+  const provenance = { file: "catalog/test.c4v", range, selectionRange: range, local: false };
+  const id = key.split(/[:.]/).at(-1);
+  return { kind, key, id, name, tags: [], properties: {}, provenance, ...extra };
 }
 
 /**

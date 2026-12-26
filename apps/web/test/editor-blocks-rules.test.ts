@@ -40,7 +40,10 @@ import {
   PREVIEW_WIDTH,
 } from "../src/features/editor/editor-layout";
 import { elementInsertText, snippetPlacement } from "../src/features/editor/monaco/insert";
-import type { PaletteElement } from "../src/features/element/palette-elements";
+import {
+  PALETTE_ELEMENT_KINDS,
+  type PaletteElement,
+} from "../src/features/element/palette-elements";
 
 /** A template's "name and line": its id, so the filter's matches are plain to read. */
 const NAMES = (template: DeclarationTemplate) => template.id;
@@ -56,14 +59,14 @@ describe("blockGroups", () => {
     expect(rows("department")).toEqual([
       "systems: localSystem",
       "interfaces: localInterface",
-      "processes: process",
+      "processes: process document",
       "masterData: localMasterData localTransactionData",
       "measures: measureFromData measureFormula report",
       "sources:  (elsewhere)",
       "organization: role",
     ]);
     expect(rows("catalog")).toEqual([
-      "systems: system zoneAndAsset asset propertyScale",
+      "systems: system zoneAndAsset asset propertyScale systemGuide",
       "interfaces: interface",
       "processes: capability valueStream (elsewhere)",
       "masterData: masterData transactionData",
@@ -147,6 +150,46 @@ describe("elementResults", () => {
     expect(limited.count).toBe(6);
     expect(limited.groups.flatMap((group) => group.elements)).toHaveLength(2);
     expect(new Set(ELEMENT_KIND_ORDER).size).toBe(ELEMENT_KIND_ORDER.length);
+  });
+
+  test("a fitting kind lists only what is in reach of the position (spec 1.6)", () => {
+    const entry = (key: string, kind: PaletteElement["kind"], department?: string) =>
+      ({
+        ...(elements[0] as PaletteElement),
+        key,
+        kind,
+        name: key,
+        path: key.slice(key.indexOf(":") + 1),
+        keywords: [key],
+        fullText: [],
+        ...(department === undefined ? {} : { department }),
+      }) satisfies PaletteElement;
+    const all = [
+      entry("process:p2p", "process", "org:einkauf"),
+      entry("process:versand", "process", "org:logistik"),
+      entry("element:erp", "system"),
+      entry("element:einkauf.liste", "system", "org:einkauf"),
+    ];
+    const keys = (search: string, accepts: string[], reach: Parameters<typeof elementResults>[4]) =>
+      elementResults(all, search, accepts, undefined, reach).groups.flatMap((group) =>
+        group.elements.map((element) => element.key),
+      );
+    expect(keys("", ["process"], { department: "org:einkauf" })).toEqual(["process:p2p"]);
+    expect(keys("versand", ["process"], { department: "org:einkauf" })).toEqual([]);
+    expect(keys("", ["system", "module"], { catalogOnly: true })).toEqual(["element:erp"]);
+    // Every other position as before, and other kinds are never left out.
+    expect(keys("", ["process"], {})).toEqual(["process:p2p", "process:versand"]);
+    expect(keys("liste", ["process"], { department: "org:logistik" })).toEqual([
+      "element:einkauf.liste",
+    ]);
+  });
+
+  test("every kind of the search has its place in the order and its heading in both languages", () => {
+    expect([...ELEMENT_KIND_ORDER].sort()).toEqual([...PALETTE_ELEMENT_KINDS].sort());
+    for (const locale of ["de", "en"] as const) {
+      const { kinds } = getResources(locale, "ui").editor.blocks.elements;
+      expect(Object.keys(kinds).sort(), locale).toEqual([...PALETTE_ELEMENT_KINDS].sort());
+    }
   });
 });
 

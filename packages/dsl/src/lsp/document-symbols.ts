@@ -60,6 +60,8 @@ const KIND_OF_TYPE: Readonly<Record<string, number>> = {
   // Spec 1.3: a value stream is an ordered set of stages.
   ValueStream: SYMBOL_KIND.Enum,
   Stage: SYMBOL_KIND.EnumMember,
+  // Spec 1.6: a document's text is a file.
+  Document: SYMBOL_KIND.File,
 };
 
 /** Symbol kinds per declaration type for the outline and workspace symbols. */

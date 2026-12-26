@@ -738,18 +738,23 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     const all = allElements(full);
     const elements = all.filter(
       (element) =>
-        element.key === department ||
-        ownPath(element.provenance.file) ||
-        (isSafeWorkspacePath(element.provenance.file) &&
-          element.provenance.file.startsWith("catalog/") &&
-          element.provenance.file.endsWith(".c4v") &&
-          element.provenance.department === undefined &&
-          // No physical layer (ADR-0042): no `schema:` key or physical name leaves through the
-          // interview, as in the host's catalog summary (ADR-0022 update 2026-11-29).
-          !element.key.startsWith("schema:") &&
-          // A catalog field only of the data the department maintains or writes (ADR-0041).
-          (element.kind !== "field" ||
-            fieldHolderDepartments(full, element.group ?? element.parent).includes(departmentId))),
+        // No document as an element (ADR-0049): the interview works with none. The text of the
+        // department's own `.c4v` files is read whole, as before.
+        element.kind !== "document" &&
+        (element.key === department ||
+          ownPath(element.provenance.file) ||
+          (isSafeWorkspacePath(element.provenance.file) &&
+            element.provenance.file.startsWith("catalog/") &&
+            element.provenance.file.endsWith(".c4v") &&
+            element.provenance.department === undefined &&
+            // No physical layer (ADR-0042): no `schema:` key or physical name leaves through the
+            // interview, as in the host's catalog summary (ADR-0022 update 2026-11-29).
+            !element.key.startsWith("schema:") &&
+            // A catalog field only of the data the department maintains or writes (ADR-0041).
+            (element.kind !== "field" ||
+              fieldHolderDepartments(full, element.group ?? element.parent).includes(
+                departmentId,
+              )))),
     );
     const roles = all.filter(foreignRole);
     const measures = all.filter(foreignMeasure);

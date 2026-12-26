@@ -371,8 +371,9 @@ capability `produktion` may coexist.
   matching a trailing part (`versand` → `logistik.versand`, `pps` → `erp.pps`). A C4V-REF-001 of a
   dot path whose prefix resolves also names that prefix's key (`prefix`: `element:erp` for
   `erp.fehlt`), and a C4V-REF-002 the key of the declaration its text names (`named`:
-  `data:material.dispo` for `uses material.dispo`); both are hints for the rename, `named` also
-  for a promote or map (§14).
+  `data:material.dispo` for `uses material.dispo`); so does the C4V-REF-001 of a document that describes
+  a process of another department (spec 1.6). Both are hints for the rename, `named` also for a promote or
+  map (§14).
 - **Keys** (`<namespace>:<path>`) are the stable identity used by URLs, diffs, comments, MCP and
   permissions. Renaming an id is a refactoring that rewrites all references.
 - **Renaming** (the editor's F2) changes the declared id, every copy of a duplicated id and, in

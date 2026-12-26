@@ -139,6 +139,7 @@ test("isNamespace knows exactly the namespaces of spec §4", () => {
   expect([...NAMESPACES].sort()).toEqual([
     "capability",
     "data",
+    "document",
     "element",
     "field",
     "interface",

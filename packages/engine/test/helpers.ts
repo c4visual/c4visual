@@ -1,5 +1,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import type { Diagnostic, FileSet, SourceRange } from "@c4visual/model";
+import {
+  type Diagnostic,
+  type DocumentList,
+  documentFileOf,
+  documentList,
+  type FileSet,
+  isDocumentPath,
+  type SourceRange,
+} from "@c4visual/model";
 
 /** `examples/muster-fertigung`, the golden fixture (root CLAUDE.md). */
 export const EXAMPLE = new URL("../../../examples/muster-fertigung/", import.meta.url);
@@ -14,6 +22,15 @@ export function readExample(): FileSet {
     .filter((name) => statSync(new URL(name, EXAMPLE)).isFile())
     .sort();
   return new Map(paths.map((path) => [path, readFileSync(new URL(path, EXAMPLE), "utf8")]));
+}
+
+/** The list of the Markdown files among `files`, as a host gives it to a compile (spec 1.6). */
+export function documentsOf(files: FileSet): DocumentList {
+  return documentList(
+    [...files]
+      .filter(([path]) => isDocumentPath(path))
+      .map(([path, text]) => documentFileOf(path, text.replaceAll("\r\n", "\n"))),
+  );
 }
 
 /** The content of an example file. */

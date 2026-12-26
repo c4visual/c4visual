@@ -15,6 +15,7 @@ import { createRequestHandler, type LangiumSharedServices } from "langium/lsp";
 import * as ast from "../generated/ast.js";
 import { declarationKeyword, elementKeyOf } from "../names.js";
 import {
+  describesPosition,
   INTERFACE_ENDPOINTS,
   REPORT_SYSTEM,
   type ReferencePosition,
@@ -98,7 +99,15 @@ export function referenceAt(
   if (found !== undefined || innermost === undefined) return found;
   const text = document.textDocument.getText();
   const start = Math.max(text.lastIndexOf("\n", offset - 1), text.lastIndexOf("{", offset - 1));
-  const words = text.slice(start + 1, offset).match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
+  const line = text.slice(start + 1, offset);
+  // A document's line (spec 1.6): by its first words, since error recovery leaves the document of an
+  // unfinished `describes` out of the tree. No other word of a document starts a reference position.
+  const describes = UNFINISHED_DESCRIBES.exec(line);
+  if (describes !== null) {
+    return describesPosition(innermost, describes[1] === undefined ? "element" : "interface");
+  }
+  if (AstUtils.getContainerOfType(innermost, ast.isDocument) !== undefined) return undefined;
+  const words = line.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
   for (const word of words.reverse()) {
     const position = keywordPosition(word, innermost);
     if (position !== undefined) return position;
@@ -124,6 +133,9 @@ function inReferencePart(node: AstNode, offset: number): boolean {
   }
   return true;
 }
+
+/** `describes ` or `describes interface ` at the start of a statement, and the path being written. */
+const UNFINISHED_DESCRIBES = /^\s*describes\s+(interface\s+)?[\w.]*$/;
 
 /** The statements with a reference position, by keyword, where the keyword alone decides. */
 const KEYWORD_STATEMENTS: Readonly<Record<string, Parameters<typeof statementPosition>[0]>> = {

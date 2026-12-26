@@ -19,6 +19,7 @@ c4visual.json                    workspace settings
 catalog/**/*.c4v                 shared elements, kept by IT and the Experts
 departments/<id>/**/*.c4v        one department each, kept by that department
 departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processes
+**/*.md below these folders      the texts of documents (spec 1.6)
 ```
 
 - **`c4visual.json`** holds `{ "dslVersion": "0", "defaultLocale": "de" }`. Without it, or
@@ -29,8 +30,9 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   system's physical schema with its tables and columns, spec 1.2, in `catalog/schemas/<system>.c4v`
   by convention: see [physical sources and the data
   warehouse](#physical-sources-and-the-data-warehouse)), `valueStream` (an end-to-end flow in
-  ordered stages, spec 1.3: see [value streams and hand-offs](value-streams.md)) and
-  `propertyScale`. Split them as you like; the reference workspace uses one file per kind
+  ordered stages, spec 1.3: see [value streams and hand-offs](value-streams.md)), `document` (a guide
+  to a system or an interface, spec 1.6: see [the reference](../reference/language-specification.md#documents-spec-16))
+  and `propertyScale`. Split them as you like; the reference workspace uses one file per kind
   (`systems.c4v`, `masterdata.c4v`, `interfaces.c4v` …). A `propertyScale` orders a property's
   values from lowest to highest, `propertyScale criticality "niedrig", "mittel", "hoch"`, and the
   capability heatmap grades its tiles by it
@@ -57,7 +59,7 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   (C4V-FILE-004).
 - **BPMN files** sit below their department's folder, usually in `processes/`. A process names its
   file relative to its `.c4v` file: `bpmn "processes/order-to-cash.bpmn"`.
-- **Anything else** (READMEs, images) is ignored. A `.c4v` or `.bpmn` file outside these folders,
+- **Anything else** (a README at the top, images) is ignored. A `.c4v` or `.bpmn` file outside these folders,
   such as a `systems.c4v` at the top, is ignored too, and reported (C4V-FILE-006) so it does not go
   missing unnoticed. A BPMN file that no process names is reported as well (C4V-PR-008).
 
@@ -77,10 +79,12 @@ catalog. A department refers to catalog elements by their identifier.
 | Interfaces between systems | `local` elements: tools, interfaces and data the catalog does not know yet |
 | Capabilities, OT zones and assets, external actors | |
 | Physical schemas of systems with their tables and columns (spec 1.2) | |
+| System guides (`document`, spec 1.6): setup and known errors of a system or an interface | Work instructions and test cases (`document`, spec 1.6) for the department's processes and their steps |
 | Value streams with their stages (spec 1.3) | The stage each process stands on (`stage`) and its follow-ups (`triggers`, `notTriggers`); the process that describes a step (`calls`, spec 1.5) |
 
 Declaring a catalog kind in a department without `local` is an error (C4V-FILE-002), and so is a
-`department` in the catalog.
+`department` in the catalog. A `document` stands in both, in a department inside its block, and is never
+`local`.
 
 **Identifiers.** Every declaration has an identifier, its stable key across versions, comments and
 permissions. Write it in ASCII `lower_snake_case` and transliterate umlauts (`Stückliste` →

@@ -16,11 +16,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test } from "vitest";
-import { diagnosticLabels } from "../src/features/diagnostics/render";
+import { type DiagnosticLabels, diagnosticLabels } from "../src/features/diagnostics/render";
 import { paletteElements } from "../src/features/element/palette-elements";
 import { changeKeys, ElementChangeList } from "../src/features/proposals/element-changes";
 import { addedFieldChange, FieldRow } from "../src/features/proposals/field-row";
-import { shownValue } from "../src/features/proposals/proposal-review";
+import { fieldNameKey, shownValue } from "../src/features/proposals/proposal-review";
 import { createI18n } from "../src/i18n";
 import { AudienceProvider } from "../src/preferences/audience-provider";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
@@ -220,6 +220,26 @@ describe("shownValue of the new kinds", () => {
       text: "MB – Maschinenbau",
     });
     expect(shownValue({ code: "SO" }, "field", ["values"])).toEqual({ kind: "text", text: "SO" });
+    // A document (spec 1.6): its kind, what it describes with the step, its text as a short id.
+    expect(shownValue("test_case", "document", ["documentKind"])).toEqual({
+      kind: "enum",
+      set: "documentKind",
+      value: "test_case",
+    });
+    expect(
+      shownValue({ target: "process:o2c", step: "Task_Auftrag" }, "document", ["describes"]),
+    ).toEqual({ kind: "element", key: "process:o2c", step: "Task_Auftrag" });
+    expect(shownValue({ target: "process:o2c" }, "document", ["describes"])).toEqual({
+      kind: "element",
+      key: "process:o2c",
+    });
+    expect(shownValue("0123456789abcdef", "document", ["content"])).toEqual({
+      kind: "text",
+      text: "0123456",
+    });
+    for (const field of ["documentKind", "describes", "file", "content"]) {
+      expect(fieldNameKey(field), field).toBeDefined();
+    }
     // Elsewhere the same shapes stay what they were.
     expect(shownValue(path, "system", ["by"]).kind).toBe("record");
     expect(shownValue("code", "system", ["type"])).toEqual({ kind: "text", text: "code" });
@@ -451,4 +471,39 @@ describe("an added KPI's path and a boolean filter", () => {
     expect(visible(list)).toContain(text);
     expect(visible(list)).not.toContain("true");
   });
+
+  test.each([
+    ["keyuser", "Order-to-Cash · Auftrag anlegen", "Order-to-Cash · Unbenannter Schritt"],
+    ["expert", "process:o2c · Task_Auftrag", "process:o2c · Task_unbenannt"],
+  ] as const)(
+    "a document's step by name, its id in Expert mode only (%s)",
+    (mode, named, unnamed) => {
+      const names: DiagnosticLabels = {
+        element: () => "Order-to-Cash",
+        step: (_, id) => (mode !== "expert" && id === "Task_Auftrag" ? "Auftrag anlegen" : id),
+        technical: mode === "expert",
+      };
+      const list = rendered(
+        <FieldRow
+          change={{
+            type: "items",
+            path: ["describes"],
+            added: ["Task_Auftrag", "Task_unbenannt"].map((step) => ({
+              target: "process:o2c",
+              step,
+            })),
+            removed: [],
+          }}
+          element={{ key: "document:v.d", kind: "document", change: "added", fields: [] } as never}
+          review={{ steps: {} }}
+          names={names}
+        />,
+        mode,
+        "de",
+      );
+      expect(visible(list)).toContain(named);
+      expect(visible(list)).toContain(unnamed);
+      if (mode !== "expert") expect(visible(list)).not.toContain("Task_");
+    },
+  );
 });

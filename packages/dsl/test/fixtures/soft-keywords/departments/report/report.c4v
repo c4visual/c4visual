@@ -16,10 +16,13 @@ department report "Berichtswesen" {
     step database { system field }
     step datatype { system field }
     step dbt { system field }
+    step describes { system field }
     step dialect { system field }
     step direction { system field }
+    step document { system field }
     step expects { system field }
     step field { system field }
+    step file { system field }
     step formula { system field }
     step from { system field }
     step grain { system field }
