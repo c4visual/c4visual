@@ -66,7 +66,8 @@ Node only, no internal dependencies; needs **git ≥ 2.38** on `PATH` (`mergeTre
 ## Map
 
 - `src/index.ts`: the public API.
-- `src/file-set.ts`: `FileSet`, `isWorkspaceFile`, path sort, LF conversion.
+- `src/file-set.ts`: `FileSet`, `isWorkspaceFile`, `isDocumentFile` and the documents' content ids, path
+  sort, LF conversion.
 - `src/paths.ts`: `normalizeWorkspacePath`, `isNormalizedWorkspacePath` (the copied path rules).
 - `src/folder-workspace.ts`: `FolderWorkspace` (directory → `FileSet`).
 - `src/errors.ts`: `WorkspaceError`, `GitCommandError`, error codes.

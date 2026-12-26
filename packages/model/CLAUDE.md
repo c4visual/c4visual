@@ -65,6 +65,8 @@ src/
   renamed-keys.ts       genuine-rename check; renamed-key trailers, composeRenames
   model.ts              CompanyModel, PartialModel, FileSet, element unions, iteration
   paths.ts              safe and portable workspace paths, case twins
+  document-files.ts     the Markdown files of a workspace: isDocumentPath, documentList, limits
+  content-id.ts         contentIdOf: git's blob id of a stored text, without Node or browser APIs
   edit.ts               edit operation types, summaries and failures (ADR-0022)
   dsl-keywords.ts       DSL_RESERVED_WORDS
   suggest-id.ts         suggestId, suggestionCandidates, transliterate

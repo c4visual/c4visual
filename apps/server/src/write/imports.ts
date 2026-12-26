@@ -222,7 +222,8 @@ export async function planImport(
     readonly department?: OrgKey;
   },
 ): Promise<ImportPlan> {
-  const { files, result: base } = await deps.models.readCompiled(head);
+  const compiled = await deps.models.readCompiled(head);
+  const { files, documents, result: base } = compiled;
   const { department } = input;
   if (department !== undefined && base.model.elements[department]?.kind !== "department") {
     throw new ApiProblem("element_not_found", `No department ${department} at ${head}`, {
@@ -238,10 +239,10 @@ export async function planImport(
       excluded,
       department,
       system: input.system,
-      apply: (operations) => deps.models.applyOperations(files, operations, { base }),
+      apply: (operations) => deps.models.applyOperations(files, operations, { base, documents }),
     }),
   );
-  const plan = applied === undefined ? undefined : editPlanOf(head, files, base, applied);
+  const plan = applied === undefined ? undefined : editPlanOf(head, compiled, applied);
   return { head, workbook, rows, plan };
 }
 
@@ -291,7 +292,8 @@ async function planFirstImport(
   const files: FileSet = new Map(
     [...starter, ...applied.files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
-  const plan = editPlanOf(NO_COMMIT, none, empty, { ...applied, files });
+  const nothing = { files: none, documents: [], result: empty };
+  const plan = editPlanOf(NO_COMMIT, nothing, { ...applied, files });
   // The engine hashed only the row edits relative to `starter`. The first commit also writes
   // the manifest and company, so its confirmation hash must cover the complete change set.
   return {

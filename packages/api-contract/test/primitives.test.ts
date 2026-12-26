@@ -171,6 +171,8 @@ describe("upload paths", () => {
       "departments/einkauf/einkauf.c4v",
       "departments/vertrieb/processes/o2c.bpmn",
       "departments/vertrieb/sub/dir/more.c4v",
+      "catalog/anleitungen/erp-fehler.md",
+      "departments/einkauf/notes.md",
     ];
     for (const path of inside) {
       expect(isWorkspaceFilePath(path), path).toBe(true);
@@ -183,7 +185,9 @@ describe("upload paths", () => {
       "catalog/systems.c4v.bak",
       "departments/einkauf.c4v",
       "departments/ein-kauf/einkauf.c4v",
-      "departments/einkauf/notes.md",
+      "departments/ein-kauf/notes.md",
+      "departments/notes.md",
+      "departments/einkauf/notes.MD",
       "departments/../catalog/x.c4v",
       "other/x.c4v",
     ];

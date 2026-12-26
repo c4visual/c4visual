@@ -90,7 +90,7 @@ export type ElementResponse = z.infer<typeof ElementResponse>;
 
 /**
  * Path params of `GET /api/v1/refs/:ref/files/:path`: a workspace file (`isWorkspaceFilePath`:
- * `c4visual.json`, `.c4v` and `.bpmn` files of the layout), URL-encoded in one path segment.
+ * `c4visual.json`, `.c4v`, `.bpmn` and `.md` files of the layout), URL-encoded in one path segment.
  */
 export const FileParams = z.strictObject({
   ref: RefOrCommit,
@@ -120,6 +120,19 @@ export const WorkspaceFile = z.object({
 export type WorkspaceFile = z.infer<typeof WorkspaceFile>;
 
 /**
+ * One document's text file of `WorkspaceResponse` (spec 1.6, ADR-0049): its path and content id, never
+ * its text, which the file route returns when a document is opened. The shape of `DocumentFile` of
+ * `@c4visual/model`; `unreadable` says why the text cannot be read (the model is there all the same).
+ */
+export const WorkspaceDocument = z.object({
+  path: z.string().min(1),
+  id: z.string().nullable(),
+  unreadable: z.enum(["encoding", "size", "name"]).optional(),
+});
+
+export type WorkspaceDocument = z.infer<typeof WorkspaceDocument>;
+
+/**
  * Answer of `GET /api/v1/refs/:ref/workspace`: every workspace file of the ref's commit, the
  * `FileSet` the model was compiled from (`GitWorkspace.readFiles`). Sorted by path (UTF-16 code
  * units, as `comparePaths`), each path once; a tree without workspace files gives `files: []`.
@@ -132,6 +145,14 @@ export const WorkspaceResponse = z
     files: z
       .array(WorkspaceFile)
       .refine(isSortedByPath, "Expected files sorted by path, each once"),
+    /**
+     * The Markdown files, sorted by path, each once: the second input of the compile. Optional: an
+     * older server sends none.
+     */
+    documents: z
+      .array(WorkspaceDocument)
+      .refine(isSortedByPath, "Expected documents sorted by path, each once")
+      .optional(),
   })
   .refine((answer) => answer.commit !== null || answer.files.length === 0, {
     message: "Expected no files for the empty tree (commit null)",
@@ -141,7 +162,7 @@ export const WorkspaceResponse = z
 export type WorkspaceResponse = z.infer<typeof WorkspaceResponse>;
 
 /** Strictly ascending paths: sorted and without duplicates. */
-function isSortedByPath(files: readonly WorkspaceFile[]): boolean {
+function isSortedByPath(files: readonly { readonly path: string }[]): boolean {
   return files.every((file, index) => {
     const previous = files[index - 1];
     return previous === undefined || previous.path < file.path;

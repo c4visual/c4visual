@@ -325,8 +325,8 @@ export class ProposalCore {
         const renamedKeys = await proposalRenamedKeys(
           await this.workspace(),
           { from: base, to: head },
-          { files: NO_FILES, result: before },
-          { files: NO_FILES, result: after },
+          { files: NO_FILES, documents: [], result: before },
+          { files: NO_FILES, documents: [], result: after },
           await this.appCommits(row),
         );
         if (Object.keys(renamedKeys).length > 0) changes = diff(from, to, { renamedKeys });

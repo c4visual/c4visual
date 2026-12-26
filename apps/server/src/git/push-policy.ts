@@ -5,7 +5,7 @@ import {
   refKind,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
-import { type CompanyModel, type Diagnostic, diff } from "@c4visual/model";
+import { type CompanyModel, type Diagnostic, diff, isDocumentPath } from "@c4visual/model";
 import {
   type ChangedEntry,
   type FileSet,
@@ -69,6 +69,7 @@ export const PUSH_RULES = [
   "unsafe-path",
   "not-workspace-file",
   "too-large",
+  "document-too-large",
   "unreadable",
   // The "no new errors" gate (ADR-0021)
   "compile-errors",
@@ -169,6 +170,8 @@ export type PushReader = Pick<
   | "resolve"
   | "readCommit"
   | "readFiles"
+  | "documentPaths"
+  | "readBlobs"
   | "blobSizes"
   | "changedEntries"
   | "mergeBase"
@@ -430,7 +433,8 @@ async function judgeUpdate(
       branch,
       base,
       paths,
-      // The overlay is the tip's workspace (it changes workspace files only); cache it as such.
+      // The overlay is the tip's workspace (it changes workspace files only; its documents are the
+      // base's with the pushed ones over them); cache it as such.
       compiled: sameFiles(overlay.files, files) ? overlay.result : null,
       summary: pushSummary(overlay, paths.length),
     },
@@ -495,16 +499,33 @@ async function changeOf(
     }
     throw error;
   }
+  // The texts of the documents the push adds or changes (ADR-0049): each must be readable. The ones
+  // it leaves alone are not read, so an old unreadable one refuses nothing.
+  const documents = entries.filter((entry) => entry.status !== "D" && isDocumentPath(entry.path));
+  const texts = await context.reader.readBlobs(
+    documents.flatMap((entry) => (entry.to === undefined ? [] : [entry.to.oid])),
+  );
+  const documentText = (entry: ChangedEntry) => texts.get(entry.to?.oid ?? "") ?? null;
+  for (const entry of documents) {
+    // A name that is not UTF-8 reads with U+FFFD: written back, it would be another file.
+    if (documentText(entry) === null || entry.path.includes("\ufffd")) {
+      return refuse("unreadable", { path: entry.path });
+    }
+  }
   const changes: FileChanges = {
     upsert: entries
       .filter((entry) => entry.status !== "D")
-      .map((entry) => ({ path: entry.path, content: files.get(entry.path) ?? "" })),
+      .map((entry) => ({
+        path: entry.path,
+        content: (isDocumentPath(entry.path) ? documentText(entry) : files.get(entry.path)) ?? "",
+      })),
     delete: entries.filter((entry) => entry.status === "D").map((entry) => entry.path),
   };
   const problem = entries.length === 0 ? undefined : checkFileChanges(changes, context.limits);
   if (problem === undefined) {
     // `files` is the tip: the tree the change results in.
-    const twin = caseTwinOf(changes, files.keys());
+    const paths = documents.length === 0 ? [] : await context.reader.documentPaths(tip);
+    const twin = caseTwinOf(changes, [...files.keys(), ...paths]);
     return twin === undefined ? { changes, files } : refuse("unsafe-path", { path: twin.path });
   }
   if (problem.code === "payload_too_large") {
@@ -519,7 +540,9 @@ async function changeOf(
       ? "unsafe-path"
       : reason === "not-workspace-file"
         ? "not-workspace-file"
-        : "unreadable";
+        : reason === "document-too-large"
+          ? "document-too-large"
+          : "unreadable";
   return refuse(rule, path === undefined ? {} : { path });
 }
 

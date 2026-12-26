@@ -16,6 +16,8 @@ import {
   type CompanyModel,
   compareDiagnostics,
   type Diagnostic,
+  type DocumentList,
+  documentList,
   type FileSet,
   merge,
   type PartialModel,
@@ -56,7 +58,7 @@ export interface CompileResult {
 
 /** Counts for logs and summaries. Deterministic: no timings. */
 export interface CompileStats {
-  /** Files of the `FileSet` per `FileKind`. */
+  /** Files of the workspace per `FileKind`; the `document` files are those of the list. */
   readonly files: Readonly<Record<FileKind, number>>;
   /** Elements in the merged model. */
   readonly elements: number;
@@ -85,13 +87,20 @@ export interface CompileStats {
  * 6. Report the files the layout leaves out: FILE-006 for a `.c4v` or `.bpmn` file outside it,
  *    PR-008 for a department `.bpmn` file no process names.
  *
- * Pure: no IO, no clock, no randomness; the result depends only on the content of `files`, not
- * on their order. The date-relative findings of the well-known properties (VAL-008/009) are
+ * `documents` lists the Markdown files of the workspace (spec 1.6, ADR-0049) with their content ids;
+ * their texts are no input, and a `.md` file in `files` is not read. One that cannot be read is
+ * marked in the list and never stops the compile.
+ *
+ * Pure: no IO, no clock, no randomness; the result depends only on the content of `files` and
+ * `documents`, not on their order. The date-relative findings of the well-known properties (VAL-008/009) are
  * therefore not part of it: `portfolioDateFindings(model, today)` of `@c4visual/model` computes
  * them for a date the caller passes in. Async because Langium's document builder and the BPMN parser are.
  */
-export async function compile(files: FileSet): Promise<CompileResult> {
-  const input = classifyFiles(files);
+export async function compile(
+  files: FileSet,
+  documents: DocumentList = [],
+): Promise<CompileResult> {
+  const input = classifyFiles(files, documents);
   const versionError = checkDslVersion(files.get(WORKSPACE_CONFIG_FILE));
   if (versionError !== undefined) return unsupportedVersion(versionError, input.fileCounts);
   const linked = await linkWorkspace(input.sources);
@@ -116,11 +125,13 @@ export interface ClassifiedFiles {
    * `fiscalYearStart` (spec §3).
    */
   readonly config?: string;
+  /** The Markdown files, sorted, with the unreadable ones marked (`documentList`). */
+  readonly documents: DocumentList;
   readonly fileCounts: Readonly<Record<FileKind, number>>;
 }
 
 /** Sorts the files of a `FileSet` by `FileKind` (internal: shared with the incremental compiler). */
-export function classifyFiles(files: FileSet): ClassifiedFiles {
+export function classifyFiles(files: FileSet, documents: DocumentList = []): ClassifiedFiles {
   const sources: [string, string][] = [];
   const bpmnSources = new Map<string, string>();
   const outsideLayout: string[] = [];
@@ -131,16 +142,21 @@ export function classifyFiles(files: FileSet): ClassifiedFiles {
   >;
   for (const [path, content] of files) {
     const { kind } = classifyFile(path);
+    // Counted from the list of documents below: a text among the files is no input.
+    if (kind === "document") continue;
     fileCounts[kind]++;
     if (kind === "catalog" || kind === "department") sources.push([path, content]);
     else if (kind === "bpmn") bpmnSources.set(path, content);
     else if (kind === "config") config = content;
     else if (isOutsideLayout(path, kind)) outsideLayout.push(path);
   }
+  const listed = documentList(documents);
+  fileCounts.document = listed.length;
   return {
     sources,
     bpmnSources,
     outsideLayout,
+    documents: listed,
     fileCounts,
     ...(config === undefined ? {} : { config }),
   };

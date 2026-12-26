@@ -1,0 +1,177 @@
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import {
+  FolderWorkspace,
+  type GitRunner,
+  GitWorkspace,
+  processGitRunner,
+} from "@c4visual/workspace";
+import { beforeAll, describe, expect, test } from "vitest";
+import { emptyRepo, joerg, mustCommit, rawGit, tempDir } from "./helpers";
+
+// The texts of documents (`.md` below `catalog/` and `departments/<id>/`, ADR-0049): listed with their
+// content ids beside the `FileSet`, never in it, and never a reason to fail, whatever they hold.
+
+/** Git's id of a text's blob: what `contentIdOf` of `@c4visual/model` computes. */
+const contentId = (text: string) =>
+  createHash("sha1")
+    .update(`blob ${Buffer.byteLength(text, "utf8")}\0${text}`)
+    .digest("hex");
+
+const TEXT = "1. Bestellung öffnen\n2. Speichern\n";
+const LIMIT = 1024 * 1024;
+const FILES: Readonly<Record<string, string | Buffer>> = {
+  "c4visual.json": '{ "dslVersion": "0" }\n',
+  "catalog/systems.c4v": 'system erp "ERP" {}\n',
+  "README.md": "# Workspace\n",
+  "catalog/anleitungen/erp.md": TEXT,
+  "departments/einkauf/crlf.md": TEXT.replaceAll("\n", "\r\n"),
+  "departments/einkauf/bom.md": `\ufeff${TEXT}`,
+  "departments/einkauf/latin1.md": Buffer.from("Schlüssel\n", "latin1"),
+  "departments/einkauf/gross.md": "x".repeat(LIMIT + 1),
+  "departments/einkauf/sehr-gross.md": "x".repeat(2 * LIMIT + 4),
+  "departments/einkauf/gerade-noch.md": "\r\n".repeat(LIMIT),
+  "departments/ein-kauf/kein-bezeichner.md": TEXT,
+};
+
+const EXPECTED = [
+  { path: "catalog/anleitungen/erp.md", id: contentId(TEXT) },
+  { path: "departments/einkauf/bom.md", id: contentId(TEXT) },
+  { path: "departments/einkauf/crlf.md", id: contentId(TEXT) },
+  { path: "departments/einkauf/gerade-noch.md", id: contentId("\n".repeat(LIMIT)) },
+  { path: "departments/einkauf/gross.md", id: null, unreadable: "size" },
+  { path: "departments/einkauf/latin1.md", id: null, unreadable: "encoding" },
+  { path: "departments/einkauf/sehr-gross.md", id: null, unreadable: "size" },
+];
+
+/** Commits raw bytes, as a push brings them: `GitWorkspace.commit` would store LF. */
+async function commitRaw(
+  workspace: GitWorkspace,
+  files: Readonly<Record<string, string | Buffer>>,
+): Promise<string> {
+  const parts: (string | Buffer)[] = [
+    `commit refs/heads/main\ncommitter ${joerg.name} <${joerg.email}> 1767225600 +0000\ndata 4\nroh\n\n`,
+  ];
+  for (const [path, content] of Object.entries(files)) {
+    const bytes = Buffer.from(content);
+    parts.push(`M 100644 inline ${path}\ndata ${bytes.length}\n`, bytes, "\n");
+  }
+  parts.push("\ndone\n");
+  const input = Buffer.concat(parts.map((part) => Buffer.from(part)));
+  await rawGit(workspace.gitDir, ["fast-import", "--quiet", "--done"], input);
+  return (await workspace.resolve("main")) as string;
+}
+
+describe("readDocuments", () => {
+  let workspace: GitWorkspace;
+  let commit: string;
+  let folder: string;
+  const calls: string[] = [];
+
+  beforeAll(async () => {
+    const { mkdtemp } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const root = await mkdtemp(join(tmpdir(), "c4v-documents-"));
+    folder = join(root, "folder");
+    for (const [path, content] of Object.entries(FILES)) {
+      await mkdir(dirname(join(folder, path)), { recursive: true });
+      await writeFile(join(folder, path), content);
+    }
+    const runner: GitRunner = {
+      run: (binary, gitDir, args, options) => {
+        calls.push(args.find((arg) => !arg.startsWith("-")) ?? "");
+        return processGitRunner.run(binary, gitDir, args, options);
+      },
+      start: (...args) => processGitRunner.start(...args),
+    };
+    workspace = await GitWorkspace.init(join(root, "repo.git"), { runner });
+    commit = await commitRaw(workspace, FILES);
+    return async () => {
+      const { rm } = await import("node:fs/promises");
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    };
+  });
+
+  test("a commit and a folder list the same documents with the ids of their stored texts", async () => {
+    expect(await workspace.readDocuments("main", contentId)).toEqual(EXPECTED);
+    expect(await new FolderWorkspace(folder).readDocuments(contentId)).toEqual(EXPECTED);
+  });
+
+  test("reads each blob once", async () => {
+    await workspace.readDocuments(commit, contentId);
+    calls.length = 0;
+    await workspace.readDocuments(commit, contentId);
+    expect(calls).toEqual([]);
+  });
+
+  test("the files of the model are read as before, without the documents", async () => {
+    const paths = ["c4visual.json", "catalog/systems.c4v"];
+    expect([...(await workspace.readFiles(commit)).keys()]).toEqual(paths);
+    expect([...(await new FolderWorkspace(folder).readFiles()).keys()]).toEqual(paths);
+    expect((await workspace.listFiles(commit)).map(({ path }) => path)).toEqual(paths);
+  });
+
+  test("a single text is read with readFile; a README in the root is no workspace file", async () => {
+    expect(await workspace.readFile(commit, "departments/einkauf/crlf.md")).toBe(TEXT);
+    expect(await workspace.readFile(commit, "README.md")).toBeNull();
+  });
+});
+
+test("a name the server would refuse is listed, not thrown", async () => {
+  const workspace = await emptyRepo();
+  await commitRaw(workspace, {
+    "catalog/systems.c4v": "",
+    '"catalog/a\\\\b.md"': TEXT,
+    '"catalog/sch\\374ler.md"': TEXT,
+  });
+  expect((await workspace.readDocuments("main", contentId)).map(({ path }) => path)).toEqual([
+    "catalog/a\\b.md",
+    "catalog/sch\ufffdler.md",
+  ]);
+  expect((await workspace.readFiles("main")).size).toBe(1);
+});
+
+test("many documents leave the files of the model in the memory of objects", async () => {
+  const calls: string[] = [];
+  const runner: GitRunner = {
+    run: (binary, gitDir, args, options) => {
+      calls.push(args.join(" "));
+      return processGitRunner.run(binary, gitDir, args, options);
+    },
+    start: (...args) => processGitRunner.start(...args),
+  };
+  // Room for the model and the listings, far too little for the texts.
+  const workspace = await GitWorkspace.init(join(await tempDir(), "repo.git"), {
+    runner,
+    objectCacheBytes: 200_000,
+  });
+  const documents = Object.fromEntries(
+    Array.from({ length: 50 }, (_, index) => [
+      `departments/einkauf/a${index}.md`,
+      `${index}${"x".repeat(20_000)}`,
+    ]),
+  );
+  const commit = await commitRaw(workspace, { "catalog/systems.c4v": "x", ...documents });
+  await workspace.readFiles(commit);
+  await workspace.readDocuments(commit, contentId);
+  calls.length = 0;
+  await workspace.readFiles(commit);
+  expect(calls).toEqual([]);
+});
+
+test("commitParents lists every commit with its parents", async () => {
+  const workspace = await emptyRepo();
+  const first = await mustCommit(workspace, "main", null, {
+    upsert: new Map([["catalog/a.md", "a\n"]]),
+  });
+  const second = await mustCommit(workspace, "main", first, {
+    upsert: new Map([["catalog/a.md", "b\n"]]),
+  });
+  expect(await workspace.commitParents("main")).toEqual(
+    new Map([
+      [second, [first]],
+      [first, []],
+    ]),
+  );
+});

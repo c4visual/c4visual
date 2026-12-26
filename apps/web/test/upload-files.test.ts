@@ -93,6 +93,13 @@ describe("picked files", () => {
     expect(request.kind === "files" && request.files.map((entry) => entry.path)).toEqual([
       "catalog/notes.txt",
     ]);
+    // The text of a document does not stop the upload either: the server leaves it out and says why.
+    const document = new File([new Uint8Array([0xfc])], "notes.md");
+    const beside = await readUploadRequest(classifySelection([file("a.c4v"), document]), "catalog");
+    expect(beside.kind === "files" && beside.files[1]).toEqual({
+      path: "catalog/notes.md",
+      content: "\ud800",
+    });
     expect(uploadProblem(new NotUtf8Error("catalog/b.c4v"), "main")).toEqual({
       key: "review.upload.errors.notUtf8",
       params: { ref: "main", path: "catalog/b.c4v" },

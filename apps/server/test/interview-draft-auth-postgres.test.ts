@@ -183,6 +183,7 @@ describe.skipIf(!adminUrl)("real final draft publication authorization", () => {
       let previewBarrier = false;
       const service = new InterviewDraftService({
         models: {
+          readDocuments: async () => [],
           readFiles: async (commit) => {
             expect([BASE, "b".repeat(40)]).toContain(commit);
             return files;

@@ -744,7 +744,7 @@ describe("conflicts", () => {
       fixture.app.inject({ method: "GET", url, headers: { cookie, ...headers } });
 
     const first = await get();
-    const etag = `"conflicts.v1.${head}.${target}"`;
+    const etag = `"conflicts.v2.${head}.${target}"`;
     expect([first.statusCode, first.headers.etag, first.headers["cache-control"]]).toEqual([
       200,
       etag,
@@ -766,7 +766,7 @@ describe("conflicts", () => {
     // The target moves: the conflicts of the new head, under a new tag.
     const moved = await fixture.commitTo("main", target, { [EINKAUF_FILE]: EINKAUF("Einkauf Z") });
     const afterTarget = await get({ "if-none-match": etag });
-    const movedEtag = `"conflicts.v1.${head}.${moved}"`;
+    const movedEtag = `"conflicts.v2.${head}.${moved}"`;
     expect([afterTarget.statusCode, afterTarget.headers.etag]).toEqual([200, movedEtag]);
     expect(ProposalConflicts.parse(afterTarget.json())).toMatchObject({ head, targetHead: moved });
 
@@ -775,7 +775,7 @@ describe("conflicts", () => {
       [SYSTEMS_FILE]: `${SYSTEMS}\n`,
     });
     const afterHead = await get({ "if-none-match": movedEtag });
-    const appendedEtag = `"conflicts.v1.${appended}.${moved}"`;
+    const appendedEtag = `"conflicts.v2.${appended}.${moved}"`;
     expect([afterHead.statusCode, afterHead.headers.etag]).toEqual([200, appendedEtag]);
     expect(ProposalConflicts.parse(afterHead.json())).toMatchObject({
       head: appended,

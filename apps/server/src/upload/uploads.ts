@@ -8,7 +8,7 @@ import {
   type UploadPreview,
   type UploadRequest,
 } from "@c4visual/api-contract";
-import { type CompanyModel, diff } from "@c4visual/model";
+import { type CompanyModel, caseSpellings, diff, isDocumentPath } from "@c4visual/model";
 import type { Signature } from "@c4visual/workspace";
 import {
   authorizeChange,
@@ -22,13 +22,20 @@ import { refusalDetails, refusalMessage } from "../auth/refusal-messages.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { UploadConfig } from "../config.ts";
 import { ApiProblem } from "../errors.ts";
+import { workspacePaths } from "../model/documents.ts";
 import type { ModelService, OverlayFile } from "../model/model-service.ts";
 import { elementChanges, previewNames } from "../model/preview-names.ts";
 import type { ProposalService } from "../proposals/proposal-service.ts";
 import { addedElementReferences, reviewAddedElements } from "../proposals/review-additions.ts";
 import { caseTwinOf } from "../write/case-twins.ts";
 import { requireGate } from "../write/gate.ts";
-import { extractUpload, type InvalidUploadReason, invalid } from "./extract.ts";
+import {
+  type ExtractedUpload,
+  extractUpload,
+  type InvalidUploadReason,
+  invalid,
+  type SkippedDocument,
+} from "./extract.ts";
 import type { StagedUpload, StagedUploads } from "./staged-uploads.ts";
 
 export interface UploadDependencies {
@@ -139,6 +146,38 @@ function uploadFiles(files: readonly OverlayFile[]): { path: string; change: Fil
 }
 
 /**
+ * The upload without the documents whose path differs only in letter case from another file of the
+ * upload or of the branch (`base`): each is left out as `name`, as every document that cannot be
+ * stored is (ADR-0049).
+ */
+function withoutDocumentTwins(
+  extracted: ExtractedUpload,
+  base: readonly string[],
+): ExtractedUpload {
+  const documents = [...extracted.files.keys()].filter(isDocumentPath);
+  if (documents.length === 0) return extracted;
+  const spellings = caseSpellings(base);
+  for (const path of extracted.files.keys()) if (!isDocumentPath(path)) spellings.add(path);
+  const files = new Map(extracted.files);
+  const twins: SkippedDocument[] = [];
+  for (const path of documents) {
+    if (spellings.hasTwin(path)) {
+      files.delete(path);
+      twins.push({ path, reason: "name" });
+    } else spellings.add(path);
+  }
+  if (twins.length === 0) return extracted;
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    files,
+    ignored: [...extracted.ignored, ...twins.map(({ path }) => path)].sort(compare),
+    skippedDocuments: [...extracted.skippedDocuments, ...twins].sort((a, b) =>
+      compare(a.path, b.path),
+    ),
+  };
+}
+
+/**
  * Stages an upload onto a branch (overview §7): unpack and check it, authorize the next step
  * (onto `main` or a scenario: a commit for experts and admins, a proposal for keyusers; onto a
  * proposal ref: an append to it), lay it over the branch's tree (a missing `main` is the empty
@@ -146,7 +185,8 @@ function uploadFiles(files: readonly OverlayFile[]): { path: string; change: Fil
  * {@link commitUpload} or {@link proposeUpload}. Nothing is written to git.
  *
  * A changed file whose path differs only in letter case from another file of the upload or of the
- * branch, in its name or a folder, is `invalid_upload` (`unsafe-path`).
+ * branch, in its name or a folder, is `invalid_upload` (`unsafe-path`); a document is left out
+ * instead.
  *
  * `expectedBase`, when given, is the head the caller requires the branch to have (`null`: the
  * branch must not exist yet): another head is 409 `ref_changed` (`{ ref, expected, actual }`),
@@ -170,7 +210,13 @@ export async function stageUpload(
   },
 ): Promise<UploadPreview> {
   const { uploader, ref } = input;
-  const extracted = extractUpload(input.request, deps.limits);
+  const unpacked = extractUpload(input.request, deps.limits);
+  const extracted = withoutDocumentTwins(
+    unpacked,
+    await deps.models
+      .resolve(ref)
+      .then((commit) => (commit === null ? [] : deps.models.paths(commit))),
+  );
   const paths = [...extracted.files.keys()];
   let proposal: number | undefined;
   if (refKind(ref) === "proposal") {
@@ -207,7 +253,7 @@ export async function stageUpload(
   // Two files of the upload, or one and a file of the branch, that differ only in letter case:
   // refused at the check as the upload's other path problems are, not only when the
   // staged upload is committed (`commitFiles`). Files equal to the branch's write nothing.
-  const twin = caseTwinOf(changes, overlay.files.keys());
+  const twin = caseTwinOf(changes, workspacePaths(overlay));
   if (twin !== undefined) {
     throw invalid(
       "unsafe-path",
@@ -245,6 +291,9 @@ export async function stageUpload(
     expiresAt: new Date(staged.expiresAt).toISOString(),
     files,
     ignored: [...extracted.ignored],
+    ...(extracted.skippedDocuments.length === 0
+      ? {}
+      : { skippedDocuments: [...extracted.skippedDocuments] }),
     diagnostics: [...diagnostics],
     // What a refused commit or proposal names (`requireGate`), and the whole delta beside it.
     introduced: [...gate.introducedErrors],

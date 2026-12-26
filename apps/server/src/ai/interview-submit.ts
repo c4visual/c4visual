@@ -9,7 +9,7 @@ import {
   ReopenInterviewRequest,
   SubmitInterviewRequest,
 } from "@c4visual/api-contract";
-import { elementKey, type FileSet, type OrgKey } from "@c4visual/model";
+import { type DocumentList, elementKey, type FileSet, type OrgKey } from "@c4visual/model";
 import type { z } from "zod";
 import { authorOf } from "../auth/author.ts";
 import { authorizeChange, type Principal } from "../auth/permissions.ts";
@@ -110,7 +110,7 @@ export interface InterviewSubmissionServiceOptions {
   readonly db: Database;
   readonly proposals: Pick<ProposalService, "createInterview" | "verifyInterviewSubmission">;
   readonly log?: { error(details: object, message: string): void };
-  readonly models: Pick<ModelService, "readFiles" | "resolve">;
+  readonly models: Pick<ModelService, "readDocuments" | "readFiles" | "resolve">;
   readonly sessions: InterviewSessionStore;
   readonly recovery?: { recover(attemptId: string): Promise<boolean> };
   readonly pool: CompilePool;
@@ -147,6 +147,9 @@ export class InterviewSubmissionService {
   }
   private files(commit: string | null): Promise<FileSet> {
     return commit === null ? Promise.resolve(new Map()) : this.options.models.readFiles(commit);
+  }
+  private documents(commit: string | null): Promise<DocumentList> {
+    return commit === null ? Promise.resolve([]) : this.options.models.readDocuments(commit);
   }
   private async current(
     actor: InterviewDraftActor,
@@ -192,15 +195,17 @@ export class InterviewSubmissionService {
         throw conflict("revision_changed");
       return this.principal(actor, department);
     };
-    const [original, base] = await Promise.all([
+    const [original, base, baseDocuments] = await Promise.all([
       this.files(row.originalBaseCommit),
       this.files(baseCommit),
+      this.documents(baseCommit),
     ]);
     return this.planner.plan({
       sessionId: snapshot.interview.id,
       department,
       original,
       base,
+      baseDocuments,
       baseCommit,
       content: row.content,
       singleTask: true,

@@ -5,6 +5,17 @@
   (`isWorkspaceFile`). `normalizeWorkspacePath` is the boundary check for incoming paths.
   `toStoredText(text)` is a text as reads return it (no leading BOM, LF): what the server
   compares, compiles and commits, so a commit's blob, its reads and its compile agree.
+- **Texts of documents** (`isDocumentFile`: `*.md` below `catalog/` and `departments/<id>/`, ADR-0049) are
+  workspace files, but never in a `FileSet`. `FolderWorkspace.readDocuments(contentId)` and
+  `GitWorkspace.readDocuments(rev, contentId, { folder? })` list them (`WorkspaceDocument { path, id,
+  unreadable? }`, sorted), and `readTreeDocuments(tree, contentId)` those of a tree. The caller passes
+  `contentIdOf` of `@c4visual/model`, so this package keeps no dependency and there is one function. A
+  text that is not UTF-8 (`encoding`) or above 1 MiB (`size`) is marked, and none of them ever throws.
+  `describeBlobs(oids, contentId)` answers by blob: git's id where the bytes are the stored text, else
+  (CRLF, BOM, a SHA-256 repository) the computed one. Each blob is read once, outside the memory of
+  objects, and only the answer is kept, so many documents never displace the `.c4v` files.
+  `documentPaths(rev)` reads no blob. `readFile` and `readFileVersions` answer their texts too.
+- `commitParents(rev)` → `Map<commit, parents>`: every commit `rev` reaches (one `rev-list --parents`).
 - `new FolderWorkspace(root, options?).readFiles()`: skips symlinks, `node_modules` and
   dot-directories. `skipNestedWorkspaces: true` also skips a nested workspace: a folder below the
   root that holds its own `c4visual.json` (not a folder of that name), with everything in it.
@@ -270,7 +281,7 @@
     - Anything else (unknown service, key, variable name, unsafe value) throws `invalid-option`
       before a process starts. Service processes bypass the `GitRunner` (they stream).
   - `quarantined({ objectDirectory, alternates? })` → `QuarantineReader`: `resolve`, `readCommit`,
-    `readFiles`, `blobSizes`, `changedPaths`, `changedEntries`, `mergeBase`, `isAncestor` as on
+    `readFiles`, `documentPaths`, `readBlobs`, `blobSizes`, `changedPaths`, `changedEntries`, `mergeBase`, `isAncestor` as on
     `GitWorkspace` (`blobSizes`: the server checks a push's sizes before it reads its files),
     plus the checked
     `objectDirectory`. Pass the `pre-receive` hook's `GIT_OBJECT_DIRECTORY` and

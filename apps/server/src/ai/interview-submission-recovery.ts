@@ -21,7 +21,7 @@ export class InterviewSubmissionRecovery {
   readonly options: {
     readonly db: Database;
     readonly sessions: InterviewSessionStore;
-    readonly models: Pick<ModelService, "readFiles">;
+    readonly models: Pick<ModelService, "readDocuments" | "readFiles">;
     readonly pool: CompilePool;
     readonly proposals: Pick<
       ProposalService,
@@ -60,17 +60,19 @@ export class InterviewSubmissionRecovery {
       const current = await check(),
         intent = current.intent;
       if (intent === null) return false;
-      const [original, base] = await Promise.all([
+      const [original, base, baseDocuments] = await Promise.all([
         intent.plan.originalBaseCommit === null
           ? new Map<string, string>()
           : this.options.models.readFiles(intent.plan.originalBaseCommit),
         this.options.models.readFiles(intent.plan.baseCommit),
+        this.options.models.readDocuments(intent.plan.baseCommit),
       ]);
       const planned = await this.planner.verifyStored({
         sessionId: attempt.interviewId,
         department: elementKey("org", owned.department),
         original,
         base,
+        baseDocuments,
         baseCommit: intent.plan.baseCommit,
         content: { ...emptySessionContent(), ...intent.plan.intent },
         ...(signal === undefined ? {} : { signal }),
@@ -133,17 +135,19 @@ export class InterviewSubmissionRecovery {
         throw new Error("Historical evidence changed");
     };
     try {
-      const [original, base] = await Promise.all([
+      const [original, base, baseDocuments] = await Promise.all([
         intent.plan.originalBaseCommit === null
           ? new Map<string, string>()
           : this.options.models.readFiles(intent.plan.originalBaseCommit),
         this.options.models.readFiles(intent.plan.baseCommit),
+        this.options.models.readDocuments(intent.plan.baseCommit),
       ]);
       const planned = await this.planner.verifyStored({
         sessionId: attempt.interviewId,
         department: elementKey("org", owned.department),
         original,
         base,
+        baseDocuments,
         baseCommit: intent.plan.baseCommit,
         content: { ...emptySessionContent(), ...intent.plan.intent },
         verifyStored: check,

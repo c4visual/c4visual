@@ -32,6 +32,10 @@ export interface QuarantineReader {
   readCommit(rev: string): Promise<CommitInfo | null>;
   /** As `GitWorkspace.readFiles`, e.g. the pushed tip for the gate. */
   readFiles(rev: string): Promise<FileSet>;
+  /** As `GitWorkspace.documentPaths`: the documents of the pushed tip, for the case-twin check. */
+  documentPaths(rev: string): Promise<string[]>;
+  /** As `GitWorkspace.readBlobs`, e.g. the texts of the documents a push changes. */
+  readBlobs(oids: Iterable<string>): Promise<Map<string, string | null>>;
   /**
    * As `GitWorkspace.blobSizes`: the sizes of pushed blobs without reading them, e.g. to check a
    * push against the size limits before its files are read.

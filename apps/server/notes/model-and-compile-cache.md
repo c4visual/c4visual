@@ -20,7 +20,9 @@ other names resolve to `null`.
   commit's tree, sorted, as `GitWorkspace.readFiles`); `listFiles(commit) → { path, size }[]`
   (its paths and blob sizes, `GitWorkspace.listFiles`: one `ls-tree -l`, no blob read);
   `readFile(commit, path) → string | null` (one file of it, `GitWorkspace.readFile`: that one
-  blob); `listRefs() → RefInfo[]` (managed refs, `compareRefs`);
+  blob); `readDocuments(commit) → DocumentList` (the Markdown files with their content ids, the second
+  input of every compile, ADR-0049; never fails for one of them) and `paths(commit)` (the paths of both);
+  `listRefs() → RefInfo[]` (managed refs, `compareRefs`);
   `engineVersion`; `cacheStats` (`{ memoryHits, databaseHits, compiles }`).
 - **File cache**: `readFiles` and `readFile` of a full commit id answer from an
   in-memory LRU bounded by bytes (`ByteLruCache`, `model/lru.ts`): `fileCacheBytes`, default
@@ -62,8 +64,8 @@ other names resolve to `null`.
   `@c4visual/model` on the tree the change results in): an upserted path that differs only in
   letter case from another path of that tree, in its file name or a folder, is 422
   `invalid_changes` `unsafe-path` with the path (Windows and macOS would check out one of the
-  two). The base's paths come from `readFiles(expectedParent)`, which the caller has read
-  already (no git process). A rename that changes only the letter case passes (the old path is
+  two). The base's paths come from `paths(expectedParent)`, which the caller has read
+  already (no git process); a document the base holds counts only when the change writes a document. A rename that changes only the letter case passes (the old path is
   deleted), and twins the repository already has are refused only when one of them is written.
   Where a commit comes after other writes, the same check runs before them:
   `ProposalService.create` and `append` (`requireNoCaseTwin`, before a number, a row or a branch
@@ -245,3 +247,17 @@ nothing; its 304 is answered before the tree is read) and `Cache-Control: privat
 matching `If-None-Match` gets 304. The diagnostics `department` filter is model's `departmentFindingFilter`
 (the rule of Mein Bereich and `list_diagnostics`): findings located in `departments/<id>/`,
 or about an element declared there, owned by it (`owner`) or Stammdaten it maintains.
+
+## Texts of documents (ADR-0049)
+
+- `model/documents.ts`: `workspacePaths` (files and documents) and `comparableFiles` (each document's mark in
+  place of its text) for every comparison of two workspaces: overlay, review, moves. Use them wherever
+  `files.keys()` alone would miss a document. `CompiledFiles` and `OverlayCompile` carry `documents`.
+- A text is loaded only by `readFile` (when one is opened), a push (the ones it changes) and a
+  counter-change (the ones it writes back).
+- `model/document-updates.ts`: `documentUpdates(workspace, { scenario, source })` lists the documents that
+  had changed on both sides each time a scenario was updated, from the merge commits alone: it asks
+  `mergeTree` for the same merge again, so moves are followed and it agrees with the dialog.
+- Every compile gets them, the interview's too (`DraftPlanOptions.baseDocuments`): a compile that
+  forgets them would be cached for its commit. `sentOptions` of the pool names each `ApplyOptions` field
+  it forwards, so a new option is added there.

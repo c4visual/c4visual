@@ -128,6 +128,14 @@ describe("the dialog's choices", () => {
     expect(defaultChoice(conflict({ wholeFile: true }))).toBeUndefined();
   });
 
+  test("a side the server preselects is the default (a document when a scenario is updated)", () => {
+    const document = conflict({ wholeFile: true, preselected: "proposal" });
+    expect(defaultChoice(document)).toBe("proposal");
+    expect(conflictResolutions([document], initialStates([document])).resolutions).toEqual([
+      { path: document.path, take: "proposal" },
+    ]);
+  });
+
   test("a binary file, a symlink or a file too large to show only takes a side, with no default", () => {
     const sides = (proposal: ConflictFileType, target: ConflictFileType) =>
       conflict({

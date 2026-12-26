@@ -17,6 +17,7 @@ import {
   scenarioArchiveRef,
   TOKEN_SCOPES,
 } from "@c4visual/api-contract";
+import { isDocumentPath } from "@c4visual/model";
 import type { GitWorkspace, Signature } from "@c4visual/workspace";
 import { authorizeChange, type Principal, type Transport } from "../auth/permissions.ts";
 import {
@@ -25,6 +26,7 @@ import {
   scenarioRefusalMessage,
 } from "../auth/refusal-messages.ts";
 import { ApiProblem } from "../errors.ts";
+import { workspacePaths } from "../model/documents.ts";
 import type { ErrorLog, ModelService } from "../model/model-service.ts";
 import { type KeyWait, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
 import {
@@ -538,7 +540,7 @@ export async function refreshScenario(
       author: input.author,
       message: `Merge ${source} into ${ref}`,
       compiled: planned.result.result,
-      mergedPaths: [...planned.result.files.keys()],
+      mergedPaths: workspacePaths(planned.result),
       paths: files.map((file) => file.path),
     },
     {
@@ -598,7 +600,13 @@ export async function scenarioConflicts(
   if (head === null) throw new ApiProblem("ref_not_found", `No scenario ${ref}`);
   if (sourceHead === null) throw sourceNotFound(source);
   const workspace = await deps.workspace();
-  return { name: ref, ...(await refreshConflicts(workspace, { head, targetHead: sourceHead })) };
+  const found = await refreshConflicts(workspace, { head, targetHead: sourceHead });
+  // The scenario keeps its own text of a document unless the Expert decides otherwise: it was
+  // written for the state the scenario plans (ADR-0049). Nothing is preselected for a diagram.
+  const conflicts = found.conflicts.map((conflict) =>
+    isDocumentPath(conflict.path) ? { ...conflict, preselected: "proposal" as const } : conflict,
+  );
+  return { name: ref, ...found, conflicts };
 }
 
 /** `authorizeChange` of a scenario refresh: a `commit` onto `ref`, no paths. */

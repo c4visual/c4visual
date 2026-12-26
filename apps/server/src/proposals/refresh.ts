@@ -17,10 +17,11 @@ import {
   type RefreshEditableFile,
   type RefreshPreview,
 } from "@c4visual/api-contract";
-import type { RenamedKeys } from "@c4visual/model";
+import { isDocumentPath, type RenamedKeys } from "@c4visual/model";
 import {
   type ChangedPath,
   type GitWorkspace,
+  isDocumentFile,
   isWorkspaceFile,
   type MergeResolution,
   type MergeStage,
@@ -42,7 +43,7 @@ import {
 // The refresh of a proposal (ADR-0023 "Refresh and scope"): the target head merged into the
 // proposal (`mergeTree(head, targetHead)`: the proposal is `ours`, the first parent). An Expert
 // resolves conflicts per file: take the proposal's side, the target's, or an edited text; markers
-// are never committed, and a `.bpmn` only takes a side (ADR-0025). An edited text may also name a
+// are never committed, and a `.bpmn` (ADR-0025) or the text of a document (ADR-0049) only takes a side. An edited text may also name a
 // file the merge does not conflict on (an edit of the merge result, ADR-0023 update 2026-11-16): a
 // workspace text file of the merged tree other than a `.bpmn`.
 //
@@ -182,6 +183,24 @@ export function takenBlobs(
     if (stage !== undefined && TEXT_MODES.has(stage.mode)) ids.push(stage.oid);
   }
   return ids;
+}
+
+/**
+ * The texts of documents a resolution takes a side of, by path: the blob of that side, `null` where
+ * it has no file. For the compile (`ModelService.compileResolved`), which reads their content ids:
+ * a side whose text cannot be read (not UTF-8, from before spec 1.6) is taken as it is.
+ */
+export function resolvedDocuments(
+  merge: MergeTreeResult,
+  resolutions: ReadonlyMap<string, MergeResolution>,
+): Map<string, string | null> {
+  const documents = new Map<string, string | null>();
+  for (const [path, resolution] of resolutions) {
+    if (!isDocumentPath(path) || !("take" in resolution)) continue;
+    const stage = takenStage(merge, path, resolution.take);
+    documents.set(path, stage !== undefined && TEXT_MODES.has(stage.mode) ? stage.oid : null);
+  }
+  return documents;
 }
 
 /**
@@ -488,7 +507,9 @@ export function fileSides(
 }
 
 function workspacePaths(changed: readonly ChangedPath[]): string[] {
-  return changed.map((entry) => entry.path).filter(isWorkspaceFile);
+  return changed
+    .map((entry) => entry.path)
+    .filter((path) => isWorkspaceFile(path) || isDocumentFile(path));
 }
 
 /** What the refresh core reads and compiles with. */
@@ -647,7 +668,11 @@ export async function planRefreshMerge(
   const result =
     resolutions === undefined
       ? await models.compileTree(merge)
-      : await models.compileResolved(merge, resolvedFiles(merge, resolutions, blobs, edits));
+      : await models.compileResolved(
+          merge,
+          resolvedFiles(merge, resolutions, blobs, edits),
+          resolvedDocuments(merge, resolutions),
+        );
   let targetSide: CompiledFiles | undefined;
   const gate = await refreshGate(headSide, result, async () => {
     const [compiled, appCommits] = await Promise.all([
@@ -734,11 +759,11 @@ export function refreshPreviewOf(planned: PlannedRefreshMerge): Omit<RefreshPrev
 
 /**
  * The ETag of {@link refreshConflicts}: the answer is a pure function of both heads (the
- * merge base, the merge and every text follow from them). `v1` names the answer's rules: raise it
+ * merge base, the merge and every text follow from them). `v2` names the answer's rules: raise it
  * when the same heads answer differently (a new field, another `MAX_CONFLICT_TEXT_BYTES`).
  */
 export function conflictsEtag(heads: RefreshHeads): string {
-  return `"conflicts.v1.${heads.head}.${heads.targetHead}"`;
+  return `"conflicts.v2.${heads.head}.${heads.targetHead}"`;
 }
 
 /**

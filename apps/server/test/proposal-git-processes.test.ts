@@ -177,7 +177,7 @@ describe("git processes per request", () => {
     fixture.processes();
     const url = "/api/v1/proposals/1/conflicts";
     const first = await fixture.get(url);
-    expect(first).toEqual({ status: 200, etag: `"conflicts.v1.${head}.${target}"` });
+    expect(first).toEqual({ status: 200, etag: `"conflicts.v2.${head}.${target}"` });
     expect(fixture.processes()).toEqual({
       "cat-file": 2,
       "diff-tree": 2,

@@ -430,6 +430,7 @@ function changesProblem(problem: FileChangesProblem): McpToolError {
 
 function changesProblemCode(problem: FileChangesProblem): McpErrorCode {
   if (problem.code === "payload_too_large") return "too_large";
+  if (problem.details.reason === "document-too-large") return "too_large";
   return problem.details.reason === "not-unicode" ? "invalid_content" : "invalid_path";
 }
 

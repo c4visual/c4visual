@@ -480,6 +480,7 @@ const INVALID_CHANGES: Readonly<Record<InvalidChangesReason, ResourceKey<"ui">>>
   "not-unicode": "editor.save.errors.notUnicode",
   "invalid-renamed-key": "editor.save.errors.invalidRenamedKey",
   "invalid-moved-path": "editor.save.errors.invalidMovedPath",
+  "document-too-large": "editor.save.errors.documentTooLarge",
 };
 
 const MIB = 1024 * 1024;

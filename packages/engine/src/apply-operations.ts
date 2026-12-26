@@ -14,12 +14,16 @@ import {
 import {
   compareStrings,
   type Diagnostic,
+  type DocumentList,
   diagnosticsDelta,
+  documentFileOf,
+  documentList,
   type EditFailure,
   elementsOfKind,
   type FileChangeSet,
   type FileSet,
   type InterviewOperation,
+  isDocumentPath,
   merge,
   movedPathsOf,
   type OperationSummary,
@@ -50,6 +54,11 @@ export interface ApplyOptions {
    * operation edits, creates or deletes, rejects the call (throws).
    */
   readonly extraChanges?: FileChangeSet;
+  /**
+   * The Markdown files of the workspace (spec 1.6), as `compile` takes them: for both compiles. No
+   * operation changes them; `extraChanges` may write or delete one, by its text.
+   */
+  readonly documents?: DocumentList;
 }
 
 /** The operations applied: the changed files, what each operation did, and their compile. */
@@ -115,7 +124,7 @@ export async function applyOperations(
   options: ApplyOptions = {},
 ): Promise<ApplyResult> {
   const extra = extraChangesOf(options.extraChanges);
-  const pipeline = new Pipeline(files, extra);
+  const pipeline = new Pipeline(files, extra, options.documents);
   const session = createWorkspaceSession();
   try {
     let linked = (await session.load([...files].filter(([path]) => isSourceFile(path)))).linked;
@@ -149,8 +158,9 @@ export async function applyOperations(
       current = next;
     }
 
-    const changes = fileChanges(files, current);
-    const result = await pipeline.compile(current, linked);
+    const documents = documentsAfter(options.documents ?? [], extra);
+    const changes = fileChanges(files, current, documents);
+    const result = await pipeline.compile(current, linked, documents.list);
     const delta = diagnosticsDelta(before.diagnostics, result.diagnostics, {
       renamedKeys,
       movedPaths: movedPathsOf(changes, files),
@@ -297,6 +307,28 @@ function extraChangesOf(changes: FileChangeSet | undefined): ExtraChanges | unde
   return { upsert, delete: deleted };
 }
 
+/** The documents after the extra changes, and what those did not change. */
+interface DocumentsAfter {
+  readonly list: DocumentList;
+  /** Extra texts equal to the ones the workspace has. */
+  readonly unchanged: ReadonlySet<string>;
+  readonly deleted: readonly string[];
+}
+
+/** The Markdown files once `extra` is applied: a `FileSet` never holds the ones that were there. */
+function documentsAfter(documents: DocumentList, extra: ExtraChanges | undefined): DocumentsAfter {
+  const byPath = new Map(documents.map((file) => [file.path, file]));
+  const deleted = (extra?.delete ?? []).filter((path) => byPath.delete(path));
+  const unchanged = new Set<string>();
+  for (const [path, content] of extra?.upsert ?? []) {
+    if (!isDocumentPath(path)) continue;
+    const file = documentFileOf(path, content);
+    if (file.id !== null && byPath.get(path)?.id === file.id) unchanged.add(path);
+    byPath.set(path, file);
+  }
+  return { list: documentList(byPath.values()), unchanged, deleted };
+}
+
 /**
  * `extraChanges` are for files the operations do not plan (generated ones): an extra change of a
  * path an operation edits, creates or deletes would drop that operation's change while its edit
@@ -337,13 +369,14 @@ function changeBetween(before: ReadonlyMap<string, string>, after: ReadonlyMap<s
 function fileChanges(
   before: ReadonlyMap<string, string>,
   after: ReadonlyMap<string, string>,
+  documents: Pick<DocumentsAfter, "unchanged" | "deleted"> = { unchanged: new Set(), deleted: [] },
 ): FileChangeSet {
   const upsert = [...after]
-    .filter(([path, content]) => before.get(path) !== content)
+    .filter(([path, content]) => before.get(path) !== content && !documents.unchanged.has(path))
     .map(([path, content]) => ({ path, content }))
     .sort((a, b) => compareStrings(a.path, b.path));
-  const deleted = [...before.keys()].filter((path) => !after.has(path)).sort(compareStrings);
-  return { upsert, delete: deleted };
+  const deleted = [...before.keys()].filter((path) => !after.has(path));
+  return { upsert, delete: [...deleted, ...documents.deleted].sort(compareStrings) };
 }
 
 /**
@@ -401,7 +434,10 @@ class Pipeline {
       }
     | undefined;
 
-  constructor(files: FileSet, extra: ExtraChanges | undefined) {
+  readonly #documents: DocumentList;
+
+  constructor(files: FileSet, extra: ExtraChanges | undefined, documents: DocumentList = []) {
+    this.#documents = documents;
     const bpmn = new Map(classifyFiles(files).bpmnSources);
     for (const path of extra?.delete ?? []) bpmn.delete(path);
     for (const [path, content] of extra?.upsert ?? []) {
@@ -486,8 +522,12 @@ class Pipeline {
   }
 
   /** `compile(files)` on the session's `linked` workspace of those files. */
-  async compile(files: FileSet, linked: LinkedWorkspace): Promise<CompileResult> {
-    const input = classifyFiles(files);
+  async compile(
+    files: FileSet,
+    linked: LinkedWorkspace,
+    documents: DocumentList = this.#documents,
+  ): Promise<CompileResult> {
+    const input = classifyFiles(files, documents);
     const versionError = checkDslVersion(files.get(WORKSPACE_CONFIG_FILE));
     if (versionError !== undefined) return unsupportedVersion(versionError, input.fileCounts);
     return compileLinked({

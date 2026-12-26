@@ -853,7 +853,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
         stepSequences: {},
         bpmnCoverage: [],
         stats: {
-          files: { config: 0, catalog: 0, department: 0, bpmn: 0, ignored: 0 },
+          files: { config: 0, catalog: 0, department: 0, bpmn: 0, document: 0, ignored: 0 },
           elements: elements.length + foreignCount,
           diagnostics: { error: 0, warning: 0, info: 0 },
         },

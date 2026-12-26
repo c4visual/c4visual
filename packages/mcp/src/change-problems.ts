@@ -7,6 +7,7 @@ const PATH_REASONS = {
   "duplicate-path": "change.duplicatePath",
   "missing-delete": "change.missingDelete",
   "not-unicode": "change.notUnicode",
+  "document-too-large": "change.documentTooLarge",
 } as const;
 
 /**

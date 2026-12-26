@@ -8,6 +8,7 @@ import {
 import type { Locale } from "@c4visual/i18n";
 import type { InterviewDraftHost, InterviewDraftOutcome } from "@c4visual/mcp";
 import {
+  type DocumentList,
   type EditOperation,
   elementKey,
   type FileSet,
@@ -73,7 +74,7 @@ export interface InterviewTurnCursor {
   fence: SessionTurnFence;
 }
 export interface InterviewDraftServiceOptions {
-  readonly models: Pick<ModelService, "readFiles" | "resolve">;
+  readonly models: Pick<ModelService, "readDocuments" | "readFiles" | "resolve">;
   readonly sessions: InterviewSessionStore;
   readonly pool: CompilePool;
   readonly limits: FileChangesLimits;
@@ -290,6 +291,9 @@ export class InterviewDraftService {
   private files(commit: string | null): Promise<FileSet> {
     return commit === null ? Promise.resolve(new Map()) : this.options.models.readFiles(commit);
   }
+  private documents(commit: string | null): Promise<DocumentList> {
+    return commit === null ? Promise.resolve([]) : this.options.models.readDocuments(commit);
+  }
   private async plan(
     snapshot: SessionSnapshot,
     check: () => Promise<Principal>,
@@ -300,9 +304,10 @@ export class InterviewDraftService {
     admission: SessionAdmission = "refuse",
   ): Promise<PlannedInterviewDraft> {
     const row = requireSession(snapshot);
-    const [original, base] = await Promise.all([
+    const [original, base, baseDocuments] = await Promise.all([
       this.files(row.originalBaseCommit),
       this.files(baseCommit),
+      this.documents(baseCommit),
     ]);
     await check();
     return this.planner.plan({
@@ -311,6 +316,7 @@ export class InterviewDraftService {
       department: elementKey("org", snapshot.interview.department),
       original,
       base,
+      baseDocuments,
       baseCommit,
       content: row.content,
       ...(change === undefined ? {} : { change }),

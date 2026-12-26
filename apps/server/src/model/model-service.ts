@@ -14,8 +14,14 @@ import {
 } from "@c4visual/api-contract";
 import type { ApplyOptions, ApplyResult, CompileResult } from "@c4visual/engine";
 import {
+  contentIdOf,
+  type DocumentFile,
+  type DocumentList,
+  documentFileOf,
+  documentList,
   type EditOperation,
   findMergeCaseTwin,
+  isDocumentPath,
   type MovedPaths,
   movedPathsOf,
   type RenamedKeys,
@@ -55,13 +61,18 @@ import type {
 } from "./compile-cache.ts";
 import type { DiagramNodesFunction } from "./diagram-nodes.ts";
 import type { DirectCommitIntents } from "./direct-commit-intents.ts";
+import { comparableFiles, documentMark } from "./documents.ts";
 import { ByteLruCache, LruCache } from "./lru.ts";
 
 /**
  * The engine's `compile`; the app runs it in worker threads (`CompilePool.compile`,
  * model/compile-pool.ts). Injectable for tests.
  */
-export type CompileFunction = (files: FileSet) => Promise<CompileResult>;
+export type CompileFunction = (
+  files: FileSet,
+  /** The Markdown files (spec 1.6), with their content ids, never their texts; default none. */
+  documents?: DocumentList,
+) => Promise<CompileResult>;
 
 /**
  * The engine's `applyOperations`: it links the workspace and compiles the result, so the
@@ -96,6 +107,8 @@ export interface OverlayCompile {
   readonly base: CompileResult | null;
   /** Every file of the overlaid workspace. */
   readonly files: FileSet;
+  /** Its Markdown files, those of the change set included. */
+  readonly documents: DocumentList;
   /** The change set's paths, sorted, against the base. */
   readonly changes: readonly OverlayFile[];
   /**
@@ -129,6 +142,8 @@ export interface MergedTree {
 export interface CompiledFiles {
   /** Every workspace file of the tree, sorted, as `GitWorkspace.readFiles` returns them. */
   readonly files: FileSet;
+  /** Its Markdown files ({@link ModelService.readDocuments}). */
+  readonly documents: DocumentList;
   readonly result: CompileResult;
 }
 
@@ -357,13 +372,23 @@ export const DEFAULT_FILE_CACHE_BYTES = 64 * 1024 * 1024;
 /** The most bytes {@link ModelService.readFileVersions} reads at once. */
 const FILE_VERSIONS_BYTES = 32 * 1024 * 1024;
 
-/** What {@link ModelService} keeps by commit: every workspace file, or one file's text. */
-type FileRead = { readonly files: FileSet } | { readonly text: string | null };
+/** What {@link ModelService} keeps by commit: every workspace file, the documents, or one text. */
+type FileRead =
+  | { readonly files: FileSet }
+  | { readonly documents: DocumentList }
+  | { readonly text: string | null };
+
+/** What a document entry takes in memory beside its path: its id and the object. */
+const DOCUMENT_ENTRY_BYTES = 100;
 
 /** The bytes a file read takes in the cache: its paths' and texts' UTF-8 bytes. */
 function fileReadBytes(key: string, read: FileRead): number {
   let bytes = Buffer.byteLength(key);
   if ("text" in read) return bytes + (read.text === null ? 0 : Buffer.byteLength(read.text));
+  if ("documents" in read) {
+    for (const { path } of read.documents) bytes += Buffer.byteLength(path) + DOCUMENT_ENTRY_BYTES;
+    return bytes;
+  }
   for (const [path, content] of read.files) {
     bytes += Buffer.byteLength(path) + Buffer.byteLength(content);
   }
@@ -387,7 +412,8 @@ function isCommitId(rev: string): boolean {
 export class ModelService {
   private readonly workspace: () => Promise<GitWorkspace>;
   private readonly cache: CompileCache;
-  private readonly compile: CompileFunction;
+  /** With the documents always named here, so no compile of a tree forgets them. */
+  private readonly compile: (files: FileSet, documents: DocumentList) => Promise<CompileResult>;
   private readonly plan: ApplyOperationsFunction;
   private readonly diagramComparison: CompareDiagramsFunction | undefined;
   private readonly readDiagramNodes: DiagramNodesFunction | undefined;
@@ -407,6 +433,8 @@ export class ModelService {
   private readonly fileReads: ByteLruCache<string, FileRead>;
   /** `readFiles` of a commit in flight: concurrent reads share one. */
   private readonly pendingFileReads = new Map<string, Promise<FileSet>>();
+  /** `readDocuments` of a commit in flight, as {@link pendingFileReads}. */
+  private readonly pendingDocumentReads = new Map<string, Promise<DocumentList>>();
   /** {@link ModelServiceOptions.verifiedCommits}. */
   private readonly verifiedCommits: VerifiedCommits | undefined;
   /** {@link onKeysRenamedOnMain}'s listeners, called in registration order. */
@@ -623,10 +651,10 @@ export class ModelService {
   /**
    * The compile of a file set that is no commit's, in the compile pool and never kept: the
    * „Statusverlauf“ compiles one department file at a time this way, so it never displaces the
-   * models of the compile cache (#424).
+   * models of the compile cache (#424). Without the documents: it reads statuses only.
    */
   compileUncached(files: FileSet): Promise<CompileResult> {
-    return this.compile(files);
+    return this.compile(files, []);
   }
 
   /**
@@ -724,8 +752,12 @@ export class ModelService {
    * by commit SHA (compiled on a miss). The files are read once.
    */
   async readCompiled(commit: string): Promise<CompiledFiles> {
-    const files = await this.readFiles(commit);
-    return { files, result: await this.cache.get(commit, () => this.compile(files)) };
+    const [files, documents] = await Promise.all([
+      this.readFiles(commit),
+      this.readDocuments(commit),
+    ]);
+    const result = await this.cache.get(commit, () => this.compile(files, documents));
+    return { files, documents, result };
   }
 
   /**
@@ -760,9 +792,12 @@ export class ModelService {
     let compiling = this.pendingMerges.get(key);
     if (compiling === undefined) {
       compiling = (async () => {
-        const files = await (await this.workspace()).readTree(merge.tree);
+        const workspace = await this.workspace();
+        const files = await workspace.readTree(merge.tree);
+        const documents = documentList(await workspace.readTreeDocuments(merge.tree, contentIdOf));
         this.mergeCounts.compiles++;
-        const compiled: CompiledFiles = { files, result: await this.compile(files) };
+        const result = await this.compile(files, documents);
+        const compiled: CompiledFiles = { files, documents, result };
         this.merges.set(key, compiled);
         return compiled;
       })().finally(() => this.pendingMerges.delete(key));
@@ -776,15 +811,32 @@ export class ModelService {
   /**
    * The workspace files of a conflicted merged tree with an Expert's resolutions laid over it
    * (`resolved`: the resolved workspace files' texts, LF, and the ones a resolution deletes) and
-   * their compile. Not cached: every resolution is new, and the merge commit stores the result
-   * (`commitMerge`'s `compiled`).
+   * their compile. `documents` are the resolved texts of documents, each with the blob of the side
+   * taken (`null`: that side has none), so a text that cannot be read is taken as it is. Not cached:
+   * every resolution is new, and the merge commit stores the result (`commitMerge`'s `compiled`).
    */
-  async compileResolved(merge: MergedTree, resolved: FileChanges): Promise<CompiledFiles> {
-    const merged = new Map((await (await this.workspace()).readTree(merge.tree)).entries());
+  async compileResolved(
+    merge: MergedTree,
+    resolved: FileChanges,
+    documents: ReadonlyMap<string, string | null> = new Map(),
+  ): Promise<CompiledFiles> {
+    const workspace = await this.workspace();
+    const merged = new Map((await workspace.readTree(merge.tree)).entries());
     for (const { path, content } of resolved.upsert) merged.set(path, content);
     for (const path of resolved.delete) merged.delete(path);
     const files: FileSet = new Map([...merged].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-    return { files, result: await this.compile(files) };
+    const texts = new Map<string, DocumentFile>(
+      (await workspace.readTreeDocuments(merge.tree, contentIdOf)).map((file) => [file.path, file]),
+    );
+    const blobs = [...documents.values()].filter((oid) => oid !== null);
+    const described = await workspace.describeBlobs(blobs, contentIdOf);
+    for (const [path, oid] of documents) {
+      const text = oid === null ? undefined : described.get(oid);
+      if (text === undefined) texts.delete(path);
+      else texts.set(path, { path, ...text });
+    }
+    const list = documentList(texts.values());
+    return { files, documents: list, result: await this.compile(files, list) };
   }
 
   /**
@@ -792,8 +844,9 @@ export class ModelService {
    * them), through the injected compile function: the demo load checks its steps with it before
    * its first write (`checkDemoSteps`). Nothing is written or cached.
    */
-  compileFiles(files: FileSet): Promise<CompileResult> {
-    return this.compile(new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
+  compileFiles(files: FileSet, documents: DocumentList = []): Promise<CompileResult> {
+    const sorted = new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    return this.compile(sorted, documents);
   }
 
   /**
@@ -803,7 +856,8 @@ export class ModelService {
    * and the moves). Every upsert is taken as git stores it and reads return it (`toStoredText`:
    * no leading BOM, LF), so an upsert that differs from the base's file in those alone is
    * `unchanged`, a moved file sent with CRLF or a BOM is still a move, the compile is the one of
-   * the commit's files, and callers commit `stored`.
+   * the commit's files, and callers commit `stored`. The text of a document is compared by its
+   * content id and enters the compile as such; the texts of the others are not read.
    * Nothing is written or cached. `null` if `base` does not exist. Callers check `changes` first
    * (`checkFileChanges`).
    *
@@ -817,31 +871,43 @@ export class ModelService {
   ): Promise<OverlayCompile | null> {
     let baseCommit: string | null = null;
     let baseFiles: FileSet = new Map();
+    let baseDocuments: DocumentList = [];
     let compiledBase: CompileResult | null = null;
     if (base !== null) {
       const commit = await this.resolve(base);
       if (commit === null) return null;
-      const tree = await this.readFiles(commit);
-      compiledBase = await this.cache.get(commit, () => this.compile(tree));
-      baseFiles = tree;
+      const tree = await this.readCompiled(commit);
+      compiledBase = tree.result;
+      baseFiles = tree.files;
+      baseDocuments = tree.documents;
       baseCommit = commit;
     }
+    // Compared with each document's mark in place of its text.
+    const before = comparableFiles({ files: baseFiles, documents: baseDocuments });
     const merged = new Map(baseFiles);
+    const documents = new Map(baseDocuments.map((file) => [file.path, file]));
     const overlay: OverlayFile[] = [];
     const stored: FileChanges = {
       upsert: changes.upsert.map(({ path, content }) => ({ path, content: toStoredText(content) })),
       delete: changes.delete,
     };
+    const comparable: { path: string; content: string }[] = [];
     for (const { path, content } of stored.upsert) {
-      const before = baseFiles.get(path);
+      let compared = content;
+      if (isDocumentPath(path)) {
+        const file = documentFileOf(path, content);
+        compared = documentMark(file);
+        documents.set(path, file);
+      } else merged.set(path, content);
+      comparable.push({ path, content: compared });
+      const known = before.get(path);
       overlay.push({
         path,
-        change: before === undefined ? "added" : before === content ? "unchanged" : "modified",
+        change: known === undefined ? "added" : known === compared ? "unchanged" : "modified",
       });
-      merged.set(path, content);
     }
     for (const path of changes.delete) {
-      if (!baseFiles.has(path)) {
+      if (!before.has(path)) {
         throw new ApiProblem("invalid_changes", `Deleted path does not exist: ${path}`, {
           reason: "missing-delete",
           path,
@@ -849,19 +915,23 @@ export class ModelService {
       }
       overlay.push({ path, change: "deleted" });
       merged.delete(path);
+      documents.delete(path);
     }
     const reported = options.movedPaths ?? {};
-    const problem = movedPathsProblem(stored, reported, baseFiles);
+    const problem = movedPathsProblem(stored, reported, before);
     if (problem !== undefined) throw new ApiProblem(problem.code, problem.message, problem.details);
     overlay.sort(byPath);
     const sorted: FileSet = new Map([...merged].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-    const result = await this.compile(sorted);
+    const list = documentList(documents.values());
+    const result = await this.compile(sorted, list);
     // Moves pair a delete with a new file of the same stored text, CRLF or BOM aside.
-    const movedPaths = withMovedPaths(reported, movedPathsOf(stored, baseFiles));
+    const moved = { upsert: comparable, delete: stored.delete };
+    const movedPaths = withMovedPaths(reported, movedPathsOf(moved, before));
     return {
       baseCommit,
       base: compiledBase,
       files: sorted,
+      documents: list,
       changes: overlay,
       stored,
       movedPaths,
@@ -889,7 +959,7 @@ export class ModelService {
     const workspace = await this.workspace();
     const { changes } = request;
     const parent = request.expectedParent;
-    const twin = caseTwinOf(changes, parent === null ? [] : (await this.readFiles(parent)).keys());
+    const twin = caseTwinOf(changes, parent === null ? [] : await this.paths(parent));
     if (twin !== undefined) throw caseTwinProblem(twin);
     const write = {
       ref: `refs/heads/${request.ref}`,
@@ -947,11 +1017,11 @@ export class ModelService {
     mergedPaths: Iterable<string>,
   ): Promise<void> {
     const workspace = await this.workspace();
-    const ours = new Set((await this.readFiles(merge.ours)).keys());
     const [left, right] = await Promise.all([
       workspace.changedPaths(merge.mergeBase, merge.ours),
       workspace.changedPaths(merge.mergeBase, merge.theirs),
     ]);
+    const ours = new Set(await this.paths(merge.ours));
     const theirs = new Set(ours);
     for (const { path, status } of left) {
       if (!isWorkspaceFilePath(path)) continue;
@@ -963,7 +1033,14 @@ export class ModelService {
       if (status === "A") theirs.add(path);
       else if (status === "D") theirs.delete(path);
     }
-    const twin = findMergeCaseTwin(mergedPaths, ours, theirs);
+    // The texts of documents are judged among themselves: an old README in a folder spelled otherwise
+    // refuses no merge of `.c4v` files, whichever side it comes from.
+    const files = (paths: Iterable<string>) => [...paths].filter((path) => !isDocumentPath(path));
+    const documents = (paths: Iterable<string>) => [...paths].filter(isDocumentPath);
+    const merged = [...mergedPaths];
+    const twin =
+      findMergeCaseTwin(files(merged), files(ours), files(theirs)) ??
+      findMergeCaseTwin(documents(merged), documents(ours), documents(theirs));
     if (twin !== undefined) throw caseTwinProblem(twin);
   }
 
@@ -1143,6 +1220,40 @@ export class ModelService {
   }
 
   /**
+   * The Markdown files of a commit (`resolve` it first; ADR-0049), sorted, each with its content id or
+   * why it cannot be read (`GitWorkspace.readDocuments`): the second input of its compile. Never fails
+   * for one of them, and never holds a text. Kept in memory as {@link readFiles} keeps the files.
+   */
+  async readDocuments(commit: string): Promise<DocumentList> {
+    const read = async () =>
+      documentList(await (await this.workspace()).readDocuments(commit, contentIdOf));
+    if (!isCommitId(commit)) return read();
+    const key = `documents:${commit}`;
+    const kept = this.fileReads.get(key);
+    if (kept !== undefined && "documents" in kept) return kept.documents;
+    let reading = this.pendingDocumentReads.get(key);
+    if (reading === undefined) {
+      reading = read()
+        .then((documents) => {
+          this.fileReads.set(key, { documents }, fileReadBytes(key, { documents }));
+          return documents;
+        })
+        .finally(() => this.pendingDocumentReads.delete(key));
+      this.pendingDocumentReads.set(key, reading);
+    }
+    return reading;
+  }
+
+  /** Every path of a commit's workspace (`resolve` it first): its files and its documents. */
+  async paths(commit: string): Promise<string[]> {
+    const [files, documents] = await Promise.all([
+      this.readFiles(commit),
+      this.readDocuments(commit),
+    ]);
+    return [...files.keys(), ...documents.map(({ path }) => path)];
+  }
+
+  /**
    * The paths and blob sizes of a commit's workspace files (`resolve` it first), the paths
    * `readFiles` returns, sorted (`GitWorkspace.listFiles`: one `ls-tree -l`, no blob read).
    * `size` is the stored blob's bytes. A pure function of the commit.
@@ -1156,12 +1267,19 @@ export class ModelService {
    * has no such file (also for a path outside the workspace layout). A pure function of the
    * commit, kept in memory as {@link readFiles} keeps the files: from the commit's kept files if
    * there are any, otherwise by reading that one blob (`GitWorkspace.readFile`), which is
-   * then kept by commit and path.
+   * then kept by commit and path. This is also how the text of a document is loaded, when one is
+   * opened; `null` for one that cannot be read (not UTF-8, too large).
    */
   async readFile(commit: string, path: string): Promise<string | null> {
+    if (isDocumentPath(path)) {
+      const document = (await this.readDocuments(commit)).find((file) => file.path === path);
+      if (document === undefined || document.id === null) return null;
+    }
     if (!isCommitId(commit)) return (await this.workspace()).readFile(commit, path);
     const whole = this.fileReads.get(commit);
-    if (whole !== undefined && "files" in whole) return whole.files.get(path) ?? null;
+    if (whole !== undefined && "files" in whole && !isDocumentPath(path)) {
+      return whole.files.get(path) ?? null;
+    }
     const key = `${commit}:${path}`;
     const kept = this.fileReads.get(key);
     if (kept !== undefined && "text" in kept) return kept.text;
@@ -1172,6 +1290,12 @@ export class ModelService {
   }
 
   private async compiledAt(commit: string): Promise<CompileResult> {
-    return this.cache.get(commit, async () => this.compile(await this.readFiles(commit)));
+    return this.cache.get(commit, async () => {
+      const [files, documents] = await Promise.all([
+        this.readFiles(commit),
+        this.readDocuments(commit),
+      ]);
+      return this.compile(files, documents);
+    });
   }
 }

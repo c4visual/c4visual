@@ -179,7 +179,7 @@ const BpmnPath = z
 const CatalogPath = z
   .string()
   .refine(
-    (path) => isWorkspaceFilePath(path) && path.startsWith("catalog/"),
+    (path) => isWorkspaceFilePath(path) && path.startsWith("catalog/") && path.endsWith(".c4v"),
     "Expected a .c4v file under catalog/",
   );
 

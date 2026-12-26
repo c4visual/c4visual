@@ -468,7 +468,7 @@ describe("examples/muster-fertigung: golden test", () => {
 
   test("stats count every file and element", () => {
     expect(result.stats).toEqual({
-      files: { config: 1, catalog: 10, department: 7, bpmn: 1, ignored: 1 },
+      files: { config: 1, catalog: 10, department: 7, bpmn: 1, document: 0, ignored: 1 },
       elements: Object.keys(result.model.elements).length,
       diagnostics: { error: 0, warning: 15, info: 13 },
     });

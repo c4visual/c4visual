@@ -12,10 +12,74 @@ export const WORKSPACE_CONFIG_FILE = "c4visual.json";
 
 /**
  * True for the files that make up a workspace: `c4visual.json` at the root, `*.c4v` and `*.bpmn`
- * anywhere. Other files (README, images) are ignored in v0. Extensions are case-sensitive.
+ * anywhere. The texts of documents are apart ({@link isDocumentFile}), other files (README, images)
+ * are ignored. Extensions are case-sensitive.
  */
 export function isWorkspaceFile(path: string): boolean {
   return path === WORKSPACE_CONFIG_FILE || path.endsWith(".c4v") || path.endsWith(".bpmn");
+}
+
+const DOCUMENT_FILE = /^(?:catalog|departments\/[A-Za-z_][A-Za-z0-9_]*)\/(?:[^/]+\/)*[^/]+\.md$/;
+
+/**
+ * True for the text of a document (spec §3, ADR-0049): a `.md` file below `catalog/` or
+ * `departments/<id>/`. It is a workspace file, but never part of a `FileSet`: `readDocuments` lists
+ * it with its content id. A deliberate copy of model's `isDocumentPath`, kept in step by
+ * `apps/server/test/documents.test.ts`.
+ */
+export function isDocumentFile(path: string): boolean {
+  return DOCUMENT_FILE.test(path);
+}
+
+/** The largest text of a document in UTF-8 bytes, as model's `MAX_DOCUMENT_BYTES`. */
+const MAX_DOCUMENT_BYTES = 1024 * 1024;
+
+/**
+ * The most bytes a file can have whose stored text fits: a CRLF becomes one byte, and a BOM goes. A
+ * larger file is not read at all.
+ */
+export const MAX_DOCUMENT_FILE_BYTES = 2 * MAX_DOCUMENT_BYTES + 3;
+
+/** What {@link describeDocument} says of a file's bytes. */
+export interface DocumentDescription {
+  /** The content id of the stored text, `null` for one that cannot be read. */
+  readonly id: string | null;
+  /** Not UTF-8 (`encoding`), or a stored text above the limit (`size`). */
+  readonly unreadable?: "encoding" | "size";
+}
+
+/** One document's text file, as `readDocuments` lists it: the shape of model's `DocumentFile`. */
+export interface WorkspaceDocument extends DocumentDescription {
+  readonly path: string;
+}
+
+/** Computes the content id of a stored text: `contentIdOf` of `@c4visual/model`. */
+export type ContentId = (text: string) => string;
+
+/** A file too large to be read as a document. */
+export const LARGE_DOCUMENT: DocumentDescription = { id: null, unreadable: "size" };
+
+/**
+ * The content id of the text in `bytes`, or why it cannot be read; never throws. `blobId` is git's
+ * id of the same bytes: it is the content id already when the bytes are the stored text (no BOM, no
+ * CRLF), so nothing is hashed.
+ */
+export function describeDocument(
+  bytes: Uint8Array,
+  contentId: ContentId,
+  blobId?: string,
+): DocumentDescription {
+  let text: string;
+  try {
+    text = toLf(utf8.decode(bytes));
+  } catch {
+    return { id: null, unreadable: "encoding" };
+  }
+  const size = Buffer.byteLength(text, "utf8");
+  if (size > MAX_DOCUMENT_BYTES) return LARGE_DOCUMENT;
+  // A SHA-256 repository names its blobs by another hash.
+  if (blobId?.length === 40 && size === bytes.length) return { id: blobId };
+  return { id: contentId(text) };
 }
 
 /** Orders paths by UTF-16 code units: stable across platforms and locales (no `localeCompare`). */

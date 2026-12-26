@@ -10,6 +10,7 @@ import {
   type Diagnostic,
   type FileSet,
   findCaseTwin,
+  isDocumentPath,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
   type MovedPaths,
@@ -154,7 +155,8 @@ export function checkPath(
   if (path === from) return "unchanged";
   if (!isSafeWorkspacePath(path)) return "unsafe";
   if (!isPortableWorkspacePath(path)) return "notPortable";
-  if (!isWorkspaceFilePath(path)) return "notWorkspaceFile";
+  // The editor does not list the texts of documents yet (#555), so it could not say that one exists.
+  if (!isWorkspaceFilePath(path) || isDocumentPath(path)) return "notWorkspaceFile";
   if (store.files.has(path)) return "exists";
   const others: string[] = [];
   for (const existing of store.files.keys()) {

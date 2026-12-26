@@ -1,4 +1,5 @@
 import { sourceFileArea } from "@c4visual/dsl/source-files";
+import { isDocumentPath } from "@c4visual/model";
 
 /** The workspace settings file at the root (spec §3): `{ "dslVersion": "0", … }`. */
 export const WORKSPACE_CONFIG_FILE = "c4visual.json";
@@ -13,7 +14,9 @@ export const WORKSPACE_CONFIG_FILE = "c4visual.json";
  *   name.
  * - `bpmn`: a `.bpmn` file anywhere below `departments/<id>/`: BPMN of that department's
  *   processes.
- * - `ignored`: everything else (README, images, `.c4v` or `.bpmn` files outside that layout; the
+ * - `document`: a `.md` file anywhere below `catalog/` or `departments/<id>/`: the text of a
+ *   document (spec 1.6). A compile gets it in its list of documents, never as a text.
+ * - `ignored`: everything else (a README in the root, images, `.c4v` or `.bpmn` files outside that layout; the
  *   compile reports the latter as C4V-FILE-006).
  *
  * Paths are POSIX paths relative to the workspace root, compared case-sensitively.
@@ -23,6 +26,7 @@ export type FileClassification =
   | { readonly kind: "catalog" }
   | { readonly kind: "department"; readonly department: string }
   | { readonly kind: "bpmn"; readonly department: string }
+  | { readonly kind: "document" }
   | { readonly kind: "ignored" };
 
 export type FileKind = FileClassification["kind"];
@@ -33,6 +37,7 @@ export const FILE_KINDS = [
   "catalog",
   "department",
   "bpmn",
+  "document",
   "ignored",
 ] as const satisfies readonly FileKind[];
 
@@ -52,5 +57,6 @@ export function classifyFile(path: string): FileClassification {
   if (path.endsWith(".bpmn") && area.area === "department" && area.department !== "") {
     return { kind: "bpmn", department: area.department };
   }
+  if (isDocumentPath(path)) return { kind: "document" };
   return IGNORED;
 }

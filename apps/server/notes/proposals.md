@@ -400,7 +400,7 @@
   branch (`proposal_changed` when it is gone, 404 `proposal_head_missing` when the stored head
   commit is gone too: `branchAndTarget`), the target
   (`ref_not_found`): one `for-each-ref`. The route sets the ETag `conflictsEtag(heads)` =
-  `"conflicts.v1.<head>.<targetHead>"` (`refresh.ts`; the answer is a pure function of both
+  `"conflicts.v2.<head>.<targetHead>"` (`refresh.ts`; the answer is a pure function of both
   heads; raise `v1` when the same heads answer differently) with `Cache-Control: private,
   no-cache` and answers a matching `If-None-Match` with 304 (`notModified`) before anything
   merges or reads a file: a poll of an unchanged proposal costs that one `for-each-ref`. The
@@ -508,7 +508,7 @@
 - **Review** (`proposals/review.ts`, ADR-0023 "Merge", contract `ProposalReview`):
   `reviewHeads(number, reader)` = `requireReadable`, then the head (branch while open, archive ref
   once closed, else the stored head) and the target head: refs only, so the route sets the ETag
-  `reviewEtag(heads, engineVersion)` = `"review.v3.<status>.<targetHead|->.<head>[.<mergeCommit>].<engine
+  `reviewEtag(heads, engineVersion)` = `"review.v4.<status>.<targetHead|->.<head>[.<mergeCommit>].<engine
   version>"` and answers a matching `If-None-Match` with 304 (`notModified` of `routes/model.ts`)
   before anything merges or compiles. `review(heads)` → `reviewProposal`, kept by
   `ReviewCache` (`proposals/review-cache.ts`; 64 reviews, least recently used first,
@@ -547,7 +547,7 @@
     takes the model's typed references (`elementReferences`, usage endpoints and formula operands
     included) of the fields the carrier kept, never authored prose or properties. `previewNames` accepts these optional explicit references; `stageUpload` builds
     the same carrier from the staged compile and its references. Existing read
-    authorization still precedes review building. Versioned `review.v3` ETags invalidate the
+    authorization still precedes review building. Versioned `review.v4` ETags invalidate the
     previous response shape, while compiler/cache keys stay intact.
   - Renamed keys (ADR-0021): the `C4visual-Renamed-Key` trailers of the comparison's commits
     (`GitWorkspace.trailersBetween`: `mergeBase..head` for `merge`, the first parent..the merge

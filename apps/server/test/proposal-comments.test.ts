@@ -98,7 +98,7 @@ const compileOnce: CompileFunction = (files) => {
   return result;
 };
 beforeAll(async () => {
-  await Promise.all(COMPILED.map(compileOnce));
+  await Promise.all(COMPILED.map((files) => compileOnce(files)));
   compiles = 0;
 });
 

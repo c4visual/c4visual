@@ -18,6 +18,7 @@ import {
   allElements,
   type CompanyModel,
   type Diagnostic,
+  type DocumentList,
   type FileSet,
   fieldHolderDepartments,
   fieldOperationDepartments,
@@ -404,6 +405,8 @@ export interface DraftPlanOptions {
   readonly department: OrgKey;
   readonly original: FileSet;
   readonly base: FileSet;
+  /** The base's Markdown files: no operation of an interview changes them (ADR-0049). */
+  readonly baseDocuments: DocumentList;
   readonly baseCommit: string | null;
   readonly content: InterviewSessionContent;
   readonly change?:
@@ -453,6 +456,7 @@ export class InterviewDraftPlanner {
   ): Promise<PlannedInterviewDraft> {
     const boundary = () => ("verifyStored" in input ? input.verifyStored() : input.check());
     const { sessionId, department, original, base, content, signal } = input;
+    const documents = input.baseDocuments;
     const admission = input.admission ?? "refuse";
     let operations = [...content.operations];
     let bindings = validateBindings(content, original, base, department);
@@ -507,7 +511,7 @@ export class InterviewDraftPlanner {
             sessionId,
             base,
             operations,
-            { interview: { department }, extraChanges: replayExtras },
+            { interview: { department }, documents, extraChanges: replayExtras },
             signal,
             admission,
           ),
@@ -515,7 +519,9 @@ export class InterviewDraftPlanner {
       : undefined;
     const baseCompiled =
       replay?.base ??
-      (await worker(() => this.pool.compileInterview(sessionId, base, signal, admission)));
+      (await worker(() =>
+        this.pool.compileInterview(sessionId, base, documents, signal, admission),
+      ));
     if (baseCompiled.model.elements[department]?.kind !== "department")
       throw refuse("department_missing");
     const verifyOperations = () => {
@@ -546,7 +552,7 @@ export class InterviewDraftPlanner {
             sessionId,
             base,
             prefix,
-            { interview: { department }, extraChanges: prefixExtras },
+            { interview: { department }, documents, extraChanges: prefixExtras },
             signal,
             admission,
           ),
@@ -614,7 +620,11 @@ export class InterviewDraftPlanner {
             sessionId,
             base,
             operations,
-            { interview: { department }, extraChanges: { upsert: artifacts, delete: [] } },
+            {
+              interview: { department },
+              documents,
+              extraChanges: { upsert: artifacts, delete: [] },
+            },
             signal,
             admission,
           ),
@@ -670,7 +680,7 @@ export class InterviewDraftPlanner {
             sessionId,
             base,
             operations,
-            { interview: { department }, extraChanges: extras },
+            { interview: { department }, documents, extraChanges: extras },
             signal,
             admission,
           ),

@@ -251,6 +251,10 @@ is not UTF-8. The app and git pushes never write such a file. While a branch hol
 that branch loads and a git push onto it is refused, also the push that would remove the file:
 it is repaired with git on the repository volume.
 
+A Markdown file (`.md`) below `departments/<id>/` or `catalog/` is different: whatever it holds, the branch
+loads and takes pushes. Such a file can be deleted or replaced by a save, an upload or a push. Only one
+whose name holds a colon, a backslash or a control character is removed with git on the repository volume.
+
 How it shows:
 
 - Every view of the branch fails to load. The API answers 500 `internal_error` with

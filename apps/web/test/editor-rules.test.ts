@@ -397,6 +397,8 @@ describe("working-copy store", () => {
     }
     for (const path of [
       "README.md",
+      "catalog/x.md",
+      "departments/einkauf/x.md",
       "x.c4v",
       "catalog/x.bpmn",
       "catalog/x.txt",

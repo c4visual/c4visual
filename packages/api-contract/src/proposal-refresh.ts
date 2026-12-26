@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { FILE_CHANGES_MAX } from "./changes";
 import { DiagnosticSchema } from "./payloads";
-import { CommitId, SafeRelativePath } from "./primitives";
+import { CommitId, ExistingPath, SafeRelativePath } from "./primitives";
 import { MergeConflictKind } from "./proposal-review";
 import { ProposalNumber, ProposalSummary } from "./proposals";
 import { ElementNames, ElementParents, StepNames } from "./upload";
@@ -30,7 +30,8 @@ export type ResolutionSide = z.infer<typeof ResolutionSide>;
  * a `.bpmn`; `take` stays for conflicted paths only.
  */
 export const ConflictResolution = z.union([
-  z.strictObject({ path: SafeRelativePath, take: ResolutionSide }),
+  // Only a path that conflicts is taken (`not-conflicted` otherwise), whatever it is called.
+  z.strictObject({ path: ExistingPath, take: ResolutionSide }),
   z.strictObject({ path: SafeRelativePath, content: z.string() }),
 ]);
 
@@ -111,7 +112,7 @@ export function hasConflictMarkers(text: string): boolean {
 /** `details` of `invalid_resolution`: the reason and the path it is about. */
 export const InvalidResolutionDetails = z.object({
   reason: InvalidResolutionReason,
-  path: SafeRelativePath,
+  path: ExistingPath,
 });
 
 export type InvalidResolutionDetails = z.infer<typeof InvalidResolutionDetails>;
@@ -159,10 +160,19 @@ export type ConflictFiles = z.infer<typeof ConflictFiles>;
  */
 export const ProposalConflict = z.object({
   /** Repository-relative POSIX path, as in the merged tree. */
-  path: SafeRelativePath,
+  path: ExistingPath,
   kind: MergeConflictKind,
-  /** A `.bpmn` (ADR-0025): one whole-file conflict, resolved only by taking a side. */
+  /**
+   * A `.bpmn` (ADR-0025) or the text of a document (`.md`, ADR-0049): one whole-file conflict,
+   * resolved only by taking a side.
+   */
   wholeFile: z.boolean(),
+  /**
+   * The side the dialog starts with: the scenario's own text (`proposal`) of a document when a
+   * scenario is updated from its source. Absent: nothing is preselected, as in the refresh of a
+   * proposal, where an Expert chooses. The refresh itself always needs the resolution.
+   */
+  preselected: z.enum(["proposal", "target"]).optional(),
   /** The merge base's version. */
   base: z.string().nullable(),
   /** The proposal head's version (`take: "proposal"`). */
@@ -208,24 +218,24 @@ export const RefreshConflicts = z.object({
   mergeBase: CommitId.nullable(),
   conflicts: z.array(ProposalConflict),
   /**
-   * The workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`) the refreshed branch changed since
+   * The workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`, `*.md`) the refreshed branch changed since
    * the merge base and the other side did not, sorted by path: the refresh keeps the branch's
    * version (a deletion included). `[]` when the two share no history.
    */
-  proposalOnly: z.array(SafeRelativePath),
+  proposalOnly: z.array(ExistingPath),
   /**
    * The workspace files both sides changed since the merge base that git merges without a
    * conflict, sorted by path (a conflict is in `conflicts`, never here). `[]` when the target
    * brings nothing in or the two share no history.
    */
-  bothChanged: z.array(SafeRelativePath),
+  bothChanged: z.array(ExistingPath),
   /**
    * The workspace files the target changed since the merge base and the refreshed branch did
    * not, sorted by path: the refresh takes the target's version (a deletion included). A file
    * both sides changed is a conflict or merges; it is never listed here. `[]` when the target
    * brings nothing in or the two share no history.
    */
-  targetOnly: z.array(SafeRelativePath),
+  targetOnly: z.array(ExistingPath),
 });
 
 export type RefreshConflicts = z.infer<typeof RefreshConflicts>;

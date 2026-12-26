@@ -13,6 +13,7 @@ import {
   diff,
   type ElementKey,
   type FileChangeSet,
+  isDocumentPath,
   movedPathsOf,
   type RenameCommit,
   type RenamedKeys,
@@ -25,6 +26,7 @@ import {
   WorkspaceError,
 } from "@c4visual/workspace";
 import { ApiProblem } from "../errors.ts";
+import { comparableFiles } from "../model/documents.ts";
 import type { CompiledFiles, ModelService } from "../model/model-service.ts";
 import { elementChanges, previewNames } from "../model/preview-names.ts";
 import { type WriteGate, writeGate } from "../write/gate.ts";
@@ -43,9 +45,12 @@ import type { ProposalRow } from "./store.ts";
 // by both heads) and compared with the target head, a conflicted one shows the merge base against
 // the head instead. Closed proposals render from their archived head.
 
-/** ADR-0025: a `.bpmn` changed on both sides is one whole-file conflict, never merged by lines. */
+/**
+ * A `.bpmn` (ADR-0025) or the text of a document (ADR-0049) changed on both sides is one whole-file
+ * conflict, never merged by lines. A `.md` file elsewhere (a README in the root) merges as text.
+ */
 export function isWholeFile(path: string): boolean {
-  return path.endsWith(".bpmn");
+  return path.endsWith(".bpmn") || isDocumentPath(path);
 }
 
 /** What a review depends on: the proposal's status and both heads. Cheap to compute (git refs). */
@@ -66,7 +71,7 @@ export interface ReviewHeads {
  */
 export function reviewEtag(heads: ReviewHeads, engineVersion: string): string {
   const merged = heads.status === "merged" ? `.${heads.row.mergeCommit ?? "-"}` : "";
-  return `"review.v3.${heads.status}.${heads.targetHead ?? "-"}.${heads.head}${merged}.${engineVersion}"`;
+  return `"review.v4.${heads.status}.${heads.targetHead ?? "-"}.${heads.head}${merged}.${engineVersion}"`;
 }
 
 /** What `files`, `diff` and `diagnostics` compare. */
@@ -128,9 +133,11 @@ export function changesBetween(
   renamedKeys: RenamedKeys = {},
   moves: readonly MoveCommit[] = [],
 ): SideChanges {
-  const before = fromSide?.files ?? new Map<string, string>();
-  const { files, changes } = fileChanges(before, toSide.files);
-  const recorded = moves.length === 0 ? {} : recordedMovesOf(moves, before, toSide.files);
+  // A document counts by its content id: its text is not read here.
+  const before = fromSide === null ? new Map<string, string>() : comparableFiles(fromSide);
+  const after = comparableFiles(toSide);
+  const { files, changes } = fileChanges(before, after);
+  const recorded = moves.length === 0 ? {} : recordedMovesOf(moves, before, after);
   const movedPaths = withMovedPaths(recorded, movedPathsOf(changes, before));
   const options = { movedPaths, ...(Object.keys(renamedKeys).length > 0 ? { renamedKeys } : {}) };
   return { files, gate: writeGate(fromSide?.result ?? null, toSide.result, options) };
@@ -223,7 +230,7 @@ export function appCommitsOf(
 }
 
 /**
- * `mergeTree(ours, theirs)` with `.bpmn` files merged whole (`isWholeFile`), or `null` when the
+ * `mergeTree(ours, theirs)` with `.bpmn` files and the texts of documents merged whole (`isWholeFile`), or `null` when the
  * two histories are unrelated (a pushed branch). The review, the merge and the conflict check
  * pass the target head as `ours` and the proposal head as `theirs`; the refresh passes them the
  * other way round, so the proposal is `ours`, as its merge commit has it.
