@@ -2,12 +2,16 @@
 
 export { GitCommandError, WorkspaceError, type WorkspaceErrorCode } from "./errors";
 export {
+  type ContentId,
   comparePaths,
+  type DocumentDescription,
   type FileSet,
+  isDocumentFile,
   isWorkspaceFile,
   toFileSet,
   toStoredText,
   WORKSPACE_CONFIG_FILE,
+  type WorkspaceDocument,
 } from "./file-set";
 export { FolderWorkspace, type FolderWorkspaceOptions } from "./folder-workspace";
 export {

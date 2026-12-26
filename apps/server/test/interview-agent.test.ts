@@ -286,7 +286,7 @@ test("a compile pool refusal of the turn-start preview stops the turn resumably 
   expect(result).toMatchObject({ kind: "stopped", reason: "draft_unavailable" });
   // The writer's own turn-start preview keeps the interview id as its pool admission key and
   // never waits behind another task.
-  expect(refused).toHaveBeenCalledWith(s.id, expect.anything(), expect.anything(), "refuse");
+  expect(refused).toHaveBeenCalledWith(s.id, expect.anything(), [], expect.anything(), "refuse");
   expect(s.provider.requests).toEqual([]);
   const row = await s.current();
   expect(row.activeTurnId).toBeNull();

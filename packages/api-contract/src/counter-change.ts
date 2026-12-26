@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CommitId, WritableRef } from "./primitives";
+import { CommitId, ExistingPath, WritableRef } from "./primitives";
 import { ReviewConflict, ReviewFile } from "./proposal-review";
 import { ProposalDescription, ProposalNumber, ProposalTitle } from "./proposals";
 
@@ -25,6 +25,11 @@ export const CounterChangePreview = z.strictObject({
   files: z.array(ReviewFile),
   conflicts: z.array(ReviewConflict),
   open: ProposalNumber.nullable(),
+  /**
+   * The texts of documents the counter-change cannot write back, sorted: the merge replaced or removed
+   * them, but they were not UTF-8, too large or had a name the app never writes. Absent without any.
+   */
+  omitted: z.array(ExistingPath).optional(),
 });
 
 export type CounterChangePreview = z.infer<typeof CounterChangePreview>;

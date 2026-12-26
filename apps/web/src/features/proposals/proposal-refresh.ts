@@ -135,12 +135,13 @@ export function conflictChoices(
 /**
  * The choice a file starts with: the comparison where it is offered (the designs' default), none
  * for a file that only takes a side (`takesSideOnly`: a `.bpmn`, a binary file or a symlink),
- * which waits for the Expert to pick a side.
+ * which waits for the Expert to pick a side. A side the server preselects wins: the scenario's own
+ * text of a document when a scenario is updated from its source (ADR-0049).
  */
 export function defaultChoice(
-  conflict: Pick<ProposalConflict, "wholeFile" | "files">,
+  conflict: Pick<ProposalConflict, "wholeFile" | "files" | "preselected">,
 ): ConflictChoice | undefined {
-  return takesSideOnly(conflict) ? undefined : "edit";
+  return conflict.preselected ?? (takesSideOnly(conflict) ? undefined : "edit");
 }
 
 /** What the 12px line under a file's choices says (`proposals.refresh.dialog.hint.*`). */

@@ -154,6 +154,7 @@ test("a drawn DSL-only process diagram survives later replays; redrawing it as a
       department: "org:sales",
       original: files,
       base: files,
+      baseDocuments: [],
       baseCommit: "b".repeat(40),
       content,
       change,
@@ -215,6 +216,7 @@ test("deterministic confirmation replay plans and compiles its whole intent in e
     department: "org:sales",
     original: files,
     base: files,
+    baseDocuments: [],
     baseCommit: "a".repeat(40),
     content: {
       ...emptySessionContent(),

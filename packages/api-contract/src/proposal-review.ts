@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EditFileChange } from "./edits";
 import { DiagnosticSchema, ModelDiffSchema } from "./payloads";
-import { CommitId, SafeRelativePath } from "./primitives";
+import { CommitId, ExistingPath } from "./primitives";
 import { ProposalNumber, ProposalStatus } from "./proposals";
 import { ReviewAddedElements } from "./review-additions";
 import { ElementNames, ElementParents, StepNames } from "./upload";
@@ -34,7 +34,7 @@ export type MergeConflictKind = z.infer<typeof MergeConflictKind>;
 /** One path the merge of the proposal into its target cannot merge. */
 export const ReviewConflict = z.object({
   /** Repository-relative POSIX path, as in the merged tree (any file, not only workspace files). */
-  path: SafeRelativePath,
+  path: ExistingPath,
   kind: MergeConflictKind,
 });
 
@@ -71,7 +71,7 @@ export type ReviewComparison = z.infer<typeof ReviewComparison>;
 
 /** One workspace file the compared change adds, modifies or deletes. */
 export const ReviewFile = z.object({
-  path: SafeRelativePath,
+  path: ExistingPath,
   change: EditFileChange,
 });
 

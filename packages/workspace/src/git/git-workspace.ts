@@ -4,12 +4,19 @@ import { dirname, join, relative, resolve as resolvePath, sep } from "node:path"
 import { mapLimit } from "../concurrency";
 import { GitCommandError, WorkspaceError } from "../errors";
 import {
+  type ContentId,
   comparePaths,
+  type DocumentDescription,
   decodeText,
+  describeDocument,
   type FileSet,
+  isDocumentFile,
   isWorkspaceFile,
+  LARGE_DOCUMENT,
+  MAX_DOCUMENT_FILE_BYTES,
   toFileSet,
   toLf,
+  type WorkspaceDocument,
 } from "../file-set";
 import { isNormalizedWorkspacePath, normalizeWorkspacePath } from "../paths";
 import {
@@ -153,7 +160,7 @@ const KNOWN = { known: true } as const;
  * What a workspace remembers of a read by full object id: an object, a git answer, or that an
  * object is a commit or a tree ({@link KNOWN}).
  */
-type Remembered = GitObject | GitRunResult | typeof KNOWN;
+type Remembered = GitObject | GitRunResult | DocumentDescription | typeof KNOWN;
 
 /**
  * `prefix` if it is a full ref name with a trailing `/` (`refs/heads/`), else `invalid-ref`: a
@@ -251,6 +258,11 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** A path `readFile` answers: a normalized one of a workspace file or of a document's text. */
+function isReadableFile(path: string): boolean {
+  return (isWorkspaceFile(path) || isDocumentFile(path)) && isNormalizedWorkspacePath(path);
+}
+
 /**
  * The workspace files of an `ls-tree` listing (`c4visual.json`, `*.c4v`, `*.bpmn`; blobs, no
  * symlinks): what `readFiles` reads. Throws `invalid-path` for one with an unsupported name, a
@@ -271,6 +283,23 @@ function workspaceEntries<T extends ListedEntry>(listing: readonly T[]): T[] {
   }
   return files;
 }
+
+/**
+ * The texts of documents in an `ls-tree` listing (`isDocumentFile`; blobs, no symlinks), each path
+ * once: what `readDocuments` lists. Never throws: whatever a file is called, the model is read
+ * without it (ADR-0049). A name that is not valid UTF-8 keeps its lossy text (U+FFFD).
+ */
+function documentEntries<T extends ListedEntry>(listing: readonly T[]): T[] {
+  const byPath = new Map<string, T>();
+  for (const entry of listing) {
+    if (entry.type !== "blob" || entry.mode === "120000" || !isDocumentFile(entry.path)) continue;
+    if (!byPath.has(entry.path)) byPath.set(entry.path, entry);
+  }
+  return [...byPath.values()].sort((a, b) => comparePaths(a.path, b.path));
+}
+
+/** The bytes of document blobs one `cat-file --batch` reads at most, one blob aside. */
+const DOCUMENT_BATCH_BYTES = 8 * 1024 * 1024;
 
 /**
  * The company workspace in a bare git repository (ADR-0004). Never uses a working tree or an
@@ -515,6 +544,99 @@ export class GitWorkspace {
   }
 
   /**
+   * The texts of documents in the tree of `rev` (`isDocumentFile`), sorted by path, each with its
+   * content id or why it cannot be read ({@link describeBlobs}); the texts themselves are not
+   * returned. Pass `contentIdOf` of `@c4visual/model`. Never throws for a document, whatever its
+   * bytes, size or name. `folder` and the errors for `rev` as for `readFiles`.
+   */
+  async readDocuments(
+    rev: string,
+    contentId: ContentId,
+    options: FolderOptions = {},
+  ): Promise<WorkspaceDocument[]> {
+    const commit = await this.resolveOrThrow(rev);
+    const tree = await this.folderTree(commit, rev, options.folder);
+    return this.describeDocuments(await this.listTreeOf(tree), contentId);
+  }
+
+  /** The texts of documents in the tree `tree` (a full tree id), as {@link readDocuments} lists them. */
+  async readTreeDocuments(tree: string, contentId: ContentId): Promise<WorkspaceDocument[]> {
+    return this.describeDocuments(await this.listTree(tree), contentId);
+  }
+
+  /** The paths of the documents' texts in the tree of `rev`, sorted; no blob is read. */
+  async documentPaths(rev: string): Promise<string[]> {
+    const commit = await this.resolveOrThrow(rev);
+    return documentEntries(parseTreeListing(await this.listTreeOf(commit))).map(({ path }) => path);
+  }
+
+  private async describeDocuments(
+    lsTree: Buffer,
+    contentId: ContentId,
+  ): Promise<WorkspaceDocument[]> {
+    const entries = documentEntries(parseTreeListing(lsTree));
+    const known = await this.describeBlobs(
+      entries.map((entry) => entry.oid),
+      contentId,
+    );
+    return entries.map(({ path, oid }) => {
+      const description = known.get(oid);
+      if (description === undefined) throw this.corrupt(`missing blob ${oid} for ${path}`);
+      return { path, ...description };
+    });
+  }
+
+  /**
+   * The content id of the text in each blob of `oids` (full ids), or why it is no readable document:
+   * by id, an id without a blob is absent. A blob's id is its content id when its bytes are the
+   * stored text; one with CRLF or a BOM (a push keeps both) gets the id of the stored text. Each
+   * blob is read once, in batches, and only the answer is kept, so many documents never push the
+   * `.c4v` files out of the memory of objects.
+   */
+  async describeBlobs(
+    oids: Iterable<string>,
+    contentId: ContentId,
+  ): Promise<Map<string, DocumentDescription>> {
+    const described = new Map<string, DocumentDescription>();
+    const unknown: string[] = [];
+    for (const id of new Set(oids)) {
+      const known = this.remembered.get(`document\0${assertObjectId(id, "blob")}`);
+      if (known === undefined) unknown.push(id);
+      else described.set(id, known as DocumentDescription);
+    }
+    if (unknown.length === 0) return described;
+    const keep = (id: string, description: DocumentDescription) => {
+      described.set(id, description);
+      this.remembered.set(`document\0${id}`, description, id.length);
+    };
+    const sizes = await this.blobSizes(unknown);
+    let batch: string[] = [];
+    let bytes = 0;
+    const read = async () => {
+      if (batch.length === 0) return;
+      const result = await this.git(["cat-file", "--batch"], { input: `${batch.join("\n")}\n` });
+      for (const [id, object] of parseCatFileBatch(result.stdout)) {
+        keep(id, describeDocument(object.content, contentId, id));
+      }
+      batch = [];
+      bytes = 0;
+    };
+    for (const id of unknown) {
+      const size = sizes.get(id);
+      if (size === undefined) continue;
+      if (size > MAX_DOCUMENT_FILE_BYTES) {
+        keep(id, LARGE_DOCUMENT);
+        continue;
+      }
+      if (bytes + size > DOCUMENT_BATCH_BYTES) await read();
+      batch.push(id);
+      bytes += size;
+    }
+    await read();
+    return described;
+  }
+
+  /**
    * The paths and blob sizes of the workspace files in the tree of `rev`, the files `readFiles`
    * returns, sorted by path, from one `ls-tree -r -l -z`: no blob is read. `size` is the
    * stored blob's ({@link WorkspaceFileInfo}). `folder` and the errors as for `readFiles`, and
@@ -536,13 +658,13 @@ export class GitWorkspace {
    * The text of the workspace file at `path` in the tree of `rev` (UTF-8 without a BOM, LF line
    * endings, as `readFiles` decodes it), or `null` if the tree has none there: no such file, a
    * directory, a symlink, a submodule, or a path that is no normalized workspace file path
-   * (`README.md`, `catalog\x.c4v`). Reads that one blob: one `ls-tree` of the path (literal
+   * (`README.md`, `catalog\x.c4v`). Also the text of a document. Reads that one blob: one `ls-tree` of the path (literal
    * pathspec) and one `cat-file`. Throws `not-found` if `rev` doesn't point to a commit and
    * `invalid-encoding` if the blob is not valid UTF-8.
    */
   async readFile(rev: string, path: string): Promise<string | null> {
     const commit = await this.resolveOrThrow(rev);
-    if (!isWorkspaceFile(path) || !isNormalizedWorkspacePath(path)) return null;
+    if (!isReadableFile(path)) return null;
     const listing = await this.readById([
       "--literal-pathspecs",
       "ls-tree",
@@ -552,7 +674,8 @@ export class GitWorkspace {
       "--",
       path,
     ]);
-    const entry = workspaceEntries(parseTreeListing(listing.stdout)).find(
+    const entries = parseTreeListing(listing.stdout);
+    const entry = [...workspaceEntries(entries), ...documentEntries(entries)].find(
       (candidate) => candidate.path === path,
     );
     if (entry === undefined) return null;
@@ -577,9 +700,7 @@ export class GitWorkspace {
     maxBytes: number,
   ): Promise<Map<string, string>> {
     const ids = [...new Set(commits)].map((commit) => assertObjectId(commit, "commit"));
-    const files = [...new Set(paths)].filter(
-      (path) => isWorkspaceFile(path) && isNormalizedWorkspacePath(path),
-    );
+    const files = [...new Set(paths)].filter(isReadableFile);
     const names = ids.flatMap((commit) => files.map((path) => `${commit}:${path}`));
     const versions = new Map<string, string>();
     if (names.length === 0) return versions;
@@ -764,6 +885,21 @@ export class GitWorkspace {
         return [file.path, decodeText(blob.content, file.path)];
       }),
     );
+  }
+
+  /**
+   * Every commit `rev` reaches, itself included, with its parents in order (one `git rev-list`). For
+   * a caller that follows a branch through its merges. Throws `not-found` if `rev` is no commit.
+   */
+  async commitParents(rev: string): Promise<Map<string, readonly string[]>> {
+    const commit = await this.resolveOrThrow(rev);
+    const listing = await this.readById(["rev-list", "--parents", commit, "--"]);
+    const parents = new Map<string, readonly string[]>();
+    for (const line of listing.stdout.toString("utf8").split("\n")) {
+      const [id, ...rest] = line.split(" ");
+      if (id !== undefined && id !== "") parents.set(id, rest);
+    }
+    return parents;
   }
 
   /** All branches, sorted by name. */
@@ -1823,6 +1959,8 @@ export class GitWorkspace {
       resolve: (rev) => reader.resolve(rev),
       readCommit: (rev) => reader.readCommit(rev),
       readFiles: (rev) => reader.readFiles(rev),
+      documentPaths: (rev) => reader.documentPaths(rev),
+      readBlobs: (oids) => reader.readBlobs(oids),
       blobSizes: (oids) => reader.blobSizes(oids),
       changedPaths: (from, to) => reader.changedPaths(from, to),
       changedEntries: (from, to) => reader.changedEntries(from, to),

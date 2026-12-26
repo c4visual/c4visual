@@ -34,7 +34,7 @@ describe("an unsupported dslVersion yields a single error and nothing else", () 
     expect(result.stepSequences).toEqual({});
     expect(result.bpmnCoverage).toEqual([]);
     expect(result.stats).toEqual({
-      files: { config: 1, catalog: 1, department: 1, bpmn: 0, ignored: 0 },
+      files: { config: 1, catalog: 1, department: 1, bpmn: 0, document: 0, ignored: 0 },
       elements: 0,
       diagnostics: { error: 1, warning: 0, info: 0 },
     });

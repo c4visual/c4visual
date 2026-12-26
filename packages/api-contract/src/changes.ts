@@ -2,10 +2,13 @@ import {
   type CaseTwin,
   compareStrings,
   findCaseTwin,
+  isDocumentPath,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
+  MAX_DOCUMENT_BYTES,
   type MovedPaths,
   RENAMED_KEY_CHECKS,
+  textBytes,
 } from "@c4visual/model";
 import { z } from "zod";
 import { DiagnosticSchema } from "./payloads";
@@ -142,6 +145,8 @@ export const INVALID_CHANGES_REASONS = [
    * or its `to` is the target of another entry. `details.path` is the entry's `from`.
    */
   "invalid-moved-path",
+  /** The text of a document (`.md`) is larger than `MAX_DOCUMENT_BYTES` (1 MiB, spec §3). */
+  "document-too-large",
 ] as const;
 
 export const InvalidChangesReason = z.enum(INVALID_CHANGES_REASONS);
@@ -247,27 +252,6 @@ export type FileChangesProblem =
       readonly details: PayloadTooLargeDetails;
     };
 
-/**
- * UTF-8 length of a string; a lone surrogate counts as U+FFFD (3 bytes), as encoders write it.
- * `checkFileChanges` refuses lone surrogates (`not-unicode`) before it counts.
- */
-function utf8Length(text: string): number {
-  let bytes = 0;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
-      const next = text.charCodeAt(i + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        i++;
-      } else bytes += 3;
-    } else bytes += 3;
-  }
-  return bytes;
-}
-
 function invalidChanges(
   reason: InvalidChangesReason,
   message: string,
@@ -305,16 +289,25 @@ function tooLarge(limits: FileChangesLimits, limit: "maxBytes" | "maxFiles"): Fi
 }
 
 /**
+ * The bytes of a document's text as it is stored (`toStoredText` of `@c4visual/workspace`, which is Node
+ * only): without a byte order mark, CRLF as LF.
+ */
+function storedBytes(text: string): number {
+  return textBytes((text.startsWith("\ufeff") ? text.slice(1) : text).replaceAll("\r\n", "\n"));
+}
+
+/**
  * The rules every write channel applies to a change set, before it touches git: every path safe
  * (`isSafeWorkspacePath`: no `.git` segment in any case, nor an NTFS/HFS+ alias of it) and a
- * workspace file (`isWorkspaceFilePath`: `c4visual.json`, `*.c4v`, `*.bpmn` in the layout of spec
+ * workspace file (`isWorkspaceFilePath`: `c4visual.json`, `*.c4v`, `*.bpmn`, `*.md` in the layout of spec
  * §3); every upserted path one Windows can check out (`isPortableWorkspacePath`, `unsafe-path`:
  * no device name, none of `< > " | ? *`, no dot or space at the end of a segment; a deleted path
  * is not checked, so a file with such a name can be moved away); each path once across
  * `upsert` and `delete`; no two upserts that differ only in letter case (`findCaseTwin`,
  * `unsafe-path` at the first of them); at least one entry; at most `limits.maxFiles`
  * entries; every upserted content well-formed Unicode (`isWellFormed`: no lone surrogate, which
- * UTF-8 would store as U+FFFD; `not-unicode` with the path); at most `limits.maxBytes` UTF-8 bytes
+ * UTF-8 would store as U+FFFD; `not-unicode` with the path); every document's text at most
+ * `MAX_DOCUMENT_BYTES` as it is stored (`document-too-large`); at most `limits.maxBytes` UTF-8 bytes
  * of content. Returns the first problem in that order, entries in list order (upserts first), or
  * `undefined`. What needs the repository (`missing-delete`, `base-not-on-target`, `up-to-date`,
  * an upsert equal to the base, an upsert with a case twin in the resulting tree) the server checks.
@@ -362,9 +355,18 @@ export function checkFileChanges(
       );
     }
   }
+  for (const file of changes.upsert) {
+    if (isDocumentPath(file.path) && storedBytes(file.content) > MAX_DOCUMENT_BYTES) {
+      return invalidChanges(
+        "document-too-large",
+        `The text of a document holds at most ${MAX_DOCUMENT_BYTES} bytes: ${file.path}`,
+        file.path,
+      );
+    }
+  }
   let bytes = 0;
   for (const file of changes.upsert) {
-    bytes += utf8Length(file.content);
+    bytes += textBytes(file.content);
     if (bytes > limits.maxBytes) return tooLarge(limits, "maxBytes");
   }
   return undefined;

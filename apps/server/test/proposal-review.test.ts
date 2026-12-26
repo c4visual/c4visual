@@ -257,7 +257,7 @@ describe("open proposals", () => {
     });
     expect(review.names["element:erp"]).toBe("ERP");
     expect(JSON.stringify(review.addedElements)).not.toMatch(/\.c4v|provenance|selectionRange/);
-    expect(response.etag).toMatch(/^"review\.v3\./);
+    expect(response.etag).toMatch(/^"review\.v4\./);
     const repeated = await fixture.review(number, {
       cookie: fixture.cookie,
       "if-none-match": String(response.etag),
@@ -267,7 +267,7 @@ describe("open proposals", () => {
     for (const legacy of ["review.", "review.v2."]) {
       const old = await fixture.review(number, {
         cookie: fixture.cookie,
-        "if-none-match": String(response.etag).replace("review.v3.", legacy),
+        "if-none-match": String(response.etag).replace("review.v4.", legacy),
       });
       expect(old.status).toBe(200);
     }
@@ -641,7 +641,7 @@ describe("cache", () => {
     // The new target head and the merge result: a clean merge compares no proposal head.
     expect(compile.calls - before).toBe(2);
     expect(app.models.mergeCacheStats).toEqual({ hits: 0, compiles: 1 });
-    expect(first.etag).toMatch(/^"review\.v3\.open\.[0-9a-f]{40}\.[0-9a-f]{40}\.[^"]+"$/);
+    expect(first.etag).toMatch(/^"review\.v4\.open\.[0-9a-f]{40}\.[0-9a-f]{40}\.[^"]+"$/);
 
     // The whole review is kept: not even the merge compile's cache is asked.
     const second = await fixture.review(number);

@@ -1,3 +1,5 @@
+import { isDocumentPath } from "@c4visual/model";
+
 /**
  * How the editor treats a workspace file: `.c4v` is the DSL with its Monarch highlighting; every
  * other file (`c4visual.json`, `.bpmn`) opens as plain text, without Monaco's JSON or XML services
@@ -13,12 +15,12 @@ export function editorLanguageOf(path: string): EditorLanguage {
 
 /**
  * True for a file the compiler ignores (spec §3; `classifyFile` of `@c4visual/engine` gives
- * `ignored`): anything but `c4visual.json` at the root, `.c4v` below `catalog/`, and `.c4v` or
- * `.bpmn` below `departments/<id>/`. The same rule as the engine's, kept here so the page does not
+ * `ignored`): anything but `c4visual.json` at the root, `.c4v` below `catalog/`, `.c4v` or `.bpmn`
+ * below `departments/<id>/`, and the texts of documents (`isDocumentPath`). The same rule as the engine's, kept here so the page does not
  * load the engine (and Langium) for it; `test/editor-rules.test.ts` compares both.
  */
 export function isIgnoredPath(path: string): boolean {
-  if (path === "c4visual.json") return false;
+  if (path === "c4visual.json" || isDocumentPath(path)) return false;
   const segments = path.split("/");
   if (segments[0] === "catalog" && segments.length >= 2) return !path.endsWith(".c4v");
   if (segments[0] === "departments" && segments.length >= 3 && segments[1] !== "") {

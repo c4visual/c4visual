@@ -285,6 +285,7 @@ beforeAll(async () => {
   await runtime.pool.compileInterview(
     "persona-fixture-ready",
     controlledPersonaBase(GOLDEN, PERSONA).files,
+    [],
   );
 });
 afterAll(async () => {

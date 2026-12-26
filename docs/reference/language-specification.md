@@ -266,7 +266,7 @@ catalog/**/*.md                  texts of the documents about systems (spec 1.6)
   UTF-8 without a byte order mark, CRLF line endings written as LF. A file no document names is C4V-DOC-002
   (info). One that is not UTF-8, is larger than 1 MiB or has a name the server refuses (below) is
   C4V-DOC-005 (warning): the model and all other files are read as usual, and the file gets neither
-  C4V-DOC-001 nor C4V-DOC-002. One that is not UTF-8 has no content id. A `.md` file anywhere else is
+  C4V-DOC-001 nor C4V-DOC-002. One that is not UTF-8 or too large has no content id. A `.md` file anywhere else is
   ignored without a finding, as before.
 - Other files (a README in the root, images) are ignored, and so are `.c4v` and `.bpmn` files outside
   the folders above (a root `systems.c4v`, `departments/x.c4v`, `catalog/o2c.bpmn`). Such a

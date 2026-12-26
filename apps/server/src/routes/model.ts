@@ -98,12 +98,21 @@ export function registerModelRoutes(app: FastifyInstance, deps: ModelRouteDepend
     const commit = await models.resolve(params.ref);
     if (commit === null && params.ref === "main") {
       reply.header("cache-control", "private, no-cache");
-      return { commit: null, files: [] };
+      return { commit: null, files: [], documents: [] };
     }
     if (commit === null) throw new ApiProblem("ref_not_found", `No ref or commit ${params.ref}`);
-    if (notModified(request, reply, `"${commit}"`)) return reply;
-    const files = await models.readFiles(commit);
-    return { commit, files: [...files].map(([path, content]) => ({ path, content })) };
+    // `v2`: the answer has the list of documents since spec 1.6. A browser that kept an older one for
+    // the same commit must not get a 304 for it.
+    if (notModified(request, reply, `"${commit}.v2"`)) return reply;
+    const [files, documents] = await Promise.all([
+      models.readFiles(commit),
+      models.readDocuments(commit),
+    ]);
+    return {
+      commit,
+      files: [...files].map(([path, content]) => ({ path, content })),
+      documents: [...documents],
+    };
   });
 }
 

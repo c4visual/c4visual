@@ -154,6 +154,13 @@ export const UploadDelta = z.object({
 
 export type UploadDelta = z.infer<typeof UploadDelta>;
 
+/** Why an upload leaves a document's text out: not UTF-8, above 1 MiB, or a refused name. */
+export const SKIPPED_DOCUMENT_REASONS = ["encoding", "size", "name"] as const;
+
+export const SkippedDocumentReason = z.enum(SKIPPED_DOCUMENT_REASONS);
+
+export type SkippedDocumentReason = z.infer<typeof SkippedDocumentReason>;
+
 /** Answer of the stage route (201): compile result and diff of the staged workspace. */
 export const UploadPreview = z.object({
   /** Pass to the commit route before `expiresAt`. */
@@ -170,6 +177,14 @@ export const UploadPreview = z.object({
   files: z.array(z.object({ path: SafeRelativePath, change: FileChange })),
   /** Uploaded paths outside the workspace layout, sorted; not committed. */
   ignored: z.array(SafeRelativePath),
+  /**
+   * The Markdown files below `catalog/` and `departments/<id>/` the upload leaves out because they
+   * cannot be stored (ADR-0049), sorted by path, each with the reason; the rest is saved. They are in
+   * `ignored` as well. Absent when there are none.
+   */
+  skippedDocuments: z
+    .array(z.object({ path: SafeRelativePath, reason: SkippedDocumentReason }))
+    .optional(),
   /** All diagnostics of the staged workspace, sorted with `compareDiagnostics`. */
   diagnostics: z.array(DiagnosticSchema),
   /**

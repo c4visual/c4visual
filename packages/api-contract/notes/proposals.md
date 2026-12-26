@@ -242,4 +242,4 @@ git holds the content and the heads.
   are unchanged (also for the stage route: it authorizes before it compiles, and the upload's
   file limits bound the staged model); snapshot reference names augment the existing context
   without interpreting
-  arbitrary text as keys. `review.v3` ETags prevent an old cached shape hiding the appended data.
+  arbitrary text as keys. `review.v4` ETags prevent an old cached shape hiding the appended data.

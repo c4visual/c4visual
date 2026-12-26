@@ -355,6 +355,7 @@ test(
     const golden = await s.server.app.interviewDrafts.options.pool.compileInterview(
       `golden-${s.id}`,
       expected,
+      [],
     );
     expect(golden.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(golden.bpmnCoverage).toEqual([

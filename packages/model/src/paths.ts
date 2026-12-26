@@ -238,6 +238,32 @@ export function findMergeCaseTwin(
   return undefined;
 }
 
+/**
+ * The spellings of every folder and file a set of paths holds: `hasTwin` tells whether a path differs
+ * from one of them in letter case only (`findCaseTwin`'s rule), `add` takes a path into the set. For
+ * a caller that judges paths one after the other, in one pass.
+ */
+export function caseSpellings(paths: Iterable<string> = []): {
+  add(path: string): void;
+  hasTwin(path: string): boolean;
+} {
+  const spellings = new Map<string, Set<string>>();
+  const add = (path: string): void => {
+    for (const prefix of prefixes(path)) {
+      const folded = foldedName(prefix);
+      const known = spellings.get(folded);
+      if (known === undefined) spellings.set(folded, new Set([prefix]));
+      else known.add(prefix);
+    }
+  };
+  for (const path of paths) add(path);
+  const hasTwin = (path: string): boolean =>
+    prefixes(path).some((prefix) =>
+      [...(spellings.get(foldedName(prefix)) ?? [])].some((spelling) => spelling !== prefix),
+    );
+  return { add, hasTwin };
+}
+
 /** `a`, `a/b`, `a/b/c.c4v` for `a/b/c.c4v`: every folder of a path, then the path. */
 function prefixes(path: string): string[] {
   const result: string[] = [];

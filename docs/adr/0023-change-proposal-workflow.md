@@ -1,7 +1,8 @@
 # ADR-0023: Change proposal workflow
 
 - **Status:** Accepted; conflict resolution of `.bpmn` files narrowed by
-  [ADR-0025](0025-bpmn-modeler-saves.md) (one side only, conflicted whenever both sides changed it)
+  [ADR-0025](0025-bpmn-modeler-saves.md) (one side only, conflicted whenever both sides changed it), and
+  that of the texts of documents by [ADR-0049](0049-documents-belong-to-processes-and-steps.md)
 - **Date:** 2026-11-05
 - **Extends:** [ADR-0004](0004-app-managed-git-repository.md) (proposal refs, merges, metadata),
   [ADR-0007](0007-editing-dsl-and-guided-forms.md) (review and merge),
@@ -29,6 +30,8 @@
   in [Permissions](#permissions))
 - **Updated:** 2026-11-16, edits of non-conflicted files of a refresh's merge result after the gate
   refused it for new errors (see [Update 2026-11-16](#update-2026-11-16))
+- **Updated:** 2026-12-26, the texts of documents are taken whole (see
+  [Update 2026-12-26](#update-2026-12-26))
 - **Updated:** 2026-12-02, writes a failure can leave halfway: the archive ref and the branch
   deletion in one ref transaction, each write's database records in one transaction, a write
   intent before an append, refresh or follow moves the branch, a push never moves a half-merged
@@ -470,7 +473,8 @@ no superseding ADR.
 - **Who:** Experts and admins with scope `commit`, over `rest`: the refresh writes the scenario
   directly (ADR-0021 "Who writes where"). MCP, the interview and AI never refresh a scenario.
 - **Conflicts** are resolved per file as for a proposal ([Refresh and scope](#refresh-and-scope)):
-  the scenario's side, `main`'s side or an edited text; a `.bpmn`, a binary file, a symbolic link
+  the scenario's side, `main`'s side or an edited text; a `.bpmn`, the text of a document
+  ([Update 2026-12-26](#update-2026-12-26)), a binary file, a symbolic link
   or a file above 1 MiB (`MAX_CONFLICT_TEXT_BYTES`, a side or git's marked merge) takes a side only; the resolutions cover exactly the conflicting files, and markers are never
   committed.
 - **The gate** judges the result against both heads, as ADR-0021 records
@@ -614,8 +618,8 @@ saw"), ADR-0025 (`.bpmn` whole) and this ADR's merge and scenario rules*.
   never onto the head of the merge: later changes on the target stay.
   - Computed as `git revert -m 1` would, without a working tree: an unreachable commit `R` on top
     of `M` with the workspace files of `M^1` (no ref ever points to it), then `git merge-tree
-    --write-tree H R`, whose merge base is `M`; `.bpmn` files merge whole (ADR-0025: a `.bpmn`
-    that a later change and the revert both change is a conflict). The workspace files that
+    --write-tree H R`, whose merge base is `M`; `.bpmn` files and the texts of documents merge whole
+    (ADR-0025, ADR-0049: one that a later change and the revert both change is a conflict). The workspace files that
     differ between `H` and the merged tree are the change set (`FileChanges` on `H`).
   - It then goes through the **one write path** as any create does (`ProposalService`'s create:
     the change set's limits, `authorizeChange` `propose` onto the target on its paths, the base on
@@ -623,7 +627,7 @@ saw"), ADR-0025 (`.bpmn` whole) and this ADR's merge and scenario rules*.
     A counter-change that would bring new errors (a later change uses an element the merge added)
     is refused with them (`compile_errors`, `introduced`), and nothing is created.
 - **Refused, nothing created, with a clear reason:**
-  - later changes on the target touched the same lines (or the same `.bpmn`): 409
+  - later changes on the target touched the same lines (or the same `.bpmn` or document): 409
     `merge_conflict` with the conflicting files (`MergeConflictDetails`). The app never resolves
     a counter-change's conflict; an Expert makes that opposite change by hand, as before;
   - the target head is no longer the `expectedTargetHead` the dialog showed: 409 `ref_changed`
@@ -699,7 +703,7 @@ fixed by changing the proposal first or by merging with git.
   stays for conflicted paths only (`invalid_resolution` `not-conflicted`).
 - **Which paths:** a workspace file (`c4visual.json`, `*.c4v`) that the merge result holds as a
   regular UTF-8 text file. Not a `.bpmn` (`whole-file`: [ADR-0025](0025-bpmn-modeler-saves.md)
-  saves a diagram only whole), not a path the merge result lacks (deleted on a side, or never
+  saves a diagram only whole) and not the text of a document (`whole-file` too, ADR-0049), not a path the merge result lacks (deleted on a side, or never
   there), and not a binary file, a symbolic link or a file outside the workspace layout
   (`invalid_resolution` `not-in-merge`). The rules of every edited text hold: no conflict markers
   (`conflict-markers`), well-formed Unicode (`not-unicode`), one resolution per path
@@ -803,3 +807,25 @@ Alternatives:
   scenario's history) after the fact: it cannot know who wrote it or the operations it was planned
   from, so a KeyUser's replay and the review state would be lost. The intent costs a table and
   a migration, as the close intent's guarantee did.
+
+## Update 2026-12-26
+
+Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), #553): the text of a
+document (a `.md` file below `departments/<id>/` or `catalog/`) is taken whole, as a `.bpmn` is.
+
+- **Changed on both sides**, it is one conflict with two whole texts, also where git could merge the
+  lines: in the review, the merge, the refresh of a proposal, the update of a scenario and a
+  counter-change. An edited mix of both is refused (`invalid_resolution` `whole-file`).
+- **Changed on one side only**, it is taken without a question.
+- **What the dialog starts with:** when a **scenario** is updated from its source, the scenario's own text
+  is preselected (`preselected` of a conflict): it was written for the state the scenario plans. When a
+  **proposal** is refreshed, nothing is preselected and an Expert chooses. A `.bpmn` has no preselection in
+  either. The refresh itself always needs the resolution.
+- **Which texts had changed on both sides** when a scenario was updated is read from the merge commits
+  that brought the source in: their merge base, the text on both sides and the merged one
+  (`documentUpdates`). No table and no trailer, so it survives a restore and covers a merge that came by
+  git push, where the merged text may equal neither side. The app shows the list from 0.6.1 on.
+- **A text that cannot be read** (not UTF-8, from before spec 1.6) can be the side taken, and stays as it
+  is. A counter-change cannot write such a text back, nor one whose name the app never writes: it leaves
+  them out and names them (`omitted`).
+- **Before:** every `.md` file merged by lines, as it still does outside those folders.

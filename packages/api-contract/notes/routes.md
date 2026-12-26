@@ -179,7 +179,9 @@ hook sends (server: `requireTokenScope`).
   the compiler also reads (and reports) workspace files outside the layout. A tree without
   workspace files gives `files: []`. A missing `main` is the empty tree (as for uploads):
   `{ commit: null, files: [] }`, no ETag; save onto it with `expectedParent: null`. `commit` is
-  `null` only then; any other missing ref is `ref_not_found`.
+  `null` only then; any other missing ref is `ref_not_found`. `documents` (optional: an older server
+  sends none) lists the Markdown files as `{ path, id, unreadable? }`, the second input of the compile,
+  never their texts: the file route returns one when it is opened. The ETag ends with `.v2` since then.
 - **Departments** are org keys everywhere (`org:einkauf`): `Session.departments`, the `department`
   filters. The server stores department ids and maps `einkauf` ↔ `org:einkauf`. Role mappings are
   the one exception: they configure grants and take the plain id (`DepartmentId`, see below).
@@ -189,7 +191,8 @@ hook sends (server: `requireTokenScope`).
   (base64). Paths must pass `isSafeRelativePath` (also the zip-slip check for zip entries; it and
   `MAX_PATH_LENGTH` live in `@c4visual/model` and are re-exported here); files
   outside the layout (`isWorkspaceFilePath`, spec §3) are ignored and listed in
-  `UploadPreview.ignored`. A zip wrapped in one top-level folder (the workspace folder zipped as a
+  `UploadPreview.ignored`. A document's text that cannot be stored is left out alone and listed there and
+  in `skippedDocuments` with the reason (`encoding`, `size`, `name`). A zip wrapped in one top-level folder (the workspace folder zipped as a
   whole) is read relative to it. The preview holds diagnostics, file changes, the model's
   semantic diff (`diff`: `ModelDiffSchema`, the `ModelDiff` of `@c4visual/model` with field-level
   changes and values) and its keys (`elements`: `ElementChanges`, added/removed/changed keys, for
