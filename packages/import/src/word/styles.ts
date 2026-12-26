@@ -11,6 +11,8 @@ export interface CharacterFormat {
   struck?: boolean;
   /** Raised or lowered. */
   shifted?: boolean;
+  /** The symbol font whose signs the letters stand for; empty for any other font. */
+  symbols?: string;
   style?: string;
 }
 
@@ -56,6 +58,9 @@ export function smallNumber(value: string | undefined, max: number): number | un
   return number <= max ? number : undefined;
 }
 
+/** Fonts that show a sign in place of each letter. */
+const SYMBOL_FONTS = ["symbol", "webdings", "wingdings", "wingdings 2", "wingdings 3"];
+
 /** Takes one element of `w:rPr` into `format`. */
 export function readCharacterFormat(
   name: string,
@@ -68,7 +73,12 @@ export function readCharacterFormat(
   else if (name === "w:strike" || name === "w:dstrike") format.struck = onOff(attrs());
   else if (name === "w:vertAlign")
     format.shifted = ["superscript", "subscript"].includes(wordAttribute(attrs(), "val") ?? "");
-  else if (name === "w:rStyle") {
+  else if (name === "w:rFonts") {
+    const attributes = attrs();
+    const font = wordAttribute(attributes, "ascii") ?? wordAttribute(attributes, "hAnsi");
+    if (font !== undefined)
+      format.symbols = SYMBOL_FONTS.includes(font.toLowerCase()) ? font.toLowerCase() : "";
+  } else if (name === "w:rStyle") {
     const style = wordAttribute(attrs(), "val");
     if (style !== undefined) format.style = style;
   }
@@ -161,7 +171,10 @@ export class Styles {
     const named = (pattern: RegExp) => chain.some(({ name }) => pattern.test(name));
     const inherited = <K extends keyof ParagraphFormat>(key: K) =>
       chain.find(({ paragraph }) => paragraph[key] !== undefined)?.paragraph[key];
-    const outline = inherited("outline") ?? (named(/^title$/) ? 0 : undefined);
+    // Google Docs says only by the name of a style that it is a heading.
+    const outline = chain
+      .map(({ name, paragraph }) => paragraph.outline ?? outlineOfName(name))
+      .find((found) => found !== undefined);
     const list = inherited("list");
     const level = inherited("level");
     const style: ParagraphStyle = {
@@ -186,6 +199,12 @@ export class Styles {
     }
     return format;
   }
+}
+
+function outlineOfName(name: string): number | undefined {
+  if (name === "title") return 0;
+  const level = /^heading ([1-9])$/.exec(name)?.[1];
+  return level === undefined ? undefined : Number(level) - 1;
 }
 
 /** The formats of a style chain in one, the nearest style first. */

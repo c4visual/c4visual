@@ -201,6 +201,7 @@ describe("route token scopes (ADR-0024)", () => {
     expect(sessionOnly.map((probe) => probe.name).sort()).toEqual([
       "acquireInterviewReviewWriter",
       "acquireInterviewWriter",
+      "addWordImportFile",
       "aiSettings",
       "allowPicture",
       "beginInterview",
@@ -220,12 +221,14 @@ describe("route token scopes (ADR-0024)", () => {
       "createValueStreamDraftProposal",
       "createValueStreamIdeaDraft",
       "createValueStreamReport",
+      "createWordImport",
       "decideOAuthAuthorization",
       "deleteColourProfile",
       "deleteLocalAccount",
       "deleteRoleAssignment",
       "deleteRoleMapping",
       "disableLocalAccount",
+      "discardWordImport",
       "enableLocalAccount",
       "endUserSessions",
       "heartbeatInterviewWriter",
@@ -287,6 +290,10 @@ describe("route token scopes (ADR-0024)", () => {
       "userAccess",
       "userPreferences",
       "valueStreamReportSchedules",
+      "wordImport",
+      "wordImportFile",
+      "wordImportOriginal",
+      "wordImportPicture",
     ]);
     for (const probe of sessionOnly) {
       const response = await call(app, probe, { authorization: `Bearer ${viewer}` });

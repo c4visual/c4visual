@@ -856,3 +856,17 @@ export {
   WordLost,
   WordLostKind,
 } from "./word-files";
+export {
+  AddWordImportFileRequest,
+  InvalidWordFileDetails,
+  WORD_IMPORT_LIMITS,
+  WordImport,
+  WordImportFile,
+  WordImportFileParams,
+  WordImportFileText,
+  WordImportFullDetails,
+  WordImportOriginalFile,
+  WordImportParams,
+  WordImportPictureFile,
+  WordImportPictureParams,
+} from "./word-imports";

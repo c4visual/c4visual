@@ -221,4 +221,16 @@ describe("hostile files", () => {
     const body = p("a", inList(1)) + p("b", inList(1)) + p("c", inList(1, 8));
     expect(refused({ body, numbering: lists })).toBe("read");
   });
+
+  // Together about half a second; the square of any of them would be minutes, past the test's timeout.
+  test("texts whose cost would grow with the square of their length", () => {
+    const long = 300_000;
+    const heading = '<w:outlineLvl w:val="0"/>';
+    const mixed = Array.from({ length: 40_000 }, (_, at) => r("ab", at % 2 ? "<w:b/>" : "<w:i/>"));
+    expect(refused({ body: p(`a${" ".repeat(long)}b`) })).toBe("read");
+    expect(refused({ body: p(`${"#".repeat(long)}b`, heading) })).toBe("read");
+    expect(refused({ body: p(mixed.join("")) })).toBe("read");
+    const open = '<w:fldChar w:fldCharType="begin"/>'.repeat(8000);
+    expect(refused({ body: p(`<w:r>${open}</w:r>`) })).toBe("damaged");
+  });
 });

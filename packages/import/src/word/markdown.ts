@@ -135,9 +135,12 @@ function paragraph(block: Paragraph): string {
   // A heading is one line of text; a picture in it follows it.
   const pictures = block.inlines.filter((inline) => inline.kind === "picture");
   const words = block.inlines.filter((inline) => inline.kind !== "picture");
-  const text = inlines(words, "heading").replace(/(#+)$/, "\\$1");
+  const text = inlines(words, "heading");
   return [
-    ...(text === "" ? [] : [`${"#".repeat(block.heading)} ${text}`]),
+    // Markdown would take a "#" at the end for a part of the heading's own mark.
+    ...(text === ""
+      ? []
+      : [`${"#".repeat(block.heading)} ${text.endsWith("#") ? `${text.slice(0, -1)}\\#` : text}`]),
     ...pictures.map(picture),
   ].join("\n\n");
 }
@@ -242,7 +245,7 @@ function line(parts: readonly Inline[], plain: boolean): string {
     }
   }
   flush();
-  return text.replace(/^\s+|\s+$/gu, "").replace(/[ \t\r\n]+/g, " ");
+  return text.trim().replace(/[ \t\r\n]+/g, " ");
 }
 
 /** Neighbouring texts that lead to the same address, or to none. */
@@ -276,10 +279,17 @@ type Stretch = readonly [start: number, end: number];
  */
 function emphasized(characters: readonly Character[]): string {
   const bold = stretches(characters, "bold");
-  const italic = stretches(characters, "italic").flatMap((stretch) => {
-    const [part] = tidy(characters, bold.reduce(withoutOverlap, stretch));
-    return part === undefined ? [] : [bold.reduce(withoutOverlap, part)];
-  });
+  /** The bold stretch each character stands in. */
+  const boldAt = new Map<number, Stretch>();
+  for (const stretch of bold)
+    for (let at = stretch[0]; at < stretch[1]; at++) boldAt.set(at, stretch);
+  const uncrossed = (stretch: Stretch) =>
+    [boldAt.get(stretch[0]), boldAt.get(stretch[1] - 1)]
+      .filter((other) => other !== undefined)
+      .reduce(withoutOverlap, stretch);
+  const italic = stretches(characters, "italic").flatMap((stretch) =>
+    tidy(characters, uncrossed(stretch)).map(uncrossed),
+  );
   const starts = new Map<number, { mark: string; end: number }[]>();
   for (const [mark, all] of [
     ["**", bold],

@@ -9,6 +9,8 @@ interface Level {
   format: string;
   text: string;
   style?: string;
+  /** `0`: it never starts anew; `n`: only after the level `n` (counted from 1) or a higher one. */
+  restart?: number;
 }
 
 interface AbstractList {
@@ -45,6 +47,7 @@ export class Lists {
   private readonly lists = new Map<string, List>();
   private readonly byStyle = new Map<string, AbstractList>();
   private readonly counters = new Map<string, (number | undefined)[]>();
+  /** The levels each list was used on, as `<list>:<level>`. */
   private readonly started = new Set<string>();
 
   /** `xml` is the numbering part, if the file has one. */
@@ -82,8 +85,13 @@ export class Lists {
           if (abstract !== undefined && style !== undefined) this.byStyle.set(style, abstract);
         } else if (level !== undefined) {
           if (name === "w:start") level.start = smallNumber(value(), MAX_NUMBER) ?? 1;
-          else if (name === "w:numFmt") level.format = value() ?? "decimal";
-          else if (name === "w:lvlText") level.text = value() ?? "";
+          else if (name === "w:numFmt") {
+            // Word writes a format of its own such as "001" beside the plain one for older versions.
+            if (level.format !== "custom") level.format = value() ?? "decimal";
+          } else if (name === "w:lvlRestart") {
+            const restart = smallNumber(value(), LEVELS);
+            if (restart !== undefined) level.restart = restart;
+          } else if (name === "w:lvlText") level.text = value() ?? "";
           else if (name === "w:pStyle") {
             const style = value();
             if (style !== undefined) level.style = style;
@@ -125,19 +133,21 @@ export class Lists {
       counters = [];
       this.counters.set(list.abstract, counters);
     }
-    if (!this.started.has(id)) {
-      this.started.add(id);
-      // The first paragraph of a list that starts anew; from then on it counts as the others do.
-      for (const [at, start] of list.starts) counters[at] = start - 1;
+    const first = list.starts.get(level);
+    if (first !== undefined && !this.started.has(`${id}:${level}`)) {
+      this.started.add(`${id}:${level}`);
+      // The first paragraph on a level that starts anew; from then on it counts as the others do.
+      counters[level] = first - 1;
     }
     for (let above = 0; above < level; above++) counters[above] ??= levels.get(above)?.start ?? 1;
     const before = counters[level];
     const number = Math.min(
-      before === undefined ? (levels.get(level)?.start ?? 1) : before + 1,
+      before === undefined ? (first ?? levels.get(level)?.start ?? 1) : before + 1,
       MAX_NUMBER,
     );
     counters[level] = number;
-    counters.length = level + 1;
+    for (let below = level + 1; below < counters.length; below++)
+      if (level < (levels.get(below)?.restart ?? LEVELS)) counters[below] = undefined;
     const shown = levels.get(level);
     if (shown === undefined || shown.format === "none") return undefined;
     const bullet = shown.format === "bullet";

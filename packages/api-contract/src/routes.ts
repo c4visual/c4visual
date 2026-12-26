@@ -256,6 +256,17 @@ import {
  * for writes to `main` or a scenario and for closing a proposal as a reviewer, `none` for
  * session-only and public routes.
  */
+import {
+  AddWordImportFileRequest,
+  WordImport,
+  WordImportFileParams,
+  WordImportFileText,
+  WordImportOriginalFile,
+  WordImportParams,
+  WordImportPictureFile,
+  WordImportPictureParams,
+} from "./word-imports";
+
 export const ROUTES = {
   /** Database and writable-repository readiness, for container health checks. */
   health: {
@@ -2591,6 +2602,88 @@ export const ROUTES = {
     request: { params: RefParams, query: DocumentArchiveQuery },
     response: DocumentArchiveFile,
     errors: ["ref_not_found"],
+  },
+  // Word files on their way to becoming documents (ADR-0049). Login sessions only, and each import only
+  // for the person who opened it: for everyone else it does not exist (`word_import_not_found`).
+  /** Opens an import without files. A person's fourth one discards their oldest. */
+  createWordImport: {
+    method: "POST",
+    path: "/api/v1/word-imports",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 201,
+    request: {},
+    response: WordImport,
+    errors: [],
+  },
+  /** An import with its files, without their texts. */
+  wordImport: {
+    method: "GET",
+    path: "/api/v1/word-imports/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WordImportParams },
+    response: WordImport,
+    errors: ["word_import_not_found"],
+  },
+  /**
+   * Reads a Word file (`.docx`) and adds it. Over the limit of an upload: `payload_too_large` with
+   * `PayloadTooLargeDetails`. While others are read, a retryable `service_unavailable`.
+   */
+  addWordImportFile: {
+    method: "POST",
+    path: "/api/v1/word-imports/:id/files",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 201,
+    request: { params: WordImportParams, body: AddWordImportFileRequest },
+    response: WordImportFileText,
+    errors: ["invalid_word_file", "word_import_not_found", "word_import_full"],
+  },
+  /** A file of an import with its text. */
+  wordImportFile: {
+    method: "GET",
+    path: "/api/v1/word-imports/:id/files/:file",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WordImportFileParams },
+    response: WordImportFileText,
+    errors: ["word_import_not_found"],
+  },
+  /** The Word file itself, as a download (`WordImportOriginalFile`). */
+  wordImportOriginal: {
+    method: "GET",
+    path: "/api/v1/word-imports/:id/files/:file/original",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WordImportFileParams },
+    response: WordImportOriginalFile,
+    errors: ["word_import_not_found"],
+  },
+  /** A picture of an import (`WordImportPictureFile`). It is in no picture store yet. */
+  wordImportPicture: {
+    method: "GET",
+    path: "/api/v1/word-imports/:id/pictures/:hash",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WordImportPictureParams },
+    response: WordImportPictureFile,
+    errors: ["word_import_not_found"],
+  },
+  /** Deletes an import with everything in it. `conflict` while it is being saved. */
+  discardWordImport: {
+    method: "DELETE",
+    path: "/api/v1/word-imports/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: WordImportParams },
+    response: NoContent,
+    errors: ["word_import_not_found", "conflict"],
   },
   // Comments on processes and steps (ADR-0044): app data, every reading role reads and writes
   // them, so the role is `viewer`; resolving (Experts, admins, the process department's KeyUsers)

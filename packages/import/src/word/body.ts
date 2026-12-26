@@ -6,6 +6,7 @@ import type { Lists } from "./numbering";
 import { parseWordXml, wordAttribute } from "./package";
 import {
   type CharacterFormat,
+  onOff,
   type ParagraphFormat,
   readCharacterFormat,
   readParagraphFormat,
@@ -93,8 +94,9 @@ const PROPERTY_FIELDS = [
   "USERADDRESS",
   "FILENAME",
 ];
-/** Properties that name a person, as content controls name them. */
-const PERSON_PROPERTY = /creator|lastModifiedBy|author|manager/i;
+/** Properties that name a person or a path, as content controls and the fields `DOCPROPERTY` and `INFO` do. */
+const PERSON_PROPERTY =
+  /creator|lastModifiedBy|lastSavedBy|author|manager|fileName|directory|template/i;
 
 /** Elements left out as a whole: the state before a tracked change. */
 const BEFORE_CHANGE = new Set([
@@ -109,8 +111,17 @@ const BEFORE_CHANGE = new Set([
   "w:numberingChange",
 ]);
 
-/** Kinds of drawing Word can only show with the picture it stores beside them (ink, 3D models). */
-const PICTURE_ONLY = /^(?:wpi|aink|am3d)$/;
+/**
+ * What this reader finds its way in when Word offers a newer and an older way to say the same
+ * (`mc:AlternateContent`): shapes, groups, charts and the like. For anything else, such as an emoji, ink or a
+ * 3D model, the older way is a character or a picture.
+ */
+const UNDERSTOOD = /^(?:wps|wpg|wpc|wp14|w14|w15|a14|c14|cx\d*)$/;
+
+/** Fields that show nothing, so nothing is missed without a result. */
+const SILENT_FIELDS = ["XE", "TC", "TA", "RD", "SET", "ASK", "FILLIN", "PRIVATE", "ADVANCE"];
+/** Fields in fields. Word stops at twenty. */
+const MAX_FIELD_DEPTH = 50;
 
 interface Field {
   /** Whether the field is one element (`w:fldSimple`) or spans runs. */
@@ -119,7 +130,11 @@ interface Field {
   result: boolean;
   /** Its result is left out. */
   leftOut: boolean;
+  /** Whether the result showed anything. */
+  shown: boolean;
   link?: string;
+  /** A box to tick or a list to choose from, of the forms before Word 2007. */
+  form?: { ticked?: boolean; readonly entries: string[]; chosen: number };
 }
 
 interface OpenParagraph {
@@ -145,9 +160,16 @@ interface OpenTable {
 interface OpenDrawing {
   readonly older: boolean;
   alternative: string;
-  pictures: OpenPicture[];
+  readonly pictures: OpenPicture[];
   other: WordLostKind | undefined;
+  /** Shapes that show neither a text nor a picture. */
+  shapes: number;
+  /** Whether a text box in it has a text. */
   text: boolean;
+  /** The text boxes being read: the pictures before each, and whether it has a text. */
+  readonly boxes: { readonly pictures: number; text: boolean }[];
+  /** Drawings in its text boxes: their pictures are its own. */
+  depth: number;
 }
 
 interface OpenPicture {
@@ -189,10 +211,28 @@ function alternativeText(text: string | undefined): string {
   return [...clean].slice(0, MAX_ALTERNATIVE_TEXT).join("").trim();
 }
 
-/** The address and the place of a `HYPERLINK` field. */
+/** The address of a `HYPERLINK` field with the place in it. */
 function fieldLink(instruction: string): string | undefined {
   const match = /^\s*HYPERLINK\s+(?:"([^"]*)"|([^\s\\"]\S*))/i.exec(instruction);
-  return match?.[1] ?? match?.[2];
+  const address = match?.[1] ?? match?.[2];
+  const place = /\\l\s+"([^"]+)"/i.exec(instruction)?.[1];
+  return address === undefined || address === "" ? undefined : withPlace(address, place);
+}
+
+function withPlace(address: string, place: string | undefined): string {
+  return place === undefined || address.includes("#") ? address : `${address}#${place}`;
+}
+
+function fieldName(instruction: string): string {
+  return /^\s*([A-Za-z]+)/.exec(instruction)?.[1]?.toUpperCase() ?? "";
+}
+
+/** Whether a field shows a person or a path from the file's properties. */
+function isPropertyField(instruction: string): boolean {
+  const name = fieldName(instruction);
+  if (PROPERTY_FIELDS.includes(name)) return true;
+  if (name !== "DOCPROPERTY" && name !== "INFO") return false;
+  return PERSON_PROPERTY.test(/^\s*[A-Za-z]+\s+([^\\]*)/.exec(instruction)?.[1] ?? "");
 }
 
 /** Reads the text part `part` of a Word file. */
@@ -230,7 +270,10 @@ class BodyReader {
   private capture: "text" | "instruction" | undefined;
   private readonly fields: Field[] = [];
   private readonly links: (string | undefined)[] = [];
-  private readonly alternatives: { chosen: boolean }[] = [];
+  private readonly alternatives: { chosen: boolean; readonly skipped: boolean }[] = [];
+  /** The content controls being read, and whether the content of each is left out. */
+  private readonly controls: boolean[] = [];
+  private inBoxText = false;
   private drawing: OpenDrawing | undefined;
   private picture: OpenPicture | undefined;
   private skipped: Skip | undefined;
@@ -249,7 +292,9 @@ class BodyReader {
       this.skipped.open?.(name, attrs);
       return;
     }
-    if (this.drawing !== undefined) this.openInDrawing(this.drawing, name, attrs);
+    if (name === "mc:AlternateContent") this.alternatives.push({ chosen: false, skipped: false });
+    else if (name === "mc:Choice" || name === "mc:Fallback") this.alternative(name, attrs);
+    else if (this.drawing !== undefined) this.openInDrawing(this.drawing, name, attrs);
     else if (BEFORE_CHANGE.has(name)) {
       this.lost.add("tracked_change");
       this.skip();
@@ -259,6 +304,7 @@ class BodyReader {
     else if (this.inRowProperties) {
       if (name === "w:del") this.deleteRow();
       else if (name === "w:ins") this.lost.add("tracked_change");
+      else if (name === "w:hidden") this.hideRow(onOff(attrs()));
       else if (name === "w:gridBefore") this.padRow(wordAttribute(attrs(), "val"));
     } else this.openInText(name, attrs);
   }
@@ -269,6 +315,16 @@ class BodyReader {
       const { end, text } = this.skipped;
       this.skipped = undefined;
       end?.(text);
+      return;
+    }
+    if (name === "mc:AlternateContent") {
+      const alternative = this.alternatives.pop();
+      if (alternative?.skipped === true && !alternative.chosen && !this.leftOut())
+        this.lost.add("shape");
+      return;
+    }
+    if (this.drawing !== undefined) {
+      this.closeInDrawing(this.drawing, name);
       return;
     }
     switch (name) {
@@ -296,17 +352,10 @@ class BodyReader {
         return;
       case "w:fldSimple":
         // One that spans runs and never ended inside it ends with it.
-        while (this.fields.length > 0 && this.fields.pop()?.simple !== true);
+        while (this.fields.length > 0 && this.endField()?.simple !== true);
         return;
-      case "w:drawing":
-      case "w:pict":
-        this.endDrawing();
-        return;
-      case "pic:pic":
-        this.picture = undefined;
-        return;
-      case "mc:AlternateContent":
-        this.alternatives.pop();
+      case "w:sdtContent":
+        this.controls.pop();
         return;
       case "w:tc":
         this.endCell();
@@ -325,6 +374,11 @@ class BodyReader {
   text(value: string): void {
     if (this.skipped !== undefined) {
       if (!this.skipped.text && value.trim() !== "") this.skipped.text = true;
+      return;
+    }
+    if (this.drawing !== undefined) {
+      const box = this.drawing.boxes.at(-1);
+      if (box !== undefined && this.inBoxText && value.trim() !== "") box.text = true;
       return;
     }
     if (this.capture === "text") this.addText(value);
@@ -382,11 +436,13 @@ class BodyReader {
         this.capture = "instruction";
         return;
       case "w:tab":
+      case "w:ptab":
         if (this.run !== undefined) this.addText(" ");
         return;
       case "w:br": {
         const type = wordAttribute(attrs(), "type");
         if (type === undefined || type === "textWrapping") this.addInline({ kind: "break" });
+        else this.addText(" ");
         return;
       }
       case "w:cr":
@@ -396,14 +452,17 @@ class BodyReader {
         this.addText("\u2011");
         return;
       case "w:sym":
-        this.addSymbol(attrs());
+        this.addSymbol(
+          wordAttribute(attrs(), "font") ?? "",
+          Number.parseInt(wordAttribute(attrs(), "char") ?? "", 16),
+        );
         return;
       case "w:fldChar":
         this.fieldCharacter(wordAttribute(attrs(), "fldCharType"));
         return;
       case "w:fldSimple": {
         const instruction = wordAttribute(attrs(), "instr") ?? "";
-        this.fields.push({ simple: true, instruction, result: false, leftOut: false });
+        this.startField(true, instruction);
         this.startResult();
         return;
       }
@@ -417,15 +476,19 @@ class BodyReader {
           alternative: "",
           pictures: [],
           other: undefined,
+          shapes: 0,
           text: false,
+          boxes: [],
+          depth: 0,
         };
         return;
-      case "mc:AlternateContent":
-        this.alternatives.push({ chosen: false });
-        return;
-      case "mc:Choice":
-      case "mc:Fallback":
-        this.alternative(name, attrs);
+      case "w:checkBox":
+      case "w:ddList":
+      case "w:default":
+      case "w:checked":
+      case "w:result":
+      case "w:listEntry":
+        this.formField(name, attrs());
         return;
       case "w:ins":
       case "w:moveTo":
@@ -433,7 +496,14 @@ class BodyReader {
         return;
       case "w:del":
       case "w:moveFrom":
-        this.leaveOut("tracked_change");
+        if (!this.leftOut()) this.lost.add("tracked_change");
+        this.skip({
+          // A field may end in a text that was deleted.
+          open: (inside, attributes) => {
+            if (inside === "w:fldChar")
+              this.fieldCharacter(wordAttribute(attributes(), "fldCharType"));
+          },
+        });
         return;
       case "w:object":
         this.embedded();
@@ -531,12 +601,19 @@ class BodyReader {
 
   /** Whether the place being read belongs to a field whose result is left out, or to its instruction. */
   private leftOut(): boolean {
-    return this.fields.some(({ result, leftOut }) => leftOut || !result);
+    return (
+      this.controls.includes(true) || this.fields.some(({ result, leftOut }) => leftOut || !result)
+    );
+  }
+
+  private showsResult(): void {
+    for (const field of this.fields) field.shown = true;
   }
 
   private addInline(inline: Inline): void {
     if (this.paragraph === undefined || this.leftOut()) return;
     if (this.run !== undefined && this.isHidden(this.run)) return;
+    this.showsResult();
     this.paragraph.inlines.push(inline);
   }
 
@@ -562,7 +639,7 @@ class BodyReader {
   private addText(raw: string): void {
     const { paragraph, run } = this;
     if (paragraph === undefined || run === undefined || this.leftOut()) return;
-    const text = raw.replace(CONTROL, "").replace(/\u00ad/g, "");
+    const text = this.signs(raw.replace(CONTROL, "").replace(/\u00ad/g, ""), run);
     if (text === "") return;
     const visible = text.trim() !== "";
     if (this.isHidden(run)) {
@@ -575,8 +652,8 @@ class BodyReader {
       if (run.struck ?? styled.struck) this.lost.addAt("strikethrough", paragraph);
       if (run.shifted ?? styled.shifted) this.lost.addAt("raised_lowered", paragraph);
     }
-    const link = this.fields.findLast((field) => field.link !== undefined)?.link;
-    const target = this.links.at(-1) ?? link;
+    this.showsResult();
+    const target = this.linkHere();
     paragraph.inlines.push({
       kind: "text",
       text,
@@ -586,16 +663,29 @@ class BodyReader {
     });
   }
 
+  private linkHere(): string | undefined {
+    return this.links.at(-1) ?? this.fields.findLast((field) => field.link !== undefined)?.link;
+  }
+
+  /** The text with the signs that a symbol font shows for its letters. */
+  private signs(text: string, run: CharacterFormat): string {
+    const font = run.symbols ?? this.styled(run).symbols ?? "";
+    if (font === "" && !/[\uf000-\uf0ff]/.test(text)) return text;
+    return text.replace(font === "" ? /[\uf000-\uf0ff]/g : /[^\s\u0100-\uefff]/g, (letter) => {
+      const sign = SYMBOLS[font]?.[letter.charCodeAt(0) & 0xff];
+      if (sign === undefined) this.lost.addAt("symbol", this.paragraph);
+      return sign ?? "";
+    });
+  }
+
   private count(characters: number): void {
     this.characters += characters;
     if (this.characters > this.context.maxCharacters)
       throw new WordFileError("text_too_long", "The text is too long for one document");
   }
 
-  private addSymbol(attributes: Readonly<Record<string, string>>): void {
-    const font = (wordAttribute(attributes, "font") ?? "").toLowerCase();
-    const code = Number.parseInt(wordAttribute(attributes, "char") ?? "", 16) & 0xff;
-    const symbol = SYMBOLS[font]?.[code];
+  private addSymbol(font: string, code: number): void {
+    const symbol = SYMBOLS[font.toLowerCase()]?.[code & 0xff];
     if (symbol !== undefined) this.addText(symbol);
     else if (!this.leftOut()) this.lost.add("symbol");
   }
@@ -631,7 +721,8 @@ class BodyReader {
       this.leaveOutContents();
       return;
     }
-    const heading = outline < 9 && this.tables.length === 0 ? Math.min(outline + 1, 6) : 0;
+    // In the cell of a table it is written as a text (markdown.ts); in a frame it stays a heading.
+    const heading = outline < 9 ? Math.min(outline + 1, 6) : 0;
     if (number !== undefined && (heading > 0 ? number.number !== undefined : !number.plain))
       this.lost.add("numbering");
     this.addBlock({
@@ -658,22 +749,70 @@ class BodyReader {
   // ---------------------------------------------------------------------------- fields and links
 
   private fieldCharacter(type: string | undefined): void {
-    if (type === "begin")
-      this.fields.push({ simple: false, instruction: "", result: false, leftOut: false });
+    if (type === "begin") this.startField(false, "");
     else if (type === "separate") {
       if (this.fields.at(-1)?.simple === false) this.startResult();
-    } else if (type === "end" && this.fields.at(-1)?.simple === false) this.fields.pop();
+    } else if (type === "end" && this.fields.at(-1)?.simple === false) this.endField();
+  }
+
+  private startField(simple: boolean, instruction: string): void {
+    if (this.fields.length >= MAX_FIELD_DEPTH) throw damagedWord("Too many fields in fields");
+    this.fields.push({ simple, instruction, result: false, leftOut: false, shown: false });
+  }
+
+  /** What a box to tick or a list to choose from says about itself. */
+  private formField(name: string, attributes: Readonly<Record<string, string>>): void {
+    const field = this.fields.at(-1);
+    if (field === undefined || field.result) return;
+    if (name === "w:checkBox" || name === "w:ddList") {
+      field.form = { entries: [], chosen: 0 };
+      return;
+    }
+    const { form } = field;
+    if (form === undefined) return;
+    const value = wordAttribute(attributes, "val");
+    if (name === "w:listEntry") form.entries.push(value ?? "");
+    else if (name === "w:result") form.chosen = smallNumber(value, 1000) ?? 0;
+    else if (name === "w:checked") form.ticked = onOff(attributes);
+    else {
+      form.ticked ??= onOff(attributes);
+      form.chosen = smallNumber(value, 1000) ?? form.chosen;
+    }
+  }
+
+  /** Ends the innermost field. One without a result in the file says itself what it shows. */
+  private endField(): Field | undefined {
+    const field = this.fields.pop();
+    if (field === undefined || field.shown || field.leftOut || this.leftOut()) return field;
+    const { instruction, form } = field;
+    const name = fieldName(instruction);
+    const argument = /^\s*[A-Za-z]+\s+(.*)$/s.exec(instruction)?.[1]?.trim() ?? "";
+    if (name === "FORMCHECKBOX") this.addText(form?.ticked === true ? "☒" : "☐");
+    else if (name === "FORMDROPDOWN") this.addText(form?.entries[form.chosen] ?? "");
+    else if (field.result) return field;
+    else if (name === "SYMBOL") {
+      const code = /^(0x[0-9a-f]+|\d+)/i.exec(argument)?.[1];
+      this.addSymbol(/\\f\s+"([^"]*)"/i.exec(argument)?.[1] ?? "", Number(code));
+    } else if (name === "MACROBUTTON") this.addText(argument.replace(/^\S+\s*/, ""));
+    else if (name === "EQ") this.lost.add("equation");
+    else if (CONTENTS_FIELDS.includes(name)) this.leaveOutContents();
+    else if (isPropertyField(instruction)) this.lost.add("property_field");
+    else if (name !== "" && !SILENT_FIELDS.includes(name)) this.lost.add("field");
+    return field;
   }
 
   private startResult(): void {
-    const outer = this.fields.slice(0, -1).some(({ result, leftOut }) => leftOut || !result);
     const field = this.fields.at(-1);
     if (field === undefined || field.result) return;
+    // Whether what is around the field is left out: the field itself still counts as its instruction.
+    this.fields.pop();
+    const outer = this.leftOut();
+    this.fields.push(field);
     field.result = true;
-    const name = /^\s*([A-Za-z]+)/.exec(field.instruction)?.[1]?.toUpperCase() ?? "";
+    const name = fieldName(field.instruction);
     const kind = CONTENTS_FIELDS.includes(name)
       ? "table_of_contents"
-      : PROPERTY_FIELDS.includes(name)
+      : isPropertyField(field.instruction)
         ? "property_field"
         : undefined;
     if (kind !== undefined) {
@@ -692,12 +831,7 @@ class BodyReader {
     const id = attributes["r:id"];
     const anchor = wordAttribute(attributes, "anchor");
     const target = id === undefined ? undefined : this.context.link(id);
-    const address =
-      target === undefined
-        ? undefined
-        : linkAddress(
-            anchor === undefined || target.includes("#") ? target : `${target}#${anchor}`,
-          );
+    const address = target === undefined ? undefined : linkAddress(withPlace(target, anchor));
     if (address === undefined && !this.leftOut()) this.lost.add("link");
     return address;
   }
@@ -724,12 +858,12 @@ class BodyReader {
   private controlContent(): void {
     const left = this.control;
     this.control = undefined;
-    if (left === undefined) return;
-    if (!this.leftOut()) {
+    if (left !== undefined && !this.leftOut()) {
       if (left === "table_of_contents") this.leaveOutContents();
       else if (left !== "hint") this.lost.add(left);
     }
-    this.skip();
+    // Read all the same: the control may stand around a cell, whose place in the row stays.
+    this.controls.push(left !== undefined);
   }
 
   // ------------------------------------------------------------------------- pictures and shapes
@@ -737,9 +871,15 @@ class BodyReader {
   private alternative(name: string, attrs: () => Readonly<Record<string, string>>): void {
     const alternative = this.alternatives.at(-1);
     if (alternative === undefined) return;
-    const picture = name === "mc:Choice" && PICTURE_ONLY.test(attrs().Requires ?? "");
-    if (alternative.chosen || picture) this.skip();
-    else alternative.chosen = true;
+    const understood =
+      name === "mc:Fallback" ||
+      (attrs().Requires ?? "").split(/\s+/).every((prefix) => UNDERSTOOD.test(prefix));
+    if (!alternative.chosen && understood) {
+      alternative.chosen = true;
+      return;
+    }
+    if (!understood) this.alternatives.splice(-1, 1, { ...alternative, skipped: true });
+    this.skip();
   }
 
   private embedded(): void {
@@ -761,22 +901,31 @@ class BodyReader {
     attrs: () => Readonly<Record<string, string>>,
   ): void {
     switch (name) {
-      case "mc:AlternateContent":
-        this.alternatives.push({ chosen: false });
+      case "w:drawing":
+      case "w:pict":
+        drawing.depth++;
         return;
-      case "mc:Choice":
-      case "mc:Fallback":
-        this.alternative(name, attrs);
+      case "w:t":
+        this.inBoxText = true;
+        return;
+      case "w:del":
+      case "w:moveFrom":
+        this.skip();
+        return;
+      case "a:hlinkClick":
+        // The link of a picture.
+        this.lost.addAt("link", drawing);
         return;
       case "wp:docPr":
         drawing.alternative = attrs().descr ?? "";
         return;
       case "pic:pic":
-        this.picture = { alternative: "", linked: false, cropped: false };
+        this.picture = { alternative: drawing.alternative, linked: false, cropped: false };
         drawing.pictures.push(this.picture);
         return;
       case "pic:cNvPr":
-        if (this.picture !== undefined) this.picture.alternative = attrs().descr ?? "";
+        if (this.picture !== undefined && alternativeText(attrs().descr) !== "")
+          this.picture.alternative = attrs().descr ?? "";
         return;
       case "a:blip": {
         if (this.picture === undefined) return;
@@ -793,6 +942,7 @@ class BodyReader {
       }
       case "v:imagedata": {
         const { "r:id": id, "r:href": linked, cropleft, croptop, cropright, cropbottom } = attrs();
+        drawing.shapes--;
         drawing.pictures.push({
           alternative: drawing.alternative,
           linked: id === undefined && linked !== undefined,
@@ -812,7 +962,7 @@ class BodyReader {
         const { alt, "o:hr": rule } = attrs();
         drawing.alternative = alt ?? "";
         // The line that Word draws for three hyphens.
-        if (rule !== "t" && rule !== "true") drawing.other ??= "shape";
+        if (rule !== "t" && rule !== "true") drawing.shapes++;
         return;
       }
       case "v:shapetype":
@@ -821,16 +971,13 @@ class BodyReader {
       // The strict variant writes shapes in the namespace of the drawing around them.
       case "wps:wsp":
       case "wp:wsp":
-        drawing.other ??= "shape";
+        drawing.shapes++;
         return;
       case "wps:txbx":
       case "wp:txbx":
       case "v:textbox":
-        this.skip({
-          end: (hadText) => {
-            if (hadText) drawing.text = true;
-          },
-        });
+        drawing.shapes--;
+        drawing.boxes.push({ pictures: drawing.pictures.length, text: false });
         return;
       case "c:chart":
       case "cx:chart":
@@ -839,6 +986,32 @@ class BodyReader {
       case "dgm:relIds":
         drawing.other = "diagram";
         return;
+      default:
+        return;
+    }
+  }
+
+  private closeInDrawing(drawing: OpenDrawing, name: string): void {
+    switch (name) {
+      case "w:drawing":
+      case "w:pict":
+        if (drawing.depth-- === 0) this.endDrawing();
+        return;
+      case "w:t":
+        this.inBoxText = false;
+        return;
+      case "pic:pic":
+        this.picture = undefined;
+        return;
+      case "wps:txbx":
+      case "wp:txbx":
+      case "v:textbox": {
+        const box = drawing.boxes.pop();
+        if (box === undefined) return;
+        if (box.text) drawing.text = true;
+        else if (box.pictures === drawing.pictures.length) drawing.shapes++;
+        return;
+      }
       default:
         return;
     }
@@ -853,24 +1026,33 @@ class BodyReader {
       this.lost.addAt("hidden_text", this.paragraph);
       return;
     }
-    for (const picture of drawing.pictures) {
-      if (picture.relationship === undefined) {
-        this.lost.add(picture.linked ? "picture_linked" : "picture_broken");
-        continue;
-      }
-      const found = this.context.picture(picture.relationship);
-      if ("lost" in found) {
-        this.lost.add(found.lost);
-        continue;
-      }
-      if (picture.cropped) this.lost.add("picture_cropped");
-      const alt = alternativeText(picture.alternative) || alternativeText(drawing.alternative);
-      this.addInline({ kind: "picture", address: found.address, alt });
-    }
+    for (const picture of drawing.pictures) this.addPicture(picture);
     if (drawing.text) this.lost.add("text_box");
-    else if (drawing.other !== undefined && (drawing.pictures.length === 0 || !drawing.older))
-      this.lost.add(drawing.other);
-    else if (drawing.pictures.length === 0 && !drawing.older) this.lost.add("shape");
+    if (drawing.other !== undefined) this.lost.add(drawing.other);
+    // Nothing that is known, so something a reader sees and this one does not.
+    const unknown =
+      !drawing.older &&
+      !drawing.text &&
+      drawing.pictures.length === 0 &&
+      drawing.other === undefined;
+    if (drawing.shapes > 0 || unknown) this.lost.add("shape");
+  }
+
+  private addPicture(picture: OpenPicture): void {
+    if (picture.relationship === undefined) {
+      this.lost.add(picture.linked ? "picture_linked" : "picture_broken");
+      return;
+    }
+    const found = this.context.picture(picture.relationship);
+    if ("lost" in found) {
+      this.lost.add(found.lost);
+      return;
+    }
+    if (picture.cropped) this.lost.add("picture_cropped");
+    // A picture is written without the link around it.
+    if (this.linkHere() !== undefined) this.lost.add("link");
+    const alt = alternativeText(picture.alternative);
+    this.addInline({ kind: "picture", address: found.address, alt });
   }
 
   // ------------------------------------------------------------------------------------- tables
@@ -894,6 +1076,13 @@ class BodyReader {
     if (table === undefined) return;
     table.rowDeleted = true;
     this.lost.add("tracked_change");
+  }
+
+  private hideRow(hidden: boolean): void {
+    const table = this.tables.at(-1);
+    if (table === undefined || !hidden) return;
+    table.rowDeleted = true;
+    this.lost.add("hidden_text");
   }
 
   private padRow(columns: string | undefined): void {

@@ -42,7 +42,8 @@ export type InvalidWordFileReason = z.infer<typeof InvalidWordFileReason>;
  *
  * Content: `text_box`, `shape` (arrows, frames, drawings), `chart`, `diagram` (SmartArt), `equation`,
  * `embedded_file`, `footnote` (and endnotes), `comment`, `header_footer`, `table_of_contents`,
- * `property_field` (author, user or file name put in by Word), `hidden_text`, `symbol` (of a symbol font).
+ * `property_field` (author, user or file name put in by Word), `hidden_text`, `symbol` (of a symbol font),
+ * `field` (a value that Word works out and the file does not hold).
  *
  * The text is there, but not how it looked or worked: `tracked_change` (read as if accepted), `link` (to a
  * file or a place in the document), `numbering` (of headings, and "a)", "1.1" or "Step 1"),
@@ -68,6 +69,7 @@ export const WORD_LOST_KINDS = [
   "property_field",
   "hidden_text",
   "symbol",
+  "field",
   "tracked_change",
   "link",
   "numbering",
