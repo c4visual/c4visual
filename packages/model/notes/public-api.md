@@ -337,6 +337,11 @@ change there is deliberate and updates this section.
   elements, contributions }` is one file before the merge: source order, duplicates allowed,
   nameless department blocks as `DepartmentContribution`. `FileSet = ReadonlyMap<string, string>`
   (POSIX path → content), structurally the same type as in `workspace`.
+- **Texts of documents** (`document-files.ts`, `content-id.ts`, ADR-0049): `isDocumentPath(path)` (`.md`
+  below `catalog/` or `departments/<id>/`), `DocumentFile { path, id, unreadable? }`,
+  `documentFileOf(path, storedText)`, `contentIdOf(storedText)` (git's blob id, SHA-1 written out),
+  `MAX_DOCUMENT_BYTES` (1 MiB). `documentList(files)` is what a compile takes: sorted, each path once,
+  names the server refuses marked `name` anew on every call.
 - **Paths** (`paths.ts`): `isSafeRelativePath(path)` = a normalized relative POSIX path that stays
   inside: at most `MAX_PATH_LENGTH` (512) characters, no leading `/`, no `\`, no `:` (drive
   letters), no control characters, no empty, `.` or `..` segment (also the zip-slip check).

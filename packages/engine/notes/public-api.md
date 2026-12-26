@@ -7,7 +7,10 @@ the types `FileClassification`/`FileKind` without evaluating the DSL compiler or
 the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root from it.
 `test/light-classify.test.ts` checks that boundary.
 
-- **`compile(files: FileSet): Promise<CompileResult>`**. Async only because Langium's document
+- **`compile(files: FileSet, documents?: DocumentList): Promise<CompileResult>`**. `documents` are the
+  Markdown files of the workspace (spec 1.6, ADR-0049) with their content ids (`documentList` of `model`
+  sorts them and marks refused names); a text is never an input, and a `.md` file in `files` is not read.
+  Async only because Langium's document
   builder and the BPMN parser are. Calls are independent (each links in fresh Langium services)
   and may run concurrently.
 - **`CompileResult`** (plain JSON, round-trips unchanged):
@@ -28,15 +31,16 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
   `WorkspaceSession` to link on, e.g. `createWorkspaceSession({ shared })` on a language server's
   services; default a session of its own. `Compiler`:
   - `session`: that session (the LSP of a worker runs on it);
-  - `load(files: FileSet) → Promise<CompileResult>`: replaces the workspace;
+  - `load(files: FileSet, documents?: DocumentList) → Promise<CompileResult>`: replaces the workspace;
   - `update(change: CompilerChange) → Promise<CompileResult>`:
-    `CompilerChange { upsert?: [path, content][], delete?: path[] }`, paths of any `FileKind` (the
+    `CompilerChange { upsert?: [path, content][], delete?: path[], documents? }` (the whole new list of
+    documents; absent: it stays), paths of any `FileKind` (the
     last upsert of a path wins, unknown deletes are skipped); a path both upserted and deleted
     rejects the call and changes nothing. Named apart from api-contract's `FileChange` (upload
     status) and ADR-0021's `FileChanges`: the server turns a `FileChanges`' `{ path, content }`
     objects into these `[path, content]` tuples before it calls `update`;
   - `files() → FileSet`: a copy of the current files, as of the last completed call.
-  Every result deep-equals `compile(compiler.files())`. Calls run one after another in call order.
+  Every result deep-equals `compile(compiler.files(), documents)` with the last list given. Calls run one after another in call order.
 - **`plannedDeclarations(files, operations, options?) → Promise<PlannedDeclarations>`**: plans the
   batch in order exactly as `applyOperations` does (same planners, hints and `interview` scope,
   one shared loop `planInOrder`), without compiling, and answers per operation the element keys it

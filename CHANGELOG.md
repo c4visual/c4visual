@@ -37,6 +37,25 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Changed
+
+- Markdown files (`.md`) below `departments/<id>/` and `catalog/` are workspace files from now on: they
+  are saved, reviewed, compared, uploaded and pushed like `.c4v` and `.bpmn` files, and the push mirror
+  carries them. They will hold the texts of documents (spec 1.6). A repository that already holds such
+  files keeps loading, whatever is in them. Every other `.md` file, such as a README in the root, is
+  ignored as before (#553).
+  - An upload saves these files, where it only listed them as ignored. It leaves out one it cannot store
+    (not UTF-8, larger than 1 MB, or a name Windows cannot create) and saves the rest. A KeyUser's upload
+    with such a file in `catalog/` or in another department is refused.
+  - When both sides changed a text, one of the two whole texts is chosen; its lines are never mixed.
+
 ## [0.5.1] - 2026-12-25
 
 ### Upgrade notes

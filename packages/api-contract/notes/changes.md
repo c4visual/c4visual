@@ -9,7 +9,8 @@ push, interview) changes the workspace with one shape and names itself from one 
   wins: every path safe (`isSafeWorkspacePath` from `@c4visual/model`: `isSafeRelativePath` and no
   `.git` segment in any case, nor git's NTFS/HFS+ aliases of it such as `.git.` or `git~1`) →
   `unsafe-path`; a workspace file (`isWorkspaceFilePath`:
-  `c4visual.json`, `*.c4v`, `*.bpmn` per spec §3) → `not-workspace-file`; every **upserted** path
+  `c4visual.json`, `*.c4v`, `*.bpmn`, `*.md` per spec §3) → `not-workspace-file`; a document's text at most
+  1 MiB as it is stored → `document-too-large`; every **upserted** path
   one Windows can check out (`isPortableWorkspacePath` from `@c4visual/model`, no device
   name such as `con` or `aux.c4v`, none of `< > " | ? *`, no dot or space at the end of a
   segment) → `unsafe-path` too, with no reason of its own, so every client shows it with the text

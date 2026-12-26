@@ -669,4 +669,9 @@ Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), 
 - **Whole texts:** a `.md` file changed on both sides of a merge is one conflict with two whole texts to
   choose from, as a `.bpmn` is ([ADR-0025](0025-bpmn-modeler-saves.md)). The dialogs follow with an update
   of [ADR-0023](0023-change-proposal-workflow.md) (#553).
+- **A text above the limit** is `invalid_changes` `document-too-large` with its path (a push: the rule
+  `document-too-large`). It has a reason of its own, because `payload_too_large` speaks of the whole
+  change.
+- **Case twins:** a text already in the repository is a twin only for another text the change writes. An
+  old README in a folder spelled otherwise never refuses the save of a `.c4v` file.
 - **Before:** `c4visual.json`, `*.c4v` and `*.bpmn` were the only workspace files.
