@@ -59,10 +59,14 @@ type TokenType = MismatchOptions["expected"];
  * expected tokens of every error, so that {@link syntaxDiagnostics} can pass them as params.
  *
  * Chevrotain builds the message right before it creates the exception for the same token, so the
- * pair (token, message) identifies the error.
+ * pair (token, message) identifies the error within one parse. Not beyond it: every error at the end
+ * of a file has Chevrotain's one end-of-file token, whatever the file. So {@link collect} runs each
+ * parse and hands the expected tokens over to that parse's own exceptions.
  */
 export class C4visualParserErrorMessageProvider extends LangiumParserErrorMessageProvider {
-  readonly #expected = new WeakMap<Token, Map<string, readonly string[]>>();
+  readonly #expected = new WeakMap<RecognitionException, readonly string[]>();
+  /** By token and message, what the messages of the running parse expected. */
+  readonly #building = new Map<Token, Map<string, readonly string[]>>();
   readonly #tokens: ExpectedTokens;
 
   constructor(grammar: Grammar) {
@@ -97,9 +101,28 @@ export class C4visualParserErrorMessageProvider extends LangiumParserErrorMessag
     );
   }
 
-  /** Expected token labels of a parser error, in grammar order; empty if unknown. */
+  /** Runs one parse and remembers the expected tokens of its errors. Parses do not nest. */
+  collect<T extends ParseResult>(parse: () => T): T {
+    // Also what a parse outside `collect` (the completion parser) or a throwing one left behind.
+    this.#building.clear();
+    try {
+      const result = parse();
+      for (const error of result.parserErrors) {
+        const expected = this.#building.get(error.token)?.get(error.message);
+        if (expected !== undefined) this.#expected.set(error, expected);
+      }
+      return result;
+    } finally {
+      this.#building.clear();
+    }
+  }
+
+  /**
+   * Expected token labels of a parser error, in grammar order; empty if unknown (an error of a
+   * parse that {@link collect} did not run).
+   */
   expectedTokens(error: RecognitionException): readonly string[] {
-    return this.#expected.get(error.token)?.get(error.message) ?? [];
+    return this.#expected.get(error) ?? [];
   }
 
   /** Expected token labels where the top level may end: the top-level declarations and `EOF`. */
@@ -109,9 +132,9 @@ export class C4visualParserErrorMessageProvider extends LangiumParserErrorMessag
 
   #remember(token: Token | undefined, message: string, expected: readonly string[]): string {
     if (token !== undefined) {
-      const byMessage = this.#expected.get(token) ?? new Map<string, readonly string[]>();
+      const byMessage = this.#building.get(token) ?? new Map<string, readonly string[]>();
       byMessage.set(message, collapseSoftKeywords(expected));
-      this.#expected.set(token, byMessage);
+      this.#building.set(token, byMessage);
     }
     return message;
   }

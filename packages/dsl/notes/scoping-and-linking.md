@@ -19,8 +19,8 @@
   new lexer registered its 69 token types in Chevrotain's module-global `tokenIdxToClass`, which
   never frees them. Why it is safe: `LangiumParser.parse` is synchronous, so parses in one thread
   never interleave; the parser keeps the lexer, value converter, AST reflection and error message
-  provider (none holds workspace state; the provider keys its expected tokens by token) and the
-  `Linker`, which builds each reference (`buildReference`, `buildMultiReference`) and resolves it
+  provider (none holds workspace state; the provider keeps the expected tokens per error of each
+  parse, `collect`) and the `Linker`, which builds each reference (`buildReference`, `buildMultiReference`) and resolves it
   later. The shared parser's linker (`ParseLinker`) hands that to the linker of the services that
   asked for the parse, so a reference resolves in its own workspace, also lazily (without eager
   linking). The per-set `LangiumParser` is a proxy whose `parse` does that; Langium calls only

@@ -56,6 +56,13 @@ existing files.
     with such a file in `catalog/` or in another department is refused.
   - When both sides changed a text, one of the two whole texts is chosen; its lines are never mixed.
 
+### Fixed
+
+- The syntax error of a file that ends too early (a missing `}`) lists what is allowed at that place in
+  this file. When several files were unclosed, all of them listed what the last one allows, so the same
+  file could show different texts, and repairing one file could make the unchanged error of another one
+  count as a new error when saving.
+
 ## [0.5.1] - 2026-12-25
 
 ### Upgrade notes
