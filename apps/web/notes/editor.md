@@ -30,6 +30,18 @@ the DSL path), as the designs' breadcrumb does.
   diagnostics panel (`useBaseSide`) counts as failed only without data, too. The page stays
   mounted across a ref switch: the save dialog's working copy, the comparisons
   („Im Vergleich bearbeiten“) and the last status are the ref left's and end with the switch.
+- **Documents** (`.md`, ADR-0049; `store-documents.ts`, `document-text.ts`): the workspace lists them with
+  their content ids and without their texts. The store keeps them beside the files (`documents`,
+  `baseDocuments`; both absent when the server sent no list, then `.md` paths stay refused), and the
+  tree, the tabs, the paths and the folder moves take both (`filePaths`, `hasFile`). A text loads when
+  its file opens (`useDocumentText`, the file route at the loaded commit); until then `CodeEditor` stays
+  mounted with no path under a note (loading, failed with „Erneut versuchen“, not UTF-8, above 1 MiB), so
+  its undo history and language server go on. **No text is ever made up:** a document without a loaded
+  text has none, never an empty one; "changed" compares content ids (`comparable`, the server's
+  `documentMark`), and `fileChanges` throws rather than sending a change without its text. So a move
+  loads every text first, all or nothing (`withDocumentTexts`; the dialog says it waits, or that it
+  failed), and an unreadable one can be deleted or replaced, not moved (`unreadable`). Plain text, as
+  `.bpmn`: a line ending of a lone CR becomes LF when the file is edited (Monaco knows LF and CRLF).
 - **Working-copy store** (`working-copy-store.ts`, pure): the one place of unsaved work.
   `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys, newFiles? }`: the loaded
   commit and its files, every current file (sorted by path), the moves (loaded path → current
@@ -177,7 +189,8 @@ the DSL path), as the designs' breadcrumb does.
   choice does), then mine, then theirs; neutral chips only. "Im Vergleich bearbeiten" needs a
   text on both sides and is the default (`defaultResolution`); a `.bpmn` changed on both sides is
   a whole-file conflict even when its edits do not overlap, resolved by mine or theirs only
-  (ADR-0025), like a file deleted on one side: those start without a choice, and "Aktualisieren"
+  (ADR-0025), and so is the text of a document (compared by content id, since most are not loaded),
+  like a file deleted on one side: those start without a choice, and "Aktualisieren"
   stays disabled until each has one. The description names the new head and the loaded commit:
   once the ref list has the new head (`refHead`), who moved it and when (`MovedText`:
   "Sabine Krüger hat main um 10:42 auf … gesetzt", `RefInfo.author` and `committedAt`, the date
@@ -979,10 +992,15 @@ ADR-0010's monaco-languageclient).
 - **Working copy** (`features/working-copy/`): the live compile of the editor's and the
   process editor's unsaved changes, with the incremental compiler of `@c4visual/engine`
   (`createCompiler`), in the module worker `worker/working-copy.worker.ts` (one per working copy).
-  - **Protocol** (`worker/protocol.ts`): `load { version, files, render }` replaces the working
+  - **Documents**: `load` and a change carry the whole list (`documents`, paths and content ids, never
+    a text), absent when nothing about it changed; the client keeps the last one for a new worker, and
+    `unsentChange` of the editor's store compares it too. The process editor's working copy and its
+    save (`prepareProcessSave`) load the commit's list (`commitWorkspaceQuery`), as the server's gate
+    compiles with it.
+  - **Protocol** (`worker/protocol.ts`): `load { version, files, documents?, render }` replaces the working
     copy and compiles at once; `update { version, change }` (`WorkingCopyChange`: `upsert` as
     `[path, content]` tuples, `delete` paths; a path in both is refused with `error`
-    `invalidChange`); `locale { render }` answers the last result again with re-rendered
+    `invalidChange`; `documents`, the new list); `locale { render }` answers the last result again with re-rendered
     messages, without compiling. Answer: `compiled { version, result, diagnostics }`: `result`
     deep-equals `compile()` of the working copy's files, `diagnostics` are `result.diagnostics`
     in order with `message` (`WorkingCopyDiagnostic`); or `error { version, code, message }`.

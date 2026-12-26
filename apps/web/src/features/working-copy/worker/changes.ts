@@ -3,6 +3,7 @@
  * become one `CompilerChange`, with the last write of each path winning.
  */
 import type { CompilerChange } from "@c4visual/engine";
+import type { DocumentList } from "@c4visual/model";
 import type { WorkingCopyChange } from "./protocol";
 
 /** Paths both upserted and deleted by one change (the engine refuses such a change). */
@@ -14,14 +15,17 @@ export function conflictingPaths(change: WorkingCopyChange): string[] {
 /** Changes in arrival order, folded: path → its last content, or `null` once deleted. */
 export class PendingChanges {
   readonly #files = new Map<string, string | null>();
+  /** The last list of documents a change brought. */
+  #documents: DocumentList | undefined;
 
   /** Adds a change that `conflictingPaths` accepted. */
   add(change: WorkingCopyChange): void {
     for (const path of change.delete ?? []) this.#files.set(path, null);
     for (const [path, content] of change.upsert ?? []) this.#files.set(path, content);
+    this.#documents = change.documents ?? this.#documents;
   }
 
-  /** The folded change: an upsert per path last written, a delete per path last deleted. */
+  /** The folded change: an upsert per path last written, a delete per path last deleted, the last list. */
   toCompilerChange(): CompilerChange {
     const upsert: [string, string][] = [];
     const deleted: string[] = [];
@@ -29,6 +33,10 @@ export class PendingChanges {
       if (content === null) deleted.push(path);
       else upsert.push([path, content]);
     }
-    return { upsert, delete: deleted };
+    return {
+      upsert,
+      delete: deleted,
+      ...(this.#documents === undefined ? {} : { documents: this.#documents }),
+    };
   }
 }

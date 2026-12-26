@@ -55,7 +55,10 @@ export function renameTabs(
 }
 
 /** Only the tabs of files that exist (after a reload, a discard or a new commit). */
-export function retainTabs(tabs: EditorTabs, files: ReadonlyMap<string, string>): EditorTabs {
+export function retainTabs(
+  tabs: EditorTabs,
+  files: { readonly has: (path: string) => boolean },
+): EditorTabs {
   const paths = tabs.paths.filter((path) => files.has(path));
   if (paths.length === tabs.paths.length) return tabs;
   const active =

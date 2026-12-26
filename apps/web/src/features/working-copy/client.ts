@@ -14,7 +14,7 @@
  * The worker's language server speaks JSON-RPC on the same channel: `languageServer(listener)`
  * hands the editor's language client a port to it (`jsonRpcPort`), a new one for every new worker.
  */
-import type { EditOperation, FileSet } from "@c4visual/model";
+import type { DocumentList, EditOperation, FileSet } from "@c4visual/model";
 import { conflictingPaths } from "./worker/changes";
 import type { WorkingCopyHandler } from "./worker/handler";
 import { jsonRpcPort } from "./worker/json-rpc-port";
@@ -62,8 +62,11 @@ export type WorkingCopyApplyAnswer =
 export type LanguageServerListener = (port: MessagePort | undefined) => void;
 
 export interface WorkingCopyClient {
-  /** Replaces the working copy and compiles it; returns the version of the load. */
-  load(files: FileSet, render: RenderSettings): number;
+  /**
+   * Replaces the working copy and compiles it, with the workspace's documents (their paths and content
+   * ids, `documentList`) if it has any; returns the version of the load.
+   */
+  load(files: FileSet, render: RenderSettings, documents?: DocumentList): number;
   /** Changes the working copy (debounced in the worker); returns the version of the change. */
   update(change: WorkingCopyChange): number;
   /**
@@ -82,6 +85,8 @@ export interface WorkingCopyClient {
    * batches; a late `applied` answer never overwrites a path a newer change wrote).
    */
   files(): FileSet;
+  /** The documents as of the last version sent; `undefined` when none were ever given. */
+  documents(): DocumentList | undefined;
   /**
    * Answers from now on, oldest first. Answers to versions before the last `load` are dropped:
    * they belong to the working copy the load replaced.
@@ -154,6 +159,7 @@ export function createWorkingCopyClient(
   const servers = new Set<LanguageServerListener>();
   let channel: Channel | undefined;
   let files = new Map<string, string>();
+  let documents: DocumentList | undefined;
   let render: RenderSettings | undefined;
   let version = 0;
   /** The version of the last load: older answers are dropped. */
@@ -298,18 +304,25 @@ export function createWorkingCopyClient(
   function nextLoad(settings: RenderSettings): {
     version: number;
     files: FileSet;
+    documents?: DocumentList;
     render: RenderSettings;
   } {
     version += 1;
     loaded = version;
     // Applies not answered yet belonged to the working copy this load replaces.
     drop();
-    return { version, files: new Map(files), render: settings };
+    return {
+      version,
+      files: new Map(files),
+      ...(documents === undefined ? {} : { documents }),
+      render: settings,
+    };
   }
 
   return {
-    load(next, settings) {
+    load(next, settings, listed) {
       files = new Map(next);
+      documents = listed;
       written = new Map();
       render = settings;
       started = true;
@@ -329,6 +342,7 @@ export function createWorkingCopyClient(
       if (accepted) {
         for (const path of change.delete ?? []) files.delete(path);
         for (const [path, content] of change.upsert ?? []) files.set(path, content);
+        documents = change.documents ?? documents;
       }
       const sent = sendUpdate(change, accepted);
       if (accepted) {
@@ -359,6 +373,7 @@ export function createWorkingCopyClient(
       channel?.send({ type: "locale", render: settings });
     },
     files: () => new Map(files),
+    documents: () => documents,
     subscribe(listener) {
       listeners.add(listener);
       return () => {

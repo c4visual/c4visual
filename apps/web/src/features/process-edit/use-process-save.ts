@@ -111,7 +111,7 @@ export function useProcessSave(input: ProcessSaveInput): ProcessSave {
 
   // Each prepared save with what it was prepared from, for its answer.
   const snapshots = useRef(new WeakMap<PreparedProcessSave, PreparedFrom>());
-  const { loaded: loadedFiles, files: workingFiles, operations } = links;
+  const { loaded: loadedFiles, files: workingFiles, documents, operations } = links;
   const prepare = useCallback(async () => {
     if (
       bpmnFile === undefined ||
@@ -128,6 +128,7 @@ export function useProcessSave(input: ProcessSaveInput): ProcessSave {
       bpmnFile,
       loaded: loadedFiles,
       working: workingFiles,
+      documents,
       drawing,
       ...(created === undefined
         ? {}
@@ -151,6 +152,7 @@ export function useProcessSave(input: ProcessSaveInput): ProcessSave {
     bpmnFile,
     loadedFiles,
     workingFiles,
+    documents,
     loadedCompiled,
     process,
     readDrawing,

@@ -5,7 +5,7 @@ import {
   templateSnippet,
 } from "@c4visual/dsl/templates";
 import type { Diagnostic, ElementKey, RenamedKeys } from "@c4visual/model";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   lazy,
@@ -47,6 +47,7 @@ import { type EditorAccess, editorAccess, type ReadOnlyReason } from "./access";
 import { type BlocksState, initialBlocksState, offsetAt, saveBlocksState } from "./blocks";
 import { BlocksPanel, BlocksRail, type BlocksTab } from "./blocks-panel";
 import { DiagnosticsPanel } from "./diagnostics-panel";
+import { type DocumentTextState, useDocumentText, withDocumentTexts } from "./document-text";
 import { DiscardDialog, LeaveDialog, ReplacedDraftNote, RestoredDraftNote } from "./draft-notes";
 import { isEmptyChanges } from "./editor-drafts";
 import { editorLanguageOf, isQuickOpenShortcut } from "./editor-files";
@@ -94,8 +95,10 @@ import { stashForReload, takeStash } from "./reload-stash";
 import { answersStore, changedSince, committedStore, hasFileChanges, saveTarget } from "./save";
 import { SaveDialog, type SavedCommit } from "./save-dialog";
 import { OPEN_DIALOG, useSaveShortcut } from "./save-shortcut";
+import { documentListOf, needsText } from "./store-documents";
 import { type DraftMode, useDraftAutosave, useDraftMode, useLeaveGuard } from "./use-editor-drafts";
 import {
+  baseHasFile,
   changedFiles,
   checkFolderPath,
   checkPath,
@@ -105,17 +108,21 @@ import {
   deleteFolder,
   discardChanges,
   editFile,
+  editorTexts,
+  filePaths,
   folderFiles,
   hasChanges,
+  hasFile,
+  keepingTexts,
   moveFile,
   moveFolder,
   pruneRenamedKeys,
   recordRenamedKeys,
   type StoreChanges,
   unsavedPaths,
+  unsentChange,
   type WorkingCopyStore,
   withChanges,
-  workingCopyChange,
 } from "./working-copy-store";
 
 // Monaco and everything that imports it load when the editor first shows (bundle guard).
@@ -221,7 +228,9 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
     if (store === undefined) return;
     setProposed(undefined);
     const back = Object.entries(store.moves).map(([from, to]) => [to, from] as const);
-    const next = retainTabs(renameTabs(openTabs, back), store.baseFiles);
+    const next = retainTabs(renameTabs(openTabs, back), {
+      has: (path) => baseHasFile(store, path),
+    });
     setTabs(next);
     setStore((current) => current && discardChanges(current));
     setComparing(NO_PATHS);
@@ -363,7 +372,7 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
       {full ? (
         <FullScreenHeader
           currentRef={currentRef}
-          path={store === undefined ? undefined : retainTabs(openTabs, store.files).active}
+          path={store === undefined ? undefined : tabsOf(openTabs, store).active}
           unsaved={store === undefined ? 0 : changedFiles(store).length}
           counts={workingCopyCounts}
           actions={
@@ -506,7 +515,7 @@ function restoreOf(mode: DraftMode): StoreChanges | undefined {
   return mode.kind === "none" ? NO_CHANGES : mode.found.changes;
 }
 
-const EMPTY_WORKSPACE: WorkspaceResponse = { commit: null, files: [] };
+const EMPTY_WORKSPACE: WorkspaceResponse = { commit: null, files: [], documents: [] };
 
 /**
  * The files the working copy is made of: the ref's (`head`), or for a stale draft those of its
@@ -616,7 +625,7 @@ function useWorkingCopyStore(
           ? restore
           : NO_CHANGES
         : taken.changes;
-      return withChanges(createWorkingCopyStore(ref, source), changes);
+      return withChanges(keepingTexts(createWorkingCopyStore(ref, source), current), changes);
     });
   }, [ref, user, source, restore, clean, forgotten, setStore]);
   const current = store?.ref === ref ? store : undefined;
@@ -637,19 +646,27 @@ function useWorkingCopyStore(
 
 /**
  * The live compile of the working copy: the worker loads the loaded commit's files, and every
- * change of the store reaches it as the difference to what the worker has (`files()`), so a
+ * change of the store reaches it as the difference to what the worker has (`unsentChange`), so a
  * reloaded worker (StrictMode, a crash) gets everything again.
  */
 function useWorkingCopyFeed(store: WorkingCopyStore | undefined, audience: Audience): WorkingCopy {
-  const workingCopy = useWorkingCopy({ files: store?.baseFiles, audience });
-  const { update, files: workerFiles } = workingCopy;
   const baseFiles = store?.baseFiles;
+  const workingCopy = useWorkingCopy({
+    files: baseFiles,
+    documents: documentListOf(store?.baseDocuments),
+    audience,
+  });
+  const { update, files: workerFiles, documents: workerDocuments } = workingCopy;
   const files = store?.files;
+  const documents = store?.documents;
   useEffect(() => {
     if (baseFiles === undefined || files === undefined) return;
-    const change = workingCopyChange(workerFiles(), files);
+    const change = unsentChange(
+      { files: workerFiles, documents: workerDocuments },
+      documents === undefined ? { files } : { files, documents },
+    );
     if (change !== undefined) update(change);
-  }, [baseFiles, files, update, workerFiles]);
+  }, [baseFiles, files, documents, update, workerFiles, workerDocuments]);
   return workingCopy;
 }
 
@@ -664,14 +681,14 @@ function usePrunedRenamedKeys(
   setStore: SetStore,
   workingCopy: WorkingCopy,
 ): void {
-  const { compiled, version, files: workerFiles } = workingCopy;
+  const { compiled, version } = workingCopy;
   const files = store?.files;
   const renamedKeys = store?.renamedKeys;
   const current =
-    files !== undefined &&
+    store !== undefined &&
     compiled !== undefined &&
     compiled.version === version &&
-    workingCopyChange(workerFiles(), files) === undefined
+    unsentChange(workingCopy, store) === undefined
       ? compiled.result
       : undefined;
   useEffect(() => {
@@ -923,6 +940,11 @@ function FindingsStatus(props: { readonly diagnostics: readonly Diagnostic[] }) 
   );
 }
 
+/** Only the tabs of files the working copy has. */
+function tabsOf(tabs: EditorTabs, store: WorkingCopyStore): EditorTabs {
+  return retainTabs(tabs, { has: (path) => hasFile(store, path) });
+}
+
 /** The path "Neue Datei" suggests: `c4visual.json` while it is missing, else the folder's. */
 export function suggestedPath(files: ReadonlyMap<string, string>, folder?: string): string {
   if (!files.has("c4visual.json")) return "c4visual.json";
@@ -956,9 +978,17 @@ function EditorWorkspace(props: {
   const { store, search, setStore, openTabs, setTabs, show } = props;
   const ref = refDisplayName(props.currentRef);
   const files = store?.files;
-  const paths = useMemo(() => (files === undefined ? [] : [...files.keys()]), [files]);
-  const target = files === undefined ? undefined : fileToOpen(search, paths);
-  const tabs = files === undefined ? NO_TABS : retainTabs(openTabs, files);
+  const documents = store?.documents;
+  const paths = useMemo(
+    () =>
+      files === undefined
+        ? []
+        : filePaths(documents === undefined ? { files } : { files, documents }),
+    [files, documents],
+  );
+  const target = store === undefined ? undefined : fileToOpen(search, paths);
+  const tabs = store === undefined ? NO_TABS : tabsOf(openTabs, store);
+  const documentText = useDocumentText(store, setStore, tabs.active);
   const [dialog, setDialog] = useState<FileDialogState>();
   const container = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
@@ -1082,15 +1112,44 @@ function EditorWorkspace(props: {
     setDialog(undefined);
     open(path);
   };
-  const onMove = (from: string, to: string) => {
-    if (store === undefined) return;
-    const edit = moveFile(store, from, to);
-    if (!edit.ok) return;
-    setStore(() => edit.store);
+  // A document moves with its text, which may have to load first: the dialog waits, and closing it
+  // or another working copy meanwhile moves nothing.
+  const queryClient = useQueryClient();
+  const latest = useRef(store);
+  latest.current = store;
+  const waiting = useRef(0);
+  const closeDialog = () => {
+    waiting.current += 1;
     setDialog(undefined);
-    setTabs(renameTab(tabs, from, to));
-    if (tabs.active === from) show(to);
   };
+  const withTexts = (moving: readonly string[], move: (loaded: WorkingCopyStore) => void) => {
+    if (store === undefined) return undefined;
+    if (!moving.some((path) => needsText(store.documents?.get(path)))) {
+      move(store);
+      return undefined;
+    }
+    waiting.current += 1;
+    const turn = waiting.current;
+    return withDocumentTexts(store, moving, queryClient).then(
+      (loaded) => {
+        if (waiting.current !== turn) return true;
+        const now = latest.current;
+        if (now === undefined || now.ref !== store.ref || now.base !== store.base) return false;
+        move(keepingTexts(now, loaded));
+        return true;
+      },
+      () => false,
+    );
+  };
+  const onMove = (from: string, to: string) =>
+    withTexts([from], (loaded) => {
+      const edit = moveFile(loaded, from, to);
+      if (!edit.ok) return;
+      setStore(() => edit.store);
+      closeDialog();
+      setTabs(renameTab(tabs, from, to));
+      if (tabs.active === from) show(to);
+    });
   const onDelete = (path: string) => {
     setStore((current) => current && deleteFile(current, path));
     setDialog(undefined);
@@ -1100,7 +1159,7 @@ function EditorWorkspace(props: {
   };
   // A refactoring's delete (a deleted process's diagram): no dialog, a missing file is no change.
   const onDeleteQuietly = (path: string) => {
-    if (store === undefined || !store.files.has(path)) return;
+    if (store === undefined || !hasFile(store, path)) return;
     setStore((current) => current && deleteFile(current, path));
     const next = closeTab(tabs, path);
     setTabs(next);
@@ -1109,16 +1168,16 @@ function EditorWorkspace(props: {
   const checkFolder = (from: string, to: string) =>
     store === undefined ? { problem: "empty" as const } : checkFolderPath(store, from, to);
   // A folder: every file below it moves, or goes, as one file would; their tabs follow.
-  const onMoveFolder = (from: string, to: string) => {
-    if (store === undefined) return;
-    const edit = moveFolder(store, from, to);
-    if (!edit.ok) return;
-    setStore(() => edit.store);
-    setDialog(undefined);
-    const next = renameTabs(tabs, edit.moved);
-    setTabs(next);
-    if (next.active !== tabs.active) show(next.active);
-  };
+  const onMoveFolder = (from: string, to: string) =>
+    withTexts(store === undefined ? [] : folderFiles(store, from), (loaded) => {
+      const edit = moveFolder(loaded, from, to);
+      if (!edit.ok) return;
+      setStore(() => edit.store);
+      closeDialog();
+      const next = renameTabs(tabs, edit.moved);
+      setTabs(next);
+      if (next.active !== tabs.active) show(next.active);
+    });
   const onDeleteFolder = (folder: string) => {
     if (store === undefined) return;
     const gone = folderFiles(store, folder);
@@ -1220,6 +1279,7 @@ function EditorWorkspace(props: {
           layout={layout}
           access={props.access}
           store={store}
+          documentText={documentText}
           target={target}
           tabs={tabs}
           unsaved={unsaved}
@@ -1302,10 +1362,39 @@ function EditorWorkspace(props: {
         onDelete={onDelete}
         onMoveFolder={onMoveFolder}
         onDeleteFolder={onDeleteFolder}
-        onClose={() => setDialog(undefined)}
+        onClose={closeDialog}
         onFocusLost={focusFiles}
       />
     </div>
+  );
+}
+
+/** Why the open document shows no text (yet). */
+function DocumentTextNote(props: {
+  readonly state: Exclude<DocumentTextState, { readonly kind: "ready" }>;
+}) {
+  const { t } = useTranslation();
+  const { state } = props;
+  if (state.kind === "loading") {
+    return (
+      <PanelMessage>
+        <span role="status">{t("editor.state.documentLoading")}</span>
+      </PanelMessage>
+    );
+  }
+  if (state.kind === "failed") {
+    return (
+      <PanelMessage action={<Button onClick={state.retry}>{t("editor.state.retry")}</Button>}>
+        <span role="alert">{t("editor.state.documentFailed")}</span>
+      </PanelMessage>
+    );
+  }
+  return (
+    <PanelMessage>
+      {t(
+        state.reason === "encoding" ? "editor.state.documentEncoding" : "editor.state.documentSize",
+      )}
+    </PanelMessage>
   );
 }
 
@@ -1315,6 +1404,8 @@ function EditorPanel(props: {
   readonly layout: EditorLayoutClasses;
   readonly access: EditorAccess;
   readonly store: WorkingCopyStore | undefined;
+  /** Whether the text of the open file is there: a document's loads when it opens. */
+  readonly documentText: DocumentTextState;
   readonly target: ReturnType<typeof fileToOpen>;
   readonly tabs: EditorTabs;
   readonly unsaved: readonly string[];
@@ -1365,7 +1456,14 @@ function EditorPanel(props: {
   const [monacoFailed, setMonacoFailed] = useState(false);
   const reloadEditor = useReloadKeepingWork(props.store, props.allowUnload);
   const id = useId();
-  const { store, search, target, tabs, layout } = props;
+  const { store, search, target, tabs, layout, documentText } = props;
+  const files = store?.files;
+  const documents = store?.documents;
+  const texts = useMemo(
+    () =>
+      files === undefined || documents === undefined ? files : editorTexts({ files, documents }),
+    [files, documents],
+  );
   const reveal = useRevealRequest();
   const revealFocus = useRevealFocus();
   const ref = refDisplayName(props.currentRef);
@@ -1407,7 +1505,7 @@ function EditorPanel(props: {
           : t("editor.state.failed")}
       </PanelMessage>
     );
-  } else if (props.loading || store === undefined) {
+  } else if (props.loading || store === undefined || texts === undefined) {
     body = (
       <PanelMessage>
         <span role="status">{t("editor.state.loading")}</span>
@@ -1479,7 +1577,13 @@ function EditorPanel(props: {
               </Button>
             </div>
           )}
-          <div className={cn("min-h-0", layout.source)}>
+          <div className={cn("relative min-h-0", layout.source)}>
+            {documentText.kind !== "ready" && (
+              // Over the editor, which stays: its undo history and its language server go on.
+              <div className="absolute inset-0 z-10 bg-surface">
+                <DocumentTextNote state={documentText} />
+              </div>
+            )}
             {monacoFailed ? (
               <PanelMessage
                 action={<Button onClick={reloadEditor}>{t("editor.panel.reload")}</Button>}
@@ -1495,8 +1599,9 @@ function EditorPanel(props: {
                 }
               >
                 <CodeEditor
-                  files={store.files}
-                  path={path}
+                  files={texts}
+                  // A text still to load has no model: the file opens once it is there.
+                  path={documentText.kind === "ready" ? path : ""}
                   line={target.path === path ? search.line : undefined}
                   column={search.column}
                   endLine={search.endLine}

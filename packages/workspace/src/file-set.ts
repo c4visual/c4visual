@@ -59,6 +59,9 @@ export type ContentId = (text: string) => string;
 /** A file too large to be read as a document. */
 export const LARGE_DOCUMENT: DocumentDescription = { id: null, unreadable: "size" };
 
+/** A text nobody can read as UTF-8: its bytes are no UTF-8, or the file cannot be opened. */
+export const UNDECODABLE_DOCUMENT: DocumentDescription = { id: null, unreadable: "encoding" };
+
 /**
  * The content id of the text in `bytes`, or why it cannot be read; never throws. `blobId` is git's
  * id of the same bytes: it is the content id already when the bytes are the stored text (no BOM, no
@@ -73,7 +76,7 @@ export function describeDocument(
   try {
     text = toLf(utf8.decode(bytes));
   } catch {
-    return { id: null, unreadable: "encoding" };
+    return UNDECODABLE_DOCUMENT;
   }
   const size = Buffer.byteLength(text, "utf8");
   if (size > MAX_DOCUMENT_BYTES) return LARGE_DOCUMENT;

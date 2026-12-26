@@ -13,6 +13,7 @@ import {
   LARGE_DOCUMENT,
   MAX_DOCUMENT_FILE_BYTES,
   toFileSet,
+  UNDECODABLE_DOCUMENT,
   WORKSPACE_CONFIG_FILE,
   type WorkspaceDocument,
 } from "./file-set";
@@ -220,7 +221,13 @@ async function describe(
   const info = await present(stat(file));
   if (info === undefined) return undefined;
   if (info.size > MAX_DOCUMENT_FILE_BYTES) return { path, ...LARGE_DOCUMENT };
-  const bytes = await present(readFile(file));
+  let bytes: Uint8Array | undefined;
+  try {
+    bytes = await present(readFile(file));
+  } catch {
+    // No permission, or locked by another program: a file this one does not get must not stop the rest.
+    return { path, ...UNDECODABLE_DOCUMENT };
+  }
   return bytes === undefined ? undefined : { path, ...describeDocument(bytes, contentId) };
 }
 

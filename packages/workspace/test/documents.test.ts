@@ -135,6 +135,20 @@ describe("readDocuments", () => {
   });
 });
 
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "a text the system does not open is unreadable; the rest of the folder is read",
+  async () => {
+    const root = await tempDir();
+    await mkdir(join(root, "catalog"));
+    await writeFile(join(root, "catalog/offen.md"), TEXT);
+    await writeFile(join(root, "catalog/gesperrt.md"), TEXT, { mode: 0o000 });
+    expect(await new FolderWorkspace(root).readDocuments(contentId)).toEqual([
+      { path: "catalog/gesperrt.md", id: null, unreadable: "encoding" },
+      { path: "catalog/offen.md", id: contentId(TEXT) },
+    ]);
+  },
+);
+
 test("a name the server would refuse is listed, not thrown", async () => {
   const workspace = await emptyRepo();
   await commitRaw(workspace, {

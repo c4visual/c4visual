@@ -8,6 +8,7 @@ import {
 import {
   type CompanyModel,
   type Diagnostic,
+  type DocumentList,
   type FileSet,
   findCaseTwin,
   isDocumentPath,
@@ -20,6 +21,17 @@ import {
 import { APP_VERSION } from "../../lib/version";
 import { newDiagramTemplate } from "../process-edit/new-diagram";
 import type { WorkingCopyChange } from "../working-copy/worker/protocol";
+import {
+  comparable,
+  documentListOf,
+  isUnreadable,
+  sameDocuments,
+  type WorkingDocument,
+  type WorkingDocuments,
+  withKnownTexts,
+  workingDocuments,
+  writtenDocument,
+} from "./store-documents";
 
 /**
  * The editor's working copy (pure): the files of the loaded commit, their current texts, the files
@@ -37,6 +49,16 @@ export interface WorkingCopyStore {
   readonly baseFiles: FileSet;
   /** Every file with its current text, sorted by path (UTF-16 code units, as the route sends them). */
   readonly files: FileSet;
+  /**
+   * The loaded commit's documents (`.md`) by path, without their texts (`store-documents.ts`). Absent
+   * when the server listed none at all (an older one): the editor then keeps documents out.
+   */
+  readonly baseDocuments?: WorkingDocuments;
+  /**
+   * Every document as it is now, sorted by path: with its text once that is loaded or typed. A changed
+   * or moved one always has its text (`fileChanges` sends it). Absent like `baseDocuments`.
+   */
+  readonly documents?: WorkingDocuments;
   /**
    * Files of the loaded commit that live at another path now, from the loaded path to the current
    * one, also when the text changed as well: the tabs, `changedFiles` and the reload stash follow
@@ -83,7 +105,9 @@ export type PathProblem =
    */
   | "caseTwin"
   /** A move to the path the file has. */
-  | "unchanged";
+  | "unchanged"
+  /** A move of a document whose text cannot be read: there is nothing to write at the new path. */
+  | "unreadable";
 
 /** What a create or move did: the new store, or why it was refused (the store stays as it was). */
 export type StoreEdit =
@@ -119,7 +143,9 @@ function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function sortedFiles(entries: Iterable<readonly [string, string]>): FileSet {
+function sortedFiles<Content>(
+  entries: Iterable<readonly [string, Content]>,
+): ReadonlyMap<string, Content> {
   return new Map([...entries].sort(([a], [b]) => comparePaths(a, b)));
 }
 
@@ -128,15 +154,119 @@ export function createWorkingCopyStore(
   workspace: WorkspaceResponse,
 ): WorkingCopyStore {
   const files = sortedFiles(workspace.files.map((file) => [file.path, file.content] as const));
-  return { ref, base: workspace.commit, baseFiles: files, files, moves: {}, renamedKeys: {} };
+  const documents = workingDocuments(workspace.documents);
+  return {
+    ref,
+    base: workspace.commit,
+    baseFiles: files,
+    files,
+    ...(documents === undefined ? {} : { baseDocuments: documents, documents }),
+    moves: {},
+    renamedKeys: {},
+  };
+}
+
+/** The files and documents of one side of the store: the working copy itself, or its base. */
+type Side = Pick<WorkingCopyStore, "files" | "documents">;
+
+function baseSide(store: WorkingCopyStore): Side {
+  const { baseFiles: files, baseDocuments: documents } = store;
+  return documents === undefined ? { files } : { files, documents };
+}
+
+/** True when the working copy has a file or a document at `path`. */
+export function hasFile(store: Side, path: string): boolean {
+  return store.files.has(path) || store.documents?.has(path) === true;
+}
+
+/** True when the loaded commit has a file or a document at `path`. */
+export function baseHasFile(store: WorkingCopyStore, path: string): boolean {
+  return hasFile(baseSide(store), path);
+}
+
+/** Every path of the working copy, its documents' included, sorted. */
+export function filePaths(store: Side): string[] {
+  const paths = [...store.files.keys()];
+  if (store.documents === undefined || store.documents.size === 0) return paths;
+  return [...paths, ...store.documents.keys()].sort(comparePaths);
+}
+
+/** The text at `path`; `undefined` for no file there, or a document whose text is not loaded. */
+export function textAt(store: Side, path: string): string | undefined {
+  return store.files.get(path) ?? store.documents?.get(path)?.text;
+}
+
+/** The texts the editor shows: every file, and each document whose text is loaded. */
+export function editorTexts(store: Side): FileSet {
+  const loaded = [...(store.documents?.values() ?? [])].flatMap(({ path, text }) =>
+    text === undefined ? [] : [[path, text] as const],
+  );
+  return loaded.length === 0 ? store.files : new Map([...store.files, ...loaded]);
+}
+
+/**
+ * The store without the files at `gone` and with `written` (path and text), each in the map its path
+ * belongs to. A map nothing changed in stays the same one.
+ */
+function withFiles(
+  store: WorkingCopyStore,
+  gone: ReadonlySet<string>,
+  written: readonly (readonly [path: string, text: string])[],
+): WorkingCopyStore {
+  function next<Content>(
+    current: ReadonlyMap<string, Content>,
+    added: readonly (readonly [string, Content])[],
+  ): ReadonlyMap<string, Content> {
+    if (added.length === 0 && ![...gone].some((path) => current.has(path))) return current;
+    return sortedFiles(new Map([...[...current].filter(([path]) => !gone.has(path)), ...added]));
+  }
+  const files = next(
+    store.files,
+    written.filter(([path]) => !isDocumentPath(path)),
+  );
+  if (store.documents === undefined) return { ...store, files };
+  const documents = next(
+    store.documents,
+    written
+      .filter(([path]) => isDocumentPath(path))
+      .map(([path, text]) => [path, writtenDocument(path, text)] as const),
+  );
+  return { ...store, files, documents };
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The store with the loaded text of the document at `path`, read at `commit`: no change of the working
+ * copy. The same store when the answer comes too late: another commit is loaded, or the document is
+ * gone or has a text meanwhile.
+ */
+export function withDocumentText(
+  store: WorkingCopyStore,
+  commit: string,
+  path: string,
+  text: string,
+): WorkingCopyStore {
+  const document = store.documents?.get(path);
+  if (store.base !== commit || document === undefined || document.text !== undefined) return store;
+  if (document.id !== store.baseDocuments?.get(path)?.id) return store;
+  const loaded: WorkingDocument = { ...document, text };
+  return { ...store, documents: new Map(store.documents).set(path, loaded) };
+}
+
+/** `store` with the document texts `known` has loaded for the same content (another commit's). */
+export function keepingTexts(
+  store: WorkingCopyStore,
+  known: WorkingCopyStore | undefined,
+): WorkingCopyStore {
+  const documents = withKnownTexts(store.documents, known?.documents);
+  return documents === undefined ? store : { ...store, documents };
 }
 
 /** The store with `text` as the content of the existing file `path`; the same store otherwise. */
 export function editFile(store: WorkingCopyStore, path: string, text: string): WorkingCopyStore {
-  if (!store.files.has(path) || store.files.get(path) === text) return store;
-  const files = new Map(store.files);
-  files.set(path, text);
-  return { ...store, files };
+  const current = textAt(store, path);
+  return current === undefined || current === text ? store : withFiles(store, NONE, [[path, text]]);
 }
 
 /**
@@ -144,7 +274,9 @@ export function editFile(store: WorkingCopyStore, path: string, text: string): W
  * Windows can check out (`notPortable`), that no file of the working copy has, that no
  * file sits below or above (git has no file and folder of one name) and that differs from every
  * other file and folder in more than letter case (`caseTwin`). `from` itself does not count, so
- * a file can be renamed to another letter case. Surrounding spaces are the caller's to trim.
+ * a file can be renamed to another letter case. A document may be anywhere below `catalog/` or
+ * `departments/<id>/`; without the server's list of them (`documents`) none can be created, since
+ * the editor could not say that one exists. Surrounding spaces are the caller's to trim.
  */
 export function checkPath(
   store: WorkingCopyStore,
@@ -153,13 +285,14 @@ export function checkPath(
 ): PathProblem | undefined {
   if (path === "") return "empty";
   if (path === from) return "unchanged";
+  if (from !== undefined && isUnreadable(store.documents?.get(from))) return "unreadable";
   if (!isSafeWorkspacePath(path)) return "unsafe";
   if (!isPortableWorkspacePath(path)) return "notPortable";
-  // The editor does not list the texts of documents yet (#555), so it could not say that one exists.
-  if (!isWorkspaceFilePath(path) || isDocumentPath(path)) return "notWorkspaceFile";
-  if (store.files.has(path)) return "exists";
+  if (!isWorkspaceFilePath(path)) return "notWorkspaceFile";
+  if (isDocumentPath(path) && store.documents === undefined) return "notWorkspaceFile";
+  if (hasFile(store, path)) return "exists";
   const others: string[] = [];
-  for (const existing of store.files.keys()) {
+  for (const existing of filePaths(store)) {
     if (existing === from) continue;
     if (existing.startsWith(`${path}/`) || path.startsWith(`${existing}/`)) return "folder";
     others.push(existing);
@@ -178,14 +311,13 @@ export function createFile(
   if (problem !== undefined) return { ok: false, problem };
   const ids = new Map(Object.entries(store.newFiles ?? {}));
   ids.set(freshId(ids, path), path);
-  const files = sortedFiles([...store.files, [path, content]]);
-  return { ok: true, store: withNewFiles({ ...store, files }, ids) };
+  return { ok: true, store: withNewFiles(withFiles(store, NONE, [[path, content]]), ids) };
 }
 
 /** The loaded path of the file now at `path`: itself, the origin of a move, or none (new). */
 function originOf(store: WorkingCopyStore, path: string): string | undefined {
   for (const [from, to] of Object.entries(store.moves)) if (to === path) return from;
-  return store.baseFiles.has(path) && !Object.hasOwn(store.moves, path) ? path : undefined;
+  return baseHasFile(store, path) && !Object.hasOwn(store.moves, path) ? path : undefined;
 }
 
 /** The id of the new file now at `path` (`newFiles`), if it has one. */
@@ -211,10 +343,10 @@ function freshId(ids: ReadonlyMap<string, string>, path: string): string {
 export function withNewFileIds(store: WorkingCopyStore): WorkingCopyStore {
   const ids = new Map(Object.entries(store.newFiles ?? {}));
   for (const [id, at] of ids) {
-    if (at !== "" && (!store.files.has(at) || originOf(store, at) !== undefined)) ids.set(id, "");
+    if (at !== "" && (!hasFile(store, at) || originOf(store, at) !== undefined)) ids.set(id, "");
   }
   const known = new Set(ids.values());
-  for (const path of store.files.keys()) {
+  for (const path of filePaths(store)) {
     if (originOf(store, path) === undefined && !known.has(path)) ids.set(freshId(ids, path), path);
   }
   return withNewFiles(store, ids);
@@ -237,10 +369,10 @@ function sortedRecord(entries: Iterable<readonly [string, string]>): Record<stri
 /**
  * Renames or moves the file `from` to `to`, text included. A file of the loaded commit is recorded
  * as a move from its loaded path (a move back removes the record); a new file just has another
- * path.
+ * path. A document's text is loaded first (`needsText`), so the save can write it at the new path.
  */
 export function moveFile(store: WorkingCopyStore, from: string, to: string): StoreEdit {
-  if (!store.files.has(from)) return { ok: false, problem: "empty" };
+  if (!hasFile(store, from)) return { ok: false, problem: "empty" };
   const problem = checkPath(store, to, from);
   if (problem !== undefined) return { ok: false, problem };
   return { ok: true, store: relocate(store, [[from, to]]) };
@@ -269,18 +401,28 @@ function relocate(
     // A new file follows its id; one without (restored from a draft) gets one now.
     ids.set(newFileId(known, from) ?? freshId(ids, from), to);
   }
-  const files = sortedFiles([
-    ...[...store.files].filter(([path]) => !sources.has(path)),
-    ...pairs.map(([from, to]) => [to, store.files.get(from) as string] as const),
-  ]);
-  return withNewFiles({ ...store, files, moves: sortedRecord(moves) }, ids);
+  const moved = withFiles(
+    store,
+    sources,
+    pairs.map(([from, to]) => [to, loadedText(store, from)] as const),
+  );
+  return withNewFiles({ ...moved, moves: sortedRecord(moves) }, ids);
+}
+
+/** The text at `path`, which must be loaded: a change without one would delete the document. */
+function loadedText(store: WorkingCopyStore, path: string): string {
+  const text = textAt(store, path);
+  if (text === undefined) throw new Error(`the text of ${path} is not loaded`);
+  return text;
 }
 
 /** Deletes the file `path`; a moved file is then a deletion of its loaded path. */
 export function deleteFile(store: WorkingCopyStore, path: string): WorkingCopyStore {
-  if (!store.files.has(path)) return store;
-  const files = new Map([...store.files].filter(([existing]) => existing !== path));
-  const deleted = { ...store, files, moves: withoutMoveTo(store.moves, path) };
+  if (!hasFile(store, path)) return store;
+  const deleted = {
+    ...withFiles(store, new Set([path]), []),
+    moves: withoutMoveTo(store.moves, path),
+  };
   // A deleted new file keeps its id (`""`), so no later file gets it.
   const ids = new Map(Object.entries(store.newFiles ?? {}));
   const id = newFileId(ids, path);
@@ -292,13 +434,16 @@ export function deleteFile(store: WorkingCopyStore, path: string): WorkingCopySt
 /** The files of the working copy below the folder `folder` (at any depth), sorted by path. */
 export function folderFiles(store: WorkingCopyStore, folder: string): string[] {
   const prefix = `${folder}/`;
-  return [...store.files.keys()].filter((path) => path.startsWith(prefix));
+  return filePaths(store).filter((path) => path.startsWith(prefix));
 }
 
 /** Why a folder cannot move to a path, and the file of the folder's new paths it is about. */
 export interface FolderProblem {
   readonly problem: PathProblem;
-  /** The new path of the file the problem is about (not for `empty` and `unchanged`). */
+  /**
+   * The new path of the file the problem is about (not for `empty` and `unchanged`); for `unreadable`
+   * its current one.
+   */
   readonly path?: string;
 }
 
@@ -326,11 +471,9 @@ export function checkFolderPath(
   if (to === from) return { problem: "unchanged" };
   const targets = folderTargets(store, from, to);
   if (targets.length === 0) return { problem: "empty" };
-  const sources = new Set(targets.map(([source]) => source));
-  const rest: WorkingCopyStore = {
-    ...store,
-    files: new Map([...store.files].filter(([path]) => !sources.has(path))),
-  };
+  const unreadable = targets.find(([source]) => isUnreadable(store.documents?.get(source)));
+  if (unreadable !== undefined) return { problem: "unreadable", path: unreadable[0] };
+  const rest = withFiles(store, new Set(targets.map(([source]) => source)), []);
   for (const [, target] of targets) {
     const problem = checkPath(rest, target);
     if (problem !== undefined) return { problem, path: target };
@@ -446,7 +589,7 @@ export function discardChanges(store: WorkingCopyStore): WorkingCopyStore {
   return changedFiles(store).length === 0 && Object.keys(store.renamedKeys).length === 0
     ? store
     : withNewFiles(
-        { ...store, files: store.baseFiles, moves: {}, renamedKeys: {} },
+        keepingTexts({ ...store, ...baseSide(store), moves: {}, renamedKeys: {} }, store),
         // The new files are gone; their ids stay taken (a save in flight may name them).
         new Map(Object.keys(store.newFiles ?? {}).map((id) => [id, ""])),
       );
@@ -458,11 +601,29 @@ export function discardChanges(store: WorkingCopyStore): WorkingCopyStore {
  * gone. Both sorted by path.
  */
 export function fileChanges(store: WorkingCopyStore): FileChanges {
-  const upsert = [...store.files]
-    .filter(([path, content]) => store.baseFiles.get(path) !== content)
-    .map(([path, content]) => ({ path, content }));
-  const remove = [...store.baseFiles.keys()].filter((path) => !store.files.has(path));
-  return { upsert, delete: remove };
+  const { upsert, delete: remove } = markedChanges(store).changes;
+  return {
+    upsert: upsert.map(({ path }) => ({ path, content: loadedText(store, path) })),
+    delete: remove,
+  };
+}
+
+/**
+ * `fileChanges` with each document's mark in place of its text, and the loaded commit's files alike
+ * (`comparable`): what the moves are found from, as the server finds them.
+ */
+function markedChanges(store: WorkingCopyStore): {
+  readonly changes: FileChanges;
+  readonly before: FileSet;
+} {
+  const before = comparable(store.baseFiles, store.baseDocuments);
+  const after = comparable(store.files, store.documents);
+  const upsert = [...after]
+    .filter(([path, content]) => before.get(path) !== content)
+    .map(([path, content]) => ({ path, content }))
+    .sort((a, b) => comparePaths(a.path, b.path));
+  const remove = [...before.keys()].filter((path) => !after.has(path)).sort(comparePaths);
+  return { changes: { upsert, delete: remove }, before };
 }
 
 /**
@@ -473,9 +634,9 @@ export function fileChanges(store: WorkingCopyStore): FileChanges {
  * the loaded commit has is no move of the change set and stays out, as the server would refuse it.
  */
 export function recordedMoves(store: WorkingCopyStore): MovedPaths {
-  const changes = fileChanges(store);
+  const { changes, before } = markedChanges(store);
   const kept = Object.entries(store.moves).filter(
-    ([from, to]) => movedPathsProblem(changes, { [from]: to }, store.baseFiles) === undefined,
+    ([from, to]) => movedPathsProblem(changes, { [from]: to }, before) === undefined,
   );
   return Object.fromEntries(kept);
 }
@@ -488,24 +649,27 @@ export function recordedMoves(store: WorkingCopyStore): MovedPaths {
  * recorded no move), merged by `withMovedPaths`, so client and server pair the same paths.
  */
 export function movedPaths(store: WorkingCopyStore): MovedPaths {
-  return withMovedPaths(recordedMoves(store), movedPathsOf(fileChanges(store), store.baseFiles));
+  const { changes, before } = markedChanges(store);
+  return withMovedPaths(recordedMoves(store), movedPathsOf(changes, before));
 }
 
 /** How each file differs from the loaded commit, sorted by (current) path; a move is one entry. */
 export function changedFiles(store: WorkingCopyStore): ChangedFile[] {
   const changed: ChangedFile[] = [];
   const movedTo = new Set(Object.values(store.moves));
+  const before = comparable(store.baseFiles, store.baseDocuments);
+  const after = comparable(store.files, store.documents);
   for (const [from, to] of Object.entries(store.moves)) {
     changed.push({ path: to, change: "moved", from });
   }
-  for (const [path, content] of store.files) {
+  for (const [path, content] of after) {
     if (movedTo.has(path)) continue;
-    const base = store.baseFiles.get(path);
+    const base = before.get(path);
     if (base === undefined) changed.push({ path, change: "added" });
     else if (base !== content) changed.push({ path, change: "modified" });
   }
-  for (const path of store.baseFiles.keys()) {
-    if (!store.files.has(path) && !Object.hasOwn(store.moves, path)) {
+  for (const path of before.keys()) {
+    if (!after.has(path) && !Object.hasOwn(store.moves, path)) {
       changed.push({ path, change: "deleted" });
     }
   }
@@ -544,23 +708,35 @@ export function storeChanges(store: WorkingCopyStore): StoreChanges {
 
 /**
  * Applies stashed changes onto a freshly loaded store (the same ref and commit). Entries that do
- * not fit (a path no longer safe, a move of a file that is not there) are left out. Each new file
- * gets its id at once (`withNewFileIds`).
+ * not fit (a path no longer safe, a move of a file that is not there) are left out; where a move's new
+ * path does not fit, the file stays at its loaded one instead of being deleted. Each new file gets its
+ * id at once (`withNewFileIds`).
  */
 export function withChanges(store: WorkingCopyStore, changes: StoreChanges): WorkingCopyStore {
-  const files = new Map(store.files);
-  for (const path of changes.delete) files.delete(path);
+  const rest = withFiles(store, new Set(changes.delete), []);
+  const files = new Map(rest.files);
+  const documents = rest.documents === undefined ? undefined : new Map(rest.documents);
+  const restored = { ...rest, files, ...(documents === undefined ? {} : { documents }) };
+  const refused = new Set<string>();
   for (const [path, content] of changes.upsert) {
-    if (store.baseFiles.has(path) || checkPath({ ...store, files }, path) === undefined) {
-      files.set(path, content);
-    }
+    if (!baseHasFile(store, path) && checkPath(restored, path) !== undefined) refused.add(path);
+    else if (isDocumentPath(path)) documents?.set(path, writtenDocument(path, content));
+    else files.set(path, content);
+  }
+  for (const [from, to] of changes.moves) {
+    if (!refused.has(to) || hasFile(restored, from)) continue;
+    const file = store.baseFiles.get(from);
+    const document = store.baseDocuments?.get(from);
+    if (file !== undefined) files.set(from, file);
+    if (document !== undefined) documents?.set(from, document);
   }
   const moves = changes.moves.filter(
-    ([from, to]) => store.baseFiles.has(from) && !files.has(from) && files.has(to),
+    ([from, to]) => baseHasFile(store, from) && !hasFile(restored, from) && hasFile(restored, to),
   );
   const next: WorkingCopyStore = {
     ...store,
     files: sortedFiles(files),
+    ...(documents === undefined ? {} : { documents: sortedFiles(documents) }),
     moves: sortedRecord(moves),
   };
   return withNewFileIds(
@@ -578,4 +754,21 @@ export function workingCopyChange(before: FileSet, after: FileSet): WorkingCopyC
   const remove = [...before.keys()].filter((path) => !after.has(path));
   if (upsert.length === 0 && remove.length === 0) return undefined;
   return { upsert, delete: remove };
+}
+
+/**
+ * What the worker does not have yet of the working copy, its files and its list of documents;
+ * `undefined` when its newest compile is of exactly this working copy.
+ */
+export function unsentChange(
+  worker: {
+    readonly files: () => FileSet;
+    readonly documents: () => DocumentList | undefined;
+  },
+  store: Side,
+): WorkingCopyChange | undefined {
+  const files = workingCopyChange(worker.files(), store.files);
+  const documents = documentListOf(store.documents);
+  if (documents === undefined || sameDocuments(worker.documents(), documents)) return files;
+  return { ...files, documents };
 }

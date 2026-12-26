@@ -2,6 +2,7 @@
 // copy's files, updates are debounced and coalesced, a deleted file's references become REF-001,
 // messages are rendered in the UI locale (as the page renders them), and an apply runs edit
 // operations in order with the updates.
+import { createHash } from "node:crypto";
 import type { Audience } from "@c4visual/api-contract";
 import { diagnosticTexts } from "@c4visual/diagnostic-text";
 import { type CompileResult, type Compiler, compile, createCompiler } from "@c4visual/engine";
@@ -9,6 +10,7 @@ import type { Locale } from "@c4visual/i18n";
 import type { Diagnostic, EditOperation, FileSet } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import { diagnosticLabels, diagnosticMessage } from "../src/features/diagnostics/render";
+import { documentListOf, writtenDocument } from "../src/features/editor/store-documents";
 import { conflictingPaths, PendingChanges } from "../src/features/working-copy/worker/changes";
 import { createWorkingCopyHandler } from "../src/features/working-copy/worker/handler";
 import type {
@@ -57,9 +59,9 @@ function countingCompiler(): {
   const compiler: Compiler = {
     session: inner.session,
     files: () => inner.files(),
-    load(files) {
+    load(files, documents) {
       calls.push("load");
-      return inner.load(files);
+      return inner.load(files, documents);
     },
     async update(change) {
       calls.push(
@@ -332,6 +334,66 @@ describe("working-copy apply", () => {
   });
 });
 
+describe("documents", () => {
+  const TEXT = "catalog/anleitungen/edi.md";
+  const DOCUMENT = "document:edi_stoerungen";
+  const files: FileSet = new Map([
+    ["c4visual.json", '{ "dslVersion": "0" }\n'],
+    [
+      "catalog/documents.c4v",
+      'system erp "ERP" {\n}\ndocument edi_stoerungen "EDI-Störungen" {\n  kind system_guide\n  file "anleitungen/edi.md"\n  describes erp\n}\n',
+    ],
+  ]);
+  /** The list with git's id of the stored text, as the server computes it for a commit. */
+  const listOf = (text: string) => [
+    {
+      path: TEXT,
+      id: createHash("sha1")
+        .update(`blob ${Buffer.byteLength(text)}\0${text}`)
+        .digest("hex"),
+    },
+  ];
+  const contentOf = (response: WorkingCopyResponse | undefined) => {
+    if (response === undefined || !("result" in response)) throw new Error("no compile");
+    const element = response.result.model.elements[DOCUMENT];
+    return element?.kind === "document" ? element.content : undefined;
+  };
+
+  test("a load, an update of the list alone and an apply compile with the newest ids", async () => {
+    const { handler, posted } = setup();
+    const [before] = listOf("alt\n");
+    const render = settings("de");
+    handler.handle({ type: "load", version: 1, files, documents: listOf("alt\n"), render });
+    await handler.idle();
+    expect(contentOf(posted.at(-1))).toBe(before?.id);
+
+    // Unsaved text, as the page lists it: the id the server gives it once it is saved.
+    const typed = writtenDocument(TEXT, "\ufeffneu mit ü\r\n");
+    const documents = documentListOf(new Map([[TEXT, typed]])) ?? [];
+    expect(documents).toEqual(listOf("neu mit ü\n"));
+    handler.handle({ type: "update", version: 2, change: { documents } });
+    await handler.idle();
+    const answer = posted.at(-1);
+    expect(contentOf(answer)).toBe(documents[0]?.id);
+    expect(answer?.type === "compiled" && answer.result).toStrictEqual(
+      await compile(files, documents),
+    );
+
+    handler.handle({
+      type: "apply",
+      version: 3,
+      operations: [{ op: "setDescription", element: "element:erp", description: "Das ERP" }],
+    });
+    await handler.idle();
+    expect(contentOf(posted.at(-1))).toBe(documents[0]?.id);
+
+    // Another working copy without documents has none of the ones before.
+    handler.handle({ type: "load", version: 4, files, render });
+    await handler.idle();
+    expect(contentOf(posted.at(-1))).toBeUndefined();
+  });
+});
+
 describe("working-copy pieces", () => {
   test("PendingChanges folds changes: the last write of a path wins", () => {
     const pending = new PendingChanges();
@@ -350,6 +412,11 @@ describe("working-copy pieces", () => {
       ],
       delete: ["a"],
     });
+    const [older, newer] = [[{ path: "a.md", id: null }], [{ path: "b.md", id: null }]];
+    pending.add({ documents: older });
+    pending.add({ documents: newer });
+    pending.add({ delete: ["b"] });
+    expect(pending.toCompilerChange().documents).toBe(newer);
     expect(conflictingPaths({ upsert: [["a", ""]], delete: ["a", "b"] })).toEqual(["a"]);
   });
 });

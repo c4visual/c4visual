@@ -1,7 +1,11 @@
 import type { WorkspaceResponse } from "@c4visual/api-contract";
-import type { FileSet } from "@c4visual/model";
+import { isDocumentPath } from "@c4visual/model";
+import { comparable, type WorkingDocuments } from "./store-documents";
 import {
+  baseHasFile,
   createWorkingCopyStore,
+  hasFile,
+  keepingTexts,
   type WorkingCopyStore,
   withNewFileIds,
 } from "./working-copy-store";
@@ -12,7 +16,9 @@ import {
  * commit (`store.baseFiles`), the working copy (`store.files`, "mine") and the ref's new head
  * ("theirs"). A file changed on one side only takes that side; a file changed on both sides to
  * different texts is a conflict, which the Expert resolves with "Meine Fassung", "Fassung aus
- * <ref>" or "Im Vergleich bearbeiten" (Monaco's diff editor). Nothing is merged inside a file.
+ * <ref>" or "Im Vergleich bearbeiten" (Monaco's diff editor). Nothing is merged inside a file. The text of
+ * a document (`.md`) is compared by its content id, since most are not loaded, and one changed on both
+ * sides is a choice between the two whole texts (ADR-0049).
  */
 
 /** How a file differs on the two sides since the loaded commit (the dialog's chips). */
@@ -27,9 +33,12 @@ export type RebaseChange =
 export interface RebaseFile {
   readonly path: string;
   readonly change: RebaseChange;
-  /** The working copy's text; `undefined` when the file is not (or no longer) in it. */
+  /**
+   * The working copy's text; `undefined` when the file is not (or no longer) in it. For a document a
+   * stand-in that tells two texts apart (`comparable`), never the text.
+   */
   readonly mine: string | undefined;
-  /** The new head's text; `undefined` when the file is not (or no longer) there. */
+  /** The new head's text, as `mine`; `undefined` when the file is not (or no longer) there. */
   readonly theirs: string | undefined;
 }
 
@@ -64,19 +73,32 @@ function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The new head's files, sorted by path as the working copy keeps them. */
-function filesOf(store: WorkingCopyStore, upstream: WorkspaceResponse): FileSet {
-  return createWorkingCopyStore(store.ref, upstream).baseFiles;
+/**
+ * The new head as a working copy without changes, with the document texts already loaded. An answer
+ * without a list of documents (an older server) says nothing about them: they stay as loaded.
+ */
+function headStore(store: WorkingCopyStore, upstream: WorkspaceResponse): WorkingCopyStore {
+  const head = createWorkingCopyStore(store.ref, upstream);
+  const { baseDocuments: documents } = store;
+  return keepingTexts(
+    head.documents === undefined && documents !== undefined
+      ? { ...head, baseDocuments: documents, documents }
+      : head,
+    store,
+  );
 }
 
 /** What the update does to each file: `store` carried over to `upstream`, the ref's new head. */
 export function planRebase(store: WorkingCopyStore, upstream: WorkspaceResponse): RebasePlan {
-  const theirsFiles = filesOf(store, upstream);
-  const paths = new Set([...store.baseFiles.keys(), ...store.files.keys(), ...theirsFiles.keys()]);
+  const head = headStore(store, upstream);
+  const baseFiles = comparable(store.baseFiles, store.baseDocuments);
+  const mineFiles = comparable(store.files, store.documents);
+  const theirsFiles = comparable(head.files, head.documents);
+  const paths = new Set([...baseFiles.keys(), ...mineFiles.keys(), ...theirsFiles.keys()]);
   const files: RebaseFile[] = [];
   for (const path of [...paths].sort(comparePaths)) {
-    const base = store.baseFiles.get(path);
-    const mine = store.files.get(path);
+    const base = baseFiles.get(path);
+    const mine = mineFiles.get(path);
     const theirs = theirsFiles.get(path);
     const mineChanged = mine !== base;
     const theirsChanged = theirs !== base;
@@ -97,11 +119,12 @@ export function conflictsOf(plan: RebasePlan): readonly RebaseFile[] {
 /**
  * The resolutions a conflict offers. "Im Vergleich bearbeiten" needs a text on both sides, and a
  * `.bpmn` is never edited or merged as text (ADR-0025: a `.bpmn` changed on both sides is one
- * whole-file conflict, even when the edits do not overlap): those get mine or theirs only.
+ * whole-file conflict, even when the edits do not overlap), nor is the text of a document (ADR-0049):
+ * those get mine or theirs only.
  */
 export function resolutionsFor(file: RebaseFile): readonly Resolution[] {
-  const editable =
-    !file.path.endsWith(".bpmn") && file.mine !== undefined && file.theirs !== undefined;
+  const whole = file.path.endsWith(".bpmn") || isDocumentPath(file.path);
+  const editable = !whole && file.mine !== undefined && file.theirs !== undefined;
   return editable ? ["mine", "theirs", "edit"] : ["mine", "theirs"];
 }
 
@@ -133,6 +156,29 @@ export function unresolvedPaths(plan: RebasePlan, resolutions: Resolutions): str
     .map((file) => file.path);
 }
 
+/** Puts the file `path` of `from` into `to`, or takes it out when `from` has none. */
+function take<Content>(
+  to: Map<string, Content>,
+  from: ReadonlyMap<string, Content> | undefined,
+  path: string,
+): void {
+  const content = from?.get(path);
+  if (content === undefined) to.delete(path);
+  else to.set(path, content);
+}
+
+function sorted<Content>(files: ReadonlyMap<string, Content>): ReadonlyMap<string, Content> {
+  return new Map([...files].sort(([a], [b]) => comparePaths(a, b)));
+}
+
+/** The store's fields for `documents` on the new head; none when documents are kept out. */
+function documentsOf(
+  head: WorkingCopyStore,
+  documents: WorkingDocuments,
+): Pick<WorkingCopyStore, "baseDocuments" | "documents"> {
+  return head.baseDocuments === undefined ? {} : { baseDocuments: head.baseDocuments, documents };
+}
+
 export interface RebaseResult {
   /** The working copy on the new head: its base and loaded files are the head's. */
   readonly store: WorkingCopyStore;
@@ -153,36 +199,38 @@ export function rebaseStore(
   resolutions: Resolutions,
 ): RebaseResult {
   const plan = planRebase(store, upstream);
-  const baseFiles = filesOf(store, upstream);
-  const files = new Map(baseFiles);
+  const head = headStore(store, upstream);
+  const files = new Map(head.files);
+  const documents = new Map(head.documents);
   const compare: string[] = [];
   for (const file of plan.files) {
-    let text = file.mine;
-    if (file.change === "theirs") text = file.theirs;
+    let theirs = file.change === "theirs";
     if (file.change === "conflict") {
       const resolution = resolutions[file.path];
       const valid = resolution !== undefined && resolutionsFor(file).includes(resolution);
-      if (valid && resolution === "theirs") text = file.theirs;
+      theirs = valid && resolution === "theirs";
       if (valid && resolution === "edit") compare.push(file.path);
     }
-    if (text === undefined) files.delete(file.path);
-    else files.set(file.path, text);
+    // The head's side is there already.
+    if (theirs) continue;
+    take(files, store.files, file.path);
+    take(documents, store.documents, file.path);
   }
+  const carried: WorkingCopyStore = {
+    ...store,
+    base: upstream.commit,
+    baseFiles: head.baseFiles,
+    files: sorted(files),
+    ...documentsOf(head, sorted(documents)),
+  };
   const moves: Record<string, string> = {};
   for (const [from, to] of Object.entries(store.moves)) {
-    if (baseFiles.has(from) && !files.has(from) && files.has(to) && !baseFiles.has(to)) {
-      moves[from] = to;
-    }
+    const leaves = baseHasFile(carried, from) && !hasFile(carried, from);
+    if (leaves && hasFile(carried, to) && !baseHasFile(carried, to)) moves[from] = to;
   }
   return {
     // The new files keep their ids; one that is a file of the head now drops out (`withNewFileIds`).
-    store: withNewFileIds({
-      ...store,
-      base: upstream.commit,
-      baseFiles,
-      files: new Map([...files].sort(([a], [b]) => comparePaths(a, b))),
-      moves,
-    }),
+    store: withNewFileIds({ ...carried, moves }),
     compare,
   };
 }

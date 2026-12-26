@@ -25,9 +25,13 @@ export interface FileDialogProps {
   /** Checks a typed folder path: `undefined` when the folder `from` may move there. */
   readonly checkFolder: (from: string, to: string) => FolderProblem | undefined;
   readonly onCreate: (path: string) => void;
-  readonly onMove: (from: string, to: string) => void;
+  /**
+   * Moves the file. `undefined`: done, or refused, at once. A promise while the texts of documents
+   * load first: `false` when they could not be loaded and nothing moved.
+   */
+  readonly onMove: (from: string, to: string) => Promise<boolean> | undefined;
   readonly onDelete: (path: string) => void;
-  readonly onMoveFolder: (from: string, to: string) => void;
+  readonly onMoveFolder: (from: string, to: string) => Promise<boolean> | undefined;
   readonly onDeleteFolder: (path: string) => void;
   readonly onClose: () => void;
   /** Where the focus goes when the element that opened the dialog is gone (a deleted row). */
@@ -101,6 +105,8 @@ function PathBody(
   const initial = state.kind === "new" ? state.initial : state.path;
   const [value, setValue] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
+  /** The texts a move waits for: loading, or they could not be loaded. */
+  const [texts, setTexts] = useState<"loading" | "failed">();
   const path = value.trim();
   const problem: FolderProblem | undefined =
     state.kind === "moveFolder"
@@ -112,10 +118,16 @@ function PathBody(
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (problem !== undefined) return;
-    if (from === undefined) props.onCreate(path);
-    else if (state.kind === "moveFolder") props.onMoveFolder(from, path);
-    else props.onMove(from, path);
+    if (problem !== undefined || texts === "loading") return;
+    if (from === undefined) {
+      props.onCreate(path);
+      return;
+    }
+    const move = state.kind === "moveFolder" ? props.onMoveFolder : props.onMove;
+    const moving = move(from, path);
+    if (moving === undefined) return;
+    setTexts("loading");
+    void moving.then((moved) => setTexts(moved ? undefined : "failed"));
   };
 
   return (
@@ -152,6 +164,7 @@ function PathBody(
           type="text"
           value={value}
           onChange={(event) => setValue(event.currentTarget.value)}
+          readOnly={texts === "loading"}
           aria-invalid={shown !== undefined}
           aria-describedby={`${id}-hint`}
           autoCapitalize="none"
@@ -174,10 +187,20 @@ function PathBody(
               ? t(`editor.fileDialog.folderProblems.${shown.problem}`, { path: shown.path })
               : t(`editor.fileDialog.problems.${shown.problem}`)}
         </p>
+        {texts === "loading" && (
+          <p role="status" className="text-[13px] text-text-3">
+            {t("editor.fileDialog.loading")}
+          </p>
+        )}
+        {texts === "failed" && (
+          <p role="alert" className="text-[13px] text-error-text">
+            {t("editor.fileDialog.loadFailed")}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
         <Button onClick={props.onClose}>{t("editor.fileDialog.cancel")}</Button>
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" disabled={texts === "loading"}>
           {t(state.kind === "new" ? "editor.fileDialog.create" : "editor.fileDialog.move")}
         </Button>
       </div>

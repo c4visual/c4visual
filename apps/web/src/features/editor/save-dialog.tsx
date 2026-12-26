@@ -35,7 +35,7 @@ import {
   saveRequest,
   withCommitRenames,
 } from "./save";
-import { changedFiles, type WorkingCopyStore, workingCopyChange } from "./working-copy-store";
+import { changedFiles, unsentChange, type WorkingCopyStore } from "./working-copy-store";
 
 const INPUT =
   "min-h-10 rounded-lg border border-border-input bg-surface px-2.5 text-sm text-text placeholder:text-text-muted";
@@ -107,13 +107,13 @@ function useGate(
   workingCopy: WorkingCopy,
 ): { readonly gate: Gate; readonly before: CompiledSide | undefined } {
   const base = useBaseSide(store.base);
-  const { compiled, version, error, files } = workingCopy;
+  const { compiled, version, error } = workingCopy;
   // The newest compile is of these very files (an edit just before the dialog opened may still
   // be on its way to the worker).
   const current =
     compiled !== undefined &&
     compiled.version === version &&
-    workingCopyChange(files(), store.files) === undefined;
+    unsentChange(workingCopy, store) === undefined;
   const after = current ? compiled.result : undefined;
   const before = base.side;
   const check = useMemo(

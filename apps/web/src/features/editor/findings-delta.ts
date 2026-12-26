@@ -5,7 +5,7 @@
  */
 import type { Diagnostic, DiagnosticsDelta } from "@c4visual/model";
 import { type EditorRange, editorRangeOf } from "./editor-search";
-import type { WorkingCopyStore } from "./working-copy-store";
+import { hasFile, type WorkingCopyStore } from "./working-copy-store";
 
 /** "Änderungen" (the delta, the default) or "Alle" (every finding of the working copy). */
 export type FindingsMode = "changes" | "all";
@@ -39,7 +39,7 @@ export function findingPlace(
     state === "resolved" && Object.hasOwn(store.moves, source.file)
       ? (store.moves[source.file] ?? source.file)
       : source.file;
-  if (!store.files.has(path)) return undefined;
+  if (!hasFile(store, path)) return undefined;
   return { path, ...editorRangeOf(source) };
 }
 

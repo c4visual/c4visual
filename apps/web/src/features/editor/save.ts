@@ -34,8 +34,10 @@ import { z } from "zod";
 import { ApiRequestError } from "../../lib/api";
 import { refusalOf } from "../../lib/refusal";
 import { HEAD_MISSING_KEY } from "../proposals/proposal-text";
+import { committedDocuments, comparable } from "./store-documents";
 import {
   fileChanges,
+  hasFile,
   movedPaths,
   recordedMoves,
   type WorkingCopyStore,
@@ -298,10 +300,12 @@ export function committedStore(
 ): WorkingCopyStore {
   const { moves, newFiles } = laterMoves(current, saved);
   const { newFiles: _, ...rest } = current;
+  const documents = committedDocuments(saved.documents);
   return {
     ...rest,
     base: commit,
     baseFiles: saved.files,
+    ...(documents === undefined ? {} : { baseDocuments: documents }),
     moves,
     renamedKeys: laterRenamedKeys(current.renamedKeys, saved.renamedKeys),
     ...(Object.keys(newFiles).length === 0 ? {} : { newFiles }),
@@ -326,7 +330,7 @@ function laterMoves(
     moves.set(saved.moves[origin] ?? origin, to);
   }
   for (const [origin, at] of Object.entries(saved.moves)) {
-    if (!Object.hasOwn(current.moves, origin) && current.files.has(origin)) moves.set(at, origin);
+    if (!Object.hasOwn(current.moves, origin) && hasFile(current, origin)) moves.set(at, origin);
   }
   const savedIds = saved.newFiles ?? {};
   const stillNew = new Map<string, string>();
@@ -338,7 +342,7 @@ function laterMoves(
   const kept = [...moves]
     .filter(
       ([from, to]) =>
-        from !== to && saved.files.has(from) && !current.files.has(from) && current.files.has(to),
+        from !== to && hasFile(saved, from) && !hasFile(current, from) && hasFile(current, to),
     )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const sortedNew = [...stillNew].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -392,8 +396,10 @@ function sameEntries(
  */
 export function changedSince(current: WorkingCopyStore, saved: WorkingCopyStore): boolean {
   return (
-    !sameEntries(current.files, saved.files) ||
-    !sameEntries(Object.entries(current.moves), Object.entries(saved.moves))
+    !sameEntries(
+      comparable(current.files, current.documents),
+      comparable(saved.files, saved.documents),
+    ) || !sameEntries(Object.entries(current.moves), Object.entries(saved.moves))
   );
 }
 
