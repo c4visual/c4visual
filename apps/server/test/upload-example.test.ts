@@ -15,7 +15,10 @@ import {
   type CompanyModel,
   compareElementKeys,
   type Diagnostic,
+  documentFileOf,
+  documentList,
   type ElementKey,
+  isDocumentPath,
   type ModelElement,
 } from "@c4visual/model";
 import { GitWorkspace } from "@c4visual/workspace";
@@ -94,7 +97,12 @@ describe("upload of the example workspace into an empty repository", {
       [...workspaceFiles.keys()].map((path) => ({ path, change: "added" })),
     );
     expect(sorted(summary(preview.diagnostics))).toEqual(sorted(expected));
-    const direct = await compile(workspaceFiles);
+    // The texts of documents are a list with content ids beside the files (spec 1.6).
+    const texts = [...workspaceFiles].filter(([path]) => isDocumentPath(path));
+    const direct = await compile(
+      workspaceFiles,
+      documentList(texts.map(([path, text]) => documentFileOf(path, text))),
+    );
     const keys = (Object.keys(direct.model.elements) as ElementKey[]).sort(compareElementKeys);
     expect(preview.elements).toEqual({ added: keys, removed: [], changed: [] });
     expect(preview.diff.added.map((entry) => entry.key)).toEqual(keys);
@@ -215,7 +223,12 @@ describe("upload of the example workspace into an empty repository", {
 
     // The repository holds exactly the workspace files.
     const repository = await GitWorkspace.open(server.repoPath);
-    expect(await repository.readFiles("main")).toEqual(workspaceFiles);
+    expect(await repository.readFiles("main")).toEqual(
+      new Map([...workspaceFiles].filter(([path]) => !isDocumentPath(path))),
+    );
+    for (const [path, text] of texts) {
+      expect(await repository.readFile("main", path), path).toBe(text);
+    }
     const info = await repository.readCommit(commit);
     expect(info?.author).toMatchObject({ name: "admin" });
     expect(info?.message.split("\n")[0]).toBe(`Upload to main: ${workspaceFiles.size} added`);

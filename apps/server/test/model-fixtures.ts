@@ -128,9 +128,9 @@ export async function getJson<T = Record<string, unknown>>(
 /** The engine's `compile`, counting calls. */
 export function countingCompile(): CompileFunction & { readonly calls: number } {
   let calls = 0;
-  const counted = async (files: Parameters<CompileFunction>[0]) => {
+  const counted: CompileFunction = async (files, documents) => {
     calls++;
-    return compile(files);
+    return compile(files, documents);
   };
   return Object.defineProperty(counted, "calls", { get: () => calls }) as CompileFunction & {
     readonly calls: number;
