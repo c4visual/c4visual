@@ -111,7 +111,7 @@ src/features/views/      compiled model query, view worker, frame, panels, findi
 src/features/landscape/  landscape page, drill-down, KPIs, filter bar
 src/features/process-journey/  process list, journey, step links without BPMN
 src/features/process-edit/     process editor: modeler, linking, findings, save, rebase
-src/features/masterdata/, capabilities/, element/, my-area/   other view pages
+src/features/masterdata/, capabilities/, element/, my-area/, documents/   other view pages
 src/features/catalog/    Architektur: catalog tree, overview, the tables, Datenquellen and table pages
 src/features/kpis/       Kennzahlen: KPIs, reports, the coverage report „Herkunft“
 src/features/portfolio/  well-known properties, useToday
@@ -169,6 +169,7 @@ Read the note before changing what its line names.
 - [Architektur › Datenquellen](notes/datenquellen.md): the Datenquellen tab, a table's page, the table list download, a system page's „Tabellen“ or `views/ui/breaks.tsx`.
 - [„Was hängt an diesem System?“](notes/system-dependents.md): a system page's dependents, its Überblick link or tile.
 - [Element pages](notes/element-pages.md): an element page's card, rail or header buttons.
+- [Documents](notes/documents.md): `features/documents`, showing Markdown, printing or `/d/$key`.
 - [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
 - [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
 - [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.

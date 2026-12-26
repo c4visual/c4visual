@@ -230,6 +230,29 @@ shows. The legend under a diagram calls it **linked process**.
    they also name its **Department**, its **Status** (with **Archived** when the department no longer
    runs it), its **Systems** and the data it **reads** and **writes**.
 2. *Click its name* to open that process. Your browser's Back button brings you back to the step.
+
+### Read and print an instruction
+
+Work instructions, test cases and the guides to systems are documents with a page of their own. You find one
+with the search, and on the page of a system or interface it describes. The page shows the text with its
+pictures; *click a picture* to enlarge it. **Details** beside the text names who is responsible and the process
+steps the text belongs to, with their roles and systems.
+
+Above the text stands who stands behind it:
+
+- **Approved by … on …**: the department itself let this text in, or, for a guide to a system, IT.
+- **Taken over by … on …**: IT brought the text in. The department has not approved it yet.
+- **Proposal, not approved yet**: you are looking at a change somebody proposed.
+
+**Print** makes a sheet for the workplace: title, version, the same line on the approval, and a QR code. *Scan the
+code* to open the version that is valid today; if you are not signed in, C4visual asks you to and then
+opens the document. So you can tell whether the sheet on the wall is still the current one. When the document no
+longer exists, the page says that the printout is no longer valid.
+
+In a [scenario](scenarios.md) the page shows the text for the future. **Compare with main** puts it beside the one
+that is valid today, with the differences highlighted.
+
+A document kept in another system is marked **external**; **Open in the other system** leads there.
 3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
    its process. A click opens that process at the step. A process no step is linked to has no **Used
    by**.

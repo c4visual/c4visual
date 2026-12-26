@@ -198,7 +198,7 @@ function BlockView({ block, heading }: { readonly block: Block; readonly heading
       return <TableView block={block} />;
     case "quote":
       return (
-        <blockquote className="space-y-3 border-border border-l-4 pl-4 text-text-muted">
+        <blockquote className="space-y-3 border-border border-l-4 pl-4 text-text-2">
           <Blocks blocks={block.blocks} heading={heading} />
         </blockquote>
       );

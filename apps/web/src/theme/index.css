@@ -64,15 +64,15 @@
 @media print {
   body:has([data-document-page]) {
     page: c4v-document;
-    background: none;
   }
 
   body:has([data-document-page]) :is([data-shell-part], [role="dialog"]) {
     display: none;
   }
 
-  body :has([data-document-page]) {
+  :has([data-document-page]) {
     display: block;
+    background: none;
     height: auto;
     min-height: 0;
     padding: 0;
