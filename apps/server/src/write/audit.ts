@@ -7,6 +7,7 @@ import type {
   LocalAccountAction,
   MailKind,
   Origin,
+  PictureAction,
   ProposalEditableField,
   ProposalRedactableField,
   ProposalStatus,
@@ -261,6 +262,18 @@ export interface LocalAccountEvent {
 }
 
 /**
+ * An admin removed a picture for good, tidied up an unused one or allowed a removed content again
+ * (ADR-0049 §6): the action and the picture's hash. Never the picture. Recorded in the change's transaction
+ * (`RecordAudit`'s `tx`).
+ */
+export interface PictureEvent {
+  readonly type: "picture";
+  readonly actor: AuditActor;
+  readonly action: PictureAction;
+  readonly hash: string;
+}
+
+/**
  * An admin saved, changed, deleted or made the company default a colour profile (ADR-0039):
  * the action, the profile's id (`standard` for the built-in one made the default) and its name.
  * Never its colours.
@@ -394,7 +407,8 @@ export type AuditEvent =
   | MailTestEvent
   | LocalAccountEvent
   | ColourProfileEvent
-  | ProcessCommentDeleteEvent;
+  | ProcessCommentDeleteEvent
+  | PictureEvent;
 
 /**
  * The audit port: every ref update, every token, role-mapping and role-assignment change, every

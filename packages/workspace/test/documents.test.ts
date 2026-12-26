@@ -49,9 +49,10 @@ const EXPECTED = [
 async function commitRaw(
   workspace: GitWorkspace,
   files: Readonly<Record<string, string | Buffer>>,
+  branch = "main",
 ): Promise<string> {
   const parts: (string | Buffer)[] = [
-    `commit refs/heads/main\ncommitter ${joerg.name} <${joerg.email}> 1767225600 +0000\ndata 4\nroh\n\n`,
+    `commit refs/heads/${branch}\ncommitter ${joerg.name} <${joerg.email}> 1767225600 +0000\ndata 4\nroh\n\n`,
   ];
   for (const [path, content] of Object.entries(files)) {
     const bytes = Buffer.from(content);
@@ -60,7 +61,7 @@ async function commitRaw(
   parts.push("\ndone\n");
   const input = Buffer.concat(parts.map((part) => Buffer.from(part)));
   await rawGit(workspace.gitDir, ["fast-import", "--quiet", "--done"], input);
-  return (await workspace.resolve("main")) as string;
+  return (await workspace.resolve(branch)) as string;
 }
 
 describe("readDocuments", () => {
@@ -205,4 +206,51 @@ test("commitParents lists every commit with its parents", async () => {
       [first, []],
     ]),
   );
+});
+
+describe("the texts of a version", () => {
+  const picture = `picture:${"ab".repeat(32)}`;
+
+  test("documentTexts reads each document in order, in small batches, and names an unreadable one", async () => {
+    const workspace = await emptyRepo();
+    const large = "x".repeat(LIMIT - 10);
+    const files: Record<string, string | Buffer> = { ...FILES };
+    for (let index = 0; index < 10; index++) files[`catalog/gross-${index}.md`] = large;
+    const commit = await commitRaw(workspace, files);
+    const texts: Record<string, string | null> = {};
+    for await (const { path, text } of workspace.documentTexts(commit)) texts[path] = text;
+    const listed = await workspace.documentPaths(commit);
+    expect(Object.keys(texts)).toEqual(listed);
+    expect(texts["departments/einkauf/bom.md"]).toBe(TEXT);
+    expect(texts["departments/einkauf/crlf.md"]).toBe(TEXT);
+    expect(texts["departments/einkauf/latin1.md"]).toBeNull();
+    expect(texts["departments/einkauf/sehr-gross.md"]).toBeNull();
+    expect(texts["catalog/gross-9.md"]).toBe(large);
+  });
+
+  test("searchMarkdown finds a text in any version, any .md file and any bytes, once per path", async () => {
+    const workspace = await emptyRepo();
+    const first = await commitRaw(workspace, {
+      "catalog/a.md": `x ${picture} ${picture}\n${picture.toUpperCase()}\n`,
+      "catalog/b: c\u00e4.md": Buffer.concat([Buffer.from([0, 0xff]), Buffer.from(picture)]),
+      "catalog/systems.c4v": `// ${picture}\n`,
+    });
+    const second = await commitRaw(
+      workspace,
+      { "README.md": picture, "catalog/a.md": picture },
+      "scenario/neu",
+    );
+    const empty = await commitRaw(await emptyRepo(), { "catalog/a.md": "nichts" });
+    const pattern = "picture:[0-9a-f]{64}";
+    const found = await workspace.searchMarkdown([first, second, first], pattern);
+    expect(found.map(({ path, match }) => `${path} ${match === picture}`).sort()).toEqual([
+      "README.md true",
+      "catalog/a.md false",
+      "catalog/a.md true",
+      "catalog/b: c\u00e4.md true",
+    ]);
+    expect(await workspace.searchMarkdown([], pattern)).toEqual([]);
+    await expect(workspace.searchMarkdown([empty], pattern)).rejects.toThrow();
+    await expect(workspace.searchMarkdown(["main"], pattern)).rejects.toThrow("full object id");
+  });
 });

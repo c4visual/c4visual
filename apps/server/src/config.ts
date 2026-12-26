@@ -106,6 +106,7 @@ export interface Config {
    */
   readonly repoPath: string;
   readonly upload: UploadConfig;
+  readonly pictures: PicturesConfig;
   /**
    * Worker threads that compile workspaces (model/compile-pool.ts), so a long compile never holds
    * up other requests. Default: `defaultCompileWorkers()` (the CPUs but one, at most 4).
@@ -330,6 +331,14 @@ export interface UploadConfig {
   readonly maxFiles: number;
 }
 
+/** Limits of the picture store (ADR-0049 §6). */
+export interface PicturesConfig {
+  /** Bytes of one uploaded file (`C4V_PICTURE_MAX_MB`). */
+  readonly maxBytes: number;
+  /** Bytes of all pictures of documents together (`C4V_DOCUMENT_PICTURES_MAX_MB`). */
+  readonly maxTotalBytes: number;
+}
+
 /** The prune policy of the compile cache's table (`CompileCachePrunePolicy`). */
 export interface CompileCacheConfig {
   /** Rows kept by recency (`C4V_COMPILE_CACHE_KEEP`); 0 = only the age rule and the refs. */
@@ -396,6 +405,15 @@ const MEGABYTE = 1024 * 1024;
  * (about 512 MiB) and the memory one request holds bounded.
  */
 export const UPLOAD_MAX_MB_LIMIT = 200;
+
+/** The largest `C4V_PICTURE_MAX_MB`: a picture is held in memory while it is stored and sent. */
+export const PICTURE_MAX_MB_LIMIT = 50;
+
+/**
+ * The largest `C4V_DOCUMENT_PICTURES_MAX_MB`: with the texts, all of them still fit into one archive
+ * (`pictures/zip.ts` writes at most 4 GB).
+ */
+export const DOCUMENT_PICTURES_MAX_MB_LIMIT = 3500;
 
 /** Error message for a required variable: "is required" if unset, else `invalid`. */
 const required = (invalid?: string) => ({
@@ -570,6 +588,21 @@ const envSchema = z
       .int("must be a whole number")
       .min(1, "must be between 1 and 100000")
       .max(100_000, "must be between 1 and 100000")
+      .default(2000),
+    C4V_PICTURE_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${PICTURE_MAX_MB_LIMIT}`)
+      .max(PICTURE_MAX_MB_LIMIT, `must be between 1 and ${PICTURE_MAX_MB_LIMIT}`)
+      .default(10),
+    C4V_DOCUMENT_PICTURES_MAX_MB: z.coerce
+      .number({ error: "must be a whole number" })
+      .int("must be a whole number")
+      .min(1, `must be between 1 and ${DOCUMENT_PICTURES_MAX_MB_LIMIT}`)
+      .max(
+        DOCUMENT_PICTURES_MAX_MB_LIMIT,
+        `must be between 1 and ${DOCUMENT_PICTURES_MAX_MB_LIMIT}`,
+      )
       .default(2000),
     C4V_COMPILE_WORKERS: z.coerce
       .number({ error: "must be a whole number" })
@@ -927,6 +960,10 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     upload: {
       maxBytes: parsed.C4V_UPLOAD_MAX_MB * MEGABYTE,
       maxFiles: parsed.C4V_UPLOAD_MAX_FILES,
+    },
+    pictures: {
+      maxBytes: parsed.C4V_PICTURE_MAX_MB * MEGABYTE,
+      maxTotalBytes: parsed.C4V_DOCUMENT_PICTURES_MAX_MB * MEGABYTE,
     },
     compileWorkers: parsed.C4V_COMPILE_WORKERS ?? defaultCompileWorkers(),
     compileWorkerMemoryMb: parsed.C4V_COMPILE_WORKER_MEMORY_MB ?? null,

@@ -21,6 +21,7 @@ import {
   MAIL_KINDS,
   OPEN_INTERVIEW_STATUSES,
   ORIGINS,
+  PICTURE_TYPES,
   PROCESS_COMMENT_KINDS,
   PROCESS_COMMENT_STATES,
   PROPOSAL_EVENT_TYPES,
@@ -50,6 +51,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   index,
   integer,
   json,
@@ -715,6 +717,50 @@ export const elementCommentReplies = pgTable(
     deletedBy: uuid("deleted_by").references(() => users.id),
   },
   (table) => [index("element_comment_replies_comment_idx").on(table.comment, table.id)],
+);
+
+/** PostgreSQL's `bytea`; the drivers give a `Buffer` or, in tests, a `Uint8Array`. */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
+
+/** What the pictures of the store belong to; each has a total of its own (ADR-0049). */
+export const PICTURE_PURPOSES = ["document"] as const;
+
+/**
+ * The pictures of texts (ADR-0049 §6), once per content: `hash` is the SHA-256 of the stored bytes,
+ * from which place, device and the like were removed (`pictures/clean.ts`). A text names a picture by
+ * the hash; which texts do is read from git, never stored. A removed picture keeps its row without the
+ * bytes, so every version that names it learns that it was removed; `refused`: removed for good, the
+ * same content is refused.
+ */
+export const pictures = pgTable(
+  "pictures",
+  {
+    hash: text("hash").primaryKey(),
+    purpose: text("purpose", { enum: PICTURE_PURPOSES }).notNull(),
+    type: text("type", { enum: PICTURE_TYPES }).notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    /** The size of the content, also after it was removed. */
+    bytes: integer("bytes").notNull(),
+    content: bytea("content"),
+    createdAt: timestamptz("created_at").notNull(),
+    /** Who uploaded it first; `null` once that user is gone. */
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    /** The last upload of the same content: a draft in a browser may name it since then. */
+    uploadedAt: timestamptz("uploaded_at").notNull(),
+    removedAt: timestamptz("removed_at"),
+    refused: boolean("refused").notNull().default(false),
+  },
+  (table) => [
+    index("pictures_uploaded_at_idx").on(table.uploadedAt),
+    check("pictures_hash_check", sql`${table.hash} ~ '^[0-9a-f]{64}$'`),
+    check("pictures_purpose_check", sql`${table.purpose} in (${sqlList(PICTURE_PURPOSES)})`),
+    check("pictures_type_check", sql`${table.type} in (${sqlList(PICTURE_TYPES)})`),
+    check(
+      "pictures_removed_check",
+      sql`(${table.content} is null) = (${table.removedAt} is not null) and (not ${table.refused} or ${table.removedAt} is not null)`,
+    ),
+  ],
 );
 
 /**

@@ -1,0 +1,379 @@
+// The picture store of documents (ADR-0049 §6): upload, delivery, removal, unused pictures and the
+// archive of a version's documents.
+import { execFileSync } from "node:child_process";
+import { ROUTES } from "@c4visual/api-contract";
+import { inflateZipEntry, readZipDirectory } from "@c4visual/import";
+import { GitWorkspace } from "@c4visual/workspace";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, test } from "vitest";
+import { createApiToken } from "../src/auth/api-tokens.ts";
+import { auditEvents, pictures } from "../src/db/schema.ts";
+import * as files from "./fixtures/pictures.ts";
+import { login, sessionFor, type TestServer, useTestServer } from "./helpers.ts";
+
+const startServer = useTestServer();
+const URL = "/api/v1/pictures";
+const ADMIN_URL = "/api/v1/admin/pictures";
+const DAY = 24 * 60 * 60 * 1000;
+const author = { name: "Jörg", email: "joerg@example.invalid" };
+
+function call(
+  server: TestServer,
+  cookie: string,
+  method: "GET" | "POST",
+  url: string,
+  payload?: unknown,
+) {
+  return server.app.inject({
+    method,
+    url,
+    headers: { cookie, ...(payload === undefined ? {} : { "content-type": "application/json" }) },
+    ...(payload === undefined ? {} : { payload: JSON.stringify(payload) }),
+  });
+}
+async function commit(
+  workspace: GitWorkspace,
+  ref: string,
+  parent: string | null,
+  texts: Record<string, string>,
+): Promise<string> {
+  const result = await workspace.commit({
+    ref,
+    expectedParent: parent,
+    changes: { upsert: new Map(Object.entries(texts)) },
+    author,
+    message: "x",
+  });
+  if (result.status !== "committed") throw new Error("not committed");
+  return result.commit;
+}
+const keyuser = (server: TestServer) =>
+  sessionFor(server, [{ role: "keyuser", department: "einkauf" }]);
+
+async function uploaded(server: TestServer, cookie: string, data: string): Promise<string> {
+  const response = await call(server, cookie, "POST", URL, { data });
+  expect(response.statusCode, response.body).toBe(201);
+  return ROUTES.uploadPicture.response.parse(response.json()).hash;
+}
+
+describe("upload and delivery", () => {
+  test("a KeyUser uploads a photo; every reader gets it without its origin", async () => {
+    const server = await startServer();
+    const { cookie } = await keyuser(server);
+    const response = await call(server, cookie, "POST", URL, { data: files.jpeg });
+    expect(response.statusCode).toBe(201);
+    const picture = response.json();
+    expect(picture).toMatchObject({ type: "image/jpeg", width: 16, height: 24 });
+
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    const answer = await call(server, viewer.cookie, "GET", `${URL}/${picture.hash}`);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers).toMatchObject({
+      "content-type": "image/jpeg",
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, no-cache",
+      etag: `"${picture.hash}"`,
+    });
+    expect(answer.headers["content-security-policy"]).toContain("sandbox");
+    expect(answer.rawPayload).toHaveLength(picture.bytes);
+    expect(answer.rawPayload.toString("latin1")).not.toContain("Geheim");
+    const cached = await server.app.inject({
+      url: `${URL}/${picture.hash}`,
+      headers: { cookie: viewer.cookie, "if-none-match": `"${picture.hash}"` },
+    });
+    expect(cached.statusCode).toBe(304);
+    // Once per content: the same photo without its details is the same picture.
+    const again = await uploaded(server, cookie, answer.rawPayload.toString("base64"));
+    expect(again).toBe(picture.hash);
+    expect(await server.db.select({ hash: pictures.hash }).from(pictures)).toHaveLength(1);
+  });
+
+  test("a viewer, an API token, someone without a role and a stranger upload nothing", async () => {
+    const server = await startServer();
+    const { cookie, userId } = await keyuser(server);
+    const hash = await uploaded(server, cookie, files.png);
+    const viewer = await sessionFor(server, [{ role: "viewer" }]);
+    expect((await call(server, viewer.cookie, "POST", URL, { data: files.webp })).statusCode).toBe(
+      403,
+    );
+    const { token } = await createApiToken(server.db, {
+      userId,
+      name: "t",
+      scopes: ["read", "propose"],
+      expiresInDays: 1,
+    });
+    const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+    const byToken = await server.app.inject({
+      method: "POST",
+      url: URL,
+      headers,
+      payload: { data: files.webp },
+    });
+    expect(byToken.json()).toMatchObject({ code: "session_required" });
+    expect((await server.app.inject({ url: `${URL}/${hash}`, headers })).statusCode).toBe(200);
+    // Signed in, but without a role: the right to read the model is missing.
+    const nobody = await sessionFor(server, []);
+    expect((await call(server, nobody.cookie, "GET", `${URL}/${hash}`)).statusCode).toBe(403);
+    expect((await server.app.inject({ url: `${URL}/${hash}` })).statusCode).toBe(401);
+  });
+
+  test("refuses other files by their content and says why", async () => {
+    const server = await startServer();
+    const { cookie } = await keyuser(server);
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString("base64");
+    for (const [data, reason] of [
+      [svg, "type"],
+      [files.gif, "type"],
+      [files.webpAnimated, "animated"],
+      [files.png.slice(0, 400), "broken"],
+    ]) {
+      const response = await call(server, cookie, "POST", URL, { data });
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toMatchObject({ code: "invalid_picture", details: { reason } });
+    }
+    expect((await call(server, cookie, "POST", URL, { data: "kein Base64!" })).statusCode).toBe(
+      400,
+    );
+    expect(await server.db.select({ hash: pictures.hash }).from(pictures)).toEqual([]);
+  });
+
+  test("the limit of one picture and of all of them", async () => {
+    const server = await startServer({
+      config: { pictures: { maxBytes: 1400, maxTotalBytes: 1200 } },
+    });
+    const { cookie } = await keyuser(server);
+    const large = await call(server, cookie, "POST", URL, { data: files.jpeg });
+    expect(large.statusCode).toBe(413);
+    expect(large.json()).toMatchObject({ code: "payload_too_large", details: { maxBytes: 1400 } });
+
+    const sizes = new Map<string, number>();
+    for (const data of [files.webp, files.jpegCmyk]) {
+      const response = await call(server, cookie, "POST", URL, { data });
+      if (response.statusCode === 201) sizes.set(response.json().hash, response.json().bytes);
+    }
+    const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+    expect(total).toBeLessThanOrEqual(1200);
+    // Together at once: never more than the limit, whoever comes first.
+    const answers = await Promise.all(
+      [files.jpegProgressive, files.png, files.jpegGrey].map((data) =>
+        call(server, cookie, "POST", URL, { data }),
+      ),
+    );
+    const full = answers.find(({ statusCode }) => statusCode === 409);
+    expect(full?.json()).toMatchObject({
+      code: "picture_store_full",
+      details: { maxTotalBytes: 1200 },
+    });
+    const rows = await server.db.select({ bytes: pictures.bytes }).from(pictures);
+    expect(rows.reduce((sum, { bytes }) => sum + bytes, 0)).toBeLessThanOrEqual(1200);
+    // What is stored already needs no room.
+    await uploaded(server, cookie, files.webp);
+  });
+});
+
+describe("removal", () => {
+  test("for good: every reader gets 'removed', the content is refused until an admin allows it", async () => {
+    const server = await startServer();
+    const admin = await login(server.app);
+    const { cookie } = await keyuser(server);
+    const hash = await uploaded(server, cookie, files.png);
+    const remove = { hashes: [hash], mode: "for-good" };
+    expect((await call(server, cookie, "POST", `${ADMIN_URL}/remove`, remove)).statusCode).toBe(
+      403,
+    );
+    const removed = await call(server, admin, "POST", `${ADMIN_URL}/remove`, remove);
+    expect(removed.json()).toEqual({ removed: [hash], kept: [] });
+
+    const gone = await call(server, cookie, "GET", `${URL}/${hash}`);
+    expect(gone.statusCode).toBe(410);
+    expect(gone.json()).toMatchObject({ code: "picture_removed" });
+    const conditional = await server.app.inject({
+      url: `${URL}/${hash}`,
+      headers: { cookie, "if-none-match": `"${hash}"` },
+    });
+    expect(conditional.statusCode).toBe(410);
+    const [row] = await server.db.select().from(pictures);
+    expect(row).toMatchObject({ hash, content: null, refused: true });
+
+    const refused = await call(server, cookie, "POST", URL, { data: files.png });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ code: "picture_refused" });
+    // An admin is refused as well until the content is allowed again.
+    expect((await call(server, admin, "POST", URL, { data: files.png })).statusCode).toBe(409);
+    expect((await call(server, cookie, "POST", `${ADMIN_URL}/${hash}/allow`)).statusCode).toBe(403);
+    expect((await call(server, admin, "POST", `${ADMIN_URL}/${hash}/allow`)).statusCode).toBe(204);
+    // Allowed, not brought back.
+    expect((await call(server, cookie, "GET", `${URL}/${hash}`)).statusCode).toBe(410);
+    expect(await uploaded(server, cookie, files.png)).toBe(hash);
+    expect((await call(server, cookie, "GET", `${URL}/${hash}`)).statusCode).toBe(200);
+
+    const events = await server.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.type, "picture"));
+    expect(events.map(({ details }) => details)).toEqual([
+      { action: "remove", hash },
+      { action: "allow", hash },
+    ]);
+    const log = await call(server, admin, "GET", "/api/v1/admin/audit?kind=pictures");
+    expect(ROUTES.listAuditEvents.response.parse(log.json()).events[0]?.picture).toEqual({
+      action: "allow",
+      hash,
+    });
+  });
+
+  test("an unknown picture is not there, and none of it can be removed or allowed", async () => {
+    const server = await startServer();
+    const admin = await login(server.app);
+    const hash = "0".repeat(64);
+    const answer = await call(server, admin, "GET", `${URL}/${hash}`);
+    expect(answer.json()).toMatchObject({ code: "picture_not_found" });
+    for (const mode of ["for-good", "unused"]) {
+      const removed = await call(server, admin, "POST", `${ADMIN_URL}/remove`, {
+        hashes: [hash],
+        mode,
+      });
+      expect(removed.json()).toEqual({ removed: [], kept: [hash] });
+    }
+    expect((await call(server, admin, "POST", `${ADMIN_URL}/${hash}/allow`)).statusCode).toBe(404);
+    expect((await call(server, admin, "GET", `${URL}/${"x".repeat(64)}`)).statusCode).toBe(400);
+  });
+
+  test("the picture of a deleted person stays", async () => {
+    const server = await startServer();
+    const admin = await login(server.app);
+    const { cookie, userId } = await keyuser(server);
+    const hash = await uploaded(server, cookie, files.png);
+    for (const table of ["sessions", "role_assignments"])
+      await server.db.execute(sql`delete from ${sql.identifier(table)} where user_id = ${userId}`);
+    await server.db.execute(sql`delete from users where id = ${userId}`);
+    const list = (await call(server, admin, "GET", `${ADMIN_URL}?list=all`)).json();
+    expect(list.pictures).toMatchObject([{ hash, uploadedBy: null }]);
+  });
+});
+
+describe("unused pictures", () => {
+  test("only those that no current version names, 30 days after the last upload", async () => {
+    let now = new Date();
+    const server = await startServer({ deps: { now: () => now } });
+    await server.app.ready();
+    const admin = await login(server.app);
+    const { cookie } = await keyuser(server);
+    // The sign-ins are of today, the uploads of 30 days ago.
+    now = new Date(now.getTime() - 30 * DAY);
+    const { gif: _gif, webpAnimated: _animated, ...drawn } = files;
+    const hash: Record<string, string> = {};
+    for (const [name, data] of Object.entries(drawn))
+      hash[name] = await uploaded(server, cookie, data);
+    const named = (name: string) => `![x](picture:${hash[name]})\n`;
+
+    const workspace = await GitWorkspace.open(server.repoPath);
+    const base = { "catalog/org.c4v": 'company muster "Muster" { }\n' };
+    const old = await commit(workspace, "main", null, {
+      ...base,
+      "catalog/alt.md": named("jpegGrey"),
+    });
+    // The old version of `main` alone does not count.
+    await commit(workspace, "main", old, { "catalog/alt.md": named("jpeg") });
+    const git = (...args: string[]) => execFileSync("git", ["-C", server.repoPath, ...args]);
+    const on = async (ref: string, picture: string) => {
+      const texts = { ...base, "catalog/neu.md": named(picture) };
+      git("update-ref", ref, await commit(workspace, "scenario/tmp", null, texts));
+      git("update-ref", "-d", "refs/heads/scenario/tmp");
+    };
+    await on("refs/heads/scenario/erp", "webp");
+    await on("refs/heads/proposal/7", "webpAlpha");
+    await on("refs/tags/snapshot/abnahme", "pngPalette");
+    await on("refs/demo/main", "webpLossless");
+    await on("refs/archive/proposal/3", "jpegCmyk");
+
+    const list = async (kind: string) => {
+      const answer = await call(server, admin, "GET", `${ADMIN_URL}?list=${kind}`);
+      expect(answer.statusCode, `${answer.body} ${server.logs.slice(-3).join("\n")}`).toBe(200);
+      return ROUTES.listPictures.response.parse(answer.json());
+    };
+    expect((await list("unused")).pictures).toEqual([]);
+    now = new Date(now.getTime() + 15 * DAY);
+    // A second upload: a draft may name it.
+    await uploaded(server, cookie, files.jpegProgressive);
+    now = new Date(now.getTime() + 15 * DAY);
+    const unused = await list("unused");
+    const names = (rows: readonly { hash: string }[]) =>
+      rows.map((row) => Object.keys(hash).find((name) => hash[name] === row.hash)).sort();
+    expect(names(unused.pictures)).toEqual(["jpegCmyk", "jpegGrey", "png", "pngRotated"]);
+    expect(unused.store).toMatchObject({ count: 10, unused: { count: 4 } });
+    const all = await list("all");
+    expect(all.pictures.find((row) => row.hash === hash.jpeg)).toMatchObject({
+      uses: ["catalog/alt.md"],
+      useCount: 1,
+    });
+
+    // Tidying up takes the unused ones only, whatever is asked for, and refuses nothing later.
+    const asked = [hash.png, hash.jpeg, hash.jpegProgressive];
+    const done = await call(server, admin, "POST", `${ADMIN_URL}/remove`, {
+      hashes: asked,
+      mode: "unused",
+    });
+    expect(done.json()).toEqual({ removed: [hash.png], kept: [hash.jpeg, hash.jpegProgressive] });
+    expect((await call(server, cookie, "GET", `${URL}/${hash.png}`)).statusCode).toBe(410);
+    const [removed] = (await list("removed")).pictures;
+    expect(removed).toMatchObject({ hash: hash.png, removed: { refused: false } });
+    expect(await uploaded(server, cookie, files.png)).toBe(hash.png);
+    expect((await list("removed")).total).toBe(0);
+  });
+});
+
+describe("the archive of a version's documents", () => {
+  test("holds the texts with working links, a shared picture once, and names a removed one", async () => {
+    const server = await startServer();
+    const admin = await login(server.app);
+    const { cookie } = await keyuser(server);
+    const png = await uploaded(server, cookie, files.png);
+    const jpeg = await uploaded(server, cookie, files.jpeg);
+    const gone = await uploaded(server, cookie, files.webp);
+    const never = "f".repeat(64);
+    await call(server, admin, "POST", `${ADMIN_URL}/remove`, { hashes: [gone], mode: "for-good" });
+    const workspace = await GitWorkspace.open(server.repoPath);
+    const text = "departments/einkauf/texte/bestellen – prüfen.md";
+    await commit(workspace, "main", null, {
+      "catalog/org.c4v": 'company muster "Muster" { }\n',
+      "catalog/erp.md": `# ERP\n\n![Maske](picture:${png} "Titel")\n`,
+      [text]: `![a](picture:${png}) ![b](picture:${jpeg})\n\n![Kundin [1]](picture:${gone}) ![](picture:${never})\n\n\`![c](picture:${png})\`\n`,
+    });
+    const url = "/api/v1/refs/main/documents/archive";
+    expect((await call(server, cookie, "GET", url)).statusCode).toBe(403);
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const answer = await call(server, expert.cookie, "GET", `${url}?locale=en`);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers).toMatchObject({
+      "content-type": "application/zip",
+      "content-disposition": 'attachment; filename="c4visual-documents-main.zip"',
+    });
+    const zip = answer.rawPayload;
+    const entries = new Map<string, Buffer>();
+    for (const entry of readZipDirectory(zip))
+      entries.set(entry.name, Buffer.from(inflateZipEntry(zip, entry)));
+    expect([...entries.keys()].sort()).toEqual(
+      ["catalog/erp.md", text, `pictures/${jpeg}.jpg`, `pictures/${png}.png`].sort(),
+    );
+    expect(entries.get("catalog/erp.md")?.toString()).toBe(
+      `# ERP\n\n![Maske](../pictures/${png}.png "Titel")\n`,
+    );
+    expect(entries.get(text)?.toString()).toBe(
+      `![a](../../../pictures/${png}.png) ![b](../../../pictures/${jpeg}.jpg)\n\n` +
+        `*[Picture removed: Kundin [1]]* *[Picture missing]*\n\n\`![c](picture:${png})\`\n`,
+    );
+    const stored = await call(server, cookie, "GET", `${URL}/${png}`);
+    expect(entries.get(`pictures/${png}.png`)?.equals(stored.rawPayload)).toBe(true);
+
+    const german = await call(server, expert.cookie, "GET", `${url}?locale=de`);
+    expect(german.rawPayload.length).toBeGreaterThan(0);
+    const missing = await call(
+      server,
+      expert.cookie,
+      "GET",
+      "/api/v1/refs/scenario%2Fx/documents/archive",
+    );
+    expect(missing.json()).toMatchObject({ code: "ref_not_found" });
+  });
+});

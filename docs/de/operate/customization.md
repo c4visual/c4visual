@@ -33,6 +33,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Ansichtsmodus | Jede Person, in der oberen Leiste | Aus der Rolle | [Ansichtsmodi](#ansichtsmodi) |
 | Sprache | Jede Person (App); `--lang` (Kommandozeile); die Anzeigesprache (VS Code) | Die Sprache des Browsers, sonst die des Arbeitsbereichs (`defaultLocale`), sonst Deutsch | [Sprachen](#sprachen) |
 | Grenzen für Uploads | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 Dateien | [Uploads](#uploads) |
+| Grenzen für Bilder | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | Je 10 MB, zusammen 2000 MB | [Bilder von Dokumenten](#bilder-von-dokumenten) |
 | Grenze für Git-Pushs | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git-Pushs](#git-pushs) |
 | Kompilieren | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus eins (1 bis 4), keine Speichergrenze, 100 Zeilen, 7 Tage | [Kompilieren](#kompilieren) |
 | Dauer einer Sitzung | `C4V_SESSION_TTL_HOURS` | 12 Stunden | [Sitzungen](#sitzungen) |
@@ -143,6 +144,23 @@ Ein Upload ist ein Ordner oder ein Zip mit Dateien des Arbeitsbereichs, aus der 
   `C4V_UPLOAD_MAX_MB` betragen, sonst schlagen Commits fehl.
 - Was ein Upload ändern darf, hängt von der Rolle ab: Der Upload eines Key-Users bleibt innerhalb
   der Ordner seiner eigenen Abteilungen.
+
+### Bilder von Dokumenten
+
+Die Bilder von Arbeitsanweisungen, Testfällen und Systemanleitungen liegen in der Datenbank, je Inhalt
+einmal.
+
+- `C4V_PICTURE_MAX_MB` (1 bis 50, Voreinstellung 10): das größte einzelne Bild, in MB. Der Reverse Proxy muss
+  Request-Bodys vom 1,4-Fachen dieses Werts plus 1 MB zulassen; die Voreinstellung passt in das, was
+  Uploads brauchen.
+- `C4V_DOCUMENT_PICTURES_MAX_MB` (1 bis 3500, Voreinstellung 2000): was alle zusammen belegen dürfen, in MB.
+  Ist die Grenze erreicht, wird ein neues Bild mit einer klaren Meldung abgewiesen, und alles
+  Gespeicherte bleibt. Die Datenbank und jeder Dump wachsen um dieselbe Menge; planen Sie die Platte und
+  die Sicherungen danach.
+- Angenommen werden PNG, JPEG und WebP, erkannt am Inhalt und nicht am Dateinamen; höchstens 16.384 Pixel
+  je Seite und 100 Millionen insgesamt. SVG und animiertes WebP werden abgewiesen.
+- Ein Admin sieht unter **Administration → Bilder**, wie voll der Speicher ist, räumt Bilder auf, die kein
+  Dokument nutzt, und löscht eines endgültig ([Personenbezogene Daten](running.md#personenbezogene-daten)).
 
 ### Git-Pushs
 

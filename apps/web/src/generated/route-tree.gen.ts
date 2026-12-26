@@ -27,6 +27,7 @@ import { Route as AdminLocalAccountsRouteImport } from "./../routes/admin.local-
 import { Route as AdminMailRouteImport } from "./../routes/admin.mail";
 import { Route as AdminMirrorRouteImport } from "./../routes/admin.mirror";
 import { Route as AdminPeopleRouteImport } from "./../routes/admin.people";
+import { Route as AdminPicturesRouteImport } from "./../routes/admin.pictures";
 import { Route as AdminRoleAssignmentsRouteImport } from "./../routes/admin.role-assignments";
 import { Route as AdminRoleMappingsRouteImport } from "./../routes/admin.role-mappings";
 import { Route as InterviewsIndexRouteImport } from "./../routes/interviews.index";
@@ -155,6 +156,11 @@ const AdminMirrorRoute = AdminMirrorRouteImport.update({
 const AdminPeopleRoute = AdminPeopleRouteImport.update({
   id: "/people",
   path: "/people",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminPicturesRoute = AdminPicturesRouteImport.update({
+  id: "/pictures",
+  path: "/pictures",
   getParentRoute: () => AdminRoute,
 } as any);
 const AdminRoleAssignmentsRoute = AdminRoleAssignmentsRouteImport.update({
@@ -373,6 +379,7 @@ export interface FileRoutesByFullPath {
   "/admin/mail": typeof AdminMailRoute;
   "/admin/mirror": typeof AdminMirrorRoute;
   "/admin/people": typeof AdminPeopleRoute;
+  "/admin/pictures": typeof AdminPicturesRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
   "/interviews/$id": typeof InterviewsIdRouteWithChildren;
@@ -429,6 +436,7 @@ export interface FileRoutesByTo {
   "/admin/mail": typeof AdminMailRoute;
   "/admin/mirror": typeof AdminMirrorRoute;
   "/admin/people": typeof AdminPeopleRoute;
+  "/admin/pictures": typeof AdminPicturesRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
   "/interviews/notifications": typeof InterviewsNotificationsRoute;
@@ -487,6 +495,7 @@ export interface FileRoutesById {
   "/admin/mail": typeof AdminMailRoute;
   "/admin/mirror": typeof AdminMirrorRoute;
   "/admin/people": typeof AdminPeopleRoute;
+  "/admin/pictures": typeof AdminPicturesRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
   "/interviews/$id": typeof InterviewsIdRouteWithChildren;
@@ -548,6 +557,7 @@ export interface FileRouteTypes {
     | "/admin/mail"
     | "/admin/mirror"
     | "/admin/people"
+    | "/admin/pictures"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
     | "/interviews/$id"
@@ -604,6 +614,7 @@ export interface FileRouteTypes {
     | "/admin/mail"
     | "/admin/mirror"
     | "/admin/people"
+    | "/admin/pictures"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
     | "/interviews/notifications"
@@ -661,6 +672,7 @@ export interface FileRouteTypes {
     | "/admin/mail"
     | "/admin/mirror"
     | "/admin/people"
+    | "/admin/pictures"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
     | "/interviews/$id"
@@ -840,6 +852,13 @@ declare module "@tanstack/react-router" {
       path: "/people";
       fullPath: "/admin/people";
       preLoaderRoute: typeof AdminPeopleRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/pictures": {
+      id: "/admin/pictures";
+      path: "/pictures";
+      fullPath: "/admin/pictures";
+      preLoaderRoute: typeof AdminPicturesRouteImport;
       parentRoute: typeof AdminRoute;
     };
     "/admin/role-assignments": {
@@ -1144,6 +1163,7 @@ interface AdminRouteChildren {
   AdminMailRoute: typeof AdminMailRoute;
   AdminMirrorRoute: typeof AdminMirrorRoute;
   AdminPeopleRoute: typeof AdminPeopleRoute;
+  AdminPicturesRoute: typeof AdminPicturesRoute;
   AdminRoleAssignmentsRoute: typeof AdminRoleAssignmentsRoute;
   AdminRoleMappingsRoute: typeof AdminRoleMappingsRoute;
   AdminIndexRoute: typeof AdminIndexRoute;
@@ -1158,6 +1178,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminMailRoute: AdminMailRoute,
   AdminMirrorRoute: AdminMirrorRoute,
   AdminPeopleRoute: AdminPeopleRoute,
+  AdminPicturesRoute: AdminPicturesRoute,
   AdminRoleAssignmentsRoute: AdminRoleAssignmentsRoute,
   AdminRoleMappingsRoute: AdminRoleMappingsRoute,
   AdminIndexRoute: AdminIndexRoute,

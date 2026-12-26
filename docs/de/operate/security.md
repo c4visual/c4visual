@@ -162,6 +162,7 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
 | PostgreSQL: Mail-Ausgang | Bei konfigurierter Mail je wartender Benachrichtigung: die Benutzer-ID der Person, die Nummer des Vorschlags und die Art des Ereignisses; je wartender Interview-Einladung per E-Mail: welche Einladung und der Name der Abteilung; je Mail zu einer geplanten Wertstrom-Bewertung: die Benutzer-ID der Person, Schlüssel und Name des Wertstroms, die Bewertung mit ihrem Reifegrad und dem davor oder die Budgetgrenze, die sie übersprungen hat. Keine Adresse und kein Text. Die zwei Mail-Schalter jeder Person liegen bei ihren Einstellungen | Ein gesendeter Eintrag wird nach einem Tag gelöscht (einer zu einer geplanten Bewertung nach acht Tagen); ein wartender wird gesendet oder 24 Stunden nach seiner Fälligkeit verworfen ([E-Mail-Benachrichtigungen](email-notifications.md#personenbezogene-daten-und-das-protokoll)) |
 | PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden (mit seinen Antworten); der Text wird sofort geleert, die Zeile bleibt ohne ihn. Höchstens 500 Kommentare je Prozess und 100 Antworten je Kommentar. Kein automatisches Ablaufen |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
+| PostgreSQL: Bilder von Dokumenten | Die Bilder, die Arbeitsanweisungen, Testfälle und Systemanleitungen zeigen, je Inhalt einmal: die Darstellung ohne Ort, Gerät, Zeit, Autor und andere Angaben, die der Server vor dem Speichern entfernt; die Größe, wer es zuerst hochgeladen hat und wann. Was ein Bild *zeigt*, etwa ein Name auf einem Screenshot, bleibt | Bis ein Admin es löscht: endgültig, überall wo es genannt wird, und der Inhalt wird danach abgewiesen; oder beim Aufräumen von Bildern, die kein Dokument nutzt. Der Hash und die Zeitpunkte bleiben, der Inhalt nicht |
 | PostgreSQL: Caches | Kompilierte Modelle je Commit; bei Bedarf aus Git neu gebaut | Stündlich bereinigt ([Kompilieren](running.md#kompilieren)) |
 | Arbeitsspeicher des Servers | Uploads, die auf ihre Bestätigung warten, der Status des Mirrors und der Mail | Bis sie verwendet werden oder ablaufen, oder bis zum nächsten Neustart |
 | `.env` und Secret-Dateien auf dem Host | Das Sitzungsgeheimnis, das Datenbankpasswort, der Passwort-Hash des lokalen Admins, das OIDC-Client-Secret, das Mirror-Token, der KI-Schlüssel, die SMTP-Anmeldedaten | Von Ihnen aufzubewahren und zu rotieren |
@@ -527,6 +528,7 @@ Alles, was hereinkommt, ist in der Größe begrenzt und wird geparst, nie ausgef
 | Git-Push | `C4V_GIT_MAX_PUSH_MB` (100 MB); jedes Objekt wird geprüft; die Arbeitsbereichsdateien darin innerhalb der Upload-Grenzen | [Grenzen](git-and-mirror.md#grenzen-der-ausschalter-und-der-reverse-proxy) |
 | Kompilieren | Läuft in Worker-Threads neben dem Server: höchstens 30 Sekunden Wartezeit und 60 Sekunden Laufzeit, mit einer optionalen Speichergrenze je Worker (`C4V_COMPILE_WORKER_MEMORY_MB`) | [Kompilieren](running.md#kompilieren) |
 | Firmenlogo | SVG oder PNG nach Inhalt, höchstens 200 KB, nur aus der Umgebung des Servers | [Die Logodatei](customization.md#die-logodatei) |
+| Bild eines Dokuments | Ein Key-User, Experte oder Admin mit einer Anmeldesitzung, nie ein API-Token. PNG, JPEG oder WebP nach dem Inhalt, höchstens `C4V_PICTURE_MAX_MB` (10 MB) und 100 Millionen Pixel; alle zusammen höchstens `C4V_DOCUMENT_PICTURES_MAX_MB` (2000 MB). Die Datei wird zerlegt, und nur die Teile, die das Bild zeichnen, werden behalten; nichts Verstecktes davor, dazwischen oder dahinter wird ausgeliefert. Nur für Personen, die das Modell lesen dürfen, mit einer Richtlinie, die nichts ausführt | [Bilder von Dokumenten](customization.md#bilder-von-dokumenten) |
 
 Lokale Passwortanmeldungen und Prüfungen des aktuellen Passworts teilen sich eine Operation zur Zeit
 und eine Grenze von 10 Fehlversuchen in 10 Minuten je Client-Adresse (IPv6: je /64). Das Hashen neuer Passwörter
@@ -552,8 +554,9 @@ jede Änderung des Zeitplans eines Wertstroms (der Wertstrom und der Wochentag),
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der
 Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
 Name, nie seine Farben), jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
-Antwort, nie der Text) und jede Änderung des Status eines Prozesses (der Schlüssel des
-Prozesses, alter und neuer Status, die Rolle der Person und der Commit)
+Antwort, nie der Text), jede Änderung des Status eines Prozesses (der Schlüssel des
+Prozesses, alter und neuer Status, die Rolle der Person und der Commit) und jedes Bild eines
+Dokuments, das ein Admin gelöscht oder wieder erlaubt hat (sein Hash)
 ([Was es aufzeichnet](running.md#was-es-festhält), [ADR-0021](../../adr/0021-one-write-path.md)).
 
 - **Wer es liest:** nur Admins, aus einer Anmeldesitzung; ein API-Token kann es nicht. Eine
@@ -579,12 +582,13 @@ außerhalb des Hosts auf ([Sicherung und Wiederherstellung](backup.md)):
 - **Das Repository** als `git bundle` mit jeder Ref. Nichts kann es ersetzen: Es ist der
   Architekturinhalt.
 - **Die Datenbank** als `pg_dump`. Ohne sie bleibt der Inhalt erhalten, aber die Rollen der Personen,
-  die Diskussionen der Vorschläge, das Audit-Log und laufende Interviews sind verloren.
+  die Diskussionen der Vorschläge, das Audit-Log, laufende Interviews und die Bilder von Dokumenten sind
+  verloren.
 - **`.env` und Secret-Dateien** in Ihrem Passwortsafe, getrennt von den Daten.
 
 Behandeln Sie den Dump als vertraulich: Er enthält Namen, E-Mail-Adressen und Interviewgespräche, bis
-diese bereinigt werden. Texte, die in der App gelöscht oder geschwärzt wurden, bleiben in älteren
-Sicherungen, bis diese aus der Rotation fallen. Der Push-Mirror ist keine Sicherung: Er hat keine
+diese bereinigt werden, und die Bilder von Dokumenten. Texte und Bilder, die in der App gelöscht oder
+geschwärzt wurden, bleiben in älteren Sicherungen, bis diese aus der Rotation fallen. Der Push-Mirror ist keine Sicherung: Er hat keine
 Vorschläge und nichts aus der Datenbank.
 
 ## Bedrohungsmodell

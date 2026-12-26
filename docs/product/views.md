@@ -1153,7 +1153,9 @@ The existing dropdown button „Exportieren“ sits in each diagram/table page's
 for the current data ownership matrix, interface catalogue and processes × systems table. The
 catalog Overview offers „Katalog exportieren“: the existing template workbook and one CSV per
 content kind, for every reading role; the import dialog keeps its links. This changes only the
-read permission of the template route, not import/write grants.
+read permission of the template route, not import/write grants. When the version has texts of documents,
+Experts and admins also get „Dokumente mit Bildern (.zip)“ (#557): the Markdown files with their pictures
+and working links.
 
 In Expert mode the menu also offers „KI-Kontextpaket“ (en "AI context pack") with „Markdown
 (.md)“ and „JSON (.json)“: `packages/context-pack`'s text of the open ref's compiled model

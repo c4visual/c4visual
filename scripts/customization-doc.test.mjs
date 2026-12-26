@@ -69,6 +69,11 @@ const SETTINGS = [
       "C4V_COMPILE_CACHE_MAX_AGE_DAYS",
     ],
   },
+  {
+    setting: "picture limits",
+    section: "Pictures of documents",
+    variables: ["C4V_PICTURE_MAX_MB", "C4V_DOCUMENT_PICTURES_MAX_MB"],
+  },
   { setting: "git push limit", section: "Git pushes", variables: ["C4V_GIT_MAX_PUSH_MB"] },
   { setting: "session TTL", section: "Sessions", variables: ["C4V_SESSION_TTL_HOURS"] },
   {
@@ -90,6 +95,8 @@ const SETTINGS = [
 const DEFAULTS = {
   C4V_UPLOAD_MAX_MB: 20,
   C4V_UPLOAD_MAX_FILES: 2000,
+  C4V_PICTURE_MAX_MB: 10,
+  C4V_DOCUMENT_PICTURES_MAX_MB: 2000,
   C4V_GIT_MAX_PUSH_MB: 100,
   C4V_COMPILE_CACHE_KEEP: 100,
   C4V_COMPILE_CACHE_MAX_AGE_DAYS: 7,

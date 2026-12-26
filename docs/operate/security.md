@@ -147,6 +147,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number and the kind of event; per waiting interview invitation mail: which invitation and the department's name; per mail about a scheduled value stream review: the person's user id, the value stream's key and name, the review and its score and the score before, or the budget limit that skipped it. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day (one about a scheduled review after eight days); a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
+| PostgreSQL: pictures of documents | The pictures work instructions, test cases and system guides show, once per content: the drawing without its place, device, time, author and other details, which the server removes before it stores one; the size, who uploaded it first and when. What a picture *shows*, a name on a screenshot for example, stays | Until an admin deletes it: for good, wherever it is named, with the content refused from then on; or when tidying up pictures no document uses. The hash and the dates stay, the content does not |
 | PostgreSQL: caches | Compiled models per commit; rebuilt from git on demand | Pruned hourly ([Compiling](running.md#compiling)) |
 | Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status | Until used, expired or the next restart |
 | `.env` and secret files on the host | The session secret, the database password, the local admin's password hash, the OIDC client secret, the mirror token, the AI key, the SMTP login | Yours to keep and rotate |
@@ -483,6 +484,7 @@ Everything that enters is size-limited and parsed, never executed.
 | Git push | `C4V_GIT_MAX_PUSH_MB` (100 MB) as sent; every object is checked; the changed files within the upload limits, checked by their sizes before any is read | [Limits](git-and-mirror.md#limits-the-off-switch-and-the-reverse-proxy) |
 | Compiling | Runs in worker threads beside the server: at most 30 seconds waiting and 60 seconds running, with an optional memory cap per worker (`C4V_COMPILE_WORKER_MEMORY_MB`) | [Compiling](running.md#compiling) |
 | Company logo | SVG or PNG by content, at most 200 KB, from the server's environment only | [The logo file](customization.md#the-logo-file) |
+| Picture of a document | A Key-User, Expert or admin with a login session, never an API token. PNG, JPEG or WebP by content, at most `C4V_PICTURE_MAX_MB` (10 MB) and 100 million pixels; all of them together at most `C4V_DOCUMENT_PICTURES_MAX_MB` (2000 MB). The file is taken apart and only the parts that draw the picture are kept, so nothing hidden before, between or after them is served. Delivered to people who may read the model only, with a policy that runs nothing | [Pictures of documents](customization.md#pictures-of-documents) |
 
 Local password sign-ins and current-password checks share one operation at a time and a
 limit of 10 failures in 10 minutes per client address (IPv6: per /64). New-password hashing (first sign-in,
@@ -506,8 +508,9 @@ text; a scheduled one without a person), each change of a value stream's review 
 value stream and the weekday), redactions, each „Sync now“ of the mirror, each notification mail queued for a person
 (its kind, the proposal and the recipient, never the address or the text), each test mail,
 each change of a colour profile (its name, never its colours), each deleted comment on a
-process (its id, the process and the reply, never the text) and each change of a process's
-review status (the process key, the old and new status, the actor's role and the commit)
+process (its id, the process and the reply, never the text), each change of a process's
+review status (the process key, the old and new status, the actor's role and the commit) and each
+picture of a document an admin deleted or allowed again (its hash)
 ([What it records](running.md#what-it-records), [ADR-0021](../adr/0021-one-write-path.md)).
 
 - **Who reads it:** admins only, from a login session; an API token cannot. One exception: the
@@ -532,12 +535,12 @@ Back up the two stores as a matching pair, daily, and keep the files off the hos
 - **The repository** as a `git bundle` with every ref. Nothing can replace it: it is the
   architecture content.
 - **The database** as a `pg_dump`. Without it the content survives, but people's roles,
-  proposals' discussions, the audit log and running interviews are gone.
+  proposals' discussions, the audit log, running interviews and the pictures of documents are gone.
 - **`.env` and secret files** in your password safe, apart from the data.
 
 Treat the dump as sensitive: it holds names, email addresses and interview conversations until
-they are pruned. Texts that were deleted or redacted in the app stay in older backups until those
-are rotated out. The push mirror is not a backup: it has no proposals and nothing of the
+they are pruned, and the pictures of documents. Texts and pictures that were deleted or redacted in the app
+stay in older backups until those are rotated out. The push mirror is not a backup: it has no proposals and nothing of the
 database.
 
 ## Threat model

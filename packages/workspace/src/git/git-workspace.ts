@@ -298,6 +298,15 @@ function documentEntries<T extends ListedEntry>(listing: readonly T[]): T[] {
   return [...byPath.values()].sort((a, b) => comparePaths(a.path, b.path));
 }
 
+function textOrNull(content: Buffer, path: string): string | null {
+  try {
+    return decodeText(content, path);
+  } catch (error) {
+    if (error instanceof WorkspaceError && error.code === "invalid-encoding") return null;
+    throw error;
+  }
+}
+
 /** The bytes of document blobs one `cat-file --batch` reads at most, one blob aside. */
 const DOCUMENT_BATCH_BYTES = 8 * 1024 * 1024;
 
@@ -568,6 +577,96 @@ export class GitWorkspace {
   async documentPaths(rev: string): Promise<string[]> {
     const commit = await this.resolveOrThrow(rev);
     return documentEntries(parseTreeListing(await this.listTreeOf(commit))).map(({ path }) => path);
+  }
+
+  /**
+   * The texts of the documents in the tree of `rev` (`isDocumentFile`), sorted by path, one after the
+   * other: decoded as `readFiles` decodes a file, `null` for one that is not UTF-8 or too large.
+   * Read in batches and kept nowhere, so a workspace with many documents needs little memory.
+   */
+  async *documentTexts(rev: string): AsyncGenerator<{ path: string; text: string | null }> {
+    const commit = await this.resolveOrThrow(rev);
+    const entries = documentEntries(parseTreeListing(await this.listTreeOf(commit)));
+    const sizes = await this.blobSizes(entries.map(({ oid }) => oid));
+    let batch: typeof entries = [];
+    let bytes = 0;
+    const read = async () => {
+      const wanted = new Set(
+        batch
+          .filter(({ oid }) => (sizes.get(oid) ?? 0) <= MAX_DOCUMENT_FILE_BYTES)
+          .map(({ oid }) => oid),
+      );
+      const objects =
+        wanted.size === 0
+          ? new Map()
+          : parseCatFileBatch(
+              (await this.git(["cat-file", "--batch"], { input: `${[...wanted].join("\n")}\n` }))
+                .stdout,
+            );
+      return batch.map(({ path, oid }) => {
+        const object = objects.get(oid);
+        if (object === undefined && wanted.has(oid))
+          throw this.corrupt(`missing blob ${oid} for ${path}`);
+        return { path, text: object === undefined ? null : textOrNull(object.content, path) };
+      });
+    };
+    for (const entry of entries) {
+      const size = Math.min(sizes.get(entry.oid) ?? 0, MAX_DOCUMENT_FILE_BYTES);
+      if (bytes + size > DOCUMENT_BATCH_BYTES) {
+        yield* await read();
+        batch = [];
+        bytes = 0;
+      }
+      batch.push(entry);
+      bytes += size;
+    }
+    yield* await read();
+  }
+
+  /**
+   * Where the `.md` files of `commits` (full ids) match `pattern` (a POSIX extended regular
+   * expression, in any letter case), from `git grep`: each path with each text matched, once. Any
+   * `.md` file and any bytes, also a document that cannot be read as one.
+   */
+  async searchMarkdown(
+    commits: Iterable<string>,
+    pattern: string,
+  ): Promise<{ readonly path: string; readonly match: string }[]> {
+    const ids = [...new Set(commits)].map((id) => assertObjectId(id, "commit"));
+    const found = new Map<string, { path: string; match: string }>();
+    // In parts: a command line holds a limited number of ids.
+    for (let at = 0; at < ids.length; at += 200) {
+      const result = await this.git(
+        [
+          "grep",
+          "--text",
+          "-z",
+          "-o",
+          "-i",
+          "-E",
+          "-e",
+          pattern,
+          ...ids.slice(at, at + 200),
+          "--",
+          "*.md",
+        ],
+        { allowFailure: true },
+      );
+      // 1: no match.
+      if (result.exitCode > 1 || result.exitCode < 0)
+        throw this.corrupt(`git grep failed: ${result.stderr.trim()}`);
+      const output = result.stdout.toString("utf8");
+      for (let start = 0; start < output.length; ) {
+        const name = output.indexOf("\0", start);
+        const end = output.indexOf("\n", name);
+        if (name === -1 || end === -1) throw this.corrupt("git grep wrote an unknown answer");
+        const path = output.slice(output.indexOf(":", start) + 1, name);
+        const match = output.slice(name + 1, end);
+        found.set(`${path}\0${match}`, { path, match });
+        start = end + 1;
+      }
+    }
+    return [...found.values()];
   }
 
   private async describeDocuments(

@@ -73,6 +73,7 @@ const KIND_LABELS = {
   "colour-profiles": "admin.audit.kind.colourProfiles",
   "process-comments": "admin.audit.kind.processComments",
   "review-status": "admin.audit.kind.reviewStatus",
+  pictures: "admin.audit.kind.pictures",
 } as const satisfies Record<AuditKind, string>;
 
 /** Company data goes into the sentences escaped, and is shown unescaped (no HTML from it). */
@@ -601,6 +602,10 @@ function whatValues(
       return {
         process: what.process.startsWith("process:") ? what.process.slice(8) : what.process,
       };
+    case "pictureRemoved":
+    case "pictureRemovedUnused":
+    case "pictureAllowed":
+      return { hash: what.hash };
     case "colourProfileCreated":
     case "colourProfileUpdated":
     case "colourProfileDeleted":

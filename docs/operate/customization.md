@@ -31,6 +31,7 @@ Three kinds of setting, three places:
 | View mode | Each person, in the top bar | From the role | [View modes](#view-modes) |
 | Language | Each person (app); `--lang` (command line); the display language (VS Code) | The browser's language, else the workspace's (`defaultLocale`), else German | [Languages](#languages) |
 | Upload limits | `C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES` | 20 MB, 2000 files | [Uploads](#uploads) |
+| Limits for pictures | `C4V_PICTURE_MAX_MB`, `C4V_DOCUMENT_PICTURES_MAX_MB` | 10 MB each, 2000 MB together | [Pictures of documents](#pictures-of-documents) |
 | Git push limit | `C4V_GIT_MAX_PUSH_MB` | 100 MB | [Git pushes](#git-pushes) |
 | Compiling | `C4V_COMPILE_WORKERS`, `C4V_COMPILE_WORKER_MEMORY_MB`, `C4V_COMPILE_CACHE_KEEP`, `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | CPUs minus one (1 to 4), no memory limit, 100 rows, 7 days | [Compiling](#compiling) |
 | Session lifetime | `C4V_SESSION_TTL_HOURS` | 12 hours | [Sessions](#sessions) |
@@ -135,6 +136,21 @@ An upload is a folder or a zip of workspace files, from the app („Upload“, �
   limit (in `compose.yaml` or an override), make it at least `C4V_UPLOAD_MAX_MB`, or commits fail.
 - What an upload may change depends on the role: a Key-User's upload stays inside their own
   departments' folders.
+
+### Pictures of documents
+
+The pictures of work instructions, test cases and system guides are kept in the database, once per
+content.
+
+- `C4V_PICTURE_MAX_MB` (1 to 50, default 10): the largest single picture, in MB. The reverse proxy must
+  allow request bodies of 1.4 times this plus 1 MB; the default fits into what uploads need.
+- `C4V_DOCUMENT_PICTURES_MAX_MB` (1 to 3500, default 2000): what all of them may take together, in MB. When it
+  is reached, a new picture is refused with a plain message and everything stored stays. The database
+  and each dump of it grow by the same amount, so plan the disk and the backups for it.
+- PNG, JPEG and WebP are taken, told by the content and not by the file's name; at most 16,384 pixels a
+  side and 100 million in all. SVG and animated WebP are refused.
+- An admin sees how full the store is under **Administration → Pictures** („Bilder“), tidies up the
+  pictures no document uses and deletes one for good ([Personal data](running.md#personal-data)).
 
 ### Git pushes
 

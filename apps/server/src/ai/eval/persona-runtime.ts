@@ -99,6 +99,7 @@ export async function createPersonaRuntime(input: {
       oidc: null,
       repoPath: join(root, "repo.git"),
       upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
+      pictures: { maxBytes: 10 * 1024 * 1024, maxTotalBytes: 2000 * 1024 * 1024 },
       compileWorkers: 1,
       compileWorkerMemoryMb: null,
       compileCache: { keepNewest: 100, maxAgeDays: 7 },

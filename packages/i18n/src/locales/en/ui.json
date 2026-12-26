@@ -520,6 +520,7 @@
         "mail": "Email",
         "mirror": "Mirror",
         "model": "Model",
+        "pictures": "Pictures",
         "processComments": "Process comments",
         "proposals": "Proposals",
         "reviewStatus": "Process status",
@@ -609,6 +610,9 @@
         "pendingBound": "signed in for the first time as {{person}}; the waiting invitation for {{department}} became their interview",
         "pendingInvited": "invited an address that has not signed in yet to an interview for {{department}}",
         "pendingRevoked": "revoked an interview invitation for {{department}} that was waiting for a first sign-in",
+        "pictureAllowed": "allowed the picture {{hash}} again",
+        "pictureRemoved": "deleted the picture {{hash}} for good",
+        "pictureRemovedUnused": "deleted the unused picture {{hash}}",
         "processCommentDeleted": "deleted a comment on the process {{process}}",
         "processCommentReplyDeleted": "deleted a reply to a comment on the process {{process}}",
         "proposalChanged": "changed proposal {{proposal}}",
@@ -974,6 +978,82 @@
         "panel": "API tokens"
       }
     },
+    "pictures": {
+      "allow": "Allow again",
+      "allowNamed": "Allow the picture {{hash}} again",
+      "allowed": "The picture {{hash}} may be uploaded again. It was not brought back.",
+      "backups": "Backups made before still hold the picture until they are deleted.",
+      "cancel": "Cancel",
+      "empty": {
+        "all": "There are no pictures yet.",
+        "removed": "No picture was deleted.",
+        "unused": "There is nothing to tidy up."
+      },
+      "facts": "{{type}} · {{width}} × {{height}} · {{size}}",
+      "forGood": {
+        "action": "Delete for good",
+        "confirm": "Delete for good",
+        "description": "It disappears from every document, also in older versions and snapshots, which then show “Picture removed”. The same picture cannot be uploaded again until an admin allows it. This cannot be undone.",
+        "done": "The picture {{hash}} was deleted for good.",
+        "named": "Delete the picture {{hash}} for good",
+        "title": "Delete this picture for good?",
+        "uses_one": "{{count}} file names it today:",
+        "uses_other": "{{count}} files name it today:"
+      },
+      "lead": {
+        "all": "Every stored picture, the last uploaded first.",
+        "removed": "Their content is gone. A document that still names one shows “Picture removed”.",
+        "unused": "No document names them on main, in a scenario, in an open proposal, in a snapshot or in the demo company, and the last upload was at least {{days}} days ago."
+      },
+      "list": {
+        "all": "All",
+        "removed": "Deleted",
+        "unused": "Unused"
+      },
+      "lists": "Which pictures",
+      "loadError": "The pictures could not be loaded.",
+      "loading": "Loading the pictures …",
+      "moreUses_one": "and {{count}} more file",
+      "moreUses_other": "and {{count}} more files",
+      "noUse": "No document names it today.",
+      "open": "Picture {{hash}}, opens in a new tab",
+      "pages": {
+        "current": "Page {{page}} of {{count}}",
+        "label": "Pages",
+        "next": "Next",
+        "previous": "Previous"
+      },
+      "refuse": "Refuse upload",
+      "refuseNamed": "Refuse the upload of the picture {{hash}}",
+      "refused": "Uploading refused",
+      "removedAt": "Deleted {{at}}.",
+      "retry": "Try again",
+      "store": {
+        "count": "Stored pictures",
+        "each": "at most {{size}} each",
+        "of": "of {{size}}",
+        "unused": "Unused",
+        "used": "Storage used"
+      },
+      "subtitle": "The pictures of documents are kept in the database, not in git. Delete one that should never have been uploaded, and tidy up those no document uses.",
+      "tidied": "Tidied up",
+      "tidy": {
+        "action_one": "Delete {{count}} unused picture",
+        "action_other": "Delete these {{count}} unused pictures",
+        "confirm": "Delete",
+        "description": "That frees {{size}}. An older version of a document may still name one and then shows “Picture removed”. The same picture can be uploaded again. This cannot be undone.",
+        "done_one": "{{count}} unused picture was deleted.",
+        "done_other": "{{count}} unused pictures were deleted.",
+        "kept_one": "{{count}} picture stayed, because it is used again.",
+        "kept_other": "{{count}} pictures stayed, because they are used again.",
+        "title_one": "Delete {{count}} unused picture?",
+        "title_other": "Delete {{count}} unused pictures?"
+      },
+      "title": "Pictures",
+      "uploaded": "Last uploaded {{at}}.",
+      "uploadedBy": "Last uploaded {{at}}, first by {{person}}.",
+      "uses": "Named in:"
+    },
     "publicDemoVisitor": "Public demo visitor",
     "remove": {
       "cancel": "Cancel",
@@ -1046,6 +1126,7 @@
       "mail": "Email",
       "mirror": "Mirror",
       "people": "People",
+      "pictures": "Pictures",
       "roleAssignments": "Direct roles",
       "roleMappings": "Role mapping"
     },
@@ -1716,6 +1797,11 @@
       "info": "Info",
       "warning": "Warning"
     }
+  },
+  "documentArchive": {
+    "leftOut": "These files are not in the archive, because their text cannot be read or their name cannot be unpacked everywhere:",
+    "pictureMissing": "Picture missing",
+    "pictureRemoved": "Picture removed"
   },
   "edit": {
     "diffSummary": {
@@ -4534,6 +4620,7 @@
     "dbt": "dbt for the DWH system",
     "dbtError": "The dbt file could not be created. Please try again.",
     "dbtFile": "dbt file (_c4visual.yml)",
+    "documents": "Documents with pictures (.zip)",
     "error": "The export could not be created. Please try again. Use SVG or PDF for very large views.",
     "fileName": {
       "capabilities": "capabilities",

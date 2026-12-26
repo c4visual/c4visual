@@ -13,7 +13,7 @@ stellen Sie beide wieder her. Diese Seite verwendet die Referenzinstallation aus
 | Was | Enthält | Ohne die Sicherung |
 |---|---|---|
 | Volume `repo`, als `git bundle` | Den gesamten Architekturinhalt mit seiner vollständigen Historie, jede Ref unter `refs/`: `main`, die Szenarien (`refs/heads/scenario/*`), die offenen Vorschläge (`refs/heads/proposal/<n>`), die Snapshot-Tags (`refs/tags/snapshot/*`), die Heads abgeschlossener Vorschläge (`refs/archive/proposal/<n>`) und die schreibgeschützte Demo neben echten Daten (`refs/demo/*`) | Nichts kann es ersetzen |
-| Datenbank, als `pg_dump` | Benutzer, Rollen, Sitzungen und API-Tokens; lokale Konten; MCP-Verbindungen; Ansichtsmodus, Sprache, Farbschema und Farbprofil jeder Person; die Farbprofile der Administratoren; das Protokoll (Audit-Log); die Commits, die die App geschrieben hat; Vorschläge mit ihren Ereignissen, Kommentaren und Änderungsübersichten; Kommentare zu Prozessen und ihre Antworten; die KI-Einstellungen und der KI-Verbrauch; Interviews mit Einwilligung, Projektbriefing (mit seinen Notizen zur Organisation), Gesprächsschritten und Nachweisen der Übermittlung; Interview-Einladungen, die auf eine erste Anmeldung warten; KI-Bewertungen von Wertströmen, ihre Vorschlagsentwürfe und wöchentlichen Zeitpläne; der Postausgang der E-Mails; die Compile- und Such-Caches (werden automatisch neu aufgebaut) | Die git-Historie bleibt, aber Personen, Konten, Berechtigungen, Vorschläge, Kommentare, Interviews, KI-Bewertungen und das Protokoll lassen sich daraus nicht wiederherstellen. Git allein wiederherzustellen stellt ein Interview nicht sicher wieder her. |
+| Datenbank, als `pg_dump` | Benutzer, Rollen, Sitzungen und API-Tokens; lokale Konten; MCP-Verbindungen; Ansichtsmodus, Sprache, Farbschema und Farbprofil jeder Person; die Farbprofile der Administratoren; das Protokoll (Audit-Log); die Commits, die die App geschrieben hat; Vorschläge mit ihren Ereignissen, Kommentaren und Änderungsübersichten; Kommentare zu Prozessen und ihre Antworten; die KI-Einstellungen und der KI-Verbrauch; Interviews mit Einwilligung, Projektbriefing (mit seinen Notizen zur Organisation), Gesprächsschritten und Nachweisen der Übermittlung; Interview-Einladungen, die auf eine erste Anmeldung warten; KI-Bewertungen von Wertströmen, ihre Vorschlagsentwürfe und wöchentlichen Zeitpläne; die Bilder von Dokumenten; der Postausgang der E-Mails; die Compile- und Such-Caches (werden automatisch neu aufgebaut) | Die git-Historie bleibt, aber Personen, Konten, Berechtigungen, Vorschläge, Kommentare, Interviews, KI-Bewertungen, die Bilder von Dokumenten und das Protokoll lassen sich daraus nicht wiederherstellen: Die Dokumente kommen als Texte ohne ihre Bilder zurück. Git allein wiederherzustellen stellt ein Interview nicht sicher wieder her. |
 | `.env` und jede Secret-Datei, die eine `_FILE`-Variable nennt | Die Secrets und Einstellungen der Installation. Ein `_FILE`-Pfad sichert das Secret, auf das er zeigt, nicht mit | Bewahren Sie Kopien im Passwortmanager oder Secret-Speicher des Unternehmens auf, getrennt von den Daten der App |
 
 ## Einmal vorbereiten
@@ -78,6 +78,11 @@ printf '%s\n' "$PAIR"
   `SHA256SUMS`. Die Shell versucht auch nach einem Fehler, die Anwendung wieder zu starten.
   Prüfen Sie nach einem Fehler oder Abbruch den Rückgabewert und den Zustand der Anwendung.
 - **Ein leeres Repository** lässt sich noch nicht bündeln: git lehnt ein Bundle ohne Commit ab.
+- **Der Dump enthält die Bilder von Dokumenten** und wächst mit ihnen, bis zu
+  [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#bilder-von-dokumenten). Die Dokumente eines Standes in
+  lesbarer Form lädt ein Experte mit ihren Bildern herunter: Architektur, „Katalog exportieren“, „Dokumente mit
+  Bildern (.zip)“. Das ist eine Kopie zum Lesen, keine Sicherung: Sie enthält keine Historie und lässt sich
+  nicht wieder einspielen.
 
 ::: warning Schützen Sie die Sicherung wie die Installation
 `umask 077` macht die Dateien nur für Sie lesbar. Das Bundle enthält die Architektur des

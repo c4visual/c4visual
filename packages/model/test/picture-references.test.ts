@@ -1,0 +1,60 @@
+// The pictures a document's text names (ADR-0049 §6).
+import { describe, expect, test } from "vitest";
+import { picturesOf, replacePictures } from "../src";
+
+const A = "a".repeat(64);
+const B = "0123456789abcdef".repeat(4);
+const mark = (text: string) => replacePictures(text, ({ alt, hash }) => `<${alt}|${hash[0]}>`);
+
+describe("replacePictures", () => {
+  test("replaces a picture and keeps everything else as written", () => {
+    expect(mark(`# T\r\n\r\nText ![Maske](picture:${A}) weiter\n\n- ![](picture:${B})\n`)).toBe(
+      "# T\r\n\r\nText <Maske|a> weiter\n\n- <|0>\n",
+    );
+  });
+
+  test("reads escapes, brackets, a title, angle brackets, upper case and a line break", () => {
+    expect(mark(`![a \\] b [c] d](picture:${A} "Titel (1)")`)).toBe("<a \\] b [c] d|a>");
+    expect(mark(`![x](<picture:${B.toUpperCase()}>)`)).toBe("<x|0>");
+    expect(mark(`![zwei\nZeilen](picture:${A})`)).toBe("<zwei\nZeilen|a>");
+    const titles: string[] = [];
+    replacePictures(`![x](picture:${A} 'T')`, ({ title }) => {
+      titles.push(title);
+      return "";
+    });
+    expect(titles).toEqual([" 'T'"]);
+  });
+
+  test("leaves what is no picture: code, another source, a short hash, an escape", () => {
+    for (const text of [
+      `\`![x](picture:${A})\``,
+      `\`\`a \` ![x](picture:${A})\`\``,
+      `\`\`\`\n![x](picture:${A})\n\`\`\`\n`,
+      `~~~ md\n![x](picture:${A})\n\`\`\`\n`,
+      `![x](https://example.org/${A}.png)`,
+      `![x](picture:${A.slice(1)})`,
+      `\\![x](picture:${A.slice(1)}0) \\\\`,
+      `![x\n\ny](picture:${A})`,
+    ])
+      expect(mark(text), text).toBe(text);
+  });
+
+  test("goes on after code, and a lone backtick opens none", () => {
+    expect(mark(`\`\`\`\ncode\n\`\`\`\n![x](picture:${A})`)).toBe("```\ncode\n```\n<x|a>");
+    expect(mark(`a \` b ![x](picture:${A}) \`\` c`)).toBe("a ` b <x|a> `` c");
+    expect(mark(`\`\`\` x \`\`\` ![x](picture:${A})`)).toBe("``` x ``` <x|a>");
+    expect(mark(`\`c\` ![x](picture:${A}) \`d\``)).toBe("`c` <x|a> `d`");
+  });
+
+  test("stays fast on a text made to be slow", () => {
+    const runs = Array.from({ length: 2000 }, (_, n) => "`".repeat(n + 1)).join(" ");
+    const text = `picture: ${runs} ${"![".repeat(300_000)} ${"![x](picture:".repeat(100_000)}`;
+    // Quadratic work on it would run into the test's own time limit.
+    expect(mark(text)).toBe(text);
+  });
+});
+
+test("picturesOf names each picture once, in the order of the text", () => {
+  expect(picturesOf(`![x](picture:${B}) ![y](picture:${A})\n\n![z](picture:${B})`)).toEqual([B, A]);
+  expect(picturesOf("Text")).toEqual([]);
+});

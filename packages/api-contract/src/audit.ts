@@ -5,6 +5,7 @@ import { ColourProfileAction, ColourProfileId } from "./colour-profiles";
 import { InterviewBriefingAction, InterviewBriefingVersionNumber } from "./interview-briefing";
 import { LocalAccountAction } from "./local-accounts";
 import { MailKind } from "./mail";
+import { PictureAction, PictureHash } from "./pictures";
 import { IsoDateTime, queryList } from "./primitives";
 import { ProcessCommentId, ProcessKeySchema } from "./process-comments";
 import {
@@ -45,7 +46,8 @@ import { TokenScope } from "./scopes";
  * (`value-stream-report-schedule`, #398: value stream and weekday, `null` when turned off) and
  * changes of a process's review status (`process-review-status`, #402, ADR-0046: the process
  * key, the old and new status, the actor's role, the ref and the commit; never the process's
- * name). One event per action except collapsed failed sign-ins.
+ * name) and pictures an admin removed or allowed again (`picture`, ADR-0049: the action and the
+ * hash). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -78,6 +80,7 @@ export const AUDIT_EVENT_TYPES = [
   "value-stream-report",
   "value-stream-report-schedule",
   "process-review-status",
+  "picture",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -92,7 +95,7 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `sessions` = `sessions-end`, `login` and `login-failed`; `mirror` = `mirror-sync`;
  * `mail` = `mail-queue` and `mail-test` (ADR-0036); `local-accounts` = `local-account` (ADR-0038);
  * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
- * (ADR-0044); `review-status` = `process-review-status` (#402).
+ * (ADR-0044); `review-status` = `process-review-status` (#402); `pictures` = `picture` (ADR-0049).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -109,6 +112,7 @@ export const AUDIT_KINDS = [
   "colour-profiles",
   "process-comments",
   "review-status",
+  "pictures",
 ] as const;
 
 export const AuditKind = z.enum(AUDIT_KINDS);
@@ -448,6 +452,11 @@ export const AuditReviewStatus = z.object({
 
 export type AuditReviewStatus = z.infer<typeof AuditReviewStatus>;
 
+/** What a `picture` event did (ADR-0049) to the picture of this hash. */
+export const AuditPicture = z.object({ action: PictureAction, hash: PictureHash });
+
+export type AuditPicture = z.infer<typeof AuditPicture>;
+
 /**
  * One audit event. Every event has `actor` (`null`: the server itself, e.g. tokens revoked at
  * startup because their sign-in provider is gone), `token` (when an API token acted) and
@@ -463,7 +472,8 @@ export type AuditReviewStatus = z.infer<typeof AuditReviewStatus>;
  * `interview-pending` events `pendingInvitation`, `interview-mail` events `invitationMail` and
  * `process-comment-delete` events `processComment`, `value-stream-report` events
  * `valueStreamReport`, `value-stream-report-schedule` events `valueStreamReportSchedule` and
- * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`.
+ * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`, `picture` events
+ * `picture`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -517,6 +527,8 @@ export const AuditEntry = z.object({
   valueStreamReportSchedule: AuditValueStreamReportSchedule.nullable().optional(),
   /** Set on a `process-review-status` event only (#402); left out on every other event. */
   reviewStatus: AuditReviewStatus.nullable().optional(),
+  /** Set on a `picture` event only (ADR-0049); left out on every other event. */
+  picture: AuditPicture.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;
