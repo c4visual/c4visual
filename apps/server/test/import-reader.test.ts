@@ -1,7 +1,8 @@
-import { DEFAULT_IMPORT_READ_LIMITS, readImportFile } from "@c4visual/import";
+import { DEFAULT_IMPORT_READ_LIMITS, readImportFile, wordReadLimits } from "@c4visual/import";
 import { afterEach, expect, test } from "vitest";
 import { importFixture } from "../../../packages/import/test/import-fixtures.ts";
 import { ImportReader, type ImportReaderOptions } from "../src/write/import-reader.ts";
+import { readWordWithCleanPictures } from "../src/write/word-reader.ts";
 
 // The reader of imported spreadsheets: a worker thread per file, one file at a time, with a time
 // and a memory limit. The first test runs the real worker from the sources; the others a stand-in
@@ -9,6 +10,12 @@ import { ImportReader, type ImportReaderOptions } from "../src/write/import-read
 
 const LIMITS = DEFAULT_IMPORT_READ_LIMITS;
 const STAND_IN = new URL("./fixtures/import-worker.ts", import.meta.url);
+
+const WORD_LIMITS = wordReadLimits({
+  maxBytes: LIMITS.maxBytes,
+  maxPictureBytes: 1024 * 1024,
+  maxTextBytes: 1024 * 1024,
+});
 
 const readers: ImportReader[] = [];
 afterEach(async () => {
@@ -61,6 +68,32 @@ test("a file past the time or the memory limit is refused, and the next one is r
     message: "The file needs too much memory to be read",
   });
   expect(await reader.read(named("echo"), LIMITS)).toMatchObject({ format: "csv" });
+});
+
+test("a Word file is read in the same worker, with its own refusals", async () => {
+  const reader = readerOf();
+  const data = importFixture("word.docx");
+  const text = await reader.readWord(data, WORD_LIMITS);
+  expect(text).toStrictEqual(readWordWithCleanPictures(data, WORD_LIMITS));
+  expect(text.pictures).toHaveLength(1);
+  expect(data.byteLength).toBeGreaterThan(0);
+  await expect(reader.readWord(importFixture("word-97.doc"), WORD_LIMITS)).rejects.toMatchObject({
+    name: "WordFileError",
+    reason: "old_format",
+  });
+});
+
+test("a Word file past the time or the memory limit is too complex, and waits its turn", async () => {
+  const reader = readerOf({ workerUrl: STAND_IN, timeLimitMs: 2000, memoryLimitMb: 32 });
+  const word = (name: string) => reader.readWord(new TextEncoder().encode(name), WORD_LIMITS);
+  const order: string[] = [];
+  const sheet = reader.read(named("busy"), LIMITS).then(() => order.push("sheet"));
+  const endless = word("endless").finally(() => order.push("word"));
+  await expect(endless).rejects.toMatchObject({ name: "WordFileError", reason: "too_complex" });
+  await sheet;
+  expect(order).toEqual(["sheet", "word"]);
+  await expect(word("allocate")).rejects.toMatchObject({ reason: "too_complex" });
+  expect(await word("echo")).toMatchObject({ markdown: "echo\n" });
 });
 
 test("an unexpected error and an unexpected exit reject as such", async () => {

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyOperations, compile } from "@c4visual/engine";
-import { DEFAULT_IMPORT_READ_LIMITS, readImportFile } from "@c4visual/import";
+import { DEFAULT_IMPORT_READ_LIMITS, readImportFile, wordReadLimits } from "@c4visual/import";
 import type { EditOperation } from "@c4visual/model";
 import { Client } from "pg";
 import { afterEach, describe, expect, inject, test } from "vitest";
@@ -21,6 +21,7 @@ import { verifyPassword } from "../src/auth/password.ts";
 import { defaultGitHooks, HOOK_SCRIPT_FILE } from "../src/git/receive.ts";
 import { COMPILE_WORKER_BUNDLE, CompilePool } from "../src/model/compile-pool.ts";
 import { IMPORT_WORKER_BUNDLE, ImportReader } from "../src/write/import-reader.ts";
+import { readWordWithCleanPictures } from "../src/write/word-reader.ts";
 import {
   BUNDLE_FILE,
   COMPILE_WORKER_FILE,
@@ -194,7 +195,7 @@ describe("bundle", () => {
     }
   });
 
-  test("import-worker.mjs reads a workbook as the import does, and refuses as it does", async () => {
+  test("import-worker.mjs reads a workbook and a Word file as the import does, and refuses as it does", async () => {
     const reader = new ImportReader({
       workerUrl: pathToFileURL(join(bundleDir, IMPORT_WORKER_FILE)),
     });
@@ -211,6 +212,11 @@ describe("bundle", () => {
         code: "invalid_import",
         details: { reason: "unsupported_format" },
       });
+      const limits = wordReadLimits({ maxBytes: 1e6, maxPictureBytes: 1e6, maxTextBytes: 1e6 });
+      const word = importFixture("word.docx");
+      expect(await reader.readWord(word, limits)).toStrictEqual(
+        readWordWithCleanPictures(word, limits),
+      );
     } finally {
       await reader.close();
     }

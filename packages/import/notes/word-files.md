@@ -1,0 +1,38 @@
+# Word files
+
+`readWordFile(data, limits, take?)` (`src/word/`) turns a `.docx` into Markdown, its pictures and a list of what
+is lost ([ADR-0049](../../../docs/adr/0049-documents-belong-to-processes-and-steps.md) §5). It knows nothing of
+documents, the server or a picture store, because a later release reads other Word files with it elsewhere.
+
+**Our own reader, no library.** It stands on the zip and XML readers of the spreadsheet import, so a hostile file
+meets limits that were already there, and nothing new is shipped. The usual library (`mammoth`) brings a second zip and
+XML reader without them, writes HTML first and does not say what it left out.
+
+| File | Does |
+|---|---|
+| `package.ts` | Tells by the content whether the file is a Word document, refuses the others, checks the sizes before anything is unpacked; the namespaces (transitional, strict, VML) |
+| `styles.ts`, `numbering.ts` | What a paragraph is by its style, and the number Word would show: Word stores none, it is counted here |
+| `body.ts` | The text part → blocks, in one pass; counts what is passed over |
+| `markdown.ts` | Blocks → Markdown |
+| `read.ts` | `readWordFile`: puts them together; pictures by `take` |
+
+- **Nothing is lost in silence.** Whatever a reader of the Word file sees and the text does not have is counted in
+  `lost` (`WORD_LOST_KINDS`). A new element that is passed over gets a kind, a text in `wordImport.lost` (de, en)
+  and a test. Never read in part: a file that cannot be read to its end is refused.
+- **Text stays text.** Every character that Markdown would read as a mark is escaped, and only those.
+  `test/word-markdown.test.ts` writes thousands of random mixes and reads them back with a strict CommonMark
+  reader (`micromark`, a dev dependency). Change `markdown.ts` only with that test at hand; for a larger change
+  raise its rounds to 60,000 once.
+- **Steps stay together.** A picture between step 2 and step 3 becomes a part of step 2, or Markdown would end the
+  list. Bullets do that only for lists in between, since bullets pages apart often share one list. A list that
+  starts anew right behind another gets the other mark (`1)` for `1.`).
+- **Names.** Authors of changes and comments are attributes nobody reads. Fields and content controls that print a
+  person or a path from the properties are left out and counted.
+- **A cropped picture comes back whole**: cutting it needs an image library (ADR-0014). `picture_cropped` says so,
+  because the cropped part may be what nobody should see.
+- **Limits** are the caller's (`wordReadLimits`); time and memory too, since a file can be costly within them.
+  The heap limit of a worker does not cover the pictures' bytes, so the unpacked size is limited before.
+- `take` gets each PNG, JPEG or WebP once and names it, or says why it is left out. The server cleans it there.
+
+`test/fixtures/word*.docx` are saved by Word. **Not checked with files of LibreOffice or Google Docs themselves**;
+`test/word-quirks.test.ts` builds what they are known to write.

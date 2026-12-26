@@ -38,6 +38,7 @@ import {
   type ValueStreamImpact,
   type ValueStreamReportCut,
   type ValueStreamReportPoint,
+  type WordLost,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import type {
@@ -760,6 +761,70 @@ export const pictures = pgTable(
       "pictures_removed_check",
       sql`(${table.content} is null) = (${table.removedAt} is not null) and (not ${table.refused} or ${table.removedAt} is not null)`,
     ),
+  ],
+);
+
+/**
+ * Word files on their way to becoming documents (ADR-0049), each import for the person who opened it only.
+ * Working data: everything is deleted when the import is saved or discarded, and when its time is
+ * over (`word-imports/service.ts`). `bytes`: what its files, texts and pictures take together.
+ */
+export const wordImports = pgTable(
+  "word_imports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamptz("created_at").notNull(),
+    expiresAt: timestamptz("expires_at").notNull(),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [
+    index("word_imports_created_by_idx").on(table.createdBy),
+    index("word_imports_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
+/** One Word file of an import, as it was brought in, with what was read from it. */
+export const wordImportFiles = pgTable(
+  "word_import_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    import: uuid("import")
+      .notNull()
+      .references(() => wordImports.id, { onDelete: "cascade" }),
+    /** The order in which they were added. */
+    position: bigint("position", { mode: "number" }).generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    bytes: integer("bytes").notNull(),
+    content: bytea("content").notNull(),
+    markdown: text("markdown").notNull(),
+    lost: jsonb("lost").$type<WordLost[]>().notNull(),
+  },
+  (table) => [index("word_import_files_import_idx").on(table.import, table.position)],
+);
+
+/**
+ * The pictures of an import's files, once per import, cleaned as those in {@link pictures} and named
+ * by the same hash. They enter that store only when the import is saved.
+ */
+export const wordImportPictures = pgTable(
+  "word_import_pictures",
+  {
+    import: uuid("import")
+      .notNull()
+      .references(() => wordImports.id, { onDelete: "cascade" }),
+    hash: text("hash").notNull(),
+    type: text("type", { enum: PICTURE_TYPES }).notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    bytes: integer("bytes").notNull(),
+    content: bytea("content").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.import, table.hash] }),
+    check("word_import_pictures_type_check", sql`${table.type} in (${sqlList(PICTURE_TYPES)})`),
   ],
 );
 

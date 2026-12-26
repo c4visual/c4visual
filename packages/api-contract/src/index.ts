@@ -849,3 +849,24 @@ export {
   ValueStreamReportsResponse,
   ValueStreamReportWeekday,
 } from "./value-stream-reports";
+export {
+  INVALID_WORD_FILE_REASONS,
+  InvalidWordFileReason,
+  WORD_LOST_KINDS,
+  WordLost,
+  WordLostKind,
+} from "./word-files";
+export {
+  AddWordImportFileRequest,
+  InvalidWordFileDetails,
+  WORD_IMPORT_LIMITS,
+  WordImport,
+  WordImportFile,
+  WordImportFileParams,
+  WordImportFileText,
+  WordImportFullDetails,
+  WordImportOriginalFile,
+  WordImportParams,
+  WordImportPictureFile,
+  WordImportPictureParams,
+} from "./word-imports";

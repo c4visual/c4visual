@@ -11,14 +11,16 @@
 import { parentPort, workerData } from "node:worker_threads";
 import type { ImportWorkerData, ImportWorkerReply } from "../../src/write/import-reader.ts";
 
-const { file } = workerData as ImportWorkerData;
+const task = workerData as ImportWorkerData;
+// A Word file carries no name into the worker: its bytes say what to do.
+const name = task.kind === "word" ? new TextDecoder().decode(task.data) : task.file.name;
 
 function computeFor(milliseconds: number): void {
   const until = performance.now() + milliseconds;
   while (performance.now() < until);
 }
 
-switch (file.name) {
+switch (name) {
   case "busy":
     computeFor(300);
     break;
@@ -36,11 +38,17 @@ switch (file.name) {
     process.exit(3);
 }
 
-parentPort?.postMessage({
-  workbook: {
-    format: "csv",
-    delimiter: ";",
-    encoding: "utf-8",
-    sheets: [{ name: file.name, rows: [], overLimit: false }],
-  },
-} satisfies ImportWorkerReply);
+if (task.kind === "word") {
+  parentPort?.postMessage({
+    word: { markdown: `${name}\n`, pictures: [], lost: [] },
+  } satisfies ImportWorkerReply);
+} else {
+  parentPort?.postMessage({
+    workbook: {
+      format: "csv",
+      delimiter: ";",
+      encoding: "utf-8",
+      sheets: [{ name, rows: [], overLimit: false }],
+    },
+  } satisfies ImportWorkerReply);
+}

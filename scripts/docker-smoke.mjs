@@ -1333,6 +1333,31 @@ async function storePicture(cookie) {
   return { hash: answer.json.hash, bytes: answer.json.bytes };
 }
 
+/** A Word file saved by Word, with one picture and a tracked change (packages/import/test/fixtures). */
+const WORD_FILE = new URL("../packages/import/test/fixtures/word.docx", import.meta.url);
+
+/**
+ * The image reads a Word file in its worker (ADR-0049, `import-worker.mjs`), keeps it for its author and
+ * deletes it when the import is discarded.
+ */
+async function readWordFile(cookie, label) {
+  const url = "/api/v1/word-imports";
+  const { id } = (await request("POST", url, { cookie })).json;
+  const file = await request("POST", `${url}/${id}/files`, {
+    cookie,
+    body: { name: "word.docx", data: readFileSync(WORD_FILE).toString("base64") },
+  });
+  check(
+    file.status === 201 &&
+      file.json.markdown.startsWith("# Bestellung im ERP anlegen") &&
+      file.json.pictures.length === 1,
+    `${label}: a Word file is read into its text and its picture`,
+  );
+  const discarded = await request("DELETE", `${url}/${id}`, { cookie });
+  const gone = await request("GET", `${url}/${id}`, { cookie });
+  check(discarded.status === 204 && gone.status === 404, `${label}: a discarded import is gone`);
+}
+
 /** The picture {@link storePicture} stored is delivered with its type and all its bytes. */
 async function checkPicture(cookie, picture, label) {
   const answer = await fetch(`${base}/api/v1/pictures/${picture.hash}`, { headers: { cookie } });
@@ -1416,6 +1441,7 @@ async function checkUpgraded(before) {
 
   // Stored before the upgrade, or, from a release without pictures, now on the migrated database.
   await checkPicture(cookie, before.picture ?? (await storePicture(cookie)), "upgrade");
+  await readWordFile(cookie, "upgrade");
 
   let head = before.main;
   for (const { number, head: expectedHead } of [
@@ -1553,6 +1579,7 @@ async function main(options) {
     const interview = await createInterviewData(cookie, userId);
     const picture = await storePicture(cookie);
     await checkPicture(cookie, picture, "pictures");
+    await readWordFile(cookie, "import");
     await backupAndRestore(cookie, pushed, proposals, interview, picture);
     console.log("Docker smoke test passed.");
   } catch (error) {

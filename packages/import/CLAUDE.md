@@ -2,8 +2,8 @@
 
 The spreadsheet import ([ADR-0032](../../docs/adr/0032-spreadsheet-import.md)): reads `.xlsx`,
 `.xls`, `.ods` and `.csv` files, turns their rows into edit operations on a model, plans them with a caller's
-`applyOperations`, and writes the import template. Moved out of `apps/server/src/import/` in so that `apps/server` (the import routes) and `apps/cli` (`c4visual import`) run the same code
-(ADR-0032 update 2026-11-14).
+`applyOperations`, and writes the import template. `apps/server` (the import routes) and `apps/cli` (`c4visual import`) run the same code
+(ADR-0032 update 2026-11-14). `src/word/` reads Word files into Markdown ([notes/word-files.md](notes/word-files.md)).
 
 **Not isomorphic** and not one of the isomorphic packages of the root CLAUDE.md: it depends on
 `fflate` and `saxen` and is type-checked with Node types. The web app never imports it; the
@@ -92,6 +92,8 @@ browser sends the file and shows the server's preview.
 src/
   read.ts         readImportFile: by content to xlsx, xls, ods or csv, the size limit
   zip.ts          readZipDirectory (no shared or overlapping records), inflateZipEntry (stops at the declared size); also the server's uploads
+  ooxml.ts        relationships of .xlsx and .docx packages
+  word/           the .docx reader
   zip-xml.ts      the zip package within the limit (zip bomb bound by declared sizes, no name twice), saxen parsing
   xlsx.ts         the .xlsx reader
   ods.ts          the .ods reader (content.xml)

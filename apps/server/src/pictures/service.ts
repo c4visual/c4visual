@@ -58,6 +58,15 @@ export type StoredPicture =
   | { readonly state: "removed" }
   | { readonly state: "unknown" };
 
+/** A picture as `clean.ts` writes it, with the hash of its content. */
+export interface CleanedPicture {
+  readonly hash: string;
+  readonly type: PictureType;
+  readonly width: number;
+  readonly height: number;
+  readonly content: Uint8Array;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -103,41 +112,87 @@ export class PictureService {
     }
     const { type, width, height, bytes: content } = cleaned(file);
     const hash = createHash("sha256").update(content).digest("hex");
-    const now = this.now();
     await this.db.transaction(async (tx) => {
       await tx.execute(STORE_LOCK);
-      const [known] = await tx
-        .select({ removedAt: pictures.removedAt, refused: pictures.refused })
-        .from(pictures)
-        .where(eq(pictures.hash, hash));
-      if (known?.refused) throw new ApiProblem("picture_refused", "An admin removed this picture");
-      if (known !== undefined && known.removedAt === null) {
-        await tx.update(pictures).set({ uploadedAt: now }).where(eq(pictures.hash, hash));
-        return;
-      }
-      const total = await totalOf(tx, purpose);
-      if (total.bytes + content.length > this.limits.maxTotalBytes) {
-        const details: PictureStoreFullDetails = { maxTotalBytes: this.limits.maxTotalBytes };
-        throw new ApiProblem("picture_store_full", "The picture store is full", details);
-      }
-      const values = {
-        purpose,
-        type,
-        width,
-        height,
-        bytes: content.length,
-        content,
-        createdAt: now,
-        createdBy: principal.userId,
-        uploadedAt: now,
-        removedAt: null,
-      };
-      await tx
-        .insert(pictures)
-        .values({ hash, ...values })
-        .onConflictDoUpdate({ target: pictures.hash, set: values });
+      const picture = { hash, type, width, height, content };
+      if (!(await this.store(tx, principal, picture, purpose)))
+        throw new ApiProblem("picture_refused", "An admin removed this picture");
     });
     return { hash, type, width, height, bytes: content.length };
+  }
+
+  /**
+   * Stores pictures that were cleaned before, all or none: `load` reads each by its hash in the same
+   * transaction, one at a time. Answers the hashes an admin removed for good, which are left out.
+   */
+  async addCleaned(
+    principal: Pick<Principal, "userId">,
+    hashes: readonly string[],
+    load: (tx: Database, hash: string) => Promise<CleanedPicture | undefined>,
+    purpose: PicturePurpose = "document",
+  ): Promise<ReadonlySet<string>> {
+    const refused = new Set<string>();
+    if (hashes.length === 0) return refused;
+    await this.db.transaction(async (tx) => {
+      await tx.execute(STORE_LOCK);
+      for (const hash of hashes) {
+        const picture = await load(tx, hash);
+        if (picture !== undefined && !(await this.store(tx, principal, picture, purpose)))
+          refused.add(hash);
+      }
+    });
+    return refused;
+  }
+
+  /** Which of `hashes` an admin removed for good. */
+  async refusedOf(hashes: readonly string[]): Promise<ReadonlySet<string>> {
+    if (hashes.length === 0) return new Set();
+    const rows = await this.db
+      .select({ hash: pictures.hash })
+      .from(pictures)
+      .where(and(inArray(pictures.hash, [...hashes]), eq(pictures.refused, true)));
+    return new Set(rows.map(({ hash }) => hash));
+  }
+
+  /** Stores one picture under the store's lock; `false` for one an admin removed for good. */
+  private async store(
+    tx: Database,
+    principal: Pick<Principal, "userId">,
+    { hash, type, width, height, content }: CleanedPicture,
+    purpose: PicturePurpose,
+  ): Promise<boolean> {
+    const now = this.now();
+    const [known] = await tx
+      .select({ removedAt: pictures.removedAt, refused: pictures.refused })
+      .from(pictures)
+      .where(eq(pictures.hash, hash));
+    if (known?.refused) return false;
+    if (known !== undefined && known.removedAt === null) {
+      await tx.update(pictures).set({ uploadedAt: now }).where(eq(pictures.hash, hash));
+      return true;
+    }
+    const total = await totalOf(tx, purpose);
+    if (total.bytes + content.length > this.limits.maxTotalBytes) {
+      const details: PictureStoreFullDetails = { maxTotalBytes: this.limits.maxTotalBytes };
+      throw new ApiProblem("picture_store_full", "The picture store is full", details);
+    }
+    const values = {
+      purpose,
+      type,
+      width,
+      height,
+      bytes: content.length,
+      content,
+      createdAt: now,
+      createdBy: principal.userId,
+      uploadedAt: now,
+      removedAt: null,
+    };
+    await tx
+      .insert(pictures)
+      .values({ hash, ...values })
+      .onConflictDoUpdate({ target: pictures.hash, set: values });
+    return true;
   }
 
   async read(hash: string): Promise<StoredPicture> {

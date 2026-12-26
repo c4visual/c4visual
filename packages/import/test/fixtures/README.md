@@ -34,3 +34,21 @@ The site names follow the example workspace: a few cell texts were later replace
 ("MES Prüffeld" in the workbook and its text exports, of the same length in every encoding;
 the templates' site lists `werk_a, werk_b`). The `.xlsx` and `.ods` files were re-zipped for that
 with their entries and XML otherwise unchanged; every other byte of the other files is as saved.
+
+## Word files
+
+Read by `test/word.test.ts` and `test/word-refusals.test.ts`. One fictional work instruction: title, table of
+contents, headings, bold, italic, a link, an arrow of the font Wingdings, a numbered and a bulleted list, a
+drawn picture with an alternative text, a table with merged cells, a footnote, a comment, a text box, a header
+and a tracked change.
+
+| File | Saved by |
+|---|---|
+| `word.docx` | Word for Microsoft 365 (de-DE), "Word-Dokument" |
+| `word-strict.docx` | the same document as "Strict Open XML-Dokument" |
+| `word-encrypted.docx` | the same document with a password to open it ("geheim") |
+| `word-97.doc` | the same document as "Word 97-2003-Dokument" |
+
+Word saved them through its COM automation with personal information removed
+(`Document.RemovePersonalInformation`), so authors read "Author". Constructed cases are built in the tests
+(`test/word-fixtures.ts`).

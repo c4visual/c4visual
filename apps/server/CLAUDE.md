@@ -126,6 +126,7 @@ src/proposals/       ProposalService (its parts: core, recovery, interview-submi
                      comments, review, refresh
 src/comments/        process comments (ADR-0044): service, fingerprint
 src/pictures/        documents' pictures (ADR-0049): cleaning, store, archive
+src/word-imports/    Word files being brought in (ADR-0049)
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
 src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
@@ -166,6 +167,7 @@ Read the note before changing what its line names.
 - [Tests](notes/tests.md): before writing or changing server tests, fixtures, timeouts or test databases.
 - [Edits (ADR-0022)](notes/edits.md): `write/edits.ts` or `routes/edits.ts`.
 - [Spreadsheet import (ADR-0032)](notes/spreadsheet-import.md).
+- [Word files being brought in](notes/word-imports.md): `word-imports/` or its routes.
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, `routes/process-comments.ts` or the rename listeners of `ModelService`.
 - [Pictures of documents (ADR-0049)](notes/pictures.md): `pictures/` or its routes.
@@ -178,31 +180,31 @@ Read the note before changing what its line names.
 - [User preferences](notes/user-preferences.md).
 - [MCP sign-in (ADR-0034)](notes/mcp-sign-in.md): the OAuth endpoints or `auth/oauth`.
 - [Sign-in hardening](notes/sign-in-hardening.md): the login throttle, the login audit or the Origin check.
-- [Demo company](notes/demo-company.md): `demo/` or `routes/demo.ts`.
+- [Demo company](notes/demo-company.md): `demo/`.
 - [Public demo (ADR-0037)](notes/public-demo.md): `C4V_PUBLIC_DEMO` or `auth/public-demo`.
 - [Running build identity](notes/running-build-identity.md): `version.ts` or the build stamps.
 - [Curated static help](notes/curated-static-help.md).
 - [Raw proposal file-range metadata](../../packages/api-contract/notes/raw-proposal-file-range-metadata.md): the review's `textFiles`.
 - [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): the health probes or `model/repository-health.ts`.
-- [Token setup availability metadata](notes/token-setup-availability-metadata.md): `describeSession`'s `mcpOAuth`/`gitHttp`.
+- [Token setup metadata](notes/token-setup-availability-metadata.md): `describeSession`'s `mcpOAuth`/`gitHttp`.
 - [AI: interview assistant (ADR-0013, ADR-0017)](notes/ai-interview-assistant-adr-0017.md): anything in `ai/` or the AI settings routes.
 - [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-*.ts`, their routes and tables or the ledger's report counters.
 - [Interview project briefing and focus (ADR-0017)](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, the briefing routes, the interview focus or the prompt's context block.
-- [Concrete interview SDK boundary](notes/concrete-interview-sdk-boundary.md): `ai/interview-anthropic.ts`.
+- [Interview SDK boundary](notes/concrete-interview-sdk-boundary.md): `ai/interview-anthropic.ts`.
 - [Interview provider coordinator](notes/interview-provider-coordinator.md): `ai/interview-agent.ts`.
 - [Interview invitations](notes/interview-invitations.md).
 - [Interview sessions](notes/interview-sessions.md): `interview_sessions`, turn claims or retention.
 - [Submitted interview conversation](notes/submitted-interview-conversation.md): `ai/proposal-access.ts`.
-- [Validated interview drafts](notes/validated-interview-drafts.md): `ai/interview-drafts.ts`.
-- [Identity-scoped participant metadata](notes/identity-scoped-participant-metadata.md): `identitySession`.
-- [Deterministic interview confirmation and submit](notes/deterministic-interview-confirmation-and-submit.md): `ai/interview-submit.ts`.
+- [Interview drafts](notes/validated-interview-drafts.md): `ai/interview-drafts.ts`.
+- [Participant metadata](notes/identity-scoped-participant-metadata.md): `identitySession`.
+- [Interview confirmation and submit](notes/deterministic-interview-confirmation-and-submit.md): `ai/interview-submit.ts`.
 - [Interview POST/SSE transport](notes/interview-post-sse-transport.md): `routes/interview-stream.ts`.
-- [Durable interview submission recovery](notes/durable-interview-submission-recovery.md): `ai/interview-submission-recovery.ts`.
-- [Pasted-note integration](notes/pasted-note-integration.md): pasted notes in interview turns.
+- [Interview submission recovery](notes/durable-interview-submission-recovery.md): `ai/interview-submission-recovery.ts`.
+- [Pasted notes](notes/pasted-note-integration.md) in interview turns.
 - [Interview review disclosure](notes/interview-review-disclosure.md): `ai/interview-review.ts`.
-- [Consent-bound participant findings](notes/consent-bound-participant-findings.md): the draft's `preview.findings`.
+- [Participant findings](notes/consent-bound-participant-findings.md): the draft's `preview.findings`.
 - [Interview list display names](notes/interview-list-display-names.md): interview titles or list rows.
-- [Private offline interview scorer](notes/private-offline-interview-scorer.md): `ai/eval/interview-score.ts`.
-- [Offline interview workflow scoring](notes/offline-interview-workflow-scoring.md): `ai/eval/interview-workflow.ts`.
+- [Interview scorer](notes/private-offline-interview-scorer.md): `ai/eval/interview-score.ts`.
+- [Interview workflow scoring](notes/offline-interview-workflow-scoring.md): `ai/eval/interview-workflow.ts`.
 - [Opt-in persona evaluation](notes/opt-in-persona-evaluation.md): `ai/eval/persona-*` or `pnpm eval-interview`.
 - [Interview quality evidence](notes/interview-quality-evidence.md): the persona test's saved report.

@@ -73,6 +73,9 @@ describe("migrations", () => {
       "value_stream_report_mails",
       "value_stream_report_schedules",
       "value_stream_reports",
+      "word_import_files",
+      "word_import_pictures",
+      "word_imports",
     ]);
   });
 
