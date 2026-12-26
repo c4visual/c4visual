@@ -27,18 +27,23 @@ between that commit and the version, must be the document's (`RefHistory.laterKe
 a renamed one's old key inherits nothing.
 
 **`RefHistory`** (`history.ts`) reads a head's whole commit graph once (`git rev-list --parents`) and the renames
-and moves of the app's own commits; the last eight heads stay in memory. A rename applies only to a name its own
-past knows, so two sides of a merge may have renamed one key differently: `laterKeys` and `earlierKeys` answer every
-possible name, and the version tells which one it has.
+and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain; one on another
+side of a merge is only possible, since the trailers do not say whether the name meant the same element there:
+`laterKeys` and `earlierKeys` answer every possible name, and the text or the file in the version decides. After
+conflicting renames on both sides and a further one a name may stay unknown: then the text counts as taken over,
+never as approved.
 
-**`documentChanges`** walks from two `git log`s, the text's file and the declaring file, along the ref's
-first-parent line. Where a merge that is not the app's took the text from another parent (a `git pull` that was
-pushed), it goes on there, else main's own versions would be missing. `DocumentReader` reads a page of versions
-with two git processes and compiles the declaring file alone, each text of it once. A version that cannot be
-read (broken syntax, not UTF-8) is passed over, never taken for the document's beginning. `complete` is false when
-the beginning is not known or the document was there before under a name no recorded rename leads to
-(`cameFromElsewhere`). A listed version is judged at the newest version its text stood in, since a push's record lies
-on the pushed head.
+**The ref's own line** (`Graph.lineParent`) is the first parent, but at a merge made outside the app the side that has
+versions of the ref: the app's commits (by trailer) or commits a write was recorded for. So a pushed `git pull`
+loses none of main's versions. Where neither side has any (an adopted repository), `otherSide` follows the parent the
+text came from as it is, and `complete` is false when the first one had a text of its own.
+
+**`documentChanges`** walks that line from two `git log`s, the text's file and the declaring file. `DocumentReader`
+reads a page of versions with two git processes and compiles the declaring file alone; the last 1000 texts of such
+files stay compiled. After a version that cannot be read (broken syntax, not UTF-8) the last readable one before it
+is taken, never the document's beginning. `complete` is also false when the document was there before under a name
+no recorded rename leads to (`cameFromElsewhere`), or the history is longer than what is read. A listed version is judged
+at the newest version its text stood in, since a push's record lies on the pushed head.
 
 **From the commit alone.** A text without a record (a crash, an adopted or restored repository, a demo ref) is
 `taken-over` by the commit's author, by name only when the email is one person's here. A read answers it at once;
