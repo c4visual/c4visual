@@ -21,6 +21,8 @@
   },
   "devDependencies": {
     "@c4visual/engine": "workspace:*",
-    "@types/node": "^24.19.2"
+    "@types/node": "^24.19.2",
+    "micromark": "^4.0.3",
+    "micromark-extension-gfm": "^3.0.0"
   }
 }

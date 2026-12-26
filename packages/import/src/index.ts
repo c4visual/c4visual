@@ -89,6 +89,9 @@ export {
   unguardFormula,
   union,
 } from "./values";
+export { WordFileError, type WordFileProblem } from "./word/errors";
+export { type WordReadLimits, wordReadLimits } from "./word/package";
+export { readWordFile, type TakePicture, type WordPicture, type WordText } from "./word/read";
 export { readXls } from "./xls";
 export { readXlsx } from "./xlsx";
 export { columnName, escapeCellText, writeXlsx, type XlsxSheetInput } from "./xlsx-writer";

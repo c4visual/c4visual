@@ -849,3 +849,10 @@ export {
   ValueStreamReportsResponse,
   ValueStreamReportWeekday,
 } from "./value-stream-reports";
+export {
+  INVALID_WORD_FILE_REASONS,
+  InvalidWordFileReason,
+  WORD_LOST_KINDS,
+  WordLost,
+  WordLostKind,
+} from "./word-files";

@@ -1,5 +1,12 @@
 import type { ImportReadLimits } from "./errors";
 import {
+  firstOfType,
+  OFFICE_DOCUMENT,
+  OFFICE_RELATIONSHIPS_NAMESPACES,
+  type Relationship,
+  readRelationships,
+} from "./ooxml";
+import {
   CellBudget,
   type ImportSheet,
   requireCellLength,
@@ -25,13 +32,10 @@ import {
 const NAMESPACES = {
   "http://schemas.openxmlformats.org/spreadsheetml/2006/main": "s",
   "http://purl.oclc.org/ooxml/spreadsheetml/main": "s",
-  "http://schemas.openxmlformats.org/officeDocument/2006/relationships": "r",
-  "http://purl.oclc.org/ooxml/officeDocument/relationships": "r",
-  "http://schemas.openxmlformats.org/package/2006/relationships": "p",
+  ...OFFICE_RELATIONSHIPS_NAMESPACES,
 } as const;
 
 /** Relationship types by the end of their URI (transitional and strict differ in the rest). */
-const OFFICE_DOCUMENT = "/officeDocument";
 const WORKSHEET = "/worksheet";
 const SHARED_STRINGS = "/sharedStrings";
 
@@ -48,56 +52,6 @@ function unescapeOoxml(text: string): string {
 
 function parseXml(xml: string, part: string, handlers: XmlHandlers): void {
   parseAnyXml(xml, part, NAMESPACES, handlers);
-}
-
-interface Relationship {
-  readonly type: string;
-  /** The target part's zip entry name. */
-  readonly target: string;
-}
-
-/** The relationships part of a part: `xl/workbook.xml` → `xl/_rels/workbook.xml.rels`. */
-function relsPart(part: string): string {
-  const slash = part.lastIndexOf("/");
-  return `${part.slice(0, slash + 1)}_rels/${part.slice(slash + 1)}.rels`;
-}
-
-/** A relationship target as a zip entry name: relative to the source part's folder, or absolute. */
-function resolveTarget(source: string, target: string): string {
-  const base = target.startsWith("/") ? [] : source.split("/").slice(0, -1);
-  for (const segment of target.split("/")) {
-    if (segment === "..") base.pop();
-    else if (segment !== "." && segment !== "") base.push(segment);
-  }
-  return base.join("/");
-}
-
-/** The internal relationships of `source` by id (`source` `""` is the package itself). */
-function readRelationships(pkg: ZipPackage, source: string): Map<string, Relationship> {
-  const part = source === "" ? "_rels/.rels" : relsPart(source);
-  const xml = pkg.read([part]).get(part);
-  const relationships = new Map<string, Relationship>();
-  if (xml === undefined) return relationships;
-  parseXml(xml, part, {
-    open(name, attrs) {
-      if (name !== "p:Relationship") return;
-      const { Id: id, Type: type, Target: target, TargetMode: mode } = attrs();
-      if (id === undefined || type === undefined || target === undefined) return;
-      if (mode === "External") return;
-      relationships.set(id, { type, target: resolveTarget(source, target) });
-    },
-  });
-  return relationships;
-}
-
-function firstOfType(
-  relationships: ReadonlyMap<string, Relationship>,
-  type: string,
-): string | undefined {
-  for (const relationship of relationships.values()) {
-    if (relationship.type.endsWith(type)) return relationship.target;
-  }
-  return undefined;
 }
 
 interface SheetEntry {
@@ -124,7 +78,8 @@ function readSheetList(
       const { name: sheetName, state, "r:id": id } = attrs();
       if (sheetName === undefined || id === undefined) return;
       const relationship = relationships.get(id);
-      if (relationship === undefined || !relationship.type.endsWith(WORKSHEET)) return;
+      if (relationship === undefined || relationship.external) return;
+      if (!relationship.type.endsWith(WORKSHEET)) return;
       if (parts.has(relationship.target)) {
         throw damaged(`The worksheet part ${relationship.target} is listed twice`);
       }
