@@ -22,6 +22,7 @@ CREATE TABLE "document_facts" (
 	"step" text DEFAULT '' NOT NULL,
 	"added" boolean NOT NULL,
 	"parts" json NOT NULL,
+	"from_commit" boolean NOT NULL,
 	CONSTRAINT "document_facts_key" UNIQUE("document","content","commit","target","step")
 );
 --> statement-breakpoint

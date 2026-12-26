@@ -55,5 +55,12 @@ test("lists the commits that changed a matching line of the paths, newest first"
   expect(await workspace.commitsChanging(head, [FILE], "review_status", 1)).toHaveLength(1);
   expect(await workspace.commitsChanging(head, ["catalog/a.c4v"], "review_status", 10)).toEqual([]);
   expect(await workspace.commitsChanging(head, [], "review_status", 10)).toEqual([]);
+  // Without a pattern: whatever changed in the file, and nothing of the other files.
+  const all = await workspace.commitsChanging(head, [FILE], null, 10);
+  expect(all.map(({ commit }) => commit)).toEqual(
+    expect.arrayContaining(commits.map(({ commit }) => commit)),
+  );
+  expect(all.length).toBeGreaterThan(commits.length);
+  expect(all.map(({ commit }) => commit)).not.toContain(ids.other);
   await expect(workspace.commitsChanging(head, [FILE], "x", 0)).rejects.toThrow(RangeError);
 });

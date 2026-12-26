@@ -1007,7 +1007,11 @@ export function compiledDraftPreview(
   const stepSequences: StepSequences = Object.fromEntries(
     processes.flatMap((process) => {
       const sequence = compiled.stepSequences[process.key];
-      return sequence === undefined || foreignDiagram(process) ? [] : [[process.key, sequence]];
+      if (sequence === undefined || foreignDiagram(process)) return [];
+      // Not the names of the drawn tasks nobody linked: they serve the documents, which the interview does
+      // not work with, and this goes to the provider (ADR-0017, ADR-0049 §8).
+      const { tasks: _, ...told } = sequence;
+      return [[process.key, told]];
     }),
   );
   const bpmn = processes.flatMap((process) => {

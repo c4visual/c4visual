@@ -794,13 +794,14 @@ export class GitWorkspace {
    * `<commit>:<path>` and one `cat-file --batch` of the distinct blobs. A version this read does
    * not answer is absent, and `readFile` says why (no such file, no such commit, not valid
    * UTF-8): so is a blob past `maxBytes`, the bytes of the distinct blobs read. A symlink's text is
-   * the path it names (`cat-file` gives no mode). Throws `invalid-commit-id` for an id that is not
-   * a full one.
+   * the path it names (`cat-file` gives no mode). `absent` is filled with the names git knows no
+   * object for: no such file, or no such commit. Throws `invalid-commit-id` for an id that is not a full one.
    */
   async readFileVersions(
     commits: Iterable<string>,
     paths: Iterable<string>,
     maxBytes: number,
+    absent?: Set<string>,
   ): Promise<Map<string, string>> {
     const ids = [...new Set(commits)].map((commit) => assertObjectId(commit, "commit"));
     const files = [...new Set(paths)].filter(isReadableFile);
@@ -822,6 +823,7 @@ export class GitWorkspace {
       .split("\n")
       .forEach((line, index) => {
         const name = names[index];
+        if (name !== undefined && line === `${name} missing`) absent?.add(name);
         const [type, oid, size] = line.split(" ");
         if (name === undefined || type !== "blob" || oid === undefined) return;
         if (!wanted.has(oid)) {

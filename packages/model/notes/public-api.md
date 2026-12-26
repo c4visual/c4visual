@@ -127,6 +127,11 @@ change there is deliberate and updates this section.
   `describes` does not accept there: `describedTarget(model, document, line)` gives the element it relates
   or `undefined`, and `documentsByElement(model)` the documents of each process, system, module and
   interface (`analysis/documents.ts`). Never read `describes` without one of the two.
+  `documentFacts(model, sequences, document)` (`analysis/document-facts.ts`, ADR-0049 §7) lists what a text rests
+  on: `DocumentTargetFacts { target, step?, parts }` per `describes` line, each `DocumentFactPart { step?, facts }`
+  a step (all of them for a whole process) or the element, each `DocumentFact { fact, key?, name }` of
+  `DOCUMENT_FACT_KINDS`. `sameFacts(before, after, renamed)` compares two parts by keys, not by display names,
+  where a fact has a key.
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`
@@ -650,7 +655,8 @@ change there is deliberate and updates this section.
     automated interfaces through intermediate systems that each carry the data (an integration hub
     modelled as two interfaces; breadth-first over the interfaces in key order), so the hub
     shows in `elements`. With `medienbruch` every interface listed is manual and direct.
-    `StepSequence { order, lanes?, flow? }` is the BPMN order plus the flow graph
+    `StepSequence { order, lanes?, flow?, tasks? }` (`tasks`: the drawn tasks no `step` declares, id → name; for
+    documents only, never sent to the AI provider) is the BPMN order plus the flow graph
     (`StepFlow { successors, pools, unreached }`, both computed by `bpmn`; a `successors` key that
     is no flow node, not in `pools`, is a connector standing for many edges, which every walk
     passes through and which never writes); without a sequence the

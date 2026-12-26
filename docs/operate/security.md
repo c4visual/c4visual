@@ -536,11 +536,12 @@ Back up the two stores as a matching pair, daily, and keep the files off the hos
 - **The repository** as a `git bundle` with every ref. Nothing can replace it: it is the
   architecture content.
 - **The database** as a `pg_dump`. Without it the content survives, but people's roles,
-  proposals' discussions, the audit log, running interviews and the pictures of documents are gone.
+  proposals' discussions, the audit log, running interviews, the pictures of documents and who approved
+  their texts are gone.
 - **`.env` and secret files** in your password safe, apart from the data.
 
 Treat the dump as sensitive: it holds names, email addresses and interview conversations until
-they are pruned, and the pictures of documents. Texts and pictures that were deleted or redacted in the app
+they are pruned, the pictures of documents and, for good, the names of those who approved their texts. Texts and pictures that were deleted or redacted in the app
 stay in older backups until those are rotated out. The push mirror is not a backup: it has no proposals and nothing of the
 database.
 

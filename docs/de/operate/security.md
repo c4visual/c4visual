@@ -583,12 +583,13 @@ außerhalb des Hosts auf ([Sicherung und Wiederherstellung](backup.md)):
 - **Das Repository** als `git bundle` mit jeder Ref. Nichts kann es ersetzen: Es ist der
   Architekturinhalt.
 - **Die Datenbank** als `pg_dump`. Ohne sie bleibt der Inhalt erhalten, aber die Rollen der Personen,
-  die Diskussionen der Vorschläge, das Audit-Log, laufende Interviews und die Bilder von Dokumenten sind
-  verloren.
+  die Diskussionen der Vorschläge, das Audit-Log, laufende Interviews, die Bilder von Dokumenten und wer
+  deren Texte freigegeben hat, sind verloren.
 - **`.env` und Secret-Dateien** in Ihrem Passwortsafe, getrennt von den Daten.
 
 Behandeln Sie den Dump als vertraulich: Er enthält Namen, E-Mail-Adressen und Interviewgespräche, bis
-diese bereinigt werden, und die Bilder von Dokumenten. Texte und Bilder, die in der App gelöscht oder
+diese bereinigt werden, die Bilder von Dokumenten und dauerhaft die Namen derer, die deren Texte
+freigegeben haben. Texte und Bilder, die in der App gelöscht oder
 geschwärzt wurden, bleiben in älteren Sicherungen, bis diese aus der Rotation fallen. Der Push-Mirror ist keine Sicherung: Er hat keine
 Vorschläge und nichts aus der Datenbank.
 

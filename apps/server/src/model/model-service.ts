@@ -633,13 +633,15 @@ export class ModelService {
    * The texts of `paths` at many `commits` (full ids), by `<commit>:<path>`, with two git
    * processes for all of them (`GitWorkspace.readFileVersions`): the „Statusverlauf“ reads a page
    * of a file's history with it. Not kept in memory here; a version it does not answer is absent
-   * and read with {@link readFile}, as one past {@link FILE_VERSIONS_BYTES}.
+   * and read with {@link readFile}, as one past {@link FILE_VERSIONS_BYTES}; `absent` is filled with the
+   * names no file has.
    */
   async readFileVersions(
     commits: Iterable<string>,
     paths: Iterable<string>,
+    absent?: Set<string>,
   ): Promise<ReadonlyMap<string, string>> {
-    return (await this.workspace()).readFileVersions(commits, paths, FILE_VERSIONS_BYTES);
+    return (await this.workspace()).readFileVersions(commits, paths, FILE_VERSIONS_BYTES, absent);
   }
 
   /**

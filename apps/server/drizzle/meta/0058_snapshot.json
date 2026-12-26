@@ -1,5 +1,5 @@
 {
-  "id": "8bf3092f-1d97-4acd-b59c-07ff75040081",
+  "id": "6ef1adc9-dd84-49bb-94b6-9130acac4629",
   "prevId": "b734c818-93b8-488e-a099-1f1b0c0ddd00",
   "version": "7",
   "dialect": "postgresql",
@@ -1106,6 +1106,12 @@
         "parts": {
           "name": "parts",
           "type": "json",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_commit": {
+          "name": "from_commit",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true
         }

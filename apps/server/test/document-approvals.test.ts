@@ -3,6 +3,7 @@
 // counts in which version.
 import { DocumentTextResponse, DocumentVersionsResponse } from "@c4visual/api-contract";
 import { contentIdOf } from "@c4visual/model";
+import { type GitRunner, processGitRunner } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { documentApprovals, documentFactRows, users } from "../src/db/schema.ts";
@@ -57,9 +58,11 @@ const EXPERT = [{ role: "expert" }] as const;
 /** An Expert who is a KeyUser of Einkauf as well: until 0.6.1 the way to a department's own word. */
 const BOTH = [{ role: "expert" }, { role: "keyuser", department: "einkauf" }] as const;
 
-async function start(options: { settleMs?: number } = {}) {
+async function start(options: { settleMs?: number; runner?: GitRunner } = {}) {
   const { commits, copy } = seeded();
-  const { repoPath, workspace } = await copy();
+  const { repoPath, workspace } = await copy(
+    options.runner === undefined ? {} : { runner: options.runner },
+  );
   const server = await startServer({
     config: { repoPath },
     deps: { workspace, documentApprovals: { settleMs: options.settleMs ?? 0 } },
@@ -181,6 +184,63 @@ const told = (basis: DocumentTextResponse["basis"]) =>
       `changed ${part.changed}`,
     ]),
   ]);
+
+const SCENARIO = "scenario/neues-erp";
+const scenario = async (s: Started) => {
+  const made = await call(s, s.expert, "POST", "/api/v1/scenarios", {
+    name: "neues-erp",
+    from: "main",
+  });
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+};
+const intoMain = async (s: Started, who: Person) => {
+  const proposed = await call(s, who, "POST", "/api/v1/scenarios/neues-erp/proposals", {
+    title: "Go-live",
+    expectedHead: await s.workspace.resolve(SCENARIO),
+  });
+  expect(proposed.status, JSON.stringify(proposed.body)).toBe(201);
+  return merge(s, who, proposed.body.number, proposed.body.head);
+};
+
+/** A push as the server records it: `ref` moved from `old` to `head`, by `who`. */
+const pushed = (s: Started, who: { userId: string }, ref: string, old: string, head: string) =>
+  s.app.documentApprovals.refUpdated({
+    type: "ref-update",
+    actor: { userId: who.userId, tokenId: null, transport: "git" },
+    origin: "git",
+    ref,
+    old,
+    new: head,
+    paths: [],
+  });
+
+/** Renames a document's id as the editor's F2 does, recorded by the app. */
+const renameDocument = (
+  s: Started,
+  ref: string,
+  from: string,
+  to: string,
+  file = einkauf({ id: to }),
+) =>
+  commit(
+    s,
+    s.expert,
+    ref,
+    { [EINKAUF]: file },
+    {
+      renamedKeys: { [`document:einkauf.${from}`]: `document:einkauf.${to}` },
+    },
+  );
+
+/** Einkauf with a second document beside `bestellen`. */
+const withSecond = (id: string, text: string, base = einkauf()) =>
+  base.replace(/}\n}\n$/, `}\n  document ${id} "Zweite" { kind test_case  file "${text}" }\n}\n`);
+
+/** A file that is not UTF-8. */
+const latin1 = (text: string) => ({
+  mode: "100644" as const,
+  content: Buffer.from(text, "latin1"),
+});
 
 describe("who let a text in", () => {
   test("an Expert takes a department's text over; its KeyUser approves it; IT approves its own guide", async () => {
@@ -444,23 +504,6 @@ describe("only the describes lines change", () => {
 });
 
 describe("what counts in which version", () => {
-  const SCENARIO = "scenario/neues-erp";
-  const scenario = async (s: Started) => {
-    const made = await call(s, s.expert, "POST", "/api/v1/scenarios", {
-      name: "neues-erp",
-      from: "main",
-    });
-    expect(made.status, JSON.stringify(made.body)).toBe(201);
-  };
-  const intoMain = async (s: Started, who: Person) => {
-    const proposed = await call(s, who, "POST", "/api/v1/scenarios/neues-erp/proposals", {
-      title: "Go-live",
-      expectedHead: await s.workspace.resolve(SCENARIO),
-    });
-    expect(proposed.status, JSON.stringify(proposed.body)).toBe(201);
-    return merge(s, who, proposed.body.number, proposed.body.head);
-  };
-
   test("a KeyUser's approval in a scenario stays when an Expert merges the scenario", async () => {
     const s = await start();
     await scenario(s);
@@ -677,4 +720,340 @@ describe("the versions of a text", () => {
     expect(versions.map(({ commit }) => commit)).toEqual([declared]);
     expect(complete).toBe(true);
   });
+});
+
+describe("a branch that follows another", () => {
+  test("the facts a push stored stay when a second branch reaches the same commit", async () => {
+    const s = await start();
+    await scenario(s);
+    const [moved, text] = (await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [EINKAUF]: einkauf({ step: "system neu" }) } },
+      { ref: "main", parent: 0, files: { [TEXT_FILE]: "Neu.\n" } },
+    ])) as [string, string];
+    await pushed(s, s.expert, "main", s.main, moved);
+    await pushed(s, s.expert, "main", moved, text);
+    const stored = [await rows(s), await factRows(s)];
+    expect((await factRows(s)).at(-1)?.parts).toMatchObject([{ changed: false }]);
+    await writeCommits(s.repoPath, [{ ref: SCENARIO, at: text }]);
+    await pushed(s, s.both, SCENARIO, s.main, text);
+    expect([await rows(s), await factRows(s)]).toEqual(stored);
+  });
+
+  test("a text main has without a record is approved by nobody who pulls it into a scenario", async () => {
+    const s = await start();
+    const [head] = (await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [TEXT_FILE]: "Verwaist.\n" } },
+    ])) as [string];
+    await s.app.documentApprovals.sweep();
+    const stored = await rows(s);
+    expect(stored.at(-1)).toMatchObject({ commit: head, fromCommit: true });
+    await writeCommits(s.repoPath, [{ ref: SCENARIO, at: head }]);
+    await pushed(s, s.both, SCENARIO, s.main, head);
+    expect(await rows(s)).toEqual(stored);
+  });
+
+  test("a line that is new on main gets its facts with the merge", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, s.both, "main", { [TEXT_FILE]: "Gleich.\n" });
+    const both = 'describes p2p step "bestellen"\n    describes p2p step "freigeben"';
+    await commit(s, s.expert, SCENARIO, {
+      [TEXT_FILE]: "Gleich.\n",
+      [EINKAUF]: einkauf({ describes: both }),
+    });
+    const merged = await intoMain(s, s.expert);
+    const { approval, basis } = await textAt(s, "main");
+    expect(approval).toMatchObject({ state: "approved", person: "Kai Keyuser" });
+    expect(basis).toMatchObject([
+      { step: "bestellen" },
+      { step: "freigeben", commit: merged, parts: [{ changed: false }] },
+    ]);
+  });
+});
+
+describe("the facts of the approval that counts", () => {
+  test("a text approved again rests on its step of that day, not on an older attachment", async () => {
+    const s = await start();
+    await commit(s, s.both, "main", {
+      [TEXT_FILE]: "Eins.\n",
+      [EINKAUF]: einkauf({ describes: " " }),
+    });
+    await commit(s, s.expert, "main", { [EINKAUF]: einkauf() });
+    expect(told((await textAt(s, "main")).basis)[0]).toContain("system element:erp");
+    await commit(s, s.expert, "main", {
+      [TEXT_FILE]: "Zwei.\n",
+      [EINKAUF]: einkauf({ step: "system neu" }),
+    });
+    const again = await commit(s, s.both, "main", { [TEXT_FILE]: "Eins.\n" });
+    const { approval, basis } = await textAt(s, "main");
+    expect([approval?.commit, basis[0]?.commit]).toEqual([again, again]);
+    expect(told(basis)[0]).toContain("system element:neu");
+  });
+
+  test("a line only a proposal has names no commit of the proposal", async () => {
+    const s = await start();
+    const attached = einkauf({ describes: 'describes p2p step "freigeben"' });
+    const { number } = await propose(s, s.expert, s.expert, { [EINKAUF]: attached });
+    const answer = await textAt(s, `proposal/${number}`);
+    expect(answer.approval).toMatchObject({ commit: s.main });
+    expect(answer.basis).toEqual([]);
+  });
+
+  test("a line written over two rows still has its facts", async () => {
+    const s = await start();
+    const over = (step: string) => einkauf({ describes: `describes p2p\n      step "${step}"` });
+    await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [EINKAUF]: over("bestellen") } },
+      { ref: "main", parent: 0, files: { [EINKAUF]: over("freigeben") } },
+    ]);
+    expect((await textAt(s, "main")).basis).toMatchObject([{ step: "freigeben" }]);
+    await s.app.documentApprovals.sweep();
+    expect((await factRows(s)).at(-1)).toMatchObject({ step: "freigeben", fromCommit: true });
+  });
+});
+
+describe("renames on both sides of a merge", () => {
+  test("renamed on main, there and back in the scenario: the approval stays, nothing is stored", async () => {
+    const s = await start();
+    const given = await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });
+    await scenario(s);
+    await renameDocument(s, "main", "bestellen", "bestellung");
+    await renameDocument(s, SCENARIO, "bestellen", "bestellung");
+    await renameDocument(s, SCENARIO, "bestellung", "bestellen");
+    await commit(s, s.expert, SCENARIO, { "catalog/stoerungen.md": "Anders.\n" });
+    const stored = await rows(s);
+    await intoMain(s, s.expert);
+    expect(await rows(s)).toEqual(stored);
+    expect((await textAt(s, "main", "document:einkauf.bestellung")).approval).toMatchObject({
+      state: "approved",
+      commit: given,
+    });
+  });
+
+  test("the same rename on both sides keeps the older versions", async () => {
+    const s = await start();
+    await commit(s, s.both, "main", { [TEXT_FILE]: "Eins.\n" });
+    await scenario(s);
+    await renameDocument(s, "main", "bestellen", "bestellung");
+    await renameDocument(s, SCENARIO, "bestellen", "bestellung");
+    await commit(s, s.both, SCENARIO, { [TEXT_FILE]: "Zwei.\n" });
+    await intoMain(s, s.expert);
+    const { versions, complete } = await versionsAt(s, "main", "document:einkauf.bestellung");
+    expect(versions.map(({ content }) => content)).toEqual(
+      ["Zwei.\n", "Eins.\n", "Alt.\n"].map(contentIdOf),
+    );
+    expect(complete).toBe(true);
+  });
+
+  test.each(["alt", "zalt"])(
+    "a scenario deletes one document and renames %s onto its key: nothing is let in again",
+    async (id) => {
+      const s = await start();
+      await commit(s, s.both, "main", {
+        [EINKAUF]: withSecond(id, "zweite.md"),
+        "departments/einkauf/zweite.md": "Zweite.\n",
+      });
+      await scenario(s);
+      const only = einkauf({ id, file: "zweite.md", describes: " " });
+      await commit(s, s.expert, SCENARIO, { [EINKAUF]: only }, { delete: [TEXT_FILE] });
+      const renamed = einkauf({ file: "zweite.md", describes: " " });
+      await renameDocument(s, SCENARIO, id, "bestellen", renamed);
+      const stored = await rows(s);
+      await intoMain(s, s.expert);
+      expect(await rows(s)).toEqual(stored);
+      expect((await textAt(s, "main")).approval).toMatchObject({ person: "Kai Keyuser" });
+    },
+  );
+
+  test("a new document under a key freed in the same scenario has no version of the renamed one", async () => {
+    const s = await start();
+    await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });
+    await scenario(s);
+    await renameDocument(s, SCENARIO, "bestellen", "bestellung");
+    await commit(s, s.expert, SCENARIO, {
+      [EINKAUF]: withSecond("bestellen", "neu.md", einkauf({ id: "bestellung" })),
+      "departments/einkauf/neu.md": "Ganz neu.\n",
+    });
+    const merged = await intoMain(s, s.expert);
+    const fresh = await versionsAt(s, "main");
+    expect(fresh.versions.map(({ commit }) => commit)).toEqual([merged]);
+    expect(fresh.complete).toBe(true);
+    const old = await versionsAt(s, "main", "document:einkauf.bestellung");
+    expect(old.versions.map(({ content }) => content)).toEqual(
+      ["Freigegeben.\n", "Alt.\n"].map(contentIdOf),
+    );
+  });
+});
+
+describe("a history that cannot be read completely says so", () => {
+  test("an id renamed in its file by a push", async () => {
+    const s = await start();
+    const [, renamed] = await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [TEXT_FILE]: "Zwei.\n" } },
+      { ref: "main", parent: 0, files: { [EINKAUF]: einkauf({ id: "bestellung" }) } },
+    ]);
+    const { versions, complete } = await versionsAt(s, "main", "document:einkauf.bestellung");
+    expect(versions.map(({ commit }) => commit)).toEqual([renamed]);
+    expect(complete).toBe(false);
+  });
+
+  test("not for a new document that shares its id with another department's, or its text with one", async () => {
+    const s = await start();
+    await writeCommits(s.repoPath, [
+      {
+        ref: "main",
+        parent: s.main,
+        files: {
+          "departments/vertrieb/vertrieb.c4v":
+            'department vertrieb "Vertrieb" {\n  document bestellen "B" { kind test_case  file "b.md" }\n}\n',
+          "departments/vertrieb/b.md": "Alt.\n",
+        },
+      },
+    ]);
+    const { versions, complete } = await versionsAt(s, "main", "document:vertrieb.bestellen");
+    expect(versions).toHaveLength(1);
+    expect(complete).toBe(true);
+  });
+
+  test("a version with broken syntax is passed over", async () => {
+    const s = await start();
+    const [author] = await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [TEXT_FILE]: "Neu.\n" }, author: ADOPTER },
+      {
+        ref: "main",
+        parent: 0,
+        files: { [EINKAUF]: einkauf().replace("document bestellen ", "document ") },
+      },
+      {
+        ref: "main",
+        parent: 1,
+        files: { [EINKAUF]: einkauf().replace('file "bestellen.md"', 'file "bestellen.md') },
+      },
+      { ref: "main", parent: 2, files: { [EINKAUF]: einkauf() } },
+    ]);
+    const { versions, complete } = await versionsAt(s, "main");
+    expect(versions.map(({ commit }) => commit)).toEqual([author, s.main]);
+    expect(complete).toBe(true);
+    expect((await textAt(s, "main")).approval).toMatchObject({ commit: author });
+  });
+
+  test("a version that is not UTF-8 is passed over, and stops no sweep", async () => {
+    const s = await start();
+    const latin = latin1('department vertrieb "Übersee" {\n}\n');
+    const [bad, good] = (await writeCommits(s.repoPath, [
+      {
+        ref: "main",
+        parent: s.main,
+        files: { [TEXT_FILE]: "Neu.\n" },
+        entries: { "departments/vertrieb/v.c4v": latin },
+      },
+      {
+        ref: "main",
+        parent: 0,
+        files: { "departments/vertrieb/v.c4v": 'department vertrieb "V" {\n}\n' },
+      },
+      { ref: "refs/tags/snapshot/alt", parent: s.main, entries: { "departments/x.c4v": latin } },
+      { ref: "refs/tags/snapshot/neu", parent: s.main, files: { [TEXT_FILE]: "Snapshot.\n" } },
+    ])) as [string, string];
+    const answer = await textAt(s, "main");
+    expect(answer.approval).toMatchObject({ commit: bad });
+    // Its facts cannot be read there: then as they are in this version.
+    expect(answer.basis).toMatchObject([{ commit: good }]);
+    await s.app.documentApprovals.sweep();
+    const contents = (await rows(s)).map(({ content }) => content);
+    expect(contents).toEqual(expect.arrayContaining(["Neu.\n", "Snapshot.\n"].map(contentIdOf)));
+  });
+
+  test("a declaring file that was not UTF-8 for a while", async () => {
+    const s = await start();
+    const latin = latin1(einkauf({ describes: " " }));
+    const [first] = await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [TEXT_FILE]: "Eins.\n" } },
+      { ref: "main", parent: 0, entries: { [EINKAUF]: latin } },
+      { ref: "main", parent: 1, files: { [EINKAUF]: einkauf() } },
+    ]);
+    const { versions, complete } = await versionsAt(s, "main");
+    expect(versions.map(({ commit }) => commit)).toEqual([first, s.main]);
+    expect(complete).toBe(true);
+  });
+
+  test("an author's address that only looks like one of the app", async () => {
+    const s = await start();
+    const author = { name: "X", email: `${"-".repeat(36)}@users.c4visual.invalid` };
+    await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [TEXT_FILE]: "Neu.\n" }, author },
+    ]);
+    expect((await textAt(s, "main")).approval).toMatchObject({ person: null });
+  });
+});
+
+describe("pushed commits", () => {
+  test("the version of a pushed text names who pushed it, also from a later commit of the push", async () => {
+    const s = await start();
+    const [text, head] = (await writeCommits(s.repoPath, [
+      { ref: "main", parent: s.main, files: { [TEXT_FILE]: "Gepusht.\n" } },
+      { ref: "main", parent: 0, files: { "catalog/stoerungen.md": "Anders.\n" } },
+    ])) as [string, string];
+    await pushed(s, s.both, "main", s.main, head);
+    const { approval } = await textAt(s, "main");
+    expect(approval).toMatchObject({ person: "Kai Keyuser", commit: head, channel: "git" });
+    const { versions } = await versionsAt(s, "main");
+    expect(versions[0]).toMatchObject({ commit: text, approval });
+    expect(versions[1]?.approval).toMatchObject({ commit: s.main });
+  });
+
+  test("a pushed `git pull` loses none of main's own versions", async () => {
+    const s = await start();
+    const one = await commit(s, s.both, "main", { [TEXT_FILE]: "Eins.\n" });
+    const two = await commit(s, s.both, "main", { [TEXT_FILE]: "Zwei.\n" });
+    const local = { name: "Lokal", email: "lokal@example.com" };
+    const files = { "catalog/organization.c4v": 'company m "M" { }\n' };
+    const [, pull] = (await writeCommits(s.repoPath, [
+      { ref: "refs/heads/proposal/lokal", parent: s.main, files, author: local },
+      {
+        ref: "main",
+        parent: 0,
+        merge: two,
+        files: { ...files, [TEXT_FILE]: "Zwei.\n" },
+        author: local,
+      },
+    ])) as [string, string];
+    const { versions, complete } = await versionsAt(s, "main");
+    expect(versions.map(({ commit }) => commit)).toEqual([two, one, s.main]);
+    expect(complete).toBe(true);
+    // Without its record the text is still its author's, not the one's who pulled.
+    await s.server.db.delete(documentApprovals);
+    await s.app.documentApprovals.sweep();
+    const stored = (await rows(s)).filter(({ document }) => document === DOCUMENT);
+    expect(stored.map(({ commit }) => commit)).toEqual([two]);
+    expect(pull).not.toBe(two);
+  });
+});
+
+test("the versions among many neighbours cost a few git processes, not some for each", async () => {
+  const processes: string[] = [];
+  const runner: GitRunner = {
+    run: (binary, gitDir, args, options) => {
+      processes.push(args.find((arg) => !arg.startsWith("-")) ?? "");
+      return processGitRunner.run(binary, gitDir, args, options);
+    },
+    start: (binary, gitDir, args, options) => processGitRunner.start(binary, gitDir, args, options),
+  };
+  const s = await start({ runner });
+  await writeCommits(s.repoPath, [
+    ...Array.from({ length: 40 }, (_, index) => ({
+      ref: "main",
+      parent: index === 0 ? s.main : index - 1,
+      files: {
+        [EINKAUF]: withSecond(`nachbar${index}`, "bestellen.md"),
+        ...(index % 4 === 0 ? { [TEXT_FILE]: `Stand ${index}.\n` } : {}),
+      },
+    })),
+  ]);
+  await textAt(s, "main");
+  processes.length = 0;
+  const { versions, complete } = await versionsAt(s, "main");
+  expect(versions).toHaveLength(11);
+  expect(complete).toBe(true);
+  expect(processes.length).toBeLessThan(15);
 });

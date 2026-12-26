@@ -822,6 +822,8 @@ export const documentFactRows = pgTable(
     step: text("step").notNull().default(""),
     added: boolean("added").notNull(),
     parts: json("parts").$type<readonly StoredFactPart[]>().notNull(),
+    /** As in {@link documentApprovals}: read from the commit alone, later. */
+    fromCommit: boolean("from_commit").notNull(),
   },
   (table) => [
     unique("document_facts_key").on(

@@ -205,3 +205,36 @@ test("sameFacts: elements count by their key, also a renamed one; the order does
     sameFacts(before, renamed, (key) => (key === "element:erp.mm" ? "element:erp.einkauf" : key)),
   ).toBe(true);
 });
+
+test.each([
+  ["name", { name: "ERP neu", properties: { lifecycle: "active" } }],
+  ["lifecycle", { name: "ERP", properties: { lifecycle: "phase_out" } }],
+] as const)(
+  "a changed %s of a system, a module or an interface is exactly that fact",
+  (kind, change) => {
+    const described = (options: { name: string; properties: { lifecycle: string } }) =>
+      facts(
+        b.model(
+          b.system("erp", options),
+          b.module("erp.mm", options),
+          b.system("edi", { name: "EDI" }),
+          b.iface("erp_edi", "erp", "edi", options),
+        ),
+        [{ target: "element:erp" }, { target: "element:erp.mm" }, { target: "interface:erp_edi" }],
+        {},
+        {},
+      );
+    const before = described({ name: "ERP", properties: { lifecycle: "active" } });
+    const after = described(change);
+    expect(after).toHaveLength(3);
+    for (const [index, target] of after.entries()) {
+      const [was, is] = [before[index]?.parts[0], target.parts[0]];
+      if (was === undefined || is === undefined) throw new Error("no facts");
+      expect(
+        is.facts.filter((fact, at) => JSON.stringify(fact) !== JSON.stringify(was.facts[at])),
+      ).toEqual([expect.objectContaining({ fact: kind })]);
+      expect(sameFacts(was, is, (key) => key)).toBe(false);
+      expect(sameFacts(was, was, (key) => key)).toBe(true);
+    }
+  },
+);
