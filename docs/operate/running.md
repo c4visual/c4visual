@@ -403,6 +403,13 @@ picture. The page shows each picture with the files that name it.
 „Unused“ („Ungenutzt“) on the same page is for tidying up: pictures nobody uploaded in the last 30 days and
 no document names today. Deleting them frees space and blocks nothing.
 
+### In the approval of a document
+
+Every text of a document names who approved it or took it over, to everyone who reads the model, and on its
+print. This record does not expire and the app has no action that removes a name from it: an instruction on the
+shop floor must still say who stands behind it. It is worth a word with the works council before the first
+documents come in ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)).
+
 ### In a comment on a process
 
 On the process page, „Delete“ („Löschen“) on the comment, or „Delete reply“ („Antwort löschen“) on

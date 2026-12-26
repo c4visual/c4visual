@@ -46,6 +46,13 @@ existing files.
 
 ### Added
 
+- **Who stands behind a text.** From this release on the server records, for every text of a document that comes
+  onto `main` or into a scenario, who merged, committed or pushed it, whether the department itself approved it
+  („Freigegeben“) or IT took it over („Übernommen“), and the facts of the step it describes at that moment. Texts
+  that were there before get their record from their commit and count as taken over. The record names a person,
+  is shown to everyone who reads the model and does not expire
+  ([security overview](docs/operate/security.md#what-is-stored-where)). The API answers a document's text and its
+  versions for any ref or commit; the page follows in this release (#558).
 - **Pictures for documents.** PNG, JPEG and WebP pictures of work instructions, test cases and system
   guides are kept in the database, not in git, so one that should never have been uploaded can be deleted for
   good. The server removes the place, the device and other details of a photo before it stores it.

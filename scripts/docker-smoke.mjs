@@ -1003,7 +1003,7 @@ async function checkRestoredProposals(
  * proposals of {@link createProposals}, a document's picture and the session from before the backup come
  * back.
  */
-async function backupAndRestore(cookie, commit, proposals, interview, picture) {
+async function backupAndRestore(cookie, commit, proposals, interview, picture, document) {
   // Quiesce all application writes before taking the matching Git/SQL pair.
   await compose(["stop", "c4visual"]);
   const override = path.join(stack.work, "backup-readonly.yaml");
@@ -1143,6 +1143,10 @@ async function backupAndRestore(cookie, commit, proposals, interview, picture) {
   await checkRestoredProposals(cookie, proposals, interview);
   await checkRestoredInterviews(cookie, interview);
   await checkPicture(cookie, picture, "restore");
+  check(
+    isDeepStrictEqual(await documentApproval(cookie), document),
+    "restore: the approval of a document and its facts are back",
+  );
   const original = await source.compose(
     backupHelperArgs(override, [
       "git",
@@ -1345,6 +1349,18 @@ async function checkPicture(cookie, picture, label) {
   );
 }
 
+/**
+ * Who stands behind the example's work instruction and what it rests on (ADR-0049 §7); `null` from a release
+ * before 0.6.0, whose example has no documents.
+ */
+async function documentApproval(cookie) {
+  const answer = await request("GET", `/api/v1/refs/main/documents/${DOCUMENT}`, { cookie });
+  if (answer.status !== 200) return null;
+  const { approval, basis } = answer.json;
+  return { approval, basis };
+}
+const DOCUMENT = "document:logistik.lieferung_annehmen";
+
 /** Fills the running release through its own API; returns what the upgrade must keep. */
 async function fillRelease() {
   const cookie = await login();
@@ -1358,6 +1374,7 @@ async function fillRelease() {
   const report = await storeReport(cookie, pushed, userId);
   const pending = await submitHalfway(cookie, interview.process);
   const picture = await storePicture(cookie);
+  const document = await documentApproval(cookie);
   return {
     cookie,
     account,
@@ -1369,6 +1386,7 @@ async function fillRelease() {
     report,
     pending,
     picture,
+    document,
   };
 }
 
@@ -1416,6 +1434,12 @@ async function checkUpgraded(before) {
 
   // Stored before the upgrade, or, from a release without pictures, now on the migrated database.
   await checkPicture(cookie, before.picture ?? (await storePicture(cookie)), "upgrade");
+  if (before.document !== null) {
+    check(
+      isDeepStrictEqual(await documentApproval(cookie), before.document),
+      "upgrade: the approval of a document and its facts are unchanged",
+    );
+  }
 
   let head = before.main;
   for (const { number, head: expectedHead } of [
@@ -1553,7 +1577,12 @@ async function main(options) {
     const interview = await createInterviewData(cookie, userId);
     const picture = await storePicture(cookie);
     await checkPicture(cookie, picture, "pictures");
-    await backupAndRestore(cookie, pushed, proposals, interview, picture);
+    const document = await documentApproval(cookie);
+    check(
+      document?.approval?.person !== null && document?.basis.length > 0,
+      "documents: the upload recorded who let the work instruction in, and its facts",
+    );
+    await backupAndRestore(cookie, pushed, proposals, interview, picture, document);
     console.log("Docker smoke test passed.");
   } catch (error) {
     failed = true;

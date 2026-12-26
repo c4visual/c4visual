@@ -126,6 +126,7 @@ src/proposals/       ProposalService (its parts: core, recovery, interview-submi
                      comments, review, refresh
 src/comments/        process comments (ADR-0044): service, fingerprint
 src/pictures/        documents' pictures (ADR-0049): cleaning, store, archive
+src/documents/       documents' versions, approvals and facts (ADR-0049 §7)
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
 src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
@@ -160,15 +161,16 @@ Read the note before changing what its line names.
 - [Scenarios](notes/scenarios.md): create, archive, refresh, the scenario as a proposal, counter-changes.
 - [Configuration, logs, SPA and headers](notes/spa-headers-and-logs.md): also compression and client addresses.
 - [MCP endpoint and git over HTTP](notes/mcp-and-git-http.md): `/mcp`, clone and push.
-- [Running locally](notes/running-locally.md): env handling, migrations, database timeouts, the native TS start or repository upkeep.
+- [Running locally](notes/running-locally.md): env, migrations, database timeouts, TS start, repository upkeep.
 - [Bundle and Docker image](notes/bundle-and-docker-image.md): `vite.config.ts`, the Dockerfile, deployment or docker-smoke.
 - [Error log privacy](notes/error-log-privacy.md): `logging.ts` or database error codes and startup hints.
 - [Tests](notes/tests.md): before writing or changing server tests, fixtures, timeouts or test databases.
 - [Edits (ADR-0022)](notes/edits.md): `write/edits.ts` or `routes/edits.ts`.
 - [Spreadsheet import (ADR-0032)](notes/spreadsheet-import.md).
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
-- [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, `routes/process-comments.ts` or the rename listeners of `ModelService`.
-- [Pictures of documents (ADR-0049)](notes/pictures.md): `pictures/` or its routes.
+- [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
+- [Pictures of documents](notes/pictures.md): `pictures/` or its routes.
+- [Approvals and facts of documents](notes/document-approvals.md): `documents/` or its routes.
 - [Snapshots (ADR-0004)](notes/snapshots.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): `mail/`.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): `routes/colour-profiles.ts` or the profile preference.
@@ -182,12 +184,12 @@ Read the note before changing what its line names.
 - [Public demo (ADR-0037)](notes/public-demo.md): `C4V_PUBLIC_DEMO` or `auth/public-demo`.
 - [Running build identity](notes/running-build-identity.md): `version.ts` or the build stamps.
 - [Curated static help](notes/curated-static-help.md).
-- [Raw proposal file-range metadata](../../packages/api-contract/notes/raw-proposal-file-range-metadata.md): the review's `textFiles`.
-- [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): the health probes or `model/repository-health.ts`.
+- [File-range metadata](../../packages/api-contract/notes/raw-proposal-file-range-metadata.md): the review's `textFiles`.
+- [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): the health probes.
 - [Token setup availability metadata](notes/token-setup-availability-metadata.md): `describeSession`'s `mcpOAuth`/`gitHttp`.
 - [AI: interview assistant (ADR-0013, ADR-0017)](notes/ai-interview-assistant-adr-0017.md): anything in `ai/` or the AI settings routes.
 - [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-*.ts`, their routes and tables or the ledger's report counters.
-- [Interview project briefing and focus (ADR-0017)](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, the briefing routes, the interview focus or the prompt's context block.
+- [Interview project briefing and focus (ADR-0017)](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, its routes or the interview focus.
 - [Concrete interview SDK boundary](notes/concrete-interview-sdk-boundary.md): `ai/interview-anthropic.ts`.
 - [Interview provider coordinator](notes/interview-provider-coordinator.md): `ai/interview-agent.ts`.
 - [Interview invitations](notes/interview-invitations.md).
