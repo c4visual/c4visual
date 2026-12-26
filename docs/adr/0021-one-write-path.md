@@ -661,10 +661,11 @@ Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), 
   1 MiB.
 - **The gate reads no text.** The compile gets the list of the files with their content ids, so a changed
   sentence introduces no finding. A missing file does (C4V-DOC-001, an error), so no change can delete a
-  file that a document still names.
+  file that a document still names on `main` or in a scenario. A push to a proposal branch may, and its
+  merge is refused.
 - **An unreadable text never stops the model.** Reading a `.c4v` or `.bpmn` file that is not UTF-8 fails
   the whole branch. A Markdown file is marked instead (C4V-DOC-005), and only a change that writes such a
-  file is refused. Repositories from before spec 1.6 may hold such files, which nobody read.
+  file is refused; an upload leaves it out, lists it with the reason and saves the rest. Repositories from before spec 1.6 may hold such files, which nobody read.
 - **Whole texts:** a `.md` file changed on both sides of a merge is one conflict with two whole texts to
   choose from, as a `.bpmn` is ([ADR-0025](0025-bpmn-modeler-saves.md)). The dialogs follow with an update
   of [ADR-0023](0023-change-proposal-workflow.md) (#553).

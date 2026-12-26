@@ -158,7 +158,7 @@
       "term": "AI review"
     },
     "approvedDocument": {
-      "description": "A document's text that the owning department approved, for a system guide IT",
+      "description": "A document's text that the owning department approved, or IT for a system guide",
       "term": "Approved"
     },
     "archivedProcess": {
@@ -374,7 +374,7 @@
       "term": "Value stream"
     },
     "workInstruction": {
-      "description": "A document that says how a step is done",
+      "description": "A document that says how a step or a process is done",
       "term": "Work instruction"
     },
     "zone": {

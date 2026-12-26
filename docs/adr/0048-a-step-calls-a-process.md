@@ -94,7 +94,8 @@ the contract between the two, and they are checked like every step's.
 - **Direct calls only.** When A calls B and B calls C, the call from A says nothing about C. If only
   A has a stage, C keeps C4V-VS-006. If A and C are placed on a common value stream, a hint between
   them stays until `triggers`, `notTriggers` or a direct call answers it.
-- These two are the only findings a call ends.
+- These two are the only findings a call ends. From spec 1.6 a direct call also answers C4V-DOC-006, when
+  the called process has a work instruction ([Update 2026-12-26](#update-2026-12-26)).
 - **The maturity score follows the two hints.** An answered hint is no longer open in
   `handOffsResolved` and counts as no follow-up either. A process for which C4V-VS-006 stays silent
   because of a call is left out of `coreProcessesPlaced`: neither placed nor missing, so it does not
@@ -202,3 +203,5 @@ in the department's folder or as a link to the other system.
   process ends and the instruction begins.
 - A document describes the steps of its own department's processes only. A step that another department
   describes calls that department's process, and that process carries the document.
+- So a call ends a third finding: a process whose step calls a process with a work instruction gets no
+  C4V-DOC-006. Direct calls only, as for the two hints of section 4.

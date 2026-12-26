@@ -81,10 +81,14 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 - **Only processes of the own department.** A step that another department describes in full is a linked
   process (`calls`, ADR-0048), and that process carries the document. This keeps a department's
   documents, their approval and the deletion of a process inside one department. A process of another
-  department is C4V-REF-001 here: this position sees the own department's processes only.
+  department is C4V-REF-001 here: this position sees the own department's processes only. The line stays in
+  the model as written, but relates nothing: process ids are global, so its text can be the key of a process
+  that exists.
 - Any number of `describes` lines. The same target written twice counts once, without a finding.
-- **A process that moves to another department** takes its documents along. Their keys change with it, as
-  the keys of its roles do.
+- **Moving a process to another department** is a change by hand; the app has no operation for it. Its
+  documents and their files must move too, because `describes` and `file` stay inside one department. The
+  gate refuses what is left behind. The documents get new keys, and a move by hand records no rename, so
+  their earlier approvals are not found.
 
 ### 3. When a step or a process goes
 
@@ -92,11 +96,15 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
   **in the same save**. Nobody has to ask for it: unlike `triggers`, `notTriggers` or `calls`, the line
   always lies in the same department.
 - **A step is gone when neither the `.c4v` file nor the drawing has it.** So removing only the links of a
-  drawn task keeps the line. When the drawing is missing or cannot be read, nobody knows its tasks: then
-  no line is removed because of it, and none is reported.
+  drawn task keeps the line. When the `bpmn` file a process names is missing or cannot be read, nobody
+  knows its tasks: then no line is removed because of it, and none is reported. A process without `bpmn`
+  has the steps of the `.c4v` file only.
 - When the line was the document's last one, **the person decides** whether the document stays for the
   department or goes too. Nothing is preselected (#562). Losing an instruction and keeping an outdated
-  one are both mistakes that a default would hide.
+  one are both mistakes that a default would hide. A request without the answer is refused and names the
+  documents. Two places cannot ask and give the answer themselves, "it stays", because nothing is lost that
+  way: the interview, whose proposal names the document for the review, and „Prozess löschen“ in the text
+  editor and VS Code.
 - Archiving a process keeps the lines and gives C4V-DOC-003.
 
 ### 4. Documents about systems
@@ -126,17 +134,22 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 - **The text is no compile input.** The compile gets the list of the files with their content ids. The
   content id is the git blob id of the stored text (UTF-8, no BOM, LF). A changed text shows as a changed
   document in every comparison, without 500 texts in every compile.
-- One text holds at most 1 MiB, the limit a conflict's edited text has already.
+- One text holds at most 1 MiB, the size up to which a refresh shows a conflicting text today (ADR-0023).
 - **A bad file never stops the model.** A Markdown file that is not UTF-8, is too large or has a name the
   server would refuse is marked as unreadable (C4V-DOC-005); the model and all other files load. Only a
   change that writes such a file is refused. This differs from `.c4v` and `.bpmn` on purpose. Repositories
   adopted or restored before spec 1.6 may hold such files, which were ignored until now.
+- **Nor does it stop an upload.** An upload leaves out a Markdown file it cannot store and lists it with
+  the reason, as it listed every Markdown file before; the rest is saved. When a document names that file,
+  the gate refuses the upload as for any missing file.
 - **A text is never merged line by line.** When both sides changed it, a person takes one of two whole
   texts, as for a `.bpmn` (ADR-0025), also where git could merge the lines. A correction for the old
   system would otherwise slip into the text approved for the new one, and nobody would have read the
-  mix. The costs: two corrections in different paragraphs need a decision, and a counter-change
-  (ADR-0023) is refused once a later one changed the same text. A merge made in a git client and pushed is that person's text;
-  the server cannot see how it was made. #553 lists it, so that it can be shown.
+  mix. The costs: two corrections in different paragraphs need a decision, and the counter-change of a
+  merged proposal (ADR-0023) is refused once a later change touched the same text.
+- **A merge made in a git client** and pushed counts as the text of the person who pushed it, because the
+  server cannot see how it was made. When a scenario was updated from `main`, the app can still tell which
+  documents had changed on both sides and which text was taken (#553).
 - **The Markdown is a closed subset:** headings, paragraphs, bold and italic, lists, task lists, tables,
   quotes, code, links and pictures. Raw HTML is shown as text, never rendered.
 - **A test case** is Markdown with fixed sections: starting state, test data and a table of steps with
@@ -170,6 +183,11 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 - Today only Experts and admins merge, so most texts of a department read „Übernommen von …“ in release
   0.6.0. The department's own approval, by merging or confirming, follows in 0.6.1 with an ADR of its own
   (#569).
+- **What is recorded.** Whenever a text is new or changes on `main` or in a scenario, through any channel,
+  the app records who merged, committed or confirmed it, whether that reads „Freigegeben“ or „Übernommen“,
+  and the facts below. From here on, "approval" means this record, of either kind.
+- **A document with `url`** has no text here, so it has no approval and no facts. The other system says
+  whether it is valid.
 - **An approval belongs to a text and to the facts of its step at that moment.** The facts:
 
   | Described | Facts |
@@ -189,13 +207,19 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
   attached to a step later keeps its approval; its comparison starts with the facts of that day.
 - **An approval counts in a version only when that version contains its commit.** So one text can be
   approved for today's step on `main` and for the new step in a scenario. Of several that count,
-  „Freigegeben“ goes before „Übernommen“, then the latest.
+  „Freigegeben“ goes before „Übernommen“; among equals the latest counts.
+- **A text without a record** gets one from its commit: after a crash between commit and record, in an
+  adopted or restored repository, and for the demo company. It always reads „Übernommen“, also for a system
+  guide, because git does not say which role the person had. It carries a name only where the commit's
+  author is a person of this install. Only a commit that `main`, a scenario, a snapshot or a demo ref
+  contains gets one, never one that only a proposal holds.
 - **Approvals and facts are app data** in PostgreSQL, like comments and proposals. Records are never
-  rewritten: a scenario may have the old key while `main` has the new one, so the reader follows the renames
-  and moves the app recorded, as the „Statusverlauf“ does ([ADR-0046](0046-keyusers-commit-process-review-status.md)).
-- **The cost:** after a restore from the repository alone, the texts are back without who approved them.
-  Every text then reads „Übernommen“, with a name only where the commit's author is a person of this
-  install, and an earlier approval behind a rename is not found.
+  rewritten, because a scenario may have the old key while `main` has the new one. When the app looks up an
+  approval, it follows the recorded renames and moves, as the „Statusverlauf“ does
+  ([ADR-0046](0046-keyusers-commit-process-review-status.md)).
+- **The cost:** a restore from the repository alone brings the texts back without who approved them; they
+  get records as above. The list of the renames the app recorded is lost too, so the history of a renamed
+  document starts at its rename.
 - **The record names a person and does not expire**, unlike the audit log, because a print must still say
   who approved it. The security overview and the guide for admins say so.
 - The review status of a process (`review_status`, „Abgestimmt“) is something else: it says how far the
@@ -208,8 +232,8 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 | C4V-DOC-001 | error | The `file` does not exist in the document's own area; or the document has neither `file` nor `url`, or both |
 | C4V-DOC-002 | info | A Markdown file below `departments/<id>/` or `catalog/` that no document names |
 | C4V-DOC-003 | warning | A document describes an archived process |
-| C4V-DOC-004 | warning | A `describes` line names a step that neither the `.c4v` file nor the drawing has; silent while the drawing is missing or cannot be read |
-| C4V-DOC-005 | warning | A Markdown file there that cannot be read |
+| C4V-DOC-004 | warning | A `describes` line names a step that neither the `.c4v` file nor the drawing has; silent while the `bpmn` file the process names is missing or cannot be read |
+| C4V-DOC-005 | warning | A Markdown file there that cannot be read; then the only finding about the file |
 | C4V-DOC-006 | warning | A process on a stage of a value stream has no work instruction, neither for itself nor for a step |
 
 - C4V-DOC-004 is a warning, although a broken step link (C4V-PR-002) is an error: no analysis rests on
@@ -217,6 +241,10 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 - **C4V-DOC-006** is reported once per process that is not archived, whatever its category. An
   instruction linked with `url` counts, and so does one of a process that a step calls. A test case alone
   does not.
+- **The AI gets no C4V-DOC finding** in this version, neither in the review of a value stream
+  ([ADR-0045](0045-value-stream-ai-review-report.md)) nor in the interview
+  ([ADR-0017](0017-interview-assistant.md)). They say nothing about the design of a process, and an existing
+  install sends no more to its provider than before (#556).
 
 **New findings after an upgrade.** Spec 1.3 to 1.5 promised that an existing workspace keeps exactly its
 findings. Spec 1.6 does not:
@@ -224,9 +252,9 @@ findings. Spec 1.6 does not:
 - **C4V-DOC-006 also appears where no document exists yet**, on every process of a value stream. The gap is
   the finding: shown only after the first document, it would stay hidden in the companies that need it
   most. It is limited to the value streams, the processes a company has already called important.
-- **C4V-DOC-002 and C4V-DOC-005** appear where a repository already holds Markdown files below a
-  department's folder or `catalog/`. No channel of the app could write one, so only an adopted or
-  restored repository has them.
+- **C4V-DOC-002 and C4V-DOC-005** appear where Markdown files already lie below a department's folder or
+  `catalog/`. No channel of the app could write one, so on a server only an adopted or restored repository
+  has them. A folder checked with the CLI or VS Code may hold them as well.
 - **This keeps the compatibility promise** (ADR-0002): a minor version may add diagnostics, every file
   keeps its meaning, and none of the three is an error. So they block no save, proposal, merge or push. A script
   that runs `c4visual validate` or `build` with `--max-warnings` can fail after the upgrade; the release
@@ -240,9 +268,9 @@ More will attach to a step later. Each ADR that adds something answers five ques
 |---|---|
 | Where does it attach? | At a process, or at a step by the address of section 2; about systems at a system, module or interface |
 | Which department or role answers for it? | The department that owns the process; IT in the catalog |
-| What makes it valid? | The version on `main`, with an approval for its text and the facts of its step |
+| What makes it valid? | The version on `main`, with an approval for its text and the facts of its step; for a document with `url`, the other system |
 | When does it end? | With its declaration. No expiry date; from 0.6.1 it says by itself that its step has changed |
-| How is a mistake reported? | Today as a comment on the step; from 0.6.1 on the document's page (#572) |
+| How is a mistake reported? | In 0.6.0 as a comment on the process or step on `main` (ADR-0044); for a system guide or a document of the whole department there is no way yet. From 0.6.1 on the document's page (#572) |
 
 ## Not in this version
 
@@ -260,7 +288,8 @@ More will attach to a step later. Each ADR that adds something answers five ques
 - Every workspace written for spec 1.0 to 1.5 compiles with the same meaning. Section 8 names the
   findings that are new.
 - An upload that holds Markdown files below a department's folder or `catalog/` commits them from now on,
-  where it only listed them as ignored. One it cannot store is refused with its reason.
+  where it only listed them as ignored. So a KeyUser's upload with such a file in `catalog/` or in another
+  department, which was accepted without it before, is now refused. The release notes say so (#567).
 - A server before 0.6.0, an older CLI and an older VS Code extension report `document` as a syntax error.
 - The push mirror carries the texts to the company's git host.
 - The database becomes larger and more important: a backup without it loses pictures and approvals.
@@ -278,13 +307,14 @@ More will attach to a step later. Each ADR that adds something answers five ques
   and every correction of a sentence would touch the file that holds the process.
 - **Front matter in the Markdown file** instead of a declaration: two places for one fact, and the
   compile would have to read every text.
-- **A document names its steps from the step's side** (`step … { document … }`): a drawn task without a
+- **The document is declared inside its step** (`step … { document … }`): a drawn task without a
   `step` could have none, and a text for two steps would be declared twice.
 - **Pictures in git, or in Git LFS:** section 6. LFS needs a second store, and the texts would still
   name pictures that a deletion for good has to reach in every clone.
 - **A status in git** (`status approved` in the `.c4v` file): anyone who edits the file could approve,
   the status would survive a change of the text, and it could not tell „Freigegeben“ from „Übernommen“.
 - **C4V-DOC-006 only from the first document on**, as the hints of value streams wait for the first value
-  stream: section 8. There the company decides whether it uses value streams; here it already did.
+  stream: those hints wait because a company may not use value streams at all. C4V-DOC-006 looks only at
+  processes on a value stream, so that company already uses them (section 8).
 - **A code of its own for a missing `kind`:** the forms could then repair such a file. But only text
   written by hand can lack it, the gate refuses it, and the person who wrote it sees the finding at once.

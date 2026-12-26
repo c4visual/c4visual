@@ -374,7 +374,7 @@
       "term": "Wertstrom"
     },
     "workInstruction": {
-      "description": "Dokument, das beschreibt, wie ein Schritt ausgeführt wird",
+      "description": "Dokument, das beschreibt, wie ein Schritt oder ein Prozess ausgeführt wird",
       "term": "Arbeitsanweisung"
     },
     "zone": {

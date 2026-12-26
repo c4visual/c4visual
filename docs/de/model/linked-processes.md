@@ -89,8 +89,8 @@ Geben Sie einem Schritt einen eigenen Prozess, wenn mindestens eines davon gilt:
 Hören Sie dort auf, wo eine Rolle den Schritt in einem Zug in einem System erledigt.
 
 Was darunter kommt, ist eine **Arbeitsanweisung**: welche Maske, welches Feld, welcher Knopf. Sie ist
-kein Prozess. Ab Release 0.6.0 kann sie in C4visual an ihrem Schritt stehen, als Text mit Bildern, oder
-von dort verlinkt sein, wenn sie dort bleibt, wo Sie Ihre Dokumente heute ablegen
+kein Prozess. Ab Release 0.6.0 kann sie als Text mit Bildern direkt am Schritt in C4visual stehen. Oder
+sie bleibt, wo Sie Ihre Dokumente heute ablegen, und der Schritt zeigt einen Link darauf
 ([Dokumente in der Sprachspezifikation](../../reference/language-specification.md#documents-spec-16)).
 Eine Abteilung beschreibt die Schritte ihrer eigenen Prozesse: Die Anweisung für einen verknüpften
 Prozess steht bei diesem Prozess.

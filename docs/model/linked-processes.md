@@ -87,8 +87,8 @@ Give a step a process of its own when at least one of these is true:
 Stop where one role finishes the step in one go in one system.
 
 What comes below that is a **work instruction**: which screen, which field, which button. It is no
-process. From release 0.6.0 it can stand at its step in C4visual, as a text with pictures, or be linked
-from there when it stays where you keep your documents today
+process. From release 0.6.0 it can stand right at the step in C4visual, as a text with pictures. Or it
+stays where you keep your documents today, and the step shows a link to it
 ([Documents](../reference/language-specification.md#documents-spec-16)). A department describes the steps
 of its own processes: the instruction for a linked process stands at that process.
 

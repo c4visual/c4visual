@@ -265,7 +265,8 @@ catalog/**/*.md                  texts of the documents about systems (spec 1.6)
   names and their **content ids**, never their text. The content id is the git blob id of the stored text:
   UTF-8 without a byte order mark, CRLF line endings written as LF. A file no document names is C4V-DOC-002
   (info). One that is not UTF-8, is larger than 1 MiB or has a name the server refuses (below) is
-  C4V-DOC-005 (warning): the model and all other files are read as usual. A `.md` file anywhere else is
+  C4V-DOC-005 (warning): the model and all other files are read as usual, and the file gets neither
+  C4V-DOC-001 nor C4V-DOC-002. One that is not UTF-8 has no content id. A `.md` file anywhere else is
   ignored without a finding, as before.
 - Other files (a README in the root, images) are ignored, and so are `.c4v` and `.bpmn` files outside
   the folders above (a root `systems.c4v`, `departments/x.c4v`, `catalog/o2c.bpmn`). Such a
@@ -515,8 +516,9 @@ is ignored and reported (C4V-SYN-002, warning, at the extra statement; not at on
 is itself a syntax error, such as `properties { owner "Max" }`, which C4V-SYN-004 reports).
 **List** statements
 (`tags`, `sites`, `supports`, `uses`, `maintainedBy`, `consumers`, `attributes`, `carries`,
-`capabilities`, `reads`, `writes`, `via`, a document's `describes`) add up: all their entries count, in the order written,
-duplicates included. Every `leading` counts too, so a second leading system of one attribute group
+`capabilities`, `reads`, `writes`, `via`) add up: all their entries count, in the order written,
+duplicates included. A document's `describes` lines (spec 1.6) add up too, but a target written twice
+counts once (§13). Every `leading` counts too, so a second leading system of one attribute group
 is C4V-MD-002 (§8). `external` and `manual` mean the same when repeated, and `properties` blocks
 add up, where a key written again keeps its first value. Blocks of a department in several files
 are not one block: what a contribution may set is §3 and C4V-FILE-004.
@@ -1758,6 +1760,8 @@ process reklamation_fax "Reklamation per Fax" {
 - An active process with a step that `calls` an archived one is C4V-PR-011 (warning, at the active
   process, once per archived process, spec 1.5). An archived process's own `calls` count for
   nothing: no loop, no „Genutzt von“ and no effect on a hint or on C4V-VS-006.
+- A document that describes an archived process is C4V-DOC-003 (warning, at the document, spec 1.6); its
+  `describes` line stays. An archived process gets no C4V-DOC-006.
 - A workspace that declares its own `propertyScale lifecycle` (§5) archives the processes whose
   value is written exactly `end_of_life`.
 
@@ -1819,7 +1823,8 @@ process wareneingang_buchen "Wareneingang buchen" {
 - **Hints.** A call answers the hand-off hint C4V-VS-004 between the two processes in either
   direction, but makes neither a follow-up of the other. The called process inherits no stage;
   C4V-VS-006 stays silent for a process that an active process with a stage calls. Both look at
-  direct calls only, and they are the only findings a call ends.
+  direct calls only. From spec 1.6 a direct call also answers C4V-DOC-006, when the called process has a
+  work instruction ([Documents](#documents-spec-16)). A call ends no other finding.
 - **The maturity score** follows the two: an answered hint is no open hand-off (and no follow-up),
   and a process without C4V-VS-006 because of a call is not counted among the core processes to
   place. A called process that names a stage of its own still needs its predecessor there (except on
@@ -1879,8 +1884,9 @@ document erp_fehler "Bekannte Fehler im ERP" {
 - **`document <id> "<name>" { … }`** stands in a department block, in any file of the department, or at the
   top level of a catalog file. The department owns its documents, IT those of the catalog. There is no
   `local document`. A document may carry the common attributes (§5).
-- **`kind`** is required (a document without it is C4V-SYN-001, at the document). Its closed set depends on
-  the place, and a value that does not fit is C4V-VAL-001:
+- **`kind`** is required: a document without it is C4V-SYN-001, at the document. Its closed set depends on
+  the place. A value that does not fit is C4V-VAL-001 only, not a missing one as well. Either way the
+  document stays in the model without a kind and answers no C4V-DOC-006.
 
   | Value | Where | Meaning |
   |---|---|---|
@@ -1905,14 +1911,17 @@ document erp_fehler "Bekannte Fehler im ERP" {
   | `describes interface <interface>` | catalog | An interface. A system and an interface may share an id (§4), so the word says which is meant |
 
   Another kind of element is C4V-REF-002, and so is a `local` system, module or interface: it can be
-  described once it is in the catalog.
+  described once it is in the catalog. A form in the wrong place is C4V-REF-002 too, at the reference, also
+  when the element exists: `describes interface …` in a department, `describes … step …` in the catalog. A
+  name that resolves to nothing is C4V-REF-001 only.
 - **Only the own department's processes.** A process of another department is C4V-REF-001. A step that
   another department describes in full `calls` that department's process, and the document stands there.
 - **Which steps there are.** The steps of the `.c4v` file and the **drawn tasks** of the BPMN file, also
   without a `step`: tasks of every kind, call activities and collapsed sub-processes, as the coverage
   (C4V-PR-004) counts them. An event, a gateway or an expanded sub-process counts only with a `step`. A
-  `describes` line that names no such step is C4V-DOC-004 (warning). While the BPMN file is missing or
-  cannot be read, its tasks are unknown and nothing is reported.
+  `describes` line that names no such step is C4V-DOC-004 (warning). While the BPMN file a process names is
+  missing or cannot be read, its tasks are unknown and nothing is reported. A process without `bpmn` has
+  the steps of the `.c4v` file only.
 - **The text** is a closed subset of Markdown: headings, paragraphs, bold and italic, lists, task lists,
   tables, quotes, code, links and pictures. Raw HTML is shown as text. A picture is named by the hash of
   its content, `![Bestellmaske](picture:<64 hexadecimal digits>)`; the app stores it outside git. The
@@ -1921,7 +1930,8 @@ document erp_fehler "Bekannte Fehler im ERP" {
   result of each. The app offers them as a template and says when the table is missing. That is no
   diagnostic, because a compile never reads the text.
 - **Approval is not in the language.** The version on `main` is the published one. The app records who
-  approved a text or took it over, and for which state of its step.
+  approved a text or took it over, and for which state of its step. For a document with `url` the other
+  system says it.
 - **C4V-DOC-006** (warning, at the process): a process that is not archived and is placed on a stage has no
   work instruction. It is reported once per process, whatever its `category`, and names the process and its
   first stage in the order of the value streams. A `work_instruction` for the process or one of its steps
@@ -1929,9 +1939,11 @@ document erp_fehler "Bekannte Fehler im ERP" {
   Unlike the hints of value streams it does not wait for a first document. Processes outside the value
   streams get no such finding, and the maturity score does not change.
 - **C4V-DOC-003** (warning, at the document): it describes an archived process.
-- **Removing** a described step or process in a form or in the process editor removes its `describes` line
-  in the same save. When that was the document's last line, the person decides whether the document stays
-  for the department.
+- **Removing** a described process or step in a form or in the process editor removes its `describes` line
+  in the same save. A step is gone only when neither the `.c4v` file nor the drawing has it: a task that
+  stays in the drawing keeps its line. When it was the document's last line, the person decides whether the
+  document stays for the department. The interview and „Prozess löschen“ in the text editor and VS Code
+  cannot ask: there it stays.
 - **Merging versions.** A text changed on both sides is never merged line by line: one of the two whole
   texts is chosen, as for a `.bpmn` file.
 
@@ -1945,7 +1957,7 @@ document erp_fehler "Bekannte Fehler im ERP" {
      the `local` keyword. The owning department is the folder's (`departments/<id>/`, also for a
      block whose id differs, C4V-FILE-001); a file outside the department folders has none, unless
      the declaration is inside a `department` block. `local` marks a `local` declaration and its
-     parts; roles, processes, measures and reports are not local. Steps, lanes and relationships carry the
+     parts; roles, processes, measures, reports and documents are not local. Steps, lanes and relationships carry the
      provenance of their element at their own range.
    - **Repeated statements** (§5): a single-valued statement takes the first one written in the
      block (the others are C4V-SYN-002); list statements concatenate in the order written,
@@ -1954,10 +1966,11 @@ document erp_fehler "Bekannte Fehler im ERP" {
    - **Unresolved references** (C4V-REF-001/002) stay in the model as dangling keys: the text as
      written, in the namespace of the position (`owner itt` → `org:itt`, `uses einkaeufer` →
      `element:einkaeufer`; a step's or lane's `role` → `role:<text>`; a step's
-     `calls` and a department document's `describes` → `process:<text>`; a field's `unit` → `field:<object>.<text>`, the
+     `calls` → `process:<text>`; a field's `unit` → `field:<object>.<text>`, the
      key the field would have in its record, spec 1.1). No element has such a key,
      so rules skip it and the typo is reported once, as REF-001/002 (no C4V-MD-001 for
-     `leading plmm`, no C4V-SYS-001 for `owner itt`).
+     `leading plmm`, no C4V-SYS-001 for `owner itt`). A document's `describes` (spec 1.6) is the exception:
+     its text can be the key of an element that exists, so step 11 says what holds.
    - **Values and defaults:** a value outside a closed set (C4V-VAL-001) is dropped, and a
      default applies where one exists (`level`, §7 and §11; a `local` element's `owner`, §5).
      After a syntax error (§2), a declaration without a
@@ -2154,8 +2167,10 @@ document erp_fehler "Bekannte Fehler im ERP" {
     document keeps its `kind`, the path of its `file` with the content id of that file, or its `url`, and
     its `describes` targets in written order, each once. A changed text thus shows as a changed document in
     a comparison. Per process and step, and per system, module and interface, the model derives the
-    documents that describe it, by the document's key. An unresolved target stays a dangling key (step 3)
-    and relates nothing.
+    documents that describe it, by the document's key. A target relates the document only when `describes`
+    accepts it at that place (§16). Every other one, such as a process of another department or a `local`
+    system, stays in the model as written but relates nothing: it answers no C4V-DOC-006 and gets no
+    C4V-DOC-003 or C4V-DOC-004. The document still counts as one with a `describes` line.
 
 ## 15. Diagnostics
 
@@ -2183,7 +2198,7 @@ process on a stage of a value stream without a work instruction), see [Documents
 
 | Code | Severity | Rule |
 |---|---|---|
-| C4V-SYN-001 | error | Syntax error (also an unclosed string or block comment, and an unfinished statement that took a soft keyword of the next line for its identifier, §2) |
+| C4V-SYN-001 | error | Syntax error (also an unclosed string or block comment, a `document` without `kind`, spec 1.6, and an unfinished statement that took a soft keyword of the next line for its identifier, §2) |
 | C4V-SYN-002 | warning | Single-valued statement written again in the same block (a second `owner`, `category`, …); only the first takes effect (§5) |
 | C4V-SYN-003 | error | Unknown character outside strings and comments (`ü`, `§`, `;`, a typographic quote); for letters inside a word, suggests the transliterated id (`stückliste` → `stueckliste`, §2) |
 | C4V-SYN-004 | error | Keyword written where only an identifier fits, on the line of the token before it: a declaration's id, a reference, a value, a `properties` key (`masterData vendor "…"`, §2) |
@@ -2269,7 +2284,7 @@ process on a stage of a value stream without a work instruction), see [Documents
 | C4V-SRC-018 | warning | A table's `dbt` name is no dbt node name (`[A-Za-z_][A-Za-z0-9_]*`), or an earlier table (by key) of the same system has it; reported at the table (§8, spec 1.2) |
 | C4V-SRC-019 | warning | A column's `references` names a column that is no `key` column of another table of the same system (compared at system level) or of a table that loads from the column's table, or of its own table without a parent-child hierarchy (its `maps` ending at a field that references its own object); reported at the column (§8, spec 1.2) |
 | C4V-SRC-020 | info | Schema without a dialect: no `dialect`, and its `system` is no container whose `technology` the alias table matches; MCP and the context pack give join pairs, no SQL text (§8, spec 1.2) |
-| C4V-VAL-001 | error | Unknown value for a closed value set (asset `kind`, process `category`, interface and report `trigger`, measure `direction`, `aggregation` and `overTime`, field `type`, transaction data `snapshot`, schema `dialect`, table `kind`, column `history`), or a `level` outside 0–4 (with "did you mean …?" suggestion) |
+| C4V-VAL-001 | error | Unknown value for a closed value set (asset `kind`, document `kind` (spec 1.6), process `category`, interface and report `trigger`, measure `direction`, `aggregation` and `overTime`, field `type`, transaction data `snapshot`, schema `dialect`, table `kind`, column `history`), or a `level` outside 0–4 (with "did you mean …?" suggestion) |
 | C4V-VAL-002 | info | System `category` that is no known value but close to one (with "did you mean …?" suggestion); the value is kept as written, and one close to no known value or shorter than four characters (`cam`) gets no finding (§2, §7) |
 | C4V-VAL-003 | warning | Property value outside the declared `propertyScale` of its property (with "did you mean …?" suggestion); the value is kept but not ranked (§5) |
 | C4V-VAL-004 | warning | `propertyScale` of a property declared again; only the first (by file path, then position) counts (§5) |
@@ -2385,7 +2400,7 @@ Step            = "step" BpmnId [ STRING ] [ Block<"system" Ref | "reads" RefLis
                 | Common> ] ;   (* spec 1.5: calls *)
 Document        = "document" Id STRING "{" { "kind" Value | "file" STRING | Describes
                 | Common } "}" ;
-                (* spec 1.6; kind: work_instruction | test_case in a department,
+                (* spec 1.6; kind is required: work_instruction | test_case in a department,
                    system_guide in the catalog *)
 Describes       = "describes" ( Ref [ "step" STRING ] | "interface" Ref ) ;       (* spec 1.6 *)
 Id              = ID | <a soft keyword of §2> ;   (* every id position *)
@@ -2436,7 +2451,7 @@ Accepted kinds per reference position:
 | process `triggers`, `notTriggers` | process (spec 1.3) |
 | step `calls` | process (spec 1.5) |
 | value stream and stage `expects system`, `avoids system` | system (spec 1.4) |
-| `describes` of a document in a department, `describes … step` | process of the same department (spec 1.6) |
+| `describes` of a document in a department, `describes … step` (department only) | process of the same department (spec 1.6) |
 | `describes` of a document in the catalog | system, module; not a `local` one (spec 1.6) |
 | `describes interface` (catalog only) | interface; not a `local` one (spec 1.6) |
 
