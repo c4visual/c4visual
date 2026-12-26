@@ -5,6 +5,7 @@ import {
   type Inline,
   parseMarkdown,
   picturesIn,
+  readMarkdown,
   safeHref,
 } from "../src/features/documents/markdown-tree";
 
@@ -154,4 +155,27 @@ test("what nests deeper than a page can show stays text", () => {
   const deep = JSON.stringify(parseMarkdown(`${"> ".repeat(200)}tief`));
   expect(deep.match(/"quote"/g)).toHaveLength(20);
   expect(deep).toContain("tief");
+});
+
+test("a text with more parts than a page can draw is none", () => {
+  const wide = 1000;
+  const row = `${"|a".repeat(wide)}|\n`;
+  const table = (rows: number) => `${row}${"|-".repeat(wide)}|\n${row.repeat(rows)}`;
+  expect(readMarkdown(table(10))).toHaveLength(1);
+  expect(readMarkdown(table(60))).toBeNull();
+  // Cells a row does not have are none: they are drawn as one.
+  expect(readMarkdown(`${row}${"|-".repeat(wide)}|\n${"b\n".repeat(wide)}`)).toHaveLength(1);
+});
+
+test("an address inside a link's label is text, and a second byte order mark costs no character", () => {
+  expect(parseMarkdown("[a <https://x.de> b](https://y.de)")).toEqual([
+    paragraph({
+      kind: "link",
+      href: "https://y.de/",
+      children: [text("a "), text("<https://x.de>"), text(" b")],
+    }),
+  ]);
+  expect(JSON.stringify(parseMarkdown("\uFEFF\uFEFF[a](javascript:1) z"))).toContain(
+    "[a](javascript:1)",
+  );
 });

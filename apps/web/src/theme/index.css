@@ -50,3 +50,31 @@
     outline-offset: -3px;
   }
 }
+
+/*
+ * A document prints as a sheet of its own (features/documents, #559), also from the browser's menu: without the app
+ * around it, on A4. Only a page that shows one: the others print as they always did. Its ancestors become plain
+ * blocks, since browsers break pages badly inside flex boxes.
+ */
+@page c4v-document {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  body:has([data-document-page]) {
+    page: c4v-document;
+    background: none;
+  }
+
+  body:has([data-document-page]) :is([data-shell-part], [role="dialog"]) {
+    display: none;
+  }
+
+  body :has([data-document-page]) {
+    display: block;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+  }
+}

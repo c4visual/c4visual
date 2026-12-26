@@ -99,3 +99,24 @@ test("a picture that is gone, or that the server did not list, says so with its 
   expect(root.textContent).toContain("Bild fehlt: Schild");
   expect(root.textContent).toContain("![Bild](https://example.com/a.png)");
 });
+
+test("numbered tasks keep their numbers, short rows of a table are filled with one cell", async () => {
+  const root = await show("3. [ ] Drei\n4. [x] Vier\n\n| A | B | C |\n|---|---|---|\n| 1 |");
+  for (const item of root.querySelectorAll("ol > li")) expect(item.className).toBe("");
+  const cells = [...root.querySelectorAll("tbody td")] as HTMLTableCellElement[];
+  expect(cells.map(({ colSpan }) => colSpan)).toEqual([1, 2]);
+  const more = await show("| A | B |\n|---|---|\n| 1 | 2 | 3 wichtig |");
+  expect(within(more).getByRole("cell", { name: "3 wichtig" })).toBeDefined();
+});
+
+test("a link without a label shows its address, a picture in one is named", async () => {
+  const root = await show(
+    `[](https://example.com/leer) [![](picture:${STORED})](https://example.com/bild)`,
+  );
+  const names = within(root)
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+  expect(names[0]).toContain("https://example.com/leer");
+  expect(within(root).getByRole("link", { name: /Bild ohne Beschreibung/ })).toBeDefined();
+  expect(within(root).queryByRole("button")).toBeNull();
+});

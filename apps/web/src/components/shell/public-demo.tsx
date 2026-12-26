@@ -52,6 +52,7 @@ export function PublicDemoBanner() {
     <aside
       aria-label={t("shell.publicDemo.label")}
       data-public-demo=""
+      data-shell-part=""
       className="flex flex-wrap items-center gap-x-3 gap-y-1 border-border border-b bg-surface-subtle px-4 py-2.5 font-sans text-[13px] text-text-2 leading-[19px] sm:px-8"
     >
       <span>

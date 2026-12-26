@@ -51,6 +51,12 @@ type PhrasingContent = Extract<RootContent, { type: "paragraph" }>["children"][n
 /** How deep lists, quotes and marks may nest: what lies deeper is shown as it is written. */
 const MAX_DEPTH = 20;
 
+/**
+ * The parts a page can draw at once: a long instruction has some thousand, and a small text can ask for millions
+ * (a wide table). A text with more is shown as it is written.
+ */
+export const MAX_PARTS = 50_000;
+
 const PICTURE = /^picture:([0-9a-f]{64})$/i;
 
 /** The address of a link that may be opened, else `undefined`: `http`, `https` and `mailto` only. */
@@ -65,8 +71,35 @@ export function safeHref(address: string): string | undefined {
   return ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : undefined;
 }
 
+/** The tree of a text, or `null` when it has more than {@link MAX_PARTS} parts. */
+export function readMarkdown(text: string): Block[] | null {
+  const tree = parseMarkdown(text);
+  return countParts(tree) > MAX_PARTS ? null : tree;
+}
+
+/** The parts of a tree; stops counting at more than {@link MAX_PARTS}. */
+function countParts(tree: readonly Block[]): number {
+  let parts = 0;
+  const open: (Block | Inline)[] = [...tree];
+  const add = (nodes: readonly (Block | Inline)[]) => {
+    for (const node of nodes) open.push(node);
+  };
+  for (let node = open.pop(); node !== undefined && parts <= MAX_PARTS; node = open.pop()) {
+    parts++;
+    if (node.kind === "list") for (const item of node.items) add(item.blocks);
+    else if (node.kind === "quote") add(node.blocks);
+    else if (node.kind === "table") {
+      for (const row of [node.head, ...node.rows]) {
+        parts += row.length;
+        row.forEach(add);
+      }
+    } else if ("children" in node) add(node.children);
+  }
+  return parts;
+}
+
 export function parseMarkdown(text: string): Block[] {
-  const source = text.replace(/^\uFEFF/, "");
+  const source = text.replace(/^\uFEFF+/, "");
   const root = fromMarkdown(source, {
     // Without these constructs HTML and definitions of link targets are the characters they are written with.
     extensions: [
@@ -81,7 +114,7 @@ export function parseMarkdown(text: string): Block[] {
     source.slice(position?.start.offset ?? 0, position?.end.offset ?? 0);
   const plain = (node: RootContent): Inline => ({ kind: "text", text: written(node) });
 
-  const inlines = (nodes: readonly PhrasingContent[], depth: number): Inline[] =>
+  const inlines = (nodes: readonly PhrasingContent[], depth: number, inLink = false): Inline[] =>
     nodes.map((node): Inline => {
       switch (node.type) {
         case "text":
@@ -94,12 +127,13 @@ export function parseMarkdown(text: string): Block[] {
         case "emphasis":
           return depth >= MAX_DEPTH
             ? plain(node)
-            : { kind: node.type, children: inlines(node.children, depth + 1) };
+            : { kind: node.type, children: inlines(node.children, depth + 1, inLink) };
         case "link": {
           const href = safeHref(node.url);
-          return href === undefined || depth >= MAX_DEPTH
+          // An address in a link's label: one text cannot lead to two places.
+          return href === undefined || inLink || depth >= MAX_DEPTH
             ? plain(node)
-            : { kind: "link", href, children: inlines(node.children, depth + 1) };
+            : { kind: "link", href, children: inlines(node.children, depth + 1, true) };
         }
         case "image": {
           const hash = PICTURE.exec(node.url)?.[1];

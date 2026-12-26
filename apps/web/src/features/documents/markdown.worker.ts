@@ -1,7 +1,9 @@
 /// <reference lib="webworker" />
-import { parseMarkdown } from "./markdown-tree";
+import { readMarkdown } from "./markdown-tree";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.addEventListener("message", (event: MessageEvent<string>) => {
-  scope.postMessage(parseMarkdown(event.data));
+  scope.postMessage({ tree: readMarkdown(event.data) });
 });
+// Loaded: from now on the text's time counts, not the network's.
+scope.postMessage("ready");

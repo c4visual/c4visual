@@ -1810,6 +1810,50 @@
     "pictureRemoved": "Picture removed"
   },
   "documents": {
+    "approval": {
+      "approved": "Approved by {{person}} on {{date}}",
+      "approvedUnnamed": "Approved on {{date}}",
+      "git": "(through git)",
+      "none": "Not approved yet",
+      "proposed": "Proposal, not approved yet",
+      "takenOver": "Taken over by {{person}} on {{date}}",
+      "takenOverUnnamed": "Taken over on {{date}}"
+    },
+    "compare": {
+      "close": "Close",
+      "different": "Difference:",
+      "failed": "The text on main could not be loaded.",
+      "help": "Both texts in full. What stands like this on one side only is highlighted.",
+      "main": "Today (main)",
+      "open": "Compare with main",
+      "scenario": "Scenario {{name}}",
+      "title": "Comparison with main"
+    },
+    "gone": {
+      "description": "Today's version no longer contains it, so the printout is no longer valid. Ask the department for the current instruction.",
+      "descriptionScenario": "Neither today's version nor the scenario {{name}} contains it, so the printout is no longer valid. Ask the department for the current instruction.",
+      "title": "This document no longer exists"
+    },
+    "page": {
+      "about": "Details",
+      "allSystems": "The systems as a whole",
+      "belongsTo": "Belongs to",
+      "department": "Responsible",
+      "elsewhere": "This document is kept in another system:",
+      "external": "external",
+      "fromGoLive": "Valid from go-live: main does not have this document yet.",
+      "noText": "This document has no text that can be read. The findings say why.",
+      "openExternal": "Open in the other system",
+      "openScenario": "Open the scenario's version",
+      "otherInScenario": "Your printout comes from the scenario {{name}}. It has another text there; here you see the one that is valid today.",
+      "otherOnMain": "Another text is valid on main today.",
+      "sameOnMain": "The same text is valid on main today.",
+      "systems": "IT",
+      "takenOverHelp": "Taken over means: IT brought the text in. The department has not approved it yet.",
+      "takenOverHelpCatalog": "Taken over means: the text was brought in, but no Expert has approved it yet.",
+      "version": "Version of",
+      "wholeDepartment": "The department as a whole"
+    },
     "picture": {
       "close": "Close",
       "enlarge": "Enlarge picture: {{alt}}",
@@ -1818,6 +1862,12 @@
       "noDescription": "Picture without a description",
       "removed": "Picture removed",
       "title": "Picture"
+    },
+    "print": {
+      "button": "Print",
+      "code": "QR code to the current version of this document",
+      "codeHelp": "The code opens the version that is valid today.",
+      "version": "As of {{date}} · Version {{id}}"
     },
     "text": {
       "asWritten": "The text could not be laid out. It is shown here as it is written.",

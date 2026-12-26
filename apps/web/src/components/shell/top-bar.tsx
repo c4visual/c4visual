@@ -33,7 +33,11 @@ export function TopBar({
     return () => observer.disconnect();
   }, []);
   return (
-    <header ref={header} className="@container border-border border-b bg-surface px-2 py-3 sm:px-8">
+    <header
+      ref={header}
+      data-shell-part=""
+      className="@container border-border border-b bg-surface px-2 py-3 sm:px-8"
+    >
       <div className="flex min-w-0 flex-nowrap items-center gap-1 @min-[560px]:gap-3">
         {navigation}
         <div

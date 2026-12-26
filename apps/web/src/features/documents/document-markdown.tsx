@@ -16,24 +16,9 @@ interface Shown {
 
 const ShownContext = createContext<Shown>({ pictures: new Map(), enlarge: () => {} });
 
-/**
- * The text of a document as React elements (ADR-0049 §5), never as HTML: only what `markdown-tree.ts` knows becomes an
- * element. Links lead to `http`, `https` and `mailto`. A picture is shown only from the app's own store, by the
- * address the server gave for its hash. `headingLevel` is the level of the text's first-level headings, one below
- * the heading of the page around it.
- */
-export function DocumentMarkdown({
-  text,
-  pictures,
-  headingLevel = 2,
-}: {
-  readonly text: string;
-  readonly pictures: readonly DocumentPicture[];
-  readonly headingLevel?: number;
-}) {
-  const { t } = useTranslation();
+/** A text and its tree: `undefined` while it is read, `null` when a page cannot draw it. */
+export function useMarkdownTree(text: string): readonly Block[] | null | undefined {
   const [read, setRead] = useState<{ text: string; tree: Block[] | null }>();
-  const [large, setLarge] = useState<{ picture: StoredPicture; alt: string }>();
   useEffect(() => {
     const controller = new AbortController();
     void parseInWorker(text, controller.signal)
@@ -43,15 +28,51 @@ export function DocumentMarkdown({
       });
     return () => controller.abort();
   }, [text]);
+  return read?.text === text ? read.tree : undefined;
+}
 
-  if (read?.text !== text) {
+/**
+ * The text of a document as React elements (ADR-0049 §5), never as HTML: only what `markdown-tree.ts` knows becomes an
+ * element. Links lead to `http`, `https` and `mailto`. A picture is shown only from the app's own store, by the
+ * address the server gave for its hash.
+ */
+export function DocumentMarkdown(props: {
+  readonly text: string;
+  readonly pictures: readonly DocumentPicture[];
+  readonly headingLevel?: number;
+}) {
+  const tree = useMarkdownTree(props.text);
+  // A new text is a new view: a picture enlarged in the old one does not stay open.
+  return <MarkdownView key={props.text} {...props} tree={tree} />;
+}
+
+/**
+ * {@link DocumentMarkdown} of a text that was read already. `headingLevel` is the level of the text's first-level
+ * headings, one below the heading of the page around it; `marked` the blocks that stand out, by their place.
+ */
+export function MarkdownView({
+  text,
+  tree,
+  pictures,
+  headingLevel = 2,
+  marked,
+}: {
+  readonly text: string;
+  readonly tree: readonly Block[] | null | undefined;
+  readonly pictures: readonly DocumentPicture[];
+  readonly headingLevel?: number;
+  readonly marked?: ReadonlySet<number>;
+}) {
+  const { t } = useTranslation();
+  const [large, setLarge] = useState<{ picture: StoredPicture; alt: string }>();
+  if (tree === undefined) {
     return (
       <p role="status" className="text-text-muted text-sm">
         {t("documents.text.loading")}
       </p>
     );
   }
-  if (read.tree === null) {
+  if (tree === null) {
     return (
       <div className="space-y-3" data-document-text>
         <p className="text-sm text-text-muted">{t("documents.text.asWritten")}</p>
@@ -66,18 +87,40 @@ export function DocumentMarkdown({
   return (
     <ShownContext value={shown}>
       <div className="space-y-3 break-words text-base leading-7" data-document-text>
-        <Blocks blocks={read.tree} heading={headingLevel} />
+        {marked === undefined ? (
+          <Blocks blocks={tree} heading={headingLevel} />
+        ) : (
+          tree.map((block, index) => (
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+              key={index}
+              className={marked.has(index) ? "rounded-md bg-accent-tint px-3 py-1" : undefined}
+            >
+              {marked.has(index) && (
+                <span className="sr-only">{t("documents.compare.different")}</span>
+              )}
+              <BlockView block={block} heading={headingLevel} />
+            </div>
+          ))
+        )}
       </div>
       <Dialog open={large !== undefined} onOpenChange={(open) => !open && setLarge(undefined)}>
         {large !== undefined && (
-          <DialogContent className="flex max-h-[calc(100dvh-32px)] w-fit max-w-[calc(100vw-32px)] flex-col">
+          <DialogContent className="flex max-h-[calc(100dvh-108px)] w-fit max-w-[calc(100vw-32px)] flex-col">
             <div className="border-border border-b px-[18px] py-3.5">
               <DialogTitle>{t("documents.picture.title")}</DialogTitle>
               <DialogDescription>
                 {large.alt || t("documents.picture.noDescription")}
               </DialogDescription>
             </div>
-            <div className="min-h-0 flex-1 overflow-auto p-2">
+            {/* biome-ignore lint/a11y/useSemanticElements: a picture larger than the window scrolls, see TableView */}
+            <div
+              role="group"
+              aria-label={large.alt || t("documents.picture.noDescription")}
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
+              tabIndex={0}
+              className="min-h-0 flex-1 overflow-auto p-2"
+            >
               <img
                 src={large.picture.url}
                 alt={large.alt}
@@ -131,10 +174,15 @@ function BlockView({ block, heading }: { readonly block: Block; readonly heading
         </p>
       );
     case "list": {
-      const tasks = block.items.some(({ checked }) => checked !== undefined);
       const items = block.items.map((item, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-        <ItemView key={index} item={item} heading={heading} tight={block.tight} />
+        <ItemView
+          // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+          key={index}
+          item={item}
+          heading={heading}
+          tight={block.tight}
+          ordered={block.ordered}
+        />
       ));
       const space = block.tight ? "space-y-1" : "space-y-3";
       if (block.ordered) {
@@ -144,7 +192,7 @@ function BlockView({ block, heading }: { readonly block: Block; readonly heading
           </ol>
         );
       }
-      return <ul className={`${tasks ? "list-none pl-1" : "list-disc pl-7"} ${space}`}>{items}</ul>;
+      return <ul className={`list-disc pl-7 ${space}`}>{items}</ul>;
     }
     case "table":
       return <TableView block={block} />;
@@ -169,10 +217,12 @@ function ItemView({
   item,
   heading,
   tight,
+  ordered,
 }: {
   readonly item: ListItem;
   readonly heading: number;
   readonly tight: boolean;
+  readonly ordered: boolean;
 }) {
   const { t } = useTranslation();
   // A tight item's paragraph is the item itself, without the space around a paragraph.
@@ -190,15 +240,18 @@ function ItemView({
   const space = tight ? "space-y-1" : "space-y-3";
   if (item.checked === undefined) return <li className={space}>{body}</li>;
   return (
-    <li className="flex items-start gap-2.5">
-      <input
-        type="checkbox"
-        disabled
-        checked={item.checked}
-        aria-label={t(item.checked ? "documents.text.done" : "documents.text.open")}
-        className="mt-1.5 size-4 shrink-0"
-      />
-      <div className={`min-w-0 flex-1 ${space}`}>{body}</div>
+    // The box takes the bullet's place; a number stays, since "step 4" may be named elsewhere.
+    <li className={ordered ? undefined : "-ml-6 list-none"}>
+      <div className="flex items-start gap-2.5">
+        <input
+          type="checkbox"
+          disabled
+          checked={item.checked}
+          aria-label={t(item.checked ? "documents.text.done" : "documents.text.open")}
+          className="mt-1.5 size-4 shrink-0"
+        />
+        <div className={`min-w-0 flex-1 ${space}`}>{body}</div>
+      </div>
     </li>
   );
 }
@@ -212,6 +265,8 @@ const ALIGN: Record<NonNullable<Align>, string> = {
 function TableView({ block }: { readonly block: Extract<Block, { kind: "table" }> }) {
   const { t } = useTranslation();
   const align = (column: number) => ALIGN[block.align[column] ?? "left"];
+  // A row can hold more cells than the head: they are shown, or a part of the text would be missing.
+  const columns = block.rows.reduce((most, row) => Math.max(most, row.length), block.head.length);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a wide table scrolls, and by keyboard only when it can have the focus
     <div
@@ -234,21 +289,30 @@ function TableView({ block }: { readonly block: Extract<Block, { kind: "table" }
                 <Inlines nodes={cell} />
               </th>
             ))}
+            {block.head.length < columns && (
+              <td
+                colSpan={columns - block.head.length}
+                className="border border-border bg-surface-subtle"
+              />
+            )}
           </tr>
         </thead>
         <tbody>
           {block.rows.map((row, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
             <tr key={index} className="break-inside-avoid">
-              {block.head.map((_, column) => (
+              {row.map((cell, column) => (
                 <td
                   // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
                   key={column}
                   className={`border border-border px-3 py-1.5 align-top ${align(column)}`}
                 >
-                  <Inlines nodes={row[column] ?? []} />
+                  <Inlines nodes={cell} />
                 </td>
               ))}
+              {row.length < columns && (
+                <td colSpan={columns - row.length} className="border border-border px-3 py-1.5" />
+              )}
             </tr>
           ))}
         </tbody>
@@ -301,6 +365,14 @@ function InlineView({ node, inLink }: { readonly node: Inline; readonly inLink: 
   }
 }
 
+function hasContent(nodes: readonly Inline[]): boolean {
+  return nodes.some((node) =>
+    "children" in node
+      ? hasContent(node.children)
+      : node.kind === "picture" || ("text" in node && node.text.trim() !== ""),
+  );
+}
+
 function LinkView({ node }: { readonly node: Extract<Inline, { kind: "link" }> }) {
   const { t } = useTranslation();
   const mail = node.href.startsWith("mailto:");
@@ -313,7 +385,8 @@ function LinkView({ node }: { readonly node: Extract<Inline, { kind: "link" }> }
       {...(mail ? {} : { target: "_blank" })}
       className="text-accent underline underline-offset-2"
     >
-      <Inlines nodes={node.children} inLink />
+      {/* Without a label the address is the label. */}
+      {hasContent(node.children) ? <Inlines nodes={node.children} inLink /> : node.href}
       {!mail && <span className="sr-only"> {t("documents.text.newTab")}</span>}
     </a>
   );
@@ -341,7 +414,8 @@ function PictureView({
   const image = (
     <img
       src={picture.url}
-      alt={node.alt}
+      // In a link the picture is the label, so it needs a name; the button around it has its own.
+      alt={node.alt || (inLink ? t("documents.picture.noDescription") : "")}
       width={picture.width}
       height={picture.height}
       className="h-auto max-w-full rounded-md print:max-h-[220mm] print:w-auto print:object-contain"
