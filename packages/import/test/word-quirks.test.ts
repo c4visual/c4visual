@@ -144,7 +144,7 @@ describe("fields", () => {
       field(
         " FORMDROPDOWN ",
         undefined,
-        `<w:ffData><w:ddList>${chosen}<w:listEntry w:val="rot"/><w:listEntry w:val="blau"/></w:ddList></w:ffData>`,
+        `<w:ffData><w:ddList>${chosen}<w:default w:val="0"/><w:listEntry w:val="rot"/><w:listEntry w:val="blau"/></w:ddList></w:ffData>`,
       );
     const body = [
       p(box('<w:default w:val="0"/><w:checked/>') + r(" geprüft")),
@@ -220,6 +220,12 @@ describe("pictures", () => {
     ]);
   });
 
+  test("in a hidden run of a text box stay hidden", () => {
+    const hidden = drawing("a").replace("<w:r>", "<w:r><w:rPr><w:vanish/></w:rPr>");
+    const body = p(r("x ") + box(p(hidden) + p(r("geheim", "<w:vanish/>"))));
+    expect(both({ body, ...files })).toEqual(["x\n", { hidden_text: 1 }]);
+  });
+
   test("lose a link around them, and that is said", () => {
     const links = { ...files.links, l: ["hyperlink", "https://example.com/"] } as const;
     const body = p(`<w:hyperlink r:id="l">${drawing("a")}</w:hyperlink>`);
@@ -247,6 +253,26 @@ describe("text", () => {
     const heading = p("Achtung", '<w:outlineLvl w:val="1"/>');
     expect(markdownOf(tbl(tr(tc(heading + p("heiß")))))).toBe("## Achtung\n\nheiß\n");
     expect(markdownOf(tbl(tr(tc(heading), tc(p("x")))))).toBe("| Achtung | x |\n| --- | --- |\n");
+  });
+
+  test("the font Symbol: letters are Greek, digits and brackets stay, a sign is looked up once", () => {
+    const symbol = '<w:rFonts w:ascii="Symbol"/>';
+    const times = `<w:r><w:rPr>${symbol}</w:rPr><w:sym w:font="Symbol" w:char="F0B4"/></w:r>`;
+    const body = p(r("(10 + 5)", symbol) + times + r("2 = 30 mW", symbol));
+    expect(both({ body })).toEqual(["(10 + 5)×2 = 30 μΩ\n", {}]);
+  });
+
+  test("a numbered heading keeps its number in a table and loses it in a frame", () => {
+    const lists = numbering(list(1, [["decimal", "%1."]]));
+    const heading = p("Achtung", `${inList(1)}<w:outlineLvl w:val="1"/>`);
+    expect(both({ body: tbl(tr(tc(heading), tc(p("x")))), numbering: lists })).toEqual([
+      "| 1. Achtung | x |\n| --- | --- |\n",
+      {},
+    ]);
+    expect(both({ body: tbl(tr(tc(heading))), numbering: lists })).toEqual([
+      "## Achtung\n",
+      { numbering: 1 },
+    ]);
   });
 
   test("a hidden row is hidden", () => {

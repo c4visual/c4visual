@@ -41,6 +41,11 @@ const MAX_ALTERNATIVE_TEXT = 300;
 /** Characters XML can name and neither Markdown nor PostgreSQL should get; tabs and breaks are kept. */
 const CONTROL = /[^\P{Cc}\t\n\r]|[\ufeff\ufffe\uffff]/gu;
 
+/** The signs of an alphabet from `code` on. */
+function letters(code: number, signs: string): Record<number, string> {
+  return Object.fromEntries([...signs].map((sign, at) => [code + at, sign]));
+}
+
 /** Characters of the symbol fonts that Word itself puts into texts, as arrows and ticks. */
 const SYMBOLS: Readonly<Record<string, Readonly<Record<number, string>>>> = {
   wingdings: {
@@ -63,10 +68,14 @@ const SYMBOLS: Readonly<Record<string, Readonly<Record<number, string>>>> = {
     254: "☑",
   },
   symbol: {
-    97: "α",
-    98: "β",
-    109: "µ",
-    87: "Ω",
+    ...letters(0x41, "ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ"),
+    ...letters(0x61, "αβχδεφγηιϕκλμνοπθρστυϖωξψζ"),
+    // Digits, brackets and most signs are what they are in any font.
+    ...Object.fromEntries(
+      [..."!#%&()+,./0123456789:;<=>?[]_{|}"].map((sign) => [sign.charCodeAt(0), sign]),
+    ),
+    42: "∗",
+    45: "−",
     163: "≤",
     171: "↔",
     172: "←",
@@ -134,7 +143,7 @@ interface Field {
   shown: boolean;
   link?: string;
   /** A box to tick or a list to choose from, of the forms before Word 2007. */
-  form?: { ticked?: boolean; readonly entries: string[]; chosen: number };
+  form?: { ticked?: boolean; readonly entries: string[]; chosen?: number; preset: number };
 }
 
 interface OpenParagraph {
@@ -177,6 +186,8 @@ interface OpenPicture {
   relationship?: string;
   linked: boolean;
   cropped: boolean;
+  /** It stands in a hidden run of a text box. */
+  readonly hidden: boolean;
 }
 
 /** What to do with the elements that are passed over, and at their end. */
@@ -274,6 +285,7 @@ class BodyReader {
   /** The content controls being read, and whether the content of each is left out. */
   private readonly controls: boolean[] = [];
   private inBoxText = false;
+  private boxRunHidden = false;
   private drawing: OpenDrawing | undefined;
   private picture: OpenPicture | undefined;
   private skipped: Skip | undefined;
@@ -636,10 +648,12 @@ class BodyReader {
     return own !== (styles.paragraph(this.paragraph?.style).characters[key] ?? false);
   }
 
-  private addText(raw: string): void {
+  /** `sign`: a character of a symbol font that was looked up before. */
+  private addText(raw: string, sign = false): void {
     const { paragraph, run } = this;
     if (paragraph === undefined || run === undefined || this.leftOut()) return;
-    const text = this.signs(raw.replace(CONTROL, "").replace(/\u00ad/g, ""), run);
+    const written = raw.replace(CONTROL, "").replace(/\u00ad/g, "");
+    const text = sign ? written : this.signs(written, run);
     if (text === "") return;
     const visible = text.trim() !== "";
     if (this.isHidden(run)) {
@@ -686,7 +700,7 @@ class BodyReader {
 
   private addSymbol(font: string, code: number): void {
     const symbol = SYMBOLS[font.toLowerCase()]?.[code & 0xff];
-    if (symbol !== undefined) this.addText(symbol);
+    if (symbol !== undefined) this.addText(symbol, true);
     else if (!this.leftOut()) this.lost.add("symbol");
   }
 
@@ -723,14 +737,16 @@ class BodyReader {
     }
     // In the cell of a table it is written as a text (markdown.ts); in a frame it stays a heading.
     const heading = outline < 9 ? Math.min(outline + 1, 6) : 0;
-    if (number !== undefined && (heading > 0 ? number.number !== undefined : !number.plain))
+    // A heading in the cell of a table is a text with its number; one in a frame is seen to in `endTable`.
+    const numbered = heading === 0 || this.tables.length > 0;
+    if (number !== undefined && (numbered ? !number.plain : number.number !== undefined))
       this.lost.add("numbering");
     this.addBlock({
       kind: "paragraph",
       inlines,
       heading,
       quote: style.quote,
-      ...(number === undefined || heading > 0 ? {} : { list: number }),
+      ...(number === undefined || !numbered ? {} : { list: number }),
     } satisfies Paragraph);
   }
 
@@ -765,7 +781,7 @@ class BodyReader {
     const field = this.fields.at(-1);
     if (field === undefined || field.result) return;
     if (name === "w:checkBox" || name === "w:ddList") {
-      field.form = { entries: [], chosen: 0 };
+      field.form = { entries: [], preset: 0 };
       return;
     }
     const { form } = field;
@@ -776,7 +792,7 @@ class BodyReader {
     else if (name === "w:checked") form.ticked = onOff(attributes);
     else {
       form.ticked ??= onOff(attributes);
-      form.chosen = smallNumber(value, 1000) ?? form.chosen;
+      form.preset = smallNumber(value, 1000) ?? 0;
     }
   }
 
@@ -788,7 +804,7 @@ class BodyReader {
     const name = fieldName(instruction);
     const argument = /^\s*[A-Za-z]+\s+(.*)$/s.exec(instruction)?.[1]?.trim() ?? "";
     if (name === "FORMCHECKBOX") this.addText(form?.ticked === true ? "☒" : "☐");
-    else if (name === "FORMDROPDOWN") this.addText(form?.entries[form.chosen] ?? "");
+    else if (name === "FORMDROPDOWN") this.addText(form?.entries[form.chosen ?? form.preset] ?? "");
     else if (field.result) return field;
     else if (name === "SYMBOL") {
       const code = /^(0x[0-9a-f]+|\d+)/i.exec(argument)?.[1];
@@ -905,8 +921,14 @@ class BodyReader {
       case "w:pict":
         drawing.depth++;
         return;
+      case "w:r":
+        this.boxRunHidden = false;
+        return;
+      case "w:vanish":
+        this.boxRunHidden = onOff(attrs());
+        return;
       case "w:t":
-        this.inBoxText = true;
+        this.inBoxText = !this.boxRunHidden;
         return;
       case "w:del":
       case "w:moveFrom":
@@ -920,7 +942,12 @@ class BodyReader {
         drawing.alternative = attrs().descr ?? "";
         return;
       case "pic:pic":
-        this.picture = { alternative: drawing.alternative, linked: false, cropped: false };
+        this.picture = {
+          alternative: drawing.alternative,
+          linked: false,
+          cropped: false,
+          hidden: this.boxRunHidden,
+        };
         drawing.pictures.push(this.picture);
         return;
       case "pic:cNvPr":
@@ -945,6 +972,7 @@ class BodyReader {
         drawing.shapes--;
         drawing.pictures.push({
           alternative: drawing.alternative,
+          hidden: this.boxRunHidden,
           linked: id === undefined && linked !== undefined,
           cropped: [cropleft, croptop, cropright, cropbottom].some(isCut),
           ...(id === undefined ? {} : { relationship: id }),
@@ -1019,6 +1047,7 @@ class BodyReader {
 
   private endDrawing(): void {
     const { drawing } = this;
+    this.boxRunHidden = false;
     this.drawing = undefined;
     this.picture = undefined;
     if (drawing === undefined || this.leftOut()) return;
@@ -1039,6 +1068,10 @@ class BodyReader {
   }
 
   private addPicture(picture: OpenPicture): void {
+    if (picture.hidden) {
+      this.lost.addAt("hidden_text", this.paragraph);
+      return;
+    }
     if (picture.relationship === undefined) {
       this.lost.add(picture.linked ? "picture_linked" : "picture_broken");
       return;
@@ -1117,7 +1150,12 @@ class BodyReader {
     if (cells.every((cell) => cell.length === 0)) return;
     if (cells.length === 1 && only !== undefined) {
       // A frame around a note. In a cell it is just its text.
-      for (const block of only) this.addBlock(block);
+      for (const block of only) {
+        const plain = block.kind === "paragraph" && block.heading > 0 && block.list?.plain;
+        if (plain && this.tables.length === 0 && block.list?.number !== undefined)
+          this.lost.add("numbering");
+        this.addBlock(block);
+      }
       return;
     }
     // Every row is filled up to the longest one, whatever little the file says about it.

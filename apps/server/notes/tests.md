@@ -83,7 +83,7 @@
   - `warm` alone: `test/ai-budget-startup.test.ts`, `test/git-http.test.ts`, `test/mirror.test.ts`,
     `test/mirror-routes.test.ts`, `test/proposal-comments.test.ts` (its servers compile from a
     cache of the file, so no worker would be used), `test/scenarios.test.ts`,
-    `test/session-locale.test.ts` (its first test built the process's first app and timed
+    `test/word-imports.test.ts`, `test/session-locale.test.ts` (its first test built the process's first app and timed
     out at 5 s beside other CI jobs), `test/trailers.test.ts` and `test/workspace-route.test.ts`.
   The other files call `useTestServer()` without a warm-up. A file whose tests also need
   databases without a server takes them from the servers' pool, `startServer.newDatabase()`

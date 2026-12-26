@@ -77,13 +77,15 @@ src/
                 trailers (withTrailers; renamedKeysOf is @c4visual/model's), audit (the recordAudit port, recordAuditSafely),
                 commit-changes (commitChanges: editor and modeler saves), edits (planEdits,
                 previewEdits, commitEdits: the edit operations of forms and the review queue),
-                import-reader (ImportReader: reads the file in import-worker),
+                import-reader (ImportReader: reads a spreadsheet or a Word file in import-worker),
+                word-reader (readWordWithCleanPictures: the worker's part for a Word file),
                 imports (previewImport, commitImport, proposeImport: the spreadsheet import;
                 previewLocalImport, proposeLocalImport: a department's local tools),
                 maintained-by (the ADR-0026 exception's entries: maintainedByOfPlan,
                 replayMaintainedBy, combineMaintainedBy), scenarios (createScenario,
                 archiveScenario; refreshScenario, previewScenarioRefresh,
                 scenarioConflicts on the refresh core)
+  word-imports/ Word files being brought in: service (WordImportService, its limits and prune)
   audit/        the audit log: store (the audit_events table: databaseAudit,
                 listAuditEvents, pruneAuditEvents), prune (scheduleAuditPrune: daily)
   mirror/       the push mirror (ADR-0031): mirror-service (MirrorService, mirroredAudit)

@@ -56,6 +56,14 @@ existing files.
   database and its dumps grow with the pictures**
   ([Pictures of documents](docs/operate/customization.md#pictures-of-documents)). The pages that show documents
   and take pictures follow in this release (#557).
+- **The server reads Word files.** A Key-User, Expert or admin can bring in `.docx` files: headings, lists, tables,
+  bold, italic, links and pictures become the text of a document, without AI. The answer names what is
+  missing, such as text boxes, footnotes and embedded files. File properties, headers, footers, comments and
+  the names in tracked changes stay out. A `.doc` file is recognised and refused: save it as `.docx` in Word
+  first. So are files with macros, with a password or with damage. Until the import is saved the files are kept
+  for the person who brought them in only, for 24 hours at most; **a database dump taken in that time holds
+  them** ([Security overview](docs/operate/security.md#backup-and-restore)). The page to bring them in follows in this
+  release (#563).
 - The `.c4v` language has `document` (spec 1.6): a work instruction or a test case in a department, for a
   process or one of its steps, and a guide to a system, a module or an interface in the catalog. Its text is
   a Markdown file or stays in another system (`url`). The editor completes, explains and renames it, the

@@ -8178,5 +8178,53 @@
       "file": "„{{path}}“ ist kein gültiges UTF-8, deshalb kann C4visual die Datei nicht prüfen. Speichern Sie sie nicht, solange sie � zeigt, sonst gehen die ursprünglichen Zeichen verloren. Klicken Sie in der Statusleiste von VS Code auf die Codierung, wählen Sie „Mit Codierung erneut öffnen“ und die tatsächliche Codierung der Datei, oft Western (Windows 1252), danach „Mit Codierung speichern“ und UTF-8. Bis dahin können andere Dateien Befunde zeigen, die daraus folgen.",
       "files": "{{count}} Dateien sind kein gültiges UTF-8, deshalb kann C4visual sie nicht prüfen: {{paths}}. Speichern Sie eine Datei nicht, solange sie � zeigt, sonst gehen die ursprünglichen Zeichen verloren. Klicken Sie in der Statusleiste von VS Code auf die Codierung, wählen Sie „Mit Codierung erneut öffnen“ und die tatsächliche Codierung der Datei, oft Western (Windows 1252), danach „Mit Codierung speichern“ und UTF-8. Bis dahin können andere Dateien Befunde zeigen, die daraus folgen."
     }
+  },
+  "wordImport": {
+    "errors": {
+      "conflict": "Der Import wird gerade gespeichert.",
+      "damaged": "Die Datei ist beschädigt und kann nicht gelesen werden. Öffnen Sie sie in Word und speichern Sie sie neu.",
+      "empty": "Die Datei enthält keinen lesbaren Text. Text in Textfeldern wird nicht gelesen.",
+      "encrypted": "Die Datei ist mit einem Passwort geschützt. Entfernen Sie das Passwort in Word und speichern Sie sie neu.",
+      "full_bytes": "Dieser Import enthält so viel, wie einer darf ({{max}} MB). Speichern Sie ihn und öffnen Sie einen weiteren.",
+      "full_files": "Ein Import nimmt höchstens {{max}} Dateien auf.",
+      "full_total": "Im Moment werden zu viele Word-Dateien übernommen. Versuchen Sie es später noch einmal.",
+      "macros": "Die Datei enthält Makros. Speichern Sie sie als Word-Dokument ohne Makros (.docx).",
+      "not_word": "Das ist kein Word-Dokument (.docx).",
+      "old_format": "Das ist eine Datei einer alten Word-Version (.doc). Öffnen Sie sie in Word und speichern Sie sie zuerst als .docx.",
+      "text_too_long": "Der Text ist länger, als ein Dokument sein darf. Teilen Sie die Datei auf.",
+      "tooLarge": "Die Datei ist zu groß (höchstens {{max}} MB).",
+      "too_complex": "Das Lesen der Datei dauert zu lange. Teilen Sie sie auf oder verkleinern Sie ihre Bilder.",
+      "unavailable": "Im Moment werden andere Dateien gelesen. Versuchen Sie es gleich noch einmal.",
+      "unpacked_too_large": "Die Datei ist entpackt ungewöhnlich groß und wird nicht gelesen. Speichern Sie sie in Word neu.",
+      "word_import_not_found": "Der Import besteht nicht mehr. Importe werden nach 24 Stunden gelöscht."
+    },
+    "lost": {
+      "chart": "Diagramme",
+      "comment": "Kommentare",
+      "diagram": "SmartArt-Grafiken",
+      "embedded_file": "Eingebettete Dateien",
+      "equation": "Formeln",
+      "field": "Felder ohne Wert",
+      "footnote": "Fuß- und Endnoten",
+      "header_footer": "Kopf- oder Fußzeile",
+      "hidden_text": "Ausgeblendeter Text",
+      "link": "Links zu Dateien oder zu Stellen im Dokument (der Text bleibt)",
+      "numbering": "Nummern von Überschriften und Listen wie a), 1.1 oder „Schritt 1“ (sie zählen 1, 2, 3)",
+      "picture_broken": "Bilder, die nicht lesbar sind",
+      "picture_cropped": "Zugeschnittene Bilder: Die abgeschnittenen Teile sind wieder sichtbar",
+      "picture_linked": "Bilder, die nur verknüpft sind",
+      "picture_removed": "Bilder, die ein Admin endgültig gelöscht hat",
+      "picture_too_large": "Bilder, die zu groß sind",
+      "picture_type": "Bilder in einem Format, das Browser nicht zeigen",
+      "property_field": "Namen oder Dateipfade, die Word einsetzt",
+      "raised_lowered": "Hoch- und Tiefstellung (der Text bleibt)",
+      "shape": "Formen wie Pfeile und Rahmen",
+      "strikethrough": "Durchstreichung (der Text bleibt)",
+      "symbol": "Zeichen einer Symbolschrift",
+      "table_layout": "Verbundene Zellen und Tabellen in Tabellen (der Text bleibt)",
+      "table_of_contents": "Inhaltsverzeichnis",
+      "text_box": "Textfelder",
+      "tracked_change": "Nachverfolgte Änderungen (gelesen, als wären sie angenommen)"
+    }
   }
 }

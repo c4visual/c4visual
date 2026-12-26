@@ -66,14 +66,15 @@ Experts.
   memory, lower `C4V_COMPILE_WORKERS`. `C4V_COMPILE_WORKER_MEMORY_MB` (64 to 65536, default no
   limit) caps each worker's heap: a compile that needs more fails and its worker is replaced,
   instead of one very large workspace running the whole server out of memory. Keep the workers
-  times the limit below the container's memory ([Compiling](running.md#compiling)). A spreadsheet
-  import reads one file at a time in a worker of its own with up to 512 MB of heap, or 16 MB for
+  times the limit below the container's memory ([Compiling](running.md#compiling)). The import
+  of spreadsheets and Word files reads one file at a time in a worker of its own with up to 512 MB of heap, or 16 MB for
   each MB of `C4V_UPLOAD_MAX_MB` when that is more (above 32): count it beside the compile workers.
 - **Disk:** the image is about 360 MB, but building it from source needs the base images, the
   pnpm store and the build cache: keep 10 GB free for Docker (`docker image prune` and
   `docker builder prune` reclaim space after upgrades). The pictures of documents can take the most room: up to
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#pictures-of-documents) (2000 MB by default) in PostgreSQL and
-  about as much again in every dump you keep. The rest is small: the company
+  about as much again in every dump you keep. While people bring in Word files, the files and what was read from
+  them take up to 2000 MB more for at most 24 hours. The rest is small: the company
   repository is megabytes; PostgreSQL holds the compile cache (one row per compiled commit,
   megabytes for a large model, 100 kept by default), the audit log and the interview texts. API
   tokens are deleted 90 days after they expired, at startup and daily (`expired API tokens

@@ -15,7 +15,7 @@ submit.
   further one is a retryable 503 `{ dependency: "import_reader", reason: "overloaded" }`. A read has
   30 s and a 512 MB heap, both more with a larger `C4V_UPLOAD_MAX_MB` (`importTimeLimitMs`,
   `importMemoryLimitMb`); past either the file is `invalid_import` `unsupported_format`. The worker
-  ends with the file. An `ImportError` crosses as code, message and details. `useTestServer` reads
+  ends with the file. Word files ([word-imports.md](word-imports.md)) take the same worker and queue. An `ImportError` crosses as code, message and details. `useTestServer` reads
   in its own thread; `test/import-reader.test.ts` runs the worker from the sources and a stand-in,
   `test/bundle.test.ts` the bundled one. The rows are matched and planned on the server's thread and
   in the compile pool as before.

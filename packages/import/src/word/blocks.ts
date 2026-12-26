@@ -26,6 +26,7 @@ export interface Paragraph {
   /** 1 to 6, or 0 for a text that is no heading. */
   readonly heading: number;
   readonly quote: boolean;
+  /** Of a heading only in a table, where it is written as a text. */
   readonly list?: ListNumber;
 }
 

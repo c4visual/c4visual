@@ -273,6 +273,7 @@ export const UPGRADE_FILES = [
   "apps/server/src/auth/**",
   "apps/server/src/proposals/**",
   "apps/server/src/pictures/**",
+  "apps/server/src/word-imports/**",
   "packages/api-contract/src/**",
   "packages/workspace/src/git/**",
   "packages/model/src/process-description.ts",

@@ -8178,5 +8178,53 @@
       "file": "“{{path}}” is not valid UTF-8, so C4visual cannot check it. Do not save it while it shows �, or the original characters are lost. Click the encoding in VS Code's status bar, choose “Reopen with Encoding” and the file's real encoding, often Western (Windows 1252), then “Save with Encoding” and UTF-8. Until then, other files may show findings that follow from it.",
       "files": "{{count}} files are not valid UTF-8, so C4visual cannot check them: {{paths}}. Do not save a file while it shows �, or the original characters are lost. Click the encoding in VS Code's status bar, choose “Reopen with Encoding” and the file's real encoding, often Western (Windows 1252), then “Save with Encoding” and UTF-8. Until then, other files may show findings that follow from them."
     }
+  },
+  "wordImport": {
+    "errors": {
+      "conflict": "The import is being saved.",
+      "damaged": "The file is damaged and cannot be read. Open it in Word and save it again.",
+      "empty": "The file has no text that can be read. Text in text boxes is not read.",
+      "encrypted": "The file is protected with a password. Remove the password in Word and save it again.",
+      "full_bytes": "This import holds as much as one may ({{max}} MB). Save it and open another one.",
+      "full_files": "One import takes at most {{max}} files.",
+      "full_total": "Too many Word files are being brought in at the moment. Try again later.",
+      "macros": "The file contains macros. Save it as a Word document without macros (.docx).",
+      "not_word": "This is not a Word document (.docx).",
+      "old_format": "This is a file of an old Word version (.doc). Open it in Word and save it as .docx first.",
+      "text_too_long": "The text is longer than one document may be. Split the file.",
+      "tooLarge": "The file is too large (at most {{max}} MB).",
+      "too_complex": "Reading the file takes too long. Split it or make its pictures smaller.",
+      "unavailable": "Other files are being read at the moment. Try again shortly.",
+      "unpacked_too_large": "The file unpacks to an unusual size and is not read. Save it again in Word.",
+      "word_import_not_found": "The import no longer exists. Imports are deleted after 24 hours."
+    },
+    "lost": {
+      "chart": "Charts",
+      "comment": "Comments",
+      "diagram": "SmartArt graphics",
+      "embedded_file": "Embedded files",
+      "equation": "Equations",
+      "field": "Fields without a value",
+      "footnote": "Footnotes and endnotes",
+      "header_footer": "Header or footer",
+      "hidden_text": "Hidden text",
+      "link": "Links to files or places in the document (the text stays)",
+      "numbering": "Numbers of headings, and lists such as a), 1.1 or “Step 1” (they count 1, 2, 3)",
+      "picture_broken": "Pictures that cannot be read",
+      "picture_cropped": "Cropped pictures: the cropped parts are visible again",
+      "picture_linked": "Pictures that are only linked",
+      "picture_removed": "Pictures an admin removed for good",
+      "picture_too_large": "Pictures that are too large",
+      "picture_type": "Pictures in a format browsers do not show",
+      "property_field": "Names or file paths filled in by Word",
+      "raised_lowered": "Superscript and subscript (the text stays)",
+      "shape": "Shapes such as arrows and frames",
+      "strikethrough": "Strikethrough (the text stays)",
+      "symbol": "Symbols of a special font",
+      "table_layout": "Merged cells and tables in tables (the text stays)",
+      "table_of_contents": "Table of contents",
+      "text_box": "Text boxes",
+      "tracked_change": "Tracked changes (read as if accepted)"
+    }
   }
 }

@@ -71,15 +71,16 @@ und eine Handvoll Experten.
   bis 65536, Standard: keine Grenze) begrenzt den Heap jedes Workers: Ein Kompilieren, das mehr
   braucht, schlägt fehl und sein Worker wird ersetzt, statt dass ein sehr großer Arbeitsbereich dem
   ganzen Server den Speicher nimmt. Halten Sie die Zahl der Worker mal die Grenze unter dem
-  Speicher des Containers ([Kompilieren](running.md#kompilieren)). Ein Tabellenimport liest eine
-  Datei nach der anderen in einem eigenen Worker mit bis zu 512 MB Heap, oder 16 MB je MB von
+  Speicher des Containers ([Kompilieren](running.md#kompilieren)). Der Import von
+  Tabellen und Word-Dateien liest eine Datei nach der anderen in einem eigenen Worker mit bis zu 512 MB Heap, oder 16 MB je MB von
   `C4V_UPLOAD_MAX_MB`, wenn das mehr ist (über 32): Rechnen Sie ihn neben den Compile-Workern ein.
 - **Festplatte:** Das Image hat etwa 360 MB, aber der Bau aus dem Quellcode braucht die
   Basis-Images, den pnpm-Speicher und den Build-Cache: Halten Sie 10 GB für Docker frei
   (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Am
   meisten Platz können die Bilder von Dokumenten brauchen: bis zu
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#bilder-von-dokumenten) (Standard 2000 MB) in PostgreSQL und
-  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Der Rest ist klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
+  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Während Personen Word-Dateien übernehmen, brauchen
+  die Dateien und was daraus gelesen wurde für höchstens 24 Stunden bis zu 2000 MB mehr. Der Rest ist klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
   Compile-Cache (eine Zeile je kompiliertem Commit, Megabytes bei einem großen Modell, standardmäßig
   100 aufbewahrt), das Audit-Log und die Interviewtexte. API-Tokens werden 90 Tage nach ihrem
   Ablauf gelöscht, beim Start und täglich (`expired API tokens pruned` im Log mit der Anzahl); die

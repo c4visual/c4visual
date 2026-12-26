@@ -22,7 +22,7 @@ export function writeMarkdown(blocks: readonly Block[]): string {
 type ListParagraph = Paragraph & { readonly list: NonNullable<Paragraph["list"]> };
 
 function isItem(block: Block | undefined): block is ListParagraph {
-  return block?.kind === "paragraph" && block.list !== undefined;
+  return block?.kind === "paragraph" && block.list !== undefined && block.heading === 0;
 }
 
 /**
