@@ -24,7 +24,10 @@ export interface PictureReference {
 
 type Replace = (picture: PictureReference) => string;
 
-/** What a line's quote marks, list markers and indentation say, and where its text starts. */
+/**
+ * What a line's quote marks, list markers and indentation say, and where its text starts. Columns count from the
+ * last quote mark; a tab reaches to the next column that is a multiple of four.
+ */
 interface Line {
   /** The columns of the `>` it starts with, each counted from the one before. */
   readonly marks: readonly number[];
@@ -32,33 +35,48 @@ interface Line {
   readonly indent: number;
   /** The columns where the content of the list items starts that this line opens. */
   readonly items: readonly number[];
-  /** Its text without all of that and without the line break. */
+  /** Its text without all of that and without the line break, and the column it starts at. */
   readonly text: string;
+  readonly column: number;
 }
 
 function readLine(line: string): Line {
   const content = line.replace(/\r?\n$/, "");
-  let at = 0;
   const marks: number[] = [];
+  const items: number[] = [];
+  let at = 0;
+  /** The column of `at` in the whole line, and of the start after the last quote mark. */
+  let column = 0;
   let start = 0;
   let indent = -1;
-  const items: number[] = [];
+  const skipSpace = () => {
+    for (; content[at] === " " || content[at] === "\t"; at++)
+      column = content[at] === "\t" ? column + 4 - (column % 4) : column + 1;
+  };
   for (;;) {
-    while (content[at] === " " || content[at] === "\t") at++;
+    skipSpace();
     if (content[at] === ">") {
-      marks.push(at - start);
+      marks.push(column - start);
       at++;
-      if (content[at] === " ") at++;
-      start = at;
+      column++;
+      start = column;
+      // One space behind the mark belongs to it.
+      if (content[at] === " ") start++;
       items.length = 0;
       indent = -1;
       continue;
     }
-    if (indent === -1) indent = at - start;
+    if (indent === -1) indent = column - start;
     const marker = LIST_MARKER.exec(content.slice(at, at + 11))?.[0];
-    if (marker === undefined) return { marks, indent, items, text: content.slice(at) };
+    if (marker === undefined)
+      return { marks, indent, items, text: content.slice(at), column: column - start };
     at += marker.length;
-    items.push(at + 1 - start);
+    column += marker.length;
+    const end = column;
+    skipSpace();
+    // More than four spaces are one, and indented code behind it.
+    const space = at === content.length || column - end > 4 ? 1 : column - end;
+    items.push(end + space - start);
   }
 }
 
@@ -96,7 +114,10 @@ export function replacePictures(text: string, replace: Replace): string {
       const left = line.marks.length < fence.quotes || (!blank && column < fence.item);
       if (!left) {
         result += raw;
-        const own = line.items.length === 0 && line.marks.length === fence.quotes;
+        const own =
+          line.items.length === 0 &&
+          line.marks.length === fence.quotes &&
+          line.column - fence.item < 4;
         const closing = own ? FENCE.exec(line.text)?.[1] : undefined;
         if (closing?.startsWith(fence.marker) && line.text.slice(closing.length).trim() === "")
           fence = undefined;
@@ -117,14 +138,15 @@ export function replacePictures(text: string, replace: Replace): string {
     if (line.items.length > 0 || run === "")
       items = items.filter((column) => column <= line.indent);
     items.push(...line.items);
-    const marker = FENCE.exec(line.text)?.[1];
+    // The list item the line stands in; one further to the left than an item's content is outside it.
+    const item = line.items.at(-1) ?? items.findLast((content) => content <= line.indent) ?? 0;
+    // Four columns further in, a fence is a line of indented code.
+    const marker = line.column - item < 4 ? FENCE.exec(line.text)?.[1] : undefined;
     // "``` x ``` y": its first backticks open a span, since the line holds more of them.
     if (marker !== undefined && !(marker[0] === "`" && line.text.includes("`", marker.length))) {
       endRun();
       result += raw;
-      // One further to the left than an item's content does not belong to that item.
-      const item = items.findLast((column) => column <= line.indent || line.items.includes(column));
-      fence = { marker, quotes, item: item ?? 0 };
+      fence = { marker, quotes, item };
       continue;
     }
     if (line.text.startsWith("|")) {

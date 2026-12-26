@@ -205,6 +205,33 @@ describe("Administration · Bilder", () => {
     await screen.findByText("Das Bild cccccccccccc wurde endgültig gelöscht.");
   });
 
+  test("the dialog waits for the list, whatever is pressed, and then hands over the focus", async () => {
+    const user = userEvent.setup();
+    let release: (() => void) | undefined;
+    let hold = false;
+    await open({
+      url: "/admin/pictures?list=all",
+      wait: () =>
+        hold
+          ? new Promise((resolve) => {
+              release = resolve;
+            })
+          : Promise.resolve(),
+    });
+    await user.click(
+      within(row("c")).getByRole("button", { name: "Bild cccccccccccc endgültig löschen" }),
+    );
+    hold = true;
+    await user.click(await screen.findByRole("button", { name: "Endgültig löschen" }));
+    await waitFor(() => expect(release).toBeDefined());
+    expect(screen.getByRole("button", { name: "Abbrechen" }).hasAttribute("disabled")).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    release?.();
+    const status = await screen.findByText("Das Bild cccccccccccc wurde endgültig gelöscht.");
+    await waitFor(() => expect(document.activeElement).toBe(status));
+  });
+
   test("another list never stands under the new list's title", async () => {
     const user = userEvent.setup();
     let release: (() => void) | undefined;

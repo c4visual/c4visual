@@ -86,7 +86,8 @@ export function registerPictureRoutes(
         .header("content-disposition", `attachment; filename="${archive.fileName}"`)
         .header("cache-control", "private, no-store");
       // Fastify answers HEAD with the same handler and would read the whole archive for nothing.
-      if (request.method === "HEAD") return reply.send();
+      // An empty stream, not nothing: that would promise a file of 0 bytes.
+      if (request.method === "HEAD") return reply.send(Readable.from([]));
       request.log.info({ ref: params.ref }, "documents downloaded");
       return reply.send(Readable.from(archive.chunks));
     },

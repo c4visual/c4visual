@@ -30,6 +30,8 @@ export function RemovePicturesDialog(props: {
   const remove = useRemovePictures();
   const { target } = props;
   const close = () => {
+    // The request is on its way: the dialog stays until it can say what came of it.
+    if (remove.isPending) return;
     remove.reset();
     props.onClose();
   };
@@ -100,7 +102,9 @@ export function RemovePicturesDialog(props: {
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-              <Button onClick={close}>{t("admin.pictures.cancel")}</Button>
+              <Button disabled={remove.isPending} onClick={close}>
+                {t("admin.pictures.cancel")}
+              </Button>
               <Button variant="primary" disabled={remove.isPending} onClick={() => confirm(target)}>
                 {forGood !== undefined
                   ? t(`admin.pictures.${texts}.confirm`)

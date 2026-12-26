@@ -484,9 +484,11 @@ function cleanWebp(file: Buffer): CleanPicture {
   if (canvas !== undefined && (canvas.width !== drawn.width || canvas.height !== drawn.height))
     throw broken("the WebP's sizes differ");
   if (frame.type === "VP8L" || canvas?.alpha !== true) alpha = undefined;
-  const transparent = drawn.alpha || alpha !== undefined;
+  // A lossless drawing says itself whether it is transparent; a header that denies it wins.
+  const denied = drawn.alpha && canvas?.alpha === false;
+  const transparent = (drawn.alpha && !denied) || alpha !== undefined;
   const chunks: Buffer[] = [];
-  if (alpha !== undefined || profile !== null) {
+  if (alpha !== undefined || profile !== null || denied) {
     const header = Buffer.alloc(10);
     header[0] = (transparent ? WEBP_ALPHA : 0) | (profile !== null ? WEBP_ICC : 0);
     header.writeUIntLE(drawn.width - 1, 4, 3);

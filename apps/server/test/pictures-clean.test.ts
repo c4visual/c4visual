@@ -248,6 +248,20 @@ describe("cleanPicture", () => {
     const flags = file.indexOf("VP8X") + 8;
     file[flags] = (file[flags] as number) & ~0x10;
     expect(namesOf(cleanPicture(file).bytes)).toEqual(["VP8 "]);
+    // A lossless drawing names its transparency too: then the header stays and denies it.
+    const lossless = bytesOf(drawn.webpLossless);
+    const frame = lossless.subarray(12);
+    const header = Buffer.alloc(18);
+    header.write("VP8X", 0, "latin1");
+    header.writeUInt32LE(10, 4);
+    header.writeUIntLE(23, 12, 3);
+    header.writeUIntLE(15, 15, 3);
+    const head = Buffer.from(lossless.subarray(0, 12));
+    head.writeUInt32LE(4 + header.length + frame.length, 4);
+    const denied = cleanPicture(Buffer.concat([head, header, frame])).bytes;
+    expect(namesOf(denied)).toEqual(["VP8X", "VP8L"]);
+    expect(part(denied, "VP8X")?.[0]).toBe(0);
+    expect(cleanPicture(denied).bytes.equals(denied)).toBe(true);
   });
 
   test("a compressed profile that grows without end is left out", () => {

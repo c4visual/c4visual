@@ -78,6 +78,24 @@ describe("replacePictures", () => {
     }
   });
 
+  test("counts tabs and deep indentation as CommonMark does", () => {
+    const picture = `![x](picture:${A})`;
+    for (const before of [
+      "1. ```sql\n\tselect 1\n\t```\n\n",
+      "1. Text\n   ```\n\tcode\n   ```\n2. ",
+      "-\t```\n\tcode\n\t```\n-\t",
+      "- a\n\t- ```\n\t\tcode\n\t\t```\n\t- ",
+      ">\t- ```\n>\t  code\n>\t  ```\n>\n> ",
+      // A fence four columns further in neither closes a block nor opens one.
+      "```\n    ```\n```\n\n",
+      "Text\n\n    ```\n\n",
+      "-   a\n\n    ```\n    code\n    ```\n\n",
+    ])
+      expect(mark(before + picture), before).toBe(`${before}<x|a>`);
+    const inside = `\`\`\`\n    \`\`\`\n${picture}\n\`\`\`\n`;
+    expect(mark(inside)).toBe(inside);
+  });
+
   test("a lone backtick reaches no further than its list item, heading, table cell or quote", () => {
     const picture = `![x](picture:${A})`;
     for (const [before, after] of [

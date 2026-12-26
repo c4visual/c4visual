@@ -5,9 +5,11 @@ import { ROUTES } from "@c4visual/api-contract";
 import { inflateZipEntry, readZipDirectory } from "@c4visual/import";
 import { GitWorkspace } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
+import Fastify from "fastify";
 import { describe, expect, test } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { auditEvents, pictures } from "../src/db/schema.ts";
+import { registerPictureRoutes } from "../src/routes/pictures.ts";
 import * as files from "./fixtures/pictures.ts";
 import { login, sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 
@@ -327,6 +329,37 @@ describe("unused pictures", () => {
 });
 
 describe("the archive of a version's documents", () => {
+  test("HEAD reads no picture, GET reads each", async () => {
+    const hash = "a".repeat(64);
+    let reads = 0;
+    const app = Fastify();
+    registerPictureRoutes(app, {
+      limits: { maxBytes: 1, maxTotalBytes: 1 },
+      models: {
+        resolve: async () => "1".repeat(40),
+        readDocuments: async () => [],
+        committedAt: async () => new Date(0),
+        documentTexts: async function* () {
+          yield { path: "catalog/a.md", text: `![x](picture:${hash})` };
+        },
+      } as never,
+      pictures: {
+        describe: async () => new Map([[hash, { type: "image/png", bytes: 1, removed: false }]]),
+        read: async () => {
+          reads++;
+          return { state: "stored", type: "image/png", content: new Uint8Array(1) };
+        },
+      } as never,
+    });
+    const url = "/api/v1/refs/main/documents/archive";
+    expect((await app.inject({ method: "HEAD", url })).statusCode).toBe(200);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(reads).toBe(0);
+    expect((await app.inject({ url })).rawPayload.length).toBeGreaterThan(100);
+    expect(reads).toBe(1);
+    await app.close();
+  });
+
   test("names what it leaves out: an unreadable text and the second of two case twins", async () => {
     const server = await startServer();
     await server.app.ready();
@@ -417,6 +450,8 @@ describe("the archive of a version's documents", () => {
     expect(head.statusCode).toBe(200);
     expect(head.headers["content-type"]).toBe("application/zip");
     expect(head.rawPayload).toHaveLength(0);
+    // Its size is not known, and it is not 0.
+    expect(head.headers["content-length"]).toBeUndefined();
     const missing = await call(
       server,
       expert.cookie,
