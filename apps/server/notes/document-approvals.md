@@ -1,0 +1,54 @@
+# Documents: versions, approvals and facts (ADR-0049 §7)
+
+`documents/` and `routes/documents.ts`: the text of one document in any version, the versions of that text, who
+stands behind each, and what it rests on. `DocumentApprovals` (`approvals.ts`) is the one writer of
+`document_approvals` and `document_facts`.
+
+**One tap for every channel.** `approvedAudit` wraps the audit port, as `mirroredAudit` does for the mirror: each
+update of `main` or a scenario reaches it once, after its compare-and-swap, with the actor, the old and the new
+commit. A new channel is covered as soon as it records its `ref-update`. It is awaited, so a read after a save
+sees the record, and it never fails the write (`document approvals not recorded`).
+
+**What one update records** (`recordUpdate`), by comparing the two compiled versions:
+
+- a new document or a changed text: one approval with the facts of all its `describes` lines;
+- the same text with a new `describes` line: that line's facts only (`added`), the approval stays;
+- nothing for a rename or a move the app recorded, and nothing for what a merge or a second branch brings along:
+  a record whose commit the new head contains and the old one did not. No write replaces another write's record.
+
+`approved` needs the KeyUser role for the owning department at that moment (`loadAuthContext`), or Expert for a
+document of the catalog. A merge repaired after a crash (`RefUpdateEvent.recovered`) is never `approved`. Each step's
+`changed` says whether the version before had it with other facts (`sameFacts`: elements by key, so a new
+display name of a system is no change).
+
+**Keys are stored as they were** and never rewritten, since a scenario may still have the old key. Rows are found
+by the content id, then checked: the version must contain their commit, and the key, taken through the renames
+between that commit and the version, must be the document's (`RefHistory.laterKeys`). So a document that later takes
+a renamed one's old key inherits nothing.
+
+**`RefHistory`** (`history.ts`) reads a head's whole commit graph once (`git rev-list --parents`) and the renames
+and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain. One on another
+side of a merge is about the same element when the version both sides left from had that name (`Graph.existed`, read
+on demand by `settle`); the old name stays possible, since a conflict may have been decided for it, and then the
+text decides. After conflicting renames on both sides and a further one a name may stay unknown: the text then
+counts as taken over, never as approved.
+
+**The ref's own line** (`Graph.lineParent`) is the first parent, but at a merge made outside the app the side on which the
+ref stood before the update that brought the merge in (the audit log's `ref-update`; `recordUpdate` passes its own,
+which is not logged yet), else the only side with commits of the app (by trailer) or a recorded write.
+So a pushed `git pull` loses none of main's versions. Where nothing tells (an adopted repository), `otherSide` follows
+the parent the text came from as it is, and `complete` is false when a side with a text of its own is left out.
+
+**`documentChanges`** walks that line from two `git log`s, the text's file and the declaring file. `DocumentReader`
+reads a page of versions with two git processes and compiles the declaring file alone; the last 1000 texts of such
+files stay compiled. After a version that cannot be read (broken syntax, not UTF-8) the last readable one before it
+is taken, never the document's beginning. `complete` is also false when the document was there before under a name
+no recorded rename leads to (`cameFromElsewhere`), or the history is longer than what is read. A listed version is judged
+at the newest version its text stood in, since a push's record lies on the pushed head.
+
+**From the commit alone.** A text without a record (a crash, an adopted or restored repository, a demo ref) is
+`taken-over` by the commit's author, by name only when the email is one person's here. A read answers it at once;
+the sweep stores it, at startup and hourly, for every head of `main`, the scenarios, the snapshots and the demo refs,
+never for a commit only a proposal holds. A sweep judges heads it saw 30 seconds ago, so it never overtakes the
+record of a write; should both meet, the write's record replaces the other. A workspace without `.md` files costs
+one `ls-tree` per head. One head or document that fails is logged and costs the others nothing.

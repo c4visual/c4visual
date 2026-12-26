@@ -1,0 +1,78 @@
+import {
+  ROUTES as API,
+  type DocumentParams,
+  type DocumentPicture,
+  pictureUrl,
+} from "@c4visual/api-contract";
+import { picturesOf } from "@c4visual/model";
+import type { FastifyInstance } from "fastify";
+import type { DocumentApprovals } from "../documents/approvals.ts";
+import { ApiProblem } from "../errors.ts";
+import type { ModelService } from "../model/model-service.ts";
+import type { PictureService } from "../pictures/service.ts";
+import { addContractRoute } from "./descriptors.ts";
+
+/**
+ * One document in any version (ADR-0049, #558): its text with its pictures, who stands behind it and what it
+ * rests on, and the versions of the text. Every reading role, as for the model.
+ */
+export function registerDocumentRoutes(
+  app: FastifyInstance,
+  deps: {
+    readonly models: ModelService;
+    readonly approvals: DocumentApprovals;
+    readonly pictures: PictureService;
+  },
+): void {
+  const { models, approvals, pictures } = deps;
+
+  const documentAt = async ({ ref, key }: DocumentParams) => {
+    const compiled = await models.getCompiled(ref);
+    if (compiled === null) throw new ApiProblem("ref_not_found", `No ref or commit ${ref}`);
+    const { elements } = compiled.result.model;
+    const document = Object.hasOwn(elements, key) ? elements[key] : undefined;
+    if (document?.kind !== "document")
+      throw new ApiProblem("element_not_found", `No document ${key} at ${ref}`);
+    return { commit: compiled.commit, document };
+  };
+
+  addContractRoute(app, API.documentText, async ({ params }) => {
+    const { commit, document } = await documentAt(params);
+    // Without a content id there is no text to show: a `url`, a missing or an unreadable file.
+    const text =
+      document.file === undefined || document.content === undefined
+        ? null
+        : await models.readFile(commit, document.file);
+    const [shown, { approval, basis }] = await Promise.all([
+      picturesIn(pictures, text ?? ""),
+      approvals.approvalAt(params.ref, commit, document),
+    ]);
+    return { document: document.key, commit, text, pictures: shown, approval, basis };
+  });
+
+  addContractRoute(app, API.documentVersions, async ({ params }) => {
+    const { commit, document } = await documentAt(params);
+    if (document.content === undefined) {
+      return { document: document.key, versions: [], complete: true };
+    }
+    return {
+      document: document.key,
+      ...(await approvals.versionsAt(params.ref, commit, document)),
+    };
+  });
+}
+
+async function picturesIn(
+  pictures: Pick<PictureService, "describe">,
+  text: string,
+): Promise<DocumentPicture[]> {
+  const hashes = picturesOf(text);
+  const known = await pictures.describe(hashes);
+  return hashes.map((hash) => {
+    const picture = known.get(hash);
+    if (picture === undefined) return { hash, state: "missing" };
+    if (picture.removed) return { hash, state: "removed" };
+    const { type, width, height } = picture;
+    return { hash, state: "stored", url: pictureUrl(hash), type, width, height };
+  });
+}

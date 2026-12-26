@@ -405,12 +405,16 @@ describe("git processes of reads by object id", () => {
     const size = Buffer.byteLength((await workspace.readFile(first, FILE)) as string);
     commands();
     // Two files of the same size: the bytes allow one.
+    const absent = new Set<string>();
     const versions = await workspace.readFileVersions(
       [first],
       [FILE, "catalog/fehlt.c4v", other],
       size,
+      absent,
     );
     expect([...versions.keys()]).toEqual([`${first}:${FILE}`]);
+    // Only the file that does not exist is known to be absent; the other was not read.
+    expect([...absent]).toEqual([`${first}:catalog/fehlt.c4v`]);
     const nothing = await workspace.readFileVersions(["0".repeat(40)], [FILE], size);
     expect(nothing).toEqual(new Map());
 

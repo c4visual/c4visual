@@ -233,6 +233,21 @@ export {
   type SuccessStatus,
   ValidationIssue,
 } from "./descriptor";
+export {
+  DOCUMENT_APPROVAL_STATES,
+  DOCUMENT_VERSIONS_MAX,
+  DocumentApproval,
+  DocumentApprovalState,
+  DocumentBasis,
+  DocumentFactPartSchema,
+  DocumentFactSchema,
+  DocumentKeySchema,
+  DocumentParams,
+  DocumentPicture,
+  DocumentTextResponse,
+  DocumentVersion,
+  DocumentVersionsResponse,
+} from "./documents";
 export { DiffSummarySchema, WorkspaceSettingChangeSchema } from "./edit-summaries";
 export {
   CommitEditsRequest,

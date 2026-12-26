@@ -307,6 +307,33 @@ function textOrNull(content: Buffer, path: string): string | null {
   }
 }
 
+const PATH_COMMIT_FORMAT = "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI";
+
+function literalPaths(paths: readonly string[]): string[] {
+  return paths.map((path) => {
+    if (path.startsWith("-") || path.includes("\0")) throw new RangeError(`Not a path: ${path}`);
+    return `:(literal)${path}`;
+  });
+}
+
+/** The commits git printed in {@link PATH_COMMIT_FORMAT}. */
+function pathCommits(output: Buffer, separator: string): PathCommit[] {
+  const commits: PathCommit[] = [];
+  for (const record of output.toString("utf8").split(separator)) {
+    const [commit, parents, name, email, date] = record.trim().split("\x1f");
+    if (commit === undefined || !isObjectId(commit)) continue;
+    const all = (parents ?? "").split(" ").filter(isObjectId);
+    commits.push({
+      commit,
+      parent: all[0] ?? null,
+      parents: all,
+      author: { name: name ?? "", email: email ?? "" },
+      date: date ?? "",
+    });
+  }
+  return commits;
+}
+
 /** The bytes of document blobs one `cat-file --batch` reads at most, one blob aside. */
 const DOCUMENT_BATCH_BYTES = 8 * 1024 * 1024;
 
@@ -794,13 +821,14 @@ export class GitWorkspace {
    * `<commit>:<path>` and one `cat-file --batch` of the distinct blobs. A version this read does
    * not answer is absent, and `readFile` says why (no such file, no such commit, not valid
    * UTF-8): so is a blob past `maxBytes`, the bytes of the distinct blobs read. A symlink's text is
-   * the path it names (`cat-file` gives no mode). Throws `invalid-commit-id` for an id that is not
-   * a full one.
+   * the path it names (`cat-file` gives no mode). `absent` is filled with the names git knows no
+   * object for: no such file, or no such commit. Throws `invalid-commit-id` for an id that is not a full one.
    */
   async readFileVersions(
     commits: Iterable<string>,
     paths: Iterable<string>,
     maxBytes: number,
+    absent?: Set<string>,
   ): Promise<Map<string, string>> {
     const ids = [...new Set(commits)].map((commit) => assertObjectId(commit, "commit"));
     const files = [...new Set(paths)].filter(isReadableFile);
@@ -822,6 +850,7 @@ export class GitWorkspace {
       .split("\n")
       .forEach((line, index) => {
         const name = names[index];
+        if (name !== undefined && line === `${name} missing`) absent?.add(name);
         const [type, oid, size] = line.split(" ");
         if (name === undefined || type !== "blob" || oid === undefined) return;
         if (!wanted.has(oid)) {
@@ -996,7 +1025,8 @@ export class GitWorkspace {
    */
   async commitParents(rev: string): Promise<Map<string, readonly string[]>> {
     const commit = await this.resolveOrThrow(rev);
-    const listing = await this.readById(["rev-list", "--parents", commit, "--"]);
+    // By ancestry, not by date: a computer whose clock is ahead must not put a commit before what contains it.
+    const listing = await this.readById(["rev-list", "--parents", "--topo-order", commit, "--"]);
     const parents = new Map<string, readonly string[]>();
     for (const line of listing.stdout.toString("utf8").split("\n")) {
       const [id, ...rest] = line.split(" ");
@@ -1379,13 +1409,13 @@ export class GitWorkspace {
    * as `main` moved) that add or remove a line matching `pattern` (an extended regular
    * expression, `git log -G`) in one of `paths` (workspace paths) against their first parent,
    * newest first, at most `limit` (1–1000): a merged proposal is its merge commit, never the
-   * proposal's own commits. Each with its author and first parent. The server finds the commits
+   * proposal's own commits. `pattern` `null`: every commit that changed one of the paths. Each with its author and first parent. The server finds the commits
    * that changed a process's review status with it (#402).
    */
   async commitsChanging(
     head: string,
     paths: readonly string[],
-    pattern: string,
+    pattern: string | null,
     limit: number,
   ): Promise<PathCommit[]> {
     const tip = assertObjectId(head, "head");
@@ -1393,9 +1423,6 @@ export class GitWorkspace {
       throw new RangeError(`Not a commit limit: ${limit}`);
     }
     if (paths.length === 0) return [];
-    for (const path of paths) {
-      if (path.startsWith("-") || path.includes("\0")) throw new RangeError(`Not a path: ${path}`);
-    }
     const result = await this.git([
       "log",
       "-z",
@@ -1404,26 +1431,45 @@ export class GitWorkspace {
       "--no-patch",
       `--max-count=${limit}`,
       "--extended-regexp",
-      `-G${pattern}`,
-      "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI",
+      ...(pattern === null ? [] : [`-G${pattern}`]),
+      PATH_COMMIT_FORMAT,
       tip,
       "--",
-      ...paths.map((path) => `:(literal)${path}`),
+      ...literalPaths(paths),
     ]);
-    const commits: PathCommit[] = [];
-    for (const record of result.stdout.toString("utf8").split("\0")) {
-      const [commit, parents, name, email, date] = record.trim().split("\x1f");
-      if (commit === undefined || !isObjectId(commit)) continue;
-      const all = (parents ?? "").split(" ").filter(isObjectId);
-      commits.push({
-        commit,
-        parent: all[0] ?? null,
-        parents: all,
-        author: { name: name ?? "", email: email ?? "" },
-        date: date ?? "",
-      });
-    }
-    return commits;
+    return pathCommits(result.stdout, "\0");
+  }
+
+  /**
+   * As {@link commitsChanging}, along a line the caller chose: each commit of `line` (full ids) against the one after
+   * it, and the last one against nothing when it is a root commit. For a history that goes on at another parent than the first one, which
+   * `git log --first-parent` cannot follow. One git process.
+   */
+  async commitsChangingAlong(
+    line: readonly string[],
+    paths: readonly string[],
+    pattern: string | null,
+  ): Promise<PathCommit[]> {
+    const ids = line.map((commit) => assertObjectId(commit, "commit"));
+    if (paths.length === 0 || ids.length === 0) return [];
+    const pairs = ids.map((id, index) => [id, ...ids.slice(index + 1, index + 2)].join(" "));
+    const result = await this.git(
+      [
+        "diff-tree",
+        // Without it a change beside the path, in the same folder, counts as well.
+        "-r",
+        "--stdin",
+        "--root",
+        "--no-patch",
+        "--extended-regexp",
+        ...(pattern === null ? [] : [`-G${pattern}`]),
+        PATH_COMMIT_FORMAT,
+        "--",
+        ...literalPaths(paths),
+      ],
+      { input: `${pairs.join("\n")}\n` },
+    );
+    return pathCommits(result.stdout, "\n");
   }
 
   /**

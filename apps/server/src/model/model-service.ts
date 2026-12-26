@@ -617,28 +617,40 @@ export class ModelService {
   /**
    * The commits of `head`'s first-parent history that changed a line matching `pattern` in one of
    * `paths`, newest first, at most `limit` (`GitWorkspace.commitsChanging`): the „Statusverlauf“
-   * of a process (#402). Reads git only; the caller checks the reader's rights.
+   * of a process (#402); `pattern` `null`: every commit that changed one of them, for the versions of a
+   * document (#558). Reads git only; the caller checks the reader's rights.
    */
   async commitsChanging(
     head: string,
     paths: readonly string[],
-    pattern: string,
+    pattern: string | null,
     limit: number,
   ): Promise<PathCommit[]> {
     return (await this.workspace()).commitsChanging(head, paths, pattern, limit);
+  }
+
+  /** The commits of `line` that changed `paths` (`GitWorkspace.commitsChangingAlong`). */
+  async commitsChangingAlong(
+    line: readonly string[],
+    paths: readonly string[],
+    pattern: string | null,
+  ): Promise<PathCommit[]> {
+    return (await this.workspace()).commitsChangingAlong(line, paths, pattern);
   }
 
   /**
    * The texts of `paths` at many `commits` (full ids), by `<commit>:<path>`, with two git
    * processes for all of them (`GitWorkspace.readFileVersions`): the „Statusverlauf“ reads a page
    * of a file's history with it. Not kept in memory here; a version it does not answer is absent
-   * and read with {@link readFile}, as one past {@link FILE_VERSIONS_BYTES}.
+   * and read with {@link readFile}, as one past {@link FILE_VERSIONS_BYTES}; `absent` is filled with the
+   * names no file has.
    */
   async readFileVersions(
     commits: Iterable<string>,
     paths: Iterable<string>,
+    absent?: Set<string>,
   ): Promise<ReadonlyMap<string, string>> {
-    return (await this.workspace()).readFileVersions(commits, paths, FILE_VERSIONS_BYTES);
+    return (await this.workspace()).readFileVersions(commits, paths, FILE_VERSIONS_BYTES, absent);
   }
 
   /**
@@ -648,6 +660,16 @@ export class ModelService {
    */
   async trailersBetween(from: string | null, to: string, key: string): Promise<TrailerCommit[]> {
     return (await this.workspace()).trailersBetween(from, to, key);
+  }
+
+  /** Every commit `commit` reaches, itself included, with its parents (`GitWorkspace.commitParents`). */
+  async commitParents(commit: string): Promise<ReadonlyMap<string, readonly string[]>> {
+    return (await this.workspace()).commitParents(commit);
+  }
+
+  /** The best common ancestor of two commits, or `null` for unrelated histories. */
+  async mergeBase(a: string, b: string): Promise<string | null> {
+    return (await this.workspace()).mergeBase(a, b);
   }
 
   /** Whether commit `a` is an ancestor of (or is) `b` (`GitWorkspace.isAncestor`). */
@@ -1115,7 +1137,7 @@ export class ModelService {
     readonly proposal: number;
     readonly actor: AuditActor | null;
   }): Promise<void> {
-    await this.recordMerge({ ...merge, origin: "merge" });
+    await this.recordMerge({ ...merge, origin: "merge", recovered: true });
   }
 
   /** The `app_commits` row and the audit event of a merge commit on `ref`; failures are logged. */
@@ -1127,6 +1149,7 @@ export class ModelService {
     readonly origin: Origin;
     readonly actor: AuditActor | null;
     readonly proposal?: number | undefined;
+    readonly recovered?: true;
   }): Promise<void> {
     await this.appCommitWritten({
       commit: merge.commit,
@@ -1145,6 +1168,7 @@ export class ModelService {
         new: merge.commit,
         paths: [...merge.paths].sort(),
         ...(merge.proposal === undefined ? {} : { proposal: merge.proposal }),
+        ...(merge.recovered === undefined ? {} : { recovered: merge.recovered }),
       },
       this.log,
       { ref: merge.ref, commit: merge.commit },

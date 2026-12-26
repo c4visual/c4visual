@@ -445,6 +445,13 @@ Bild mit den Dateien, die es nennen.
 „Ungenutzt“ auf derselben Seite dient dem Aufräumen: Bilder, die seit 30 Tagen niemand hochgeladen hat und
 die heute kein Dokument nennt. Sie zu löschen gibt Platz frei und sperrt nichts.
 
+### In der Freigabe eines Dokuments
+
+Jeder Text eines Dokuments nennt, wer ihn freigegeben oder übernommen hat, für alle, die das Modell lesen, und
+auf seinem Ausdruck. Dieser Eintrag läuft nicht ab, und die App hat keine Aktion, die einen Namen daraus
+entfernt: Eine Anweisung in der Fertigung muss noch sagen, wer hinter ihr steht. Sprechen Sie vor den ersten
+Dokumenten mit dem Betriebsrat darüber ([ADR-0049](../../adr/0049-documents-belong-to-processes-and-steps.md)).
+
 ### In einem Kommentar zu einem Prozess
 
 Auf der Prozessseite „Löschen“ am Kommentar, oder „Antwort löschen“ an einer Antwort. Ein Admin

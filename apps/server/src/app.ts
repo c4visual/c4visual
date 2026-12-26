@@ -59,6 +59,7 @@ import {
   requireNoForeignAppData,
   requirePublicDemoContent,
 } from "./demo/public-demo-content.ts";
+import { approvedAudit, DocumentApprovals } from "./documents/approvals.ts";
 import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
@@ -97,6 +98,7 @@ import { registerCommitRoutes } from "./routes/commits.ts";
 import { registerCompareRoutes } from "./routes/compare.ts";
 import { registerDemoRoutes } from "./routes/demo.ts";
 import { undeclaredProblem } from "./routes/descriptors.ts";
+import { registerDocumentRoutes } from "./routes/documents.ts";
 import { registerEditRoutes } from "./routes/edits.ts";
 import { registerGitRoutes } from "./routes/git.ts";
 import { registerHealthRoutes } from "./routes/health.ts";
@@ -161,6 +163,8 @@ declare module "fastify" {
     readonly mirror: MirrorService;
     /** Email notifications (mail/mail-service.ts, ADR-0036): the outbox, its rounds, the status. */
     readonly mail: MailService;
+    /** Who stands behind the texts of documents (documents/approvals.ts, ADR-0049 §7). */
+    readonly documentApprovals: DocumentApprovals;
   }
 }
 
@@ -297,6 +301,11 @@ export interface AppDependencies {
    * {@link AUDIT_PRUNE_INTERVAL_MS} (daily).
    */
   readonly auditPruneIntervalMs?: number;
+  /**
+   * The approvals of documents (ADR-0049 §7): how often texts without a record are looked for after the first
+   * time at startup (hourly), and how long that waits for a write to finish its own record (30 s).
+   */
+  readonly documentApprovals?: { readonly sweepIntervalMs?: number; readonly settleMs?: number };
   /**
    * How often API tokens that expired long ago are deleted after the prune at startup.
    * Default: {@link TOKEN_PRUNE_INTERVAL_MS} (daily).
@@ -538,7 +547,20 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   // Before the pool and the other services close: kills a running push, ends the sweep.
   app.addHook("onClose", () => mirror.stop());
   // Every channel's ref updates reach the mirror through the audit port (mirroredAudit).
-  const recordAudit = mirroredAudit(deps.recordAudit ?? databaseAudit(db), mirror);
+  // So do the approvals of documents (approvedAudit, ADR-0049 §7), which read the models made below.
+  const approvals = new DocumentApprovals({
+    db,
+    models: () => models,
+    log: app.log,
+    ...(deps.documentApprovals?.settleMs === undefined
+      ? {}
+      : { settleMs: deps.documentApprovals.settleMs }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const recordAudit = approvedAudit(
+    mirroredAudit(deps.recordAudit ?? databaseAudit(db), mirror),
+    approvals,
+  );
   const auditPrune = scheduleAuditPrune({
     prune: () => pruneAuditEvents(db, config.auditRetentionDays),
     intervalMs: deps.auditPruneIntervalMs ?? AUDIT_PRUNE_INTERVAL_MS,
@@ -617,6 +639,12 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   models.onKeysRenamedOnMain((renamed) => processComments.followRenames(renamed));
+  // Texts without an approval get one from their commit: at startup (onReady), then every hour.
+  const approvalSweep = approvals.schedule(deps.documentApprovals?.sweepIntervalMs);
+  app.decorate("documentApprovals", approvals);
+  app.addHook("onClose", async () => {
+    await Promise.all([approvals.stop(), approvalSweep.stop()]);
+  });
   // The pictures of documents (ADR-0049 §6).
   const pictures = new PictureService({
     db,
@@ -1036,6 +1064,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
+  registerDocumentRoutes(app, { models, approvals, pictures });
   registerRoleMappingRoutes(app, { db, recordAudit });
   registerRoleAssignmentRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerLocalAccountRoutes(app, {
@@ -1217,6 +1246,11 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     await proposals.reconcile().catch((error: unknown) => {
       app.log.error({ err: error }, "proposal reconcile failed");
     });
+    // Texts that came in without a record of who let them in (ADR-0049 §7).
+    await approvals.sweepAtStart().catch((error: unknown) => {
+      app.log.error({ err: error }, "document approvals: sweep failed");
+    });
+    approvalSweep.start();
     // Comments a rename left behind when the process stopped before it moved them (#425).
     await processComments.followMissedRenames().catch((error: unknown) => {
       app.log.error({ err: error }, "process comment renames not followed");

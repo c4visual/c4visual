@@ -28,9 +28,25 @@ export function stepSequencesOf(model: CompanyModel, files: BpmnFiles): StepSequ
       graphs.set(process.bpmnFile, graph);
     }
     const lanes = lanesOf(process, parsed.document);
-    sequences[process.key] = { order: graph.order, lanes, flow: graph.flow };
+    const tasks = drawnTasks(process, parsed.document);
+    sequences[process.key] = {
+      order: graph.order,
+      lanes,
+      flow: graph.flow,
+      ...(Object.keys(tasks).length === 0 ? {} : { tasks }),
+    };
   }
   return sequences;
+}
+
+/** The drawn tasks without a `step`, by id: their names (`StepSequence.tasks`). */
+function drawnTasks(process: Process, document: BpmnDocument): Record<string, string> {
+  const declared = new Set(process.steps.map(({ id }) => id));
+  const tasks: Record<string, string> = {};
+  for (const node of document.flowNodes) {
+    if (node.task && !declared.has(node.id)) tasks[node.id] = node.name ?? "";
+  }
+  return tasks;
 }
 
 /**

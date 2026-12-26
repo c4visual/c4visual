@@ -1,0 +1,964 @@
+import type { DocumentApproval, DocumentBasis, DocumentVersion } from "@c4visual/api-contract";
+import { DOCUMENT_VERSIONS_MAX, refKind } from "@c4visual/api-contract";
+import {
+  type CompanyModel,
+  type DocumentTargetFacts,
+  documentFacts,
+  type ElementKey,
+  elementsOfKind,
+  type ModelDocument,
+  type StepSequences,
+  sameFacts,
+} from "@c4visual/model";
+import type { PathCommit } from "@c4visual/workspace";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { loadAuthContext } from "../auth/grants.ts";
+import { hasRole } from "../auth/roles.ts";
+import type { Database } from "../db/client.ts";
+import { documentApprovals, documentFactRows, type StoredFactPart, users } from "../db/schema.ts";
+import type { ModelService } from "../model/model-service.ts";
+import { type Schedule, schedule } from "../schedule.ts";
+import type { RecordAudit, RefUpdateEvent } from "../write/audit.ts";
+import {
+  cameFromElsewhere,
+  type DeclarationCache,
+  type DocumentPlace,
+  DocumentReader,
+  documentChanges,
+  isUnreadable,
+  RefHistory,
+  type RefMove,
+} from "./history.ts";
+
+// Who stands behind a document's text, and what the text rests on (ADR-0049 §7, #558). App data in
+// PostgreSQL: this file is its one writer. Every channel that moves `main` or a scenario tells it
+// through the audit port ({@link approvedAudit}), so none can be forgotten.
+
+/** A document whose text can be read. */
+type TextDocument = ModelDocument & { readonly content: string };
+
+type ApprovalRow = typeof documentApprovals.$inferSelect;
+type FactRow = typeof documentFactRows.$inferSelect;
+
+/** A version as it was compiled. */
+interface Compiled {
+  readonly model: CompanyModel;
+  readonly stepSequences: StepSequences;
+}
+
+const NOTHING: Compiled = {
+  model: { elements: {}, relationships: [], propertyScales: {} } as unknown as CompanyModel,
+  stepSequences: {},
+};
+
+interface ApprovalLog {
+  info(object: object, message: string): void;
+  error(object: object, message: string): void;
+}
+
+export interface DocumentApprovalsDeps {
+  readonly db: Database;
+  readonly models: () => ModelService;
+  readonly log: ApprovalLog;
+  readonly now?: () => Date;
+  /** How long a sweep waits before it judges a branch: {@link SETTLE_MS}. */
+  readonly settleMs?: number;
+}
+
+/** What `documentText` tells beside the text. */
+export interface TextApproval {
+  readonly approval: DocumentApproval | null;
+  readonly basis: DocumentBasis[];
+}
+
+/** How often texts without a record are looked for, after the first time at startup. */
+export const APPROVAL_SWEEP_INTERVAL_MS = 60 * 60_000;
+
+/**
+ * A branch moves first and its record is written right after. A sweep that saw the new head in between
+ * would record less than the write itself knows, so it judges the heads it saw this long ago.
+ */
+const SETTLE_MS = 30_000;
+
+/**
+ * Commits looked at for the one that brought a text without a record: more than for the list of versions,
+ * since a text nobody touched for years may lie under many changes of its neighbours.
+ */
+const MAX_COMMITS = 10_000;
+
+/** Histories kept in memory, one for each head. */
+const HISTORIES = 8;
+
+/** `main` and the scenarios: a text that reaches one of them has been let in by somebody. */
+function isApprovingRef(ref: string): boolean {
+  const kind = refKind(ref);
+  return kind === "main" || kind === "scenario";
+}
+
+/** The refs whose commits get a record later: whatever only a proposal holds has none. */
+function isSharedRef(ref: string): boolean {
+  const kind = refKind(ref);
+  return isApprovingRef(ref) || kind === "snapshot" || kind === "demo";
+}
+
+/**
+ * The audit port, telling the approvals about every ref update first (as `mirroredAudit` tells the mirror):
+ * each update of every channel reaches it once, after its compare-and-swap (ADR-0021). It is waited for,
+ * so whoever reads the document after a save sees who let it in; it never fails the write.
+ */
+export function approvedAudit(
+  recordAudit: RecordAudit,
+  approvals: Pick<DocumentApprovals, "refUpdated">,
+): RecordAudit {
+  return async (event, tx) => {
+    if (event.type === "ref-update") await approvals.refUpdated(event);
+    await recordAudit(event, tx);
+  };
+}
+
+export class DocumentApprovals {
+  private readonly db: Database;
+  private readonly models: () => ModelService;
+  private readonly log: ApprovalLog;
+  private readonly now: () => Date;
+  private readonly settleMs: number;
+  private readonly histories = new Map<string, Promise<RefHistory>>();
+  private readonly declarations: DeclarationCache = new Map();
+  private stopped = false;
+  /** The sweep running now; the next one waits for it. */
+  private sweeping: Promise<void> = Promise.resolve();
+
+  constructor(deps: DocumentApprovalsDeps) {
+    this.db = deps.db;
+    this.models = deps.models;
+    this.log = deps.log;
+    this.now = deps.now ?? (() => new Date());
+    this.settleMs = deps.settleMs ?? SETTLE_MS;
+  }
+
+  // ------------------------------------------------------------------------------- recording
+
+  /** Records what a ref update let in. Never fails: the write it follows has happened. */
+  async refUpdated(event: RefUpdateEvent): Promise<void> {
+    const { ref, new: head } = event;
+    if (head === null) return;
+    try {
+      if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
+      // Set onto commits that exist already: nobody let a text in, so the commits themselves tell.
+      else if (isSharedRef(ref)) this.sweepLater([head], refKind(ref) === "demo" ? 0 : undefined);
+    } catch (error) {
+      this.log.error({ err: error, ref, commit: head }, "document approvals not recorded");
+    }
+  }
+
+  private async recordUpdate(event: RefUpdateEvent, head: string): Promise<void> {
+    const models = this.models();
+    const { result: after } = await models.readCompiled(head);
+    const documents = textDocuments(after.model);
+    if (documents.length === 0) return;
+    const old = event.old ?? (await this.startOf(event.ref, head));
+    const before: Compiled = old === null ? NOTHING : (await models.readCompiled(old)).result;
+    // Read anew: somebody may have looked at the head before this update was known.
+    this.histories.delete(head);
+    const history = await this.historyOf(head, { from: event.old, to: head });
+    /** What a key of the version before may be called now, and what one of now was called then. */
+    const then = (key: string) =>
+      (old === null ? [] : history.earlierKeys(key, old)).flatMap(({ name, instead }) => {
+        const element = elementOf(before.model, name);
+        // It has another name now: this one was given to something new.
+        const gone = instead.some((other) => elementOf(after.model, other) !== undefined);
+        return element === undefined || gone ? [] : [element];
+      });
+    const names: Names = {
+      later: (key) => (old === null ? new Set([key]) : history.laterKeys(key, old)),
+      now: (key) => {
+        const later = [...names.later(key)];
+        return later.find((name) => elementOf(after.model, name) !== undefined) ?? key;
+      },
+      before: (key) => {
+        const [first, ...others] = then(key);
+        const itself = [first, ...others].find((element) => element?.key === key);
+        // A `local` element mapped onto one of the catalog that was there already: no rename of that one.
+        const mapped =
+          itself !== undefined &&
+          first?.provenance.local === true &&
+          elementOf(after.model, key)?.provenance.local !== true;
+        return (mapped ? itself : first)?.key;
+      },
+    };
+    const contents = [...new Set(documents.map(({ content }) => content))];
+    const [approvals, facts] = await Promise.all([
+      this.approvalsOf(contents),
+      this.factsOf(contents),
+    ]);
+    // What a sweep read from this very commit counts only when another branch had the commit before:
+    // else the sweep was quicker than this record of the write itself.
+    const swept = [...approvals, ...facts].some((row) => row.commit === head && row.fromCommit);
+    const elsewhere = swept && (await this.isOnAnother(event.ref, head));
+    // Brought along: recorded on the other side of a merge, or on the branch this one follows.
+    const brought = (row: ApprovalRow | FactRow, document: TextDocument) =>
+      row.content === document.content &&
+      (row.commit !== head || !row.fromCommit || elsewhere) &&
+      history.contains(row.commit) &&
+      (old === null || !history.reaches(old, row.commit)) &&
+      history.laterKeys(row.document, row.commit).has(document.key);
+
+    const person = await this.personOf(event);
+    const at = this.now();
+    const { newApprovals, newFacts } = await history.settle(() => {
+      const newApprovals: (typeof documentApprovals.$inferInsert)[] = [];
+      const newFacts: (typeof documentFactRows.$inferInsert)[] = [];
+      for (const document of documents) {
+        const known = then(document.key)
+          .filter((element) => element.kind === "document")
+          .sort(
+            (a, b) =>
+              Number(b.content === document.content) - Number(a.content === document.content),
+          )[0];
+        const same = known?.content === document.content;
+        const merged = !same && approvals.some((row) => brought(row, document));
+        const added = same || merged;
+        const counting = added
+          ? bestApproval(history, approvals, document.key, document.content, 0)
+          : undefined;
+        const along = facts.filter((row) => brought(row, document));
+        if (!added) {
+          newApprovals.push({
+            document: document.key,
+            content: document.content,
+            commit: head,
+            state: person.approves(document) ? "approved" : "taken-over",
+            personId: person.id,
+            personName: person.name,
+            transport: event.actor?.transport ?? null,
+            at,
+            fromCommit: false,
+          });
+        }
+        for (const target of documentFacts(after.model, after.stepSequences, document)) {
+          const named = (line: { readonly target: string; readonly step?: string }) =>
+            names.later(line.target).has(target.target) && line.step === target.step;
+          if (added) {
+            if (same && known.describes.some(named)) continue;
+            // Only facts that are shown with the approval that counts make these needless.
+            if (counting && factsFor(history, along, document, target, counting)) continue;
+          }
+          newFacts.push({
+            document: document.key,
+            content: document.content,
+            commit: head,
+            target: target.target,
+            step: target.step ?? "",
+            // A line the text did not have before belongs to this commit, whichever approval counts.
+            added: added || (known !== undefined && !known.describes.some(named)),
+            parts: withChanges(target, before, names),
+            fromCommit: false,
+          });
+        }
+      }
+      return { newApprovals, newFacts };
+    });
+    await this.store(newApprovals, newFacts);
+    if (newApprovals.length + newFacts.length > 0) {
+      this.log.info(
+        { ref: event.ref, commit: head, approvals: newApprovals.length, facts: newFacts.length },
+        "document approvals recorded",
+      );
+    }
+  }
+
+  /** The version a new branch is compared with: where it left `main`. */
+  private async startOf(ref: string, head: string): Promise<string | null> {
+    if (refKind(ref) === "main") return null;
+    const main = await this.models().resolve("main");
+    return main === null ? null : this.models().mergeBase(main, head);
+  }
+
+  /** Who acts, and for which documents their word is the department's own (ADR-0049 §7). */
+  private async personOf(event: RefUpdateEvent) {
+    const { actor } = event;
+    if (actor === null) return { id: null, name: null, approves: () => false };
+    const [[user], access] = await Promise.all([
+      this.db
+        .select({ displayName: users.displayName, subject: users.subject })
+        .from(users)
+        .where(eq(users.id, actor.userId)),
+      loadAuthContext(this.db, actor.userId, "session"),
+    ]);
+    const approves = ({ department }: ModelDocument) =>
+      // After a crash nobody knows which roles the person had when they merged.
+      event.recovered !== true &&
+      (department === undefined
+        ? access.role !== null && hasRole(access.role, "expert")
+        : access.departments.includes(department.slice("org:".length)));
+    return {
+      id: user === undefined ? null : actor.userId,
+      name: user === undefined ? null : (user.displayName ?? user.subject),
+      approves,
+    };
+  }
+
+  private async store(
+    approvals: readonly (typeof documentApprovals.$inferInsert)[],
+    facts: readonly (typeof documentFactRows.$inferInsert)[],
+  ): Promise<void> {
+    if (approvals.length + facts.length === 0) return;
+    await this.db.transaction(async (tx) => {
+      for (const row of approvals) {
+        // A record made from the commit alone gives way to the one of the write; no other changes.
+        const { document: _d, content: _c, commit: _o, ...set } = row;
+        await tx
+          .insert(documentApprovals)
+          .values(row)
+          .onConflictDoUpdate({
+            target: [
+              documentApprovals.document,
+              documentApprovals.content,
+              documentApprovals.commit,
+            ],
+            set,
+            setWhere: and(eq(documentApprovals.fromCommit, true), sql`${row.fromCommit} = false`),
+          });
+      }
+      for (const row of facts) {
+        const { document: _d, content: _c, commit: _o, target: _t, step: _s, ...set } = row;
+        await tx
+          .insert(documentFactRows)
+          .values(row)
+          .onConflictDoUpdate({
+            target: [
+              documentFactRows.document,
+              documentFactRows.content,
+              documentFactRows.commit,
+              documentFactRows.target,
+              documentFactRows.step,
+            ],
+            set,
+            setWhere: and(eq(documentFactRows.fromCommit, true), sql`${row.fromCommit} = false`),
+          });
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------------- reading
+
+  /** Who stands behind the text of `document` in the version `head`, and what it rests on. */
+  async approvalAt(ref: string, head: string, document: ModelDocument): Promise<TextApproval> {
+    if (!hasText(document)) return { approval: null, basis: [] };
+    const history = await this.historyOf(head);
+    const [approvals, facts] = await Promise.all([
+      this.approvalsOf([document.content]),
+      this.factsOf([document.content]),
+    ]);
+    const { result: compiled } = await this.models().readCompiled(head);
+    const { content } = document;
+    const row = await history.settle(() =>
+      bestApproval(history, approvals, document.key, content, 0),
+    );
+    const missing = await this.missing(ref, history, compiled, document, row, facts);
+    if (row === undefined && missing.approval === undefined) return { approval: null, basis: [] };
+    const approval = row ?? (missing.approval as ApprovalRow);
+    const [shown] = await this.shown([approval]);
+    const basis = await history.settle(() =>
+      documentFacts(compiled.model, compiled.stepSequences, document).flatMap(
+        (target): DocumentBasis[] => {
+          const found =
+            factsFor(history, facts, document, target, approval) ??
+            missing.facts.find(
+              (fact) => fact.target === target.target && fact.step === (target.step ?? ""),
+            );
+          if (found === undefined) return [];
+          return [
+            {
+              target: target.target,
+              ...(target.step === undefined ? {} : { step: target.step }),
+              commit: found.commit,
+              parts: found.parts.map((part) => ({ ...part, facts: [...part.facts] })),
+            },
+          ];
+        },
+      ),
+    );
+    return { approval: shown ?? null, basis };
+  }
+
+  /** The versions of the text of `document`, newest first, each with who stands behind it. */
+  async versionsAt(
+    ref: string,
+    head: string,
+    document: ModelDocument,
+  ): Promise<{ versions: DocumentVersion[]; complete: boolean }> {
+    const history = await this.historyOf(head);
+    const found: { commit: PathCommit; key: string; content: string; last: Version }[] = [];
+    let complete = false;
+    let skipped = false;
+    /**
+     * The newest version the text at hand stood in. An approval counts up to there: that of a push lies on the
+     * pushed head, which may come after the commit that changed the text.
+     */
+    let last: Version = { history, index: 0, key: document.key };
+    const changes = documentChanges(this.historyDeps(), history, placeOf(document), {
+      reader: this.reader(),
+    });
+    for await (const change of changes) {
+      const { commit, after, before, parent } = change;
+      if (before?.content !== after.content) {
+        if (after.content !== undefined) {
+          if (found.length === DOCUMENT_VERSIONS_MAX) break;
+          found.push({ commit, key: after.key, content: after.content, last });
+        }
+        if (before !== null && parent !== null) {
+          const index = change.history.indexOf(parent) ?? change.index + 1;
+          last = { history: change.history, index, key: before.key };
+        }
+      }
+      if (change.skipped) skipped = true;
+      if (before === null) {
+        complete = !skipped && !(await cameFromElsewhere(this.models(), change));
+      }
+    }
+    const approvals = await this.approvalsOf([...new Set(found.map(({ content }) => content))]);
+    const authors = await this.peopleOf(found.map(({ commit }) => commit));
+    const rows = await Promise.all(
+      found.map(async ({ commit, key, content, last }) => {
+        const row = await last.history.settle(() =>
+          bestApproval(last.history, approvals, last.key, content, last.index),
+        );
+        if (row !== undefined) return row;
+        return (await this.isShared(ref, commit.commit))
+          ? fromCommit(commit, key, content, authors)
+          : undefined;
+      }),
+    );
+    const shown = new Map<ApprovalRow, DocumentApproval>();
+    const known = rows.filter((row) => row !== undefined);
+    for (const [index, approval] of (await this.shown(known)).entries()) {
+      shown.set(known[index] as ApprovalRow, approval);
+    }
+    return {
+      versions: found.map(({ commit, content }, index) => {
+        const row = rows[index];
+        return {
+          commit: commit.commit,
+          at: isoDate(commit.date),
+          author: commit.author.name || null,
+          content,
+          approval: row === undefined ? null : (shown.get(row) ?? null),
+        };
+      }),
+      complete,
+    };
+  }
+
+  /** The approvals as the contract tells them, each person by their name of today. */
+  private async shown(rows: readonly ApprovalRow[]): Promise<DocumentApproval[]> {
+    const ids = [...new Set(rows.flatMap(({ personId }) => personId ?? []))];
+    const people =
+      ids.length === 0
+        ? []
+        : await this.db
+            .select({ id: users.id, displayName: users.displayName })
+            .from(users)
+            .where(inArray(users.id, ids));
+    const names = new Map(people.map(({ id, displayName }) => [id, displayName]));
+    return rows.map((row) => ({
+      state: row.state,
+      person: (row.personId === null ? null : names.get(row.personId)) ?? row.personName,
+      at: row.at.toISOString(),
+      commit: row.commit,
+      channel: row.transport,
+    }));
+  }
+
+  // -------------------------------------------------------------------- from the commit alone
+
+  /**
+   * What no record tells of the text in the version `history.head`: its approval, when `row` is
+   * absent, and the facts of each `describes` line without any. Both read from the commits that brought
+   * them; nothing for a text that only a proposal holds.
+   */
+  private async missing(
+    ref: string,
+    history: RefHistory,
+    compiled: Compiled,
+    document: TextDocument,
+    row: ApprovalRow | undefined,
+    rows: readonly FactRow[],
+    reader = this.reader(),
+  ): Promise<{ approval: ApprovalRow | undefined; facts: FactRow[] }> {
+    const targets = await history.settle(() =>
+      documentFacts(compiled.model, compiled.stepSequences, document).filter(
+        (target) =>
+          row === undefined || factsFor(history, rows, document, target, row) === undefined,
+      ),
+    );
+    if (row !== undefined && targets.length === 0) return { approval: undefined, facts: [] };
+    /** The commit that brought the text, and the one that attached it to each target. */
+    let text: { commit: PathCommit; key: string } | undefined;
+    const attached = new Map<DocumentTargetFacts, { commit: PathCommit; key: string }>();
+    const open = new Map(targets.map((target) => [target, target.target as string]));
+    const changes = documentChanges(this.historyDeps(), history, placeOf(document), {
+      reader,
+      maxCommits: MAX_COMMITS,
+    });
+    for await (const change of changes) {
+      const { commit, index, after, before, parent } = change;
+      for (const [target, key] of open) {
+        const names =
+          parent === null
+            ? []
+            : await change.history.settle(() => change.history.earlierKeys(key, parent, index));
+        const earlier = names.find(({ name }) =>
+          before?.describes.some((line) => line.target === name && line.step === target.step),
+        )?.name;
+        if (earlier !== undefined) open.set(target, earlier);
+        else {
+          attached.set(target, { commit, key: after.key });
+          open.delete(target);
+        }
+      }
+      if (before?.content === after.content) continue;
+      text = { commit, key: after.key };
+      break;
+    }
+    if (row === undefined) {
+      if (text === undefined || !(await this.isShared(ref, text.commit.commit))) {
+        return { approval: undefined, facts: [] };
+      }
+    }
+    const approval =
+      row ??
+      fromCommit(
+        (text as { commit: PathCommit }).commit,
+        (text as { key: string }).key,
+        document.content,
+        await this.peopleOf([(text as { commit: PathCommit }).commit]),
+      );
+    const facts: FactRow[] = [];
+    for (const target of targets) {
+      const since = attached.get(target) ?? text;
+      const then =
+        since === undefined
+          ? undefined
+          : await this.factAt(history, since.commit.commit, since.key, document, target);
+      // The commit that attached it cannot be found or read: then as they are in this version.
+      const fact = then ?? factRow(history.head, document.key, document, target);
+      if (!(await this.isShared(ref, fact.commit))) continue;
+      facts.push({ ...fact, added: fact.commit !== approval.commit });
+    }
+    return { approval: row === undefined ? approval : undefined, facts };
+  }
+
+  /** The facts of one `describes` line as of a commit of the history, without what changed with it. */
+  private async factAt(
+    history: RefHistory,
+    commit: string,
+    key: string,
+    document: TextDocument,
+    target: DocumentTargetFacts,
+  ): Promise<FactRow | undefined> {
+    let result: Compiled;
+    try {
+      ({ result } = await this.models().readCompiled(commit));
+    } catch (error) {
+      if (isUnreadable(error)) return undefined;
+      throw error;
+    }
+    const then = elementOf(result.model, key);
+    if (then?.kind !== "document") return undefined;
+    const found = await history.settle(() =>
+      documentFacts(result.model, result.stepSequences, then).find(
+        (one) =>
+          one.step === target.step && history.laterKeys(one.target, commit).has(target.target),
+      ),
+    );
+    return found === undefined ? undefined : factRow(commit, key, document, found);
+  }
+
+  /** The people of this install the authors of `commits` are, by the email their commits carry. */
+  private async peopleOf(commits: readonly PathCommit[]): Promise<ReadonlyMap<string, Person>> {
+    const emails = [...new Set(commits.map(({ author }) => author.email.toLowerCase()))].filter(
+      (email) => email !== "",
+    );
+    const people = new Map<string, Person>();
+    if (emails.length === 0) return people;
+    // Someone without an address writes as `<user id>@users.c4visual.invalid` (`authorOf`).
+    const ids = emails.flatMap(
+      (email) =>
+        /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})@users\.c4visual\.invalid$/.exec(
+          email,
+        )?.[1] ?? [],
+    );
+    const rows = await this.db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+        subject: users.subject,
+      })
+      .from(users)
+      .where(
+        or(
+          inArray(sql`lower(${users.email})`, emails),
+          ids.length === 0 ? undefined : inArray(users.id, ids),
+        ),
+      );
+    const twice = new Set<string>();
+    for (const row of rows) {
+      const person = { id: row.id, name: row.displayName ?? row.subject };
+      for (const email of [row.email?.toLowerCase(), `${row.id}@users.c4visual.invalid`]) {
+        if (email === undefined) continue;
+        // Two accounts with one address: nobody can say which of them it was.
+        if (people.has(email)) twice.add(email);
+        people.set(email, person);
+      }
+    }
+    for (const email of twice) people.delete(email);
+    return people;
+  }
+
+  /** Whether `main`, a scenario, a snapshot or a demo ref contains `commit` of `ref`'s history. */
+  private async isShared(ref: string, commit: string): Promise<boolean> {
+    return isSharedRef(ref) || this.isOnAnother(ref, commit);
+  }
+
+  /** Whether `main`, a scenario, a snapshot or a demo ref other than `ref` contains `commit`. */
+  private async isOnAnother(ref: string, commit: string): Promise<boolean> {
+    const models = this.models();
+    for (const { name, commit: head } of await models.listRefs()) {
+      if (name !== ref && isSharedRef(name) && (await models.isAncestor(commit, head))) return true;
+    }
+    return false;
+  }
+
+  // --------------------------------------------------------------------------------- sweeping
+
+  /**
+   * Before the server listens: looks at the heads as they are now, which no write is recording, and goes on in
+   * the background, since an adopted repository may take a while.
+   */
+  async sweepAtStart(): Promise<void> {
+    this.sweepLater(await this.sharedHeads(), 0);
+  }
+
+  /** Looks for texts without a record every {@link APPROVAL_SWEEP_INTERVAL_MS}. */
+  schedule(intervalMs = APPROVAL_SWEEP_INTERVAL_MS): Schedule {
+    return schedule({
+      job: () => this.sweep(),
+      intervalMs,
+      onError: (error) => this.log.error({ err: error }, "document approvals: sweep failed"),
+    });
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    await this.sweeping;
+  }
+
+  private sweepLater(heads: readonly string[], settleMs: number | undefined): void {
+    void this.sweep(heads, settleMs).catch((error: unknown) =>
+      this.log.error({ err: error }, "document approvals: sweep failed"),
+    );
+  }
+
+  /**
+   * Gives every text at `heads` (default: of every shared ref) that has no record one from its commit: after a
+   * crash between a commit and its record, in an adopted or restored repository, and for the demo company
+   * beside the own data (ADR-0049 §7).
+   */
+  sweep(heads?: readonly string[], settleMs = this.settleMs): Promise<void> {
+    const run = this.sweeping.then(async () => {
+      const models = this.models();
+      const seen = heads ?? (await this.sharedHeads());
+      if (settleMs > 0) await this.pause(settleMs);
+      for (const head of new Set(seen)) {
+        if (this.stopped) return;
+        try {
+          // One `ls-tree`: a workspace without documents is compiled for nobody.
+          if ((await models.readDocuments(head)).length > 0) await this.sweepHead(head);
+        } catch (error) {
+          // One old snapshot that cannot be read does not cost the others their records.
+          this.log.error({ err: error, commit: head }, "document approvals: sweep failed");
+        }
+      }
+    });
+    this.sweeping = run.catch(() => undefined);
+    return run;
+  }
+
+  private async sharedHeads(): Promise<string[]> {
+    const refs = await this.models().listRefs();
+    return refs.filter(({ name }) => isSharedRef(name)).map(({ commit }) => commit);
+  }
+
+  private async sweepHead(head: string): Promise<void> {
+    const { result: compiled } = await this.models().readCompiled(head);
+    const documents = textDocuments(compiled.model);
+    if (documents.length === 0) return;
+    const history = await this.historyOf(head);
+    const contents = [...new Set(documents.map(({ content }) => content))];
+    const [approvals, facts] = await Promise.all([
+      this.approvalsOf(contents),
+      this.factsOf(contents),
+    ]);
+    const reader = this.reader();
+    const record = async (document: TextDocument) => {
+      const row = await history.settle(() =>
+        bestApproval(history, approvals, document.key, document.content, 0),
+      );
+      const missing = await this.missing("main", history, compiled, document, row, facts, reader);
+      const { id: _, ...approval } = missing.approval ?? { id: 0 };
+      await this.store(
+        missing.approval === undefined ? [] : [approval as typeof documentApprovals.$inferInsert],
+        missing.facts.map(({ id: __, ...fact }) => fact),
+      );
+      return (missing.approval === undefined ? 0 : 1) + missing.facts.length;
+    };
+    let recorded = 0;
+    const failed: unknown[] = [];
+    for (const document of documents) {
+      if (this.stopped) return;
+      try {
+        recorded += await record(document);
+      } catch (error) {
+        failed.push(error);
+      }
+    }
+    if (failed.length > 0) {
+      this.log.error(
+        { err: failed[0], commit: head, documents: failed.length },
+        "document approvals: some documents not recorded",
+      );
+    }
+    if (recorded > 0) {
+      this.log.info({ commit: head, recorded }, "document approvals recorded from commits");
+    }
+  }
+
+  private async pause(ms: number): Promise<void> {
+    const end = Date.now() + ms;
+    while (!this.stopped && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(250, end - Date.now())).unref());
+    }
+  }
+
+  // ---------------------------------------------------------------------------------- shared
+
+  private reader(): DocumentReader {
+    return new DocumentReader(this.models(), this.declarations);
+  }
+
+  private historyDeps() {
+    return { models: this.models(), db: this.db };
+  }
+
+  private historyOf(head: string, update?: RefMove): Promise<RefHistory> {
+    let reading = this.histories.get(head);
+    if (reading === undefined) {
+      reading = RefHistory.read(this.historyDeps(), head, update);
+      this.histories.set(head, reading);
+      const mine = reading;
+      reading.catch(() => {
+        if (this.histories.get(head) === mine) this.histories.delete(head);
+      });
+      const [oldest] = this.histories.keys();
+      if (this.histories.size > HISTORIES && oldest !== undefined) this.histories.delete(oldest);
+    }
+    return reading;
+  }
+
+  private async approvalsOf(contents: readonly string[]): Promise<ApprovalRow[]> {
+    if (contents.length === 0) return [];
+    return this.db
+      .select()
+      .from(documentApprovals)
+      .where(inArray(documentApprovals.content, [...contents]));
+  }
+
+  private async factsOf(contents: readonly string[]): Promise<FactRow[]> {
+    if (contents.length === 0) return [];
+    return this.db
+      .select()
+      .from(documentFactRows)
+      .where(inArray(documentFactRows.content, [...contents]));
+  }
+}
+
+/** One version of a history, and what the document is called in it. */
+interface Version {
+  readonly history: RefHistory;
+  readonly index: number;
+  readonly key: string;
+}
+
+interface Person {
+  readonly id: string;
+  readonly name: string;
+}
+
+function hasText(document: ModelDocument): document is TextDocument {
+  return document.content !== undefined;
+}
+
+function textDocuments(model: CompanyModel): TextDocument[] {
+  return elementsOfKind(model, "document").filter(hasText);
+}
+
+function elementOf(model: CompanyModel, key: string) {
+  return Object.hasOwn(model.elements, key) ? model.elements[key as ElementKey] : undefined;
+}
+
+function placeOf(document: ModelDocument): DocumentPlace {
+  return {
+    key: document.key,
+    source: document.provenance.file,
+    file: document.file,
+    content: document.content,
+    describes: document.describes,
+  };
+}
+
+/** A git author date (`%aI`, with an offset) as UTC. */
+function dateOf(text: string): Date {
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
+}
+
+const isoDate = (text: string) => dateOf(text).toISOString();
+
+/** The record a commit alone allows: git does not say which role its author had. */
+function fromCommit(
+  commit: PathCommit,
+  document: string,
+  content: string,
+  people: ReadonlyMap<string, Person>,
+): ApprovalRow {
+  const person = people.get(commit.author.email.toLowerCase());
+  return {
+    id: 0,
+    document,
+    content,
+    commit: commit.commit,
+    state: "taken-over",
+    personId: person?.id ?? null,
+    personName: person?.name ?? null,
+    transport: null,
+    at: dateOf(commit.date),
+    fromCommit: true,
+  };
+}
+
+/**
+ * The approval that counts for a text in the version at `index`: of those whose commit it contains and whose
+ * document is this one, „Freigegeben“ before „Übernommen“, then the latest (ADR-0049 §7).
+ */
+function bestApproval(
+  history: RefHistory,
+  rows: readonly ApprovalRow[],
+  document: string,
+  content: string,
+  index: number,
+): ApprovalRow | undefined {
+  return rows
+    .filter(
+      (row) =>
+        row.content === content &&
+        history.contains(row.commit, index) &&
+        history.laterKeys(row.document, row.commit, index).has(document),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.state === "approved") - Number(a.state === "approved") ||
+        b.at.getTime() - a.at.getTime() ||
+        b.id - a.id,
+    )[0];
+}
+
+/**
+ * The facts that belong to `approval` for one `describes` line in the head's version: the latest that attached
+ * the text to it after the approval, else those of the approval itself, else the latest of the same text.
+ */
+function factsFor(
+  history: RefHistory,
+  rows: readonly FactRow[],
+  document: TextDocument,
+  target: DocumentTargetFacts,
+  approval: ApprovalRow,
+): FactRow | undefined {
+  const rank = (row: FactRow) => {
+    if (row.commit === approval.commit) return 1;
+    return row.added && history.reaches(row.commit, approval.commit) ? 2 : 0;
+  };
+  const later = (a: FactRow, b: FactRow) =>
+    rank(a) - rank(b) ||
+    Number(history.reaches(a.commit, b.commit)) - Number(history.reaches(b.commit, a.commit)) ||
+    a.id - b.id;
+  return rows
+    .filter(
+      (row) =>
+        row.content === document.content &&
+        row.step === (target.step ?? "") &&
+        history.contains(row.commit) &&
+        history.laterKeys(row.document, row.commit).has(document.key) &&
+        history.laterKeys(row.target, row.commit).has(target.target),
+    )
+    .reduce<FactRow | undefined>(
+      (best, row) => (best === undefined || later(row, best) > 0 ? row : best),
+      undefined,
+    );
+}
+
+/** The facts of one `describes` line as a commit alone tells them: not what changed with it. */
+function factRow(
+  commit: string,
+  key: string,
+  { content }: TextDocument,
+  target: DocumentTargetFacts,
+): FactRow {
+  return {
+    id: 0,
+    document: key,
+    content,
+    commit,
+    target: target.target,
+    step: target.step ?? "",
+    added: false,
+    parts: target.parts.map((part) => ({ ...part, changed: null })),
+    fromCommit: true,
+  };
+}
+
+/** The names of the elements of two versions, through the renames the app recorded between them. */
+interface Names {
+  later(key: string): ReadonlySet<string>;
+  /** The later name the newer version has, else the name itself. */
+  now(key: string): string;
+  /** The name in the older version, `undefined` for an element it did not have. */
+  before(key: string): string | undefined;
+}
+
+/** The facts of a target, each step with whether the version before had it already with others. */
+function withChanges(
+  target: DocumentTargetFacts,
+  before: Compiled,
+  names: Names,
+): StoredFactPart[] {
+  const key = names.before(target.target);
+  const element = key === undefined ? undefined : elementOf(before.model, key);
+  const [then] =
+    element === undefined
+      ? []
+      : documentFacts(before.model, before.stepSequences, {
+          ...(element.kind === "process" ? { department: element.department } : {}),
+          describes: [
+            { target: key as never, ...(target.step === undefined ? {} : { step: target.step }) },
+          ],
+        });
+  return target.parts.map((part) => {
+    const old = then?.parts.find(({ step }) => step === part.step);
+    return {
+      ...part,
+      changed: old !== undefined && !sameFacts(old, part, (name) => names.now(name) as ElementKey),
+    };
+  });
+}

@@ -273,6 +273,8 @@ describe("route table", () => {
       listPictures: "none",
       removePictures: "none",
       allowPicture: "none",
+      documentText: "read",
+      documentVersions: "read",
       documentArchive: "read",
       createWordImport: "none",
       wordImport: "none",

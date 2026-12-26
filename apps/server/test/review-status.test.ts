@@ -425,6 +425,8 @@ describe("„Statusverlauf“ after review (#424)", () => {
     const server = await startServer({ config: { repoPath }, deps: { workspace } });
     const viewer = await sessionFor(server, [{ role: "viewer" }]);
     const readCompiled = vi.spyOn(server.app.models, "readCompiled");
+    // The startup's look for documents (#558) is over: it has listed the head's tree.
+    await server.app.documentApprovals.sweep([], 0);
     processes.length = 0;
     const history = await historyOf(server.app, viewer.cookie, "angebot");
     expect(history.status, JSON.stringify(history.body)).toBe(200);
@@ -435,7 +437,7 @@ describe("„Statusverlauf“ after review (#424)", () => {
     // The 102 commits of two pages cost no git process each: the head's model, then per page the
     // candidates, their files' blob ids and the blobs not read before.
     expect(processes).toEqual([
-      ...["for-each-ref", "ls-tree", "cat-file"],
+      ...["for-each-ref", "cat-file"],
       ...["log", "cat-file", "cat-file"],
       ...["log", "cat-file"],
     ]);

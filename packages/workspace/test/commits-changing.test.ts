@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,5 +56,25 @@ test("lists the commits that changed a matching line of the paths, newest first"
   expect(await workspace.commitsChanging(head, [FILE], "review_status", 1)).toHaveLength(1);
   expect(await workspace.commitsChanging(head, ["catalog/a.c4v"], "review_status", 10)).toEqual([]);
   expect(await workspace.commitsChanging(head, [], "review_status", 10)).toEqual([]);
+  // Without a pattern: whatever changed in the file, and nothing of the other files.
+  const all = await workspace.commitsChanging(head, [FILE], null, 10);
+  expect(all.map(({ commit }) => commit)).toEqual(
+    expect.arrayContaining(commits.map(({ commit }) => commit)),
+  );
+  expect(all.length).toBeGreaterThan(commits.length);
+  expect(all.map(({ commit }) => commit)).not.toContain(ids.other);
+  // Along a given line, each against the next: the same answers, the root commit included.
+  const { stdout } = spawnSync("git", ["rev-list", "--first-parent", head], {
+    cwd: workspace.gitDir,
+  });
+  const line = stdout.toString().trim().split("\n");
+  for (const pattern of [null, "review_status"]) {
+    expect(await workspace.commitsChangingAlong(line, [FILE], pattern)).toEqual(
+      await workspace.commitsChanging(head, [FILE], pattern, 1000),
+    );
+  }
+  expect(await workspace.commitsChangingAlong([], [FILE], null)).toEqual([]);
+  // A change of another file in the same folder is none of this one.
+  expect(await workspace.commitsChangingAlong(line, ["catalog/neben.c4v"], null)).toEqual([]);
   await expect(workspace.commitsChanging(head, [FILE], "x", 0)).rejects.toThrow(RangeError);
 });

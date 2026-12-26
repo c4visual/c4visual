@@ -58,6 +58,15 @@ export type StoredPicture =
   | { readonly state: "removed" }
   | { readonly state: "unknown" };
 
+/** What is known of a picture without its content. */
+export interface PictureDescription {
+  readonly type: PictureType;
+  readonly width: number;
+  readonly height: number;
+  readonly bytes: number;
+  readonly removed: boolean;
+}
+
 /** A picture as `clean.ts` writes it, with the hash of its content. */
 export interface CleanedPicture {
   readonly hash: string;
@@ -206,24 +215,22 @@ export class PictureService {
   }
 
   /** The type of each of `hashes` that is stored, and which were removed; the others are unknown. */
-  async describe(
-    hashes: readonly string[],
-  ): Promise<
-    Map<string, { readonly type: PictureType; readonly bytes: number; readonly removed: boolean }>
-  > {
-    const found = new Map<string, { type: PictureType; bytes: number; removed: boolean }>();
+  async describe(hashes: readonly string[]): Promise<Map<string, PictureDescription>> {
+    const found = new Map<string, PictureDescription>();
     for (let at = 0; at < hashes.length; at += 1000) {
       const rows = await this.db
         .select({
           hash: pictures.hash,
           type: pictures.type,
+          width: pictures.width,
+          height: pictures.height,
           bytes: pictures.bytes,
           removedAt: pictures.removedAt,
         })
         .from(pictures)
         .where(inArray(pictures.hash, hashes.slice(at, at + 1000)));
-      for (const { hash, type, bytes, removedAt } of rows)
-        found.set(hash, { type, bytes, removed: removedAt !== null });
+      for (const { hash, removedAt, ...picture } of rows)
+        found.set(hash, { ...picture, removed: removedAt !== null });
     }
     return found;
   }

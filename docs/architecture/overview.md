@@ -60,7 +60,7 @@ flowchart LR
   users and roles, local accounts, MCP connections, proposal metadata and comments, comments on
   processes and steps (`element_comments`, [ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)),
   colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
-  settings, the pictures of documents (`pictures`,
+  settings, the pictures and approvals of documents (`pictures`, `document_approvals`, `document_facts`,
   [ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)), Word files on their way to becoming
   documents (`word_import*`, a day at most), value stream reports with their drafts and schedules
   (`value_stream_report*`, [ADR-0045](../adr/0045-value-stream-ai-review-report.md)), interviews and
@@ -596,7 +596,7 @@ Expert's „Vorschlag erstellen“ turns it into an ordinary proposal of origin 
 - Volumes: `/data/repo` (bare git repo) and the PostgreSQL data directory.
 - TLS terminates at the customer's reverse proxy (Caddy, Traefik, nginx, IIS ARR).
 - Backups: `git bundle` of the repo + `pg_dump`. The repo alone is enough to restore all
-  architecture content, except the pictures of documents, which only the dump holds.
+  architecture content, except the pictures of documents and who approved their texts, which only the dump holds.
 - No telemetry. Outbound connections only to the IdP and, if configured, the mirror remote
   ([ADR-0031](../adr/0031-push-mirror.md) adds `ca-certificates` to the runtime image for it),
   the Anthropic API and the company's SMTP server for notification mails
