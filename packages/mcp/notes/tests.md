@@ -8,7 +8,8 @@ text and `structuredContent` agree (none on errors). One file per tool (`list-fi
 `get-file`, `propose-change`, `list-proposals`, `get-proposal`, `comment-on-proposal` and
 `compare-refs` included, the last with a host whose `compareRefs` answers a comparison of two
 tiny compiles; `exampleContext({ propose })` makes the fake host a write host that records every
-request, `history` adds older commits `readFile` reads (a `base` behind the head),
+request, `history` adds older commits `readFile` reads (a `base` behind the head), `documents`
+texts of documents, also ones that cannot be read,
 `exampleContext({ proposalStore: PROPOSAL_STORE, userId })` one with proposals: proposal 42 open with a
 Rückfrage merged withdrawn, each with its `files`, and `proposal/42` readable as a ref;
 `exampleContext({ comment: addedComment })` one with `commentOnProposal` that records every

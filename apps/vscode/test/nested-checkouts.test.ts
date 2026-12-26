@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { diagnosticsByFile } from "@c4visual/dsl/lsp";
 import { compile } from "@c4visual/engine";
+import { contentIdOf } from "@c4visual/model";
 import { FolderWorkspace } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import * as vscode from "vscode";
@@ -113,9 +114,8 @@ function findings(): string[] {
 async function expectedFindings(): Promise<string[]> {
   const expected: string[] = [];
   for (const root of roots) {
-    const result = await compile(
-      await new FolderWorkspace(root.fsPath, { skipNestedWorkspaces: true }).readFiles(),
-    );
+    const folder = new FolderWorkspace(root.fsPath, { skipNestedWorkspaces: true });
+    const result = await compile(await folder.readFiles(), await folder.readDocuments(contentIdOf));
     for (const [path, diagnostics] of diagnosticsByFile(result.diagnostics)) {
       const file = vscode.Uri.joinPath(root, ...path.split("/")).toString();
       for (const { code, source } of diagnostics) {

@@ -30,13 +30,17 @@ export const MCP_ERROR_CODES = [
    * `validate_dsl` path is listed twice.
    */
   "invalid_path",
-  /** The `validate_dsl` files are too large together, or a `get_file` file is above 1 MB. */
+  /**
+   * The `validate_dsl` files are too large together, a `get_file` file is above 1 MB, or the text of
+   * a document is above `MAX_DOCUMENT_BYTES`.
+   */
   "too_large",
   /** The host failed unexpectedly (passed to `ctx.onError`). */
   "internal_error",
   /**
    * A `propose_change` edit cannot be applied: its `find` text does not occur exactly once in the
-   * file, or two edits of one file overlap. Nothing was proposed.
+   * file, two edits of one file overlap, or the file's text cannot be read (a document that is not
+   * UTF-8 or too large). Nothing was proposed.
    */
   "edit_failed",
   /**
@@ -69,7 +73,7 @@ export const MCP_ERROR_CODES = [
   /**
    * A `propose_change` file's text is not valid Unicode (a lone surrogate, which UTF-8 would store
    * as U+FFFD; `checkFileChanges` reason `not-unicode`). The message names the file. Nothing
-   * was proposed.
+   * was proposed. Also a `get_file` text of a document that is not UTF-8.
    */
   "invalid_content",
   /**

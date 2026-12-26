@@ -1,7 +1,10 @@
 import { type CompileResult, compile } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import type { McpCompiled, McpContext, McpFile, McpFileListing, McpRef } from "@c4visual/mcp";
-import { type FileSet, FolderWorkspace, toFileSet } from "@c4visual/workspace";
+import { compareStrings, contentIdOf, type DocumentList, isDocumentPath } from "@c4visual/model";
+import { type FileSet, FolderWorkspace } from "@c4visual/workspace";
+import { withOverlay } from "./mcp-overlay";
+import { readFolderContent, type WorkspaceContent } from "./workspace";
 
 /** The one ref of a folder workspace (`McpRefKind` `folder`), also the default ref. */
 export const FOLDER_REF = "workspace";
@@ -22,12 +25,13 @@ export interface FolderMcpContextOptions {
  * - **No authentication, everything allowed:** `authorize` answers `true` for every tool and ref.
  *   The stdio server runs as the local user who started it and reads only what that user can read
  *   anyway; roles and department scope belong to `apps/server` (ADR-0008).
- * - **Always current:** every tool call reads the folder again and recompiles when a file
- *   changed, so edits made while the server runs show up in the next answer. An unchanged folder
- *   reuses the last compile.
+ * - **Always current:** every tool call reads the folder again and recompiles when a file or the
+ *   text of a document changed, so edits made while the server runs show up in the next answer. An
+ *   unchanged folder reuses the last compile.
  * - `compileOverlay` lays the `validate_dsl` files over the folder in memory; nothing is written.
  * - `listFiles` and `readFile` answer from the folder's `FileSet` (`FolderWorkspace.readFiles`):
- *   the workspace files the model is compiled from, read again on every call.
+ *   the workspace files the model is compiled from, read again on every call. The texts of documents
+ *   are listed beside them without being read; `readFile` reads the one asked for.
  */
 export function folderMcpContext(options: FolderMcpContextOptions): McpContext {
   const folder = new FolderCompiler(options.root);
@@ -43,46 +47,61 @@ export function folderMcpContext(options: FolderMcpContextOptions): McpContext {
     },
     async compileOverlay(ref, files): Promise<McpCompiled | undefined> {
       if (ref !== FOLDER_REF) return undefined;
-      const base = await folder.read();
-      // An overlay file replaces the folder's file of the same path; new paths are added. The
-      // merged set is sorted by path again, like every `FileSet`.
-      return { ref, result: await compile(toFileSet(new Map([...base, ...files]))) };
+      const merged = withOverlay(await folder.read(), files);
+      return { ref, result: await compile(merged.files, merged.documents) };
     },
     async listFiles(ref): Promise<McpFileListing | undefined> {
       if (ref !== FOLDER_REF) return undefined;
-      const files = [...(await folder.read())].map(([path, content]) => ({
+      const [files, documents] = await Promise.all([
+        folder.workspace.readFiles(),
+        folder.workspace.listDocuments(),
+      ]);
+      const sizes = [...files].map(([path, content]) => ({
         path,
         size: Buffer.byteLength(content, "utf8"),
       }));
-      return { ref, files };
+      return {
+        ref,
+        files: [...sizes, ...documents].sort((a, b) => compareStrings(a.path, b.path)),
+      };
     },
     async readFile(ref, path): Promise<McpFile | undefined> {
       if (ref !== FOLDER_REF) return undefined;
-      return { ref, content: (await folder.read()).get(path) ?? null };
+      const { workspace } = folder;
+      if (!isDocumentPath(path)) {
+        return { ref, content: (await workspace.readFiles()).get(path) ?? null };
+      }
+      const document = await workspace.readDocument(path, contentIdOf);
+      if (document?.unreadable !== undefined) {
+        return { ref, content: null, unreadable: document.unreadable };
+      }
+      return { ref, content: (await workspace.readDocumentText(path)) ?? null };
     },
     ...(options.onError === undefined ? {} : { onError: options.onError }),
   };
 }
 
-/** Compiles a folder, reusing the last result while no file changed. */
+/** Compiles a folder, reusing the last result while no file and no document changed. */
 class FolderCompiler {
-  private readonly workspace: FolderWorkspace;
-  private latest: { readonly files: FileSet; readonly result: Promise<CompileResult> } | undefined;
+  readonly workspace: FolderWorkspace;
+  private latest:
+    | { readonly content: WorkspaceContent; readonly result: Promise<CompileResult> }
+    | undefined;
 
   constructor(root: string) {
     this.workspace = new FolderWorkspace(root);
   }
 
-  read(): Promise<FileSet> {
-    return this.workspace.readFiles();
+  read(): Promise<WorkspaceContent> {
+    return readFolderContent(this.workspace);
   }
 
   async compiled(): Promise<CompileResult> {
-    const files = await this.read();
+    const content = await this.read();
     const latest = this.latest;
-    if (latest !== undefined && sameFiles(latest.files, files)) return latest.result;
-    const result = compile(files);
-    const entry = { files, result };
+    if (latest !== undefined && sameContent(latest.content, content)) return latest.result;
+    const result = compile(content.files, content.documents);
+    const entry = { content, result };
     this.latest = entry;
     // A failed compile is not cached: the next call tries again.
     result.catch(() => {
@@ -90,6 +109,21 @@ class FolderCompiler {
     });
     return result;
   }
+}
+
+function sameContent(a: WorkspaceContent, b: WorkspaceContent): boolean {
+  return sameFiles(a.files, b.files) && sameDocuments(a.documents, b.documents);
+}
+
+/** The same texts, by what a compile sees of them. Both lists are sorted by path. */
+function sameDocuments(a: DocumentList, b: DocumentList): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((file, index) => {
+    const other = b[index];
+    return (
+      file.path === other?.path && file.id === other.id && file.unreadable === other.unreadable
+    );
+  });
 }
 
 function sameFiles(a: FileSet, b: FileSet): boolean {

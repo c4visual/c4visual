@@ -154,15 +154,21 @@ commits the scenario does not have.
 To resolve a conflict:
 
 1. For each file changed on both sides choose **Scenario's version**, **Version from main** or
-   **Edit side by side** (the default), where you combine the two by hand.
+   **Edit side by side** (the default, except for diagrams and documents), where you combine the
+   two by hand.
 2. Side by side, keep what both sides added and remove every conflict marker (the lines with
    `<<<<<<<`, `|||||||` or `>>>>>>>`). A text that still holds markers is never saved.
 3. A BPMN diagram is not merged as text: **Diagrams are not merged: choose a version.** Take one
    side, then redraw the other side's change in the process editor. A binary file, a symbolic link
    or a file over 1 MiB is not merged either.
-4. Check the line *Result checked against main*: **No new errors**, or the errors the result would
+4. The text of a document (a `.md` file, such as a work instruction) is never merged, even when the
+   two changes stand in different paragraphs: you take one of the two whole texts. The scenario's own
+   text is already selected, because it was written for the state the scenario plans; choose
+   **Version from main** for the other one. What you still need from the text you did not take, write
+   into the document afterwards.
+5. Check the line *Result checked against main*: **No new errors**, or the errors the result would
    bring. An error blocks the update only when it is new against both the scenario and `main`.
-5. **Update** writes the merge commit. **Cancel** leaves the scenario as it was.
+6. **Update** writes the merge commit. **Cancel** leaves the scenario as it was.
 
 When the update is refused, the notice says why:
 

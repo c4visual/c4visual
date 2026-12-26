@@ -2662,10 +2662,13 @@
         "exists": "{{path}} exists already at the new path.",
         "folder": "For {{path}}, a folder has the new path already, or part of the path is a file.",
         "notPortable": "Windows cannot check out {{path}}: no part may be a device name (con, prn, aux, nul, com1–9, lpt1–9), contain < > \" | ? * or end in a dot or a space.",
-        "notWorkspaceFile": "{{path}} would not be part of the workspace. Allowed are c4visual.json, .c4v files below catalog/ and .c4v or .bpmn files below departments/<id>/.",
+        "notWorkspaceFile": "{{path}} would not be part of the workspace. Allowed are c4visual.json, .c4v and .md files below catalog/ and .c4v, .bpmn and .md files below departments/<id>/.",
         "unchanged": "This is the current path.",
+        "unreadable": "The text of {{path}} cannot be read, so the folder cannot move. You can delete the file.",
         "unsafe": "This path is not allowed: no leading or trailing /, no \\, no :, no empty, . or .. parts and no .git."
       },
+      "loadFailed": "The texts of the documents could not be loaded, so nothing has moved yet. Try again.",
+      "loading": "Loading the texts of the documents …",
       "move": "Rename",
       "moveDescription": "<path>{{path}}</path> gets a new path. Saving records it as a move.",
       "moveFolderDescription_one": "The folder <path>{{path}}</path> gets a new path, with the file in it. Saving records it as a move.",
@@ -2674,15 +2677,16 @@
       "newDescription": "The file goes to {{ref}} with the next save.",
       "newTitle": "New file",
       "path": "Path",
-      "pathHint": "c4visual.json, catalog/…/*.c4v or departments/<id>/…/*.c4v and *.bpmn",
+      "pathHint": "c4visual.json, catalog/…/*.c4v and *.md or departments/<id>/…/*.c4v, *.bpmn and *.md",
       "problems": {
         "caseTwin": "A file or folder with this name in different upper and lower case exists already. Windows and macOS cannot keep both.",
         "empty": "Please enter a path.",
         "exists": "This file exists already.",
         "folder": "A folder has this path already, or part of the path is a file.",
         "notPortable": "Windows cannot check out this path: no part may be a device name (con, prn, aux, nul, com1–9, lpt1–9), contain < > \" | ? * or end in a dot or a space.",
-        "notWorkspaceFile": "This file is not part of the workspace. Allowed are c4visual.json, .c4v files below catalog/ and .c4v or .bpmn files below departments/<id>/.",
+        "notWorkspaceFile": "This file is not part of the workspace. Allowed are c4visual.json, .c4v and .md files below catalog/ and .c4v, .bpmn and .md files below departments/<id>/.",
         "unchanged": "This is the current path.",
+        "unreadable": "The text of this file cannot be read, so the file cannot move. You can delete it.",
         "unsafe": "This path is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git."
       }
     },
@@ -2868,6 +2872,7 @@
         "bpmn": "Diagrams are not merged: pick one version.",
         "deletedMine": "You deleted the file: pick one version.",
         "deletedTheirs": "The file was deleted in {{ref}}: pick one version.",
+        "document": "The texts of documents are not merged: pick one version.",
         "edit": "Opens both versions side by side; what you take there becomes your version.",
         "mine": "Your version stays; saving replaces the version from {{ref}}.",
         "theirs": "The version from {{ref}} is taken over; your changes to this file are dropped."
@@ -3008,6 +3013,10 @@
       "open": "Open in editor"
     },
     "state": {
+      "documentEncoding": "This text cannot be shown: the file is not stored as UTF-8.",
+      "documentFailed": "The text could not be loaded.",
+      "documentLoading": "Loading the text …",
+      "documentSize": "This text cannot be shown: it is larger than 1 MB.",
       "empty": "{{ref}} has no files yet.",
       "failed": "The files could not be loaded.",
       "fileMissing": "There is no file <path>{{path}}</path> in {{ref}}.",
@@ -5620,7 +5629,7 @@
         "duplicatePath": "Path occurs twice in the change set: \"{{path}}\"; nothing was proposed.",
         "missingDelete": "The file to delete does not exist: \"{{path}}\"; nothing was proposed.",
         "notUnicode": "Not valid Unicode text (a lone surrogate): \"{{path}}\"; nothing was proposed.",
-        "notWorkspaceFile": "Not a workspace file (c4visual.json, catalog/**/*.c4v, departments/<id>/**): \"{{path}}\"; nothing was proposed.",
+        "notWorkspaceFile": "Not a workspace file (c4visual.json, *.c4v and *.md below catalog/, *.c4v, *.bpmn and *.md below departments/<id>/): \"{{path}}\"; nothing was proposed.",
         "unsafePath": "Unsafe path in the change set: \"{{path}}\"; nothing was proposed. A path has no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
       },
       "changeTooLarge": {
@@ -5637,8 +5646,11 @@
       "compileErrors_one": "The change introduces {{count}} error; nothing was proposed. Fix it (see diagnostics) and check the files with validate_dsl.",
       "compileErrors_other": "The change introduces {{count}} errors; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
       "contextPackNoChunk": "\"{{key}}\" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs and, per fact and system, the physical tables (physical:<fact>@<system>).",
+      "documentNotUtf8": "The text of the document \"{{path}}\" is not stored as UTF-8 and cannot be read.",
+      "documentTooLarge": "The text of the document \"{{path}}\" is too large: at most {{max}} bytes (1 MB) are allowed.",
       "editAmbiguous": "Edit {{edit}} of \"{{path}}\": the find text occurs {{occurrences}} times; add surrounding text until it occurs once.",
       "editNotFound": "Edit {{edit}} of \"{{path}}\": the find text does not occur in the file. Copy it from get_file exactly, with its spaces and line breaks.",
+      "editUnreadable": "The text of the document \"{{path}}\" cannot be read (not UTF-8, or too large), so `edits` cannot change it; nothing was proposed. Pass the whole new text as `content` or remove the file with `delete`, both with the `commit` of list_files as `base`.",
       "editsOverlap": "Edits {{first}} and {{second}} of \"{{path}}\" overlap; merge them into one edit.",
       "elementNotFound": "No element \"{{id}}\". Use search_elements to find keys.",
       "fileNotFound": "Ref \"{{ref}}\" has no workspace file \"{{path}}\". Call list_files for the paths.",
@@ -5672,7 +5684,7 @@
       "notAFact": "\"{{key}}\" is transaction data without fields of its own, so it is no fact yet; call get_data_object for it.",
       "notARole": "{{path}} is no role of \"{{fact}}\": call get_fact for its roles (dimensions[].roles) and date fields (timeRoles).",
       "notTargetBranch": "Ref \"{{ref}}\" is not a branch a proposal can target; call list_refs for the refs.",
-      "notWorkspaceFile": "\"{{path}}\" is not a workspace file: c4visual.json, catalog/**/*.c4v or departments/<id>/**/*.c4v and *.bpmn.",
+      "notWorkspaceFile": "\"{{path}}\" is not a workspace file: c4visual.json, catalog/**/*.c4v and *.md, or departments/<id>/**/*.c4v, *.bpmn and *.md.",
       "outsideScope": "The change is outside what you may propose; nothing was proposed.",
       "outsideScopeReason": "The change is outside what you may propose ({{reason}}); nothing was proposed.",
       "proposalClosed": {
@@ -6085,12 +6097,15 @@
       "metaLoading": "Working out the counter-change …",
       "metaUnavailable": "The counter-change cannot be worked out.",
       "nothing": "{{target}} no longer holds anything of #{{number}}: there is nothing to take back.",
+      "omitted_one": "<b>One text is not taken back:</b> {{paths}}. It stays as it is on {{target}}, because the app cannot store its earlier version: it is not a UTF-8 text, it is larger than 1 MB, or the file name is not allowed.",
+      "omitted_other": "<b>{{count}} texts are not taken back:</b> {{paths}}. They stay as they are on {{target}}, because the app cannot store their earlier versions: they are not UTF-8 texts, they are larger than 1 MB, or the file name is not allowed.",
       "openNote": "Counter-change #{{number}} is open.",
       "openProposal": "Open proposal",
       "prefill": "Counter-change of #{{number}}: {{title}}",
       "prefillRedacted": "Counter-change of #{{number}}",
       "reasonConflict": "Conflict with later changes",
       "reasonNothing": "Nothing to take back",
+      "reasonOmitted": "Nothing that can be written back",
       "reasonOpen": "Open counter-change #{{number}}",
       "title": "Propose a counter-change of #{{number}}",
       "titleEmpty": "Please enter a title.",
@@ -6437,6 +6452,9 @@
         "gate": "The update checks the result against {{target}} at <commit>{{commit}}</commit>; new errors prevent it.",
         "hint": {
           "bpmn": "Diagrams are not merged: choose a version.",
+          "document": "The text of a document is not merged: choose a version.",
+          "documentProposal": "The text of a document is not merged: the proposal's version stays as a whole, the one from {{target}} is dropped.",
+          "documentTarget": "The text of a document is not merged: the version from {{target}} is taken over as a whole, the proposal's is dropped.",
           "edit": "Opens both versions side by side; what you take there is saved. A text with conflict markers is not saved.",
           "merged": "The file stays as git merged it. A new error points to it: edit it side by side, and the result is checked again.",
           "noText": "One version has no text (a binary file, a symbolic link or a file too large to show) and is not merged: choose a version.",
@@ -6502,6 +6520,7 @@
         "tooManyFiles": "<b>Too many edited files for an update (at most {{max}}).</b> Trying again changes nothing: edit fewer files in the comparison, or an administrator raises the limit.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The proposal cannot be updated.",
         "upToDate": "<b>Already up to date.</b> The proposal already contains the state of {{target}}; the page now shows the current check.",
+        "wholeDocument": "<b><mono>{{path}}</mono> is the text of a document.</b> It is not merged: choose a version.",
         "wholeFile": "<b><mono>{{path}}</mono> is a diagram.</b> It is not merged as text: choose a version."
       },
       "staleNotice": "<b>{{target}} has changed.</b> Your proposal changes other places than {{target}}. Update it so that IT checks it against the new state."
@@ -6730,6 +6749,8 @@
         "compareLoading": "Loading file comparison …",
         "compareTitle": "File changes",
         "compareUnavailable": "Text comparison is unavailable for this review. Open existing files in the editor.",
+        "compareUnreadable_one": "The text at {{commits}} cannot be shown: it is not a UTF-8 text or it is larger than 1 MB.",
+        "compareUnreadable_other": "The texts at {{commits}} cannot be shown: they are not UTF-8 texts or they are larger than 1 MB.",
         "count": "· {{count}}",
         "editorUnavailable": "The comparison editor could not load. Both versions are available below as read-only text.",
         "empty": "empty baseline",
@@ -6941,6 +6962,7 @@
         "mixed": "Choose either one zip archive or single files.",
         "noChanges": "The files change nothing in {{ref}}.",
         "noWorkspaceFiles": "None of the files belongs to the workspace (c4visual.json, catalog/…, departments/…).",
+        "noneStorable": "None of the files can be taken over.",
         "notUtf8": "{{path}} is not a UTF-8 text file.",
         "outsideScope": "Some files lie outside your areas. As a key user you send only files of your departments (departments/…).",
         "proposalChanged": "The proposal {{ref}} has changed in the meantime. Check the files again.",
@@ -6957,7 +6979,7 @@
       },
       "files": {
         "choose": "Choose files",
-        "hint": ".c4v and .bpmn files or a zip archive of the workspace",
+        "hint": ".c4v, .bpmn and .md files or a zip archive of the workspace",
         "label": "Files",
         "none": "No files chosen yet.",
         "outside": "outside the workspace, will be ignored",
@@ -6998,7 +7020,13 @@
         "moreNew": "and {{number}} more new ones",
         "moreResolved": "and {{number}} more fixed ones",
         "propertyScales": "Value scales",
-        "resolved": "fixed"
+        "resolved": "fixed",
+        "skipped": "Texts left out",
+        "skippedReason": {
+          "encoding": "not a UTF-8 text",
+          "name": "file name not allowed, or different from another one only in upper and lower case",
+          "size": "larger than 1 MB"
+        }
       },
       "proposal": {
         "description": "Description (optional)",
@@ -7173,6 +7201,9 @@
         "description": "{{target}} is merged into the scenario: one merge commit on <mono>{{ref}}</mono>, no rebase.",
         "hint": {
           "bpmn": "Diagrams are not merged: choose a version.",
+          "document": "The text of a document is not merged: choose a version.",
+          "documentProposal": "The text of a document is not merged: the scenario's version stays as a whole, the one from {{target}} is dropped.",
+          "documentTarget": "The text of a document is not merged: the version from {{target}} is taken over as a whole, the scenario's is dropped.",
           "edit": "Opens both versions side by side; what you take there is saved. A text with conflict markers is not saved.",
           "noText": "One version has no text (a binary file, a symbolic link or a file too large to show) and is not merged: choose a version.",
           "proposal": "The scenario's version stays; the changes from {{target}} to this file are dropped.",

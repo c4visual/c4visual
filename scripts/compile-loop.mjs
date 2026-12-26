@@ -1,8 +1,8 @@
 // The compile loop (#262): compiles one workspace many times in the server's own compile worker
-// (apps/server/src/model/compile-pool.ts, the message `{ kind: "compile", files }`), each run in a
-// fresh Node process, and counts the runs that end in a native crash of Node instead of a clean
-// exit. A machine check that costs no API call: a crash here is no error of a workspace (an error
-// of the compile is an answer, not a crash) but a fault of the Node build or of the machine.
+// (apps/server/src/model/compile-pool.ts, the message `{ kind: "compile", files, documents }`), each
+// run in a fresh Node process, and counts the runs that end in a native crash of Node instead of a
+// clean exit. A machine check that costs no API call: a crash here is no error of a workspace (an
+// error of the compile is an answer, not a crash) but a fault of the Node build or of the machine.
 //
 //   node scripts/compile-loop.mjs [--runs 20] [--compiles 400] [--workspace DIR] [--worker FILE] [--node-flag FLAG]...
 //
@@ -17,6 +17,7 @@
 // usage error.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -94,28 +95,46 @@ export function summary(outcomes, { node, flags }) {
   return `${crashed} of ${outcomes.length} runs crashed (${setup})${bound}`;
 }
 
-/** The workspace's text files, as the server reads them (paths with `/`). */
-function readWorkspace(folder) {
-  const files = new Map();
+/**
+ * The text of a document by its place (spec §3), and its content id. The rules of packages/model
+ * (`isDocumentPath`, `contentIdOf` of `storedText`) again: in the image only this file is mounted.
+ */
+const DOCUMENT_PATH = /^(?:catalog|departments\/[A-Za-z_][A-Za-z0-9_]*)\/(?:[^/]+\/)*[^/]+\.md$/;
+function contentId(text) {
+  const stored = Buffer.from(text.replace(/^\ufeff/, "").replaceAll("\r\n", "\n"), "utf8");
+  return createHash("sha1").update(`blob ${stored.length}\0`).update(stored).digest("hex");
+}
+
+/**
+ * The two inputs of a compile, as the server reads them (paths with `/`): the workspace's text files,
+ * and the documents with their content ids.
+ */
+export function readWorkspace(folder) {
+  const files = new Map(),
+    documents = [];
   for (const name of readdirSync(folder, { recursive: true, encoding: "utf8" }).sort()) {
-    const path = join(folder, name);
-    if (/\.(c4v|bpmn|json)$/.test(name) && statSync(path).isFile())
-      files.set(relative(folder, path).split(sep).join("/"), readFileSync(path, "utf8"));
+    const file = join(folder, name);
+    const path = relative(folder, file).split(sep).join("/");
+    const isDocument = DOCUMENT_PATH.test(path);
+    if (!(isDocument || /\.(c4v|bpmn|json)$/.test(name)) || !statSync(file).isFile()) continue;
+    const text = readFileSync(file, "utf8");
+    if (isDocument) documents.push({ path, id: contentId(text) });
+    else files.set(path, text);
   }
-  return files;
+  return { files, documents };
 }
 
 /** One run in this process: the worker compiles the workspace `compiles` times. */
 async function child(worker, workspace, compiles) {
   const { Worker } = await import("node:worker_threads");
-  const files = readWorkspace(workspace);
+  const { files, documents } = readWorkspace(workspace);
   const thread = new Worker(pathToFileURL(worker));
   const compile = () =>
     new Promise((settle, fail) => {
       thread.once("message", (reply) =>
         reply.error ? fail(new Error(reply.error.message)) : settle(reply.result),
       );
-      thread.postMessage({ kind: "compile", files });
+      thread.postMessage({ kind: "compile", files, documents });
     });
   for (let i = 1; i <= compiles; i++) {
     await compile();

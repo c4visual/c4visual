@@ -33,7 +33,9 @@ const MONO = "font-mono text-xs";
  * files with their "neu"/"geändert"/"gelöscht" chips. While later changes conflict, a neutral
  * note names the files and says to make the opposite change by hand, and "Vorschlag anlegen" is
  * disabled with "Konflikt mit späteren Änderungen"; with nothing left to take back it is disabled
- * with "Nichts zurückzunehmen"; while a counter-change is open, a note names it with "Vorschlag
+ * with "Nichts zurückzunehmen". A neutral note names the texts of documents it leaves as they are
+ * because the app cannot store their earlier version (ADR-0049); with nothing else to take back it is
+ * disabled with "Nichts, was sich zurückschreiben lässt". While a counter-change is open, a note names it with "Vorschlag
  * öffnen". The create sends the target head the meta line shows; a refusal that changes what the
  * dialog shows reads the preview again, new errors are listed, any other refusal is a note. A
  * refused preview names its reason in such a note (the target or the merge commit is gone); only
@@ -95,8 +97,11 @@ function CounterChangeBody(props: {
   const target = data?.target ?? proposal.target;
   const open = refused?.kind === "open" ? refused.proposal : (data?.open ?? undefined);
   const conflicts = data?.conflicts ?? [];
+  const omitted = data?.omitted ?? [];
+  const noFiles = data !== undefined && conflicts.length === 0 && data.files.length === 0;
+  const onlyOmitted = noFiles && omitted.length > 0;
   const nothing =
-    (data !== undefined && conflicts.length === 0 && data.files.length === 0) ||
+    (noFiles && !onlyOmitted) ||
     (previewProblem?.kind === "reload" && previewProblem.key === "nothing");
   const titleEmpty = title.trim() === "";
   const titleProblem = submitted && titleEmpty;
@@ -107,7 +112,9 @@ function CounterChangeBody(props: {
         ? t("proposals.counterChange.reasonConflict")
         : nothing
           ? t("proposals.counterChange.reasonNothing")
-          : undefined;
+          : onlyOmitted
+            ? t("proposals.counterChange.reasonOmitted")
+            : undefined;
   const blocked = data === undefined || reason !== undefined || mutation.isPending;
 
   const submit = async (event: FormEvent) => {
@@ -230,6 +237,18 @@ function CounterChangeBody(props: {
                 i18nKey="proposals.counterChange.conflict"
                 count={conflicts.length}
                 values={{ target, paths: conflicts.map((conflict) => conflict.path).join(", ") }}
+                components={{ b: <b className="font-semibold" /> }}
+              />
+            </span>
+          </p>
+        )}
+        {omitted.length > 0 && (
+          <p role="note" className={NOTE} data-counter-omitted>
+            <span>
+              <Trans
+                i18nKey="proposals.counterChange.omitted"
+                count={omitted.length}
+                values={{ target, paths: omitted.join(", ") }}
                 components={{ b: <b className="font-semibold" /> }}
               />
             </span>

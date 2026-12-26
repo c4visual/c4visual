@@ -17,6 +17,7 @@ import { dslPath, renderDiagnostic } from "@c4visual/diagnostic-text";
 import { diagnosticsByFile } from "@c4visual/dsl/lsp";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { getResources } from "@c4visual/i18n";
+import { contentIdOf, type DocumentList } from "@c4visual/model";
 import {
   deriveView,
   elementDetails,
@@ -86,6 +87,7 @@ const uri = (path: string) => `c4visual:/${path}`;
 
 let root: string;
 let files: ReadonlyMap<string, string>;
+let documents: DocumentList;
 let baseline: CompileResult;
 let server: CheckoutLanguageServer;
 let client: ProtocolConnection;
@@ -147,7 +149,7 @@ function publishedNow() {
 
 /** The workspace's files with `path` replaced, compiled as the CLI compiles them. */
 function compileWith(path: string, text: string): Promise<CompileResult> {
-  return compile(new Map([...files, [path, text]]));
+  return compile(new Map([...files, [path, text]]), documents);
 }
 
 function positionOf(text: string, needle: string, offset = 0): Position {
@@ -166,7 +168,8 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "c4visual-vscode-checkout-"));
   await cp(EXAMPLE, root, { recursive: true });
   files = await new FolderWorkspace(root).readFiles();
-  baseline = await compile(files);
+  documents = await new FolderWorkspace(root).readDocuments(contentIdOf);
+  baseline = await compile(files, documents);
 
   server = startCheckoutLanguageServer(
     createConnection(
@@ -606,7 +609,8 @@ describe("language server on a local checkout", () => {
     const folder = "departments/einkauf";
     const kept = new Map([...files].filter(([path]) => !path.startsWith(`${folder}/`)));
     expect(kept.size).toBeLessThan(files.size);
-    const expected = expectedPublished(await compile(kept));
+    const keptDocuments = documents.filter(({ path }) => !path.startsWith(`${folder}/`));
+    const expected = expectedPublished(await compile(kept, keptDocuments));
     expect(expected).not.toEqual(expectedPublished(baseline));
 
     await rm(onDisk(folder), { recursive: true, force: true });

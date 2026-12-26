@@ -348,14 +348,16 @@ In den Dateien heißt der Status `review_status` ([Die Sprache .c4v](../model/la
 
 ## Dateien hochladen
 
-Schreiben Sie die Dateien Ihrer Abteilung selbst (`.c4v` und `.bpmn`), können Sie sie hochladen. Die
-meisten Key-User brauchen das nicht: Die Formulare decken die üblichen Änderungen ab.
+Schreiben Sie die Dateien Ihrer Abteilung selbst (`.c4v`, `.bpmn` und die `.md`-Texte von
+Dokumenten), können Sie sie hochladen. Die meisten Key-User brauchen das nicht: Die Formulare decken
+die üblichen Änderungen ab.
 
 1. **Hochladen** steht oben auf **Landschaft**, **Diagnosen** und **Prüfung**; in der Befehlspalette
    heißt es **Dateien hochladen**.
-2. **Dateien auswählen**: einzelne `.c4v`- und `.bpmn`-Dateien oder ein Zip-Archiv des Workspace.
-   Bei einzelnen Dateien geben Sie unter **Ordner im Workspace** den Ordner Ihrer Abteilung ein, etwa
-   `departments/vertrieb`. Ein Zip-Archiv bringt seine eigenen Pfade mit.
+2. **Dateien auswählen**: einzelne `.c4v`-, `.bpmn`- und `.md`-Dateien oder ein Zip-Archiv des
+   Workspace. Bei einzelnen Dateien geben Sie unter **Ordner im Workspace** den Ordner Ihrer Abteilung
+   ein, etwa `departments/vertrieb`, oder einen Ordner darunter. Ein Zip-Archiv bringt seine eigenen
+   Pfade mit.
 3. **Prüfen** zeigt die **Dateien**, die **Änderungen am Modell** und die **Diagnosen**.
 4. Geben Sie einen **Titel des Vorschlags** und bei Bedarf eine **Beschreibung (optional)** ein, dann
    **Vorschlag senden**. **Andere Dateien** führt zurück zur Auswahl.
@@ -364,6 +366,7 @@ meisten Key-User brauchen das nicht: Die Formulare decken die üblichen Änderun
 |---|---|
 | Bleibt in Ihren Abteilungen | Sie laden nur Dateien unter `departments/<Ihre Abteilung>/` hoch. Liegt eine Datei woanders, etwa unter `catalog/`, lehnt der Server den ganzen Upload ab. |
 | Ist nur Text | Jede Datei muss eine UTF-8-Textdatei sein. Dateien außerhalb des Workspace stehen unter **Ignoriert (außerhalb des Workspace)** und werden nicht übernommen. |
+| Lässt ein Dokument weg, das sich nicht speichern lässt | Der `.md`-Text eines Dokuments, der nicht UTF-8 ist, größer als 1 MiB ist oder einen Namen hat, der sich nicht speichern lässt, wird weggelassen und mit dem Grund genannt. Die anderen Dateien werden trotzdem übernommen. |
 | Hat eine Größengrenze | Höchstens 20 MB und 2000 Dateien, wenn Ihr Administrator nichts anderes eingestellt hat |
 | Bringt keine neuen Fehler | Sonst lässt er sich nicht senden: Korrigieren Sie die Dateien und prüfen Sie erneut. |
 

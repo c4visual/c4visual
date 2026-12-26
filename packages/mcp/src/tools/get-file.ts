@@ -1,13 +1,22 @@
-import { isSafeWorkspacePath, MAX_PATH_LENGTH } from "@c4visual/model";
+import {
+  isDocumentPath,
+  isSafeWorkspacePath,
+  MAX_DOCUMENT_BYTES,
+  MAX_PATH_LENGTH,
+} from "@c4visual/model";
 import { z } from "zod";
+import type { McpFile } from "../context";
 import { McpToolError } from "../errors";
 import * as out from "./output";
-import { defineTool, refArgument, refOf, type ToolCall, unknownRef } from "./tool";
+import {
+  DOCUMENT_TEXT_NOTE,
+  defineTool,
+  refArgument,
+  refOf,
+  type ToolCall,
+  unknownRef,
+} from "./tool";
 
-/**
- * The largest file `get_file` returns: 1,000,000 UTF-8 bytes. `validate_dsl` accepts up to
- * 1,000,000 characters per file, so every file `get_file` returns can be validated back.
- */
 /** The successful get_file result, also registered as its MCP output schema. */
 export const GetFileOutputSchema = z.strictObject({
   ...out.refFields,
@@ -18,6 +27,11 @@ export const GetFileOutputSchema = z.strictObject({
 
 export type GetFileOutput = z.infer<typeof GetFileOutputSchema>;
 
+/**
+ * The largest file `get_file` returns: 1,000,000 UTF-8 bytes, for the text of a document
+ * `MAX_DOCUMENT_BYTES`, the most it can have. `validate_dsl` accepts as many characters per file, so
+ * every file `get_file` returns can be validated back.
+ */
 export const MAX_FILE_BYTES = 1_000_000;
 
 /** At most this many paths of the same file name are offered when a path is not found. */
@@ -27,8 +41,9 @@ export const getFileTool = defineTool({
   name: "get_file",
   title: "Get file",
   description: [
-    "Returns the exact text of one workspace file of a ref (c4visual.json, a .c4v DSL file or a .bpmn diagram), so you can propose a targeted edit to it: keep everything you do not change byte for byte, and check the edited file with validate_dsl.",
-    "Find paths with list_files, or take `source.file` of get_element. Files above 1 MB answer too_large.",
+    "Returns the exact text of one workspace file of a ref (c4visual.json, a .c4v DSL file, a .bpmn diagram or the .md text of a document), so you can propose a targeted edit to it: keep everything you do not change byte for byte, and check the edited file with validate_dsl.",
+    "Find paths with list_files, or take `source.file` of get_element; the text of a document is at the element's `file`. Files above 1 MB answer too_large, a document that is not UTF-8 invalid_content.",
+    DOCUMENT_TEXT_NOTE,
     "Returns { ref, commit?, path, size, content }: `content` with LF line endings, `size` in bytes (UTF-8).",
     'Example: get_file {"path":"departments/einkauf/einkauf.c4v"} -> {"ref":"main","commit":"4f2a…","path":"departments/einkauf/einkauf.c4v","size":2140,"content":"department einkauf \\"Einkauf\\" {\\n…"}',
   ].join("\n"),
@@ -50,6 +65,7 @@ export const getFileTool = defineTool({
     }
     const file = await call.ctx.readFile(call.ref, path);
     if (file === undefined) throw unknownRef(call.ref);
+    if (file.unreadable !== undefined) throw unreadableDocument(path, file.unreadable);
     if (file.content === null) {
       throw new McpToolError(
         "not_found",
@@ -58,15 +74,31 @@ export const getFileTool = defineTool({
       );
     }
     const size = utf8Length(file.content);
-    if (size > MAX_FILE_BYTES) {
-      throw new McpToolError("too_large", {
-        key: "fileTooLarge",
-        params: { path, size, max: MAX_FILE_BYTES },
-      });
+    const max = isDocumentPath(path) ? MAX_DOCUMENT_BYTES : MAX_FILE_BYTES;
+    if (size > max) {
+      throw new McpToolError("too_large", { key: "fileTooLarge", params: { path, size, max } });
     }
     return { ...refOf(file), path, size, content: file.content };
   },
 });
+
+/** The text of a document that is there and cannot be read: not `not_found`. */
+function unreadableDocument(
+  path: string,
+  problem: NonNullable<McpFile["unreadable"]>,
+): McpToolError {
+  return problem === "size"
+    ? documentTooLarge(path)
+    : new McpToolError("invalid_content", { key: "documentNotUtf8", params: { path } });
+}
+
+/** The `too_large` of a document's text above `MAX_DOCUMENT_BYTES`, also of `validate_dsl`. */
+export function documentTooLarge(path: string): McpToolError {
+  return new McpToolError("too_large", {
+    key: "documentTooLarge",
+    params: { path, max: MAX_DOCUMENT_BYTES },
+  });
+}
 
 /** Paths of the ref with the same file name as `path` (a misplaced folder), for `candidates`. */
 async function sameName(call: ToolCall, path: string): Promise<readonly string[] | undefined> {

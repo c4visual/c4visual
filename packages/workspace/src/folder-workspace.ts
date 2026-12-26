@@ -109,7 +109,8 @@ export class FolderWorkspace {
     const paths = await this.list(isDocumentFile);
     // One deleted since the folder was listed is not there any more.
     const documents = await mapLimit(paths, READ_CONCURRENCY, (path) =>
-      describe(path, this.osPath(path), contentId),
+      // One that cannot be opened (no permission, locked) must not stop the rest.
+      describe(path, this.osPath(path), contentId).catch(() => ({ path, ...UNDECODABLE_DOCUMENT })),
     );
     return documents.filter((document) => document !== undefined);
   }
@@ -126,7 +127,8 @@ export class FolderWorkspace {
 
   /**
    * One text of a document as `readDocuments` lists it, or `undefined` when it would not: for a
-   * caller that follows single changes (the VS Code language server).
+   * caller that follows single changes (the VS Code language server). Throws when the file cannot be
+   * opened, so the caller may keep what it knew.
    */
   async readDocument(path: string, contentId: ContentId): Promise<WorkspaceDocument | undefined> {
     if (!isDocumentFile(path)) return undefined;
@@ -221,13 +223,7 @@ async function describe(
   const info = await present(stat(file));
   if (info === undefined) return undefined;
   if (info.size > MAX_DOCUMENT_FILE_BYTES) return { path, ...LARGE_DOCUMENT };
-  let bytes: Uint8Array | undefined;
-  try {
-    bytes = await present(readFile(file));
-  } catch {
-    // No permission, or locked by another program: a file this one does not get must not stop the rest.
-    return { path, ...UNDECODABLE_DOCUMENT };
-  }
+  const bytes = await present(readFile(file));
   return bytes === undefined ? undefined : { path, ...describeDocument(bytes, contentId) };
 }
 

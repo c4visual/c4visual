@@ -93,18 +93,18 @@ export async function tempDir(): Promise<string> {
 /** Writes `files` (POSIX paths) below `root`. */
 export async function writeFiles(
   root: string,
-  files: Readonly<Record<string, string>>,
+  files: Readonly<Record<string, string | Uint8Array>>,
 ): Promise<void> {
   for (const [path, content] of Object.entries(files)) {
     const target = join(root, ...path.split("/"));
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, content, "utf8");
+    await writeFile(target, content);
   }
 }
 
 /** A temporary workspace with `c4visual.json` and `files`. */
 export async function tempWorkspace(
-  files: Readonly<Record<string, string>> = {},
+  files: Readonly<Record<string, string | Uint8Array>> = {},
   config: Readonly<Record<string, unknown>> = { dslVersion: "0", defaultLocale: "en" },
 ): Promise<string> {
   const root = await tempDir();

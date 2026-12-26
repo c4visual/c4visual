@@ -1,10 +1,27 @@
 import { classifyFile } from "@c4visual/engine/classify";
-import { diagnosticsDelta, isSafeWorkspacePath, MAX_PATH_LENGTH } from "@c4visual/model";
+import {
+  diagnosticsDelta,
+  isDocumentPath,
+  isSafeWorkspacePath,
+  MAX_DOCUMENT_BYTES,
+  MAX_PATH_LENGTH,
+  storedText,
+  textBytes,
+} from "@c4visual/model";
 import { z } from "zod";
 import { McpToolError } from "../errors";
 import { diagnosticOutput } from "../format/diagnostics";
+import { documentTooLarge } from "./get-file";
 import * as out from "./output";
-import { defineTool, refArgument, refOf, unknownRef } from "./tool";
+import {
+  DOCUMENT_TEXT_NOTE,
+  defineTool,
+  FILE_TEXT_PROBLEM,
+  fitsFileText,
+  refArgument,
+  refOf,
+  unknownRef,
+} from "./tool";
 
 /** At most this many diagnostics are listed; `total` counts all of them. */
 const MAX_LISTED = 100;
@@ -33,8 +50,9 @@ export const validateDslTool = defineTool({
   name: "validate_dsl",
   title: "Validate DSL",
   description: [
-    "Checks changed or new workspace files (.c4v DSL, .bpmn) against a ref without saving anything: the files are laid over the ref's files (same path = replaced) and the whole workspace is compiled. Use it to verify a DSL edit before proposing it.",
+    "Checks changed or new workspace files (.c4v DSL, .bpmn, the .md texts of documents) against a ref without saving anything: the files are laid over the ref's files (same path = replaced) and the whole workspace is compiled. Use it to verify a DSL edit before proposing it.",
     "Paths are relative to the workspace root with '/': catalog/*.c4v for IT's shared elements, departments/<id>/*.c4v and departments/<id>/**/*.bpmn for a department. Files outside this layout are not compiled and are listed in `ignored`; a .c4v or .bpmn file among them gets the warning C4V-FILE-006.",
+    `The .md text of a document lies below catalog/ or departments/<id>/ and holds at most 1 MB; its wording is not checked. ${DOCUMENT_TEXT_NOTE}`,
     "Returns { ref, commit?, valid, counts: { error, warning, info }, resolved, total, diagnostics: [{ code, severity, message, target?, file?, line?, params }], truncated?, ignored? }: valid = no errors in the whole workspace; diagnostics = the findings in the given files plus the findings elsewhere that the change introduces (messages localized, at most 100); resolved = how many findings of the ref no longer occur.",
     'Example: validate_dsl {"files":[{"path":"departments/einkauf/einkauf.c4v","content":"department einkauf \\"Einkauf\\" { … }"}]} -> {"ref":"main","valid":true,"counts":{"error":0,"warning":6,"info":3},"resolved":0,"total":3,"diagnostics":[{"code":"C4V-LOC-001","severity":"warning","file":"departments/einkauf/einkauf.c4v","line":12,…},…]}',
   ].join("\n"),
@@ -42,14 +60,19 @@ export const validateDslTool = defineTool({
     ref: refArgument,
     files: z
       .array(
-        z.object({
-          path: z
-            .string()
-            .min(1)
-            .max(MAX_PATH_LENGTH)
-            .describe("Workspace-relative path, e.g. 'departments/einkauf/einkauf.c4v'."),
-          content: z.string().max(1_000_000).describe("The complete file content (UTF-8)."),
-        }),
+        z
+          .object({
+            path: z
+              .string()
+              .min(1)
+              .max(MAX_PATH_LENGTH)
+              .describe("Workspace-relative path, e.g. 'departments/einkauf/einkauf.c4v'."),
+            content: z
+              .string()
+              .max(MAX_DOCUMENT_BYTES)
+              .describe("The complete file content (UTF-8)."),
+          })
+          .refine(fitsFileText, FILE_TEXT_PROBLEM),
       )
       .min(1)
       .max(50)
@@ -109,6 +132,9 @@ function checkFiles(files: readonly { readonly path: string; readonly content: s
     }
     if (seen.has(path)) {
       throw new McpToolError("invalid_path", { key: "listedTwice", params: { path } });
+    }
+    if (isDocumentPath(path) && textBytes(storedText(content)) > MAX_DOCUMENT_BYTES) {
+      throw documentTooLarge(path);
     }
     seen.add(path);
     characters += content.length;

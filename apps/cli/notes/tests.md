@@ -17,7 +17,11 @@ A new diagnostic code needs a fixture there.
 `git fast-import`, shared with `git-ref.test.ts`) and a clone: the human report and `--json` of a
 recorded rename, both sides' renames composed between diverged refs (and undone the other way), a
 forged trailer (a kind change) that counts nothing, unrelated histories, the same commit twice in
-both languages, a folder inside the clone, and the refusals.
+both languages, a folder inside the clone, a changed text of a document, and the refusals.
+`documents.test.ts` holds the texts of documents in every compile: the content ids of a folder, a
+commit and a folder in it (CRLF, a byte order mark, not UTF-8, at and above the limit, a case twin in
+git), `import` (through a recording `@c4visual/engine`, since no finding depends on them yet) and both
+MCP hosts.
 `import.test.ts` holds the criterion: the demo company's samples
 (`examples/demo-company-layer/import/`) on a copy of the golden example give each row the
 action their README lists (as `apps/server/test/import-sample.test.ts` pins for the server) and

@@ -1,3 +1,4 @@
+import { MAX_DOCUMENT_BYTES } from "@c4visual/model";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { utf8Length } from "../src/tools/get-file";
 import {
@@ -103,6 +104,49 @@ describe("get_file", () => {
       message:
         '"catalog/bigger.c4v" has 1000001 bytes; get_file returns files of at most 1000000 bytes (1 MB).',
     });
+  });
+
+  test("reads the text of a document, up to 1 MiB", async () => {
+    const example = "departments/logistik/anleitungen/lieferung-annehmen.md";
+    const full = "ä".repeat(MAX_DOCUMENT_BYTES / 2);
+    const own = await connect(exampleContext({ documents: { "catalog/voll.md": full } }));
+    const text = await own.call("get_file", { path: example });
+    const largest = await own.call("get_file", { path: "catalog/voll.md" });
+    await own.close();
+    expect(text.json.content).toBe(WORKSPACE_FILES.get(example));
+    expect(largest.json).toMatchObject({ size: MAX_DOCUMENT_BYTES, content: full });
+  });
+
+  test("a text that cannot be read is told from a missing one", async () => {
+    const documents = {
+      "catalog/latin1.md": { unreadable: "encoding" },
+      "catalog/gross.md": { unreadable: "size" },
+    } as const;
+    const answers = async (locale: "de" | "en") => {
+      const own = await connect(exampleContext({ documents, locale }));
+      const errors = [];
+      for (const path of ["catalog/latin1.md", "catalog/gross.md", "catalog/fehlt.md"]) {
+        errors.push((await own.call("get_file", { path })).json.error);
+      }
+      await own.close();
+      return errors;
+    };
+    expect(await answers("en")).toEqual([
+      {
+        code: "invalid_content",
+        message:
+          'The text of the document "catalog/latin1.md" is not stored as UTF-8 and cannot be read.',
+      },
+      {
+        code: "too_large",
+        message:
+          'The text of the document "catalog/gross.md" is too large: at most 1048576 bytes (1 MB) are allowed.',
+      },
+      expect.objectContaining({ code: "not_found" }),
+    ]);
+    expect((await answers("de"))[0].message).toBe(
+      "Der Text des Dokuments „catalog/latin1.md“ ist nicht als UTF-8 gespeichert und lässt sich nicht lesen.",
+    );
   });
 
   test("an unknown ref answers unknown_ref", async () => {

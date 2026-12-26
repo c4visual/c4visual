@@ -9,6 +9,7 @@ import {
   plannedFiles,
   readUploadRequest,
   toBase64,
+  UPLOAD_ACCEPT,
 } from "../src/features/upload/files";
 import {
   canProposeUpload,
@@ -52,6 +53,14 @@ describe("picked files", () => {
     );
     expect(plannedFiles([file("vertrieb.c4v")], "")).toEqual([
       { path: "vertrieb.c4v", inWorkspace: false },
+    ]);
+    // The text of a document counts below the catalog and a department only.
+    expect(UPLOAD_ACCEPT.split(",")).toContain(".md");
+    expect(plannedFiles([file("bestellen.md")], "departments/einkauf")).toEqual([
+      { path: "departments/einkauf/bestellen.md", inWorkspace: true },
+    ]);
+    expect(plannedFiles([file("README.md")], "")).toEqual([
+      { path: "README.md", inWorkspace: false },
     ]);
     expect(duplicatePath(["a", "b", "a"])).toBe("a");
     expect(duplicatePath(["a", "b"])).toBeUndefined();

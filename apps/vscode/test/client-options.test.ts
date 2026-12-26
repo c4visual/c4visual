@@ -68,13 +68,17 @@ describe("client options", () => {
 
   test("watch the workspace files under the root and hand the watchers back", () => {
     const { options, watchers } = checkoutClientOptions(root, "en", [root]);
-    expect(FILE_EVENT_PATTERNS).toEqual(["**/*.{c4v,bpmn}", "c4visual.json"]);
+    expect(FILE_EVENT_PATTERNS).toEqual([
+      "**/*.{c4v,bpmn}",
+      "c4visual.json",
+      "{catalog,departments}/**/*.md",
+    ]);
     expect(CREATE_DELETE_PATTERN).toBe("**/*");
-    expect(watchers).toHaveLength(3);
+    expect(watchers).toHaveLength(4);
     expect(created).toEqual(watchers);
     expect(options.synchronize?.fileEvents).toEqual(watchers);
-    // Only under the root: the workspace files changed, and every path created or deleted
-    // (a folder's event reads the checkout again), so a changed file that is no workspace file
+    // Only under the root: the workspace files and the texts of documents changed, and every path
+    // created or deleted (a folder's event reads the checkout again), so any other changed file
     // sends nothing and each event comes from one watcher.
     expect(
       created.map(({ globPattern, ignored }) => {
@@ -84,6 +88,7 @@ describe("client options", () => {
     ).toEqual([
       [ROOT, "**/*.{c4v,bpmn}", ["create", "delete"]],
       [ROOT, "c4visual.json", ["create", "delete"]],
+      [ROOT, "{catalog,departments}/**/*.md", ["create", "delete"]],
       [ROOT, "**/*", ["change"]],
     ]);
   });

@@ -12,6 +12,7 @@ src/
   example.ts       init --example: the example's files, inlined at build time
   mcp-context.ts   folderMcpContext
   git-mcp-context.ts  gitMcpContext (mcp --ref)
+  mcp-overlay.ts   withOverlay: validate_dsl's files over a folder or commit (both MCP contexts)
   git-refs.ts      listManagedRefs, resolveRef: the managed refs of a repository or clone (--ref)
   workspace.ts     FolderWorkspace and GitWorkspace (--ref) reads + error mapping
   locale.ts, paths.ts, messages.ts, io.ts, errors.ts, version.ts

@@ -1255,8 +1255,8 @@ export class ModelService {
 
   /**
    * The paths and blob sizes of a commit's workspace files (`resolve` it first), the paths
-   * `readFiles` returns, sorted (`GitWorkspace.listFiles`: one `ls-tree -l`, no blob read).
-   * `size` is the stored blob's bytes. A pure function of the commit.
+   * `readFiles` returns and those of `readDocuments`, sorted (`GitWorkspace.listFiles`: one
+   * `ls-tree -l`, no blob read). `size` is the stored blob's bytes. A pure function of the commit.
    */
   async listFiles(commit: string): Promise<WorkspaceFileInfo[]> {
     return (await this.workspace()).listFiles(commit);

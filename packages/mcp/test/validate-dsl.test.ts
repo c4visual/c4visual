@@ -1,3 +1,4 @@
+import { MAX_DOCUMENT_BYTES } from "@c4visual/model";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { compiledExample, connect, EXAMPLE_FILES, exampleContext } from "./helpers";
 
@@ -102,6 +103,43 @@ describe("validate_dsl", () => {
         },
       ],
     });
+  });
+
+  test("the text of a document goes to the compile, whole up to 1 MiB, and is not ignored", async () => {
+    const ctx = exampleContext();
+    const overlays: ReadonlyMap<string, string>[] = [];
+    const local = await connect({
+      ...ctx,
+      compileOverlay(ref, files, deleted) {
+        overlays.push(files);
+        return ctx.compileOverlay(ref, files, deleted);
+      },
+    });
+    const path = "departments/einkauf/bestellen.md";
+    const content = "x".repeat(MAX_DOCUMENT_BYTES);
+    const { json } = await local.call("validate_dsl", { files: [{ path, content }] });
+    await local.close();
+    expect(json).toMatchObject({ valid: true, total: 0, resolved: 0 });
+    expect(json).not.toHaveProperty("ignored");
+    expect(overlays).toEqual([new Map([[path, content]])]);
+  });
+
+  test("a document above 1 MiB answers too_large; other files keep 1,000,000 characters", async () => {
+    const ctx = exampleContext();
+    const local = await connect(ctx);
+    const validate = (path: string, content: string) =>
+      local.call("validate_dsl", { files: [{ path, content }] });
+    // Fewer characters than the limit, more bytes.
+    const bytes = await validate("catalog/gross.md", "ä".repeat(MAX_DOCUMENT_BYTES / 2 + 1));
+    const dsl = await validate("catalog/gross.c4v", "x".repeat(1_000_001));
+    await local.close();
+    expect(bytes.json.error).toEqual({
+      code: "too_large",
+      message:
+        'The text of the document "catalog/gross.md" is too large: at most 1048576 bytes (1 MB) are allowed.',
+    });
+    expect(dsl.text).toMatch(/Input validation error/);
+    expect(ctx.compiledRefs).toEqual([]);
   });
 
   test.each([

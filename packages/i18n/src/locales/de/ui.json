@@ -2662,10 +2662,13 @@
         "exists": "Am neuen Pfad gibt es schon {{path}}.",
         "folder": "Für {{path}} liegt am neuen Pfad schon ein Ordner, oder ein Teil des Pfads ist eine Datei.",
         "notPortable": "Windows kann {{path}} nicht auschecken: Kein Teil darf ein Gerätename sein (con, prn, aux, nul, com1–9, lpt1–9), eines der Zeichen < > \" | ? * enthalten oder mit einem Punkt oder Leerzeichen enden.",
-        "notWorkspaceFile": "{{path}} gehörte dann nicht zum Workspace. Erlaubt sind c4visual.json, .c4v-Dateien unter catalog/ und .c4v- oder .bpmn-Dateien unter departments/<id>/.",
+        "notWorkspaceFile": "{{path}} gehörte dann nicht zum Workspace. Erlaubt sind c4visual.json, .c4v- und .md-Dateien unter catalog/ und .c4v-, .bpmn- und .md-Dateien unter departments/<id>/.",
         "unchanged": "Das ist der bisherige Pfad.",
+        "unreadable": "Der Text von {{path}} lässt sich nicht lesen, darum kann der Ordner nicht umziehen. Sie können die Datei löschen.",
         "unsafe": "Dieser Pfad ist nicht erlaubt: kein / am Anfang oder Ende, kein \\, kein :, keine leeren, . oder .. Teile und kein .git."
       },
+      "loadFailed": "Die Texte der Dokumente ließen sich nicht laden, darum ist noch nichts umgezogen. Versuchen Sie es erneut.",
+      "loading": "Texte der Dokumente werden geladen …",
       "move": "Umbenennen",
       "moveDescription": "<path>{{path}}</path> bekommt einen neuen Pfad. Beim Speichern zählt das als Verschiebung.",
       "moveFolderDescription_one": "Der Ordner <path>{{path}}</path> bekommt einen neuen Pfad, mit der Datei darin. Beim Speichern zählt sie als Verschiebung.",
@@ -2674,15 +2677,16 @@
       "newDescription": "Die Datei kommt mit dem nächsten Speichern nach {{ref}}.",
       "newTitle": "Neue Datei",
       "path": "Pfad",
-      "pathHint": "c4visual.json, catalog/…/*.c4v oder departments/<id>/…/*.c4v und *.bpmn",
+      "pathHint": "c4visual.json, catalog/…/*.c4v und *.md oder departments/<id>/…/*.c4v, *.bpmn und *.md",
       "problems": {
         "caseTwin": "Es gibt schon eine Datei oder einen Ordner mit diesem Namen in anderer Groß- und Kleinschreibung. Windows und macOS können nicht beide halten.",
         "empty": "Bitte einen Pfad angeben.",
         "exists": "Diese Datei gibt es schon.",
         "folder": "Unter diesem Pfad liegt schon ein Ordner, oder ein Teil des Pfads ist eine Datei.",
         "notPortable": "Windows kann diesen Pfad nicht auschecken: Kein Teil darf ein Gerätename sein (con, prn, aux, nul, com1–9, lpt1–9), eines der Zeichen < > \" | ? * enthalten oder mit einem Punkt oder Leerzeichen enden.",
-        "notWorkspaceFile": "Diese Datei gehört nicht zum Workspace. Erlaubt sind c4visual.json, .c4v-Dateien unter catalog/ und .c4v- oder .bpmn-Dateien unter departments/<id>/.",
+        "notWorkspaceFile": "Diese Datei gehört nicht zum Workspace. Erlaubt sind c4visual.json, .c4v- und .md-Dateien unter catalog/ und .c4v-, .bpmn- und .md-Dateien unter departments/<id>/.",
         "unchanged": "Das ist der bisherige Pfad.",
+        "unreadable": "Der Text dieser Datei lässt sich nicht lesen, darum kann sie nicht umziehen. Sie können sie löschen.",
         "unsafe": "Dieser Pfad ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git."
       }
     },
@@ -2868,6 +2872,7 @@
         "bpmn": "Diagramme werden nicht zusammengeführt: Wählen Sie eine Fassung.",
         "deletedMine": "Sie haben die Datei gelöscht: Wählen Sie eine Fassung.",
         "deletedTheirs": "In {{ref}} wurde die Datei gelöscht: Wählen Sie eine Fassung.",
+        "document": "Texte von Dokumenten werden nicht zusammengeführt: Wählen Sie eine Fassung.",
         "edit": "Öffnet beide Fassungen nebeneinander; was Sie dort übernehmen, wird Ihre Fassung.",
         "mine": "Ihre Fassung bleibt; beim Speichern ersetzt sie die Fassung aus {{ref}}.",
         "theirs": "Die Fassung aus {{ref}} wird übernommen; Ihre Änderungen an dieser Datei entfallen."
@@ -3008,6 +3013,10 @@
       "open": "Im Editor öffnen"
     },
     "state": {
+      "documentEncoding": "Dieser Text lässt sich nicht anzeigen: Die Datei ist nicht als UTF-8 gespeichert.",
+      "documentFailed": "Der Text konnte nicht geladen werden.",
+      "documentLoading": "Text wird geladen …",
+      "documentSize": "Dieser Text lässt sich nicht anzeigen: Er ist größer als 1 MB.",
       "empty": "{{ref}} hat noch keine Dateien.",
       "failed": "Die Dateien konnten nicht geladen werden.",
       "fileMissing": "Die Datei <path>{{path}}</path> gibt es in {{ref}} nicht.",
@@ -5620,7 +5629,7 @@
         "duplicatePath": "Der Pfad steht doppelt in der Änderung: „{{path}}“; nichts wurde vorgeschlagen.",
         "missingDelete": "Die zu löschende Datei gibt es nicht: „{{path}}“; nichts wurde vorgeschlagen.",
         "notUnicode": "Kein gültiger Unicode-Text (ein einzelnes Surrogat): „{{path}}“; nichts wurde vorgeschlagen.",
-        "notWorkspaceFile": "Keine Workspace-Datei (c4visual.json, catalog/**/*.c4v, departments/<id>/**): „{{path}}“; nichts wurde vorgeschlagen.",
+        "notWorkspaceFile": "Keine Workspace-Datei (c4visual.json, *.c4v und *.md unter catalog/, *.c4v, *.bpmn und *.md unter departments/<id>/): „{{path}}“; nichts wurde vorgeschlagen.",
         "unsafePath": "Unsicherer Pfad in der Änderung: „{{path}}“; nichts wurde vorgeschlagen. Ein Pfad hat kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet."
       },
       "changeTooLarge": {
@@ -5637,8 +5646,11 @@
       "compileErrors_one": "Die Änderung bringt {{count}} neuen Fehler; nichts wurde vorgeschlagen. Beheben Sie ihn (siehe diagnostics) und prüfen Sie die Dateien mit validate_dsl.",
       "compileErrors_other": "Die Änderung bringt {{count}} neue Fehler; nichts wurde vorgeschlagen. Beheben Sie sie (siehe diagnostics) und prüfen Sie die Dateien mit validate_dsl.",
       "contextPackNoChunk": "„{{key}}“ hat keinen Abschnitt im Kontextpaket: Abschnitte gibt es für den Kopf (header), Stammdaten, Fakten (Bewegungsdaten mit Feldern), Kennzahlen und je Fakt und System die physischen Tabellen (physical:<Fakt>@<System>).",
+      "documentNotUtf8": "Der Text des Dokuments „{{path}}“ ist nicht als UTF-8 gespeichert und lässt sich nicht lesen.",
+      "documentTooLarge": "Der Text des Dokuments „{{path}}“ ist zu groß: Erlaubt sind höchstens {{max}} Bytes (1 MB).",
       "editAmbiguous": "Edit {{edit}} von „{{path}}“: Der find-Text kommt {{occurrences}}-mal vor; nehmen Sie umgebenden Text dazu, bis er genau einmal vorkommt.",
       "editNotFound": "Edit {{edit}} von „{{path}}“: Der find-Text kommt in der Datei nicht vor. Kopieren Sie ihn genau aus get_file, mit seinen Leerzeichen und Zeilenumbrüchen.",
+      "editUnreadable": "Der Text des Dokuments „{{path}}“ lässt sich nicht lesen (kein UTF-8 oder zu groß), also kann `edits` ihn nicht ändern; nichts wurde vorgeschlagen. Übergeben Sie den ganzen neuen Text als `content` oder löschen Sie die Datei mit `delete`, beides mit dem `commit` von list_files als `base`.",
       "editsOverlap": "Die Edits {{first}} und {{second}} von „{{path}}“ überschneiden sich; fassen Sie sie zu einem Edit zusammen.",
       "elementNotFound": "Kein Element „{{id}}“. search_elements findet die Schlüssel.",
       "fileNotFound": "Die Ref „{{ref}}“ hat keine Workspace-Datei „{{path}}“. list_files nennt die Pfade.",
@@ -5672,7 +5684,7 @@
       "notAFact": "„{{key}}“ sind Bewegungsdaten ohne eigene Felder und damit noch kein Fakt; rufen Sie get_data_object dafür auf.",
       "notARole": "{{path}} ist keine Rolle von „{{fact}}“: get_fact nennt ihre Rollen (dimensions[].roles) und Datumsfelder (timeRoles).",
       "notTargetBranch": "Die Ref „{{ref}}“ ist kein Branch, auf den ein Vorschlag zielen kann; list_refs nennt die Refs.",
-      "notWorkspaceFile": "„{{path}}“ ist keine Workspace-Datei: c4visual.json, catalog/**/*.c4v oder departments/<id>/**/*.c4v und *.bpmn.",
+      "notWorkspaceFile": "„{{path}}“ ist keine Workspace-Datei: c4visual.json, catalog/**/*.c4v und *.md oder departments/<id>/**/*.c4v, *.bpmn und *.md.",
       "outsideScope": "Die Änderung liegt außerhalb dessen, was Sie vorschlagen dürfen; nichts wurde vorgeschlagen.",
       "outsideScopeReason": "Die Änderung liegt außerhalb dessen, was Sie vorschlagen dürfen ({{reason}}); nichts wurde vorgeschlagen.",
       "proposalClosed": {
@@ -6085,12 +6097,15 @@
       "metaLoading": "Die Gegenänderung wird berechnet …",
       "metaUnavailable": "Die Gegenänderung lässt sich nicht berechnen.",
       "nothing": "{{target}} enthält nichts mehr von #{{number}}: Es gibt nichts zurückzunehmen.",
+      "omitted_one": "<b>Ein Text wird nicht zurückgenommen:</b> {{paths}}. Er bleibt, wie er auf {{target}} ist, denn die App kann seine frühere Fassung nicht speichern: Sie ist kein UTF-8-Text, größer als 1 MB, oder der Dateiname ist nicht erlaubt.",
+      "omitted_other": "<b>{{count}} Texte werden nicht zurückgenommen:</b> {{paths}}. Sie bleiben, wie sie auf {{target}} sind, denn die App kann ihre früheren Fassungen nicht speichern: Sie sind kein UTF-8-Text, größer als 1 MB, oder der Dateiname ist nicht erlaubt.",
       "openNote": "Gegenänderung #{{number}} ist offen.",
       "openProposal": "Vorschlag öffnen",
       "prefill": "Gegenänderung zu #{{number}}: {{title}}",
       "prefillRedacted": "Gegenänderung zu #{{number}}",
       "reasonConflict": "Konflikt mit späteren Änderungen",
       "reasonNothing": "Nichts zurückzunehmen",
+      "reasonOmitted": "Nichts, was sich zurückschreiben lässt",
       "reasonOpen": "Offene Gegenänderung #{{number}}",
       "title": "Gegenänderung zu #{{number}} vorschlagen",
       "titleEmpty": "Bitte einen Titel angeben.",
@@ -6437,6 +6452,9 @@
         "gate": "Das Ergebnis wird beim Aktualisieren gegen {{target}}, Stand <commit>{{commit}}</commit> geprüft; neue Fehler verhindern es.",
         "hint": {
           "bpmn": "Diagramme werden nicht zusammengeführt: Wählen Sie eine Fassung.",
+          "document": "Der Text eines Dokuments wird nicht zusammengeführt: Wählen Sie eine Fassung.",
+          "documentProposal": "Der Text eines Dokuments wird nicht zusammengeführt: Die Fassung des Vorschlags bleibt ganz, die aus {{target}} entfällt.",
+          "documentTarget": "Der Text eines Dokuments wird nicht zusammengeführt: Die Fassung aus {{target}} wird ganz übernommen, die des Vorschlags entfällt.",
           "edit": "Öffnet beide Fassungen nebeneinander; was Sie dort übernehmen, wird gespeichert. Ein Text mit Konfliktmarkern wird nicht gespeichert.",
           "merged": "Die Datei bleibt, wie git sie zusammengeführt hat. Ein neuer Fehler zeigt auf sie: Bearbeiten Sie sie im Vergleich, das Ergebnis wird dann noch einmal geprüft.",
           "noText": "Eine Fassung hat keinen Text (eine Binärdatei, ein symbolischer Link oder eine Datei, die zu groß zum Anzeigen ist) und wird nicht zusammengeführt: Wählen Sie eine Fassung.",
@@ -6502,6 +6520,7 @@
         "tooManyFiles": "<b>Zu viele bearbeitete Dateien für eine Aktualisierung (höchstens {{max}}).</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger Dateien im Vergleich, oder die Administration hebt die Grenze an.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Der Vorschlag lässt sich nicht aktualisieren.",
         "upToDate": "<b>Schon aktuell.</b> Der Vorschlag enthält den Stand von {{target}} bereits; die Seite zeigt jetzt die aktuelle Prüfung.",
+        "wholeDocument": "<b><mono>{{path}}</mono> ist der Text eines Dokuments.</b> Er wird nicht zusammengeführt: Wählen Sie eine Fassung.",
         "wholeFile": "<b><mono>{{path}}</mono> ist ein Diagramm.</b> Es wird nicht als Text zusammengeführt: Wählen Sie eine Fassung."
       },
       "staleNotice": "<b>{{target}} hat sich geändert.</b> Ihr Vorschlag ändert andere Stellen als {{target}}. Aktualisieren Sie ihn, damit die IT ihn auf dem neuen Stand prüft."
@@ -6730,6 +6749,8 @@
         "compareLoading": "Dateivergleich wird geladen …",
         "compareTitle": "Dateiänderungen",
         "compareUnavailable": "Der Textvergleich ist für diese Prüfung nicht verfügbar. Öffnen Sie vorhandene Dateien im Editor.",
+        "compareUnreadable_one": "Der Text in Stand {{commits}} lässt sich nicht anzeigen: Er ist kein UTF-8-Text oder größer als 1 MB.",
+        "compareUnreadable_other": "Die Texte in den Ständen {{commits}} lassen sich nicht anzeigen: Sie sind kein UTF-8-Text oder größer als 1 MB.",
         "count": "· {{count}}",
         "editorUnavailable": "Der Vergleichseditor konnte nicht geladen werden. Beide Fassungen sind unten als schreibgeschützter Text verfügbar.",
         "empty": "leerer Stand",
@@ -6941,6 +6962,7 @@
         "mixed": "Wählen Sie entweder ein Zip-Archiv oder einzelne Dateien.",
         "noChanges": "Die Dateien ändern nichts an {{ref}}.",
         "noWorkspaceFiles": "Keine der Dateien gehört zum Workspace (c4visual.json, catalog/…, departments/…).",
+        "noneStorable": "Keine der Dateien lässt sich übernehmen.",
         "notUtf8": "{{path}} ist keine UTF-8-Textdatei.",
         "outsideScope": "Einige Dateien liegen außerhalb Ihrer Bereiche. Als Key-User senden Sie nur Dateien Ihrer Abteilungen (departments/…).",
         "proposalChanged": "Der Vorschlag {{ref}} wurde inzwischen geändert. Prüfen Sie die Dateien erneut.",
@@ -6957,7 +6979,7 @@
       },
       "files": {
         "choose": "Dateien auswählen",
-        "hint": ".c4v- und .bpmn-Dateien oder ein Zip-Archiv des Workspace",
+        "hint": ".c4v-, .bpmn- und .md-Dateien oder ein Zip-Archiv des Workspace",
         "label": "Dateien",
         "none": "Noch keine Dateien ausgewählt.",
         "outside": "außerhalb des Workspace, wird ignoriert",
@@ -6998,7 +7020,13 @@
         "moreNew": "und {{number}} weitere neue",
         "moreResolved": "und {{number}} weitere behobene",
         "propertyScales": "Werteskalen",
-        "resolved": "behoben"
+        "resolved": "behoben",
+        "skipped": "Texte, die nicht übernommen werden",
+        "skippedReason": {
+          "encoding": "kein UTF-8-Text",
+          "name": "Dateiname nicht erlaubt oder nur in der Groß- und Kleinschreibung anders als ein anderer",
+          "size": "größer als 1 MB"
+        }
       },
       "proposal": {
         "description": "Beschreibung (optional)",
@@ -7173,6 +7201,9 @@
         "description": "{{target}} wird in das Szenario übernommen: ein Merge-Commit auf <mono>{{ref}}</mono>, kein Rebase.",
         "hint": {
           "bpmn": "Diagramme werden nicht zusammengeführt: Wählen Sie eine Fassung.",
+          "document": "Der Text eines Dokuments wird nicht zusammengeführt: Wählen Sie eine Fassung.",
+          "documentProposal": "Der Text eines Dokuments wird nicht zusammengeführt: Die Fassung des Szenarios bleibt ganz, die aus {{target}} entfällt.",
+          "documentTarget": "Der Text eines Dokuments wird nicht zusammengeführt: Die Fassung aus {{target}} wird ganz übernommen, die des Szenarios entfällt.",
           "edit": "Öffnet beide Fassungen nebeneinander; was Sie dort übernehmen, wird gespeichert. Ein Text mit Konfliktmarkern wird nicht gespeichert.",
           "noText": "Eine Fassung hat keinen Text (eine Binärdatei, ein symbolischer Link oder eine Datei, die zu groß zum Anzeigen ist) und wird nicht zusammengeführt: Wählen Sie eine Fassung.",
           "proposal": "Die Fassung des Szenarios bleibt; die Änderungen aus {{target}} an dieser Datei entfallen.",

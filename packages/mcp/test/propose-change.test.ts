@@ -1,4 +1,5 @@
 import { type McpProposeRequest, type McpProposeResult, READ_TOOL_NAMES } from "@c4visual/mcp";
+import { MAX_DOCUMENT_BYTES } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
   compiledExample,
@@ -489,6 +490,92 @@ describe("permission and paths", () => {
       message: `"${EINKAUF}" is listed twice.`,
     });
     expect(ctx.compiledRefs).toEqual([]);
+  });
+});
+
+// The texts of documents (ADR-0049): proposed like any file, and one that cannot be read is there all
+// the same, so it is never replaced unseen.
+describe("the text of a document", () => {
+  const LATIN1 = "departments/einkauf/latin1.md";
+  const NEW = "departments/einkauf/bestellen.md";
+  const OLDER = "0a".repeat(20);
+  const documents = { [LATIN1]: { unreadable: "encoding" } } as const;
+
+  test("is created, up to 1 MiB with `content`", async () => {
+    const content = "x".repeat(MAX_DOCUMENT_BYTES);
+    const { ctx, outcome } = await propose({ changes: [{ path: NEW, content }] });
+    expect(outcome.isError, outcome.text).toBe(false);
+    expect(outcome.json.files).toEqual([{ path: NEW, change: "created" }]);
+    expect(ctx.proposals[0]?.changes.upsert).toEqual([{ path: NEW, content }]);
+
+    const over = await propose({
+      changes: [{ path: NEW, content: "ä".repeat(MAX_DOCUMENT_BYTES / 2 + 1) }],
+    });
+    expect(over.outcome.json.error.code).toBe("too_large");
+    expect(over.ctx.proposals).toEqual([]);
+  });
+
+  test("is edited like any file", async () => {
+    const { ctx, outcome } = await propose(
+      { changes: [{ path: NEW, edits: [{ find: "alt", replace: "neu" }] }] },
+      { documents: { [NEW]: "1. alt\n" } },
+    );
+    expect(outcome.json.files, outcome.text).toEqual([{ path: NEW, change: "updated" }]);
+    expect(ctx.proposals[0]?.changes.upsert).toEqual([{ path: NEW, content: "1. neu\n" }]);
+  });
+
+  test("one that cannot be read is replaced or deleted only with base", async () => {
+    for (const [change, reported] of [
+      [{ path: LATIN1, content: "Neu\n" }, "updated"],
+      [{ path: LATIN1, delete: true }, "deleted"],
+    ] as const) {
+      const without = await propose({ changes: [change] }, { documents });
+      expect(without.outcome.json.error.code).toBe("base_required");
+      expect(without.outcome.json.error.message).toContain(LATIN1);
+      expect(without.ctx.proposals).toEqual([]);
+
+      const { ctx, outcome } = await propose(
+        { base: MAIN_COMMIT, changes: [change] },
+        { documents },
+      );
+      expect(outcome.isError, outcome.text).toBe(false);
+      expect(outcome.json.files).toEqual([{ path: LATIN1, change: reported }]);
+      expect(ctx.proposals).toHaveLength(1);
+    }
+  });
+
+  test("one that cannot be read takes no edits", async () => {
+    const { ctx, outcome } = await propose(
+      { base: MAIN_COMMIT, changes: [{ path: LATIN1, edits: [{ find: "a", replace: "b" }] }] },
+      { documents },
+    );
+    expect(outcome.json.error).toEqual({
+      code: "edit_failed",
+      message: `The text of the document "${LATIN1}" cannot be read (not UTF-8, or too large), so \`edits\` cannot change it; nothing was proposed. Pass the whole new text as \`content\` or remove the file with \`delete\`, both with the \`commit\` of list_files as \`base\`.`,
+    });
+    expect(ctx.proposals).toEqual([]);
+  });
+
+  test("one that cannot be read on either side counts as changed since an older base", async () => {
+    const changes = [{ path: LATIN1, content: "Neu\n" }];
+    const unreadable = new Map([[LATIN1, { unreadable: "encoding" } as const]]);
+    const cases = [
+      // Unreadable on both sides: perhaps another text.
+      { documents, history: { [OLDER]: unreadable } },
+      // A colleague's unreadable text where there was none, and a readable one instead of it.
+      { documents, history: { [OLDER]: new Map() } },
+      { documents: { [LATIN1]: "Kollegin\n" }, history: { [OLDER]: unreadable } },
+      // Deleted by a colleague since.
+      { history: { [OLDER]: unreadable } },
+    ];
+    for (const options of cases) {
+      const { ctx, outcome } = await propose({ base: OLDER, changes }, options);
+      expect(outcome.json.error.code).toBe("ref_changed");
+      expect(ctx.proposals).toEqual([]);
+    }
+    // Missing on both sides: a new text, whatever else happened.
+    const created = await propose({ base: OLDER, changes }, { history: { [OLDER]: new Map() } });
+    expect(created.outcome.json.files).toEqual([{ path: LATIN1, change: "created" }]);
   });
 });
 

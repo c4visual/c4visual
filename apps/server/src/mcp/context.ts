@@ -33,6 +33,7 @@ import {
   type McpProposeResult,
   type McpRef,
 } from "@c4visual/mcp";
+import { isDocumentPath } from "@c4visual/model";
 import type { ChangedPath, Signature } from "@c4visual/workspace";
 import type { ValueStreamReportService } from "../ai/value-stream-report.ts";
 import type { AuthContext } from "../auth/grants.ts";
@@ -321,8 +322,9 @@ export function proposalsQueryOf(query: McpProposalsQuery): ProposalsQuery | und
  * ({@link authorizeMcp}) and the compiled models of `ModelService`, so MCP shares the compile
  * cache and the ref rules with the REST API. Refs are managed ref names or commit ids.
  * `listFiles` lists the workspace files of the resolved commit's tree, the files the model is
- * compiled from, with their blob sizes (`ModelService.listFiles`: one `ls-tree -l`, no blob read);
- * `readFile` reads one of them (`ModelService.readFile`: that one blob).
+ * compiled from, and the texts of documents, with their blob sizes (`ModelService.listFiles`: one
+ * `ls-tree -l`, no blob read); `readFile` reads one of them (`ModelService.readFile`: that one blob)
+ * and says why the text of a document cannot be read.
  * `propose` (`propose_change`) creates the proposal through `ProposalService.create` over the
  * `mcp` transport with origin `mcp`: the caller's principal (with its token id, for the audit),
  * the caller as author, the checks and the gate of the one write path (ADR-0021); never a write
@@ -499,7 +501,13 @@ export function serverMcpContext(options: ServerMcpContextOptions): McpContext {
     async readFile(ref, path): Promise<McpFile | undefined> {
       const commit = await models.resolve(ref);
       if (commit === null) return undefined;
-      return { ref, commit, content: await models.readFile(commit, path) };
+      const content = await models.readFile(commit, path);
+      if (content !== null || !isDocumentPath(path)) return { ref, commit, content };
+      // An unreadable text is there: only the list of documents tells it from a missing one.
+      const documents = await models.readDocuments(commit);
+      const unreadable = documents.find((file) => file.path === path)?.unreadable;
+      if (unreadable !== "encoding" && unreadable !== "size") return { ref, commit, content };
+      return { ref, commit, content, unreadable };
     },
     ...(propose === undefined ? {} : { propose }),
     ...(processComments === undefined

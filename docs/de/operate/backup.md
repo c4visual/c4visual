@@ -271,6 +271,11 @@ git-Pushes schreiben eine solche Datei nie. Solange ein Branch eine enthält, l�
 diesem Branch, und ein git-Push darauf wird abgelehnt, auch der Push, der die Datei entfernen
 würde: Repariert wird mit git auf dem Repository-Volume.
 
+Bei einer Markdown-Datei (`.md`) unter `departments/<id>/` oder `catalog/` ist es anders: Was immer sie
+enthält, der Branch lädt und nimmt Pushes an. Eine solche Datei lässt sich mit einem Speichern, einem
+Upload oder einem Push löschen oder ersetzen. Nur eine, deren Name einen Doppelpunkt, einen Backslash
+oder ein Steuerzeichen enthält, wird mit git auf dem Repository-Volume entfernt.
+
 So zeigt es sich:
 
 - Jede Ansicht des Branches lädt nicht. Die API antwortet mit 500 `internal_error`, mit

@@ -347,6 +347,29 @@ describe("an upload", () => {
     expect(committed.status, JSON.stringify(committed.body)).toBe(200);
   });
 
+  test("of nothing but texts it cannot store is refused with each reason", async () => {
+    const { app, cookie } = await start();
+    const data = zipBase64([
+      ["README.md", "# Workspace\n"],
+      ["departments/einkauf/latin1.md", latin1],
+      ["departments/einkauf/gross.md", "x".repeat(1024 * 1024 + 1)],
+      ["departments/einkauf/aux.md", TEXT],
+    ]);
+    const staged = await stage(app, cookie, "main", { kind: "zip", data });
+    expect(staged).toMatchObject({ status: 422, body: { code: "invalid_upload" } });
+    expect(staged.body.details).toEqual({
+      reason: "no-workspace-files",
+      skippedDocuments: [
+        { path: "departments/einkauf/aux.md", reason: "name" },
+        { path: "departments/einkauf/gross.md", reason: "size" },
+        { path: "departments/einkauf/latin1.md", reason: "encoding" },
+      ],
+    });
+    // Without a text of a document the refusal stays as it was.
+    const none = await stage(app, cookie, "main", filesBody({ "README.md": "# Workspace\n" }));
+    expect(none.body.details).toEqual({ reason: "no-workspace-files" });
+  });
+
   test("a single file whose text is no Unicode is left out too", async () => {
     const { app, cookie } = await start();
     const body = filesBody({ [EINKAUF_FILE]: EINKAUF_CHANGED, [DOCUMENT]: "\ud800" });

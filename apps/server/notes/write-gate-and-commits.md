@@ -117,7 +117,8 @@ the table and fills it from the `ref-update` rows the audit log still holds, by 
   stage (`stageUpload`, `caseTwinOf`), a changed file that differs only in letter case from
   another file of the upload or of the branch,
   `duplicate-path`, `invalid-zip`, `not-utf8` (well-formed text for `files`),
-  `no-workspace-files`, and on commit `no-changes`. Text is stored as git returns it: BOM
+  `no-workspace-files` (with `details.skippedDocuments`, path and reason, when the upload held only
+  texts of documents that cannot be stored), and on commit `no-changes`. Text is stored as git returns it: BOM
   dropped, CRLF → LF. Files outside the layout are `ignored`; a zip wrapped in one top-level
   folder is read relative to it; `__MACOSX/` entries are ignored.
 - Stage (`stageUpload`, keyuser, scope `read`; `main`, `scenario/*` or `proposal/*`):

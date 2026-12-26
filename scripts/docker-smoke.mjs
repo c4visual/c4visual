@@ -7,7 +7,8 @@
 // `c4visual-smoke`) with a throwaway configuration (random secrets, the local admin with a hash
 // from hash-password.mjs; scripts/compose-stack.mjs, shared with scripts/e2e.mjs), and checks:
 // health, the web app (shell, deep link, an asset), the MCP endpoint, a login, an upload of
-// examples/muster-fertigung with the README's diagnostics, the container (non-root, git, the git
+// examples/muster-fertigung with the README's diagnostics and the texts of its documents (listed on
+// main with git's blob ids, each read back unchanged), the container (non-root, git, the git
 // hooks, third-party notices, the demo company's files below /app/demo), a PostgreSQL restart under
 // the running server (503 meanwhile, then the first signed-in request), git over HTTP with an API
 // token (clone, push one commit to main through the hooks of the read-only container, fetch it),
@@ -129,20 +130,33 @@ async function login() {
     .join("; ");
 }
 
-/** The example workspace as upload files (.c4v, .bpmn, c4visual.json), sorted by path. */
-function exampleFiles() {
+/**
+ * The text of a document by its place (spec §3), `isDocumentPath` of packages/model, which a script
+ * cannot import. The README in the example's root is none.
+ */
+const DOCUMENT_PATH = /^(?:catalog|departments\/[A-Za-z_][A-Za-z0-9_]*)\/(?:[^/]+\/)*[^/]+\.md$/;
+
+/**
+ * The example workspace as upload files (.c4v, .bpmn, c4visual.json and the texts of documents),
+ * sorted by path.
+ */
+export function exampleFiles(folder = example) {
   const files = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
+      const relative = path.relative(folder, full).split(path.sep).join("/");
       if (entry.isDirectory()) walk(full);
-      else if (/\.(c4v|bpmn)$/.test(entry.name) || entry.name === "c4visual.json") {
-        const relative = path.relative(example, full).split(path.sep).join("/");
+      else if (
+        /\.(c4v|bpmn)$/.test(entry.name) ||
+        entry.name === "c4visual.json" ||
+        DOCUMENT_PATH.test(relative)
+      ) {
         files.push({ path: relative, content: readFileSync(full, "utf8") });
       }
     }
   };
-  walk(example);
+  walk(folder);
   return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
@@ -264,10 +278,51 @@ async function checkMcp(cookie) {
   );
 }
 
+/** The blob ids of a commit's files by path, from `git ls-tree -r -z`. */
+export function parseBlobIds(output) {
+  const entries = output.split("\0").filter(Boolean);
+  return new Map(
+    entries.map((entry) => {
+      const [, id, file] = /^\d+ blob ([0-9a-f]{40})\t([\s\S]+)$/.exec(entry) ?? [];
+      if (id === undefined) throw new Error(`Unexpected git ls-tree entry ${entry}`);
+      return [file, id];
+    }),
+  );
+}
+
+/**
+ * main has exactly the documents of `files`: listed as readable with the id git gave each blob, and
+ * each text read back as it was uploaded. Nothing to check for an example without documents, as in
+ * the releases before spec 1.6, whose servers list none.
+ */
+async function checkDocuments(cookie, files) {
+  const documents = files.filter((file) => DOCUMENT_PATH.test(file.path));
+  if (documents.length === 0) return;
+  const tree = await exec("c4visual", ["git", "-C", "/data/repo", "ls-tree", "-r", "-z", "main"]);
+  const blobs = parseBlobIds(tree.toString("utf8"));
+  const workspace = await request("GET", "/api/v1/refs/main/workspace", { cookie });
+  check(
+    isDeepStrictEqual(
+      workspace.json?.documents,
+      documents.map((document) => ({ path: document.path, id: blobs.get(document.path) })),
+    ),
+    `main lists the example's ${documents.length} documents with git's blob ids`,
+  );
+  for (const document of documents) {
+    const url = `/api/v1/refs/main/files/${encodeURIComponent(document.path)}`;
+    const read = await request("GET", url, { cookie });
+    check(
+      read.status === 200 && read.json?.content === document.content,
+      `${document.path} is read back as it was uploaded`,
+    );
+  }
+}
+
 async function uploadExample(cookie) {
+  const files = exampleFiles();
   const staged = await request("POST", "/api/v1/refs/main/uploads", {
     cookie,
-    body: { kind: "files", files: exampleFiles() },
+    body: { kind: "files", files },
   });
   check(staged.status === 201, "the example workspace stages onto main");
   const committed = await request("POST", `/api/v1/refs/main/uploads/${staged.json.id}/commit`, {
@@ -280,6 +335,7 @@ async function uploadExample(cookie) {
     JSON.stringify(actual) === JSON.stringify(expectedDiagnostics()),
     `main has the README's ${actual.length} expected diagnostics`,
   );
+  await checkDocuments(cookie, files);
   return committed.json.commit;
 }
 

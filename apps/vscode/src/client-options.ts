@@ -22,17 +22,23 @@ export const ROOT_SEARCH = {
 
 /**
  * The files whose changes the server follows, relative to the root: the workspace files of
- * `FolderWorkspace` (`**\/*.c4v`, `**\/*.bpmn`, `c4visual.json` at the root). Their watchers
- * report changes only; the watcher of `CREATE_DELETE_PATTERN` reports them created and deleted.
+ * `FolderWorkspace` (`**\/*.c4v`, `**\/*.bpmn`, `c4visual.json` at the root) and the texts of
+ * documents (`.md` below `catalog/` and `departments/`, so a README elsewhere sends nothing). Their
+ * watchers report changes only; the watcher of `CREATE_DELETE_PATTERN` reports them created and
+ * deleted.
  */
-export const FILE_EVENT_PATTERNS = ["**/*.{c4v,bpmn}", WORKSPACE_CONFIG_FILE] as const;
+export const FILE_EVENT_PATTERNS = [
+  "**/*.{c4v,bpmn}",
+  WORKSPACE_CONFIG_FILE,
+  "{catalog,departments}/**/*.md",
+] as const;
 
 /**
  * Every path created or deleted under the root: VS Code reports a created, deleted or
  * renamed folder, not its files, so the server reads the checkout again on a folder's event, and a
  * glob of file names would miss it. No change events: a changed file that is no workspace file
  * sends none. The server registers no watcher of its own (Langium's would watch every file of the
- * VS Code workspace, for every root), so these three watchers are its only file events.
+ * VS Code workspace, for every root), so these four watchers are its only file events.
  */
 export const CREATE_DELETE_PATTERN = "**/*";
 

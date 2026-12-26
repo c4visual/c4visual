@@ -126,5 +126,6 @@ list once it authorizes and gates first.
   `UPGRADE_FILES`.
 - `node scripts/compile-loop.mjs [--runs 20] [--compiles 400] [--node-flag F]` checks a machine for
   native crashes of Node in the server's compile worker, without any API call; it runs in the image too.
+  It posts the workspace's files and the list of its documents, as the server does.
 - `pnpm eval-interview` runs the interview persona evaluation. A live run costs money: it needs the
   explicit cost acknowledgement and the model, token, turn and time caps, and refuses CI.

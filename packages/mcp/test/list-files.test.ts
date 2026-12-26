@@ -15,6 +15,9 @@ describe("list_files", () => {
     expect(pathsOf(json)).toEqual(ALL);
     expect(ALL).toContain("c4visual.json");
     expect(ALL.some((path) => path.endsWith(".bpmn"))).toBe(true);
+    // The texts of documents, of the catalog and of a department.
+    expect(ALL).toContain("catalog/anleitungen/edi-stoerungen.md");
+    expect(ALL).toContain("departments/logistik/testfaelle/wareneingang.md");
     // Only workspace files: the README of the example is not one.
     expect(ALL).not.toContain("README.md");
     const einkauf = "departments/einkauf/einkauf.c4v";

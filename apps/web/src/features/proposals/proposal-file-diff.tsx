@@ -1,10 +1,12 @@
 import type { ProposalDetail, ProposalReview } from "@c4visual/api-contract";
+import { isDocumentPath } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { type ComponentType, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { ApiRequestError } from "../../lib/api";
 import { shortCommit } from "../../lib/refs";
 import { workspaceFileQuery } from "../views/compiled";
 import type { ConflictCompareEditorProps } from "./conflict-compare-editor";
@@ -64,6 +66,16 @@ export function ProposalFileDiff(props: {
   );
 }
 
+/**
+ * Whether a side is a document's text the server cannot read (not UTF-8, above 1 MiB): the review
+ * lists the file, but its read answers `file_not_found`. Trying again does not help.
+ */
+function isUnreadableText(path: string, error: Error | null): boolean {
+  return (
+    isDocumentPath(path) && error instanceof ApiRequestError && error.code === "file_not_found"
+  );
+}
+
 function ComparisonBody({ comparison }: { readonly comparison: FileComparison }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -92,6 +104,20 @@ function ComparisonBody({ comparison }: { readonly comparison: FileComparison })
       current = false;
     };
   }, []);
+  const unreadable = [
+    ...(isUnreadableText(comparison.path, before.error) ? [comparison.before ?? ""] : []),
+    ...(isUnreadableText(comparison.path, after.error) ? [comparison.after] : []),
+  ];
+  if (unreadable.length > 0) {
+    return (
+      <p role="alert">
+        {t("proposals.review.files.compareUnreadable", {
+          count: unreadable.length,
+          commits: unreadable.map(shortCommit).join(", "),
+        })}
+      </p>
+    );
+  }
   if ((needsBefore && before.isError) || (needsAfter && after.isError)) {
     return <p role="alert">{t("proposals.review.files.compareError")}</p>;
   }

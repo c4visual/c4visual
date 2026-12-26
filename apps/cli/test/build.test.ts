@@ -2,13 +2,16 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BuildJson } from "@c4visual/cli";
 import { type CompileResult, compile } from "@c4visual/engine";
+import { contentIdOf, documentList } from "@c4visual/model";
 import { FolderWorkspace } from "@c4visual/workspace";
 import { describe, expect, test } from "vitest";
 import { CLEAN_FILES, EXAMPLE, EXAMPLE_ARG, runCli, tempDir, tempWorkspace } from "./helpers";
 
-const exampleResult: Promise<CompileResult> = new FolderWorkspace(EXAMPLE)
-  .readFiles()
-  .then(compile);
+const example = new FolderWorkspace(EXAMPLE);
+const exampleResult: Promise<CompileResult> = Promise.all([
+  example.readFiles(),
+  example.readDocuments(contentIdOf),
+]).then(([files, documents]) => compile(files, documentList(documents)));
 
 describe("build", () => {
   test("--out writes the CompileResult as JSON and reports the diagnostics", async () => {
@@ -29,7 +32,7 @@ describe("build", () => {
     expect(written.endsWith("}\n")).toBe(true);
     const lines = stdout.trimEnd().split("\n");
     expect(lines.slice(-2, -1)).toEqual(["0 errors, 15 warnings, 13 infos"]);
-    expect(lines.at(-1)).toMatch(/^Wrote “.+model\.json”: 199 elements from 20 files\.$/);
+    expect(lines.at(-1)).toMatch(/^Wrote “.+model\.json”: 199 elements from 23 files\.$/);
   });
 
   test("the same folder gives the same bytes", async () => {

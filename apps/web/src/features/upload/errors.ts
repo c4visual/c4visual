@@ -5,6 +5,7 @@ import {
   type RefusalReason,
   refKind,
   type TokenScope,
+  UploadPreview,
 } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
 import type { Diagnostic } from "@c4visual/model";
@@ -14,6 +15,9 @@ import { refusalOf } from "../../lib/refusal";
 import { HEAD_MISSING_KEY } from "../proposals/proposal-text";
 import { NotUtf8Error } from "./files";
 
+/** The texts of documents an upload leaves out, as the preview and a refusal name them. */
+export type SkippedDocuments = NonNullable<UploadPreview["skippedDocuments"]>;
+
 /** Why an upload failed, as the dialog shows it: an i18n key with its params. */
 export interface UploadProblem {
   readonly key: ResourceKey<"ui">;
@@ -22,6 +26,8 @@ export interface UploadProblem {
   readonly restage: boolean;
   /** `compile_errors`: the upload's new errors (`details.introduced`), named in the note. */
   readonly introduced?: readonly Diagnostic[];
+  /** `no-workspace-files`: the texts the server cannot store, each with its reason, for the note. */
+  readonly skipped?: SkippedDocuments;
   /** `forbidden` for a token without a scope: the scope, named in the note (`scope.<name>`). */
   readonly scope?: TokenScope;
 }
@@ -39,6 +45,8 @@ const INVALID_UPLOAD = {
 const InvalidUploadDetails = z.object({
   reason: z.string(),
   path: z.string().optional(),
+  /** `no-workspace-files` of an upload whose texts cannot be stored; absent on older servers. */
+  skippedDocuments: UploadPreview.shape.skippedDocuments.catch(undefined),
 });
 
 const MIB = 1024 * 1024;
@@ -162,6 +170,10 @@ export function uploadProblem(
       const reason = details.success ? details.data.reason : undefined;
       if (reason === undefined || !Object.hasOwn(INVALID_UPLOAD, reason)) {
         return problem("review.upload.errors.failed");
+      }
+      const skipped = details.data?.skippedDocuments ?? [];
+      if (reason === "no-workspace-files" && skipped.length > 0) {
+        return { ...problem("review.upload.errors.noneStorable"), skipped };
       }
       return problem(INVALID_UPLOAD[reason as keyof typeof INVALID_UPLOAD], {
         ref,

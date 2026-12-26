@@ -57,10 +57,11 @@
 - **Client options** (`checkoutClientOptions`): document selector `{ scheme: "file", language:
   "c4visual", pattern: { baseUri: <root>, pattern: "**/*" } }` (only `.c4v` buffers reach the
   server: Langium would try to build any other open document); `synchronize.fileEvents` with
-  three watchers under the root (the extension disposes them with the client):
-  `**/*.{c4v,bpmn}` and `c4visual.json` report changes, `**/*` (`CREATE_DELETE_PATTERN`) every
-  path created or deleted, since VS Code reports a created, deleted or renamed folder, not its
-  files. So each event comes once, and a changed file that is no workspace file sends none. The
+  four watchers under the root (the extension disposes them with the client):
+  `**/*.{c4v,bpmn}`, `c4visual.json` and `{catalog,departments}/**/*.md` (the texts of documents)
+  report changes, `**/*` (`CREATE_DELETE_PATTERN`) every path created or deleted, since VS Code
+  reports a created, deleted or renamed folder, not its files. So each event comes once, and any
+  other changed file sends none. The
   middleware drops events inside `node_modules` and dot-folders (`.git`'s lock files come and go
   with every git command). **The server registers no watcher of its own:** Langium's
   `**/*` (by dynamic registration, which VS Code allows) brought every file change of the VS Code
@@ -102,6 +103,18 @@
   build its document: the compiler limits the session to the layout's files, so the document has
   no part in the compile and exports nothing (`outside-layout.test.ts`; its buffer still has
   hovers and completion against the workspace).
+- **Texts of documents** (`.md` below `catalog/` and `departments/<id>/`, ADR-0049;
+  `documents.test.ts`). Every compile gets their list with the content ids (`readDocuments` with
+  model's `contentIdOf`); the texts themselves are never held, nor are they in `CheckoutFileSystem`.
+  A text counts once it is saved, as a `.bpmn` does: `markdown` stays out of the document selector,
+  which would also offer the `.c4v` completion, hover and rename in Markdown files. A changed text is
+  read alone (`readDocument`); a created or deleted one lists all texts again, because after a rename
+  in the letter case only Windows and macOS still find the file by its old name; a folder's event
+  brings them with the checkout, also for a folder that held nothing but texts. The same list as
+  before compiles nothing. A text that is not UTF-8 or is too large stands in the list as unreadable:
+  no error and no notification of the server's, unlike a `.c4v` or `.bpmn`. One that cannot be
+  opened (locked, no permission) never makes the checkout `unread`: the list marks it unreadable, and a
+  changed one keeps its last entry, with a warning in the output channel.
 - **Files that cannot be read** (`unreadable-checkout.test.ts`). A clean Problems panel must mean
   that everything was checked, so the user is told. A file that is not UTF-8 is left out
   (`FolderWorkspace.readDecodableFiles`) and the rest is compiled without it, so files that refer to

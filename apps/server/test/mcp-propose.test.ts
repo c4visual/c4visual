@@ -37,8 +37,24 @@ const BASE: Readonly<Record<string, string>> = {
   "departments/vertrieb/vertrieb.c4v": 'department vertrieb "Vertrieb" {\n  uses erp\n}\n',
 };
 
-/** BASE on `main`, seeded once and copied per test (no `git init` or seed commit in a test). */
-const seeded = useSeededRepository([{ ref: "main", parent: null, files: BASE }]);
+const TEXT = "departments/einkauf/bestellen.md";
+const LATIN1 = "departments/einkauf/latin1.md";
+
+/**
+ * BASE on `main`, seeded once and copied per test (no `git init` or seed commit in a test);
+ * a commit on no branch adds two texts of documents, one of them not UTF-8.
+ */
+const seeded = useSeededRepository([
+  { ref: "main", parent: null, files: BASE },
+  {
+    ref: null,
+    parent: 0,
+    files: { [TEXT]: "1. Bestellung öffnen\n" },
+    entries: {
+      [LATIN1]: { mode: "100644", content: Buffer.from("Schlüssel\n", "latin1") },
+    },
+  },
+]);
 
 type CallResult = Awaited<ReturnType<Client["callTool"]>>;
 
@@ -192,6 +208,66 @@ describe("propose_change over Streamable HTTP", () => {
     });
     expect(detail.statusCode).toBe(200);
     expect(detail.json()).toMatchObject({ number: 1, origin: "mcp", head: created.commit });
+  });
+
+  test("a keyuser reads and proposes texts of documents, an unreadable one only with base", async () => {
+    const fixture = await setup();
+    const { authorization } = await fixture.token(
+      [{ role: "keyuser", department: "einkauf" }],
+      ["read", "propose"],
+    );
+    const ref = "scenario/texte";
+    await fixture.repository.createBranch(ref, seeded().commits[1] as string);
+    const call = async (name: string, args: object) =>
+      jsonOf(await fixture.call({ authorization }, name, { ref, ...args }));
+
+    const listed = await call("list_files", { prefix: "departments/einkauf/" });
+    expect(listed.files.map(({ path }: { path: string }) => path)).toEqual([
+      TEXT,
+      "departments/einkauf/einkauf.c4v",
+      LATIN1,
+    ]);
+    expect(await call("get_file", { path: TEXT })).toMatchObject({
+      content: "1. Bestellung öffnen\n",
+    });
+    expect((await call("get_file", { path: LATIN1 })).error.code).toBe("invalid_content");
+
+    const title = "Anleitungen des Einkaufs";
+    const added = "departments/einkauf/pruefen.md";
+    const changes = [
+      { path: TEXT, edits: [{ find: "öffnen", replace: "anlegen" }] },
+      { path: LATIN1, content: "Schlüssel\n" },
+      { path: added, content: "1. Prüfen\n" },
+    ];
+    expect((await call("propose_change", { title, changes })).error.code).toBe("base_required");
+    expect(
+      (await call("propose_change", { title, changes: [{ path: "catalog/x.md", content: "x" }] }))
+        .error.code,
+    ).toBe("forbidden");
+    expect(await fixture.rows()).toEqual([]);
+
+    const created = await call("propose_change", { title, changes, base: listed.commit });
+    expect(created.files, JSON.stringify(created)).toEqual([
+      { path: TEXT, change: "updated" },
+      { path: LATIN1, change: "updated" },
+      { path: added, change: "created" },
+    ]);
+    const texts = [TEXT, LATIN1, added].map((path) =>
+      fixture.repository.readFile(created.commit, path),
+    );
+    expect(await Promise.all(texts)).toEqual([
+      "1. Bestellung anlegen\n",
+      "Schlüssel\n",
+      "1. Prüfen\n",
+    ]);
+
+    const deleted = await call("propose_change", {
+      title: "Ohne die alte Datei",
+      changes: [{ path: LATIN1, delete: true }],
+      base: listed.commit,
+    });
+    expect(deleted.files, JSON.stringify(deleted)).toEqual([{ path: LATIN1, change: "deleted" }]);
+    expect(await fixture.repository.readFile(deleted.commit, LATIN1)).toBeNull();
   });
 
   test("refusals create nothing: scope, token scope, viewer, added and deleting errors", async () => {

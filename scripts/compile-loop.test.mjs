@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, expect, test } from "vitest";
-import { classify, defaults, parseArgs, summary } from "./compile-loop.mjs";
+import { contentIdOf, storedText } from "../packages/model/src/content-id.ts";
+import { classify, defaults, parseArgs, readWorkspace, summary } from "./compile-loop.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./compile-loop.mjs", import.meta.url));
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -88,6 +89,58 @@ test("the summary counts crashes and bounds a crash rate after none", () => {
   expect(summary(Array(50).fill(ok), { node: "v24.0.0", flags: ["--no-maglev"] })).toBe(
     "0 of 50 runs crashed (Node v24.0.0 --no-maglev), so a crash rate per run above 6 % is unlikely",
   );
+});
+
+test("the workspace: its text files, and its documents with the content ids of packages/model", () => {
+  const example = join(ROOT, "examples", "muster-fertigung");
+  const { files, documents } = readWorkspace(example);
+  expect(documents.map((document) => document.path)).toEqual([
+    "catalog/anleitungen/edi-stoerungen.md",
+    "departments/logistik/anleitungen/lieferung-annehmen.md",
+    "departments/logistik/testfaelle/wareneingang.md",
+  ]);
+  for (const { path, id } of documents)
+    expect(id, path).toBe(contentIdOf(storedText(readFileSync(join(example, path), "utf8"))));
+  expect([...files.keys()]).toContain("c4visual.json");
+  expect([...files.keys()].filter((path) => path.endsWith(".md"))).toEqual([]);
+
+  // The id is that of the stored text: no byte order mark, LF, umlauts as UTF-8.
+  const workspace = join(temp, "workspace");
+  const text = "\ufeff# Störung 🔧\r\n\r\nWeiter\r\n";
+  for (const path of ["catalog/a.md", "departments/it/x/b.md", "README.md", "departments/c.md"]) {
+    mkdirSync(join(workspace, path, ".."), { recursive: true });
+    writeFileSync(join(workspace, path), text);
+  }
+  const id = contentIdOf("# Störung 🔧\n\nWeiter\n");
+  expect(readWorkspace(workspace)).toEqual({
+    files: new Map(),
+    documents: [
+      { path: "catalog/a.md", id },
+      { path: "departments/it/x/b.md", id },
+    ],
+  });
+});
+
+test("every compile gets the documents beside the files", () => {
+  // A stand-in worker that answers with an error unless the message holds the documents.
+  const worker = join(temp, "documents-worker.mjs");
+  writeFileSync(
+    worker,
+    `import { parentPort } from "node:worker_threads";
+parentPort.on("message", ({ kind, files, documents }) => {
+  const complete = kind === "compile" && files.has("c4visual.json") && documents?.length === 3;
+  parentPort.postMessage(complete ? { result: {} } : { error: { message: "incomplete" } });
+});
+`,
+  );
+  const workspace = join(ROOT, "examples", "muster-fertigung");
+  const result = spawnSync(
+    process.execPath,
+    [SCRIPT, "--runs", "1", "--compiles", "2", "--worker", worker, "--workspace", workspace],
+    { encoding: "utf8" },
+  );
+  expect(result.stdout).toContain("0 of 1 runs crashed");
+  expect(result.status).toBe(0);
 });
 
 test("a native crash of a run is counted, and the loop exits with 1", () => {

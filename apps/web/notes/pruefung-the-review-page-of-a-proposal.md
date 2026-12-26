@@ -92,7 +92,9 @@ Texts:
   since `files` describes the simulated merge, where git may have moved a file the target
   renamed); a response without `textFiles` (an older server) disables the action with
   `compareUnavailable`. An added or deleted side is empty text and is never requested; a failed
-  read is an error (`compareError`), never an empty file. A `.bpmn` opens as XML only through
+  read is an error (`compareError`), never an empty file; a document's text the server cannot read
+  (`file_not_found` for a `.md` the review lists: not UTF-8, above 1 MB) is named by its version
+  (`compareUnreadable`), without asking to try again. A `.bpmn` opens as XML only through
   this action. The dialog keeps its path and commits until it closes; no write, draft, working
   copy or language server is involved. Tests: `test/proposal-file-diff.test.tsx` (the ranges,
   which sides are read, absent sides, errors, literal text, the textarea fallback, focus, no

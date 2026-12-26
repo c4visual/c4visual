@@ -429,6 +429,40 @@ describe("serverMcpContext files", () => {
   });
 });
 
+describe("serverMcpContext texts of documents", () => {
+  test("readFile tells an unreadable text from a missing one, and asks only for those", async () => {
+    const commit = "a".repeat(40);
+    const lists: string[] = [];
+    const models = {
+      resolve: async () => commit,
+      readFile: async (_at: string, path: string) => (path === "catalog/lf.md" ? "Text\n" : null),
+      readDocuments: async (at: string) => {
+        lists.push(at);
+        return [
+          { path: "catalog/gross.md", id: null, unreadable: "size" },
+          { path: "catalog/latin1.md", id: null, unreadable: "encoding" },
+          { path: "catalog/lf.md", id: "b".repeat(40), unreadable: "name" },
+        ];
+      },
+    } as unknown as ModelService;
+    const ctx = serverMcpContext({
+      auth: caller("viewer"),
+      models,
+      locale: "en",
+      onError: () => {},
+    });
+    const read = (path: string) => ctx.readFile("main", path);
+    expect(await read("catalog/lf.md")).toEqual({ ref: "main", commit, content: "Text\n" });
+    expect(await read("catalog/none.c4v")).toEqual({ ref: "main", commit, content: null });
+    expect(lists).toEqual([]);
+
+    const unreadable = { ref: "main", commit, content: null };
+    expect(await read("catalog/gross.md")).toEqual({ ...unreadable, unreadable: "size" });
+    expect(await read("catalog/latin1.md")).toEqual({ ...unreadable, unreadable: "encoding" });
+    expect(await read("catalog/none.md")).toEqual(unreadable);
+  });
+});
+
 describe("serverMcpContext listRefs", () => {
   test("passes a snapshot's date, author and note on; a note of null is left out", async () => {
     const commit = "a".repeat(40);

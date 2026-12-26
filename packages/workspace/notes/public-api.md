@@ -15,7 +15,8 @@
   (CRLF, BOM, a SHA-256 repository) the computed one. Each blob is read once, outside the memory of
   objects, and only the answer is kept, so many documents never displace the `.c4v` files.
   `documentPaths(rev)` reads no blob. `readFile` and `readFileVersions` answer their texts too, and
-  `listFiles` names them with the workspace files. In a folder `readDocument(path, contentId)` lists one
+  `listFiles` names them with the workspace files. A folder's list marks a file it cannot open
+  (`encoding`); reading that one alone throws. In a folder `readDocument(path, contentId)` lists one
   again, `readDocumentText(path)` reads it and `listDocuments()` gives paths and sizes; the folder's
   `readFile` stays with the workspace files.
 - `commitParents(rev)` → `Map<commit, parents>`: every commit `rev` reaches (one `rev-list --parents`).

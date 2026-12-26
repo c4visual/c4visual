@@ -32,10 +32,18 @@
   and ref. The process runs as the local user and reads only what that user can read anyway;
   roles and department scope are the server's job (ADR-0008). A folder has one ref, `workspace`
   (kind `folder`, also `defaultRef`).
-  Every tool call re-reads the folder and recompiles only when a file changed; `validate_dsl`
+  Every tool call re-reads the folder and recompiles only when a file or the text of a document
+  changed (by its content id); `validate_dsl`
   overlays in memory and writes nothing. `list_files` and `get_file` answer from the
   folder's `FileSet` (`FolderWorkspace.readFiles`: `c4visual.json`, `*.c4v`, `*.bpmn`, LF),
-  read again on every call.
+  read again on every call, and the `.md` texts of documents from the files (`listDocuments`,
+  `readDocumentText`); one that cannot be read answers `unreadable`.
+- **Documents** (ADR-0049): every compile, on a folder, a `--ref` and in both MCP hosts, gets the
+  list of the texts with their content ids beside the `FileSet` (`WorkspaceContent`, read by
+  `readFolderContent` and `readCommitContent` in `src/workspace.ts`; `withOverlay` for
+  `validate_dsl`). A text that is not UTF-8, too large or oddly named is marked in it and stops no
+  command. `diff` shows a changed text as the document's changed `content`.
+  `test/documents.test.ts` compares the ids with the server's rule (`contentIdOf` of the stored text).
 - **`mcp --ref <rev>`** serves the repository through `gitMcpContext`: `defaultRef` is `rev` as
   given; `list_refs` lists the managed refs of ADR-0004 as the server does (branches `main`,
   `scenario/<slug>`, `proposal/<id>`, tags `snapshot/<slug>`, by `refKind` of
@@ -57,7 +65,8 @@
   branches and tags (`topic/*`, `v1`, a remote's `HEAD`) are not listed, but every tool takes any
   revision as `ref`. Each call resolves its ref again (a moved branch shows up at once); the files
   and compile result of the 16 most recently used commits stay in memory. `list_files` lists a
-  commit with `GitWorkspace.listFiles` (blob sizes from `ls-tree -l`, no blob read, as the server); `get_file` answers from the kept files.
+  commit with `GitWorkspace.listFiles` (blob sizes from `ls-tree -l`, no blob read, as the server); `get_file` answers from the kept files, for a document by
+  reading its one blob.
 - **Bundled** into one executable ES module, `dist/c4visual.mjs` (`pnpm build`): Vite's SSR build
   (Rolldown, the bundler the repo already uses for apps) with every dependency inlined, Node
   built-ins imported, no code splitting, a `#!/usr/bin/env node` banner, not minified (readable

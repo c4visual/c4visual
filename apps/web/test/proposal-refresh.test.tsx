@@ -447,6 +447,45 @@ describe("the conflict dialog (Experts)", () => {
     ]);
   });
 
+  test("a document waits for one of its two whole texts, and is never called a diagram", async () => {
+    const path = "departments/vertrieb/anleitungen/angebot.md";
+    const server = refreshServer({
+      review: conflicted([path]),
+      conflicts: [{ ...diagramConflict(), path, base: "a\n", proposal: "b\n", target: "c\n" }],
+    });
+    const { user } = await open(EXPERT, server);
+    const dialog = await openDialog(user);
+    const box = dialog.querySelector(`[data-conflict-file="${path}"]`) as HTMLElement;
+    expect(
+      within(box)
+        .getAllByRole("button")
+        .map((choice) => [choice.textContent, choice.getAttribute("aria-pressed")]),
+    ).toEqual([
+      ["Fassung des Vorschlags", "false"],
+      ["Fassung aus main", "false"],
+    ]);
+    expect(box.textContent).toContain(
+      "Der Text eines Dokuments wird nicht zusammengeführt: Wählen Sie eine Fassung.",
+    );
+    expect(dialog.textContent).not.toContain("Diagramm");
+    expect(updateButton(dialog).disabled).toBe(true);
+
+    await user.click(within(box).getByRole("button", { name: "Fassung aus main" }));
+    expect(box.textContent).toContain(
+      "Der Text eines Dokuments wird nicht zusammengeführt: Die Fassung aus main wird ganz übernommen, die des Vorschlags entfällt.",
+    );
+    await within(dialog).findByText("Keine neuen Fehler");
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(server.refreshes).toEqual([
+      {
+        expectedHead: HEAD,
+        expectedTargetHead: TARGET_HEAD,
+        resolutions: [{ path, take: "target" }],
+      },
+    ]);
+  });
+
   test("taking a side sends `take`; a side without the file says it deletes it", async () => {
     compare.mode = "unavailable";
     const deleted: ProposalConflict = {

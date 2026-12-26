@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DiffJson } from "@c4visual/cli";
+import { contentIdOf } from "@c4visual/model";
 import { GitWorkspace, processGitRunner } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { importHistory } from "./git-fixture";
@@ -22,7 +23,9 @@ import { CLEAN_FILES, runCli } from "./helpers";
  * - `topic/scales` off `base`: `scales` adds two value scales and no element, `rescaled`
  *   changes one, removes the other and adds a third (its property a quoted string);
  * - `topic/stages` off `base`: `staged` adds a value stream and a process on two of its stages,
- *   `restaged` swaps the process's two `stage` lines.
+ *   `restaged` swaps the process's two `stage` lines;
+ * - `topic/documents` off `base`: `documented` adds a document with its text in the folder `ws`,
+ *   `rewritten` changes the text alone.
  */
 let fixtureDir: string;
 let ids: Record<
@@ -37,7 +40,9 @@ let ids: Record<
   | "rescaled"
   | "settings"
   | "staged"
-  | "restaged",
+  | "restaged"
+  | "documented"
+  | "rewritten",
   string
 >;
 
@@ -128,6 +133,21 @@ beforeAll(async () => {
       branch: "topic/stages",
       parent: "staged",
       upsert: { "departments/it/it.c4v": placedProcess(["versand", "auftrag"]) },
+    },
+    documented: {
+      branch: "topic/documents",
+      parent: "base",
+      upsert: inFolder({
+        ...BASE_FILES,
+        "departments/it/it.c4v":
+          'department it "IT" {\n  document anmelden "Anmelden" {\n    kind work_instruction\n    file "anmelden.md"\n  }\n}\n',
+        "departments/it/anmelden.md": "1. Anmelden\n",
+      }),
+    },
+    rewritten: {
+      branch: "topic/documents",
+      parent: "documented",
+      upsert: inFolder({ "departments/it/anmelden.md": "1. Karte auflegen\n" }),
     },
   });
   await processGitRunner.run("git", undefined, [
@@ -369,6 +389,18 @@ describe("diff", () => {
     const document = await diffJson(["diff", ids.nestedBase, ids.nestedRenamed, "clone/ws"]);
     expect(document.folder).toBe("ws");
     expect(document.workspace).toBe(join(fixtureDir, "clone", "ws"));
+  });
+
+  test("a changed text alone is a changed document, by its content id", async () => {
+    const { code, stdout } = await cli(["diff", ids.documented, ids.rewritten, "clone/ws"]);
+
+    expect(code).toBe(0);
+    expect(stdout.trimEnd().split("\n").slice(2)).toEqual([
+      "~ document it.anmelden",
+      `    content: "${contentIdOf("1. Anmelden\n")}" → "${contentIdOf("1. Karte auflegen\n")}"`,
+      "",
+      "Changes to the model: 0 added, 0 removed, 1 changed.",
+    ]);
   });
 
   test("an unknown revision, a commit without the folder and no repository exit with 2", async () => {

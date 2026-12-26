@@ -31,10 +31,11 @@ answer 405 (`Allow: POST`). Body limit `MCP_BODY_LIMIT` (8 MiB; `validate_dsl` t
   `listRefs` passes a snapshot's `RefInfo.snapshot` on (`createdAt`, `createdBy`, `note`
   left out when `null`); a proposal's title stays REST-only.
   `listFiles` and `readFile` (`list_files`, `get_file`) resolve the ref; `listFiles`
-  lists the commit's workspace files (the files the model is compiled from) with
+  lists the commit's workspace files (the files the model is compiled from) and the texts of documents with
   `ModelService.listFiles` (`ls-tree -l`, no blob read), `size` = the blob's bytes (the
   UTF-8 bytes of the LF text for the LF blobs the app writes); `readFile` reads that one blob
-  (`ModelService.readFile`). They ask for
+  (`ModelService.readFile`), and says `unreadable` for a document's text that is not UTF-8 or too large, so
+  a tool never takes it for a missing file. They ask for
   `read` without paths: reading a file is reading the ref. `compileOverlay` passes the tool's
   `deleted` paths on (`delete`), so `propose_change`'s own gate sees what a delete breaks; a
   deleted path gone from the ref since the tool's `readFile` (`invalid_changes`
