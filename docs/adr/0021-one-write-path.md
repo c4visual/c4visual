@@ -21,7 +21,9 @@
   [Update 2026-11-14 (refresh renames)](#update-2026-11-14-refresh-renames)); 2026-12-24, a
   workflow's role floors stay beside `authorizeChange` (a clarification; see
   [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)) and the section
-  [Current decision](#current-decision)
+  [Current decision](#current-decision); 2026-12-26, Markdown files
+  ([ADR-0049](0049-documents-belong-to-processes-and-steps.md); see
+  [Update 2026-12-26](#update-2026-12-26-markdown-files))
 - **Exception:** [ADR-0035](0035-read-only-demo-refs.md#not-a-write-channel): the load of the read-only demo refs `refs/demo/*` writes the image's demo layer outside
   these channels; no channel writes a demo ref.
 - **Amended:** 2026-12-12 by [ADR-0046](0046-keyusers-commit-process-review-status.md): a KeyUser
@@ -30,12 +32,14 @@
 
 ## Current decision
 
-What holds after the update of 2026-12-24, in short; the sections named are the detail and the record.
+What holds after the update of 2026-12-26, in short; the sections named are the detail and the record.
 Rewrite it with every update ([the ADR rule](README.md)).
 
 - **One change shape:** every channel (uploads, the DSL editor, forms and review actions, the modeler,
   proposals, MCP, git push, the interview, the spreadsheet import, AI drafts) writes `FileChanges`, one
-  commit per save with compare-and-swap. A moved ref is 409 `ref_changed`; edit operations are
+  commit per save with compare-and-swap. Workspace files are `c4visual.json`, `.c4v`, `.bpmn` and, from
+  spec 1.6, `.md` below `departments/<id>/` and `catalog/`
+  ([Update 2026-12-26](#update-2026-12-26-markdown-files)). A moved ref is 409 `ref_changed`; edit operations are
   re-planned and land only as previewed.
 - **Who writes where:** Experts and admins commit to `main` and `scenario/*`; KeyUsers propose, except
   the review status of their own processes ([ADR-0046](0046-keyusers-commit-process-review-status.md));
@@ -80,7 +84,8 @@ decides what reaches `main`.
 
 - **`FileChanges { upsert: [{ path, content }], delete: [path] }`** is the only shape in which any
   channel changes workspace files. Its schema (`FileChangesSchema`, `packages/api-contract`)
-  allows workspace files only (`c4visual.json`, `*.c4v`, `*.bpmn`), safe paths, each path once,
+  allows workspace files only (`c4visual.json`, `*.c4v`, `*.bpmn`; from spec 1.6 also `*.md` below
+  `departments/<id>/` and `catalog/`, [Update 2026-12-26](#update-2026-12-26-markdown-files)), safe paths, each path once,
   at least one change, and the upload size limits. A file move is a delete plus an upsert. Edit
   operations ([ADR-0022](0022-semantic-edit-operations.md)) and the modeler ([ADR-0025](0025-bpmn-modeler-saves.md)) produce `FileChanges` too.
 - **Each save is one commit** on the edited ref, authored by the user (AI: "C4visual AI on behalf of
@@ -643,3 +648,25 @@ No right changes, so it needs no superseding ADR.
 - Why: a reader can tell a workflow's floor from a channel that decides on its own. A new floor for
   Experts and admins or for REST uses the helper.
 - Alternatives: an action of `authorizeChange` per workflow step (each would only repeat the role).
+
+## Update 2026-12-26 (Markdown files)
+
+Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), spec 1.6, #552; built in
+#553): the texts of documents are workspace files. They get no write path of their own.
+
+- **Which files:** `*.md` below `departments/<id>/` and `catalog/`. Every other `.md` file stays what it
+  was: ignored when read, listed as ignored by an upload, refused in a git push that changes it.
+- **Same rules:** `FileChanges`, one commit per save, path rules, limits per change, `authorizeChange`
+  (a KeyUser proposes below the own department only), the gate and the audit. New is a limit per text,
+  1 MiB.
+- **The gate reads no text.** The compile gets the list of the files with their content ids, so a changed
+  sentence introduces no finding. A missing file does (C4V-DOC-001, an error), so no change can delete a
+  file that a document still names on `main` or in a scenario. A push to a proposal branch may, and its
+  merge is refused.
+- **An unreadable text never stops the model.** Reading a `.c4v` or `.bpmn` file that is not UTF-8 fails
+  the whole branch. A Markdown file is marked instead (C4V-DOC-005), and only a change that writes such a
+  file is refused; an upload leaves it out, lists it with the reason and saves the rest. Repositories from before spec 1.6 may hold such files, which nobody read.
+- **Whole texts:** a `.md` file changed on both sides of a merge is one conflict with two whole texts to
+  choose from, as a `.bpmn` is ([ADR-0025](0025-bpmn-modeler-saves.md)). The dialogs follow with an update
+  of [ADR-0023](0023-change-proposal-workflow.md) (#553).
+- **Before:** `c4visual.json`, `*.c4v` and `*.bpmn` were the only workspace files.

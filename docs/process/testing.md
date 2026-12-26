@@ -48,6 +48,10 @@ its `notes/tests.md`.
   changes with any direct or transitive internal dependency. Add no per-package
   `@c4visual/dsl#generate` dependencies: `scripts/turbo-graph.test.mjs` checks the graph with
   `turbo run … --dry=json`.
+- A `generate` script that writes committed files ends with
+  `node ../../scripts/normalize-eol.mjs <out dir>`, because generators write CRLF on Windows.
+- Biome's `noUndeclaredEnvVars` warns on `process.env.NAME`: pass `process.env` on as a whole, as
+  `scripts/e2e.mjs` does. Biome leaves out `pnpm-workspace.yaml`, because pnpm rewrites it.
 
 ## Files that change together
 

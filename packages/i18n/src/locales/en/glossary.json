@@ -157,6 +157,10 @@
       "description": "Strengths, weaknesses and ideas on a value stream's process design, written by the AI",
       "term": "AI review"
     },
+    "approvedDocument": {
+      "description": "A document's text that the owning department approved, or IT for a system guide",
+      "term": "Approved"
+    },
     "archivedProcess": {
       "description": "A process the department no longer runs (“lifecycle end_of_life”)",
       "term": "Archived process"
@@ -212,6 +216,10 @@
     "department": {
       "description": "Organizational unit with its own folder under “departments/”",
       "term": "Department"
+    },
+    "document": {
+      "description": "A text about a process, a step, a department or a system, as a file or as a link to another system",
+      "term": "Document"
     },
     "followUpProcess": {
       "description": "A process that starts when this one hands over",
@@ -333,9 +341,21 @@
       "description": "Application or platform",
       "term": "System"
     },
+    "systemGuide": {
+      "description": "A document of the catalog about a system, a module or an interface: setup, known errors and what helps",
+      "term": "System guide"
+    },
+    "takenOverDocument": {
+      "description": "A department's text that IT took over; the department has not approved it yet",
+      "term": "Taken over"
+    },
     "target": {
       "description": "Systems or system categories a value stream's or a stage's steps should run in, and those they should avoid",
       "term": "Target"
+    },
+    "testCase": {
+      "description": "A document that says how a step or a process is tested",
+      "term": "Test case"
     },
     "transactionData": {
       "description": "Business records (orders, deliveries, invoices)",
@@ -352,6 +372,10 @@
     "valueStream": {
       "description": "End-to-end flow of the company in ordered stages, such as Order-to-Cash",
       "term": "Value stream"
+    },
+    "workInstruction": {
+      "description": "A document that says how a step or a process is done",
+      "term": "Work instruction"
     },
     "zone": {
       "description": "Network and security zone on the shop floor",

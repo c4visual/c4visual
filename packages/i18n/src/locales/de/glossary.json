@@ -157,6 +157,10 @@
       "description": "Stärken, Schwächen und Ideen zum Prozessdesign eines Wertstroms, von der KI geschrieben",
       "term": "KI-Bewertung"
     },
+    "approvedDocument": {
+      "description": "Text eines Dokuments, den die zuständige Abteilung freigegeben hat, bei einer Systemanleitung die IT",
+      "term": "Freigegeben"
+    },
     "archivedProcess": {
       "description": "Ein Prozess, den die Abteilung nicht mehr ausführt („lifecycle end_of_life“)",
       "term": "Archivierter Prozess"
@@ -212,6 +216,10 @@
     "department": {
       "description": "Organisationseinheit mit eigenem Ordner unter „departments/“",
       "term": "Abteilung, Fachbereich"
+    },
+    "document": {
+      "description": "Text zu einem Prozess, einem Schritt, einer Abteilung oder einem System, als Datei oder als Link in ein anderes System",
+      "term": "Dokument"
     },
     "followUpProcess": {
       "description": "Prozess, der startet, wenn dieser übergibt",
@@ -333,9 +341,21 @@
       "description": "Anwendung oder Plattform",
       "term": "IT-System, Anwendung"
     },
+    "systemGuide": {
+      "description": "Dokument im Katalog zu einem System, einem Modul oder einer Schnittstelle: Einrichtung, bekannte Fehler und was hilft",
+      "term": "Systemanleitung"
+    },
+    "takenOverDocument": {
+      "description": "Text einer Abteilung, den die IT übernommen hat; die Abteilung hat ihn noch nicht freigegeben",
+      "term": "Übernommen (Dokument)"
+    },
     "target": {
       "description": "Systeme oder Systemkategorien, in denen die Schritte eines Wertstroms oder Abschnitts laufen sollen, und solche, die sie meiden sollen",
       "term": "Zielbild"
+    },
+    "testCase": {
+      "description": "Dokument, das beschreibt, wie ein Schritt oder ein Prozess getestet wird",
+      "term": "Testfall"
     },
     "transactionData": {
       "description": "Geschäftsvorgänge (Aufträge, Lieferungen, Rechnungen)",
@@ -352,6 +372,10 @@
     "valueStream": {
       "description": "Durchgängiger Ablauf des Unternehmens in geordneten Abschnitten, etwa Order-to-Cash",
       "term": "Wertstrom"
+    },
+    "workInstruction": {
+      "description": "Dokument, das beschreibt, wie ein Schritt oder ein Prozess ausgeführt wird",
+      "term": "Arbeitsanweisung"
     },
     "zone": {
       "description": "Netzwerk- und Sicherheitszone in der Fertigung",

@@ -41,6 +41,12 @@ as Stammdaten or Medienbruch also appear in the English pages.
 | Übergabehinweis | hand-off hint | C4V-VS-004 | A process that reads transaction data this one writes but is not declared as its follow-up |
 | Verknüpfter Prozess | linked process | `calls` | A process that describes a step of another process in full; it runs inside that step ([spec §13](language-specification.md#linked-processes-spec-15)) |
 | Genutzt von | used by | derived from `calls` | The steps that call a process, with their process and department. On a system, „Genutzt von“ lists the departments, roles and actors that use it |
+| Dokument | document | `document` | A text that belongs to a process, a step, a department or a system: a Markdown file in the workspace or a link to another system ([spec §13](language-specification.md#documents-spec-16)) |
+| Arbeitsanweisung | work instruction | `kind work_instruction` | A document that says how a step or a process is done: which screen, which field, which button |
+| Testfall | test case | `kind test_case` | A document that says how a step or a process is tested: starting state, test data and steps with their expected results |
+| Systemanleitung | system guide | `kind system_guide` | A document of the catalog about a system, a module or an interface: how something is set up, known errors and what helps |
+| Freigegeben | approved | app data | A document's text that a KeyUser of the owning department merged or confirmed; for a document about a system, an Expert did ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)). Not the review status „Abgestimmt“ of a process, which is about its modelling |
+| Übernommen (Dokument) | taken over | app data | A department's text that an Expert merged or committed: it is in, but the department has not approved it yet. Also a text without a recorded approval, for example after a restore. For a change proposal, „Übernommen“ means merged |
 | Zielbild | target | `expects`, `avoids` | Systems or system categories a value stream's or a stage's steps should run in, and those they should avoid; measured as the maturity score's „Zielbild“ dimension (C4V-VS-010) |
 | Leitlinie | guideline | `guideline` | A value stream's or a stage's rule in plain words, for readers and the AI; never measured |
 | Reifegrad | maturity score | derived | A value stream's score from 1.0 to 10.0, computed by fixed rules from the model (placement, links, hand-offs, findings and, with a target, „Zielbild“); never set by the AI |

@@ -69,3 +69,5 @@ next. It is a direction, not a promise of dates.
   service accounts.
 - **Language:** a `sameAs` alias for local elements, documents and decisions attached to elements,
   translated display names.
+- **Technical:** drizzle-kit 1.0, the IIS and AD FS checks on real hosts, stronger tints for the ordered
+  scales of the capability map.
