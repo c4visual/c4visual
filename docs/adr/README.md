@@ -75,6 +75,7 @@ sentence is no longer true.
 | [0046](0046-keyusers-commit-process-review-status.md) | KeyUsers commit the review status of their own department's processes directly: the first direct-commit exception to ADR-0007, logged with a „Statusverlauf“ | Accepted |
 | [0047](0047-vscode-extension-on-the-marketplace.md) | The VS Code extension on the Visual Studio Marketplace: an HTTPS upload from the release's own job, no vsce, Trusted Publishing, stable versions only; Open VSX not for now | Accepted |
 | [0048](0048-a-step-calls-a-process.md) | A step calls a process (`calls`, spec 1.5): one target in any department, „Genutzt von“ derived, the step keeps its own links, data not followed, C4V-PR-010 and C4V-PR-011 | Accepted |
+| [0049](0049-documents-belong-to-processes-and-steps.md) | Documents belong to processes and steps (`document`, spec 1.6): work instructions, test cases and guides about systems as Markdown files in git, pictures and approvals in PostgreSQL, whole texts in a merge, „Freigegeben“ and „Übernommen“ for the facts of a step, C4V-DOC-001 to C4V-DOC-006 | Accepted |
 
 ## Template
 

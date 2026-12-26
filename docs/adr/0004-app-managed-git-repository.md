@@ -13,7 +13,9 @@
   2026-11-12, the archive name of a slug archived again (a clarification; in the same section);
   2026-11-12, a scenario refreshed from `main` and kept after its proposal is merged (see
   [Update 2026-11-12](#update-2026-11-12)); 2026-11-15, private archive discovery and
-  original-name restore (see [Update 2026-11-15](#update-2026-11-15))
+  original-name restore (see [Update 2026-11-15](#update-2026-11-15)); 2026-12-26, Markdown files in
+  the repository, pictures and approvals in PostgreSQL ([ADR-0049](0049-documents-belong-to-processes-and-steps.md);
+  see [Update 2026-12-26](#update-2026-12-26))
 
 ## Context
 
@@ -31,7 +33,8 @@ standard tooling.
   `update-ref <ref> <new> <old>` as compare-and-swap for safe concurrency. Merges use
   `git merge-tree --write-tree` (requires git ≥ 2.38). Git runs as a CLI subprocess.
 - **Semantic diff** between refs is computed on compiled models, not on text.
-- **PostgreSQL** holds only app data (users, roles, sessions, comments, proposal metadata) and derived
+- **PostgreSQL** holds only app data (users, roles, sessions, comments, proposal metadata; from spec 1.6
+  the pictures of documents and who approved a text, [Update 2026-12-26](#update-2026-12-26)) and derived
   caches (compiled model per commit SHA; the search index first planned here was never built).
 - Optional **push mirror** to an external remote (GitHub, GitLab, Azure DevOps). Expert clone/push
   over smart HTTP is part of the write paths (ADR-0024).
@@ -39,9 +42,9 @@ standard tooling.
 ## Consequences
 
 - Full history, blame and standard backups (`git bundle`); architecture content can be restored from
-  the repo alone.
+  the repo alone, except the pictures of documents ([Update 2026-12-26](#update-2026-12-26)).
 - The Docker image must include git. Concurrency conflicts surface as CAS failures and are retried.
-- Large binaries don't belong in the repo (BPMN and DSL are small text files).
+- Large binaries don't belong in the repo (BPMN, DSL and Markdown are small text files).
 
 ## Alternatives considered
 
@@ -127,3 +130,19 @@ advertisements, clones and push mirrors still exclude `refs/archive/*`.
   fallback can include historical proposals. This change introduces no cross-store audit recovery.
 
 This follows ADR-0008's management role and the existing ADR-0021 ref-update audit policy. This amendment does not change snapshot or release policy.
+
+## Update 2026-12-26
+
+Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), spec 1.6, #552): work
+instructions, test cases and guides about systems are kept beside the processes and systems they belong
+to.
+
+- **In git:** their texts, as Markdown files below `departments/<id>/` and `catalog/`: a third kind of
+  workspace file beside `.c4v` and `.bpmn`. The texts are small, need versions per scenario and proposals,
+  and are architecture content like the processes.
+- **In PostgreSQL, as app data:** their pictures, and who approved a text for which facts of its step.
+  Before, PostgreSQL held no content that git lacks. A picture is a binary, and one that shows personal
+  data must be deletable for good, which git cannot do. An approval is a statement about a version, like a
+  comment, not a fact of the model.
+- **The cost:** a restore from the repository alone brings the texts back without their pictures and
+  without who approved them. A backup needs both halves, as it already does for proposals and comments.

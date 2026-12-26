@@ -2,6 +2,8 @@
 
 - **Status:** Accepted (the owner merges it before the language work, #486)
 - **Date:** 2026-12-23
+- **Updated:** 2026-12-26, a work instruction can stand at its step
+  ([ADR-0049](0049-documents-belong-to-processes-and-steps.md); see [Update 2026-12-26](#update-2026-12-26))
 - **Builds on:** [ADR-0002](0002-own-dsl-with-langium.md) (minor versions only add),
   [ADR-0003](0003-catalog-departments-local-elements.md) (a department owns its folder),
   [ADR-0006](0006-bpmn-files-and-bpmn-js.md) (links live in the DSL by BPMN element id),
@@ -127,8 +129,9 @@ sees who uses its process. The edit operation is an amendment of
 
 Give a step a process of its own when it **has another owner**, **is used in more than one place**,
 or **makes the diagram hard to read**. Stop where one role finishes the step in one go in one system.
-The click-by-click work instruction stays in the company's document system. A called process
-normally names no stage: it runs inside its caller's.
+The click-by-click work instruction is no process: from spec 1.6 it is a document at the step, in
+C4visual or linked from there ([ADR-0049](0049-documents-belong-to-processes-and-steps.md)). A called
+process normally names no stage: it runs inside its caller's.
 
 ### 8. The AI review of a value stream sees the link
 
@@ -154,7 +157,8 @@ Points of detail that follow from the above:
 - Following data and Medienbrüche into the called process, or comparing the inputs and outputs of
   the two.
 - One step that calls several processes: their order and branching belong in the diagram.
-- Versions of a called process; links from a step to documents.
+- Versions of a called process. (Documents at a step came with spec 1.6,
+  [ADR-0049](0049-documents-belong-to-processes-and-steps.md).)
 - The interview assistant neither asks about linked processes nor writes `calls`; that would change
   its data notice ([ADR-0017](0017-interview-assistant.md)) and needs a story of its own. Its fixed
   instructions only say what a link it reads means: inside the step, no follow-up (#523). No AI
@@ -186,3 +190,15 @@ Points of detail that follow from the above:
 - **Letting a call resolve a Medienbruch or a missing system**: it would hide real gaps behind a
   link nobody checks.
 - **Calls as edges of the reachability for hints**: it would silence many hints nobody has answered.
+
+## Update 2026-12-26
+
+Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), spec 1.6, #552): section 7
+said that the click-by-click work instruction stays in the company's document system, and links from a step
+to documents were not in this version. Now a `document` belongs to a step or a process, as a Markdown file
+in the department's folder or as a link to the other system.
+
+- **How deep to go does not change.** Where one role finishes the step in one go in one system, the
+  process ends and the instruction begins.
+- A document describes the steps of its own department's processes only. A step that another department
+  describes calls that department's process, and that process carries the document.

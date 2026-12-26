@@ -23,9 +23,7 @@ It adapts the C4 model idea ("one model, many views", inspired by Structurizr) b
 (`.c4v`) and a modern UI. Self-hosted, one install per company. MIT licensed.
 
 **Status:** released; the root `package.json` carries the version, [CHANGELOG.md](CHANGELOG.md) what
-changed, the [roadmap](docs/product/roadmap.md) what it covers and ideas for later. Open technical work:
-drizzle-kit 1.0, the IIS and AD FS checks on real hosts, stronger ordered-scale tints for the capability
-heatmap.
+changed, the [roadmap](docs/product/roadmap.md) what it covers, ideas for later and open technical work.
 
 ## Read before changing things
 
@@ -98,6 +96,7 @@ only the decision: read the ADR before changing what it covers.
 | [0046](docs/adr/0046-keyusers-commit-process-review-status.md) | KeyUsers commit their processes' review status directly, the one exception to ADR-0007 |
 | [0047](docs/adr/0047-vscode-extension-on-the-marketplace.md) | The release publishes the VS Code extension on the Marketplace, without vsce |
 | [0048](docs/adr/0048-a-step-calls-a-process.md) | A step may call one process (`calls`), never a follow-up; the step keeps its own links |
+| [0049](docs/adr/0049-documents-belong-to-processes-and-steps.md) | `document`: work instructions, test cases and system guides as Markdown in git, never merged by lines and no compile input; pictures and approvals are app data |
 
 ## Architecture map
 
@@ -136,9 +135,10 @@ changes the table in the same change.
 
 ## Core invariants (do not break)
 
-1. **Git is the source of truth.** Architecture facts live only in `.c4v`/`.bpmn` files in the
-   company's git repo. PostgreSQL holds derived data (the compiled-model cache) and app data (users,
-   roles, sessions, comments, proposal metadata).
+1. **Git is the source of truth.** Architecture facts live only in `.c4v`/`.bpmn` files and the texts
+   of documents only in `.md` files, in the company's git repo. PostgreSQL holds derived data (the
+   compiled-model cache) and app data (users, roles, sessions, comments, proposal metadata, the
+   documents' pictures and approvals).
 2. **Pure, deterministic pipeline.** Same files → same model, diagnostics and layout. Sort by stable
    keys; never depend on file-system order, `Date.now()` or randomness.
 3. **IDs are stable keys** across versions, diffs, comments and permissions. Renaming an ID is a
@@ -172,7 +172,6 @@ maintainers refine their reports before `status:ready`.
   migrations) follow the rules in the workflow doc.
 - One full server suite at a time on one machine; beside another, run only the server test files you
   changed. Never raise a timeout: a slow test does less work.
-- Never run `pnpm ci-runner down|remove`: it stops CI for every session of the private archive.
 
 ## Commands
 
@@ -193,7 +192,7 @@ pnpm e2e               # Playwright against compose.yaml; --retake-guides takes 
 pnpm k8s-smoke         # the Kubernetes base in a kind cluster; its own --cluster, --image, --port
 pnpm dbt-parse         # dbt parse on the dbt export's fixture project
 pnpm demo up|down|status   # the demo company with a login per role (docs/getting-started/tour.md)
-pnpm ci-runner status|up|prune   # the private archive's runners (docs/process/ci-runner.md)
+pnpm ci-runner status|up|prune   # the private archive's runners; never down|remove: it stops all sessions' CI
 ```
 
 ## Conventions
@@ -202,8 +201,8 @@ pnpm ci-runner status|up|prune   # the private archive's runners (docs/process/c
   `src/index.ts`, no build step); only apps are bundled.
 - **Names:** packages `@c4visual/<dir>`; files `kebab-case.ts`; types `PascalCase`; no default exports.
 - **Biome only**, no ESLint or Prettier. It leaves out `src/generated/`, Markdown (write it tidily by
-  hand) and `pnpm-workspace.yaml` (pnpm rewrites it). `noUndeclaredEnvVars` warns on
-  `process.env.NAME`: pass `process.env` on as a whole, as `scripts/e2e.mjs` does.
+  hand) and `pnpm-workspace.yaml`; pass `process.env` on as a whole
+  ([testing.md](docs/process/testing.md)).
 - **Cross-platform scripts:** the main dev machine is Windows. No bash-only npm scripts; use Node scripts.
 - **Domain language:** code identifiers are English (`MasterData`, `leadingSystem`). Established German
   terms (Stammdaten, Medienbruch, Werk) may appear in docs, i18n and example data.
@@ -212,8 +211,7 @@ pnpm ci-runner status|up|prune   # the private archive's runners (docs/process/c
 - **Diagnostics:** `C4V-<AREA>-<NNN>`, registered in the spec's §15, `packages/i18n` and
   [diagnostics.md](docs/reference/diagnostics.md). Never reuse or renumber a code.
 - **Commits:** Conventional Commits with package scope (`feat(dsl): …`), signed off (`git commit -s`).
-- **Files:** LF line endings. A `generate` script that writes committed files ends with
-  `node ../../scripts/normalize-eol.mjs <out dir>`, because generators write CRLF on Windows.
+- **Files:** LF line endings, also from a `generate` script ([testing.md](docs/process/testing.md)).
 - **Tests** live in `<pkg>/test/*.test.ts` (Vitest), one file per rule with tiny fixtures; git code runs
   against real temporary repositories, never the developer's repos.
 - **Dependencies:** permissive licences only; no GPL, LGPL, AGPL, SSPL or BSL. The bpmn.io watermark stays

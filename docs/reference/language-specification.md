@@ -9,14 +9,14 @@ plain words, [Diagnostics](diagnostics.md).
 |---|---|
 | [1](#1-goals-and-principles)–[5](#5-common-attributes) | Goals, lexical structure, files and layout, names and references, common attributes and properties |
 | [6](#6-organization-and-actors)–[11](#11-shop-floor-ot) | The catalog: organization and actors, systems, Stammdaten and transaction data with fields and [physical schemas](#physical-schemas-spec-12), interfaces, capabilities, the shop floor |
-| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN, [value streams and follow-up processes](#value-streams-spec-13), [their targets](#value-stream-targets-spec-14) and [linked processes](#linked-processes-spec-15) |
+| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN, [value streams and follow-up processes](#value-streams-spec-13), [their targets](#value-stream-targets-spec-14), [linked processes](#linked-processes-spec-15) and [documents](#documents-spec-16) |
 | [14](#14-merge-semantics) | How the files merge into one model |
 | [15](#15-diagnostics) | Every diagnostic with its severity and rule |
 | [16](#16-grammar-summary-informative) | The grammar in short |
-| [17](#17-example-kpis-reports-and-fields-spec-11)–[20](#20-example-linked-processes-spec-15) | Four complete examples |
+| [17](#17-example-kpis-reports-and-fields-spec-11)–[21](#21-example-documents-spec-16) | Five complete examples |
 
-Status: **spec 1.5**, the language of release 0.5.0 and later; release 0.4.0 brought spec 1.4, and
-the first release (0.1.1) shipped spec 1.2. The Langium grammar
+Status: **spec 1.6**, the language of release 0.6.0 and later; release 0.5.0 brought spec 1.5,
+release 0.4.0 spec 1.4, and the first release (0.1.1) shipped spec 1.2. The Langium grammar
 `packages/dsl/src/c4visual.langium` is the normative syntax; this document describes the
 semantics. The executable reference is
 [examples/muster-fertigung](../../examples/muster-fertigung/README.md).
@@ -75,6 +75,20 @@ findings: C4V-VS-010 fires only on a value stream that states a target.
 marked so in this reference; `calls` is a soft keyword (§2). Every workspace written for spec 1.0
 to 1.4 keeps compiling with the same meaning and the same findings: C4V-PR-010 and C4V-PR-011 fire
 only where a step has `calls`. [§20](#20-example-linked-processes-spec-15) is a complete example.
+
+**Version label (spec 1.6).** A `document` keeps a work instruction or a test case beside the process or
+the step it belongs to, and a guide beside its system
+([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)). This is written as **spec 1.6**,
+marked so in this reference; it starts with the soft keywords of §2. Every workspace written for spec
+1.0 to 1.5 keeps compiling with the same meaning. **Its findings can grow**, unlike with the versions
+before, but never by an error:
+
+- C4V-DOC-006 (warning): a process on a stage of a value stream has no work instruction. It also appears
+  where no document exists yet.
+- C4V-DOC-002 (info) and C4V-DOC-005 (warning): only where Markdown files already lie below a
+  department's folder or `catalog/`, which were ignored before.
+
+[§21](#21-example-documents-spec-16) is a complete example.
 
 ## 1. Goals and principles
 
@@ -173,7 +187,16 @@ Everything said for spec 1.1 holds for it: it stays an id, a reference, a path s
 "…"`, `reads calls`), editors colour it only at a statement start, and an unfinished statement that
 takes it from the next line is C4V-SYN-001. The reserved words stay the 57 keywords of spec 1.0.
 
-A value outside a **closed** set (asset `kind`, process `category`,
+**Soft keywords (spec 1.6).** The words spec 1.6 adds for documents
+([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)) are soft keywords in the same way,
+all added at once: `describes`, `document`, `file`. Everything said for spec 1.1 holds for them: they
+stay ids, references, path segments, `properties` keys, BPMN ids and values wherever a workspace of spec
+1.0 to 1.5 used them (`system document "…"`, `protocol file`), editors colour them only at a statement
+start, and an unfinished statement that takes one from the next line is C4V-SYN-001. The `kind`, `url`,
+`step` and `interface` of a document are keywords of spec 1.0. The reserved words stay the 57 keywords
+of spec 1.0.
+
+A value outside a **closed** set (asset and document `kind`, process `category`,
 interface and report `trigger`, measure `direction`, `aggregation` and `overTime`, field `type`, transaction data `snapshot`, schema `dialect`, table `kind`, column `history`) and a `level` outside 0–4 are C4V-VAL-001, at the value, with a "did you mean
 …?" suggestion when an allowed value is close (`schedule "…"` for a trigger close to `schedule`);
 the value is ignored, so a default applies where one exists. Open sets (system `category`,
@@ -214,6 +237,8 @@ c4visual.json                    workspace settings
 catalog/**/*.c4v                 shared elements, owned by IT/Experts
 departments/<id>/**/*.c4v        one department each, owned by that department
 departments/<id>/**/*.bpmn       BPMN 2.0 files of that department's processes
+departments/<id>/**/*.md         texts of that department's documents (spec 1.6)
+catalog/**/*.md                  texts of the documents about systems (spec 1.6)
 ```
 
 - **`c4visual.json`**: `{ "dslVersion": "0", "defaultLocale": "de" }`. `dslVersion` marks the
@@ -228,13 +253,21 @@ departments/<id>/**/*.bpmn       BPMN 2.0 files of that department's processes
   year. The KPIs (§12) are reported in it; nothing in a compile reads a date (ADR-0009).
 - **Catalog files** may contain the top-level declarations `company`, `actor`, `system`,
   `masterData`, `transactionData`, `interface`, `capability`, `zone`, `asset`, `schema` (spec 1.2,
-  §8), `valueStream` (spec 1.3, §13) and `propertyScale` (§5). Split and name them freely.
+  §8), `valueStream` (spec 1.3, §13), `document` (spec 1.6, §13) and `propertyScale` (§5). Split and
+  name them freely.
 - **Department files** contain only `department <id> …` blocks, and `<id>` must equal the folder
   name (C4V-FILE-001). A department's measures (KPIs) and reports (§12) are declared in these
-  blocks, never in the catalog. Exactly one block per department carries the display name: that is the
+  blocks, never in the catalog; so are its documents (spec 1.6, §13). Exactly one block per department carries the display name: that is the
   **declaration**. Further blocks with the same id (without a name) in other files of the same
   folder are **contributions**, so a large department can be split across files.
-- Other files (README, images) are ignored, and so are `.c4v` and `.bpmn` files outside
+- **Markdown files** (spec 1.6) hold the texts of documents (§13): `*.md`, written in lower case, below
+  `departments/<id>/`, where `<id>` is an identifier (§2), and below `catalog/`. The compile reads their
+  names and their **content ids**, never their text. The content id is the git blob id of the stored text:
+  UTF-8 without a byte order mark, CRLF line endings written as LF. A file no document names is C4V-DOC-002
+  (info). One that is not UTF-8, is larger than 1 MiB or has a name the server refuses (below) is
+  C4V-DOC-005 (warning): the model and all other files are read as usual. A `.md` file anywhere else is
+  ignored without a finding, as before.
+- Other files (a README in the root, images) are ignored, and so are `.c4v` and `.bpmn` files outside
   the folders above (a root `systems.c4v`, `departments/x.c4v`, `catalog/o2c.bpmn`). Such a
   `.c4v` or `.bpmn` file is reported (C4V-FILE-006, at the file), so a file in the wrong folder
   does not go missing unnoticed; a process whose `bpmn` names it still gets C4V-PR-001.
@@ -247,7 +280,7 @@ departments/<id>/**/*.bpmn       BPMN 2.0 files of that department's processes
   folder is named after its id, so a department cannot be called `con` or `aux`. This is a rule
   of the server, not a diagnostic: the app, uploads and `git push` refuse a change that writes
   such a path (an existing one can still be read, deleted and moved away); the compiler reads
-  whatever a folder holds.
+  whatever a folder holds, except a Markdown file with such a name (C4V-DOC-005, spec 1.6).
 
 ## 4. Names, namespaces and references
 
@@ -269,6 +302,7 @@ capability `produktion` may coexist.
 | `schema` | `schema` and its parts `table`, `column` (catalog only, spec 1.2) | `schema:erp_dbo.rechnungskopf.nummer` |
 | `valueStream` | `valueStream` (catalog only, spec 1.3) | `valueStream:o2c` |
 | `stage` | `stage` inside a `valueStream` (spec 1.3) | `stage:o2c.auftrag` |
+| `document` | `document` in a department block or in the catalog (spec 1.6) | `document:einkauf.bestellung_anlegen`, `document:erp_fehler` |
 
 - **Parts** (`module`, `container`, `component`, masterData `group`) are scoped to their parent and
   referenced by dot path: `erp.pps`, `erp.app.api`, `material.dispo`. Inside their own system
@@ -278,7 +312,7 @@ capability `produktion` may coexist.
   `rechnungskopf`, `rechnungskopf.nummer`. The stages of a `valueStream` (spec 1.3, §13) are its
   parts too, in their own namespace `stage`, and are referenced only by their full path
   (`o2c.auftrag`): nothing inside a value stream refers to its stages.
-- **Department-scoped** elements (roles and `local` declarations, with their parts) have the path
+- **Department-scoped** elements (roles, documents and `local` declarations, with their parts) have the path
   `<department>.<id>` (`einkauf.lieferantenbewertung.<part>`). Inside their own department, in any
   of its files, they are referenced by bare id (or the path relative to the department).
 - **Fields** (spec 1.1, §8) are keyed **per object**, `field:<object>.<field>`, whatever group
@@ -290,6 +324,10 @@ capability `produktion` may coexist.
   kunde.nummer` is C4V-REF-002, since only those positions, a field's `unit` and a field path's
   `->` hop accept a field, the `unit` and the hop by the field's bare id (below). A field and a
   group of one object may share an id (two namespaces).
+- **Documents** (spec 1.6, §13) have the key `document:<department>.<id>` in a department and
+  `document:<id>` in the catalog. No statement refers to a document. **Steps have no key**: a document
+  names one by its process and its id, `<process> step "<step id>"`, the address of a step in every
+  statement that links to one.
 - Process ids are global (`process:o2c`), although processes are declared in departments. So are
   measure and report ids (`measure:nettoumsatz`, `report:monatsbericht`, spec 1.1): a measure, a
   report, a process, a role and a department may share one id.
@@ -308,7 +346,9 @@ capability `produktion` may coexist.
   headers after its own; after a segment that references nothing no hop resolves. A field path's
   start resolves at the levels above, and after the global level it may name a line's `partOf`
   header by `<line>.<header>` (the **header** level) when the line has no field of that id.
-  Other departments' roles or local elements need the full path (`logistik.versand`). If an id is declared twice (C4V-ID-001), the
+  Other departments' roles or local elements need the full path (`logistik.versand`). A document's
+  `describes` in a department sees the processes of that department only (spec 1.6): one of another
+  department is C4V-REF-001. If an id is declared twice (C4V-ID-001), the
   reference resolves to the first declaration by file path, then position: the one the merge keeps.
 - A department id must not equal a top-level `element` id (system, actor, zone, asset) or the
   id of a master data or transaction data object, because `<department>.<local>` shares the path
@@ -342,9 +382,10 @@ capability `produktion` may coexist.
   `element:sap` and `element:sap.pps`), so diffs and the "no new errors" check follow the
   element. These ids **cannot be renamed**:
   - **BPMN ids:** lanes and steps (the BPMN element ids, and the step ids of processes without
-    `bpmn`, which stand in for them); a BPMN id changes in the diagram.
+    `bpmn`, which stand in for them); a BPMN id changes in the diagram. The step id of a `describes`
+    line (spec 1.6) is such an id.
   - **Department ids:** the id is the folder name (`departments/<id>/`) and the prefix of every
-    role and `local` key of the department (backlog).
+    role, document and `local` key of the department (backlog).
   - **Invalid ids:** a new id that is no identifier (§2) or a reserved word.
   - **Collisions:** a new key that is declared already, a top-level element id or a master data
     or transaction data id equal to a department id (C4V-ID-003), or a rename after which any reference resolves differently (a
@@ -456,6 +497,10 @@ propertyScale criticality "niedrig", "mittel", "hoch"
   graded tile from lowest to highest, a value outside it a plain one
   ([views](../product/views.md)).
 
+**`url` of a document** (spec 1.6). On every other element `url` is a link beside what the model says. On
+a `document` it is the place of the text itself, in another system, and takes the place of `file`: exactly
+one of the two is written (C4V-DOC-001, §13).
+
 `owner <department>` is available on systems, masterData and interfaces: the accountable department.
 For `local` elements it defaults to the declaring department.
 
@@ -463,14 +508,14 @@ For `local` elements it defaults to the declaring department.
 A **single-valued** statement (`description`, `url`, `owner`, `category`, `vendor`, `level`,
 `technology`, `key`, `origin`, `protocol`, `format`, `trigger`, `middleware`, `city`,
 `legalEntity`, `site`, `zone`, `kind`, `partOf`, `count`, `bpmn`, a step's `system`, `role` and
-`calls` (spec 1.5), a report's `system`,
+`calls` (spec 1.5), a document's `file` (spec 1.6), a report's `system`,
 transaction data's `grain` and `snapshot`)
 takes effect once per block: the first one written counts, and each further one in the same block
 is ignored and reported (C4V-SYN-002, warning, at the extra statement; not at one whose keyword
 is itself a syntax error, such as `properties { owner "Max" }`, which C4V-SYN-004 reports).
 **List** statements
 (`tags`, `sites`, `supports`, `uses`, `maintainedBy`, `consumers`, `attributes`, `carries`,
-`capabilities`, `reads`, `writes`, `via`) add up: all their entries count, in the order written,
+`capabilities`, `reads`, `writes`, `via`, a document's `describes`) add up: all their entries count, in the order written,
 duplicates included. Every `leading` counts too, so a second leading system of one attribute group
 is C4V-MD-002 (§8). `external` and `manual` mean the same when repeated, and `properties` blocks
 add up, where a key written again keeps its first value. Blocks of a department in several files
@@ -1792,7 +1837,103 @@ process wareneingang_buchen "Wareneingang buchen" {
 
 **How deep to go.** Give a step a process of its own when it has another owner, is used in more than
 one place, or makes the diagram hard to read. Stop where one role finishes the step in one go in one
-system; the click-by-click work instruction stays in the company's document system.
+system. The click-by-click work instruction is a document at that step (spec 1.6, below), in C4visual or
+linked from there.
+
+### Documents (spec 1.6)
+
+A **document** says how a step is done or how it is tested, or helps with a system. Its text is a Markdown
+file in the workspace, or it stays in another system and is linked
+([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)).
+
+```c4v
+// departments/einkauf/einkauf.c4v
+department einkauf "Einkauf" {
+  document bestellung_anlegen "Bestellung im ERP anlegen" {
+    kind work_instruction
+    file "anleitungen/bestellung-anlegen.md"
+    describes p2p step "bestellen"
+  }
+  document bestellung_testen "Testfall: Bestellung mit Rahmenvertrag" {
+    kind test_case
+    file "testfaelle/bestellung-rahmenvertrag.md"
+    describes p2p
+  }
+  document reklamation "Reklamation an Lieferanten" {
+    kind work_instruction
+    url "https://dms.example/a/4711"
+  }
+}
+```
+
+```c4v
+// catalog/dokumente.c4v
+document erp_fehler "Bekannte Fehler im ERP" {
+  kind system_guide
+  file "anleitungen/erp-fehler.md"
+  describes erp
+  describes interface erp_mes_fa
+}
+```
+
+- **`document <id> "<name>" { … }`** stands in a department block, in any file of the department, or at the
+  top level of a catalog file. The department owns its documents, IT those of the catalog. There is no
+  `local document`. A document may carry the common attributes (§5).
+- **`kind`** is required (a document without it is C4V-SYN-001, at the document). Its closed set depends on
+  the place, and a value that does not fit is C4V-VAL-001:
+
+  | Value | Where | Meaning |
+  |---|---|---|
+  | `work_instruction` | department | How a step or a process is done (Arbeitsanweisung) |
+  | `test_case` | department | How a step or a process is tested, for example after a change (Testfall) |
+  | `system_guide` | catalog | How something is set up in a system, known errors and what helps (Systemanleitung) |
+
+- **`file "<path>.md"`** names the text, relative to the declaring `.c4v` file as `bpmn` is. The file lies
+  below the department's own folder, for a document of the catalog below `catalog/`. A path that names no
+  such file is C4V-DOC-001 (error). Several documents may name one file.
+- **`url "<address>"`** instead of `file` links a text that stays in another system (§5). A document with
+  neither or with both is C4V-DOC-001.
+- **`describes`** says what the document belongs to. It is repeatable with one target per line; the same
+  target written twice counts once. Without a line, the document belongs to the department as a whole, in
+  the catalog to the systems as a whole.
+
+  | Form | Where | Names |
+  |---|---|---|
+  | `describes <process>` | department | A whole process |
+  | `describes <process> step "<step id>"` | department | One step of it, by its id in quotes |
+  | `describes <system>` | catalog | A system or a module |
+  | `describes interface <interface>` | catalog | An interface. A system and an interface may share an id (§4), so the word says which is meant |
+
+  Another kind of element is C4V-REF-002, and so is a `local` system, module or interface: it can be
+  described once it is in the catalog.
+- **Only the own department's processes.** A process of another department is C4V-REF-001. A step that
+  another department describes in full `calls` that department's process, and the document stands there.
+- **Which steps there are.** The steps of the `.c4v` file and the **drawn tasks** of the BPMN file, also
+  without a `step`: tasks of every kind, call activities and collapsed sub-processes, as the coverage
+  (C4V-PR-004) counts them. An event, a gateway or an expanded sub-process counts only with a `step`. A
+  `describes` line that names no such step is C4V-DOC-004 (warning). While the BPMN file is missing or
+  cannot be read, its tasks are unknown and nothing is reported.
+- **The text** is a closed subset of Markdown: headings, paragraphs, bold and italic, lists, task lists,
+  tables, quotes, code, links and pictures. Raw HTML is shown as text. A picture is named by the hash of
+  its content, `![Bestellmaske](picture:<64 hexadecimal digits>)`; the app stores it outside git. The
+  Markdown file has no front matter: what the document is and what it belongs to stands in the `.c4v` file.
+- **A test case** has three sections: starting state, test data, and a table of steps with the expected
+  result of each. The app offers them as a template and says when the table is missing. That is no
+  diagnostic, because a compile never reads the text.
+- **Approval is not in the language.** The version on `main` is the published one. The app records who
+  approved a text or took it over, and for which state of its step.
+- **C4V-DOC-006** (warning, at the process): a process that is not archived and is placed on a stage has no
+  work instruction. It is reported once per process, whatever its `category`, and names the process and its
+  first stage in the order of the value streams. A `work_instruction` for the process or one of its steps
+  answers it, also with `url`, and so does one of a process that a step `calls`. A `test_case` does not.
+  Unlike the hints of value streams it does not wait for a first document. Processes outside the value
+  streams get no such finding, and the maturity score does not change.
+- **C4V-DOC-003** (warning, at the document): it describes an archived process.
+- **Removing** a described step or process in a form or in the process editor removes its `describes` line
+  in the same save. When that was the document's last line, the person decides whether the document stays
+  for the department.
+- **Merging versions.** A text changed on both sides is never merged line by line: one of the two whole
+  texts is chosen, as for a `.bpmn` file.
 
 ## 14. Merge semantics
 
@@ -1813,7 +1954,7 @@ system; the click-by-click work instruction stays in the company's document syst
    - **Unresolved references** (C4V-REF-001/002) stay in the model as dangling keys: the text as
      written, in the namespace of the position (`owner itt` → `org:itt`, `uses einkaeufer` →
      `element:einkaeufer`; a step's or lane's `role` → `role:<text>`; a step's
-     `calls` → `process:<text>`; a field's `unit` → `field:<object>.<text>`, the
+     `calls` and a department document's `describes` → `process:<text>`; a field's `unit` → `field:<object>.<text>`, the
      key the field would have in its record, spec 1.1). No element has such a key,
      so rules skip it and the typo is reported once, as REF-001/002 (no C4V-MD-001 for
      `leading plmm`, no C4V-SYS-001 for `owner itt`).
@@ -2009,6 +2150,12 @@ system; the click-by-click work instruction stays in the company's document syst
     process that is still called has its callers too. The loops of C4V-PR-010 follow the calls of
     active processes to active processes, each pair once. Calls are no edges of the reachability
     along `triggers`.
+11. **Documents** (spec 1.6, [ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)): a
+    document keeps its `kind`, the path of its `file` with the content id of that file, or its `url`, and
+    its `describes` targets in written order, each once. A changed text thus shows as a changed document in
+    a comparison. Per process and step, and per system, module and interface, the model derives the
+    documents that describe it, by the document's key. An unresolved target stays a dangling key (step 3)
+    and relates nothing.
 
 ## 15. Diagnostics
 
@@ -2026,6 +2173,13 @@ a fixed number of steps, else the keys every cycle through the element starts wi
 on the cycle; at least the element itself). The path is an explanation: a change compares these
 findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
 the findings of the other elements on a cycle as they are.
+
+**Reserved for spec 1.6.** C4V-DOC-001 (error, a document's file does not exist, or it has neither `file`
+nor `url`, or both), C4V-DOC-002 (info, a Markdown file no document names), C4V-DOC-003 (warning, a
+document describes an archived process), C4V-DOC-004 (warning, a `describes` line names a step the process
+does not have), C4V-DOC-005 (warning, a Markdown file that cannot be read) and C4V-DOC-006 (warning, a
+process on a stage of a value stream without a work instruction), see [Documents](#documents-spec-16) and
+§3. Each joins the table below together with its rule and its messages; until then no compile reports it.
 
 | Code | Severity | Rule |
 |---|---|---|
@@ -2140,7 +2294,7 @@ the findings of the other elements on a cycle as they are.
 ```ebnf
 File            = { CatalogDecl | DepartmentBlock } ;
 CatalogDecl     = Company | Actor | System | MasterData | TransactionData
-                | Interface | Capability | Zone | Asset | Schema | ValueStream
+                | Interface | Capability | Zone | Asset | Document | Schema | ValueStream
                 | PropertyScale ;
 
 Company         = "company" Id STRING "{" { LegalEntity | Site | Common } "}" ;
@@ -2200,7 +2354,7 @@ Asset           = "asset" Id STRING [ Block<"kind" Value | "zone" Ref | "level" 
 
 DepartmentBlock = "department" Id [ STRING ] "{" { DeptStmt } "}" ;
 DeptStmt        = "partOf" Ref | "sites" RefList | Role | Uses | Local | Process | Measure
-                | Report | Common ;
+                | Report | Document | Common ;
 Role            = "role" Id STRING [ Block<"count" INT | Uses | Common> ] ;
 Uses            = "uses" RefList [ STRING ] ;
 Local           = "local" ( System | Interface | MasterData | TransactionData ) ;
@@ -2229,6 +2383,11 @@ Lane            = "lane" BpmnId "{" ( "role" Ref | "actor" Ref | "department" Re
 Step            = "step" BpmnId [ STRING ] [ Block<"system" Ref | "reads" RefList
                 | "writes" RefList | "via" RefList | "role" Ref | "manual" | "calls" Ref
                 | Common> ] ;   (* spec 1.5: calls *)
+Document        = "document" Id STRING "{" { "kind" Value | "file" STRING | Describes
+                | Common } "}" ;
+                (* spec 1.6; kind: work_instruction | test_case in a department,
+                   system_guide in the catalog *)
+Describes       = "describes" ( Ref [ "step" STRING ] | "interface" Ref ) ;       (* spec 1.6 *)
 Id              = ID | <a soft keyword of §2> ;   (* every id position *)
 BpmnId          = Id | STRING ;
 
@@ -2277,6 +2436,9 @@ Accepted kinds per reference position:
 | process `triggers`, `notTriggers` | process (spec 1.3) |
 | step `calls` | process (spec 1.5) |
 | value stream and stage `expects system`, `avoids system` | system (spec 1.4) |
+| `describes` of a document in a department, `describes … step` | process of the same department (spec 1.6) |
+| `describes` of a document in the catalog | system, module; not a `local` one (spec 1.6) |
+| `describes interface` (catalog only) | interface; not a `local` one (spec 1.6) |
 
 ## 17. Example: KPIs, reports and fields (spec 1.1)
 
@@ -3349,3 +3511,191 @@ direction (each writes what the other reads), and C4V-VS-006 for „Ware einlage
 without a stage. The calls answer them, but they are no follow-ups: „Ware prüfen“ has neither a
 predecessor nor a follow-up. It names a stage here only to show the two hints, so the maturity score
 expects a predecessor for it (§13); a called process normally names none, as „Ware einlagern“ does.
+
+## 21. Example: documents (spec 1.6)
+
+This example is a complete workspace: a small company that orders material and receives it. Einkauf
+keeps a work instruction and a test case beside its process, Logistik links an instruction in another
+system, and IT writes down the known errors of the ERP ([Documents](#documents-spec-16)). Put each block
+of `.c4v` into the file its first line names and each text into the file named above it; together they
+compile without a finding.
+
+The catalog, with the document about the ERP and its interface to the warehouse:
+
+```json
+{ "dslVersion": "0", "defaultLocale": "de" }
+```
+
+```c4v
+// catalog/organization.c4v
+company muster "Muster Fertigung GmbH" {}
+```
+
+```c4v
+// catalog/systems.c4v
+system erp "ERP" {
+  category erp
+  owner it
+}
+
+document erp_fehler "Bekannte Fehler im ERP" {
+  kind system_guide
+  file "anleitungen/erp-fehler.md"
+  describes erp
+  describes interface erp_wms
+}
+
+system wms "Lagerverwaltung" {
+  category wms
+  owner it
+}
+```
+
+```c4v
+// catalog/data.c4v
+transactionData bestellung "Bestellung" { origin erp }
+transactionData wareneingang "Wareneingang" { origin wms }
+```
+
+```c4v
+// catalog/interfaces.c4v
+interface erp_wms erp -> wms "Bestellungen" {
+  protocol rest
+  trigger event
+  carries bestellung
+}
+```
+
+```c4v
+// catalog/value-streams.c4v
+valueStream p2p "Procure-to-Pay" {
+  stage bestellung "Bestellung"
+  stage wareneingang "Wareneingang"
+}
+```
+
+`catalog/anleitungen/erp-fehler.md`, one entry per error:
+
+```markdown
+## Meldung X-1042: „Lieferant gesperrt“
+
+**Ursache:** Der Lieferant hat keine gültige Freigabe für dieses Werk.
+
+**Was hilft:** Freigabe im Lieferantenstamm prüfen. Fehlt sie, den strategischen Einkauf ansprechen.
+
+## Die Bestellung kommt nicht im Lager an
+
+**Ursache:** Die Schnittstelle überträgt nur freigegebene Bestellungen.
+```
+
+The departments. „Bestellung anlegen“ describes one step, the test case the whole process, and „Im ERP
+anmelden“ belongs to the department as a whole:
+
+```c4v
+// departments/it/it.c4v
+department it "IT" {}
+```
+
+```c4v
+// departments/einkauf/einkauf.c4v
+department einkauf "Einkauf" {
+  document erp_anmelden "Im ERP anmelden" {
+    kind work_instruction
+    url "https://dms.example/a/1200"
+  }
+
+  role einkaeufer "Einkäufer/in" {}
+
+  process material_bestellen "Material bestellen" {
+    category core
+    stage p2p.bestellung
+    triggers wareneingang_buchen
+    step bestellen "Bestellung anlegen" {
+      system erp
+      writes bestellung
+      role einkaeufer
+    }
+    step freigabe "Bestellung freigeben" {
+      system erp
+      reads bestellung
+      role einkaeufer
+    }
+  }
+
+  document bestellung_anlegen "Bestellung anlegen" {
+    kind work_instruction
+    file "anleitungen/bestellung-anlegen.md"
+    describes material_bestellen step "bestellen"
+  }
+
+  document bestellung_testen "Testfall: Bestellung anlegen und freigeben" {
+    kind test_case
+    file "testfaelle/bestellung.md"
+    describes material_bestellen
+  }
+}
+```
+
+```c4v
+// departments/logistik/logistik.c4v
+department logistik "Logistik" {
+  role lager "Lagermitarbeiter/in" {}
+
+  process wareneingang_buchen "Wareneingang buchen" {
+    category core
+    stage p2p.wareneingang
+    step annehmen "Lieferung annehmen" {
+      system wms
+      reads bestellung
+      writes wareneingang
+      via erp_wms
+      role lager
+    }
+  }
+
+  document lieferung_annehmen "Lieferung annehmen" {
+    kind work_instruction
+    url "https://dms.example/a/4711"
+    describes wareneingang_buchen step "annehmen"
+  }
+}
+```
+
+`departments/einkauf/anleitungen/bestellung-anlegen.md`:
+
+```markdown
+1. **Einkauf > Bestellung > Neu** öffnen.
+2. Lieferant und Werk wählen.
+3. Je Position Material, Menge und Liefertermin eintragen.
+4. **Speichern**. Das ERP zeigt die Bestellnummer.
+
+> Mit Rahmenvertrag schlägt das ERP den Preis vor. Nicht überschreiben.
+```
+
+`departments/einkauf/testfaelle/bestellung.md`, with the three sections of a test case:
+
+```markdown
+## Ausgangslage
+
+Testsystem, angemeldet als Einkäufer/in. Der Lieferant ist freigegeben.
+
+## Testdaten
+
+Lieferant 70010, Material 100-200, Menge 50.
+
+## Schritte
+
+| Schritt | Erwartetes Ergebnis |
+|---|---|
+| Bestellung mit den Testdaten anlegen | Das ERP vergibt eine Bestellnummer |
+| Bestellung freigeben | Der Status ist „freigegeben“ |
+| Lagerverwaltung öffnen | Die Bestellung ist dort sichtbar |
+```
+
+The model derives the rest ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)). The keys
+are `document:erp_fehler`, `document:einkauf.erp_anmelden`, `document:einkauf.bestellung_anlegen`,
+`document:einkauf.bestellung_testen` and `document:logistik.lieferung_annehmen`. The step „Bestellung
+anlegen“ has one document, its process two: the one of its step and the test case. Without
+`bestellung_anlegen` the process would get C4V-DOC-006, because a test case is no instruction and
+„Im ERP anmelden“ describes no process. Without `lieferung_annehmen`, „Wareneingang buchen“ would get it
+too, although the linked text itself is not in C4visual.
