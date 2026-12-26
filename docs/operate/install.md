@@ -290,6 +290,13 @@ It prints the verified signature with the image's digest, the same as the releas
 `C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<digest>`. A release tag is never moved
 or reused.
 
+The tag `latest` is the one that moves: it names the newest stable release, never a release
+candidate. It is for container platforms that find an update by watching one tag, such as Unraid. For a
+company install, name the version: `.env` then says what you run, and an upgrade happens when you
+decide. With `latest`, too, read the release notes and take a backup before each update
+([Upgrade](#upgrade)), and do not let a tool update it unattended, since database migrations only
+go forward.
+
 The command line `c4visual.mjs` and the VS Code extension `c4visual-vscode-<version>.vsix` are
 assets of the same release, with their notices and inventories
 ([Expert tools](../model/expert-tools.md#get-the-extension)). `SHA256SUMS` lists every
