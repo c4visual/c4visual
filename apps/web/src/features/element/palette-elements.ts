@@ -110,6 +110,8 @@ export interface PaletteElement {
   readonly key: string;
   readonly kind: PaletteElementKind;
   readonly name: string;
+  /** The department whose folder declares it (`org:einkauf`); absent for the catalog's. */
+  readonly department?: string;
   /** The DSL path ("erp.einkauf", "o2c"): the id the search matches, without the key's kind. */
   readonly path: string;
   /**
@@ -174,6 +176,9 @@ export function paletteElements(
         key: element.key,
         kind: element.kind,
         name: element.name,
+        ...(element.provenance.department === undefined
+          ? {}
+          : { department: element.provenance.department }),
         path: dslPath(element.key),
         keywords,
         fullText: fullTextOf(element, categoryLabel),

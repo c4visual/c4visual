@@ -152,6 +152,38 @@ describe("elementResults", () => {
     expect(new Set(ELEMENT_KIND_ORDER).size).toBe(ELEMENT_KIND_ORDER.length);
   });
 
+  test("a fitting kind lists only what is in reach of the position (spec 1.6)", () => {
+    const entry = (key: string, kind: PaletteElement["kind"], department?: string) =>
+      ({
+        ...(elements[0] as PaletteElement),
+        key,
+        kind,
+        name: key,
+        path: key.slice(key.indexOf(":") + 1),
+        keywords: [key],
+        fullText: [],
+        ...(department === undefined ? {} : { department }),
+      }) satisfies PaletteElement;
+    const all = [
+      entry("process:p2p", "process", "org:einkauf"),
+      entry("process:versand", "process", "org:logistik"),
+      entry("element:erp", "system"),
+      entry("element:einkauf.liste", "system", "org:einkauf"),
+    ];
+    const keys = (search: string, accepts: string[], reach: Parameters<typeof elementResults>[4]) =>
+      elementResults(all, search, accepts, undefined, reach).groups.flatMap((group) =>
+        group.elements.map((element) => element.key),
+      );
+    expect(keys("", ["process"], { department: "org:einkauf" })).toEqual(["process:p2p"]);
+    expect(keys("versand", ["process"], { department: "org:einkauf" })).toEqual([]);
+    expect(keys("", ["system", "module"], { catalogOnly: true })).toEqual(["element:erp"]);
+    // Every other position as before, and other kinds are never left out.
+    expect(keys("", ["process"], {})).toEqual(["process:p2p", "process:versand"]);
+    expect(keys("liste", ["process"], { department: "org:logistik" })).toEqual([
+      "element:einkauf.liste",
+    ]);
+  });
+
   test("every kind of the search has its place in the order and its heading in both languages", () => {
     expect([...ELEMENT_KIND_ORDER].sort()).toEqual([...PALETTE_ELEMENT_KINDS].sort());
     for (const locale of ["de", "en"] as const) {

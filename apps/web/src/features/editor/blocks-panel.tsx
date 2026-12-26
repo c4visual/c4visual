@@ -55,13 +55,19 @@ import { cn } from "../../lib/utils";
 import type { PaletteElement } from "../element/palette-elements";
 import { usePlainT } from "../views/text";
 import { Segmented } from "../views/ui/panel";
-import { blockGroups, elementResults, elsewhereKey } from "./blocks";
+import {
+  blockGroups,
+  ELEMENT_LIMIT,
+  elementResults,
+  elsewhereKey,
+  type ReferenceReach,
+} from "./blocks";
 
 /** The tab the panel shows. */
 export type BlocksTab = "blocks" | "elements";
 
 /** A reference position at the cursor (`DeclarationAt.reference` of `c4v/declarationAt`). */
-export interface CursorReference {
+export interface CursorReference extends ReferenceReach {
   readonly keyword: string;
   readonly accepts: readonly string[];
 }
@@ -547,10 +553,11 @@ function ElementsTabContent(props: {
   const [selected, setSelected] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useFocusRequest(input, props.focusRequest, props.onFocusTaken);
-  const accepts = props.reference?.accepts;
+  const { reference } = props;
   const results = useMemo(
-    () => elementResults(props.elements, search, accepts ?? []),
-    [props.elements, search, accepts],
+    () =>
+      elementResults(props.elements, search, reference?.accepts ?? [], ELEMENT_LIMIT, reference),
+    [props.elements, search, reference],
   );
   const fits = results.groups.some((group) => group.fits);
   return (

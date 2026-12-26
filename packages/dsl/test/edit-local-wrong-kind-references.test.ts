@@ -386,4 +386,19 @@ describe("a document that describes the local system (spec 1.6)", () => {
     ]);
     expect(await gate(FILES, result)).toMatchObject({ introduced: [], refused: false });
   });
+
+  test("a line with a step in the catalog is as wrong after the move as before", async () => {
+    const files = {
+      ...FILES,
+      "catalog/documents.c4v":
+        'document d "D" { kind system_guide describes einkauf.liste step "x" }\n',
+    };
+    for (const operation of [
+      { op: "promoteLocal", local: "element:einkauf.liste" },
+      { op: "mapLocal", local: "element:einkauf.liste", target: "element:wms" },
+    ] as const) {
+      const result = await apply(files, operation);
+      expect(await gate(files, result)).toMatchObject({ introduced: [], refused: false });
+    }
+  });
 });

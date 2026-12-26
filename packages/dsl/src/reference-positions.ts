@@ -3,7 +3,12 @@
 
 import type { AstNode } from "langium";
 import * as ast from "./generated/ast.js";
-import { declarationKeyword, enclosingDepartment, isLocalDeclaration } from "./names.js";
+import {
+  declarationKeyword,
+  enclosingDepartment,
+  isIdentifier,
+  isLocalDeclaration,
+} from "./names.js";
 
 export interface ReferencePosition {
   /**
@@ -15,6 +20,8 @@ export interface ReferencePosition {
   readonly accepts: readonly string[];
   /** The position does not accept a `local` element of an accepted kind (spec 1.6). */
   readonly catalogOnly?: true;
+  /** The department whose processes alone are in reach (a document's `describes`, spec 1.6). */
+  readonly department?: `org:${string}`;
 }
 
 const DEPARTMENT = ["department"] as const;
@@ -186,7 +193,12 @@ export const DESCRIBES_STEP: ReferencePosition = {
  * does: every interface it names is of the wrong kind.
  */
 export function describesPosition(node: AstNode, form: "element" | "interface"): ReferencePosition {
-  if (enclosingDepartment(node) !== undefined) return DESCRIBES_IN_DEPARTMENT;
+  const department = enclosingDepartment(node);
+  if (department !== undefined) {
+    return isIdentifier(department.name)
+      ? { ...DESCRIBES_IN_DEPARTMENT, department: `org:${department.name}` }
+      : DESCRIBES_IN_DEPARTMENT;
+  }
   return form === "interface" ? DESCRIBES_INTERFACE : DESCRIBES_IN_CATALOG;
 }
 

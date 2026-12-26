@@ -189,11 +189,18 @@ function checkReference(
     resolved === undefined ? scopes.scopeAt(container, undefined).getElement(written) : undefined;
   const found =
     resolved === undefined ? keywordOfType(elsewhere?.type ?? "") : declarationKeyword(resolved);
-  const refused = resolved === undefined ? undefined : refusedKind(position, resolved);
-  if (resolved !== undefined && refused === undefined) {
-    if (found === undefined || !isCatalogStep(container)) return;
-    // `describes erp step "…"` in the catalog: an element `describes` accepts, but not with a step.
+  let refused = resolved === undefined ? undefined : refusedKind(position, resolved);
+  if (
+    resolved !== undefined &&
+    isCatalogStep(container) &&
+    position.accepts.includes(found ?? "")
+  ) {
+    // `describes erp step "…"` in the catalog: a kind `describes` accepts, but not with a step. Also
+    // for a `local` one, so the finding stays the same when a promote or map moves it.
     position = DESCRIBES_STEP;
+    refused = found;
+  } else if (resolved !== undefined && refused === undefined) {
+    return;
   } else if (
     // `describes interface p2p` in a department, where p2p is no interface but a process.
     resolved === undefined &&

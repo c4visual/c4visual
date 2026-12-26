@@ -680,7 +680,7 @@ describe("the language server", () => {
       );
       if (document === undefined) throw new Error(`no document ${file}`);
       const position = referenceAt(document, offset);
-      return [position?.keyword, position?.accepts];
+      return [position?.keyword, position?.accepts, position?.department ?? position?.catalogOnly];
     };
     const inBlock = (body: string) =>
       `department einkauf {\n  document d "D" {\n    ${body}\n  }\n}\n`;
@@ -688,20 +688,32 @@ describe("the language server", () => {
     expect(await accepts(EINKAUF_MORE, inBlock("describes <|>"))).toEqual([
       "describes",
       ["process"],
+      "org:einkauf",
     ]);
     expect(await accepts(EINKAUF_MORE, inBlock("describes p2<|>p"))).toEqual([
       "describes",
       ["process"],
+      "org:einkauf",
     ]);
     expect(await accepts(GUIDES, inFile("describes <|>"))).toEqual([
       "describes",
       ["system", "module"],
+      true,
     ]);
     expect(await accepts(GUIDES, inFile("describes interface <|>"))).toEqual([
       "describes interface",
       ["interface"],
+      true,
     ]);
-    expect(await accepts(GUIDES, inFile("kind <|>"))).toEqual([undefined, undefined]);
+    // The word as an ID or inside a text, and other keywords inside a document's texts, start none.
+    const none = [undefined, undefined, undefined];
+    expect(await accepts(GUIDES, inFile("kind <|>"))).toEqual(none);
+    expect(await accepts(GUIDES, inFile('url "https://dms.example/site/12<|>"'))).toEqual(none);
+    expect(await accepts(GUIDES, 'system x "X" {\n  // describes orders <|>\n}\n')).toEqual(none);
+    const text = 'department einkauf {\n  role r "R" { description "what describes a <|>" }\n}\n';
+    expect(await accepts(EINKAUF_MORE, text)).toEqual(none);
+    const id = 'department einkauf {\n  role r "R" {\n    uses describes, <|>\n  }\n}\n';
+    expect((await accepts(EINKAUF_MORE, id))[0]).toBe("uses");
   });
 
   test("the outline shows a document as a file, its id is a declared id", async () => {

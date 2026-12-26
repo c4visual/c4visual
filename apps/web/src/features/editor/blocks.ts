@@ -141,6 +141,14 @@ function familyOf(kind: PaletteElementKind): "architecture" | "data" | "physical
   return DATA_KINDS.has(kind) ? "data" : PHYSICAL_KINDS.has(kind) ? "physical" : "architecture";
 }
 
+/** What a reference position reaches beyond the kinds it accepts (`ReferencePosition` of the dsl). */
+export interface ReferenceReach {
+  /** Only what this department declares. */
+  readonly department?: string;
+  /** Only what the catalog declares. */
+  readonly catalogOnly?: boolean;
+}
+
 /** One kind's results in „Elemente“. */
 export interface ElementGroup {
   readonly kind: PaletteElementKind;
@@ -165,19 +173,26 @@ export const ELEMENT_LIMIT = 50;
  * their family (spec §4: architecture, data, physical; the design: „Felder · passen hier“, then
  * „Bewegungsdaten“), then the rest, each in `ELEMENT_KIND_ORDER`; inside a kind by rank, then
  * name. An empty search lists the elements of the fitting kinds only (none without a reference
- * position). At most `limit` rows.
+ * position). Of a fitting kind only what is in reach there (`reach`): a document's `describes` takes the
+ * processes of its own department, in the catalog no `local` element (spec 1.6). At most `limit` rows.
  */
 export function elementResults(
   elements: readonly PaletteElement[],
   search: string,
   accepts: readonly string[],
   limit = ELEMENT_LIMIT,
+  reach: ReferenceReach = {},
 ): ElementResults {
   const fitting = accepts.flatMap((keyword) => paletteKind(keyword) ?? []);
-  const matches =
+  const inReach = (element: PaletteElement): boolean =>
+    !fitting.includes(element.kind) ||
+    ((reach.department === undefined || element.department === reach.department) &&
+      !(reach.catalogOnly === true && element.department !== undefined));
+  const matches = (
     search.trim() === ""
       ? elements.filter((element) => fitting.includes(element.kind)).map((element) => ({ element }))
-      : rankPaletteElements(elements, search).filter(({ rank }) => rank < 3);
+      : rankPaletteElements(elements, search).filter(({ rank }) => rank < 3)
+  ).filter(({ element }) => inReach(element));
   const byKind = new Map<PaletteElementKind, PaletteElement[]>();
   for (const { element } of matches) {
     byKind.set(element.kind, [...(byKind.get(element.kind) ?? []), element]);

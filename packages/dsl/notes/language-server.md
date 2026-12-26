@@ -26,7 +26,10 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   `Validated`), plus our own request `c4v/declarationAt` (`addDeclarationAtHandler`).
 - **Declaration at a position** (`c4v/declarationAt`, `DECLARATION_AT_REQUEST`, for the editor's
   live preview, editor-live-preview): LSP `TextDocumentPositionParams` (`DeclarationAtParams`) →
-  `DeclarationAt { key, kind, range }` or `null`, once the document is linked (as a hover).
+  `DeclarationAt { key, kind, range, reference? }` or `null`, once the document is linked (as a hover);
+  a document's `describes` (spec 1.6) also says what is in reach: `department`, `catalogOnly`. In a
+  catalog file a `describes ` without its first letter gives `null`: error recovery leaves the document
+  out of the tree.
   `declarationAt(document, offset)` descends the AST to the innermost keyed declaration whose
   text holds the offset, its end included (right after a closing `}` is still the block): a part
   in its system, a role or local system in its department block, a step or lane gives its
