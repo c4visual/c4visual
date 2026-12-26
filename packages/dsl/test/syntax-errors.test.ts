@@ -4,8 +4,10 @@ import {
   type Diagnostic,
   isSyntaxError,
   type LinkedWorkspace,
+  linkWorkspace,
   NESTED_TOO_DEEP,
   PARENTHESES_TOO_DEEP,
+  parseSource,
   RESERVED_WORD_AS_ID,
   SYNTAX_ERROR,
   syntaxDiagnostics,
@@ -764,5 +766,60 @@ describe("a relationship without a target: C4V-SYN-001, never a thrown error", (
       "C4V-REF-003",
       SYNTAX_ERROR,
     ]);
+  });
+});
+
+// Chevrotain reports every error at the end of a file on one shared end-of-file token, with the
+// same message for the same missing token, so the errors of several files must not mix.
+describe("a finding at the end of a file depends only on its own file (invariant 2)", () => {
+  const UNCLOSED = {
+    "catalog/a.c4v": `interface x erp -> erp "X" {`,
+    "catalog/s.c4v": `system erp "E" {`,
+    "catalog/z.c4v": `zone z "Z" { level 2 "`,
+    "departments/lo/a.c4v": `department lo "L" {`,
+  };
+  const CLOSED: Readonly<Record<string, string>> = {
+    "catalog/a.c4v": `interface x erp -> erp "X" {}`,
+    "catalog/s.c4v": `system erp "E" {}`,
+    "catalog/z.c4v": `zone z "Z" { level 2 }`,
+    "departments/lo/a.c4v": `department lo "L" {}`,
+  };
+  const paths = Object.keys(UNCLOSED) as (keyof typeof UNCLOSED)[];
+  /** Per file, its findings when it is parsed alone. */
+  const alone = new Map(
+    paths.map((file) => [file, parseSource(services, file, UNCLOSED[file]).diagnostics]),
+  );
+
+  test("each file alone expects the statements of its own block", () => {
+    const expected = (file: keyof typeof UNCLOSED) => String(alone.get(file)?.[0]?.params.expected);
+    expect(expected("catalog/a.c4v")).toMatch(/^'protocol', 'format', 'trigger', /);
+    expect(expected("departments/lo/a.c4v")).toMatch(/^'role', 'local', 'process', /);
+    expect(new Set(paths.map(expected)).size).toBe(paths.length);
+  });
+
+  test("every file unclosed, in any file order", async () => {
+    for (const order of [paths, [...paths].reverse()]) {
+      const linked = await linkWorkspace(order.map((file) => [file, UNCLOSED[file]]));
+      for (const file of paths)
+        expect(fileOf(linked, file).diagnostics, file).toEqual(alone.get(file));
+    }
+  });
+
+  test("one file unclosed, the others closed", async () => {
+    for (const file of paths) {
+      const linked = await link({ ...CLOSED, [file]: UNCLOSED[file] });
+      expect(linked.diagnostics, file).toEqual(alone.get(file));
+    }
+  });
+
+  test("diagnostics read after another parse are those of their own parse", () => {
+    const parser = services.parser;
+    const results = paths.map((file) => parser.LangiumParser.parse(UNCLOSED[file]));
+    for (const [index, file] of paths.entries()) {
+      const result = results[index] as (typeof results)[number];
+      expect(syntaxDiagnostics(parser, result, file, UNCLOSED[file]), file).toEqual(
+        alone.get(file),
+      );
+    }
   });
 });

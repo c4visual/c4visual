@@ -157,7 +157,7 @@ export function sharedLexer(): Lexer {
 
 /**
  * The parser error message provider of the shared parser: `syntaxDiagnostics` reads the expected
- * tokens it remembered while parsing (keyed by token, so parses do not mix).
+ * tokens it remembered while parsing (per error of each parse, so parses do not mix).
  */
 export function sharedParserErrorMessageProvider(): C4visualParserErrorMessageProvider {
   return sharedGrammarServices().messages;
@@ -174,7 +174,9 @@ export function sharedLangiumParser(linker: Linker): LangiumParser {
   ): ParseResult<T> => {
     const grammar = sharedGrammarServices();
     try {
-      const result = grammar.linker.run(linker, () => grammar.parser.parse<T>(input, options));
+      const result = grammar.messages.collect(() =>
+        grammar.linker.run(linker, () => grammar.parser.parse<T>(input, options)),
+      );
       // Let go of the document just parsed: the parser keeps its CST until the next parse.
       grammar.linker.run(linker, () => grammar.parser.parse(""));
       return result;
