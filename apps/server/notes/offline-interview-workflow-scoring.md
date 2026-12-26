@@ -19,7 +19,9 @@ one's ID: a finding about a drafted statement, C4V-KPI-001, -008 or -010, is alr
 findings (C4V-VS-*, spec 1.3) are left out on both sides as well and disclosed as
 `leftOutValueStreamFindings`: the scorer's `stages` and `followUps` populations measure a
 process's place and follow-ups (interview-score/8, ADR-0017 update 2026-12-06), and a general
-interview asks about them only briefly. `findingsParityCheck`
+interview asks about them only briefly. The findings about documents (C4V-DOC-*, spec 1.6) are left out on
+both sides too, without a list: an interview neither writes a document nor hears of one (ADR-0049 §8), and
+the evaluation compiles without the texts, so no check changes its meaning and no version moves. `findingsParityCheck`
 builds that check. `checks.ownership` replays `setMaintainedBy` and the key-user field operations
 on the base model (`replayMaintainedBy` with `baseModel`) and accepts a catalog path whose
 change is the department's own `maintainedBy` or ADR-0041 field change alone; it asks the server's own

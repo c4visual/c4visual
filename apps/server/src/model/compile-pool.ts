@@ -605,12 +605,13 @@ export class CompilePool {
   compileInterview(
     sessionId: string,
     files: FileSet,
-    documents: DocumentList,
+    /** `undefined`: the caller does not know them (the offline evaluation). */
+    documents: DocumentList | undefined,
     signal?: AbortSignal,
     admission: SessionAdmission = "refuse",
   ): Promise<CompileResult> {
     return this.run(
-      { kind: "compile", files, documents },
+      { kind: "compile", files, ...(documents === undefined ? {} : { documents }) },
       sessionId,
       signal,
       admission,

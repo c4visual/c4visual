@@ -23,3 +23,14 @@ test("C4V-DOC-002: a readable Markdown file no document names, at the start of t
   ]);
   expect(doc002.check(company)).toEqual([]);
 });
+
+test("a text C4V-DOC-001 suggests for a misspelled file is not called needless", () => {
+  const company = model(document("edi", { file: "catalog/Edi.md" }));
+  const file = (path: string) => ({ path, id: "1" });
+  expect(doc002.check(company, { documents: [file("catalog/edi.md")] })).toEqual([]);
+  // When the named file exists, the other spelling is a file of its own.
+  const both = [file("catalog/Edi.md"), file("catalog/edi.md")];
+  expect(doc002.check(company, { documents: both }).map(({ params }) => params.file)).toEqual([
+    "catalog/edi.md",
+  ]);
+});

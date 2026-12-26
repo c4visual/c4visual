@@ -14,6 +14,7 @@ import {
   type EditParams,
   ELEMENT_FIELD_NAMES,
   type ElementField,
+  isDocumentFinding,
   MEASURE_AGGREGATIONS,
   MEASURE_DIRECTIONS,
   MEASURE_FIELDS,
@@ -26,6 +27,7 @@ import {
   type ReportField,
   SCHEMA_FIELDS,
   type SchemaField,
+  SEVERITIES,
   TABLE_FIELDS,
   type TableField,
 } from "@c4visual/model";
@@ -845,15 +847,20 @@ export function editPreviewText(
 
 /**
  * The one sentence of a section edit mode's footer, after the delta chips (docs/design/README.md
- * "Section edit modes"): the first new finding with its severity ("Warnung: Medienbruch, …"),
+ * "Section edit modes"): the most severe new finding with its severity ("Warnung: Medienbruch, …"), of
+ * several the first, and one about a missing document only when there is no other,
  * else the first resolved one ("Behoben: …"), else "Befunde unverändert"; a plan that writes no
  * file says so. Findings in any other state are ignored.
  */
 export function sectionDeltaLine(text: EditPreviewText, options: EditTextOptions): string {
   if (text.nothing !== undefined) return text.nothing;
-  // Chosen by state, not by position: the order of `findings` and any further state (a kept
-  // finding) do not change which finding the line names.
-  const introduced = text.findings.find((finding) => finding.state === "introduced");
+  // Chosen by state, not by position: any further state (a kept finding) does not change which
+  // finding the line names.
+  const rank = ({ diagnostic }: EditPreviewText["findings"][number]) =>
+    SEVERITIES.indexOf(diagnostic.severity) * 2 + (isDocumentFinding(diagnostic) ? 1 : 0);
+  const [introduced] = text.findings
+    .filter((finding) => finding.state === "introduced")
+    .sort((a, b) => rank(a) - rank(b));
   if (introduced !== undefined) {
     return options.t("edit.section.introduced", {
       severity: options.t(`diagnostics.severity.${introduced.diagnostic.severity}`),

@@ -287,7 +287,12 @@ export class InterviewWorkflowEvaluator {
       else checks.retainedEvidence = check("unavailable", "retained_evidence_unavailable");
       const compile = async (files: FileSet) => {
         await assertCurrent();
-        const result = await pool.compileInterview(`eval-${attempt.id}`, files, [], input.signal);
+        const result = await pool.compileInterview(
+          `eval-${attempt.id}`,
+          files,
+          undefined,
+          input.signal,
+        );
         await assertCurrent();
         return result;
       };

@@ -66,6 +66,19 @@ describe("C4V-DOC-001: a document without a valid text", () => {
     expect(doc001.check(guide, { documents: DOCUMENTS })[0]?.params.textProblem).toBe("outside");
   });
 
+  test("a document in the wrong place is not told that its text lies outside as well", () => {
+    // C4V-FILE-001 (the block's id is not the folder's) and C4V-FILE-002 (a document at the top level).
+    const sourceFile = "departments/einkauf/einkauf.c4v";
+    for (const key of ["kauf.pruefen", "pruefen"]) {
+      const misplaced = document(key, { file: PRUEFEN });
+      const provenance = { ...misplaced.provenance, file: sourceFile };
+      const company = model({ ...misplaced, provenance });
+      expect(doc001.check(company, { documents: DOCUMENTS }), key).toEqual([]);
+      const gone = model({ ...misplaced, provenance, file: "departments/einkauf/fehlt.md" });
+      expect(doc001.check(gone, { documents: DOCUMENTS })[0]?.params.textProblem).toBe("missing");
+    }
+  });
+
   test("neither and both", () => {
     const company = model(
       document("einkauf.beides", { file: "departments/einkauf/fehlt.md", url: URL, line: 1 }),

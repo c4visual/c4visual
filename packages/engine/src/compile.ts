@@ -7,6 +7,7 @@ import {
 } from "@c4visual/bpmn";
 import {
   buildPartialModels,
+  isSyntaxError,
   type LinkedWorkspace,
   linkWorkspace,
   propertyValueDiagnostics,
@@ -25,6 +26,7 @@ import {
   runRules,
   SEVERITIES,
   type Severity,
+  type SourcePosition,
   type StepSequences,
   withDocumentContents,
   withMeasureTimes,
@@ -206,13 +208,46 @@ export async function compileLinked(input: LinkedInput): Promise<CompileResult> 
     ...merged.diagnostics,
     ...propertyValueDiagnostics(linked.files, merged.model),
     ...links.diagnostics,
-    ...runRules(model, RULES, {
-      stepSequences,
-      ...(classified.documents === undefined ? {} : { documents: classified.documents }),
-    }),
+    ...withoutLostTexts(
+      runRules(model, RULES, {
+        stepSequences,
+        ...(classified.documents === undefined ? {} : { documents: classified.documents }),
+      }),
+      model,
+      linked.diagnostics,
+    ),
     ...layoutFindings(classified.outsideLayout, classified.bpmnSources.keys(), model),
   ];
   return result(model, diagnostics, stepSequences, links.coverage, classified.fileCounts);
+}
+
+function isBefore(a: SourcePosition, b: SourcePosition): boolean {
+  return a.line < b.line || (a.line === b.line && a.character < b.character);
+}
+
+/**
+ * `findings` without the C4V-DOC-001 that a document names neither `file` nor `url` when a syntax error lies
+ * in it: that is what the parser lost (`file x.md` without quotes), and the syntax error is the finding.
+ */
+function withoutLostTexts(
+  findings: readonly Diagnostic[],
+  model: CompanyModel,
+  linked: readonly Diagnostic[],
+): readonly Diagnostic[] {
+  const syntaxErrors = linked.filter(({ code }) => isSyntaxError(code));
+  if (syntaxErrors.length === 0) return findings;
+  return findings.filter(({ code, params, target }) => {
+    if (code !== "C4V-DOC-001" || params.textProblem !== "neither" || target === undefined)
+      return true;
+    const provenance = model.elements[target]?.provenance;
+    return !syntaxErrors.some(
+      ({ source }) =>
+        source !== undefined &&
+        source.file === provenance?.file &&
+        !isBefore(source.range.start, provenance.range.start) &&
+        !isBefore(provenance.range.end, source.range.start),
+    );
+  });
 }
 
 function result(

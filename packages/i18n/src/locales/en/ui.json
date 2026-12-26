@@ -3614,8 +3614,8 @@
       },
       "more_one": "“All diagnostics” lists 1 more finding.",
       "more_other": "“All diagnostics” lists {{count}} more findings.",
+      "noCards": "These findings have no card here; “All diagnostics” lists them.",
       "none": "No findings: all checks passed.",
-      "onlyKpis": "Shadow IT and manual interfaces are counted in the key figures above; “All diagnostics” lists them.",
       "title": "Findings"
     },
     "handOffs": {

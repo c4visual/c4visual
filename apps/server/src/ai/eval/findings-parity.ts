@@ -262,8 +262,9 @@ const byLeftOut = (a: LeftOutKpiFinding, b: LeftOutKpiFinding) =>
  * unresolved `umsatz` of Geschäftsführung's formula and report. The left-out findings are
  * disclosed as `leftOutKpiFindings`. Value-stream findings (C4V-VS-*) are left out on both sides
  * too, as `leftOutValueStreamFindings`: the `stages` and `followUps` populations score a process's
- * place and follow-ups (interview-score/8, ADR-0017 update 2026-12-06). Every other finding is
- * compared as before.
+ * place and follow-ups (interview-score/8, ADR-0017 update 2026-12-06). Findings about documents
+ * (C4V-DOC-*) are left out on both sides without a list: the interview neither writes a document nor hears
+ * of one (ADR-0049 §8), so they say nothing about it. Every other finding is compared as before.
  */
 export async function findingsParity(input: {
   readonly department: OrgKey;

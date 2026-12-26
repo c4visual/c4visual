@@ -20,13 +20,21 @@ export interface DeltaRow {
   readonly state: "introduced" | "resolved";
 }
 
-/** The rows of a delta: the new findings first, then the fixed ones. */
+/**
+ * The rows of a delta: the new findings first, then the fixed ones. New errors lead, since they block a save
+ * or an upload and the list is cut (`MAX_DELTA_ROWS`); the rest keeps its order.
+ */
 export function deltaRows(delta: {
   readonly introduced: readonly Diagnostic[];
   readonly resolved: readonly Diagnostic[];
 }): readonly DeltaRow[] {
+  const isError = ({ severity }: Diagnostic) => severity === "error";
+  const introduced = [
+    ...delta.introduced.filter(isError),
+    ...delta.introduced.filter((diagnostic) => !isError(diagnostic)),
+  ];
   return [
-    ...delta.introduced.map((diagnostic) => ({ diagnostic, state: "introduced" as const })),
+    ...introduced.map((diagnostic) => ({ diagnostic, state: "introduced" as const })),
     ...delta.resolved.map((diagnostic) => ({ diagnostic, state: "resolved" as const })),
   ];
 }

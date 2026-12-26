@@ -172,6 +172,34 @@ describe("findings about documents", () => {
     expect(await plan({ extraChanges })).toEqual(["C4V-DOC-004"]);
   });
 
+  test("a text the parser lost is the syntax error's, not a missing one as well", async () => {
+    const path = "departments/einkauf/einkauf.c4v";
+    const broken = (statement: string) =>
+      new Map(files).set(path, files.get(path)?.replace('file "bestellen.md"', statement) ?? "");
+    for (const statement of ["file bestellen.md", "file", 'url "https://dms.example']) {
+      const found = codes(await compile(broken(statement), []));
+      expect(found, statement).toContain("C4V-SYN-001");
+      expect(found, statement).not.toContain("C4V-DOC-001");
+    }
+    // Without a syntax error in the document, the missing statement is the finding.
+    expect(codes(await compile(broken(""), []))).toEqual(["C4V-DOC-001", "C4V-DOC-004"]);
+  });
+
+  test("a document in the wrong place has the finding of its place only", async () => {
+    const wrong = (path: string, text: string) =>
+      compile(fileSet({ "catalog/org.c4v": `company muster "Muster GmbH" { }`, [path]: text }), [
+        document(`${path.slice(0, path.lastIndexOf("/"))}/x.md`),
+      ]);
+    const body = 'document d "D" { kind work_instruction  file "x.md" }';
+    const folder = await wrong(
+      "departments/kauf/e.c4v",
+      `department einkauf "Einkauf" { ${body} }`,
+    );
+    expect(codes(folder)).toEqual(["C4V-FILE-001"]);
+    const top = await wrong("departments/e/e.c4v", `department e "E" { }\n${body}`);
+    expect(codes(top)).toEqual(["C4V-FILE-002"]);
+  });
+
   test("a text moved with its document changes no finding; one deleted alone is a new error", async () => {
     const moved = "departments/einkauf/texte/bestellen.md";
     const before = await compile(files, [document(FILE)]);

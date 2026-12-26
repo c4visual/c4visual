@@ -110,8 +110,8 @@ test.describe("the README screenshots", () => {
 
     test("the DSL editor with the model's findings", async ({ page }) => {
       await showMode(page, "expert");
-      // versand_export.c4v's one finding is the Medienbruch of the order shipment on line 41
-      // (the demo company's README): the packing list typed into the customs software, a warning
+      // Of versand_export.c4v's two findings (the demo company's README) the one shown is the Medienbruch
+      // of the order shipment on line 41: the packing list typed into the customs software, a warning
       // squiggle. The cursor there scrolls it into view, and the file tree counts every file's
       // findings.
       const search = new URLSearchParams({

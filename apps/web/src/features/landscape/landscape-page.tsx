@@ -656,7 +656,7 @@ function LandscapeFindings(props: { readonly compiled: Compiled; readonly curren
         ) : undefined
       }
       cards={data}
-      empty={t(diagnostics.length === 0 ? "explore.findings.none" : "explore.findings.onlyKpis")}
+      empty={t(diagnostics.length === 0 ? "explore.findings.none" : "explore.findings.noCards")}
       footer={hidden > 0 ? t("explore.findings.more", { count: hidden }) : undefined}
       currentRef={props.currentRef}
     />

@@ -224,13 +224,13 @@ export async function runPersonaBatch(input: PersonaBatchInput): Promise<Persona
     const expected = await input.runtime.pool.compileInterview(
         `persona-golden-${persona.department}`,
         golden,
-        [],
+        undefined,
         input.signal,
       ),
       base = await input.runtime.pool.compileInterview(
         `persona-base-${persona.department}`,
         gitBase,
-        [],
+        undefined,
         input.signal,
       );
     const paths = (model: typeof expected.model) =>
