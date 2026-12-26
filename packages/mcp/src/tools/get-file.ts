@@ -88,14 +88,17 @@ function unreadableDocument(
   problem: NonNullable<McpFile["unreadable"]>,
 ): McpToolError {
   return problem === "size"
-    ? documentTooLarge(path)
+    ? documentTooLarge(path, "documentTooLargeToRead")
     : new McpToolError("invalid_content", { key: "documentNotUtf8", params: { path } });
 }
 
-/** The `too_large` of a document's text above `MAX_DOCUMENT_BYTES`, also of `validate_dsl`. */
-export function documentTooLarge(path: string): McpToolError {
+/** The `too_large` of a document's text above `MAX_DOCUMENT_BYTES`: of a call's own, or on the ref. */
+export function documentTooLarge(
+  path: string,
+  key: "documentTooLarge" | "documentTooLargeToRead" = "documentTooLarge",
+): McpToolError {
   return new McpToolError("too_large", {
-    key: "documentTooLarge",
+    key,
     params: { path, max: MAX_DOCUMENT_BYTES },
   });
 }

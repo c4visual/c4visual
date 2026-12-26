@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { useEffect, useRef } from "react";
 import { describe, expect, test, vi } from "vitest";
 import type { CodeEditorProps } from "../src/features/editor/monaco/code-editor";
+import { discardConfirmed } from "./discard";
 import { editorSettled, warmUpEditor } from "./editor-warm-up";
 import { apiErrorResponse, json, renderApp, session } from "./helpers";
 import { shown } from "./settle";
@@ -101,6 +102,10 @@ function rename(path: string, to: string): HTMLElement {
   return dialog;
 }
 
+/** The server's answer to a save of `EDI`. */
+const SAVED = () =>
+  json(201, { ref: "main", commit: NEXT, files: [{ path: EDI, change: "modified" }] });
+
 const FILE_ROUTE = new RegExp(`/files/${encodeURIComponent(EDI)}$`);
 
 describe("opening", () => {
@@ -116,13 +121,20 @@ describe("opening", () => {
     await user.click(row(EDI));
     expect(await shown(() => screen.queryByText("Text wird geladen …"))).toBeTruthy();
     // No empty text stands in for the one still loading.
-    expect(editorProps().path).toBe("");
+    expect(editorProps().path).toBeUndefined();
     expect(editorProps().files.has(EDI)).toBe(false);
+    // The covered editor takes no key, and the status line says nothing about another file.
+    const covered = document.querySelector("textarea")?.closest("[inert]");
+    expect(covered).toBeTruthy();
+    expect(document.querySelector("[data-status-position]")?.textContent).toBe("");
 
     answer(json(200, { commit: COMMIT, path: EDI, content: TEXT }));
     await waitFor(() => expect(editorProps().path).toBe(EDI));
     expect(editorProps().files.get(EDI)).toBe(TEXT);
     expect(screen.queryByText("Text wird geladen …")).toBeNull();
+    expect(document.querySelector("[inert]")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Bausteine öffnen" }));
+    expect(await shown(() => screen.queryByText("Am Cursor: keine C4V-Datei"))).toBeTruthy();
     expect(surface.mounts).toBe(1);
     expect(screen.queryByText(/\d Dateien? ungespeichert/)).toBeNull();
   });
@@ -135,7 +147,7 @@ describe("opening", () => {
     });
     const alert = await shown(() => screen.queryByText("Der Text konnte nicht geladen werden."));
     expect(alert.getAttribute("role")).toBe("alert");
-    expect(editorProps().path).toBe("");
+    expect(editorProps().path).toBeUndefined();
     failing = false;
     fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
     await waitFor(() => expect(editorProps().path).toBe(EDI));
@@ -144,7 +156,7 @@ describe("opening", () => {
   test("a text that is not UTF-8 says why it does not show", async () => {
     await openEditor(LATIN);
     expect(screen.getByText(/nicht als UTF-8 gespeichert/)).toBeTruthy();
-    expect(editorProps().path).toBe("");
+    expect(editorProps().path).toBeUndefined();
   });
 });
 
@@ -155,7 +167,7 @@ describe("changing", () => {
       routes: ({ method, url, body }) => {
         if (method !== "POST" || !url.endsWith("/commits")) return undefined;
         commits.push(body);
-        return json(200, { commit: NEXT, diagnosticsDelta: { introduced: [], resolved: [] } });
+        return SAVED();
       },
     });
     await waitFor(() => expect(editorProps().path).toBe(EDI));
@@ -173,6 +185,45 @@ describe("changing", () => {
       expectedParent: COMMIT,
       changes: { upsert: [{ path: EDI, content: edited }], delete: [] },
     });
+    // The text it sent is the loaded one now.
+    await waitFor(() => expect(screen.queryByText(/\d Dateien? ungespeichert/)).toBeNull());
+    expect(editorProps().files.get(EDI)).toBe(edited);
+  });
+
+  test("a discard while the save runs: the answer shows the text the commit has", async () => {
+    let answer: (response: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const { user } = await openEditor(EDI, {
+      routes: ({ method, url }) => {
+        if (method === "POST" && url.endsWith("/commits")) return held;
+        if (url.includes(NEXT) && FILE_ROUTE.test(url)) {
+          return json(200, { commit: NEXT, path: EDI, content: "neu\n" });
+        }
+        return undefined;
+      },
+    });
+    await waitFor(() => expect(editorProps().path).toBe(EDI));
+    act(() => editorProps().onChange(EDI, "neu\n"));
+    await user.click(row(SYSTEMS));
+    await workingCopySettled();
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    const dialog = await shown(() => screen.queryByRole("dialog"));
+    const save = within(dialog).getByRole("button", { name: "Speichern" }) as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    fireEvent.click(save);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    discardConfirmed(await shown(() => screen.queryByRole("button", { name: "Verwerfen" })));
+    await act(async () => {
+      answer(SAVED());
+      await held;
+    });
+    await workingCopySettled();
+    expect(row(EDI)).toBeTruthy();
+    expect(screen.queryByText(/\d Dateien? ungespeichert/)).toBeNull();
+    await user.click(row(EDI));
+    await waitFor(() => expect(editorProps().files.get(EDI)).toBe("neu\n"));
   });
 
   test("a move loads the text first; without it nothing moves", async () => {

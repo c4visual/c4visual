@@ -1052,7 +1052,9 @@ function EditorWorkspace(props: {
   };
 
   const activePath = tabs.active;
-  const activeText = activePath === undefined ? undefined : files?.get(activePath);
+  // A document is no C4V file, whatever its text is and whether that is there yet.
+  const activeText =
+    activePath === undefined ? undefined : documents?.has(activePath) ? "" : files?.get(activePath);
   const place = useMemo(
     () =>
       activePath === undefined || activeText === undefined
@@ -1584,71 +1586,74 @@ function EditorPanel(props: {
                 <DocumentTextNote state={documentText} />
               </div>
             )}
-            {monacoFailed ? (
-              <PanelMessage
-                action={<Button onClick={reloadEditor}>{t("editor.panel.reload")}</Button>}
-              >
-                <span role="alert">{t("editor.panel.failed")}</span>
-              </PanelMessage>
-            ) : (
-              <Suspense
-                fallback={
-                  <PanelMessage>
-                    <span role="status">{t("editor.panel.loading")}</span>
-                  </PanelMessage>
-                }
-              >
-                <CodeEditor
-                  files={texts}
-                  // A text still to load has no model: the file opens once it is there.
-                  path={documentText.kind === "ready" ? path : ""}
-                  line={target.path === path ? search.line : undefined}
-                  column={search.column}
-                  endLine={search.endLine}
-                  endColumn={search.endColumn}
-                  reveal={reveal}
-                  revealFocus={revealFocus}
-                  {...(props.focusRequest === undefined
-                    ? {}
-                    : { focusRequest: props.focusRequest })}
-                  onFocusTaken={props.onFocusTaken}
-                  readOnly={!props.access.writable}
-                  compare={
-                    original === undefined
-                      ? undefined
-                      : { text: original, ariaLabel: t("editor.compare.original", { ref, path }) }
+            {/* Covered, the editor takes no key and is read by nobody. */}
+            <div className="h-full" inert={documentText.kind !== "ready"}>
+              {monacoFailed ? (
+                <PanelMessage
+                  action={<Button onClick={reloadEditor}>{t("editor.panel.reload")}</Button>}
+                >
+                  <span role="alert">{t("editor.panel.failed")}</span>
+                </PanelMessage>
+              ) : (
+                <Suspense
+                  fallback={
+                    <PanelMessage>
+                      <span role="status">{t("editor.panel.loading")}</span>
+                    </PanelMessage>
                   }
-                  readOnlyMessage={t("editor.panel.readOnlyMessage")}
-                  ariaLabel={t("editor.panel.source", { path })}
-                  describedBy={`${id}-tab-hint`}
-                  locale={locale}
-                  onChange={props.onEdit}
-                  onCursor={(position) => {
-                    setCursor(position);
-                    props.onCursor(position);
-                  }}
-                  {...(props.insertRequest === undefined
-                    ? {}
-                    : { insertRequest: props.insertRequest })}
-                  onReady={(info) => setMonacoLocale(info.locale)}
-                  onUnavailable={() => setMonacoFailed(true)}
-                  languageServer={props.languageServer}
-                  onOpenFile={props.onOpenFile}
-                  onRenamed={props.onRenamed}
-                  onCreateFile={props.onCreateFile}
-                  onDeleteFile={props.onDeleteFile}
-                  onDeclaration={props.onDeclaration}
-                  onProblemNavigation={onProblemNavigation}
-                />
-              </Suspense>
-            )}
+                >
+                  <CodeEditor
+                    files={texts}
+                    // A document without its text has nothing to show: it opens once the text is there.
+                    path={documentText.kind === "ready" ? path : undefined}
+                    line={target.path === path ? search.line : undefined}
+                    column={search.column}
+                    endLine={search.endLine}
+                    endColumn={search.endColumn}
+                    reveal={reveal}
+                    revealFocus={revealFocus}
+                    {...(props.focusRequest === undefined
+                      ? {}
+                      : { focusRequest: props.focusRequest })}
+                    onFocusTaken={props.onFocusTaken}
+                    readOnly={!props.access.writable}
+                    compare={
+                      original === undefined
+                        ? undefined
+                        : { text: original, ariaLabel: t("editor.compare.original", { ref, path }) }
+                    }
+                    readOnlyMessage={t("editor.panel.readOnlyMessage")}
+                    ariaLabel={t("editor.panel.source", { path })}
+                    describedBy={`${id}-tab-hint`}
+                    locale={locale}
+                    onChange={props.onEdit}
+                    onCursor={(position) => {
+                      setCursor(position);
+                      props.onCursor(position);
+                    }}
+                    {...(props.insertRequest === undefined
+                      ? {}
+                      : { insertRequest: props.insertRequest })}
+                    onReady={(info) => setMonacoLocale(info.locale)}
+                    onUnavailable={() => setMonacoFailed(true)}
+                    languageServer={props.languageServer}
+                    onOpenFile={props.onOpenFile}
+                    onRenamed={props.onRenamed}
+                    onCreateFile={props.onCreateFile}
+                    onDeleteFile={props.onDeleteFile}
+                    onDeclaration={props.onDeclaration}
+                    onProblemNavigation={onProblemNavigation}
+                  />
+                </Suspense>
+              )}
+            </div>
           </div>
           {/*
             A container and one line: below 1200px of editor the tab hint shortens, and
             where even the short one leaves too little room the position line ends in an ellipsis.
           */}
           <div className="@container flex items-center gap-3 border-border border-t px-4 py-[7px] text-text-muted text-xs leading-[18px]">
-            {props.counts !== undefined && (
+            {props.counts !== undefined && documentText.kind === "ready" && (
               <span className="shrink-0">
                 <ProblemStatus
                   counts={props.counts.get(path)}
@@ -1657,9 +1662,13 @@ function EditorPanel(props: {
               </span>
             )}
             <span className="min-w-0 truncate" data-status-position>
-              {t("editor.status.position", { line: cursor.line, column: cursor.column })} ·{" "}
-              {t(`editor.languages.${language}`)} · {t("editor.status.lineEndings")} ·{" "}
-              {t("editor.status.encoding")}
+              {documentText.kind === "ready" && (
+                <>
+                  {t("editor.status.position", { line: cursor.line, column: cursor.column })} ·{" "}
+                  {t(`editor.languages.${language}`)} · {t("editor.status.lineEndings")} ·{" "}
+                  {t("editor.status.encoding")}
+                </>
+              )}
             </span>
             <span className="flex-1" />
             <EditorTabHint

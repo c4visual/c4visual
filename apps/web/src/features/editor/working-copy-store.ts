@@ -7,10 +7,10 @@ import {
 } from "@c4visual/api-contract";
 import {
   type CompanyModel,
+  caseSpellings,
   type Diagnostic,
   type DocumentList,
   type FileSet,
-  findCaseTwin,
   isDocumentPath,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
@@ -143,7 +143,7 @@ function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function sortedFiles<Content>(
+export function sortedByPath<Content>(
   entries: Iterable<readonly [string, Content]>,
 ): ReadonlyMap<string, Content> {
   return new Map([...entries].sort(([a], [b]) => comparePaths(a, b)));
@@ -153,7 +153,7 @@ export function createWorkingCopyStore(
   ref: string,
   workspace: WorkspaceResponse,
 ): WorkingCopyStore {
-  const files = sortedFiles(workspace.files.map((file) => [file.path, file.content] as const));
+  const files = sortedByPath(workspace.files.map((file) => [file.path, file.content] as const));
   const documents = workingDocuments(workspace.documents);
   return {
     ref,
@@ -218,7 +218,7 @@ function withFiles(
     added: readonly (readonly [string, Content])[],
   ): ReadonlyMap<string, Content> {
     if (added.length === 0 && ![...gone].some((path) => current.has(path))) return current;
-    return sortedFiles(new Map([...[...current].filter(([path]) => !gone.has(path)), ...added]));
+    return sortedByPath(new Map([...[...current].filter(([path]) => !gone.has(path)), ...added]));
   }
   const files = next(
     store.files,
@@ -276,12 +276,14 @@ export function editFile(store: WorkingCopyStore, path: string, text: string): W
  * other file and folder in more than letter case (`caseTwin`). `from` itself does not count, so
  * a file can be renamed to another letter case. A document may be anywhere below `catalog/` or
  * `departments/<id>/`; without the server's list of them (`documents`) none can be created, since
- * the editor could not say that one exists. Surrounding spaces are the caller's to trim.
+ * the editor could not say that one exists. Surrounding spaces are the caller's to trim. `others`: the
+ * files to compare with, when the caller checks many paths (`checkFolderPath`).
  */
 export function checkPath(
   store: WorkingCopyStore,
   path: string,
   from?: string,
+  others?: OtherPaths,
 ): PathProblem | undefined {
   if (path === "") return "empty";
   if (path === from) return "unchanged";
@@ -290,15 +292,40 @@ export function checkPath(
   if (!isPortableWorkspacePath(path)) return "notPortable";
   if (!isWorkspaceFilePath(path)) return "notWorkspaceFile";
   if (isDocumentPath(path) && store.documents === undefined) return "notWorkspaceFile";
-  if (hasFile(store, path)) return "exists";
-  const others: string[] = [];
-  for (const existing of filePaths(store)) {
-    if (existing === from) continue;
-    if (existing.startsWith(`${path}/`) || path.startsWith(`${existing}/`)) return "folder";
-    others.push(existing);
-  }
-  others.push(path);
-  return findCaseTwin([path], others) === undefined ? undefined : "caseTwin";
+  return (others ?? otherPaths(filePaths(store).filter((existing) => existing !== from))).problem(
+    path,
+  );
+}
+
+/** The files a new path is checked against, looked at once for all new paths of a folder's move. */
+interface OtherPaths {
+  readonly problem: (path: string) => "exists" | "folder" | "caseTwin" | undefined;
+}
+
+/**
+ * The checks against the files at `paths`. As on the server (`caseTwinOf`), a `.c4v` or `.bpmn` is
+ * compared in letter case with its like only: a README that has always stood in a folder spelled
+ * otherwise keeps nobody from working beside it. A document is compared with every file.
+ */
+function otherPaths(paths: readonly string[]): OtherPaths {
+  const files = new Set(paths);
+  const folders = new Set(paths.flatMap(foldersOf));
+  const modelSpellings = caseSpellings(paths.filter((path) => !isDocumentPath(path)));
+  const allSpellings = caseSpellings(paths);
+  return {
+    problem(path) {
+      if (files.has(path)) return "exists";
+      if (folders.has(path) || foldersOf(path).some((folder) => files.has(folder))) return "folder";
+      const spellings = isDocumentPath(path) ? allSpellings : modelSpellings;
+      return spellings.hasTwin(path) ? "caseTwin" : undefined;
+    },
+  };
+}
+
+/** The folders above `path`: `a` and `a/b` for `a/b/c.c4v`. */
+function foldersOf(path: string): string[] {
+  const segments = path.split("/").slice(0, -1);
+  return segments.map((_, index) => segments.slice(0, index + 1).join("/"));
 }
 
 /** A new file at `path` with `content` (default: `newFileContent`). */
@@ -473,9 +500,10 @@ export function checkFolderPath(
   if (targets.length === 0) return { problem: "empty" };
   const unreadable = targets.find(([source]) => isUnreadable(store.documents?.get(source)));
   if (unreadable !== undefined) return { problem: "unreadable", path: unreadable[0] };
-  const rest = withFiles(store, new Set(targets.map(([source]) => source)), []);
+  const sources = new Set(targets.map(([source]) => source));
+  const others = otherPaths(filePaths(store).filter((path) => !sources.has(path)));
   for (const [, target] of targets) {
-    const problem = checkPath(rest, target);
+    const problem = checkPath(store, target, undefined, others);
     if (problem !== undefined) return { problem, path: target };
   }
   return undefined;
@@ -653,6 +681,12 @@ export function movedPaths(store: WorkingCopyStore): MovedPaths {
   return withMovedPaths(recordedMoves(store), movedPathsOf(changes, before));
 }
 
+/** The paths a save writes or deletes, without looking at a text. */
+export function changedPaths(store: WorkingCopyStore): string[] {
+  const { upsert, delete: gone } = markedChanges(store).changes;
+  return [...upsert.map(({ path }) => path), ...gone];
+}
+
 /** How each file differs from the loaded commit, sorted by (current) path; a move is one entry. */
 export function changedFiles(store: WorkingCopyStore): ChangedFile[] {
   const changed: ChangedFile[] = [];
@@ -735,8 +769,8 @@ export function withChanges(store: WorkingCopyStore, changes: StoreChanges): Wor
   );
   const next: WorkingCopyStore = {
     ...store,
-    files: sortedFiles(files),
-    ...(documents === undefined ? {} : { documents: sortedFiles(documents) }),
+    files: sortedByPath(files),
+    ...(documents === undefined ? {} : { documents: sortedByPath(documents) }),
     moves: sortedRecord(moves),
   };
   return withNewFileIds(

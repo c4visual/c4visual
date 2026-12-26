@@ -14,7 +14,7 @@ import {
   resolutionsFor,
   unresolvedPaths,
 } from "../src/features/editor/rebase";
-import { changedSince, committedStore } from "../src/features/editor/save";
+import { changedSince, committedStore, hasFileChanges } from "../src/features/editor/save";
 import { documentListOf, needsText } from "../src/features/editor/store-documents";
 import {
   changedFiles,
@@ -216,6 +216,27 @@ describe("changing", () => {
     expect(checkPath(store, "catalog/edi.md", EDI)).toBeUndefined();
   });
 
+  test("a README beside a folder spelled otherwise keeps no model file from being written", () => {
+    const readme = "departments/einkauf/Prozesse/README.md";
+    const store = createWorkingCopyStore("main", {
+      commit: COMMIT,
+      files: [...FILES, { path: "departments/einkauf/prozesse/a.bpmn", content: "<a/>" }],
+      documents: [documentFileOf(readme, "alt\n")],
+    });
+    const created = "departments/einkauf/prozesse/neu.bpmn";
+    expect(checkPath(store, created)).toBeUndefined();
+    expect(checkPath(store, created, "departments/einkauf/prozesse/a.bpmn")).toBeUndefined();
+    expect(checkFolderPath(store, "departments/einkauf/prozesse", "departments/einkauf/neu")).toBe(
+      undefined,
+    );
+    const draft = { upsert: [[created, "<b/>"]], delete: [], moves: [], renamedKeys: [] } as const;
+    expect(fileChanges(withChanges(store, draft)).upsert).toHaveLength(1);
+    // A new document is compared with every file, as the server does.
+    expect(checkPath(store, "departments/einkauf/prozesse/neu.md")).toBe("caseTwin");
+    expect(checkPath(store, "departments/einkauf/Prozesse/README.md/x.md")).toBe("folder");
+    expect(checkPath(store, "departments/einkauf/prozesse")).toBe("notWorkspaceFile");
+  });
+
   test("a deleted folder and a discard: the loaded texts stay loaded", () => {
     const store = load(listed(), EDI);
     const gone = deleteFolder(editFile(store, EDI, "neu\n"), "departments/logistik");
@@ -268,6 +289,25 @@ describe("a save", () => {
       upsert: [{ path: EDI, content: "später\n" }],
       delete: [],
     });
+  });
+
+  test("a discard while it ran: what the commit has now, never a change without a text", () => {
+    const target = "catalog/edi.md";
+    const cases: [string, WorkingCopyStore][] = [
+      ["edited", editFile(load(listed(), EDI), EDI, "gespeichert\n")],
+      ["deleted unopened", deleteFile(listed(), EDI)],
+      ["deleted unreadable", deleteFile(listed(), LATIN)],
+      ["moved", moved(load(listed(), EDI), EDI, target)],
+      ["moved and edited", editFile(moved(load(listed(), EDI), EDI, target), target, "neu\n")],
+    ];
+    for (const [name, saved] of cases) {
+      // The discarded text is gone, as after an edit; a moved one is loaded again or not.
+      const bare = { ...discardChanges(saved), documents: listed().documents };
+      const after = committedStore(bare as WorkingCopyStore, saved, NEXT);
+      expect(changedFiles(after), name).toEqual([]);
+      expect(filePaths(after), name).toEqual(filePaths(saved));
+      expect(hasFileChanges(after), name).toBe(false);
+    }
   });
 
   test("a document moved while the save ran is a move of the new commit", () => {

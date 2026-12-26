@@ -109,6 +109,7 @@ anlegen** legt einen neuen Vorschlag `Gegenänderung zu #12` an, den Sie wie jed
 | Der Dialog sagt | Warum, und was zu tun ist |
 |---|---|
 | **Nicht automatisch möglich.** mit Dateien | Eine spätere Änderung berührt dieselben Zeilen (oder dasselbe `.bpmn` oder denselben Text eines Dokuments). Machen Sie die Gegenänderung von Hand, im **Editor** oder als neuen Vorschlag. |
+| **Ein Text wird nicht zurückgenommen:** mit einer Datei | Die Übernahme hat den Text eines Dokuments ersetzt oder entfernt, den die App nicht speichern kann: Er ist kein UTF-8-Text, größer als 1 MB, oder sein Dateiname ist nicht erlaubt. Er bleibt, wie er auf dem Ziel ist, alles andere wird zurückgenommen. Bleibt sonst nichts übrig, ist **Vorschlag anlegen** gesperrt. Brauchen Sie den früheren Text, speichern Sie ihn als UTF-8 und laden Sie ihn hoch. |
 | **Nichts zurückzunehmen** | Das Ziel enthält nichts mehr von der Übernahme, etwa nach einer früheren Gegenänderung. |
 | *Offene Gegenänderung #13* | Eine Gegenänderung zur Zeit: Erledigen oder schließen Sie zuerst die offene. |
 | Eine Liste neuer Fehler | Eine spätere Änderung nutzt, was die Übernahme hinzugefügt hat. Ändern Sie das zuerst, oder nehmen Sie die Übernahme von Hand zurück. |

@@ -35,12 +35,13 @@ the DSL path), as the designs' breadcrumb does.
   `baseDocuments`; both absent when the server sent no list, then `.md` paths stay refused), and the
   tree, the tabs, the paths and the folder moves take both (`filePaths`, `hasFile`). A text loads when
   its file opens (`useDocumentText`, the file route at the loaded commit); until then `CodeEditor` stays
-  mounted with no path under a note (loading, failed with „Erneut versuchen“, not UTF-8, above 1 MiB), so
+  mounted without a path and `inert` (`EditorSession.showNothing`: the file shown before takes no key) under a note (loading, failed with „Erneut versuchen“, not UTF-8, above 1 MiB), so
   its undo history and language server go on. **No text is ever made up:** a document without a loaded
   text has none, never an empty one; "changed" compares content ids (`comparable`, the server's
   `documentMark`), and `fileChanges` throws rather than sending a change without its text. So a move
   loads every text first, all or nothing (`withDocumentTexts`; the dialog says it waits, or that it
-  failed), and an unreadable one can be deleted or replaced, not moved (`unreadable`). Plain text, as
+  failed), and an unreadable one can be deleted or replaced, not moved (`unreadable`). A discard while a save runs
+  drops the edited text; `committedStore` then takes such a document as the commit has it. Plain text, as
   `.bpmn`: a line ending of a lone CR becomes LF when the file is edited (Monaco knows LF and CRLF).
 - **Working-copy store** (`working-copy-store.ts`, pure): the one place of unsaved work.
   `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys, newFiles? }`: the loaded

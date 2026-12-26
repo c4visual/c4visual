@@ -135,17 +135,17 @@ describe("get_file", () => {
       {
         code: "invalid_content",
         message:
-          'The text of the document "catalog/latin1.md" is not stored as UTF-8 and cannot be read.',
+          'The text of the document "catalog/latin1.md" is not stored as UTF-8 and cannot be read. propose_change can replace it as a whole (`content`) or delete it, with the `commit` of list_files as `base`.',
       },
       {
         code: "too_large",
         message:
-          'The text of the document "catalog/gross.md" is too large: at most 1048576 bytes (1 MB) are allowed.',
+          'The text of the document "catalog/gross.md" is larger than 1048576 bytes (1 MB) and cannot be read. propose_change can replace it as a whole (`content`) or delete it, with the `commit` of list_files as `base`.',
       },
       expect.objectContaining({ code: "not_found" }),
     ]);
     expect((await answers("de"))[0].message).toBe(
-      "Der Text des Dokuments „catalog/latin1.md“ ist nicht als UTF-8 gespeichert und lässt sich nicht lesen.",
+      "Der Text des Dokuments „catalog/latin1.md“ ist nicht als UTF-8 gespeichert und lässt sich nicht lesen. propose_change kann ihn ganz ersetzen (`content`) oder löschen, mit dem `commit` von list_files als `base`.",
     );
   });
 

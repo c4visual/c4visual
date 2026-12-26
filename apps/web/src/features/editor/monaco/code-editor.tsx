@@ -39,8 +39,8 @@ import { computedTokens } from "./theme";
 export interface CodeEditorProps {
   /** Every file of the working copy with its current text; the editor keeps a model per file. */
   readonly files: ReadonlyMap<string, string>;
-  /** The file shown; one of `files`. */
-  readonly path: string;
+  /** The file shown; one of `files`. `undefined` while the open file has no text to show. */
+  readonly path: string | undefined;
   /** Where to put the cursor when `path`, `line` or `column` change (1-based). */
   readonly line?: number;
   readonly column?: number;
@@ -299,6 +299,10 @@ export function CodeEditor(props: CodeEditorProps) {
   const { line, column, endLine, endColumn, reveal, revealFocus } = props;
   useEffect(() => {
     void reveal;
+    if (props.path === undefined) {
+      session?.session.showNothing();
+      return;
+    }
     session?.session.open(props.path, {
       line,
       column,
@@ -326,7 +330,7 @@ export function CodeEditor(props: CodeEditorProps) {
   useEffect(() => {
     if (session === undefined || focusRequest === undefined) return;
     if (focusRequest.path !== props.path) return;
-    session.session.open(props.path, { focus: true });
+    session.session.open(focusRequest.path, { focus: true });
     latest.current.onFocusTaken?.();
   }, [session, props.path, focusRequest]);
 

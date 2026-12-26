@@ -36,10 +36,12 @@ import { refusalOf } from "../../lib/refusal";
 import { HEAD_MISSING_KEY } from "../proposals/proposal-text";
 import { committedDocuments, comparable } from "./store-documents";
 import {
+  changedPaths,
   fileChanges,
   hasFile,
   movedPaths,
   recordedMoves,
+  sortedByPath,
   type WorkingCopyStore,
 } from "./working-copy-store";
 
@@ -100,8 +102,7 @@ export function proposalNumberAt(
 
 /** True when the working copy has something to commit: an upsert or a delete. */
 export function hasFileChanges(store: WorkingCopyStore): boolean {
-  const changes = fileChanges(store);
-  return changes.upsert.length > 0 || changes.delete.length > 0;
+  return changedPaths(store).length > 0;
 }
 
 /**
@@ -298,8 +299,9 @@ export function committedStore(
   saved: WorkingCopyStore,
   commit: string,
 ): WorkingCopyStore {
-  const { moves, newFiles } = laterMoves(current, saved);
-  const { newFiles: _, ...rest } = current;
+  const kept = withCommittedTexts(current, saved);
+  const { moves, newFiles } = laterMoves(kept, saved);
+  const { newFiles: _, ...rest } = kept;
   const documents = committedDocuments(saved.documents);
   return {
     ...rest,
@@ -310,6 +312,26 @@ export function committedStore(
     renamedKeys: laterRenamedKeys(current.renamedKeys, saved.renamedKeys),
     ...(Object.keys(newFiles).length === 0 ? {} : { newFiles }),
   };
+}
+
+/**
+ * `current` without a document that would differ from the new commit and has no text to say how: after
+ * a "Verwerfen" while the save ran, a document the save changed, moved or deleted is back as loaded, but
+ * its text of then is gone. The commit has it by now, so it is taken as the commit has it.
+ */
+function withCommittedTexts(current: WorkingCopyStore, saved: WorkingCopyStore): WorkingCopyStore {
+  if (current.documents === undefined) return current;
+  const documents = new Map(current.documents);
+  for (const { path, id, text } of current.documents.values()) {
+    const committed = saved.documents?.get(path);
+    if (text !== undefined || (committed !== undefined && committed.id === id)) continue;
+    if (committed === undefined) documents.delete(path);
+    else documents.set(path, committed);
+    const to = saved.moves[path];
+    const moved = to === undefined ? undefined : saved.documents?.get(to);
+    if (moved !== undefined && !hasFile(current, moved.path)) documents.set(moved.path, moved);
+  }
+  return { ...current, documents: sortedByPath(documents) };
 }
 
 /**

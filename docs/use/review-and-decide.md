@@ -104,6 +104,7 @@ any other. The app makes it only when it can do so cleanly:
 | The dialog says | Why, and what to do |
 |---|---|
 | **Not possible automatically.** with files | A later change touched the same lines (or the same `.bpmn` or document text). Make the opposite change by hand, in the **Editor** or as a new proposal. |
+| **One text is not taken back:** with a file | The merge replaced or removed the text of a document that the app cannot store: it is not a UTF-8 text, is larger than 1 MB, or has a file name that is not allowed. It stays as it is on the target, and everything else is taken back. When nothing else is left, **Create proposal** stays disabled. If you need the earlier text, save it as UTF-8 and upload it. |
 | **Nothing to take back** | The target no longer holds anything of the merge, for example after an earlier counter-change. |
 | *Open counter-change #13* | One counter-change at a time: finish or close the open one first. |
 | A list of new errors | A later change uses what the merge added. Change that first, or take the merge back by hand. |
