@@ -273,6 +273,8 @@ describe("route table", () => {
       listPictures: "none",
       removePictures: "none",
       allowPicture: "none",
+      documentText: "read",
+      documentVersions: "read",
       documentArchive: "read",
       // ADR-0044: process comments are read as every read and written as proposal comments.
       listProcessComments: "read",

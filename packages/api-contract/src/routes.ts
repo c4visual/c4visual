@@ -42,6 +42,7 @@ import {
 } from "./compiled";
 import { CounterChangePreview, CreateCounterChangeRequest } from "./counter-change";
 import { NoContent, Redirect, type RouteDescriptor } from "./descriptor";
+import { DocumentParams, DocumentTextResponse, DocumentVersionsResponse } from "./documents";
 import {
   CommitEditsRequest,
   CommitEditsResponse,
@@ -2576,6 +2577,28 @@ export const ROUTES = {
     request: { params: PictureParams },
     response: NoContent,
     errors: ["picture_not_found"],
+  },
+  /** A document's text at a ref or commit, with its pictures, its approval and what it rests on. */
+  documentText: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/documents/:key",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: DocumentParams },
+    response: DocumentTextResponse,
+    errors: ["ref_not_found", "element_not_found"],
+  },
+  /** The versions of a document's text at a ref or commit, each with who stands behind it. */
+  documentVersions: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/documents/:key/versions",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: DocumentParams },
+    response: DocumentVersionsResponse,
+    errors: ["ref_not_found", "element_not_found"],
   },
   /**
    * The documents of a version as one zip (`DocumentArchiveFile`, an attachment): the Markdown

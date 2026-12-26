@@ -1379,13 +1379,13 @@ export class GitWorkspace {
    * as `main` moved) that add or remove a line matching `pattern` (an extended regular
    * expression, `git log -G`) in one of `paths` (workspace paths) against their first parent,
    * newest first, at most `limit` (1–1000): a merged proposal is its merge commit, never the
-   * proposal's own commits. Each with its author and first parent. The server finds the commits
+   * proposal's own commits. `pattern` `null`: every commit that changed one of the paths. Each with its author and first parent. The server finds the commits
    * that changed a process's review status with it (#402).
    */
   async commitsChanging(
     head: string,
     paths: readonly string[],
-    pattern: string,
+    pattern: string | null,
     limit: number,
   ): Promise<PathCommit[]> {
     const tip = assertObjectId(head, "head");
@@ -1404,7 +1404,7 @@ export class GitWorkspace {
       "--no-patch",
       `--max-count=${limit}`,
       "--extended-regexp",
-      `-G${pattern}`,
+      ...(pattern === null ? [] : [`-G${pattern}`]),
       "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI",
       tip,
       "--",

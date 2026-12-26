@@ -4,6 +4,7 @@ import {
   contentIdOf,
   type DocumentFile,
   diagnosticsDelta,
+  documentFacts,
   introducesErrors,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
@@ -258,5 +259,109 @@ describe("findings about documents", () => {
       introduced: [],
       resolved: [],
     });
+  });
+});
+
+describe("the facts a document rests on (ADR-0049 §7)", () => {
+  const DRAWING = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="D" targetNamespace="urn:test">
+  <bpmn:process id="P">
+    <bpmn:laneSet id="LS">
+      <bpmn:lane id="Lane_E"><bpmn:flowNodeRef>S</bpmn:flowNodeRef><bpmn:flowNodeRef>bestellen</bpmn:flowNodeRef><bpmn:flowNodeRef>pruefen</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="Lane_L" />
+    </bpmn:laneSet>
+    <bpmn:startEvent id="S" />
+    <bpmn:task id="bestellen" name="Bestellen" />
+    <bpmn:userTask id="pruefen" name="Prüfen" />
+    <bpmn:sequenceFlow id="F1" sourceRef="S" targetRef="bestellen" />
+    <bpmn:sequenceFlow id="F2" sourceRef="bestellen" targetRef="pruefen" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="DI"><bpmndi:BPMNPlane id="PL" bpmnElement="P">
+    <bpmndi:BPMNShape id="SH" bpmnElement="bestellen"><dc:Bounds x="100" y="80" width="100" height="80" /></bpmndi:BPMNShape>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+  const DEPARTMENT = `department einkauf "Einkauf" {
+  role einkaeufer "Einkäufer/in"
+  role leiter "Leitung"
+  process p2p "P2P" {
+    bpmn "p2p.bpmn"
+    lane Lane_E { role einkaeufer }
+    lane Lane_L { role leiter }
+    step bestellen { manual }
+  }
+  document ganz "Ganz" { kind work_instruction  url "https://dms.example/1"  describes p2p }
+}`;
+  const factsOf = async (drawing = DRAWING, department = DEPARTMENT) => {
+    const { model, stepSequences, diagnostics } = await compile(
+      fileSet({
+        "catalog/org.c4v": `company muster "Muster GmbH" { }`,
+        "departments/einkauf/einkauf.c4v": department,
+        "departments/einkauf/p2p.bpmn": drawing,
+      }),
+    );
+    expect(diagnostics.filter(({ severity }) => severity === "error")).toEqual([]);
+    const document = model.elements["document:einkauf.ganz"];
+    if (document?.kind !== "document") throw new Error("no document");
+    return documentFacts(model, stepSequences, document);
+  };
+  const EINKAEUFER = { fact: "performer", key: "role:einkauf.einkaeufer", name: "Einkäufer/in" };
+
+  test("a drawn task without a step is one of them, with its name and the role of its lane", async () => {
+    expect(await factsOf()).toEqual([
+      {
+        target: "process:p2p",
+        parts: [
+          {
+            step: "bestellen",
+            facts: [{ fact: "name", name: "Bestellen" }, EINKAEUFER, { fact: "manual" }],
+          },
+          { step: "pruefen", facts: [{ fact: "name", name: "Prüfen" }, EINKAEUFER] },
+        ],
+      },
+    ]);
+  });
+
+  test("moving a shape in its lane, another order of the flow and a comment change none", async () => {
+    const before = await factsOf();
+    expect(await factsOf(DRAWING.replace('x="100"', 'x="640"'))).toEqual(before);
+    const reversed = DRAWING.replace(
+      'sourceRef="S" targetRef="bestellen"',
+      'sourceRef="S" targetRef="pruefen"',
+    ).replace(
+      'sourceRef="bestellen" targetRef="pruefen"',
+      'sourceRef="pruefen" targetRef="bestellen"',
+    );
+    expect(await factsOf(reversed)).toEqual(before);
+    expect(
+      await factsOf(DRAWING, DEPARTMENT.replace("{ manual }", "{ manual } // geprüft")),
+    ).toEqual(before);
+  });
+
+  test("a task moved to another lane, renamed in the drawing or declared later changes its facts only", async () => {
+    const moved = DRAWING.replace("<bpmn:flowNodeRef>pruefen</bpmn:flowNodeRef>", "").replace(
+      '<bpmn:lane id="Lane_L" />',
+      '<bpmn:lane id="Lane_L"><bpmn:flowNodeRef>pruefen</bpmn:flowNodeRef></bpmn:lane>',
+    );
+    const [[first, second] = []] = (await factsOf(moved)).map(({ parts }) => parts);
+    const [[bestellen] = []] = (await factsOf()).map(({ parts }) => parts);
+    expect(first).toEqual(bestellen);
+    expect(second?.facts[1]).toEqual({
+      fact: "performer",
+      key: "role:einkauf.leiter",
+      name: "Leitung",
+    });
+    const renamed = await factsOf(DRAWING.replace('name="Prüfen"', 'name="Freigeben"'));
+    expect(renamed[0]?.parts[1]?.facts[0]).toEqual({ fact: "name", name: "Freigeben" });
+    const declared = await factsOf(
+      DRAWING,
+      DEPARTMENT.replace(
+        "step bestellen { manual }",
+        "step bestellen { manual }\n    step pruefen { role leiter }",
+      ),
+    );
+    expect(declared[0]?.parts[1]?.facts).toEqual([
+      { fact: "name", name: "Prüfen" },
+      { fact: "performer", key: "role:einkauf.leiter", name: "Leitung" },
+    ]);
   });
 });

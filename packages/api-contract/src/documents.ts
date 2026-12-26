@@ -1,0 +1,140 @@
+import {
+  DOCUMENT_FACT_KINDS,
+  type DocumentKey,
+  type ElementKey,
+  isElementKey,
+} from "@c4visual/model";
+import { z } from "zod";
+import { AuditTransport } from "./audit";
+import { PictureHash, PictureType } from "./pictures";
+import { CommitId, IsoDateTime, RefOrCommit } from "./primitives";
+
+// One document in any version (ADR-0049 §5 to §7, #558): its text, who changed it, and who stands behind it.
+
+/** A `document:` key (`document:einkauf.bestellen`, in the catalog `document:edi_stoerungen`). */
+export const DocumentKeySchema = z.custom<DocumentKey>(
+  (value) => isElementKey(value, "document"),
+  "Expected a document key such as document:einkauf.bestellen",
+);
+
+/** Path of the document routes: a document at a ref or commit. */
+export const DocumentParams = z.strictObject({ ref: RefOrCommit, key: DocumentKeySchema });
+
+export type DocumentParams = z.infer<typeof DocumentParams>;
+
+/**
+ * How a text came in (ADR-0049 §7): `approved` („Freigegeben von …“), merged or committed by a KeyUser of the
+ * owning department, or by an Expert for a document about a system; `taken-over` („Übernommen von …“) in every other
+ * case.
+ */
+export const DOCUMENT_APPROVAL_STATES = ["approved", "taken-over"] as const;
+
+export const DocumentApprovalState = z.enum(DOCUMENT_APPROVAL_STATES);
+
+export type DocumentApprovalState = z.infer<typeof DocumentApprovalState>;
+
+/** Who stands behind a text, since when, and by which commit. */
+export const DocumentApproval = z.object({
+  state: DocumentApprovalState,
+  /** The name of who merged, committed or pushed it; `null` when no person of this install is known. */
+  person: z.string().nullable(),
+  at: IsoDateTime,
+  commit: CommitId,
+  /** How it came in: `git` for a push, named as such. `null` when only the commit tells of it. */
+  channel: AuditTransport.nullable(),
+});
+
+export type DocumentApproval = z.infer<typeof DocumentApproval>;
+
+const AnyElementKey = z.custom<ElementKey>(
+  (value) => typeof value === "string" && value.includes(":"),
+  "Expected an element key",
+);
+
+/** One fact a document rests on (`DocumentFact` of `@c4visual/model`). */
+export const DocumentFactSchema = z.object({
+  fact: z.enum(DOCUMENT_FACT_KINDS),
+  key: AnyElementKey.optional(),
+  name: z.string().optional(),
+});
+
+/** The facts of one step, or of the element itself. */
+export const DocumentFactPartSchema = z.object({
+  step: z.string().optional(),
+  facts: z.array(DocumentFactSchema),
+  /**
+   * Whether the version before had this step already, with other facts: the step changed together with the
+   * text. `null` when only the commit tells of the approval.
+   */
+  changed: z.boolean().nullable(),
+});
+
+/** What one `describes` line of a document rests on, as of the commit it was approved or attached with. */
+export const DocumentBasis = z.object({
+  target: AnyElementKey,
+  step: z.string().optional(),
+  commit: CommitId,
+  parts: z.array(DocumentFactPartSchema),
+});
+
+export type DocumentBasis = z.infer<typeof DocumentBasis>;
+
+/** A picture a text names: where it is served, or why it cannot be shown. */
+export const DocumentPicture = z.object({
+  hash: PictureHash,
+  state: z.enum(["stored", "removed", "missing"]),
+  /** The rest is there for a stored one only. */
+  url: z.string().optional(),
+  type: PictureType.optional(),
+  width: z.int().positive().optional(),
+  height: z.int().positive().optional(),
+});
+
+export type DocumentPicture = z.infer<typeof DocumentPicture>;
+
+/**
+ * Answer of `documentText`: the text of a document at a ref or commit. `text` is `null` for a document
+ * with a `url` and for a file that is missing or cannot be read; then there is no approval either.
+ */
+export const DocumentTextResponse = z.object({
+  document: DocumentKeySchema,
+  /** The commit the ref stood at. */
+  commit: CommitId,
+  text: z.string().nullable(),
+  pictures: z.array(DocumentPicture),
+  /** `null` for a text that only a proposal holds: nobody has let it in yet. */
+  approval: DocumentApproval.nullable(),
+  /** One entry for each `describes` line that relates to an element; none without an approval. */
+  basis: z.array(DocumentBasis),
+});
+
+export type DocumentTextResponse = z.infer<typeof DocumentTextResponse>;
+
+/** At most this many versions in one answer, newest first. */
+export const DOCUMENT_VERSIONS_MAX = 50;
+
+/** One version of a document's text: the commit it came with on this ref's own line. */
+export const DocumentVersion = z.object({
+  commit: CommitId,
+  at: IsoDateTime,
+  /** The commit's author. */
+  author: z.string().nullable(),
+  /** The content id of the text (git's blob id of it as it is stored). */
+  content: z.string(),
+  approval: DocumentApproval.nullable(),
+});
+
+export type DocumentVersion = z.infer<typeof DocumentVersion>;
+
+/**
+ * Answer of `documentVersions`: the versions of the text, newest first, following the renames and moves
+ * the app recorded. `complete` `false`: older ones were left out, or the document came from a place that
+ * no recorded rename or move names, so its history before is not known.
+ */
+export const DocumentVersionsResponse = z.object({
+  document: DocumentKeySchema,
+  versions: z.array(DocumentVersion).max(DOCUMENT_VERSIONS_MAX),
+  complete: z.boolean(),
+});
+
+export type DocumentVersionsResponse = z.infer<typeof DocumentVersionsResponse>;

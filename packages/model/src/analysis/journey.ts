@@ -40,6 +40,12 @@ export interface StepSequence {
    * (`flowGraph`). Absent: every step reaches every later one, as in written order.
    */
   readonly flow?: StepFlow;
+  /**
+   * The drawn tasks (what the BPMN coverage counts) that no `step` declares, by flow-node id: their name in
+   * the drawing, or an empty text. They are steps of the process as well (ADR-0049 §2): a document may
+   * describe one. Absent when there is none.
+   */
+  readonly tasks?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -413,7 +419,7 @@ function journeyStep(
   step: ProcessStep,
   sequence: StepSequence | undefined,
 ): JourneyStep {
-  const performer = step.performer ?? lanePerformer(process, step.id, sequence);
+  const performer = stepPerformer(process, step.id, step, sequence);
   return {
     id: step.id,
     ...(step.name === undefined ? {} : { name: step.name }),
@@ -430,11 +436,17 @@ function journeyStep(
   };
 }
 
-function lanePerformer(
+/**
+ * Who performs a step: its own `role`, else the performer of the lane it is drawn in. `step` is
+ * absent for a task that is only drawn.
+ */
+export function stepPerformer(
   process: Process,
   stepId: string,
+  step: Pick<ProcessStep, "performer"> | undefined,
   sequence: StepSequence | undefined,
 ): PerformerKey | undefined {
+  if (step?.performer !== undefined) return step.performer;
   const lanes = sequence?.lanes;
   if (lanes === undefined || !Object.hasOwn(lanes, stepId)) return undefined;
   const laneId = lanes[stepId];

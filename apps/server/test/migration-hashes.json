@@ -230,5 +230,9 @@
   "0057_pictures": {
     "sha256": "1f10162fec4e5de3ea9a7e2aea4cab37768aee54dd9878fdda2cfce784c552db",
     "when": 1798308972065
+  },
+  "0058_document_approvals": {
+    "sha256": "bed9d0eb4425db7347373416a226c843119e7291c7950101e71c9e21907969e8",
+    "when": 1798313022358
   }
 }

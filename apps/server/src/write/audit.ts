@@ -52,6 +52,11 @@ export interface RefUpdateEvent {
    * `proposal/*` ref need none: the audit log finds the proposal by its ref.
    */
   readonly proposal?: number;
+  /**
+   * Recorded later, for a merge the process stopped right after: which roles the actor had when they merged is
+   * not known any more (`documents/approvals.ts`). Not stored.
+   */
+  readonly recovered?: true;
 }
 
 /**

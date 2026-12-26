@@ -9,6 +9,7 @@ import {
   AUDIENCES,
   AUDIT_EVENT_TYPES,
   AUDIT_TRANSPORTS,
+  DOCUMENT_APPROVAL_STATES,
   type EditPreview,
   INTERVIEW_BRIEFING_ACTIONS,
   INTERVIEW_BRIEFING_MAX_BYTES,
@@ -42,6 +43,7 @@ import {
 import type { CompileResult } from "@c4visual/engine";
 import type {
   DiffSummary,
+  DocumentFactPart,
   EditOperation,
   InterviewOperation,
   OperationSummary,
@@ -760,6 +762,76 @@ export const pictures = pgTable(
       "pictures_removed_check",
       sql`(${table.content} is null) = (${table.removedAt} is not null) and (not ${table.refused} or ${table.removedAt} is not null)`,
     ),
+  ],
+);
+
+/**
+ * Who let a text in (ADR-0049 §7): one row for each time a document was new or its text changed on
+ * `main` or in a scenario, with the document's key and the content id as they were at `commit`. An approval
+ * counts in every version that contains its commit; a renamed document finds its earlier ones by the
+ * renames the app recorded. Written by `documents/approvals.ts` only, never changed afterwards, except
+ * that the record of a write replaces one made from the same commit alone, and it does not expire.
+ */
+export const documentApprovals = pgTable(
+  "document_approvals",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    document: text("document").notNull(),
+    content: text("content").notNull(),
+    commit: text("commit").notNull(),
+    state: text("state", { enum: DOCUMENT_APPROVAL_STATES }).notNull(),
+    /** Who merged, committed or pushed it; `null` once that user is gone, or when nobody is known. */
+    personId: uuid("person_id").references(() => users.id, { onDelete: "set null" }),
+    /** Their name then: a print must still say who approved it. */
+    personName: text("person_name"),
+    /** `null` for a record made from the commit alone. */
+    transport: text("transport", { enum: AUDIT_TRANSPORTS }),
+    at: timestamptz("at").notNull(),
+    /** Made later, from the commit alone: after a crash, for an adopted repository, for the demo. */
+    fromCommit: boolean("from_commit").notNull(),
+  },
+  (table) => [
+    unique("document_approvals_key").on(table.document, table.content, table.commit),
+    index("document_approvals_content_idx").on(table.content),
+    check(
+      "document_approvals_state_check",
+      sql`${table.state} in (${sqlList(DOCUMENT_APPROVAL_STATES)})`,
+    ),
+  ],
+);
+
+/** The facts of one step or element as stored: `changed` says whether the version before had others. */
+export interface StoredFactPart extends DocumentFactPart {
+  readonly changed: boolean | null;
+}
+
+/**
+ * What a text rests on (ADR-0049 §7), one row for each `describes` line: the facts as of `commit`, the
+ * commit of its approval, or, with `added`, the one that attached the text to this step, process or
+ * system later. Keys as they were then.
+ */
+export const documentFactRows = pgTable(
+  "document_facts",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    document: text("document").notNull(),
+    content: text("content").notNull(),
+    commit: text("commit").notNull(),
+    target: text("target").notNull(),
+    /** The step the line names; empty for a whole process and for a system. */
+    step: text("step").notNull().default(""),
+    added: boolean("added").notNull(),
+    parts: json("parts").$type<readonly StoredFactPart[]>().notNull(),
+  },
+  (table) => [
+    unique("document_facts_key").on(
+      table.document,
+      table.content,
+      table.commit,
+      table.target,
+      table.step,
+    ),
+    index("document_facts_content_idx").on(table.content),
   ],
 );
 
