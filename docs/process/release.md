@@ -143,7 +143,8 @@ partial result, suppress the finding or increase a budget to make it pass.
    BuildKit image provenance is attached to the image; CLI/VSIX bytes and their inventories are
    covered by the signed checksum manifest. `BUILD-METADATA.json` identifies the source commit;
    it is metadata, not a separate SLSA attestation for those executable files. Then the job
-   `extension` publishes the `.vsix` on the Visual Studio Marketplace (see
+   `latest` moves the image tag `latest` to the same digest
+   ([The image tag latest](#the-image-tag-latest)), and the job `extension` publishes the `.vsix` on the Visual Studio Marketplace (see
    [The VS Code extension on the Marketplace](#the-vs-code-extension-on-the-marketplace)); there
    is no Open VSX or npm publication. The dry run exercises none of these external writes.
 
@@ -201,6 +202,24 @@ A record, nothing to repeat:
 - **Merge rule:** owner-reviewed squash merges since `v0.1.1` ([workflow.md](workflow.md) step 5,
   [CONTRIBUTING.md](../../CONTRIBUTING.md), the root `CLAUDE.md`).
 - **Install instructions:** the reference deployment and the quick start pull the published image.
+
+## The image tag latest
+
+`ghcr.io/c4visual/c4visual:latest` is the only tag that moves. It serves container platforms that find an
+update by watching one tag; `compose.yaml`, the quick start and the Kubernetes base keep naming the
+version. The job `latest` of `release.yml` (`needs: publish`, tag pushes only, `packages: write`)
+copies the signed digest to it and compares the result.
+
+- **Which versions:** only `major.minor.patch`. For a release candidate or a version with build
+  metadata, the job says in a notice that the tag stays.
+- **Never backwards:** the job fails without writing unless GitHub's latest release is the one it runs
+  for, so re-running an older release's job moves nothing.
+- **If it fails,** the release is complete without it: fix the cause and re-run **only the failed
+  job**. Never re-run the publisher for it.
+- **A withdrawn release:** `latest` keeps naming it until the next patch release moves it on.
+
+After a stable release, `docker buildx imagetools inspect ghcr.io/c4visual/c4visual:latest` must show
+the digest of the version tag.
 
 ## The VS Code extension on the Marketplace
 
@@ -323,6 +342,6 @@ transaction, so stop, inspect the exact digest and report what was written befor
   those exact files: `gh release create v<VERSION> * --verify-tag --title "C4visual <VERSION>"
   --notes-file RELEASE-NOTES.md` (add `--prerelease` for a prerelease version).
 
-Never overwrite a version tag. If a published version is bad, the owner withdraws its GitHub release, clearly warns
+Never overwrite a version tag (only [`latest`](#the-image-tag-latest) moves). If a published version is bad, the owner withdraws its GitHub release, clearly warns
 users and publishes a new fixed patch version. Never move or reuse a release tag. Revoke a leaked
 credential separately; deleting a release does not undo an image pull or remove transparency logs.

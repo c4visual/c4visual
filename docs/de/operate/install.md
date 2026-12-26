@@ -315,6 +315,13 @@ Es gibt die geprüfte Signatur mit dem Digest des Images aus, demselben wie im R
 `C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<digest>`. Ein Release-Tag wird nie
 verschoben oder wiederverwendet.
 
+Nur der Tag `latest` wandert: Er nennt das neueste stabile Release, nie einen Release Candidate. Er
+ist für Container-Plattformen gedacht, die ein Update an einem gleichbleibenden Tag erkennen, zum
+Beispiel Unraid. Für die Installation eines Unternehmens nennen Sie die Version: `.env` sagt dann,
+was Sie betreiben, und aktualisiert wird, wenn Sie es entscheiden. Lesen Sie auch mit `latest` vor
+jedem Update die Release Notes und machen Sie ein Backup ([Aktualisieren](#aktualisieren)), und
+lassen Sie kein Werkzeug unbeaufsichtigt aktualisieren: Datenbankmigrationen gehen nur vorwärts.
+
 Die Kommandozeile `c4visual.mjs` und die VS-Code-Erweiterung `c4visual-vscode-<version>.vsix` sind
 Assets desselben Release, mit ihren Hinweisen und Inventaren
 ([Experten-Werkzeuge](../model/expert-tools.md#die-erweiterung-beschaffen)). `SHA256SUMS` listet
