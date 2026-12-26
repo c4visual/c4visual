@@ -1809,6 +1809,25 @@
     "pictureMissing": "Bild fehlt",
     "pictureRemoved": "Bild entfernt"
   },
+  "documents": {
+    "picture": {
+      "close": "Schließen",
+      "enlarge": "Bild vergrößern: {{alt}}",
+      "enlargeUnnamed": "Bild ohne Beschreibung vergrößern",
+      "missing": "Bild fehlt",
+      "noDescription": "Bild ohne Beschreibung",
+      "removed": "Bild entfernt",
+      "title": "Bild"
+    },
+    "text": {
+      "asWritten": "Der Text ließ sich nicht aufbereiten. Er steht hier so, wie er geschrieben ist.",
+      "done": "Erledigt",
+      "loading": "Text wird geladen …",
+      "newTab": "(öffnet in neuem Tab)",
+      "open": "Offen",
+      "table": "Tabelle"
+    }
+  },
   "edit": {
     "diffSummary": {
       "added": "{{kind}} „{{name}}“ hinzufügen",

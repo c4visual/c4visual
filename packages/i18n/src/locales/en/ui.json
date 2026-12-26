@@ -1809,6 +1809,25 @@
     "pictureMissing": "Picture missing",
     "pictureRemoved": "Picture removed"
   },
+  "documents": {
+    "picture": {
+      "close": "Close",
+      "enlarge": "Enlarge picture: {{alt}}",
+      "enlargeUnnamed": "Enlarge picture without a description",
+      "missing": "Picture missing",
+      "noDescription": "Picture without a description",
+      "removed": "Picture removed",
+      "title": "Picture"
+    },
+    "text": {
+      "asWritten": "The text could not be laid out. It is shown here as it is written.",
+      "done": "Done",
+      "loading": "Loading text …",
+      "newTab": "(opens in a new tab)",
+      "open": "Open",
+      "table": "Table"
+    }
+  },
   "edit": {
     "diffSummary": {
       "added": "Add “{{name}}” ({{kind}})",
