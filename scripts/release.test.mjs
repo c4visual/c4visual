@@ -431,7 +431,8 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
-  const [build, publish] = workflow.split("\n  publish:\n");
+  const [build, afterBuild] = workflow.split("\n  publish:\n");
+  const publish = afterBuild.split("\n  latest:\n")[0];
   expect(build).toContain('tags: ["v*"]');
   expect(build).toContain("  workflow_dispatch:");
   expect(build).toContain("          push: false");
@@ -478,7 +479,7 @@ test("the publisher pushes by digest, signs, adds the version tag, and creates t
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
-  const publish = workflow.split("\n  publish:\n")[1];
+  const publish = workflow.split("\n  publish:\n")[1].split("\n  latest:\n")[0];
   const at = (text) => {
     const index = publish.indexOf(text);
     expect(index, text).toBeGreaterThan(-1);
@@ -513,7 +514,7 @@ test("a slow download leaves the publisher at least 15 minutes for its writes", 
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
-  const publish = workflow.split("\n  publish:\n")[1].split("\n  extension:\n")[0];
+  const publish = workflow.split("\n  publish:\n")[1].split("\n  latest:\n")[0];
   const minutes = (pattern) => Number(pattern.exec(publish)?.[1]);
   const job = minutes(/^ {4}timeout-minutes: (\d+)$/m);
   const download = minutes(
@@ -522,6 +523,39 @@ test("a slow download leaves the publisher at least 15 minutes for its writes", 
   // The 0.4.5 download took 17 minutes and the release succeeded: the limit is not below that.
   expect(download).toBeGreaterThanOrEqual(20);
   expect(job - download).toBeGreaterThanOrEqual(15);
+});
+
+test("the image tag latest moves after the release, only to a stable one that GitHub names as the latest", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const [beforeLatest, rest] = workflow.split("\n  latest:\n");
+  expect(rest).toBeDefined();
+  const latest = rest.split("\n  extension:\n")[0];
+  expect(beforeLatest.indexOf("gh release create")).toBeGreaterThan(-1);
+  expect(latest).toContain(
+    "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')\n    needs: publish\n",
+  );
+  // The publisher never writes the moving tag, and the extension does not wait for it.
+  expect(beforeLatest).not.toContain(":latest");
+  expect(rest.split("\n  extension:\n")[1]).toContain("    needs: publish\n");
+  // Least privilege: the registry only; it signs nothing and changes no release.
+  const permissions = /\n {4}permissions:\n((?: {6}.+\n)+)/.exec(latest)?.[1];
+  expect(permissions).toBe("      contents: read\n      packages: write\n");
+  expect(latest).not.toMatch(/cosign|gh release (?:create|edit|upload|delete)|secrets\./);
+  // Every check comes before the one write, which copies the signed digest; then it is compared.
+  const order = [
+    "(cd release/assets && sha256sum --check SHA256SUMS)",
+    String.raw`"$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$`,
+    'gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name',
+    '"$newest" != "$GITHUB_REF_NAME"',
+    'docker buildx imagetools create --tag "$name:latest" "$name@$digest"',
+    'test "sha256:$remote" = "$digest"',
+  ].map((text) => latest.indexOf(text));
+  expect(order).not.toContain(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(latest.match(/imagetools create/g)).toHaveLength(1);
 });
 
 test("the extension job publishes the signed .vsix on the Marketplace after the release, never on a dry run (ADR-0047)", () => {

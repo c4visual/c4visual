@@ -80,6 +80,11 @@ existing files.
   `c4visual validate` or `build` with `--max-warnings` can fail until the number is adjusted. The AI features
   get none of these findings (#556).
 
+- The image has a moving tag, `ghcr.io/c4visual/c4visual:latest`, for container platforms that find an
+  update by watching one tag, such as Unraid. It names the newest stable release. Company installs keep
+  naming the version, and a backup before each update stays necessary
+  ([Verify the image](docs/operate/install.md#verify-the-image)).
+
 ### Changed
 
 - Markdown files (`.md`) below `departments/<id>/` and `catalog/` are workspace files from now on: they
