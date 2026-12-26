@@ -73,7 +73,7 @@ export function recoveredNames(root: AstNode): (node: AstNode, property?: string
 }
 
 /** The index of the first value of the ascending `values` at or after `offset` (binary search). */
-function firstAtOrAfter(values: readonly number[], offset: number): number {
+export function firstAtOrAfter(values: readonly number[], offset: number): number {
   let low = 0;
   let high = values.length;
   while (low < high) {

@@ -25,6 +25,7 @@ import {
   type InnerScopeLevel,
   inNamespaces,
   lineHeader,
+  placeReferenceType,
   preferredDeclaration,
   type RecordObject,
   recordFields,
@@ -88,13 +89,14 @@ export class C4visualScopeProvider implements ScopeProvider {
     referenceType: string | undefined,
     accepts: readonly string[] | undefined = referencePosition(container)?.accepts,
   ): Scope {
+    const type = placeType(container, referenceType);
     const levels = scopeLevelsAt(container, referenceType).map(
       (level): Scope =>
         level.kind === "global"
-          ? this.globalScope(referenceType)
+          ? this.globalScope(type)
           : level.kind === "header"
             ? new HeaderScope((text) => this.#lineHeader(container, text))
-            : new StreamScope(stream(this.#innerLevel(level, referenceType))),
+            : new StreamScope(stream(this.#innerLevel(level, type))),
     );
     return levels.length === 0 ? EMPTY_SCOPE : new LevelsScope(levels, accepts);
   }
@@ -110,12 +112,13 @@ export class C4visualScopeProvider implements ScopeProvider {
     container: AstNode,
     referenceType: string | undefined,
   ): readonly (readonly AstNodeDescription[])[] {
+    const type = placeType(container, referenceType);
     return scopeLevelsAt(container, referenceType).map((level) =>
       level.kind === "global"
-        ? this.globalScope(referenceType).getAllElements().toArray()
+        ? this.globalScope(type).getAllElements().toArray()
         : level.kind === "header"
           ? []
-          : this.#innerLevel(level, referenceType),
+          : this.#innerLevel(level, type),
     );
   }
 
@@ -156,7 +159,9 @@ export class C4visualScopeProvider implements ScopeProvider {
           ? this.#systemParts(level.system)
           : level.kind === "schema"
             ? this.#schemaParts(level.schema)
-            : this.#departmentScoped(level.department);
+            : level.kind === "processes"
+              ? this.#processesOf(level.department)
+              : this.#departmentScoped(level.department);
     return descriptions.filter((description) => inNamespaces(description.type, referenceType));
   }
 
@@ -173,6 +178,14 @@ export class C4visualScopeProvider implements ScopeProvider {
           return name === undefined ? [] : [{ ...description, name }];
         }),
     );
+  }
+
+  /** The processes `department` declares, by their id (spec 1.6). */
+  #processesOf(department: string): readonly AstNodeDescription[] {
+    return this.globalScope("Process")
+      .getAllElements()
+      .filter((description) => (description as C4visualDescription).processOf === department)
+      .toArray();
   }
 
   /** The fields of an object's record, named by their id. */
@@ -195,6 +208,11 @@ export class C4visualScopeProvider implements ScopeProvider {
       this.#descriptions.createDescription(node, name),
     );
   }
+}
+
+/** `placeReferenceType`, also for the lookup in every namespace (`undefined`). */
+function placeType(container: AstNode, referenceType: string | undefined): string | undefined {
+  return referenceType === undefined ? undefined : placeReferenceType(container, referenceType);
 }
 
 /**

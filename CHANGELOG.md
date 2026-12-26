@@ -44,11 +44,20 @@ existing files.
 - Configuration: none
 - Manual steps: none
 
+### Added
+
+- The `.c4v` language has `document` (spec 1.6): a work instruction or a test case in a department, for a
+  process or one of its steps, and a guide to a system, a module or an interface in the catalog. Its text is
+  a Markdown file or stays in another system (`url`). The editor completes, explains and renames it, the
+  search and the element page show it, and a changed text shows as a changed document when versions are
+  compared. The new words stay free as IDs, so existing files need no change. The AI interview does not
+  read documents (#554).
+
 ### Changed
 
 - Markdown files (`.md`) below `departments/<id>/` and `catalog/` are workspace files from now on: they
   are saved, reviewed, compared, uploaded and pushed like `.c4v` and `.bpmn` files, and the push mirror
-  carries them. They will hold the texts of documents (spec 1.6). A repository that already holds such
+  carries them. They hold the texts of documents (spec 1.6). A repository that already holds such
   files keeps loading, whatever is in them. Every other `.md` file, such as a README in the root, is
   ignored as before (#553).
   - An upload saves these files, where it only listed them as ignored. It leaves out one it cannot store

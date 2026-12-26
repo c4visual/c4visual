@@ -7,6 +7,7 @@ import {
   ASSET_KINDS,
   type Asset,
   type AttributeGroup,
+  CATALOG_DOCUMENT_KINDS,
   type Capability,
   type CapabilityKey,
   type CommonAttributes,
@@ -16,9 +17,11 @@ import {
   type DataField,
   type DataKey,
   type DataPath,
+  DEPARTMENT_DOCUMENT_KINDS,
   type Department,
   type DepartmentContribution,
   type DepartmentFields,
+  type DocumentTarget,
   defaultAssetLevel,
   defaultSystemLevel,
   type ElementKey,
@@ -40,6 +43,7 @@ import {
   type Measure,
   type MeasureFilter,
   type MeasureFormula,
+  type ModelDocument,
   type ModelElement,
   type Module,
   type Namespace,
@@ -83,6 +87,7 @@ import {
   elementKeyOf,
   enclosingDepartment,
   isIdentifier,
+  isLocalDeclaration,
   referenceKey,
   scopingDepartment,
 } from "./names.js";
@@ -207,6 +212,8 @@ function catalogDeclaration(
       return schema(context, node);
     case "ValueStream":
       return valueStream(context, node);
+    case "Document":
+      return documentElement(context, node, undefined);
   }
 }
 
@@ -262,7 +269,7 @@ function company(context: BuildContext, node: ast.Company): ModelElement[] {
 }
 
 /**
- * A department block with its roles, `local` declarations, processes, measures and reports. The
+ * A department block with its roles, `local` declarations, processes, measures, reports and documents. The
  * block with a display name is the `Department`; a block without one is a
  * `DepartmentContribution` (spec §3).
  */
@@ -285,6 +292,7 @@ function department(
     ...node.processes.flatMap((process) => processElement(context, process, key)),
     ...node.measures.flatMap((measure) => measureElement(context, measure, key)),
     ...node.reports.flatMap((report) => reportElement(context, report, key)),
+    ...node.documents.flatMap((document) => documentElement(context, document, key)),
   ];
   if (typeof node.displayName !== "string") {
     return { elements: contents, contribution: { department: key, ...fields, provenance } };
@@ -987,6 +995,61 @@ function recipientOf(reference: Reference): PerformerKey | undefined {
     : undefined;
 }
 
+// document (spec §13, spec 1.6) --------------------------------------------------------------------
+
+/**
+ * A document of a department block, or without `department` of the catalog. A `kind` that is missing
+ * (C4V-SYN-001) or does not fit the place (C4V-VAL-001) is left out. The content id of the text is not
+ * known here: the compile sets it (`withDocumentContents`).
+ */
+function documentElement(
+  context: BuildContext,
+  node: ast.Document,
+  department: OrgKey | undefined,
+): ModelDocument[] {
+  const base = elementBase(context, node, "document");
+  if (base === undefined) return [];
+  const kind = first(node.statements, ast.isKindStatement)?.value;
+  const file = first(node.statements, ast.isFileStatement)?.value;
+  return [
+    compact<ModelDocument>({
+      kind: "document",
+      ...base,
+      department,
+      documentKind:
+        department === undefined
+          ? valueIn(kind, CATALOG_DOCUMENT_KINDS)
+          : valueIn(kind, DEPARTMENT_DOCUMENT_KINDS),
+      file: typeof file === "string" ? resolveRelativePath(context.file, file) : undefined,
+      describes: describedBy(node.statements, department === undefined ? "element" : "process"),
+    }),
+  ];
+}
+
+/**
+ * The `describes` targets in written order, each once (spec §14 step 11). A target that `describes`
+ * does not accept there (C4V-REF-001/002) stays as written, in the namespace of the position; whether
+ * it relates the document is for the model to say (`describedTarget`).
+ */
+function describedBy(
+  statements: readonly AstNode[],
+  namespace: "element" | "process",
+): DocumentTarget[] {
+  const targets = new Map<string, DocumentTarget>();
+  for (const statement of statements) {
+    const target = ast.isDescribesStatement(statement)
+      ? referenceKeyIn(statement.target, namespace)
+      : ast.isDescribesInterfaceStatement(statement)
+        ? referenceKeyIn(statement.target, "interface")
+        : undefined;
+    if (target === undefined) continue;
+    const step = ast.isDescribesStatement(statement) ? statement.step : undefined;
+    const id = JSON.stringify([target, step]);
+    if (!targets.has(id)) targets.set(id, compact<DocumentTarget>({ target, step }));
+  }
+  return [...targets.values()];
+}
+
 /**
  * A path relative to a workspace file, as a workspace-relative POSIX path: `processes/o2c.bpmn`
  * in `departments/vertrieb/vertrieb.c4v` → `departments/vertrieb/processes/o2c.bpmn`. `.` and
@@ -1158,7 +1221,7 @@ function provenanceOf(context: BuildContext, node: AstNode): Provenance | undefi
     range: declarationRange(node, cst),
     selectionRange: nameRange(cst),
     department: context.folder ?? enclosingDepartmentKey(node),
-    local: scopingDepartment(node) !== undefined && !ast.isRole(node),
+    local: isLocalDeclaration(node),
   });
 }
 

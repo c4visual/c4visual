@@ -317,6 +317,7 @@ describe("valid keywords", () => {
       "asset",
       "capability",
       "company",
+      "document",
       "interface",
       "masterData",
       "propertyScale",
@@ -332,6 +333,7 @@ describe("valid keywords", () => {
       "capability",
       "company",
       "department",
+      "document",
       "interface",
       "masterData",
       "propertyScale",
@@ -685,6 +687,7 @@ describe("snippets for a client with snippet support", () => {
       "asset",
       "capability",
       "company",
+      "systemGuide",
       "interface",
       "masterData",
       "propertyScale",
@@ -700,7 +703,7 @@ describe("snippets for a client with snippet support", () => {
     );
     expect(snippetsOf(items)).toContain(`zone ${snippetOf("zoneAndAsset")}`);
     expect(items.filter((item) => item.kind === 15).map((item) => item.insertTextFormat)).toEqual(
-      Array(12).fill(2),
+      Array(13).fill(2),
     );
     expect(snippetsOf(await snippetItemsAt(`<|>`, PROBE))).toEqual([
       `department ${snippetOf("department")}`,
@@ -710,6 +713,7 @@ describe("snippets for a client with snippet support", () => {
   test("inside blocks: the declarations, not statements with the same keyword", async () => {
     const department = await snippetItemsAt(`department einkauf {\n<|>\n}`, PROBE);
     expect(templatesOf(department)).toEqual([
+      "document",
       "localSystem",
       "localInterface",
       "localMasterData",
@@ -808,7 +812,7 @@ describe("snippets for a client with snippet support", () => {
     const tokenize = vi.spyOn(snippets.services.C4visual.parser.Lexer, "tokenize");
     try {
       const items = await snippets.completion(PROBE);
-      expect(templatesOf(items)).toHaveLength(9);
+      expect(templatesOf(items)).toHaveLength(10);
       expect(tokenize.mock.calls.length).toBeLessThanOrEqual(4);
     } finally {
       tokenize.mockRestore();

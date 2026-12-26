@@ -34,6 +34,7 @@ src/
                      semantic-physical.ts (its physical layer: storage, table and column
                      lineage, the KPI origin to the column, coverage),
                      semantic-joins.ts (the physical join paths per fact and role)
+                     documents.ts (which element a `describes` relates, an element's documents; spec 1.6)
                      process-calls.ts (the steps that call a process, "used by"; spec 1.5)
                      system-dependents.ts (what depends on a system, the scenario compare,
                      the Berichtswesen tile's counts)

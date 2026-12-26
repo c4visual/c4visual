@@ -46,6 +46,11 @@
     "migrate": "Ablösen",
     "retire": "Stilllegen"
   },
+  "documentKind": {
+    "system_guide": "Systemanleitung",
+    "test_case": "Testfall",
+    "work_instruction": "Arbeitsanweisung"
+  },
   "elementKind": {
     "actor": "Externer Akteur",
     "asset": "Anlage",
@@ -55,6 +60,7 @@
     "component": "Komponente",
     "container": "Container",
     "department": "Abteilung",
+    "document": "Dokument",
     "field": "Feld",
     "group": "Datengruppe",
     "interface": "Schnittstelle",

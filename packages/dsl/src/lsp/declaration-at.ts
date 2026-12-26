@@ -15,6 +15,7 @@ import { createRequestHandler, type LangiumSharedServices } from "langium/lsp";
 import * as ast from "../generated/ast.js";
 import { declarationKeyword, elementKeyOf } from "../names.js";
 import {
+  describesPosition,
   INTERFACE_ENDPOINTS,
   REPORT_SYSTEM,
   type ReferencePosition,
@@ -179,6 +180,12 @@ function keywordPosition(keyword: string, node: AstNode): ReferencePosition | un
     return inNode(ast.isTransactionData) === undefined
       ? statementPosition("PartOfStatement")
       : statementPosition("HeaderStatement");
+  }
+  // Spec 1.6: a document's `describes <process>`, `describes interface <interface>`.
+  if (inNode(ast.isDocument) !== undefined) {
+    if (keyword === "describes") return describesPosition(node, "element");
+    if (keyword === "interface") return describesPosition(node, "interface");
+    return undefined;
   }
   if (keyword === "interface") return INTERFACE_ENDPOINTS;
   const statement = Object.hasOwn(KEYWORD_STATEMENTS, keyword)

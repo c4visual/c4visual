@@ -1,0 +1,7 @@
+// Documents about systems and interfaces (spec 1.6): maintained by IT, read by everyone.
+document edi_stoerungen "Bekannte Störungen im EDI" {
+  kind system_guide
+  file "anleitungen/edi-stoerungen.md"
+  describes edi
+  describes interface erp_edi_bestellung
+}

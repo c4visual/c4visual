@@ -506,6 +506,10 @@ describe(".c4v highlighting", () => {
     ['local system excel "Excel"', "keyword"],
     ['propertyScale criticality "niedrig"', "keyword"],
     ["system erp", "attribute"],
+    // A document's `describes interface crm_erp` (spec 1.6), and its declaration.
+    ["interface crm_erp", "attribute"],
+    ["  document bestellen", "keyword"],
+    ["  describes p2p", "attribute"],
     ["role vertrieb.sachbearbeiter }", "attribute"],
     ["protocol rest", "attribute"],
     ["carries angebot", "attribute"],

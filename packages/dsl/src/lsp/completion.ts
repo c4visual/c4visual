@@ -28,6 +28,7 @@ import * as ast from "../generated/ast.js";
 import { compareStrings, keywordOfType } from "../names.js";
 import { wellKnownKindOf } from "../property-values.js";
 import { referencePosition } from "../reference-positions.js";
+import { isLocalDescription } from "../scope-computation.js";
 import { preferredDeclaration } from "../scope-levels.js";
 import type { C4visualScopeProvider } from "../scope-provider.js";
 import { sourceFileArea } from "../source-files.js";
@@ -115,7 +116,8 @@ const SCHEDULE_SNIPPET = 'schedule "$1"';
  *   kinds and free keys get nothing: properties are free text.
  * - **Field paths** (spec 1.1): after `->` the fields of the object the segment before
  *   references, also for a hop not written yet (`placedHop`).
- * - Steps and lanes carry BPMN ids, which are not names of the language: never offered.
+ * - Steps and lanes carry BPMN ids, which are not names of the language: never offered as names.
+ *   After a document's `describes <process> step` (spec 1.6) the process's step ids come as strings.
  *
  * `sortText` encodes the rank and the list comes in that order, so every client shows the same.
  */
@@ -193,6 +195,7 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
         if (declarations.has(declaration)) continue;
         declarations.add(declaration);
         const kind = keywordOfType(description.type);
+        if (position?.catalogOnly && isLocalDescription(description)) continue;
         if (position === undefined || (kind !== undefined && position.accepts.includes(kind))) {
           ranked.push({ ...description, level });
         }
@@ -259,6 +262,10 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
     acceptor: CompletionAcceptor,
   ): ReturnType<DefaultCompletionProvider["completionFor"]> {
     const entryFeature = propertyEntryFeature(next.feature);
+    if (isDescribedStepFeature(next.feature)) {
+      this.#completeDescribedStep(context, acceptor);
+      return;
+    }
     if (entryFeature !== undefined) {
       if (this.#propertiesOffered !== context) {
         this.#propertiesOffered = context;
@@ -366,6 +373,27 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
   }
 
   /**
+   * After `describes <process> step` (spec 1.6): the ids of the process's steps in quotes, in written
+   * order, with their display names. Tasks that only the drawing has are not known here.
+   */
+  #completeDescribedStep(context: CompletionContext, acceptor: CompletionAcceptor): void {
+    const line = AstUtils.getContainerOfType(context.node, ast.isDescribesStatement);
+    const process = line?.target?.ref;
+    if (!ast.isProcess(process)) return;
+    for (const [index, step] of process.steps.entries()) {
+      if (typeof step.name !== "string" || step.name === "") continue;
+      acceptor(context, {
+        label: JSON.stringify(step.name),
+        kind: VALUE_KIND,
+        sortText: `0${String(index).padStart(3, "0")}`,
+        ...(step.displayName === undefined
+          ? {}
+          : { labelDetails: { description: step.displayName } }),
+      });
+    }
+  }
+
+  /**
    * The declaration place at the context's position and whether `local` stands before it: once
    * per context, which scans the text to the cursor and lexes it.
    */
@@ -448,9 +476,16 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
   ): boolean {
     if (!super.filterKeyword(context, keyword)) return false;
     if (isIdentifierKeyword(keyword)) return false;
-    if (!this.#atTopLevel(context)) return true;
     const file = workspaceFilePath(context.document.uri);
     const area = file === undefined ? "other" : sourceFileArea(file).area;
+    // `describes … step` is a department's form, `describes interface` the catalog's (spec 1.6).
+    const rule = AstUtils.getContainerOfType(keyword, GrammarAST.isParserRule)?.name;
+    if (rule === "DescribesStatement" && keyword.value === "step" && area === "catalog")
+      return false;
+    if (rule === "DescribesInterfaceStatement" && keyword.value === "interface") {
+      if (area === "department") return false;
+    }
+    if (!this.#atTopLevel(context)) return true;
     if (area === "department") return keyword.value === "department";
     if (area === "catalog") return keyword.value !== "department";
     return true;
@@ -528,6 +563,11 @@ function propertyEntryFeature(feature: GrammarAST.AbstractElement): "key" | "val
   }
   const name = AstUtils.getContainerOfType(feature, GrammarAST.isAssignment)?.feature;
   return name === "key" || name === "value" ? name : undefined;
+}
+
+/** Whether `feature` completes the step id of a document's `describes` (spec 1.6). */
+function isDescribedStepFeature(feature: GrammarAST.AbstractElement): boolean {
+  return AstUtils.getContainerOfType(feature, GrammarAST.isAssignment)?.feature === "step";
 }
 
 /** The values offered at a value position and the kind of their items. */

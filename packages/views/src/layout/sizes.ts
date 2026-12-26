@@ -287,6 +287,7 @@ const ELEMENT_KIND_LENGTHS: Readonly<Record<ElementKind, number>> = {
   component: 11,
   container: 8,
   department: 10,
+  document: 8,
   field: 5,
   interface: 10,
   legalEntity: 10,

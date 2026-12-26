@@ -37,6 +37,8 @@ import {
   type DataPath,
   type Department,
   type DepartmentContribution,
+  type DocumentKind,
+  type DocumentTarget,
   defaultAssetLevel,
   defaultSystemLevel,
   type ElementKey,
@@ -53,6 +55,7 @@ import {
   type MeasureAggregation,
   type MeasureDirection,
   type MeasureFormula,
+  type ModelDocument,
   type ModelElement,
   type Module,
   type Namespace,
@@ -871,6 +874,28 @@ export function report(id: string, options: ReportOptions): Report {
   });
 }
 
+export interface DocumentOptions extends CommonOptions {
+  readonly kind?: DocumentKind;
+  /** As the compile has it: relative to the workspace root. */
+  readonly file?: string;
+  readonly content?: string;
+  readonly describes?: readonly DocumentTarget[];
+}
+
+/** `document` (spec 1.6): `einkauf.bestellen` of a department, a bare id of the catalog. */
+export function document(path: string, options: DocumentOptions = {}): ModelDocument {
+  const dot = path.indexOf(".");
+  const dept = dot < 0 ? undefined : path.slice(0, dot);
+  return compact({
+    ...base("document", "document", path, options, dept === undefined ? {} : { department: dept }),
+    department: dept === undefined ? undefined : elementKey("org", dept),
+    documentKind: options.kind,
+    file: options.file,
+    content: options.content,
+    describes: [...(options.describes ?? [])],
+  });
+}
+
 /** A role: `role("vertrieb.innendienst", { count: 12, uses: ["crm"] })`. */
 export function role(
   path: string,
@@ -921,6 +946,7 @@ const CATALOG_FILES: Readonly<
   column: "catalog/schemas.c4v",
   valueStream: "catalog/value-streams.c4v",
   stage: "catalog/value-streams.c4v",
+  document: "catalog/documents.c4v",
 };
 
 /** Department-owned declarations: their department and whether they are `local`. */

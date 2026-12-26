@@ -2,6 +2,7 @@ import {
   type CapabilityKey,
   compareElementKeys,
   type DataKey,
+  type DocumentKey,
   type ElementKey,
   type FieldKey,
   type InterfaceKey,
@@ -19,6 +20,7 @@ import {
 import type { Provenance } from "./source";
 import type { Capability } from "./types/capability";
 import type { DataElement, DataField } from "./types/data";
+import type { ModelDocument } from "./types/document";
 import type { Interface } from "./types/interface";
 import type { LandscapeElement } from "./types/landscape";
 import type { Measure } from "./types/measure";
@@ -43,7 +45,8 @@ export type ModelElement =
   | DataField
   | PhysicalElement
   | ValueStream
-  | Stage;
+  | Stage
+  | ModelDocument;
 
 export type ElementKind = ModelElement["kind"];
 
@@ -64,6 +67,7 @@ export interface NamespaceElements {
   readonly schema: PhysicalElement;
   readonly valueStream: ValueStream;
   readonly stage: Stage;
+  readonly document: ModelDocument;
 }
 
 export type ElementOfNamespace<N extends Namespace> = NamespaceElements[N];
@@ -99,6 +103,7 @@ export const KIND_NAMESPACE = {
   column: "schema",
   valueStream: "valueStream",
   stage: "stage",
+  document: "document",
 } as const satisfies { readonly [K in ElementKind]: NamespaceOfKind<K> };
 
 /**
@@ -119,6 +124,7 @@ export interface ElementIndex {
   readonly [key: SchemaKey]: PhysicalElement;
   readonly [key: ValueStreamKey]: ValueStream;
   readonly [key: StageKey]: Stage;
+  readonly [key: DocumentKey]: ModelDocument;
 }
 
 /**
@@ -182,7 +188,8 @@ export interface PartialModel {
   readonly file: string;
   /**
    * Declared elements in source order, including parts, roles, local elements, processes,
-   * measures, reports, fields, schemas, tables and columns, value streams and stages.
+   * measures, reports, fields, schemas, tables and columns, value streams,
+   * stages and documents.
    */
   readonly elements: readonly ModelElement[];
   /** Department blocks of this file that only contribute to a department declared elsewhere. */

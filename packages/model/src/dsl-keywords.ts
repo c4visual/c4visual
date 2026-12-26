@@ -123,6 +123,8 @@ export const SOFT_KEYWORDS_BY_VERSION = {
   "1.4": ["avoids", "expects", "guideline"],
   // A step's called process (ADR-0048).
   "1.5": ["calls"],
+  // Documents (ADR-0049).
+  "1.6": ["describes", "document", "file"],
 } as const;
 
 type SoftKeyword = (typeof SOFT_KEYWORDS_BY_VERSION)[keyof typeof SOFT_KEYWORDS_BY_VERSION][number];

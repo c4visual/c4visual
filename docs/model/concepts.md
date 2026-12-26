@@ -19,6 +19,7 @@ c4visual.json                    workspace settings
 catalog/**/*.c4v                 shared elements, kept by IT and the Experts
 departments/<id>/**/*.c4v        one department each, kept by that department
 departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processes
+**/*.md below these folders      the texts of documents (spec 1.6)
 ```
 
 - **`c4visual.json`** holds `{ "dslVersion": "0", "defaultLocale": "de" }`. Without it, or
@@ -29,8 +30,9 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   system's physical schema with its tables and columns, spec 1.2, in `catalog/schemas/<system>.c4v`
   by convention: see [physical sources and the data
   warehouse](#physical-sources-and-the-data-warehouse)), `valueStream` (an end-to-end flow in
-  ordered stages, spec 1.3: see [value streams and hand-offs](value-streams.md)) and
-  `propertyScale`. Split them as you like; the reference workspace uses one file per kind
+  ordered stages, spec 1.3: see [value streams and hand-offs](value-streams.md)), `document` (a guide
+  to a system or an interface, spec 1.6: see [the reference](../reference/language-specification.md#documents-spec-16))
+  and `propertyScale`. Split them as you like; the reference workspace uses one file per kind
   (`systems.c4v`, `masterdata.c4v`, `interfaces.c4v` …). A `propertyScale` orders a property's
   values from lowest to highest, `propertyScale criticality "niedrig", "mittel", "hoch"`, and the
   capability heatmap grades its tiles by it

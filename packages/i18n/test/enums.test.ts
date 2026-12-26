@@ -43,6 +43,8 @@ const valueSets: Record<string, readonly string[]> = {
   ],
   // §5: well-known property `disposition`
   disposition: ["keep", "invest", "migrate", "retire"],
+  // §13: document `kind` (spec 1.6), a department's, then the catalog's
+  documentKind: ["work_instruction", "test_case", "system_guide"],
   // §4: declarations per namespace
   elementKind: [
     "company",
@@ -72,6 +74,8 @@ const valueSets: Record<string, readonly string[]> = {
     // §13: value streams and their stages (spec 1.3)
     "valueStream",
     "stage",
+    // §13: documents (spec 1.6)
+    "document",
   ],
   // §8: field `type` (spec 1.1)
   fieldType: [

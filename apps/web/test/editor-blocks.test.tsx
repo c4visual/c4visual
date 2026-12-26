@@ -164,6 +164,7 @@ describe("the „Bausteine | Elemente“ panel", () => {
       "Zone und Anlage (OT)",
       "Anlage (OT)",
       "Bewertungsskala",
+      "Systemanleitung",
       "# Schnittstellen",
       "Schnittstelle",
       "# Prozesse",

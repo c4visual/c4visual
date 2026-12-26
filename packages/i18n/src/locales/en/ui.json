@@ -2412,6 +2412,7 @@
         "datatype": "NVARCHAR(20)",
         "department": "department",
         "description": "Description",
+        "documentFile": "instructions/name.md",
         "id": "id",
         "keyLabel": "Key",
         "localSystemDescription": "What the department uses it for",
@@ -2420,6 +2421,7 @@
         "measureDescription": "What the KPI measures",
         "measures": "kpi",
         "name": "Name",
+        "process": "process",
         "recipient": "recipient",
         "role": "role",
         "scaleHigh": "high",
@@ -2474,6 +2476,10 @@
         "department": {
           "line": "The department's block with a description",
           "name": "Department"
+        },
+        "document": {
+          "line": "A work instruction or a test case for a process",
+          "name": "Document"
         },
         "field": {
           "line": "A field of the record with its type",
@@ -2562,6 +2568,10 @@
         "system": {
           "line": "With category, vendor and owner",
           "name": "System"
+        },
+        "systemGuide": {
+          "line": "Setup and known errors of a system",
+          "name": "System guide"
         },
         "table": {
           "line": "A table of the schema, what it stores",
@@ -2722,7 +2732,9 @@
         "avoids": "Avoids",
         "datatype": "Data type",
         "dbt": "dbt model",
+        "describes": "Describes",
         "dialect": "Dialect",
+        "documentKind": "Kind",
         "expects": "Expects",
         "history": "Validity",
         "holds": "Maps",
@@ -2738,6 +2750,7 @@
         "references": "References to",
         "surrogate": "Surrogate key",
         "system": "System",
+        "text": "Text",
         "tool": "Tool",
         "type": "Type",
         "unit": "Unit"
@@ -3444,9 +3457,13 @@
         "datatype": "Data type",
         "dbt": "dbt model",
         "department": "Department",
+        "describes": "Describes",
         "dialect": "Dialect",
         "direction": "Direction",
+        "documentKind": "Kind",
+        "documents": "Documents",
         "fieldType": "Type",
+        "file": "File",
         "format": "Format",
         "formula": "Formula",
         "from": "Computed from",
@@ -6633,6 +6650,7 @@
         "calls": "Linked process",
         "caveats": "Caveats",
         "city": "City",
+        "content": "Version of the text",
         "datatype": "Data type",
         "dbt": "dbt model",
         "description": "Description",
@@ -7376,6 +7394,8 @@
         "component": "{{kind}} in {{parent}}",
         "container": "{{kind}} in {{parent}}",
         "department": "{{kind}}",
+        "document": "{{kind}}",
+        "documentIn": "{{kind}} · {{department}}",
         "field": "{{kind}} in {{parent}}",
         "interface": "{{kind}} · {{source}} {{direction}} {{target}}",
         "legalEntity": "{{kind}}",
@@ -7673,6 +7693,7 @@
         "component": "Component",
         "container": "Container",
         "department": "Department",
+        "document": "Document",
         "field": "Field",
         "interface": "Interface",
         "legalEntity": "Legal entity",

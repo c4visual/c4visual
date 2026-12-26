@@ -153,9 +153,19 @@
   target=[Process:QualifiedName]`), single-valued like `system`; the position accepts `process`,
   any department. The builder writes `ProcessStep.calls`, absent without the statement. A BPMN
   `callActivity` is never read as this link.
+- **Documents** (spec 1.6, ADR-0049): `Document` stands in `Department.documents` and is a
+  `CatalogDeclaration`; never `local`. In a department it is scoped as a role is (key
+  `document:<department>.<id>`), but `isLocalDeclaration` is false for both. `KindStatement` is the
+  asset's and the table's; its closed set depends on the enclosing department block
+  (`closedValueSet`). `DescribesStatement` (`'describes' target=[DescribedElement:QualifiedName] ('step'
+  step=STRING)?`) and `DescribesInterfaceStatement` (`'describes' 'interface'
+  target=[Interface:QualifiedName]`) are list statements, one target per line. Both forms parse in both
+  places; the one that does not belong there is C4V-REF-002 (`describesPosition`). `kind` is required,
+  which an order-insensitive block cannot say: `kindlessDocuments` in `linking-checks.ts` reports
+  C4V-SYN-001 at the document, unless a parser or lexer error in it is the finding already.
 - **BPMN ids:** `step` and `lane` take `name=BpmnId` (`Id | STRING`), so `step "sid-4F2A-91C3"`
   parses; the value is the id without quotes.
-- **Reserved words** (57, spec 1.0, unchanged by spec 1.1 to 1.5): `actor asset attributes bpmn capabilities capability carries category
+- **Reserved words** (57, spec 1.0, unchanged by spec 1.1 to 1.6): `actor asset attributes bpmn capabilities capability carries category
   city company component consumers container count department description external format group
   interface key kind lane leading legalEntity level local maintainedBy manual masterData
   middleware module origin owner partOf process properties propertyScale protocol reads role schedule site sites

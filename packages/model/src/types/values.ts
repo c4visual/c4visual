@@ -85,6 +85,17 @@ export const ASSET_KINDS = [
 
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
+/** Document `kind` values in a department (spec §13, spec 1.6): how something is done or tested. */
+export const DEPARTMENT_DOCUMENT_KINDS = ["work_instruction", "test_case"] as const;
+
+/** Document `kind` values in the catalog (spec §13, spec 1.6): how a system is used and set right. */
+export const CATALOG_DOCUMENT_KINDS = ["system_guide"] as const;
+
+/** Every document `kind`; which of them fit depends on the place (C4V-VAL-001). */
+export const DOCUMENT_KINDS = [...DEPARTMENT_DOCUMENT_KINDS, ...CATALOG_DOCUMENT_KINDS] as const;
+
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+
 /** Process `category` values (spec §13): Kern-, Unterstützungs-, Managementprozess. */
 export const PROCESS_CATEGORIES = ["core", "support", "management"] as const;
 

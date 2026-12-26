@@ -3,6 +3,7 @@
 
 import type { AstNode } from "langium";
 import * as ast from "./generated/ast.js";
+import { declarationKeyword, enclosingDepartment, isLocalDeclaration } from "./names.js";
 
 export interface ReferencePosition {
   /**
@@ -12,6 +13,8 @@ export interface ReferencePosition {
   readonly keyword: string;
   /** Accepted declaration keywords (`system`, `module`, `group`, …), in the order of spec §16. */
   readonly accepts: readonly string[];
+  /** The position does not accept a `local` element of an accepted kind (spec 1.6). */
+  readonly catalogOnly?: true;
 }
 
 const DEPARTMENT = ["department"] as const;
@@ -40,6 +43,8 @@ type ReferenceContainer =
   | ast.ColumnReferencesStatement
   | ast.ConsumersStatement
   | ast.DepartmentStatement
+  | ast.DescribesInterfaceStatement
+  | ast.DescribesStatement
   | ast.ExpectsStatement
   | ast.FieldUnitStatement
   | ast.FormulaOperand
@@ -74,7 +79,13 @@ type ReferenceContainer =
   | ast.ZoneStatement;
 
 const POSITIONS: Readonly<
-  Record<Exclude<ReferenceContainer["$type"], "RoleStatement">, ReferencePosition>
+  Record<
+    Exclude<
+      ReferenceContainer["$type"],
+      "RoleStatement" | "DescribesStatement" | "DescribesInterfaceStatement"
+    >,
+    ReferencePosition
+  >
 > = {
   ActorStatement: { keyword: "actor", accepts: ["actor"] },
   // The systems a value stream or a stage avoids (spec 1.4): whole systems.
@@ -148,6 +159,50 @@ export const SCHEMA_SYSTEM: ReferencePosition = {
 };
 
 /**
+ * What a document `describes` (spec 1.6): in a department a process, in the catalog a system, a module
+ * or, with the word `interface`, an interface, never a `local` one.
+ */
+const DESCRIBES_IN_DEPARTMENT: ReferencePosition = { keyword: "describes", accepts: ["process"] };
+const DESCRIBES_IN_CATALOG: ReferencePosition = {
+  keyword: "describes",
+  accepts: SYSTEM_OR_MODULE,
+  catalogOnly: true,
+};
+/** `describes interface <interface>`, the catalog's form. */
+export const DESCRIBES_INTERFACE: ReferencePosition = {
+  keyword: "describes interface",
+  accepts: ["interface"],
+  catalogOnly: true,
+};
+/** `describes <process> step "<id>"`, the department's form. */
+export const DESCRIBES_STEP: ReferencePosition = {
+  keyword: "describes … step",
+  accepts: ["process"],
+};
+
+/**
+ * The position of a document's `describes` line at `node` (the line, the document or a node inside
+ * it). A department accepts no interface, so `describes interface` accepts there what `describes`
+ * does: every interface it names is of the wrong kind.
+ */
+export function describesPosition(node: AstNode, form: "element" | "interface"): ReferencePosition {
+  if (enclosingDepartment(node) !== undefined) return DESCRIBES_IN_DEPARTMENT;
+  return form === "interface" ? DESCRIBES_INTERFACE : DESCRIBES_IN_CATALOG;
+}
+
+/**
+ * The kind of `target` as C4V-REF-002 names it when `position` does not accept the declaration:
+ * its keyword, for a `local` element at a position of the catalog's only `local <keyword>`.
+ * `undefined` for an accepted one, and for a node without a kind.
+ */
+export function refusedKind(position: ReferencePosition, target: AstNode): string | undefined {
+  const kind = declarationKeyword(target);
+  if (kind === undefined) return undefined;
+  if (!position.accepts.includes(kind)) return kind;
+  return position.catalogOnly && isLocalDeclaration(target) ? `local ${kind}` : undefined;
+}
+
+/**
  * The statements that hold a field path (spec 1.1; a column's `maps`, spec 1.2) and their keywords, the `keyword` param of a
  * C4V-REF-002 at the path.
  */
@@ -179,6 +234,10 @@ export function referencePosition(container: AstNode): ReferencePosition | undef
   if (ast.isRoleStatement(container)) {
     return ast.isLane(container.$container) ? LANE_ROLE : STEP_ROLE;
   }
+  if (ast.isDescribesStatement(container)) return describesPosition(container, "element");
+  if (ast.isDescribesInterfaceStatement(container)) {
+    return describesPosition(container, "interface");
+  }
   if (ast.isSystemStatement(container) && ast.isReport(container.$container)) return REPORT_SYSTEM;
   if (ast.isSystemStatement(container) && ast.isSchema(container.$container)) return SCHEMA_SYSTEM;
   return Object.hasOwn(POSITIONS, container.$type)
@@ -192,7 +251,10 @@ export function referencePosition(container: AstNode): ReferencePosition | undef
  * departments.
  */
 export function statementPosition(
-  type: Exclude<ReferenceContainer["$type"], "Interface" | "Relationship">,
+  type: Exclude<
+    ReferenceContainer["$type"],
+    "Interface" | "Relationship" | "DescribesStatement" | "DescribesInterfaceStatement"
+  >,
   container: "lane" | "step" = "step",
 ): ReferencePosition {
   if (type === "RoleStatement") return container === "lane" ? LANE_ROLE : STEP_ROLE;

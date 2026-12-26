@@ -56,14 +56,14 @@ describe("blockGroups", () => {
     expect(rows("department")).toEqual([
       "systems: localSystem",
       "interfaces: localInterface",
-      "processes: process",
+      "processes: process document",
       "masterData: localMasterData localTransactionData",
       "measures: measureFromData measureFormula report",
       "sources:  (elsewhere)",
       "organization: role",
     ]);
     expect(rows("catalog")).toEqual([
-      "systems: system zoneAndAsset asset propertyScale",
+      "systems: system zoneAndAsset asset propertyScale systemGuide",
       "interfaces: interface",
       "processes: capability valueStream (elsewhere)",
       "masterData: masterData transactionData",

@@ -43,6 +43,7 @@ describe("examples/muster-fertigung", () => {
     expect(parsed.map((file) => file.file)).toEqual([
       "catalog/actors.c4v",
       "catalog/capabilities.c4v",
+      "catalog/documents.c4v",
       "catalog/interfaces.c4v",
       "catalog/masterdata.c4v",
       "catalog/organization.c4v",
@@ -88,6 +89,7 @@ describe("examples/muster-fertigung", () => {
       Asset: 5,
       Capability: 5,
       Company: 1,
+      Document: 1,
       Interface: 19,
       MasterData: 5,
       PropertyScale: 1,

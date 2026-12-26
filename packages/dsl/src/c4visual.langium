@@ -27,7 +27,7 @@ Declaration:
 // Declarations allowed in catalog files (spec §3).
 CatalogDeclaration:
     Company | Actor | System | MasterData | TransactionData | Interface | Capability | Zone | Asset
-    | Schema | ValueStream;
+    | Document | Schema | ValueStream;
 
 // ── Reference targets per namespace (spec §4) ───────────────────────────────────────────────
 
@@ -49,6 +49,11 @@ type Performer = Role | ArchitectureElement | OrgElement;
 // or a whole object, a transactionData or a masterData. Validation narrows the kinds: a group is
 // C4V-REF-002 (spec §16).
 type MeasureSource = DataElement | DataField;
+
+// What a document `describes` (spec 1.6, ADR-0049): in a department a process of that department, in
+// the catalog a system or a module. The place decides which of the two a name is looked up in
+// (`placeReferenceType`, scope-levels.ts); validation narrows the kinds (spec §16).
+type DescribedElement = Process | ArchitectureElement;
 
 // The start of a field path (spec 1.1, ADR-0040 §4): a field by its object's path
 // (`rechnung.datum`), or a line's `partOf` header (`rechnungsposition.rechnung`, the line's
@@ -454,6 +459,7 @@ Department:
         | processes+=Process
         | measures+=Measure
         | reports+=Report
+        | documents+=Document
         | statements+=(PartOfStatement | SitesStatement | UsesStatement | CommonStatement)
         )*
     '}';
@@ -676,6 +682,32 @@ DepartmentStatement:
 ManualStatement:
     {infer ManualStatement} 'manual';
 
+// ── Documents (spec §13, spec 1.6, ADR-0049) ────────────────────────────────────────────────────────
+
+// A work instruction, a test case or a guide to a system: in a department block (key
+// `document:<department>.<id>`) or at the top level of a catalog file (key `document:<id>`); never
+// `local`. Its text is the Markdown `file`, or stays in another system (`url`, a common statement).
+// `kind` is required (C4V-SYN-001 at the document without one, linking-checks.ts); its closed set
+// depends on the place (C4V-VAL-001).
+Document:
+    'document' name=Id displayName=STRING '{'
+        statements+=( KindStatement | FileStatement | DescribesStatement | DescribesInterfaceStatement
+                    | CommonStatement )*
+    '}';
+
+// The document's text, a path relative to the declaring file as `bpmn`'s.
+FileStatement:
+    'file' value=STRING;
+
+// What the document belongs to, one target per line: a process of the department, one step of it by
+// its id in quotes, or in the catalog a system or a module.
+DescribesStatement:
+    'describes' target=[DescribedElement:QualifiedName] ('step' step=STRING)?;
+
+// An interface of the catalog: it may share its id with a system (spec §4), so the word says it.
+DescribesInterfaceStatement:
+    'describes' 'interface' target=[Interface:QualifiedName];
+
 // ── Common attributes (spec §5) ─────────────────────────────────────────────────────────────
 
 CommonStatement:
@@ -711,11 +743,11 @@ PropertyScale:
 // `ID`.
 Id returns string:
     ID | 'aggregation' | 'aliases' | 'avoids' | 'by' | 'calls' | 'caveat' | 'column' | 'database'
-    | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'expects' | 'field' | 'formula' | 'from'
-    | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps'
-    | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients'
-    | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target'
-    | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where';
+    | 'datatype' | 'dbt' | 'describes' | 'dialect' | 'direction' | 'document' | 'expects' | 'field'
+    | 'file' | 'formula' | 'from' | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing'
+    | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question'
+    | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table'
+    | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where';
 
 // `id` or `id.id(.id)*`: parts (`erp.pps`) and department-scoped elements (`vertrieb.innendienst`).
 QualifiedName returns string:

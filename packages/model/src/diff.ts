@@ -164,7 +164,7 @@ const ELEMENT_REFERENCES: ReferenceFields = {
     "capabilities", // process
     "carries", // interface
     "consumers", // master data, attribute group
-    "department", // process, role, measure, report
+    "department", // process, role, measure, report, document
     "expectsSystems", // value stream, stage (spec 1.4): the systems its steps should run in
     "from", // measure
     "group", // field
@@ -198,6 +198,7 @@ const ELEMENT_REFERENCES: ReferenceFields = {
     "zone", // asset
   ]),
   records: new Map([
+    ["describes", new Set(["target"])], // document (spec 1.6)
     ["relationships", new Set(["source", "target"])], // system
     ["uses", new Set(["target"])], // actor, department, role
     ["where", new Set(["path"])], // measure: a filter's field path

@@ -383,6 +383,7 @@ const REFERENCE_TYPE_FLAGS: Readonly<Record<ReferenceType, true>> = {
   PhysicalElement: true,
   Process: true,
   Stage: true,
+  DescribedElement: true,
 };
 
 const REFERENCE_TYPES: ReadonlySet<string> = new Set(Object.keys(REFERENCE_TYPE_FLAGS));

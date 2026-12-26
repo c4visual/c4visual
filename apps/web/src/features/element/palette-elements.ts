@@ -39,6 +39,7 @@ export const PALETTE_ELEMENT_KINDS = [
   "column",
   "valueStream",
   "stage",
+  "document",
 ] as const satisfies readonly ModelElement["kind"][];
 
 /**
@@ -99,7 +100,9 @@ export interface PaletteHint {
     | "tableOf"
     | "column"
     | "valueStream"
-    | "stage";
+    | "stage"
+    | "document"
+    | "documentIn";
   readonly params: Readonly<Record<string, string | number>>;
 }
 
@@ -299,6 +302,11 @@ function hintOf(
       return { key: "valueStream", params: {} };
     case "stage":
       return { key: "stage", params: { valueStream: nameOf(model, element.parent) } };
+    // Spec 1.6: a department's document names it, one of the catalog only its kind.
+    case "document":
+      return element.department === undefined
+        ? { key: "document", params: {} }
+        : { key: "documentIn", params: { department: nameOf(model, element.department) } };
   }
 }
 

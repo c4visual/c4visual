@@ -15,7 +15,12 @@
  * `system` names, that part selected), a table its schema's system and a column its table's;
  * without a system that resolves, the company landscape.
  */
-import type { CompanyModel, ElementKey, ModelElement } from "@c4visual/model";
+import {
+  type CompanyModel,
+  describedTarget,
+  type ElementKey,
+  type ModelElement,
+} from "@c4visual/model";
 import type { Audience, ViewGraph, ViewRequest } from "./types";
 
 /** What the preview's meta line calls the view (`editor.preview.view.<name>`). */
@@ -212,6 +217,16 @@ export function previewTarget(
         request: landscape("L2", tool.key),
         selection: tool.key,
       };
+    }
+    // Spec 1.6: the first element the document describes; without one its department.
+    case "document": {
+      for (const line of element.describes) {
+        const target = describedTarget(model, element, line);
+        const preview =
+          target === undefined ? undefined : previewTarget(model, target.key, options);
+        if (preview !== undefined) return { ...preview, key };
+      }
+      return element.department === undefined ? company() : department(element.department);
     }
     case "schema":
     case "table":

@@ -152,7 +152,10 @@ const FACT_FIELDS: ReadonlySet<string> = new Set([
   "count",
   "database",
   "department",
+  "describes",
   "dialect",
+  "documentKind",
+  "file",
   "format",
   "legalEntity",
   "level",
@@ -195,6 +198,7 @@ const REVIEW_FIELDS: ReadonlySet<string> = new Set([
   "calls",
   "caveats",
   "city",
+  "content",
   "datatype",
   "dbt",
   "description",
@@ -361,6 +365,7 @@ export function enumSetOf(kind: ElementKind, path: readonly string[]): string | 
   if (field === "type" && kind === "field") return "fieldType";
   if (field === "history" && kind === "column") return "history";
   if (field === "tableKind" && kind === "table") return "tableKind";
+  if (field === "documentKind" && kind === "document") return "documentKind";
   // A schema's `dialect` by its product name, a table's `holdsOrg` by the org kind's.
   if (field === "dialect" && kind === "schema") return "dialect";
   if (field === "holdsOrg" && kind === "table") return "elementKind";
@@ -373,7 +378,10 @@ export function enumSetOf(kind: ElementKind, path: readonly string[]): string | 
 /** A diff value as the page shows it. */
 export type ShownValue =
   | { readonly kind: "text"; readonly text: string }
-  /** An element by key; a `uses` item also carries its statement's purpose text. */
+  /**
+   * An element by key; a `uses` item also carries its statement's purpose text, a document's
+   * `describes` item the id of the step.
+   */
   | { readonly kind: "element"; readonly key: string; readonly purpose?: string }
   | {
       readonly kind: "relationship";
@@ -547,6 +555,15 @@ export function shownValue(
   if (measure !== undefined) return measure;
   const code = codeValueText(value, kind, path) ?? landingText(value, kind, path);
   if (code !== undefined) return { kind: "text", text: code };
+  // A document's text by the short form of its content id, as a commit is shown (spec 1.6).
+  if (
+    kind === "document" &&
+    path.length === 1 &&
+    path[0] === "content" &&
+    typeof value === "string"
+  ) {
+    return { kind: "text", text: value.slice(0, 7) };
+  }
   // A process's review status by its label (#402): „Entwurf → Abgestimmt“.
   if (isReviewStatusField(kind, path) && isReviewStatus(value)) {
     return { kind: "enum", set: "review_status", value };
@@ -570,6 +587,21 @@ export function shownValue(
       kind: "trigger",
       trigger: value.kind,
       ...(typeof schedule === "string" ? { schedule } : {}),
+    };
+  }
+  // What a document describes (spec 1.6): the element, a step of a process by its id.
+  if (
+    kind === "document" &&
+    path.at(-1) === "describes" &&
+    isRecord(value) &&
+    typeof value.target === "string" &&
+    isElementKey(value.target)
+  ) {
+    const step = value.step;
+    return {
+      kind: "element",
+      key: value.target,
+      ...(typeof step === "string" ? { purpose: step } : {}),
     };
   }
   if (

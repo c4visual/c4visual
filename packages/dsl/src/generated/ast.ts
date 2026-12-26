@@ -55,12 +55,15 @@ export type C4visualKeywordNames =
     | "datatype"
     | "dbt"
     | "department"
+    | "describes"
     | "description"
     | "dialect"
     | "direction"
+    | "document"
     | "expects"
     | "external"
     | "field"
+    | "file"
     | "format"
     | "formula"
     | "from"
@@ -386,7 +389,7 @@ export function isCarriesStatement(item: unknown): item is CarriesStatement {
     return reflection.isInstance(item, CarriesStatement.$type);
 }
 
-export type CatalogDeclaration = Actor | Asset | Capability | Company | Interface | MasterData | Schema | System | TransactionData | ValueStream | Zone;
+export type CatalogDeclaration = Actor | Asset | Capability | Company | Document | Interface | MasterData | Schema | System | TransactionData | ValueStream | Zone;
 
 export const CatalogDeclaration = {
     $type: 'CatalogDeclaration'
@@ -679,6 +682,7 @@ export interface Department extends langium.AstNode {
     readonly $container: SourceFile;
     readonly $type: 'Department';
     displayName?: string;
+    documents: Array<Document>;
     locals: Array<Interface | MasterData | System | TransactionData>;
     measures: Array<Measure>;
     name: Id;
@@ -691,6 +695,7 @@ export interface Department extends langium.AstNode {
 export const Department = {
     $type: 'Department',
     displayName: 'displayName',
+    documents: 'documents',
     locals: 'locals',
     measures: 'measures',
     name: 'name',
@@ -719,8 +724,50 @@ export function isDepartmentStatement(item: unknown): item is DepartmentStatemen
     return reflection.isInstance(item, DepartmentStatement.$type);
 }
 
+export type DescribedElement = ArchitectureElement | Process;
+
+export const DescribedElement = {
+    $type: 'DescribedElement'
+} as const;
+
+export function isDescribedElement(item: unknown): item is DescribedElement {
+    return reflection.isInstance(item, DescribedElement.$type);
+}
+
+export interface DescribesInterfaceStatement extends langium.AstNode {
+    readonly $container: Document;
+    readonly $type: 'DescribesInterfaceStatement';
+    target: langium.Reference<Interface>;
+}
+
+export const DescribesInterfaceStatement = {
+    $type: 'DescribesInterfaceStatement',
+    target: 'target'
+} as const;
+
+export function isDescribesInterfaceStatement(item: unknown): item is DescribesInterfaceStatement {
+    return reflection.isInstance(item, DescribesInterfaceStatement.$type);
+}
+
+export interface DescribesStatement extends langium.AstNode {
+    readonly $container: Document;
+    readonly $type: 'DescribesStatement';
+    step?: string;
+    target: langium.Reference<DescribedElement>;
+}
+
+export const DescribesStatement = {
+    $type: 'DescribesStatement',
+    step: 'step',
+    target: 'target'
+} as const;
+
+export function isDescribesStatement(item: unknown): item is DescribesStatement {
+    return reflection.isInstance(item, DescribesStatement.$type);
+}
+
 export interface DescriptionStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Document | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'DescriptionStatement';
     value: string;
 }
@@ -762,6 +809,25 @@ export const DirectionStatement = {
 
 export function isDirectionStatement(item: unknown): item is DirectionStatement {
     return reflection.isInstance(item, DirectionStatement.$type);
+}
+
+export interface Document extends langium.AstNode {
+    readonly $container: Department | SourceFile;
+    readonly $type: 'Document';
+    displayName: string;
+    name: Id;
+    statements: Array<CommonStatement | DescribesInterfaceStatement | DescribesStatement | FileStatement | KindStatement>;
+}
+
+export const Document = {
+    $type: 'Document',
+    displayName: 'displayName',
+    name: 'name',
+    statements: 'statements'
+} as const;
+
+export function isDocument(item: unknown): item is Document {
+    return reflection.isInstance(item, Document.$type);
 }
 
 export interface ExpectsStatement extends langium.AstNode {
@@ -839,6 +905,21 @@ export const FieldUnitStatement = {
 
 export function isFieldUnitStatement(item: unknown): item is FieldUnitStatement {
     return reflection.isInstance(item, FieldUnitStatement.$type);
+}
+
+export interface FileStatement extends langium.AstNode {
+    readonly $container: Document;
+    readonly $type: 'FileStatement';
+    value: string;
+}
+
+export const FileStatement = {
+    $type: 'FileStatement',
+    value: 'value'
+} as const;
+
+export function isFileStatement(item: unknown): item is FileStatement {
+    return reflection.isInstance(item, FileStatement.$type);
 }
 
 export interface FormatStatement extends langium.AstNode {
@@ -1062,10 +1143,10 @@ export function isHoldsStatement(item: unknown): item is HoldsStatement {
     return reflection.isInstance(item, HoldsStatement.$type);
 }
 
-export type Id = 'aggregation' | 'aliases' | 'avoids' | 'by' | 'calls' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'expects' | 'field' | 'formula' | 'from' | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where' | string;
+export type Id = 'aggregation' | 'aliases' | 'avoids' | 'by' | 'calls' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'describes' | 'dialect' | 'direction' | 'document' | 'expects' | 'field' | 'file' | 'formula' | 'from' | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where' | string;
 
 export function isId(item: unknown): item is Id {
-    return item === 'aggregation' || item === 'aliases' || item === 'avoids' || item === 'by' || item === 'calls' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'dialect' || item === 'direction' || item === 'expects' || item === 'field' || item === 'formula' || item === 'from' || item === 'grain' || item === 'guideline' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'notTriggers' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'stage' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'triggers' || item === 'type' || item === 'unit' || item === 'value' || item === 'valueStream' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
+    return item === 'aggregation' || item === 'aliases' || item === 'avoids' || item === 'by' || item === 'calls' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'describes' || item === 'dialect' || item === 'direction' || item === 'document' || item === 'expects' || item === 'field' || item === 'file' || item === 'formula' || item === 'from' || item === 'grain' || item === 'guideline' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'notTriggers' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'stage' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'triggers' || item === 'type' || item === 'unit' || item === 'value' || item === 'valueStream' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
 }
 
 export interface Interface extends langium.AstNode {
@@ -1109,7 +1190,7 @@ export function isKeyStatement(item: unknown): item is KeyStatement {
 }
 
 export interface KindStatement extends langium.AstNode {
-    readonly $container: Asset | Table;
+    readonly $container: Asset | Document | Table;
     readonly $type: 'KindStatement';
     value: Value;
 }
@@ -1537,7 +1618,7 @@ export function isProcess(item: unknown): item is Process {
 }
 
 export interface PropertiesStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Document | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'PropertiesStatement';
     entries: Array<PropertyEntry>;
 }
@@ -1992,7 +2073,7 @@ export function isTable(item: unknown): item is Table {
 }
 
 export interface TagsStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Document | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'TagsStatement';
     values: Array<string>;
 }
@@ -2137,7 +2218,7 @@ export function isUnitStatement(item: unknown): item is UnitStatement {
 }
 
 export interface UrlStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Document | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'UrlStatement';
     value: string;
 }
@@ -2347,14 +2428,19 @@ export type C4visualAstType = {
     Declaration: Declaration
     Department: Department
     DepartmentStatement: DepartmentStatement
+    DescribedElement: DescribedElement
+    DescribesInterfaceStatement: DescribesInterfaceStatement
+    DescribesStatement: DescribesStatement
     DescriptionStatement: DescriptionStatement
     DialectStatement: DialectStatement
     DirectionStatement: DirectionStatement
+    Document: Document
     ExpectsStatement: ExpectsStatement
     ExternalStatement: ExternalStatement
     FieldKeyStatement: FieldKeyStatement
     FieldPath: FieldPath
     FieldUnitStatement: FieldUnitStatement
+    FileStatement: FileStatement
     FormatStatement: FormatStatement
     FormulaFactor: FormulaFactor
     FormulaGroup: FormulaGroup
@@ -2500,7 +2586,7 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             name: ArchitectureElement.$type,
             properties: {
             },
-            superTypes: [Performer.$type]
+            superTypes: [DescribedElement.$type, Performer.$type]
         },
         Asset: {
             name: Asset.$type,
@@ -2861,6 +2947,11 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
                     name: Department.displayName,
                     optional: true
                 },
+                documents: {
+                    name: Department.documents,
+                    defaultValue: [],
+                    optional: true
+                },
                 locals: {
                     name: Department.locals,
                     defaultValue: [],
@@ -2907,6 +2998,36 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
+        DescribedElement: {
+            name: DescribedElement.$type,
+            properties: {
+            },
+            superTypes: []
+        },
+        DescribesInterfaceStatement: {
+            name: DescribesInterfaceStatement.$type,
+            properties: {
+                target: {
+                    name: DescribesInterfaceStatement.target,
+                    referenceType: Interface.$type
+                }
+            },
+            superTypes: []
+        },
+        DescribesStatement: {
+            name: DescribesStatement.$type,
+            properties: {
+                step: {
+                    name: DescribesStatement.step,
+                    optional: true
+                },
+                target: {
+                    name: DescribesStatement.target,
+                    referenceType: DescribedElement.$type
+                }
+            },
+            superTypes: []
+        },
         DescriptionStatement: {
             name: DescriptionStatement.$type,
             properties: {
@@ -2933,6 +3054,23 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: []
+        },
+        Document: {
+            name: Document.$type,
+            properties: {
+                displayName: {
+                    name: Document.displayName
+                },
+                name: {
+                    name: Document.name
+                },
+                statements: {
+                    name: Document.statements,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [CatalogDeclaration.$type]
         },
         ExpectsStatement: {
             name: ExpectsStatement.$type,
@@ -2989,6 +3127,15 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
                 value: {
                     name: FieldUnitStatement.value,
                     optional: true
+                }
+            },
+            superTypes: []
+        },
+        FileStatement: {
+            name: FileStatement.$type,
+            properties: {
+                value: {
+                    name: FileStatement.value
                 }
             },
             superTypes: []
@@ -3497,7 +3644,7 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: []
+            superTypes: [DescribedElement.$type]
         },
         PropertiesStatement: {
             name: PropertiesStatement.$type,

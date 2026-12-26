@@ -12,6 +12,8 @@ import {
   type DataPath,
   type Diagnostic,
   departmentUsage,
+  describedTarget,
+  documentsByElement,
   type ElementKey,
   elementsOfKind,
   formulaOperands,
@@ -67,9 +69,13 @@ export type FactName =
   | "datatype"
   | "dbt"
   | "department"
+  | "describes"
   | "dialect"
   | "direction"
+  | "documentKind"
+  | "documents"
   | "fieldType"
+  | "file"
   | "format"
   | "formula"
   | "from"
@@ -237,6 +243,11 @@ export function elementFacts(
     portfolio: portfolioFields(model, element),
     usage: present([
       ...usageOf(model, element),
+      // The documents that describe it (spec 1.6): of a process also those of one of its steps.
+      fact(
+        "documents",
+        elements((documentsByElement(model)[element.key] ?? []).map((entry) => entry.document)),
+      ),
       // Keyboard access to the same direct interfaces that a pointer can select on the canvas.
       fact(
         "interfaces",
@@ -538,6 +549,20 @@ function kindDetails(model: CompanyModel, element: ModelElement): Fact[] {
       ]);
     case "field":
       return fieldDetails(model, element);
+    // Spec 1.6 (ADR-0049): whose document it is, what it is and what it belongs to. The text has its
+    // own page (#559); a target `describes` does not accept there relates nothing.
+    case "document":
+      return present([
+        fact("department", one(element.department)),
+        fact("documentKind", optionalEnum("documentKind", element.documentKind)),
+        fact(
+          "describes",
+          elements(
+            present(element.describes.map((line) => describedTarget(model, element, line)?.key)),
+          ),
+        ),
+        fact("file", optionalText(element.file, true), { technical: true }),
+      ]);
   }
 }
 

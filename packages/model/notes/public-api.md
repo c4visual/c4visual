@@ -51,7 +51,8 @@ change there is deliberate and updates this section.
   `field:<object>.<field>`, ADR-0040), `SchemaKey` (spec 1.2, ADR-0042: id paths
   `schema:<schema>`, `schema:<schema>.<table>`, `schema:<schema>.<table>.<column>`),
   `ValueStreamKey` and `StageKey` (spec 1.3, ADR-0043: `valueStream:<id>`,
-  `stage:<stream>.<stage>`). `elementKey(ns, ...path)` throws on invalid input;
+  `stage:<stream>.<stage>`), `DocumentKey` (spec 1.6, ADR-0049: `document:<department>.<id>`, in the
+  catalog `document:<id>`). `elementKey(ns, ...path)` throws on invalid input;
   `parseElementKey(s)` returns `undefined` instead (safe for URLs); `isElementKey(v, ns?)`; `compareElementKeys` (code-unit
   order = namespace, then segment by segment, a parent directly before its parts); `compareStrings`
   (code-unit order of plain strings, the one comparator every package that depends on the model uses,
@@ -119,6 +120,13 @@ change there is deliberate and updates this section.
   reads the raw `calls` of every process, not this list. `processesOnCallLoops(model, without?)`
   (`rules/pr/pr-010.ts`) is the set of processes C4V-PR-010 names, `without` the calls of some steps
   of one process (`StepsWithoutCalls`).
+  `ModelDocument` (kind `document`, `types/document.ts`, spec 1.6, ADR-0049): `department?` (absent in the
+  catalog), `documentKind?` (`DEPARTMENT_DOCUMENT_KINDS`, `CATALOG_DOCUMENT_KINDS`), `file?` (from the
+  workspace root), `content?` (the text's content id, set by the compile with `withDocumentContents`) and
+  `describes` (`DocumentTarget { target, step? }`, each once, as written). A target may name an element
+  `describes` does not accept there: `describedTarget(model, document, line)` gives the element it relates
+  or `undefined`, and `documentsByElement(model)` the documents of each process, system, module and
+  interface (`analysis/documents.ts`). Never read `describes` without one of the two.
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`

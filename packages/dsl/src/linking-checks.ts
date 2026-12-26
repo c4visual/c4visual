@@ -15,18 +15,25 @@ import {
   type Reference,
   type ReferenceInfo,
 } from "langium";
-import type { Diagnostic, SourceRange } from "./diagnostic.js";
+import { type Diagnostic, type SourceRange, SYNTAX_ERROR } from "./diagnostic.js";
 import * as ast from "./generated/ast.js";
 import {
   declarationKeyword,
   elementKeyOf,
+  enclosingDepartment,
   isIdentifier,
   isKeyedDeclaration,
   keywordOfType,
   namespaceOfType,
 } from "./names.js";
-import { findingTarget, recoveredNames } from "./recovered-names.js";
-import { referencePosition } from "./reference-positions.js";
+import { findingTarget, firstAtOrAfter, recoveredNames } from "./recovered-names.js";
+import {
+  DESCRIBES_INTERFACE,
+  DESCRIBES_STEP,
+  referencePosition,
+  refusedKind,
+} from "./reference-positions.js";
+import { isLocalDescription } from "./scope-computation.js";
 import { prefixReferenceType, segmentBefore, systemParts } from "./scope-levels.js";
 import type { C4visualScopeProvider } from "./scope-provider.js";
 import { type SourceFileArea, sourceFileArea } from "./source-files.js";
@@ -70,8 +77,17 @@ export function linkingDiagnostics(
     if (range !== undefined) diagnostics.push({ ...diagnostic, source: { file, range } });
   };
 
+  const area = sourceFileArea(file);
+  const kindless = kindlessDocuments(document);
   const suggestions = new Suggestions();
   for (const node of AstUtils.streamAst(root)) {
+    // A document at the top level of a department file is C4V-FILE-002 (spec 1.6): its `kind` and
+    // its `describes` lines belong to the place it should have, so they get no finding of their own.
+    if (area.area === "department" && isTopLevelDocumentPart(node)) {
+      if (ast.isDocument(node) && !recovered(node)) checkNaming(node, scopes, recovered, report);
+      checkRepeatedStatements(node, recovered, misparsed, report);
+      continue;
+    }
     for (const info of AstUtils.streamReferences(node)) {
       if (!isReference(info.reference)) continue;
       checkReference(info, info.reference, scopes, recovered, suggestions, report);
@@ -79,11 +95,60 @@ export function linkingDiagnostics(
     }
     if (!recovered(node)) checkNaming(node, scopes, recovered, report);
     checkValue(node, recovered, report);
+    if (kindless(node)) report(missingKind(node, recovered), nameRange(node));
     checkRepeatedStatements(node, recovered, misparsed, report);
   }
-  checkPlacement(root, sourceFileArea(file), recovered, report);
+  checkPlacement(root, area, recovered, report);
   checkDepartmentIds(root, scopes, recovered, report);
   return diagnostics;
+}
+
+/** `true` for a document at the top level of a file, and for its statements. */
+function isTopLevelDocumentPart(node: AstNode): boolean {
+  const document = ast.isDocument(node) ? node : node.$container;
+  return ast.isDocument(document) && ast.isSourceFile(document.$container);
+}
+
+// ---------------------------------------------------------------------------------------------
+// C4V-SYN-001 at a document without `kind` (spec 1.6, §13): the statement is required, which the
+// grammar cannot say (its blocks are order-insensitive lists)
+
+/**
+ * `true` for a document that has no `kind` statement, unless the parser or the lexer reported an
+ * error in it: the `kind` may be what error recovery lost, and that error is the finding.
+ */
+function kindlessDocuments(
+  document: LangiumDocument<ast.SourceFile>,
+): (node: AstNode) => node is ast.Document {
+  const { parserErrors, lexerErrors } = document.parseResult;
+  // At the end of the file an error has no offset of its own: the token before it says where.
+  const errors = [
+    ...parserErrors.flatMap((error) => [
+      error.token.startOffset,
+      (error as { readonly previousToken?: { readonly startOffset: number } }).previousToken
+        ?.startOffset ?? Number.NaN,
+    ]),
+    ...lexerErrors.map((error) => error.offset),
+  ]
+    .filter((offset) => Number.isFinite(offset))
+    .sort((a, b) => a - b);
+  return (node): node is ast.Document => {
+    if (!ast.isDocument(node) || node.statements.some(ast.isKindStatement)) return false;
+    const cst = node.$cstNode;
+    if (cst === undefined) return false;
+    const first = errors[firstAtOrAfter(errors, cst.offset)];
+    return first === undefined || first >= cst.end;
+  };
+}
+
+/** Params as for every C4V-SYN-001: `found`, the unfinished declaration, and what it misses. */
+function missingKind(node: ast.Document, recovered: Recovered): Omit<Diagnostic, "source"> {
+  return {
+    code: SYNTAX_ERROR,
+    severity: "error",
+    params: { found: "document", expected: "'kind'" },
+    ...targetOf(node, recovered),
+  };
 }
 
 type Report = (diagnostic: Omit<Diagnostic, "source">, range: SourceRange | undefined) => void;
@@ -105,7 +170,7 @@ function checkReference(
   const container = info.container;
   const written = reference.$refText;
   const range = reference.$refNode?.range;
-  const position = referencePosition(container);
+  let position = referencePosition(container);
   if (written === "" || position === undefined) return;
 
   // The target's kind: resolved in the namespace(s) of the position, or else declared in another
@@ -124,24 +189,43 @@ function checkReference(
     resolved === undefined ? scopes.scopeAt(container, undefined).getElement(written) : undefined;
   const found =
     resolved === undefined ? keywordOfType(elsewhere?.type ?? "") : declarationKeyword(resolved);
-  if (resolved !== undefined && (found === undefined || position.accepts.includes(found))) return;
+  const refused = resolved === undefined ? undefined : refusedKind(position, resolved);
+  if (resolved !== undefined && refused === undefined) {
+    if (found === undefined || !isCatalogStep(container)) return;
+    // `describes erp step "…"` in the catalog: an element `describes` accepts, but not with a step.
+    position = DESCRIBES_STEP;
+  } else if (
+    // `describes interface p2p` in a department, where p2p is no interface but a process.
+    resolved === undefined &&
+    ast.isDescribesInterfaceStatement(container) &&
+    found !== undefined &&
+    position.accepts.includes(found)
+  ) {
+    position = DESCRIBES_INTERFACE;
+  }
   // A soft keyword on the next line that names nothing: the statement is unfinished (spec §2).
   const swallowed = found === undefined ? swallowedSoftKeyword(reference.$refNode) : undefined;
   if (swallowed !== undefined) {
     report({ ...swallowed, ...targetOf(container, recovered) }, range);
     return;
   }
-  const kind = found === undefined || position.accepts.includes(found) ? undefined : found;
+  const kind =
+    refused ?? (found === undefined || position.accepts.includes(found) ? undefined : found);
   // The hint param `named` of a C4V-REF-002: the key of the declaration the text names.
   // The rename rewrites the segments that name it (`renameDeclaration`), a promote or map writes
   // the new key's text, and `diagnosticsDelta` compares the finding by that key then.
   const namedNode = resolved ?? elsewhere?.node;
   const named = namedNode === undefined ? undefined : elementKeyOf(namedNode);
 
+  const { accepts, catalogOnly } = position;
   const candidates = scopes
     .getScope(info)
     .getAllElements()
-    .filter((description) => position.accepts.includes(keywordOfType(description.type) ?? ""))
+    .filter(
+      (description) =>
+        accepts.includes(keywordOfType(description.type) ?? "") &&
+        !(catalogOnly && isLocalDescription(description)),
+    )
     .map((description) => description.name)
     .toArray();
   const suggestion = suggestions.closest(written, candidates);
@@ -164,6 +248,15 @@ function checkReference(
       ...targetOf(container, recovered),
     },
     range,
+  );
+}
+
+/** `describes <system> step "<id>"` of a document in the catalog: only a department's has a step. */
+function isCatalogStep(container: AstNode): boolean {
+  return (
+    ast.isDescribesStatement(container) &&
+    container.step !== undefined &&
+    enclosingDepartment(container) === undefined
   );
 }
 

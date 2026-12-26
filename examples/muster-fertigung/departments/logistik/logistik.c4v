@@ -38,4 +38,16 @@ department logistik "Logistik" {
     aggregation sum
     overTime last
   }
+
+  // Documents (spec 1.6): the instruction describes one step, the test case the whole process.
+  document lieferung_annehmen "Lieferung annehmen" {
+    kind work_instruction
+    file "anleitungen/lieferung-annehmen.md"
+    describes ware_annehmen step "annehmen"
+  }
+  document wareneingang_testen "Testfall: Wareneingang mit Mindermenge" {
+    kind test_case
+    file "testfaelle/wareneingang.md"
+    describes ware_annehmen
+  }
 }

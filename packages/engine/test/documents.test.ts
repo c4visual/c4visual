@@ -52,6 +52,32 @@ describe("compile with documents", () => {
   });
 });
 
+describe("a document carries the content id of its text", () => {
+  const files = fileSet({
+    "catalog/org.c4v": `company muster "Muster GmbH" { }`,
+    "catalog/erp.c4v": `document erp "ERP" { kind system_guide  file "erp.md" }`,
+  });
+  const content = (result: Awaited<ReturnType<typeof compile>>) => {
+    const element = result.model.elements["document:erp"];
+    return element?.kind === "document" ? element.content : undefined;
+  };
+
+  test("a changed text changes the document, also in the incremental compiler", async () => {
+    const compiler = createCompiler();
+    expect(content(await compiler.load(files, [ERP]))).toBe(ERP.id);
+    const changed = document(ERP.path, "anders");
+    const next = await compiler.update({ documents: [changed] });
+    expect(content(next)).toBe(changed.id);
+    expect(next).toEqual(await compile(files, [changed]));
+  });
+
+  test("absent without the file and for an unreadable one", async () => {
+    expect(content(await compile(files))).toBeUndefined();
+    const unreadable: DocumentFile = { path: ERP.path, id: null, unreadable: "size" };
+    expect(content(await compile(files, [unreadable]))).toBeUndefined();
+  });
+});
+
 describe("applyOperations with documents", () => {
   const operation = {
     op: "setDescription",

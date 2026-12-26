@@ -56,7 +56,7 @@ export interface DeclarationInfo {
 
 /**
  * The facts a hover adds for measures, reports and fields (spec 1.1) and for schemas, tables and
- * columns (spec 1.2). Each kind lists its own in a fixed order (`kindFacts`).
+ * columns (spec 1.2), and documents (spec 1.6). Each kind lists its own in a fixed order (`kindFacts`).
  */
 export const HOVER_FACT_NAMES = [
   "unit",
@@ -82,6 +82,9 @@ export const HOVER_FACT_NAMES = [
   "history",
   "expects",
   "avoids",
+  "documentKind",
+  "text",
+  "describes",
 ] as const;
 
 export type HoverFactName = (typeof HOVER_FACT_NAMES)[number];
@@ -133,6 +136,9 @@ const FACT_STATEMENT: Readonly<Record<HoverFactName, string>> = {
   history: "history",
   expects: "expects",
   avoids: "avoids",
+  documentKind: "kind",
+  text: "file",
+  describes: "describes",
 };
 
 /** Renders a declaration's hover as Markdown, e.g. with `hoverMarkdown` and i18n labels. */
@@ -318,6 +324,25 @@ function kindFacts(node: AstNode, indexManager: IndexManager): HoverFact[] {
     target("expects", statements.filter(ast.isExpectsStatement));
     target("avoids", statements.filter(ast.isAvoidsStatement));
   }
+  if (ast.isDocument(node)) {
+    // Spec 1.6: its kind, where its text is, and what it describes (a step as written).
+    const kind = node.statements.find(ast.isKindStatement)?.value;
+    if (typeof kind === "string") add("documentKind", [{ code: kind }]);
+    const text =
+      node.statements.find(ast.isFileStatement)?.value ??
+      node.statements.find(ast.isUrlStatement)?.value;
+    if (typeof text === "string") add("text", [{ text }]);
+    add(
+      "describes",
+      declarations(
+        node.statements.flatMap((line) =>
+          ast.isDescribesStatement(line) || ast.isDescribesInterfaceStatement(line)
+            ? [line.target]
+            : [],
+        ),
+      ),
+    );
+  }
   return facts;
 }
 
@@ -467,10 +492,10 @@ function firstDescription(statements: readonly AstNode[]): string | undefined {
 
 /**
  * The model's `owner` (`ownerOf` in the model builder), with the department's display name; of a
- * measure or a report its declaring department (the model's `department`).
+ * measure, a report or a document its declaring department (the model's `department`).
  */
 function ownerOf(node: AstNode, indexManager: IndexManager): DeclarationInfo["owner"] {
-  if (ast.isMeasure(node) || ast.isReport(node)) {
+  if (ast.isMeasure(node) || ast.isReport(node) || ast.isDocument(node)) {
     const block = node.$container;
     if (!ast.isDepartment(block) || !isIdentifier(block.name)) return undefined;
     const key: ElementKey = `org:${block.name}`;

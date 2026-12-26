@@ -401,6 +401,57 @@ test("the workspace package judges a document's path as the model does", () => {
   }
 });
 
+describe("a document in the model (spec 1.6)", () => {
+  const WITH_DOCUMENT = `department einkauf "Einkauf" {
+  uses erp
+  process p2p "Beschaffung" { step bestellen "Bestellen" { system erp } }
+  document bestellen "Bestellen" {
+    kind work_instruction
+    file "anleitungen/bestellen.md"
+    describes p2p step "bestellen"
+  }
+}
+`;
+
+  test("a changed text alone shows as a changed document when two versions are compared", async () => {
+    const { app, cookie, main } = await start();
+    const declared = await commit(app, cookie, "main", main, {
+      upsert: [{ path: EINKAUF_FILE, content: WITH_DOCUMENT }],
+    });
+    expect(declared.status, JSON.stringify(declared.body)).toBe(201);
+    const text = "1. Bestellung öffnen\n2. Prüfen\n3. Speichern\n";
+    const changed = await commit(app, cookie, "main", declared.body.commit, {
+      upsert: [{ path: DOCUMENT, content: text }],
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(201);
+    const compare = await getJson(
+      app,
+      cookie,
+      `/api/v1/compare?base=${declared.body.commit}&head=${changed.body.commit}&mode=direct`,
+    );
+    expect(compare.status, JSON.stringify(compare.body)).toBe(200);
+    expect(compare.body.diff).toMatchObject({
+      added: [],
+      removed: [],
+      changed: [
+        {
+          key: "document:einkauf.bestellen",
+          kind: "document",
+          department: "org:einkauf",
+          fields: [
+            {
+              type: "value",
+              path: ["content"],
+              before: contentIdOf(TEXT),
+              after: contentIdOf(text),
+            },
+          ],
+        },
+      ],
+    });
+  });
+});
+
 describe("500 documents of 20 KB", () => {
   const COUNT = 500;
   const many = useSeededRepository([

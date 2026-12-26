@@ -22,8 +22,8 @@ import {
   type URI,
 } from "langium";
 import * as ast from "./generated/ast.js";
-import { declarationKeyword, enclosingDepartment, isIdentifier } from "./names.js";
-import { referencePosition } from "./reference-positions.js";
+import { enclosingDepartment, isIdentifier } from "./names.js";
+import { referencePosition, refusedKind } from "./reference-positions.js";
 import type { C4visualDescription } from "./scope-computation.js";
 import { headerText } from "./scope-levels.js";
 
@@ -164,9 +164,8 @@ export class C4visualIndexManager extends DefaultIndexManager {
         if (line !== undefined && named(line)) return true;
         const target = reference.ref;
         if (target === undefined) return true;
-        const kind = declarationKeyword(target);
-        const accepts = referencePosition(container)?.accepts;
-        if (kind !== undefined && accepts !== undefined && !accepts.includes(kind)) return true;
+        const position = referencePosition(container);
+        if (position !== undefined && refusedKind(position, target) !== undefined) return true;
       }
     }
     return false;
@@ -222,7 +221,7 @@ function recordOf(node: AstNode | undefined): AstNode | undefined {
 }
 
 function signatureOf(description: AstNodeDescription, place: string): ExportSignature {
-  const department = (description as C4visualDescription).department ?? "";
+  const { department = "", processOf = "" } = description as C4visualDescription;
   // Findings about a department id go to its first block with a display name (C4V-ID-002/003).
   const node = description.node;
   const declared = ast.isDepartment(node) && node.displayName !== undefined ? "declared" : "";
@@ -234,9 +233,15 @@ function signatureOf(description: AstNodeDescription, place: string): ExportSign
   return {
     name: description.name,
     record: ast.isMasterData(node) || ast.isTransactionData(node),
-    signature: [description.name, description.type, department, declared, header, place].join(
-      "\u0000",
-    ),
+    signature: [
+      description.name,
+      description.type,
+      department,
+      processOf,
+      declared,
+      header,
+      place,
+    ].join("\u0000"),
   };
 }
 

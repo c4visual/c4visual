@@ -19,6 +19,7 @@ export const NAMESPACES = [
   "schema",
   "valueStream",
   "stage",
+  "document",
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
@@ -60,6 +61,11 @@ export type SchemaKey = ElementKey<"schema">;
 export type ValueStreamKey = ElementKey<"valueStream">;
 /** Stages of a value stream (spec 1.3), keyed by their stream: `stage:<stream>.<stage>`. */
 export type StageKey = ElementKey<"stage">;
+/**
+ * Documents (spec 1.6, ADR-0049): `document:<department>.<id>` in a department block,
+ * `document:<id>` in the catalog.
+ */
+export type DocumentKey = ElementKey<"document">;
 
 /** A key split into its parts. */
 export interface ParsedElementKey<N extends Namespace = Namespace> {

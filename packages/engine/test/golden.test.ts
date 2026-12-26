@@ -5,6 +5,8 @@ import {
   contractEndReports,
   type Diagnostic,
   dependentsOf,
+  documentsByElement,
+  elementsOfKind,
   findSource,
   isArchivedProcess,
   masterDataLineage,
@@ -18,13 +20,14 @@ import {
 import { describe, expect, test } from "vitest";
 import { metricFlowShape } from "../../model/test/analysis/metricflow-shape";
 import { musterKpis } from "../../model/test/fixtures/muster-kpis";
-import { compactRanges, exampleFile, readExample, reordered } from "./helpers";
+import { compactRanges, documentsOf, exampleFile, readExample, reordered } from "./helpers";
 
 // The golden test (root CLAUDE.md, packages/engine/CLAUDE.md): the example workspace compiles
 // with exactly the diagnostics its README lists, and the model is pinned by a snapshot. Update
 // both deliberately, never blindly: `pnpm --filter @c4visual/engine exec vitest run -u`.
 const files = readExample();
-const result = await compile(files);
+const documents = documentsOf(files);
+const result = await compile(files, documents);
 
 /** The README's expected diagnostics, with the params of spec §15 / packages/i18n. */
 const EXPECTED: readonly Omit<Diagnostic, "source">[] = [
@@ -466,9 +469,23 @@ describe("examples/muster-fertigung: golden test", () => {
     );
   });
 
+  test("documents belong to a step, a process, a system and an interface (spec 1.6)", () => {
+    expect(documentsByElement(result.model)).toEqual({
+      "element:edi": [{ document: "document:edi_stoerungen" }],
+      "interface:erp_edi_bestellung": [{ document: "document:edi_stoerungen" }],
+      "process:ware_annehmen": [
+        { document: "document:logistik.lieferung_annehmen", step: "annehmen" },
+        { document: "document:logistik.wareneingang_testen" },
+      ],
+    });
+    // Each names a text that exists, and no text is left over.
+    const named = elementsOfKind(result.model, "document").map((d) => [d.file, d.content]);
+    expect(named.sort()).toEqual(documents.map(({ path, id }) => [path, id]));
+  });
+
   test("stats count every file and element", () => {
     expect(result.stats).toEqual({
-      files: { config: 1, catalog: 10, department: 7, bpmn: 1, document: 0, ignored: 1 },
+      files: { config: 1, catalog: 11, department: 7, bpmn: 1, document: 3, ignored: 1 },
       elements: Object.keys(result.model.elements).length,
       diagnostics: { error: 0, warning: 15, info: 13 },
     });
@@ -911,13 +928,13 @@ describe("examples/muster-fertigung: what depends on the ERP", () => {
 
 describe("determinism", () => {
   test("two compiles are deep-equal (idempotent)", async () => {
-    expect(await compile(files)).toStrictEqual(result);
+    expect(await compile(files, documents)).toStrictEqual(result);
   });
 
   test("the result does not depend on the order of the files", async () => {
     const shuffled = reordered(files);
     expect([...shuffled.keys()]).not.toEqual([...files.keys()]);
-    expect(await compile(shuffled)).toStrictEqual(result);
+    expect(await compile(shuffled, [...documents].reverse())).toStrictEqual(result);
   });
 
   test("the result is plain JSON: it survives a round trip unchanged", () => {
