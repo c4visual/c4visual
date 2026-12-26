@@ -33,6 +33,14 @@ function utf8Bytes(text: string): Uint8Array {
   return bytes.subarray(0, length);
 }
 
+/**
+ * `text` as the server stores it and every read returns it: without a leading byte order mark and with
+ * LF line endings. The same rule as `toStoredText` of `@c4visual/workspace`, which is Node only.
+ */
+export function storedText(text: string): string {
+  return (text.startsWith("\ufeff") ? text.slice(1) : text).replaceAll("\r\n", "\n");
+}
+
 /** The UTF-8 length of `text` in bytes, as a file with it has. */
 export function textBytes(text: string): number {
   let bytes = 0;
@@ -112,7 +120,7 @@ function sha1Hex(message: Uint8Array): string {
 /**
  * The content id of a document's text (spec §3, ADR-0049): the id git gives a blob of the stored
  * text, 40 hexadecimal digits. Pass the text as it is stored: without a byte order mark and with LF
- * line endings (`toStoredText` of `@c4visual/workspace`).
+ * line endings ({@link storedText}).
  *
  * The one function that computes it, in the server, the browser, the CLI and VS Code alike: no Node
  * or browser API.

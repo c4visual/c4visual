@@ -16,6 +16,7 @@ import {
   WORKSPACE_CONFIG_FILE,
   type WorkspaceDocument,
 } from "./file-set";
+import type { WorkspaceFileInfo } from "./git/types";
 import { isNormalizedWorkspacePath } from "./paths";
 
 /** Options of a `FolderWorkspace`. */
@@ -105,11 +106,43 @@ export class FolderWorkspace {
    */
   async readDocuments(contentId: ContentId): Promise<WorkspaceDocument[]> {
     const paths = await this.list(isDocumentFile);
-    return mapLimit(paths, READ_CONCURRENCY, async (path) => {
-      const { size } = await stat(this.osPath(path));
-      if (size > MAX_DOCUMENT_FILE_BYTES) return { path, ...LARGE_DOCUMENT };
-      return { path, ...describeDocument(await readFile(this.osPath(path)), contentId) };
+    // One deleted since the folder was listed is not there any more.
+    const documents = await mapLimit(paths, READ_CONCURRENCY, (path) =>
+      describe(path, this.osPath(path), contentId),
+    );
+    return documents.filter((document) => document !== undefined);
+  }
+
+  /** The texts of documents with their sizes in bytes, sorted by path; none is read. */
+  async listDocuments(): Promise<WorkspaceFileInfo[]> {
+    const paths = await this.list(isDocumentFile);
+    const sizes = await mapLimit(paths, READ_CONCURRENCY, async (path) => {
+      const info = await present(stat(this.osPath(path)));
+      return info === undefined ? undefined : { path, size: info.size };
     });
+    return sizes.filter((entry) => entry !== undefined);
+  }
+
+  /**
+   * One text of a document as `readDocuments` lists it, or `undefined` when it would not: for a
+   * caller that follows single changes (the VS Code language server).
+   */
+  async readDocument(path: string, contentId: ContentId): Promise<WorkspaceDocument | undefined> {
+    if (!isDocumentFile(path)) return undefined;
+    const file = await this.locate(path);
+    return file === undefined ? undefined : describe(path, file, contentId);
+  }
+
+  /**
+   * The text of one document, decoded as `readFile` decodes a file, or `undefined` when
+   * `readDocuments` would not list it. Invalid UTF-8 throws `invalid-encoding`; the size is the
+   * caller's to check (`readDocument`).
+   */
+  async readDocumentText(path: string): Promise<string | undefined> {
+    if (!isDocumentFile(path)) return undefined;
+    const file = await this.locate(path);
+    const bytes = file === undefined ? undefined : await present(readFile(file));
+    return bytes === undefined ? undefined : decodeText(bytes, path);
   }
 
   /** The files of the folder `wanted` accepts, sorted by path. */
@@ -134,7 +167,19 @@ export class FolderWorkspace {
    * server). Invalid UTF-8 throws `invalid-encoding`, as in `readFiles`.
    */
   async readFile(path: string): Promise<string | undefined> {
-    if (!isNormalizedWorkspacePath(path) || !isWorkspaceFile(path)) return undefined;
+    if (!isWorkspaceFile(path)) return undefined;
+    const file = await this.locate(path);
+    const bytes = file === undefined ? undefined : await present(readFile(file));
+    return bytes === undefined ? undefined : decodeText(bytes, path);
+  }
+
+  /**
+   * The OS path of the file at `path` when the folder's listings reach it: normalized, not inside
+   * `node_modules`, a dot-directory or (with `skipNestedWorkspaces`) a nested workspace, and no
+   * symbolic link on the way.
+   */
+  private async locate(path: string): Promise<string | undefined> {
+    if (!isNormalizedWorkspacePath(path)) return undefined;
     const segments = path.split("/");
     const folders = segments.slice(0, -1);
     if (folders.some((name) => name.startsWith(".") || SKIPPED_DIRECTORIES.has(name))) {
@@ -148,16 +193,35 @@ export class FolderWorkspace {
       if (info === undefined || !(isFile ? info.isFile() : info.isDirectory())) return undefined;
       if (!isFile && this.skipNested && (await holdsWorkspaceConfig(current))) return undefined;
     }
-    const bytes = await readFile(current).catch((error: unknown) => {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw error;
-    });
-    return bytes === undefined ? undefined : decodeText(bytes, path);
+    return current;
   }
 
   private osPath(path: string): string {
     return join(this.root, ...path.split("/"));
   }
+}
+
+/** The result of `reading`, or `undefined` when the file is not there (any more). */
+async function present<T>(reading: Promise<T>): Promise<T | undefined> {
+  try {
+    return await reading;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+/** The document `path` in the file `file` (an OS path); `undefined` when the file is gone. */
+async function describe(
+  path: string,
+  file: string,
+  contentId: ContentId,
+): Promise<WorkspaceDocument | undefined> {
+  const info = await present(stat(file));
+  if (info === undefined) return undefined;
+  if (info.size > MAX_DOCUMENT_FILE_BYTES) return { path, ...LARGE_DOCUMENT };
+  const bytes = await present(readFile(file));
+  return bytes === undefined ? undefined : { path, ...describeDocument(bytes, contentId) };
 }
 
 /** A `c4visual.json` that is not a folder: the mark of a workspace root. */

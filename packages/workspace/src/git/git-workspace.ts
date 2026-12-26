@@ -638,7 +638,8 @@ export class GitWorkspace {
 
   /**
    * The paths and blob sizes of the workspace files in the tree of `rev`, the files `readFiles`
-   * returns, sorted by path, from one `ls-tree -r -l -z`: no blob is read. `size` is the
+   * returns, and of the texts of documents (`readDocuments`), sorted by path, from one
+   * `ls-tree -r -l -z`: no blob is read. `size` is the
    * stored blob's ({@link WorkspaceFileInfo}). `folder` and the errors as for `readFiles`, and
    * `invalid-path` for a workspace file with an unsupported name, as `readFiles` throws it.
    */
@@ -646,7 +647,8 @@ export class GitWorkspace {
     const commit = await this.resolveOrThrow(rev);
     const tree = await this.folderTree(commit, rev, options.folder);
     const listing = (await this.readById(["ls-tree", "-r", "-l", "-z", tree])).stdout;
-    return workspaceEntries(parseSizedTreeListing(listing))
+    const entries = parseSizedTreeListing(listing);
+    return [...workspaceEntries(entries), ...documentEntries(entries)]
       .map((entry) => {
         if (entry.size === null) throw this.corrupt(`ls-tree gave no size for ${entry.path}`);
         return { path: entry.path, size: entry.size };
@@ -659,18 +661,20 @@ export class GitWorkspace {
    * endings, as `readFiles` decodes it), or `null` if the tree has none there: no such file, a
    * directory, a symlink, a submodule, or a path that is no normalized workspace file path
    * (`README.md`, `catalog\x.c4v`). Also the text of a document. Reads that one blob: one `ls-tree` of the path (literal
-   * pathspec) and one `cat-file`. Throws `not-found` if `rev` doesn't point to a commit and
-   * `invalid-encoding` if the blob is not valid UTF-8.
+   * pathspec) and one `cat-file`. `folder` as for `readFiles`: `path` is then relative to it. Throws
+   * `not-found` if `rev` doesn't point to a commit and `invalid-encoding` if the blob is not valid
+   * UTF-8.
    */
-  async readFile(rev: string, path: string): Promise<string | null> {
+  async readFile(rev: string, path: string, options: FolderOptions = {}): Promise<string | null> {
     const commit = await this.resolveOrThrow(rev);
     if (!isReadableFile(path)) return null;
+    const tree = await this.folderTree(commit, rev, options.folder);
     const listing = await this.readById([
       "--literal-pathspecs",
       "ls-tree",
       "-z",
       "--full-tree",
-      commit,
+      tree,
       "--",
       path,
     ]);

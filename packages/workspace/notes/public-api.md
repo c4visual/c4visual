@@ -14,7 +14,10 @@
   `describeBlobs(oids, contentId)` answers by blob: git's id where the bytes are the stored text, else
   (CRLF, BOM, a SHA-256 repository) the computed one. Each blob is read once, outside the memory of
   objects, and only the answer is kept, so many documents never displace the `.c4v` files.
-  `documentPaths(rev)` reads no blob. `readFile` and `readFileVersions` answer their texts too.
+  `documentPaths(rev)` reads no blob. `readFile` and `readFileVersions` answer their texts too, and
+  `listFiles` names them with the workspace files. In a folder `readDocument(path, contentId)` lists one
+  again, `readDocumentText(path)` reads it and `listDocuments()` gives paths and sizes; the folder's
+  `readFile` stays with the workspace files.
 - `commitParents(rev)` → `Map<commit, parents>`: every commit `rev` reaches (one `rev-list --parents`).
 - `new FolderWorkspace(root, options?).readFiles()`: skips symlinks, `node_modules` and
   dot-directories. `skipNestedWorkspaces: true` also skips a nested workspace: a folder below the

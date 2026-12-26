@@ -109,7 +109,24 @@ describe("readDocuments", () => {
     const paths = ["c4visual.json", "catalog/systems.c4v"];
     expect([...(await workspace.readFiles(commit)).keys()]).toEqual(paths);
     expect([...(await new FolderWorkspace(folder).readFiles()).keys()]).toEqual(paths);
-    expect((await workspace.listFiles(commit)).map(({ path }) => path)).toEqual(paths);
+    // A listing for people and tools names the texts too, with their stored sizes.
+    const listed = await workspace.listFiles(commit);
+    const documents = EXPECTED.map(({ path }) => path);
+    expect(listed.map(({ path }) => path)).toEqual([...paths, ...documents].sort());
+    const inFolder = await new FolderWorkspace(folder).listDocuments();
+    expect(inFolder).toEqual(listed.filter(({ path }) => documents.includes(path)));
+  });
+
+  test("one document of a folder answers as in the list", async () => {
+    const reader = new FolderWorkspace(folder);
+    for (const document of EXPECTED) {
+      expect(await reader.readDocument(document.path, contentId), document.path).toEqual(document);
+    }
+    expect(await reader.readDocumentText("departments/einkauf/crlf.md")).toBe(TEXT);
+    for (const path of ["README.md", "catalog/weg.md", "catalog/systems.c4v", "catalog/../x.md"]) {
+      expect(await reader.readDocument(path, contentId), path).toBeUndefined();
+      expect(await reader.readDocumentText(path), path).toBeUndefined();
+    }
   });
 
   test("a single text is read with readFile; a README in the root is no workspace file", async () => {
