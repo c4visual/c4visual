@@ -1,5 +1,11 @@
 {
   "C4V-CAP-001": "No system or module supports the capability “{{capability}}” (gap).",
+  "C4V-DOC-001": "The document “{{document}}” has no valid text: {{textProblem}}.",
+  "C4V-DOC-002": "No document names the file “{{file}}”, so nobody finds it in the app. Add a “document” that names it with “file”, or delete the file.",
+  "C4V-DOC-003": "The document “{{document}}” describes the archived process “{{process}}”. Assign it to the process that replaces it, or delete it if nobody needs it any more.",
+  "C4V-DOC-004": "The document “{{document}}” describes the step “{{step}}” of the process “{{process}}”, but the process has no such step. Assign it to the right step, or to the process as a whole.",
+  "C4V-DOC-005": "The text in “{{file}}” cannot be read: {{unreadable}}. Everything else is read as usual.",
+  "C4V-DOC-006": "The process “{{process}}” on the stage “{{stage}}” has no work instruction, neither for the whole process nor for one of its steps. Write one, or link it with “url” if it is kept in another system.",
   "C4V-FILE-001": "The department “{{department}}” is in the folder “departments/{{folder}}/”. The block's ID must match the folder name.",
   "C4V-FILE-002": "“{{kind}} {{id}}” is not allowed here. Catalog elements belong in “catalog/” (in department files only with “local”), departments in their folder under “departments/”, and the documents of a department inside its “department” block.",
   "C4V-FILE-003": "The department “{{department}}” must be declared exactly once with a display name. Further blocks without a name only add to that declaration.",

@@ -40,7 +40,8 @@ the resources of both locales out: the web's working-copy worker gets its texts 
 2. Lists are joined with `", "`, `cycle` (C4V-ORG-001) with `" → "`. Every enum param of
    `diagnosticEnumParams` (`packages/i18n`) becomes its label `enums:<set>.<value>` from
    `DiagnosticTexts.enums` (the `reason` of C4V-PR-007: `enums:bpmnParseError`); a value the
-   set does not have stays as it is.
+   set does not have stays as it is. The label's own placeholders are filled first (the `file` of
+   C4V-DOC-001).
 3. `diagnostics:<code>` is interpolated (`{{param}}`); an unknown code renders as the code, a
    placeholder without its param stays as written.
 4. Hints are appended, separated by a space: `ui:diagnostics.didYouMean` when `suggestion` is a

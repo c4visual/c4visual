@@ -28,7 +28,7 @@ describe("validate examples/muster-fertigung", () => {
     const expected = await expectedDiagnostics();
     expect(lines).toHaveLength(expected.length + 2);
     expect(lines.at(-2)).toBe("");
-    expect(lines.at(-1)).toBe("0 errors, 15 warnings, 13 infos");
+    expect(lines.at(-1)).toBe("0 errors, 17 warnings, 13 infos");
     expect(lines).toContain(
       "examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:41:10  Warning  C4V-PR-003  " +
         "Manual handover (Medienbruch) in the process “o2c”: “angebot” passes from “crm” (step “Task_Angebot”) " +
@@ -58,7 +58,7 @@ describe("validate examples/muster-fertigung", () => {
       workspace: EXAMPLE,
       locale: "en",
       valid: true,
-      counts: { error: 0, warning: 15, info: 13 },
+      counts: { error: 0, warning: 17, info: 13 },
     });
     expect(document).not.toHaveProperty("tooManyWarnings");
     expect(rows(document)).toEqual(await expectedDiagnostics());
@@ -79,13 +79,13 @@ describe("validate examples/muster-fertigung", () => {
   test("the output language: --lang, else defaultLocale of c4visual.json, else the environment", async () => {
     // The example sets "defaultLocale": "de"; it beats the English environment.
     const german = await runCli(["validate", EXAMPLE_ARG], { env: { LANG: "en_US.UTF-8" } });
-    expect(german.stdout.trimEnd().split("\n").at(-1)).toBe("0 Fehler, 15 Warnungen, 13 Hinweise");
+    expect(german.stdout.trimEnd().split("\n").at(-1)).toBe("0 Fehler, 17 Warnungen, 13 Hinweise");
     expect(german.stdout).toContain("Warnung  C4V-PR-003  Medienbruch im Prozess „o2c“");
 
     const english = await runCli(["validate", EXAMPLE_ARG, "--lang", "en"], {
       env: { LANG: "de_DE.UTF-8" },
     });
-    expect(english.stdout).toContain("0 errors, 15 warnings, 13 infos");
+    expect(english.stdout).toContain("0 errors, 17 warnings, 13 infos");
 
     const root = await tempWorkspace(CLEAN_FILES, { dslVersion: "0" });
     expect((await runCli(["validate", root], { env: { LANG: "de_DE.UTF-8" } })).stdout).toBe(
@@ -127,13 +127,13 @@ describe("--max-warnings", () => {
     ]);
     expect(code).toBe(1);
     expect(stdout.trimEnd().split("\n").slice(-2)).toEqual([
-      "0 errors, 15 warnings, 13 infos",
-      "Too many warnings: 15, at most 5 allowed.",
+      "0 errors, 17 warnings, 13 infos",
+      "Too many warnings: 17, at most 5 allowed.",
     ]);
   });
 
   test("as many warnings as allowed exit with 0", async () => {
-    const { code, stdout } = await runCli(["validate", EXAMPLE_ARG, "--max-warnings", "15"]);
+    const { code, stdout } = await runCli(["validate", EXAMPLE_ARG, "--max-warnings", "17"]);
     expect(code).toBe(0);
     expect(stdout).not.toContain("Zu viele Warnungen");
   });

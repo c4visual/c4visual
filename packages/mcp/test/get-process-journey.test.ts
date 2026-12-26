@@ -197,6 +197,17 @@ describe("get_process_journey", () => {
 
     expect(json.diagnostics).toEqual([
       {
+        code: "C4V-DOC-006",
+        severity: "warning",
+        message: expect.stringMatching(
+          /^The process “Order-to-Cash” on the stage “Auftrag” has no work/,
+        ),
+        target: "process:o2c",
+        file: "departments/vertrieb/vertrieb.c4v",
+        line: expect.any(Number),
+        params: { process: "process:o2c", stage: "stage:auftragsabwicklung.auftrag" },
+      },
+      {
         code: "C4V-VS-010",
         severity: "info",
         message: expect.stringMatching(

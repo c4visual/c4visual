@@ -83,7 +83,7 @@ report.
 departments/vertrieb/vertrieb.c4v:41:10  Warning  C4V-PR-003  Manual handover (Medienbruch) in the process “o2c”: …
 catalog/capabilities.c4v:26:14  Info  C4V-CAP-001  No system or module supports the capability “qualitaetspruefung” (gap).
 
-0 errors, 15 warnings, 13 infos
+0 errors, 17 warnings, 13 infos
 ```
 
 ## c4visual build

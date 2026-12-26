@@ -1897,7 +1897,8 @@ document erp_fehler "Bekannte Fehler im ERP" {
 
 - **`file "<path>.md"`** names the text, relative to the declaring `.c4v` file as `bpmn` is. The file lies
   below the department's own folder, for a document of the catalog below `catalog/`. A path that names no
-  such file is C4V-DOC-001 (error). Several documents may name one file.
+  such file is C4V-DOC-001 (error). When a file there differs in upper and lower case only, the message
+  names it: Windows and macOS do not notice the difference, git does. Several documents may name one file.
 - **`url "<address>"`** instead of `file` links a text that stays in another system (§5). A document with
   neither or with both is C4V-DOC-001.
 - **`describes`** says what the document belongs to. It is repeatable with one target per line; the same
@@ -1937,9 +1938,11 @@ document erp_fehler "Bekannte Fehler im ERP" {
   work instruction. It is reported once per process, whatever its `category`, and names the process and its
   first stage in the order of the value streams. A `work_instruction` for the process or one of its steps
   answers it, also with `url`, and so does one of a process that a step `calls`. A `test_case` does not.
-  Unlike the hints of value streams it does not wait for a first document. Processes outside the value
+  A document with a finding of its own, such as a missing file or a step that is gone, still answers: one
+  mistake gives one finding. Unlike the hints of value streams it does not wait for a first document. Processes outside the value
   streams get no such finding, and the maturity score does not change.
-- **C4V-DOC-003** (warning, at the document): it describes an archived process.
+- **C4V-DOC-003** (warning, at the document, once per process): it describes an archived process, or a step
+  of one.
 - **Removing** a described process or step in a form or in the process editor removes its `describes` line
   in the same save. A step is gone only when neither the `.c4v` file nor the drawing has it: a task that
   stays in the drawing keeps its line. When it was the document's last line, the person decides whether the
@@ -2190,12 +2193,9 @@ on the cycle; at least the element itself). The path is an explanation: a change
 findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
 the findings of the other elements on a cycle as they are.
 
-**Reserved for spec 1.6.** C4V-DOC-001 (error, a document's file does not exist, or it has neither `file`
-nor `url`, or both), C4V-DOC-002 (info, a Markdown file no document names), C4V-DOC-003 (warning, a
-document describes an archived process), C4V-DOC-004 (warning, a `describes` line names a step the process
-does not have), C4V-DOC-005 (warning, a Markdown file that cannot be read) and C4V-DOC-006 (warning, a
-process on a stage of a value stream without a work instruction), see [Documents](#documents-spec-16) and
-§3. Each joins the table below together with its rule and its messages; until then no compile reports it.
+**The Markdown files are an input of the compile** (spec 1.6, §3): their names, their content ids and which
+of them cannot be read. A caller that does not know them, such as a plan of a single department, gets no
+C4V-DOC-002 and no C4V-DOC-005, and C4V-DOC-001 only for what the `.c4v` file shows by itself.
 
 | Code | Severity | Rule |
 |---|---|---|
@@ -2248,6 +2248,12 @@ process on a stage of a value stream without a work instruction), see [Documents
 | C4V-PR-011 | warning | A step of an active process `calls` an archived one (`lifecycle` `end_of_life`); reported at the calling process, once per archived process (§5, §13, spec 1.5) |
 | C4V-SYS-001 | warning | Internal system without `owner` |
 | C4V-SYS-002 | info | System not used by any role, actor, department or process |
+| C4V-DOC-001 | error | A document without a valid text (spec 1.6): its `file` does not exist, or is no `.md` file below the document's own folder; or it has neither `file` nor `url`, or both. `textProblem` says which (`missing`, `outside`, `neither`, `both`) (§13) |
+| C4V-DOC-002 | info | A Markdown file below `departments/<id>/` or `catalog/` that no document names, at the file (spec 1.6, §3) |
+| C4V-DOC-003 | warning | A document describes an archived process (`lifecycle` `end_of_life`), or a step of one; once per document and process (spec 1.6, §13) |
+| C4V-DOC-004 | warning | A `describes … step` line names a step that neither the `.c4v` file nor the drawing has; silent while the BPMN file the process names is missing or cannot be read (spec 1.6, §13) |
+| C4V-DOC-005 | warning | A Markdown file below `departments/<id>/` or `catalog/` that cannot be read: not UTF-8, larger than 1 MiB or with a name the server refuses (`unreadable`: `encoding`, `size`, `name`); the only finding about the file (spec 1.6, §3) |
+| C4V-DOC-006 | warning | A process that is not archived and is placed on a stage of a value stream has no work instruction, neither for itself nor for a step, nor does a process it calls; once per process, with its first stage (spec 1.6, §13) |
 | C4V-CAP-001 | info | Leaf capability without a supporting system or module (gap); parent capabilities aggregate their children |
 | C4V-OT-001 | warning | OT element (level ≤ 2) connected directly to a level-4 system |
 | C4V-KPI-001 | warning | Measure without `description`: the KPI has no agreed definition (§12, spec 1.1) |
@@ -3227,7 +3233,8 @@ valueStream o2c "Order-to-Cash" {
 
 The departments and their processes. Each core process sits on a stage (no C4V-VS-006) and names
 the process that follows it, also in another department; the support process stays off the
-stream. The order entry declines the hint for „Auftrag ändern“, which also reads the order it
+stream. Each department links the instruction for its processes, which stays in another system (spec 1.6,
+no C4V-DOC-006). The order entry declines the hint for „Auftrag ändern“, which also reads the order it
 writes: a change comes from the customer, not from the order entry:
 
 ```c4v
@@ -3282,6 +3289,14 @@ department vertrieb "Vertrieb" {
       writes kundenauftrag
     }
   }
+
+  document verkauf "Angebote und Aufträge bearbeiten" {
+    kind work_instruction
+    url "https://dms.example/a/2100"
+    describes angebot_erstellen
+    describes auftrag_erfassen
+    describes auftrag_aendern
+  }
 }
 ```
 
@@ -3298,6 +3313,12 @@ department logistik "Logistik" {
       reads kundenauftrag
       writes lieferung
     }
+  }
+
+  document versenden "Lieferungen versenden" {
+    kind work_instruction
+    url "https://dms.example/a/3100"
+    describes lieferung_abwickeln
   }
 }
 ```
@@ -3324,6 +3345,13 @@ department buchhaltung "Buchhaltung" {
       reads rechnung
       writes zahlungseingang
     }
+  }
+
+  document fakturieren "Rechnungen und Zahlungen buchen" {
+    kind work_instruction
+    url "https://dms.example/a/4100"
+    describes rechnung_stellen
+    describes zahlung_buchen
   }
 }
 ```
@@ -3441,6 +3469,12 @@ department einkauf "Einkauf" {
       writes bestellung
     }
   }
+
+  document bestellen "Material bestellen" {
+    kind work_instruction
+    url "https://dms.example/a/1100"
+    describes material_bestellen
+  }
 }
 ```
 
@@ -3516,13 +3550,19 @@ department qualitaet "Qualität" {
       via wms_qms
     }
   }
+
+  document pruefen "Ware prüfen" {
+    kind work_instruction
+    url "https://dms.example/a/5100"
+    describes ware_pruefen
+  }
 }
 ```
 
 The model derives the rest ([ADR-0048](../adr/0048-a-step-calls-a-process.md)). „Ware prüfen“ is used
 by two steps, `pruefen` in „Retoure annehmen“ and `pruefen` in „Wareneingang buchen“; „Ware einlagern“
-by one, `einlagern` in „Wareneingang buchen“. Without the `calls` lines the workspace would get three
-infos: the hand-off hints C4V-VS-004 between „Wareneingang buchen“ and „Ware prüfen“, one in each
+by one, `einlagern` in „Wareneingang buchen“. Without the `calls` lines the workspace would get C4V-DOC-006 for
+„Wareneingang buchen“, whose instruction (spec 1.6) is the one for „Ware prüfen“, and three infos: the hand-off hints C4V-VS-004 between „Wareneingang buchen“ and „Ware prüfen“, one in each
 direction (each writes what the other reads), and C4V-VS-006 for „Ware einlagern“, a core process
 without a stage. The calls answer them, but they are no follow-ups: „Ware prüfen“ has neither a
 predecessor nor a follow-up. It names a stage here only to show the two hints, so the maturity score

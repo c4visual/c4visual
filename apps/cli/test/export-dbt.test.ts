@@ -11,7 +11,8 @@ import { parseCommandLine } from "../src/args";
 import { importHistory } from "./git-fixture";
 import { CLEAN_FILES, EXAMPLE, EXAMPLE_ARG, runCli, tempDir, tempWorkspace } from "./helpers";
 
-const files = new FolderWorkspace(EXAMPLE).readFiles();
+const folder = new FolderWorkspace(EXAMPLE);
+const files = folder.readFiles();
 const example = files.then(compile);
 
 test("the file on stdout is the package's text for the system, in the workspace's language", async () => {
@@ -57,9 +58,12 @@ test("files in both languages and with the prefixes are byte-identical to the pa
 test("a git ref's file names that commit, as the web's download does", async () => {
   const dir = await tempDir();
   const git = await GitWorkspace.init(join(dir, "company.git"));
-  const ids = await importHistory(git, {
-    base: { branch: "main", parent: null, upsert: Object.fromEntries(await files) },
-  });
+  // With the texts of its documents: without one the workspace has an error and exports nothing.
+  const upsert = Object.fromEntries(await files);
+  for (const { path } of await folder.listDocuments()) {
+    upsert[path] = (await folder.readDocumentText(path)) ?? "";
+  }
+  const ids = await importHistory(git, { base: { branch: "main", parent: null, upsert } });
   const result = await runCli([
     "export",
     "dbt",

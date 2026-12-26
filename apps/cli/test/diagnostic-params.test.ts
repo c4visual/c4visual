@@ -2,7 +2,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { compile } from "@c4visual/engine";
 import { type DiagnosticCode, diagnosticParams } from "@c4visual/i18n";
-import { type Diagnostic, type FileSet, portfolioDateFindings } from "@c4visual/model";
+import {
+  type Diagnostic,
+  documentFileOf,
+  type FileSet,
+  isDocumentPath,
+  portfolioDateFindings,
+  storedText,
+} from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
 import { EXAMPLE } from "./helpers";
 
@@ -11,10 +18,11 @@ import { EXAMPLE } from "./helpers";
 // Every diagnostic of the golden example and of the broken fixtures below carries exactly the
 // params `diagnosticParams[code]` lists, plus at most the optional hints the type
 // `DiagnosticParams` allows: `suggestion` on any code, `manualInterfaces` on C4V-PR-003, `prefix`
-// on C4V-REF-001, `named` on C4V-REF-002.
+// on C4V-REF-001, `named` on C4V-REF-002, `file` on C4V-DOC-001.
 
 /** The hint params a diagnostic may carry besides its contract (`DiagnosticParams` of i18n). */
 function optionalParams(code: string): readonly string[] {
+  if (code === "C4V-DOC-001") return ["file", "suggestion"];
   if (code === "C4V-PR-003") return ["manualInterfaces", "suggestion"];
   if (code === "C4V-REF-002") return ["named", "suggestion"];
   return code === "C4V-REF-001" ? ["prefix", "suggestion"] : ["suggestion"];
@@ -491,6 +499,35 @@ transactionData auftrag "Auftrag" {}
 }
 `,
   },
+  // Documents (spec 1.6): C4V-DOC-001 (no text; a file in other letter case), C4V-DOC-002 (a README nobody
+  // names), C4V-DOC-003 (the archived p2), C4V-DOC-004 (a step p1 does not have) and C4V-DOC-005 (a text
+  // above 1 MiB); the example raises C4V-DOC-006.
+  documents: {
+    "c4visual.json": CONFIG,
+    "catalog/org.c4v": `company acme "Acme" {
+}
+`,
+    "departments/v/v.c4v": `department v "V" {
+  process p1 "P1" {
+    step a "A" {}
+  }
+  process p2 "P2" {
+    properties { lifecycle "end_of_life" }
+  }
+  document ohne "Ohne Text" { kind work_instruction }
+  document gross "Falsch geschrieben" { kind work_instruction  file "ANLEGEN.md" }
+  document anlegen "Anlegen" {
+    kind work_instruction
+    file "anlegen.md"
+    describes p1 step "b"
+    describes p2
+  }
+}
+`,
+    "departments/v/anlegen.md": "1. Anlegen\n",
+    "departments/v/README.md": "Notizen\n",
+    "departments/v/riesig.md": "x".repeat(1024 * 1024 + 1),
+  },
   // C4V-ORG-002.
   noCompany: {
     "c4visual.json": CONFIG,
@@ -512,7 +549,10 @@ const TODAY = "2026-11-14";
 
 /** The compile's diagnostics and the date-relative ones for `TODAY`, as `validate` prints them. */
 async function diagnosticsOf(files: FileSet): Promise<readonly Diagnostic[]> {
-  const { model, diagnostics } = await compile(files);
+  const documents = [...files]
+    .filter(([path]) => isDocumentPath(path))
+    .map(([path, text]) => documentFileOf(path, storedText(text)));
+  const { model, diagnostics } = await compile(files, documents);
   return [...diagnostics, ...portfolioDateFindings(model, TODAY)];
 }
 
@@ -565,6 +605,8 @@ describe("emitted diagnostic params", () => {
     const keys = all().flatMap(({ code, params }) =>
       Object.keys(params).map((k) => `${code} ${k}`),
     );
+    expect(keys).toContain("C4V-DOC-001 file");
+    expect(keys).toContain("C4V-DOC-001 suggestion");
     expect(keys).toContain("C4V-PR-003 manualInterfaces");
     expect(keys).toContain("C4V-REF-001 suggestion");
     expect(keys).toContain("C4V-REF-001 prefix");

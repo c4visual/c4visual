@@ -1,6 +1,11 @@
 import { compareDiagnostics, type Diagnostic } from "../diagnostic";
 import type { CompanyModel } from "../model";
 import { cap001 } from "./cap/cap-001";
+import { doc001 } from "./doc/doc-001";
+import { doc002 } from "./doc/doc-002";
+import { doc003 } from "./doc/doc-003";
+import { doc005 } from "./doc/doc-005";
+import { doc006 } from "./doc/doc-006";
 import { if001 } from "./if/if-001";
 import { if002 } from "./if/if-002";
 import { if003 } from "./if/if-003";
@@ -82,6 +87,12 @@ import { vs010 } from "./vs/vs-010";
 export const RULES: readonly Rule[] = [
   // CAP
   cap001,
+  // DOC (spec 1.6, ADR-0049; C4V-DOC-004 is a check of `bpmn`, which knows the drawn tasks)
+  doc001,
+  doc002,
+  doc003,
+  doc005,
+  doc006,
   // IF
   if001,
   if002,
@@ -168,8 +179,16 @@ export const RULES: readonly Rule[] = [
 ];
 
 /**
+ * Whether a finding is about a document (C4V-DOC-…). None of them goes to an AI provider or into an
+ * interview: they say nothing about the design of a process (ADR-0049 §8).
+ */
+export function isDocumentFinding({ code }: Pick<Diagnostic, "code">): boolean {
+  return code.startsWith("C4V-DOC-");
+}
+
+/**
  * Runs `rules` (default: all) on a merged model. `context` carries the BPMN step order for the
- * process rules. Findings of all rules, sorted.
+ * process rules and the workspace's Markdown files for the document rules. Findings of all rules, sorted.
  */
 export function runRules(
   model: CompanyModel,

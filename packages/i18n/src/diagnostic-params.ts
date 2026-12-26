@@ -27,7 +27,8 @@
  *   table's derived role, labelled with `enums:tableRole`. `dbtProblem` (C4V-SRC-018): `invalid`
  *   or `duplicate`, labelled with `enums:dbtNameProblem`. `fieldType` (C4V-KPI-015): a field's
  *   `type`, labelled with `enums:fieldType`. `targetMiss` (C4V-VS-010): `outside` or `avoided`,
- *   labelled with `enums:targetMiss`.
+ *   labelled with `enums:targetMiss`. `textProblem` (C4V-DOC-001) with `enums:documentTextProblem` and
+ *   `unreadable` (C4V-DOC-005) with `enums:documentUnreadable`. A label may itself interpolate params.
  * - `value` (C4V-VAL-001, C4V-VAL-002) is source text: the value as written. The `value` and `property` of
  *   C4V-VAL-003 are a property's value and key (unquoted), its `expected` the scale's values.
  * - Lists may arrive as `readonly string[]`: the renderer joins them with `", "`, and `cycle` with
@@ -59,6 +60,22 @@
 export const diagnosticParams = {
   /** `capability`: the leaf capability without support. */
   "C4V-CAP-001": ["capability"],
+  /**
+   * `document`: the document; `textProblem`: `missing`, `outside`, `neither` or `both` (spec 1.6). The
+   * first two carry the optional text param `file`, the workspace path, which their label interpolates;
+   * `missing` also `suggestion`, a file that differs in letter case only.
+   */
+  "C4V-DOC-001": ["document", "textProblem"],
+  /** `file`: the Markdown file no document names (spec 1.6). */
+  "C4V-DOC-002": ["file"],
+  /** `document`: a document that describes the archived `process` (spec 1.6). */
+  "C4V-DOC-003": ["document", "process"],
+  /** `document`: a document that describes `step`, which the `process` does not have (spec 1.6). */
+  "C4V-DOC-004": ["document", "step", "process"],
+  /** `file`: a Markdown file; `unreadable`: `encoding`, `size` or `name` (spec 1.6). */
+  "C4V-DOC-005": ["file", "unreadable"],
+  /** `process`: a process without a work instruction; `stage`: its first stage (spec 1.6). */
+  "C4V-DOC-006": ["process", "stage"],
   /** `department`: key from the block header (`org:<id>`); `folder`: the folder name. */
   "C4V-FILE-001": ["department", "folder"],
   /** `kind`: the declaration keyword (`system`, `department`, …); `id`: the declared id. */
@@ -488,6 +505,7 @@ export const diagnosticKeyParams = [
   "cycle",
   "data",
   "department",
+  "document",
   "element",
   "field",
   "fields",
@@ -520,8 +538,8 @@ export const diagnosticKeyParams = [
 
 /**
  * Params whose values are enum values, by the `enums` set that labels them. A renderer interpolates
- * the label `enums:<set>.<value>` instead of the value; a value the set does not have stays as it
- * is. Their messages must read well with the label in their place.
+ * the label `enums:<set>.<value>` instead of the value (its own placeholders filled first); a value
+ * the set does not have stays as it is. Their messages must read well with the label in their place.
  */
 export const diagnosticEnumParams = {
   dbtProblem: "dbtNameProblem",
@@ -529,6 +547,8 @@ export const diagnosticEnumParams = {
   reason: "bpmnParseError",
   tableRole: "tableRole",
   targetMiss: "targetMiss",
+  textProblem: "documentTextProblem",
+  unreadable: "documentUnreadable",
   valueFormat: "propertyFormat",
 } as const satisfies Readonly<Record<string, string>>;
 
@@ -549,4 +569,5 @@ export type DiagnosticParams<C extends DiagnosticCode> = {
     ? { readonly manualInterfaces?: readonly string[] }
     : unknown) &
   (C extends "C4V-REF-001" ? { readonly prefix?: string } : unknown) &
+  (C extends "C4V-DOC-001" ? { readonly file?: string } : unknown) &
   (C extends "C4V-REF-001" | "C4V-REF-002" ? { readonly named?: string } : unknown);

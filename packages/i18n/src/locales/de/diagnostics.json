@@ -1,5 +1,11 @@
 {
   "C4V-CAP-001": "Die Fähigkeit „{{capability}}“ wird von keinem System und keinem Modul unterstützt (Lücke).",
+  "C4V-DOC-001": "Das Dokument „{{document}}“ hat keinen gültigen Text: {{textProblem}}.",
+  "C4V-DOC-002": "Kein Dokument nennt die Datei „{{file}}“, darum findet sie in der App niemand. Legen Sie ein „document“ an, das sie mit „file“ nennt, oder löschen Sie die Datei.",
+  "C4V-DOC-003": "Das Dokument „{{document}}“ beschreibt den archivierten Prozess „{{process}}“. Ordnen Sie es dem Prozess zu, der ihn ablöst, oder löschen Sie es, wenn es niemand mehr braucht.",
+  "C4V-DOC-004": "Das Dokument „{{document}}“ beschreibt den Schritt „{{step}}“ des Prozesses „{{process}}“, aber der Prozess hat keinen solchen Schritt. Ordnen Sie es dem richtigen Schritt oder dem ganzen Prozess zu.",
+  "C4V-DOC-005": "Der Text in „{{file}}“ lässt sich nicht lesen: {{unreadable}}. Alles andere wird wie gewohnt gelesen.",
+  "C4V-DOC-006": "Der Prozess „{{process}}“ auf der Stufe „{{stage}}“ hat keine Arbeitsanweisung, weder für den ganzen Prozess noch für einen seiner Schritte. Schreiben Sie eine, oder verlinken Sie sie mit „url“, wenn sie in einem anderen System liegt.",
   "C4V-FILE-001": "Die Abteilung „{{department}}“ steht im Ordner „departments/{{folder}}/“. Die ID im Block muss dem Ordnernamen entsprechen.",
   "C4V-FILE-002": "„{{kind}} {{id}}“ ist an dieser Stelle nicht erlaubt. Katalogelemente gehören nach „catalog/“ (in Abteilungsdateien nur mit „local“), Abteilungen in ihren Ordner unter „departments/“, die Dokumente einer Abteilung in deren Block „department“.",
   "C4V-FILE-003": "Die Abteilung „{{department}}“ muss genau einmal mit Anzeigenamen deklariert werden. Weitere Blöcke ohne Namen ergänzen diese Deklaration nur.",

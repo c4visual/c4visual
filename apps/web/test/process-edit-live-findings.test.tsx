@@ -441,6 +441,8 @@ describe("live findings in the process editor", () => {
       ["1 Verknüpfung geändert", "neutral"],
       ["0 neue Fehler", "ok"],
       ["2 neu", "neutral"],
+      // The called process has a work instruction, so C4V-DOC-006 is answered.
+      ["1 behoben", "ok"],
     ]);
     expect(within(saveBar()).getByRole("button", { name: "Speichern" })).toHaveProperty(
       "disabled",
@@ -470,10 +472,11 @@ describe("live findings in the process editor", () => {
     expect(panel().querySelector('[data-code="C4V-PR-011"]')).not.toBeNull();
     await linkProcess(user, "logistik");
     expect(panel().querySelector('[data-code="C4V-PR-011"]')).toBeNull();
+    // Logistik's process also has a work instruction (C4V-DOC-006).
     expect(chips()).toEqual([
       ["1 Verknüpfung geändert", "neutral"],
       ["0 neue Fehler", "ok"],
-      ["1 behoben", "ok"],
+      ["2 behoben", "ok"],
     ]);
   });
 

@@ -30,7 +30,7 @@ the engine. All companies, vendors and URLs are fictional.
 
 ## Expected diagnostics
 
-The engine's golden test asserts **exactly** this list: 0 errors, 15 warnings, 13 infos. Each
+The engine's golden test asserts **exactly** this list: 0 errors, 17 warnings, 13 infos. Each
 finding is intentional and demonstrates an analysis. Every `.c4v` and `.bpmn` file sits in the
 layout and the one BPMN file is named by `o2c`, so neither C4V-FILE-006 nor C4V-PR-008 appears
 (this README is ignored without a finding). The systems' well-known properties are well-formed
@@ -39,7 +39,10 @@ process Auftragsannahme per Fax leaves the value-stream findings, and no active 
 `triggers` it, so neither C4V-VS-004 nor C4V-VS-009 appears. Logistik's process Ware annehmen und
 einlagern is a core process on no value stream, but Procure-to-Pay, which has a stage, calls it:
 no C4V-VS-006. That one call leads back to no process and names no archived one, so neither
-C4V-PR-010 nor C4V-PR-011 appears. The two
+C4V-PR-010 nor C4V-PR-011 appears, and since that process has a work instruction, Procure-to-Pay
+gets no C4V-DOC-006. Each of the three documents has its text, no `.md` file below `departments/` or
+`catalog/` is left without a document, and each described step exists, so none of C4V-DOC-001 to
+C4V-DOC-005 appears. The two
 date-relative findings (C4V-VAL-008, C4V-VAL-009) are not part of a compile; `validate` adds them
 for its reference date, and the example's dates trigger none before 2029-03-30 (the EDI
 converter's notice period).
@@ -52,6 +55,8 @@ converter's notice period).
 | warning | C4V-LOC-001 | `element:einkauf.lieferantenbewertung` | Shadow IT: supplier rating in Excel |
 | warning | C4V-LOC-001 | `interface:einkauf.erp_bewertung` | Undocumented export into that Excel file |
 | warning | C4V-LOC-001 | `element:produktion.schichtplan` | Shadow IT: shift planning in Excel |
+| warning | C4V-DOC-006 | `process:o2c` | Order-to-Cash is on a stage of the value stream and has no work instruction (spec 1.6) |
+| warning | C4V-DOC-006 | `process:plan_to_produce` | Nor has Plan-to-Produce |
 | warning | C4V-KPI-001 | `measure:umsatz` | Vertrieb's KPI "Umsatz" has no definition (`description`) yet |
 | warning | C4V-KPI-008 | `measure:nettoumsatz` | Two KPIs called "Umsatz": Geschäftsführung's Nettoumsatz (its alias) beside Vertrieb's Umsatz |
 | warning | C4V-KPI-008 | `measure:umsatz` | The same pair, reported at Vertrieb's measure |
@@ -104,7 +109,7 @@ pnpm --filter @c4visual/cli build
 node apps/cli/dist/c4visual.mjs validate examples/muster-fertigung --lang en
 ```
 
-It prints exactly the twenty-eight findings of the table above, one line each, and exits with code 0
+It prints exactly the thirty findings of the table above, one line each, and exits with code 0
 (no errors). From 2029-03-30 on, the current date adds date-relative infos about the systems'
 contracts and vendor support; `--today 2026-11-14` keeps the output as it is here:
 
@@ -118,7 +123,7 @@ examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:71:11  Warning  C4V-
 examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:71:11  Info  C4V-KPI-002  The KPI “umsatz” is linked to no data yet: no “from” names the field or the data it is computed from, and no “formula” the KPIs it is computed from.
 examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:71:11  Warning  C4V-KPI-008  The KPIs “umsatz” and “nettoumsatz” (department “geschaeftsfuehrung”) are both called “Umsatz”. Agree on one definition or tell the names apart.
 
-0 errors, 15 warnings, 13 infos
+0 errors, 17 warnings, 13 infos
 ```
 
 Without `--lang` the output is German, the workspace's `defaultLocale`. More to try:

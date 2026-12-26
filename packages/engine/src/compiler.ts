@@ -83,7 +83,7 @@ function isSourceFile(path: string): boolean {
 class IncrementalCompiler implements Compiler {
   readonly session: WorkspaceSession;
   #files: ReadonlyMap<string, string> = new Map();
-  #documents: DocumentList = [];
+  #documents: DocumentList | undefined;
   /** By `.c4v` path: the partial model of the `ParsedFile` the session gave last. */
   #partials = new Map<string, CachedPartial>();
   /** By `.bpmn` path: the parse result of the content it was parsed from. */
@@ -97,7 +97,7 @@ class IncrementalCompiler implements Compiler {
     session.limitTo(isSourceFile);
   }
 
-  load(files: FileSet, documents: DocumentList = []): Promise<CompileResult> {
+  load(files: FileSet, documents?: DocumentList): Promise<CompileResult> {
     const next = new Map(files);
     return this.#enqueue(async () => {
       const linked = await this.session.load([...next].filter(([path]) => isSourceFile(path)));
@@ -136,7 +136,7 @@ class IncrementalCompiler implements Compiler {
 
   async #compile(
     files: ReadonlyMap<string, string>,
-    documents: DocumentList,
+    documents: DocumentList | undefined,
     linked: LinkedWorkspace,
   ): Promise<CompileResult> {
     this.#files = files;

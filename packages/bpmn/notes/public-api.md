@@ -144,5 +144,6 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   that means something else while no list names a change.
 - **`checkBpmnLinks(model, files) → { diagnostics, coverage }`**: runs `bpmnLinkRules` (one module
   per code in `src/rules/`, `{ code, severity, check(context) }` like the model rules) over every
-  process with a `bpmnFile`. Diagnostics are sorted with `compareDiagnostics`; coverage is per
+  process with a `bpmnFile`, and `unknownDescribedSteps` (C4V-DOC-004, `src/rules/doc-004.ts`) over every
+  document: it lies here because a drawn task is a step (ADR-0049 §2). Diagnostics are sorted with `compareDiagnostics`; coverage is per
   parsed process, by key.

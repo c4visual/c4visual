@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { applyOperations, compile, createCompiler } from "@c4visual/engine";
-import { contentIdOf, type DocumentFile } from "@c4visual/model";
+import {
+  contentIdOf,
+  type DocumentFile,
+  diagnosticsDelta,
+  introducesErrors,
+} from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import { fileSet } from "./helpers";
 
@@ -32,7 +37,10 @@ describe("compile with documents", () => {
   test("counts them, in any order, and an unreadable one stops nothing", async () => {
     const result = await compile(FILES, [BROKEN, ERP]);
     expect(result.stats.files).toMatchObject({ catalog: 1, document: 2, ignored: 0 });
-    expect(result.diagnostics).toEqual([]);
+    expect(result.diagnostics.map(({ code, params }) => [code, params.file])).toEqual([
+      ["C4V-DOC-002", "catalog/erp.md"],
+      ["C4V-DOC-005", "catalog/latin1.md"],
+    ]);
     expect(Object.keys(result.model.elements)).toEqual(["org:muster"]);
     expect(await compile(FILES, [ERP, BROKEN])).toEqual(result);
   });
@@ -109,5 +117,79 @@ describe("applyOperations with documents", () => {
     expect([...applied.files.keys()]).toEqual(["catalog/neu.md", "catalog/org.c4v"]);
     expect(applied.deleted).toEqual(["catalog/alt.md"]);
     expect(applied.result.stats.files.document).toBe(2);
+  });
+});
+
+describe("findings about documents", () => {
+  const FILE = "departments/einkauf/bestellen.md";
+  const files = fileSet({
+    "catalog/org.c4v": `company muster "Muster GmbH" { }`,
+    "departments/einkauf/einkauf.c4v": `department einkauf "Einkauf" {
+  process p2p "Beschaffung" { category support  step anlegen "Anlegen" { } }
+  document anleitung "Anleitung" {
+    kind work_instruction
+    file "bestellen.md"
+    describes p2p step "fehlt"
+  }
+}
+`,
+  });
+  const codes = ({ diagnostics }: Awaited<ReturnType<typeof compile>>) =>
+    diagnostics.map(({ code }) => code);
+
+  test("without a list the caller does not know the texts: nothing is called missing or left over", async () => {
+    expect(codes(await compile(files))).toEqual(["C4V-DOC-004"]);
+    expect(codes(await compile(files, []))).toEqual(["C4V-DOC-001", "C4V-DOC-004"]);
+    const other = document("departments/einkauf/anderer.md");
+    expect(codes(await compile(files, [document(FILE)]))).toEqual(["C4V-DOC-004"]);
+    expect(codes(await compile(files, [document(FILE), other]))).toEqual([
+      "C4V-DOC-002",
+      "C4V-DOC-004",
+    ]);
+    // A text that cannot be read exists, and has one finding.
+    const latin1 = { path: FILE, id: null, unreadable: "encoding" } as const;
+    expect(codes(await compile(files, [latin1]))).toEqual(["C4V-DOC-005", "C4V-DOC-004"]);
+  });
+
+  test("the incremental compiler and a plan of operations find the same", async () => {
+    const compiler = createCompiler();
+    expect(await compiler.load(files)).toEqual(await compile(files));
+    expect(await compiler.update({ documents: [] })).toEqual(await compile(files, []));
+    const list = [document(FILE)];
+    expect(await compiler.update({ documents: list })).toEqual(await compile(files, list));
+
+    const operation = { op: "setDescription", element: "process:p2p", description: "Neu" } as const;
+    const plan = async (options: Parameters<typeof applyOperations>[2]) => {
+      const applied = await applyOperations(files, [operation], options);
+      if (!applied.ok) throw new Error(applied.failure.reason);
+      return codes(applied.result);
+    };
+    expect(await plan({})).toEqual(["C4V-DOC-004"]);
+    expect(await plan({ documents: [] })).toEqual(["C4V-DOC-001", "C4V-DOC-004"]);
+    // An extra text counts only for a caller that knows the others.
+    const extraChanges = { upsert: [{ path: FILE, content: "Text" }], delete: [] };
+    expect(await plan({ documents: [], extraChanges })).toEqual(["C4V-DOC-004"]);
+    expect(await plan({ extraChanges })).toEqual(["C4V-DOC-004"]);
+  });
+
+  test("a text moved with its document changes no finding; one deleted alone is a new error", async () => {
+    const moved = "departments/einkauf/texte/bestellen.md";
+    const before = await compile(files, [document(FILE)]);
+    const alone = await compile(files, []);
+    expect(introducesErrors(diagnosticsDelta(before.diagnostics, alone.diagnostics))).toBe(true);
+    const path = "departments/einkauf/einkauf.c4v";
+    const text = files.get(path)?.replace('"bestellen.md"', '"texte/bestellen.md"') ?? "";
+    const both = await compile(new Map(files).set(path, text), [document(moved, FILE)]);
+    const delta = diagnosticsDelta(before.diagnostics, both.diagnostics);
+    expect(delta).toEqual({ introduced: [], resolved: [] });
+    // A text nobody names stays the same finding when its file moves.
+    const readme = document("departments/einkauf/README.md");
+    const old = await compile(files, [document(FILE), readme]);
+    const next = await compile(files, [document(FILE), { ...readme, path: "catalog/README.md" }]);
+    const movedPaths = { [readme.path]: "catalog/README.md" };
+    expect(diagnosticsDelta(old.diagnostics, next.diagnostics, { movedPaths })).toEqual({
+      introduced: [],
+      resolved: [],
+    });
   });
 });

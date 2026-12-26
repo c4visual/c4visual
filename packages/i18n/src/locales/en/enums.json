@@ -51,6 +51,17 @@
     "test_case": "Test case",
     "work_instruction": "Work instruction"
   },
+  "documentTextProblem": {
+    "both": "it names both “file” and “url”, but a text has only one place",
+    "missing": "the file “{{file}}” does not exist",
+    "neither": "it names neither “file” nor “url”",
+    "outside": "“{{file}}” is not a .md file in the folder of its own area (a department’s folder below “departments/”, “catalog/” for the catalog)"
+  },
+  "documentUnreadable": {
+    "encoding": "the file is not saved as UTF-8 or cannot be opened",
+    "name": "the file name is not allowed, or differs from another one only in upper and lower case",
+    "size": "the file is larger than 1 MB"
+  },
   "elementKind": {
     "actor": "Actor",
     "asset": "Asset",

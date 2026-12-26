@@ -45,6 +45,9 @@ const valueSets: Record<string, readonly string[]> = {
   disposition: ["keep", "invest", "migrate", "retire"],
   // §13: document `kind` (spec 1.6), a department's, then the catalog's
   documentKind: ["work_instruction", "test_case", "system_guide"],
+  // §15: the `textProblem` of C4V-DOC-001 and the `unreadable` of C4V-DOC-005 (enum params)
+  documentTextProblem: ["missing", "outside", "neither", "both"],
+  documentUnreadable: ["encoding", "size", "name"],
   // §4: declarations per namespace
   elementKind: [
     "company",

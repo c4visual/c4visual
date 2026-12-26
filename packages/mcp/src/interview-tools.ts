@@ -26,6 +26,7 @@ import {
   fieldOperationDepartments,
   type InterviewOperation,
   isCatalogOperationKind,
+  isDocumentFinding,
   isElementKey,
   isProcessDescriptionText,
   isSafeWorkspacePath,
@@ -619,6 +620,7 @@ function plannerResult(
       for (const diagnostic of result.introduced?.slice(0, INTERVIEW_TOOL_LIMITS.issues - 1) ??
         []) {
         if (
+          !isDocumentFinding(diagnostic) &&
           diagnostic.source &&
           ownPath(diagnostic.source.file) &&
           /^C4V-[A-Z]+-[0-9]{3}$/.test(diagnostic.code)

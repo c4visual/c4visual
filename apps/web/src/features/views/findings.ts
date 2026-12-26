@@ -4,14 +4,15 @@
  * on their own; `finding-cards.tsx` draws them.
  *
  * Following the Main design: its four cards are the example's Medienbruch, Stammdaten, OT and
- * capability gap findings, while the header counts every finding ("15 Warnungen, 13 Hinweise"
+ * capability gap findings, while the header counts every finding ("17 Warnungen, 13 Hinweise"
  * with the example's KPIs, reports and data links, its storage and load checks and its value
  * stream). The shadow-IT review items (C4V-LOC-*, the tab "Lokale Elemente" of Prüfung) and the
  * manual interfaces (C4V-IF-002) have KPI tiles of their own and get no card; "Alle Diagnosen"
  * leads to every finding. The KPI findings (C4V-KPI-*, spec 1.1) get no card either: their place
  * is the KPI catalogue of "Kennzahlen". Nor do
  * the findings of the physical schemas (C4V-SRC-*, spec 1.2): their place is the data-source
- * views and the table pages.
+ * views and the table pages. Nor do the documents' (C4V-DOC-*, spec 1.6): a company without work
+ * instructions has one per process of its value streams, which would push every other card out.
  */
 import type { CompanyModel, Diagnostic, ElementKey } from "@c4visual/model";
 import { type Audience, previewTarget } from "@c4visual/views";
@@ -22,11 +23,11 @@ import type { ViewTarget } from "./view-frame";
 const NO_CARD: ReadonlySet<string> = new Set(["C4V-LOC-001", "C4V-LOC-002", "C4V-IF-002"]);
 
 /**
- * Code areas the cards leave to their own pages: the measures' findings (`C4V-KPI-*`) and the
- * physical schemas' (`C4V-SRC-*`).
+ * Code areas the cards leave to their own pages: the measures' findings (`C4V-KPI-*`), the physical
+ * schemas' (`C4V-SRC-*`) and the documents' (`C4V-DOC-*`).
  */
 // The value-stream findings (spec 1.3) belong to the process map, not to the landscape's cards.
-const NO_CARD_AREAS: ReadonlySet<string> = new Set(["KPI", "SRC", "VS"]);
+const NO_CARD_AREAS: ReadonlySet<string> = new Set(["DOC", "KPI", "SRC", "VS"]);
 
 /** The most cards the landscape shows; "Alle Diagnosen" lists the rest. */
 export const MAX_FINDING_CARDS = 8;

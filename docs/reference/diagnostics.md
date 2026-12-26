@@ -48,6 +48,7 @@ each rule exactly.
 | `C4V-LOC` | [Local elements (shadow IT)](#loc-local-elements-shadow-it) |
 | `C4V-PR` | [Processes and BPMN](#pr-processes-and-bpmn) |
 | `C4V-CAP` | [Capabilities](#cap-capabilities) |
+| `C4V-DOC` | [Documents](#doc-documents) |
 | `C4V-OT` | [Shop floor (OT)](#ot-shop-floor-ot) |
 | `C4V-KPI` | [KPIs and reports](#kpi-kpis-and-reports) |
 | `C4V-SRC` | [Physical sources and the DWH](#src-physical-sources-and-the-dwh) |
@@ -195,6 +196,26 @@ A capability that no system carries. The rules: [specification](language-specifi
 | Code | Severity | What C4visual says |
 |---|---|---|
 | C4V-CAP-001 | info | No system or module supports the capability “*capability*” (gap). |
+
+## DOC: Documents
+
+Work instructions, test cases and system guides, and the `.md` files that hold their texts. The rules:
+[specification](language-specification.md#documents-spec-16). Only C4V-DOC-001 is an error. C4V-DOC-006 also
+appears where a company has no document yet: it shows which processes of the value streams have no
+instruction.
+
+| Code | Severity | What C4visual says |
+|---|---|---|
+| C4V-DOC-001 | error | The document “*document*” has no valid text: *reason*. |
+| C4V-DOC-002 | info | No document names the file “*file*”, so nobody finds it in the app. Add a “document” that names it with “file”, or delete the file. |
+| C4V-DOC-003 | warning | The document “*document*” describes the archived process “*process*”. Assign it to the process that replaces it, or delete it if nobody needs it any more. |
+| C4V-DOC-004 | warning | The document “*document*” describes the step “*step*” of the process “*process*”, but the process has no such step. Assign it to the right step, or to the process as a whole. |
+| C4V-DOC-005 | warning | The text in “*file*” cannot be read: *reason*. Everything else is read as usual. |
+| C4V-DOC-006 | warning | The process “*process*” on the stage “*stage*” has no work instruction, neither for the whole process nor for one of its steps. Write one, or link it with “url” if it is kept in another system. |
+
+The reason of C4V-DOC-001: the file does not exist; it is no `.md` file in the folder of the document's own
+area; the document names neither `file` nor `url`; or it names both. The reason of C4V-DOC-005: the file is
+not saved as UTF-8 or cannot be opened; it is larger than 1 MB; or its name is not allowed.
 
 ## OT: Shop floor (OT)
 

@@ -41,6 +41,19 @@ const EXPECTED: readonly Omit<Diagnostic, "source">[] = [
     },
     target: "stage:auftragsabwicklung.versand",
   },
+  // Two processes on a stage have no work instruction; the third calls one that has (spec 1.6).
+  {
+    severity: "warning",
+    code: "C4V-DOC-006",
+    params: { process: "process:o2c", stage: "stage:auftragsabwicklung.auftrag" },
+    target: "process:o2c",
+  },
+  {
+    severity: "warning",
+    code: "C4V-DOC-006",
+    params: { process: "process:plan_to_produce", stage: "stage:auftragsabwicklung.fertigung" },
+    target: "process:plan_to_produce",
+  },
   // The Auftrag stage expects the ERP and the warehouse system; the quote is written in the CRM
   // (spec 1.4).
   {
@@ -310,7 +323,7 @@ describe("examples/muster-fertigung: golden test", () => {
       result.stats.diagnostics.warning,
       result.stats.diagnostics.info,
     ]);
-    expect(result.stats.diagnostics).toEqual({ error: 0, warning: 15, info: 13 });
+    expect(result.stats.diagnostics).toEqual({ error: 0, warning: 17, info: 13 });
   });
 
   test("each finding points at the element it is about", () => {
@@ -368,10 +381,16 @@ describe("examples/muster-fertigung: golden test", () => {
         "15:15-15:26",
       ],
       [
+        "warning C4V-DOC-006 process:plan_to_produce",
+        "departments/produktion/produktion.c4v",
+        "20:10-20:25",
+      ],
+      [
         "info C4V-KPI-010 report:schichtbericht",
         "departments/produktion/produktion.c4v",
         "51:9-51:23",
       ],
+      ["warning C4V-DOC-006 process:o2c", "departments/vertrieb/vertrieb.c4v", "17:10-17:13"],
       ["info C4V-VS-010 process:o2c", "departments/vertrieb/vertrieb.c4v", "17:10-17:13"],
       ["warning C4V-PR-003 process:o2c", "departments/vertrieb/vertrieb.c4v", "40:9-40:21"],
       ["warning C4V-KPI-001 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "70:10-70:16"],
@@ -422,8 +441,13 @@ describe("examples/muster-fertigung: golden test", () => {
     const without = await compile(
       new Map(files).set(einkauf, exampleFile(einkauf).replace("      calls ware_annehmen\n", "")),
     );
+    // It also gives Procure-to-Pay its work instruction (spec 1.6).
     expect(without.diagnostics.map(identity).sort()).toEqual(
-      [...result.diagnostics.map(identity), "info C4V-VS-006 process:ware_annehmen"].sort(),
+      [
+        ...result.diagnostics.map(identity),
+        "info C4V-VS-006 process:ware_annehmen",
+        "warning C4V-DOC-006 process:p2p",
+      ].sort(),
     );
   });
 
@@ -452,7 +476,7 @@ describe("examples/muster-fertigung: golden test", () => {
     ]);
   });
 
-  test("a call on a step of the BPMN process changes no order, coverage or finding (spec 1.5)", async () => {
+  test("a call on a step of the BPMN process changes no order or coverage, and answers C4V-DOC-006 only", async () => {
     const vertrieb = "departments/vertrieb/vertrieb.c4v";
     const text = exampleFile(vertrieb);
     // On both ends of the Medienbruch (C4V-PR-003).
@@ -464,8 +488,13 @@ describe("examples/muster-fertigung: golden test", () => {
     const called = await compile(new Map(files).set(vertrieb, linked));
     expect(called.bpmnCoverage).toEqual(result.bpmnCoverage);
     expect(called.stepSequences).toEqual(result.stepSequences);
+    // The called process has a work instruction (spec 1.6).
+    const others = result.diagnostics.filter(
+      (d) => identity(d) !== "warning C4V-DOC-006 process:o2c",
+    );
+    expect(others).toHaveLength(result.diagnostics.length - 1);
     expect(called.diagnostics.map((d) => [d.code, d.target, d.params])).toEqual(
-      result.diagnostics.map((d) => [d.code, d.target, d.params]),
+      others.map((d) => [d.code, d.target, d.params]),
     );
   });
 
@@ -487,7 +516,7 @@ describe("examples/muster-fertigung: golden test", () => {
     expect(result.stats).toEqual({
       files: { config: 1, catalog: 11, department: 7, bpmn: 1, document: 3, ignored: 1 },
       elements: Object.keys(result.model.elements).length,
-      diagnostics: { error: 0, warning: 15, info: 13 },
+      diagnostics: { error: 0, warning: 17, info: 13 },
     });
   });
 

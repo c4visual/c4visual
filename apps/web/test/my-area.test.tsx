@@ -69,9 +69,10 @@ describe("department data", () => {
       ["C4V-MD-003"],
       [],
     ]);
-    // Its folder (the Medienbruch, the quote outside the target, its KPI), Stammdaten and an interface it owns: as on the design.
+    // Its folder (the Medienbruch, the quote outside the target, the missing instruction, its KPI), Stammdaten and an interface it owns: as on the design.
     expect(area.findings.map((finding) => [finding.code, finding.target])).toEqual(
       expect.arrayContaining([
+        ["C4V-DOC-006", "process:o2c"],
         ["C4V-VS-010", "process:o2c"],
         ["C4V-PR-003", "process:o2c"],
         ["C4V-KPI-001", "measure:umsatz"],
@@ -81,7 +82,7 @@ describe("department data", () => {
         ["C4V-IF-002", "interface:erp_webshop_preise"],
       ]),
     );
-    expect(area.findings).toHaveLength(7);
+    expect(area.findings).toHaveLength(8);
     expect(departmentArea(await exampleCompiled(), "org:nirgendwo")).toBeUndefined();
   });
 
@@ -161,7 +162,7 @@ describe("Mein Bereich page", () => {
     ).toBe("/r/main/masterdata/data-ownership");
 
     const review = screen.getByRole("region", { name: "Zu prüfen" });
-    expect(within(review).getByRole("heading").textContent).toBe("Zu prüfen · 7");
+    expect(within(review).getByRole("heading").textContent).toBe("Zu prüfen · 8");
     expect(
       [...review.querySelectorAll("[data-code]")].map((card) => card.getAttribute("data-code")),
     ).toEqual(

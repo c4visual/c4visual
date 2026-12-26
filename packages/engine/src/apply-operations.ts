@@ -158,7 +158,7 @@ export async function applyOperations(
       current = next;
     }
 
-    const documents = documentsAfter(options.documents ?? [], extra);
+    const documents = documentsAfter(options.documents, extra);
     const changes = fileChanges(files, current, documents);
     const result = await pipeline.compile(current, linked, documents.list);
     const delta = diagnosticsDelta(before.diagnostics, result.diagnostics, {
@@ -309,15 +309,19 @@ function extraChangesOf(changes: FileChangeSet | undefined): ExtraChanges | unde
 
 /** The documents after the extra changes, and what those did not change. */
 interface DocumentsAfter {
-  readonly list: DocumentList;
+  /** Absent when the caller gave no list: then nobody knows which texts there are. */
+  readonly list: DocumentList | undefined;
   /** Extra texts equal to the ones the workspace has. */
   readonly unchanged: ReadonlySet<string>;
   readonly deleted: readonly string[];
 }
 
 /** The Markdown files once `extra` is applied: a `FileSet` never holds the ones that were there. */
-function documentsAfter(documents: DocumentList, extra: ExtraChanges | undefined): DocumentsAfter {
-  const byPath = new Map(documents.map((file) => [file.path, file]));
+function documentsAfter(
+  documents: DocumentList | undefined,
+  extra: ExtraChanges | undefined,
+): DocumentsAfter {
+  const byPath = new Map((documents ?? []).map((file) => [file.path, file]));
   const deleted = (extra?.delete ?? []).filter((path) => byPath.delete(path));
   const unchanged = new Set<string>();
   for (const [path, content] of extra?.upsert ?? []) {
@@ -326,7 +330,8 @@ function documentsAfter(documents: DocumentList, extra: ExtraChanges | undefined
     if (file.id !== null && byPath.get(path)?.id === file.id) unchanged.add(path);
     byPath.set(path, file);
   }
-  return { list: documentList(byPath.values()), unchanged, deleted };
+  const list = documents === undefined ? undefined : documentList(byPath.values());
+  return { list, unchanged, deleted };
 }
 
 /**
@@ -434,9 +439,9 @@ class Pipeline {
       }
     | undefined;
 
-  readonly #documents: DocumentList;
+  readonly #documents: DocumentList | undefined;
 
-  constructor(files: FileSet, extra: ExtraChanges | undefined, documents: DocumentList = []) {
+  constructor(files: FileSet, extra: ExtraChanges | undefined, documents?: DocumentList) {
     this.#documents = documents;
     const bpmn = new Map(classifyFiles(files).bpmnSources);
     for (const path of extra?.delete ?? []) bpmn.delete(path);
@@ -525,7 +530,7 @@ class Pipeline {
   async compile(
     files: FileSet,
     linked: LinkedWorkspace,
-    documents: DocumentList = this.#documents,
+    documents: DocumentList | undefined = this.#documents,
   ): Promise<CompileResult> {
     const input = classifyFiles(files, documents);
     const versionError = checkDslVersion(files.get(WORKSPACE_CONFIG_FILE));

@@ -12,6 +12,11 @@ describe("RULES", () => {
     expect(codes).toEqual(
       expect.arrayContaining([
         "C4V-CAP-001",
+        "C4V-DOC-001",
+        "C4V-DOC-002",
+        "C4V-DOC-003",
+        "C4V-DOC-005",
+        "C4V-DOC-006",
         "C4V-IF-001",
         "C4V-IF-002",
         "C4V-IF-003",
@@ -90,6 +95,11 @@ describe("RULES", () => {
     const severities = Object.fromEntries(RULES.map((rule) => [rule.code, rule.severity]));
     expect(severities).toMatchObject({
       "C4V-CAP-001": "info",
+      "C4V-DOC-001": "error",
+      "C4V-DOC-002": "info",
+      "C4V-DOC-003": "warning",
+      "C4V-DOC-005": "warning",
+      "C4V-DOC-006": "warning",
       "C4V-OT-001": "warning",
       "C4V-PR-003": "warning",
       "C4V-PR-005": "warning",

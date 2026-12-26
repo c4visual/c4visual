@@ -939,6 +939,8 @@ test("compiler guidance drops foreign locations and all raw params/messages", as
     ok: false,
     code: "compile_errors",
     introduced: [
+      // No provider gets a finding about documents (ADR-0049 §8).
+      { code: "C4V-DOC-001", severity: "error", source: { file: OWN, range }, params: {} },
       {
         code: "C4V-REF-001",
         severity: "error",

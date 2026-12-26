@@ -162,12 +162,14 @@ export function renderDiagnosticWith(
   resolveKey: ResolveKey,
   options: RenderDiagnosticOptions = {},
 ): string {
-  const values = messageParams(diagnostic, resolveKey, options);
+  const params = messageParams(diagnostic, resolveKey, options);
+  const values = { ...params };
   for (const [name, set] of Object.entries(diagnosticEnumParams)) {
-    const value = values[name];
+    const value = params[name];
     const labels = Object.hasOwn(texts.enums, set) ? texts.enums[set] : undefined;
     if (value !== undefined && labels !== undefined && Object.hasOwn(labels, value)) {
-      values[name] = labels[value] as string;
+      // A label may name another param (the `file` of C4V-DOC-001).
+      values[name] = interpolate(labels[value] as string, params);
     }
   }
   const messages = texts.diagnostics;
