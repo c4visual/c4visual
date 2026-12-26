@@ -1025,7 +1025,8 @@ export class GitWorkspace {
    */
   async commitParents(rev: string): Promise<Map<string, readonly string[]>> {
     const commit = await this.resolveOrThrow(rev);
-    const listing = await this.readById(["rev-list", "--parents", commit, "--"]);
+    // By ancestry, not by date: a computer whose clock is ahead must not put a commit before what contains it.
+    const listing = await this.readById(["rev-list", "--parents", "--topo-order", commit, "--"]);
     const parents = new Map<string, readonly string[]>();
     for (const line of listing.stdout.toString("utf8").split("\n")) {
       const [id, ...rest] = line.split(" ");

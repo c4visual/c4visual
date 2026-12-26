@@ -27,6 +27,7 @@ import {
   documentChanges,
   isUnreadable,
   RefHistory,
+  type RefMove,
 } from "./history.ts";
 
 // Who stands behind a document's text, and what the text rests on (ADR-0049 §7, #558). App data in
@@ -157,7 +158,9 @@ export class DocumentApprovals {
     if (documents.length === 0) return;
     const old = event.old ?? (await this.startOf(event.ref, head));
     const before: Compiled = old === null ? NOTHING : (await models.readCompiled(old)).result;
-    const history = await this.historyOf(head);
+    // Read anew: somebody may have looked at the head before this update was known.
+    this.histories.delete(head);
+    const history = await this.historyOf(head, { from: event.old, to: head });
     /** What a key of the version before may be called now, and what one of now was called then. */
     const then = (key: string) =>
       (old === null ? [] : history.earlierKeys(key, old)).flatMap(({ name, instead }) => {
@@ -749,12 +752,15 @@ export class DocumentApprovals {
     return { models: this.models(), db: this.db };
   }
 
-  private historyOf(head: string): Promise<RefHistory> {
+  private historyOf(head: string, update?: RefMove): Promise<RefHistory> {
     let reading = this.histories.get(head);
     if (reading === undefined) {
-      reading = RefHistory.read(this.historyDeps(), head);
+      reading = RefHistory.read(this.historyDeps(), head, update);
       this.histories.set(head, reading);
-      reading.catch(() => this.histories.delete(head));
+      const mine = reading;
+      reading.catch(() => {
+        if (this.histories.get(head) === mine) this.histories.delete(head);
+      });
       const [oldest] = this.histories.keys();
       if (this.histories.size > HISTORIES && oldest !== undefined) this.histories.delete(oldest);
     }

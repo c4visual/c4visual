@@ -13,7 +13,7 @@ import {
   WORKSPACE_CONFIG_FILE,
   WorkspaceError,
 } from "@c4visual/workspace";
-import { and, eq, inArray, like, or } from "drizzle-orm";
+import { and, eq, like, or } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { auditEvents, documentApprovals } from "../db/schema.ts";
 import { appWrittenCommits } from "../model/app-commits.ts";
@@ -90,9 +90,9 @@ class Graph {
   readonly parents: ReadonlyMap<string, readonly string[]>;
   readonly keys: Steps;
   readonly paths: Steps;
-  /** Commits `main` or a scenario is known to have stood on. */
-  private readonly heads: ReadonlySet<string>;
-  /** These and the app's own commits, one bit for each commit's number. */
+  /** Where the ref stood before the update that brought each commit in, as far as the audit log says. */
+  private readonly stoodOn = new Map<string, string>();
+  /** The app's own commits and those a write was recorded for, one bit for each commit's number. */
   private readonly versions: Uint8Array;
   /** The app's merges: their first parent is the ref they were merged into. */
   private readonly ownMerges: ReadonlySet<string>;
@@ -115,28 +115,39 @@ class Graph {
     keys: Steps,
     paths: Steps,
     own: ReadonlySet<string>,
-    heads: ReadonlySet<string>,
+    recorded: readonly string[],
+    updates: readonly RefMove[],
     read: (commit: string) => Promise<{ has(key: string): boolean }>,
   ) {
     this.parents = parents;
     this.keys = keys;
     this.paths = paths;
     this.ownMerges = own;
-    this.heads = heads;
     this.read = read;
     this.order = [...parents.keys()];
     for (const commit of parents.keys()) this.numbers.set(commit, this.numbers.size);
     this.versions = new Uint8Array((this.numbers.size >> 3) + 1);
-    for (const commit of [...own, ...heads]) {
+    for (const commit of [...own, ...recorded]) {
       const number = this.numbers.get(commit);
       if (number !== undefined) setBit(this.versions, number);
+    }
+    const seen = new Set<string>();
+    for (const { from, to } of updates) {
+      const open = [to];
+      for (let at = open.pop(); at !== undefined; at = open.pop()) {
+        const before = parents.get(at);
+        if (before === undefined || seen.has(at)) continue;
+        seen.add(at);
+        if (from !== null) this.stoodOn.set(at, from);
+        open.push(...before);
+      }
     }
   }
 
   /**
-   * The version before `commit` on a ref: its first parent, but for a merge made outside the app the side the ref
-   * is known to have stood on (a `git pull` that was pushed has it as the second parent), else the only side with
-   * versions of a ref. `open` when nothing tells, as in a repository adopted from elsewhere.
+   * The version before `commit` on a ref: its first parent, but for a merge made outside the app the side on which the
+   * ref stood before (a `git pull` that was pushed has it as the second parent). Without the audit log the
+   * only side with versions of a ref; `open` when nothing tells, as in a repository adopted from elsewhere.
    */
   lineParent(commit: string): LineParent {
     let found = this.before.get(commit);
@@ -144,15 +155,19 @@ class Graph {
       const [first, ...others] = this.parents.get(commit) ?? [];
       found = { parent: first, open: false };
       if (first !== undefined && others.length > 0 && !this.ownMerges.has(commit)) {
-        found = this.sideOf(first, others);
+        found = this.sideOf(commit, first, others);
       }
       this.before.set(commit, found);
     }
     return found;
   }
 
-  private sideOf(first: string, others: readonly string[]): LineParent {
-    const known = [first, ...others].find((side) => this.heads.has(side));
+  private sideOf(commit: string, first: string, others: readonly string[]): LineParent {
+    const stood = this.stoodOn.get(commit);
+    const known =
+      stood === undefined
+        ? undefined
+        : [first, ...others].find((side) => this.reaches(side, stood));
     if (known !== undefined) return { parent: known, open: false };
     const here = others.some((other) => this.hasVersions(first, other));
     const there = others.filter((other) => this.hasVersions(other, first));
@@ -282,7 +297,12 @@ export class RefHistory {
     }
   }
 
-  static async read(deps: HistoryDependencies, head: string): Promise<RefHistory> {
+  /** `update`: the one that just moved a ref to `head`, which the audit log does not have yet. */
+  static async read(
+    deps: HistoryDependencies,
+    head: string,
+    update?: RefMove,
+  ): Promise<RefHistory> {
     const [parents, renamed, moved, origins] = await Promise.all([
       deps.models.commitParents(head),
       deps.models.trailersBetween(null, head, RENAMED_KEY_TRAILER),
@@ -293,24 +313,32 @@ export class RefHistory {
     const own = await appWrittenCommits(deps.db, [
       ...new Set([...renamed, ...moved].map(({ commit }) => commit)),
     ]);
-    // Which side of a merge is shown as the ref's own is told by the trailer alone, so it is the same after a
-    // restore without the database; both sides are true, and nothing else depends on it.
+    // The trailer alone tells the app's merges, so they are the same after a restore without the database: it
+    // decides which side of a merge is shown as the ref's own, and nothing else.
     const app = new Set(origins.map(({ commit }) => commit));
-    const outside = [...parents].filter(
-      ([commit, before]) => before.length > 1 && !app.has(commit),
-    );
-    const heads = await knownHeads(deps.db, [...new Set(outside.flatMap(([, before]) => before))]);
+    const outside = [...parents].some(([commit, before]) => before.length > 1 && !app.has(commit));
+    const { recorded, updates } = outside
+      ? await refVersions(deps.db)
+      : { recorded: [], updates: [] };
     return new RefHistory(
       head,
-      new Graph(parents, new Steps(renamed, own), new Steps(moved, own), app, heads, async (at) => {
-        try {
-          const { elements } = (await deps.models.readCompiled(at)).result.model;
-          return { has: (key) => Object.hasOwn(elements, key) };
-        } catch (error) {
-          if (isUnreadable(error)) return { has: () => true };
-          throw error;
-        }
-      }),
+      new Graph(
+        parents,
+        new Steps(renamed, own),
+        new Steps(moved, own),
+        app,
+        recorded,
+        [...updates, ...(update === undefined ? [] : [update])],
+        async (at) => {
+          try {
+            const { elements } = (await deps.models.readCompiled(at)).result.model;
+            return { has: (key) => Object.hasOwn(elements, key) };
+          } catch (error) {
+            if (isUnreadable(error)) return { has: () => true };
+            throw error;
+          }
+        },
+      ),
     );
   }
 
@@ -522,30 +550,36 @@ export interface EarlierName {
   readonly instead: readonly string[];
 }
 
-/** Which of `commits` `main` or a scenario stood on: by the audit log, and by the writes recorded here. */
-async function knownHeads(
+/** One update of `main` or a scenario; `from` is `null` for a new branch. */
+export interface RefMove {
+  readonly from: string | null;
+  readonly to: string;
+}
+
+/** The commits a write was recorded for, and every update of `main` and the scenarios in their order. */
+async function refVersions(
   db: HistoryDependencies["db"],
-  commits: readonly string[],
-): Promise<ReadonlySet<string>> {
-  if (commits.length === 0) return new Set();
-  const approving = or(eq(auditEvents.ref, "main"), like(auditEvents.ref, "scenario/%"));
-  const updates = and(eq(auditEvents.type, "ref-update"), approving);
-  const wanted = [...commits];
-  const [after, before, recorded] = await Promise.all([
-    db
-      .selectDistinct({ commit: auditEvents.newCommit })
-      .from(auditEvents)
-      .where(and(updates, inArray(auditEvents.newCommit, wanted))),
-    db
-      .selectDistinct({ commit: auditEvents.oldCommit })
-      .from(auditEvents)
-      .where(and(updates, inArray(auditEvents.oldCommit, wanted))),
+): Promise<{ recorded: string[]; updates: RefMove[] }> {
+  const [recorded, updates] = await Promise.all([
     db
       .selectDistinct({ commit: documentApprovals.commit })
       .from(documentApprovals)
       .where(eq(documentApprovals.fromCommit, false)),
+    db
+      .select({ from: auditEvents.oldCommit, to: auditEvents.newCommit })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.type, "ref-update"),
+          or(eq(auditEvents.ref, "main"), like(auditEvents.ref, "scenario/%")),
+        ),
+      )
+      .orderBy(auditEvents.id),
   ]);
-  return new Set([...after, ...before, ...recorded].flatMap(({ commit }) => commit ?? []));
+  return {
+    recorded: recorded.map(({ commit }) => commit),
+    updates: updates.flatMap(({ from, to }) => (to === null ? [] : [{ from, to }])),
+  };
 }
 
 /** A document in one version: under which key, where it is declared, and its text. */

@@ -6,7 +6,7 @@ import { contentIdOf } from "@c4visual/model";
 import { type GitRunner, processGitRunner } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { documentApprovals, documentFactRows, users } from "../src/db/schema.ts";
+import { auditEvents, documentApprovals, documentFactRows, users } from "../src/db/schema.ts";
 import { storeAppCommit } from "../src/model/app-commits.ts";
 import { client } from "./git-client.ts";
 import { PUSH_TIMEOUT, pushing } from "./git-push-fixtures.ts";
@@ -213,8 +213,14 @@ const counting = (processes: string[]): GitRunner => ({
 });
 
 /** A push as the server records it: `ref` moved from `old` to `head`, by `who`. */
-const pushed = (s: Started, who: { userId: string }, ref: string, old: string, head: string) =>
-  s.app.documentApprovals.refUpdated({
+const pushed = async (
+  s: Started,
+  who: { userId: string },
+  ref: string,
+  old: string,
+  head: string,
+) => {
+  await s.app.documentApprovals.refUpdated({
     type: "ref-update",
     actor: { userId: who.userId, tokenId: null, transport: "git" },
     origin: "git",
@@ -223,6 +229,16 @@ const pushed = (s: Started, who: { userId: string }, ref: string, old: string, h
     new: head,
     paths: [],
   });
+  await s.server.db.insert(auditEvents).values({
+    type: "ref-update",
+    actorId: who.userId,
+    transport: "git",
+    origin: "git",
+    ref,
+    oldCommit: old,
+    newCommit: head,
+  });
+};
 
 /** Renames a document's id as the editor's F2 does, recorded by the app. */
 const renameDocument = (
@@ -1201,6 +1217,43 @@ describe("merges made with a git client", () => {
     expect(complete).toBe(true);
   });
 
+  test.each(["main", SCENARIO])(
+    "the other branch merged into a local commit of %s: its own versions stay listed",
+    async (ref) => {
+      const s = await start();
+      await scenario(s);
+      const other = ref === "main" ? SCENARIO : "main";
+      const theirs = await commit(s, s.expert, other, { "catalog/stoerungen.md": "Anders.\n" });
+      const one = await commit(s, s.both, ref, { [TEXT_FILE]: "Eins.\n" });
+      const two = await commit(s, s.both, ref, { [TEXT_FILE]: "Zwei.\n" });
+      const files = { "catalog/organization.c4v": 'company m "M" { }\n' };
+      const merged = (
+        await writeCommits(s.repoPath, [
+          { ref: null, parent: two, files, author: LOCAL },
+          {
+            ref,
+            parent: 0,
+            merge: theirs,
+            files: { "catalog/stoerungen.md": "Anders.\n" },
+            author: LOCAL,
+          },
+        ])
+      )[1] as string;
+      await pushed(s, s.expert, ref, two, merged);
+      for (const withLog of [true, false]) {
+        if (!withLog) await s.server.db.delete(auditEvents);
+        const again = await commit(s, s.expert, ref, { "catalog/x.c4v": `// ${withLog}\n` });
+        expect(again).not.toBe(merged);
+        const { versions, complete } = await versionsAt(s, ref);
+        expect(
+          versions.map(({ commit }) => commit),
+          `log ${withLog}`,
+        ).toEqual([two, one, s.main]);
+        expect(complete).toBe(true);
+      }
+    },
+  );
+
   test("many of them cost no git process each", async () => {
     const processes: string[] = [];
     const s = await start({ runner: counting(processes) });
@@ -1424,6 +1477,18 @@ describe("one text recorded twice", () => {
     expect(approval).toMatchObject({ person: "Kai Keyuser" });
     expect(told(basis)[1]).toEqual(before);
   });
+});
+
+test("a commit of a computer whose clock is ahead comes after everything that contains it", async () => {
+  const s = await start();
+  const [ahead, , , head] = await writeCommits(s.repoPath, [
+    { ref: null, parent: s.main, files: { "x.txt": "a" }, time: 4_000_000_000 },
+    { ref: null, parent: s.main, merge: 0, files: { "x.txt": "a" } },
+    { ref: null, parent: 1, files: { "x.txt": "b" } },
+    { ref: "main", parent: 2, merge: 0, files: { "x.txt": "c" } },
+  ]);
+  const order = [...(await s.app.models.commitParents(head as string)).keys()];
+  expect(order.slice(-2)).toEqual([ahead, s.main]);
 });
 
 test("a history longer than what is read still lists the text at hand", async () => {

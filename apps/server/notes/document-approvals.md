@@ -33,8 +33,9 @@ on demand by `settle`); the old name stays possible, since a conflict may have b
 text decides. After conflicting renames on both sides and a further one a name may stay unknown: the text then
 counts as taken over, never as approved.
 
-**The ref's own line** (`Graph.lineParent`) is the first parent, but at a merge made outside the app the side `main` or a
-scenario stood on by the audit log or a recorded write, else the only side with commits of the app (by trailer).
+**The ref's own line** (`Graph.lineParent`) is the first parent, but at a merge made outside the app the side on which the
+ref stood before the update that brought the merge in (the audit log's `ref-update`; `recordUpdate` passes its own,
+which is not logged yet), else the only side with commits of the app (by trailer) or a recorded write.
 So a pushed `git pull` loses none of main's versions. Where nothing tells (an adopted repository), `otherSide` follows
 the parent the text came from as it is, and `complete` is false when a side with a text of its own is left out.
 
