@@ -76,6 +76,9 @@ export function changelogSections(changelog) {
 /** The folders of the demo company a public demo compares its repository with (ADR-0037). */
 export const DEMO_COMPANY_PATHS = ["examples/demo-company", "examples/demo-company-layer"];
 
+/** Their READMEs, which no install loads (`readDemoLayer` in apps/server): no public demo notices them. */
+const DEMO_READMES = DEMO_COMPANY_PATHS.map((path) => `:(exclude)${path}/README.md`);
+
 /**
  * The CHANGELOG lint (#383): every release section above `[UPGRADE_NOTES_SINCE]`, and the
  * Unreleased section once it has entries, starts with valid upgrade notes. With
@@ -115,7 +118,7 @@ export function changelogProblems(
 }
 
 /**
- * Whether the demo company changed since the newest `v*` tag reachable from HEAD; `null` when
+ * Whether what a public demo loads of the demo company changed since the newest `v*` tag reachable from HEAD; `null` when
  * the history holds no such tag (a shallow CI checkout).
  */
 export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
@@ -127,7 +130,8 @@ export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
   } catch {
     return null;
   }
-  return git("diff", "--name-only", `${tag}..HEAD`, "--", ...DEMO_COMPANY_PATHS).trim() !== "";
+  const paths = [...DEMO_COMPANY_PATHS, ...DEMO_READMES];
+  return git("diff", "--name-only", `${tag}..HEAD`, "--", ...paths).trim() !== "";
 }
 
 /** The version of `cwd`'s root package.json while it has no `v*` tag (a release commit), else `null`. */

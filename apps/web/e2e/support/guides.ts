@@ -148,13 +148,15 @@ export async function fitDiagram(page: Page, diagram: Locator) {
 /**
  * Grows the window to the end of `element` (24px below it), keeping its width, with the page at
  * its top and nothing focused: a picture from the page's top down to `element` without
- * scrolling. Again until the end stays put, since a taller window may move it (a canvas sized
- * by the window).
+ * scrolling. Again until the end stays put, since a taller window may move it: a canvas sized by
+ * the window, or a rail as high as the window, which shows a little more of its content each
+ * round. The rounds only stop a page that never settles.
  */
 export async function growWindowTo(page: Page, element: Locator) {
   const width = page.viewportSize()?.width;
   if (width === undefined) throw new Error("the page has no viewport");
-  for (let round = 0; round < 4; round++) {
+  const heights: number[] = [];
+  for (let round = 0; round < 20; round++) {
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       window.scrollTo(0, 0);
@@ -163,9 +165,10 @@ export async function growWindowTo(page: Page, element: Locator) {
     if (box === null) throw new Error("the element is not drawn");
     const height = Math.ceil(box.y + box.height + 24);
     if (height === page.viewportSize()?.height) return;
+    heights.push(height);
     await page.setViewportSize({ width, height });
   }
-  throw new Error("the element's end keeps moving");
+  throw new Error(`the element's end keeps moving: ${heights.join(", ")}`);
 }
 
 /**

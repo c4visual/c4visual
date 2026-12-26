@@ -304,8 +304,8 @@ switch starts afresh. One module holds the plumbing (`features/edit/section-edit
 - `SectionEditFooter`: "Vorschau wird berechnet …" while pending, else the change line
   (`sectionChangeLine`, a full-width 13px `text-2` line, `data-changes-line`) and the delta
   as one line (`editPreviewText`'s chips and the form's `sentence`, else `sectionDeltaLine`: the
-  first new finding "Warnung: …", else "Behoben: …", else "Befunde unverändert", chosen by state,
-  not by position), "Abbrechen", "Vorschlag senden" (Experts and admins "Als Vorschlag speichern",
+  most severe new finding "Warnung: …", of several the first and one about documents (C4V-DOC-*) last, else
+  "Behoben: …", else "Befunde unverändert", chosen by state, not by position), "Abbrechen", "Vorschlag senden" (Experts and admins "Als Vorschlag speichern",
   "Speichern"; a Key-User on their own proposal's ref "Zum Vorschlag hinzufügen", which sends
   `append`, `SUBMIT_LABELS[modes.primary]`) and the 12px reason of a disabled one (the
   panel's `blocker`). It carries `data-section-footer`.

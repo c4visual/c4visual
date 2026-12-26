@@ -176,13 +176,52 @@ describe("findings about documents", () => {
     const path = "departments/einkauf/einkauf.c4v";
     const broken = (statement: string) =>
       new Map(files).set(path, files.get(path)?.replace('file "bestellen.md"', statement) ?? "");
-    for (const statement of ["file bestellen.md", "file", 'url "https://dms.example']) {
-      const found = codes(await compile(broken(statement), []));
+    // With the text in the workspace: it is not called needless either.
+    for (const statement of [
+      "file bestellen.md",
+      "file",
+      'file "bestellen.md',
+      'fiel "bestellen.md"',
+      'url "https://dms.example',
+    ]) {
+      const found = codes(await compile(broken(statement), [document(FILE)]));
       expect(found, statement).toContain("C4V-SYN-001");
       expect(found, statement).not.toContain("C4V-DOC-001");
+      expect(found, statement).not.toContain("C4V-DOC-002");
     }
     // Without a syntax error in the document, the missing statement is the finding.
     expect(codes(await compile(broken(""), []))).toEqual(["C4V-DOC-001", "C4V-DOC-004"]);
+  });
+
+  test("a document whose name is no string lost its text to the syntax error too", async () => {
+    const path = "departments/e/e.c4v";
+    for (const name of ["Bestellen", "„Bestellen“", "'Bestellen'"]) {
+      const text = `department e "E" { document d ${name} { kind work_instruction  file "x.md" } }`;
+      const found = codes(
+        await compile(fileSet({ [path]: text }), [document("departments/e/x.md")]),
+      );
+      expect(
+        found.filter((code) => code.startsWith("C4V-DOC-")),
+        name,
+      ).toEqual([]);
+      expect(
+        found.some((code) => code.startsWith("C4V-SYN-")),
+        name,
+      ).toBe(true);
+    }
+  });
+
+  test("a document that lost nothing keeps its finding beside a syntax error", async () => {
+    const found = async (text: string) =>
+      codes(await compile(fileSet({ "departments/e/e.c4v": text }), []));
+    // Without `kind` (C4V-SYN-001 as well): two mistakes, so mending one brings no new error.
+    expect(await found('department e "E" { document d "D" { } }')).toEqual(
+      expect.arrayContaining(["C4V-DOC-001", "C4V-SYN-001"]),
+    );
+    // The department's closing brace is missing, behind the document.
+    expect(await found('department e "E" { document d "D" { kind work_instruction }')).toEqual(
+      expect.arrayContaining(["C4V-DOC-001", "C4V-SYN-001"]),
+    );
   });
 
   test("a document in the wrong place has the finding of its place only", async () => {

@@ -782,7 +782,7 @@ step keeps its system, data and role: they say what it hands over and gets back.
 process is not offered; a step that already names one shows its name and "Archiviert".
 While editing in the process editor, a process that leads back to this one (C4V-PR-010) and an
 archived one (C4V-PR-011) are named at the task, as on the process page, and counted in the save bar; the form of a process
-without a diagram names the first new finding in its footer. Both are warnings and block no save.
+without a diagram names the most severe new finding in its footer. Both are warnings and block no save.
 The save dialog and the review say the change in words ("jetzt beschrieben in Prozess …"). The link
 is saved in the `.c4v` file. Creating the called process is not part of the form.
 

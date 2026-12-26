@@ -42,7 +42,7 @@ existing files.
 - Database schema: unchanged
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades))
+- Manual steps: none
 
 ### Added
 

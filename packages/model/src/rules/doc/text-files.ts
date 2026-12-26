@@ -19,9 +19,16 @@ export function textFiles(documents: DocumentList): TextFiles {
   };
 }
 
-/** Whether the document stands in a file of its own area; elsewhere is C4V-FILE-001 or C4V-FILE-002. */
-export function isInOwnArea(document: ModelDocument): boolean {
-  return document.provenance.file.startsWith(documentFolder(document));
+/** `catalog/` or `departments/<folder>/` of a file, whatever block it holds. */
+const AREA = /^(?:catalog|departments\/[^/]+)\//;
+
+/**
+ * Whether `file` lies where the document may have its text: below its own folder. A document in the wrong
+ * place (C4V-FILE-001, C4V-FILE-002) may also have it in the area it stands in, since the text moves with it.
+ */
+export function isInFolder(file: string, document: ModelDocument): boolean {
+  const area = AREA.exec(document.provenance.file)?.[0];
+  return file.startsWith(documentFolder(document)) || (area !== undefined && file.startsWith(area));
 }
 
 /** The texts the documents of the model mean: each `file`, a misspelled one as it is suggested. */

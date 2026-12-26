@@ -76,6 +76,9 @@ describe("C4V-DOC-001: a document without a valid text", () => {
       expect(doc001.check(company, { documents: DOCUMENTS }), key).toEqual([]);
       const gone = model({ ...misplaced, provenance, file: "departments/einkauf/fehlt.md" });
       expect(doc001.check(gone, { documents: DOCUMENTS })[0]?.params.textProblem).toBe("missing");
+      // A text of a third place does not move with it.
+      const third = model({ ...misplaced, provenance, file: "departments/vertrieb/x.md" });
+      expect(doc001.check(third, { documents: DOCUMENTS })[0]?.params.textProblem).toBe("outside");
     }
   });
 

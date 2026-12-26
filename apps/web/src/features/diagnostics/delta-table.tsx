@@ -4,6 +4,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { SourceLink } from "../editor/source-link";
 import { Chip, SEVERITY_TEXT } from "../views/ui/panel";
+import { errorsFirst } from "./errors-first";
 import { type DiagnosticLabels, diagnosticMessage } from "./render";
 
 // The editor's findings delta ("Diagnosen" of the save dialog), also shown by the proposal review
@@ -21,20 +22,18 @@ export interface DeltaRow {
 }
 
 /**
- * The rows of a delta: the new findings first, then the fixed ones. New errors lead, since they block a save
- * or an upload and the list is cut (`MAX_DELTA_ROWS`); the rest keeps its order.
+ * The rows of a delta: the new findings, errors first (`errorsFirst`), then the fixed ones. The callers cut
+ * the list (`MAX_DELTA_ROWS`).
  */
 export function deltaRows(delta: {
   readonly introduced: readonly Diagnostic[];
   readonly resolved: readonly Diagnostic[];
 }): readonly DeltaRow[] {
-  const isError = ({ severity }: Diagnostic) => severity === "error";
-  const introduced = [
-    ...delta.introduced.filter(isError),
-    ...delta.introduced.filter((diagnostic) => !isError(diagnostic)),
-  ];
   return [
-    ...introduced.map((diagnostic) => ({ diagnostic, state: "introduced" as const })),
+    ...errorsFirst(delta.introduced).map((diagnostic) => ({
+      diagnostic,
+      state: "introduced" as const,
+    })),
     ...delta.resolved.map((diagnostic) => ({ diagnostic, state: "resolved" as const })),
   ];
 }

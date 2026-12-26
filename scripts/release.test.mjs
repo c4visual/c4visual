@@ -778,6 +778,10 @@ test("the comparison with the last release needs its tag in the history", () => 
     git("tag", "v1.0.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
     expect(untaggedVersion(dir)).toBeNull();
+    // A public demo loads no README, so it starts as before.
+    commit("examples/demo-company/README.md", "# Demo\n");
+    commit("examples/demo-company-layer/README.md", "# Layer\n");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
     commit("examples/demo-company/catalog/systems.c4v", "system erp {}\n");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
     // The release commit: the next version, no tag yet.

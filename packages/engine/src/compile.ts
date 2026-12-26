@@ -7,7 +7,7 @@ import {
 } from "@c4visual/bpmn";
 import {
   buildPartialModels,
-  isSyntaxError,
+  documentsWithLostStatements,
   type LinkedWorkspace,
   linkWorkspace,
   propertyValueDiagnostics,
@@ -18,6 +18,7 @@ import {
   compareDiagnostics,
   type Diagnostic,
   type DocumentList,
+  documentFolder,
   documentList,
   type FileSet,
   merge,
@@ -26,7 +27,6 @@ import {
   runRules,
   SEVERITIES,
   type Severity,
-  type SourcePosition,
   type StepSequences,
   withDocumentContents,
   withMeasureTimes,
@@ -214,39 +214,37 @@ export async function compileLinked(input: LinkedInput): Promise<CompileResult> 
         ...(classified.documents === undefined ? {} : { documents: classified.documents }),
       }),
       model,
-      linked.diagnostics,
+      linked,
     ),
     ...layoutFindings(classified.outsideLayout, classified.bpmnSources.keys(), model),
   ];
   return result(model, diagnostics, stepSequences, links.coverage, classified.fileCounts);
 }
 
-function isBefore(a: SourcePosition, b: SourcePosition): boolean {
-  return a.line < b.line || (a.line === b.line && a.character < b.character);
-}
-
 /**
- * `findings` without the C4V-DOC-001 that a document names neither `file` nor `url` when a syntax error lies
- * in it: that is what the parser lost (`file x.md` without quotes), and the syntax error is the finding.
+ * `findings` without what a syntax error makes of a document (`file x.md` without quotes): that it names
+ * neither `file` nor `url` (C4V-DOC-001), and that nobody names a text of its folder (C4V-DOC-002). The
+ * syntax error is the finding.
  */
 function withoutLostTexts(
   findings: readonly Diagnostic[],
   model: CompanyModel,
-  linked: readonly Diagnostic[],
+  linked: LinkedWorkspace,
 ): readonly Diagnostic[] {
-  const syntaxErrors = linked.filter(({ code }) => isSyntaxError(code));
-  if (syntaxErrors.length === 0) return findings;
-  return findings.filter(({ code, params, target }) => {
-    if (code !== "C4V-DOC-001" || params.textProblem !== "neither" || target === undefined)
-      return true;
-    const provenance = model.elements[target]?.provenance;
-    return !syntaxErrors.some(
-      ({ source }) =>
-        source !== undefined &&
-        source.file === provenance?.file &&
-        !isBefore(source.range.start, provenance.range.start) &&
-        !isBefore(provenance.range.end, source.range.start),
-    );
+  const lost = documentsWithLostStatements(linked.files);
+  if (lost.size === 0) return findings;
+  const folders = [...lost].flatMap((key) => {
+    const document = model.elements[key];
+    return document?.kind === "document" &&
+      document.file === undefined &&
+      document.url === undefined
+      ? [documentFolder(document)]
+      : [];
+  });
+  return findings.filter(({ code, params, target, source }) => {
+    if (code === "C4V-DOC-001")
+      return params.textProblem !== "neither" || target === undefined || !lost.has(target);
+    return code !== "C4V-DOC-002" || !folders.some((folder) => source?.file.startsWith(folder));
   });
 }
 
