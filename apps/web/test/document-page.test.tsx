@@ -17,6 +17,7 @@ const SCENARIO = "scenario/neues-erp";
 const TEXT = `# Vorbereiten\n\n1. Maske öffnen\n\n![Maske](picture:${HASH})\n`;
 const documents = new Map([
   ["departments/einkauf/bestellen.md", TEXT],
+  ["departments/einkauf/ablauf.md", "Ablauf.\n"],
   ["catalog/stoerungen.md", "Neu starten.\n"],
 ]);
 const files = new Map([
@@ -43,14 +44,28 @@ const files = new Map([
     kind work_instruction
     url "https://dms.example/a/1"
   }
+  process lager "Lager" {
+    step z_erst "1 Annehmen" { manual }
+    step m_dann "2 Prüfen" { manual }
+    step a_ende "3 Einlagern" { manual }
+  }
+  document ablauf "Ablauf" {
+    kind work_instruction
+    file "ablauf.md"
+    describes lager
+  }
+  document kaputt "Kaputt" {
+    kind work_instruction
+    file "kaputt.md"
+  }
 }
 `,
   ],
 ]);
-const result = await compile(
-  files,
-  [...documents].map(([path, text]) => documentFileOf(path, text)),
-);
+const result = await compile(files, [
+  ...[...documents].map(([path, text]) => documentFileOf(path, text)),
+  { path: "departments/einkauf/kaputt.md", id: null, unreadable: "encoding" },
+]);
 
 const answer = (more: Partial<DocumentTextResponse> = {}): DocumentTextResponse => ({
   document: KEY,
@@ -73,6 +88,7 @@ const answer = (more: Partial<DocumentTextResponse> = {}): DocumentTextResponse 
     commit: COMMIT,
     channel: "rest",
   },
+  target: null,
   basis: [],
   ...more,
 });
@@ -88,6 +104,8 @@ async function open(
     text?: DocumentTextResponse;
     main?: DocumentTextResponse;
     link?: DocumentLinkResponse;
+    /** The answer of the versions waits for it, or fails. */
+    versions?: () => Promise<Response | undefined>;
     signedOut?: boolean;
   } = {},
 ) {
@@ -101,11 +119,13 @@ async function open(
     session: options.signedOut === true ? null : session({ role: "viewer" }),
     refs: [...REFS, refInfo(SCENARIO, "scenario"), refInfo("proposal/7", "proposal")],
     workspace: { result, files, commit: COMMIT, documents },
-    routes: ({ url }: ApiRequest) => {
+    routes: async ({ url }: ApiRequest) => {
       const path = decodeURIComponent(url);
       if (!path.includes("/documents/")) return undefined;
       asked.push(path);
       if (path.endsWith("/versions")) {
+        const answered = await options.versions?.();
+        if (answered !== undefined) return answered;
         return json(200, {
           document: KEY,
           complete: true,
@@ -328,4 +348,70 @@ test("the blocks only one text has, also when one was moved in between", () => {
   expect([...(marks?.after ?? [])]).toEqual(["1", "3"]);
   expect(differingBlocks([], parseMarkdown("a"))?.after.size).toBe(1);
   expect(differingBlocks(new Array(1501).fill({ kind: "rule" }), [])).toBeUndefined();
+});
+
+test("the steps of a whole process stand in their order", async () => {
+  await open({ key: "document:einkauf.ablauf", text: answer({ text: "Ablauf.\n" }) });
+  await screen.findByText("Ablauf.");
+  const about = within(screen.getByRole("complementary", { name: "Angaben" }));
+  const steps = about.getAllByText(/^\d /).map((step) => step.textContent);
+  expect(steps).toEqual(["1 Annehmen", "2 Prüfen", "3 Einlagern"]);
+});
+
+test("a text that cannot be read names its finding", async () => {
+  await open({ key: "document:einkauf.kaputt", text: answer({ text: null, approval: null }) });
+  await screen.findByText(/keinen lesbaren Text/);
+  const findings = within(screen.getByRole("complementary", { name: "Befunde" }));
+  expect(findings.queryByText("Keine Befunde")).toBeNull();
+});
+
+test("the sheet waits for its version, and says so when nobody can tell it", async () => {
+  let release = (_: Response) => {};
+  const waiting = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  await open({ versions: () => waiting });
+  await shown();
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Drucken" });
+  expect(button.disabled).toBe(true);
+  release(json(500, { code: "internal_error", message: "x" }));
+  await waitFor(() => expect(button.disabled).toBe(false));
+  expect(sheet().textContent).toContain("Stand nicht ermittelbar");
+});
+
+test("a sheet from a proposal for a scenario belongs to the scenario", async () => {
+  await open({ ref: "proposal/7", text: answer({ target: SCENARIO }) });
+  await shown();
+  expect(sheet().textContent).toContain("Szenario neues-erp: gilt ab Go-live");
+  expect(code()).toBe(`${window.location.origin}/d/${KEY}?scenario=neues-erp`);
+});
+
+test("a print from a scenario leads on to its text when main's document is in another system", async () => {
+  const key = "document:einkauf.allgemein";
+  await open({
+    url: `/r/main/e/documents/${encodeURIComponent(key)}?scenario=neues-erp`,
+    link: {
+      main: { ref: "main", document: key, content: null },
+      scenario: { ref: SCENARIO, document: key, content: "b".repeat(40) },
+    },
+  });
+  expect(await screen.findByRole("link", { name: "Fassung im Szenario öffnen" })).toBeDefined();
+});
+
+test("a changed table head stands out", async () => {
+  const table = (unit: string) =>
+    `# Vorbereiten\n\n| Artikel | Menge (${unit}) |\n|---|---|\n| A | 1 |\n`;
+  const { user } = await open({
+    ref: SCENARIO,
+    text: answer({ text: table("kg") }),
+    link: { main: place("main", "b".repeat(40)), scenario: place(SCENARIO, own.content) },
+    main: answer({ text: table("Stück") }),
+  });
+  await shown();
+  await user.click(await screen.findByRole("button", { name: "Mit main vergleichen" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Vergleich mit main" }));
+  const head = await dialog.findByRole("columnheader", { name: "Menge (kg)" });
+  expect(head.className).toContain("bg-accent-tint");
+  const cell = dialog.getAllByRole("cell", { name: "1" })[0];
+  expect(cell?.closest("tr")?.className).not.toContain("bg-accent-tint");
 });

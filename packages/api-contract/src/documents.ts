@@ -107,6 +107,8 @@ export const DocumentTextResponse = z.object({
    * proposal it is the one of the version the proposal is for.
    */
   approval: DocumentApproval.nullable(),
+  /** The branch a proposal is for; `null` for every other ref. */
+  target: RefName.nullable(),
   /** One entry for each `describes` line that relates to an element; none without an approval. */
   basis: z.array(DocumentBasis),
 });

@@ -52,3 +52,11 @@ the sweep stores it, at startup and hourly, for every head of `main`, the scenar
 never for a commit only a proposal holds. A sweep judges heads it saw 30 seconds ago, so it never overtakes the
 record of a write; should both meet, the write's record replaces the other. A workspace without `.md` files costs
 one `ls-tree` per head. One head or document that fails is logged and costs the others nothing.
+
+**A printed code** (`locate`, route `documentLink`) holds a key and maybe a scenario. A key of `main` is looked up there, else
+what the app renamed it to since (`keysSince`). A key of a scenario means the scenario's document, and `main`'s is its
+counterpart through the version both left from (`across`): while a scenario is open one key can stand for two
+documents. An archived scenario opens nothing, but its renames still lead to `main`.
+
+**In a proposal** a text word for word as in the branch it is for has the approval from there; one the proposal did not
+touch has that of its own start; every other one has none, also a text of long ago (`beforeProposal`).

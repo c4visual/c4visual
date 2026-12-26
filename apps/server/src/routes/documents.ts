@@ -43,11 +43,12 @@ export function registerDocumentRoutes(
       document.file === undefined || document.content === undefined
         ? null
         : await models.readFile(commit, document.file);
-    const [shown, { approval, basis }] = await Promise.all([
+    const [shown, { approval, basis }, target] = await Promise.all([
       picturesIn(pictures, text ?? ""),
       approvals.approvalAt(params.ref, commit, document),
+      approvals.targetOf(params.ref),
     ]);
-    return { document: document.key, commit, text, pictures: shown, approval, basis };
+    return { document: document.key, commit, text, pictures: shown, approval, target, basis };
   });
 
   addContractRoute(app, API.documentLink, async ({ params, query }) => {

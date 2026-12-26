@@ -13,6 +13,8 @@ import {
   documentFacts,
   isElementKey,
   type ModelDocument,
+  type ProcessKey,
+  type StepSequences,
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -139,8 +141,13 @@ function DocumentDetails(props: {
     enabled: other !== undefined,
   });
   const findings = useMemo(
-    () => compiled.diagnostics.filter((diagnostic) => diagnostic.target === document.key),
-    [compiled.diagnostics, document.key],
+    () =>
+      compiled.diagnostics.filter(
+        // A text that cannot be read is a finding about its file (C4V-DOC-005).
+        ({ target, source }) =>
+          target === document.key || (target === undefined && source?.file === document.file),
+      ),
+    [compiled.diagnostics, document],
   );
   const targets = useMemo(
     () => documentFacts(model, compiled.stepSequences, document),
@@ -159,6 +166,8 @@ function DocumentDetails(props: {
   const url = document.url === undefined ? undefined : externalHttpHref(document.url);
   // The demo company is beside the own data: a code opens `main`, which does not have it.
   const code = !proposed && refKind(currentRef) !== "demo";
+  // What a proposal for a scenario does not change is the scenario's text, valid from its go-live.
+  const sheetScenario = scenarioOf(answer.data?.target ?? currentRef);
   return (
     <>
       <div className="contents print:hidden">
@@ -180,7 +189,11 @@ function DocumentDetails(props: {
               </Button>
             )}
             {text !== null && (
-              <Button onClick={() => void printWithPictures(sheet)}>
+              <Button
+                // The sheet names its version, which the history tells.
+                disabled={versions.isPending}
+                onClick={() => void printWithPictures(sheet)}
+              >
                 <HeaderButtonIcon icon={PrinterIcon} />
                 {t("documents.print.button")}
               </Button>
@@ -204,9 +217,9 @@ function DocumentDetails(props: {
             department={department}
             line={line}
             version={version}
-            scenario={scenario}
+            scenario={sheetScenario}
             address={
-              code ? printedAddress(window.location.origin, document.key, scenario) : undefined
+              code ? printedAddress(window.location.origin, document.key, sheetScenario) : undefined
             }
           />
           {line !== null && text !== null && (
@@ -223,14 +236,14 @@ function DocumentDetails(props: {
                   )}
                 </p>
               )}
-              <OtherVersion
-                scenario={scenario}
-                printedFrom={props.printedFrom}
-                places={places.data}
-                here={document}
-              />
             </div>
           )}
+          <OtherVersion
+            scenario={scenario}
+            printedFrom={props.printedFrom}
+            places={places.data}
+            here={document}
+          />
           {hasText && (
             <StateMessage
               loading={answer.isPending}
@@ -242,7 +255,7 @@ function DocumentDetails(props: {
           {text !== null && answer.data !== undefined && (
             <DocumentMarkdown text={text} pictures={answer.data.pictures} />
           )}
-          {answer.data !== undefined && text === null && (
+          {(answer.data === undefined ? !hasText && document.url === undefined : text === null) && (
             <p className="text-sm text-text-muted">{t("documents.page.noText")}</p>
           )}
           {document.url !== undefined && (
@@ -273,7 +286,13 @@ function DocumentDetails(props: {
                 </>
               )}
             </dl>
-            <Targets targets={targets} document={document} model={model} currentRef={currentRef} />
+            <Targets
+              targets={targets}
+              stepSequences={compiled.stepSequences}
+              document={document}
+              model={model}
+              currentRef={currentRef}
+            />
           </aside>
         </ElementRail>
       </ElementRow>
@@ -312,6 +331,8 @@ function approvalLine(
     : t("documents.approval.takenOver", { person, date }) + git;
 }
 
+const NOTE = "mb-5 rounded-md bg-info-bg px-3 py-2 text-[13px] text-info-text print:hidden";
+
 /** How the text on the other side stands to this one: `main`'s in a scenario, the scenario's for a printed code. */
 function OtherVersion(props: {
   readonly scenario: string | undefined;
@@ -327,10 +348,12 @@ function OtherVersion(props: {
   if (places === undefined) return null;
   if (props.scenario !== undefined) {
     if (places.main === null) {
-      return <p className="font-semibold text-info-text">{t("documents.page.fromGoLive")}</p>;
+      return <p className={cn(NOTE, "font-semibold")}>{t("documents.page.fromGoLive")}</p>;
     }
+    // Both in another system: there is no text to compare.
+    if (places.main.content === null && here.content === undefined) return null;
     return (
-      <p className="text-text-muted">
+      <p className={NOTE}>
         {t(
           places.main.content === here.content
             ? "documents.page.sameOnMain"
@@ -340,9 +363,9 @@ function OtherVersion(props: {
     );
   }
   const there = places.scenario;
-  if (there === null || there.content === null || there.content === here.content) return null;
+  if (there === null || there.content === (here.content ?? null)) return null;
   return (
-    <p className="rounded-md bg-info-bg px-3 py-2 text-info-text">
+    <p className={NOTE}>
       {t("documents.page.otherInScenario", { name: props.printedFrom })}{" "}
       <Link
         to="/r/$ref/e/documents/$key"
@@ -356,9 +379,28 @@ function OtherVersion(props: {
   );
 }
 
+/** The parts of a process as it runs; the facts themselves have no order (ADR-0049 §7). */
+function inOrder(
+  parts: DocumentTargetFacts["parts"],
+  target: string,
+  sequences: StepSequences,
+  model: CompanyModel,
+): DocumentTargetFacts["parts"] {
+  const process = findElement(model, target);
+  const order =
+    sequences[target as ProcessKey]?.order ??
+    (process?.kind === "process" ? process.steps.map(({ id }) => id) : []);
+  const place = ({ step }: { readonly step?: string }) => {
+    const at = order.indexOf(step ?? "");
+    return at === -1 ? order.length : at;
+  };
+  return parts.toSorted((a, b) => place(a) - place(b));
+}
+
 /** What the document belongs to: each process with its steps, their roles and systems, or each system. */
 function Targets(props: {
   readonly targets: readonly DocumentTargetFacts[];
+  readonly stepSequences: StepSequences;
   readonly document: ModelDocument;
   readonly model: CompanyModel;
   readonly currentRef: string;
@@ -406,7 +448,7 @@ function Targets(props: {
             )}
             {isElementKey(target, "process") && (
               <ul className="space-y-1">
-                {parts.map((part) => {
+                {inOrder(parts, target, props.stepSequences, model).map((part) => {
                   const named = (kind: string) =>
                     part.facts.flatMap(({ fact, name }) => (fact === kind && name ? [name] : []));
                   const about = [...named("performer"), ...named("system")].join(" · ");
@@ -463,6 +505,7 @@ function PrintHead(props: {
           <p className="font-semibold">{t("documents.print.scenario", { name: props.scenario })}</p>
         )}
         {props.line !== null && <p className="font-semibold">{props.line}</p>}
+        {version === undefined && <p>{t("documents.print.noVersion")}</p>}
         {version !== undefined && (
           <p>
             {t("documents.print.version", {

@@ -332,7 +332,11 @@ function TableView({
                 // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
                 key={column}
                 scope="col"
-                className={`border border-border bg-surface-subtle px-3 py-1.5 align-top font-semibold ${align(column)}`}
+                className={cn(
+                  "border border-border px-3 py-1.5 align-top font-semibold",
+                  marked("head") ? "bg-accent-tint" : "bg-surface-subtle",
+                  align(column),
+                )}
               >
                 {column === 0 && marked("head") && <MarkedNote />}
                 <Inlines nodes={cell} />

@@ -66,7 +66,7 @@
     page: c4v-document;
   }
 
-  body:has([data-document-page]) :is([data-shell-part], [role="dialog"]) {
+  body:has([data-document-page]) :is([data-shell-part], [data-rail], [role="dialog"]) {
     display: none;
   }
 

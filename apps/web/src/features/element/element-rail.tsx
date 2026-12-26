@@ -44,7 +44,7 @@ export function ElementRail(props: {
 }) {
   const { audience } = useAudience();
   return (
-    <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 print:hidden" data-rail="">
+    <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4" data-rail="">
       {props.children}
       <FindingsPanel findings={props.findings} model={props.model} />
       {audience === "expert" && <SourcePanel source={props.source} currentRef={props.currentRef} />}

@@ -6,8 +6,10 @@ import {
   isWorkspaceFilePath,
   movedPathsProblem,
   type Origin,
+  parseScenarioArchiveRef,
   type RefInfo,
   refKind,
+  SCENARIO_ARCHIVE_PREFIX,
   snapshotNoteOf,
   snapshotTagMessage,
   withMovedPaths,
@@ -670,6 +672,19 @@ export class ModelService {
   /** The best common ancestor of two commits, or `null` for unrelated histories. */
   async mergeBase(a: string, b: string): Promise<string | null> {
     return (await this.workspace()).mergeBase(a, b);
+  }
+
+  /** The head of the newest archive of `scenario/<slug>`, or `null`. */
+  async archivedScenarioHead(slug: string): Promise<string | null> {
+    let newest: { readonly generation: number; readonly commit: string } | null = null;
+    for (const { ref, commit } of await (await this.workspace()).listArchiveRefs(
+      SCENARIO_ARCHIVE_PREFIX,
+    )) {
+      const parsed = parseScenarioArchiveRef(ref);
+      if (parsed?.slug !== slug || parsed.generation < (newest?.generation ?? 0)) continue;
+      newest = { generation: parsed.generation, commit };
+    }
+    return newest?.commit ?? null;
   }
 
   /** Whether commit `a` is an ancestor of (or is) `b` (`GitWorkspace.isAncestor`). */

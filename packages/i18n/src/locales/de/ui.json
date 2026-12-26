@@ -1867,6 +1867,7 @@
       "button": "Drucken",
       "code": "QR-Code zur aktuellen Fassung dieses Dokuments",
       "codeHelp": "Der Code öffnet die Fassung, die heute gilt.",
+      "noVersion": "Stand nicht ermittelbar",
       "scenario": "Szenario {{name}}: gilt ab Go-live",
       "version": "Stand {{date}} · Version {{id}}"
     },

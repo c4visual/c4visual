@@ -1620,7 +1620,135 @@ describe("a printed code", () => {
   });
 });
 
+describe("a printed code whose key stands for two documents", () => {
+  const key = (id: string) => `document:einkauf.${id}`;
+  /** On `ref`, the document gets another name, and its old one goes to a new document. */
+  const replace = async (s: Started, ref: string, to: string) => {
+    await renameDocument(s, ref, "bestellen", to);
+    await commit(s, s.expert, ref, {
+      [EINKAUF]: withSecond("bestellen", "neu.md", einkauf({ id: to })),
+      "departments/einkauf/neu.md": "Ganz neu.\n",
+    });
+  };
+
+  test("the scenario gave the key to a new document: not main's old one", async () => {
+    const s = await start();
+    await scenario(s);
+    await replace(s, SCENARIO, "bestellen_alt");
+    await commit(s, s.expert, "main", { "catalog/stoerungen.md": "Inzwischen.\n" });
+    const link = await linkTo(s, DOCUMENT, "neues-erp");
+    expect(link.main).toBeNull();
+    expect(link.scenario).toMatchObject({ content: contentIdOf("Ganz neu.\n") });
+    expect((await linkTo(s, key("bestellen_alt"), "neues-erp")).main).toMatchObject({
+      document: DOCUMENT,
+    });
+    // A sheet of main itself still means main's.
+    expect((await linkTo(s, DOCUMENT)).main).toMatchObject({ content: contentIdOf("Alt.\n") });
+    await intoMain(s, s.expert);
+    expect((await linkTo(s, DOCUMENT, "neues-erp")).main).toMatchObject({
+      content: contentIdOf("Ganz neu.\n"),
+    });
+  });
+
+  test("main gave the key to a new document: the scenario's leads to the renamed one", async () => {
+    const s = await start();
+    await scenario(s);
+    await replace(s, "main", "aufgeben");
+    expect((await linkTo(s, DOCUMENT, "neues-erp")).main).toMatchObject({
+      document: key("aufgeben"),
+      content: contentIdOf("Alt.\n"),
+    });
+  });
+
+  test("both sides renamed it, and main gave the old name away: still main's renamed one", async () => {
+    const s = await start();
+    const { number, head } = await propose(s, s.expert, s.expert, { "catalog/x.c4v": "// 1\n" });
+    const renamed = await call(s, s.expert, "POST", `/api/v1/proposals/${number}/commits`, {
+      expectedHead: head,
+      changes: { upsert: [{ path: EINKAUF, content: einkauf({ id: "auf_main" }) }] },
+      origin: "editor",
+      renamedKeys: { [DOCUMENT]: key("auf_main") },
+    });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    await commit(s, s.expert, "main", { "catalog/stoerungen.md": "Inzwischen.\n" });
+    await scenario(s);
+    await renameDocument(s, SCENARIO, "bestellen", "im_szenario");
+    await merge(s, s.expert, number, (await s.workspace.resolve(`proposal/${number}`)) as string);
+    await commit(s, s.expert, "main", {
+      [EINKAUF]: withSecond("bestellen", "neu.md", einkauf({ id: "auf_main" })),
+      "departments/einkauf/neu.md": "Etwas anderes.\n",
+    });
+    expect((await linkTo(s, key("im_szenario"), "neues-erp")).main).toMatchObject({
+      document: key("auf_main"),
+    });
+  });
+
+  test("a scenario that was given up still tells what it renamed", async () => {
+    const s = await start();
+    await scenario(s);
+    await renameDocument(s, SCENARIO, "bestellen", "bestellung");
+    const archived = await call(s, s.expert, "POST", "/api/v1/scenarios/neues-erp/archive");
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+    expect(await linkTo(s, key("bestellung"), "neues-erp")).toMatchObject({
+      main: { document: DOCUMENT },
+      scenario: null,
+    });
+  });
+});
+
 describe("the approval in a proposal", () => {
+  test("a text main has word for word by now has main's approval", async () => {
+    const s = await start();
+    const { number } = await propose(s, s.expert, s.expert, { [TEXT_FILE]: "Gleich.\n" });
+    const ref = `proposal/${number}`;
+    expect((await textAt(s, ref)).approval).toBeNull();
+    const given = await commit(s, s.both, "main", { [TEXT_FILE]: "Gleich.\n" });
+    expect((await textAt(s, ref)).approval).toMatchObject({ state: "approved", commit: given });
+  });
+
+  test("none of its own versions is approved, and it names the branch it is for", async () => {
+    const s = await start();
+    await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });
+    await commit(s, s.expert, "main", { [TEXT_FILE]: "Danach.\n" });
+    const { number, head } = await propose(s, s.expert, s.expert, {
+      [TEXT_FILE]: "Freigegeben.\n",
+    });
+    const more = await call(s, s.expert, "POST", `/api/v1/proposals/${number}/commits`, {
+      expectedHead: head,
+      changes: { upsert: [{ path: TEXT_FILE, content: "Zuletzt.\n" }] },
+      origin: "editor",
+    });
+    expect(more.status, JSON.stringify(more.body)).toBe(200);
+    const { versions } = await versionsAt(s, `proposal/${number}`);
+    expect(versions.map(({ approval }) => approval?.state ?? null)).toEqual([
+      null,
+      null,
+      "taken-over",
+      "approved",
+      "taken-over",
+    ]);
+    expect((await textAt(s, `proposal/${number}`)).target).toBe("main");
+    expect((await textAt(s, "main")).target).toBeNull();
+  });
+
+  test("facts follow a process main renamed after the proposal was made", async () => {
+    const s = await start();
+    const { number } = await propose(s, s.expert, s.expert, { "catalog/stoerungen.md": "Neu.\n" });
+    await commit(
+      s,
+      s.expert,
+      "main",
+      { [EINKAUF]: einkauf({ process: "beschaffung" }) },
+      {
+        renamedKeys: { "process:p2p": "process:beschaffung" },
+      },
+    );
+    expect((await textAt(s, "main")).basis).toMatchObject([{ target: "process:beschaffung" }]);
+    expect((await textAt(s, `proposal/${number}`)).basis).toMatchObject([
+      { target: "process:p2p", step: "bestellen" },
+    ]);
+  });
+
   test("a text it changes has none, also when it brings back an approved one", async () => {
     const s = await start();
     await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });

@@ -192,6 +192,10 @@ test("the sheet stands alone, with its approval and its code", async ({ page }, 
   const source = pdf.toString("latin1");
   expect(source).toMatch(/\/MediaBox\s*\[0 0 59[45](\.\d+)? 84[12](\.\d+)?\]/);
   expect(source.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  // Every other page prints as it always did.
+  await page.goto("/r/main/e/element%3Aerp");
+  await expect(page.locator("[data-rail]")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("a printed code opens the document after a rename, also for somebody who signs in first", async ({
