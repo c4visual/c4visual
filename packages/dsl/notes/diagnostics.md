@@ -131,6 +131,12 @@
   `STRING`), or the token itself if the parser accepted it, and the top-level keywords at the end
   of the file. `syntaxDiagnostics` lexes such a file once more for the token offsets (only when
   one occurs), so it takes the parser services (`Lexer`, `ParserErrorMessageProvider`).
+  **Only its own file decides a finding:** Chevrotain puts every error at the end of a file on one
+  shared end-of-file token, often with the same message (`'}'` missing), so (token, message) names
+  an error only within one parse. `C4visualParserErrorMessageProvider.collect` therefore runs each
+  parse and ties the expected tokens to that parse's own exceptions; keyed by token across parses,
+  the file parsed last decided the `expected` of every unclosed file, and repairing it made the
+  unchanged error of another file look new to `diagnosticsDelta`.
   **Soft keywords** (spec §2): `collapseSoftKeywords` (`expected-tokens.ts`) writes a list
   that holds every soft keyword (the `Id` rule's expansion) as one `ID`, in the grammar FIRST sets
   and in the lists Chevrotain gives; a list with only some of them (their statements) keeps them.

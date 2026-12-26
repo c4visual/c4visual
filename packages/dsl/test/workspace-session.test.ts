@@ -785,3 +785,48 @@ describe("a session limited to some paths (limitTo)", () => {
 function never(): never {
   throw new Error("unexpected");
 }
+
+describe("unclosed files: a finding at the end of a file depends only on its own file", () => {
+  // Every error at the end of a file has the parser's one end-of-file token and often the same
+  // message; `diagnosticsDelta` compares the params, so repairing one file must not change them
+  // in another.
+  const INTERFACES = "catalog/a.c4v";
+  const DEPARTMENT = "departments/lo/a.c4v";
+  const unclosed: ReadonlyMap<string, string> = new Map([
+    [INTERFACES, 'interface x erp -> erp "X" {'],
+    ["catalog/s.c4v", 'system erp "E" {}'],
+    [DEPARTMENT, 'department lo "L" {'],
+  ]);
+  const session = createWorkspaceSession();
+  const files = new Map(unclosed);
+
+  /** The `expected` of the one finding of `file`. */
+  function expected(result: WorkspaceLinkResult, file: string): string {
+    const found = result.linked.files.find((candidate) => candidate.file === file)?.diagnostics;
+    expect(found).toHaveLength(1);
+    return String(found?.[0]?.params.expected);
+  }
+
+  async function step(file: string, content: string): Promise<WorkspaceLinkResult> {
+    files.set(file, content);
+    const result = await session.update({ upsert: [[file, content]] });
+    await expectLinked(result, files);
+    return result;
+  }
+
+  test("load, repair the other file, break it again, edit the file itself", async () => {
+    const loaded = await session.load(unclosed);
+    await expectLinked(loaded, files);
+    const own = expected(loaded, INTERFACES);
+    expect(own).toMatch(/^'protocol', 'format', 'trigger', /);
+    expect(expected(loaded, DEPARTMENT)).toMatch(/^'role', 'local', 'process', /);
+
+    const repaired = await step(DEPARTMENT, 'department lo "L" {}');
+    expect(expected(repaired, INTERFACES)).toBe(own);
+    const broken = await step(DEPARTMENT, 'department lo "L" { ');
+    expect(expected(broken, INTERFACES)).toBe(own);
+    const edited = await step(INTERFACES, 'interface x erp -> erp "Y" {');
+    expect(expected(edited, INTERFACES)).toBe(own);
+    expect(expected(edited, DEPARTMENT)).toBe(expected(loaded, DEPARTMENT));
+  });
+});
