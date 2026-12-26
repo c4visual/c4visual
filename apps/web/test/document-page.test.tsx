@@ -230,6 +230,7 @@ test("in a scenario: its text, how main stands to it, and both beside each other
   await shown();
   expect(await screen.findByText("Heute gilt auf main ein anderer Text.")).toBeDefined();
   expect(code()).toBe(`${window.location.origin}/d/${KEY}?scenario=neues-erp`);
+  expect(sheet().textContent).toContain("Szenario neues-erp: gilt ab Go-live");
   await user.click(screen.getByRole("button", { name: "Mit main vergleichen" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Vergleich mit main" }));
   const main = await dialog.findByRole("region", { name: "Heute (main)" });
@@ -308,13 +309,23 @@ test("the printed address keeps the key readable", () => {
   );
 });
 
+test("steps of a list and rows of a table are compared one by one", () => {
+  const text = (step: string, row: string) =>
+    parseMarkdown(
+      `1. Scannen\n2. ${step}\n3. Buchen\n\n| A | B |\n|---|---|\n| 1 | 2 |\n| ${row} | 4 |`,
+    );
+  const marks = differingBlocks(text("Zählen", "3"), text("Wiegen", "5"));
+  expect([...(marks?.before ?? [])]).toEqual(["0.1", "1.1"]);
+  expect([...(marks?.after ?? [])]).toEqual(["0.1", "1.1"]);
+});
+
 test("the blocks only one text has, also when one was moved in between", () => {
   const [before, after] = ["Eins\n\nZwei\n\nDrei", "Eins\n\nNeu\n\nDrei\n\nVier"].map(
     parseMarkdown,
   );
   const marks = differingBlocks(before ?? [], after ?? []);
-  expect([...(marks?.before ?? [])]).toEqual([1]);
-  expect([...(marks?.after ?? [])]).toEqual([1, 3]);
+  expect([...(marks?.before ?? [])]).toEqual(["1"]);
+  expect([...(marks?.after ?? [])]).toEqual(["1", "3"]);
   expect(differingBlocks([], parseMarkdown("a"))?.after.size).toBe(1);
   expect(differingBlocks(new Array(1501).fill({ kind: "rule" }), [])).toBeUndefined();
 });

@@ -21,7 +21,7 @@ then the page shows the text as it is written. The parser's character names use 
 pages print as before; the shell's parts carry `data-shell-part`. `useLightPrint` takes the `dark` class off while the
 browser prints. The QR code is one SVG path from `uqr`.
 
-**Comparison.** `differing-blocks.ts` marks the blocks only one text has. No Monaco: this page is for every audience.
+**Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has. No Monaco: this page is for every audience.
 
 `DocumentMarkdown` (or `useMarkdownTree` with `MarkdownView`) is the renderer for every other place that shows a
 document. The interview's `AssistantMarkdown` stays apart: it shows no links on purpose.

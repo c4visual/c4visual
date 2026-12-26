@@ -204,6 +204,7 @@ function DocumentDetails(props: {
             department={department}
             line={line}
             version={version}
+            scenario={scenario}
             address={
               code ? printedAddress(window.location.origin, document.key, scenario) : undefined
             }
@@ -431,6 +432,7 @@ function PrintHead(props: {
   readonly department: string;
   readonly line: string | null;
   readonly version: { readonly commit: string; readonly at: string } | undefined;
+  readonly scenario: string | undefined;
   /** What the code opens; `undefined` for a sheet without one. */
   readonly address: string | undefined;
 }) {
@@ -456,6 +458,10 @@ function PrintHead(props: {
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {/* A sheet for the future must not hang as today's. */}
+        {props.scenario !== undefined && (
+          <p className="font-semibold">{t("documents.print.scenario", { name: props.scenario })}</p>
+        )}
         {props.line !== null && <p className="font-semibold">{props.line}</p>}
         {version !== undefined && (
           <p>

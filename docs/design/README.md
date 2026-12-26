@@ -2905,7 +2905,7 @@ The token roles are in [Editor](#editor).
 - **Text:** headings start one level below the page's title. Tables have `border` lines and a `surface-subtle` head and
   scroll in themselves. Task lists show boxes in place of the bullets, numbered ones keep their numbers. A picture that
   is gone is a dashed box with its description.
-- **Comparison:** the blocks only one side has on `accent-tint`, named „Unterschied:“ for screen readers.
+- **Comparison:** the blocks, list entries and table rows only one side has on `accent-tint`, named „Unterschied:“ for screen readers.
 - **The printed sheet:** the light theme whatever the screen shows; the head with a 32 mm QR code at the right, then the
   text, nothing of the app around it.
 

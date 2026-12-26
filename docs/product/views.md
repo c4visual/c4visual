@@ -1163,9 +1163,10 @@ system guide ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)
   steps, roles and systems, or systems, modules and interfaces.
 - **In a scenario** the page shows the scenario's text and whether `main` has the same, another or none („Gilt ab
   Go-live“). „Mit main vergleichen“ puts both whole texts beside each other, below each other on a phone, with the
-  blocks highlighted that only one of them has.
+  blocks, steps and table rows highlighted that only one of them has.
 - **„Drucken“**, also from the browser's menu, prints a sheet of its own on A4 in the light theme: title, kind,
-  department, the line on the approval, date and short commit of the version, and a QR code. No code on a text that is
+  department, the line on the approval, date and short commit of the version, and a QR code; from a scenario also
+  „Szenario …: gilt ab Go-live“. No code on a text that is
   only proposed, nor on the demo company's.
 - **The code** opens `/d/<key>`, for a print from a scenario with `?scenario=<name>`. It holds no version: it follows
   the renames the app recorded, asks for the sign-in when needed, and opens `main`, else the scenario. When `main` has

@@ -1867,6 +1867,7 @@
       "button": "Print",
       "code": "QR code to the current version of this document",
       "codeHelp": "The code opens the version that is valid today.",
+      "scenario": "Scenario {{name}}: valid from go-live",
       "version": "As of {{date}} · Version {{id}}"
     },
     "text": {

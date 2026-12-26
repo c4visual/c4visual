@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { cn } from "../../lib/utils";
 import type { Align, Block, Inline, ListItem } from "./markdown-tree";
 import { parseInWorker } from "./parse-markdown";
 
@@ -48,7 +49,8 @@ export function DocumentMarkdown(props: {
 
 /**
  * {@link DocumentMarkdown} of a text that was read already. `headingLevel` is the level of the text's first-level
- * headings, one below the heading of the page around it; `marked` the blocks that stand out, by their place.
+ * headings, one below the heading of the page around it; `marked` the parts that stand out, by their place
+ * (`differing-blocks.ts`).
  */
 export function MarkdownView({
   text,
@@ -61,7 +63,7 @@ export function MarkdownView({
   readonly tree: readonly Block[] | null | undefined;
   readonly pictures: readonly DocumentPicture[];
   readonly headingLevel?: number;
-  readonly marked?: ReadonlySet<number>;
+  readonly marked?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   const [large, setLarge] = useState<{ picture: StoredPicture; alt: string }>();
@@ -91,16 +93,14 @@ export function MarkdownView({
           <Blocks blocks={tree} heading={headingLevel} />
         ) : (
           tree.map((block, index) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-              key={index}
-              className={marked.has(index) ? "rounded-md bg-accent-tint px-3 py-1" : undefined}
-            >
-              {marked.has(index) && (
-                <span className="sr-only">{t("documents.compare.different")}</span>
-              )}
-              <BlockView block={block} heading={headingLevel} />
-            </div>
+            // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+            <Marked key={index} on={marked.has(String(index))}>
+              <BlockView
+                block={block}
+                heading={headingLevel}
+                marked={(part) => marked.has(`${index}.${part}`)}
+              />
+            </Marked>
           ))
         )}
       </div>
@@ -139,6 +139,26 @@ export function MarkdownView({
   );
 }
 
+const MARK = "rounded-md bg-accent-tint";
+
+/** What stands out in a comparison: by its colour, and by a word for those who do not see it. */
+function Marked({ on, children }: { readonly on: boolean; readonly children: ReactNode }) {
+  return (
+    <div className={on ? `${MARK} px-3 py-1` : undefined}>
+      {on && <MarkedNote />}
+      {children}
+    </div>
+  );
+}
+
+function MarkedNote() {
+  const { t } = useTranslation();
+  return <span className="sr-only">{t("documents.compare.different")}</span>;
+}
+
+/** Whether an entry or a row of a block stands out, by its number, and a table's head. */
+type IsMarked = (part: number | "head") => boolean;
+
 function Blocks({
   blocks,
   heading,
@@ -155,7 +175,15 @@ function Blocks({
 
 const HEADING_SIZE = ["text-2xl", "text-xl", "text-lg", "text-base", "text-base", "text-base"];
 
-function BlockView({ block, heading }: { readonly block: Block; readonly heading: number }) {
+function BlockView({
+  block,
+  heading,
+  marked = () => false,
+}: {
+  readonly block: Block;
+  readonly heading: number;
+  readonly marked?: IsMarked;
+}) {
   switch (block.kind) {
     case "heading": {
       const Heading = `h${Math.min(6, block.level + heading - 1)}` as "h2";
@@ -182,6 +210,7 @@ function BlockView({ block, heading }: { readonly block: Block; readonly heading
           heading={heading}
           tight={block.tight}
           ordered={block.ordered}
+          marked={marked(index)}
         />
       ));
       const space = block.tight ? "space-y-1" : "space-y-3";
@@ -195,7 +224,7 @@ function BlockView({ block, heading }: { readonly block: Block; readonly heading
       return <ul className={`list-disc pl-7 ${space}`}>{items}</ul>;
     }
     case "table":
-      return <TableView block={block} />;
+      return <TableView block={block} marked={marked} />;
     case "quote":
       return (
         <blockquote className="space-y-3 border-border border-l-4 pl-4 text-text-2">
@@ -218,13 +247,16 @@ function ItemView({
   heading,
   tight,
   ordered,
+  marked,
 }: {
   readonly item: ListItem;
   readonly heading: number;
   readonly tight: boolean;
   readonly ordered: boolean;
+  readonly marked: boolean;
 }) {
   const { t } = useTranslation();
+  const note = marked && <MarkedNote />;
   // A tight item's paragraph is the item itself, without the space around a paragraph.
   const body = item.blocks.map((block, index) =>
     tight && block.kind === "paragraph" ? (
@@ -237,8 +269,15 @@ function ItemView({
       <BlockView key={index} block={block} heading={heading} />
     ),
   );
-  const space = tight ? "space-y-1" : "space-y-3";
-  if (item.checked === undefined) return <li className={space}>{body}</li>;
+  const space = cn(tight ? "space-y-1" : "space-y-3", marked && `${MARK} px-2`);
+  if (item.checked === undefined) {
+    return (
+      <li className={space}>
+        {note}
+        {body}
+      </li>
+    );
+  }
   return (
     // The box takes the bullet's place; a number stays, since "step 4" may be named elsewhere.
     <li className={ordered ? undefined : "-ml-6 list-none"}>
@@ -250,7 +289,10 @@ function ItemView({
           aria-label={t(item.checked ? "documents.text.done" : "documents.text.open")}
           className="mt-1.5 size-4 shrink-0"
         />
-        <div className={`min-w-0 flex-1 ${space}`}>{body}</div>
+        <div className={cn("min-w-0 flex-1", space)}>
+          {note}
+          {body}
+        </div>
       </div>
     </li>
   );
@@ -262,7 +304,13 @@ const ALIGN: Record<NonNullable<Align>, string> = {
   right: "text-right",
 };
 
-function TableView({ block }: { readonly block: Extract<Block, { kind: "table" }> }) {
+function TableView({
+  block,
+  marked,
+}: {
+  readonly block: Extract<Block, { kind: "table" }>;
+  readonly marked: IsMarked;
+}) {
   const { t } = useTranslation();
   const align = (column: number) => ALIGN[block.align[column] ?? "left"];
   // A row can hold more cells than the head: they are shown, or a part of the text would be missing.
@@ -286,6 +334,7 @@ function TableView({ block }: { readonly block: Extract<Block, { kind: "table" }
                 scope="col"
                 className={`border border-border bg-surface-subtle px-3 py-1.5 align-top font-semibold ${align(column)}`}
               >
+                {column === 0 && marked("head") && <MarkedNote />}
                 <Inlines nodes={cell} />
               </th>
             ))}
@@ -300,13 +349,14 @@ function TableView({ block }: { readonly block: Extract<Block, { kind: "table" }
         <tbody>
           {block.rows.map((row, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-            <tr key={index} className="break-inside-avoid">
+            <tr key={index} className={cn("break-inside-avoid", marked(index) && "bg-accent-tint")}>
               {row.map((cell, column) => (
                 <td
                   // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
                   key={column}
                   className={`border border-border px-3 py-1.5 align-top ${align(column)}`}
                 >
+                  {column === 0 && marked(index) && <MarkedNote />}
                   <Inlines nodes={cell} />
                 </td>
               ))}
