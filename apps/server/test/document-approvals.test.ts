@@ -1,7 +1,11 @@
 // Who stands behind a document's text and what it rests on (ADR-0049 §7, #558), through every channel, over REST
 // on real git repositories: who let it in, whether the department itself did, the facts of its step, and what
 // counts in which version.
-import { DocumentTextResponse, DocumentVersionsResponse } from "@c4visual/api-contract";
+import {
+  DocumentLinkResponse,
+  DocumentTextResponse,
+  DocumentVersionsResponse,
+} from "@c4visual/api-contract";
 import { contentIdOf } from "@c4visual/model";
 import { type GitRunner, processGitRunner } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
@@ -171,6 +175,13 @@ async function versionsAt(s: Started, ref: string, key = DOCUMENT) {
   );
   expect(status, JSON.stringify(body)).toBe(200);
   return DocumentVersionsResponse.parse(body);
+}
+/** What a printed code with `key` opens. */
+async function linkTo(s: Started, key: string, slug?: string) {
+  const query = slug === undefined ? "" : `?scenario=${slug}`;
+  const { status, body } = await call(s, s.expert, "GET", `/api/v1/documents/${key}${query}`);
+  expect(status, JSON.stringify(body)).toBe(200);
+  return DocumentLinkResponse.parse(body);
 }
 const rows = ({ server }: { server: TestServer }) =>
   server.db.select().from(documentApprovals).orderBy(documentApprovals.id);
@@ -1525,4 +1536,138 @@ test("the versions among many neighbours cost a few git processes, not some for 
   expect(versions).toHaveLength(11);
   expect(complete).toBe(true);
   expect(processes.length).toBeLessThan(15);
+});
+
+describe("a printed code", () => {
+  const key = (id: string) => `document:einkauf.${id}`;
+  const place = (ref: string, id: string, text: string) => ({
+    ref,
+    document: key(id),
+    content: contentIdOf(text),
+  });
+
+  test("leads to today's document from every name it had", async () => {
+    const s = await start();
+    expect(await linkTo(s, DOCUMENT)).toEqual({
+      main: place("main", "bestellen", "Alt.\n"),
+      scenario: null,
+    });
+    await renameDocument(s, "main", "bestellen", "bestellung");
+    await renameDocument(s, "main", "bestellung", "aufgeben");
+    for (const id of ["bestellen", "bestellung", "aufgeben"]) {
+      expect((await linkTo(s, key(id))).main, id).toEqual(place("main", "aufgeben", "Alt.\n"));
+    }
+    expect(await linkTo(s, key("nie_da"))).toEqual({ main: null, scenario: null });
+    // Deleted: nothing is found, also under the old names.
+    await commit(
+      s,
+      s.expert,
+      "main",
+      { [EINKAUF]: 'department einkauf "E" { }\n' },
+      {
+        delete: [TEXT_FILE],
+      },
+    );
+    expect((await linkTo(s, DOCUMENT)).main).toBeNull();
+  });
+
+  test("a new document under an old name is what the name says today", async () => {
+    const s = await start();
+    await renameDocument(s, "main", "bestellen", "bestellung");
+    await commit(s, s.expert, "main", {
+      [EINKAUF]: withSecond("bestellen", "neu.md", einkauf({ id: "bestellung" })),
+      "departments/einkauf/neu.md": "Neu.\n",
+    });
+    expect((await linkTo(s, DOCUMENT)).main).toEqual(place("main", "bestellen", "Neu.\n"));
+  });
+
+  test("printed from a scenario: there until the go-live, then on main; a scenario that is gone is none", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, s.expert, SCENARIO, {
+      [EINKAUF]: withSecond("neu", "neu.md"),
+      "departments/einkauf/neu.md": "Fürs neue ERP.\n",
+      [TEXT_FILE]: "Geändert.\n",
+    });
+    expect(await linkTo(s, key("neu"), "neues-erp")).toEqual({
+      main: null,
+      scenario: place(SCENARIO, "neu", "Fürs neue ERP.\n"),
+    });
+    expect(await linkTo(s, DOCUMENT, "neues-erp")).toEqual({
+      main: place("main", "bestellen", "Alt.\n"),
+      scenario: place(SCENARIO, "bestellen", "Geändert.\n"),
+    });
+    await intoMain(s, s.expert);
+    expect((await linkTo(s, key("neu"), "neues-erp")).main).toEqual(
+      place("main", "neu", "Fürs neue ERP.\n"),
+    );
+    expect((await linkTo(s, key("neu"), "nie-da")).scenario).toBeNull();
+  });
+
+  test("renamed in the scenario only: main's document under its old name", async () => {
+    const s = await start();
+    await scenario(s);
+    await renameDocument(s, SCENARIO, "bestellen", "bestellung");
+    await commit(s, s.expert, "main", { "catalog/stoerungen.md": "Inzwischen.\n" });
+    expect(await linkTo(s, key("bestellung"), "neues-erp")).toEqual({
+      main: place("main", "bestellen", "Alt.\n"),
+      scenario: place(SCENARIO, "bestellung", "Alt.\n"),
+    });
+    await renameDocument(s, "main", "bestellen", "aufgeben");
+    expect((await linkTo(s, key("bestellung"), "neues-erp")).main).toEqual(
+      place("main", "aufgeben", "Alt.\n"),
+    );
+  });
+});
+
+describe("the approval in a proposal", () => {
+  test("a text it changes has none, also when it brings back an approved one", async () => {
+    const s = await start();
+    await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });
+    await commit(s, s.expert, "main", { [TEXT_FILE]: "Danach.\n" });
+    const { number } = await propose(s, s.expert, s.expert, { [TEXT_FILE]: "Freigegeben.\n" });
+    const ref = `proposal/${number}`;
+    expect(await textAt(s, ref)).toMatchObject({ approval: null, basis: [] });
+    const { versions } = await versionsAt(s, ref);
+    expect(versions.map(({ approval }) => approval?.state ?? null)).toEqual([
+      null,
+      "taken-over",
+      "approved",
+      "taken-over",
+    ]);
+  });
+
+  test("every other text has the one of the version the proposal is for", async () => {
+    const s = await start();
+    const { number } = await propose(s, s.expert, s.expert, { "catalog/stoerungen.md": "Neu.\n" });
+    const ref = `proposal/${number}`;
+    expect((await textAt(s, ref)).approval).toMatchObject({ state: "taken-over", person: null });
+    // The same text let in again on main by the department, after the proposal was made.
+    await commit(s, s.expert, "main", { [TEXT_FILE]: "Kurz anders.\n" });
+    const again = await commit(s, s.both, "main", { [TEXT_FILE]: "Alt.\n" });
+    expect((await textAt(s, ref)).approval).toMatchObject({ state: "approved", commit: again });
+    // main has another text by now: the proposal's own is still the one of its start.
+    await commit(s, s.expert, "main", { [TEXT_FILE]: "Ganz anders.\n" });
+    expect((await textAt(s, ref)).approval).toMatchObject({ state: "taken-over", person: null });
+    expect((await textAt(s, ref, "document:stoerungen")).approval).toBeNull();
+  });
+
+  test("a document it only renames keeps its approval", async () => {
+    const s = await start();
+    const given = await commit(s, s.both, "main", { [TEXT_FILE]: "Freigegeben.\n" });
+    const { number, head } = await propose(s, s.expert, s.expert, {
+      "catalog/stoerungen.md": "Neu.\n",
+    });
+    const ref = `proposal/${number}`;
+    const renamed = await call(s, s.expert, "POST", `/api/v1/proposals/${number}/commits`, {
+      expectedHead: head,
+      changes: { upsert: [{ path: EINKAUF, content: einkauf({ id: "bestellung" }) }] },
+      origin: "editor",
+      renamedKeys: { [DOCUMENT]: "document:einkauf.bestellung" },
+    });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    const { approval, basis } = await textAt(s, ref, "document:einkauf.bestellung");
+    expect(approval).toMatchObject({ state: "approved", commit: given });
+    expect(basis).toMatchObject([{ target: "process:p2p", step: "bestellen" }]);
+  });
 });

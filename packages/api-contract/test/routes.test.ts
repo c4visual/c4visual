@@ -275,6 +275,7 @@ describe("route table", () => {
       allowPicture: "none",
       documentText: "read",
       documentVersions: "read",
+      documentLink: "read",
       documentArchive: "read",
       createWordImport: "none",
       wordImport: "none",

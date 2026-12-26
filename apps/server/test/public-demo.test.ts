@@ -648,6 +648,7 @@ const VISITOR_READS = [
   "compare",
   "diagnostics",
   // ADR-0049: a document's text and versions, like the model's other files.
+  "documentLink",
   "documentText",
   "documentVersions",
   "element",

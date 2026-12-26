@@ -7,7 +7,7 @@ import {
 import { z } from "zod";
 import { AuditTransport } from "./audit";
 import { PictureHash, PictureType } from "./pictures";
-import { CommitId, IsoDateTime, RefOrCommit } from "./primitives";
+import { CommitId, IsoDateTime, RefName, RefOrCommit, RefSlug } from "./primitives";
 
 // One document in any version (ADR-0049 §5 to §7, #558): its text, who changed it, and who stands behind it.
 
@@ -102,7 +102,10 @@ export const DocumentTextResponse = z.object({
   commit: CommitId,
   text: z.string().nullable(),
   pictures: z.array(DocumentPicture),
-  /** `null` for a text that only a proposal holds: nobody has let it in yet. */
+  /**
+   * `null` for a text that a proposal adds or changes: nobody has let it in yet. For every other text of a
+   * proposal it is the one of the version the proposal is for.
+   */
   approval: DocumentApproval.nullable(),
   /** One entry for each `describes` line that relates to an element; none without an approval. */
   basis: z.array(DocumentBasis),
@@ -138,3 +141,31 @@ export const DocumentVersionsResponse = z.object({
 });
 
 export type DocumentVersionsResponse = z.infer<typeof DocumentVersionsResponse>;
+
+/** Path of `documentLink`: the key a printed code holds. */
+export const DocumentLinkParams = z.strictObject({ key: DocumentKeySchema });
+
+/** The scenario a print came from (`erp-2027`), looked at beside `main`. */
+export const DocumentLinkQuery = z.strictObject({ scenario: RefSlug.optional() });
+
+export type DocumentLinkQuery = z.infer<typeof DocumentLinkQuery>;
+
+/** Where a document is today: under which key, and the content id of its text (`null` for one without a text). */
+export const DocumentPlace = z.object({
+  ref: RefName,
+  document: DocumentKeySchema,
+  content: z.string().nullable(),
+});
+
+export type DocumentPlace = z.infer<typeof DocumentPlace>;
+
+/**
+ * Answer of `documentLink`: where the document a key once named is on `main` and in the scenario, following the
+ * renames the app recorded since. `null` where it is no more, or not yet, and for a scenario that is gone.
+ */
+export const DocumentLinkResponse = z.object({
+  main: DocumentPlace.nullable(),
+  scenario: DocumentPlace.nullable(),
+});
+
+export type DocumentLinkResponse = z.infer<typeof DocumentLinkResponse>;

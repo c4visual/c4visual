@@ -404,6 +404,16 @@ export class RefHistory {
   }
 
   /**
+   * What an element may be called now that was once called `key`, when nobody knows in which version: what it became
+   * after the last rename that took the name away. None when no recorded rename did.
+   */
+  keysSince(key: string): ReadonlySet<string> {
+    const left = this.graph.keys.naming(key).findLast((step) => step.later.has(key));
+    const before = left === undefined ? undefined : this.parentsOf(left.commit)[0];
+    return before === undefined ? new Set() : this.laterKeys(key, before);
+  }
+
+  /**
    * What `key`, as it is in the version at `index`, may have been called at `older`, the likeliest first; none
    * when the name was free there or belonged to something else.
    */
