@@ -343,6 +343,8 @@ Nach den Arten des Filters „Art“:
   Schlüssel des Prozesses (nie sein Name), alter und neuer Status, die Referenz, der Commit und
   der Kanal. Der „Statusverlauf“ auf der Prozessseite zeigt diese Änderungen allen, die den
   Prozess lesen dürfen ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)).
+- **„Bilder“:** jedes Bild eines Dokuments, das ein Admin endgültig gelöscht, aufgeräumt oder wieder erlaubt
+  hat, mit dem Hash des Bildes, nie dem Bild ([In einem Bild eines Dokuments](#in-einem-bild-eines-dokuments)).
 - **„Lokale Konten“:** jedes lokale Konto, das ein Admin anlegt, zurücksetzt, sperrt, entsperrt
   oder löscht, mit dem Benutzernamen des Kontos
   ([Anmeldung](sign-in.md#ohne-firmen-login)).
@@ -424,6 +426,24 @@ abschließender Hinweis bietet „Personenbezogene Daten schwärzen:“ mit „T
 - Jedes Schwärzen ist ein Ereignis im Protokoll (wer, welcher Vorschlag, welche Felder, nie der
   Text), und das Protokoll zeigt einen geschwärzten Titel nicht mehr.
 - Datenbanksicherungen von vorher enthalten den Text noch, bis sie ausrotiert sind.
+
+### In einem Bild eines Dokuments
+
+Ein Screenshot oder ein Foto kann Namen, Adressen oder Personen zeigen. Öffnen Sie als Admin
+**Administration → Bilder**, wählen Sie die Liste „Alle“ und beim Bild „Endgültig löschen“. Die Seite zeigt jedes
+Bild mit den Dateien, die es nennen.
+
+- Der Inhalt wird sofort aus der Datenbank gelöscht, überall wo das Bild genannt wird, auch in älteren
+  Ständen, Szenarien und Snapshots. Ein Dokument sagt dann, dass das Bild entfernt wurde.
+- Derselbe Inhalt wird danach abgewiesen, auch von einer anderen Person, bis ein Admin „Wieder erlauben“
+  wählt. Das holt ihn nicht zurück.
+- Jede Löschung ist ein Eintrag im Audit-Log (wer und der Hash des Bildes, nie das Bild).
+- Ältere Datenbanksicherungen enthalten das Bild, bis sie aus der Rotation fallen, und ebenso jedes
+  Archiv von Dokumenten, das jemand heruntergeladen hat.
+- Ein Name im *Text* eines Dokuments ist etwas anderes: Git behält ihn ([unten](#git-behält-seine-historie)).
+
+„Ungenutzt“ auf derselben Seite dient dem Aufräumen: Bilder, die seit 30 Tagen niemand hochgeladen hat und
+die heute kein Dokument nennt. Sie zu löschen gibt Platz frei und sperrt nichts.
 
 ### In einem Kommentar zu einem Prozess
 

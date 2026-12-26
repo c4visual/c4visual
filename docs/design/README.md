@@ -1767,7 +1767,7 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
 
 - **Header:** eyebrow "Administration", h1 "Farben", subtitle "Die Farben von „Einfärben nach“ in
   der Landschaft: je Wert eine Farbe aus der Palette, gespeichert als Profile. …"; primary "Neues
-  Profil". Then the tabs; "Farben" is the last one.
+  Profil". Then the tabs.
 - **Panel "Profile":** one row per profile, "Standard" first with the neutral chip "Eingebaut",
   then the saved ones by name; the company default carries the accent chip
   "Unternehmensstandard". Secondary buttons per row: "Bearbeiten" ("Ansehen" for „Standard“),
@@ -1789,6 +1789,25 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
 - **On the landscape:** "Farbprofil" with a select beside „Einfärben nach“, in the same look,
   only while a property colours the cards and a profile is saved: "Standard" and the profiles,
   the default named "<Name> (Unternehmensstandard)".
+
+### Administration · Bilder (`/admin/pictures`)
+
+No canvas: built from the parts of the pages above (#557, ADR-0049).
+
+- **Header:** h1 "Bilder", subtitle "Die Bilder der Dokumente liegen in der Datenbank, nicht in Git. …".
+  "Bilder" is the last tab.
+- **Lists** as `Segmented`: "Ungenutzt" (the page opens with it), "Alle", "Gelöscht", with the result of the
+  last action beside them. Then three tiles:
+  "Gespeicherte Bilder", "Belegter Speicher" with "von 2.000 MB", "Ungenutzt".
+- **Panel:** a line under its header says what the list means. One row per picture: an 80px preview (`border`, opens the
+  picture in a new tab; a dashed square once deleted), the start of the hash in mono, type, pixels and size in
+  `text-3`, when and by whom it was uploaded, and the files that name it (at most five). Secondary
+  "Endgültig löschen"; on a deleted one "Wieder erlauben" with the neutral chip "Hochladen gesperrt", or
+  "Hochladen sperren" with "Aufgeräumt". On "Ungenutzt" the header has "Diese n ungenutzten Bilder löschen".
+  Below, "Zurück", "Seite 1 von 3", "Weiter" when there is more than one page.
+- **Dialogs** (520px): "Dieses Bild endgültig löschen?" with the files that name it, and "n ungenutzte Bilder
+  löschen?" with the size it frees. Both say that older versions show "Bild entfernt", that backups still
+  hold it and that it cannot be undone.
 
 ### States
 

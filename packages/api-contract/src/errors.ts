@@ -47,6 +47,11 @@ export const API_ERROR_CODES = [
   "ai_unavailable",
   "ai_budget_exhausted",
   "ai_report_failed",
+  "invalid_picture",
+  "picture_not_found",
+  "picture_removed",
+  "picture_refused",
+  "picture_store_full",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -250,6 +255,22 @@ export const API_ERROR_STATUS = {
    * stored; the tokens it used are counted. `details` is `AiReportFailedDetails` (`reason`).
    */
   ai_report_failed: 502,
+  /**
+   * The file is no picture the store takes (ADR-0049 §6): `details` is `InvalidPictureDetails`
+   * (`reason` from `INVALID_PICTURE_REASONS`). Nothing was stored.
+   */
+  invalid_picture: 422,
+  /** No picture of this address was ever stored here, e.g. after a restore of the repository alone. */
+  picture_not_found: 404,
+  /** The picture was stored and then removed by an admin: every text that names it gets this. */
+  picture_removed: 410,
+  /** An admin removed this content for good: it is refused until an admin allows it again. */
+  picture_refused: 409,
+  /**
+   * The picture does not fit into what the pictures of documents may take together. `details` is
+   * `PictureStoreFullDetails` (`maxTotalBytes`). Nothing was stored.
+   */
+  picture_store_full: 409,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

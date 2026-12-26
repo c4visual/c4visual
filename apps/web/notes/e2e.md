@@ -578,6 +578,7 @@ not be renamed or narrowed without updating this table.
 | 18 | Colour profiles | `writes/colour-profiles.spec.ts`: "an admin's profile colours SaaS red for a viewer; „Standard“ restores" |
 | 19 | Local accounts | `demo/local-accounts.spec.ts` (`--demo`): "the admin creates a Key-User account and gets its one-time password once", "the Key-User signs in, sets a new password first and sends a proposal" |
 | 20 | Demo company | `demo/demo-load.spec.ts` (`--demo`) |
+| 21 | Pictures of documents | `writes/pictures.spec.ts`: "an admin sees a picture, deletes it for good and allows it again"; the download of a version's documents in "an Expert downloads the documents of a version as one archive" |
 
 ### Proposal operation summaries
 

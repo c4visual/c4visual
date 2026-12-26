@@ -38,6 +38,7 @@ describe("loadConfig", () => {
       localAccounts: { setting: "auto", enabled: true },
       repoPath: ".data/repo",
       upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
+      pictures: { maxBytes: 10 * 1024 * 1024, maxTotalBytes: 2000 * 1024 * 1024 },
       compileWorkers: defaultCompileWorkers(),
       compileWorkerMemoryMb: null,
       compileCache: { keepNewest: 100, maxAgeDays: 7 },
@@ -66,6 +67,26 @@ describe("loadConfig", () => {
   test("reads the demo layer's folder (the image sets its copy below /app/demo)", () => {
     const demoDir = "/app/demo/demo-company-layer";
     expect(loadConfig({ ...REQUIRED, C4V_DEMO_DIR: demoDir }).demoDir).toBe(demoDir);
+  });
+
+  test("reads the limits of pictures; an empty value is the default", () => {
+    const pictures = (env: Record<string, string>) => loadConfig({ ...REQUIRED, ...env }).pictures;
+    const MB = 1024 * 1024;
+    expect(pictures({ C4V_PICTURE_MAX_MB: "3", C4V_DOCUMENT_PICTURES_MAX_MB: "3500" })).toEqual({
+      maxBytes: 3 * MB,
+      maxTotalBytes: 3500 * MB,
+    });
+    expect(pictures({ C4V_PICTURE_MAX_MB: "", C4V_DOCUMENT_PICTURES_MAX_MB: "" })).toEqual({
+      maxBytes: 10 * MB,
+      maxTotalBytes: 2000 * MB,
+    });
+    for (const [name, value] of [
+      ["C4V_PICTURE_MAX_MB", "0"],
+      ["C4V_PICTURE_MAX_MB", "51"],
+      ["C4V_DOCUMENT_PICTURES_MAX_MB", "3501"],
+      ["C4V_DOCUMENT_PICTURES_MAX_MB", "viel"],
+    ] as const)
+      expect(() => pictures({ [name]: value }), `${name}=${value}`).toThrow(name);
   });
 
   test("reads the audit retention in days; 0 keeps events forever", () => {

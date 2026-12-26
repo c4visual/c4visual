@@ -268,6 +268,12 @@ describe("route table", () => {
       updateColourProfile: "none",
       deleteColourProfile: "none",
       setDefaultColourProfile: "none",
+      uploadPicture: "none",
+      picture: "read",
+      listPictures: "none",
+      removePictures: "none",
+      allowPicture: "none",
+      documentArchive: "read",
       // ADR-0044: process comments are read as every read and written as proposal comments.
       listProcessComments: "read",
       processCommentCounts: "read",

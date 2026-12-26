@@ -12,7 +12,7 @@ Kubernetes, take the same pair as [Run it on Kubernetes](install.md#run-it-on-ku
 | What | Holds | Without it |
 |---|---|---|
 | `repo` volume, as a `git bundle` | All architecture content with its full history, every ref below `refs/`: `main`, the scenarios (`refs/heads/scenario/*`), the open proposals (`refs/heads/proposal/<n>`), the snapshot tags (`refs/tags/snapshot/*`), the heads of closed proposals (`refs/archive/proposal/<n>`) and the read-only demo beside real data (`refs/demo/*`) | Nothing can replace it |
-| Database, as a `pg_dump` | Users, roles, sessions and API tokens; local accounts; MCP connections; each person's view mode, language, theme and colour profile; the admins' colour profiles; the audit log; the commits the app wrote; proposals with their events, comments and change summaries; comments on processes and their replies; the AI settings and usage; interviews with their consent, project briefing (with its notes on the organization), turns and submission evidence; interview invitations waiting for a first sign-in; AI value stream reports, their draft proposals and weekly schedules; the mail outbox; the compile and search caches (rebuilt automatically) | The git history remains, but people, accounts, permissions, proposals, comments, interviews, AI reports and the audit log cannot be rebuilt from it. Restoring git alone does not safely restore an interview. |
+| Database, as a `pg_dump` | Users, roles, sessions and API tokens; local accounts; MCP connections; each person's view mode, language, theme and colour profile; the admins' colour profiles; the audit log; the commits the app wrote; proposals with their events, comments and change summaries; comments on processes and their replies; the AI settings and usage; interviews with their consent, project briefing (with its notes on the organization), turns and submission evidence; interview invitations waiting for a first sign-in; AI value stream reports, their draft proposals and weekly schedules; the pictures of documents; the mail outbox; the compile and search caches (rebuilt automatically) | The git history remains, but people, accounts, permissions, proposals, comments, interviews, AI reports, the pictures of documents and the audit log cannot be rebuilt from it: the documents come back as texts without their pictures. Restoring git alone does not safely restore an interview. |
 | `.env` and any secret file a `_FILE` variable names | The install's secrets and settings. A `_FILE` path does not back up the secret it points to | Keep copies in the company's password manager or secret store, apart from the app's data |
 
 ## Prepare once
@@ -75,6 +75,11 @@ printf '%s\n' "$PAIR"
   The shell attempts to restart the app even if the backup fails. Check the exit status and app
   health after a failure or interruption.
 - **An empty repository** cannot be bundled yet: git refuses a bundle without a commit.
+- **The dump holds the pictures of documents** and grows with them, up to
+  [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#pictures-of-documents). To take the documents of one version
+  out in a form people can open, an Expert downloads them with their pictures: Architecture, „Export
+  catalog“, „Documents with pictures (.zip)“. That is a copy to read, not a backup: it holds no history and
+  cannot be brought in again.
 
 ::: warning Protect the backup like the install
 `umask 077` makes the files readable only by you. The bundle holds the company's architecture

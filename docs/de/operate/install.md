@@ -76,8 +76,10 @@ und eine Handvoll Experten.
   `C4V_UPLOAD_MAX_MB`, wenn das mehr ist (über 32): Rechnen Sie ihn neben den Compile-Workern ein.
 - **Festplatte:** Das Image hat etwa 360 MB, aber der Bau aus dem Quellcode braucht die
   Basis-Images, den pnpm-Speicher und den Build-Cache: Halten Sie 10 GB für Docker frei
-  (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Die
-  Daten selbst sind klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
+  (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Am
+  meisten Platz können die Bilder von Dokumenten brauchen: bis zu
+  [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#bilder-von-dokumenten) (Standard 2000 MB) in PostgreSQL und
+  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Der Rest ist klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
   Compile-Cache (eine Zeile je kompiliertem Commit, Megabytes bei einem großen Modell, standardmäßig
   100 aufbewahrt), das Audit-Log und die Interviewtexte. API-Tokens werden 90 Tage nach ihrem
   Ablauf gelöscht, beim Start und täglich (`expired API tokens pruned` im Log mit der Anzahl); die
@@ -367,7 +369,8 @@ macht das Sitzungscookie `Secure`. Was der Proxy tun muss:
   [Sicherheits-Header](#sicherheits-header).
 - **Größe des Anfrageinhalts:** Erlauben Sie Anfrageinhalte von mindestens dem Doppelten von
   `C4V_UPLOAD_MAX_MB` plus 1 MB für Uploads (41 MB beim Standard von 20; die Beispiele nutzen
-  64 MB als Reserve) und mindestens `C4V_GIT_MAX_PUSH_MB` (Standard 100) auf `/git`.
+  64 MB als Reserve), vom 1,4-Fachen von `C4V_PICTURE_MAX_MB` plus 1 MB für Bilder (15 MB beim Standard
+  von 10) und mindestens `C4V_GIT_MAX_PUSH_MB` (Standard 100) auf `/git`.
 - **`/git`** ([Git-Zugriff](git-and-mirror.md#git-zugriff)): in beide Richtungen
   gestreamt, ungepuffert und unkomprimiert, mit unverändert durchgereichtem Header
   `Authorization`; ein großer erster Clone oder Push dauert Minuten, erlauben Sie deshalb
@@ -601,7 +604,7 @@ server {
   ssl_certificate_key /etc/nginx/tls/c4visual.example.com.key;
   add_header Strict-Transport-Security "max-age=31536000" always;
 
-  client_max_body_size 64m;    # at least 2 x C4V_UPLOAD_MAX_MB + 1 MB
+  client_max_body_size 64m;    # at least 2 x C4V_UPLOAD_MAX_MB + 1 MB and 1.4 x C4V_PICTURE_MAX_MB + 1 MB
 
   location / {
     proxy_pass http://127.0.0.1:3000;

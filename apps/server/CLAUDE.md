@@ -125,6 +125,7 @@ src/write/           the write path: gate, renamed keys, trailers, audit port, c
 src/proposals/       ProposalService (its parts: core, recovery, interview-submission), store,
                      comments, review, refresh
 src/comments/        process comments (ADR-0044): service, fingerprint
+src/pictures/        documents' pictures (ADR-0049): cleaning, store, archive
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
 src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
@@ -167,6 +168,7 @@ Read the note before changing what its line names.
 - [Spreadsheet import (ADR-0032)](notes/spreadsheet-import.md).
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, `routes/process-comments.ts` or the rename listeners of `ModelService`.
+- [Pictures of documents (ADR-0049)](notes/pictures.md): `pictures/` or its routes.
 - [Snapshots (ADR-0004)](notes/snapshots.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): `mail/`.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): `routes/colour-profiles.ts` or the profile preference.
@@ -184,7 +186,7 @@ Read the note before changing what its line names.
 - [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): the health probes or `model/repository-health.ts`.
 - [Token setup availability metadata](notes/token-setup-availability-metadata.md): `describeSession`'s `mcpOAuth`/`gitHttp`.
 - [AI: interview assistant (ADR-0013, ADR-0017)](notes/ai-interview-assistant-adr-0017.md): anything in `ai/` or the AI settings routes.
-- [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-report.ts`, `ai/value-stream-draft.ts`, their routes, `value_stream_reports`, `value_stream_report_drafts` or the ledger's report counters.
+- [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-*.ts`, their routes and tables or the ledger's report counters.
 - [Interview project briefing and focus (ADR-0017)](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, the briefing routes, the interview focus or the prompt's context block.
 - [Concrete interview SDK boundary](notes/concrete-interview-sdk-boundary.md): `ai/interview-anthropic.ts`.
 - [Interview provider coordinator](notes/interview-provider-coordinator.md): `ai/interview-agent.ts`.

@@ -309,6 +309,8 @@ By the types of the „Type“ filter:
   process key (never its name), the old and new status, the ref, the commit and the channel. The
   process page's „Status history“ shows these changes to everyone who reads the process
   ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
+- **„Pictures“** („Bilder“): each picture of a document an admin deleted for good, tidied up or allowed again,
+  with the picture's hash, never the picture ([In a picture of a document](#in-a-picture-of-a-document)).
 - **„Local accounts“** („Lokale Konten“): each local account an admin creates, resets, disables,
   enables or deletes, with the account's user name ([Sign-in](sign-in.md#without-a-company-login)).
 - **„Process comments“** („Prozesskommentare“): each deleted comment on a process or reply: the
@@ -382,6 +384,24 @@ login session.
 - Each redaction is one event in the audit log (who, which proposal, which fields, never the
   text), and the audit log no longer shows a redacted title.
 - Database backups made before still hold the text until they are rotated out.
+
+### In a picture of a document
+
+A screenshot or a photo can show names, addresses or people. As an admin, open **Administration →
+Pictures** („Bilder“), pick the list „All“ („Alle“) and choose „Delete for good“ („Endgültig löschen“) at the
+picture. The page shows each picture with the files that name it.
+
+- The content is deleted from the database at once, wherever the picture is named, also in older versions,
+  scenarios and snapshots. A document then says that the picture was removed.
+- The same content is refused from then on, also from another person, until an admin chooses „Allow
+  again“ („Wieder erlauben“). That does not bring it back.
+- Each deletion is one event in the audit log (who and the picture's hash, never the picture).
+- Database backups made before still hold the picture until they are rotated out, and so does every archive
+  of documents somebody downloaded.
+- A name in the *text* of a document is another matter: git keeps it ([below](#git-keeps-its-history)).
+
+„Unused“ („Ungenutzt“) on the same page is for tidying up: pictures nobody uploaded in the last 30 days and
+no document names today. Deleting them frees space and blocks nothing.
 
 ### In a comment on a process
 

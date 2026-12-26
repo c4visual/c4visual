@@ -23,6 +23,7 @@ export const ADMIN_TABS = [
   { to: "/admin/mirror", label: "admin.tabs.mirror" },
   { to: "/admin/mail", label: "admin.tabs.mail" },
   { to: "/admin/colours", label: "admin.tabs.colours" },
+  { to: "/admin/pictures", label: "admin.tabs.pictures" },
 ] as const satisfies readonly { readonly to: string; readonly label: string }[];
 
 /**

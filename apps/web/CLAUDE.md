@@ -155,6 +155,7 @@ Read the note before changing what its line names.
 - [Beispielunternehmen laden](notes/beispielunternehmen-laden.md).
 - [Public demo (ADR-0037)](notes/public-demo.md): the public-demo banner or visitor.
 - [Administration: role mappings](notes/administration-role-mappings.md).
+- [Administration: Bilder](notes/administration-bilder.md): `/admin/pictures` or the download of documents.
 - [Administration: audit log and all tokens](notes/administration-audit-log-and-all-tokens.md): the audit page or all-tokens list.
 - [Administration: direct roles and offboarding](notes/administration-direct-roles-and-offboarding.md).
 - [Local accounts (ADR-0038)](notes/local-accounts.md): local accounts or the password pages.

@@ -448,6 +448,7 @@ export {
   MAX_PATH_LENGTH,
   MAX_PATH_SEGMENT_BYTES,
 } from "./paths";
+export { type PictureReference, picturesOf, replacePictures } from "./picture-references";
 export {
   activeProcesses,
   currencyCode,

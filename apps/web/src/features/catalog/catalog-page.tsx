@@ -3,6 +3,7 @@
  * then the catalog tree of the Expert design beside the "Überblick" panel. Each element
  * opens its element page (`/r/$ref/e/$key`), which keeps the Architektur entry active.
  */
+import { elementsOfKind } from "@c4visual/model";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
@@ -28,6 +29,10 @@ export function CatalogPage({ currentRef }: { readonly currentRef: string }) {
           <CatalogExportMenu
             currentRef={currentRef}
             disabled={compiled.isPending || compiled.error !== null}
+            documents={
+              compiled.data !== undefined &&
+              elementsOfKind(compiled.data.model, "document").some(({ file }) => file !== undefined)
+            }
           />
         }
       />

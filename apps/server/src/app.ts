@@ -84,6 +84,7 @@ import { openRepository, requireRepositoryHistory } from "./model/repository.ts"
 import { repositoryHealth } from "./model/repository-health.ts";
 import { scheduleRepositoryMaintenance } from "./model/repository-maintenance.ts";
 import { workspaceLocaleReader } from "./model/workspace-locale.ts";
+import { documentPictureUses, PictureService } from "./pictures/service.ts";
 import { ProposalService } from "./proposals/proposal-service.ts";
 import { appCommitsAmong, openProposalsTargeting } from "./proposals/store.ts";
 import { registerAiSettingsRoutes } from "./routes/ai-settings.ts";
@@ -114,6 +115,7 @@ import { registerMirrorRoutes } from "./routes/mirror.ts";
 import { registerModelRoutes } from "./routes/model.ts";
 import { oauthServer, registerOAuthRoutes } from "./routes/oauth.ts";
 import { registerOidcRoutes } from "./routes/oidc.ts";
+import { registerPictureRoutes } from "./routes/pictures.ts";
 import { registerPreferenceRoutes } from "./routes/preferences.ts";
 import { registerProcessCommentRoutes } from "./routes/process-comments.ts";
 import { registerProposalRoutes } from "./routes/proposals.ts";
@@ -598,6 +600,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   models.onKeysRenamedOnMain((renamed) => processComments.followRenames(renamed));
+  // The pictures of documents (ADR-0049 §6).
+  const pictures = new PictureService({
+    db,
+    limits: config.pictures,
+    uses: [documentPictureUses(models)],
+    recordAudit,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
   // Email notifications (ADR-0036): reads the proposals' timeline, so no write path calls it.
   const mail = new MailService({
     config: config.mail,
@@ -1007,6 +1018,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerApiTokenRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
+  registerPictureRoutes(app, { models, pictures, limits: config.pictures });
   registerRoleMappingRoutes(app, { db, recordAudit });
   registerRoleAssignmentRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerLocalAccountRoutes(app, {

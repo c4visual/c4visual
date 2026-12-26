@@ -434,6 +434,10 @@ export class ModelService {
    * bounded by bytes (see {@link readFiles}).
    */
   private readonly fileReads: ByteLruCache<string, FileRead>;
+  /** The last answer of {@link pictureUses}, with the heads it was read at. */
+  private pictures:
+    | { readonly key: string; readonly uses: ReadonlyMap<string, readonly string[]> }
+    | undefined;
   /** `readFiles` of a commit in flight: concurrent reads share one. */
   private readonly pendingFileReads = new Map<string, Promise<FileSet>>();
   /** `readDocuments` of a commit in flight, as {@link pendingFileReads}. */
@@ -1245,6 +1249,39 @@ export class ModelService {
       this.pendingDocumentReads.set(key, reading);
     }
     return reading;
+  }
+
+  /** The texts of a commit's documents, one after the other (`GitWorkspace.documentTexts`). */
+  async *documentTexts(commit: string): AsyncGenerator<{ path: string; text: string | null }> {
+    yield* (await this.workspace()).documentTexts(commit);
+  }
+
+  /** When the commit was made (`resolve` it first). */
+  async committedAt(commit: string): Promise<Date> {
+    const info = await (await this.workspace()).readCommit(commit);
+    if (info === null) throw new ApiProblem("ref_not_found", `No commit ${commit}`);
+    return new Date(info.committer.date);
+  }
+
+  /**
+   * The `.md` files that name each picture (ADR-0049 §6), by its hash, sorted: at the head of every
+   * ref of {@link listRefs}, so on `main`, in the scenarios, the open proposals, the snapshots and the
+   * demo company. Older versions do not count. A file counts wherever it names one, also where
+   * the text does not show it, so a picture is rather kept than lost. Kept until a ref moves.
+   */
+  async pictureUses(): Promise<ReadonlyMap<string, readonly string[]>> {
+    const commits = [...new Set((await this.listRefs()).map(({ commit }) => commit))].sort();
+    const key = commits.join(" ");
+    if (this.pictures?.key === key) return this.pictures.uses;
+    const named = await (await this.workspace()).searchMarkdown(commits, "picture:[0-9a-f]{64}");
+    const files = new Map<string, Set<string>>();
+    for (const { path, match } of named) {
+      const hash = match.slice("picture:".length).toLowerCase();
+      files.set(hash, (files.get(hash) ?? new Set()).add(path));
+    }
+    const uses = new Map([...files].map(([hash, paths]) => [hash, [...paths].sort()]));
+    this.pictures = { key, uses };
+    return uses;
   }
 
   /** Every path of a commit's workspace (`resolve` it first): its files and its documents. */

@@ -12,11 +12,13 @@ import {
   type LocalAccountAction,
   type MailKind,
   Origin,
+  type PictureAction,
   type ProposalEditableField,
   type ProposalRedactableField,
   refKind,
 } from "@c4visual/api-contract";
 import { z } from "zod";
+import { shortHash } from "./short-hash";
 
 /** ZEITRAUM: "24 Stunden | 7 Tage | 30 Tage | Alle". */
 export const AUDIT_PERIODS = ["24h", "7d", "30d", "all"] as const;
@@ -283,7 +285,18 @@ export type AuditWhat =
       readonly new: string | null;
       readonly channel: AuditEntry["transport"];
     }
+  /** A picture deleted for good, an unused one tidied up, or one allowed again (ADR-0049): its hash. */
+  | {
+      readonly key: "pictureRemoved" | "pictureRemovedUnused" | "pictureAllowed";
+      readonly hash: string;
+    }
   | { readonly key: "unknown" };
+
+const PICTURE_WHAT = {
+  remove: "pictureRemoved",
+  "remove-unused": "pictureRemovedUnused",
+  allow: "pictureAllowed",
+} as const satisfies Record<PictureAction, string>;
 
 const COLOUR_PROFILE_WHAT = {
   create: "colourProfileCreated",
@@ -477,6 +490,10 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
         channel: entry.transport,
       };
     }
+    case "picture":
+      return entry.picture == null
+        ? { key: "unknown" }
+        : { key: PICTURE_WHAT[entry.picture.action], hash: shortHash(entry.picture.hash) };
     case "colour-profile":
       return entry.colourProfile == null
         ? { key: "unknown" }

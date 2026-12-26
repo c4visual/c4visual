@@ -66,6 +66,7 @@ src/
   model.ts              CompanyModel, PartialModel, FileSet, element unions, iteration
   paths.ts              safe and portable workspace paths, case twins
   document-files.ts     the Markdown files of a workspace: isDocumentPath, documentList, limits
+  picture-references.ts picturesOf, replacePictures: the pictures a document's text names (ADR-0049)
   content-id.ts         storedText, contentIdOf: git's blob id of a stored text, without Node or browser APIs
   edit.ts               edit operation types, summaries and failures (ADR-0022)
   dsl-keywords.ts       DSL_RESERVED_WORDS

@@ -1000,9 +1000,10 @@ async function checkRestoredProposals(
 
 /**
  * The backup and restore of docs/operate/backup.md, into fresh volumes: main, the
- * proposals of {@link createProposals} and the session from before the backup come back.
+ * proposals of {@link createProposals}, a document's picture and the session from before the backup come
+ * back.
  */
-async function backupAndRestore(cookie, commit, proposals, interview) {
+async function backupAndRestore(cookie, commit, proposals, interview, picture) {
   // Quiesce all application writes before taking the matching Git/SQL pair.
   await compose(["stop", "c4visual"]);
   const override = path.join(stack.work, "backup-readonly.yaml");
@@ -1141,6 +1142,7 @@ async function backupAndRestore(cookie, commit, proposals, interview) {
   );
   await checkRestoredProposals(cookie, proposals, interview);
   await checkRestoredInterviews(cookie, interview);
+  await checkPicture(cookie, picture, "restore");
   const original = await source.compose(
     backupHelperArgs(override, [
       "git",
@@ -1316,6 +1318,33 @@ async function recoveredSubmission(cookie, id) {
   }
 }
 
+/** A drawing of four coloured fields as a PNG: what a document's picture looks like to the server. */
+const PICTURE =
+  "iVBORw0KGgoAAAANSUhEUgAAABgAAAAQAgMAAABxSlcGAAAADFBMVEXw3B4UyDweKNzmFBRHHjxJAAAAAXRSTlMAQObYZgAAABpJREFUeJxj+P///6pVqxhIpkJDQxmAgFQKAAsqL9Hbfob9AAAAAElFTkSuQmCC";
+
+/**
+ * Stores a picture of a document (ADR-0049) and returns its address and size; `null` from a release
+ * before 0.6.0, which has no such route.
+ */
+async function storePicture(cookie) {
+  const answer = await request("POST", "/api/v1/pictures", { cookie, body: { data: PICTURE } });
+  if (answer.status === 404) return null;
+  check(answer.status === 201, "a picture of a document is stored in the database");
+  return { hash: answer.json.hash, bytes: answer.json.bytes };
+}
+
+/** The picture {@link storePicture} stored is delivered with its type and all its bytes. */
+async function checkPicture(cookie, picture, label) {
+  const answer = await fetch(`${base}/api/v1/pictures/${picture.hash}`, { headers: { cookie } });
+  const bytes = (await answer.arrayBuffer()).byteLength;
+  check(
+    answer.status === 200 &&
+      answer.headers.get("content-type") === "image/png" &&
+      bytes === picture.bytes,
+    `${label}: the picture of a document is delivered whole`,
+  );
+}
+
 /** Fills the running release through its own API; returns what the upgrade must keep. */
 async function fillRelease() {
   const cookie = await login();
@@ -1328,7 +1357,19 @@ async function fillRelease() {
   const interview = await createInterviewData(cookie, userId, { withProcess: true });
   const report = await storeReport(cookie, pushed, userId);
   const pending = await submitHalfway(cookie, interview.process);
-  return { cookie, account, main: pushed, git, errors, proposals, interview, report, pending };
+  const picture = await storePicture(cookie);
+  return {
+    cookie,
+    account,
+    main: pushed,
+    git,
+    errors,
+    proposals,
+    interview,
+    report,
+    pending,
+    picture,
+  };
 }
 
 /** Everything {@link fillRelease} left is there and usable on the new version. */
@@ -1372,6 +1413,9 @@ async function checkUpgraded(before) {
     holds(await readReport(cookie, before.report), before.report),
     "upgrade: the stored value stream report is unchanged",
   );
+
+  // Stored before the upgrade, or, from a release without pictures, now on the migrated database.
+  await checkPicture(cookie, before.picture ?? (await storePicture(cookie)), "upgrade");
 
   let head = before.main;
   for (const { number, head: expectedHead } of [
@@ -1507,7 +1551,9 @@ async function main(options) {
     const { pushed } = await gitPush(cookie, uploaded);
     const proposals = await createProposals(cookie, pushed);
     const interview = await createInterviewData(cookie, userId);
-    await backupAndRestore(cookie, pushed, proposals, interview);
+    const picture = await storePicture(cookie);
+    await checkPicture(cookie, picture, "pictures");
+    await backupAndRestore(cookie, pushed, proposals, interview, picture);
     console.log("Docker smoke test passed.");
   } catch (error) {
     failed = true;

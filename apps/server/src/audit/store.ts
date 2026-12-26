@@ -9,6 +9,7 @@ import {
   type AuditKind,
   AuditLogin,
   AuditPendingInvitation,
+  AuditPicture,
   AuditProcessComment,
   type AuditQuery,
   AuditReviewStatus,
@@ -228,6 +229,8 @@ function rowOf(event: AuditEvent): NewAuditRow {
         ...acting,
         details: { action: event.action, profileId: event.profileId, name: event.name },
       };
+    case "picture":
+      return { ...acting, details: { action: event.action, hash: event.hash } };
     case "process-comment-delete":
       // Never the comment's text: its id, its process and the reply's id only (ADR-0044).
       return {
@@ -309,6 +312,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
   "colour-profiles": eq(auditEvents.type, "colour-profile"),
   "process-comments": eq(auditEvents.type, "process-comment-delete"),
   "review-status": eq(auditEvents.type, "process-review-status"),
+  pictures: eq(auditEvents.type, "picture"),
 };
 
 /** Display names compare without case and accents, the same on every host. */
@@ -558,6 +562,7 @@ function entryOf(row: JoinedRow): AuditEntry {
       : {}),
     ...(event.type === "local-account" ? { account: accountOf(details, row) } : {}),
     ...(event.type === "colour-profile" ? { colourProfile: colourProfileOf(details) } : {}),
+    ...(event.type === "picture" ? { picture: pictureOf(details) } : {}),
     ...(event.type === "process-comment-delete"
       ? { processComment: processCommentOf(details) }
       : {}),
@@ -617,6 +622,12 @@ function colourProfileOf(details: Record<string, unknown>): AuditEntry["colourPr
     name: details.name,
   });
   return profile.success ? profile.data : null;
+}
+
+/** The action and hash of a `picture` event (ADR-0049). */
+function pictureOf(details: Record<string, unknown>): AuditEntry["picture"] {
+  const picture = AuditPicture.safeParse(details);
+  return picture.success ? picture.data : null;
 }
 
 /** The process, statuses and role of a `process-review-status` event (#402). */

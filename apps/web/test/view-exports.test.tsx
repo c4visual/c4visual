@@ -43,6 +43,17 @@ test.each(["de", "en"] as const)(
   },
 );
 
+test("an Expert also downloads the documents of the version with their pictures", async () => {
+  const { user } = await renderApp({
+    url: "/r/main/e",
+    workspace: await workspace(),
+    session: session({ role: "expert" }),
+  });
+  await user.click(await screen.findByRole("button", { name: "Katalog exportieren" }));
+  const item = screen.getByRole("menuitem", { name: "Dokumente mit Bildern (.zip)" });
+  expect(item.getAttribute("href")).toBe("/api/v1/refs/main/documents/archive?locale=de");
+});
+
 test.each(["de", "en"] as const)(
   "%s matrix export rows match the current filtered table's headers, row order and actual translated symbols",
   async (locale) => {

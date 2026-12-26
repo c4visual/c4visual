@@ -1,4 +1,4 @@
-import { IMPORT_SHEET_KINDS } from "@c4visual/api-contract";
+import { IMPORT_SHEET_KINDS, ROUTES, roleAllows, routeUrl } from "@c4visual/api-contract";
 import { ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { currentLocale } from "../../i18n";
+import { useSession } from "../../lib/api";
 import { templateUrl } from "../import/templates";
 
 /**
@@ -26,9 +27,14 @@ const CATALOG_SHEET_KINDS = IMPORT_SHEET_KINDS.filter(
 export function CatalogExportMenu(props: {
   readonly currentRef: string;
   readonly disabled?: boolean;
+  /** The version has texts of documents: an Expert may take them out with their pictures (#557). */
+  readonly documents?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const locale = currentLocale(i18n);
+  const { data: session } = useSession();
+  const documents =
+    props.documents === true && roleAllows(ROUTES.documentArchive.role, session?.role);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -50,6 +56,21 @@ export function CatalogExportMenu(props: {
             </a>
           </DropdownMenuItem>
         ))}
+        {documents && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <a
+                href={routeUrl(ROUTES.documentArchive, {
+                  params: { ref: props.currentRef },
+                  query: { locale },
+                })}
+              >
+                {t("export.documents")}
+              </a>
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

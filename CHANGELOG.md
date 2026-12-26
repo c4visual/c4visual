@@ -39,13 +39,23 @@ existing files.
 
 ### Upgrade notes
 
-- Database schema: unchanged
+- Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
-- Configuration: none
+- Configuration: `C4V_PICTURE_MAX_MB` and `C4V_DOCUMENT_PICTURES_MAX_MB` added (optional)
 - Manual steps: none
 
 ### Added
 
+- **Pictures for documents.** PNG, JPEG and WebP pictures of work instructions, test cases and system
+  guides are kept in the database, not in git, so one that should never have been uploaded can be deleted for
+  good. The server removes the place, the device and other details of a photo before it stores it.
+  Under **Administration → Pictures** an admin sees how full the store is, tidies up pictures no document
+  uses, and deletes a picture everywhere, also in old versions; the same content is then refused
+  until an admin allows it. An Expert downloads the documents of a version with their pictures as one archive
+  (Architecture, „Export catalog“). Two limits are configurable: 10 MB per picture and 2000 MB together. **The
+  database and its dumps grow with the pictures**
+  ([Pictures of documents](docs/operate/customization.md#pictures-of-documents)). The pages that show documents
+  and take pictures follow in this release (#557).
 - The `.c4v` language has `document` (spec 1.6): a work instruction or a test case in a department, for a
   process or one of its steps, and a guide to a system, a module or an interface in the catalog. Its text is
   a Markdown file or stays in another system (`url`). The editor completes, explains and renames it, the

@@ -520,6 +520,7 @@
         "mail": "E-Mail",
         "mirror": "Spiegelung",
         "model": "Modell",
+        "pictures": "Bilder",
         "processComments": "Prozesskommentare",
         "proposals": "Vorschläge",
         "reviewStatus": "Prozessstatus",
@@ -609,6 +610,9 @@
         "pendingBound": "hat sich als {{person}} zum ersten Mal angemeldet; die wartende Einladung für {{department}} wurde zum Interview",
         "pendingInvited": "hat eine Adresse, die sich noch nicht angemeldet hat, zu einem Interview für {{department}} eingeladen",
         "pendingRevoked": "hat eine auf die erste Anmeldung wartende Interview-Einladung für {{department}} widerrufen",
+        "pictureAllowed": "hat das Bild {{hash}} wieder erlaubt",
+        "pictureRemoved": "hat das Bild {{hash}} endgültig gelöscht",
+        "pictureRemovedUnused": "hat das ungenutzte Bild {{hash}} gelöscht",
         "processCommentDeleted": "hat einen Kommentar zum Prozess {{process}} gelöscht",
         "processCommentReplyDeleted": "hat eine Antwort auf einen Kommentar zum Prozess {{process}} gelöscht",
         "proposalChanged": "hat Vorschlag {{proposal}} geändert",
@@ -974,6 +978,88 @@
         "panel": "API-Tokens"
       }
     },
+    "pictures": {
+      "allow": "Wieder erlauben",
+      "allowNamed": "Bild {{hash}} wieder erlauben",
+      "allowed": "Das Bild {{hash}} darf wieder hochgeladen werden. Es wurde nicht zurückgeholt.",
+      "backups": "Ältere Sicherungen enthalten das Bild, bis sie gelöscht werden.",
+      "cancel": "Abbrechen",
+      "empty": {
+        "all": "Es gibt noch keine Bilder.",
+        "removed": "Es wurde kein Bild gelöscht.",
+        "unused": "Es gibt nichts aufzuräumen."
+      },
+      "facts": "{{type}} · {{width}} × {{height}} · {{size}}",
+      "forGood": {
+        "action": "Endgültig löschen",
+        "confirm": "Endgültig löschen",
+        "description": "Es verschwindet aus jedem Dokument, auch in älteren Ständen und Snapshots; dort steht dann „Bild entfernt“. Dasselbe Bild kann erst wieder hochgeladen werden, wenn ein Admin es erlaubt. Das lässt sich nicht rückgängig machen.",
+        "done": "Das Bild {{hash}} wurde endgültig gelöscht.",
+        "named": "Bild {{hash}} endgültig löschen",
+        "title": "Dieses Bild endgültig löschen?",
+        "uses_one": "{{count}} Datei nennt es heute:",
+        "uses_other": "{{count}} Dateien nennen es heute:"
+      },
+      "lead": {
+        "all": "Alle gespeicherten Bilder, das zuletzt hochgeladene zuerst.",
+        "removed": "Ihr Inhalt ist weg. Ein Dokument, das eines noch nennt, zeigt „Bild entfernt“.",
+        "unused": "Kein Dokument nennt sie auf main, in einem Szenario, in einem offenen Vorschlag, in einem Snapshot oder im Beispielunternehmen, und sie wurden zuletzt vor mindestens {{days}} Tagen hochgeladen."
+      },
+      "list": {
+        "all": "Alle",
+        "removed": "Gelöscht",
+        "unused": "Ungenutzt"
+      },
+      "lists": "Welche Bilder",
+      "loadError": "Die Bilder konnten nicht geladen werden.",
+      "loading": "Bilder werden geladen …",
+      "moreUses_one": "und {{count}} weitere Datei",
+      "moreUses_other": "und {{count}} weitere Dateien",
+      "noUse": "Kein Dokument nennt es heute.",
+      "open": "Bild {{hash}}, öffnet in einem neuen Tab",
+      "pages": {
+        "current": "Seite {{page}} von {{count}}",
+        "label": "Seiten",
+        "next": "Weiter",
+        "previous": "Zurück"
+      },
+      "refuse": "Hochladen sperren",
+      "refuseNamed": "Hochladen des Bildes {{hash}} sperren",
+      "refuseUpload": {
+        "confirm": "Hochladen sperren",
+        "description": "Sein Inhalt ist bereits gelöscht. Ab jetzt kann niemand dasselbe Bild wieder hochladen, bis ein Admin es erlaubt.",
+        "done": "Das Bild {{hash}} kann nicht mehr hochgeladen werden.",
+        "title": "Hochladen dieses Bildes sperren?"
+      },
+      "refused": "Hochladen gesperrt",
+      "removedAt": "Gelöscht {{at}}.",
+      "retry": "Erneut versuchen",
+      "store": {
+        "count": "Gespeicherte Bilder",
+        "each": "je höchstens {{size}}",
+        "of": "von {{size}}",
+        "unused": "Ungenutzt",
+        "used": "Belegter Speicher"
+      },
+      "subtitle": "Die Bilder der Dokumente liegen in der Datenbank, nicht in Git. Löschen Sie eines, das nie hätte hochgeladen werden dürfen, und räumen Sie auf, was kein Dokument nutzt.",
+      "tidied": "Aufgeräumt",
+      "tidy": {
+        "action_one": "{{count}} ungenutztes Bild löschen",
+        "action_other": "Diese {{count}} ungenutzten Bilder löschen",
+        "confirm": "Löschen",
+        "description": "Das gibt {{size}} frei. Ein älterer Stand eines Dokuments kann eines noch nennen und zeigt dann „Bild entfernt“. Dasselbe Bild kann wieder hochgeladen werden. Das Löschen lässt sich nicht rückgängig machen.",
+        "done_one": "{{count}} ungenutztes Bild wurde gelöscht.",
+        "done_other": "{{count}} ungenutzte Bilder wurden gelöscht.",
+        "kept_one": "{{count}} Bild blieb, wie es war: Es gilt nicht mehr als ungenutzt oder war schon gelöscht.",
+        "kept_other": "{{count}} Bilder blieben, wie sie waren: Sie gelten nicht mehr als ungenutzt oder waren schon gelöscht.",
+        "title_one": "{{count}} ungenutztes Bild löschen?",
+        "title_other": "{{count}} ungenutzte Bilder löschen?"
+      },
+      "title": "Bilder",
+      "uploaded": "Zuletzt hochgeladen {{at}}.",
+      "uploadedBy": "Zuletzt hochgeladen {{at}}, zuerst von {{person}}.",
+      "uses": "Genannt in:"
+    },
     "publicDemoVisitor": "Gast der öffentlichen Demo",
     "remove": {
       "cancel": "Abbrechen",
@@ -1046,6 +1132,7 @@
       "mail": "E-Mail",
       "mirror": "Spiegelung",
       "people": "Personen",
+      "pictures": "Bilder",
       "roleAssignments": "Direkte Rollen",
       "roleMappings": "Rollen-Zuordnung"
     },
@@ -1716,6 +1803,11 @@
       "info": "Hinweis",
       "warning": "Warnung"
     }
+  },
+  "documentArchive": {
+    "leftOut": "Diese Dateien fehlen im Archiv, weil ihr Text nicht gelesen oder ihr Name nicht überall entpackt werden kann:",
+    "pictureMissing": "Bild fehlt",
+    "pictureRemoved": "Bild entfernt"
   },
   "edit": {
     "diffSummary": {
@@ -4534,6 +4626,7 @@
     "dbt": "dbt für das DWH-System",
     "dbtError": "Die dbt-Datei konnte nicht erstellt werden. Bitte erneut versuchen.",
     "dbtFile": "dbt-Datei (_c4visual.yml)",
+    "documents": "Dokumente mit Bildern (.zip)",
     "error": "Der Export konnte nicht erstellt werden. Bitte erneut versuchen. Für sehr große Ansichten SVG oder PDF verwenden.",
     "fileName": {
       "capabilities": "faehigkeiten",

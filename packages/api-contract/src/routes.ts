@@ -127,6 +127,18 @@ import {
   OAuthDecisionRequest,
   OAuthRedirect,
 } from "./oauth";
+import {
+  DocumentArchiveFile,
+  DocumentArchiveQuery,
+  PictureFile,
+  PictureParams,
+  PicturesQuery,
+  PicturesResponse,
+  PictureUpload,
+  RemovePicturesRequest,
+  RemovePicturesResponse,
+  UploadedPicture,
+} from "./pictures";
 import { UpdateUserPreferencesRequest, UserPreferences } from "./preferences";
 import {
   CreateProcessCommentReplyRequest,
@@ -2503,6 +2515,82 @@ export const ROUTES = {
     request: { body: SetDefaultColourProfileRequest },
     response: ColourProfilesResponse,
     errors: ["not_found"],
+  },
+  // The pictures of documents (ADR-0049 §6), stored outside git once per content.
+  /**
+   * Stores a picture and answers its address. The server tells the type by the content and removes
+   * what does not belong to the drawing, such as the place and device of a photo; the same content
+   * again answers the stored one. Session only. Over the limit of one picture: `payload_too_large`
+   * with `PictureTooLargeDetails`.
+   */
+  uploadPicture: {
+    method: "POST",
+    path: "/api/v1/pictures",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 201,
+    request: { body: PictureUpload },
+    response: UploadedPicture,
+    errors: ["invalid_picture", "picture_refused", "picture_store_full"],
+  },
+  /** A picture's bytes (`PictureFile`), for every role that reads the model. */
+  picture: {
+    method: "GET",
+    path: "/api/v1/pictures/:hash",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: PictureParams },
+    response: PictureFile,
+    errors: ["picture_not_found", "picture_removed"],
+  },
+  /** Administration · Bilder: the unused, all or the removed pictures, and how full the store is. */
+  listPictures: {
+    method: "GET",
+    path: "/api/v1/admin/pictures",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    request: { query: PicturesQuery },
+    response: PicturesResponse,
+    errors: [],
+  },
+  /** Removes pictures for good, or tidies up unused ones. Audited per picture (`picture`). */
+  removePictures: {
+    method: "POST",
+    path: "/api/v1/admin/pictures/remove",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    request: { body: RemovePicturesRequest },
+    response: RemovePicturesResponse,
+    errors: [],
+  },
+  /** Allows the content of a picture removed for good again; it is not brought back. Audited. */
+  allowPicture: {
+    method: "POST",
+    path: "/api/v1/admin/pictures/:hash/allow",
+    role: "admin",
+    tokenScope: "none",
+    status: 204,
+    request: { params: PictureParams },
+    response: NoContent,
+    errors: ["picture_not_found"],
+  },
+  /**
+   * The documents of a version as one zip (`DocumentArchiveFile`, an attachment): the Markdown
+   * files at their paths and the pictures they name in `pictures/`, with links that work. A picture
+   * that was removed or is not stored is named in the text at its place.
+   */
+  documentArchive: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/documents/archive",
+    role: "expert",
+    tokenScope: "read",
+    status: 200,
+    request: { params: RefParams, query: DocumentArchiveQuery },
+    response: DocumentArchiveFile,
+    errors: ["ref_not_found"],
   },
   // Comments on processes and steps (ADR-0044): app data, every reading role reads and writes
   // them, so the role is `viewer`; resolving (Experts, admins, the process department's KeyUsers)
