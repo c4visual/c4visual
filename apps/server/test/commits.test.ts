@@ -536,7 +536,7 @@ describe("commitChanges", () => {
         size: Buffer.byteLength(CRM, "utf8"),
       });
       expect(await models.compiledCommit(commit)).toEqual(
-        await models.compileFiles(await models.readFiles(commit)),
+        await models.compileFiles(await models.readFiles(commit), []),
       );
 
       // A move of an unchanged file sent with a BOM and CRLF is a move: its inherited

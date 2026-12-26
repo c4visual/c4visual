@@ -6,6 +6,7 @@ import {
   compareElementKeys,
   type Diagnostic,
   isArchivedProcess,
+  isDocumentFinding,
   isElementKey,
   type OrgKey,
   type Process,
@@ -141,8 +142,12 @@ export function processScorePoints(
   return points;
 }
 
-/** Whether a diagnostic is about `process`: its target, or a hint whose follow-up it is. */
+/**
+ * Whether a diagnostic is about `process`: its target, or a hint whose follow-up it is. A finding about
+ * documents is not: no provider gets one (ADR-0049 §8).
+ */
 function concerns(diagnostic: Diagnostic, process: ProcessKey): boolean {
+  if (isDocumentFinding(diagnostic)) return false;
   if (diagnostic.target === process) return true;
   return diagnostic.code === "C4V-VS-004" && diagnostic.params.followUp === process;
 }

@@ -26,7 +26,8 @@ const OPTIONS = { audience: "management", ref: "main" } as const;
 describe("Auffälligkeiten", () => {
   test("the example's cards are the Main design's four; shadow IT and manual interfaces have KPIs", async () => {
     // The example's KPI findings (C4V-KPI-001, C4V-KPI-002, C4V-KPI-008) get no card either, nor
-    // do its storage and load checks (C4V-SRC-001, -003, -004, -005, -007, -009, -010, -011, -016).
+    // do its storage and load checks (C4V-SRC-001, -003, -004, -005, -007, -009, -010, -011, -016) and its
+    // missing work instructions (C4V-DOC-006).
     const { diagnostics } = await exampleCompiled();
     const { cards, hidden } = landscapeFindings(diagnostics);
     // Warnings in the diagnostics' order (by source file), then the hint.

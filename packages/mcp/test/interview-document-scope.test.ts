@@ -11,7 +11,7 @@ const FILES = new Map([
   ["catalog/org.c4v", 'company c "Company" {}'],
   [
     "catalog/systems.c4v",
-    'system erp "ERP" {}\ndocument erp_guide "CATALOG_DOCUMENT" { kind system_guide describes erp }',
+    'system erp "ERP" {}\ndocument erp_guide "CATALOG_DOCUMENT" { kind system_guide url "https://dms.example/a/1" describes erp }',
   ],
   [
     "departments/d/d.c4v",

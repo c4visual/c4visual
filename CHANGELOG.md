@@ -61,6 +61,15 @@ existing files.
   `propose_change`. Document texts are free text and can leave your install this way, as with a clone or the
   mirror: see [the security overview](docs/operate/security.md#trust-boundaries) (#555).
 
+- Findings about documents (`C4V-DOC-001` to `C4V-DOC-006`), see [Diagnostics](docs/reference/diagnostics.md#doc-documents).
+  Only one is an error: a document whose text does not exist, so no save deletes a text that a document still
+  names. **After the upgrade every install with value streams sees new warnings:** `C4V-DOC-006` names each
+  active process on a stage that has no work instruction, also where no document exists yet. An instruction
+  linked with `url` counts, and so does one of a process that a step calls. No warning blocks a save, a
+  proposal, a push or a merge, and the maturity score does not change. A script that runs
+  `c4visual validate` or `build` with `--max-warnings` can fail until the number is adjusted. The AI features
+  get none of these findings (#556).
+
 ### Changed
 
 - Markdown files (`.md`) below `departments/<id>/` and `catalog/` are workspace files from now on: they

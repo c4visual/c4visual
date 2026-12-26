@@ -484,12 +484,38 @@ describe("enum params (diagnosticEnumParams)", () => {
     );
   });
 
+  test("a label interpolates a param of its own: the file of C4V-DOC-001, one text per case", () => {
+    const render = (locale: "de" | "en", params: Diagnostic["params"]) =>
+      renderDiagnostic(
+        { code: "C4V-DOC-001", params: { document: "document:einkauf.anlegen", ...params } },
+        locale,
+        dslPath,
+      );
+    const file = "departments/einkauf/Anlegen.md";
+    expect(render("de", { textProblem: "missing", file })).toBe(
+      `Das Dokument „einkauf.anlegen“ hat keinen gültigen Text: Die Datei „${file}“ gibt es nicht.`,
+    );
+    const suggestion = "departments/einkauf/anlegen.md";
+    expect(render("en", { textProblem: "missing", file, suggestion })).toBe(
+      `The document “einkauf.anlegen” has no valid text: the file “${file}” does not exist. Did you mean “${suggestion}”?`,
+    );
+    const texts = ["outside", "neither", "both"].map((textProblem) =>
+      render("en", { textProblem, ...(textProblem === "outside" ? { file: "README.md" } : {}) }),
+    );
+    expect(texts[0]).toContain("“README.md” is not a .md file in the folder of its own area");
+    expect(texts[1]).toContain("it names neither “file” nor “url”");
+    expect(texts[2]).toContain("it names both “file” and “url”");
+    for (const text of texts) expect(text).not.toContain("{{");
+  });
+
   test("diagnosticTexts carries only the enums sets the enum params name", () => {
     for (const locale of ["de", "en"] as const) {
       const { enums } = diagnosticTexts(locale);
       expect(Object.keys(enums)).toEqual([
         "bpmnParseError",
         "dbtNameProblem",
+        "documentTextProblem",
+        "documentUnreadable",
         "fieldType",
         "propertyFormat",
         "tableRole",

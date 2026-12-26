@@ -69,8 +69,15 @@ test('get_process_journey("o2c") returns the ordered systems, interfaces and the
         medienbruch: true,
       },
     ]);
-    // The quote in the CRM is outside the Auftrag stage's target (spec 1.4), then the Medienbruch.
+    // No work instruction (spec 1.6), the quote in the CRM outside the Auftrag stage's target (spec 1.4),
+    // then the Medienbruch.
     expect(journey.diagnostics).toEqual([
+      expect.objectContaining({
+        code: "C4V-DOC-006",
+        severity: "warning",
+        target: "process:o2c",
+        params: { process: "process:o2c", stage: "stage:auftragsabwicklung.auftrag" },
+      }),
       expect.objectContaining({
         code: "C4V-VS-010",
         severity: "info",

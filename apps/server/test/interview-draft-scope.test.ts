@@ -27,6 +27,15 @@ withAgentFiles({
   }
 }
 `,
+  // A document with a finding of its own: C4V-DOC-004, the process has no such step.
+  "departments/sales/documents.c4v": `department sales {
+  document drawn_guide "Drawn guide" {
+    kind work_instruction
+    url "https://dms.example/a/1"
+    describes drawn step "gone"
+  }
+}
+`,
   // A step that already calls a process (spec 1.5) when the interview begins.
   "departments/sales/caller.c4v": `department sales {
   process caller "Caller" {
@@ -340,6 +349,8 @@ test("the findings of a process whose diagram lies outside the department list n
     expect.objectContaining({ code: "C4V-PR-004", target: "process:legacy" }),
   );
   expect(findings.steps["process:legacy"]).toBeUndefined();
+  // An interview hears nothing about documents (ADR-0049 §8).
+  expect(response.body).not.toContain("C4V-DOC");
   expect(response.body).not.toContain("OTHER_SECRET_TASK");
   expect(response.body).not.toContain("OTHER_SECRET_UNMAPPED");
 });

@@ -316,7 +316,7 @@ beside them.
   per view. They are named only in a console warning in the browser (`layout.uncleared`), not on
   the diagram.
 - **Auffälligkeiten (L0):** under the diagram, as on the Main design: the header counts every
-  finding of the ref by severity ("· 15 Warnungen, 13 Hinweise"); the cards show the findings in
+  finding of the ref by severity ("· 17 Warnungen, 13 Hinweise"); the cards show the findings in
   severity order, at most eight, each with its category ("Medienbruch", "Stammdaten",
   "OT-Sicherheit", "Lücke", … by the code's area), the name of its element and its message, and
   each links to the view of its element as the editor's preview picks it (`previewTarget`): a
@@ -326,7 +326,8 @@ beside them.
   them; "Alle Diagnosen" lists everything. The KPI findings (C4V-KPI-*, spec 1.1) get no card
   either, because their place is the KPI catalogue of "Kennzahlen"; the header still counts
   them. Nor do the findings of the physical schemas (C4V-SRC-*, spec 1.2), whose place is the
-  data-source views; the header counts them too.
+  data-source views; the header counts them too. Nor do the findings about documents (C4V-DOC-*, spec 1.6):
+  a company without work instructions has one per process of its value streams.
 - **Key figures at company size (L0):** each KPI tile is a link to where its number is
   listed: the systems to "Architektur", the interfaces to its interface catalogue (the manual
   ones to the catalogue filtered to them), the shadow IT to the review tab "Lokale Elemente", the
@@ -781,7 +782,7 @@ step keeps its system, data and role: they say what it hands over and gets back.
 process is not offered; a step that already names one shows its name and "Archiviert".
 While editing in the process editor, a process that leads back to this one (C4V-PR-010) and an
 archived one (C4V-PR-011) are named at the task, as on the process page, and counted in the save bar; the form of a process
-without a diagram names the first new finding in its footer. Both are warnings and block no save.
+without a diagram names the most severe new finding in its footer. Both are warnings and block no save.
 The save dialog and the review say the change in words ("jetzt beschrieben in Prozess …"). The link
 is saved in the `.c4v` file. Creating the called process is not part of the form.
 

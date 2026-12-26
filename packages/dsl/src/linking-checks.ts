@@ -17,6 +17,7 @@ import {
 } from "langium";
 import { type Diagnostic, type SourceRange, SYNTAX_ERROR } from "./diagnostic.js";
 import * as ast from "./generated/ast.js";
+import { lostStatements } from "./lost-statements.js";
 import {
   declarationKeyword,
   elementKeyOf,
@@ -26,7 +27,7 @@ import {
   keywordOfType,
   namespaceOfType,
 } from "./names.js";
-import { findingTarget, firstAtOrAfter, recoveredNames } from "./recovered-names.js";
+import { findingTarget, recoveredNames } from "./recovered-names.js";
 import {
   DESCRIBES_INTERFACE,
   DESCRIBES_STEP,
@@ -120,25 +121,12 @@ function isTopLevelDocumentPart(node: AstNode): boolean {
 function kindlessDocuments(
   document: LangiumDocument<ast.SourceFile>,
 ): (node: AstNode) => node is ast.Document {
-  const { parserErrors, lexerErrors } = document.parseResult;
-  // At the end of the file an error has no offset of its own: the token before it says where.
-  const errors = [
-    ...parserErrors.flatMap((error) => [
-      error.token.startOffset,
-      (error as { readonly previousToken?: { readonly startOffset: number } }).previousToken
-        ?.startOffset ?? Number.NaN,
-    ]),
-    ...lexerErrors.map((error) => error.offset),
-  ]
-    .filter((offset) => Number.isFinite(offset))
-    .sort((a, b) => a - b);
-  return (node): node is ast.Document => {
-    if (!ast.isDocument(node) || node.statements.some(ast.isKindStatement)) return false;
-    const cst = node.$cstNode;
-    if (cst === undefined) return false;
-    const first = errors[firstAtOrAfter(errors, cst.offset)];
-    return first === undefined || first >= cst.end;
-  };
+  const lost = lostStatements(document.parseResult);
+  return (node): node is ast.Document =>
+    ast.isDocument(node) &&
+    node.$cstNode !== undefined &&
+    !node.statements.some(ast.isKindStatement) &&
+    !lost(node);
 }
 
 /** Params as for every C4V-SYN-001: `found`, the unfinished declaration, and what it misses. */

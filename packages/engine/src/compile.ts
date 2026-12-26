@@ -7,6 +7,7 @@ import {
 } from "@c4visual/bpmn";
 import {
   buildPartialModels,
+  documentsWithLostStatements,
   type LinkedWorkspace,
   linkWorkspace,
   propertyValueDiagnostics,
@@ -17,6 +18,7 @@ import {
   compareDiagnostics,
   type Diagnostic,
   type DocumentList,
+  documentFolder,
   documentList,
   type FileSet,
   merge,
@@ -83,25 +85,24 @@ export interface CompileStats {
  *    measure without `time` its fact's only date field (`withMeasureTimes`, spec 1.1), and each
  *    document the content id of its text (`withDocumentContents`, spec 1.6).
  * 4. Parse the BPMN files the processes reference: steps without a DSL name get the name of
- *    their flow node. Check the links (`bpmn`): PR-001/002/004/007, coverage and the step order per
- *    process.
- * 5. Run the domain rules (`model`) with that step order.
+ *    their flow node. Check the links (`bpmn`): PR-001/002/004/007 and DOC-004, coverage and the step order
+ *    per process.
+ * 5. Run the domain rules (`model`) with that step order and the list of the Markdown files.
  * 6. Report the files the layout leaves out: FILE-006 for a `.c4v` or `.bpmn` file outside it,
  *    PR-008 for a department `.bpmn` file no process names.
  *
  * `documents` lists the Markdown files of the workspace (spec 1.6, ADR-0049) with their content ids;
  * their texts are no input, and a `.md` file in `files` is not read. One that cannot be read is
- * marked in the list and never stops the compile.
+ * marked in the list and never stops the compile. **Without a list the caller does not know them:** no
+ * finding then says that a text is missing or that nobody names it (C4V-DOC-001, -002, -005). Whoever
+ * shows findings or gates a save passes the list, an empty one for a workspace without texts.
  *
  * Pure: no IO, no clock, no randomness; the result depends only on the content of `files` and
  * `documents`, not on their order. The date-relative findings of the well-known properties (VAL-008/009) are
  * therefore not part of it: `portfolioDateFindings(model, today)` of `@c4visual/model` computes
  * them for a date the caller passes in. Async because Langium's document builder and the BPMN parser are.
  */
-export async function compile(
-  files: FileSet,
-  documents: DocumentList = [],
-): Promise<CompileResult> {
+export async function compile(files: FileSet, documents?: DocumentList): Promise<CompileResult> {
   const input = classifyFiles(files, documents);
   const versionError = checkDslVersion(files.get(WORKSPACE_CONFIG_FILE));
   if (versionError !== undefined) return unsupportedVersion(versionError, input.fileCounts);
@@ -127,13 +128,13 @@ export interface ClassifiedFiles {
    * `fiscalYearStart` (spec §3).
    */
   readonly config?: string;
-  /** The Markdown files, sorted, with the unreadable ones marked (`documentList`). */
-  readonly documents: DocumentList;
+  /** The Markdown files, sorted, with the unreadable ones marked (`documentList`); absent: unknown. */
+  readonly documents?: DocumentList;
   readonly fileCounts: Readonly<Record<FileKind, number>>;
 }
 
 /** Sorts the files of a `FileSet` by `FileKind` (internal: shared with the incremental compiler). */
-export function classifyFiles(files: FileSet, documents: DocumentList = []): ClassifiedFiles {
+export function classifyFiles(files: FileSet, documents?: DocumentList): ClassifiedFiles {
   const sources: [string, string][] = [];
   const bpmnSources = new Map<string, string>();
   const outsideLayout: string[] = [];
@@ -152,13 +153,13 @@ export function classifyFiles(files: FileSet, documents: DocumentList = []): Cla
     else if (kind === "config") config = content;
     else if (isOutsideLayout(path, kind)) outsideLayout.push(path);
   }
-  const listed = documentList(documents);
-  fileCounts.document = listed.length;
+  const listed = documents && documentList(documents);
+  fileCounts.document = listed?.length ?? 0;
   return {
     sources,
     bpmnSources,
     outsideLayout,
-    documents: listed,
+    ...(listed === undefined ? {} : { documents: listed }),
     fileCounts,
     ...(config === undefined ? {} : { config }),
   };
@@ -196,7 +197,7 @@ export async function compileLinked(input: LinkedInput): Promise<CompileResult> 
   const model: CompanyModel = {
     ...withDocumentContents(
       withMeasureTimes(withBpmnStepNames(merged.model, bpmnFiles)),
-      classified.documents,
+      classified.documents ?? [],
     ),
     ...settings,
   };
@@ -207,10 +208,44 @@ export async function compileLinked(input: LinkedInput): Promise<CompileResult> 
     ...merged.diagnostics,
     ...propertyValueDiagnostics(linked.files, merged.model),
     ...links.diagnostics,
-    ...runRules(model, RULES, { stepSequences }),
+    ...withoutLostTexts(
+      runRules(model, RULES, {
+        stepSequences,
+        ...(classified.documents === undefined ? {} : { documents: classified.documents }),
+      }),
+      model,
+      linked,
+    ),
     ...layoutFindings(classified.outsideLayout, classified.bpmnSources.keys(), model),
   ];
   return result(model, diagnostics, stepSequences, links.coverage, classified.fileCounts);
+}
+
+/**
+ * `findings` without what a syntax error makes of a document (`file x.md` without quotes): that it names
+ * neither `file` nor `url` (C4V-DOC-001), and that nobody names a text of its folder (C4V-DOC-002). The
+ * syntax error is the finding.
+ */
+function withoutLostTexts(
+  findings: readonly Diagnostic[],
+  model: CompanyModel,
+  linked: LinkedWorkspace,
+): readonly Diagnostic[] {
+  const lost = documentsWithLostStatements(linked.files);
+  if (lost.size === 0) return findings;
+  const folders = [...lost].flatMap((key) => {
+    const document = model.elements[key];
+    return document?.kind === "document" &&
+      document.file === undefined &&
+      document.url === undefined
+      ? [documentFolder(document)]
+      : [];
+  });
+  return findings.filter(({ code, params, target, source }) => {
+    if (code === "C4V-DOC-001")
+      return params.textProblem !== "neither" || target === undefined || !lost.has(target);
+    return code !== "C4V-DOC-002" || !folders.some((folder) => source?.file.startsWith(folder));
+  });
 }
 
 function result(

@@ -166,6 +166,13 @@ describe("the diagnostics panel's rows", () => {
     expect(
       deltaCounts({ introduced: [{ ...added, severity: "error" }, added], resolved: [] }),
     ).toEqual({ errors: 1, introduced: 2, resolved: 0 });
+    // The panel cuts the list: a new error behind many new warnings still leads it.
+    const blocking: Diagnostic = { ...added, severity: "error" };
+    expect(
+      findingRows({ introduced: [added, blocking], resolved: [] }, [], "changes", store).map(
+        (row) => row.diagnostic.severity,
+      ),
+    ).toEqual(["error", added.severity]);
   });
 });
 

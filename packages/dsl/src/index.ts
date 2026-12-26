@@ -30,6 +30,7 @@ export {
 } from "./incremental-build.js";
 export { type LinkedWorkspace, linkWorkspace } from "./link.js";
 export { linkingDiagnostics } from "./linking-checks.js";
+export { documentsWithLostStatements } from "./lost-statements.js";
 export { buildPartialModel, buildPartialModels } from "./model-builder.js";
 export {
   declarationKeyword,

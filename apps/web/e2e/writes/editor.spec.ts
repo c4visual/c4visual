@@ -230,14 +230,14 @@ test("markers, hover, completion, a definition in another file, references and r
   });
 
   await test.step("the example's own warning is a marker: the Medienbruch of Order-to-Cash", async () => {
-    // vertrieb.c4v's one finding in the example (its README, the
-    // golden test) is C4V-PR-003 on `step Task_Auftrag`, drawn as Monaco's warning squiggle.
+    // Of vertrieb.c4v's findings in the example (its README, the golden test) the one near this line is
+    // C4V-PR-003 on `step Task_Auftrag`, drawn as Monaco's warning squiggle.
     const step = exampleLine(VERTRIEB, "    step Task_Auftrag");
     await goTo(page, VERTRIEB, step, 10);
     await expect(page.locator(".monaco-editor .squiggly-warning")).toHaveCount(1);
     await expect(page.locator(".monaco-editor .squiggly-error")).toHaveCount(0);
-    // F8 from the top of the file goes to that marker, the file's only one.
-    await goTo(page, VERTRIEB, 1, 1);
+    // F8 from the line above goes to that marker.
+    await goTo(page, VERTRIEB, step - 1, 1);
     await page.keyboard.press("F8");
     const marker = page.locator(".marker-widget");
     await expect(marker).toContainText("C4V-PR-003");

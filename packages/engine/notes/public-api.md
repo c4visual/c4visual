@@ -10,6 +10,9 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
 - **`compile(files: FileSet, documents?: DocumentList): Promise<CompileResult>`**. `documents` are the
   Markdown files of the workspace (spec 1.6, ADR-0049) with their content ids (`documentList` of `model`
   sorts them and marks refused names); a text is never an input, and a `.md` file in `files` is not read.
+  Without `documents` the caller does not know them: no finding calls a text missing or left over
+  (C4V-DOC-001, -002, -005). Whoever shows findings or gates a save passes the list, `[]` for a workspace
+  without texts; the same holds for `load` and for `applyOperations`' `documents`.
   Async only because Langium's document
   builder and the BPMN parser are. Calls are independent (each links in fresh Langium services)
   and may run concurrently.

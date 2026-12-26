@@ -768,9 +768,14 @@ change there is deliberate and updates this section.
   lists it (following the rule above that whoever lists a diff's
   changes includes the scales). The server stores the first lines for a proposal's list row.
 - **Rules** (`rules/<area>/<area>-<nnn>.ts`): each module exports one `Rule`
-  `{ code, severity, check(model, context?) }`; `RULES` holds them all in code order (CAP, IF,
-  LOC, MD, ORG, OT, PR, SYS) and `runRules(model, rules?, context?)` returns all findings, sorted.
-  `RuleContext` (= `ProcessRuleContext { stepSequences }`, keyed by process) gives PR-003/PR-005 the
+  `{ code, severity, check(model, context?) }`; `RULES` holds them all in code order (CAP, DOC, IF,
+  KPI, LOC, MD, ORG, OT, PR, SRC, SYS, VAL, VS) and `runRules(model, rules?, context?)` returns all findings, sorted.
+  `RuleContext` is `ProcessRuleContext` plus `documents`, the workspace's Markdown files, which
+  C4V-DOC-001, -002 and -005 read: absent means unknown, then none says that a text is missing or that
+  nobody names it. C4V-DOC-006 needs no list; a document with a finding of its own still answers it
+  (one mistake, one finding). `isDocumentFinding(diagnostic)` is the one test for "about documents":
+  whatever builds a request to an AI provider or an interview's answer leaves these out (ADR-0049 §8).
+  `stepSequences` (keyed by process) gives PR-003/PR-005 the
   BPMN order and flow graph (handovers follow reachability, ADR-0030); processes without a sequence
   use their written order. C4V-PR-009 (error, params `process`, `kind`: `step` or
   `lane`, `id`): a step id, or a lane id, that the process has already, at every copy after the

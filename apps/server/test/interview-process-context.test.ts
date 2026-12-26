@@ -82,6 +82,11 @@ test("the gaps, hand-offs and findings are the enrich pass's list", () => {
   expect(context.hints).toEqual([{ process: "process:liefern", data: ["data:auftrag"] }]);
   const codes = context.findings?.map((finding) => finding.code);
   expect(codes).toEqual(expect.arrayContaining(["C4V-PR-003", "C4V-PR-004", "C4V-VS-004"]));
+  // The process has no work instruction; no provider hears about documents (ADR-0049 §8).
+  expect(compiled.diagnostics.map(({ code, target }) => `${code} ${target}`)).toContain(
+    "C4V-DOC-006 process:order",
+  );
+  expect(JSON.stringify(context)).not.toContain("C4V-DOC");
   // Worded in the participant's locale with names, never keys.
   const medienbruch = context.findings?.find((finding) => finding.code === "C4V-PR-003");
   expect(medienbruch?.message).toContain("“Auftrag annehmen”");

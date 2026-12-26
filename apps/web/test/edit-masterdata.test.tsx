@@ -13,7 +13,7 @@ import type {
   PreviewEditsRequest,
 } from "@c4visual/api-contract";
 import { type LocaleResources, resources } from "@c4visual/i18n";
-import type { DataKey, ModelElement, SetMaintainedBy } from "@c4visual/model";
+import type { DataKey, Diagnostic, ModelElement, SetMaintainedBy } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
@@ -305,6 +305,27 @@ describe("the footer's one line (sectionDeltaLine)", () => {
       expect(line({ resolved: [SHADOW_IT] }).startsWith(expected[2])).toBe(true);
       expect(line({ resolved: [SHADOW_IT] }).length).toBeGreaterThan(expected[2].length);
     }
+  });
+
+  test("names the most severe new finding, and a missing document only when there is no other", async () => {
+    const { model } = await exampleCompiled();
+    const options = { t: createI18n("de").t, locale: "de", audience: "keyuser", model } as const;
+    const missing: Diagnostic = {
+      code: "C4V-DOC-006",
+      severity: "warning",
+      params: { process: "process:o2c", stage: "stage:auftragsabwicklung.auftrag" },
+      target: "process:o2c",
+    };
+    const line = (introduced: Diagnostic[]) =>
+      sectionDeltaLine(
+        editPreviewText(maintenancePreview([STOP], { introduced }), "main", options),
+        options,
+      );
+    expect(line([missing])).toContain("hat keine Arbeitsanweisung");
+    expect(line([missing, SHADOW_IT])).toBe(line([SHADOW_IT]));
+    expect(line([SHADOW_IT, { ...missing, code: "C4V-DOC-001", severity: "error" }])).toMatch(
+      /^Fehler: /,
+    );
   });
 
   test("picks the finding by state: a resolved one listed first does not hide a new one", async () => {

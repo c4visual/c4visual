@@ -27,7 +27,7 @@ report of a value stream reads, and the only keys a report point may name.
   written (master data and groups with their leading systems, transaction data with its origin),
   the KPIs over that data (`measureObject`) with their department, the departments, the findings
   whose target is the stream, a stage or one of the processes (and C4V-VS-004 hints whose
-  follow-up is one), rendered with `renderDiagnostic` in the locale, element keys left as keys;
+  follow-up is one; never one about documents, `isDocumentFinding`, ADR-0049 §8), rendered with `renderDiagnostic` in the locale, element keys left as keys;
   and the whole `valueStreamMaturity` breakdown.
 - **Targets** (spec 1.4, #407): the last section before `names`, `targets`: the stream's own
   `expects`/`avoids`/guidelines and per stage its effective target (`stageTarget`: its own

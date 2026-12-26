@@ -1,5 +1,5 @@
 import { compile } from "@c4visual/engine";
-import { valueStreamMaturity, valueStreamsInOrder } from "@c4visual/model";
+import { isDocumentFinding, valueStreamMaturity, valueStreamsInOrder } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
   VALUE_STREAM_REVIEW_LIMITS,
@@ -191,6 +191,12 @@ describe("value stream review context", () => {
     });
     expect(strip(en)).toEqual(strip(de));
     expect(en?.locale).toBe("en");
+  });
+
+  test("holds no finding about documents, though the compile reports them (ADR-0049 §8)", () => {
+    expect(compiled.diagnostics.some(isDocumentFinding)).toBe(true);
+    expect(de.findings.length).toBeGreaterThan(0);
+    expect(valueStreamReviewJson(de)).not.toContain("C4V-DOC");
   });
 
   test("an unknown value stream has no context", () => {

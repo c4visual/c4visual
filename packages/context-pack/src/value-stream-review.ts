@@ -18,6 +18,7 @@ import {
   handOffHintsOnStream,
   type InterfaceKey,
   isCoreProcess,
+  isDocumentFinding,
   isElementKey,
   type LandscapeKey,
   measureObject,
@@ -467,10 +468,12 @@ export function valueStreamReviewContext(
   const allFindings = compiled.diagnostics
     .filter(
       (diagnostic) =>
-        (diagnostic.target !== undefined && onStream.has(diagnostic.target)) ||
-        (diagnostic.code === "C4V-VS-004" &&
-          typeof diagnostic.params.followUp === "string" &&
-          onStream.has(diagnostic.params.followUp)),
+        // They say nothing about how the stream is built, and no provider gets them (ADR-0049 §8).
+        !isDocumentFinding(diagnostic) &&
+        ((diagnostic.target !== undefined && onStream.has(diagnostic.target)) ||
+          (diagnostic.code === "C4V-VS-004" &&
+            typeof diagnostic.params.followUp === "string" &&
+            onStream.has(diagnostic.params.followUp))),
     )
     .sort(compareDiagnostics);
   // Over the cap, errors are kept before warnings and warnings before infos; the kept ones stay in

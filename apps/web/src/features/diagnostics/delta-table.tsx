@@ -4,6 +4,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { SourceLink } from "../editor/source-link";
 import { Chip, SEVERITY_TEXT } from "../views/ui/panel";
+import { errorsFirst } from "./errors-first";
 import { type DiagnosticLabels, diagnosticMessage } from "./render";
 
 // The editor's findings delta ("Diagnosen" of the save dialog), also shown by the proposal review
@@ -20,13 +21,19 @@ export interface DeltaRow {
   readonly state: "introduced" | "resolved";
 }
 
-/** The rows of a delta: the new findings first, then the fixed ones. */
+/**
+ * The rows of a delta: the new findings, errors first (`errorsFirst`), then the fixed ones. The callers cut
+ * the list (`MAX_DELTA_ROWS`).
+ */
 export function deltaRows(delta: {
   readonly introduced: readonly Diagnostic[];
   readonly resolved: readonly Diagnostic[];
 }): readonly DeltaRow[] {
   return [
-    ...delta.introduced.map((diagnostic) => ({ diagnostic, state: "introduced" as const })),
+    ...errorsFirst(delta.introduced).map((diagnostic) => ({
+      diagnostic,
+      state: "introduced" as const,
+    })),
     ...delta.resolved.map((diagnostic) => ({ diagnostic, state: "resolved" as const })),
   ];
 }

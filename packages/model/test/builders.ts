@@ -886,8 +886,10 @@ export interface DocumentOptions extends CommonOptions {
 export function document(path: string, options: DocumentOptions = {}): ModelDocument {
   const dot = path.indexOf(".");
   const dept = dot < 0 ? undefined : path.slice(0, dot);
+  // `file` is the text here, not the `.c4v` file the document is declared in.
+  const { file: _, ...common } = options;
   return compact({
-    ...base("document", "document", path, options, dept === undefined ? {} : { department: dept }),
+    ...base("document", "document", path, common, dept === undefined ? {} : { department: dept }),
     department: dept === undefined ? undefined : elementKey("org", dept),
     documentKind: options.kind,
     file: options.file,

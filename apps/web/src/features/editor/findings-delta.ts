@@ -4,6 +4,7 @@
  * findings, and where a click on a row's location goes.
  */
 import type { Diagnostic, DiagnosticsDelta } from "@c4visual/model";
+import { errorsFirst } from "../diagnostics/errors-first";
 import { type EditorRange, editorRangeOf } from "./editor-search";
 import { hasFile, type WorkingCopyStore } from "./working-copy-store";
 
@@ -44,8 +45,7 @@ export function findingPlace(
 }
 
 /**
- * The panel's rows. "Änderungen": the new findings, then the fixed ones (each in the delta's
- * order). "Alle": every finding of the working copy in its order, the new ones marked.
+ * The panel's rows. "Änderungen": the new findings, errors first (`errorsFirst`), then the fixed ones. "Alle": every finding of the working copy in its order, the new ones marked.
  */
 export function findingRows(
   delta: DiagnosticsDelta,
@@ -59,7 +59,7 @@ export function findingRows(
   };
   if (mode === "changes") {
     return [
-      ...delta.introduced.map((diagnostic) => row(diagnostic, "introduced")),
+      ...errorsFirst(delta.introduced).map((diagnostic) => row(diagnostic, "introduced")),
       ...delta.resolved.map((diagnostic) => row(diagnostic, "resolved")),
     ];
   }

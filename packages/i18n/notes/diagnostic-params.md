@@ -34,5 +34,7 @@ Value conventions:
   deep), `unsupportedElement` (an element the BPMN parser does not read) or `unsupportedId` (an
   element id it does not read), labelled by `enums:bpmnParseError`, whose labels
   are clauses ("it is XML, but not BPMN 2.0"; German capitalised after the colon: "Sie ist XML,
-  aber kein BPMN 2.0"). `test/enums.test.ts` lists the set with the spec value sets.
+  aber kein BPMN 2.0"). `textProblem` (C4V-DOC-001) and `unreadable` (C4V-DOC-005) are clauses too; a label
+  may itself interpolate a param, as `documentTextProblem.missing` does with the optional `file`.
+  `test/enums.test.ts` lists the set with the spec value sets.
 - Counts and levels are numbers. No param may be an i18next option name (`count`, `context`, …).

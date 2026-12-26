@@ -3614,8 +3614,8 @@
       },
       "more_one": "Einen weiteren Befund listet „Alle Diagnosen“.",
       "more_other": "{{count}} weitere Befunde listet „Alle Diagnosen“.",
+      "noCards": "Diese Befunde haben hier keine Karte; „Alle Diagnosen“ listet sie.",
       "none": "Keine Befunde: Alle Prüfungen bestanden.",
-      "onlyKpis": "Schatten-IT und manuelle Schnittstellen zählen die Kennzahlen oben; „Alle Diagnosen“ listet sie.",
       "title": "Auffälligkeiten"
     },
     "handOffs": {

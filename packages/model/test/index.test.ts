@@ -138,6 +138,7 @@ test("the package exports exactly the documented runtime API", () => {
     "isCatalogOperationKind",
     "isCoreProcess",
     "isDateDatatype",
+    "isDocumentFinding",
     "isDocumentPath",
     "isDwhTable",
     "isElementKey",

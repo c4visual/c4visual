@@ -145,11 +145,16 @@ describe("the content ids are the server's", () => {
   });
 });
 
-test("validate finds the same as without the texts, unreadable ones too", async () => {
+test("validate reports a text that cannot be read, once, and nothing about the others", async () => {
   const root = await tempWorkspace(FILES);
   engine.compiled.length = 0;
-  const { code, stdout } = await runCli(["validate", root]);
-  expect({ code, stdout }).toEqual({ code: 0, stdout: "0 errors, 0 warnings, 0 infos\n" });
+  const { code, stdout } = await runCli(["validate", root, "--json"]);
+  expect(code).toBe(0);
+  const { diagnostics } = JSON.parse(stdout) as { diagnostics: { code: string; params: object }[] };
+  expect(diagnostics.map((d) => [d.code, d.params])).toEqual([
+    ["C4V-DOC-005", { file: `${FOLDER}/gross.md`, unreadable: "size" }],
+    ["C4V-DOC-005", { file: `${FOLDER}/latin1.md`, unreadable: "encoding" }],
+  ]);
   expect(engine.compiled).toEqual([LISTED]);
 });
 

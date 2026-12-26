@@ -24,6 +24,7 @@ import {
   fieldOperationDepartments,
   type InterviewOperation,
   isCatalogOperationKind,
+  isDocumentFinding,
   isElementKey,
   isSafeWorkspacePath,
   type KeyUserFieldOperation,
@@ -1018,8 +1019,10 @@ export function compiledDraftPreview(
   const diagnostics = compiled.diagnostics
     .filter(
       (d) =>
-        (d.source !== undefined && ownDraftPath(d.source.file, department)) ||
-        (d.target !== undefined && keys.has(d.target)),
+        // None about documents: the interview works with none (ADR-0049 §8).
+        !isDocumentFinding(d) &&
+        ((d.source !== undefined && ownDraftPath(d.source.file, department)) ||
+          (d.target !== undefined && keys.has(d.target))),
     )
     .map((d) => ({
       code: d.code,
@@ -1151,8 +1154,10 @@ function scopedInterviewFindings(
     diagnostics
       .filter(
         (d) =>
-          (d.source !== undefined && ownDraftPath(d.source.file, department)) ||
-          (d.target !== undefined && ownKeys.has(d.target)),
+          // Without the findings about documents, as the elements above.
+          !isDocumentFinding(d) &&
+          ((d.source !== undefined && ownDraftPath(d.source.file, department)) ||
+            (d.target !== undefined && ownKeys.has(d.target))),
       )
       .map((d) => {
         const safe =

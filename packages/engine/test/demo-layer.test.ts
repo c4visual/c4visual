@@ -188,7 +188,7 @@ describe("examples/demo-company: the demo's main", () => {
     const expected = companyExpected();
     expect(identities(main)).toEqual(tableRows(expected));
     expect(main.stats.diagnostics).toEqual(writtenCounts(expected));
-    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 31, info: 25 });
+    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 60, info: 25 });
   });
 
   test("end-to-end processes lead beyond their final step on both demo streams", () => {
@@ -1028,7 +1028,7 @@ describe("examples/demo-company-layer: what the refs show", () => {
         .sort(),
     );
     expect(scenario.stats.diagnostics).toEqual(writtenCounts(section));
-    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 27, info: 25 });
+    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 56, info: 25 });
   });
 
   test("the scenario: the assembly plant on the central ERP, the test bench through its software", () => {

@@ -51,6 +51,17 @@
     "test_case": "Testfall",
     "work_instruction": "Arbeitsanweisung"
   },
+  "documentTextProblem": {
+    "both": "Es nennt „file“ und „url“, ein Text hat aber nur einen Ort",
+    "missing": "Die Datei „{{file}}“ gibt es nicht",
+    "neither": "Es nennt weder „file“ noch „url“",
+    "outside": "„{{file}}“ ist keine .md-Datei im Ordner des eigenen Bereichs (bei einer Abteilung ihr Ordner unter „departments/“, im Katalog „catalog/“)"
+  },
+  "documentUnreadable": {
+    "encoding": "Die Datei ist nicht als UTF-8 gespeichert oder lässt sich nicht öffnen",
+    "name": "Der Dateiname ist nicht erlaubt oder unterscheidet sich von einem anderen nur in der Groß- und Kleinschreibung",
+    "size": "Die Datei ist größer als 1 MB"
+  },
   "elementKind": {
     "actor": "Externer Akteur",
     "asset": "Anlage",

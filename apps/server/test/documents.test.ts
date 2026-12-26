@@ -103,10 +103,30 @@ const commit = (
 const fileUrl = (ref: string, path: string) =>
   `/api/v1/refs/${encodeURIComponent(ref)}/files/${encodeURIComponent(path)}`;
 
+interface Finding {
+  readonly code: string;
+  readonly severity: string;
+  readonly target?: string;
+  readonly params: { readonly file?: string };
+}
+
+/** The findings at a ref, as the diagnostics route answers them. */
+async function findingsAt(app: FastifyInstance, cookie: string, ref: string): Promise<Finding[]> {
+  const url = `/api/v1/refs/${encodeURIComponent(ref)}/diagnostics`;
+  return (await getJson<{ diagnostics: Finding[] }>(app, cookie, url)).body.diagnostics;
+}
+
+/** The findings about documents as `<severity> <code> <file or target>`, in the answer's order. */
+function documentFindings(diagnostics: readonly Finding[]): string[] {
+  return diagnostics
+    .filter(({ code }) => code.startsWith("C4V-DOC-"))
+    .map(({ code, severity, target, params }) => `${severity} ${code} ${target ?? params.file}`);
+}
+
 describe("a repository from before spec 1.6 that holds Markdown files", () => {
   const ref = "scenario/alt";
 
-  test("loads with the same model and findings, its texts listed", async () => {
+  test("loads with the same model, its texts listed; the new findings are no errors", async () => {
     const { app, cookie } = await start();
     const answer = await getJson(app, cookie, `/api/v1/refs/${encodeURIComponent(ref)}/workspace`);
     const body = WorkspaceResponse.parse(answer.body);
@@ -121,12 +141,19 @@ describe("a repository from before spec 1.6 that holds Markdown files", () => {
       { path: "departments/einkauf/latin1.md", id: null, unreadable: "encoding" },
     ]);
     const [old, main] = await Promise.all(
-      [ref, "main"].map((name) =>
-        getJson(app, cookie, `/api/v1/refs/${encodeURIComponent(name)}/diagnostics`),
-      ),
+      [ref, "main"].map((name) => findingsAt(app, cookie, name)),
     );
-    expect(old?.status).toBe(200);
-    expect(old?.body.diagnostics).toEqual(main?.body.diagnostics);
+    const others = (findings: readonly Finding[] = []) =>
+      findings.filter(({ code }) => !code.startsWith("C4V-DOC-"));
+    expect(others(old)).toEqual(others(main));
+    expect(documentFindings(old ?? [])).toEqual([
+      "warning C4V-DOC-005 catalog/aux.md",
+      "info C4V-DOC-002 departments/einkauf/README.md",
+      `info C4V-DOC-002 ${DOCUMENT}`,
+      "info C4V-DOC-002 departments/einkauf/crlf.md",
+      "warning C4V-DOC-005 departments/einkauf/gross.md",
+      "warning C4V-DOC-005 departments/einkauf/latin1.md",
+    ]);
   });
 
   test("takes the save of a .c4v file and leaves the texts alone", async () => {
@@ -294,6 +321,104 @@ describe("one write path", () => {
     for (const path of ["catalog/erp.md", "departments/vertrieb/x.md"]) {
       expect(await propose(path), path).toMatchObject({ status: 403, body: { code: "forbidden" } });
     }
+  });
+});
+
+describe("findings about documents (spec 1.6)", () => {
+  const STREAM = "catalog/value-streams.c4v";
+  const ORDER = "departments/einkauf/bestellung.c4v";
+  const process = (id: string, more = "") =>
+    `  process ${id} "${id}" {\n    category support\n    stage p2p.bestellung\n${more}  }\n`;
+  const department = (body: string) => `department einkauf {\n${body}}\n`;
+  /** A workspace of spec 1.3 with a process on a stage and no document: `scenario/bestand`. */
+  const existing = async (grants?: Parameters<typeof sessionFor>[1]) => {
+    const s = await start(grants);
+    const files = {
+      [STREAM]: 'valueStream p2p "Einkauf" {\n  stage bestellung "Bestellung"\n}\n',
+      [ORDER]: department(process("bestellen")),
+    };
+    const [head] = await writeCommits(s.server.repoPath, [
+      { ref: "scenario/bestand", parent: s.main, files },
+    ]);
+    return { ...s, head: head as string };
+  };
+  const findings = async (app: FastifyInstance, cookie: string, ref: string) =>
+    documentFindings(await findingsAt(app, cookie, ref));
+
+  test("an upgraded workspace with value streams shows the gap and saves as before, more gaps too", async () => {
+    const { app, cookie, head } = await existing();
+    const ref = "scenario/bestand";
+    const gap = "warning C4V-DOC-006 process:bestellen";
+    expect(await findings(app, cookie, ref)).toContain(gap);
+    // A new process on the stage brings a new warning: neither a save nor a proposal minds.
+    const upsert = [
+      { path: ORDER, content: department(process("bestellen") + process("abrufen")) },
+    ];
+    const proposed = await post(app, cookie, "/api/v1/proposals", {
+      title: "Abruf",
+      target: ref,
+      baseCommit: head,
+      changes: { upsert },
+      origin: "editor",
+    });
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(201);
+    const merged = await post(app, cookie, `/api/v1/proposals/${proposed.body.number}/merge`, {
+      expectedHead: proposed.body.head,
+      expectedTargetHead: head,
+    });
+    expect(merged.status, JSON.stringify(merged.body)).toBe(200);
+    expect((await findings(app, cookie, ref)).filter((f) => f.includes("DOC-006"))).toEqual([
+      gap,
+      "warning C4V-DOC-006 process:abrufen",
+    ]);
+    const url = `/api/v1/refs/${encodeURIComponent(ref)}/workspace`;
+    const now = WorkspaceResponse.parse((await getJson(app, cookie, url)).body);
+    const third = department(process("bestellen") + process("abrufen") + process("pruefen"));
+    const saved = await commit(app, cookie, ref, now.commit as string, {
+      upsert: [{ path: ORDER, content: third }],
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+  });
+
+  test("a text a document names cannot be deleted or moved away alone, but with the document", async () => {
+    const { app, cookie, head } = await existing();
+    const ref = "scenario/bestand";
+    const instruction =
+      '  document anleitung "Bestellen" {\n    kind work_instruction\n    file "anleitungen/bestellen.md"\n    describes bestellen\n  }\n';
+    const declared = await commit(app, cookie, ref, head, {
+      upsert: [{ path: ORDER, content: department(process("bestellen") + instruction) }],
+    });
+    expect(declared.status, JSON.stringify(declared.body)).toBe(201);
+    expect(await findings(app, cookie, ref)).toEqual([]);
+    const parent = declared.body.commit;
+
+    const target = "departments/einkauf/bestellen.md";
+    for (const changes of [
+      { delete: [DOCUMENT] },
+      { upsert: [{ path: target, content: TEXT }], delete: [DOCUMENT] },
+    ]) {
+      const refused = await commit(app, cookie, ref, parent, changes);
+      expect(refused).toMatchObject({ status: 422, body: { code: "compile_errors" } });
+      expect(documentFindings(refused.body.details.introduced)).toEqual([
+        "error C4V-DOC-001 document:einkauf.anleitung",
+      ]);
+    }
+    const moved = await commit(app, cookie, ref, parent, {
+      upsert: [
+        { path: target, content: TEXT },
+        {
+          path: ORDER,
+          content: department(process("bestellen") + instruction.replace("anleitungen/", "")),
+        },
+      ],
+      delete: [DOCUMENT],
+    });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+    const gone = await commit(app, cookie, ref, moved.body.commit, {
+      upsert: [{ path: ORDER, content: department(process("bestellen")) }],
+      delete: [target],
+    });
+    expect(gone.status, JSON.stringify(gone.body)).toBe(201);
   });
 });
 
