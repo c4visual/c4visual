@@ -41,13 +41,15 @@ export function registerPictureRoutes(
     app,
     API.picture,
     async ({ params }, request, reply) => {
+      // The browser asks again on each use: a removed picture is gone from every page at once, and one that is
+      // allowed again is back. On every answer: browsers keep a 410 without it.
+      reply.header("cache-control", "private, no-cache");
       const picture = await pictures.read(params.hash);
       if (picture.state === "unknown") throw new ApiProblem("picture_not_found", "No such picture");
       if (picture.state === "removed")
         throw new ApiProblem("picture_removed", "The picture was removed");
-      // The browser asks again on each use, so a removed picture is gone from every page at once.
       const etag = `"${params.hash}"`;
-      reply.header("cache-control", "private, no-cache").header("etag", etag);
+      reply.header("etag", etag);
       if (request.headers["if-none-match"] === etag) return reply.code(304).send();
       return reply
         .code(200)
@@ -78,13 +80,15 @@ export function registerPictureRoutes(
         params.ref,
         query.locale ?? localeFromAcceptLanguage(request.headers["accept-language"]),
       );
-      request.log.info({ ref: params.ref }, "documents downloaded");
-      return reply
+      reply
         .code(200)
         .header("content-type", "application/zip")
         .header("content-disposition", `attachment; filename="${archive.fileName}"`)
-        .header("cache-control", "private, no-store")
-        .send(Readable.from(archive.chunks));
+        .header("cache-control", "private, no-store");
+      // Fastify answers HEAD with the same handler and would read the whole archive for nothing.
+      if (request.method === "HEAD") return reply.send();
+      request.log.info({ ref: params.ref }, "documents downloaded");
+      return reply.send(Readable.from(archive.chunks));
     },
     { compress: false },
   );

@@ -42,18 +42,30 @@ const LISTS: Record<string, AdminPicture[]> = {
 };
 
 async function open(
-  options: { url?: string; total?: number; fail?: boolean; locale?: string } = {},
+  options: {
+    url?: string;
+    total?: number;
+    fail?: boolean;
+    /** The list's answer waits for it. */
+    wait?: () => Promise<void>;
+    /** Everything asked for was changed by somebody else. */
+    kept?: boolean;
+  } = {},
 ) {
+  const gone = new Set<string>();
   const requests: ApiRequest[] = [];
   const rendered = await renderApp({
     url: options.url ?? "/admin/pictures",
     session: session({ role: "admin" }),
-    routes: (request) => {
+    routes: async (request) => {
       if (!request.url.startsWith(URL)) return undefined;
       requests.push(request);
       if (request.method === "GET") {
         const query = new URLSearchParams(request.url.split("?")[1]);
-        const pictures = LISTS[query.get("list") ?? ""] ?? [];
+        await options.wait?.();
+        const pictures = (LISTS[query.get("list") ?? ""] ?? []).filter(
+          ({ hash }) => !gone.has(hash),
+        );
         const answer: PicturesResponse = {
           pictures,
           total: options.total ?? pictures.length,
@@ -71,6 +83,8 @@ async function open(
       if (options.fail) return apiErrorResponse(500, "internal_error");
       if (request.url === `${URL}/remove`) {
         const { hashes } = request.body as { hashes: string[] };
+        if (options.kept) return json(200, { removed: [], kept: hashes });
+        gone.add(hashes[0] ?? "");
         // Of the unused ones the second is used again.
         return json(200, { removed: hashes.slice(0, 1), kept: hashes.slice(1) });
       }
@@ -124,7 +138,11 @@ describe("Administration · Bilder", () => {
       within(row("c")).getByRole("button", { name: "Bild cccccccccccc endgültig löschen" }),
     );
     await user.click(await screen.findByRole("button", { name: "Endgültig löschen" }));
-    await screen.findByText("Das Bild cccccccccccc wurde endgültig gelöscht.");
+    const status = await screen.findByText("Das Bild cccccccccccc wurde endgültig gelöscht.");
+    // Its row and button are gone: the status line has the focus, not nothing.
+    expect(document.querySelector(`[data-picture="${hashOf("c")}"]`)).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(status));
+    expect(status.className).not.toContain("hidden");
     expect(writes().map(({ body }) => body)).toEqual([{ mode: "for-good", hashes: [hashOf("c")] }]);
     expect(router.state.location.href).toBe("/admin/pictures?list=all");
   });
@@ -137,7 +155,7 @@ describe("Administration · Bilder", () => {
     expect(within(dialog).getByText(/^Das gibt 664 KB frei\./)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Löschen" }));
     await screen.findByText(
-      "1 ungenutztes Bild wurde gelöscht. 1 Bild blieb, weil es wieder genutzt wird.",
+      "1 ungenutztes Bild wurde gelöscht. 1 Bild blieb, wie es war: Es gilt nicht mehr als ungenutzt oder war schon gelöscht.",
     );
     expect(writes().map(({ body }) => body)).toEqual([
       { mode: "unused", hashes: [hashOf("a"), hashOf("b")] },
@@ -167,6 +185,41 @@ describe("Administration · Bilder", () => {
     expect(
       within(row("e")).getByRole("button", { name: "Hochladen des Bildes eeeeeeeeeeee sperren" }),
     ).toBeTruthy();
+    // Its content is gone already, so the dialog asks for the refusal only.
+    await user.click(
+      within(row("e")).getByRole("button", { name: "Hochladen des Bildes eeeeeeeeeeee sperren" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Hochladen dieses Bildes sperren?" });
+    expect(within(dialog).queryByText(/Sicherungen/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Hochladen sperren" }));
+    await screen.findByText("Das Bild eeeeeeeeeeee kann nicht mehr hochgeladen werden.");
+  });
+
+  test("a picture somebody else deleted for good in the meantime is reported as deleted", async () => {
+    const user = userEvent.setup();
+    await open({ url: "/admin/pictures?list=all", kept: true });
+    await user.click(
+      within(row("c")).getByRole("button", { name: "Bild cccccccccccc endgültig löschen" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Endgültig löschen" }));
+    await screen.findByText("Das Bild cccccccccccc wurde endgültig gelöscht.");
+  });
+
+  test("another list never stands under the new list's title", async () => {
+    const user = userEvent.setup();
+    let release: (() => void) | undefined;
+    let hold = false;
+    await open({
+      url: "/admin/pictures?list=all",
+      wait: () => (hold ? new Promise((resolve) => (release = resolve)) : Promise.resolve()),
+    });
+    hold = true;
+    await user.click(screen.getByRole("button", { name: "Ungenutzt" }));
+    await screen.findByText("Bilder werden geladen …");
+    expect(document.querySelector("[data-picture]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /ungenutzte.* löschen/ })).toBeNull();
+    release?.();
+    await screen.findByRole("button", { name: "Diese 2 ungenutzten Bilder löschen" });
   });
 
   test("more than one page: the page is in the address", async () => {

@@ -35,6 +35,20 @@ export interface CleanPicture {
 const broken = (what: string) => new InvalidPicture("broken", `Unreadable picture: ${what}`);
 
 /**
+ * The parts a file may have. Real ones have a few thousand at most (a large PNG in pieces of 2 KB has
+ * 25,000); a file made of millions of empty ones would cost a hundred times its size in memory.
+ */
+const MAX_PARTS = 50_000;
+
+/** Counts the parts of one file. */
+function partCounter(): () => void {
+  let parts = 0;
+  return () => {
+    if (++parts > MAX_PARTS) throw broken("it has too many parts");
+  };
+}
+
+/**
  * The picture in `input`, by its content: the same picture always gives the same bytes, and a
  * cleaned one stays as it is.
  *
@@ -110,8 +124,27 @@ function orientationBlock(orientation: number): Buffer {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Ancillary chunks that change how the picture looks; every other one is dropped. */
-const PNG_LOOK = new Set(["tRNS", "gAMA", "cHRM", "sRGB", "cICP", "sBIT"]);
+/**
+ * Whether an ancillary chunk changes how the picture looks and holds exactly the numbers it should; every
+ * other one is dropped, so none carries a text along.
+ */
+function isLook(type: string, length: number, colourType: number): boolean {
+  switch (type) {
+    case "gAMA":
+    case "cICP":
+      return length === 4;
+    case "cHRM":
+      return length === 32;
+    case "sRGB":
+      return length === 1;
+    case "sBIT":
+      return length === { 0: 1, 2: 3, 3: 3, 4: 2, 6: 4 }[colourType];
+    case "tRNS":
+      return colourType === 3 ? length <= 256 : length === { 0: 2, 2: 6 }[colourType];
+    default:
+      return false;
+  }
+}
 
 /** Colour types and the bit depths each allows. */
 const PNG_DEPTHS: Readonly<Record<number, readonly number[]>> = {
@@ -142,11 +175,13 @@ function cleanPng(file: Buffer): CleanPicture {
   let palette = false;
   let data: "before" | "in" | "after" = "before";
   const seen = new Set<string>();
+  const count = partCounter();
   // The look comes before the palette or the drawing, as the format asks.
   const look: Buffer[] = [];
   const drawing: Buffer[] = [];
   let at = PNG_SIGNATURE.length;
   for (;;) {
+    count();
     if (at + 12 > file.length) throw broken("the PNG ends too early");
     const length = file.readUInt32BE(at);
     if (at + 12 + length > file.length) throw broken("a PNG chunk is cut off");
@@ -182,12 +217,14 @@ function cleanPng(file: Buffer): CleanPicture {
       if (palette || data !== "before" || length === 0 || length % 3 !== 0 || length > 768)
         throw broken("the PNG's palette is wrong");
       palette = true;
-      look.push(chunk);
-    } else if (type === "eXIf") {
+      // In other colour types it is a mere suggestion.
+      if (colourType === 3) look.push(chunk);
+    } else if (type === "eXIf" && data === "before") {
+      // Behind the drawing browsers disagree about it; Chromium ignores it there.
       orientation = orientationOf(content);
     } else if (type === "iCCP" && data === "before") {
       profile = pngProfile(content);
-    } else if (PNG_LOOK.has(type)) {
+    } else if (isLook(type, length, colourType)) {
       if (data === "before" && !seen.has(type)) look.push(chunk);
       seen.add(type);
     } else if (/^[A-Z]/.test(type) || !/^[A-Za-z]{4}$/.test(type)) {
@@ -205,8 +242,8 @@ function cleanPng(file: Buffer): CleanPicture {
     );
   parts.push(...look);
   if (orientation !== 1) parts.push(pngChunk("eXIf", orientationBlock(orientation)));
-  parts.push(...drawing, pngChunk("IEND", Buffer.alloc(0)));
-  return result("image/png", size, orientation, Buffer.concat(parts));
+  const end = pngChunk("IEND", Buffer.alloc(0));
+  return result("image/png", size, orientation, Buffer.concat([...parts, ...drawing, end]));
 }
 
 function pngProfile(content: Buffer): Buffer | null {
@@ -272,14 +309,19 @@ function endOfScan(file: Buffer, from: number): number {
 
 function cleanJpeg(file: Buffer): CleanPicture {
   let size: { width: number; height: number } | undefined;
-  let orientation = 1;
+  /** Of the first EXIF segment, as browsers read it, also when it says that nothing is to turn. */
+  let turned: number | undefined;
+  let components = 0;
+  let jfif = false;
   let adobe: Buffer | undefined;
   let scans = 0;
+  const count = partCounter();
   const profile = new Map<number, Buffer>();
   let profileParts = 0;
   const drawing: Buffer[] = [];
   let at = 2;
   for (;;) {
+    count();
     if (file[at] !== 0xff) throw broken("a JPEG marker is missing");
     while (file[at] === 0xff) at++;
     const marker = file[at++];
@@ -301,16 +343,21 @@ function cleanJpeg(file: Buffer): CleanPicture {
       at = end;
     } else if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
       if (size !== undefined || content.length < 6) throw broken("the JPEG header is wrong");
-      const components = content[5] as number;
+      components = content[5] as number;
       if (content[0] !== 8 || ![1, 3, 4].includes(components))
         throw broken("the JPEG header is unknown");
       size = { width: content.readUInt16BE(3), height: content.readUInt16BE(1) };
       requireDimensions(size.width, size.height);
       drawing.push(jpegSegment(marker, content));
-    } else if (marker === 0xc4 || marker === 0xdb || marker === 0xdd) {
+    } else if (marker === 0xc4 || marker === 0xdb) {
       drawing.push(jpegSegment(marker, content));
+    } else if (marker === 0xdd) {
+      if (content.length !== 2) throw broken("the JPEG's restart interval is wrong");
+      drawing.push(jpegSegment(marker, content));
+    } else if (marker === 0xe0) {
+      jfif ||= content.length >= 14 && content.toString("latin1", 0, 5) === "JFIF\0";
     } else if (marker === 0xe1 && content.subarray(0, EXIF.length).equals(EXIF)) {
-      if (orientation === 1) orientation = orientationOf(content.subarray(EXIF.length));
+      turned ??= orientationOf(content.subarray(EXIF.length));
     } else if (marker === 0xe2 && content.subarray(0, ICC.length).equals(ICC)) {
       profile.set(content[ICC.length] ?? 0, content.subarray(ICC.length + 2));
       profileParts = content[ICC.length + 1] ?? 0;
@@ -328,19 +375,20 @@ function cleanJpeg(file: Buffer): CleanPicture {
     // Everything else (APPn, comments) is dropped.
   }
   if (size === undefined || scans === 0) throw broken("the JPEG has no drawing");
+  const orientation = turned ?? 1;
   const parts: Buffer[] = [Buffer.from([0xff, SOI])];
-  // An Adobe segment stands alone: beside a JFIF header readers disagree on the colours.
-  parts.push(
-    adobe === undefined
-      ? jpegSegment(0xe0, Buffer.from("JFIF\0\x01\x01\0\0\x01\0\x01\0\0", "latin1"))
-      : jpegSegment(0xee, adobe),
-  );
+  // The header that says how the colours are to be read, as every decoder derived from libjpeg decides: with
+  // both, JFIF counts for three components and Adobe for four (CMYK); with neither, the file gets
+  // none, since then the names of its components say it.
+  if (adobe !== undefined && (components === 4 || !jfif)) parts.push(jpegSegment(0xee, adobe));
+  else if (jfif)
+    parts.push(jpegSegment(0xe0, Buffer.from("JFIF\0\x01\x01\0\0\x01\0\x01\0\0", "latin1")));
   if (orientation !== 1) parts.push(jpegSegment(0xe1, EXIF, orientationBlock(orientation)));
   const colours = jpegProfile(profile, profileParts);
   // The neutral profile always fits into one segment.
   if (colours !== null) parts.push(jpegSegment(0xe2, ICC, Buffer.from([1, 1]), colours));
-  parts.push(...drawing, Buffer.from([0xff, EOI]));
-  return result("image/jpeg", size, orientation, Buffer.concat(parts));
+  const all = [...parts, ...drawing, Buffer.from([0xff, EOI])];
+  return result("image/jpeg", size, orientation, Buffer.concat(all));
 }
 
 function jpegProfile(parts: ReadonlyMap<number, Buffer>, count: number): Buffer | null {
@@ -397,11 +445,13 @@ function webpFrame(type: string, content: Buffer) {
 function cleanWebp(file: Buffer): CleanPicture {
   const end = 8 + file.readUInt32LE(4);
   if (end > file.length || end < 20) throw broken("the WebP ends too early");
-  let canvas: { width: number; height: number } | undefined;
+  let canvas: { width: number; height: number; alpha: boolean } | undefined;
+  const count = partCounter();
   let frame: { type: string; content: Buffer } | undefined;
   let alpha: Buffer | undefined;
   let profile: Buffer | null = null;
   for (let at = 12; at < end; ) {
+    count();
     if (at + 8 > end) throw broken("a WebP chunk is cut off");
     const type = file.toString("latin1", at, at + 4);
     const length = file.readUInt32LE(at + 4);
@@ -410,7 +460,12 @@ function cleanWebp(file: Buffer): CleanPicture {
     if (type === "VP8X") {
       if (at !== 12 || length < 10) throw broken("the WebP header is wrong");
       if (((content[0] as number) & WEBP_ANIMATION) !== 0) throw animated();
-      canvas = { width: content.readUIntLE(4, 3) + 1, height: content.readUIntLE(7, 3) + 1 };
+      canvas = {
+        width: content.readUIntLE(4, 3) + 1,
+        height: content.readUIntLE(7, 3) + 1,
+        // Without the flag browsers draw the picture opaque, whatever the file holds.
+        alpha: ((content[0] as number) & WEBP_ALPHA) !== 0,
+      };
     } else if (type === "ANIM" || type === "ANMF") {
       throw animated();
     } else if (type === "VP8 " || type === "VP8L") {
@@ -428,7 +483,7 @@ function cleanWebp(file: Buffer): CleanPicture {
   requireDimensions(drawn.width, drawn.height);
   if (canvas !== undefined && (canvas.width !== drawn.width || canvas.height !== drawn.height))
     throw broken("the WebP's sizes differ");
-  if (frame.type === "VP8L" || canvas === undefined) alpha = undefined;
+  if (frame.type === "VP8L" || canvas?.alpha !== true) alpha = undefined;
   const transparent = drawn.alpha || alpha !== undefined;
   const chunks: Buffer[] = [];
   if (alpha !== undefined || profile !== null) {

@@ -5,7 +5,7 @@ import {
   ROUTES,
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
-import { keepPreviousData, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { callApi } from "../../lib/api";
 import { AUDIT_QUERY_KEY } from "./queries";
@@ -34,16 +34,21 @@ export function picturesQuery(search: PicturesSearch) {
   return queryOptions({
     queryKey: [...PICTURES_KEY, query.list, query.page],
     queryFn: ({ signal }) => callApi(ROUTES.listPictures, { query, signal }),
-    placeholderData: keepPreviousData,
+    // The page before stays until the next one is there; another list never stands under this one's title.
+    placeholderData: (previous, before) =>
+      before?.queryKey[2] === query.list ? previous : undefined,
   });
 }
 
-/** After a change the lists and the audit log load again. */
+/**
+ * After a change the lists and the audit log load again. A change is done once the open list is there again, so
+ * its rows and buttons are gone before a dialog gives the focus back.
+ */
 function useReload() {
   const client = useQueryClient();
   return () => {
-    void client.invalidateQueries({ queryKey: PICTURES_KEY });
     void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
+    return client.invalidateQueries({ queryKey: PICTURES_KEY });
   };
 }
 

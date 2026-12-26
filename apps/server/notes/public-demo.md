@@ -50,8 +50,8 @@ details *following invariant 8*.
   repository passes only with `adminLogin`. A demo of an older image whose layer differs is
   refused: a public demo is upgraded by loading it again into empty volumes. Then
   `requireNoForeignAppData(db)`: any row in `proposals`, `element_comments`,
-  `element_comment_replies`, `value_stream_reports` or `value_stream_report_drafts` refuses the
-  start too (#420). The visitor reads them and their authors from PostgreSQL, the load creates
+  `element_comment_replies`, `value_stream_reports`, `value_stream_report_drafts` or `pictures` refuses the
+  start too (#420, #557). The visitor reads them and their authors from PostgreSQL, the load creates
   none, and the reconcile
   that follows keeps closed rows of another install's database (only the repository replaced).
 - **Reads by commit id.** `ModelService` runs with `verifiedCommits` in the mode (app.ts, a

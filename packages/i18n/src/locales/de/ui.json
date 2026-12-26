@@ -1025,6 +1025,12 @@
       },
       "refuse": "Hochladen sperren",
       "refuseNamed": "Hochladen des Bildes {{hash}} sperren",
+      "refuseUpload": {
+        "confirm": "Hochladen sperren",
+        "description": "Sein Inhalt ist bereits gelöscht. Ab jetzt kann niemand dasselbe Bild wieder hochladen, bis ein Admin es erlaubt.",
+        "done": "Das Bild {{hash}} kann nicht mehr hochgeladen werden.",
+        "title": "Hochladen dieses Bildes sperren?"
+      },
       "refused": "Hochladen gesperrt",
       "removedAt": "Gelöscht {{at}}.",
       "retry": "Erneut versuchen",
@@ -1044,8 +1050,8 @@
         "description": "Das gibt {{size}} frei. Ein älterer Stand eines Dokuments kann eines noch nennen und zeigt dann „Bild entfernt“. Dasselbe Bild kann wieder hochgeladen werden. Das Löschen lässt sich nicht rückgängig machen.",
         "done_one": "{{count}} ungenutztes Bild wurde gelöscht.",
         "done_other": "{{count}} ungenutzte Bilder wurden gelöscht.",
-        "kept_one": "{{count}} Bild blieb, weil es wieder genutzt wird.",
-        "kept_other": "{{count}} Bilder blieben, weil sie wieder genutzt werden.",
+        "kept_one": "{{count}} Bild blieb, wie es war: Es gilt nicht mehr als ungenutzt oder war schon gelöscht.",
+        "kept_other": "{{count}} Bilder blieben, wie sie waren: Sie gelten nicht mehr als ungenutzt oder waren schon gelöscht.",
         "title_one": "{{count}} ungenutztes Bild löschen?",
         "title_other": "{{count}} ungenutzte Bilder löschen?"
       },

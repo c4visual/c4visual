@@ -1025,6 +1025,12 @@
       },
       "refuse": "Refuse upload",
       "refuseNamed": "Refuse the upload of the picture {{hash}}",
+      "refuseUpload": {
+        "confirm": "Refuse upload",
+        "description": "Its content is already deleted. From now on nobody can upload the same picture again until an admin allows it.",
+        "done": "The picture {{hash}} can no longer be uploaded.",
+        "title": "Refuse the upload of this picture?"
+      },
       "refused": "Uploading refused",
       "removedAt": "Deleted {{at}}.",
       "retry": "Try again",
@@ -1044,8 +1050,8 @@
         "description": "That frees {{size}}. An older version of a document may still name one and then shows “Picture removed”. The same picture can be uploaded again. This cannot be undone.",
         "done_one": "{{count}} unused picture was deleted.",
         "done_other": "{{count}} unused pictures were deleted.",
-        "kept_one": "{{count}} picture stayed, because it is used again.",
-        "kept_other": "{{count}} pictures stayed, because they are used again.",
+        "kept_one": "{{count}} picture stayed as it was: it no longer counts as unused, or was already deleted.",
+        "kept_other": "{{count}} pictures stayed as they were: they no longer count as unused, or were already deleted.",
         "title_one": "Delete {{count}} unused picture?",
         "title_other": "Delete {{count}} unused pictures?"
       },

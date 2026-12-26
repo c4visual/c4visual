@@ -1796,9 +1796,10 @@ No canvas: built from the parts of the pages above (#557, ADR-0049).
 
 - **Header:** h1 "Bilder", subtitle "Die Bilder der Dokumente liegen in der Datenbank, nicht in Git. …".
   "Bilder" is the last tab.
-- **Lists** as `Segmented`: "Ungenutzt" (the page opens with it), "Alle", "Gelöscht". Then three tiles:
+- **Lists** as `Segmented`: "Ungenutzt" (the page opens with it), "Alle", "Gelöscht", with the result of the
+  last action beside them. Then three tiles:
   "Gespeicherte Bilder", "Belegter Speicher" with "von 2.000 MB", "Ungenutzt".
-- **Panel:** its lead says what the list means. One row per picture: an 80px preview (`border`, opens the
+- **Panel:** a line under its header says what the list means. One row per picture: an 80px preview (`border`, opens the
   picture in a new tab; a dashed square once deleted), the start of the hash in mono, type, pixels and size in
   `text-3`, when and by whom it was uploaded, and the files that name it (at most five). Secondary
   "Endgültig löschen"; on a deleted one "Wieder erlauben" with the neutral chip "Hochladen gesperrt", or

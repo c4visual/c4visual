@@ -1,11 +1,6 @@
 import { posix } from "node:path";
 import { getResources, type Locale } from "@c4visual/i18n";
-import {
-  isPortableWorkspacePath,
-  isSafeWorkspacePath,
-  picturesOf,
-  replacePictures,
-} from "@c4visual/model";
+import { picturesOf, replacePictures } from "@c4visual/model";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { PictureService } from "./service.ts";
@@ -35,7 +30,10 @@ export interface DocumentArchive {
  */
 export async function documentArchive(
   deps: {
-    readonly models: Pick<ModelService, "resolve" | "documentTexts" | "committedAt">;
+    readonly models: Pick<
+      ModelService,
+      "resolve" | "readDocuments" | "documentTexts" | "committedAt"
+    >;
     readonly pictures: Pick<PictureService, "describe" | "read">;
   },
   ref: string,
@@ -44,10 +42,17 @@ export async function documentArchive(
   const { models, pictures } = deps;
   const commit = await models.resolve(ref);
   if (commit === null) throw new ApiProblem("ref_not_found", `No ref or commit ${ref}`);
+  // Names a push brought that no system can unpack safely, and of two that differ in letter case only the
+  // second: Windows and macOS would keep one of them.
+  const refused = new Set(
+    (await models.readDocuments(commit))
+      .filter(({ unreadable }) => unreadable === "name")
+      .map(({ path }) => path),
+  );
   const hashes = new Set<string>();
   let bytes = 0;
-  for await (const { text } of models.documentTexts(commit)) {
-    if (text === null) continue;
+  for await (const { path, text } of models.documentTexts(commit)) {
+    if (text === null || refused.has(path)) continue;
     bytes += Buffer.byteLength(text);
     for (const hash of picturesOf(text)) hashes.add(hash);
   }
@@ -71,8 +76,7 @@ export async function documentArchive(
     const texts = getResources(locale, "ui").documentArchive;
     const leftOut: string[] = [];
     for await (const { path, text } of models.documentTexts(commit)) {
-      // A name a push brought that no system can unpack safely.
-      if (text === null || !isSafeWorkspacePath(path) || !isPortableWorkspacePath(path)) {
+      if (text === null || refused.has(path)) {
         leftOut.push(path);
         continue;
       }

@@ -187,13 +187,16 @@ describe("removal", () => {
     const gone = await call(server, cookie, "GET", `${URL}/${hash}`);
     expect(gone.statusCode).toBe(410);
     expect(gone.json()).toMatchObject({ code: "picture_removed" });
+    // Without it browsers keep a 410, also after the content is allowed and uploaded again.
+    expect(gone.headers["cache-control"]).toBe("private, no-cache");
     const conditional = await server.app.inject({
       url: `${URL}/${hash}`,
       headers: { cookie, "if-none-match": `"${hash}"` },
     });
     expect(conditional.statusCode).toBe(410);
     const [row] = await server.db.select().from(pictures);
-    expect(row).toMatchObject({ hash, content: null, refused: true });
+    // Neither the content nor whose it was.
+    expect(row).toMatchObject({ hash, content: null, createdBy: null, refused: true });
 
     const refused = await call(server, cookie, "POST", URL, { data: files.png });
     expect(refused.statusCode).toBe(409);
@@ -324,6 +327,41 @@ describe("unused pictures", () => {
 });
 
 describe("the archive of a version's documents", () => {
+  test("names what it leaves out: an unreadable text and the second of two case twins", async () => {
+    const server = await startServer();
+    await server.app.ready();
+    const parts = [
+      "commit refs/heads/main\ncommitter J <j@example.invalid> 1767225600 +0000\ndata 1\nx\n",
+    ].map((part) => Buffer.from(part));
+    for (const [path, text] of [
+      ["catalog/Pruefung.md", Buffer.from("eins")],
+      ["catalog/latin1.md", Buffer.from("Schlüssel", "latin1")],
+      ["catalog/pruefung.md", Buffer.from("zwei")],
+    ] as const)
+      parts.push(
+        Buffer.from(`M 100644 inline ${path}\ndata ${text.length}\n`),
+        text,
+        Buffer.from("\n"),
+      );
+    parts.push(Buffer.from("\ndone\n"));
+    execFileSync(
+      "git",
+      ["-C", server.repoPath, "-c", "core.ignorecase=false", "fast-import", "--quiet", "--done"],
+      {
+        input: Buffer.concat(parts),
+      },
+    );
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const zip = (
+      await call(server, expert.cookie, "GET", "/api/v1/refs/main/documents/archive?locale=de")
+    ).rawPayload;
+    const entries = readZipDirectory(zip);
+    expect(entries.map(({ name }) => name)).toEqual(["catalog/Pruefung.md", "left-out.txt"]);
+    const note = Buffer.from(inflateZipEntry(zip, entries[1] as never)).toString();
+    expect(note).toMatch(/^Diese Dateien fehlen im Archiv/);
+    expect(note).toContain("\n\ncatalog/latin1.md\ncatalog/pruefung.md\n");
+  });
+
   test("holds the texts with working links, a shared picture once, and names a removed one", async () => {
     const server = await startServer();
     const admin = await login(server.app);
@@ -367,7 +405,18 @@ describe("the archive of a version's documents", () => {
     expect(entries.get(`pictures/${png}.png`)?.equals(stored.rawPayload)).toBe(true);
 
     const german = await call(server, expert.cookie, "GET", `${url}?locale=de`);
-    expect(german.rawPayload.length).toBeGreaterThan(0);
+    const [first] = readZipDirectory(german.rawPayload).filter(({ name }) => name === text);
+    expect(Buffer.from(inflateZipEntry(german.rawPayload, first as never)).toString()).toContain(
+      "*[Bild entfernt: Kundin [1]]* *[Bild fehlt]*",
+    );
+    const head = await server.app.inject({
+      method: "HEAD",
+      url,
+      headers: { cookie: expert.cookie },
+    });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["content-type"]).toBe("application/zip");
+    expect(head.rawPayload).toHaveLength(0);
     const missing = await call(
       server,
       expert.cookie,

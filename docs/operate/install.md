@@ -71,7 +71,9 @@ Experts.
   each MB of `C4V_UPLOAD_MAX_MB` when that is more (above 32): count it beside the compile workers.
 - **Disk:** the image is about 360 MB, but building it from source needs the base images, the
   pnpm store and the build cache: keep 10 GB free for Docker (`docker image prune` and
-  `docker builder prune` reclaim space after upgrades). The data itself is small: the company
+  `docker builder prune` reclaim space after upgrades). The pictures of documents can take the most room: up to
+  [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#pictures-of-documents) (2000 MB by default) in PostgreSQL and
+  about as much again in every dump you keep. The rest is small: the company
   repository is megabytes; PostgreSQL holds the compile cache (one row per compiled commit,
   megabytes for a large model, 100 kept by default), the audit log and the interview texts. API
   tokens are deleted 90 days after they expired, at startup and daily (`expired API tokens
@@ -337,7 +339,8 @@ links in MCP and git answers) from `C4V_PUBLIC_URL`, and `https` there makes the
   break the app). HSTS (`Strict-Transport-Security`) belongs at the proxy, since TLS ends there.
   Details: [Security headers](#security-headers).
 - **Body size:** allow request bodies of at least twice `C4V_UPLOAD_MAX_MB` plus 1 MB for uploads
-  (41 MB with the default of 20; the examples use 64 MB for headroom), and at least
+  (41 MB with the default of 20; the examples use 64 MB for headroom), at least 1.4 times
+  `C4V_PICTURE_MAX_MB` plus 1 MB for pictures (15 MB with the default of 10), and at least
   `C4V_GIT_MAX_PUSH_MB` (default 100) on `/git`.
 - **`/git`** ([Git access](git-and-mirror.md#git-access)): streamed in both directions, unbuffered
   and uncompressed, with the `Authorization` header passed untouched; a large first clone or push
@@ -562,7 +565,7 @@ server {
   ssl_certificate_key /etc/nginx/tls/c4visual.example.com.key;
   add_header Strict-Transport-Security "max-age=31536000" always;
 
-  client_max_body_size 64m;    # at least 2 x C4V_UPLOAD_MAX_MB + 1 MB
+  client_max_body_size 64m;    # at least 2 x C4V_UPLOAD_MAX_MB + 1 MB and 1.4 x C4V_PICTURE_MAX_MB + 1 MB
 
   location / {
     proxy_pass http://127.0.0.1:3000;

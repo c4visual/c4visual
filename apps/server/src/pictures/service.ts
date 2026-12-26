@@ -269,6 +269,8 @@ export class PictureService {
         .update(pictures)
         .set({
           content: null,
+          // Whose it was is personal data too, and nothing needs it any more.
+          createdBy: null,
           removedAt: sql`coalesce(${pictures.removedAt}, ${now.toISOString()}::timestamptz)`,
           ...(forGood ? { refused: true } : {}),
         })

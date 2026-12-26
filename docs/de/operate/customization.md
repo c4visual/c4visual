@@ -67,7 +67,7 @@ vollständigen Leitfaden; kurz gefasst:
 - **Vier Rollen** ([Die vier Rollen](sign-in.md#die-vier-rollen)): `viewer` liest alles und
   kommentiert, `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor und setzt den
   Status ihrer Prozesse direkt, `expert` ändert das ganze Modell und prüft Vorschläge, `admin`
-  führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile).
+  führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile, Bilder).
   Die höchste Rolle, die eine Person hat, gilt.
 - **Der Abteilungsbereich** gilt nur für Key-User: Ein Key-User schlägt Änderungen an den Dateien
   seiner Abteilungen vor (`departments/<id>/`, wobei `<id>` die ID der Abteilung ist), per
@@ -151,8 +151,8 @@ Die Bilder von Arbeitsanweisungen, Testfällen und Systemanleitungen liegen in d
 einmal.
 
 - `C4V_PICTURE_MAX_MB` (1 bis 50, Voreinstellung 10): das größte einzelne Bild, in MB. Der Reverse Proxy muss
-  Request-Bodys vom 1,4-Fachen dieses Werts plus 1 MB zulassen; die Voreinstellung passt in das, was
-  Uploads brauchen.
+  Request-Bodys vom 1,4-Fachen dieses Werts plus 1 MB zulassen (15 MB mit der Voreinstellung); die
+  voreingestellte Grenze für Uploads deckt das ab.
 - `C4V_DOCUMENT_PICTURES_MAX_MB` (1 bis 3500, Voreinstellung 2000): was alle zusammen belegen dürfen, in MB.
   Ist die Grenze erreicht, wird ein neues Bild mit einer klaren Meldung abgewiesen, und alles
   Gespeicherte bleibt. Die Datenbank und jeder Dump wachsen um dieselbe Menge; planen Sie die Platte und

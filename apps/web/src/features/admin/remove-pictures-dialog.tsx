@@ -15,7 +15,7 @@ export type RemovePicturesTarget =
 /**
  * „Bild endgültig löschen?“ and „Ungenutzte Bilder löschen?“ (520px): what goes, which documents name it,
  * and what an admin cannot see from here: older versions, and copies in backups. Neither can be
- * undone, so both ask. A failure stays in the open dialog as a note.
+ * undone, so both ask. For one that was tidied up earlier it asks „Hochladen dieses Bildes sperren?“. A failure stays in the open dialog as a note.
  */
 export function RemovePicturesDialog(props: {
   readonly target: RemovePicturesTarget | undefined;
@@ -44,6 +44,8 @@ export function RemovePicturesDialog(props: {
       },
     );
   const forGood = target?.mode === "for-good" ? target.pictures[0] : undefined;
+  // Its content is gone already (tidied up): what is asked is that nobody uploads it again.
+  const texts = forGood?.removed ? "refuseUpload" : "forGood";
 
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => !open && close()}>
@@ -63,12 +65,12 @@ export function RemovePicturesDialog(props: {
             <div className="flex flex-col gap-2 border-border border-b px-[18px] py-3.5">
               <DialogTitle>
                 {forGood !== undefined
-                  ? t("admin.pictures.forGood.title")
+                  ? t(`admin.pictures.${texts}.title`)
                   : t("admin.pictures.tidy.title", { count: target.pictures.length })}
               </DialogTitle>
               <DialogDescription>
                 {forGood !== undefined
-                  ? t("admin.pictures.forGood.description")
+                  ? t(`admin.pictures.${texts}.description`)
                   : t("admin.pictures.tidy.description", {
                       size: pictureSize(
                         locale,
@@ -88,7 +90,9 @@ export function RemovePicturesDialog(props: {
                   </ul>
                 </div>
               )}
-              <p className="text-sm text-text-3">{t("admin.pictures.backups")}</p>
+              {texts === "forGood" && (
+                <p className="text-sm text-text-3">{t("admin.pictures.backups")}</p>
+              )}
             </div>
             {remove.isError && (
               <div className="px-[18px] pt-4">
@@ -99,7 +103,7 @@ export function RemovePicturesDialog(props: {
               <Button onClick={close}>{t("admin.pictures.cancel")}</Button>
               <Button variant="primary" disabled={remove.isPending} onClick={() => confirm(target)}>
                 {forGood !== undefined
-                  ? t("admin.pictures.forGood.confirm")
+                  ? t(`admin.pictures.${texts}.confirm`)
                   : t("admin.pictures.tidy.confirm")}
               </Button>
             </div>

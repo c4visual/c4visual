@@ -55,6 +55,7 @@ describe("migrations", () => {
       "oauth_clients",
       "oauth_codes",
       "oauth_refresh_history",
+      "pictures",
       "proposal_change_summaries",
       "proposal_comments",
       "proposal_events",

@@ -2,17 +2,22 @@
 // colour space than the web's, and a browser shows them dull when the profile is gone. A profile
 // also names the device, its maker and a date. So a new one is written from the numbers alone.
 
-/** The tags of an RGB profile that hold numbers: its primaries, curves and white point. */
-const NUMBERS = ["rXYZ", "gXYZ", "bXYZ", "wtpt", "chad", "rTRC", "gTRC", "bTRC"] as const;
-const REQUIRED = new Set(["rXYZ", "gXYZ", "bXYZ", "wtpt", "rTRC", "gTRC", "bTRC"]);
+/**
+ * The tags of a profile that hold numbers, by its colour space: primaries, curves and white point. All but
+ * `chad` are required.
+ */
+const NUMBERS: Readonly<Record<string, readonly string[]>> = {
+  "RGB ": ["rXYZ", "gXYZ", "bXYZ", "wtpt", "chad", "rTRC", "gTRC", "bTRC"],
+  GRAY: ["wtpt", "chad", "kTRC"],
+};
 const TYPES: Readonly<Record<string, readonly string[]>> = {
   XYZ: ["XYZ "],
   chad: ["sf32"],
   TRC: ["curv", "para"],
 };
 const HEADER = 128;
-/** The longest curve that is kept: 1024 points, as display profiles have them. */
-const MAX_TAG_BYTES = 12 + 2 * 1024;
+/** The longest curve that is kept: 4096 points, so that three fit into one JPEG segment. */
+const MAX_TAG_BYTES = 12 + 2 * 4096;
 
 const typesOf = (tag: string) =>
   TYPES[tag === "chad" ? "chad" : tag.endsWith("TRC") ? "TRC" : "XYZ"] ?? [];
@@ -62,21 +67,23 @@ function neutralText(version: number, tag: "desc" | "cprt"): Buffer {
 
 /**
  * A profile with the same colours as `profile` that says nothing about where it comes from; `null`
- * for one that is no RGB profile made of primaries and curves (the picture is then shown in the web's own
- * colour space). The same colours always give the same bytes.
+ * for one that is no RGB or greyscale profile made of primaries and curves (the picture is then shown in the
+ * web's own colour space). The same colours always give the same bytes.
  */
 export function neutralProfile(profile: Buffer): Buffer | null {
   if (profile.length < HEADER + 4 || profile.toString("latin1", 36, 40) !== "acsp") return null;
   const version = profile[8] as number;
   if (version !== 2 && version !== 4) return null;
-  if (profile.toString("latin1", 16, 24) !== "RGB XYZ ") return null;
+  const space = profile.toString("latin1", 16, 20);
+  const wanted = Object.hasOwn(NUMBERS, space) ? NUMBERS[space] : undefined;
+  if (wanted === undefined || profile.toString("latin1", 20, 24) !== "XYZ ") return null;
   const count = profile.readUInt32BE(HEADER);
   const found = new Map<string, Buffer>();
   for (let entry = 0; entry < Math.min(count, 100); entry++) {
     const at = HEADER + 4 + entry * 12;
     if (at + 12 > profile.length) return null;
     const tag = profile.toString("latin1", at, at + 4);
-    if (!(NUMBERS as readonly string[]).includes(tag)) continue;
+    if (!wanted.includes(tag)) continue;
     const offset = profile.readUInt32BE(at + 4);
     const length = profile.readUInt32BE(at + 8);
     if (offset + length > profile.length) return null;
@@ -84,12 +91,12 @@ export function neutralProfile(profile: Buffer): Buffer | null {
     if (numbers === null) return null;
     found.set(tag, numbers);
   }
-  for (const tag of REQUIRED) if (!found.has(tag)) return null;
+  for (const tag of wanted) if (tag !== "chad" && !found.has(tag)) return null;
   const tags: [string, Buffer][] = [
     ["desc", neutralText(version, "desc")],
     ["cprt", neutralText(version, "cprt")],
   ];
-  for (const tag of NUMBERS) {
+  for (const tag of wanted) {
     const numbers = found.get(tag);
     if (numbers !== undefined) tags.push([tag, numbers]);
   }
@@ -110,7 +117,7 @@ export function neutralProfile(profile: Buffer): Buffer | null {
   const header = Buffer.alloc(HEADER);
   header.writeUInt32BE(offset, 0);
   header[8] = version;
-  header.write("mntrRGB XYZ ", 12, "latin1");
+  header.write(`mntr${space}XYZ `, 12, "latin1");
   header.write("acsp", 36, "latin1");
   // The white point of the connection space, D50: the same in every profile.
   header.writeUInt32BE(0xf6d6, 68);

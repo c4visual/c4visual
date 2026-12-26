@@ -28,7 +28,14 @@ import {
   visitorMayCall,
 } from "../src/auth/public-demo.ts";
 import type { PublicDemoConfig } from "../src/config.ts";
-import { elementComments, proposals, roleAssignments, sessions, users } from "../src/db/schema.ts";
+import {
+  elementComments,
+  pictures,
+  proposals,
+  roleAssignments,
+  sessions,
+  users,
+} from "../src/db/schema.ts";
 import { readDemoLayer } from "../src/demo/demo-layer.ts";
 import {
   demoRefsOf,
@@ -338,6 +345,32 @@ describe("start-up", () => {
     );
   });
 
+  test("refuses a database that holds another install's pictures (#557)", async () => {
+    const { shared } = demo();
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    const now = new Date();
+    await server.db.insert(pictures).values({
+      hash: "a".repeat(64),
+      purpose: "document",
+      type: "image/png",
+      width: 1,
+      height: 1,
+      bytes: 1,
+      content: Buffer.from("x"),
+      createdAt: now,
+      uploadedAt: now,
+    });
+    const error = await server.app.ready().then(
+      () => null,
+      (failure: unknown) => failure,
+    );
+    expect(error).toBeInstanceOf(PublicDemoRefusal);
+    expect((error as Error).message).toContain("the database holds pictures of documents");
+  });
+
   test("starts on the demo, with one visitor who is a viewer and nothing more", async () => {
     const server = await demoServer();
     const visitors = await server.db
@@ -623,6 +656,8 @@ const VISITOR_READS = [
   "listProcessComments",
   "listProposals",
   "model",
+  // ADR-0049: a picture a document shows, by its hash; never the upload, the list or the archive.
+  "picture",
   "processCommentCounts",
   "processReviewHistory",
   "proposal",

@@ -63,7 +63,7 @@ one person a role directly. [Sign-in and roles](sign-in.md) has the full guide; 
 - **Four roles** ([The four roles](sign-in.md#the-four-roles)): `viewer` reads everything and
   comments, `keyuser` also proposes changes for their own departments and sets the review status
   of their processes directly, `expert` changes the whole model and reviews proposals, `admin` also
-  runs Administration (roles, local accounts, the AI assistant, email, colour profiles). The
+  runs Administration (roles, local accounts, the AI assistant, email, colour profiles, pictures). The
   highest role a person has wins.
 - **Department scope** applies to Key-Users only: a Key-User proposes changes to the files of
   their departments (`departments/<id>/`, `<id>` being the department's id), by form, process
@@ -143,7 +143,7 @@ The pictures of work instructions, test cases and system guides are kept in the 
 content.
 
 - `C4V_PICTURE_MAX_MB` (1 to 50, default 10): the largest single picture, in MB. The reverse proxy must
-  allow request bodies of 1.4 times this plus 1 MB; the default fits into what uploads need.
+  allow request bodies of 1.4 times this plus 1 MB (15 MB with the default), which the default upload limit covers.
 - `C4V_DOCUMENT_PICTURES_MAX_MB` (1 to 3500, default 2000): what all of them may take together, in MB. When it
   is reached, a new picture is refused with a plain message and everything stored stays. The database
   and each dump of it grow by the same amount, so plan the disk and the backups for it.

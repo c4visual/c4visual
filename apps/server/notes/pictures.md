@@ -11,8 +11,12 @@ cleaned bytes. Two things survive in a neutral form, because the picture would l
 - the rotation of a JPEG or PNG, in an EXIF block that holds nothing else (browsers ignore it in a WebP, so there
   it goes);
 - the colour space, as a new ICC profile written from the numbers of the old one (`colour-profile.ts`): phones
-  write photos in Display P3, and without a profile they look dull. A profile made of tables (CMYK, some
-  printers) is dropped.
+  write photos in Display P3, and without a profile they look dull. Greyscale profiles (Photoshop's dot gain) are
+  kept the same way. A profile made of tables (CMYK, some printers) or with curves over 4096 points is dropped.
+
+Ancillary PNG chunks are kept only at exactly the length their numbers have. What stands *inside* the compressed
+drawing is not looked at: whoever hides bytes there on purpose can still do so; no camera does. A file may have
+50,000 parts at most, or its memory would be a hundred times its size.
 
 An animated PNG becomes its still picture; an animated WebP is refused. The pixels are compared with the
 originals in a browser when `clean.ts` changes; the unit tests check the parts, truncated and damaged files.

@@ -46,6 +46,54 @@ describe("replacePictures", () => {
     expect(mark(`\`c\` ![x](picture:${A}) \`d\``)).toBe("`c` <x|a> `d`");
   });
 
+  test("reads an alternative text with brackets in brackets and in code", () => {
+    expect(mark(`![a [b [c]]](picture:${A})`)).toBe("<a [b [c]]|a>");
+    expect(mark(`![Feld \`]\`](picture:${A})`)).toBe("<Feld `]`|a>");
+    expect(mark(`[![x](picture:${A})](https://example.org)`)).toBe("[<x|a>](https://example.org)");
+    // The outer one is the picture, the inner one part of its text.
+    expect(mark(`![a ![b](picture:${B})](picture:${A})`)).toBe(`<a ![b](picture:${B})|a>`);
+    expect(mark(`![a [b](picture:${A})`)).toBe(`![a [b](picture:${A})`);
+  });
+
+  test("a code block in a list or a quote ends with it, and hides nothing after it", () => {
+    const picture = `![x](picture:${A})`;
+    for (const block of [
+      "1. ```sql\n   select 1\n   ```\n2. Maske:\n\n",
+      "- ```\n  code\n\n",
+      "- a\n\n  ```\n  code\n\n",
+      "- a\n  - ~~~\n    code\n- ",
+      "> ```\n> code\n\n",
+      "> - ```\n>   code\n> \n> ",
+      "> ```\n> code\n",
+      "- \n~~~\ncode\n~~~\n",
+      "- ```\n  code\n\n> Zitat\n\n",
+      "```\n> ```\ncode\n```\n",
+      "- a\n\n  ```\n  code\n  ```\n\n  ",
+    ]) {
+      expect(mark(block + picture), block).toBe(`${block}<x|a>`);
+      // Inside the block it is code.
+      expect(mark(block.replace(/code|select 1/, picture)), block).toBe(
+        block.replace(/code|select 1/, picture),
+      );
+    }
+  });
+
+  test("a lone backtick reaches no further than its list item, heading, table cell or quote", () => {
+    const picture = `![x](picture:${A})`;
+    for (const [before, after] of [
+      ["- Taste ` drücken\n- ", "\n- Taste ` nochmals"],
+      ["1. Taste ` drücken\n2. ", "\n3. Taste ` nochmals"],
+      ["| Taste ` | b |\n|---|---|\n| ", " | c |\n| Taste ` | d |"],
+      ["| Taste ` | ", " | Taste ` |"],
+      ["a ` | b\n--|--\n", " | c\nd ` | e"],
+      ["# Taste `\n", "\n## Taste `"],
+      ["> Taste `\n\n", "\n\n> Taste `"],
+    ])
+      expect(mark(before + picture + after), before).toBe(`${before}<x|a>${after}`);
+    // In one paragraph the two do belong together, across a line break as well.
+    expect(mark(`a \`\n${picture}\nb \``)).toBe(`a \`\n${picture}\nb \``);
+  });
+
   test("stays fast on a text made to be slow", () => {
     const runs = Array.from({ length: 2000 }, (_, n) => "`".repeat(n + 1)).join(" ");
     const text = `picture: ${runs} ${"![".repeat(300_000)} ${"![x](picture:".repeat(100_000)}`;

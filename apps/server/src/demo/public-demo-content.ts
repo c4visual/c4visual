@@ -5,6 +5,7 @@ import type { Database } from "../db/client.ts";
 import {
   elementCommentReplies,
   elementComments,
+  pictures,
   proposals,
   valueStreamReportDrafts,
   valueStreamReports,
@@ -249,8 +250,8 @@ export async function requirePublicDemoContent(
 /**
  * Refuses to start a public demo on a database that holds another install's app data a visitor
  * would read (#420): change proposals, comments on processes and their replies (ADR-0044), AI
- * value stream reports and their drafts (ADR-0045). The repository check does not see them: with
- * only the repository replaced, or `DATABASE_URL` pointing at an earlier install's database, a
+ * value stream reports and their drafts (ADR-0045), pictures of documents (ADR-0049). The repository
+ * check does not see them: with only the repository replaced, or `DATABASE_URL` pointing at an earlier install's database, a
  * visitor would read their titles, texts and authors. The demo's load creates none of them and a
  * public demo has no AI key, so any row is another install's.
  *
@@ -265,6 +266,8 @@ export async function requireNoForeignAppData(db: Database): Promise<void> {
     found.push("comments");
   if ((await holds(valueStreamReports)) || (await holds(valueStreamReportDrafts)))
     found.push("AI value stream reports");
+  // The demo company's own pictures come with #565, which then compares them by their hashes.
+  if (await holds(pictures)) found.push("pictures of documents");
   if (found.length > 0) {
     throw new PublicDemoRefusal(
       `the database holds ${found.join(", ")}, which the demo company does not have; start the ` +

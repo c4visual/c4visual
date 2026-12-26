@@ -71,7 +71,6 @@ export function PicturesPage(props: {
         <Store store={store} />
         <Panel
           title={t(`admin.pictures.list.${list}`)}
-          lead={t(`admin.pictures.lead.${list}`, { days: UNUSED_PICTURE_DAYS })}
           actions={
             list === "unused" && pictures.length > 0 ? (
               <Button onClick={() => setRemoving({ mode: "unused", pictures })}>
@@ -80,6 +79,9 @@ export function PicturesPage(props: {
             ) : undefined
           }
         >
+          <p className="border-border border-b px-[18px] py-3 text-sm text-text-3">
+            {t(`admin.pictures.lead.${list}`, { days: UNUSED_PICTURE_DAYS })}
+          </p>
           {pictures.length === 0 ? (
             <PanelMessage>{t(`admin.pictures.empty.${list}`)}</PanelMessage>
           ) : (
@@ -121,15 +123,12 @@ export function PicturesPage(props: {
       subtitle={t("admin.pictures.subtitle")}
       forbidden={forbidden}
     >
-      <p ref={statusLine} tabIndex={-1} role="status" className="text-sm text-text-2 empty:hidden">
-        {status}
-      </p>
       {allow.isError && !forbidden && (
         <p role="alert" className="text-error-text text-sm">
           {t("admin.errors.failed")}
         </p>
       )}
-      <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Segmented
           label={t("admin.pictures.lists")}
           value={list}
@@ -142,6 +141,15 @@ export function PicturesPage(props: {
             props.onSearchChange(next === DEFAULT_PICTURE_LIST ? {} : { list: next });
           }}
         />
+        {/* Never hidden: a hidden line takes no focus. */}
+        <p
+          ref={statusLine}
+          tabIndex={-1}
+          role="status"
+          className="text-sm text-text-2 outline-none"
+        >
+          {status}
+        </p>
       </div>
       {body}
       <RemovePicturesDialog
@@ -149,10 +157,16 @@ export function PicturesPage(props: {
         onClose={() => setRemoving(undefined)}
         onRemoved={(target, answer) => {
           setRemoving(undefined);
-          const [only] = answer.removed;
+          const [chosen] = target.pictures;
           setStatus(
-            target.mode === "for-good" && only !== undefined
-              ? t("admin.pictures.forGood.done", { hash: shortHash(only) })
+            target.mode === "for-good" && chosen !== undefined
+              ? // One that stayed was deleted for good by somebody else in the meantime.
+                t(
+                  chosen.removed === null
+                    ? "admin.pictures.forGood.done"
+                    : "admin.pictures.refuseUpload.done",
+                  { hash: shortHash(chosen.hash) },
+                )
               : [
                   t("admin.pictures.tidy.done", { count: answer.removed.length }),
                   ...(answer.kept.length === 0
@@ -166,6 +180,8 @@ export function PicturesPage(props: {
     </AdminPage>
   );
 }
+
+const TYPE_NAMES = { "image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WebP" } as const;
 
 /** How many pictures there are, what they take of the limit, and what tidying up would free. */
 function Store({ store }: { readonly store: PicturesResponse["store"] }) {
@@ -237,7 +253,7 @@ function PictureRow(props: {
           </span>
           <span className="text-text-3">
             {t("admin.pictures.facts", {
-              type: picture.type.slice("image/".length).toUpperCase(),
+              type: TYPE_NAMES[picture.type],
               width: picture.width,
               height: picture.height,
               size: pictureSize(locale, picture.bytes),
