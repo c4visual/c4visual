@@ -29,6 +29,7 @@ import {
   preferredDeclaration,
   type RecordObject,
   recordFields,
+  type ScopeLevel,
   schemaParts,
   scopeLevelsAt,
   systemParts,
@@ -64,6 +65,7 @@ export class C4visualScopeProvider implements ScopeProvider {
   readonly #descriptions: AstNodeDescriptionProvider;
   readonly #globalScopes: WorkspaceCache<string, Scope>;
   readonly #departmentSymbols: WorkspaceCache<string, readonly AstNodeDescription[]>;
+  readonly #processScopes: WorkspaceCache<"processes", ReadonlyMap<string, Scope>>;
 
   constructor(services: LangiumCoreServices) {
     this.#reflection = services.shared.AstReflection;
@@ -71,6 +73,7 @@ export class C4visualScopeProvider implements ScopeProvider {
     this.#descriptions = services.workspace.AstNodeDescriptionProvider;
     this.#globalScopes = new WorkspaceCache(services.shared);
     this.#departmentSymbols = new WorkspaceCache(services.shared);
+    this.#processScopes = new WorkspaceCache(services.shared);
   }
 
   getScope(context: ReferenceInfo): Scope {
@@ -94,9 +97,11 @@ export class C4visualScopeProvider implements ScopeProvider {
       (level): Scope =>
         level.kind === "global"
           ? this.globalScope(type)
-          : level.kind === "header"
-            ? new HeaderScope((text) => this.#lineHeader(container, text))
-            : new StreamScope(stream(this.#innerLevel(level, type))),
+          : level.kind === "processes" || level.kind === "everyProcess"
+            ? this.#processScope(level)
+            : level.kind === "header"
+              ? new HeaderScope((text) => this.#lineHeader(container, text))
+              : new StreamScope(stream(this.#innerLevel(level, type))),
     );
     return levels.length === 0 ? EMPTY_SCOPE : new LevelsScope(levels, accepts);
   }
@@ -116,9 +121,11 @@ export class C4visualScopeProvider implements ScopeProvider {
     return scopeLevelsAt(container, referenceType).map((level) =>
       level.kind === "global"
         ? this.globalScope(type).getAllElements().toArray()
-        : level.kind === "header"
-          ? []
-          : this.#innerLevel(level, type),
+        : level.kind === "processes" || level.kind === "everyProcess"
+          ? this.#processScope(level).getAllElements().toArray()
+          : level.kind === "header"
+            ? []
+            : this.#innerLevel(level, type),
     );
   }
 
@@ -159,9 +166,7 @@ export class C4visualScopeProvider implements ScopeProvider {
           ? this.#systemParts(level.system)
           : level.kind === "schema"
             ? this.#schemaParts(level.schema)
-            : level.kind === "processes"
-              ? this.#processesOf(level.department)
-              : this.#departmentScoped(level.department);
+            : this.#departmentScoped(level.department);
     return descriptions.filter((description) => inNamespaces(description.type, referenceType));
   }
 
@@ -180,12 +185,24 @@ export class C4visualScopeProvider implements ScopeProvider {
     );
   }
 
-  /** The processes `department` declares, by their id (spec 1.6). */
-  #processesOf(department: string): readonly AstNodeDescription[] {
-    return this.globalScope("Process")
-      .getAllElements()
-      .filter((description) => (description as C4visualDescription).processOf === department)
-      .toArray();
+  /** The processes by their id: every one, or those one department declares (spec 1.6). */
+  #processScope(
+    level: Extract<ScopeLevel, { readonly kind: "processes" | "everyProcess" }>,
+  ): Scope {
+    const all = this.globalScope("Process");
+    if (level.kind === "everyProcess") return all;
+    const byDepartment = this.#processScopes.get("processes", () => {
+      const groups = new Map<string, AstNodeDescription[]>();
+      for (const description of all.getAllElements()) {
+        const department = (description as C4visualDescription).processOf;
+        if (department === undefined) continue;
+        const group = groups.get(department);
+        if (group === undefined) groups.set(department, [description]);
+        else group.push(description);
+      }
+      return new Map([...groups].map(([id, group]) => [id, new MultiMapScope(group)]));
+    });
+    return byDepartment.get(level.department) ?? EMPTY_SCOPE;
   }
 
   /** The fields of an object's record, named by their id. */

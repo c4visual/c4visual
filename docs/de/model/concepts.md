@@ -20,6 +20,7 @@ c4visual.json                    workspace settings
 catalog/**/*.c4v                 shared elements, kept by IT and the Experts
 departments/<id>/**/*.c4v        one department each, kept by that department
 departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processes
+**/*.md below these folders      the texts of documents (spec 1.6)
 ```
 
 - **`c4visual.json`** enthält `{ "dslVersion": "0", "defaultLocale": "de" }`. Ohne diese Datei oder
@@ -30,8 +31,9 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   `schema` (das physische Schema eines Systems mit seinen Tabellen und Spalten, Spezifikation 1.2,
   nach Konvention in `catalog/schemas/<system>.c4v`: siehe [physische Quellen und das Data
   Warehouse](#physische-quellen-und-das-data-warehouse)), `valueStream` (ein durchgehender Ablauf
-  in geordneten Abschnitten, Spezifikation 1.3: siehe [Wertströme und Übergaben](value-streams.md))
-  und `propertyScale`. Teilen Sie sie auf, wie
+  in geordneten Abschnitten, Spezifikation 1.3: siehe [Wertströme und Übergaben](value-streams.md)),
+  `document` (eine Anleitung zu einem System oder einer Schnittstelle, Spezifikation 1.6: siehe [die
+  Referenz](../../reference/language-specification.md#documents-spec-16)) und `propertyScale`. Teilen Sie sie auf, wie
   Sie möchten; der Referenz-Arbeitsbereich nutzt eine Datei je Art (`systems.c4v`, `masterdata.c4v`,
   `interfaces.c4v` …). Eine `propertyScale` ordnet die Werte einer Eigenschaft vom niedrigsten zum
   höchsten, `propertyScale criticality "niedrig", "mittel", "hoch"`, und die Fähigkeiten-Heatmap
@@ -61,7 +63,7 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   Deklaration (C4V-FILE-004).
 - **BPMN-Dateien** liegen unterhalb des Ordners ihrer Abteilung, meist in `processes/`. Ein Prozess
   nennt seine Datei relativ zu seiner `.c4v`-Datei: `bpmn "processes/order-to-cash.bpmn"`.
-- **Alles andere** (READMEs, Bilder) wird ignoriert. Eine `.c4v`- oder `.bpmn`-Datei außerhalb
+- **Alles andere** (ein README auf oberster Ebene, Bilder) wird ignoriert. Eine `.c4v`- oder `.bpmn`-Datei außerhalb
   dieser Ordner, etwa eine `systems.c4v` auf oberster Ebene, wird ebenfalls ignoriert und gemeldet
   (C4V-FILE-006), damit sie nicht unbemerkt verloren geht. Eine BPMN-Datei, die kein Prozess nennt,
   wird ebenso gemeldet (C4V-PR-008).
@@ -82,10 +84,12 @@ Eine Abteilung verweist über ihre Kennung auf Katalogelemente.
 | Schnittstellen zwischen Systemen | `local`-Elemente: Werkzeuge, Schnittstellen und Daten, die der Katalog noch nicht kennt |
 | Fähigkeiten, OT-Zonen und Anlagen, externe Akteure | |
 | Physische Schemas von Systemen mit ihren Tabellen und Spalten (Spezifikation 1.2) | |
+| Systemanleitungen (`document`, Spezifikation 1.6): Einrichtung und bekannte Fehler eines Systems oder einer Schnittstelle | Arbeitsanweisungen und Testfälle (`document`, Spezifikation 1.6) zu den Prozessen der Abteilung und ihren Schritten |
 | Wertströme mit ihren Abschnitten (Spezifikation 1.3) | Der Abschnitt, auf dem ein Prozess steht (`stage`), und seine Nachfolger (`triggers`, `notTriggers`); der Prozess, der einen Schritt beschreibt (`calls`, Spezifikation 1.5) |
 
 Eine Katalogart in einer Abteilung ohne `local` zu deklarieren ist ein Fehler (C4V-FILE-002), ebenso
-ein `department` im Katalog.
+ein `department` im Katalog. Ein `document` steht in beiden, in einer Abteilung in deren Block, und nie
+mit `local`.
 
 **Kennungen.** Jede Deklaration hat eine Kennung, ihren stabilen Schlüssel über Stände, Kommentare
 und Berechtigungen hinweg. Schreiben Sie sie in ASCII-`lower_snake_case` und schreiben Sie Umlaute

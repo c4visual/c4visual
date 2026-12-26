@@ -81,11 +81,14 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   `filterText` = `<name> <display name>` (typing `Produktions` finds `erp.pps`; Langium's own
   check also accepts a display-name match), `documentation` = the hover Markdown. Keywords have no
   `detail` (Langium's English "Keyword" would be a UI string). Trigger character `.`. BPMN ids
-  (steps, lanes) are not names and are never offered.
+  (steps, lanes) are not names and are never offered as names; after a document's `describes <process>
+  step` (spec 1.6) the ids of the process's `.c4v` steps come as strings (`#completeDescribedStep`). `step`
+  is offered there in department files only, `describes interface` in catalog files only.
   The keywords of the `Id` and `Value` rules (the soft keywords, spec §2, and `manual`, `count`,
   `site`, `legalEntity`) are never offered as keywords (`filterKeyword`): at an id the position
   takes a name, at a value the set's values come instead.
-  - **Closed value sets**: at the value of process `category`, `trigger`, asset `kind`,
+  - **Closed value sets**: at the value of process `category`, `trigger`, asset `kind`, document `kind`
+    (spec 1.6: `DEPARTMENT_DOCUMENT_KINDS` or `CATALOG_DOCUMENT_KINDS`, by its place),
     `level`, the spec 1.1 sets (field `type`, measure `aggregation`, `overTime` and
     `direction`, transaction data `snapshot`) and the spec 1.2 sets (schema `dialect`,
     table `kind`, column `history`), `closedValueSet(node)` (`src/value-checks.ts`, the
@@ -139,7 +142,7 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   `C4visualReferences.findDeclarations`) `declarationInfo(node, indexManager)` →
   `DeclarationInfo { name, kind, key, owner?, description?, file }`: display name (else id),
   declaration keyword, model key, the model's `owner` (systems, Stammdaten objects, interfaces:
-  the first `owner`, else a `local` one's department; measures and reports: the declaring
+  the first `owner`, else a `local` one's department; measures, reports and a department's documents: the declaring
   department; `name` = the department's display name from its declaring block; an unresolved
   owner keeps its text as `org:<text>` without name), the first `description` (a measure's
   definition), the kind's `facts` (spec 1.1, `HOVER_FACT_NAMES` order: a measure's `unit`,
@@ -153,7 +156,8 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   else its container's `technology` through `dialectOfTechnology`), a table's `holds` (data, then
   `site`/`legalEntity`), `loadsFrom` and `dbt`, a column's `keyColumn` and `surrogate` flags,
   `datatype`, `maps` (the field the path ends at), `meaning` (that field's `description`),
-  `references` (the column) and `history`), the workspace path. Rendered by `formatHover` (context; dsl has no texts and does
+  `references` (the column) and `history`; spec 1.6: a document's `documentKind`, `text` (its `file` or
+  `url` as written) and `describes`, each target once), the workspace path. Rendered by `formatHover` (context; dsl has no texts and does
   not depend on i18n): the worker passes `(info) => hoverMarkdown(info, labels)` with labels
   (`key`, `owner`, `file`, `facts.<name>` from `ui:editor.hover`, optional `kind(keyword)`) in
   the UI language, read at hover time so a language switch applies. The default is

@@ -1,7 +1,7 @@
 {
   "C4V-CAP-001": "Die Fähigkeit „{{capability}}“ wird von keinem System und keinem Modul unterstützt (Lücke).",
   "C4V-FILE-001": "Die Abteilung „{{department}}“ steht im Ordner „departments/{{folder}}/“. Die ID im Block muss dem Ordnernamen entsprechen.",
-  "C4V-FILE-002": "„{{kind}} {{id}}“ ist an dieser Stelle nicht erlaubt. Katalogelemente gehören nach „catalog/“ (in Abteilungsdateien nur mit „local“), Abteilungen in ihren Ordner unter „departments/“.",
+  "C4V-FILE-002": "„{{kind}} {{id}}“ ist an dieser Stelle nicht erlaubt. Katalogelemente gehören nach „catalog/“ (in Abteilungsdateien nur mit „local“), Abteilungen in ihren Ordner unter „departments/“, die Dokumente einer Abteilung in deren Block „department“.",
   "C4V-FILE-003": "Die Abteilung „{{department}}“ muss genau einmal mit Anzeigenamen deklariert werden. Weitere Blöcke ohne Namen ergänzen diese Deklaration nur.",
   "C4V-FILE-004": "Ein Ergänzungsblock der Abteilung „{{department}}“ setzt „{{keyword}}“. Das darf nur die Deklaration mit Anzeigenamen; deren Wert bleibt gültig.",
   "C4V-FILE-005": "„{{file}}“ fehlt oder gibt keine unterstützte DSL-Version an („dslVersion“: „{{dslVersion}}“; unterstützt: {{supported}}). Bis dahin wird nichts weiter geprüft.",

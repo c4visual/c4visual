@@ -271,7 +271,8 @@ change there is deliberate and updates this section.
   (in key order) and file, never by range or by a hint param. `HINT_PARAMS` (exported, sorted)
   lists them: `manualInterfaces` (C4V-PR-003: the manual interfaces documenting a Medienbruch, so
   documenting a handover neither resolves nor introduces the finding), `named` (C4V-REF-002: the
-  key of the declaration a wrong-kind reference names), `prefix` (C4V-REF-001: the
+  key of the declaration a wrong-kind reference names; also C4V-REF-001 of a document that describes
+  another department's process, spec 1.6), `prefix` (C4V-REF-001: the
   key the longest resolving prefix of an unknown dot path names, which an added or removed
   element shifts) and `suggestion` (which a rename or an added element shifts); messages never
   interpolate a hint param. The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005,

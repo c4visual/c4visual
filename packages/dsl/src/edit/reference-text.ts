@@ -141,7 +141,7 @@ export function referenceText(
   if (declared === undefined) return editFailure("not_found", { element: key });
   const { parsed, target, keyOf } = declared;
   const type = site.type ?? TYPE_OF_NAMESPACE[parsed.namespace];
-  if (type === undefined || !inNamespaces(target.$type, type)) {
+  if (type === undefined || !inNamespaces(target.$type, placeReferenceType(site.node, type))) {
     return editFailure("wrong_kind", { element: key });
   }
   for (let start = parsed.segments.length - 1; start >= 0; start--) {
@@ -174,7 +174,9 @@ export function namingReferenceText(
   const declared = declaredKey(linked, key, options);
   if (declared === undefined) return editFailure("not_found", { element: key });
   const { parsed, target, keyOf } = declared;
-  if (inNamespaces(target.$type, site.type)) return referenceText(linked, site, key, options);
+  if (inNamespaces(target.$type, placeReferenceType(site.node, site.type))) {
+    return referenceText(linked, site, key, options);
+  }
   for (let start = parsed.segments.length - 1; start >= 0; start--) {
     const text = parsed.segments.slice(start).join(".");
     if (resolveReferenceText(linked, site, text, options) !== undefined) continue;
@@ -305,6 +307,10 @@ export function resolveReferenceText(
         return (index.byPath.get(text) ?? []).find(
           ({ node }) =>
             stays({ node, path: text }) && enclosingDepartment(node)?.name === level.department,
+        )?.node;
+      case "everyProcess":
+        return (index.byPath.get(text) ?? []).find(
+          (entry) => ast.isProcess(entry.node) && stays(entry),
         )?.node;
       case "global": {
         const found = (index.byPath.get(text) ?? []).filter(stays);

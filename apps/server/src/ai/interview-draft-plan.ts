@@ -918,7 +918,7 @@ export function compiledDraftPreview(
   const elements = allElements(compiled.model)
     .filter(
       (element) =>
-        // No document (ADR-0049): the interview neither shows nor sends one.
+        // No document as an element (ADR-0049): the interview works with none.
         element.kind !== "document" &&
         (element.key === department || ownDraftPath(element.provenance.file, department)),
     )

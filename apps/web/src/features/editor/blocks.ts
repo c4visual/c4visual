@@ -85,7 +85,8 @@ export function elsewhereKey(group: TemplateGroup, place: TemplatePlace | undefi
 
 /**
  * The order of the kinds in „Elemente“ after the ones that fit: the panel's groups (systems,
- * interfaces, processes, Stammdaten, KPIs, sources, organisation).
+ * interfaces, processes, Stammdaten, KPIs, sources, organisation). Every kind of the search
+ * (`PALETTE_ELEMENT_KINDS`), each with its heading `editor.blocks.elements.kinds.<kind>`.
  */
 export const ELEMENT_KIND_ORDER: readonly PaletteElementKind[] = [
   "system",
@@ -96,7 +97,10 @@ export const ELEMENT_KIND_ORDER: readonly PaletteElementKind[] = [
   "asset",
   "interface",
   "process",
+  "document",
   "capability",
+  "valueStream",
+  "stage",
   "masterData",
   "attributeGroup",
   "transactionData",

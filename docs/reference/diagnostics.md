@@ -94,7 +94,7 @@ A file or a block sits in the wrong place of the workspace. The rules: [specific
 | Code | Severity | What C4visual says |
 |---|---|---|
 | C4V-FILE-001 | error | The department “*department*” is in the folder “departments/*folder*/”. The block's ID must match the folder name. |
-| C4V-FILE-002 | error | “*kind* *id*” is not allowed here. Catalog elements belong in “catalog/” (in department files only with “local”), departments in their folder under “departments/”. |
+| C4V-FILE-002 | error | “*kind* *id*” is not allowed here. Catalog elements belong in “catalog/” (in department files only with “local”), departments in their folder under “departments/”, and the documents of a department inside its “department” block. |
 | C4V-FILE-003 | error | The department “*department*” must be declared exactly once with a display name. Further blocks without a name only add to that declaration. |
 | C4V-FILE-004 | error | A contribution block of the department “*department*” sets “*keyword*”. Only the declaration with a display name may set it; its value stays in effect. |
 | C4V-FILE-005 | error | “*file*” is missing or does not set a supported DSL version (“dslVersion”: “*dsl version*”; supported: *supported*). Nothing else is checked until it does. |

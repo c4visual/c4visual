@@ -100,8 +100,8 @@ export function referenceAt(
   const text = document.textDocument.getText();
   const start = Math.max(text.lastIndexOf("\n", offset - 1), text.lastIndexOf("{", offset - 1));
   const words = text.slice(start + 1, offset).match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
-  for (const word of words.reverse()) {
-    const position = keywordPosition(word, innermost);
+  for (let index = words.length - 1; index >= 0; index--) {
+    const position = keywordPosition(words[index] ?? "", innermost, words[index - 1]);
     if (position !== undefined) return position;
   }
   return undefined;
@@ -157,8 +157,15 @@ const KEYWORD_STATEMENTS: Readonly<Record<string, Parameters<typeof statementPos
 /** The field paths' keywords (spec 1.1): they accept fields. */
 const PATH_STATEMENTS: ReadonlySet<string> = new Set(["by", "maps", "time", "unit", "where"]);
 
-/** The reference position a statement `keyword` starts inside `node`, if it starts one there. */
-function keywordPosition(keyword: string, node: AstNode): ReferencePosition | undefined {
+/**
+ * The reference position a statement `keyword` starts inside `node`, if it starts one there; `before`
+ * is the word before it on the line.
+ */
+function keywordPosition(
+  keyword: string,
+  node: AstNode,
+  before: string | undefined,
+): ReferencePosition | undefined {
   const inNode = (is: (value: AstNode) => value is AstNode) =>
     AstUtils.getContainerOfType(node, is);
   if (PATH_STATEMENTS.has(keyword)) return { keyword, accepts: ["field"] };
@@ -181,11 +188,11 @@ function keywordPosition(keyword: string, node: AstNode): ReferencePosition | un
       ? statementPosition("PartOfStatement")
       : statementPosition("HeaderStatement");
   }
-  // Spec 1.6: a document's `describes <process>`, `describes interface <interface>`.
-  if (inNode(ast.isDocument) !== undefined) {
-    if (keyword === "describes") return describesPosition(node, "element");
-    if (keyword === "interface") return describesPosition(node, "interface");
-    return undefined;
+  // Spec 1.6: a document's `describes <process>` and `describes interface <interface>`. By the words
+  // alone: error recovery leaves an unfinished line's document out of the tree.
+  if (keyword === "describes") return describesPosition(node, "element");
+  if (keyword === "interface" && before === "describes") {
+    return describesPosition(node, "interface");
   }
   if (keyword === "interface") return INTERFACE_ENDPOINTS;
   const statement = Object.hasOwn(KEYWORD_STATEMENTS, keyword)

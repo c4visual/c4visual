@@ -16,7 +16,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test } from "vitest";
-import { diagnosticLabels } from "../src/features/diagnostics/render";
+import { type DiagnosticLabels, diagnosticLabels } from "../src/features/diagnostics/render";
 import { paletteElements } from "../src/features/element/palette-elements";
 import { changeKeys, ElementChangeList } from "../src/features/proposals/element-changes";
 import { addedFieldChange, FieldRow } from "../src/features/proposals/field-row";
@@ -228,7 +228,7 @@ describe("shownValue of the new kinds", () => {
     });
     expect(
       shownValue({ target: "process:o2c", step: "Task_Auftrag" }, "document", ["describes"]),
-    ).toEqual({ kind: "element", key: "process:o2c", purpose: "Task_Auftrag" });
+    ).toEqual({ kind: "element", key: "process:o2c", step: "Task_Auftrag" });
     expect(shownValue({ target: "process:o2c" }, "document", ["describes"])).toEqual({
       kind: "element",
       key: "process:o2c",
@@ -471,4 +471,39 @@ describe("an added KPI's path and a boolean filter", () => {
     expect(visible(list)).toContain(text);
     expect(visible(list)).not.toContain("true");
   });
+
+  test.each([
+    ["keyuser", "Order-to-Cash · Auftrag anlegen", "Order-to-Cash · Unbenannter Schritt"],
+    ["expert", "process:o2c · Task_Auftrag", "process:o2c · Task_unbenannt"],
+  ] as const)(
+    "a document's step by name, its id in Expert mode only (%s)",
+    (mode, named, unnamed) => {
+      const names: DiagnosticLabels = {
+        element: () => "Order-to-Cash",
+        step: (_, id) => (mode !== "expert" && id === "Task_Auftrag" ? "Auftrag anlegen" : id),
+        technical: mode === "expert",
+      };
+      const list = rendered(
+        <FieldRow
+          change={{
+            type: "items",
+            path: ["describes"],
+            added: ["Task_Auftrag", "Task_unbenannt"].map((step) => ({
+              target: "process:o2c",
+              step,
+            })),
+            removed: [],
+          }}
+          element={{ key: "document:v.d", kind: "document", change: "added", fields: [] } as never}
+          review={{ steps: {} }}
+          names={names}
+        />,
+        mode,
+        "de",
+      );
+      expect(visible(list)).toContain(named);
+      expect(visible(list)).toContain(unnamed);
+      if (mode !== "expert") expect(visible(list)).not.toContain("Task_");
+    },
+  );
 });

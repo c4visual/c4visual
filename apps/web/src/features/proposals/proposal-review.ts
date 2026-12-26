@@ -380,9 +380,14 @@ export type ShownValue =
   | { readonly kind: "text"; readonly text: string }
   /**
    * An element by key; a `uses` item also carries its statement's purpose text, a document's
-   * `describes` item the id of the step.
+   * `describes` item the id of the process's step (shown by name, in Expert mode by its id).
    */
-  | { readonly kind: "element"; readonly key: string; readonly purpose?: string }
+  | {
+      readonly kind: "element";
+      readonly key: string;
+      readonly purpose?: string;
+      readonly step?: string;
+    }
   | {
       readonly kind: "relationship";
       readonly source: string;
@@ -601,7 +606,7 @@ export function shownValue(
     return {
       kind: "element",
       key: value.target,
-      ...(typeof step === "string" ? { purpose: step } : {}),
+      ...(typeof step === "string" ? { step } : {}),
     };
   }
   if (

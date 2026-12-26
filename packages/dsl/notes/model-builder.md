@@ -11,15 +11,15 @@
   `elements` are in source order (by position), so every declaration comes before its parts and
   nested declarations (system → modules, containers, components; masterData → groups; capability
   → nested capabilities; department → roles, `local` declarations, processes, measures,
-  reports; a group → its fields; transaction data → its fields; schema → each table, then its
+  reports, documents; a group → its fields; transaction data → its fields; schema → each table, then its
   columns, spec 1.2). A department block without display name is a `DepartmentContribution` (spec §3); its
-  roles, locals, processes, measures and reports are still elements. Plain JSON: absent scalars are omitted,
+  roles, locals, processes, measures, reports and documents are still elements. Plain JSON: absent scalars are omitted,
   lists and `properties` always present.
 - **Provenance:** `file`; `range` = the declaration's CST range (a `local` declaration's starts at
   the `local` keyword); `selectionRange` = the identifier (step/lane: the BPMN id as written,
   quotes included; relationship: `source -> target`); `department` = the folder's department
   (`departments/<id>/`), else the enclosing department block, else absent (catalog); `local` =
-  a `local` declaration or one of its parts (roles, processes, measures and reports are not
+  a `local` declaration or one of its parts (roles, processes, measures, reports and documents are not
   local). Steps,
   lanes and relationships copy their element's provenance with their own ranges.
 - **References:** a resolved reference is its target's key (also a wrong-kind target). An

@@ -51,7 +51,7 @@ existing files.
   a Markdown file or stays in another system (`url`). The editor completes, explains and renames it, the
   search and the element page show it, and a changed text shows as a changed document when versions are
   compared. The new words stay free as IDs, so existing files need no change. The AI interview does not
-  read documents (#554).
+  work with documents; it still reads its department's own `.c4v` files as they are (#554).
 
 ### Changed
 

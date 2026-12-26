@@ -31,7 +31,9 @@ import {
  *    their path relative to it (`departmentRelativeName`: `innendienst`, `lieferantenbewertung`).
  *    `processes`: in a document of a department (spec 1.6, ADR-0049) the only level of its
  *    `describes`: the processes of that department by their id. A process of another department is
- *    out of reach (C4V-REF-001).
+ *    out of reach (C4V-REF-001). `everyProcess`: the first level when such a line is looked up in
+ *    every namespace: a process of another department is what it names, also when the department
+ *    has a document, a role or a `local` element of the same id.
  * 3. `global`: every declaration by its full path (`erp.pps`, `logistik.versand`,
  *    `einkauf.lieferantenbewertung`, `werk_a`).
  * 4. `header`: after the global level, at the start of a field path (spec 1.1, ADR-0040 §4), a
@@ -55,6 +57,7 @@ export type ScopeLevel =
   | { readonly kind: "schema"; readonly schema: ast.Schema }
   | { readonly kind: "department"; readonly department: string }
   | { readonly kind: "processes"; readonly department: string }
+  | { readonly kind: "everyProcess" }
   | { readonly kind: "global" }
   | { readonly kind: "header" };
 
@@ -62,7 +65,10 @@ export type ScopeLevel =
  * A level inside the global one: the record's fields, a hop's fields, the system's parts, the
  * schema's tables and columns or the department-scoped declarations.
  */
-export type InnerScopeLevel = Exclude<ScopeLevel, { readonly kind: "global" | "header" }>;
+export type InnerScopeLevel = Exclude<
+  ScopeLevel,
+  { readonly kind: "global" | "header" | "processes" | "everyProcess" }
+>;
 
 const GLOBAL: ScopeLevel = { kind: "global" };
 
@@ -87,6 +93,13 @@ export function scopeLevelsAt(node: AstNode, referenceType?: string): readonly S
     return isIdentifier(department) ? [{ kind: "processes", department }] : [];
   }
   const levels: ScopeLevel[] = [];
+  if (
+    referenceType === undefined &&
+    ast.isDescribesStatement(node) &&
+    enclosingDepartment(node) !== undefined
+  ) {
+    levels.push({ kind: "everyProcess" });
+  }
   const record = enclosingRecord(node);
   // Only a field reference or the type-less C4V-REF-002 lookup can match a record field; any other
   // reference (`references`) would build the record's descriptions for nothing.

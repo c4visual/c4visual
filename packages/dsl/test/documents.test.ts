@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import type { ModelDocument } from "@c4visual/model";
+import { diagnosticsDelta, type ModelDocument } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
+import * as ast from "../src/generated/ast.js";
 import {
   createWorkspaceSession,
   type Diagnostic,
@@ -9,8 +10,9 @@ import {
   linkWorkspace,
   renameDeclaration,
   resolveReferenceText,
+  workspaceDocumentUri,
 } from "../src/index.js";
-import type { DeclarationInfo } from "../src/lsp/index.js";
+import { type DeclarationInfo, referenceAt, SYMBOL_KIND, semanticRoles } from "../src/lsp/index.js";
 import { build, buildClean, elementOf } from "./build-helpers.js";
 import { roundTrip } from "./edit-helpers.js";
 import { fileOf, link, linkClean, only, summary, target, targets } from "./link-helpers.js";
@@ -140,14 +142,22 @@ describe("C4V-REF-001 and C4V-REF-002, each mistake once", () => {
   const kind = { department: "kind work_instruction\n    ", catalog: "kind system_guide\n  " };
 
   test.each([
-    ["an unknown process, with the closest one", "describes p2", "p2", "p2p"],
-    ["a process of another department, also when it exists", "describes versand", "versand", ""],
-  ])("in a department: %s", async (_, body, reference, suggestion) => {
+    [
+      "an unknown process, with the closest one",
+      "describes p2",
+      { reference: "p2", suggestion: "p2p" },
+    ],
+    [
+      "a process of another department, also when it exists",
+      "describes versand",
+      { reference: "versand", named: "process:versand" },
+    ],
+  ])("in a department: %s", async (_, body, params) => {
     const linked = await link(inDepartment(kind.department + body));
     expect(summary(linked.diagnostics)).toEqual([
       {
         code: "C4V-REF-001",
-        params: { reference, ...(suggestion === "" ? {} : { suggestion }) },
+        params,
         at: at(EINKAUF_MORE, 3, 14),
         target: "document:einkauf.d",
       },
@@ -177,6 +187,23 @@ describe("C4V-REF-001 and C4V-REF-002, each mistake once", () => {
       { code: "C4V-REF-002", params: { ...params, keyword: "describes", expected: ["process"] } },
     ]);
   });
+
+  test.each([
+    ["document", (id: string) => `document ${id} "X" { kind test_case }`],
+    ["role", (id: string) => `role ${id} "X"`],
+    ["local system", (id: string) => `local system ${id} "X" {}`],
+  ])(
+    "a process of another department is C4V-REF-001 beside an own %s of its id",
+    async (_, own) => {
+      const linked = await link({
+        ...FILES,
+        [EINKAUF_MORE]: `department einkauf {\n  ${own("versand")}\n  document d "D" { kind test_case describes versand }\n}\n`,
+      });
+      expect(summary(linked.diagnostics)).toMatchObject([
+        { code: "C4V-REF-001", params: { reference: "versand", named: "process:versand" } },
+      ]);
+    },
+  );
 
   test("in a department: `describes interface` with a process", async () => {
     const linked = await link(inDepartment(`${kind.department}describes interface p2p`));
@@ -337,6 +364,14 @@ describe("placement (spec §3)", () => {
       { code: "C4V-FILE-002", params: { kind: "document", id: "d" } },
       { code: "C4V-FILE-002", params: { kind: "document", id: "e" } },
     ]);
+  });
+
+  test("its id and a repeated statement are still checked there", async () => {
+    const linked = await link({
+      ...FILES,
+      "departments/einkauf/x.c4v": 'document Dok "D" {\n  file "a.md"\n  file "b.md"\n}\n',
+    });
+    expect(codes(linked.diagnostics).sort()).toEqual(["C4V-FILE-002", "C4V-ID-002", "C4V-SYN-002"]);
   });
 
   test("never `local`", async () => {
@@ -519,6 +554,39 @@ describe("the workspace session", () => {
   });
 });
 
+describe("the workspace session: another copy of a process in reach", () => {
+  test("a process that moves into the department is the one its documents name", async () => {
+    const text = (inEinkauf: boolean) =>
+      inEinkauf
+        ? 'department einkauf { process p2p "Erster" {} }\ndepartment logistik {}\n'
+        : 'department einkauf {}\ndepartment logistik { process p2p "Erster" {} }\n';
+    const files = {
+      "departments/einkauf/a.c4v":
+        'department einkauf "E" { document d "D" { kind test_case describes p2p } }\n',
+      "departments/einkauf/b.c4v": text(false),
+      "departments/einkauf/z.c4v": 'department einkauf { process p2p "Zweiter" {} }\n',
+    };
+    const named = (linked: LinkedWorkspace) =>
+      fileOf(linked, "departments/einkauf/a.c4v")
+        .ast.declarations.filter(ast.isDepartment)
+        .flatMap((department) => department.documents)
+        .flatMap((document) => document.statements.filter(ast.isDescribesStatement))
+        .map((line) => {
+          const process = line.target.ref;
+          return ast.isProcess(process) ? process.displayName : undefined;
+        });
+    const session = createWorkspaceSession();
+    expect(named((await session.load(Object.entries(files))).linked)).toEqual(["Zweiter"]);
+    // The export keeps its name, file and place; only its department differs.
+    const moved = await session.update({ upsert: [["departments/einkauf/b.c4v", text(true)]] });
+    expect(named(moved.linked)).toEqual(["Erster"]);
+    const full = await linkWorkspace(
+      Object.entries({ ...files, "departments/einkauf/b.c4v": text(true) }),
+    );
+    expect(named(full)).toEqual(["Erster"]);
+  });
+});
+
 describe("the language server", () => {
   let workspace: LspWorkspace;
   beforeAll(async () => {
@@ -575,6 +643,87 @@ describe("the language server", () => {
       ],
       file: EINKAUF,
     });
+  });
+
+  test("hover: a text in another system, and an interface among the targets", async () => {
+    const facts = async (file: string, text: string) => {
+      await workspace.write(file, text);
+      return (JSON.parse((await workspace.hover(file)) ?? "{}") as DeclarationInfo).facts;
+    };
+    expect(
+      await facts(
+        EINKAUF_MORE,
+        (FILES[EINKAUF_MORE] ?? "").replace("document test", "document te<|>st"),
+      ),
+    ).toContainEqual({ name: "text", values: [{ text: "https://dms.example/1" }] });
+    const guide = await facts(
+      GUIDES,
+      (FILES[GUIDES] ?? "").replace("document erp_fehler", "document erp_<|>fehler"),
+    );
+    expect(guide).toContainEqual({
+      name: "describes",
+      values: [
+        { key: "element:erp", name: "ERP" },
+        { key: "element:erp.mm", name: "Materialwirtschaft" },
+        { key: "element:wms", name: "WMS" },
+        { key: "interface:wms", name: "Bestellungen" },
+      ],
+    });
+  });
+
+  test("the position the cursor is in: what `describes` accepts there, also while typing", async () => {
+    const accepts = async (file: string, marked: string) => {
+      const offset = marked.indexOf("<|>");
+      await workspace.write(file, marked);
+      const document = workspace.services.shared.workspace.LangiumDocuments.getDocument(
+        workspaceDocumentUri(file),
+      );
+      if (document === undefined) throw new Error(`no document ${file}`);
+      const position = referenceAt(document, offset);
+      return [position?.keyword, position?.accepts];
+    };
+    const inBlock = (body: string) =>
+      `department einkauf {\n  document d "D" {\n    ${body}\n  }\n}\n`;
+    const inFile = (body: string) => `document d "D" {\n  ${body}\n}\n`;
+    expect(await accepts(EINKAUF_MORE, inBlock("describes <|>"))).toEqual([
+      "describes",
+      ["process"],
+    ]);
+    expect(await accepts(EINKAUF_MORE, inBlock("describes p2<|>p"))).toEqual([
+      "describes",
+      ["process"],
+    ]);
+    expect(await accepts(GUIDES, inFile("describes <|>"))).toEqual([
+      "describes",
+      ["system", "module"],
+    ]);
+    expect(await accepts(GUIDES, inFile("describes interface <|>"))).toEqual([
+      "describes interface",
+      ["interface"],
+    ]);
+    expect(await accepts(GUIDES, inFile("kind <|>"))).toEqual([undefined, undefined]);
+  });
+
+  test("the outline shows a document as a file, its id is a declared id", async () => {
+    await workspace.write(GUIDES, 'document d "D" { kind system_guide describes erp }\n');
+    const document = workspace.services.shared.workspace.LangiumDocuments.getDocument(
+      workspaceDocumentUri(GUIDES),
+    );
+    const root = document?.parseResult.value;
+    if (root === undefined) throw new Error("no root");
+    const kinds = workspace.services.shared.lsp.NodeKindProvider;
+    expect(kinds.getSymbolKind({ $type: "Document" } as never)).toBe(SYMBOL_KIND.File);
+    const roles = semanticRoles(root).map(({ offset, end, type, family }) => [
+      root.$cstNode?.text.slice(offset, end),
+      type,
+      family,
+    ]);
+    expect(roles.slice(0, 2)).toEqual([
+      ["document", "declarationKeyword", undefined],
+      ["d", "declaredId", "architecture"],
+    ]);
+    expect(roles).toContainEqual(["describes", "attributeKeyword", undefined]);
+    expect(roles).toContainEqual(["erp", "reference", "architecture"]);
   });
 
   const labelsAt = async (file: string, text: string) => {
@@ -657,6 +806,36 @@ describe("F2 rename (invariant 3)", () => {
     const guide = await renamed("document:erp_fehler", "erp_hilfe");
     expect(guide.edit.renamedKeys).toEqual({ "document:erp_fehler": "document:erp_hilfe" });
   });
+
+  test.each(["process:versand", "document:einkauf.versand"] as const)(
+    "%s, where a document describes another department's process: no new finding",
+    async (key) => {
+      const files = {
+        ...FILES,
+        [EINKAUF_MORE]:
+          'department einkauf {\n  document versand "V" { kind test_case describes versand }\n}\n',
+      };
+      const {
+        files: after,
+        linked,
+        edit,
+      } = await roundTrip(
+        files,
+        async (workspace) => {
+          const result = await renameDeclaration(workspace, key, "lieferung");
+          if (isRenameFailure(result)) throw new Error(JSON.stringify(result));
+          return result;
+        },
+        { idempotent: false },
+      );
+      const renamed = key === "process:versand";
+      expect(after[EINKAUF_MORE]).toContain(renamed ? "describes lieferung" : "describes versand");
+      const delta = diagnosticsDelta((await link(files)).diagnostics, linked.diagnostics, {
+        renamedKeys: edit.renamedKeys,
+      });
+      expect(delta).toEqual({ introduced: [], resolved: [] });
+    },
+  );
 
   test("an id another document of the department has is refused", async () => {
     const result = await renameDeclaration(await link(FILES), "document:einkauf.bestellen", "test");

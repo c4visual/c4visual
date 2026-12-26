@@ -2,7 +2,7 @@
 
 `diagnosticParams` lists, per code, the params its messages interpolate; rules must provide exactly
 these (plus the optional hint params `suggestion`, on C4V-PR-003 `manualInterfaces`, on
-C4V-REF-001 `prefix` and on C4V-REF-002 `named`, which messages never interpolate).
+C4V-REF-001 `prefix`, and on C4V-REF-002 and C4V-REF-001 `named`, which messages never interpolate).
 `packages/model` cannot import this package, so rule authors treat the map as the spec of
 `Diagnostic.params`; apps use the types.
 `apps/cli/test/diagnostic-params.test.ts` checks the emitted side: it compiles the example

@@ -40,7 +40,10 @@ import {
   PREVIEW_WIDTH,
 } from "../src/features/editor/editor-layout";
 import { elementInsertText, snippetPlacement } from "../src/features/editor/monaco/insert";
-import type { PaletteElement } from "../src/features/element/palette-elements";
+import {
+  PALETTE_ELEMENT_KINDS,
+  type PaletteElement,
+} from "../src/features/element/palette-elements";
 
 /** A template's "name and line": its id, so the filter's matches are plain to read. */
 const NAMES = (template: DeclarationTemplate) => template.id;
@@ -147,6 +150,14 @@ describe("elementResults", () => {
     expect(limited.count).toBe(6);
     expect(limited.groups.flatMap((group) => group.elements)).toHaveLength(2);
     expect(new Set(ELEMENT_KIND_ORDER).size).toBe(ELEMENT_KIND_ORDER.length);
+  });
+
+  test("every kind of the search has its place in the order and its heading in both languages", () => {
+    expect([...ELEMENT_KIND_ORDER].sort()).toEqual([...PALETTE_ELEMENT_KINDS].sort());
+    for (const locale of ["de", "en"] as const) {
+      const { kinds } = getResources(locale, "ui").editor.blocks.elements;
+      expect(Object.keys(kinds).sort(), locale).toEqual([...PALETTE_ELEMENT_KINDS].sort());
+    }
   });
 });
 

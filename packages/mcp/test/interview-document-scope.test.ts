@@ -2,8 +2,9 @@ import { compile } from "@c4visual/engine";
 import { createInterviewDraftTools, type InterviewDraftHost } from "@c4visual/mcp";
 import { expect, test } from "vitest";
 
-// The interview's read tools know no documents (spec 1.6, ADR-0049): an existing install sends its
-// provider no more than its notice says (ADR-0017), neither an own document nor one of the catalog.
+// The interview's search gives no documents (spec 1.6, ADR-0049), neither an own one nor one of the
+// catalog, so an existing install sends its provider no new kind of element (ADR-0017). `get_file` still
+// returns the department's own `.c4v` files whole, as the notice says.
 
 const FILES = new Map([
   ["c4visual.json", '{"dslVersion":"0"}'],

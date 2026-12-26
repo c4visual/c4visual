@@ -738,7 +738,8 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     const all = allElements(full);
     const elements = all.filter(
       (element) =>
-        // No document (ADR-0049): the interview tells the provider no more than its notice says.
+        // No document as an element (ADR-0049): the interview works with none. The text of the
+        // department's own `.c4v` files is read whole, as before.
         element.kind !== "document" &&
         (element.key === department ||
           ownPath(element.provenance.file) ||

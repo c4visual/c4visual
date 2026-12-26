@@ -211,7 +211,8 @@ function checkReference(
   }
   const kind =
     refused ?? (found === undefined || position.accepts.includes(found) ? undefined : found);
-  // The hint param `named` of a C4V-REF-002: the key of the declaration the text names.
+  // The hint param `named` of a C4V-REF-002, and of a C4V-REF-001 of a document that describes
+  // another department's process: the key of the declaration the text names.
   // The rename rewrites the segments that name it (`renameDeclaration`), a promote or map writes
   // the new key's text, and `diagnosticsDelta` compares the finding by that key then.
   const namedNode = resolved ?? elsewhere?.node;
@@ -232,7 +233,11 @@ function checkReference(
   const prefix = found === undefined ? resolvedPrefix(info, written, scopes) : undefined;
   const params: DiagnosticParams =
     kind === undefined
-      ? { reference: written, ...(prefix === undefined ? {} : { prefix }) }
+      ? {
+          reference: written,
+          ...(prefix === undefined ? {} : { prefix }),
+          ...(named === undefined ? {} : { named }),
+        }
       : {
           reference: written,
           kind,
