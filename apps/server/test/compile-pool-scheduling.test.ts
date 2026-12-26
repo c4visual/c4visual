@@ -242,15 +242,15 @@ describe("compile pool interview scheduling", () => {
     const { pool, gate } = fixture(1, { maxInterviewTasks: 1 });
     const applying = interview(pool, "same", "hold");
     await gate.waitForStarted(1);
-    await expect(pool.compileInterview("same", command("echo"))).rejects.toMatchObject({
+    await expect(pool.compileInterview("same", command("echo"), [])).rejects.toMatchObject({
       reason: "session_busy",
     });
-    await expect(pool.compileInterview("other", command("echo"))).rejects.toMatchObject({
+    await expect(pool.compileInterview("other", command("echo"), [])).rejects.toMatchObject({
       reason: "overloaded",
     });
     gate.release();
     await applying;
-    await pool.compileInterview("same", command("echo"));
+    await pool.compileInterview("same", command("echo"), []);
   });
 
   test("invalid scheduler configuration and empty session ids never admit work", async () => {
@@ -347,7 +347,7 @@ describe("compile pool waiting session admission", () => {
     await expect(interview(pool, "same")).rejects.toMatchObject({ reason: "session_busy" });
     const second = waitFor(pool, "same").then(() => order.push("second"));
     const third = pool
-      .compileInterview("same", command("echo"), undefined, "wait")
+      .compileInterview("same", command("echo"), [], undefined, "wait")
       .then(() => order.push("third"));
     expect(pool.stats).toMatchObject({ running: { interview: 1 }, queued: { interview: 2 } });
     gate.release();

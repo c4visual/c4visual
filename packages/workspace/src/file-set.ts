@@ -25,7 +25,7 @@ const DOCUMENT_FILE = /^(?:catalog|departments\/[A-Za-z_][A-Za-z0-9_]*)\/(?:[^/]
  * True for the text of a document (spec §3, ADR-0049): a `.md` file below `catalog/` or
  * `departments/<id>/`. It is a workspace file, but never part of a `FileSet`: `readDocuments` lists
  * it with its content id. A deliberate copy of model's `isDocumentPath`, kept in step by
- * `apps/server/test/path-rules.test.ts`.
+ * `apps/server/test/documents.test.ts`.
  */
 export function isDocumentFile(path: string): boolean {
   return DOCUMENT_FILE.test(path);

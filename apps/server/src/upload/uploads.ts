@@ -8,7 +8,7 @@ import {
   type UploadPreview,
   type UploadRequest,
 } from "@c4visual/api-contract";
-import { type CompanyModel, caseFoldedPath, diff, isDocumentPath } from "@c4visual/model";
+import { type CompanyModel, caseSpellings, diff, isDocumentPath } from "@c4visual/model";
 import type { Signature } from "@c4visual/workspace";
 import {
   authorizeChange,
@@ -156,28 +156,15 @@ function withoutDocumentTwins(
 ): ExtractedUpload {
   const documents = [...extracted.files.keys()].filter(isDocumentPath);
   if (documents.length === 0) return extracted;
-  // Every spelling of each folder and file, by its folded name (`findCaseTwin`'s rule, in one pass).
-  const spellings = new Map<string, Set<string>>();
-  const prefixes = (path: string) =>
-    path.split("/").map((_, index, segments) => segments.slice(0, index + 1).join("/"));
-  const add = (path: string) => {
-    for (const prefix of prefixes(path)) {
-      const folded = caseFoldedPath(prefix);
-      const known = spellings.get(folded);
-      if (known === undefined) spellings.set(folded, new Set([prefix]));
-      else known.add(prefix);
-    }
-  };
-  for (const path of base) add(path);
-  for (const path of extracted.files.keys()) if (!isDocumentPath(path)) add(path);
+  const spellings = caseSpellings(base);
+  for (const path of extracted.files.keys()) if (!isDocumentPath(path)) spellings.add(path);
   const files = new Map(extracted.files);
   const twins: SkippedDocument[] = [];
   for (const path of documents) {
-    const known = (prefix: string) => spellings.get(caseFoldedPath(prefix));
-    if (prefixes(path).some((prefix) => [...(known(prefix) ?? [])].some((one) => one !== prefix))) {
+    if (spellings.hasTwin(path)) {
       files.delete(path);
       twins.push({ path, reason: "name" });
-    } else add(path);
+    } else spellings.add(path);
   }
   if (twins.length === 0) return extracted;
   const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

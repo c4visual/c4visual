@@ -172,6 +172,19 @@ export function isWorkspaceFilePath(path: string): boolean {
   return isSafeRelativePath(path) && (WORKSPACE_FILE.test(path) || isDocumentPath(path));
 }
 
+/**
+ * The path of a file the repository holds already: any path a git tree can hold, relative and without
+ * an empty, `.` or `..` segment. Wider than `SafeRelativePath`: an adopted repository may hold the text of
+ * a document with a name the app would never write (a `:`), and an answer that names it must still parse.
+ * Never for a path a request writes.
+ */
+export const ExistingPath = z
+  .string()
+  .refine(
+    (path) => path.split("/").every((segment) => !["", ".", ".."].includes(segment)),
+    "Expected a relative path without empty, . or .. segments",
+  );
+
 /** A path for uploads: see `isSafeRelativePath` (`@c4visual/model`). */
 export const SafeRelativePath = z
   .string()

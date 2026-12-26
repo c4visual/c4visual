@@ -173,7 +173,7 @@ export {
   targetFit,
   valueStreamHasTarget,
 } from "./analysis/value-stream-targets";
-export { contentIdOf } from "./content-id";
+export { contentIdOf, textBytes } from "./content-id";
 export {
   compareDiagnostics,
   type Diagnostic,
@@ -430,6 +430,7 @@ export {
 export {
   type CaseTwin,
   caseFoldedPath,
+  caseSpellings,
   findCaseTwin,
   findMergeCaseTwin,
   isPortablePathSegment,

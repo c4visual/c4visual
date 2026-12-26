@@ -1,6 +1,17 @@
 import type { FileChanges, ReviewConflict, ReviewFile } from "@c4visual/api-contract";
-import { contentIdOf } from "@c4visual/model";
-import { comparePaths, type FileSet, type GitWorkspace } from "@c4visual/workspace";
+import {
+  caseSpellings,
+  contentIdOf,
+  isDocumentPath,
+  isPortableWorkspacePath,
+  isSafeWorkspacePath,
+} from "@c4visual/model";
+import {
+  comparePaths,
+  type FileSet,
+  type GitWorkspace,
+  type WorkspaceDocument,
+} from "@c4visual/workspace";
 import { documentMark } from "../model/documents.ts";
 import { isWholeFile } from "./review.ts";
 
@@ -23,14 +34,18 @@ export interface CounterChangePlan {
   readonly conflicts: readonly ReviewConflict[];
   /** The change set on `targetHead`: empty while it conflicts or when nothing is left to undo. */
   readonly changes: FileChanges;
+  /**
+   * The texts of documents the merge changed and this cannot bring back, sorted: not UTF-8 or too
+   * large (from before spec 1.6), or with a name the app never writes. The rest is taken back.
+   */
+  readonly omitted: readonly string[];
 }
 
 /**
  * The counter-change of the merge commit `mergeCommit` (first parent `mergeParent`) on
  * `targetHead`, which must contain `mergeCommit`. Moves no ref: the revert commit and the merged
  * tree are objects without a ref (git's maintenance prunes them). Workspace files only, as every
- * change set; a text of a document that cannot be read (not UTF-8, from before spec 1.6) cannot be
- * written back and is left out; the merge's other files (a README) are left as they are.
+ * change set; a text of a document that no change set can hold is left out and named (`omitted`); the merge's other files (a README) are left as they are.
  */
 export async function planCounterChange(
   workspace: GitWorkspace,
@@ -40,18 +55,19 @@ export async function planCounterChange(
     readonly targetHead: string;
   },
 ): Promise<CounterChangePlan> {
-  const [before, merged] = await Promise.all([
+  const [before, merged, documentsBefore, documentsMerged, parent] = await Promise.all([
     workspace.readFiles(heads.mergeParent),
     workspace.readFiles(heads.mergeCommit),
+    workspace.readDocuments(heads.mergeParent, contentIdOf),
+    workspace.readDocuments(heads.mergeCommit, contentIdOf),
+    workspace.readCommit(heads.mergeParent),
   ]);
-  const texts = await documentDifferences(
-    () => workspace.readDocuments(heads.mergeCommit, contentIdOf),
-    () => workspace.readDocuments(heads.mergeParent, contentIdOf),
-    (path) => workspace.readFile(heads.mergeParent, path),
-  );
+  if (parent === null) throw new Error(`commit ${heads.mergeParent} is missing`);
+  const texts = await documentDifferences(workspace, documentsMerged, documentsBefore, parent.tree);
+  const omitted = [...texts.omitted].sort(comparePaths);
   const revert = withDocuments(differences(merged, before), texts);
   if (revert.upsert.size === 0 && revert.delete.length === 0) {
-    return { files: [], conflicts: [], changes: { upsert: [], delete: [] } };
+    return { files: [], conflicts: [], changes: { upsert: [], delete: [] }, omitted };
   }
   const { commit } = await workspace.writeCommit({
     parent: heads.mergeCommit,
@@ -65,27 +81,34 @@ export async function planCounterChange(
       files: [],
       conflicts: merge.conflicts.map(({ path, kind }) => ({ path, kind })),
       changes: { upsert: [], delete: [] },
+      omitted,
     };
   }
-  const [current, result] = await Promise.all([
+  const [current, result, documentsNow, documentsThen] = await Promise.all([
     workspace.readFiles(heads.targetHead),
     workspace.readTree(merge.tree),
+    workspace.readDocuments(heads.targetHead, contentIdOf),
+    workspace.readTreeDocuments(merge.tree, contentIdOf),
   ]);
-  const documents = await documentDifferences(
-    () => workspace.readDocuments(heads.targetHead, contentIdOf),
-    () => workspace.readTreeDocuments(merge.tree, contentIdOf),
-    async (path) => {
-      const entry = (await workspace.readTreeEntries(merge.tree, [path])).get(path);
-      if (entry === undefined) return null;
-      return (await workspace.readBlobs([entry.oid])).get(entry.oid) ?? null;
-    },
+  const change = withDocuments(
+    differences(current, result),
+    await documentDifferences(workspace, documentsNow, documentsThen, merge.tree),
   );
-  const change = withDocuments(differences(current, result), documents);
+  // A text whose name now differs from another one in letter case only cannot come back either.
+  const known = new Set([...current.keys(), ...documentsNow.map(({ path }) => path)]);
+  const kept = new Set(known);
+  for (const path of change.delete) kept.delete(path);
+  const spellings = caseSpellings(kept);
+  for (const path of [...change.upsert.keys()].filter(isDocumentPath)) {
+    if (spellings.hasTwin(path)) {
+      change.upsert.delete(path);
+      omitted.push(path);
+    } else spellings.add(path);
+  }
   const files: ReviewFile[] = [
     ...[...change.upsert.keys()].map((path) => ({
       path,
-      change:
-        current.has(path) || documents.known.has(path) ? ("modified" as const) : ("added" as const),
+      change: known.has(path) ? ("modified" as const) : ("added" as const),
     })),
     ...change.delete.map((path) => ({ path, change: "deleted" as const })),
   ].sort((a, b) => comparePaths(a.path, b.path));
@@ -96,6 +119,7 @@ export async function planCounterChange(
       upsert: [...change.upsert].map(([path, content]) => ({ path, content })),
       delete: change.delete,
     },
+    omitted: omitted.sort(comparePaths),
   };
 }
 
@@ -116,27 +140,43 @@ function differences(
 interface DocumentDifferences {
   readonly upsert: ReadonlyMap<string, string>;
   readonly delete: readonly string[];
-  /** Every document path of the tree compared from. */
-  readonly known: ReadonlySet<string>;
+  /** The changed ones no change set can hold: a text that cannot be read, a name nobody may write. */
+  readonly omitted: readonly string[];
 }
 
-/** {@link differences} of the documents, by content id; only the texts to write are read. */
+/**
+ * {@link differences} of the documents, by content id. Only the texts to write are read, with one
+ * `cat-file --batch`, from `tree`, whose documents `after` are.
+ */
 async function documentDifferences(
-  from: () => ReturnType<GitWorkspace["readDocuments"]>,
-  to: () => ReturnType<GitWorkspace["readDocuments"]>,
-  textOf: (path: string) => Promise<string | null>,
+  workspace: GitWorkspace,
+  before: readonly WorkspaceDocument[],
+  after: readonly WorkspaceDocument[],
+  tree: string,
 ): Promise<DocumentDifferences> {
-  const [before, after] = await Promise.all([from(), to()]);
-  const marks = (files: typeof before) =>
+  const marks = (files: readonly WorkspaceDocument[]) =>
     new Map(files.map((file) => [file.path, documentMark(file)]));
-  const { upsert, delete: removed } = differences(marks(before), marks(after));
-  const readable = new Set(after.filter((file) => file.id !== null).map((file) => file.path));
-  const texts = new Map<string, string>();
-  for (const path of upsert.keys()) {
-    const text = readable.has(path) ? await textOf(path) : null;
-    if (text !== null) texts.set(path, text);
+  const changed = differences(marks(before), marks(after));
+  const writable = [...changed.upsert.keys()].filter(
+    (path) =>
+      isSafeWorkspacePath(path) && isPortableWorkspacePath(path) && !path.includes("\ufffd"),
+  );
+  const entries = await workspace.readTreeEntries(tree, writable);
+  const texts = await workspace.readBlobs([...entries.values()].map(({ oid }) => oid));
+  const readable = new Set(after.filter(({ id }) => id !== null).map(({ path }) => path));
+  const upsert = new Map<string, string>();
+  for (const path of writable) {
+    const text = readable.has(path) ? texts.get(entries.get(path)?.oid ?? "") : undefined;
+    if (text != null) upsert.set(path, text);
   }
-  return { upsert: texts, delete: removed, known: new Set(before.map((file) => file.path)) };
+  return {
+    upsert,
+    delete: changed.delete.filter(isSafeWorkspacePath),
+    omitted: [
+      ...[...changed.upsert.keys()].filter((path) => !upsert.has(path)),
+      ...changed.delete.filter((path) => !isSafeWorkspacePath(path)),
+    ],
+  };
 }
 
 function withDocuments(

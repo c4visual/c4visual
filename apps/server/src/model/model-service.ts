@@ -61,7 +61,7 @@ import type {
 } from "./compile-cache.ts";
 import type { DiagramNodesFunction } from "./diagram-nodes.ts";
 import type { DirectCommitIntents } from "./direct-commit-intents.ts";
-import { comparableFiles, documentMark, withoutDocuments } from "./documents.ts";
+import { comparableFiles, documentMark } from "./documents.ts";
 import { ByteLruCache, LruCache } from "./lru.ts";
 
 /**
@@ -1021,11 +1021,7 @@ export class ModelService {
       workspace.changedPaths(merge.mergeBase, merge.ours),
       workspace.changedPaths(merge.mergeBase, merge.theirs),
     ]);
-    // A document that only lies there (an old README) refuses no merge: its names count only when
-    // the merge brings one in.
-    const counts = right.some(({ path, status }) => status !== "D" && isDocumentPath(path));
-    const judged = (paths: Iterable<string>) => (counts ? [...paths] : withoutDocuments(paths));
-    const ours = new Set(judged(await this.paths(merge.ours)));
+    const ours = new Set(await this.paths(merge.ours));
     const theirs = new Set(ours);
     for (const { path, status } of left) {
       if (!isWorkspaceFilePath(path)) continue;
@@ -1037,7 +1033,14 @@ export class ModelService {
       if (status === "A") theirs.add(path);
       else if (status === "D") theirs.delete(path);
     }
-    const twin = findMergeCaseTwin(judged(mergedPaths), ours, new Set(judged(theirs)));
+    // The texts of documents are judged among themselves: an old README in a folder spelled otherwise
+    // refuses no merge of `.c4v` files, whichever side it comes from.
+    const files = (paths: Iterable<string>) => [...paths].filter((path) => !isDocumentPath(path));
+    const documents = (paths: Iterable<string>) => [...paths].filter(isDocumentPath);
+    const merged = [...mergedPaths];
+    const twin =
+      findMergeCaseTwin(files(merged), files(ours), files(theirs)) ??
+      findMergeCaseTwin(documents(merged), documents(ours), documents(theirs));
     if (twin !== undefined) throw caseTwinProblem(twin);
   }
 

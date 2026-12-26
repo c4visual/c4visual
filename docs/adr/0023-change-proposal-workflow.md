@@ -826,5 +826,6 @@ document (a `.md` file below `departments/<id>/` or `catalog/`) is taken whole, 
   (`documentUpdates`). No table and no trailer, so it survives a restore and covers a merge that came by
   git push, where the merged text may equal neither side. The app shows the list from 0.6.1 on.
 - **A text that cannot be read** (not UTF-8, from before spec 1.6) can be the side taken, and stays as it
-  is. A counter-change cannot write such a text back and leaves it out.
+  is. A counter-change cannot write such a text back, nor one whose name the app never writes: it leaves
+  them out and names them (`omitted`).
 - **Before:** every `.md` file merged by lines, as it still does outside those folders.

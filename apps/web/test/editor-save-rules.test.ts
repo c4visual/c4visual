@@ -842,6 +842,7 @@ describe("saveProblem", () => {
       "not-unicode": "notUnicode",
       "invalid-renamed-key": "invalidRenamedKey",
       "invalid-moved-path": "invalidMovedPath",
+      "document-too-large": "documentTooLarge",
     };
     for (const [reason, text] of Object.entries(reasons)) {
       expect(key(error("invalid_changes", 422, { reason, path: "a/b.c4v" }))).toBe(

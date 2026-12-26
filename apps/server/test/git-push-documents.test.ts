@@ -6,6 +6,7 @@ import { contentIdOf } from "@c4visual/model";
 import { expect, test } from "vitest";
 import { client } from "./git-client.ts";
 import { expectRefused, PUSH_TIMEOUT, pushing, useSeededBase } from "./git-push-fixtures.ts";
+import { writeCommits } from "./git-seed.ts";
 import { useTestServer } from "./helpers.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
@@ -30,6 +31,33 @@ test(
       await client(p.work, ["commit", "--quiet", "-m", "Weg"]);
       expect((await p.push(["main"])).code).toBe(0);
       expect(await p.repository.readDocuments("main", contentIdOf)).toEqual([]);
+    } finally {
+      await p.cleanup();
+    }
+  },
+  PUSH_TIMEOUT,
+);
+
+test(
+  "a push onto a branch that holds unreadable texts is judged by what it changes",
+  async () => {
+    const p = await pushing(startServer, { seeded });
+    try {
+      const [old] = await writeCommits(p.server.repoPath, [
+        {
+          ref: "main",
+          parent: p.main,
+          files: { "departments/einkauf/gross.md": "x".repeat(1024 * 1024 + 1) },
+          entries: {
+            [DOCUMENT]: { mode: "100644", content: Buffer.from("Schl\u00fcssel\n", "latin1") },
+          },
+        },
+      ]);
+      await client(p.work, ["fetch", "--quiet", p.server.repoPath, "main"]);
+      await client(p.work, ["reset", "--quiet", "--hard", old as string]);
+      await p.commit({ "catalog/crm.c4v": 'system crm "CRM" {\n  category crm\n}\n' });
+      const pushed = await p.push(["main"]);
+      expect(pushed.code, pushed.stderr).toBe(0);
     } finally {
       await p.cleanup();
     }

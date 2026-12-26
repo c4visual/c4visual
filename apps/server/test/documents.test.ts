@@ -1,14 +1,15 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { UploadPreview, WorkspaceResponse } from "@c4visual/api-contract";
-import { contentIdOf, isDocumentPath } from "@c4visual/model";
+import { ScenarioConflicts, UploadPreview, WorkspaceResponse } from "@c4visual/api-contract";
+import { contentIdOf, documentFileOf, isDocumentPath, MAX_DOCUMENT_BYTES } from "@c4visual/model";
 import { FolderWorkspace, isDocumentFile } from "@c4visual/workspace";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test, vi } from "vitest";
+import { CompilePool } from "../src/model/compile-pool.ts";
 import { caseTwinOf } from "../src/write/case-twins.ts";
-import { useSeededRepository } from "./git-seed.ts";
-import { sessionFor, useTestServer } from "./helpers.ts";
+import { useSeededRepository, writeCommits } from "./git-seed.ts";
+import { sessionFor, testConfig, useTestServer } from "./helpers.ts";
 import {
   commitStaged,
   filesBody,
@@ -62,10 +63,21 @@ const seeded = useSeededRepository([
   },
 ]);
 
-async function start(grants: Parameters<typeof sessionFor>[1] = [{ role: "expert" }]) {
+const latin1 = Buffer.from("Schlüssel\n", "latin1");
+
+async function start(
+  grants: Parameters<typeof sessionFor>[1] = [{ role: "expert" }],
+  uploads?: { readonly maxBytes: number },
+) {
   const { commits, copy } = seeded();
   const { repoPath, workspace } = await copy();
-  const server = await startServer({ config: { repoPath }, deps: { workspace } });
+  const server = await startServer({
+    config: {
+      repoPath,
+      ...(uploads === undefined ? {} : { upload: { ...testConfig().upload, ...uploads } }),
+    },
+    deps: { workspace },
+  });
   const { cookie } = await sessionFor(server, grants);
   return { app: server.app, server, workspace, cookie, main: commits[0] as string };
 }
@@ -135,10 +147,51 @@ describe("a repository from before spec 1.6 that holds Markdown files", () => {
       expect((await getJson(app, cookie, fileUrl(ref, path))).status).toBe(404);
     }
     const parent = (await workspace.resolve(`refs/heads/${ref}`)) as string;
+    const large = "departments/einkauf/gross.md";
     const saved = await commit(app, cookie, ref, parent, {
+      upsert: [{ path: large, content: TEXT }],
       delete: ["departments/einkauf/latin1.md"],
     });
     expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    expect(saved.body.files).toEqual([
+      { path: large, change: "modified" },
+      { path: "departments/einkauf/latin1.md", change: "deleted" },
+    ]);
+    expect((await getJson(app, cookie, fileUrl(ref, large))).body).toMatchObject({ content: TEXT });
+  });
+
+  test("a scenario that brings such texts in, whatever their names, can be updated and merged", async () => {
+    const { app, server, cookie, main } = await start();
+    const colon = "departments/einkauf/Anleitung: Wareneingang.md";
+    // main has since got the old files; the scenario a .c4v change and the same text changed.
+    await writeCommits(server.repoPath, [
+      {
+        ref: "main",
+        parent: main,
+        files: { [colon]: TEXT, "departments/einkauf/README.md": TEXT },
+        entries: { [DOCUMENT]: { mode: "100644", content: latin1 } },
+      },
+      {
+        ref: "scenario/neu",
+        parent: main,
+        files: { [EINKAUF_FILE]: EINKAUF_CHANGED, [DOCUMENT]: "Neu\n" },
+      },
+    ]);
+    const url = "/api/v1/scenarios/neu/refresh";
+    const shown = ScenarioConflicts.parse((await getJson(app, cookie, url)).body);
+    expect(shown.targetOnly).toContain(colon);
+    expect(shown.conflicts[0]).toMatchObject({ path: DOCUMENT, files: { target: "binary" } });
+    // Also the side that is not UTF-8 can be taken: it stays as it is.
+    const updated = await post(app, cookie, url, {
+      expectedHead: shown.head,
+      expectedMainHead: shown.targetHead,
+      resolutions: [{ path: DOCUMENT, take: "target" }],
+    });
+    expect(updated.status, JSON.stringify(updated.body)).toBe(200);
+    const body = WorkspaceResponse.parse(
+      (await getJson(app, cookie, "/api/v1/refs/scenario%2Fneu/workspace")).body,
+    );
+    expect(body.documents).toContainEqual({ path: DOCUMENT, id: null, unreadable: "encoding" });
   });
 });
 
@@ -150,6 +203,40 @@ test("an old text in a folder spelled otherwise refuses no save of a .c4v file, 
   expect(caseTwinOf(change("departments/EINKAUF/neu.c4v"), base)).toMatchObject({
     twin: EINKAUF_FILE,
   });
+});
+
+test("edit operations are compiled with the documents, through the real worker", async () => {
+  const pool = new CompilePool({ size: 1 });
+  try {
+    const files = new Map(Object.entries(MODEL));
+    const documents = [documentFileOf(DOCUMENT, TEXT), documentFileOf("catalog/alt.md", TEXT)];
+    const operation = {
+      op: "setDescription",
+      element: "org:einkauf",
+      description: "Beschafft Material",
+    } as const;
+    const base = await pool.compile(files, documents);
+    expect(base.stats.files.document).toBe(2);
+    const applied = await pool.applyOperations(files, [operation], {
+      base,
+      documents,
+      extraChanges: { upsert: [], delete: ["catalog/alt.md"] },
+    });
+    expect(applied).toMatchObject({
+      ok: true,
+      deleted: ["catalog/alt.md"],
+      result: { stats: { files: { document: 1 } } },
+    });
+    // The interview's tasks as well: its confirmed draft's compile becomes the proposal's.
+    const replayed = await pool.replayInterviewOperations("a", files, [operation], {
+      documents,
+      interview: { department: "org:einkauf" },
+    });
+    expect(replayed.base.stats.files.document).toBe(2);
+    expect(replayed.applied).toMatchObject({ result: { stats: { files: { document: 2 } } } });
+  } finally {
+    await pool.close();
+  }
 });
 
 describe("one write path", () => {
@@ -211,7 +298,20 @@ describe("one write path", () => {
 });
 
 describe("an upload", () => {
-  const latin1 = Buffer.from("Schlüssel\n", "latin1");
+  test("does not count the texts it leaves out against its limit, but the ones it keeps", async () => {
+    const { app, cookie } = await start([{ role: "expert" }], { maxBytes: 1024 * 1024 });
+    const zip = (text: string | Buffer) =>
+      zipBase64([
+        [EINKAUF_FILE, EINKAUF_CHANGED],
+        ...Array.from({ length: 3 }, (_, index) => [`catalog/${index}.md`, text] as const),
+      ]);
+    const broken = Buffer.concat([latin1, Buffer.alloc(500_000, "x")]);
+    const staged = await stage(app, cookie, "main", { kind: "zip", data: zip(broken) });
+    expect(staged.status, JSON.stringify(staged.body)).toBe(201);
+    expect(staged.body.skippedDocuments).toHaveLength(3);
+    const kept = await stage(app, cookie, "main", { kind: "zip", data: zip("x".repeat(500_000)) });
+    expect(kept).toMatchObject({ status: 413, body: { code: "payload_too_large" } });
+  });
 
   test("leaves out the texts it cannot store, names them and saves the rest", async () => {
     const { app, cookie } = await start();
@@ -270,6 +370,16 @@ test("a server and a folder give the same documents the same ids", async () => {
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+});
+
+test("a text of exactly the limit is stored and readable: both packages have the same limit", async () => {
+  const { app, cookie, workspace, main } = await start();
+  const content = "x".repeat(MAX_DOCUMENT_BYTES);
+  const saved = await commit(app, cookie, "main", main, { upsert: [{ path: DOCUMENT, content }] });
+  expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+  expect(await workspace.readDocuments("main", contentIdOf)).toEqual([
+    { path: DOCUMENT, id: contentIdOf(content) },
+  ]);
 });
 
 test("the workspace package judges a document's path as the model does", () => {

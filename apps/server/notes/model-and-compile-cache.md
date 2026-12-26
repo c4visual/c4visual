@@ -256,6 +256,8 @@ or about an element declared there, owned by it (`owner`) or Stammdaten it maint
 - A text is loaded only by `readFile` (when one is opened), a push (the ones it changes) and a
   counter-change (the ones it writes back).
 - `model/document-updates.ts`: `documentUpdates(workspace, { scenario, source })` lists the documents that
-  had changed on both sides each time a scenario was updated, from the merge commits alone.
-- The interview's compiles run without the documents: its operations change none, and base and result
-  leave them out alike.
+  had changed on both sides each time a scenario was updated, from the merge commits alone: it asks
+  `mergeTree` for the same merge again, so moves are followed and it agrees with the dialog.
+- Every compile gets them, the interview's too (`DraftPlanOptions.baseDocuments`): a compile that
+  forgets them would be cached for its commit. `sentOptions` of the pool names each `ApplyOptions` field
+  it forwards, so a new option is added there.

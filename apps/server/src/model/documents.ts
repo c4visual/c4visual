@@ -1,4 +1,4 @@
-import { type DocumentFile, type DocumentList, isDocumentPath } from "@c4visual/model";
+import type { DocumentFile, DocumentList } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
 import type { CompiledFiles } from "./model-service.ts";
 
@@ -32,9 +32,4 @@ export function comparableFiles(workspace: {
   const files = new Map(workspace.files);
   for (const document of workspace.documents) files.set(document.path, documentMark(document));
   return files;
-}
-
-/** `paths` without the texts of documents. */
-export function withoutDocuments(paths: Iterable<string>): string[] {
-  return [...paths].filter((path) => !isDocumentPath(path));
 }

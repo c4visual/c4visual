@@ -341,7 +341,8 @@ change there is deliberate and updates this section.
   below `catalog/` or `departments/<id>/`), `DocumentFile { path, id, unreadable? }`,
   `documentFileOf(path, storedText)`, `contentIdOf(storedText)` (git's blob id, SHA-1 written out),
   `MAX_DOCUMENT_BYTES` (1 MiB). `documentList(files)` is what a compile takes: sorted, each path once,
-  names the server refuses marked `name` anew on every call.
+  names the server refuses marked `name` anew on every call. `textBytes(text)` is a text's UTF-8 length,
+  `caseSpellings(paths)` judges many paths for case twins in one pass.
 - **Paths** (`paths.ts`): `isSafeRelativePath(path)` = a normalized relative POSIX path that stays
   inside: at most `MAX_PATH_LENGTH` (512) characters, no leading `/`, no `\`, no `:` (drive
   letters), no control characters, no empty, `.` or `..` segment (also the zip-slip check).

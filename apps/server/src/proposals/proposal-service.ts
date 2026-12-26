@@ -1748,6 +1748,7 @@ export class ProposalService {
       files: [...plan.files],
       conflicts: [...plan.conflicts],
       open: counters.find((counter) => counter.status === "open")?.number ?? null,
+      ...(plan.omitted.length === 0 ? {} : { omitted: [...plan.omitted] }),
     };
   }
 

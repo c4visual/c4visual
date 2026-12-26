@@ -1,6 +1,6 @@
 import { contentIdOf, textBytes } from "./content-id";
 import { compareStrings } from "./keys";
-import { caseFoldedPath, isPortableWorkspacePath, isSafeWorkspacePath } from "./paths";
+import { caseSpellings, isPortableWorkspacePath, isSafeWorkspacePath } from "./paths";
 
 // The Markdown files of a workspace (spec §3, ADR-0049): the texts of documents. A compile gets
 // their names and content ids as a list of its own, never their texts.
@@ -47,37 +47,29 @@ export function documentFileOf(path: string, text: string): DocumentFile {
 }
 
 /**
+ * Whether the server refuses to write a document at `path`, whatever else the workspace holds: the
+ * path is unsafe, or Windows cannot create it. U+FFFD stands for a name that is not UTF-8.
+ */
+function isRefusedName(path: string): boolean {
+  return path.includes("\ufffd") || !isSafeWorkspacePath(path) || !isPortableWorkspacePath(path);
+}
+
+/**
  * The list of the Markdown files a compile takes: sorted by path, each path once (the first entry
  * counts), and the files with a refused name marked. The names are judged anew on every call, so a
  * twin is no longer marked once the other file is gone. Of two paths that differ only in letter
- * case, in the file name or in a folder, the later one is marked. A path with U+FFFD stands for a
- * file name that is not UTF-8.
+ * case, in the file name or in a folder, the later one is marked.
  */
 export function documentList(files: Iterable<DocumentFile>): DocumentList {
   const byPath = new Map<string, DocumentFile>();
   for (const file of files) if (!byPath.has(file.path)) byPath.set(file.path, file);
-  const spellings = new Map<string, string>();
+  const spellings = caseSpellings();
   return [...byPath.values()]
     .sort((a, b) => compareStrings(a.path, b.path))
     .map(({ path, id, unreadable }): DocumentFile => {
-      const twin = hasTwin(path, spellings);
+      const twin = spellings.hasTwin(path);
+      spellings.add(path);
       if (unreadable === "encoding" || unreadable === "size") return { path, id, unreadable };
-      const refused =
-        path.includes("\ufffd") || !isSafeWorkspacePath(path) || !isPortableWorkspacePath(path);
-      return refused || twin ? { path, id, unreadable: "name" } : { path, id };
+      return isRefusedName(path) || twin ? { path, id, unreadable: "name" } : { path, id };
     });
-}
-
-/** Whether a folder of `path`, or the path itself, was seen in another spelling before. */
-function hasTwin(path: string, spellings: Map<string, string>): boolean {
-  const segments = path.split("/");
-  let twin = false;
-  for (let length = 1; length <= segments.length; length++) {
-    const prefix = segments.slice(0, length).join("/");
-    const folded = caseFoldedPath(prefix);
-    const known = spellings.get(folded);
-    if (known === undefined) spellings.set(folded, prefix);
-    else if (known !== prefix) twin = true;
-  }
-  return twin;
 }

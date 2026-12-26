@@ -252,7 +252,8 @@ that branch loads and a git push onto it is refused, also the push that would re
 it is repaired with git on the repository volume.
 
 A Markdown file (`.md`) below `departments/<id>/` or `catalog/` is different: whatever it holds, the branch
-loads and takes pushes. Such a file can be deleted or replaced in the app or by a push.
+loads and takes pushes. Such a file can be deleted or replaced by a save, an upload or a push. Only one
+whose name holds a colon, a backslash or a control character is removed with git on the repository volume.
 
 How it shows:
 

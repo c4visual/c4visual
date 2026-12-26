@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { applyOperations, compile, createCompiler } from "@c4visual/engine";
 import { contentIdOf, type DocumentFile } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
@@ -10,6 +11,22 @@ const FILES = fileSet({ "catalog/org.c4v": `company muster "Muster GmbH" { }` })
 const document = (path: string, text = path): DocumentFile => ({ path, id: contentIdOf(text) });
 const ERP = document("catalog/erp.md");
 const BROKEN: DocumentFile = { path: "catalog/latin1.md", id: null, unreadable: "encoding" };
+
+test("a content id is git's id of the text's blob, at every length around a block", () => {
+  const git = (text: string) =>
+    createHash("sha1")
+      .update(`blob ${Buffer.byteLength(text, "utf8")}\0${text}`)
+      .digest("hex");
+  for (const character of ["a", "ü", "€", "🏭"]) {
+    for (let length = 0; length <= 130; length++) {
+      const text = character.repeat(length);
+      expect(contentIdOf(text), `${length} × ${character}`).toBe(git(text));
+    }
+  }
+  const long = "Bestellung öffnen, prüfen und speichern. ".repeat(500);
+  expect(contentIdOf(long)).toBe(git(long));
+  expect(contentIdOf("a\ud800b")).toBe(git("a\ufffdb"));
+});
 
 describe("compile with documents", () => {
   test("counts them, in any order, and an unreadable one stops nothing", async () => {

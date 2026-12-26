@@ -130,6 +130,12 @@ export function extractUpload(request: UploadRequest, limits: UploadConfig): Ext
  */
 type Entry = string | null | { readonly skipped: SkippedDocumentReason };
 
+/**
+ * How many times `maxBytes` the documents of a zip may hold before they are read: the ones that cannot
+ * be stored are left out and do not count against the limit, but each is inflated once to find out.
+ */
+const DOCUMENT_WORK = 5;
+
 /** Paths with what each gives. */
 type Entries = ReadonlyArray<readonly [string, Entry]>;
 
@@ -216,6 +222,7 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
   const entries: Array<readonly [string, Entry]> = [];
   const paths = new Set<string>();
   let bytes = 0;
+  let documentBytes = 0;
   for (const entry of listed) {
     const { name } = entry;
     const path = name.startsWith(prefix) ? name.slice(prefix.length) : name;
@@ -236,8 +243,14 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
       entries.push([path, { skipped: "size" }]);
       continue;
     }
-    bytes += entry.size;
-    if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");
+    // A document counts once its text is kept (pass 2); here only against the work it makes.
+    if (isDocumentPath(path)) {
+      documentBytes += entry.size;
+      if (documentBytes > DOCUMENT_WORK * limits.maxBytes) throw tooLarge(limits, "maxBytes");
+    } else {
+      bytes += entry.size;
+      if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");
+    }
     selected.push([entry, path]);
   }
 
@@ -268,7 +281,12 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
       }
       throw invalid("not-utf8", `${path} is not valid UTF-8`, path);
     }
-    entries.push([path, isDocumentPath(path) ? documentEntry(path, text) : text]);
+    const given = isDocumentPath(path) ? documentEntry(path, text) : text;
+    if (isDocumentPath(path) && typeof given === "string") {
+      bytes += entry.size;
+      if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");
+    }
+    entries.push([path, given]);
   }
   return entries;
 }

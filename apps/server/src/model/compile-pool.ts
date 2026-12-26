@@ -380,9 +380,10 @@ function positive(value: number, name: string): number {
   return value;
 }
 function sentOptions(options: ApplyOptions): ApplyOptions {
-  const { base, extraChanges } = options;
+  const { base, documents, extraChanges } = options;
   return {
     ...(base === undefined ? {} : { base: { diagnostics: base.diagnostics } }),
+    ...(documents === undefined ? {} : { documents }),
     ...(extraChanges === undefined ? {} : { extraChanges }),
   };
 }
@@ -514,7 +515,7 @@ export class CompilePool {
     admission: SessionAdmission = "refuse",
   ): Promise<InterviewReplayResult> {
     const sent: ApplyOptions = {
-      ...(options.extraChanges === undefined ? {} : { extraChanges: options.extraChanges }),
+      ...sentOptions({ documents: options.documents, extraChanges: options.extraChanges }),
       ...(options.interview === undefined
         ? {}
         : { interview: { department: options.interview.department } }),
@@ -600,11 +601,12 @@ export class CompilePool {
   compileInterview(
     sessionId: string,
     files: FileSet,
+    documents: DocumentList,
     signal?: AbortSignal,
     admission: SessionAdmission = "refuse",
   ): Promise<CompileResult> {
     return this.run(
-      { kind: "compile", files },
+      { kind: "compile", files, documents },
       sessionId,
       signal,
       admission,

@@ -8,6 +8,7 @@ import {
   MAX_DOCUMENT_BYTES,
   type MovedPaths,
   RENAMED_KEY_CHECKS,
+  textBytes,
 } from "@c4visual/model";
 import { z } from "zod";
 import { DiagnosticSchema } from "./payloads";
@@ -251,27 +252,6 @@ export type FileChangesProblem =
       readonly details: PayloadTooLargeDetails;
     };
 
-/**
- * UTF-8 length of a string; a lone surrogate counts as U+FFFD (3 bytes), as encoders write it.
- * `checkFileChanges` refuses lone surrogates (`not-unicode`) before it counts.
- */
-function utf8Length(text: string): number {
-  let bytes = 0;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
-      const next = text.charCodeAt(i + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        i++;
-      } else bytes += 3;
-    } else bytes += 3;
-  }
-  return bytes;
-}
-
 function invalidChanges(
   reason: InvalidChangesReason,
   message: string,
@@ -308,9 +288,12 @@ function tooLarge(limits: FileChangesLimits, limit: "maxBytes" | "maxFiles"): Fi
   };
 }
 
-/** The bytes of a document's text as it is stored: without a byte order mark, CRLF as LF. */
+/**
+ * The bytes of a document's text as it is stored (`toStoredText` of `@c4visual/workspace`, which is Node
+ * only): without a byte order mark, CRLF as LF.
+ */
 function storedBytes(text: string): number {
-  return utf8Length((text.startsWith("\ufeff") ? text.slice(1) : text).replaceAll("\r\n", "\n"));
+  return textBytes((text.startsWith("\ufeff") ? text.slice(1) : text).replaceAll("\r\n", "\n"));
 }
 
 /**
@@ -383,7 +366,7 @@ export function checkFileChanges(
   }
   let bytes = 0;
   for (const file of changes.upsert) {
-    bytes += utf8Length(file.content);
+    bytes += textBytes(file.content);
     if (bytes > limits.maxBytes) return tooLarge(limits, "maxBytes");
   }
   return undefined;
