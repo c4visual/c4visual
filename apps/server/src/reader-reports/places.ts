@@ -15,9 +15,12 @@ export interface ReadPlace {
   readonly commit: string;
 }
 
-export interface PlaceToday {
+export interface Standing {
   readonly element: ElementKey;
   readonly gone: ReaderReport["gone"];
+}
+
+export interface PlaceToday extends Standing {
   readonly name: string;
   readonly stepName: string | null;
 }
@@ -28,21 +31,39 @@ export interface PlaceDependencies {
 }
 
 /** Places kept in memory; an answer for the same commits never changes. */
-const KEPT = 2000;
+const KEPT = 5000;
 
 export class Places {
   private readonly deps: PlaceDependencies;
-  private readonly kept = new Map<string, Promise<PlaceToday>>();
+  private readonly standing = new Map<string, Promise<Standing>>();
+  private readonly read = new Map<string, Promise<Names>>();
   private readonly nodes = new Map<string, Promise<ReadonlyMap<string, string | undefined>>>();
 
   constructor(deps: PlaceDependencies) {
     this.deps = deps;
   }
 
-  /** The place in the version `head`. Never fails for a commit that cannot be read any more: then the key itself counts. */
-  at(head: string, read: ReadPlace): Promise<PlaceToday> {
+  /** Where it stands in the version `head`. Never fails for a commit that cannot be read any more: then the key itself counts. */
+  standingAt(head: string, read: ReadPlace): Promise<Standing> {
     const id = `${head} ${read.commit} ${read.element} ${read.step ?? ""}`;
-    return keep(this.kept, id, () => this.find(head, read));
+    return keep(this.standing, id, () => this.find(head, read));
+  }
+
+  /** The same with the names of today, or of the version that was read for what is gone. */
+  async at(head: string, read: ReadPlace): Promise<PlaceToday> {
+    const standing = await this.standingAt(head, read);
+    const now = (await this.deps.models.compiledCommit(head)).model;
+    const element = standing.gone === "element" ? undefined : elementAt(now, standing.element);
+    if (standing.gone === null && element !== undefined) {
+      const step =
+        read.step === null || element.kind !== "process"
+          ? undefined
+          : await this.stepOf(head, element, read.step);
+      return { ...standing, name: element.name, stepName: step?.name ?? null };
+    }
+    const id = `${read.commit} ${read.element} ${read.step ?? ""}`;
+    const before = await keep(this.read, id, () => this.asRead(read));
+    return { ...standing, ...before, ...(element === undefined ? {} : { name: element.name }) };
   }
 
   /** The step of a process at `commit`: declared, or a flow node of its drawing; `undefined` when it has none of that id. */
@@ -68,21 +89,17 @@ export class Places {
     });
   }
 
-  private async find(head: string, read: ReadPlace): Promise<PlaceToday> {
+  private async find(head: string, read: ReadPlace): Promise<Standing> {
     const { model } = await this.deps.models.compiledCommit(head);
     for (const key of await this.namesAt(head, read)) {
       const element = elementAt(model, key);
       if (element === undefined) continue;
-      if (read.step === null) return { element: element.key, gone: null, ...named(element.name) };
-      const step =
-        element.kind === "process" ? await this.stepOf(head, element, read.step) : undefined;
-      if (step !== undefined) {
-        return { element: element.key, gone: null, ...named(element.name, step.name) };
-      }
-      const before = await this.asRead(read);
-      return { element: element.key, gone: "step", ...named(element.name, before.stepName) };
+      const there =
+        read.step === null ||
+        (element.kind === "process" && (await this.stepOf(head, element, read.step)) !== undefined);
+      return { element: element.key, gone: there ? null : "step" };
     }
-    return { element: read.element as ElementKey, gone: "element", ...(await this.asRead(read)) };
+    return { element: read.element as ElementKey, gone: "element" };
   }
 
   /** What the element may be called at `head`, the likeliest first. */
@@ -131,7 +148,7 @@ export class Places {
   }
 
   /** The names in the version that was read; the key where that cannot be read any more. */
-  private async asRead(read: ReadPlace): Promise<{ name: string; stepName: string | null }> {
+  private async asRead(read: ReadPlace): Promise<Names> {
     try {
       const element = elementAt(await this.modelAt(read.commit), read.element);
       if (element === undefined) return named(read.element);
@@ -147,7 +164,8 @@ export class Places {
   }
 }
 
-const named = (name: string, stepName: string | null = null) => ({ name, stepName });
+type Names = Pick<PlaceToday, "name" | "stepName">;
+const named = (name: string, stepName: string | null = null): Names => ({ name, stepName });
 
 /** The kept answer of `id`, else a new one; a failure is not kept, and the oldest goes first. */
 function keep<T>(kept: Map<string, Promise<T>>, id: string, make: () => Promise<T>): Promise<T> {

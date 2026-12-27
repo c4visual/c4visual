@@ -420,16 +420,13 @@ interface LoggedRequest {
   readonly socket?: { readonly remotePort?: number } | null;
 }
 
-/** The methods that only read. */
-const READS: ReadonlySet<string | undefined> = new Set(["GET", "HEAD"]);
-
 /**
- * The address of a request as the log has it. A read is logged by its route: with the user id and the time beside it, its address would say who
- * opened which document when, and so, on a quiet day, who reported a mistake in it (ADR-0052 §3). It would also hold the
- * secrets of the OIDC callback. What no route serves is a page of the web app: only the first part of its path.
+ * The address of a request as the log has it: the route it reached, never the address itself. With the user id and the time beside it, that
+ * would say who opened which document in which version, and so, on a quiet day, who reported a mistake in it
+ * (ADR-0052 §3). It would also hold the secrets of the OIDC callback. What no route serves is a page of the web app: only
+ * the first part of its path.
  */
 function loggedUrl(request: LoggedRequest): string | undefined {
-  if (!READS.has(request.method)) return request.url;
   const route = request.routeOptions?.url;
   if (route !== undefined) return route;
   const first = /^\/[^/?#]*/.exec(request.url ?? "")?.[0];

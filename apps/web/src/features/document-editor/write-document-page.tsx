@@ -3,7 +3,7 @@
  * that is there (`/r/$ref/e/documents/$key/edit`). It follows the role, whatever mode shows it, and keeps its work: in
  * this browser as a draft, through an ended session, and against another person's change of the same text.
  */
-import { type DocumentPicture, pictureUrl } from "@c4visual/api-contract";
+import { type DocumentPicture, pictureUrl, refKind } from "@c4visual/api-contract";
 import {
   type CompanyModel,
   type DocumentKey,
@@ -45,6 +45,11 @@ import { Note } from "../editor/note";
 import { type HeldSession, useHeldSession } from "../process-edit/held-session";
 import { SessionEndedNote } from "../process-edit/page-notes";
 import { OperationDialog } from "../proposals/operation-dialog";
+import {
+  CloseReportDialog,
+  useWrittenFrom,
+  WrittenFromNote,
+} from "../reader-reports/report-answer";
 import { type Compiled, commitWorkspaceQuery, useCompiled } from "../views/compiled";
 import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Panel, PanelMessage, Segmented } from "../views/ui/panel";
@@ -74,7 +79,7 @@ import {
 } from "./document-draft";
 import { type DocumentChange, SaveDocumentDialog } from "./save-dialog";
 import { docOf, treeOf } from "./schema";
-import { stepsTable, TEMPLATES, templateTree } from "./templates";
+import { stepsTable, TEMPLATES, type TemplateName, templateTree } from "./templates";
 import { type EditorHandle, VisualEditor } from "./visual-editor";
 
 /** Where a new document is written for. */
@@ -89,6 +94,8 @@ interface PageProps {
   /** The document that is there; `undefined` writes a new one. */
   readonly documentKey: string | undefined;
   readonly start: NewDocumentStart;
+  /** The report of a reader it is written from (ADR-0052). */
+  readonly report?: string | undefined;
 }
 
 export function WriteDocumentPage(props: PageProps) {
@@ -419,10 +426,19 @@ function Writer(
     });
   };
   const { remove } = keep;
-  const onSaved = useCallback(() => {
-    setSaved(true);
-    void remove();
-  }, [remove]);
+  const origin = useWrittenFrom(currentRef, props.report);
+  const remember = useRef(origin.sent);
+  remember.current = origin.sent;
+  const onSaved = useCallback(
+    (submitted?: EditSubmitted) => {
+      setSaved(true);
+      void remove();
+      if (submitted !== undefined) remember.current(submitted);
+    },
+    [remove],
+  );
+  // Saved without a proposal: the report can be closed at once, if the person says so.
+  const [closing, setClosing] = useState<{ readonly goOn: () => void }>();
   const onChanged = useCallback(() => setChange(undefined), []);
   const toDocument = (key: DocumentKey) =>
     navigate({
@@ -435,9 +451,14 @@ function Writer(
     setChange(undefined);
     if (submitted === undefined) return;
     if (held.lost) held.release();
-    if (document !== undefined) void toDocument(document.key);
-    else if (submitted.kind === "proposal" || sent.current === undefined) void toList();
-    else void toDocument(sent.current);
+    const goOn = () => {
+      if (document !== undefined) void toDocument(document.key);
+      else if (submitted.kind === "proposal" || sent.current === undefined) void toList();
+      else void toDocument(sent.current);
+    };
+    const isIn = submitted.kind === "commit" && refKind(submitted.commit.ref) !== "proposal";
+    if (origin.report?.state === "open" && isIn) setClosing({ goOn });
+    else goOn();
   };
   const [removing, setRemoving] = useState(false);
 
@@ -498,6 +519,7 @@ function Writer(
       {props.header(buttons("write-reason"))}
       <div className="flex flex-col gap-4">
         {held.ended && dirty && <SessionEndedNote text={t("documents.write.sessionEnded")} />}
+        <WrittenFromNote report={origin.report} />
         {draftNote && found !== null && dirty && (
           <Note
             action={
@@ -581,6 +603,7 @@ function Writer(
                 onChange={(doc) => setWriting({ mode: "visual", doc })}
                 empty={
                   <Templates
+                    suggested={props.report === undefined ? undefined : "error"}
                     onChoose={(name) => handle.current?.replace(docOf(templateTree(name, i18n.t)))}
                   />
                 }
@@ -690,6 +713,14 @@ function Writer(
           }}
         />
       )}
+      <CloseReportDialog
+        report={origin.report}
+        open={closing !== undefined}
+        onClose={() => {
+          closing?.goOn();
+          setClosing(undefined);
+        }}
+      />
       <LeaveDialog
         open={leave.request !== undefined}
         title={t(kept ? "documents.write.leave.title" : "editor.leave.discardTitle")}
@@ -723,14 +754,23 @@ function shownPictures(
 }
 
 /** Over an empty text: three beginnings, or none. */
-function Templates(props: { readonly onChoose: (name: (typeof TEMPLATES)[number]) => void }) {
+function Templates(props: {
+  /** The one that fits where the person comes from. */
+  readonly suggested: TemplateName | undefined;
+  readonly onChoose: (name: TemplateName) => void;
+}) {
   const { t } = useTranslation();
   return (
     <div className="mb-4 flex flex-col gap-2 rounded-lg bg-surface-subtle px-4 py-3">
       <p className="m-0 text-[13px] text-text-2">{t("documents.write.template.question")}</p>
       <div className="flex flex-wrap gap-2">
         {TEMPLATES.map((name) => (
-          <Button key={name} className="min-h-9" onClick={() => props.onChoose(name)}>
+          <Button
+            key={name}
+            className="min-h-9"
+            {...(name === props.suggested ? { variant: "primary" as const } : {})}
+            onClick={() => props.onChoose(name)}
+          >
             {t(`documents.write.template.names.${name}`)}
           </Button>
         ))}

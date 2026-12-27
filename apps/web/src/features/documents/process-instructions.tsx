@@ -16,6 +16,7 @@ import { useContentLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { externalHttpHref } from "../element/external-url";
+import { OpenReportsLine } from "../reader-reports/open-reports";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
@@ -241,6 +242,11 @@ function DocumentCard(props: {
       </div>
       {open && (
         <div id={`${id}-text`} className="pt-1.5 pb-2">
+          <OpenReportsLine
+            currentRef={currentRef}
+            matches={({ element }) => element === document.key}
+            className="mb-3"
+          />
           <DocumentText currentRef={currentRef} document={document} load={props.load} />
         </div>
       )}

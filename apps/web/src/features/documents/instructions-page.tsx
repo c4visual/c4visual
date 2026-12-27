@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { FilterSelect } from "../proposals/proposal-list-page";
+import { LostReportsPanel } from "../reader-reports/report-cards";
 import { type Compiled, useCompiled } from "../views/compiled";
 import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
@@ -267,6 +268,7 @@ function Instructions({
           currentRef={currentRef}
         />
       )}
+      <LostReportsPanel currentRef={currentRef} />
     </>
   );
 }

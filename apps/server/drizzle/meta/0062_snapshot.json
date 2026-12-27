@@ -1,5 +1,5 @@
 {
-  "id": "f78aaecf-686e-4249-ba0b-a93111ada391",
+  "id": "d99d4267-d3f2-4bb7-a8d6-04470cbc7ad9",
   "prevId": "e408df0b-3e60-4c34-a67c-e784388458db",
   "version": "7",
   "dialect": "postgresql",
@@ -3985,13 +3985,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "read_at": {
-          "name": "read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {},

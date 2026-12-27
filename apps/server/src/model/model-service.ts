@@ -791,6 +791,11 @@ export class ModelService {
     return this.compiledAt(commit);
   }
 
+  /** {@link compiledCommit} without a trace in the compile cache (`CompileCache.peek`). */
+  peekCompiled(commit: string): Promise<CompileResult> {
+    return this.cache.peek(commit, () => this.compileCommit(commit));
+  }
+
   /**
    * The workspace files of a commit (`resolve` it first) and their compile, from the compile cache
    * by commit SHA (compiled on a miss). The files are read once.
@@ -1379,12 +1384,14 @@ export class ModelService {
   }
 
   private async compiledAt(commit: string): Promise<CompileResult> {
-    return this.cache.get(commit, async () => {
-      const [files, documents] = await Promise.all([
-        this.readFiles(commit),
-        this.readDocuments(commit),
-      ]);
-      return this.compile(files, documents);
-    });
+    return this.cache.get(commit, () => this.compileCommit(commit));
+  }
+
+  private async compileCommit(commit: string): Promise<CompileResult> {
+    const [files, documents] = await Promise.all([
+      this.readFiles(commit),
+      this.readDocuments(commit),
+    ]);
+    return this.compile(files, documents);
   }
 }

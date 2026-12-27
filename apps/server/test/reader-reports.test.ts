@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { READER_REPORT_LIMITS } from "@c4visual/api-contract";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
+import { createSession } from "../src/auth/sessions.ts";
 import { auditEvents, readerReportHelp, readerReports } from "../src/db/schema.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 import {
@@ -100,7 +102,7 @@ describe("reporting", () => {
     });
   });
 
-  test("a session sends 30 an hour and a place holds 30 open ones", async () => {
+  test("a person sends 30 an hour, however many sessions, and a place holds 30 open ones", async () => {
     let now = new Date("2027-03-03T08:00:00Z");
     const s = await world({ deps: { now: () => now } });
     for (let index = 0; index < READER_REPORT_LIMITS.perHour; index++) {
@@ -109,12 +111,22 @@ describe("reporting", () => {
     const again = await s.send(s.viewer, STEP);
     expect([again.status, again.body.code]).toEqual([429, "rate_limited"]);
     expect(Number(again.headers["retry-after"])).toBeGreaterThan(0);
-    // Another session is not held up, but the place is full until one is closed.
+    const { token } = await createSession(
+      s.server.db,
+      { userId: s.viewer.userId, ttlHours: 1 },
+      now,
+    );
+    const otherSession = {
+      userId: s.viewer.userId,
+      cookie: `c4v_session=${s.server.app.signCookie(token)}`,
+    };
+    expect((await s.send(otherSession, STEP)).status).toBe(429);
+    // Somebody else is not held up, but the place is full until one is closed.
     const full = await s.send(s.keyuser, DOCUMENT);
     expect([full.status, full.body.code, full.body.details]).toEqual([
       409,
       "conflict",
-      { limit: "open", max: READER_REPORT_LIMITS.openPerPlace },
+      { limit: "place", max: READER_REPORT_LIMITS.openPerPlace },
     ]);
     const [first] = await s.list(s.keyuser);
     await s.ok(
@@ -123,6 +135,21 @@ describe("reporting", () => {
     await s.report(s.keyuser, DOCUMENT);
     now = new Date("2027-03-03T09:00:01Z");
     await s.report(s.viewer, STEP);
+    // And a version 500, so nobody fills the table.
+    const [row] = await s.server.db.select().from(readerReports);
+    await s.server.db.insert(readerReports).values(
+      Array.from({ length: READER_REPORT_LIMITS.openPerVersion }, () => ({
+        ...(row as NonNullable<typeof row>),
+        id: randomUUID(),
+        state: "open" as const,
+        closedOn: null,
+        elementKey: "element:erp",
+      })),
+    );
+    expect((await s.send(s.expert, { element: "data:artikel" })).body.details).toEqual({
+      limit: "version",
+      max: READER_REPORT_LIMITS.openPerVersion,
+    });
   });
 });
 
@@ -450,7 +477,32 @@ describe("a report outlives its version", () => {
     await s.server.app.readerReports.followRenames({
       renamedKeys: { "org:lager": "org:logistik", "org:logistik": "org:versand" },
     });
-    expect((await s.server.db.select().from(readerReports))[0]?.department).toBe("org:logistik");
+    const department = async () => (await s.server.db.select().from(readerReports))[0]?.department;
+    expect(await department()).toBe("org:logistik");
+    // One that came in while the department was renamed follows with the upkeep.
+    // Its folder goes along, and with it everything in it.
+    const moved = Object.fromEntries(
+      [...(await s.workspace.readFiles("main"))].flatMap(([path, text]) => {
+        if (path === "c4visual.json") return [];
+        const now = text
+          .replace("department lager", "department logistik")
+          .replace("owner lager", "owner logistik");
+        return [
+          [path.replace("/lager/", "/logistik/").replace("/lager.c4v", "/logistik.c4v"), now],
+        ];
+      }),
+    );
+    await s.commit(
+      s.expert,
+      { ...moved, "departments/logistik/scan.md": "# Scannen\n" },
+      {
+        renamedKeys: { "org:lager": "org:logistik" },
+        delete: [LAGER, SCAN, "departments/lager/annehmen.bpmn"],
+      },
+    );
+    await s.server.db.update(readerReports).set({ department: "org:lager" });
+    await s.server.app.readerReports.upkeep();
+    expect(await department()).toBe("org:logistik");
   });
 });
 

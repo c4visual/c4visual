@@ -21,11 +21,8 @@ export function registerReaderReportRoutes(
     app,
     API.createReaderReport,
     async ({ params, body }, request, reply) => {
-      const { sessionHash } = requireAuth(request);
-      // The route is session only; without a session there is no limit, so no report.
-      if (sessionHash === undefined) throw new ApiProblem("session_required", "No login session");
       try {
-        await reports.create(sessionHash, params.ref, body);
+        await reports.create(requireAuth(request).userId, params.ref, body);
       } catch (error) {
         if (error instanceof ApiProblem && error.code === "rate_limited") {
           const { retryAfterSeconds } = error.details as { retryAfterSeconds: number };

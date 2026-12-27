@@ -30,6 +30,10 @@ import { useAudience } from "../../preferences/audience-provider";
 import { ELEMENT_CARD, ElementRail, ElementRow, HeaderButtonIcon } from "../element/element-rail";
 import { externalHttpHref } from "../element/external-url";
 import { formatIsoDate } from "../portfolio/portfolio";
+import { OpenReportsLine } from "../reader-reports/open-reports";
+import { ReportButton } from "../reader-reports/report-button";
+import { ReportsPanel } from "../reader-reports/report-cards";
+import type { ReportPlace } from "../reader-reports/reports-data";
 import { useOtherRefSearch } from "../scenarios/ref-search";
 import { useCompiled } from "../views/compiled";
 import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/text";
@@ -167,6 +171,7 @@ function DocumentDetails(props: {
   const url = document.url === undefined ? undefined : externalHttpHref(document.url);
   // The demo company is beside the own data: a code opens `main`, which does not have it.
   const code = !proposed && refKind(currentRef) !== "demo";
+  const here = ({ element }: ReportPlace) => element === document.key;
   // What a proposal for a scenario does not change is the scenario's text, valid from its go-live.
   const sheetScenario = scenarioOf(answer.data?.target ?? currentRef);
   return (
@@ -200,6 +205,11 @@ function DocumentDetails(props: {
                 {t("documents.print.button")}
               </Button>
             )}
+            <ReportButton
+              currentRef={currentRef}
+              commit={compiled.commit}
+              places={[{ element: document.key, label: document.name }]}
+            />
           </>,
         )}
       </div>
@@ -232,6 +242,7 @@ function DocumentDetails(props: {
               className="mb-5 pb-4 print:hidden"
             />
           )}
+          <OpenReportsLine currentRef={currentRef} matches={here} className="mb-5" />
           <OtherVersion
             scenario={scenario}
             printedFrom={props.printedFrom}
@@ -290,6 +301,7 @@ function DocumentDetails(props: {
           </aside>
         </ElementRail>
       </ElementRow>
+      <ReportsPanel currentRef={currentRef} matches={here} />
       {comparing && main != null && text !== null && scenario !== undefined && (
         <CompareDialog
           mainKey={main.document}

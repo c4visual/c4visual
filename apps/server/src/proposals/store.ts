@@ -879,7 +879,6 @@ export async function markProposalRead(
       target: [proposalReads.number, proposalReads.userId],
       set: {
         lastEventId: sql`greatest(${proposalReads.lastEventId}, excluded.last_event_id)`,
-        readAt: sql`now()`,
       },
     });
 }

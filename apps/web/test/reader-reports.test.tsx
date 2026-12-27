@@ -1,0 +1,446 @@
+// Reports of readers (ADR-0052, #572) in the app: who gets the button and where, what is sent and that nothing else is asked for, the line
+// everyone sees, the cards of those who answer, and a text about a system written from a report that then closes it.
+import type { ReaderReport } from "@c4visual/api-contract";
+import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
+import { diff, documentFileOf } from "@c4visual/model";
+import { screen, waitFor, within } from "@testing-library/react";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  json,
+  pasteInto,
+  REFS,
+  refInfo,
+  renderApp,
+  session,
+} from "./helpers";
+import { previewSettled, queriesSettled } from "./settle";
+
+const COMMIT = "2".repeat(40);
+const OLD = "1".repeat(40);
+const SCAN = "departments/lager/anleitungen/scan.md";
+const FILES = new Map([
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  ["catalog/catalog.c4v", 'company muster "Muster" {}\nsystem erp "ERP" {\n  category erp\n}\n'],
+  [
+    "departments/lager/lager.c4v",
+    `department lager "Lager" {
+  local system liste "Scanliste" { category spreadsheet }
+  process annehmen "Ware annehmen" {
+    step scannen "Scannen" { manual }
+    step buchen "Buchen" { manual }
+  }
+  document scan "Ware scannen" {
+    kind work_instruction
+    file "anleitungen/scan.md"
+    describes annehmen step "scannen"
+  }
+}
+`,
+  ],
+  ["departments/zoll/zoll.c4v", 'department zoll "Zoll" {\n}\n'],
+]);
+const DOCUMENT = "/r/main/e/documents/document%3Alager.scan";
+const SYSTEM = "/r/main/e/element%3Aerp";
+const PROCESS = "/r/main/process/annehmen";
+const BUTTON = "Stimmt nicht oder fehlt?";
+
+let result: CompileResult;
+const rects = Range.prototype.getClientRects;
+beforeAll(async () => {
+  result = await compile(FILES, [documentFileOf(SCAN, "x\n")]);
+  expect(result.diagnostics.filter(({ severity }) => severity === "error")).toEqual([]);
+  // jsdom lays nothing out; the editor asks where the cursor is.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+});
+afterAll(() => {
+  Range.prototype.getClientRects = rects;
+});
+
+const report = (over: Partial<ReaderReport> = {}): ReaderReport => ({
+  id: "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0001",
+  kind: "wrong",
+  state: "open",
+  text: "Der Knopf heißt <b>Buchen</b>.",
+  ref: "main",
+  element: "document:lager.scan",
+  gone: null,
+  name: "Ware scannen",
+  stepName: null,
+  read: { ref: "main", commit: OLD },
+  day: "2027-03-03",
+  department: "org:lager",
+  answer: null,
+  ...over,
+});
+
+/** The server with its reports; `asked` holds every request in order. */
+function server(
+  options: { reports?: ReaderReport[]; accepts?: boolean; refuse?: () => Response } = {},
+) {
+  let reports = options.reports ?? [];
+  const asked: { method: string; url: string; body: unknown }[] = [];
+  const routes = async (request: ApiRequest): Promise<Response | undefined> => {
+    const { method, url, body } = request;
+    asked.push({ method, url, body });
+    if (/\/reader-reports\/open$/.test(url)) {
+      const open = new Map<
+        string,
+        { element: string; step?: string; count: number; latest: string }
+      >();
+      for (const { element, step, day, state } of reports) {
+        if (state !== "open") continue;
+        const key = `${element} ${step}`;
+        const before = open.get(key);
+        open.set(key, {
+          element,
+          ...(step === undefined ? {} : { step }),
+          count: (before?.count ?? 0) + 1,
+          latest: day,
+        });
+      }
+      return json(200, {
+        accepts: options.accepts ?? true,
+        help: { text: "Hotline 4711", link: "https://intranet.example/it" },
+        open: [...open.values()],
+      });
+    }
+    if (method === "POST" && /\/reader-reports$/.test(url)) {
+      return options.refuse?.() ?? new Response(null, { status: 204 });
+    }
+    if (method === "GET" && url.startsWith("/api/v1/reader-reports")) return json(200, { reports });
+    const change = /^\/api\/v1\/reader-reports\/([^/]+)(?:\/(\w+))?$/.exec(url);
+    if (change !== null) {
+      const [, id, what] = change;
+      reports = reports.flatMap((one) => {
+        if (one.id !== id) return [one];
+        if (what === "state") return [{ ...one, ...(body as Pick<ReaderReport, "state">) }];
+        if (what === "answer") return [{ ...one, answer: { ...(body as object), merged: true } }];
+        return [];
+      });
+      return new Response(null, { status: 204 });
+    }
+    const text = /^\/api\/v1\/refs\/[^/]+\/documents\/([^/]+)$/.exec(url);
+    if (text !== null) {
+      return json(200, {
+        document: decodeURIComponent(text[1] ?? ""),
+        commit: COMMIT,
+        text: "# Scannen\n",
+        pictures: [],
+        approval: null,
+        target: null,
+        basis: [],
+      });
+    }
+    if (url.endsWith("/edits/preview")) {
+      const { operations, extraChanges } = body as never as {
+        operations: Parameters<typeof applyOperations>[1];
+        extraChanges: { upsert: { path: string; content: string }[] };
+      };
+      const applied = await applyOperations(FILES, operations, {
+        documents: [documentFileOf(SCAN, "x\n")],
+        extraChanges: { upsert: extraChanges.upsert, delete: [] },
+      });
+      if (!applied.ok) throw new Error(JSON.stringify(applied));
+      return json(200, {
+        baseCommit: COMMIT,
+        planHash: applied.planHash,
+        files: [],
+        changes: diff(result.model, applied.result.model, {}),
+        renamedKeys: {},
+        introduced: [],
+        resolved: [],
+        names: {},
+        parents: {},
+        steps: {},
+        summaries: [...applied.summaries],
+        canSubmit: true,
+      });
+    }
+    if (url.endsWith("/edits"))
+      return json(200, { ref: "main", commit: "3".repeat(40), parent: COMMIT });
+    return undefined;
+  };
+  return { asked, routes };
+}
+
+const open = (
+  url: string,
+  { routes }: Pick<ReturnType<typeof server>, "routes">,
+  who: Parameters<typeof session>[0] = {},
+) =>
+  renderApp({
+    url,
+    session: session(who),
+    refs: [
+      ...REFS,
+      refInfo("snapshot/alt", "snapshot"),
+      refInfo("scenario/neu", "scenario"),
+      refInfo("proposal/7", "proposal"),
+    ],
+    workspace: { result, files: FILES, commit: COMMIT, documents: new Map([[SCAN, "x\n"]]) },
+    routes,
+  });
+const KEYUSER = { role: "keyuser" as const, departments: ["org:lager" as const] };
+const EXPERT = { role: "expert" as const };
+
+describe("reporting", () => {
+  test("a viewer sees what is sent, sends it, and the page asks the server for nothing else", async () => {
+    const s = server();
+    const { user, queryClient } = await open(DOCUMENT, s);
+    await user.click(await screen.findByRole("button", { name: BUTTON }));
+    const dialog = within(screen.getByRole("dialog", { name: BUTTON }));
+    await queriesSettled(queryClient);
+    const before = s.asked.length;
+    // Said before anything is sent.
+    for (const text of [
+      /keine Support-Anfrage. Sie bekommen keine Antwort/,
+      "Ihr Name wird nicht gespeichert.",
+      "Bitte keine Namen und keine Kundendaten.",
+      /heutige Datum ohne Uhrzeit/,
+      /Hotline 4711/,
+    ]) {
+      expect(dialog.getByText(text)).toBeTruthy();
+    }
+    expect(dialog.getByRole("link").getAttribute("href")).toBe("https://intranet.example/it");
+    const send = dialog.getByRole<HTMLButtonElement>("button", { name: "Senden" });
+    expect(send.disabled).toBe(true);
+    await user.click(dialog.getByRole("radio", { name: "Etwas stimmt nicht" }));
+    await pasteInto(user, dialog.getByRole("textbox"), "Maske XK01 ist weg.");
+    await user.click(send);
+    expect(await dialog.findByText("Danke, Ihr Hinweis ist da.")).toBeTruthy();
+    await user.click(dialog.getByRole("button", { name: "Schließen" }));
+    expect(screen.getByText(/^1 Hinweis offen, vom /)).toBeTruthy();
+    await queriesSettled(queryClient);
+    // A request beside it would stand in the server's log with the user id and the time (ADR-0052 §3).
+    expect(s.asked.slice(before)).toEqual([
+      {
+        method: "POST",
+        url: "/api/v1/refs/main/reader-reports",
+        body: {
+          kind: "wrong",
+          text: "Maske XK01 ist weg.",
+          element: "document:lager.scan",
+          commit: COMMIT,
+        },
+      },
+    ]);
+    // Another one starts empty.
+    await user.click(screen.getByRole("button", { name: BUTTON }));
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("");
+  });
+
+  test("a refusal keeps the text and says what to do", async () => {
+    let code = "ref_changed";
+    const s = server({ refuse: () => apiErrorResponse(409, code as "ref_changed") });
+    const { user } = await open(SYSTEM, s);
+    await user.click(await screen.findByRole("button", { name: BUTTON }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("radio", { name: "Etwas fehlt" }));
+    await pasteInto(user, dialog.getByRole("textbox"), "Text");
+    await user.click(dialog.getByRole("button", { name: "Senden" }));
+    expect((await dialog.findByRole("alert")).textContent).toMatch(/Laden Sie die Seite neu/);
+    code = "conflict";
+    await user.click(dialog.getByRole("button", { name: "Senden" }));
+    await waitFor(() =>
+      expect(dialog.getByRole("alert").textContent).toMatch(/schon so viele Hinweise/),
+    );
+    // Closed and opened again: what was typed is still there.
+    await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+    await user.click(screen.getByRole("button", { name: BUTTON }));
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Text");
+  });
+
+  test("beside the diagram: the step's one text first, or the step; without a text the step", async () => {
+    localStorage.setItem("c4v.processComments.rail", "open");
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    const s = server();
+    const { user } = await open(`${PROCESS}?step=scannen`, s);
+    await user.click(await screen.findByRole("button", { name: BUTTON }));
+    const about = screen.getByRole<HTMLSelectElement>("combobox", { name: "Es geht um" });
+    expect([...about.options].map(({ text }) => text)).toEqual([
+      "Ware scannen",
+      "Schritt „Scannen“",
+    ]);
+    await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+
+    await user.click(screen.getByRole("button", { name: /Buchen/ }));
+    await user.click(screen.getByRole("button", { name: BUTTON }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("Schritt „Buchen“")).toBeTruthy();
+    await user.click(dialog.getByRole("radio", { name: "Etwas fehlt" }));
+    await pasteInto(user, dialog.getByRole("textbox"), "Wie storniere ich?");
+    await user.click(dialog.getByRole("button", { name: "Senden" }));
+    await dialog.findByText("Danke, Ihr Hinweis ist da.");
+    expect(s.asked.find(({ method }) => method === "POST")?.body).toMatchObject({
+      kind: "missing",
+      element: "process:annehmen",
+      step: "buchen",
+    });
+  });
+
+  test("on scenarios and proposals, never on a snapshot or in a public demo", async () => {
+    for (const ref of ["scenario/neu", "proposal/7"]) {
+      const view = await open(DOCUMENT.replace("main", encodeURIComponent(ref)), server());
+      expect(await screen.findByRole("button", { name: BUTTON })).toBeTruthy();
+      view.unmount();
+    }
+    const s = server({ reports: [report()] });
+    const old = await open(DOCUMENT.replace("main", "snapshot%2Falt"), s, EXPERT);
+    await screen.findByRole("heading", { level: 1, name: /Ware scannen/ });
+    await queriesSettled(old.queryClient);
+    expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
+    expect(s.asked.some(({ url }) => url.includes("reader-reports"))).toBe(false);
+    old.unmount();
+    const demo = server({ reports: [report()] });
+    const { queryClient } = await open(DOCUMENT, demo, { visitor: true, publicDemo: true });
+    await screen.findByRole("heading", { level: 1, name: /Ware scannen/ });
+    await queriesSettled(queryClient);
+    expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
+    expect(demo.asked.some(({ url }) => url.includes("reader-reports"))).toBe(false);
+  });
+});
+
+describe("what is open", () => {
+  test("a viewer sees the number and the day, not the text, and asks for no texts", async () => {
+    const s = server({ reports: [report(), report({ id: report().id.replace("0001", "0002") })] });
+    await open(DOCUMENT, s);
+    const line = await screen.findByText(/^2 Hinweise offen, zuletzt am /);
+    // A sheet on the wall would warn for years.
+    expect(line.className).toContain("print:hidden");
+    expect(document.querySelector("[data-reader-reports]")).toBeNull();
+    expect(s.asked.some(({ url }) => url.startsWith("/api/v1/reader-reports"))).toBe(false);
+  });
+
+  test("those who answer see the cards, settle, pass on and delete them", async () => {
+    const other = report({ id: report().id.replace("0001", "0002"), text: "Zweiter" });
+    const s = server({ reports: [report(), other] });
+    const { user } = await open(DOCUMENT, s, KEYUSER);
+    const panel = within(await screen.findByRole("region", { name: "Hinweise (2)" }));
+    // Plain text, never HTML.
+    expect(panel.getByText("Der Knopf heißt <b>Buchen</b>.")).toBeTruthy();
+    const [first] = panel.getAllByRole("listitem");
+    const card = within(first as HTMLElement);
+    expect(card.getByText(/gelesen in main \(1111111\)/)).toBeTruthy();
+    expect(card.getByRole("link", { name: "Dokument korrigieren" }).getAttribute("href")).toBe(
+      `${DOCUMENT}/edit?report=${report().id}`,
+    );
+    await user.click(card.getByRole("button", { name: "Erledigt" }));
+    await waitFor(() => expect(panel.getAllByRole("listitem")).toHaveLength(1));
+    expect(await screen.findByText(/^1 Hinweis offen/)).toBeTruthy();
+    await user.click(panel.getByRole("button", { name: "1 geschlossenen anzeigen" }));
+    expect(panel.getByRole("button", { name: "Wieder öffnen" })).toBeTruthy();
+
+    await user.click(panel.getAllByRole("button", { name: /Weitere Aktionen/ })[0] as HTMLElement);
+    await user.click(await screen.findByRole("menuitem", { name: "Weitergeben …" }));
+    const pass = within(await screen.findByRole("dialog", { name: "Hinweis weitergeben" }));
+    const to = pass.getByRole<HTMLSelectElement>("combobox", { name: "An" });
+    expect([...to.options].map(({ text }) => text)).toEqual(["Experten", "Zoll"]);
+    await user.selectOptions(to, "Zoll");
+    await user.click(pass.getByRole("button", { name: "Weitergeben" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(s.asked.findLast(({ method }) => method === "PUT")).toMatchObject({
+      url: `/api/v1/reader-reports/${other.id}/department`,
+      body: { department: "org:zoll" },
+    });
+  });
+
+  test("a report whose document is gone stands on „Anleitungen“, and one of a gone step at its process", async () => {
+    localStorage.setItem("c4v.processComments.rail", "open");
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    const s = server({
+      reports: [
+        report({ gone: "element", element: "document:lager.weg", name: "Altes Blatt" }),
+        report({
+          id: report().id.replace("0001", "0002"),
+          gone: "step",
+          element: "process:annehmen",
+          step: "alt",
+          stepName: "Alt",
+        }),
+      ],
+    });
+    const list = await open("/r/main/instructions", s, KEYUSER);
+    const lost = within(await screen.findByRole("region", { name: "1 Hinweis ohne Stelle" }));
+    expect(lost.getByText("Altes Blatt")).toBeTruthy();
+    expect(lost.getByText("In main gibt es das nicht mehr, worum es hier geht.")).toBeTruthy();
+    expect(lost.queryByRole("link")).toBeNull();
+    list.unmount();
+    await open(PROCESS, s, KEYUSER);
+    expect(await screen.findByText("Diesen Schritt gibt es in main nicht mehr.")).toBeTruthy();
+  });
+});
+
+test("an Expert writes a document about a system from a report, and the app offers to close it", async () => {
+  const about = report({
+    element: "element:erp",
+    name: "ERP",
+    text: "Meldung M7 021: was tun?",
+    kind: "missing",
+    department: null,
+  });
+  const s = server({ reports: [about] });
+  const { user, router } = await open(SYSTEM, s, EXPERT);
+  const panel = within(await screen.findByRole("region", { name: "Hinweise (1)" }));
+  expect(panel.getByText("an die Experten")).toBeTruthy();
+  await user.click(panel.getByRole("link", { name: "Dokument schreiben" }));
+
+  // The report stays in view, and „Bekannter Fehler“ is the beginning that fits.
+  expect(await screen.findByText("Meldung M7 021: was tun?")).toBeTruthy();
+  const template = screen.getByRole("button", { name: "Bekannter Fehler" });
+  expect(template.className).not.toBe(
+    screen.getByRole("button", { name: "Arbeitsanweisung" }).className,
+  );
+  await user.click(template);
+  await pasteInto(user, screen.getByRole("textbox", { name: "Name" }), "Meldung M7 021");
+  const [save] = screen.getAllByRole<HTMLButtonElement>("button", { name: "Speichern …" });
+  await waitFor(() => expect(save?.disabled).toBe(false));
+  await user.click(save as HTMLElement);
+  const dialog = within(await screen.findByRole("dialog", { name: "Dokument speichern" }));
+  await previewSettled();
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  await dialog.findByText("Gespeichert");
+  await waitFor(() =>
+    expect(s.asked.findLast(({ url }) => url.endsWith("/answer"))?.body).toEqual({
+      commit: "3".repeat(40),
+    }),
+  );
+  await user.click(dialog.getByRole("button", { name: "Schließen" }));
+
+  // It asks, and only the person closes it.
+  const closing = within(
+    await screen.findByRole("dialog", { name: "Ist der Hinweis damit erledigt?" }),
+  );
+  expect(s.asked.some(({ url }) => url.endsWith("/state"))).toBe(false);
+  await user.click(closing.getByRole("button", { name: "Hinweis ist erledigt" }));
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/\/e\/documents\//));
+  expect(s.asked.find(({ url }) => url.endsWith("/state"))).toMatchObject({
+    url: `/api/v1/reader-reports/${about.id}/state`,
+    body: { state: "done" },
+  });
+});
+
+describe("the help of the dialog in Administration", () => {
+  test("an admin enters a text and a link; another scheme is refused before it is sent", async () => {
+    const s = server();
+    const saved: unknown[] = [];
+    const routes = async (request: ApiRequest) => {
+      if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
+      if (request.method === "PUT") saved.push(request.body);
+      return json(200, request.method === "PUT" ? request.body : { text: null, link: null });
+    };
+    const { user } = await open("/admin/reader-reports", { routes }, { role: "admin" });
+    await pasteInto(user, await screen.findByRole("textbox", { name: "Text" }), "Hotline 4711");
+    const link = screen.getByRole("textbox", { name: "Link" });
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+    await pasteInto(user, link, "javascript:alert(1)");
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText(/mit https:\/\/, http:\/\/ oder mailto: beginnt/)).toBeTruthy();
+    await user.clear(link);
+    await pasteInto(user, link, "mailto:hilfe@example.com");
+    await user.click(save);
+    expect(await screen.findByText("Gespeichert.")).toBeTruthy();
+    expect(saved).toEqual([{ text: "Hotline 4711", link: "mailto:hilfe@example.com" }]);
+  });
+});

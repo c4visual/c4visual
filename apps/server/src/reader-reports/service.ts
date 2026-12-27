@@ -13,7 +13,7 @@ import {
   reportPlace,
 } from "@c4visual/api-contract";
 import { compareStrings, isElementKey, type OrgKey, type RenamedKeys } from "@c4visual/model";
-import { and, eq, inArray, lt, ne, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, ne, type SQL, sql } from "drizzle-orm";
 import { departmentsWithKeyUser } from "../auth/department-keyusers.ts";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import { RateLimit } from "../auth/public-demo.ts";
@@ -46,8 +46,8 @@ export interface ReaderReportServiceDeps {
 
 const HOUR_MS = 60 * 60_000;
 
-/** How often closed reports are deleted and the others written anew. */
-export const READER_REPORT_UPKEEP_INTERVAL_MS = 24 * HOUR_MS;
+/** How often closed reports are deleted and the others written anew: a trace of the moment is never older than this. */
+export const READER_REPORT_UPKEEP_INTERVAL_MS = HOUR_MS;
 
 const NO_HELP: ReaderReportHelp = { text: null, link: null };
 
@@ -70,6 +70,7 @@ export class ReaderReportService {
     this.limit = new RateLimit({
       limit: READER_REPORT_LIMITS.perHour,
       windowMs: HOUR_MS,
+      aligned: true,
       now: () => this.now().getTime(),
     });
   }
@@ -82,7 +83,8 @@ export class ReaderReportService {
   // ---------------------------------------------------------------------------------- every reader
 
   /**
-   * Stores a report. `limitKey` stands for the login session in the limit, in memory only. The version must hold the commit that was
+   * Stores a report. `limitKey` stands for the person in the limit, in memory only. Everything is read without a trace
+   * (`peekCompiled`): the caches of the models and of the histories tell when a commit was last used. The version must hold the commit that was
    * read, and the element or step must be in that commit: a page left open for a day still reports what it shows.
    */
   async create(
@@ -94,7 +96,7 @@ export class ReaderReportService {
       throw new ApiProblem("forbidden", "A public demo takes no reports");
     }
     if (!this.limit.take(limitKey)) {
-      throw new ApiProblem("rate_limited", "Too many reports of one session; try again later", {
+      throw new ApiProblem("rate_limited", "Too many reports of one person; try again later", {
         retryAfterSeconds: this.limit.retryAfterSeconds(),
       });
     }
@@ -104,7 +106,7 @@ export class ReaderReportService {
     if (input.commit !== head && !(await this.holds(head, input.commit))) {
       throw new ApiProblem("ref_changed", "The version does not hold the commit that was read");
     }
-    const read = (await models.compiledCommit(input.commit)).model;
+    const read = (await models.peekCompiled(input.commit)).model;
     const element = elementAt(read, input.element);
     const step =
       input.step === undefined || element?.kind !== "process"
@@ -113,38 +115,34 @@ export class ReaderReportService {
     if (element === undefined || (input.step !== undefined && step === undefined)) {
       throw new ApiProblem("element_not_found", "No such element or step in the version");
     }
-    const place = await this.places.at(head, {
-      element: input.element,
-      step: input.step ?? null,
-      commit: input.commit,
-    });
-    const department =
-      place.gone === "element"
-        ? answeringDepartment(read, input.element)
-        : answeringDepartment((await models.compiledCommit(head)).model, place.element);
+    // The department as it is now; one that is renamed at this moment follows with the next upkeep.
+    const now = (await models.peekCompiled(head)).model;
+    const department = answeringDepartment(
+      elementAt(now, input.element) === undefined ? read : now,
+      input.element,
+    );
     await this.db.transaction(async (tx) => {
       // Two at once must not pass the limit together.
       await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:reader-reports ${ref} ${reportPlace(input)}`}, 0))`,
+        sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:reader-reports ${ref}`}, 0))`,
       );
-      const [held] = await tx
-        .select({ count: sql<number>`count(*)::int` })
+      const open = await tx
+        .select({ element: readerReports.elementKey, step: readerReports.step })
         .from(readerReports)
-        .where(
-          and(
-            eq(readerReports.ref, ref),
-            eq(readerReports.state, "open"),
-            eq(readerReports.elementKey, input.element),
-            input.step === undefined
-              ? sql`${readerReports.step} is null`
-              : eq(readerReports.step, input.step),
-          ),
-        );
-      if (Number(held?.count ?? 0) >= READER_REPORT_LIMITS.openPerPlace) {
-        throw new ApiProblem("conflict", "The place holds the most open reports", {
-          limit: "open",
-          max: READER_REPORT_LIMITS.openPerPlace,
-        });
+        .where(and(eq(readerReports.ref, ref), eq(readerReports.state, "open")));
+      const here = open.filter(
+        ({ element, step }) => element === input.element && step === (input.step ?? null),
+      );
+      for (const [limit, held, max] of [
+        ["place", here.length, READER_REPORT_LIMITS.openPerPlace],
+        ["version", open.length, READER_REPORT_LIMITS.openPerVersion],
+      ] as const) {
+        if (held >= max) {
+          throw new ApiProblem("conflict", `The ${limit} holds the most open reports`, {
+            limit,
+            max,
+          });
+        }
       }
       await tx.insert(readerReports).values({
         id: randomUUID(),
@@ -188,7 +186,7 @@ export class ReaderReportService {
     ]);
     const open = new Map<string, OpenReaderReports>();
     for (const { count, latest, ...read } of rows) {
-      const place = await this.places.at(head, read);
+      const place = await this.places.standingAt(head, read);
       if (place.gone === "element") continue;
       // What was said about a step that is gone warns at its process.
       const step = place.gone === "step" ? undefined : (read.step ?? undefined);
@@ -373,6 +371,19 @@ export class ReaderReportService {
         { report: row.id },
       );
     });
+    await this.sweepRows();
+  }
+
+  /**
+   * Deleted and rewritten rows leave the files of the table: PostgreSQL only marks them, with their text and their transaction, and in a table this small
+   * its own cleaning may not come by for months.
+   */
+  private async sweepRows(): Promise<void> {
+    try {
+      await this.db.execute(sql`vacuum ${readerReports}`);
+    } catch (error) {
+      this.deps.log.error({ err: error }, "reader reports: old rows not removed yet");
+    }
   }
 
   // -------------------------------------------------------------------------------------- the help
@@ -504,19 +515,50 @@ export class ReaderReportService {
   // ---------------------------------------------------------------------------------------- upkeep
 
   /**
-   * Once a day: deletes what was closed {@link READER_REPORT_LIMITS}.keptDays ago, and writes the reports of earlier days anew in a random
-   * order. PostgreSQL keeps rows in the order they came, each with the number of its transaction (`ctid`, `xmin`), and other tables tie such
-   * numbers to a time: afterwards both say nothing about the hour of a report (ADR-0052 §3).
+   * Every hour: deletes what was closed {@link READER_REPORT_LIMITS}.keptDays ago, and writes all others anew in a random order.
+   * PostgreSQL keeps rows in the order they came, each with the number of its transaction (`ctid`, `xmin`), and other tables tie such
+   * numbers to a time: afterwards both only say that a report came before this hour (ADR-0052 §3).
    */
   async upkeep(): Promise<number> {
-    const deleted = await this.db
-      .delete(readerReports)
-      .where(lt(readerReports.closedOn, this.day(READER_REPORT_LIMITS.keptDays)))
-      .returning({ id: readerReports.id });
-    await this.db.execute(sql`
-      with earlier as (delete from ${readerReports} where ${readerReports.day} < ${this.day()} returning *)
-      insert into ${readerReports} select * from earlier order by random()`);
-    return deleted.length;
+    await this.followMissedDepartments();
+    const { deleted, kept } = await this.db.transaction(async (tx) => {
+      // A change or a deletion waiting for a row that is written anew would find it gone: they wait for the whole.
+      await tx.execute(sql`lock table ${readerReports} in exclusive mode`);
+      const old = await tx
+        .delete(readerReports)
+        .where(lt(readerReports.closedOn, this.day(READER_REPORT_LIMITS.keptDays)))
+        .returning({ id: readerReports.id });
+      const kept = await tx.$count(readerReports);
+      await tx.execute(sql`
+        with before as (delete from ${readerReports} returning *)
+        insert into ${readerReports} select * from before order by random()`);
+      return { deleted: old.length, kept };
+    });
+    if (deleted + kept > 0) await this.sweepRows();
+    return deleted;
+  }
+
+  /** The reports of a department that `main` does not have follow the renames the app recorded: one came while it was renamed. */
+  private async followMissedDepartments(): Promise<void> {
+    const known = await this.db
+      .selectDistinct({ department: readerReports.department })
+      .from(readerReports)
+      .where(isNotNull(readerReports.department));
+    if (known.length === 0) return;
+    const main = await this.deps.models.getCompiled("main");
+    if (main === null) return;
+    const isDepartment = (key: string) => elementAt(main.result.model, key)?.kind === "department";
+    for (const { department } of known) {
+      if (department === null || isDepartment(department)) continue;
+      const history = await this.deps.history(main.commit);
+      const names = await history.settle(() => history.keysSince(department));
+      const to = [...names].find(isDepartment);
+      if (to === undefined) continue;
+      await this.db
+        .update(readerReports)
+        .set({ department: to })
+        .where(eq(readerReports.department, department));
+    }
   }
 }
 

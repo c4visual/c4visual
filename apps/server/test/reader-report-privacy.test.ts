@@ -1,11 +1,12 @@
 import { ROUTES } from "@c4visual/api-contract";
-import { getTableColumns, sql } from "drizzle-orm";
+import { eq, getTableColumns, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
-import { auditEvents, readerReports } from "../src/db/schema.ts";
+import { auditEvents, compiledModels, proposalReads, readerReports } from "../src/db/schema.ts";
 import { LoadMonitor } from "../src/load-monitor.ts";
+import { READER_REPORT_UPKEEP_INTERVAL_MS } from "../src/reader-reports/service.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
-import { DOCUMENT, STEP, useReportWorld } from "./reader-report-world.ts";
+import { DOCUMENT, SCAN, STEP, useReportWorld } from "./reader-report-world.ts";
 
 // Nobody can find out who reported something (ADR-0052 §3): not from the table, the audit log, the server's log, an error or the order of
 // the ids. Each test here is one way a name or a time would come back.
@@ -103,9 +104,8 @@ describe("who reported is stored nowhere", () => {
     expect(listed.map(({ id }) => id)).toEqual(listed.map(({ id }) => id).sort());
   });
 
-  test("the place and the transaction of a row say nothing once its day is over", async () => {
-    let now = new Date("2027-03-03T08:00:00Z");
-    const s = await world({ deps: { now: () => now } });
+  test("the place and the transaction of a row say nothing once the hourly upkeep ran", async () => {
+    const s = await world();
     for (let index = 0; index < 12; index++) {
       await s.report(s.viewer, index % 2 === 0 ? DOCUMENT : STEP, { text: `${index}` });
     }
@@ -118,11 +118,6 @@ describe("who reported is stored nowhere", () => {
     const before = await physical();
     expect(before.map(({ text }) => Number(text))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(new Set(before.map(({ xmin }) => xmin)).size).toBe(12);
-    // The same day nothing changes yet: the latest transaction would still be the last report's.
-    await s.server.app.readerReports.upkeep();
-    expect(await physical()).toEqual(before);
-
-    now = new Date("2027-03-04T00:10:00Z");
     await s.server.app.readerReports.upkeep();
     const after = await physical();
     expect(new Set(after.map(({ xmin }) => xmin)).size).toBe(1);
@@ -130,6 +125,59 @@ describe("who reported is stored nowhere", () => {
     expect(after.map(({ text }) => text)).not.toEqual(before.map(({ text }) => text));
     expect(after.map(({ text }) => Number(text)).sort((a, b) => a - b)).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    ]);
+    expect(READER_REPORT_UPKEEP_INTERVAL_MS).toBe(60 * 60_000);
+  });
+
+  test("a report deleted for good is gone from the table's file as well", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    const size = async () =>
+      (
+        await s.server.client.query<{ size: number }>(
+          "select pg_relation_size('reader_reports')::int as size",
+        )
+      ).rows[0]?.size;
+    expect(await size()).toBeGreaterThan(0);
+    const [report] = await s.list(s.keyuser);
+    await s.ok(s.call(s.keyuser, "DELETE", `/api/v1/reader-reports/${report?.id}`));
+    expect(await size()).toBe(0);
+  });
+});
+
+describe("clocks beside the report", () => {
+  test("Retry-After counts to the full hour, never from somebody's first report", async () => {
+    let now = new Date("2027-03-03T14:37:21Z");
+    const s = await world({ deps: { now: () => now } });
+    await s.report(s.viewer, DOCUMENT);
+    now = new Date("2027-03-03T14:40:00Z");
+    const spy = await s.person("Sven Spitzel", [{ role: "viewer" }]);
+    let answer = await s.send(spy, { element: "document:lager.weg" });
+    while (answer.status !== 429) answer = await s.send(spy, { element: "document:lager.weg" });
+    expect(answer.headers["retry-after"]).toBe(String(20 * 60));
+  });
+
+  test("the cache of the models does not tell when an old version was read", async () => {
+    const s = await world();
+    const old = await s.head();
+    await s.commit(s.expert, { [SCAN]: "# Neu\n" });
+    const rows = () =>
+      s.server.db.select().from(compiledModels).where(eq(compiledModels.commitSha, old));
+    // A page left open: neither a mark on the row, nor a new row.
+    const long = new Date("2020-01-01T00:00:00Z");
+    await s.server.db.update(compiledModels).set({ lastUsedAt: long });
+    await s.report(s.viewer, DOCUMENT, { commit: old });
+    expect((await rows()).map(({ lastUsedAt }) => lastUsedAt)).toEqual([long]);
+    await s.server.db.delete(compiledModels);
+    await s.report(s.viewer, DOCUMENT, { commit: old });
+    expect(await rows()).toEqual([]);
+  });
+
+  test("who opened a proposal is kept without a time", async () => {
+    expect(Object.keys(getTableColumns(proposalReads)).sort()).toEqual([
+      "lastEventId",
+      "number",
+      "userId",
     ]);
   });
 });
@@ -195,6 +243,10 @@ describe("the server's log", () => {
       "/api/v1/refs/main/files/departments%2Flager%2Fscan.md",
     ];
     for (const url of read) expect((await s.call(s.viewer, "GET", url)).status, url).toBe(200);
+    // Not only what is read: the search names the version, a change of a report its id.
+    await s.call(s.viewer, "POST", "/api/v1/refs/scenario%2Fneues-erp/documents/search", {
+      query: "scannen",
+    });
     // A page of the web app, as a printed code opens it.
     await s.server.app.inject("/d/document:lager.scan?scenario=neues-erp");
     await s.server.app.inject("/r/main/process/annehmen?step=scannen");
@@ -210,6 +262,7 @@ describe("the server's log", () => {
       "/api/v1/refs/:ref/elements/:key",
       "/api/v1/process-comments",
       "/api/v1/refs/:ref/files/:path",
+      "/api/v1/refs/:ref/documents/search",
       "/d/[…]",
       "/r/[…]",
     ]);
