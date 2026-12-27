@@ -5,14 +5,42 @@
 Arbeitsanweisungen, Testfälle und Systemanleitungen sind Texte in Git und Bilder in der Datenbank. Wie die Teams sie
 einbringen, steht in [Arbeitsanweisungen einbringen](../use/work-instructions.md).
 
+::: warning Kommen Sie von Version 0.6.0 oder älter?
+Drei Dinge beginnen mit dem Upgrade, und keines hat einen Schalter: Key-User geben die Dokumente ihrer Abteilung frei, jeder Leser kann
+ohne Namen einen Fehler melden, und C4visual hält fest, wer einen Text geschrieben und wer ihn bestätigt hat. Prüfen Sie *vorher*, wer die Rolle
+Key-User hat, und informieren Sie den Betriebsrat. Sobald die neue Version läuft, tragen Sie unter **Administration → Hinweise** ein, wo Leser
+Hilfe bekommen. Welche E-Mails beginnen, steht in [E-Mail-Benachrichtigungen](email-notifications.md#was-sich-mit-version-061-ändert).
+:::
+
 ## Vor dem ersten Import
+
+
 
 | Klären | Mit wem | Warum |
 |---|---|---|
-| Namen unter den Texten | Betriebsrat, Datenschutz | Siehe [unten](#wer-einen-text-freigegeben-hat-sehen-alle) |
+| Ein Key-User für jede Abteilung mit Dokumenten | Fachbereiche, IT | Ohne ihn kann niemand ihre Texte freigeben, siehe [unten](#wer-einen-text-freigeben-kann) |
+| Namen unter den Texten und die Hinweise der Leser | Betriebsrat, Datenschutz | Siehe [unten](#wer-einen-text-freigegeben-hat-sehen-alle) |
+| Wo Leser sofort Hilfe bekommen | IT-Hotline, Fachbereiche | Ein Hinweis bekommt keine Antwort: [Hilfe für Leser](customization.md#hilfe-für-leser) |
 | Welche Dokumente in der Dokumentenlenkung bleiben | Qualitätsmanagement | Siehe [unten](#was-in-der-dokumentenlenkung-bleibt) |
 | Platz für die Bilder | IT-Betrieb | Die Datenbank und jeder ihrer Dumps wachsen mit |
 | Wer sich um welche Dokumente kümmert | Fachbereiche, IT | [Wer sich worum kümmert](../getting-started/rollout.md#wer-sich-worum-kümmert) |
+
+### Wer einen Text freigeben kann
+
+| Der Text gehört zu | Wer ihn freigibt | Was darüber steht |
+|---|---|---|
+| Einer Abteilung mit Key-User | Ihre Key-User, auch eigene Texte | **Freigegeben von … am …** |
+| Einer Abteilung ohne Key-User | Niemand. Ein Experte übernimmt und bestätigt ihn | **Übernommen von … am …** |
+| Dem Katalog: eine Systemanleitung | Experten und Admins | **Freigegeben von … am …** |
+
+Geben Sie deshalb jeder Abteilung mit Dokumenten mindestens einen Key-User, besser zwei wegen der Urlaubszeit: die Rolle
+*Key-User* mit dieser Abteilung ([Rollen und Abteilungen planen](sign-in.md#rollen-und-abteilungen-planen)). Eine eigene Rolle
+für das Freigeben gibt es nicht. Wer die Rolle hat, darf schreiben *und* freigeben; wer nicht freigeben soll, darf sie nicht haben.
+Ein Experte kann jeden Text übernehmen, aber im Namen der Abteilung gibt nur ein Key-User frei.
+
+Was auf sie wartet, sehen Key-User unter **Zu erledigen** in **Mein Bereich**. Ist E-Mail eingerichtet, bekommen sie außerdem eine
+E-Mail, wenn ein Text wartet, und montags eine Zusammenfassung
+([wer welche E-Mail bekommt und wann die erste kommt](email-notifications.md#was-sich-mit-version-061-ändert)).
 
 ### Wer einen Text freigegeben hat, sehen alle
 
@@ -29,8 +57,30 @@ Text noch stimmt, nachdem sich sein Schritt geändert hatte
 ([Bestätigen, dass eine Anleitung noch stimmt](../use/keep-your-department-current.md#bestätigen-dass-eine-anleitung-noch-stimmt)).
 
 Sprechen Sie *vor* dem ersten Import mit dem Betriebsrat und nennen Sie den Zweck: Wer eine Anweisung liest, muss wissen,
-wer dahintersteht. C4visual führt keine Liste, wer ein Dokument gelesen hat
+wer dahintersteht. Diese Namen und Daten speichert C4visual unbefristet:
+
+- wer einen Text *geschrieben* (ab Version 0.6.1) und wer ihn *freigegeben* oder übernommen hat, zu jeder Fassung;
+- wer mit **Gilt weiterhin** *bestätigt* hat, dass ein Text noch stimmt, und wann. Die Seite zeigt die letzte Bestätigung.
+
+Daraus geht hervor, wer an welchem Tag an welchem Text gearbeitet hat. Vereinbaren Sie, dass niemand damit die Arbeit einer Person
+bewertet. C4visual zählt nichts je Person und führt keine Liste, wer ein Dokument gelesen hat
 ([Sicherheitsübersicht](security.md#was-wo-gespeichert-ist)).
+
+### Leser melden Fehler ohne ihren Namen
+
+Mit **Stimmt nicht oder fehlt?** sagen alle, die lesen dürfen, dass ein Text falsch ist oder fehlt. Sprechen Sie auch darüber mit dem Betriebsrat.
+
+| Gespeichert | Nicht gespeichert |
+|---|---|
+| Der Text des Hinweises und ob etwas nicht stimmt oder fehlt | Der Name des Lesers und alles, was zu ihm führt |
+| Die Stelle und der Stand, der gelesen wurde | Die Uhrzeit |
+| Der Tag | Wer den Hinweis erledigt, verworfen oder weitergegeben hat |
+
+**Erraten lässt sich trotzdem manchmal, wer es war**: an den Worten, oder weil nur drei Leute mit dieser Anleitung arbeiten. Auch hält das Protokoll des Servers fest, wer wann
+welche Seite geöffnet hat; ein Admin, der darauf achtet, könnte es herausfinden ([In einem Hinweis eines Lesers](running.md#in-einem-hinweis-eines-lesers)). Sagen
+Sie das offen, wenn Sie es einführen. Den Text lesen die Key-User der Abteilung und alle Experten und Admins; alle anderen sehen nur, dass ein Hinweis
+offen ist. Ein geschlossener Hinweis wird nach 90 Tagen gelöscht; ältere Sicherungen der Datenbank enthalten ihn noch. Löscht jemand einen Hinweis
+endgültig, hält das Protokoll fest, wer es war, aber nicht den Text.
 
 ### Was in der Dokumentenlenkung bleibt
 
@@ -93,7 +143,7 @@ Terminal ein eigenes Konto:
 
 ::: warning Was ein Betrachter kann
 Ein Betrachter ändert nichts am Modell, liest es aber *ganz* und darf Kommentare zu Prozessen schreiben, die dann den
-Namen des Terminals tragen. Beschränken Sie den Browser auf die Adresse von C4visual (Kioskmodus), und nutzen Sie das Konto
+Namen des Terminals tragen. Hinweise mit **Stimmt nicht oder fehlt?** tragen keinen Namen, dafür eignet sich das Terminal also gut. Beschränken Sie den Browser auf die Adresse von C4visual (Kioskmodus), und nutzen Sie das Konto
 nirgendwo sonst.
 :::
 

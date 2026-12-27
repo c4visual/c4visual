@@ -1,5 +1,6 @@
 import { classifyFile, compile } from "@c4visual/engine";
 import {
+  affectedDocuments,
   type DocumentTargetChange,
   documentChanges,
   documentFacts,
@@ -48,11 +49,17 @@ const told = ({ parts }: DocumentTargetChange) =>
     })
     .join(" | ");
 
-test("the texts of the demo company get no mark in its history: none of their steps changed", () => {
+const ORDER = "Bestellung anlegen changed system Einkauf & Materialwirtschaft -> Neues ERP";
+
+test("the texts at the step that moves to the new ERP get the mark in the scenario, no other text ever", () => {
   expect(elementsOfKind(main.model, "document").filter(({ file }) => file)).toHaveLength(9);
   expect(marks(predecessor, main).text).toEqual([]);
-  expect(marks(main, scenario).text).toEqual([]);
-  expect(marks(predecessor, scenario).text).toEqual([]);
+  const atTheStep = [
+    `document:einkauf.bestellung_anlegen: ${ORDER}`,
+    `document:einkauf.bestellung_testen: ${ORDER}`,
+  ];
+  expect(marks(main, scenario).text).toEqual(atTheStep);
+  expect(marks(predecessor, scenario).text).toEqual(atTheStep);
 });
 
 test("of all 32 documents two would have it on main, and two in the scenario, each for a real change", () => {
@@ -65,6 +72,28 @@ test("of all 32 documents two would have it on main, and two in the scenario, ea
     "document:montage.va_montage: Fehlteile im ERP des Montagewerks klären changed system ERP Montagewerk -> Produktionsplanung (PPS)",
     "document:vertrieb.va_o2c: Montageauftrag im Montagewerk anlegen changed system ERP Montagewerk -> Produktionsplanung (PPS)",
   ]);
+});
+
+// The guide to the system, and two links into document control, are touched by the plant's move onto the ERP.
+test("„Betroffene Dokumente“ of the scenario: the texts at that step with their old text, not the approval's", () => {
+  const { documents, processes } = affectedDocuments(main, scenario);
+  expect(
+    documents.map(({ document, sameText, reasons }) => [
+      document,
+      sameText,
+      reasons.map(({ reason }) => reason),
+    ]),
+  ).toEqual([
+    ["document:einkauf.bestellung_anlegen", true, ["facts"]],
+    ["document:einkauf.bestellung_testen", true, ["facts"]],
+    ["document:erp_fehlermeldungen", true, ["element"]],
+    ["document:montage.va_montage", true, ["facts"]],
+    ["document:vertrieb.va_o2c", true, ["facts"]],
+  ]);
+  expect(processes.find(({ process }) => process === "process:p2p")).toMatchObject({
+    change: "changed",
+    testCases: ["document:einkauf.bestellung_testen"],
+  });
 });
 
 test("a change to the layout, the drawing or a comment alone marks nothing", async () => {

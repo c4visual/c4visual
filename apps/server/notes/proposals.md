@@ -210,9 +210,11 @@
   else `ConflictCheck` (`proposals/conflict-check.ts`: `mergeOf`, the review's merge check,
   `.bpmn` whole; at most `CONFLICT_CHECKS_IN_FLIGHT` = 4 at once; outcomes cached in memory by
   both heads, `CONFLICT_CHECK_CACHE_MAX` = 1000, least recently used first out; a
-  `WorkspaceError` leaves it out uncached), so a polling list runs no git process for heads that
+  `WorkspaceError` leaves it out, and the next list tries again), so a polling list runs no git process for heads that
   did not move. A list waits `CONFLICT_CHECK_WAIT_MS` for them (#569): after a merge every open proposal has a new pair, so the
-  rest runs on, those rows go without `conflict`, and the next list has it.
+  rest runs on, those rows say `conflictPending` instead, and the web asks again until it is gone. A pair whose check failed
+  `CONFLICT_CHECK_TRIES` = 3 times in a row is still tried by every list but no longer `pending`, or a client would ask for ever. The test servers wait for every check
+  (`conflictWaitMs`, `test/helpers.ts`); the wait has its own tests (`conflict-check.test.ts`).
 - **`withdraw`** (the creator, with a role and the `propose` scope; never an interview proposal,
   `forbidden` `role` for everyone) and **`decline`** (reason
   1-4000; the rights of a merge: `authorizeChange` `merge`, expert or admin, REST, `commit`
@@ -754,4 +756,4 @@ opened that proposal's review. A new kind of timeline event that changes the bra
   The right (`allowed`) is another matter.
 - **`conflict_department`**: with a conflict, the department that could approve otherwise. For the list, the numbers and the mails, never a right.
 - `awaitingReview` leaves out what a KeyUser of the department other than the author approves, by the stored answer: no git call.
-- Tests: `document-approval.test.ts` (what counts), `document-approval-routes.test.ts` (who may, what clients are told, 50 proposals).
+- Tests: `approval-answers.test.ts` (when a pair is worked out again and when not), `document-approval.test.ts` (what counts), `document-approval-routes.test.ts` (who may, what clients are told, 50 proposals).

@@ -5,14 +5,41 @@
 Work instructions, test cases and system guides are texts in git and pictures in the database. How teams bring them in is in
 [Bring your work instructions in](../use/work-instructions.md).
 
+::: warning Do you upgrade from 0.6.0 or earlier?
+Three things start with the upgrade, and none has a switch: key users approve the documents of their department, every reader can report
+a mistake without a name, and C4visual keeps who wrote and who confirmed a text. *Before* you upgrade, check who has the role key
+user, and tell the works council. As soon as the new version runs, enter under **Administration → Reports** where readers get help. Which
+mails start is in [Email notifications](email-notifications.md#what-changes-with-release-061).
+:::
+
 ## Before the first import
+
+
 
 | Settle | With whom | Why |
 |---|---|---|
-| Names under the texts | Works council, data protection | See [below](#who-approved-a-text-is-visible-to-everyone) |
+| A key user for every department with documents | Departments, IT | Without one nobody can approve its texts, see [below](#who-can-approve-a-text) |
+| Names under the texts, and what readers report | Works council, data protection | See [below](#who-approved-a-text-is-visible-to-everyone) |
+| Where readers get help at once | IT hotline, departments | A report gets no reply: [Help for readers](customization.md#help-for-readers) |
 | Which documents stay in document control | Quality management | See [below](#what-stays-in-document-control) |
 | Room for the pictures | IT operations | The database and each of its dumps grow with them |
 | Who looks after which documents | Departments, IT | [Who looks after what](../getting-started/rollout.md#who-looks-after-what) |
+
+### Who can approve a text
+
+| The text belongs to | Who approves it | What stands above it |
+|---|---|---|
+| A department with a key user | Its key users, also their own texts | **Approved by … on …** |
+| A department without a key user | Nobody. An Expert accepts it and confirms it | **Taken over by … on …** |
+| The catalog: a guide to a system | Experts and admins | **Approved by … on …** |
+
+So give each department that has documents at least one key user, better two for holidays: the role *key user* with
+that department ([Plan roles and departments](sign-in.md#plan-roles-and-departments)). There is no role of its own for
+approving. Whoever has the role may write *and* approve; whoever should not approve must not have it. An Expert can accept any text, but in the name of the department only a key user approves.
+
+Key users see what waits for them under **To do** in **My area**. With email set up they also get a mail
+when a text waits, and a summary on Mondays
+([who gets which mail, and when the first one comes](email-notifications.md#what-changes-with-release-061)).
 
 ### Who approved a text is visible to everyone
 
@@ -28,8 +55,29 @@ right. Most texts from before version 0.6.1 read like this, because only Experts
 ([Confirm that an instruction still holds](../use/keep-your-department-current.md#confirm-that-an-instruction-still-holds)).
 
 Have a word with the works council *before* the first import, and name the purpose: a reader must know who stands
-behind an instruction. C4visual keeps no list of who read a document
-([Security overview](security.md#what-is-stored-where)).
+behind an instruction. C4visual keeps these names and dates for good:
+
+- who *wrote* a text (from version 0.6.1 on) and who *approved* it or took it over, for every version;
+- who *confirmed* with **Still valid** that a text holds, and when. The page shows the last confirmation.
+
+They show who worked on which text on which day. Agree that nobody uses them to judge a person's work. C4visual counts nothing
+per person and keeps no list of who read a document ([Security overview](security.md#what-is-stored-where)).
+
+### Readers report mistakes without their name
+
+With **Wrong or missing?** everybody who can read says that a text is wrong or lacking. Speak about this with the works council too.
+
+| Stored | Not stored |
+|---|---|
+| The text of the report and whether something is wrong or missing | The name of the reader, or anything that leads to it |
+| The place and the version that was read | The time |
+| The day | Who settled, dismissed or passed the report on |
+
+**People may still guess who it was**: from the words, or because only three people work with this instruction. The server's log also names who opened which page and when, so an
+admin who watches could work it out ([In a report of a reader](running.md#in-a-report-of-a-reader)). Say so openly when you introduce it.
+The department's key users and all Experts and admins read the text; everybody else sees only that a report is open. A closed report is
+deleted after 90 days; older backups of the database still hold it. When somebody deletes a report for good, the audit log keeps who did it, but
+not the text.
 
 ### What stays in document control
 
@@ -93,7 +141,7 @@ own:
 
 ::: warning What a viewer can do
 A viewer changes nothing in the model, but reads *all* of it, and may write comments on processes, which then carry the
-name of the terminal. Lock the browser to the address of C4visual (kiosk mode), and use the account nowhere else.
+name of the terminal. Reports with **Wrong or missing?** carry no name, so the terminal is a good place for them. Lock the browser to the address of C4visual (kiosk mode), and use the account nowhere else.
 :::
 
 A printout needs no terminal: its QR code opens the version valid today on any phone that can reach C4visual and whose

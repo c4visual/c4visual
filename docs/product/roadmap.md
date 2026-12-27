@@ -35,6 +35,10 @@ next. It is a direction, not a promise of dates.
   code that opens today's version, with who approved or took over each text; brought in from Word files as
   proposals, with a text of its own per scenario ([guide](../use/work-instructions.md)). A department that writes
   instructions is told which of its processes lack one; an admin can change that for each department.
+- **Instructions that stay true.** A department writes its texts in the browser and approves them itself. A text says when its step has
+  changed since then; the department corrects it or confirms it. Readers report what is wrong or missing, without their name. For a
+  scenario or a proposal C4visual lists the instructions, test cases and guides it touches and which are ready. What waits for a
+  department, or for the Experts, stands in one list, and a weekly mail says when something is new.
 - **Interview assistant.** An optional AI assistant interviews a department, or the people who
   run one of its processes, and drafts its processes, roles, systems, KPIs, reports and their
   places on the value streams as one proposal; it is off until an admin turns it on, and its
@@ -58,9 +62,7 @@ next. It is a direction, not a promise of dates.
 
 ## Ideas for later
 
-- **Work instructions:** the department's own approval, a mark when a step has changed since then, an editor
-  for the texts, reporting a mistake on the document's page; a draft of a process straight from its
-  documents.
+- **Work instructions:** a draft of a process straight from its documents.
 - **Interop:** Structurizr DSL and JSON import; PlantUML, Mermaid, Structurizr JSON and
   ArchiMate export.
 - **More views:** OT zones and conduits; an org chart with system usage; create, read and write
