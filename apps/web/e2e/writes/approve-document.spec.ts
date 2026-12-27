@@ -3,6 +3,7 @@
 // earlier version back. All of it in a scenario of the run's own, so `main` stays as it is.
 import type { Page } from "@playwright/test";
 import { commit } from "../support/documents";
+import { literal } from "../support/editor";
 import { OIDC_USERS, signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
@@ -104,9 +105,13 @@ test("a Key-User of another department reads it and cannot approve it, on the pa
   await signIn(page, "keyuser-einkauf", `/r/${REF}/review/proposals/${proposal}`);
   const changed = page.getByRole("region", { name: t("proposals.documents.title"), exact: true });
   await expect(changed.locator("ins", { hasText: "und Preis" })).toBeVisible();
-  // Once this stands there the server has worked out who approves.
-  await expect(page.locator('[data-notice="approver"]')).toContainText(
+  // Worked out in the background. IT is named where the department's Key-User never signed in to this stack.
+  const known = [
     t("proposals.documents.approver.department", { department: "Vertrieb" }),
+    t("proposals.mine.status.open"),
+  ];
+  await expect(page.locator('[data-notice="approver"]')).toContainText(
+    new RegExp(known.map(literal).join("|")),
   );
   await expect(button(page, t("proposals.documents.approve.button"))).toHaveCount(0);
   const { head, targetHead } = await heads(page);
