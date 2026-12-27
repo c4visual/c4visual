@@ -12,8 +12,9 @@
   clears only the text it sent, what was typed meanwhile stays. With `openForm` it takes part in
   the page's one-form host (the step details' entry: typed text asks „Änderungen verwerfen?“
   before another step shows, #425). The rail's entry has no `openForm`: it follows the chosen step
-  and keeps its text. `draft` (a ref of the parent) keeps
-  typed text while the entry is unmounted: the rail collapsed, the presentation's popover closed (#561).
+  and keeps its text. `useCommentDraft` holds the text, the kind and
+  the save. The presentation's popover unmounts its entry, so `PresentationComment` owns the draft and passes it in
+  (#561): never a copy of the text alone, or a save that is still running is sent twice.
 - `comment-thread.tsx`: one comment, its replies and the caller's actions as the answer allows
   (`canResolve`, `canDelete`, replies' `canDelete`); one error line for the last write (every
   write resets the others), a reply's delete disabled while one runs.
@@ -25,8 +26,8 @@
   `RailRow` puts the Flow panel and the rail in one row from a 1280px window on (a media
   query, `min-[80rem]:`, never a container query: a query container would hold the presented
   diagram, which is `position: fixed`), below it in a narrower one. Beside
-  the flow the rail is as tall as the Flow panel (at least 440px) and its lists scroll. Both tabs stay mounted while it
-  is open, so changing between them loses nothing; the tab is `c4v.processRail.tab`. Collapsed,
+  the flow the rail is as tall as the Flow panel (at least 440px) and its lists scroll. Once
+  opened, both tabs stay mounted, also while it is collapsed, so neither loses anything; the tab is `c4v.processRail.tab`. Collapsed,
   a strip whose one button opens it and names both numbers; both toggles carry
   `aria-expanded` and hand the focus to the other. The choice is per browser,
   `c4v.processComments.rail` (`open` | `collapsed`, `preferences/storage.ts`); without one the

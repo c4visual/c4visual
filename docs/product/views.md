@@ -1162,7 +1162,8 @@ reads the instruction of a step beside the diagram and comments on the step with
   to that page. A document with a `url` links to the other system.
 - **A step that calls a process** (ADR-0048) also lists that process's documents, „aus dem Prozess …“.
 - **Between the tabs** the chosen step and a comment typed so far stay, so a remark on what was just read is noted on
-  that step. Typed text also waits while the rail is collapsed and while the presentation shows an instruction.
+  that step. Typed text, its „Bezug“ and a running save also stay while the rail is collapsed and while the
+  presentation shows an instruction.
 - **The mark:** a neutral chip with a page and without a number, beside the comment chip, in the diagram and the step
   list; the legend names it „Anleitung vorhanden“. Exports never draw it.
 - **Without an instruction:** a process with C4V-DOC-006 reads „Für diesen Prozess gibt es noch keine

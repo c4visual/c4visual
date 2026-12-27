@@ -59,7 +59,6 @@ import { SectionSentLine } from "../edit/section-edit";
 import type { EditSubmitted } from "../edit/submit";
 import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
 import { isGhost } from "../landscape/drill-down";
-import { EMPTY_DRAFT } from "../process-comments/comment-entry";
 import { openCommentsOn } from "../process-comments/comments-data";
 import { ProcessCommentsPanel } from "../process-comments/comments-panel";
 import {
@@ -569,7 +568,6 @@ function Journey(props: {
   const entry = useStepLinkEntry(currentRef, props.process);
   // Comments on the process and its steps (ADR-0044), on `main` only.
   const comments = useJourneyComments(currentRef, props.process.key);
-  const commentDraft = useRef(EMPTY_DRAFT);
   // The documents of the process and its steps (ADR-0049), on every ref.
   const documents = useMemo(
     () => processDocuments(compiled, props.process),
@@ -859,12 +857,12 @@ function Journey(props: {
 
   return (
     <OneFormProvider value={oneForm}>
-      {comments.shown || documents.count > 0 || documents.missing ? (
-        // „Kommentare“ and „Anleitungen“ as a rail beside the Flow panel, below it in a narrow
-        // window (#450, #561). Without comments (another ref) only where there is something to read.
-        <RailRow
-          flow={flow}
-          rail={
+      {/* „Kommentare“ and „Anleitungen“ as a rail beside the Flow panel, below it in a narrow window
+          (#450, #561). Without comments (another ref) only where there is something to read. */}
+      <RailRow
+        flow={flow}
+        rail={
+          comments.shown || documents.count > 0 || documents.missing ? (
             <ProcessRail
               {...(comments.shown
                 ? {
@@ -876,7 +874,6 @@ function Journey(props: {
                           comments={comments.comments}
                           failed={comments.failed}
                           mayWrite={comments.mayWrite}
-                          draft={commentDraft}
                           {...(chosen === undefined ? {} : { step: chosen })}
                           stepName={(id) => {
                             const found = stepById(journey, id);
@@ -904,11 +901,9 @@ function Journey(props: {
               }}
               onToggle={refitFlow}
             />
-          }
-        />
-      ) : (
-        flow
-      )}
+          ) : undefined
+        }
+      />
       {step !== undefined &&
         (entry?.kind === "form" && editing === step.id ? (
           <StepLinkEdit

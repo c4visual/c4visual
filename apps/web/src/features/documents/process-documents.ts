@@ -34,6 +34,8 @@ export interface StepOfGroup {
   readonly name: string;
   /** The page can show it: not a step that is gone (C4V-DOC-004) or missing in the drawing (C4V-PR-002). */
   readonly shown: boolean;
+  /** Neither declared nor drawn: only its id is known, which is for Experts. */
+  readonly gone: boolean;
 }
 
 export interface ProcessDocuments {
@@ -101,6 +103,7 @@ export function processDocuments(
         id,
         name: step?.name?.trim() || drawn.get(id)?.trim() || id,
         shown: isDrawn && (step !== undefined || drawn.has(id)),
+        gone: step === undefined && !drawn.has(id),
       },
       documents: [...documents.values()],
     });

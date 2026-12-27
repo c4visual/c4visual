@@ -7,10 +7,10 @@
  */
 import type { ProcessComment } from "@c4visual/api-contract";
 import type { ProcessKey } from "@c4visual/model";
-import { type RefObject, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PanelMessage, Segmented } from "../views/ui/panel";
-import { COMMENT_SELECT, type CommentDraft, CommentEntry } from "./comment-entry";
+import { COMMENT_SELECT, CommentEntry } from "./comment-entry";
 import { CommentThread } from "./comment-thread";
 
 type Shown = "open" | "all";
@@ -26,8 +26,6 @@ export function ProcessCommentsPanel(props: {
   /** Shows the step on the page (its details and highlight); absent: the anchor is text. */
   readonly onSelectStep?: (step: string) => void;
   readonly mayWrite: boolean;
-  /** Holds the typed text while the rail is collapsed. */
-  readonly draft: RefObject<CommentDraft>;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -71,7 +69,6 @@ export function ProcessCommentsPanel(props: {
           {/* No key per target: another step or „Bezug“ keeps the text and kind typed so far. */}
           <CommentEntry
             process={props.process}
-            draft={props.draft}
             {...(target === undefined ? {} : { step: target.id })}
             label={
               target === undefined

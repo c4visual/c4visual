@@ -1877,6 +1877,7 @@
     "process": {
       "all": "Alle Anleitungen ({{count}})",
       "from": "aus dem Prozess „{{process}}“",
+      "gone": "Zu einem Schritt, den es nicht mehr gibt",
       "missing": "Für diesen Prozess gibt es noch keine Arbeitsanweisung.",
       "none": "Zu diesem Prozess gibt es keine Dokumente.",
       "open": "Öffnen",

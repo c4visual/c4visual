@@ -14,8 +14,9 @@ import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useContentLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
+import { useAudience } from "../../preferences/audience-provider";
 import { externalHttpHref } from "../element/external-url";
-import { dslPath, enumLabel, usePlainT } from "../views/text";
+import { enumLabel, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { ApprovalNote, useApprovalLine } from "./document-approval";
@@ -61,6 +62,7 @@ export function ProcessInstructions(
   props: Props & { readonly visible?: boolean; readonly className?: string },
 ) {
   const { t } = useTranslation();
+  const { audience } = useAudience();
   const { documents, step, visible = true } = props;
   const [reading, setReading] = useState(UNTOUCHED);
   // A choice of a step starts over, with the document that made it.
@@ -139,7 +141,12 @@ export function ProcessInstructions(
             <h3 className="break-words px-[18px] pt-3.5 pb-1 text-[13px] text-text-muted">
               {group.step === undefined
                 ? t("documents.process.whole")
-                : t("documents.process.step", { step: group.step.name })}
+                : group.step.gone
+                  ? t("documents.process.gone")
+                  : t("documents.process.step", { step: group.step.name })}
+              {group.step?.gone === true && audience === "expert" && (
+                <span className="ml-2 font-mono text-xs">{group.step.id}</span>
+              )}
             </h3>
           )}
           {group.documents.map((entry) => {

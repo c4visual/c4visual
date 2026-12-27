@@ -269,6 +269,7 @@ describe("the documents of a process", () => {
       id: "weg",
       name: "weg",
       shown: false,
+      gone: true,
     });
   });
 });
@@ -396,22 +397,46 @@ describe("„Anleitungen“ in the rail", () => {
     expect(read).toEqual(["document:vertrieb.erfassen"]);
   });
 
-  test("a comment saved after the rail was collapsed does not come back as typed text", async () => {
+  test("a save that runs while the rail is collapsed is sent once and clears only what it sent", async () => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const { user, queryClient } = await open({ saved: () => gate });
-    await user.click(within(rail()).getByLabelText("Kommentar zum Prozess"));
+    const { user, written } = await open({ saved: () => gate });
+    const field = () => within(rail()).getByLabelText<HTMLTextAreaElement>("Kommentar zum Prozess");
+    const submit = () => within(rail()).getByRole("button", { name: "Kommentieren" });
+    await user.click(field());
     await user.paste("Gesendet");
-    await user.click(within(rail()).getByRole("button", { name: "Kommentieren" }));
+    await user.click(submit());
+    await user.click(field());
+    await user.paste(" und mehr");
     await user.click(within(rail()).getByRole("button", { name: /einklappen$/ }));
-    release();
-    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     await user.click(within(rail()).getByRole("button", { name: /aufklappen/ }));
-    expect(within(rail()).getByLabelText<HTMLTextAreaElement>("Kommentar zum Prozess").value).toBe(
-      "",
+    expect(submit().hasAttribute("disabled")).toBe(true);
+    await act(async () => release());
+    await waitFor(() => expect(field().value).toBe("und mehr"));
+    expect(written).toHaveLength(1);
+  });
+
+  test("collapsing keeps „Bezug“, „Alle“ and the text that was opened", async () => {
+    const { user } = await open();
+    const collapseAndExpand = async () => {
+      await user.click(within(rail()).getByRole("button", { name: /einklappen$/ }));
+      await user.click(within(rail()).getByRole("button", { name: /aufklappen/ }));
+    };
+    await choose("S_pruefen");
+    await user.selectOptions(within(rail()).getByLabelText("Bezug"), "process");
+    await user.click(within(rail()).getByRole("button", { name: "Alle" }));
+    await collapseAndExpand();
+    expect(within(rail()).getByLabelText("Kommentar zum Prozess")).toBeTruthy();
+    expect(within(rail()).getByRole("button", { name: "Alle" }).getAttribute("aria-pressed")).toBe(
+      "true",
     );
+    await user.click(tab(/^Anleitungen/));
+    await user.click(within(rail()).getByRole("button", { name: "Alle Anleitungen (7)" }));
+    await user.click(within(rail()).getByRole("button", { name: /^Überblick/ }));
+    await collapseAndExpand();
+    expect(cards().filter(([, isOpen]) => isOpen)).toEqual([["ueberblick", true]]);
   });
 
   test("text typed in the step details asks before a document chooses another step", async () => {
@@ -539,6 +564,50 @@ describe("presenting", () => {
     await user.click(screen.getByRole("button", { name: "Abbrechen" }));
     await user.click(screen.getByRole("button", { name: "Kommentar" }));
     expect(field().value).toBe("");
+  });
+
+  test("„Kommentar“ closed for a moment keeps „Bezug“, and a running or failed save", async () => {
+    let answer: (error?: Error) => void = () => {};
+    const { user, written } = await open({
+      saved: () =>
+        new Promise<void>((resolve, reject) => {
+          answer = (error) => (error === undefined ? resolve() : reject(error));
+        }),
+    });
+    const inPopover = () =>
+      within(document.querySelector("[data-slot=popover-content]") as HTMLElement);
+    const press = (name: string) => user.click(screen.getByRole("button", { name }));
+    await press("Präsentieren");
+    await choose("S_pruefen");
+    await press("Kommentar");
+    await user.selectOptions(inPopover().getByLabelText("Bezug"), "process");
+    await user.click(inPopover().getByLabelText("Kommentar zum Prozess"));
+    await user.paste("Gilt überall");
+    await press("Anleitung");
+    await press("Kommentar");
+    const field = () => inPopover().getByLabelText<HTMLTextAreaElement>("Kommentar zum Prozess");
+    expect(field().value).toBe("Gilt überall");
+    const submit = () => inPopover().getByRole("button", { name: "Kommentieren" });
+    // The first save fails while the instruction is open: the text and the reason are there again.
+    await user.click(submit());
+    await press("Anleitung");
+    await act(async () => answer(new Error("offline")));
+    await press("Kommentar");
+    expect(inPopover().getByRole("alert")).toBeTruthy();
+    expect(field().value).toBe("Gilt überall");
+    // The second one succeeds after the popover was closed and opened again: sent once, and gone.
+    await user.click(submit());
+    await press("Anleitung");
+    await press("Kommentar");
+    expect(submit().hasAttribute("disabled")).toBe(true);
+    await act(async () => answer());
+    await waitFor(() => expect(field().value).toBe(""));
+    expect(written).toHaveLength(2);
+    // „Abbrechen“ empties the kind too.
+    await user.selectOptions(inPopover().getByLabelText("Art"), "problem");
+    await user.click(inPopover().getByRole("button", { name: "Abbrechen" }));
+    await press("Kommentar");
+    expect(inPopover().getByLabelText<HTMLSelectElement>("Art").value).toBe("note");
   });
 
   test("a process without documents offers none", async () => {

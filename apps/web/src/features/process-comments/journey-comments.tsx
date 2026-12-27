@@ -9,12 +9,12 @@ import type { BpmnTaskInfoMap } from "@c4visual/diagram-ui";
 import type { ProcessKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { MessageSquarePlusIcon } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useSession } from "../../lib/api";
-import { COMMENT_SELECT, CommentEntry, EMPTY_DRAFT } from "./comment-entry";
+import { COMMENT_SELECT, CommentEntry, useCommentDraft } from "./comment-entry";
 import {
   COMMENTS_REF,
   mayComment,
@@ -125,16 +125,20 @@ export function PresentationComment(props: {
   const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [onStep, setOnStep] = useState(true);
-  // „Anleitung“ beside it closes the popover: the typed text waits (#561).
-  const draft = useRef(EMPTY_DRAFT);
+  // The step whose comment was turned to the process („Bezug“): another step starts on it.
+  const [processFor, setProcessFor] = useState<string | undefined>(undefined);
+  // „Anleitung“ beside it closes the popover: the typed text and its „Bezug“ wait (#561).
+  const draft = useCommentDraft();
+  const onStep = props.step !== undefined && processFor !== props.step.id;
   const step = onStep ? props.step : undefined;
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) setOnStep(true);
+        if (!next) return;
+        draft.seen();
+        if (draft.text.trim() === "") setProcessFor(undefined);
       }}
     >
       <PopoverTrigger asChild>
@@ -155,7 +159,9 @@ export function PresentationComment(props: {
             <select
               id={`${id}-target`}
               value={onStep ? "step" : "process"}
-              onChange={(event) => setOnStep(event.currentTarget.value === "step")}
+              onChange={(event) =>
+                setProcessFor(event.currentTarget.value === "step" ? undefined : props.step?.id)
+              }
               className={COMMENT_SELECT}
             >
               <option value="step">

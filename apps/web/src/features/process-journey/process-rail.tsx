@@ -4,7 +4,8 @@
  * alone, under a heading. Collapsed, it is a narrow strip with both numbers and the button that opens it; it starts so,
  * and the diagram fits on first view, until this browser opened it (`c4v.processComments.rail`, the last choice wins).
  * The tab is this browser's last one too (`c4v.processRail.tab`). In a window narrower than 1280px the rail wraps below
- * the Flow panel (`RailRow`). Both tabs stay mounted while the rail is open: changing between them loses nothing.
+ * the Flow panel (`RailRow`). Once opened, both tabs stay mounted, also while the rail is collapsed: a typed comment, a
+ * running save, „Bezug“ and the place in a text are all still there.
  */
 import {
   FileTextIcon,
@@ -12,7 +13,14 @@ import {
   PanelRightCloseIcon,
   PanelRightOpenIcon,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useCallback, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/utils";
 import { readPreference, writePreference } from "../../preferences/storage";
@@ -32,8 +40,10 @@ type RailTab = (typeof TABS)[number];
  * expanded navigation the diagram keeps about 600px next to the 360px rail), the rail below the
  * Flow panel in a narrower window. A media query, not a container query: a query container
  * would contain the presented diagram, which is `position: fixed` over the whole screen.
+ * Without a rail the row stays: a commit that brings the first document must not import the
+ * diagram again.
  */
-export function RailRow(props: { readonly flow: ReactNode; readonly rail: ReactNode }) {
+export function RailRow(props: { readonly flow: ReactNode; readonly rail: ReactNode | undefined }) {
   return (
     <div
       data-rail-row=""
@@ -67,59 +77,30 @@ export function ProcessRail(props: {
     readPreference(TAB_PREFERENCE) === "instructions" ? "instructions" : "comments",
   );
   const tab = comments === undefined ? "instructions" : chosenTab;
+  const [opened, setOpened] = useState(open);
   // The toggle that replaces the one just pressed takes the focus; on mount nothing does.
   const toggled = useRef(false);
-  const toggleButton = useCallback((button: HTMLButtonElement | null) => {
-    if (button === null || !toggled.current) return;
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the other button is there once `open` changed
+  useLayoutEffect(() => {
+    if (!toggled.current) return;
     toggled.current = false;
-    button.focus();
-  }, []);
+    toggleButton.current?.focus();
+  }, [open]);
   const toggle = () => {
     toggled.current = true;
     writePreference(OPEN_PREFERENCE, open ? "collapsed" : "open");
     setOpen(!open);
+    setOpened(true);
     props.onToggle();
   };
   const both = comments !== undefined;
   const title = t(both ? "explore.rail.title" : "documents.process.title");
-  const section = {
-    "aria-label": title,
-    "data-process-rail": open ? "open" : "collapsed",
-  };
-
-  if (!open) {
-    const label = [
-      t(both ? "explore.rail.expand" : "explore.rail.expandInstructions"),
-      ...(comments?.open === undefined ? [] : [t("bpmn.comments", { count: comments.open })]),
-      t("bpmn.documents", { count: instructions.count }),
-    ].join(", ");
-    return (
-      <section
-        {...section}
-        className="box-border min-w-0 rounded-xl border border-border bg-surface p-[7px] min-[80rem]:w-12 min-[80rem]:flex-none"
-      >
-        <button
-          ref={toggleButton}
-          type="button"
-          aria-expanded={false}
-          aria-label={label}
-          title={label}
-          onClick={toggle}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-text-2 hover:bg-surface-subtle min-[80rem]:flex-col min-[80rem]:px-0"
-        >
-          <PanelRightOpenIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-          <span aria-hidden="true" className="font-semibold text-sm min-[80rem]:hidden">
-            {title}
-          </span>
-          {comments?.open !== undefined && (
-            <StripCount icon={MessageSquareIcon} count={comments.open} data="data-open-comments" />
-          )}
-          <StripCount icon={FileTextIcon} count={instructions.count} data="data-documents" />
-        </button>
-      </section>
-    );
-  }
-
+  const stripLabel = [
+    t(both ? "explore.rail.expand" : "explore.rail.expandInstructions"),
+    ...(comments?.open === undefined ? [] : [t("bpmn.comments", { count: comments.open })]),
+    t("bpmn.documents", { count: instructions.count }),
+  ].join(", ");
   const choose = (next: RailTab) => {
     writePreference(TAB_PREFERENCE, next);
     setChosenTab(next);
@@ -160,70 +141,98 @@ export function ProcessRail(props: {
   };
   return (
     <section
-      {...section}
-      className="relative box-border min-w-0 rounded-xl border border-border bg-surface min-[80rem]:min-h-[440px] min-[80rem]:w-[360px] min-[80rem]:flex-none"
+      aria-label={title}
+      data-process-rail={open ? "open" : "collapsed"}
+      className={cn(
+        "box-border min-w-0 rounded-xl border border-border bg-surface min-[80rem]:flex-none",
+        open
+          ? "relative min-[80rem]:min-h-[440px] min-[80rem]:w-[360px]"
+          : "p-[7px] min-[80rem]:w-12",
+      )}
     >
-      <div className="flex flex-col min-[80rem]:absolute min-[80rem]:inset-0">
-        <div className="flex items-center gap-2 border-border border-b px-[18px] py-2.5">
-          {both ? (
-            <div role="tablist" aria-label={title} className="flex min-w-0 flex-1 gap-4">
-              {TABS.map((value) => (
-                <button
-                  key={value}
-                  id={`${id}-${value}`}
-                  type="button"
-                  role="tab"
-                  tabIndex={value === tab ? 0 : -1}
-                  aria-selected={value === tab}
-                  aria-controls={`${id}-${value}-panel`}
-                  onClick={() => choose(value)}
-                  onKeyDown={onTabKey}
-                  className={cn(
-                    // On the header's line, as the tabs of the pages.
-                    "-mb-[11px] min-h-10 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-0 pb-[11px] text-sm",
-                    value === tab
-                      ? "border-accent font-semibold text-text"
-                      : "border-transparent text-text-2 hover:text-text",
-                  )}
-                >
-                  {names[value]}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <h2 className="min-w-0 flex-1 font-semibold text-base">{names.instructions}</h2>
+      {!open && (
+        <button
+          ref={toggleButton}
+          type="button"
+          aria-expanded={false}
+          aria-label={stripLabel}
+          title={stripLabel}
+          onClick={toggle}
+          className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-text-2 hover:bg-surface-subtle min-[80rem]:flex-col min-[80rem]:px-0"
+        >
+          <PanelRightOpenIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+          <span aria-hidden="true" className="font-semibold text-sm min-[80rem]:hidden">
+            {title}
+          </span>
+          {comments?.open !== undefined && (
+            <StripCount icon={MessageSquareIcon} count={comments.open} data="data-open-comments" />
           )}
-          <button
-            ref={toggleButton}
-            type="button"
-            aria-expanded={true}
-            aria-label={t(both ? "explore.rail.collapse" : "explore.rail.collapseInstructions")}
-            title={t(both ? "explore.rail.collapse" : "explore.rail.collapseInstructions")}
-            onClick={toggle}
-            className={RAIL_BUTTON}
-          >
-            <PanelRightCloseIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-          </button>
-        </div>
-        {TABS.map((value) =>
-          value === "comments" && comments === undefined ? null : (
-            <div
-              key={value}
-              id={`${id}-${value}-panel`}
-              {...(both ? { role: "tabpanel", "aria-labelledby": `${id}-${value}` } : {})}
-              hidden={value !== tab}
-              className="flex min-h-0 flex-1 flex-col"
+          <StripCount icon={FileTextIcon} count={instructions.count} data="data-documents" />
+        </button>
+      )}
+      {opened && (
+        <div hidden={!open} className="flex flex-col min-[80rem]:absolute min-[80rem]:inset-0">
+          <div className="flex items-center gap-2 border-border border-b px-[18px] py-2.5">
+            {both ? (
+              <div role="tablist" aria-label={title} className="flex min-w-0 flex-1 gap-4">
+                {TABS.map((value) => (
+                  <button
+                    key={value}
+                    id={`${id}-${value}`}
+                    type="button"
+                    role="tab"
+                    tabIndex={value === tab ? 0 : -1}
+                    aria-selected={value === tab}
+                    aria-controls={`${id}-${value}-panel`}
+                    onClick={() => choose(value)}
+                    onKeyDown={onTabKey}
+                    className={cn(
+                      // On the header's line, as the tabs of the pages.
+                      "-mb-[11px] min-h-10 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-0 pb-[11px] text-sm",
+                      value === tab
+                        ? "border-accent font-semibold text-text"
+                        : "border-transparent text-text-2 hover:text-text",
+                    )}
+                  >
+                    {names[value]}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <h2 className="min-w-0 flex-1 font-semibold text-base">{names.instructions}</h2>
+            )}
+            <button
+              ref={open ? toggleButton : undefined}
+              type="button"
+              aria-expanded={true}
+              aria-label={t(both ? "explore.rail.collapse" : "explore.rail.collapseInstructions")}
+              title={t(both ? "explore.rail.collapse" : "explore.rail.collapseInstructions")}
+              onClick={toggle}
+              className={RAIL_BUTTON}
             >
-              {both && (
-                <h2 className="sr-only">
-                  {t(value === "comments" ? "explore.comments.title" : "documents.process.title")}
-                </h2>
-              )}
-              {value === "comments" ? comments?.panel : instructions.panel(value === tab)}
-            </div>
-          ),
-        )}
-      </div>
+              <PanelRightCloseIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            </button>
+          </div>
+          {TABS.map((value) =>
+            value === "comments" && comments === undefined ? null : (
+              <div
+                key={value}
+                id={`${id}-${value}-panel`}
+                {...(both ? { role: "tabpanel", "aria-labelledby": `${id}-${value}` } : {})}
+                hidden={value !== tab}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                {both && (
+                  <h2 className="sr-only">
+                    {t(value === "comments" ? "explore.comments.title" : "documents.process.title")}
+                  </h2>
+                )}
+                {value === "comments" ? comments?.panel : instructions.panel(open && value === tab)}
+              </div>
+            ),
+          )}
+        </div>
+      )}
     </section>
   );
 }
