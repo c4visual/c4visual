@@ -783,7 +783,7 @@ describe("logging", () => {
     ]) {
       expect(output).not.toContain(secret);
     }
-    expect(output).toContain("/api/v1/auth/oidc/callback?[redacted]");
+    expect(output).toContain('"url":"/api/v1/auth/oidc/callback"');
     expect(output).toContain("oidc user logged in");
   });
 });
