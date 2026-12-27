@@ -243,3 +243,8 @@ git holds the content and the heads.
   file limits bound the staged model); snapshot reference names augment the existing context
   without interpreting
   arbitrary text as keys. `review.v4` ETags prevent an old cached shape hiding the appended data.
+- **`approval`** (`ProposalApproval`, ADR-0051; detail and list item, open proposals only, never for an interview's participant):
+  `by` `department` (with `department`), `experts` (with an `ExpertsOnlyReason`) or `checking`, and for the caller `allowed` with the
+  `refusal` (`RefusalReason`) a merge would give. A right only: a conflict or a new error still refuses the merge. A client offers a
+  KeyUser „Freigeben“ by `allowed`, never by the role of `mergeProposal` (`keyuser`): that only lets the request reach the server's decision. A refused merge,
+  decline or Rückfrage carries `expertsOnly` in `ForbiddenDetails`.

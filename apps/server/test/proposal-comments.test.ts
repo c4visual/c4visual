@@ -635,10 +635,10 @@ describe("Rückfrage", () => {
       return row?.reviewState ?? undefined;
     };
 
-    // Viewers and KeyUsers never ask one, nor the author of the proposal itself.
-    for (const [credentials, number] of [
+    // Viewers never ask one, KeyUsers only about their documents (ADR-0051), nor the author of the proposal itself.
+    for (const [credentials, number, expertsOnly] of [
       [viewer, 1],
-      [keyuser, 1],
+      [keyuser, 1, "content"],
       [author, 1],
       [expertAuthor, 2],
     ] as const) {
@@ -649,7 +649,7 @@ describe("Rückfrage", () => {
       expect([refused.status, refused.body.code, refused.body.details]).toEqual([
         403,
         "forbidden",
-        { reason: "role" },
+        { reason: "role", ...(expertsOnly === undefined ? {} : { expertsOnly }) },
       ]);
     }
     expect(await reviewState()).toBeUndefined();

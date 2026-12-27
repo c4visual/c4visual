@@ -30,6 +30,7 @@ import {
   writeCommit,
   writeCommits,
 } from "./git-seed.ts";
+import { useHeldApprovals } from "./held-approvals.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 import { countingCompile, UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
@@ -41,6 +42,7 @@ import { countingCompile, UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtu
 // and the refresh preview too; the refs), the next write or the startup
 // reconcile, and the merge compile served from the cache.
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+useHeldApprovals();
 
 const startServer = useTestServer({ warm: true, compiles: true });
 

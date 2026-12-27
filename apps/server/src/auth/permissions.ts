@@ -171,6 +171,12 @@ export interface ChangeRequest {
    * is then allowed on paths of the KeyUser's departments, as a `propose` would be.
    */
   readonly reviewStatus?: boolean | undefined;
+  /**
+   * ADR-0051: the merge changes nothing but documents of this department (its id), as the server found by comparing the
+   * target with the merge result (`proposals/document-approval.ts`), never taken from a request. A `merge` over `rest`
+   * from a KeyUser's session is then allowed when the department is one of theirs and holds every path.
+   */
+  readonly documentsOf?: string | undefined;
 }
 
 /**
@@ -282,6 +288,9 @@ function refAllowed(action: ChangeAction, target: string | undefined): boolean {
  *   `setProcessReviewStatus` the server planned) by a KeyUser over `rest`, onto `main` or a
  *   scenario, with every path in `departments/<id>/**` of the KeyUser's departments; the token
  *   scope `commit` still applies. Grants never commit.
+ * - The documents of a department (ADR-0051): a `merge` with `request.documentsOf` (the server found nothing else in it) by a
+ *   KeyUser of that department over `rest`, from a session, into `main` or a scenario, with every path in
+ *   `departments/<id>/**` of that department. Grants never merge.
  *
  * Every path must pass {@link normalizeWorkspacePath}, for every role (`path`). The checks run in
  * this order, and the first failure is the reason: `path`, `transport` (a token on interview, or
@@ -321,6 +330,20 @@ export function authorizeChange(principal: Principal, request: ChangeRequest): A
     // Expert role does not count (#424).
     if (!scoped || principal.tokenId !== null) return refuse("token-scope");
     return inDepartments(paths, principal.departments, NO_EXEMPTIONS)
+      ? ALLOWED
+      : refuse("department");
+  }
+  // ADR-0051: a KeyUser approves the own department's documents, from a session only as above.
+  if (
+    action === "merge" &&
+    request.documentsOf !== undefined &&
+    role !== null &&
+    hasRole(role, "keyuser") &&
+    !hasRole(role, "expert")
+  ) {
+    if (!scoped || principal.tokenId !== null) return refuse("token-scope");
+    return principal.departments.includes(request.documentsOf) &&
+      inDepartments(paths, [request.documentsOf], NO_EXEMPTIONS)
       ? ALLOWED
       : refuse("department");
   }

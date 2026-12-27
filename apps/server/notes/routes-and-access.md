@@ -125,6 +125,9 @@ transport. **The transport comes from the route's descriptor** (`transport`, def
   admins on any workspace path.
 - `commit` onto `main` or `scenario/*`: experts and admins, over `rest` or `git` only.
 - `merge` into `main` or `scenario/*`: experts and admins, over `rest` only.
+- `merge` with `documentsOf` (ADR-0051): a KeyUser's session (never a token) into `main` or a scenario over `rest`, when the department is
+  theirs and holds every path. Only `ProposalService` sets it, from `proposals/document-approval.ts`
+  ([proposals.md](proposals.md#a-department-approves-its-own-documents)).
 - **Token scopes** (`read`, `propose`, `commit`; a merge needs `commit`) cap the role: an
   Expert `[read, propose]` token never commits or merges. Sessions carry all scopes, a token
   the scopes it was created with (`AuthContext.scopes`, `api_tokens.scopes`). An API token never

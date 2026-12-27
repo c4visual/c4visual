@@ -77,6 +77,7 @@ sentence is no longer true.
 | [0048](0048-a-step-calls-a-process.md) | A step calls a process (`calls`, spec 1.5): one target in any department, „Genutzt von“ derived, the step keeps its own links, data not followed, C4V-PR-010 and C4V-PR-011 | Accepted |
 | [0049](0049-documents-belong-to-processes-and-steps.md) | Documents belong to processes and steps (`document`, spec 1.6): work instructions, test cases and guides about systems as Markdown files in git, pictures and approvals in PostgreSQL, whole texts in a merge, „Freigegeben“ and „Übernommen“ for the facts of a step, C4V-DOC-001 to C4V-DOC-006 | Accepted |
 | [0050](0050-missing-instruction-warning-follows-the-department.md) | The warning about a missing work instruction follows the department: `automatic`, `always` or `never` for the company and each department in `c4visual.json` (spec 1.7), changed by admins on a page with one commit per save | Accepted |
+| [0051](0051-departments-approve-their-own-documents.md) | A department approves its own documents: a KeyUser merges, declines and asks back on a proposal that changes nothing but documents of the own department, decided from the merge result; the answer is kept per pair of heads | Accepted |
 
 ## Template
 

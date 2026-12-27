@@ -18,6 +18,7 @@ import {
   PROPOSAL_REDACTED_TEXT,
   PROPOSALS_PAGE_MAX,
   type ProposalActivity,
+  type ProposalApproval,
   type ProposalComment,
   type ProposalCommentsResponse,
   type ProposalConflicts,
@@ -68,6 +69,7 @@ import {
 } from "../ai/proposal-access.ts";
 import { branchCreatedAt } from "../audit/store.ts";
 import {
+  authorizeChange,
   type MaintainedByChange,
   type Principal,
   requireRest,
@@ -75,6 +77,7 @@ import {
   TOKEN_SCOPES,
   type Transport,
 } from "../auth/permissions.ts";
+import { refusalDetails, refusalMessage } from "../auth/refusal-messages.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { proposalPushIntents } from "../db/schema.ts";
@@ -105,6 +108,7 @@ import {
   recordReviewStatusChanges,
 } from "../write/review-status-log.ts";
 import { PROPOSAL_TRAILER } from "../write/trailers.ts";
+import { ApprovalAnswers, type ApprovalQuestion, proposalApprovalOf } from "./approval-answers.ts";
 import {
   type CommentRecord,
   commentIdOf,
@@ -131,6 +135,11 @@ import {
   requireStatusOpen,
 } from "./core.ts";
 import { planCounterChange } from "./counter-change.ts";
+import {
+  type DocumentDecision,
+  documentApprovalAt,
+  documentApprovalOf,
+} from "./document-approval.ts";
 import { type InterviewCreate, InterviewSubmissions } from "./interview-submission.ts";
 import type { KeyedLock, KeyWait } from "./keyed-lock.ts";
 import { proposalScope, scopeOf } from "./paths.ts";
@@ -359,7 +368,7 @@ export interface DeclineProposalInput extends Acting {
 }
 
 export interface MergeProposalInput extends Acting {
-  /** The merge commit's author: the merging Expert. */
+  /** The merge commit's author: who merges. */
   readonly author: Signature;
   readonly number: number;
   /** The proposal head the Expert reviewed (compare-and-swap: `proposal_changed`). */
@@ -660,6 +669,8 @@ export class ProposalService {
   private readonly conflictCheck = new ConflictCheck();
   /** The reviews, cached by both heads, the status and the app's commits. */
   private readonly reviews = new ReviewCache();
+  /** Who approves each open proposal, as clients are told (ADR-0051). */
+  private readonly approvals: ApprovalAnswers;
 
   constructor(options: ProposalServiceOptions) {
     this.core = new ProposalCore(options);
@@ -671,10 +682,21 @@ export class ProposalService {
     this.recordAudit = this.core.recordAudit;
     this.log = this.core.log;
     this.lock = this.core.lock;
+    this.approvals = new ApprovalAnswers(this.core);
     this.recovery = new ProposalRecovery(this.core);
     this.interviews = new InterviewSubmissions(this.core, (input, interview) =>
       this.createInternal(input, interview),
     );
+  }
+
+  /** Waits until every asked question of who approves a proposal is answered: for tests. */
+  approvalsSettled(): Promise<void> {
+    return this.approvals.idle();
+  }
+
+  /** Stops the work in the background and waits for what is under way. */
+  async stop(): Promise<void> {
+    await Promise.all([this.approvals.stop(), this.conflictCheck.stop()]);
   }
 
   /**
@@ -1407,6 +1429,7 @@ export class ProposalService {
   async read(number: number, reader: Acting): Promise<ProposalDetail> {
     const { detail, lastEventId } = await this.detailWithEvents(
       await this.recovery.finishMergeOnRead(await this.requireReadable(number, reader)),
+      reader.proposalAccess ? undefined : reader,
     );
     await markProposalRead(this.db, { number, userId: reader.principal.userId, lastEventId });
     if (reader.proposalAccess) await this.requireReadable(number, reader);
@@ -1656,18 +1679,29 @@ export class ProposalService {
         targetHead: branches.get(record.row.targetRef) ?? null,
       }),
     );
-    const [facts, conflicts] = await Promise.all([
+    const [facts, conflicts, approvals] = await Promise.all([
       loadListRowFacts(
         this.db,
         page.map((record) => record.row),
       ),
       this.listConflicts(workspace, summaries, branches),
+      reader === undefined || reader.proposalAccess
+        ? undefined
+        : this.approvalsFor(
+            page.map(({ row }, index) => ({
+              row,
+              head: (summaries[index] as ProposalSummary).head,
+              targetHead: branches.get(row.targetRef) ?? null,
+            })),
+            reader,
+          ),
     ]);
     const proposals = page.map((record, index): ProposalListItem => {
       const { row } = record;
       const summary = summaries[index] as ProposalSummary;
       const changeSummary = facts.changeSummaries.get(row.number);
       const conflict = conflicts[index];
+      const approval = approvals?.get(row.number);
       const changesRequest =
         summary.reviewState === "changes_requested"
           ? facts.changesRequests.get(row.number)
@@ -1686,6 +1720,7 @@ export class ProposalService {
           ? { closeReason: row.closeReason }
           : {}),
         ...(facts.documentsOnly.has(row.number) ? { documentsOnly: true as const } : {}),
+        ...(approval === undefined ? {} : { approval }),
       };
     });
     const last = page.at(-1);
@@ -1927,8 +1962,8 @@ export class ProposalService {
   }
 
   /**
-   * A reviewer declines an open proposal with a reason: the rights of a merge (`authorizeChange`
-   * `merge`: expert or admin, REST, the `commit` scope; `forbidden` otherwise).
+   * A reviewer declines an open proposal with a reason: the rights of a merge ({@link requireApprover};
+   * `forbidden` otherwise).
    */
   async decline(input: DeclineProposalInput): Promise<ProposalSummary> {
     const reason = input.reason.trim();
@@ -1937,20 +1972,15 @@ export class ProposalService {
       throw new ApiProblem("bad_request", "Invalid reason");
     return this.core.hold(input.number, async (held) => {
       const record = await this.recovery.requireOpen(held);
-      authorize(input.principal, {
-        action: "merge",
-        target: record.row.targetRef,
-        paths: [],
-        transport: input.transport,
-      });
+      await this.requireApprover(input, record.row);
       return this.close(held, record, input, "declined", reason);
     });
   }
 
   /**
-   * An Expert or admin merges an open proposal into its target (ADR-0023 "Merge"): the rights of
-   * `authorizeChange` `merge` (expert or admin, REST, the `commit` scope; `forbidden`
-   * otherwise), exactly the heads they reviewed (`proposal_changed` when the proposal head is not
+   * Merges an open proposal into its target (ADR-0023 "Merge"): the rights of `authorizeChange` `merge` (expert or
+   * admin, REST, the `commit` scope; a KeyUser's session when the merge changes nothing but documents of a department of
+   * theirs, ADR-0051, decided from the merge at hand; `forbidden` otherwise), exactly the heads they reviewed (`proposal_changed` when the proposal head is not
    * `expectedHead`, 404 `proposal_head_missing` when the branch and the stored head commit are
    * gone, `ref_changed` when the target head is not `expectedTargetHead`; nothing
    * retries), a clean `git merge-tree` (`.bpmn` files whole, ADR-0025; `merge_conflict` with
@@ -1978,12 +2008,7 @@ export class ProposalService {
     return this.core.hold(input.number, async (held) => {
       const { row } = await this.recovery.requireOpen(held);
       const { principal, transport } = input;
-      authorize(principal, {
-        action: "merge",
-        target: row.targetRef,
-        paths: [],
-        transport,
-      });
+      const byRole = mergesByRole(input, row.targetRef);
       if (input.wordImport !== undefined && wordImportOf(row) !== input.wordImport) {
         throw new ApiProblem("proposal_not_found", `#${row.number} is not of this import`);
       }
@@ -2022,6 +2047,15 @@ export class ProposalService {
         this.models.readCompiled(targetHead),
         this.models.compileTree(merge),
       ]);
+      if (!byRole) {
+        // ADR-0051: decided anew from this very merge, whatever anybody was told before.
+        const sides = { from: fromSide, to: toSide };
+        authorizeApproval(
+          input,
+          row.targetRef,
+          await documentApprovalOf({ workspace, models: this.models }, row, merge, sides),
+        );
+      }
       const range = { from: merge.mergeBase, to: head };
       const appCommits = await this.core.appCommits(row);
       const [renamedKeys, moves] = await Promise.all([
@@ -2351,7 +2385,7 @@ export class ProposalService {
    * principal on its own grant's proposals ({@link requireCommenter}). `elementKey` must be an
    * element the proposal changes (`element_not_found`; `proposal_changed` when the branch or a
    * commit it compares is gone, see {@link changedElements}). `requestsChanges` (a 'Rückfrage') is
-   * for Experts and admins other than the creator (`forbidden` `role`) and sets the review state
+   * for whoever may merge the proposal, other than its creator ({@link requireAsker}, `forbidden`), and sets the review state
    * `changes_requested`; the creator's comment resets it. The comment, its `commented` event and
    * the proposal's `updatedAt` and review state are written in one transaction.
    */
@@ -2363,8 +2397,8 @@ export class ProposalService {
       const isCreator = row.createdBy === principal.userId;
       const requestsChanges = input.requestsChanges === true;
       if (requestsChanges) {
-        requireReviewer(principal, "Only Experts and admins ask a Rückfrage");
         if (isCreator) throw forbidden("role", "A Rückfrage goes to the proposal's author");
+        await this.requireAsker(input, row);
       }
       let elementKey: ElementKey | null = null;
       if (input.elementKey !== undefined) {
@@ -3250,6 +3284,8 @@ export class ProposalService {
   /** The detail and the newest stored event id it was built from (0 without events). */
   private async detailWithEvents(
     record: ProposalRecord,
+    /** Who asks, to be told who approves it. */
+    reader?: Acting,
   ): Promise<{ detail: ProposalDetail; lastEventId: number }> {
     const { number } = record.row;
     const workspace = await this.workspace();
@@ -3259,6 +3295,10 @@ export class ProposalService {
       loadProposalOperationSummaries(this.db, number),
       record.row.status === "merged" ? counterChangesOf(this.db, number) : [],
     ]);
+    const approval =
+      reader === undefined
+        ? undefined
+        : (await this.approvalsFor([{ row: record.row, head, targetHead }], reader)).get(number);
     return {
       detail: {
         ...summaryOf(record, { head, targetHead }),
@@ -3276,6 +3316,7 @@ export class ProposalService {
         ...(counters.length === 0
           ? {}
           : { counterChanges: counters.map((counter) => counter.number) }),
+        ...(approval === undefined ? {} : { approval }),
       },
       lastEventId: events.reduce((newest, event) => Math.max(newest, event.row.id), 0),
     };
@@ -3350,6 +3391,49 @@ export class ProposalService {
     return null;
   }
 
+  /**
+   * The rights of a merge for a step that merges nothing (a decline, a Rückfrage): an Expert or admin, or a KeyUser when the
+   * proposal as it is now changes nothing but documents of a department of theirs (ADR-0051). Decided anew, never from the
+   * kept answer.
+   *
+   * @throws ApiProblem `forbidden`; `proposal_changed`, `proposal_head_missing` when a KeyUser asks and the branch is gone
+   */
+  private async requireApprover(acting: Acting, row: ProposalRow): Promise<void> {
+    if (mergesByRole(acting, row.targetRef)) return;
+    const workspace = await this.workspace();
+    const { head, targetHead } = await this.branchAndTarget(workspace, row);
+    if (head === null) {
+      throw new ApiProblem("proposal_changed", `The branch of #${row.number} is gone`);
+    }
+    const decision: DocumentDecision =
+      targetHead === null
+        ? { expertsOnly: "target", paths: [] }
+        : await documentApprovalAt({ workspace, models: this.models }, row, { head, targetHead });
+    authorizeApproval(acting, row.targetRef, decision);
+  }
+
+  /** Who asks a Rückfrage: an Expert or admin as before (a token needs only `propose`), else {@link requireApprover}. */
+  private async requireAsker(acting: Acting, row: ProposalRow): Promise<void> {
+    const { role } = acting.principal;
+    if (role !== null && hasRole(role, "expert")) return;
+    await this.requireApprover(acting, row);
+  }
+
+  /** What `reader` is told about who approves the open proposals among `questions`, by number. */
+  private async approvalsFor(
+    questions: readonly (ApprovalQuestion & { readonly row: ProposalRow })[],
+    reader: Acting,
+  ): Promise<ReadonlyMap<number, ProposalApproval>> {
+    const open = questions.filter(({ row }) => row.status === "open");
+    const kept = await this.approvals.kept(open);
+    return new Map(
+      open.map(({ row }) => [
+        row.number,
+        proposalApprovalOf(kept.get(row.number), reader.principal, reader.transport, row.targetRef),
+      ]),
+    );
+  }
+
   /** The answer of a merge: the merged proposal and its merge commit. */
   private async mergedAnswer(
     number: number,
@@ -3361,4 +3445,51 @@ export class ProposalService {
       commit,
     };
   }
+}
+
+/**
+ * Whether the caller merges into `target` by role, whatever the proposal holds (an Expert or admin). `false` for a KeyUser, whose
+ * right depends on the change ({@link authorizeApproval}, ADR-0051).
+ *
+ * @throws ApiProblem `forbidden` for everyone who may merge no proposal at all here: another role, a KeyUser's token, another
+ *   transport
+ */
+function mergesByRole({ principal, transport }: Acting, target: string): boolean {
+  const request = { action: "merge", target, paths: [], transport } as const;
+  if (authorizeChange(principal, request).allowed) return true;
+  const [department] = principal.departments;
+  authorize(principal, { ...request, documentsOf: department });
+  return false;
+}
+
+/**
+ * `authorizeChange` for a KeyUser's merge, decline or Rückfrage on a proposal the server has judged (ADR-0051).
+ *
+ * @throws ApiProblem `forbidden`, with the reason and, when no department approves the proposal, why (`expertsOnly`)
+ */
+function authorizeApproval(
+  { principal, transport }: Acting,
+  target: string,
+  decision: DocumentDecision,
+): void {
+  const byDepartment = "department" in decision;
+  const request = {
+    action: "merge",
+    target,
+    transport,
+    ...(byDepartment ? { paths: decision.paths, documentsOf: decision.department } : { paths: [] }),
+  } as const;
+  const verdict = authorizeChange(principal, request);
+  if (verdict.allowed) return;
+  const details: ForbiddenDetails = {
+    ...refusalDetails(verdict.reason, "merge"),
+    ...(byDepartment ? {} : { expertsOnly: decision.expertsOnly }),
+  };
+  throw new ApiProblem(
+    "forbidden",
+    byDepartment
+      ? refusalMessage(verdict.reason, "proposal", request)
+      : `Only Experts and admins approve this proposal (${decision.expertsOnly})`,
+    details,
+  );
 }

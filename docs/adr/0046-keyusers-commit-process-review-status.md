@@ -11,6 +11,8 @@
   (the operation `setProcessReviewStatus`), [ADR-0026](0026-keyuser-maintained-by.md) and
   [ADR-0041](0041-keyuser-fields-of-department-data.md) (the two proposal exceptions this one
   sits beside).
+  **Beside it:** [ADR-0051](0051-departments-approve-their-own-documents.md) (2026-12-27: a KeyUser merges a proposal
+  that changes nothing but documents of the own department)
 
 ## Context
 

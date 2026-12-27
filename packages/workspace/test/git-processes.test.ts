@@ -341,6 +341,9 @@ describe("git processes of reads by object id", () => {
     await read("isAncestor", () => workspace.isAncestor(second, first), ["merge-base"]);
     const tree = (await workspace.readCommit(first))?.tree as string;
     commands();
+    await read("changedTreeEntries", () => workspace.changedTreeEntries(second, tree), [
+      "diff-tree",
+    ]);
     await read("readTree", () => workspace.readTree(tree), ["cat-file", "ls-tree"]);
     await read("readTreeEntries", () => workspace.readTreeEntries(tree, [FILE]), []);
     const blob = (await workspace.readTreeEntries(tree, [FILE])).get(FILE)?.oid as string;

@@ -19,6 +19,7 @@ import {
   wordImports,
 } from "../src/db/schema.ts";
 import { useSeededRepository } from "./git-seed.ts";
+import { useHeldApprovals } from "./held-approvals.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
@@ -26,6 +27,8 @@ import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 // which proposal, under which id and file name, what a refused one does to the others, and that the proposals of
 // one import merge in any order, alone and several in one go.
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+// Several cases compare a proposal before and after: who approves it would be filled in between.
+useHeldApprovals();
 const startServer = useTestServer({ warm: true, compiles: true });
 
 const LAGER = "departments/lager/lager.c4v";

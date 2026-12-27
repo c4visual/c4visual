@@ -401,7 +401,9 @@ paths, transport })` with `action` `read | propose | commit | merge`.
 
 **Proposals.** Every role reads and comments; KeyUsers create and update proposals within
 their departments; Experts and admins also refresh with conflict resolutions, decline, merge and
-mark a comment as a Rückfrage; the author withdraws. Merge, decline and resolve need a token with
+mark a comment as a Rückfrage; a KeyUser merges, declines and asks back when the proposal changes nothing but documents
+of their department, decided by the server from the merge result
+([ADR-0051](../adr/0051-departments-approve-their-own-documents.md)); the author withdraws. Merge, decline and resolve need a token with
 the `commit` scope, so a `[read, propose]` token never changes a target. Grant-based principals
 (ADR-0017 interview invitations, no role) read and propose only for their one department over the
 interview transport. The full matrix is in

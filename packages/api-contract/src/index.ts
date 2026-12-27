@@ -665,6 +665,7 @@ export {
   PROPOSAL_STATUSES,
   PROPOSALS_PAGE_MAX,
   ProposalActivity,
+  ProposalApproval,
   ProposalArchiveConflictDetails,
   ProposalChangeLine,
   ProposalChangeSummary,
@@ -702,7 +703,13 @@ export {
   ScenarioProposalResponse,
 } from "./proposals";
 export { compareRefs, RefInfo, RefParams, RefsResponse, SnapshotTagInfo } from "./refs";
-export { ForbiddenDetails, REFUSAL_REASONS, RefusalReason } from "./refusals";
+export {
+  EXPERTS_ONLY_REASONS,
+  ExpertsOnlyReason,
+  ForbiddenDetails,
+  REFUSAL_REASONS,
+  RefusalReason,
+} from "./refusals";
 export {
   MAX_REVIEW_ADDED_ELEMENTS,
   MAX_REVIEW_ADDED_FIELD_JSON,

@@ -200,7 +200,7 @@ describe("access", () => {
       {
         method: "POST",
         url: "/api/v1/proposals/1/decline",
-        role: "expert",
+        role: "keyuser",
         payload: { reason: "Nein" },
       },
     ] as const;
@@ -213,7 +213,7 @@ describe("access", () => {
         ["keyuser", keyuser],
       ] as const) {
         const answer = await call(app, route.method, route.url, credentials, payload);
-        const below = role === "viewer" ? route.role !== "viewer" : route.role === "expert";
+        const below = role === "viewer" && route.role !== "viewer";
         if (below) {
           expect([answer.status, answer.body], `${role} ${route.url}`).toEqual([
             403,
@@ -516,7 +516,7 @@ describe("add commits and withdraw", () => {
 });
 
 describe("decline", () => {
-  test("a reviewer declines with a reason; keyusers and [read, propose] tokens cannot", async () => {
+  test("a reviewer declines with a reason; a keyuser cannot when it is about more than documents, nor a [read, propose] token", async () => {
     const fixture = await setup({ seed: based });
     const { server } = fixture;
     const { app } = server;
@@ -529,7 +529,11 @@ describe("decline", () => {
     const byKeyuser = await call(app, "POST", url, author, { reason: "Nein" });
     expect([byKeyuser.status, byKeyuser.body]).toEqual([
       403,
-      { code: "forbidden", message: "Requires role expert" },
+      {
+        code: "forbidden",
+        message: "Only Experts and admins approve this proposal (content)",
+        details: { reason: "role", expertsOnly: "content" },
+      },
     ]);
     // An Expert's [read, propose] token never closes a proposal as a reviewer (ADR-0024).
     const proposeToken = await tokenFor(fixture, expert.userId, ["read", "propose"]);

@@ -341,8 +341,8 @@ zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rolle
 
 - **Freigegeben von … am …**: Die Abteilung selbst hat diesen Text freigegeben oder, bei einer Systemanleitung, die IT.
 - **Übernommen von … am …**: Ein Experte hat den Text angenommen, auch einen, den die Abteilung eingebracht hat. Die
-  Abteilung selbst hat ihn noch nicht freigegeben. In dieser Version steht das bei den meisten Texten einer Abteilung,
-  weil nur Experten und Admins Änderungen annehmen; die eigene Freigabe der Abteilung folgt in einer späteren Version.
+  Abteilung selbst hat ihn noch nicht freigegeben. So steht es bei den meisten Texten aus der Zeit vor Version 0.6.1,
+  weil damals nur Experten und Admins Änderungen annahmen.
 - **Vorschlag, noch nicht freigegeben**: Sie sehen eine Änderung, die jemand vorgeschlagen hat.
 
 Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen ein Text, der nur übernommen wurde, falsch vor, sagen Sie es

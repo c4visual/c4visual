@@ -5,11 +5,11 @@
  */
 import {
   type ApiError,
-  hasRole,
   InvalidChangesDetails,
   MixedImportProposalDetails,
   type ProposalListItem,
   ROUTES,
+  roleAllows,
 } from "@c4visual/api-contract";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -53,7 +53,8 @@ export function useImportMerge(
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [pending, setPending] = useState<ImportMarks["pending"]>();
   const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
-  const may = audience === "expert" && role != null && hasRole(role, ROUTES.mergeProposal.role);
+  const may =
+    audience === "expert" && role != null && roleAllows(ROUTES.mergeImportProposals.role, role);
   const offers = useMemo(
     () =>
       may && wordImport !== undefined

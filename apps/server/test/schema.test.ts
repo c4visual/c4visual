@@ -61,6 +61,7 @@ describe("migrations", () => {
       "pictures",
       "proposal_change_summaries",
       "proposal_comments",
+      "proposal_document_checks",
       "proposal_events",
       "proposal_operations",
       "proposal_push_intents",

@@ -176,6 +176,8 @@
   - `changedEntries(from | null, to)` → `ChangedEntry[]`: the same records with each side's
     `{ mode, oid }` (`from` absent for `A`, `to` for `D`), so a push check tells regular files
     (`100644`, `100755`) from symlinks (`120000`) and submodules (`160000`).
+  - `changedTreeEntries(from, tree)` → `ChangedEntry[]`: the same of a commit and a tree no commit has yet
+    (`MergeTreeResult.tree`): what a merge would change on the target, before it is written (ADR-0051).
   - `findTrailer(heads, key, value)` → commit id | `null`: the newest commit reachable from
     `heads` (full commit ids; none → `null` without git) whose trailers hold `<key>: <value>`
     exactly (one `git log -E --grep`, then `%(trailers:key=…,valueonly)`, so a matching line

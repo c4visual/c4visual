@@ -435,7 +435,7 @@ describe("route table", () => {
       createProposal: ["POST", "/api/v1/proposals", "keyuser", 201],
       commitToProposal: ["POST", "/api/v1/proposals/:number/commits", "keyuser", 200],
       withdrawProposal: ["POST", "/api/v1/proposals/:number/withdraw", "keyuser", 200],
-      declineProposal: ["POST", "/api/v1/proposals/:number/decline", "expert", 200],
+      declineProposal: ["POST", "/api/v1/proposals/:number/decline", "keyuser", 200],
       createComment: ["POST", "/api/v1/proposals/:number/comments", "viewer", 201],
       editComment: ["PATCH", "/api/v1/proposals/:number/comments/:commentId", "viewer", 200],
       deleteComment: ["DELETE", "/api/v1/proposals/:number/comments/:commentId", "viewer", 204],
@@ -511,12 +511,12 @@ describe("route table", () => {
     expect(ROUTES.createProposal.errors).toEqual(
       expect.arrayContaining(["invalid_changes", "compile_errors"]),
     );
-    // ADR-0023 "Merge": Experts with the commit scope; CAS on both heads, conflicts, the gate.
+    // ADR-0023 "Merge": the commit scope (a KeyUser for documents, ADR-0051: the server decides); CAS on both heads, conflicts, the gate.
     const merge = ROUTES.mergeProposal;
     expect([merge.method, merge.path, merge.role, merge.tokenScope, merge.status]).toEqual([
       "POST",
       "/api/v1/proposals/:number/merge",
-      "expert",
+      "keyuser",
       "commit",
       200,
     ]);

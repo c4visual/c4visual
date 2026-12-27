@@ -785,6 +785,9 @@ export const documentApprovals = pgTable(
     personId: uuid("person_id").references(() => users.id, { onDelete: "set null" }),
     /** Their name then: a print must still say who approved it. */
     personName: text("person_name"),
+    /** Who wrote the text last before it was let in (ADR-0051), as the two above; both `null` when that is not known. */
+    writerId: uuid("writer_id").references(() => users.id, { onDelete: "set null" }),
+    writerName: text("writer_name"),
     /** `null` for a record made from the commit alone. */
     transport: text("transport", { enum: AUDIT_TRANSPORTS }),
     at: timestamptz("at").notNull(),
@@ -987,6 +990,35 @@ export const proposalChangeSummaries = pgTable("proposal_change_summaries", {
   count: integer("count").notNull(),
   updatedAt: timestamptz("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * Which department may approve an open proposal (ADR-0051), kept for the pair of heads it was worked out for, so no list
+ * compiles (proposals/approval-answers.ts). One row per proposal, replaced for the next pair. Derived from git: it may be
+ * truncated at any time, and a merge decides anew. Either `department` or `experts_only` is set.
+ */
+export const proposalDocumentChecks = pgTable(
+  "proposal_document_checks",
+  {
+    number: bigint("number", { mode: "number" })
+      .primaryKey()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    head: text("head").notNull(),
+    targetHead: text("target_head").notNull(),
+    /** The rule and the compiler it was worked out with: another one asks again. */
+    version: text("version").notNull(),
+    /** The department's id. */
+    department: text("department"),
+    /** An `ExpertsOnlyReason`. Text without a check: a reason of a newer version counts as no answer. */
+    expertsOnly: text("experts_only"),
+    checkedAt: timestamptz("checked_at").notNull(),
+  },
+  (table) => [
+    check(
+      "proposal_document_checks_answer_check",
+      sql`(${table.department} is null) <> (${table.expertsOnly} is null)`,
+    ),
+  ],
+);
 
 /**
  * The audit log (ADR-0021 "One audit port", `audit/store.ts`): one row per ref update, token

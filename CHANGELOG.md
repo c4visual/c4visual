@@ -39,7 +39,7 @@ existing files.
 
 ### Upgrade notes
 
-- Database schema: unchanged
+- Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
 - Manual steps: none in the app. Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
@@ -57,6 +57,18 @@ existing files.
   The page of a process still says when a work instruction is missing. A script that runs `c4visual validate` or
   `c4visual build` with `--max-warnings` can take a lower number. The setting is spec 1.7 of the language; no file
   needs a change (#604).
+- **A department approves its own documents, so KeyUsers gain a right with this upgrade.** A KeyUser may now merge a
+  proposal, decline it or ask back when it changes nothing but work instructions and test cases of their own department, on `main`
+  and in a scenario, whoever wrote it. The text then reads „Freigegeben von …“ instead of „Übernommen von …“. Everything else
+  stays with Experts and admins: a proposal that also changes a process, a drawing, a comment in the file, the catalog or another
+  department, one made from a scenario, and one with a conflict. The server decides this from the files the merge would change.
+  Only a login session counts, never an API token, MCP or a git push. Experts and admins keep every right they
+  have. Whoever should not approve texts must not hold the KeyUser role for that department
+  ([Security overview](docs/operate/security.md), [ADR-0051](docs/adr/0051-departments-approve-their-own-documents.md)) (#569).
+- The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
+  before the upgrade have no writer (#569).
+- The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
+- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
 
 ### Fixed
 
