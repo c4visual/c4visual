@@ -15,6 +15,7 @@ import { DocumentMarkdown } from "../documents/document-markdown";
 import { documentTextQuery } from "../documents/queries";
 import { TextDifference } from "../documents/text-difference-view";
 import { useOtherRefSearch } from "../scenarios/ref-search";
+import { useCompiled } from "../views/compiled";
 import { changesText, type DocumentChange, documentChanges, textPlaces } from "./document-review";
 import { mergeCommit, viewsRef } from "./proposal-review";
 import {
@@ -77,9 +78,10 @@ function ChangedText(props: {
   const { change, context, name } = props;
   const { proposal, review } = context;
   const [open, setOpen] = useState(props.atOnce);
-  const { before, after } = textPlaces(change, review, proposal);
+  const own = useCompiled(proposal.head).data?.model;
+  const { before, after } = textPlaces(change, review, proposal, own);
   const ref = viewsRef(proposal);
-  const text = changesText(change);
+  const text = changesText(change, review);
   return (
     <div className="mt-3 space-y-3" data-document-change={change.entry.key}>
       {text &&
@@ -98,7 +100,7 @@ function ChangedText(props: {
         <p className="text-[13px]">
           <Link
             to="/r/$ref/e/documents/$key"
-            params={{ ref, key: change.entry.key }}
+            params={{ ref, key: after?.commit === proposal.head ? after.key : change.entry.key }}
             search={{ ...toRef(ref), scenario: undefined }}
             aria-label={t("proposals.documents.openNamed", { name })}
             className="font-semibold"

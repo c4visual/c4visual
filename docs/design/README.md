@@ -1174,7 +1174,7 @@ the sent status line.
   enthält einen Fehler, …", "Sie dürfen für Vertrieb keine Vorschläge senden. Ihre Rolle: …",
   "Das hat nicht geklappt. …" with "Erneut versuchen"). No file paths in Key-User mode.
 - **Sent:** the panel body is the upload step's sent state: OK chip "Vorschlag gesendet", "#15
-  „…“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“. Bis zur
+  „…“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“. Bis zur
   Übernahme zeigt Mein Bereich den Stand von main.", "Weitere Änderung" (secondary) and "Vorschlag
   öffnen" (primary). The proposal is the first row of "Meine Vorschläge" ("in Prüfung bei der IT").
 - **Expert mode:** the panel follows the page's department select (no second one in the panel

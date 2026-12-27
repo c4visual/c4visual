@@ -22,7 +22,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { callApi, refQueryKey, refsQuery } from "../../lib/api";
 import { useSettled } from "../../lib/use-settled";
 import { proposalNumberAt } from "../editor/save";
@@ -224,6 +224,8 @@ export type EditSubmitRequest =
       readonly extraChanges?: FileChanges;
     };
 
+type ProposeRequest = Extract<EditSubmitRequest, { readonly title: string }>;
+
 /** The proposal open at `ref`, by the ref list (`proposalNumberAt`). */
 async function proposalAt(queryClient: QueryClient, ref: string) {
   const refs = await queryClient.fetchQuery(refsQuery);
@@ -278,10 +280,13 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
 } {
   const queryClient = useQueryClient();
   const { ref, context } = input;
+  // The same change sent again, after an answer that was lost, is the same request: it finds the proposal it made.
+  const asked = useRef<{ readonly change: string; readonly id: string }>(undefined);
   const mutation = useMutation({
     mutationFn: (request: EditSubmitRequest) => send(queryClient, ref, request),
     // The sent state shows at once; the refreshes run behind it.
     onSuccess: (submitted) => {
+      asked.current = undefined;
       void queryClient.invalidateQueries({ queryKey: editPreviewsKey(ref), refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
@@ -313,11 +318,16 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
           }),
     [mutation.error, mutation.variables, context, ref],
   );
+  const requestIdOf = ({ operations, preview, title, extraChanges }: ProposeRequest) => {
+    const change = JSON.stringify([operations, preview.baseCommit, title, extraChanges]);
+    if (asked.current?.change !== change) asked.current = { change, id: crypto.randomUUID() };
+    return asked.current.id;
+  };
   return {
     submit: (request) =>
       mutation.mutate(
         request.kind === "propose" || request.kind === "approve"
-          ? { ...request, requestId: crypto.randomUUID() }
+          ? { ...request, requestId: requestIdOf(request) }
           : request,
       ),
     retryProposal: () => {

@@ -68,8 +68,12 @@ export type BlockDifference =
       readonly blocks: readonly BlockDifference[];
     };
 
-/** Comparisons of two parts at most, all together: about a tenth of a second. A longer text stays coarser. */
+/** Comparisons of two parts at most, all together: some tenths of a second. A longer text stays coarser. */
 const BUDGET = 8_000_000;
+/** Looking up a word costs about this many of them. */
+const WORD_COST = 20;
+/** So many new parts are tried for each removed one: what was rewritten stands near its place. */
+const NEAR = 25;
 
 /** Two lines with less in common read better as one removed and one added. */
 const ALIKE = 0.4;
@@ -172,7 +176,8 @@ function pairUp<T, D>(
     for (const old of removed) {
       let found: Rewritten<T, D> | undefined;
       let at = next;
-      for (; at < added.length && found === undefined; at++) {
+      const end = Math.min(added.length, next + NEAR);
+      for (; at < end && found === undefined; at++) {
         const { part, place } = added[at] as (typeof added)[number];
         const difference = rewrite(old.part, part);
         if (difference !== undefined) found = { before: old.part, after: part, place, difference };
@@ -310,21 +315,25 @@ function rewriteLine(
   after: readonly Inline[],
   budget: Budget,
 ): LineDifference | undefined {
-  if (!mayBeAlike(before, after)) return undefined;
+  if (!mayBeAlike(before, after, budget)) return undefined;
   const line = differenceOfLine(before, after, budget);
   return line !== undefined && isAlike(line) ? line : undefined;
 }
 
 /** {@link isAlike} can only be true when both lines have enough words in common, in whatever order: that is told quickly. */
-function mayBeAlike(before: readonly Inline[], after: readonly Inline[]): boolean {
+function mayBeAlike(before: readonly Inline[], after: readonly Inline[], budget: Budget): boolean {
+  const [ours, theirs] = [wordsOf(before), wordsOf(after)];
+  const cost = (ours.length + theirs.length) * WORD_COST;
+  if (cost > budget.left) return false;
+  budget.left -= cost;
   const words = new Map<string, number>();
   let [common, old, now] = [0, 0, 0];
-  for (const { leaf } of tokensOf(before)) {
+  for (const { leaf } of ours) {
     if (!("text" in leaf)) continue;
     old += leaf.text.trim().length;
     words.set(leaf.text, (words.get(leaf.text) ?? 0) + 1);
   }
-  for (const { leaf } of tokensOf(after)) {
+  for (const { leaf } of theirs) {
     if (!("text" in leaf)) continue;
     now += leaf.text.trim().length;
     const left = words.get(leaf.text) ?? 0;
@@ -375,6 +384,18 @@ function tokensOf(nodes: readonly Inline[], marks: Token["marks"] = []): Token[]
   });
 }
 
+const KNOWN = new WeakMap<readonly Inline[], readonly Token[]>();
+
+/** {@link tokensOf} of a whole line, once: a removed one is held against many new ones. */
+function wordsOf(line: readonly Inline[]): readonly Token[] {
+  let words = KNOWN.get(line);
+  if (words === undefined) {
+    words = tokensOf(line);
+    KNOWN.set(line, words);
+  }
+  return words;
+}
+
 const isBlank = ({ leaf }: Token) => leaf.kind === "text" && leaf.text.trim() === "";
 const keyOfToken = ({ leaf, marks }: Token) =>
   shown([isBlank({ leaf, marks }) ? " " : leaf, marks]);
@@ -384,7 +405,7 @@ function differenceOfLine(
   after: readonly Inline[],
   budget: Budget,
 ): LineDifference | undefined {
-  const aligned = align(tokensOf(before), tokensOf(after), keyOfToken, budget);
+  const aligned = align(wordsOf(before), wordsOf(after), keyOfToken, budget);
   if (aligned === undefined) return undefined;
   const pictureOf = (state: PartState) =>
     aligned.flatMap(({ state: is, part }) =>

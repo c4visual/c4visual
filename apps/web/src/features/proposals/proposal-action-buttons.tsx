@@ -222,7 +222,7 @@ export function ProposalActions(props: { readonly context: ProposalReviewContext
         proposal={proposal}
         request={merging}
         word={word}
-        takenOver={takenOverFrom(review, viewer).map((key) => names.element(key))}
+        takenOver={takenOverFrom(proposal, review, viewer).map((key) => names.element(key))}
         open={dialog === "merge"}
         onClose={closeDialog}
         onReloadProblem={setNotice}

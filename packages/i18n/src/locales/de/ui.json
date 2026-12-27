@@ -1877,8 +1877,10 @@
       "legendAdded": "neu",
       "legendRemoved": "entfernt",
       "picture": {
+        "added": "Neues Bild",
         "after": "Neu",
-        "before": "Bisher"
+        "before": "Bisher",
+        "removed": "Entferntes Bild"
       },
       "removed": "Entfernt:",
       "same": "Am Text ändert sich nichts.",
@@ -2132,7 +2134,7 @@
       },
       "save": {
         "approved": "Freigegeben",
-        "approvedText": "Die neue Fassung gilt jetzt in {{ref}}. Vorschlag #{{number}} hält fest, dass Text und Freigabe von Ihnen sind.",
+        "approvedText": "Die Änderung gilt jetzt in {{ref}}. Vorschlag #{{number}} hält fest, dass Sie sie geschrieben und freigegeben haben.",
         "helpAppend": "Der Text und die Angaben kommen als weiterer Stand in diesen Vorschlag.",
         "helpApprove": "Als Key-User von {{department}} können Sie den Text gleich freigeben oder ihn als Vorschlag jemand anderem zeigen.",
         "helpCommit": "Der Text und die Angaben werden zusammen gespeichert.",
@@ -2549,7 +2551,7 @@
       "committed": "Gespeichert",
       "committedDescription": "{{ref}} steht jetzt auf {{commit}}.",
       "proposal": "Vorschlag gesendet",
-      "proposalDescription": "#{{number}} „{{title}}“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von {{ref}}."
+      "proposalDescription": "#{{number}} „{{title}}“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von {{ref}}."
     },
     "submit": {
       "answerDocuments": "Erst über die Dokumente entscheiden",
@@ -6670,7 +6672,7 @@
         "button": "Freigeben",
         "changesRequested": "<b>Eine Rückfrage ist noch nicht beantwortet.</b> Mit dem Freigeben wird der Vorschlag trotzdem geschlossen.",
         "changesRequestedBy": "<b>Die Rückfrage von {{name}} ist noch nicht beantwortet.</b> Mit dem Freigeben wird der Vorschlag trotzdem geschlossen.",
-        "description": "Die neue Fassung gilt danach in {{target}}, und Ihr Name steht als Freigabe dabei. Zurück geht es nur mit einem neuen Vorschlag.",
+        "description": "Die Änderung gilt danach in {{target}}. Über einem neuen Text steht Ihr Name als Freigabe. Zurück geht es nur mit einem neuen Vorschlag.",
         "own": "Diesen Vorschlag haben Sie selbst angelegt. Am Dokument steht danach, wenn Text und Freigabe von derselben Person sind.",
         "title": "Vorschlag #{{number}} freigeben?"
       },
@@ -6682,6 +6684,7 @@
         "departments": "Diesen Vorschlag übernimmt die IT, denn er ändert Dokumente mehrerer Abteilungen.",
         "file": "Diesen Vorschlag übernimmt die IT, denn er ändert auch andere Dateien als die der Dokumente.",
         "scenario": "Diesen Vorschlag übernimmt die IT, denn er bringt ein Szenario ein.",
+        "switchMode": "Zum Freigeben oder Ablehnen wechseln Sie oben in den Modus Key-User.",
         "text": "Diesen Vorschlag übernimmt die IT, denn einer der Texte gehört zu keinem Dokument oder lässt sich nicht lesen."
       },
       "before": "Bisherige Fassung",
@@ -6698,8 +6701,8 @@
       "removedText": "Dieser Text entfällt:",
       "sent": "#{{number}} „{{title}}“ wartet auf die Freigabe durch {{department}}. Sie finden ihn unter „Meine Vorschläge“. {{ref}} bleibt bis dahin unverändert.",
       "show": "Text zeigen",
-      "takenOver_one": "Der Text von {{departments}} liest sich danach „Übernommen von {{person}}“, bis die Abteilung ihn bestätigt.",
-      "takenOver_other": "Die Texte von {{departments}} lesen sich danach „Übernommen von {{person}}“, bis die Abteilungen sie bestätigen.",
+      "takenOver_one": "Über neuen Texten von {{departments}} steht danach „Übernommen von {{person}}“, bis die Abteilung sie bestätigt.",
+      "takenOver_other": "Über neuen Texten von {{departments}} steht danach „Übernommen von {{person}}“, bis die Abteilungen sie bestätigen.",
       "title": "Geänderte Dokumente"
     },
     "import": {
@@ -7209,7 +7212,7 @@
         "rename": "umbenannt und geändert"
       },
       "conflictChip": "Konflikt",
-      "conflictNotice": "<b>Dieser Vorschlag muss aktualisiert werden.</b> {{target}} hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn, bevor sie ihn übernimmt; Sie müssen nichts tun.",
+      "conflictNotice": "<b>Dieser Vorschlag muss aktualisiert werden.</b> {{target}} hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn; Sie müssen nichts tun.",
       "conversation": {
         "anchor": "zu {{name}}",
         "anchorLabel": "Bezieht sich auf",
@@ -7568,7 +7571,7 @@
       "commit": "Übernehmen",
       "committing": "Wird übernommen …",
       "description": "Die Dateien werden gegen {{ref}} geprüft. Übernommen wird erst nach Ihrer Bestätigung.",
-      "descriptionKeyUser": "Die Dateien werden gegen {{ref}} geprüft. Als Key-User senden Sie sie als Vorschlag; die IT prüft und übernimmt ihn.",
+      "descriptionKeyUser": "Die Dateien werden gegen {{ref}} geprüft. Als Key-User senden Sie sie als Vorschlag, der dann geprüft wird.",
       "descriptionProposal": "Die Dateien werden gegen {{ref}} geprüft und nach Ihrer Bestätigung ein weiterer Stand des Vorschlags.",
       "done": {
         "description": "{{ref}} steht jetzt auf {{commit}}.",
@@ -7673,7 +7676,7 @@
         "appendedDescription": "Die Dateien sind jetzt ein weiterer Stand von #{{number}} „{{title}}“.",
         "appendedTitle": "Zum Vorschlag hinzugefügt",
         "description": "#{{number}} „{{title}}“ wartet auf die Prüfung.",
-        "descriptionKeyUser": "#{{number}} „{{title}}“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“.",
+        "descriptionKeyUser": "#{{number}} „{{title}}“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“.",
         "open": "Vorschlag öffnen",
         "title": "Vorschlag gesendet"
       },

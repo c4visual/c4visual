@@ -1845,7 +1845,7 @@ describe("the plain notice for Key-User and Management", () => {
   test("a conflict: the notice, no merge panel and no button", async () => {
     const author = await open(SABINE_KEYUSER, refreshServer({ review: conflicted() }));
     const text =
-      "Dieser Vorschlag muss aktualisiert werden. main hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn, bevor sie ihn übernimmt; Sie müssen nichts tun.";
+      "Dieser Vorschlag muss aktualisiert werden. main hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn; Sie müssen nichts tun.";
     let notice = screen.getByText("Dieser Vorschlag muss aktualisiert werden.").closest("p");
     expect(notice?.textContent).toBe(text);
     expect(screen.queryByRole("region", { name: "Übernahme" })).toBeNull();
@@ -1912,7 +1912,7 @@ describe("English", () => {
 
     await open(VIEWER, refreshServer({ review: conflicted() }), "en");
     expect(screen.getByText("This proposal needs an update.").closest("p")?.textContent).toBe(
-      "This proposal needs an update. main has changed in the meantime, also where the proposal changes it. IT updates it before merging; you need to do nothing.",
+      "This proposal needs an update. main has changed in the meantime, also where the proposal changes it. IT updates it; you need to do nothing.",
     );
   });
 

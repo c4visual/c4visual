@@ -103,7 +103,7 @@ describe("the proposals of one Word import", () => {
     );
     // What an Expert's word means for the department's texts (ADR-0049 §7).
     expect(
-      dialog.getByText(/^Der Text von Vertrieb liest sich danach „Übernommen von /),
+      dialog.getByText(/^Über neuen Texten von Vertrieb steht danach „Übernommen von /),
     ).toBeDefined();
     // Enter on the button in the list accepts nothing yet.
     await waitFor(() =>

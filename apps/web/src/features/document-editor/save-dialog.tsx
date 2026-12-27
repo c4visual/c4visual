@@ -221,7 +221,11 @@ export function SaveDocumentDialog(props: {
               {problem !== undefined && (
                 <ReviewProblem
                   retry={
-                    problem.retry !== true ? undefined : alone ? () => void send(sending) : retry
+                    problem.retry !== true
+                      ? undefined
+                      : alone || submit.problem !== undefined
+                        ? () => void send(sending)
+                        : retry
                   }
                 >
                   {editProblemText(problem, textOptions, preview)}

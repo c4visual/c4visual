@@ -406,7 +406,7 @@ describe("saving and approving in one step (ADR-0051)", () => {
     await user.click(dialog.getByRole("button", { name: SAVE }));
     await dialog.findByText("Freigegeben");
     expect(
-      dialog.getByText(/Vorschlag #41 hält fest, dass Text und Freigabe von Ihnen sind/),
+      dialog.getByText(/Vorschlag #41 hält fest, dass Sie sie geschrieben und freigegeben haben/),
     ).toBeDefined();
     expect(sent).toMatchObject([
       {

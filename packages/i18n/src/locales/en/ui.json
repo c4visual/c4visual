@@ -1877,8 +1877,10 @@
       "legendAdded": "new",
       "legendRemoved": "removed",
       "picture": {
+        "added": "New picture",
         "after": "New",
-        "before": "Before"
+        "before": "Before",
+        "removed": "Removed picture"
       },
       "removed": "Removed:",
       "same": "The text does not change.",
@@ -2132,7 +2134,7 @@
       },
       "save": {
         "approved": "Approved",
-        "approvedText": "The new version now applies in {{ref}}. Proposal #{{number}} records that the text and its approval are yours.",
+        "approvedText": "The change now applies in {{ref}}. Proposal #{{number}} records that you wrote and approved it.",
         "helpAppend": "The text and the details become one more version of this proposal.",
         "helpApprove": "As a key user of {{department}} you can approve the text right away, or show it to somebody else as a proposal.",
         "helpCommit": "The text and the details are saved together.",
@@ -2549,7 +2551,7 @@
       "committed": "Saved",
       "committedDescription": "{{ref}} is now at {{commit}}.",
       "proposal": "Proposal sent",
-      "proposalDescription": "#{{number}} “{{title}}” is waiting for IT to review it. You find it under “My proposals”. Until it is accepted, My area shows {{ref}}."
+      "proposalDescription": "#{{number}} “{{title}}” waits for review. You find it under “My proposals”. Until it is accepted, My area shows {{ref}}."
     },
     "submit": {
       "answerDocuments": "Decide about the documents first",
@@ -6670,7 +6672,7 @@
         "button": "Approve",
         "changesRequested": "<b>A request for changes is not answered yet.</b> Approving closes the proposal all the same.",
         "changesRequestedBy": "<b>{{name}}'s request for changes is not answered yet.</b> Approving closes the proposal all the same.",
-        "description": "The new version then applies in {{target}}, with your name as the approval. Going back takes a new proposal.",
+        "description": "The change then applies in {{target}}. A new text carries your name as its approval. Going back takes a new proposal.",
         "own": "You created this proposal yourself. The document then says so when the text and its approval are by the same person.",
         "title": "Approve proposal #{{number}}?"
       },
@@ -6682,6 +6684,7 @@
         "departments": "IT takes this proposal over, since it changes documents of several departments.",
         "file": "IT takes this proposal over, since it also changes files other than those of the documents.",
         "scenario": "IT takes this proposal over, since it brings in a scenario.",
+        "switchMode": "To approve or decline, switch to Key user mode at the top.",
         "text": "IT takes this proposal over, since one of the texts belongs to no document or cannot be read."
       },
       "before": "Previous version",
@@ -6698,8 +6701,8 @@
       "removedText": "This text goes away:",
       "sent": "#{{number}} “{{title}}” waits for {{department}} to approve it. You find it under “My proposals”. {{ref}} stays unchanged until then.",
       "show": "Show text",
-      "takenOver_one": "The text of {{departments}} then reads “Taken over by {{person}}” until the department confirms it.",
-      "takenOver_other": "The texts of {{departments}} then read “Taken over by {{person}}” until the departments confirm them.",
+      "takenOver_one": "New texts of {{departments}} then read “Taken over by {{person}}” until the department confirms them.",
+      "takenOver_other": "New texts of {{departments}} then read “Taken over by {{person}}” until the departments confirm them.",
       "title": "Changed documents"
     },
     "import": {
@@ -7209,7 +7212,7 @@
         "rename": "renamed and changed"
       },
       "conflictChip": "Conflict",
-      "conflictNotice": "<b>This proposal needs an update.</b> {{target}} has changed in the meantime, also where the proposal changes it. IT updates it before merging; you need to do nothing.",
+      "conflictNotice": "<b>This proposal needs an update.</b> {{target}} has changed in the meantime, also where the proposal changes it. IT updates it; you need to do nothing.",
       "conversation": {
         "anchor": "on {{name}}",
         "anchorLabel": "Refers to",
@@ -7568,7 +7571,7 @@
       "commit": "Import",
       "committing": "Importing …",
       "description": "The files are checked against {{ref}}. Nothing is imported until you confirm.",
-      "descriptionKeyUser": "The files are checked against {{ref}}. As a key user you send them as a proposal; IT reviews and merges it.",
+      "descriptionKeyUser": "The files are checked against {{ref}}. As a key user you send them as a proposal, which is then reviewed.",
       "descriptionProposal": "The files are checked against {{ref}} and become another commit of the proposal once you confirm.",
       "done": {
         "description": "{{ref}} is now at {{commit}}.",
@@ -7673,7 +7676,7 @@
         "appendedDescription": "The files are now another commit of #{{number}} “{{title}}”.",
         "appendedTitle": "Added to proposal",
         "description": "#{{number}} “{{title}}” waits for review.",
-        "descriptionKeyUser": "#{{number}} “{{title}}” waits for review by IT. You find it under “My proposals”.",
+        "descriptionKeyUser": "#{{number}} “{{title}}” waits for review. You find it under “My proposals”.",
         "open": "Open proposal",
         "title": "Proposal sent"
       },

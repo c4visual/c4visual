@@ -68,6 +68,7 @@ const guideDiff: ModelDiff = {
   removed: [],
   changed: [],
 };
+const FORM = { origin: "form" } as const;
 const mixedDiff: ModelDiff = { ...textDiff, added: [{ key: "process:x", kind: "process" }] };
 const detail = (approval: ProposalApproval | undefined, more: Partial<ProposalDetail> = {}) =>
   proposalDetail({
@@ -136,13 +137,37 @@ describe("the rules", () => {
   });
 
   test("whose texts read „Übernommen“: only those with a new text", () => {
-    expect(takenOverFrom({ diff: mixedDiff }, expert)).toEqual([VERTRIEB]);
-    expect(takenOverFrom({ diff: textDiff }, both)).toEqual([]);
-    expect(takenOverFrom({ diff: guideDiff }, expert)).toEqual([]);
+    expect(takenOverFrom(FORM, { diff: mixedDiff }, expert)).toEqual([VERTRIEB]);
+    expect(takenOverFrom(FORM, { diff: textDiff }, both)).toEqual([]);
+    expect(takenOverFrom(FORM, { diff: guideDiff }, expert)).toEqual([]);
     const renamed = { ...textDiff.changed[0], fields: [textDiff.changed[0]?.fields[1]] };
-    expect(takenOverFrom({ diff: { ...textDiff, changed: [renamed as never] } }, expert)).toEqual(
-      [],
-    );
+    expect(
+      takenOverFrom(FORM, { diff: { ...textDiff, changed: [renamed as never] } }, expert),
+    ).toEqual([]);
+  });
+
+  test("nothing is said to be taken over where the server records nothing", () => {
+    // What a department approved in a scenario stays approved on its way to main.
+    expect(takenOverFrom({ origin: "scenario" }, { diff: textDiff }, expert)).toEqual([]);
+    const added = {
+      added: [{ key: KEY, kind: "document", department: VERTRIEB }],
+      removed: [],
+      changed: [],
+    } as never;
+    const snapshot = (path: string) => ({
+      truncated: false,
+      items: [{ key: KEY, truncated: false, fields: [{ path: [path], value: "x" }] }],
+    });
+    const of = (path: string) =>
+      takenOverFrom(FORM, { diff: added, addedElements: snapshot(path) as never }, expert);
+    expect(of("url")).toEqual([]);
+    expect(of("file")).toEqual([VERTRIEB]);
+    // The file moved, the text did not change.
+    const moved = {
+      ...textDiff.changed[0],
+      fields: [{ type: "value", path: ["file"], before: "a.md", after: "b.md" }],
+    } as never;
+    expect(takenOverFrom(FORM, { diff: { ...textDiff, changed: [moved] } }, expert)).toEqual([]);
   });
 
   test("who approves is said to everyone who does not", () => {
@@ -160,6 +185,10 @@ describe("the rules", () => {
     expect(line(onlyExperts("content"), textDiff, expert as never)).toBeUndefined();
     expect(line({ by: "experts", reason: "conflict", allowed: false }, textDiff)).toBeUndefined();
     expect(line({ by: "checking", allowed: false }, textDiff)).toBe("checking");
+    // The way on for a KeyUser who looks at it in Management mode.
+    expect(line(byDepartment, textDiff, { ...keyuser, audience: "management" } as never)).toBe(
+      "switchMode",
+    );
     // A proposal about a process is IT's, as ever.
     const process: ModelDiff = {
       added: [{ key: "process:x", kind: "process" }],
@@ -181,6 +210,17 @@ describe("the rules", () => {
     expect(textPlaces(renamed, reviewOf(textDiff), detail(byDepartment))).toEqual({
       before: { commit: TARGET_HEAD, key: "document:vertrieb.alt" },
       after: { commit: HEAD, key: KEY },
+    });
+    // main renamed the document since: the proposal's own head knows it under the old name.
+    const own = {
+      elements: {
+        "document:vertrieb.alt": { key: "document:vertrieb.alt", kind: "document", content: "2" },
+      },
+    } as never;
+    const change = { change: "changed", entry: textDiff.changed[0] } as never;
+    expect(textPlaces(change, reviewOf(textDiff), detail(byDepartment), own).after).toEqual({
+      commit: HEAD,
+      key: "document:vertrieb.alt",
     });
     const merged = detail(undefined, {
       status: "merged",
@@ -283,7 +323,7 @@ describe("the review page", () => {
     expect(screen.queryByText(/kann Vertrieb freigeben/)).toBeNull();
     await user.click(await screen.findByRole("button", { name: "Freigeben" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Vorschlag #10 freigeben?" }));
-    expect(dialog.queryByText(/liest sich danach/)).toBeNull();
+    expect(dialog.queryByText(/steht danach/)).toBeNull();
     // Somebody else wrote it.
     expect(dialog.queryByText(/haben Sie selbst angelegt/)).toBeNull();
     await user.click(dialog.getByRole("button", { name: "Freigeben" }));
@@ -306,7 +346,7 @@ describe("the review page", () => {
     const dialog = within(await screen.findByRole("dialog"));
     expect(
       dialog.getByText(
-        "Der Text von Vertrieb liest sich danach „Übernommen von Dirk Mertens“, bis die Abteilung ihn bestätigt.",
+        "Über neuen Texten von Vertrieb steht danach „Übernommen von Dirk Mertens“, bis die Abteilung sie bestätigt.",
       ),
     ).toBeDefined();
   });

@@ -13,8 +13,10 @@ import {
 } from "@c4visual/api-contract";
 import {
   type ChangedElement,
+  type CompanyModel,
   type DiffEntry,
   type DocumentKey,
+  elementsOfKind,
   isElementKey,
   type ModelDiff,
   type OrgKey,
@@ -72,6 +74,8 @@ export function textPlaces(
   { change, entry }: DocumentChange,
   review: Pick<ProposalReview, "compared" | "head" | "from">,
   proposal: Pick<ProposalDetail, "events">,
+  /** The model at the proposal's head, where the target may have renamed the document since. */
+  own?: CompanyModel,
 ): {
   readonly before: { readonly commit: string; readonly key: DocumentKey } | undefined;
   readonly after: { readonly commit: string; readonly key: DocumentKey } | undefined;
@@ -84,8 +88,25 @@ export function textPlaces(
       change === "added" || review.from === null
         ? undefined
         : { commit: review.from, key: change === "changed" ? formerKey(entry) : key },
-    after: change === "removed" || to === undefined ? undefined : { commit: to, key },
+    after:
+      change === "removed" || to === undefined
+        ? undefined
+        : { commit: to, key: review.compared === "merged" ? key : ownKey(change, entry, own) },
   };
+}
+
+/** The document's key in the proposal itself: the diff names it as the merge result does. */
+function ownKey(
+  change: DocumentChange["change"],
+  entry: DiffEntry | ChangedElement,
+  own: CompanyModel | undefined,
+): DocumentKey {
+  const key = entry.key as DocumentKey;
+  if (own === undefined || Object.hasOwn(own.elements, key) || change !== "changed") return key;
+  const field = (entry as ChangedElement).fields.find(({ path }) => path[0] === "content");
+  const content = field?.type === "value" ? field.after : undefined;
+  const same = elementsOfKind(own, "document").find((document) => document.content === content);
+  return content === undefined ? key : (same?.key ?? key);
 }
 
 /** The key the document had before the proposal renamed it. */
@@ -100,9 +121,27 @@ function formerKey(entry: ChangedElement): DocumentKey {
 /** Fields the text itself shows, or that name files: no line of their own. */
 const TEXT_FIELDS: ReadonlySet<unknown> = new Set(["content", "file"]);
 
-/** Whether the change touches the text, not only what is said about the document. */
-export function changesText({ change, entry }: DocumentChange): boolean {
-  return change !== "changed" || entry.fields.some(({ path }) => TEXT_FIELDS.has(path[0]));
+/** Whether there is a text to read: a new, another or a removed one, not only another name, step or address. */
+export function changesText(
+  change: DocumentChange,
+  review: Pick<ProposalReview, "addedElements">,
+): boolean {
+  return change.change === "removed" || bringsText(change, review);
+}
+
+/** Whether a text comes in, which is what the server records an approval for: not a link to another system, not a moved file. */
+function bringsText(
+  { change, entry }: DocumentChange,
+  review: Pick<ProposalReview, "addedElements">,
+): boolean {
+  if (change === "removed") return false;
+  if (change === "changed") {
+    return entry.fields.some(
+      (field) => field.path[0] === "content" && field.type === "value" && field.after !== undefined,
+    );
+  }
+  const added = review.addedElements?.items.find(({ key }) => key === entry.key);
+  return added === undefined || added.fields.some(({ path }) => TEXT_FIELDS.has(path[0]));
 }
 
 export function isTextField({ path }: { readonly path: readonly unknown[] }): boolean {
@@ -163,16 +202,15 @@ function standsFor(
 
 /** The departments whose texts will read „Übernommen von …“ when the viewer lets the proposal in, sorted. */
 export function takenOverFrom(
-  review: Pick<ProposalReview, "diff"> | undefined,
+  proposal: Pick<ProposalDetail, "origin">,
+  review: Pick<ProposalReview, "diff" | "addedElements"> | undefined,
   viewer: Pick<ApprovalViewer, "role" | "departments">,
 ): OrgKey[] {
-  if (review === undefined) return [];
+  // A text approved in a scenario keeps that approval on its way to `main`, and which ones are is not known here.
+  if (review === undefined || proposal.origin === "scenario") return [];
   const departments = documentChanges(review.diff).flatMap((change) => {
     const { department } = change.entry;
-    return change.change !== "removed" &&
-      changesText(change) &&
-      department !== undefined &&
-      !standsFor(department, viewer)
+    return bringsText(change, review) && department !== undefined && !standsFor(department, viewer)
       ? [department]
       : [];
   });
@@ -183,6 +221,8 @@ export function takenOverFrom(
 export type ApproverLine =
   | { readonly key: "department"; readonly department: OrgKey }
   | { readonly key: "checking" }
+  /** Somebody who may approve it, in Management mode. */
+  | { readonly key: "switchMode" }
   | {
       readonly key: "scenario" | "catalog" | "file" | "departments" | "content" | "text";
     };
@@ -194,6 +234,9 @@ export function approverLine(
 ): ApproverLine | undefined {
   const { approval } = proposal;
   if (proposal.status !== "open" || approval === undefined) return undefined;
+  if (approvesAsKeyUser(approval, { ...viewer, audience: "keyuser" })) {
+    if (!showsEditEntries(viewer.audience)) return { key: "switchMode" };
+  }
   if (approval.by === "department") {
     return approvesAsKeyUser(approval, viewer)
       ? undefined

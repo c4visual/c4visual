@@ -226,3 +226,23 @@ test("long texts: words of what fits, then whole parts, then none; never a page 
     textDifference(parseMarkdown(long("alt", 4000)), parseMarkdown(long("neu", 4000))),
   ).toBeUndefined();
 });
+
+test("texts that have nothing in common are compared in a moment", () => {
+  // Each new part would be held against each removed one.
+  let seed = 7;
+  const word = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return `w${(seed % 90_000).toString(36)}`;
+  };
+  const paragraph = () => Array.from({ length: 20 }, word).join(" ");
+  const text = (count: number) => Array.from({ length: count }, paragraph).join("\n\n");
+  const table = (rows: number) =>
+    `| A | B | C |\n|---|---|---|\n${Array.from({ length: rows }, () => `| ${paragraph()} | ${word()} | ${paragraph()} |`).join("\n")}`;
+  for (const make of [() => text(1000), () => text(2500), () => table(800)]) {
+    const [before, after] = [parseMarkdown(make()), parseMarkdown(make())];
+    const start = performance.now();
+    textDifference(before, after);
+    // Seconds before the budget counted every attempt; far above what it takes now, so that a busy machine passes.
+    expect(performance.now() - start).toBeLessThan(1500);
+  }
+});

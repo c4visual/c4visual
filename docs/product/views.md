@@ -856,7 +856,7 @@ every role, with a count badge of what waits for the viewer, at `/r/$ref/review`
   the text and who wrote it, also when that is one person.
 - **Who approves** ([ADR-0051](../adr/0051-departments-approve-their-own-documents.md)): a KeyUser who may gets „Ablehnen“,
   „Rückfrage“ and „Freigeben“ in Key-User mode, the one exception to actions in Expert mode only. Everyone else reads which department can,
-  or, on a proposal about documents, why only IT can. An Expert's button reads „Übernehmen“, and the dialog says that the
+  or, on a proposal about documents, why only IT can; in Management mode a KeyUser who may reads that Key-User mode has the buttons. An Expert's button reads „Übernehmen“, and the dialog says that the
   text then reads „Übernommen von …“; it reads „Freigeben“ where the merge is the approval (a document about a system, or an
   Expert who is a KeyUser of that department).
 - **Lokale Elemente:** the department-owned `local` elements (shadow IT, C4V-LOC-001) by

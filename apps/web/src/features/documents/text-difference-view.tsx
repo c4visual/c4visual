@@ -36,7 +36,7 @@ import {
 } from "./text-difference";
 
 const ADDED = "bg-accent-tint underline decoration-accent decoration-1 underline-offset-4";
-const REMOVED = "text-text-muted line-through";
+const REMOVED = "text-text-muted line-through [&_img]:opacity-50";
 /** A whole part: a bar beside it, so that a long new paragraph is not underlined from end to end. */
 const ADDED_PART = "rounded-r-md border-accent border-l-[3px] bg-accent-tint px-3 py-1";
 const REMOVED_PART =
@@ -253,16 +253,26 @@ function PieceView({
   readonly state: PartState;
   readonly nodes: readonly Inline[];
 }) {
+  const { t } = useTranslation();
   if (state === "same") return <Inlines nodes={nodes} />;
   const Mark = state === "added" ? "ins" : "del";
   return (
     // Apart from its neighbour: a "2" struck beside a new "3" must not read as 23.
     <Mark className={cn("mx-0.5 rounded-sm", state === "added" ? ADDED : REMOVED)}>
       <Spoken state={state} />
+      {/* Neither a line below nor one through a picture shows on it. */}
+      {hasPicture(nodes) && (
+        <span className="my-1 block w-fit rounded border border-border-control border-dashed px-2 text-[13px] text-text-2">
+          {t(`documents.difference.picture.${state}`)}
+        </span>
+      )}
       <Inlines nodes={nodes} />
     </Mark>
   );
 }
+
+const hasPicture = (nodes: readonly Inline[]): boolean =>
+  nodes.some((node) => ("children" in node ? hasPicture(node.children) : node.kind === "picture"));
 
 /** The old and the new picture beside each other, below each other on a phone. */
 function PictureChange({ pair }: { readonly pair: PicturePair }) {

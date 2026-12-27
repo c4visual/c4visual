@@ -1,6 +1,6 @@
 # Keep your department current
 
-<p class="lead">For key users: how to keep your department's processes, roles, tools and master data current in C4visual, without code and without help from IT. Every change goes to IT as a proposal, except a process's review status.</p>
+<p class="lead">For key users: how to keep your department's processes, roles, tools and master data current in C4visual, without code and without help from IT. Every change goes to IT as a proposal, except a process's review status and the documents your department approves itself.</p>
 
 How to read the views is in [Read the company architecture](read-the-architecture.md). This page
 starts where you change something.
@@ -330,7 +330,8 @@ right process and opens them there. Once your department has its first work inst
    diagram, or at the warning in **My area**.
 2. Enter the **Name** and the **Address in the other system**. Copy the address from your browser.
 3. Choose the **Kind**, the **Process** and, if the document is about one step, the **Step**.
-4. **Send proposal**. Once an Expert merges it, the document stands at the process, and a warning about it is gone.
+4. **Send proposal**. Once it is approved, by a key user of the department or an Expert, the document stands at the process, and a warning
+   about it is gone.
 
 ## Delete a process
 
@@ -473,8 +474,8 @@ request for changes.
 2. Open the proposal. Under the title it says who asked, with two buttons:
    - **Reply** opens the reply field under the **Conversation**. Write and click **Send**.
    - **Change proposal**, when the Rückfrage asks for a correction.
-3. Your reply, a change or an update settles the Rückfrage: the status is **In review by IT**
-   again.
+3. Your reply, a change or an update settles the Rückfrage: the proposal waits
+   for its review again.
 
 You can comment in the **Conversation** at any time: write the text, choose **The whole proposal**
 or a changed element under **Refers to**, then **Comment**. **Edit** and **Delete** change or

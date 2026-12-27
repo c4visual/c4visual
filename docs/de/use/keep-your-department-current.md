@@ -1,6 +1,6 @@
 # Den eigenen Bereich pflegen
 
-<p class="lead">Für Key-User: wie Sie Prozesse, Rollen, Werkzeuge und Stammdaten Ihrer Abteilung in C4visual aktuell halten, ohne Code und ohne Hilfe der IT. Jede Änderung geht als Vorschlag an die IT, außer dem Status eines Prozesses.</p>
+<p class="lead">Für Key-User: wie Sie Prozesse, Rollen, Werkzeuge und Stammdaten Ihrer Abteilung in C4visual aktuell halten, ohne Code und ohne Hilfe der IT. Jede Änderung geht als Vorschlag an die IT, außer den Dokumenten, die Ihre Abteilung selbst freigibt, und dem Status eines Prozesses.</p>
 
 Wie Sie die Ansichten lesen, steht in [Die Unternehmensarchitektur lesen](read-the-architecture.md).
 Diese Seite beginnt dort, wo Sie etwas ändern.
@@ -355,7 +355,8 @@ unter **Zu prüfen**, welchen ihrer Prozesse auf einem Wertstrom noch eine fehlt
    Prozesses neben dem Diagramm oder bei der Warnung in **Mein Bereich**.
 2. Füllen Sie **Name** und **Adresse im anderen System** aus. Kopieren Sie die Adresse aus Ihrem Browser.
 3. Wählen Sie die **Art**, den **Prozess** und, wenn das Dokument nur einen Schritt betrifft, den **Schritt**.
-4. **Vorschlag senden**. Sobald ein Experte ihn übernimmt, steht das Dokument beim Prozess, und eine Warnung dazu ist weg.
+4. **Vorschlag senden**. Sobald ihn ein Key-User der Abteilung freigibt oder ein Experte übernimmt, steht das Dokument beim Prozess, und eine
+   Warnung dazu ist weg.
 
 ## Einen Prozess löschen
 
@@ -507,8 +508,8 @@ um Änderung.
    - **Antworten** öffnet das Antwortfeld unter dem **Gespräch**. Schreiben Sie und klicken Sie auf
      **Senden**.
    - **Vorschlag ändern**, wenn die Rückfrage um eine Korrektur bittet.
-3. Ihre Antwort, eine Änderung oder eine Aktualisierung erledigt die Rückfrage: Der Status ist wieder
-   **in Prüfung bei der IT**.
+3. Ihre Antwort, eine Änderung oder eine Aktualisierung erledigt die Rückfrage: Der Vorschlag wartet
+   wieder auf seine Prüfung.
 
 Im **Gespräch** können Sie jederzeit kommentieren: Text schreiben, unter **Bezieht sich auf** **Den
 ganzen Vorschlag** oder ein geändertes Element wählen, dann **Kommentieren**. **Bearbeiten** und

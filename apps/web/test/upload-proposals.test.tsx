@@ -120,7 +120,7 @@ describe("KeyUsers send the upload as a proposal", () => {
     const dialog = screen.getByRole("dialog", { name: "Dateien hochladen" });
     expect(
       within(dialog).getByText(
-        "Die Dateien werden gegen main geprüft. Als Key-User senden Sie sie als Vorschlag; die IT prüft und übernimmt ihn.",
+        "Die Dateien werden gegen main geprüft. Als Key-User senden Sie sie als Vorschlag, der dann geprüft wird.",
       ),
     ).toBeTruthy();
     const input = dialog.querySelector<HTMLInputElement>('input[type="file"]');
@@ -162,7 +162,7 @@ describe("KeyUsers send the upload as a proposal", () => {
 
     const sent = await within(dialog).findByRole("status");
     expect(sent.textContent).toBe(
-      "Vorschlag gesendet#14 „Vertriebsinnendienst: 14 Personen“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“.",
+      "Vorschlag gesendet#14 „Vertriebsinnendienst: 14 Personen“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“.",
     );
     expect(proposed).toEqual([
       {
@@ -515,7 +515,7 @@ test("in English", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Send proposal" }));
 
   expect((await within(dialog).findByRole("status")).textContent).toBe(
-    "Proposal sent#14 “Vertriebsinnendienst: 14 Personen” waits for review by IT. You find it under “My proposals”.",
+    "Proposal sent#14 “Vertriebsinnendienst: 14 Personen” waits for review. You find it under “My proposals”.",
   );
   expect(within(dialog).getByRole("link", { name: "Open proposal" })).toBeTruthy();
 });
