@@ -36,10 +36,12 @@ export function previousReleases(version, changelog) {
   const own = sections.findIndex((section) => section.title === `[${version}]`);
   if (own === -1) throw new Error(`CHANGELOG.md has no [${version}] section`);
   const unreleased = sections.find((section) => section.title === "Unreleased");
+  // By version, not by place: a later patch of an older minor stands above this one.
   const releases = sections
-    .slice(unreleased?.notes ? own : own + 1)
     .map((section) => section.title.slice(1, -1))
-    .filter((title) => STABLE.test(title));
+    .filter((title) => STABLE.test(title) && !olderThan(version, title))
+    .filter((title) => title !== version || unreleased?.notes)
+    .sort((a, b) => (olderThan(a, b) ? 1 : -1));
   if (releases.length === 0) throw new Error(`CHANGELOG.md names no release before ${version}`);
   return releases;
 }
@@ -99,10 +101,7 @@ export function supportedReleases([newest, ...older]) {
   const last = new Map([[minorOf(newest), newest]]);
   for (const version of older) {
     if (olderThan(version, OLDEST_RELEASE.version)) continue;
-    const known = last.get(minorOf(version));
-    if (known === undefined || (known !== newest && olderThan(known, version))) {
-      last.set(minorOf(version), version);
-    }
+    if (!last.has(minorOf(version))) last.set(minorOf(version), version);
   }
   return [...last.values()];
 }

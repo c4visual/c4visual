@@ -1387,7 +1387,7 @@ describe("the operator guides agree with the code (#430)", () => {
       expect(read(page), page).toContain(`\`The database is from a C4visual before ${version}\``);
     }
     expect(read("apps/server/src/db/migrate.ts")).toContain(
-      "`The database is from a C4visual before ${oldest.version},",
+      `\`The database is from a C4visual before \${oldest.version},`,
     );
   });
 

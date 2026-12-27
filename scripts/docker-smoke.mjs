@@ -1316,7 +1316,14 @@ async function readReport(cookie, { id, valueStream }) {
  * between the proposal's commit and its records: a trigger refuses the first record. Returns the
  * reserved proposal with the commit its branch holds.
  */
-async function submitHalfway(cookie, drafted) {
+async function submitHalfway(cookie, { id, revision }) {
+  // The tab that drafted it held the interview for a minute; its review needs no AI.
+  const acquired = await request("POST", `/api/v1/interviews/${id}/review/writer`, {
+    cookie,
+    body: { takeover: true },
+  });
+  check(acquired.status === 200 && acquired.json.writable, "the participant is back at it");
+  const drafted = { id, revision, writer: acquired.json.writer };
   const consent = await confirmInterview(cookie, drafted);
   await fixtureSql(`CREATE FUNCTION smoke_stop_submission() RETURNS trigger LANGUAGE plpgsql AS
       $$ BEGIN RAISE EXCEPTION 'smoke test: the submission stops here'; END $$;
@@ -1592,12 +1599,8 @@ async function fillRelease(publicUrl) {
   const { pushed, git } = await gitPush(cookie, uploaded);
   const errors = (await mainDiagnostics(cookie)).filter((row) => row.startsWith("error "));
   const proposals = await createProposals(cookie, pushed);
-  // The mail round reads no event of the last two seconds: with older ones, the server's restart in
-  // createInterviewData queues the mails about them, however fast it is.
-  await fixtureSql("UPDATE proposal_events SET at = at - interval '10 seconds';");
   const interview = await createInterviewData(cookie, userId, { withProcess: true });
   const report = await storeReport(cookie, pushed, userId);
-  const pending = await submitHalfway(cookie, interview.process);
   const picture = await storePicture(cookie);
   const document = await documentApproval(cookie);
   const confirmation = document === null ? null : await confirmDocument(cookie);
@@ -1612,11 +1615,19 @@ async function fillRelease(publicUrl) {
     proposal: proposals.open.number,
     publicUrl,
   });
+  // The first search makes the index, which the old version would else make 10 seconds after a start.
+  if (document !== null) await findsDocument(cookie, "documents");
+  const help = await sayWhereHelpIs(cookie);
+  await readMailEvents(proposals.open.number);
+  // Last, so that no restart of the old version finishes it.
+  const pending = await submitHalfway(cookie, interview.process);
+  await forgetDocument();
   for (const [what, seeded] of Object.entries({
     "pictures of documents": picture,
     "documents and their approvals": document,
     "confirmations of documents": confirmation,
     "reports of readers": reports,
+    "place that says where readers find help": help,
     "Word imports": wordImport,
   })) {
     if (seeded === null) console.log(`--   this release has no ${what}: tried after the upgrade`);
@@ -1648,7 +1659,7 @@ async function fillRelease(publicUrl) {
 export const FIRST_START_MS = 12_000;
 
 /** The tables once the first start's background work is over: a second later they are the same. */
-async function settledTables(startedAt) {
+async function settledTables(startedAt, documents) {
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   await pause(startedAt + FIRST_START_MS - Date.now());
   let tables = await readTables(fixtureSql);
@@ -1656,10 +1667,15 @@ async function settledTables(startedAt) {
     await pause(1000);
     const later = await readTables(fixtureSql);
     const indexed = new Set(later.document_texts.map(({ content }) => content));
+    const again = [later.document_approvals, later.document_facts].every((rows) =>
+      rows.some(({ document }) => document === FORGOTTEN),
+    );
     if (
       isDeepStrictEqual(tables, later) &&
+      (!documents || again) &&
       later.document_approvals.every(({ content }) => indexed.has(content))
     ) {
+      if (documents) check(true, "upgrade: a document without records has them again, from git");
       return later;
     }
     tables = later;
@@ -1667,13 +1683,68 @@ async function settledTables(startedAt) {
   throw new Error("check failed: the work of the first start ends within a minute");
 }
 
-/** The Expert's mails about the proposals wait in the queue: at the latest with the next round, 30 seconds on. */
-async function queuedMails() {
-  for (let tries = 0; tries < 60; tries++) {
-    if ((await fixtureSql("SELECT count(*) FROM mail_outbox;")) !== "0") return;
+/** „Wo gibt es Hilfe?“ (ADR-0052); `null` from a release before 0.6.1, which has no such route. */
+async function sayWhereHelpIs(cookie) {
+  const body = { text: "Schichtleitung fragen", link: null };
+  const saved = await request("PUT", "/api/v1/admin/reader-report-help", { cookie, body });
+  if (saved.status === 404) return null;
+  check(saved.status === 200, "an admin says where readers find help");
+  return body;
+}
+
+/** Asks `query` every second until it answers `t`: `what` is true at the latest after a minute and a half. */
+async function until(query, what) {
+  for (let tries = 0; tries < 90; tries++) {
+    if ((await fixtureSql(query)) === "t") return check(true, what);
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error("check failed: the Expert's mails about the proposals are queued");
+  check(false, what);
+}
+
+/**
+ * The release reads every event of a proposal for its mails, as it has long done in a real install, and
+ * the mail about `sent` counts as sent. Its round reads nothing of the last two seconds and comes every
+ * 30: with older events and a restart, which the env file of createInterviewData needs anyway, at once.
+ */
+async function readMailEvents(sent) {
+  await fixtureSql("UPDATE proposal_events SET at = at - interval '10 seconds';");
+  await waitHealthy();
+  await until(
+    `SELECT NOT EXISTS (SELECT 1 FROM proposal_events e WHERE id > (SELECT last_event_id FROM mail_cursor)
+      AND NOT EXISTS (SELECT 1 FROM mail_scanned_events WHERE event_id = e.id))
+      AND (SELECT count(DISTINCT proposal) = 2 FROM mail_outbox);`,
+    "the Expert's mails about the two open proposals are queued",
+  );
+  // A release that knows whose turn it is notes that in the same or the next round.
+  if ("proposal_mail_duties" in (await readTables(fixtureSql))) {
+    await dutiesNoted("the release has noted who decides");
+  }
+  await fixtureSql(`UPDATE mail_outbox SET sent_at = now() WHERE proposal = ${sent};`);
+}
+
+/** The mail rounds have looked at every open proposal but `except`, and told whom they wanted to. */
+const dutiesNoted = (what, except = 0) =>
+  until(
+    `SELECT count(*) > 0 AND bool_and(d.answer IS NOT NULL AND NOT d.silent)
+      FROM proposals p LEFT JOIN proposal_mail_duties d ON d.number = p.number
+      WHERE p.status = 'open' AND p.number <> ${except};`,
+    what,
+  );
+
+/** The document whose records {@link forgetDocument} takes away. */
+const FORGOTTEN = "document:logistik.wareneingang_testen";
+
+/**
+ * Takes the records of one document away: who stands behind it, what it rests on, its words. The next
+ * start makes them from git, as for a repository that was restored or adopted. Nothing in a release
+ * without documents.
+ */
+async function forgetDocument() {
+  if (!("document_texts" in (await readTables(fixtureSql)))) return;
+  await fixtureSql(`DELETE FROM document_texts WHERE content IN
+      (SELECT content FROM document_approvals WHERE document = '${FORGOTTEN}');
+    DELETE FROM document_facts WHERE document = '${FORGOTTEN}';
+    DELETE FROM document_approvals WHERE document = '${FORGOTTEN}';`);
 }
 
 /** Every branch, tag and archived proposal of the stack's repository with its commit. */
@@ -1685,7 +1756,7 @@ async function allRefs() {
 /** What the first start on the old volumes made of them, before anybody signs in. */
 async function checkFirstStart(before, startedAt) {
   const { pending } = before;
-  const tables = await settledTables(startedAt);
+  const tables = await settledTables(startedAt, before.document !== null);
   const lost = lostRows(
     before.tables,
     tables,
@@ -1716,9 +1787,16 @@ async function checkFirstStart(before, startedAt) {
     filled.every((table) => FILLED_AT_START.includes(table)),
     `upgrade: they start empty, but for what the server records itself (${filled.join(", ")})`,
   );
-  const old = new Set(before.tables.mail_outbox.map(({ id }) => id));
+}
+
+/** The mail rounds after the upgrade have looked at the open proposals, and told nobody about an old one. */
+async function checkMails({ tables, pending }) {
+  // The submission it finished is a new proposal: the Expert may hear of that one.
+  await dutiesNoted("upgrade: the mail rounds have looked at the old proposals", pending.number);
+  const old = new Set(tables.mail_outbox.map(({ id }) => id));
+  const { mail_outbox: queue } = await readTables(fixtureSql);
   check(
-    tables.mail_outbox.every((mail) => old.has(mail.id) || mail.proposal === pending.number),
+    queue.every((mail) => old.has(mail.id) || mail.proposal === pending.number),
     "upgrade: nobody gets a mail about a proposal that was open before",
   );
 }
@@ -1792,6 +1870,7 @@ async function checkUpgraded(before) {
     "upgrade: a reader's report is open at its place",
   );
 
+  await checkMails(before);
   let head = before.main;
   for (const { number, head: expectedHead } of [
     proposals.open,
@@ -1807,9 +1886,7 @@ async function checkUpgraded(before) {
   await checkInstructions(before, head);
 
   // What only the new version stores is seeded as well by now.
-  const help = { text: "Schichtleitung fragen", link: null };
-  const helped = await request("PUT", "/api/v1/admin/reader-report-help", { cookie, body: help });
-  check(helped.status === 200, "upgrade: an admin says where readers find help");
+  check((await sayWhereHelpIs(cookie)) !== null, "upgrade: and the dialog shows it");
   const unseeded = unseededTables(await readTables(fixtureSql));
   check(
     unseeded.length === 0,
@@ -1925,7 +2002,6 @@ async function upgradeFrom(from, options, pulled) {
     check(released.version === from, `release ${released.version} is running`);
     const before = await fillRelease(common.publicUrl);
     before.version = from;
-    await queuedMails();
     before.refs = await allRefs();
 
     await old.compose(["stop", "c4visual"]);

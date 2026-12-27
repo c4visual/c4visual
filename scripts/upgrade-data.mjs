@@ -16,6 +16,7 @@ export const UNSEEDED_TABLES = {
   proposal_write_intents: "lives during one write to a proposal",
   direct_commit_intents: "lives during one commit",
   mail_scanned_events: "read marks of one mail round, behind mail_cursor",
+  work_summary_mails: "what the weekly mail saw last; without it the next Monday only takes note",
   document_change_origins: "derived from git, may be truncated at any time",
   proposal_document_checks: "derived from git, may be truncated at any time",
 };
@@ -37,7 +38,7 @@ export const FILLED_AT_START = [
 /** The tables whose rows are a cache: another version makes them anew. */
 export const CACHES = ["compiled_models", "document_texts", ...Object.keys(UNSEEDED_TABLES)];
 
-/** The columns that say when something was used last, or how often its delivery was tried. */
+/** The columns that say when something was used last, or what a mail round saw and tried. */
 const USE_COLUMNS = {
   users: ["last_login_at"],
   sessions: ["last_seen_at", "expires_at"],
@@ -45,7 +46,8 @@ const USE_COLUMNS = {
   interview_invitation_mails: ["attempts", "next_attempt_at"],
   value_stream_report_mails: ["attempts", "next_attempt_at"],
   value_stream_report_schedules: ["last_checked_at", "last_outcome", "last_reason"],
-  mail_cursor: ["last_event_id"],
+  mail_cursor: ["last_event_id", "duties_at"],
+  proposal_mail_duties: ["duty", "answer", "told", "silent"],
 };
 
 /** Every row of every table of the app, as JSON: `{ table: [row, …] }`. */

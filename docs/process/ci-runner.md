@@ -202,10 +202,11 @@ install does with a release, also one that skips some
   `UNSEEDED_TABLES`. What the release cannot store yet is named in the log and tried after the upgrade.
 - Then this checkout's `compose.yaml` and the image just built start on the same volumes, with only
   `C4V_IMAGE` changed in the env file. The test waits for the work of the first start (the records of
-  who stands behind the texts, the search index); then every stored row and every ref has to be as
-  before, new tables start empty, and nobody is mailed about an old proposal. Main, the session, the account's sign-in, git with the old
-  token, the proposals, comments, interviews and the report have to be there, the workspace compiles
-  without a new error, the interrupted submission is finished with the commit the old version
+  who stands behind the texts, the search index), and one document whose records were taken away has
+  them again from git. Then every stored row and every ref has to be as before, new tables start
+  empty, and once the mail rounds have looked at the old proposals, nobody is mailed about them. Main,
+  the session, the account's sign-in, git with the old token, the proposals, comments, interviews and
+  the report have to be there, the workspace compiles without a new error, the interrupted submission is finished with the commit the old version
   wrote, and both old proposals merge. What the upgrade notes promise is asserted too: coming from
   before 0.6.1, no `C4V-DOC-006` appears until a department has a work instruction. An error line in
   the new version's log fails the test.

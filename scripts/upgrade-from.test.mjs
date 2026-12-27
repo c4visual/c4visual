@@ -38,7 +38,7 @@ test("between two releases the root version is the previous one", () => {
   ]);
 });
 
-test("on the commit that releases a version the one before it is, in file order", () => {
+test("on the commit that releases a version the one before it is, by version", () => {
   expect(previousReleases("0.5.0", changelog("", "0.5.0", "0.4.10", "0.4.9"))[0]).toBe("0.4.10");
 });
 
@@ -119,12 +119,12 @@ test("supported: the newest published release and the last of each earlier minor
     "0.5.1",
     "0.4.5",
   ]);
-  // The newest stands for its own minor, also when a later patch of an older one follows it in the file.
-  expect(supportedReleases(["0.6.0", "0.5.1", "0.4.5", "0.5.2"])).toEqual([
-    "0.6.0",
-    "0.5.2",
-    "0.4.5",
-  ]);
+  // A later patch of an older minor, above the root version in the file: by version, not by place.
+  expect(
+    supportedReleases(
+      previousReleases("0.6.0", changelog(entries, "0.5.2", "0.6.0", "0.5.1", "0.4.5")),
+    ),
+  ).toEqual(["0.6.0", "0.5.2", "0.4.5"]);
   expect(supportedReleases(["1.0.0", "0.10.2", "0.10.1", "0.9.9"])).toEqual([
     "1.0.0",
     "0.10.2",
