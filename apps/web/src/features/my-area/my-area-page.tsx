@@ -445,15 +445,13 @@ function MyArea(props: {
       />
       <StartInterview key={area.key} department={area.key} currentRef={currentRef} />
       {showsEditEntries(audience) && seesWaiting(session, currentRef, area.key) && (
-        <div className="mb-4">
-          <WaitingPanel
-            key={panelKey}
-            currentRef={currentRef}
-            scope={area.key}
-            model={model}
-            commit={compiled.commit}
-          />
-        </div>
+        <WaitingPanel
+          key={panelKey}
+          currentRef={currentRef}
+          scope={area.key}
+          model={model}
+          commit={compiled.commit}
+        />
       )}
       {/* Content and rail side by side from a 68rem wide page; below it the rail follows the grid. */}
       <div className="@container">
