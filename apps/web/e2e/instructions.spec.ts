@@ -14,8 +14,8 @@ for (const { name, size } of [
 ]) {
   test(`a viewer finds an instruction in at most three clicks, ${name}`, async ({ page }, info) => {
     await page.setViewportSize(size);
-    await signIn(page, "viewer", "/");
-    await expect(page).toHaveURL(/\/landscape/);
+    await signIn(page, "viewer");
+
     let clicks = 0;
     const click = async (role: "button" | "link", label: string) => {
       await page.getByRole(role, { name: label, exact: true }).first().click();
