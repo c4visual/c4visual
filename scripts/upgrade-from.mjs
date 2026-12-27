@@ -1,16 +1,22 @@
-// What `node scripts/docker-smoke.mjs --upgrade-from <supported|previous|version,…>` needs beside the
+// What `node scripts/docker-smoke.mjs --upgrade-from <tested|previous|version,…>` needs beside the
 // smoke test itself: which releases an install may come from, a release's own files, and the
 // comparison of data across two versions. Tests: scripts/upgrade-from.test.mjs.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { OLDEST_RELEASE } from "../apps/server/src/db/oldest-release.ts";
 import { composeEnv, ROOT, run } from "./compose-stack.mjs";
 import { changelogSections } from "./release.mjs";
 import { MANIFEST_TYPES } from "./release-publication.mjs";
 
 /** Where the releases are published: their tags and, as ghcr.io/c4visual/c4visual, their images. */
 export const RELEASE_REPOSITORY = "https://github.com/c4visual/c4visual.git";
+
+/**
+ * The oldest release the upgrade is tested from: the first that `fillRelease` can fill (value stream
+ * reports). The install guide and the runbook name it (scripts/docs.test.mjs). Nothing refuses an older
+ * install: its migrations are applied in order as well.
+ */
+export const OLDEST_TESTED_RELEASE = "0.4.0";
 
 const STABLE = /^\d+\.\d+\.\d+$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -74,19 +80,19 @@ export async function isPublished(version, fetcher = fetch) {
   throw new Error(`Whether release ${version} is published is unknown (HTTP ${manifest.status})`);
 }
 
-/** Checks the value of `--upgrade-from`: `supported`, `previous`, or releases separated by commas. */
+/** Checks the value of `--upgrade-from`: `tested`, `previous`, or releases separated by commas. */
 export function upgradeVersions(value) {
-  if (value === "supported" || value === "previous") return value;
+  if (value === "tested" || value === "previous") return value;
   const versions = typeof value === "string" ? value.split(",") : [];
   if (versions.length === 0 || !versions.every((version) => VERSION.test(version))) {
     throw new Error(
-      "--upgrade-from needs supported, previous or released versions such as 0.4.5,0.5.1",
+      "--upgrade-from needs tested, previous or released versions such as 0.4.5,0.5.1",
     );
   }
-  const early = versions.find((version) => olderThan(version, OLDEST_RELEASE.version));
+  const early = versions.find((version) => olderThan(version, OLDEST_TESTED_RELEASE));
   if (early !== undefined) {
     throw new Error(
-      `--upgrade-from needs supported releases: ${early} is before ${OLDEST_RELEASE.version}`,
+      `--upgrade-from needs a release the test can fill: ${early} is before ${OLDEST_TESTED_RELEASE}`,
     );
   }
   return versions;
@@ -94,13 +100,13 @@ export function upgradeVersions(value) {
 
 /**
  * The releases CI upgrades from, of `releases` (newest first, the first one published): that one, and the
- * last of each earlier minor down to {@link OLDEST_RELEASE}.
+ * last of each earlier minor down to {@link OLDEST_TESTED_RELEASE}.
  */
-export function supportedReleases([newest, ...older]) {
+export function testedReleases([newest, ...older]) {
   const minorOf = (version) => version.split(".").slice(0, 2).join(".");
   const last = new Map([[minorOf(newest), newest]]);
   for (const version of older) {
-    if (olderThan(version, OLDEST_RELEASE.version)) continue;
+    if (olderThan(version, OLDEST_TESTED_RELEASE)) continue;
     if (!last.has(minorOf(version))) last.set(minorOf(version), version);
   }
   return [...last.values()];
@@ -108,7 +114,7 @@ export function supportedReleases([newest, ...older]) {
 
 /**
  * The releases to upgrade from: the ones named; for `previous` the newest of {@link previousReleases}
- * that is published; for `supported` {@link supportedReleases} from that one on. The root version is not
+ * that is published; for `tested` {@link testedReleases} from that one on. The root version is not
  * published yet from the merge of the release commit to the end of its publication, when another change
  * merges in between.
  */
@@ -121,7 +127,7 @@ export async function resolveUpgradeVersions(
   const releases = previousReleases(version, read("CHANGELOG.md"));
   for (const [index, release] of releases.entries()) {
     if (await published(release)) {
-      return value === "previous" ? [release] : supportedReleases(releases.slice(index));
+      return value === "previous" ? [release] : testedReleases(releases.slice(index));
     }
     console.log(`Release ${release} is not published yet; trying the one before it.`);
   }

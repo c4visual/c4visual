@@ -19,8 +19,8 @@
 // - the jobs `docker` and `e2e` build the image themselves through the root scripts `docker-smoke`
 //   and `e2e`, with each runner's Docker daemon keeping the layer cache, which their last step
 //   trims to the size of the daemon's own garbage collection;
-// - `docker` also upgrades an install of each supported release to the image it built
-//   (scripts/docker-smoke.mjs --upgrade-from supported) on `main`, on tags and on the pull requests
+// - `docker` also upgrades an install of each tested release to the image it built
+//   (scripts/docker-smoke.mjs --upgrade-from tested) on `main`, on tags and on the pull requests
 //   scripts/ci-scope.mjs names (`upgrade`);
 // - `docker` also runs `dbt parse` on the dbt export's fixture project in the CI-only image of
 //   ci-images/dbt (scripts/dbt-parse.mjs, ADR-0016);
@@ -445,13 +445,11 @@ test("docker and e2e build the image through the root scripts", () => {
   }
 });
 
-test("docker upgrades an install of each supported release to the image it built, when the scope says so", () => {
+test("docker upgrades an install of each tested release to the image it built, when the scope says so", () => {
   const docker = job("docker");
-  const name = "Upgrade an install of each supported release";
+  const name = "Upgrade an install of each tested release";
   // The image of the smoke test's step, under the script's default tag.
-  expect(run(docker, name)).toBe(
-    "node scripts/docker-smoke.mjs --upgrade-from supported --no-build",
-  );
+  expect(run(docker, name)).toBe("node scripts/docker-smoke.mjs --upgrade-from tested --no-build");
   // An empty output (the scope step failed) runs it.
   expect(condition(docker, name)).toBe(`${NOT_DOCS} && steps.scope.outputs.upgrade != 'false'`);
   // A failed upgrade fails the job, which a release needs green (REQUIRED_CI).

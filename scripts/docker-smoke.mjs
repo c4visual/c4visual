@@ -1,7 +1,7 @@
 // Smoke test of the Docker deployment (compose.yaml, Dockerfile), run by CI and locally:
 //
 //   pnpm docker-smoke [--port <n>] [--project <name>] [--image <tag>] [--no-build] [--keep]
-//                     [--keep-image] [--upgrade-from <supported|previous|version,…>]
+//                     [--keep-image] [--upgrade-from <tested|previous|version,…>]
 //
 // Builds the image (default tag c4visual:smoke), starts the stack as a compose project (default
 // `c4visual-smoke`) with a throwaway configuration (random secrets, the local admin with a hash
@@ -32,8 +32,8 @@
 // rest of the app data (scripts/upgrade-data.mjs). Then this checkout's image and compose.yaml start on
 // the same volumes: every stored row and ref has to be unchanged once the work of the first start is
 // done, everything usable, and the log without an error. `previous` is the newest published release
-// before this checkout, `supported` that one and the last of each earlier minor down to the oldest
-// supported release, both from CHANGELOG.md (scripts/upgrade-from.mjs). No provider call in either mode.
+// before this checkout, `tested` that one and the last of each earlier minor down to the oldest
+// tested release, both from CHANGELOG.md (scripts/upgrade-from.mjs). No provider call in either mode.
 // Needs Docker with Compose v2, git and Node 24+; no shell, so it runs on Windows too.
 
 import { createHash, randomUUID } from "node:crypto";

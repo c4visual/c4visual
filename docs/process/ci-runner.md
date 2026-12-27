@@ -183,9 +183,9 @@ ended since the runner started. `/dev/shm` (Docker's 64 MB) is not it: Playwrigh
 with `--disable-dev-shm-usage`. The public-demo run prints the browser's own output
 (`DEBUG=pw:browser`), where Chromium says why a renderer ended.
 
-**The upgrade from each supported release.** After the smoke test, the job `docker` does what every
+**The upgrade from each tested release.** After the smoke test, the job `docker` does what every
 install does with a release, also one that skips some
-(`node scripts/docker-smoke.mjs --upgrade-from supported --no-build`), once per starting release:
+(`node scripts/docker-smoke.mjs --upgrade-from tested --no-build`), once per starting release:
 
 - It starts the published image of that release from its tag's own `compose.yaml` (with its
   PostgreSQL digest) and fills it through its API, with the smoke test's own seeding: the tag's
@@ -212,9 +212,9 @@ install does with a release, also one that skips some
   the new version's log fails the test.
 - Stored rows may gain columns, never lose or change one. A migration that does so on purpose
   changes the check in `scripts/docker-smoke.mjs` in the same pull request.
-- **The starting releases** come from `CHANGELOG.md` (`supportedReleases` and `previousReleases` in
+- **The starting releases** come from `CHANGELOG.md` (`testedReleases` and `previousReleases` in
   [`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs)): the newest release and the last one of
-  each earlier minor, down to the oldest supported release
+  each earlier minor, down to the oldest tested release
   ([release.md](release.md#which-releases-upgrade-directly)). The newest is the root version while
   `## Unreleased` has entries; otherwise, as on the commit that is tagged, the newest stable
   release below it. A version whose image the registry does not have yet (a change merged between

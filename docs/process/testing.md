@@ -79,7 +79,6 @@ the files of a row in one pull request. A test of a single script has no row.
 | `scripts/release-publication.test.mjs` | The absence checks of `scripts/release-publication.mjs` (no GitHub release, no registry version tag) that the publisher's preflight runs |
 | `apps/server/test/migration-journal.test.ts` | The migration journal and `apps/server/test/migration-hashes.json`: entries strictly increasing in `idx` and `when` (an install skips a migration that sorts before its last applied one), each with its `when` and file hash. A new migration adds its entry; a committed one never changes, neither its file nor its `when` (the downgrade guard refuses a database whose applied `when` values the build does not know). New stored data also joins the [upgrade test](#tests-on-a-running-stack), which fails on a table it does not fill |
 | `apps/server/test/schema-snapshot.test.ts` | `apps/server/src/db/schema.ts` and the newest drizzle snapshot: a changed schema without its migration fails |
-| `apps/server/test/migration-guard.test.ts`, `scripts/upgrade-from.test.mjs` | The oldest release an install may upgrade from (`apps/server/src/db/oldest-release.ts`), its last migration in the journal and in its tag, and that no later release's database is refused as too old; `scripts/docs.test.mjs` holds the install guide to it |
 
 ### The architecture check
 
@@ -121,7 +120,7 @@ list once it authorizes and gates first.
   `compose.build.yaml` over the stack's file (`scripts/compose-stack.mjs`), for the build only. Every
   other command runs the stack's own tag and never pulls.
 - `scripts/quick-start-smoke.mjs` runs the quick start after `docker-smoke`'s own checks.
-- **The upgrade test** (`docker-smoke --upgrade-from supported`,
+- **The upgrade test** (`docker-smoke --upgrade-from tested`,
   [ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)) runs on `main`, on tags and on pull requests
   that change a file of `UPGRADE_FILES` (`scripts/ci-scope.mjs`). It compares every stored
   row, and fails on a table without one: new stored data joins its seeding (`fillRelease`,

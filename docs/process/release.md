@@ -100,7 +100,7 @@ partial result, suppress the finding or increase a budget to make it pass.
    [manual checks](../../apps/vscode/notes/manual-smoke-in-a-real-vs-code.md) before the tag too when
    the extension or the language server changed, since a Marketplace version cannot be replaced. The
    Docker job's step
-   **Upgrade an install of each supported release** runs there too: it fills the newest published image
+   **Upgrade an install of each tested release** runs there too: it fills the newest published image
    and the last one of each earlier minor and starts this commit's image on their volumes
    ([ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)). Its log names them (`Upgrading from …`);
    what a release's upgrade notes promise for a starting release is asserted there
@@ -176,16 +176,16 @@ partial result, suppress the finding or increase a budget to make it pass.
 
 ## Which releases upgrade directly
 
-An install may skip releases: the new version applies all pending migrations in order at its start, and
-what it does once after an upgrade can be repeated and comes from git. So there are no stops on the way,
-only an **oldest supported release**, today 0.4.0: `OLDEST_RELEASE` in
-[`apps/server/src/db/oldest-release.ts`](../../apps/server/src/db/oldest-release.ts), with its last
-migration. The upgrade is tested from the newest release and from the last release of each minor since
-then. The server refuses an older database at its start, names the release to start first and changes
-nothing; the install guide names it too.
+An install may skip releases, and no version refuses an older database: the new version applies all
+pending migrations in order at its start, and its work at start-up holds everything the start of an
+earlier release did (compared from 0.1.1 to 0.6.1). A release that takes such work out again has to do it
+in a migration, or a jump would miss it.
 
-Raising it is a decision of the owner and a breaking change for whoever is behind: it needs a note under
-`Manual steps`. It is the way to add a required stop when a migration one day needs one.
+The upgrade is tested from the newest release and from the last release of each earlier minor down to the
+**oldest tested release**, today 0.4.0: `OLDEST_TESTED_RELEASE` in
+[`scripts/upgrade-from.mjs`](../../scripts/upgrade-from.mjs). The install guide names it and tells an older
+install to take its backup and try a copy first. A required stop, with a start-up check that refuses, comes
+only with a migration that needs one.
 
 ## Release notes
 

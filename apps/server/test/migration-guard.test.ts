@@ -1,15 +1,12 @@
-// The two guards of db/migrate.ts: an older build refuses a database that a newer build migrated,
-// before drizzle's migrator would start on it without a word, and a build refuses a database older
-// than the oldest release it upgrades from in one step (oldest-release.ts).
+// The downgrade guard (db/migrate.ts): an older build refuses a database that a newer
+// build migrated, before drizzle's migrator would start on it without a word.
 
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { MIGRATIONS_FOLDER, refuseNewerDatabase, refuseTooOldDatabase } from "../src/db/migrate.ts";
-import { OLDEST_RELEASE } from "../src/db/oldest-release.ts";
+import { MIGRATIONS_FOLDER, refuseNewerDatabase } from "../src/db/migrate.ts";
 import { databaseBefore, useTestDatabases } from "./helpers.ts";
 
 interface Journal {
@@ -99,54 +96,4 @@ test("the refusal is no transient error: the startup stops at once", async () =>
   expect(error).toBeInstanceOf(Error);
   expect((error as Error).constructor).toBe(Error);
   expect(isTransientDatabaseError(error)).toBe(false);
-});
-
-test("a database from the oldest supported release or later always passes, an older one never", async () => {
-  const oldest = full.entries.findIndex(({ tag }) => tag === OLDEST_RELEASE.migration.tag);
-  expect(full.entries[oldest]).toMatchObject(OLDEST_RELEASE.migration);
-  const { db, client } = await newDatabase();
-  // Every state a database can be in: drizzle applies the pending migrations in one transaction, so its
-  // last one is the last of a build, of a release or between two. From the newest back to none.
-  await client.exec("begin");
-  try {
-    const states: { last: string | undefined; passes: boolean }[] = [];
-    for (let count = full.entries.length; count >= 0; count--) {
-      const next = full.entries[count];
-      if (next) {
-        await db.execute(
-          sql`delete from drizzle.__drizzle_migrations where created_at >= ${next.when}`,
-        );
-      }
-      states.push({
-        last: full.entries[count - 1]?.tag,
-        passes: await refuseTooOldDatabase(db).then(
-          () => true,
-          () => false,
-        ),
-      });
-    }
-    expect(states).toEqual(
-      [...full.entries.map(({ tag }, index) => ({ last: tag, passes: index >= oldest }))]
-        .reverse()
-        // No applied migration: a fresh database, whose first start stopped before its transaction.
-        .concat({ last: undefined as unknown as string, passes: true }),
-    );
-  } finally {
-    await client.exec("rollback");
-  }
-});
-
-test("the refusal of an older database names the release to start first, and changes nothing", async () => {
-  const database = await databaseBefore("0048_oauth_refresh_history");
-  try {
-    const error = await refuseTooOldDatabase(database.db).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toContain(
-      `this version upgrades from ${OLDEST_RELEASE.version} or later. Nothing was changed. Start ${OLDEST_RELEASE.version} once`,
-    );
-    const { isTransientDatabaseError } = await import("../src/db/wait.ts");
-    expect(isTransientDatabaseError(error)).toBe(false);
-  } finally {
-    await database.client.close();
-  }
 });

@@ -1178,10 +1178,10 @@ database schema migrates, whether the PostgreSQL image changes, which configurat
 which manual steps there are (`unchanged` and `none` are written out). Read them for every
 release you skip over, too.
 
-**You may skip releases.** An upgrade in one step is supported from version 0.4.0 or later, and each
-release is tested with the data of the last release of every minor version since then. The server refuses
-to start on the database of an older version, changes nothing in it and says so in the log
-(`The database is from a C4visual before 0.4.0`): take a backup, start 0.4.0 once, then the new version.
+**You may skip releases.** The server applies all pending database migrations in order, whatever version
+you come from. An upgrade in one step is tested from version 0.4.0 on: each release starts on the data of
+the last release of every minor version since then. From an older version it works the same way but is not
+tested, so take the backup of step 1 and, if you can, try the upgrade on a restored copy first.
 
 1. Read the release notes and **take a backup** ([Backup and restore](backup.md#take-a-backup)). Database migrations only go forward; a
    rollback means restoring that backup. An older version refuses to start on a database that a
