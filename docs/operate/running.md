@@ -313,6 +313,8 @@ By the types of the „Type“ filter:
   ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
 - **„Pictures“** („Bilder“): each picture of a document an admin deleted for good, tidied up or allowed again,
   with the picture's hash, never the picture ([In a picture of a document](#in-a-picture-of-a-document)).
+- **„Documents“** („Dokumente“): each time somebody said with „Still valid“ that the text of a document still holds, with
+  the document's key and the version, never its text.
 - **„Local accounts“** („Lokale Konten“): each local account an admin creates, resets, disables,
   enables or deletes, with the account's user name ([Sign-in](sign-in.md#without-a-company-login)).
 - **„Process comments“** („Prozesskommentare“): each deleted comment on a process or reply: the

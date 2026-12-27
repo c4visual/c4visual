@@ -86,6 +86,13 @@ async function open(who: "viewer" | "keyuser", versions = VERSIONS, complete = t
         approval: null,
         target: null,
         basis: [],
+        standing: {
+          changes: [],
+          confirmation: null,
+          comparable: true,
+          noKeyUser: false,
+          confirm: null,
+        },
       });
     },
   });

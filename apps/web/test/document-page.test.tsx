@@ -90,6 +90,13 @@ const answer = (more: Partial<DocumentTextResponse> = {}): DocumentTextResponse 
   },
   target: null,
   basis: [],
+  standing: {
+    changes: [],
+    confirmation: null,
+    comparable: true,
+    noKeyUser: false,
+    confirm: null,
+  },
   ...more,
 });
 const place = (ref: string, content: string, document = KEY) =>

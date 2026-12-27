@@ -314,6 +314,26 @@ Schlägt jemand anders einen Text für Ihre Abteilung vor, ein Experte oder eine
 **Freigeben** fehlt, wenn der Vorschlag auch etwas anderes ändert, zum Beispiel einen Schritt des Prozesses. Eine Zeile unter
 dem Titel sagt, wer dann entscheidet.
 
+## Bestätigen, dass eine Anleitung noch stimmt
+
+Bekommt ein Schritt ein anderes System, eine andere Rolle oder andere Daten, sagen seine Anleitungen es von selbst: **Schritt
+seit der Freigabe geändert**. Gesperrt wird nichts, und der Text gilt weiter. Aber jemand aus Ihrer Abteilung sollte ihn ansehen.
+
+1. Wählen Sie unter **Anleitungen** Ihre **Abteilung** und dann **Schritt geändert**. Die Liste zeigt die Texte, die zu
+   prüfen sind; **Testfälle** daneben hat ihre eigene.
+2. Öffnen Sie einen. Der Kasten über dem Text sagt, was sich geändert hat: **System: vorher … jetzt …**, seit wann und mit
+   welchem Vorschlag.
+3. *Der Text stimmt noch?* Wählen Sie **Gilt weiterhin**. Danach steht Ihr Name über dem Text, und der Kasten ist weg.
+   *Er stimmt nicht mehr?* Wählen Sie **Bearbeiten** und korrigieren Sie ihn. Der neue Text ist dann für den Schritt von
+   heute freigegeben.
+
+Derselbe Knopf steht über einem Text, den ein Experte übernommen hat. Damit geben Sie ihn für Ihre Abteilung frei, auch
+wenn sich kein Schritt geändert hat.
+
+Haben sich Text oder Schritt geändert, während Sie gelesen haben, nimmt C4visual den Klick nicht an und zeigt den neuen
+Stand. Eine neue Softwareversion eines Systems ändert keinen Schritt und markiert deshalb nichts: Das müssen Sie selbst
+wissen. Hat Ihre Abteilung keinen Key-User, bestätigt ein Experte, und der Text bleibt **Übernommen**.
+
 ## Die Hinweise der Leser abarbeiten
 
 Leser sagen mit **Stimmt nicht oder fehlt?**, wo eine Anleitung falsch ist oder fehlt, ohne ihren Namen. Hinweise zu den Dokumenten, Prozessen und

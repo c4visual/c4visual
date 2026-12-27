@@ -347,6 +347,8 @@ Nach den Arten des Filters „Art“:
   Prozess lesen dürfen ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)).
 - **„Bilder“:** jedes Bild eines Dokuments, das ein Admin endgültig gelöscht, aufgeräumt oder wieder erlaubt
   hat, mit dem Hash des Bildes, nie dem Bild ([In einem Bild eines Dokuments](#in-einem-bild-eines-dokuments)).
+- **„Dokumente“:** jedes Mal, wenn jemand mit „Gilt weiterhin“ gesagt hat, dass der Text eines Dokuments noch stimmt, mit
+  dem Schlüssel des Dokuments und der Version, nie dem Text.
 - **„Lokale Konten“:** jedes lokale Konto, das ein Admin anlegt, zurücksetzt, sperrt, entsperrt
   oder löscht, mit dem Benutzernamen des Kontos
   ([Anmeldung](sign-in.md#ohne-firmen-login)).

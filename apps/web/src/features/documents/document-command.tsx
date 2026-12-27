@@ -15,6 +15,7 @@ import { chosenValue, usePaletteElementKeys } from "../element/element-command";
 import { useCompiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-search";
+import { StandingMark, useDocumentStates } from "./document-standing";
 
 /** At most this many in the palette; „Anleitungen“ shows more. */
 const HITS_SHOWN = 6;
@@ -60,6 +61,10 @@ export function DocumentCommandGroup(props: {
               : [];
           })
           .slice(0, HITS_SHOWN);
+  const { states } = useDocumentStates(
+    currentRef,
+    hits.some(({ document }) => document.file !== undefined),
+  );
   return (
     <>
       <CommandEmpty>{t(pending ? "documents.search.pending" : "shell.palette.empty")}</CommandEmpty>
@@ -85,6 +90,7 @@ export function DocumentCommandGroup(props: {
                   </b>
                   <CommandItemHint>{place}</CommandItemHint>
                 </span>
+                <StandingMark document={document} states={states} />
                 {passage !== null && (
                   <span className="line-clamp-2 text-[13px] text-text-3" lang={content}>
                     <MarkedText pieces={passage} />

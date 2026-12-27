@@ -277,6 +277,10 @@ describe("route table", () => {
       documentText: "read",
       documentVersions: "read",
       documentLink: "read",
+      documentStates: "read",
+      documentChangeOrigins: "read",
+      // #571: a person says that a text still holds, never a token.
+      confirmDocument: "none",
       searchDocuments: "read",
       documentArchive: "read",
       createWordImport: "none",

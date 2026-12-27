@@ -43,6 +43,10 @@ import {
 import { CounterChangePreview, CreateCounterChangeRequest } from "./counter-change";
 import { NoContent, Redirect, type RouteDescriptor } from "./descriptor";
 import {
+  ConfirmDocumentParams,
+  ConfirmDocumentRequest,
+  ConfirmDocumentResponse,
+  DocumentChangeOriginsResponse,
   DocumentLinkParams,
   DocumentLinkQuery,
   DocumentLinkResponse,
@@ -50,6 +54,8 @@ import {
   DocumentSearchParams,
   DocumentSearchRequest,
   DocumentSearchResponse,
+  DocumentStatesParams,
+  DocumentStatesResponse,
   DocumentTextResponse,
   DocumentVersionsResponse,
 } from "./documents";
@@ -2680,6 +2686,51 @@ export const ROUTES = {
     request: { params: DocumentParams },
     response: DocumentVersionsResponse,
     errors: ["ref_not_found", "element_not_found"],
+  },
+  /**
+   * How every text of a version stands: approved or taken over, and whether its step or system changed since (#571). A
+   * request of its own beside the lists that show it, which never wait for it.
+   */
+  documentStates: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/documents/states",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: DocumentStatesParams },
+    response: DocumentStatesResponse,
+    errors: ["ref_not_found"],
+  },
+  /**
+   * Since when a document's step or system is not what its text was approved for, from the history of the version. Looked up
+   * when somebody opens the document, and kept; it may compile older versions, so nothing else waits for it.
+   */
+  documentChangeOrigins: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/documents/:key/changes",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: DocumentParams },
+    response: DocumentChangeOriginsResponse,
+    errors: ["ref_not_found", "element_not_found"],
+  },
+  /**
+   * „Gilt weiterhin“ (ADR-0049 §7, #571): a KeyUser of the owning department says that the text still holds for the
+   * step as it is now; an Expert or admin does for a document of the catalog and for a department without a KeyUser
+   * (`forbidden`: `department`), on `main` and in a scenario. App data, no commit. From a login session
+   * only. `conflict` (`DocumentConfirmRefusedDetails`) when the text or the step changed since the page was loaded. With
+   * nothing to confirm it records nothing and answers what holds.
+   */
+  confirmDocument: {
+    method: "POST",
+    path: "/api/v1/refs/:ref/documents/:key/confirmation",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: ConfirmDocumentParams, body: ConfirmDocumentRequest },
+    response: ConfirmDocumentResponse,
+    errors: ["ref_not_found", "element_not_found", "conflict"],
   },
   /**
    * Where the document of a key is today, on `main` and in a scenario: what a printed code opens (#559). The code

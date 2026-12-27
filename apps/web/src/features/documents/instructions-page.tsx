@@ -4,7 +4,13 @@
  * somebody who does not know C4visual: a click in the sidebar, a click on the instruction.
  */
 import type { DocumentSearchHit, DocumentSearchResponse } from "@c4visual/api-contract";
-import { isElementKey, type ModelDocument, type OrgKey, type RoleKey } from "@c4visual/model";
+import {
+  elementsOfKind,
+  isElementKey,
+  type ModelDocument,
+  type OrgKey,
+  type RoleKey,
+} from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,11 +24,15 @@ import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { WordImportButton } from "../word-import/word-import-page";
 import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-search";
+import { StandingMark, useDocumentStates } from "./document-standing";
 import {
+  documentsInState,
   type GroupedDocument,
   INSTRUCTION_LISTS,
+  INSTRUCTION_STATES,
   type InstructionGroup,
   type InstructionList,
+  type InstructionState,
   instructionChoices,
   instructionCounts,
   instructionGroups,
@@ -39,6 +49,13 @@ import { WriteDocumentButton } from "./write-document-button";
 
 /** At most this many documents found in the texts. */
 const HITS_SHOWN = 30;
+
+const stateLabel = (state: InstructionState, list: InstructionList) =>
+  state === "taken-over"
+    ? "takenOver"
+    : state === "changed" && list === "systems"
+      ? "changedSystem"
+      : state;
 
 interface PageProps {
   readonly currentRef: string;
@@ -123,9 +140,20 @@ function Instructions({
     () => instructionChoices(compiled, { list, department }),
     [compiled, list, department],
   );
+  const texts = useMemo(
+    () => elementsOfKind(model, "document").some(({ file }) => file !== undefined),
+    [model],
+  );
+  const {
+    states,
+    pending: statesPending,
+    failed: statesFailed,
+  } = useDocumentStates(currentRef, texts);
+  const { state } = search;
+  const among = useMemo(() => documentsInState(states?.values(), state), [states, state]);
   const groups = useMemo(
-    () => instructionGroups(compiled, { list, department, role, query }, locale),
-    [compiled, list, department, role, query, locale],
+    () => instructionGroups(compiled, { list, department, role, query, among }, locale),
+    [compiled, list, department, role, query, among, locale],
   );
   const choose = (choice: InstructionsChoice) => {
     rememberChoice(choice);
@@ -157,16 +185,22 @@ function Instructions({
   const shown = new Set<string>(
     groups.flatMap(({ documents }) => documents.map((one) => one.document.key)),
   );
-  const documents = useMemo(
-    () => searchedDocuments(compiled, { department, role }),
-    [compiled, department, role],
-  );
-  const texts = useDocumentSearch(currentRef, query, {
-    any: counts.instructions + counts.tests + counts.systems > 0,
+  const documents = useMemo(() => {
+    const chosen = searchedDocuments(compiled, { department, role });
+    if (among === undefined) return chosen;
+    return (chosen ?? elementsOfKind(model, "document").map(({ key }) => key)).filter((key) =>
+      among.has(key),
+    );
+  }, [compiled, model, department, role, among]);
+  const found = useDocumentSearch(currentRef, query, {
+    // Until the states are there nobody knows which texts to look in.
+    any:
+      counts.instructions + counts.tests + counts.systems > 0 &&
+      (state === undefined || states !== undefined),
     documents,
     limit: HITS_SHOWN,
   });
-  const hits = (texts.found?.hits ?? []).flatMap((hit) => {
+  const hits = (found.found?.hits ?? []).flatMap((hit) => {
     const document = findElement(model, hit.document);
     return document?.kind === "document" && !shown.has(document.key) ? [{ ...hit, document }] : [];
   });
@@ -212,6 +246,19 @@ function Instructions({
             />
           </>
         )}
+        {(texts || state !== undefined) && (
+          <FilterSelect<InstructionState>
+            label={t("documents.standing.filter.label")}
+            value={state}
+            allLabel={t("documents.standing.filter.all")}
+            options={INSTRUCTION_STATES.map((value) => ({
+              value,
+              label: pt(`documents.standing.filter.${stateLabel(value, list)}`),
+            }))}
+            parse={(value) => INSTRUCTION_STATES.find((one) => one === value)}
+            onChange={(next) => onSearch({ ...search, state: next }, query)}
+          />
+        )}
         <Segmented<InstructionList>
           label={t("documents.list.show")}
           value={list}
@@ -226,11 +273,13 @@ function Instructions({
       </div>
       <p role="status" className="m-0 text-[13px] text-text-muted">
         {[
-          ...(shown.size === 0 && hits.length > 0
+          ...((shown.size === 0 && hits.length > 0) || (statesFailed && state !== undefined)
             ? []
             : [t("documents.list.count", { count: shown.size })]),
-          ...(texts.pending ? [t("documents.search.pending")] : []),
-          ...(texts.failed ? [t("documents.search.failed")] : []),
+          ...(statesPending && state !== undefined ? [t("documents.standing.filter.pending")] : []),
+          ...(statesFailed && state !== undefined ? [t("documents.standing.filter.failed")] : []),
+          ...(found.pending ? [t("documents.search.pending")] : []),
+          ...(found.failed ? [t("documents.search.failed")] : []),
           ...(hits.length > 0
             ? [
                 t(shown.size === 0 ? "documents.search.found" : "documents.search.more", {
@@ -240,7 +289,10 @@ function Instructions({
             : []),
         ].join(" · ")}
       </p>
-      {groups.length === 0 && (hits.length > 0 || texts.pending) ? null : groups.length === 0 ? (
+      {groups.length === 0 &&
+      (hits.length > 0 ||
+        found.pending ||
+        ((statesPending || statesFailed) && state !== undefined)) ? null : groups.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface">
           <PanelMessage>
             {t(counts[list] === 0 ? "documents.list.none" : "documents.list.noMatch")}
@@ -259,10 +311,10 @@ function Instructions({
           ))}
         </div>
       )}
-      {texts.found !== undefined && hits.length > 0 && (
+      {found.found !== undefined && hits.length > 0 && (
         <DocumentHits
           hits={hits}
-          answer={texts.found}
+          answer={found.found}
           alone={shown.size === 0}
           compiled={compiled}
           currentRef={currentRef}
@@ -289,6 +341,10 @@ function DocumentHits(props: {
   const placeOf = useDocumentPlace();
   const { answer } = props;
   const heading = useId();
+  const { states } = useDocumentStates(
+    props.currentRef,
+    props.hits.some(({ document }) => document.file !== undefined),
+  );
   return (
     <section
       aria-labelledby={heading}
@@ -318,6 +374,7 @@ function DocumentHits(props: {
             <span className="block break-words text-[13px] text-text-muted">
               {placeOf(props.compiled, document)}
             </span>
+            <StandingMark document={document} states={states} />
             {passage !== null && (
               <p className="m-0 mt-1 max-w-[80ch] break-words text-text-2" lang={content}>
                 <MarkedText pieces={passage} />
@@ -392,6 +449,10 @@ export function DocumentLinks(props: {
   const { t } = useTranslation();
   const pt = usePlainT();
   const content = useContentLocale();
+  const { states } = useDocumentStates(
+    props.currentRef,
+    props.documents.some(({ document }) => document.file !== undefined),
+  );
   return (
     <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
       {props.documents.map(({ document, steps }) => {
@@ -422,6 +483,7 @@ export function DocumentLinks(props: {
                 {facts.join(" · ")}
               </span>
             )}
+            <StandingMark document={document} states={states} />
           </li>
         );
       })}

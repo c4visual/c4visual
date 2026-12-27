@@ -1,10 +1,15 @@
 export {
   DOCUMENT_FACT_KINDS,
   type DocumentFact,
+  type DocumentFactChange,
   type DocumentFactKind,
   type DocumentFactPart,
+  type DocumentPartChange,
+  type DocumentTargetChange,
   type DocumentTargetFacts,
+  documentChanges,
   documentFacts,
+  type LaterKeys,
   sameFacts,
 } from "./analysis/document-facts";
 /** Domain core: model types, merge, validation rules, analyses and semantic diff. */

@@ -24,7 +24,9 @@ hat. Er sagt, wer hinter einem Text steht, und lässt sich nicht abschalten.
 Vorschlag an, der nichts als Dokumente ihrer eigenen Abteilung ändert, auch einen, den sie selbst geschrieben haben;
 C4visual hält dann beide Namen fest. **Übernommen von … am …** trägt den Namen eines Experten: Der Text gilt, aber die
 Abteilung hat noch nicht gesagt, dass er stimmt. So steht es bei den meisten Texten aus der Zeit vor Version 0.6.1, weil
-damals nur Experten und Admins Änderungen annahmen.
+damals nur Experten und Admins Änderungen annahmen. **Zuletzt bestätigt von … am …** nennt, wer zuletzt gesagt hat, dass ein
+Text noch stimmt, nachdem sich sein Schritt geändert hatte
+([Bestätigen, dass eine Anleitung noch stimmt](../use/keep-your-department-current.md#bestätigen-dass-eine-anleitung-noch-stimmt)).
 
 Sprechen Sie *vor* dem ersten Import mit dem Betriebsrat und nennen Sie den Zweck: Wer eine Anweisung liest, muss wissen,
 wer dahintersteht. C4visual führt keine Liste, wer ein Dokument gelesen hat

@@ -48,8 +48,10 @@ import { TokenScope } from "./scopes";
  * changes of a process's review status (`process-review-status`, #402, ADR-0046: the process
  * key, the old and new status, the actor's role, the ref and the commit; never the process's
  * name) and pictures an admin removed or allowed again (`picture`, ADR-0049: the action and the
- * hash), reports of readers deleted for good (`reader-report-delete`, ADR-0052: id, place and state, never the text;
- * that somebody reports is never recorded) and changes of the help shown to them (`reader-report-help`). One event per action except collapsed failed sign-ins.
+ * hash), documents somebody confirmed with „Gilt weiterhin“ (`document-confirmation`, #571: the document's key, the
+ * ref, its head and how the text reads since; never the text or its name), reports of readers deleted for good
+ * (`reader-report-delete`, ADR-0052: id, place and state, never the text; that somebody reports is never recorded)
+ * and changes of the help shown to them (`reader-report-help`). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -83,6 +85,7 @@ export const AUDIT_EVENT_TYPES = [
   "value-stream-report-schedule",
   "process-review-status",
   "picture",
+  "document-confirmation",
   "reader-report-delete",
   "reader-report-help",
 ] as const;
@@ -100,7 +103,8 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `mail` = `mail-queue` and `mail-test` (ADR-0036); `local-accounts` = `local-account` (ADR-0038);
  * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
  * (ADR-0044); `review-status` = `process-review-status` (#402); `pictures` = `picture` (ADR-0049);
- * `reader-reports` = `reader-report-delete` and `reader-report-help` (ADR-0052).
+ * `documents` = `document-confirmation` (#571); `reader-reports` = `reader-report-delete` and
+ * `reader-report-help` (ADR-0052).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -118,6 +122,7 @@ export const AUDIT_KINDS = [
   "process-comments",
   "review-status",
   "pictures",
+  "documents",
   "reader-reports",
 ] as const;
 
@@ -463,6 +468,14 @@ export const AuditPicture = z.object({ action: PictureAction, hash: PictureHash 
 
 export type AuditPicture = z.infer<typeof AuditPicture>;
 
+/** What a `document-confirmation` event confirmed (#571), and how the text reads since. */
+export const AuditDocumentConfirmation = z.object({
+  document: z.string(),
+  state: z.enum(["approved", "taken-over"]),
+});
+
+export type AuditDocumentConfirmation = z.infer<typeof AuditDocumentConfirmation>;
+
 /** The report of a reader a `reader-report-delete` event deleted (ADR-0052): never its text. */
 export const AuditReaderReport = z.object({
   id: ReaderReportId,
@@ -489,7 +502,8 @@ export type AuditReaderReport = z.infer<typeof AuditReaderReport>;
  * `process-comment-delete` events `processComment`, `value-stream-report` events
  * `valueStreamReport`, `value-stream-report-schedule` events `valueStreamReportSchedule` and
  * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`, `picture` events
- * `picture`, `reader-report-delete` events `readerReport`.
+ * `picture`, `document-confirmation` events `ref`, `new` (the head) and `documentConfirmation`,
+ * `reader-report-delete` events `readerReport`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -545,6 +559,8 @@ export const AuditEntry = z.object({
   reviewStatus: AuditReviewStatus.nullable().optional(),
   /** Set on a `picture` event only (ADR-0049); left out on every other event. */
   picture: AuditPicture.nullable().optional(),
+  /** Set on a `document-confirmation` event only (#571); left out on every other event. */
+  documentConfirmation: AuditDocumentConfirmation.nullable().optional(),
   /** Set on a `reader-report-delete` event only (ADR-0052); left out on every other event. */
   readerReport: AuditReaderReport.nullable().optional(),
 });

@@ -189,6 +189,10 @@
       "description": "Technischer Baustein eines Containers (C4-Ebene 3)",
       "term": "Komponente"
     },
+    "confirmedDocument": {
+      "description": "Jemand hat gesagt, dass der Text eines Dokuments noch stimmt, obwohl sich sein Schritt geändert hat",
+      "term": "Gilt weiterhin"
+    },
     "container": {
       "description": "Technischer Teil eines Systems (C4-Ebene 2)",
       "term": "Container"

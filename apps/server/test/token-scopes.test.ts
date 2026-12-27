@@ -209,6 +209,7 @@ describe("route token scopes (ADR-0024)", () => {
       "cancelInterview",
       "changePassword",
       "checkAiConnection",
+      "confirmDocument",
       "confirmInterview",
       "correctInterviewDraft",
       "createAndMergeProposal",

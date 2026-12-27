@@ -150,7 +150,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
 | PostgreSQL: Word files being brought in | For each open import of one person: the Word files as they are, so also with authors, comments and tracked changes; the text and the cleaned pictures read from them; the files' names. Only that person can open them, no admin and no API token. Nothing of it is a document yet, and no picture is in the store of the pictures | Until the import is saved or discarded, and 24 hours after it was opened at the latest. A server that was stopped deletes them when it starts. A fourth open import of a person discards their oldest |
 | PostgreSQL: pictures of documents | The pictures work instructions, test cases and system guides show, once per content: the drawing without its place, device, time, author and other details, which the server removes before it stores one; the size, who uploaded it first and when. What a picture *shows*, a name on a screenshot for example, stays | Until an admin deletes it: for good, wherever it is named, with the content refused from then on; or when tidying up pictures no document uses. The hash, type, size and dates stay; the content and who uploaded it do not |
-| PostgreSQL: approvals of documents | For each text of a document that came onto `main` or into a scenario: who merged, committed or pushed it, with their name then, when, by which commit and channel, and whether it was approved by the department or taken over; and what the text rests on: the name of its step, who performs it, its system, data and interfaces, or the name and lifecycle of the system it describes. From 0.6.1 on also who wrote the text, with their name then. Everyone who may read the model sees it ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)) | For good, unlike the audit log: a print must still say who approved it. The name also stays when the person's record is removed from the database |
+| PostgreSQL: approvals of documents | For each text of a document that came onto `main` or into a scenario: who merged, committed or pushed it, with their name then, when, by which commit and channel, and whether it was approved by the department or taken over; and what the text rests on: the name of its step, who performs it, its system, data and interfaces, or the name and lifecycle of the system it describes. From 0.6.1 on also who wrote the text, with their name then, and each confirmation with „Still valid“: who, when, on which commit and for which facts. Everyone who may read the model sees it ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)) | For good, unlike the audit log: a print must still say who approved it. The name also stays when the person's record is removed from the database |
 | PostgreSQL: caches | Compiled models per commit, the texts of documents prepared for the search, and for each open proposal which department may approve it; rebuilt from git on demand | Pruned hourly ([Compiling](running.md#compiling)); a prepared text goes a day after the last version that holds it |
 | Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status | Until used, expired or the next restart |
 | `.env` and secret files on the host | The session secret, the database password, the local admin's password hash, the OIDC client secret, the mirror token, the AI key, the SMTP login | Yours to keep and rotate |
@@ -523,7 +523,8 @@ value stream and the weekday), redactions, each „Sync now“ of the mirror, ea
 each change of a colour profile (its name, never its colours), each deleted comment on a
 process (its id, the process and the reply, never the text), each change of a process's
 review status (the process key, the old and new status, the actor's role and the commit), each
-picture of a document an admin deleted or allowed again (its hash), and each report of a reader deleted for good (its place, never
+picture of a document an admin deleted or allowed again (its hash), each confirmation that the text of a document still holds
+(the document's key, the version and how the text reads since, never the text), and each report of a reader deleted for good (its place, never
 the text; that somebody reported is never recorded)
 ([What it records](running.md#what-it-records), [ADR-0021](../adr/0021-one-write-path.md)).
 
@@ -554,7 +555,7 @@ Back up the two stores as a matching pair, daily, and keep the files off the hos
 - **`.env` and secret files** in your password safe, apart from the data.
 
 Treat the dump as sensitive: it holds names, email addresses and interview conversations until
-they are pruned, the pictures of documents and, for good, the names of those who approved their texts. **A dump taken while somebody brings in Word files also holds
+they are pruned, the pictures of documents and, for good, the names of those who approved or confirmed their texts. **A dump taken while somebody brings in Word files also holds
 those files**, with the authors, comments and tracked changes in them, and what was read from them; they
 stay in that dump until it is rotated out, although the app deletes them within 24 hours. PostgreSQL reuses the
 space of deleted data and does not overwrite it at once; a copy of its volume can still hold remains. Texts and pictures that were deleted or redacted in the app

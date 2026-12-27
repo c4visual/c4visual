@@ -3,7 +3,9 @@ import { describe, expect, test } from "vitest";
 import {
   type CompanyModel,
   type DocumentTargetFacts,
+  documentChanges,
   documentFacts,
+  type ElementKey,
   type ModelDocument,
   type ModelElement,
   type ProcessStep,
@@ -238,3 +240,177 @@ test.each([
     }
   },
 );
+
+describe("documentChanges: what is different since a text was approved", () => {
+  const DOCUMENT = { department: "org:einkauf" } as const;
+  /** The changes in `after` of a text approved with the facts of `before`, as short texts. */
+  function changes(
+    before: CompanyModel,
+    after: CompanyModel,
+    options: {
+      readonly describes?: ModelDocument["describes"];
+      readonly now?: ModelDocument["describes"];
+      readonly sequences?: StepSequences;
+      readonly document?: Partial<ModelDocument>;
+      readonly renamed?: Readonly<Record<string, string>>;
+    } = {},
+  ): string[] {
+    const { describes = STEP_TARGET, now = describes, renamed = {} } = options;
+    const document = options.document ?? DOCUMENT;
+    const found = documentChanges(
+      after,
+      options.sequences ?? SEQUENCES,
+      { ...document, describes: now },
+      documentFacts(before, SEQUENCES, { ...document, describes }),
+      (key) => [(renamed[key] ?? key) as ElementKey],
+    );
+    const list = (names: readonly { readonly name?: string }[]) =>
+      names.map(({ name }) => name ?? "yes").join(", ") || "none";
+    return found.flatMap(({ target, gone, parts }) => [
+      ...(gone ? [`${target} gone`] : []),
+      ...parts.flatMap(({ name, state, facts }) =>
+        state === "changed"
+          ? facts.map((one) => `${name}: ${one.fact} ${list(one.before)} -> ${list(one.after)}`)
+          : [`${name}: ${state}`],
+      ),
+    ]);
+  }
+
+  /** The company with other display names. */
+  const renamedTo = (model: CompanyModel, names: Readonly<Record<string, string>>) => {
+    const elements = Object.fromEntries(
+      Object.entries(model.elements).map(([key, element]) => [
+        key,
+        { ...element, name: names[key] ?? element?.name },
+      ]),
+    );
+    return { ...model, elements } as CompanyModel;
+  };
+
+  test("nothing, when nothing changed", () => {
+    expect(changes(company(), company())).toEqual([]);
+  });
+
+  test.each([
+    ["name", { name: "Bestellung anlegen" }, "Bestellen -> Bestellung anlegen"],
+    ["performer", { role: "leiter" }, "Einkäufer/in -> Einkaufsleitung"],
+    ["system", { system: "element:erp" }, "Materialwirtschaft -> ERP"],
+    [
+      "reads",
+      { reads: ["data:lieferant", "data:bestellung"] },
+      "Lieferant -> Bestellung, Lieferant",
+    ],
+    ["writes", { writes: [] }, "Bestellung -> none"],
+    ["via", { via: [] }, "Bestellung an EDI -> none"],
+    ["manual", { manual: true }, "none -> yes"],
+    ["calls", { calls: undefined }, "Mahnen -> none"],
+  ] as [string, Partial<Step>, string][])(
+    "a step's %s, with before and now",
+    (fact, change, told) => {
+      const step = (change.name as string | undefined) ?? "Bestellen";
+      expect(changes(company(), company(change))).toEqual([`${step}: ${fact} ${told}`]);
+    },
+  );
+
+  test.each([
+    ["name", { name: "ERP neu", properties: { lifecycle: "active" } }, "ERP -> ERP neu"],
+    ["lifecycle", { name: "ERP", properties: { lifecycle: "phase_out" } }, "active -> phase_out"],
+  ])("a system's, a module's and an interface's %s", (fact, change, told) => {
+    const systems = (options: typeof change) =>
+      b.model(
+        b.system("erp", options),
+        b.module("erp.mm", options),
+        b.system("edi", { name: "EDI" }),
+        b.iface("erp_edi", "erp", "edi", options),
+      );
+    const before = systems({ name: "ERP", properties: { lifecycle: "active" } });
+    for (const target of ["element:erp", "element:erp.mm", "interface:erp_edi"] as const) {
+      expect(
+        changes(before, systems(change), { document: {}, describes: [{ target }] }),
+        target,
+      ).toEqual([`${change.name}: ${fact} ${told}`]);
+    }
+  });
+
+  test("a renamed key is no change, nor is a new name of what a step uses", () => {
+    const named = renamedTo(company(), {
+      "element:erp.mm": "Einkauf (neu)",
+      "role:einkauf.einkaeufer": "Beschaffer/in",
+      "data:lieferant": "Kreditor",
+    });
+    expect(changes(company(), named)).toEqual([]);
+    const renamed = company({ system: "element:erp.ek" }, [
+      b.module("erp.ek", { name: "Materialwirtschaft" }),
+    ]);
+    expect(
+      changes(company(), renamed, { renamed: { "element:erp.mm": "element:erp.ek" } }),
+    ).toEqual([]);
+    expect(changes(company(), renamed)).toEqual([
+      "Bestellen: system Materialwirtschaft -> Materialwirtschaft",
+    ]);
+  });
+
+  test("what stays in a list is told by the name it has now", () => {
+    const more = company({ reads: ["data:lieferant", "data:bestellung"] });
+    const named = renamedTo(more, { "data:lieferant": "Kreditor" });
+    expect(changes(company(), named)).toEqual([
+      "Bestellen: reads Kreditor -> Bestellung, Kreditor",
+    ]);
+  });
+
+  test("a new order, another lane without another performer and a new drawing are none", () => {
+    const sequence = SEQUENCES["process:p2p"];
+    const sequences = {
+      "process:p2p": { ...sequence, order: ["Task_Neu", "freigeben", "bestellen"] },
+    } as StepSequences;
+    const whole = [{ target: "process:p2p" }] as const;
+    expect(changes(company(), company(), { describes: whole, sequences })).toEqual([]);
+  });
+
+  const without = (step: string) => {
+    const model = company();
+    const process = model.elements["process:p2p"];
+    if (process?.kind !== "process") throw new Error("no process");
+    const steps = process.steps.filter(({ id }) => id !== step);
+    const elements = { ...model.elements, [process.key]: { ...process, steps } };
+    return { ...model, elements } as CompanyModel;
+  };
+
+  test("a whole process: a changed, a new and a gone step", () => {
+    const whole = { describes: [{ target: "process:p2p" }] } as const;
+    expect(changes(company(), company({ manual: true }), whole)).toEqual([
+      "Bestellen: manual none -> yes",
+    ]);
+    expect(changes(company(), without("bestellen"), whole)).toEqual(["Bestellen: gone"]);
+    expect(changes(without("bestellen"), company(), whole)).toEqual(["Bestellen: added"]);
+  });
+
+  test("a step that is gone counts, also when the document names it no more; an unlinked one does not", () => {
+    const both = [...STEP_TARGET, { target: "process:p2p", step: "freigeben" }] as const;
+    expect(changes(company(), without("bestellen"))).toEqual(["Bestellen: gone"]);
+    expect(changes(company(), without("bestellen"), { now: [] })).toEqual(["Bestellen: gone"]);
+    expect(changes(company(), without("bestellen"), { describes: both, now: [both[1]] })).toEqual([
+      "Bestellen: gone",
+    ]);
+    expect(changes(company(), company({ manual: true }), { now: [] })).toEqual([]);
+    expect(
+      changes(company(), company({ manual: true }), { describes: both, now: [both[1]] }),
+    ).toEqual([]);
+  });
+
+  test("a process or a system that is gone", () => {
+    const none = b.model(b.department("einkauf"));
+    expect(changes(company(), none, { now: [] })).toEqual(["process:p2p gone", "Bestellen: gone"]);
+    const system = { document: {}, describes: [{ target: "element:erp" }], now: [] } as const;
+    expect(changes(company(), none, system)).toEqual(["element:erp gone", "ERP: gone"]);
+    expect(changes(company(), company(), system)).toEqual([]);
+    const empty = { describes: [{ target: "process:mahnen" }], now: [] } as const;
+    expect(changes(company(), none, empty)).toEqual(["process:mahnen gone", "mahnen: gone"]);
+  });
+
+  test("a line without a basis is not compared, and one that relates to nothing never was", () => {
+    const attached = [...STEP_TARGET, { target: "process:p2p", step: "freigeben" }] as const;
+    expect(changes(company(), company(), { now: attached })).toEqual([]);
+    expect(changes(company(), company({ manual: true }), { describes: [], now: [] })).toEqual([]);
+  });
+});

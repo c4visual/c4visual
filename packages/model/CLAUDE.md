@@ -66,7 +66,7 @@ src/
   model.ts              CompanyModel, PartialModel, FileSet, element unions, iteration
   paths.ts              safe and portable workspace paths, case twins
   document-files.ts     the Markdown files of a workspace: isDocumentPath, documentList, limits
-  analysis/document-facts.ts what a document's text rests on: documentFacts, sameFacts (ADR-0049)
+  analysis/document-facts.ts what a text rests on, what changed: documentFacts, documentChanges (ADR-0049)
   picture-references.ts picturesOf, replacePictures: the pictures a document's text names (ADR-0049)
   content-id.ts         storedText, contentIdOf: git's blob id of a stored text, without Node or browser APIs
   edit.ts               edit operation types, summaries and failures (ADR-0022)

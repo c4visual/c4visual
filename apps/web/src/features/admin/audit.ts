@@ -176,6 +176,8 @@ export type AuditWhat =
    * when it is not stored or was redacted. Never the comment's text (the log has none).
    */
   | { readonly key: "commentDeleted"; readonly number: number; readonly title: string | null }
+  /** Somebody said that a document's text still holds (#571): its key. */
+  | { readonly key: "documentConfirmed"; readonly document: string }
   | {
       readonly key: "processCommentDeleted" | "processCommentReplyDeleted";
       /** The comment's process key (ADR-0044). */
@@ -493,6 +495,10 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
         channel: entry.transport,
       };
     }
+    case "document-confirmation":
+      return entry.documentConfirmation == null
+        ? { key: "unknown" }
+        : { key: "documentConfirmed", document: entry.documentConfirmation.document };
     case "reader-report-help":
       return { key: "readerReportHelp" };
     case "reader-report-delete":

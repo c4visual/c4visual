@@ -74,6 +74,7 @@ const KIND_LABELS = {
   "process-comments": "admin.audit.kind.processComments",
   "review-status": "admin.audit.kind.reviewStatus",
   pictures: "admin.audit.kind.pictures",
+  documents: "admin.audit.kind.documents",
   "reader-reports": "admin.audit.kind.readerReports",
 } as const satisfies Record<AuditKind, string>;
 
@@ -603,6 +604,8 @@ function whatValues(
       return {
         process: what.process.startsWith("process:") ? what.process.slice(8) : what.process,
       };
+    case "documentConfirmed":
+      return { document: what.document.replace(/^document:/, "") };
     case "pictureRemoved":
     case "pictureRemovedUnused":
     case "pictureAllowed":

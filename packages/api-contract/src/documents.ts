@@ -7,7 +7,8 @@ import {
 import { z } from "zod";
 import { AuditTransport } from "./audit";
 import { PictureHash, PictureType } from "./pictures";
-import { CommitId, IsoDateTime, RefName, RefOrCommit, RefSlug } from "./primitives";
+import { CommitId, IsoDateTime, RefName, RefOrCommit, RefSlug, WritableRef } from "./primitives";
+import { ProposalNumber } from "./proposals";
 
 // One document in any version (ADR-0049 §5 to §7, #558): its text, who changed it, and who stands behind it.
 
@@ -85,6 +86,54 @@ export const DocumentBasis = z.object({
 
 export type DocumentBasis = z.infer<typeof DocumentBasis>;
 
+/** One kind of fact that is not what it was, all of it before and now (`DocumentFactChange` of `@c4visual/model`). */
+export const DocumentFactChangeSchema = z.object({
+  fact: z.enum(DOCUMENT_FACT_KINDS),
+  before: z.array(DocumentFactSchema),
+  after: z.array(DocumentFactSchema),
+});
+
+/**
+ * What became of what one `describes` line names since the text was approved (`DocumentTargetChange` of
+ * `@c4visual/model`): `gone` when the process or the system itself is no more, else its steps, each `changed`, `added` or
+ * `gone`. A part without `step` is the system itself.
+ */
+export const DocumentTargetChangeSchema = z.object({
+  target: AnyElementKey,
+  step: z.string().optional(),
+  gone: z.boolean(),
+  parts: z.array(
+    z.object({
+      step: z.string().optional(),
+      name: z.string(),
+      state: z.enum(["changed", "added", "gone"]),
+      facts: z.array(DocumentFactChangeSchema),
+    }),
+  ),
+});
+
+/**
+ * How a text stands to what it describes in this version (#571). An approval is one for the state of the step it was
+ * given for: of several, one that fits the present state goes first, and `changes` is empty.
+ */
+export const DocumentStanding = z.object({
+  /** What is different since the approval: the mark „Schritt seit der Freigabe geändert“. Always empty for a proposal's own text. */
+  changes: z.array(DocumentTargetChangeSchema),
+  /** Who said last that the text still holds („Gilt weiterhin“), when somebody did after the approval. */
+  confirmation: DocumentApproval.nullable(),
+  /** `false`: the text never belonged to a step, a process or a system, so there is nothing to compare. */
+  comparable: z.boolean(),
+  /** The owning department has no KeyUser: Experts confirm for it, and the text stays „Übernommen“ (ADR-0051 §4). */
+  noKeyUser: z.boolean(),
+  /**
+   * What `confirmDocument` has to be sent, when the caller may confirm the text and there is something to confirm:
+   * it stands for the text and the facts of this answer. `null` in every other case.
+   */
+  confirm: z.string().nullable(),
+});
+
+export type DocumentStanding = z.infer<typeof DocumentStanding>;
+
 /** A picture a text names: where it is served, or why it cannot be shown. */
 export const DocumentPicture = z.object({
   hash: PictureHash,
@@ -117,6 +166,7 @@ export const DocumentTextResponse = z.object({
   target: RefName.nullable(),
   /** One entry for each `describes` line that relates to an element; none without an approval. */
   basis: z.array(DocumentBasis),
+  standing: DocumentStanding,
 });
 
 export type DocumentTextResponse = z.infer<typeof DocumentTextResponse>;
@@ -227,3 +277,82 @@ export const DocumentSearchResponse = z.object({
 });
 
 export type DocumentSearchResponse = z.infer<typeof DocumentSearchResponse>;
+
+/** Path of `documentStates`. */
+export const DocumentStatesParams = z.strictObject({ ref: RefOrCommit });
+
+/**
+ * Answer of `documentStates`: every document of the version that has a text here, by key. `proposed`: a proposal adds or
+ * changes the text and nobody has let it in. `changed`: the mark „Schritt seit der Freigabe geändert“.
+ */
+export const DocumentStatesResponse = z.object({
+  commit: CommitId,
+  documents: z.array(
+    z.object({
+      document: DocumentKeySchema,
+      state: z.enum([...DOCUMENT_APPROVAL_STATES, "proposed"]),
+      changed: z.boolean(),
+    }),
+  ),
+});
+
+export type DocumentStatesResponse = z.infer<typeof DocumentStatesResponse>;
+
+/** The commit that brought a change, and the proposal it merged. */
+export const DocumentChangeOrigin = z.object({
+  commit: CommitId,
+  at: IsoDateTime,
+  proposal: ProposalNumber.nullable(),
+});
+
+export type DocumentChangeOrigin = z.infer<typeof DocumentChangeOrigin>;
+
+/**
+ * Answer of `documentChangeOrigins`: since when each change of `DocumentStanding.changes` is there. `origin` `null`: not
+ * found in as many versions as are looked at, so only „since the approval“ can be said.
+ */
+export const DocumentChangeOriginsResponse = z.object({
+  document: DocumentKeySchema,
+  commit: CommitId,
+  origins: z.array(
+    z.object({
+      target: AnyElementKey,
+      /** The step the `describes` line names, and the step that changed. */
+      step: z.string().optional(),
+      part: z.string().optional(),
+      /** Absent for a step that is new or gone. */
+      fact: z.enum(DOCUMENT_FACT_KINDS).optional(),
+      origin: DocumentChangeOrigin.nullable(),
+    }),
+  ),
+});
+
+export type DocumentChangeOriginsResponse = z.infer<typeof DocumentChangeOriginsResponse>;
+
+/** Path of `confirmDocument`: `main` or a scenario. */
+export const ConfirmDocumentParams = z.strictObject({ ref: WritableRef, key: DocumentKeySchema });
+
+/** „Gilt weiterhin“: what was shown (`DocumentStanding.confirm`), so nothing that changed since is confirmed. */
+export const ConfirmDocumentRequest = z.strictObject({
+  confirm: z.string().min(1).max(200),
+});
+
+export type ConfirmDocumentRequest = z.infer<typeof ConfirmDocumentRequest>;
+
+/** Answer of `confirmDocument`: who stands behind the text now. */
+export const ConfirmDocumentResponse = z.object({
+  document: DocumentKeySchema,
+  commit: CommitId,
+  approval: DocumentApproval,
+  confirmation: DocumentApproval.nullable(),
+});
+
+export type ConfirmDocumentResponse = z.infer<typeof ConfirmDocumentResponse>;
+
+/**
+ * `details` of a 409 `conflict` of `confirmDocument`: the text or what it describes `changed` since the page was
+ * loaded, or the document has no text here (`no-text`). Nothing was recorded.
+ */
+export const DocumentConfirmRefusedDetails = z.object({ reason: z.enum(["changed", "no-text"]) });
+
+export type DocumentConfirmRefusedDetails = z.infer<typeof DocumentConfirmRefusedDetails>;

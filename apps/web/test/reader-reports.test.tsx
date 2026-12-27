@@ -158,6 +158,13 @@ function server(
         approval: null,
         target: null,
         basis: [],
+        standing: {
+          changes: [],
+          confirmation: null,
+          comparable: true,
+          noKeyUser: false,
+          confirm: null,
+        },
       });
     }
     if (url === "/api/v1/proposals/create-and-merge") {

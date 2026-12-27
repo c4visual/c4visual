@@ -1,5 +1,5 @@
 {
-  "id": "e3d50fa5-a064-48da-aaaa-13b0c1a6f763",
+  "id": "746f6c26-5438-4953-9dd9-5bafbd10a252",
   "prevId": "e408df0b-3e60-4c34-a67c-e784388458db",
   "version": "7",
   "dialect": "postgresql",
@@ -701,7 +701,7 @@
       "checkConstraints": {
         "audit_events_type_check": {
           "name": "audit_events_type_check",
-          "value": "\"audit_events\".\"type\" in ('ref-update', 'token-create', 'token-revoke', 'role-mapping-create', 'role-mapping-delete', 'proposal-redact', 'role-assignment-create', 'role-assignment-delete', 'sessions-end', 'comment-delete', 'ai-settings-change', 'interview-invite', 'interview-cancel', 'interview-proposal-revoke', 'mirror-sync', 'proposal-edit', 'ai-connection-check', 'mail-queue', 'mail-test', 'local-account', 'login', 'login-failed', 'colour-profile', 'interview-briefing-change', 'interview-pending', 'interview-mail', 'process-comment-delete', 'value-stream-report', 'value-stream-report-schedule', 'process-review-status', 'picture', 'reader-report-delete', 'reader-report-help')"
+          "value": "\"audit_events\".\"type\" in ('ref-update', 'token-create', 'token-revoke', 'role-mapping-create', 'role-mapping-delete', 'proposal-redact', 'role-assignment-create', 'role-assignment-delete', 'sessions-end', 'comment-delete', 'ai-settings-change', 'interview-invite', 'interview-cancel', 'interview-proposal-revoke', 'mirror-sync', 'proposal-edit', 'ai-connection-check', 'mail-queue', 'mail-test', 'local-account', 'login', 'login-failed', 'colour-profile', 'interview-briefing-change', 'interview-pending', 'interview-mail', 'process-comment-delete', 'value-stream-report', 'value-stream-report-schedule', 'process-review-status', 'picture', 'document-confirmation')"
         },
         "audit_events_transport_check": {
           "name": "audit_events_transport_check",
@@ -1066,6 +1066,186 @@
       },
       "isRLSEnabled": false
     },
+    "public.document_change_origins": {
+      "name": "document_change_origins",
+      "schema": "",
+      "columns": {
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "change": {
+          "name": "change",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "head": {
+          "name": "head",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit": {
+          "name": "commit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proposal": {
+          "name": "proposal",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "document_change_origins_content_basis_change_head_pk": {
+          "name": "document_change_origins_content_basis_change_head_pk",
+          "columns": ["content", "basis", "change", "head"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "document_change_origins_commit_check": {
+          "name": "document_change_origins_commit_check",
+          "value": "(\"document_change_origins\".\"commit\" is null) = (\"document_change_origins\".\"at\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.document_confirmations": {
+      "name": "document_confirmations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "document_confirmations_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "document": {
+          "name": "document",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit": {
+          "name": "commit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "person_name": {
+          "name": "person_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facts": {
+          "name": "facts",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "document_confirmations_content_idx": {
+          "name": "document_confirmations_content_idx",
+          "columns": [
+            {
+              "expression": "content",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_confirmations_person_id_users_id_fk": {
+          "name": "document_confirmations_person_id_users_id_fk",
+          "tableFrom": "document_confirmations",
+          "tableTo": "users",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_confirmations_key": {
+          "name": "document_confirmations_key",
+          "nullsNotDistinct": false,
+          "columns": ["document", "content", "commit", "person_id", "state"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_confirmations_state_check": {
+          "name": "document_confirmations_state_check",
+          "value": "\"document_confirmations\".\"state\" in ('approved', 'taken-over')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.document_facts": {
       "name": "document_facts",
       "schema": "",
@@ -1124,6 +1304,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "line": {
+          "name": "line",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "parts": {
           "name": "parts",
           "type": "json",
@@ -1164,7 +1350,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "document_facts_line_check": {
+          "name": "document_facts_line_check",
+          "value": "\"document_facts\".\"line\" is null or \"document_facts\".\"line\" in ('given-up', 'kept')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.document_texts": {
@@ -4288,176 +4479,6 @@
         "proposals_source_check": {
           "name": "proposals_source_check",
           "value": "(\"proposals\".\"source_ref\" is null) = (\"proposals\".\"source_head\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.reader_report_help": {
-      "name": "reader_report_help",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "link": {
-          "name": "link",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "reader_report_help_one_row": {
-          "name": "reader_report_help_one_row",
-          "value": "\"reader_report_help\".\"id\" = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.reader_reports": {
-      "name": "reader_reports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "element_key": {
-          "name": "element_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "step": {
-          "name": "step",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "read_ref": {
-          "name": "read_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "commit": {
-          "name": "commit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ref": {
-          "name": "ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "department": {
-          "name": "department",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "closed_on": {
-          "name": "closed_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "proposal": {
-          "name": "proposal",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "answer_commit": {
-          "name": "answer_commit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "reader_reports_ref_idx": {
-          "name": "reader_reports_ref_idx",
-          "columns": [
-            {
-              "expression": "ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "reader_reports_kind_check": {
-          "name": "reader_reports_kind_check",
-          "value": "\"reader_reports\".\"kind\" in ('wrong', 'missing')"
-        },
-        "reader_reports_state_check": {
-          "name": "reader_reports_state_check",
-          "value": "\"reader_reports\".\"state\" in ('open', 'done', 'dismissed')"
-        },
-        "reader_reports_closed_check": {
-          "name": "reader_reports_closed_check",
-          "value": "(\"reader_reports\".\"state\" = 'open') = (\"reader_reports\".\"closed_on\" is null)"
         }
       },
       "isRLSEnabled": false

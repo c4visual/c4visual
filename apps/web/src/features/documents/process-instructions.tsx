@@ -17,11 +17,13 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { externalHttpHref } from "../element/external-url";
 import { OpenReportsLine } from "../reader-reports/open-reports";
+import { useCompiled } from "../views/compiled";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { ApprovalNote, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
+import { StandingMark, StandingNote, useDocumentStates } from "./document-standing";
 import type { DocumentGroup, ListedDocument, ProcessDocuments } from "./process-documents";
 import { documentTextQuery } from "./queries";
 
@@ -188,6 +190,7 @@ function DocumentCard(props: {
   const id = useId();
   const { currentRef, open } = props;
   const { document, from } = props.entry;
+  const { states } = useDocumentStates(currentRef, props.load && document.file !== undefined);
   const about = [
     ...(document.documentKind === undefined
       ? []
@@ -226,6 +229,10 @@ function DocumentCard(props: {
                   {about}
                 </span>
               )}
+              {/* The open text says it in full. */}
+              {!open && (
+                <StandingMark document={document} states={states} className="font-normal" />
+              )}
             </span>
           </button>
         </h4>
@@ -254,6 +261,8 @@ function DocumentCard(props: {
   );
 }
 
+const NO_SCALES = { propertyScales: {} };
+
 /** The text with its approval, or where it is kept instead. */
 function DocumentText(props: {
   readonly currentRef: string;
@@ -268,6 +277,7 @@ function DocumentText(props: {
     ...documentTextQuery(currentRef, document.key),
     enabled: hasText && props.load,
   });
+  const compiled = useCompiled(currentRef);
   const line = useApprovalLine(currentRef, answer.data);
   const text = answer.data?.text ?? null;
   const url = document.url === undefined ? undefined : externalHttpHref(document.url);
@@ -288,7 +298,14 @@ function DocumentText(props: {
             approval={answer.data.approval}
             catalog={document.department === undefined}
             className="mb-3 pb-3"
-          />
+          >
+            <StandingNote
+              currentRef={currentRef}
+              document={document}
+              model={compiled.data?.model ?? NO_SCALES}
+              answer={answer.data}
+            />
+          </ApprovalNote>
           <div lang={content}>
             <DocumentMarkdown text={text} pictures={answer.data.pictures} headingLevel={5} dense />
           </div>

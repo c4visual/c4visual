@@ -3,6 +3,7 @@
  * document's page, on its printed sheet and beside a process's diagram.
  */
 import { type DocumentApproval, type DocumentTextResponse, refKind } from "@c4visual/api-contract";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
@@ -84,6 +85,8 @@ export function ApprovalNote(props: {
   readonly approval: DocumentApproval | null;
   readonly catalog: boolean;
   readonly className?: string;
+  /** What else is said about the approval (`document-standing.tsx`). */
+  readonly children?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -98,6 +101,7 @@ export function ApprovalNote(props: {
           )}
         </p>
       )}
+      {props.children}
     </div>
   );
 }

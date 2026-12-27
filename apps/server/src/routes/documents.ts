@@ -8,6 +8,8 @@ import { type ModelDocument, picturesOf } from "@c4visual/model";
 import type { FastifyInstance } from "fastify";
 import { requireAuth } from "../auth/access.ts";
 import type { DocumentApprovals } from "../documents/approvals.ts";
+import type { ChangeOrigins } from "../documents/change-origins.ts";
+import type { DocumentConfirmations } from "../documents/confirmations.ts";
 import type { DocumentSearch } from "../documents/search.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
@@ -23,11 +25,13 @@ export function registerDocumentRoutes(
   deps: {
     readonly models: ModelService;
     readonly approvals: DocumentApprovals;
+    readonly confirmations: DocumentConfirmations;
+    readonly origins: ChangeOrigins;
     readonly pictures: PictureService;
     readonly search: DocumentSearch;
   },
 ): void {
-  const { models, approvals, pictures, search } = deps;
+  const { models, approvals, confirmations, origins, pictures, search } = deps;
 
   const documentAt = async ({ ref, key }: DocumentParams) => {
     const compiled = await models.getCompiled(ref);
@@ -36,22 +40,65 @@ export function registerDocumentRoutes(
     const document = Object.hasOwn(elements, key) ? elements[key] : undefined;
     if (document?.kind !== "document")
       throw new ApiProblem("element_not_found", `No document ${key} at ${ref}`);
-    return { commit: compiled.commit, document };
+    return { commit: compiled.commit, compiled: compiled.result, document };
   };
 
-  addContractRoute(app, API.documentText, async ({ params }) => {
-    const { commit, document } = await documentAt(params);
+  addContractRoute(app, API.documentText, async ({ params }, request) => {
+    const { commit, compiled, document } = await documentAt(params);
     // Without a content id there is no text to show: a `url`, a missing or an unreadable file.
     const text =
       document.file === undefined || document.content === undefined
         ? null
         : await models.readFile(commit, document.file);
-    const [shown, { approval, basis }, target] = await Promise.all([
+    const [shown, approved, target] = await Promise.all([
       picturesIn(pictures, text ?? ""),
       approvals.approvalAt(params.ref, commit, document),
       approvals.targetOf(params.ref),
     ]);
-    return { document: document.key, commit, text, pictures: shown, approval, target, basis };
+    const { approval, basis } = approved;
+    const standing = await confirmations.standingFor(
+      params.ref,
+      compiled,
+      document,
+      approved,
+      requireAuth(request),
+    );
+    return {
+      document: document.key,
+      commit,
+      text,
+      pictures: shown,
+      approval,
+      target,
+      basis,
+      standing,
+    };
+  });
+
+  addContractRoute(app, API.documentStates, async ({ params }) => {
+    const commit = await models.resolve(params.ref);
+    if (commit === null) throw new ApiProblem("ref_not_found", `No ref or commit ${params.ref}`);
+    return { commit, documents: [...(await approvals.statesAt(params.ref, commit))] };
+  });
+
+  addContractRoute(app, API.documentChangeOrigins, async ({ params }) => {
+    const { commit, document } = await documentAt(params);
+    return {
+      document: document.key,
+      commit,
+      origins: await origins.of(params.ref, commit, document),
+    };
+  });
+
+  addContractRoute(app, API.confirmDocument, async ({ params, body }, request) => {
+    const { commit, compiled, document } = await documentAt(params);
+    return confirmations.confirm(
+      params.ref,
+      { ...compiled, commit },
+      document,
+      requireAuth(request),
+      body.confirm,
+    );
   });
 
   addContractRoute(app, API.documentLink, async ({ params, query }) => {

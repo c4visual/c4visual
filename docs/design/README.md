@@ -3017,6 +3017,10 @@ The token roles are in [Editor](#editor).
 - **Approval:** the first line of the card, 14px and 600, its explanation in `text-muted`, set off by a `border` line.
   Plain text, no severity colour: „Übernommen“ is no error. „Gilt ab Go-live“ and the hint to a scenario's text use the
   info colours.
+- **„Schritt seit der Freigabe geändert“** (#571, built without a drawn design; the coordinating session checked the look on the owner's behalf): a box in `warning-card` with its border below the
+  approval, the title 14px and 600 in `warning-text` with the lucide `history` icon, one line for each change in 13px with
+  the step in 600 and „seit …“ in `text-muted`, the primary „Gilt weiterhin“ at its end. In lists the title alone, 13px,
+  with the icon. Never the icon of a finding: it is none.
 - **Text:** headings start one level below the page's title. Tables have `border` lines and a `surface-subtle` head and
   scroll in themselves. Task lists show boxes in place of the bullets, numbered ones keep their numbers. A picture that
   is gone is a dashed box with its description.

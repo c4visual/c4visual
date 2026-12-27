@@ -1181,6 +1181,9 @@ reply, admins always.
   words again, from the browser's own history.
 - **„Arbeitsanweisungen“, „Testfälle“, „Zu Systemen“** with their numbers. The guides to systems have no department and
   no role; those of no system read „Die Systeme insgesamt“.
+- **How a text stands** (#571): „Stand“ narrows the lists and the search to „Freigegeben“, „Übernommen“ or „Schritt geändert“
+  („System geändert“ for the guides), `state` in the address. A text whose step changed is under the third only, so the first
+  two are the ones to rely on. Documents that lie in another system have no state. The marks arrive after the list.
 - **The address** holds department, role and list (`?department=org:lager&role=role:lager.lagerist`), so an
   intranet can link to it. Department and role are remembered in this browser; an address that names one wins.
 - **Mein Bereich**, „Unsere Anleitungen“: the department's own instructions and test cases by process, and a link to this
@@ -1316,6 +1319,14 @@ system guide ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)
 - **Who stands behind it**, above the text: „Freigegeben von …“ or „Übernommen von …“ with the date and what
   „Übernommen“ means, „(per git)“ for a push. In a proposal, a text the proposal adds or changes reads „Vorschlag, noch
   nicht freigegeben“; every other one has the approval of the version the proposal is for.
+- **Whether it still holds for its step** (#571): when the step, the process or the system is another one than at the
+  approval, a box says „Schritt seit der Freigabe geändert“ („… seit der Übernahme …“, „System …“ for a guide of the
+  catalog) and names each change, „System: vorher … jetzt …“, since when and with which proposal. It is no finding and blocks nothing. A
+  KeyUser of the department clears it with a new text or with „Gilt weiterhin“; „Zuletzt bestätigt von …“ then names them.
+  Experts and admins click for the catalog and for a department without a KeyUser, whose text stays „Übernommen“.
+  The same click approves a text that was only taken over. In a proposal every text it does not change is
+  compared with the steps as the proposal leaves them. The same mark, without the click, stands in „Anleitungen“, beside
+  the diagram, in the search results, in Mein Bereich and on the printed sheet.
 - **„Angaben“** in the rail: who is responsible, the date of the version, and what it belongs to: processes with their
   steps, roles and systems, or systems, modules and interfaces.
 - **„Fassungen“** in the rail (#570): every version with its day, who approved it and who wrote it, or that both are one person.

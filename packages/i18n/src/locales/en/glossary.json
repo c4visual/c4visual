@@ -189,6 +189,10 @@
       "description": "Technical building block of a container (C4 level 3)",
       "term": "Component"
     },
+    "confirmedDocument": {
+      "description": "Somebody's word that a document's text still holds although its step changed",
+      "term": "Still valid"
+    },
     "container": {
       "description": "Technical part of a system (C4 level 2)",
       "term": "Container"

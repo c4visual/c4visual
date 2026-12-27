@@ -63,6 +63,7 @@ flowchart LR
   the reports of readers, without who sent them (`reader_reports`,
   [ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)), colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
   settings, the pictures and approvals of documents (`pictures`, `document_approvals`, `document_facts`,
+  `document_confirmations`,
   [ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)), Word files on their way to becoming
   documents (`word_import*`, a day at most), value stream reports with their drafts and schedules
   (`value_stream_report*`, [ADR-0045](../adr/0045-value-stream-ai-review-report.md)), interviews and
