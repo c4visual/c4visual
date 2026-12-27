@@ -1076,13 +1076,13 @@ export async function loadLatestCloseIntent(
   return { row, actor: row.actor === null ? null : { id: row.actor, displayName: actorName } };
 }
 
-/** The timeline of the API: stored events without the close intents. */
+/** The timeline of the API: stored events without the close intents and without what a request was. */
 export function timelineOf(events: readonly ProposalEventRecord[]): ProposalEvent[] {
-  return events.flatMap(({ row, actor }) =>
-    row.type === "close_intent"
-      ? []
-      : [{ ...row.data, type: row.type, at: row.at.toISOString(), by: actor } as ProposalEvent],
-  );
+  return events.flatMap(({ row, actor }) => {
+    if (row.type === "close_intent") return [];
+    const { request: _, ...data } = row.data;
+    return [{ ...data, type: row.type, at: row.at.toISOString(), by: actor } as ProposalEvent];
+  });
 }
 
 /** What a summary needs from git: the branch (or archived) head and the target's head. */

@@ -334,6 +334,11 @@ export interface AppendToProposalInput extends Acting {
    * the new commit (`proposal_operations`), so the ADR-0026 replay sees them.
    */
   readonly operations?: StoredOperations | undefined;
+  /**
+   * What the request was, stored in the commit's event with the commit's other records, so that the caller
+   * recognizes a request it has done already (as `ProposalRequest.hash` on create). Never shown.
+   */
+  readonly request?: string | undefined;
   /** As on create: the ADR-0026 exception for `changes`, from the caller's own plan. */
   readonly maintainedBy?: readonly MaintainedByChange[] | undefined;
 }
@@ -1315,6 +1320,7 @@ export class ProposalService {
               origin: input.origin,
               resetReview: isCreator,
               ...(operations === undefined ? {} : { operations }),
+              ...(input.request === undefined ? {} : { request: input.request }),
             },
           });
         },

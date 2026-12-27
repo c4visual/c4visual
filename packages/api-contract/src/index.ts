@@ -889,6 +889,7 @@ export {
 export {
   AddWordImportFileRequest,
   InvalidWordFileDetails,
+  ProposalBehindDetails,
   ProposedDocument,
   ProposedDocumentsQuery,
   ProposedDocumentsResponse,

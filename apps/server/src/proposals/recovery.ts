@@ -186,6 +186,8 @@ interface WriteIntentData {
   readonly resetReview: boolean;
   /** An append's operations, stored with its commit. */
   readonly operations?: StoredOperations;
+  /** What an append's request was (`AppendToProposalInput.request`). */
+  readonly request?: string;
   /** A refresh's target head (the new base) and whether it resolved conflicts. */
   readonly targetHead?: string;
   readonly resolved?: boolean;
@@ -212,6 +214,7 @@ function writeIntentOf(row: WriteIntentRow): WriteIntent {
   const operations = data.operations as StoredOperations | null | undefined;
   const targetHead = text(data.targetHead);
   const base = text(data.base);
+  const request = text(data.request);
   return {
     id: row.id,
     number: row.number,
@@ -226,6 +229,7 @@ function writeIntentOf(row: WriteIntentRow): WriteIntent {
       transport: data.transport as Transport,
       resetReview: data.resetReview === true,
       ...(operations === undefined || operations === null ? {} : { operations }),
+      ...(request === undefined ? {} : { request }),
       ...(targetHead === undefined ? {} : { targetHead }),
       ...(typeof data.resolved === "boolean" ? { resolved: data.resolved } : {}),
       ...(base === undefined ? {} : { base }),
@@ -401,7 +405,11 @@ export class ProposalRecovery {
         data:
           intent.kind === "refresh"
             ? { commit, targetHead: data.targetHead, resolved: data.resolved === true }
-            : { commit, origin: data.origin },
+            : {
+                commit,
+                origin: data.origin,
+                ...(data.request === undefined ? {} : { request: data.request }),
+              },
         at: intent.at,
       });
       await deleteWriteIntent(tx, intent.id);

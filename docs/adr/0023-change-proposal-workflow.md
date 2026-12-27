@@ -841,7 +841,9 @@ documents in one go, and nobody opens 30 review pages for them.
   without a process, one per system (its modules included), one for the systems as a whole. Two proposals that write
   to the same place in a `.c4v` file would conflict, and a document goes directly behind what it describes. So the
   proposals of one import merge in any order. Where two of them would still touch, for example in declarations of one line
-  each below each other, they are one proposal. Files sent later join the import's open proposal for their place.
+  each below each other, they are one proposal. Files sent later join the import's open proposal for the same document or place, or one
+  that is up to date for the same process, department or system. When that proposal lacks something newer that a file needs,
+  it is refreshed first.
 - **Each is an operation proposal** (ADR-0022) with the texts as its extra files, its own gate and its own
   authorization. Its origin is `import`, and `originRef` is the id of the import; a spreadsheet's import has none. The
   API answers it as `import`, and the list of proposals can be filtered by it.

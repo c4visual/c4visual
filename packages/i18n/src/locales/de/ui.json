@@ -8719,6 +8719,7 @@
       "gone": "Der Prozess, der Schritt, das System oder das Dokument besteht nicht mehr. Wählen Sie neu.",
       "network": "Keine Verbindung zum Server. Was noch in der Tabelle steht, können Sie noch einmal senden.",
       "picturesFull": "Der Speicher für Bilder ist voll. Wenden Sie sich an die Administration.",
+      "proposalBehind": "Diese Dateien gehören in den offenen Vorschlag #{{number}}. Er ist nicht auf dem neuesten Stand und lässt sich nicht von selbst aktualisieren. Ein Experte kann ihn auf seiner Seite aktualisieren. Senden Sie die Dateien danach noch einmal.",
       "refChanged": "Dieser Stand wurde ersetzt. Laden Sie die Seite neu.",
       "refGone": "Diesen Stand gibt es nicht mehr.",
       "sessionEnded": "Ihre Sitzung ist beendet. Melden Sie sich in einem anderen Tab erneut an und machen Sie dann hier weiter. Die Tabelle bleibt stehen.",

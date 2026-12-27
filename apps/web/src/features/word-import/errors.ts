@@ -3,6 +3,7 @@ import {
   InvalidChangesDetails,
   InvalidWordFileDetails,
   PayloadTooLargeDetails,
+  ProposalBehindDetails,
   WordImportFullDetails,
 } from "@c4visual/api-contract";
 import type { ParseKeys } from "i18next";
@@ -12,6 +13,8 @@ import { ApiRequestError } from "../../lib/api";
 export interface WordImportProblem {
   readonly key: Extract<ParseKeys, `wordImport.${"errors" | "save"}.${string}`>;
   readonly max?: number;
+  /** The proposal the text names. */
+  readonly number?: number;
 }
 
 type Refused = Pick<ApiError, "code" | "details">;
@@ -71,6 +74,13 @@ export function readProblem(error: unknown): WordImportProblem {
 export function saveProblem(error: Refused | unknown): WordImportProblem {
   if (typeof error !== "object" || error === null || !("code" in error)) {
     return { key: "wordImport.save.failed" };
+  }
+  const { code, details } = error as Refused;
+  if (code === "merge_conflict" || code === "compile_errors") {
+    const behind = ProposalBehindDetails.safeParse(details);
+    if (behind.success) {
+      return { key: "wordImport.save.proposalBehind", number: behind.data.proposal };
+    }
   }
   return general(error as Refused);
 }
