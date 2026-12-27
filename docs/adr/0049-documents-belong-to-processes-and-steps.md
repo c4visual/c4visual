@@ -180,9 +180,9 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 - **Whose word counts.** An admin counts as an Expert. An Expert or admin who also holds the KeyUser role
   for the owning department counts as its KeyUser. The roles are those C4visual knew at that moment,
   which for a company login are those of the last sign-in.
-- Today only Experts and admins merge, so most texts of a department read „Übernommen von …“ in release
-  0.6.0. The department's own approval, by merging or confirming, follows in 0.6.1 with an ADR of its own
-  (#569).
+- In release 0.6.0 only Experts and admins merged, so most texts of a department read „Übernommen von …“. Since 0.6.1
+  the KeyUsers of the department merge a proposal that changes nothing but its documents
+  ([ADR-0051](0051-departments-approve-their-own-documents.md), #569).
 - **What is recorded.** Whenever a text is new or changes on `main` or in a scenario, through any channel,
   the app records who merged, committed or confirmed it, whether that reads „Freigegeben“ or „Übernommen“,
   and the facts below. From here on, "approval" means this record, of either kind.

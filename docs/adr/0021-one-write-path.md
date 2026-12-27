@@ -23,7 +23,9 @@
   [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)) and the section
   [Current decision](#current-decision); 2026-12-26, Markdown files
   ([ADR-0049](0049-documents-belong-to-processes-and-steps.md); see
-  [Update 2026-12-26](#update-2026-12-26-markdown-files))
+  [Update 2026-12-26](#update-2026-12-26-markdown-files)); 2026-12-27, a KeyUser merges a proposal that holds
+  nothing but documents of the own department ([ADR-0051](0051-departments-approve-their-own-documents.md); see
+  [Update 2026-12-27](#update-2026-12-27-documents-of-a-department))
 - **Exception:** [ADR-0035](0035-read-only-demo-refs.md#not-a-write-channel): the load of the read-only demo refs `refs/demo/*` writes the image's demo layer outside
   these channels; no channel writes a demo ref.
 - **Amended:** 2026-12-12 by [ADR-0046](0046-keyusers-commit-process-review-status.md): a KeyUser
@@ -32,7 +34,7 @@
 
 ## Current decision
 
-What holds after the update of 2026-12-26, in short; the sections named are the detail and the record.
+What holds after the update of 2026-12-27, in short; the sections named are the detail and the record.
 Rewrite it with every update ([the ADR rule](README.md)).
 
 - **One change shape:** every channel (uploads, the DSL editor, forms and review actions, the modeler,
@@ -42,7 +44,9 @@ Rewrite it with every update ([the ADR rule](README.md)).
   ([Update 2026-12-26](#update-2026-12-26-markdown-files)). A moved ref is 409 `ref_changed`; edit operations are
   re-planned and land only as previewed.
 - **Who writes where:** Experts and admins commit to `main` and `scenario/*`; KeyUsers propose, except
-  the review status of their own processes ([ADR-0046](0046-keyusers-commit-process-review-status.md));
+  the review status of their own processes ([ADR-0046](0046-keyusers-commit-process-review-status.md)).
+  Experts and admins merge proposals; a KeyUser merges one that changes nothing but documents of the own
+  department ([ADR-0051](0051-departments-approve-their-own-documents.md));
   AI and MCP always propose.
 - **The "no new errors" gate:** errors the write introduces refuse it (422 `compile_errors`), inherited
   ones never do, and nobody overrides it. Findings are compared without their range, the hint params and
@@ -53,7 +57,7 @@ Rewrite it with every update ([the ADR rule](README.md)).
   those of commits the app wrote (`app_commits`) are trusted.
 - **One authorization function:** every write route, MCP tool, git hook and the interview asks
   `authorizeChange`. Its exceptions are [ADR-0026](0026-keyuser-maintained-by.md),
-  [ADR-0041](0041-keyuser-fields-of-department-data.md) and ADR-0046. A workflow's floor beside it only
+  [ADR-0041](0041-keyuser-fields-of-department-data.md), ADR-0046 and ADR-0051. A workflow's floor beside it only
   narrows: "Experts and admins only" goes through `requireReviewer`, "REST only" through
   `requireRest`; the other floors stay with their step and are listed in
   [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow).
@@ -199,7 +203,9 @@ decides what reaches `main`.
   - `propose` to `main` or `scenario/*`: keyusers on paths of their departments, experts and admins
     on any workspace path.
   - `commit` to `main` or `scenario/*`: experts and admins, over `rest` or `git` only.
-  - `merge` of a proposal into `main` or `scenario/*`: experts and admins, over `rest`.
+  - `merge` of a proposal into `main` or `scenario/*`: experts and admins, over `rest`; a KeyUser's session when the
+    server found nothing but documents of the own department in it
+    ([ADR-0051](0051-departments-approve-their-own-documents.md)).
   - Token scopes cap these rights: effective rights = the role's rights ∩ the token's scopes ∩ the
     transport rules ([ADR-0024](0024-api-tokens-and-git-access.md)).
   - Paths go through the safe-path check; a path outside the workspace is refused for everyone.
@@ -675,3 +681,19 @@ Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), 
 - **Case twins:** a text already in the repository is a twin only for another text. An old README in a
   folder spelled otherwise never refuses the save or the merge of a `.c4v` file.
 - **Before:** `c4visual.json`, `*.c4v` and `*.bpmn` were the only workspace files.
+
+## Update 2026-12-27 (documents of a department)
+
+Update 2026-12-27 ([ADR-0051](0051-departments-approve-their-own-documents.md), #569): the one authorization function gets
+its first exception for a **merge** below the role `expert`.
+
+- **`ChangeRequest.documentsOf`:** the department whose documents, and nothing else, the merge changes. Set only by the
+  proposal service from `proposals/document-approval.ts`, which compares the target's head with the merge result. Never
+  taken from a request.
+- **What it allows:** a `merge` into `main` or a scenario by a KeyUser of that department, over `rest`, from a login session,
+  with every changed path below `departments/<id>/`. Experts and admins merge as before; grants never merge.
+- **The merge passes its paths:** for such a KeyUser the service names every file that differs between the target and the
+  merge result, where it named none before. An Expert's merge still names none: no path narrows it.
+- **Two floors of the workflow follow the same answer:** declining asks for the rights of the merge, and so does a Rückfrage,
+  which `requireReviewer` kept for Experts and admins before.
+- **Everything else stays:** the gate, the compare-and-swap on both heads, the trailers and the audit entries.

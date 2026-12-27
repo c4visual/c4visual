@@ -8,7 +8,9 @@
   [ADR-0025](0025-bpmn-modeler-saves.md) (`.bpmn` files saved by the modeler are re-serialised,
   not text-edited); amended by [ADR-0046](0046-keyusers-commit-process-review-status.md)
   (2026-12-12, #402: the first direct-commit exception, a KeyUser commits the review status of
-  the own department's processes without a proposal)
+  the own department's processes without a proposal) and by
+  [ADR-0051](0051-departments-approve-their-own-documents.md) (2026-12-27, #569: a KeyUser merges a proposal
+  that changes nothing but documents of the own department)
 - **Date:** 2026-11-04
 
 ## Context
@@ -25,7 +27,8 @@ formatting and comments of hand-written files.
   description, link a BPMN task. Forms express semantic operations; `packages/dsl` turns them into
   **minimal text edits** against the concrete syntax tree (formatting and comments preserved).
   KeyUser changes are saved as **change proposals** (`proposal/*` branches) that an Expert reviews
-  (semantic diff + comments) and merges.
+  (semantic diff + comments) and merges. One that changes nothing but documents of a department its KeyUsers
+  merge as well ([Update 2026-12-27](#update-2026-12-27-569-a-department-approves-its-own-documents)).
 - **Management** reads and comments.
 - Experts can also upload files.
 
@@ -51,3 +54,9 @@ property) is committed directly, logged and shown in the process's „Statusverl
 ([ADR-0046](0046-keyusers-commit-process-review-status.md)). A save that combines it with any
 other edit stays a proposal. ADR-0026 and ADR-0041 widen what a KeyUser may *propose*; ADR-0046 is
 the only change a KeyUser *commits*.
+
+## Update 2026-12-27 (#569): a department approves its own documents
+
+A KeyUser merges, declines and asks back on a proposal that changes nothing but documents of the own department, whoever
+wrote it ([ADR-0051](0051-departments-approve-their-own-documents.md)). The server decides that from the merge result.
+Every other proposal stays with the Experts. Before, only Experts and admins did so for any proposal.

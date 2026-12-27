@@ -34,6 +34,9 @@
   [Update 2026-12-26](#update-2026-12-26))
 - **Updated:** 2026-12-27, an import of Word files makes several proposals, and an Expert merges marked ones of
   one import in one go (see [Update 2026-12-27](#update-2026-12-27))
+- **Amended:** 2026-12-27 by [ADR-0051](0051-departments-approve-their-own-documents.md): a KeyUser merges, declines
+  and asks back on a proposal that changes nothing but documents of the own department (see
+  [Update 2026-12-27 (documents of a department)](#update-2026-12-27-documents-of-a-department))
 - **Updated:** 2026-12-02, writes a failure can leave halfway: the archive ref and the branch
   deletion in one ref transaction, each write's database records in one transaction, a write
   intent before an append, refresh or follow moves the branch, a push never moves a half-merged
@@ -140,7 +143,8 @@ a refresh, what happens to closed branches, and who may do what with which token
   migration. They stay in the backlog. (Update 2026-12-12: comments on processes and their steps
   outside proposals are [ADR-0044](0044-comments-on-processes-are-app-data.md), in a table of
   their own, `element_comments`, since they have no proposal number.)
-- An Expert or admin may mark a comment as a **Rückfrage** (`requestsChanges`). It sets the review
+- An Expert or admin, or whoever may merge the proposal under ADR-0051, may mark a comment as a **Rückfrage**
+  (`requestsChanges`). It sets the review
   state `changes_requested`, which the author sees on the proposal and in "Meine Vorschläge" until
   they reply, add a commit or refresh the proposal; any of these resets it.
 
@@ -148,7 +152,7 @@ a refresh, what happens to closed branches, and who may do what with which token
 
 - A merge is a **merge commit** whose first parent is the target head and whose second parent is
   the reviewed proposal head. The tree comes from `git merge-tree --write-tree`. The author is the
-  merging Expert; the proposal's commits keep their own authors in the history, including the
+  person who merges, an Expert or under ADR-0051 a KeyUser; the proposal's commits keep their own authors in the history, including the
   interview's "C4visual AI on behalf of <user>" attribution. No squash, no rebase, no fast-forward.
 - The message carries the trailers `C4visual-Proposal: <n>` and `C4visual-Origin: merge`
   (ADR-0021).
@@ -228,13 +232,15 @@ in their own ADR (see [Refresh and scope](#refresh-and-scope)).
 | Refresh with resolutions (resolve) | | | ✓ | | commit |
 | Withdraw | | author | author | | propose |
 | Edit title and description | | author | ✓ | | propose |
-| Decline (with a reason) | | | ✓ | | commit |
-| Merge | | | ✓ | | commit |
+| Decline (with a reason) | | documents of the own department | ✓ | | commit |
+| Merge | | documents of the own department | ✓ | | commit |
 | Propose a counter-change of a merged proposal ([Update 2026-11-15](#update-2026-11-15)) | | | ✓ | | propose |
 | Comment; edit or delete own comments | ✓ | ✓ | ✓ | own grant's proposals | propose |
-| Mark a comment as Rückfrage | | | ✓ | | propose |
+| Mark a comment as Rückfrage | | documents of the own department | ✓ | | propose |
 | Delete any comment | | | admin | | propose |
 
+- **Documents of the own department** ([ADR-0051](0051-departments-approve-their-own-documents.md)): the proposal changes
+  nothing else, decided by the server from the merge result; from a login session only.
 - **Grant-based principals** have no role, only a transport-bound grant (ADR-0017 invitations: read
   and propose on one department over the interview transport). Such a principal sees only
   proposals whose `originRef` belongs to a grant of the transport it calls over. An invitee's
@@ -862,3 +868,17 @@ documents in one go, and nobody opens 30 review pages for them.
 
 Rejected: one proposal for the whole import (a single conflict or a question about one text would hold up fifty) and
 merging as part of the import (nobody but the person who brings them in would have seen them).
+
+## Update 2026-12-27 (documents of a department)
+
+Update 2026-12-27 ([ADR-0051](0051-departments-approve-their-own-documents.md), #569): the rows Merge, Decline and Rückfrage
+of the [permissions](#permissions) get their first right for a KeyUser.
+
+- **When:** the proposal changes nothing but documents of a department of theirs. The server compares the target's head with the
+  merge result each time; ADR-0051 has the conditions.
+- **Not:** a proposal made from a scenario, one that conflicts with its target, or marked proposals of an import in one go.
+  Refreshing with resolutions, adding commits to somebody else's proposal and the counter-change stay as they were.
+- **What clients learn:** an open proposal says which department can approve it (`approval`), or why only Experts can, and whether
+  the caller may. The answer is kept for the pair of heads (`proposal_document_checks`) and computed in the background; no list
+  compiles.
+- **Before:** Experts and admins only.

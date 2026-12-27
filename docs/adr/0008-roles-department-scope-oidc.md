@@ -9,7 +9,9 @@
   [ADR-0041](0041-keyuser-fields-of-department-data.md) (KeyUser operation
   proposals may add and describe the fields of their department's data); extended by
   [ADR-0038](0038-local-accounts.md) (local accounts managed by an admin, for
-  installs without a company login)
+  installs without a company login); amended by
+  [ADR-0051](0051-departments-approve-their-own-documents.md) (a KeyUser merges a proposal that changes nothing but
+  documents of the own department)
 - **Date:** 2026-11-04
 
 ## Context
@@ -24,6 +26,8 @@ target SMEs run Microsoft 365 (Entra ID); some run only on-prem Active Directory
 - **KeyUsers are scoped to departments:** they may propose changes only to files under
   `departments/<id>/**` of their departments. Shared elements are requested via `local`
   declarations.
+- **KeyUsers approve their department's own documents:** they merge a proposal that changes nothing else
+  ([ADR-0051](0051-departments-approve-their-own-documents.md), 2026-12-27).
 - **Experts** commit, merge, upload and manage scenarios and snapshots. **Admins** manage users,
   role mapping, departments, settings and AI enablement.
 - **Login via OpenID Connect** (Authorization Code + PKCE, `openid-client`): an Entra ID preset, plus
