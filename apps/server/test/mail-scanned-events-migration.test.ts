@@ -67,8 +67,11 @@ test("the cursor of an upgraded install still marks what was read", async () => 
     now: () => new Date(at.getTime() + 60_000),
     settleMs: 0,
   });
-  expect(await mail.scan()).toBe(1);
-  expect(await mail.scan()).toBe(0);
+  // The scan notes the one it had not read; whoever decides on it is told, and nobody of the other.
+  await mail.scan();
+  expect(await mail.tellDuties()).toBe(1);
+  await mail.scan();
+  expect(await mail.tellDuties()).toBe(0);
   const queued = await db
     .select({ proposal: mailOutbox.proposal, userId: mailOutbox.userId })
     .from(mailOutbox);
