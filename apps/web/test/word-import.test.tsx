@@ -149,7 +149,7 @@ const word = (name: string) => new File([name], name);
 
 async function page(
   mock: ReturnType<typeof server>,
-  who: "keyuser" | "expert" = "keyuser",
+  who: "viewer" | "keyuser" | "expert" = "keyuser",
   url = "/r/main/instructions/import",
   logout?: () => Response,
 ) {
@@ -383,6 +383,12 @@ describe("bringing in Word files", () => {
     const snapshot = await page(mock, "keyuser", "/r/snapshot%2Fq4/instructions/import");
     await shown(() => screen.queryByText(/lässt sich nichts einbringen/));
     snapshot.unmount();
+    const viewer = await page(mock, "viewer");
+    await shown(() =>
+      screen.queryByText("Word-Dateien bringen Key-User für ihre Abteilungen und Experten ein."),
+    );
+    expect(document.querySelector("[data-word-files]")).toBeNull();
+    viewer.unmount();
     const button = () => screen.queryByRole("link", { name: "Word-Dateien einbringen" });
     const shownTo = await page(mock, "keyuser", "/r/main/instructions");
     await shown(button);

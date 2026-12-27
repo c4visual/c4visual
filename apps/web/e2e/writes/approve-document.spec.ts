@@ -42,6 +42,15 @@ const saving = (page: Page) =>
 
 let proposal = 0;
 
+/** What a merge names: the commits of the proposal and of its target, as the page read them. */
+async function heads(page: Page) {
+  const refs = (await (await page.request.get("/api/v1/refs")).json()) as {
+    refs: { name: string; commit: string }[];
+  };
+  const commitOf = (name: string) => refs.refs.find((ref) => ref.name === name)?.commit;
+  return { head: commitOf(`proposal/${proposal}`), targetHead: commitOf(SCENARIO) };
+}
+
 test.beforeAll(async ({ playwright, browser }) => {
   const canvas = await browser.newPage();
   const pictures = [await screenPicture(canvas, `${id} alt`), await screenPicture(canvas, id)];
@@ -87,6 +96,24 @@ test.afterAll(async ({ playwright }) => {
   await asAdmin(playwright, (admin) =>
     admin.post(`/api/v1/scenarios/${slug}/archive`, { data: {} }),
   );
+});
+
+test("a Key-User of another department reads it and cannot approve it, on the page or past it", async ({
+  page,
+}) => {
+  await signIn(page, "keyuser-einkauf", `/r/${REF}/review/proposals/${proposal}`);
+  const changed = page.getByRole("region", { name: t("proposals.documents.title"), exact: true });
+  await expect(changed.locator("ins", { hasText: "und Preis" })).toBeVisible();
+  // Once this stands there the server has worked out who approves.
+  await expect(page.locator('[data-notice="approver"]')).toContainText(
+    t("proposals.documents.approver.department", { department: "Vertrieb" }),
+  );
+  await expect(button(page, t("proposals.documents.approve.button"))).toHaveCount(0);
+  const { head, targetHead } = await heads(page);
+  const refused = await page.request.post(`/api/v1/proposals/${proposal}/merge`, {
+    data: { expectedHead: head, expectedTargetHead: targetHead },
+  });
+  expect(refused.status(), await refused.text()).toBe(403);
 });
 
 test("the Key-User reads what changed and approves it", async ({ page }, info) => {
