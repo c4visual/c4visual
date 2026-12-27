@@ -82,6 +82,17 @@ describe("demoRefName", () => {
 });
 
 describe("POST /api/v1/admin/demo-refs beside real data", () => {
+  test("a picture store without room refuses: no demo ref, no picture", async () => {
+    const { app, server, repository } = await serverOn(company, {
+      config: { pictures: { maxBytes: 1024 * 1024, maxTotalBytes: 100 * 1024 } },
+    });
+    const response = await loadDemoRefs(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: "picture_store_full" });
+    expect(await repository.listDemoRefs()).toEqual([]);
+    expect(await server.db.select({ hash: pictures.hash }).from(pictures)).toEqual([]);
+  });
+
   test("writes the demo as read-only refs, audited, and leaves the company's refs alone", {
     timeout: EXAMPLE_UPLOAD_TIMEOUT,
   }, async () => {

@@ -310,7 +310,8 @@ describe("start-up", () => {
     expect(error).toBeInstanceOf(PublicDemoRefusal);
     expect((error as Error).message).toBe(
       "C4V_PUBLIC_DEMO=true: the database holds change proposals, which the demo company does " +
-        "not have; start the public demo on an empty database. A public demo starts only on a " +
+        "not have; start the public demo over, with an empty repository and an empty database, and " +
+        "load it again. A public demo starts only on a " +
         "repository that holds the demo company (Beispielunternehmen laden) and nothing else; " +
         "see docs/operate/public-demo.md",
     );
@@ -899,6 +900,23 @@ describe("what the visitor may call", () => {
       headers: { cookie },
     });
     expect(read.statusCode).toBe(200);
+    // Then the admin's door is closed: the next start takes the pictures the load stored as its own.
+    await server.app.close();
+    const later = await startServer({
+      database: server,
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath },
+      deps: { workspace },
+    });
+    await later.app.ready();
+    const visitor = await visit(later.app);
+    for (const { hash } of await readDemoPictures(DEMO_DIR)) {
+      const picture = await later.app.inject({
+        method: "GET",
+        url: `/api/v1/pictures/${hash}`,
+        headers: { cookie: visitor.cookie },
+      });
+      expect(picture.statusCode).toBe(200);
+    }
   });
 
   test("the public routes are the ones the contract names; the visitor needs none of them to write", () => {

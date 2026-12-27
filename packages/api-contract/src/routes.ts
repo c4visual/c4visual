@@ -1987,7 +1987,7 @@ export const ROUTES = {
    * a push mirror never sees the demo, and no write path, push or route moves a demo ref. Answers
    * the ref list after the load. `conflict` with `DemoRefsRefusedDetails` (`demo-present`): a demo
    * ref exists already, also when another load created one meanwhile; `picture_store_full`: no room
-   * for the demo's pictures. Nothing is written then. Admins only, over REST.
+   * for the demo's pictures. No ref is written then. Admins only, over REST.
    */
   loadDemoRefs: {
     method: "POST",

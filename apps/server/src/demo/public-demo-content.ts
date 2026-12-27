@@ -281,7 +281,7 @@ export async function requireNoForeignAppData(
   if (found.length > 0) {
     throw new PublicDemoRefusal(
       `the database holds ${found.join(", ")}, which the demo company does not have; start the ` +
-        "public demo on an empty database",
+        "public demo over, with an empty repository and an empty database, and load it again",
     );
   }
 }

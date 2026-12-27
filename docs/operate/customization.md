@@ -234,7 +234,8 @@ Three ways to fill it:
 - **The demo beside your data** is for admins too, once the repository has refs (an empty one is
   refused: use „Load the demo company“ there), and loads once.
   It never touches your refs: `demo/main`, `demo/ist-2026-q3` and `demo/soll-2027` are
-  read-only, never cloned and never mirrored, so a configured mirror does not refuse it
+  read-only, never cloned and never mirrored, so a configured mirror does not refuse it. Only its pictures
+  go into your picture store, about half a megabyte
   ([ADR-0035](../adr/0035-read-only-demo-refs.md)).
 - **`c4visual init`** never overwrites a file. How to get the command line and write the first
   department: [the tutorial](../model/tutorial.md); the options side by side:

@@ -41,7 +41,7 @@ export type DemoRefsProblemKey =
 /**
  * The error note of a failed load: the refusal (`conflict` with `DemoRefsRefusedDetails`: the demo
  * is present, or the repository is empty), a missing role, a full picture store, or else `failed`.
- * Every failure writes nothing: the refs come in one transaction.
+ * No failure writes a ref: they come in one transaction.
  */
 export function demoRefsProblem(error: unknown): DemoRefsProblemKey {
   if (!(error instanceof ApiRequestError)) return "explore.demo.beside.errors.failed";

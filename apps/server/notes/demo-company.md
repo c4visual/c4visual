@@ -113,7 +113,7 @@ layer as read-only refs below `refs/demo/`, beside the company's refs, which it 
   admin, its files on top of its demo ref's parent (files the step lacks deleted), the message
   with `C4visual-Origin: upload` as on an empty install; snapshot and scenario steps name the
   commit their source holds. Then one create-only `createDemoRefs` transaction: all refs or none
-  (a failed load leaves unreachable objects only). No gate: the layer is the one `loadDemo` gates
+  (a failed load leaves unreachable objects and, unused, the pictures it stored first). No gate: the layer is the one `loadDemo` gates
   and `packages/engine/test/demo-layer.ts` compiles. Each created ref is one `ref-update` audit
   event, origin `ref`, old `null`, no paths.
 - **Read-only everywhere:** `ModelService.listRefs` lists them (kind `demo`, after the snapshots)
