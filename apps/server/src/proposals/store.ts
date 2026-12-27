@@ -243,15 +243,16 @@ export async function loadProposalOperationSummaries(
     .orderBy(proposalOperations.id);
 }
 
+/** Lines stored of a proposal about documents only, so that a list can say so ({@link aboutDocumentsOnly}). */
+const DOCUMENT_SUMMARIES_MAX = 50;
+
 /**
  * Stores what a proposal with a commit of files changes (`proposal_change_summaries`):
  * the lines of the model diff from its base to `commit`, its head. Only the first
- * `STORED_SUMMARIES_MAX` lines are kept, with the count of all. Replaces the proposal's
+ * `PROPOSAL_LIST_SUMMARIES_MAX` lines are kept (`DOCUMENT_SUMMARIES_MAX` when all are about documents), with the count of all. Replaces the proposal's
  * stored summary, and only while `commit` is the row's head, so a summary computed for an older
  * head never replaces a newer one. Nothing is written for a proposal that is gone.
  */
-const STORED_SUMMARIES_MAX = 50;
-
 export async function storeProposalChangeSummary(
   db: Database,
   number: number,
@@ -259,7 +260,9 @@ export async function storeProposalChangeSummary(
   lines: readonly DiffSummary[],
   now: Date,
 ): Promise<void> {
-  const summaries = JSON.stringify(lines.slice(0, STORED_SUMMARIES_MAX));
+  const documents = lines.every((line) => "kind" in line && line.kind === "document");
+  const kept = documents ? DOCUMENT_SUMMARIES_MAX : PROPOSAL_LIST_SUMMARIES_MAX;
+  const summaries = JSON.stringify(lines.slice(0, kept));
   await db.execute(sql`
     insert into ${proposalChangeSummaries} ("number", "commit", "summaries", "count", "updated_at")
     select ${proposals.number}, ${commit}, ${summaries}::json, ${lines.length}::integer,
@@ -395,49 +398,57 @@ const commentCount = sql<number>`(select count(*) from ${proposalComments} where
 )})`.mapWith(Number);
 
 /**
- * Whether the proposal is about documents only (`ProposalContents`), from what is stored about its head: the kept answer of
- * `approval-answers.ts`, else every line of its change summary, else (made of operations only) every operation and every
- * file that came along. More lines than are stored, or none, count as something else. It is shown and filtered by, and
- * decides nothing. Qualified by hand as {@link commentCount}.
+ * Whether the proposal is about documents only (`ProposalContents`), from what is stored about its head. The kept answer of
+ * `approval-answers.ts` says it where it looked inside; else every line of the change summary is about a document, or (made
+ * of operations only) every operation and every file that came along. More lines than are stored, or none, count as something
+ * else. It is shown and filtered by, and decides nothing.
+ *
+ * Scalar subqueries, so that each row reads its own rows by their index: as `exists` they made PostgreSQL read every
+ * stored summary for each list. Qualified by hand as {@link commentCount}.
  */
-const aboutDocumentsOnly = sql<boolean>`(
-  exists (
-    select 1 from "proposal_document_checks" as "checks"
+const aboutDocumentsOnly = sql<boolean>`coalesce(
+  (
+    select case
+      when "checks"."department" is not null then true
+      when "checks"."experts_only" in ('file', 'content', 'text') then false
+    end
+    from "proposal_document_checks" as "checks"
     where "checks"."number" = "proposals"."number" and "checks"."head" = "proposals"."head_commit"
-      and "checks"."department" is not null
-  )
-  or exists (
-    select 1 from "proposal_change_summaries" as "changes"
-    where "changes"."number" = "proposals"."number" and "changes"."commit" = "proposals"."head_commit"
+  ),
+  (
+    select "changes"."commit" = "proposals"."head_commit"
       and "changes"."count" > 0
       and "changes"."count" = json_array_length("changes"."summaries")
-      and not exists (
-        select 1 from json_array_elements("changes"."summaries") as "line"
-        where "line" ->> 'kind' is distinct from 'document'
+      and (
+        select bool_and("line" ->> 'kind' is not distinct from 'document')
+        from json_array_elements("changes"."summaries") as "line"
       )
-  )
-  or (
-    not exists (
-      select 1 from "proposal_change_summaries" as "changes"
-      where "changes"."number" = "proposals"."number"
-    )
-    and exists (
-      select 1 from "proposal_operations" as "batch" where "batch"."number" = "proposals"."number"
-    )
-    and not exists (
-      select 1 from "proposal_operations" as "batch"
-      where "batch"."number" = "proposals"."number" and (
-        exists (
-          select 1 from json_array_elements("batch"."summaries") as "line"
-          where "line" ->> 'op' not in (${sql.join(
-            DOCUMENT_OPERATION_KINDS.map((op) => sql`${op}`),
-            sql`, `,
-          )})
-        )
-        or exists (select 1 from unnest("batch"."extra_paths") as "path" where "path" not like '%.md')
+    from "proposal_change_summaries" as "changes"
+    where "changes"."number" = "proposals"."number"
+  ),
+  (
+    select bool_and(
+      (
+        select bool_and("line" ->> 'op' in (${sql.join(
+          DOCUMENT_OPERATION_KINDS.map((op) => sql`${op}`),
+          sql`, `,
+        )}))
+        from json_array_elements("batch"."summaries") as "line"
       )
+      and not exists (select 1 from unnest("batch"."extra_paths") as "path" where "path" not like '%.md')
     )
+    from "proposal_operations" as "batch"
+    where "batch"."number" = "proposals"."number"
   )
+  -- A commit of files whose summary could not be stored.
+  and (
+    select count(*) from "proposal_events" as "event"
+    where "event"."number" = "proposals"."number" and "event"."type" in ('created', 'committed')
+  ) = (
+    select count(*) from "proposal_operations" as "batch"
+    where "batch"."number" = "proposals"."number"
+  ),
+  false
 )`.mapWith(Boolean);
 
 const recordColumns = {

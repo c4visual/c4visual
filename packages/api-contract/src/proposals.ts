@@ -336,8 +336,8 @@ function queryInt(min: number, max: number) {
 }
 
 /**
- * What a proposal is about, as far as its stored change summary tells. `documents`: it changes documents and nothing else, those
- * of a department or of the catalog. Only for showing and filtering; who may approve it says `approval`.
+ * What a proposal is about, as far as is stored about it. `documents`: all it changes in the model are documents, those of a
+ * department or of the catalog. A comment or a drawing that changed along with them may be missed for a moment. Only for showing and filtering; who may approve it says `approval`.
  */
 export const PROPOSAL_CONTENTS = ["documents"] as const;
 
@@ -651,7 +651,9 @@ export type MergeProposalResponse = z.infer<typeof MergeProposalResponse>;
 
 /**
  * Answer of `createAndMergeProposal` („Speichern und freigeben“): the proposal was made, and merged (`merged`, with the
- * merge commit) or not: then it stays open and `refused` is what the merge would have answered.
+ * merge commit) or not: then `refused` is what the merge would have answered, and the proposal stays as it is
+ * (`proposal.status`: open, unless a repeated request finds it closed). `internal_error` and `service_unavailable` are no
+ * refusal: the merge may have happened, and only the proposal's page tells.
  */
 export const CreateAndMergeProposalResponse = z.discriminatedUnion("merged", [
   z.object({ merged: z.literal(true), proposal: ProposalSummary, commit: CommitId }),

@@ -492,6 +492,42 @@ describe("saving and approving in one step", () => {
     expect((await count(s)).open).toBe(1);
   });
 
+  test("a merge that fails half way is never told as refused", async () => {
+    const s = await setup();
+    const { proposals } = s.server.app;
+    const merge = proposals.merge.bind(proposals);
+    const spy = vi.spyOn(proposals, "merge");
+    // The target moved, then something broke: reading the proposal tells.
+    spy.mockImplementationOnce(async (input) => {
+      await merge(input);
+      throw new Error("lost");
+    });
+    const saved = await save(s, s.keyuser, await body(s, TEXT));
+    expect(saved).toMatchObject({ merged: true, commit: await s.head("main") });
+    expect((saved as CreateAndMergeProposalResponse).proposal).not.toHaveProperty("events");
+    // Not even that can be read: nobody says whether it is in.
+    spy.mockRejectedValueOnce(new Error("lost"));
+    const read = vi.spyOn(proposals, "read").mockRejectedValueOnce(new Error("lost"));
+    expect(await save(s, s.keyuser, await body(s, { [SCAN]: "Neu.\n" }))).toMatchObject({
+      merged: false,
+      refused: { code: "internal_error" },
+    });
+    spy.mockRestore();
+    read.mockRestore();
+  });
+
+  test("a repeated request after a decline says that it is closed", async () => {
+    const s = await setup();
+    const payload = await operations(s, randomUUID());
+    const made = await s.call(s.keyuser, "POST", "/api/v1/proposals", payload);
+    expect((await s.decline(s.expert, made.body.number)).status).toBe(200);
+    expect(await save(s, s.keyuser, payload)).toMatchObject({
+      merged: false,
+      proposal: { status: "declined" },
+      refused: { code: "proposal_not_open" },
+    });
+  });
+
   test("a repeated request never lets in what somebody added since", async () => {
     const s = await setup();
     const payload = await operations(s, randomUUID());
@@ -726,6 +762,18 @@ describe("which proposals are about documents only", () => {
       expect(filtered.totals).toEqual({ open: 3, merged: 0, declined: 1, withdrawn: 0 });
       await s.settled();
     }
+  });
+
+  test("not marked once it is known that a comment or a drawing changed along", async () => {
+    const s = await setup();
+    const { number } = await s.propose(s.keyuser, {
+      ...TEXT,
+      [LAGER]: lager.replace("process versenden", "// seit Mai\n  process versenden"),
+    });
+    await s.detail(s.viewer, number);
+    await s.settled();
+    const marked = await s.call(s.viewer, "GET", "/api/v1/proposals?contents=documents");
+    expect(ProposalsResponse.parse(marked.body).proposals).toEqual([]);
   });
 });
 

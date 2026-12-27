@@ -1,4 +1,4 @@
-import type { CreateAndMergeProposalResponse, ProposalSummary } from "@c4visual/api-contract";
+import { type CreateAndMergeProposalResponse, ProposalSummary } from "@c4visual/api-contract";
 import type { Signature } from "@c4visual/workspace";
 import type { FastifyBaseLogger } from "fastify";
 import { stepError } from "../write/steps.ts";
@@ -39,11 +39,18 @@ export async function mergeCreated(
     });
     return { merged: true, proposal: closed, commit };
   } catch (error) {
-    // Merged by the first of two equal requests, or an error after the target moved.
-    const merged = await mergedAlready(proposals, number, { principal, transport }).catch(
-      () => undefined,
-    );
-    if (merged !== undefined) return { merged: true, ...merged };
+    try {
+      // Merged by the first of two equal requests, or an error after the target moved.
+      const merged = await mergedAlready(proposals, number, { principal, transport });
+      if (merged !== undefined) {
+        const { commit } = merged;
+        return { merged: true, proposal: ProposalSummary.parse(merged.proposal), commit };
+      }
+    } catch (unread) {
+      // Nobody knows whether it is merged: never the refusal alone, which would say it is not.
+      log.error({ err: unread, number }, "a proposal cannot be read after its merge failed");
+      return { merged: false, proposal, refused: stepError(unread, log) };
+    }
     return { merged: false, proposal, refused: stepError(error, log) };
   }
 }
