@@ -245,7 +245,7 @@ interface Box {
 
 /** The boxes of the content cards, column by column, and of the rail's cards. */
 async function contentBoxes(page: Page) {
-  await expect(page.locator("[data-content-column] > section")).toHaveCount(4);
+  await expect(page.locator("[data-content-column] > section")).toHaveCount(5);
   return page.locator("[data-my-area]").evaluate((root) => {
     const box = (node: Element): Box => {
       const rect = node.getBoundingClientRect();
@@ -278,12 +278,13 @@ test("Mein Bereich: the content cards flow in two columns that share no rows", a
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/r/main/my-area?department=${department}`);
     const wide = await contentBoxes(page);
-    expect(wide.columns.map((column) => column.length)).toEqual([1, 3]);
+    expect(wide.columns.map((column) => column.length)).toEqual([2, 3]);
     const [left = [], middle = []] = wide.columns;
     const [processes] = left;
     const [usage] = middle;
     expect(Math.abs((usage?.top ?? 0) - (processes?.top ?? -1))).toBeLessThan(1);
     expect(usage?.x ?? 0).toBeGreaterThan(processes?.x ?? 0);
+    expectStacked(left);
     expectStacked(middle);
     // „Meine Prozesse“ ends at its own content, never stretched to the middle column's height.
     const stretch = await page
@@ -298,7 +299,7 @@ test("Mein Bereich: the content cards flow in two columns that share no rows", a
     await page.setViewportSize({ width: 640, height: 900 });
     const narrow = await contentBoxes(page);
     const order = [...narrow.columns.flat(), ...narrow.rail.slice(0, 1)];
-    expect(order).toHaveLength(5);
+    expect(order).toHaveLength(6);
     expectStacked(order);
   }
 });

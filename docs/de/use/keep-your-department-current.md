@@ -10,7 +10,8 @@ Diese Seite beginnt dort, wo Sie etwas ändern.
 Wählen Sie links **Mein Bereich**. Die Seite zeigt Ihre Abteilung:
 
 - oben ihre Rollen, Personen und Werke;
-- links **Meine Prozesse**, **Wer nutzt was**, **Unsere Daten** und **Kennzahlen und Berichte**;
+- links **Meine Prozesse**, **Unsere Anleitungen**, **Wer nutzt was**, **Unsere Daten** und **Kennzahlen und
+  Berichte**;
 - rechts **Zu prüfen** und **Meine Vorschläge**.
 
 Ein Formular, das Sie öffnen, erscheint oben in der rechten Spalte, neben den Daten Ihrer Abteilung;

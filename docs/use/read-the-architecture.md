@@ -233,8 +233,14 @@ shows. The legend under a diagram calls it **linked process**.
 
 ### Read and print an instruction
 
-Work instructions, test cases and the guides to systems are documents with a page of their own. You find one
-with the search, and on the page of a system or interface it describes. The page shows the text with its
+**Instructions** in the navigation lists every document by the process it belongs to. *Type a word* of the
+instruction, the process or the step into the field on top, or choose your **Department** and your **Role**: then
+you see only what your role works with. C4visual remembers both in this browser. **Test cases** and **About systems**
+beside them show the other documents. The address of the page holds your choice, so your intranet can link to all
+instructions of the warehouse.
+
+A document is also listed on the page of the role that works with it, and of the system or interface it
+describes; the page of a system also lists the documents about its modules. The page of a document shows the text with its
 pictures; *click a picture* to enlarge it. **Details** beside the text names who is responsible and the process
 steps the text belongs to, with their roles and systems.
 
