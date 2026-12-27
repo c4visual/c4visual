@@ -171,6 +171,11 @@ test("the Key-User says that the text holds: it is approved", async ({ page }, i
     "data-document-standing",
     "holds",
   );
+  // The list of versions beside it names the same person.
+  const versions = page.getByRole("region", { name: t("documents.versions.title"), exact: true });
+  await expect(versions.getByRole("listitem").first()).toContainText(
+    upToDate("documents.approval.approved"),
+  );
   await shot(page, info, "6-approved");
 });
 

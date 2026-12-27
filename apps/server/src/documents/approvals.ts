@@ -831,6 +831,12 @@ export class DocumentApprovals {
     const proposal = refKind(ref) === "proposal" ? await loadProposalByRef(this.db, ref) : null;
     const target = proposal === null ? null : await this.models().resolve(proposal.targetRef);
     const base = target === null ? null : await this.models().mergeBase(target, head);
+    // The text at hand by whom its page names: the word that was given for its step as it is now goes first (#571).
+    const [newest] = found;
+    const current =
+      proposal === null && newest !== undefined && newest.content === document.content
+        ? (await this.approvalAt(ref, head, document)).approval
+        : null;
     return {
       versions: found.map(({ commit, key, content }, index) => {
         const own = base !== null && !history.reaches(base, commit.commit);
@@ -841,7 +847,12 @@ export class DocumentApprovals {
           author: commit.author.name || null,
           content,
           document: key as DocumentKey,
-          approval: row === undefined ? null : (shown.get(row) ?? null),
+          approval:
+            index === 0 && current !== null
+              ? current
+              : row === undefined
+                ? null
+                : (shown.get(row) ?? null),
         };
       }),
       complete,

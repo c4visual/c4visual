@@ -1,5 +1,6 @@
 // Whether a text is still approved for its step as it is now (#571), over REST on real git repositories: the mark, what
 // clears it, and who may say „Gilt weiterhin“. Rare histories: document-standing-cases.test.ts.
+import { DocumentVersionsResponse } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -25,6 +26,7 @@ import {
   RELEASE,
   refUrl,
   SCENARIO,
+  type Started,
   SYSTEMS,
   scenario,
   states,
@@ -350,4 +352,70 @@ test("without the database the texts are taken over again, and marks can come ba
   }
   await s.app.documentApprovals.sweep(undefined, 0);
   expect(await states(s)).toMatchObject({ [DOCUMENT]: "taken-over*" });
+});
+
+describe("the versions of the text beside it", () => {
+  /** Who the list names for each version, newest first, and who wrote it. */
+  const versions = async (s: Started) => {
+    const { status, body } = await call(
+      s,
+      { cookie: s.kai.cookie },
+      "GET",
+      `${refUrl("main")}/documents/${DOCUMENT}/versions`,
+    );
+    expect(status, JSON.stringify(body)).toBe(200);
+    return DocumentVersionsResponse.parse(body).versions.map(({ approval }) => [
+      approval?.state,
+      approval?.person,
+      approval?.writer,
+      approval?.sameAsWriter,
+    ]);
+  };
+
+  test("a text taken over and then confirmed: approved, and who wrote it stays", async () => {
+    const s = await start();
+    await commit(s, "main", { [TEXT]: "Von Eva.\n" });
+    expect((await versions(s))[0]).toEqual(["taken-over", "Eva Expertin", "Eva Expertin", true]);
+    await confirm(s);
+    expect((await versions(s))[0]).toEqual(["approved", "Kai Keyuser", "Eva Expertin", false]);
+    // Confirmed once more after a change: the version keeps who approved it, as the page does.
+    await commit(s, "main", { [EINKAUF]: einkauf({ order: "system neu" }) });
+    const lea = await s.person("Lea Einkauf", [{ role: "keyuser", department: "einkauf" }]);
+    await confirm(s, lea);
+    expect(await versions(s)).toHaveLength(2);
+    expect((await versions(s))[0]).toEqual(["approved", "Kai Keyuser", "Eva Expertin", false]);
+    const { approval, standing } = await textAt(s);
+    expect([approval?.person, standing.confirmation?.person]).toEqual([
+      "Kai Keyuser",
+      "Lea Einkauf",
+    ]);
+  });
+
+  test("„Speichern und freigeben“ clears the mark as every new text does", async () => {
+    const s = await start();
+    await confirm(s);
+    await commit(s, "main", { [EINKAUF]: einkauf({ order: "system neu" }) });
+    expect(await states(s)).toMatchObject({ [DOCUMENT]: "approved*" });
+    const saved = await call(
+      s,
+      { cookie: s.kai.cookie },
+      "POST",
+      "/api/v1/proposals/create-and-merge",
+      {
+        title: "Im neuen ERP",
+        target: "main",
+        baseCommit: await s.workspace.resolve("main"),
+        origin: "editor",
+        changes: { upsert: [{ path: TEXT, content: "Im neuen ERP bestellen.\n" }] },
+      },
+    );
+    expect(saved.body, JSON.stringify(saved.body)).toMatchObject({ merged: true });
+    expect(await states(s)).toMatchObject({ [DOCUMENT]: "approved" });
+    expect((await textAt(s)).standing).toMatchObject({
+      changes: [],
+      confirmation: null,
+      confirm: null,
+    });
+    expect((await versions(s))[0]).toEqual(["approved", "Kai Keyuser", "Kai Keyuser", true]);
+  });
 });

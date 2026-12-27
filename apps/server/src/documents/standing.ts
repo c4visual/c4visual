@@ -209,9 +209,12 @@ function named(
   if (confirmed === undefined) return { approval: row, confirmation: undefined };
   const alike = words.filter((word) => word.row.state === row.state && word.row.at <= row.at);
   const approval = alike.find((word) => word.confirmed === undefined) ?? (alike.at(-1) as Word);
-  return approval.row === row
-    ? { approval: row, confirmation: undefined }
-    : { approval: approval.row, confirmation: row };
+  const confirmation = approval.row === row ? undefined : row;
+  if (approval.confirmed === undefined) return { approval: approval.row, confirmation };
+  // Somebody approved a text that was only taken over: who wrote it is known from then (ADR-0051).
+  const before = words.find((word) => word.confirmed === undefined)?.row;
+  const { writerId = null, writerName = null } = before ?? {};
+  return { approval: { ...approval.row, writerId, writerName }, confirmation };
 }
 
 function wordOf(row: ConfirmationRow): Word {
