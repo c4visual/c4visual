@@ -358,6 +358,11 @@ export class RefHistory {
     return (this.since.get(commit) ?? -1) >= index;
   }
 
+  /** The index of the oldest version that contains `commit`, or `undefined`. */
+  oldestWith(commit: string): number | undefined {
+    return this.since.get(commit);
+  }
+
   /** The place of a commit on the line, or `undefined`. */
   indexOf(commit: string): number | undefined {
     const index = this.since.get(commit);

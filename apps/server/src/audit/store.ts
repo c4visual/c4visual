@@ -4,6 +4,7 @@ import {
   AuditAiCheck,
   AuditBriefing,
   AuditColourProfile,
+  AuditDocumentConfirmation,
   type AuditEntry,
   AuditInvitationMail,
   type AuditKind,
@@ -231,6 +232,14 @@ function rowOf(event: AuditEvent): NewAuditRow {
       };
     case "picture":
       return { ...acting, details: { action: event.action, hash: event.hash } };
+    case "document-confirmation":
+      // The key only: never the document's name or text (#571).
+      return {
+        ...acting,
+        ref: event.ref,
+        newCommit: event.commit,
+        details: { document: event.document, state: event.state },
+      };
     case "process-comment-delete":
       // Never the comment's text: its id, its process and the reply's id only (ADR-0044).
       return {
@@ -313,6 +322,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
   "process-comments": eq(auditEvents.type, "process-comment-delete"),
   "review-status": eq(auditEvents.type, "process-review-status"),
   pictures: eq(auditEvents.type, "picture"),
+  documents: eq(auditEvents.type, "document-confirmation"),
 };
 
 /** Display names compare without case and accents, the same on every host. */
@@ -563,6 +573,9 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(event.type === "local-account" ? { account: accountOf(details, row) } : {}),
     ...(event.type === "colour-profile" ? { colourProfile: colourProfileOf(details) } : {}),
     ...(event.type === "picture" ? { picture: pictureOf(details) } : {}),
+    ...(event.type === "document-confirmation"
+      ? { documentConfirmation: documentConfirmationOf(details) }
+      : {}),
     ...(event.type === "process-comment-delete"
       ? { processComment: processCommentOf(details) }
       : {}),
@@ -628,6 +641,14 @@ function colourProfileOf(details: Record<string, unknown>): AuditEntry["colourPr
 function pictureOf(details: Record<string, unknown>): AuditEntry["picture"] {
   const picture = AuditPicture.safeParse(details);
   return picture.success ? picture.data : null;
+}
+
+/** The document of a `document-confirmation` event, and how its text reads since (#571). */
+function documentConfirmationOf(
+  details: Record<string, unknown>,
+): AuditEntry["documentConfirmation"] {
+  const confirmation = AuditDocumentConfirmation.safeParse(details);
+  return confirmation.success ? confirmation.data : null;
 }
 
 /** The process, statuses and role of a `process-review-status` event (#402). */

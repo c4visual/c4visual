@@ -702,6 +702,21 @@ export class ModelService {
   }
 
   /**
+   * The compile of an older version somebody looks for something in (#571), full commit id: from memory when it is
+   * there, else read and compiled without being kept, neither its files nor its model, so a walk through the
+   * history displaces nothing the open pages need.
+   */
+  async compileOld(commit: string): Promise<CompileResult> {
+    if (this.cache.has(commit)) return this.compiledAt(commit);
+    const workspace = await this.workspace();
+    const [files, documents] = await Promise.all([
+      workspace.readFiles(commit),
+      workspace.readDocuments(commit, contentIdOf),
+    ]);
+    return this.compile(files, documentList(documents));
+  }
+
+  /**
    * The commit a ref name or commit id points to, or `null` if there is none. With
    * `verifiedCommits` (the public demo), a commit id is `null` as well, also when git or the
    * compile cache still has it, unless it is verified or a ref reaches it and it descends from a

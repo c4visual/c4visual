@@ -154,7 +154,8 @@ export const API_ERROR_STATUS = {
    * a retry takes the next generation). Nothing was created. And a withdraw, decline or merge of a
    * proposal whose archive ref holds another commit than its head (`ProposalArchiveConflictDetails`):
    * nothing was written. And `setInstructionWarnings` on a `c4visual.json` the app cannot read
-   * (`SettingsUnreadableDetails`): nothing was written.
+   * (`SettingsUnreadableDetails`): nothing was written. And `confirmDocument` for a text that changed
+   * since it was shown (`DocumentConfirmRefusedDetails`): nothing was recorded.
    */
   conflict: 409,
   /**

@@ -39,6 +39,8 @@ describe("migrations", () => {
       "compiled_models",
       "direct_commit_intents",
       "document_approvals",
+      "document_change_origins",
+      "document_confirmations",
       "document_facts",
       "document_texts",
       "element_comment_replies",

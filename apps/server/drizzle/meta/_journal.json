@@ -435,6 +435,13 @@
       "when": 1798386526791,
       "tag": "0061_departments_approve_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798392381937,
+      "tag": "0062_document_confirmations",
+      "breakpoints": true
     }
   ]
 }

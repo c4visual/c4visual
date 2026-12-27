@@ -246,5 +246,9 @@
   "0061_departments_approve_documents": {
     "sha256": "739d5d05162262b23f42dc8bb698a696098a520fb9aed0b5933fa5ca3f5ba6ef",
     "when": 1798386526791
+  },
+  "0062_document_confirmations": {
+    "sha256": "da76f11dd9c15f196e9b0c29ce4229458452058fa6f2a1355835c4d07e84f70f",
+    "when": 1798392381937
   }
 }

@@ -3,6 +3,7 @@ import type {
   AuditPendingInvitationAction,
   ColourProfileAction,
   ColourProfileId,
+  DocumentApprovalState,
   InterviewBriefingAction,
   LocalAccountAction,
   MailKind,
@@ -386,7 +387,21 @@ export interface ProcessReviewStatusEvent {
   readonly commit: string;
 }
 
+/**
+ * Somebody said with „Gilt weiterhin“ that a document's text still holds (#571): the document's key, never its name or
+ * text, how the text reads since, the ref and the head it was said on. Recorded in the insert's transaction.
+ */
+export interface DocumentConfirmationEvent {
+  readonly type: "document-confirmation";
+  readonly actor: AuditActor;
+  readonly document: string;
+  readonly state: DocumentApprovalState;
+  readonly ref: string;
+  readonly commit: string;
+}
+
 export type AuditEvent =
+  | DocumentConfirmationEvent
   | ValueStreamReportEvent
   | ValueStreamReportScheduleEvent
   | ProcessReviewStatusEvent

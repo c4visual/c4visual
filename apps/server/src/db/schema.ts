@@ -45,6 +45,7 @@ import type { CompileResult } from "@c4visual/engine";
 import type {
   DiffSummary,
   DocumentFactPart,
+  DocumentTargetFacts,
   EditOperation,
   InterviewOperation,
   OperationSummary,
@@ -841,6 +842,11 @@ export const documentFactRows = pgTable(
     /** The step the line names; empty for a whole process and for a system. */
     step: text("step").notNull().default(""),
     added: boolean("added").notNull(),
+    /**
+     * The document gave this line up although the step is still there (#571), so the step no longer concerns the text, also
+     * when it goes later. Such a row has no parts.
+     */
+    detached: boolean("detached").notNull().default(false),
     parts: json("parts").$type<readonly StoredFactPart[]>().notNull(),
     /** As in {@link documentApprovals}: read from the commit alone, later. */
     fromCommit: boolean("from_commit").notNull(),
@@ -854,6 +860,69 @@ export const documentFactRows = pgTable(
       table.step,
     ),
     index("document_facts_content_idx").on(table.content),
+  ],
+);
+
+/**
+ * „Gilt weiterhin“ (#571): somebody said that a text still holds for what it describes, as of `commit`, the head of the
+ * version it was said on. `facts` are those of all its `describes` lines there, with the keys of then. `state` as in
+ * {@link documentApprovals}: „Übernommen“ when an Expert said it for a department without a KeyUser.
+ */
+export const documentConfirmations = pgTable(
+  "document_confirmations",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    document: text("document").notNull(),
+    content: text("content").notNull(),
+    commit: text("commit").notNull(),
+    state: text("state", { enum: DOCUMENT_APPROVAL_STATES }).notNull(),
+    personId: uuid("person_id").references(() => users.id, { onDelete: "set null" }),
+    /** Their name then, as in {@link documentApprovals}. */
+    personName: text("person_name").notNull(),
+    at: timestamptz("at").notNull(),
+    facts: json("facts").$type<readonly DocumentTargetFacts[]>().notNull(),
+  },
+  (table) => [
+    // A second click on the same version says nothing new.
+    unique("document_confirmations_key").on(
+      table.document,
+      table.content,
+      table.commit,
+      table.personId,
+      table.state,
+    ),
+    index("document_confirmations_content_idx").on(table.content),
+    check(
+      "document_confirmations_state_check",
+      sql`${table.state} in (${sqlList(DOCUMENT_APPROVAL_STATES)})`,
+    ),
+  ],
+);
+
+/**
+ * Which commit brought a change since an approval (documents/change-origins.ts, #571), as found in the history of the
+ * version `head`; `commit` `null`: not found in as many versions as are looked at. Derived from git and kept, since it
+ * compiles older versions; it may be truncated at any time.
+ */
+export const documentChangeOrigins = pgTable(
+  "document_change_origins",
+  {
+    content: text("content").notNull(),
+    /** The commit of the approval or confirmation the text is compared with. */
+    basis: text("basis").notNull(),
+    /** A hash of what changed, from what to what. */
+    change: text("change").notNull(),
+    head: text("head").notNull(),
+    commit: text("commit"),
+    at: timestamptz("at"),
+    proposal: bigint("proposal", { mode: "number" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.content, table.basis, table.change, table.head] }),
+    check(
+      "document_change_origins_commit_check",
+      sql`(${table.commit} is null) = (${table.at} is null)`,
+    ),
   ],
 );
 

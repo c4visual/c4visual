@@ -47,7 +47,8 @@ import { TokenScope } from "./scopes";
  * changes of a process's review status (`process-review-status`, #402, ADR-0046: the process
  * key, the old and new status, the actor's role, the ref and the commit; never the process's
  * name) and pictures an admin removed or allowed again (`picture`, ADR-0049: the action and the
- * hash). One event per action except collapsed failed sign-ins.
+ * hash) and documents somebody confirmed with „Gilt weiterhin“ (`document-confirmation`, #571: the document's key, the
+ * ref, its head and how the text reads since; never the text or its name). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -81,6 +82,7 @@ export const AUDIT_EVENT_TYPES = [
   "value-stream-report-schedule",
   "process-review-status",
   "picture",
+  "document-confirmation",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -95,7 +97,8 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `sessions` = `sessions-end`, `login` and `login-failed`; `mirror` = `mirror-sync`;
  * `mail` = `mail-queue` and `mail-test` (ADR-0036); `local-accounts` = `local-account` (ADR-0038);
  * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
- * (ADR-0044); `review-status` = `process-review-status` (#402); `pictures` = `picture` (ADR-0049).
+ * (ADR-0044); `review-status` = `process-review-status` (#402); `pictures` = `picture` (ADR-0049);
+ * `documents` = `document-confirmation` (#571).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -113,6 +116,7 @@ export const AUDIT_KINDS = [
   "process-comments",
   "review-status",
   "pictures",
+  "documents",
 ] as const;
 
 export const AuditKind = z.enum(AUDIT_KINDS);
@@ -457,6 +461,14 @@ export const AuditPicture = z.object({ action: PictureAction, hash: PictureHash 
 
 export type AuditPicture = z.infer<typeof AuditPicture>;
 
+/** What a `document-confirmation` event confirmed (#571), and how the text reads since. */
+export const AuditDocumentConfirmation = z.object({
+  document: z.string(),
+  state: z.enum(["approved", "taken-over"]),
+});
+
+export type AuditDocumentConfirmation = z.infer<typeof AuditDocumentConfirmation>;
+
 /**
  * One audit event. Every event has `actor` (`null`: the server itself, e.g. tokens revoked at
  * startup because their sign-in provider is gone), `token` (when an API token acted) and
@@ -473,7 +485,7 @@ export type AuditPicture = z.infer<typeof AuditPicture>;
  * `process-comment-delete` events `processComment`, `value-stream-report` events
  * `valueStreamReport`, `value-stream-report-schedule` events `valueStreamReportSchedule` and
  * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`, `picture` events
- * `picture`.
+ * `picture`, `document-confirmation` events `ref`, `new` (the head) and `documentConfirmation`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -529,6 +541,8 @@ export const AuditEntry = z.object({
   reviewStatus: AuditReviewStatus.nullable().optional(),
   /** Set on a `picture` event only (ADR-0049); left out on every other event. */
   picture: AuditPicture.nullable().optional(),
+  /** Set on a `document-confirmation` event only (#571); left out on every other event. */
+  documentConfirmation: AuditDocumentConfirmation.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

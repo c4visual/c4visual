@@ -694,6 +694,9 @@ const VISITOR_READS = [
   "documentLink",
   "documentText",
   "documentVersions",
+  // #571: whether the steps of the texts changed, and since when.
+  "documentStates",
+  "documentChangeOrigins",
   "element",
   "file",
   "identitySession",
