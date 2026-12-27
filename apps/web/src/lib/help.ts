@@ -111,6 +111,13 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
         locale,
       );
     case "instructions":
+      if (page[2] === "/import")
+        return guide(
+          de
+            ? "de/use/keep-your-department-current#word-dateien-einbringen"
+            : "use/keep-your-department-current#bring-in-word-files",
+          locale,
+        );
       return guide(
         de
           ? "de/use/read-the-architecture#eine-anweisung-lesen-und-drucken"
