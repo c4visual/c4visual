@@ -343,9 +343,9 @@ describe("the review page", () => {
         },
       },
     );
-    expect(
-      (await screen.findByText(/^Freigegeben von Sabine Krüger am /)).textContent,
-    ).toContain("Text und Freigabe sind von derselben Person.");
+    expect((await screen.findByText(/^Freigegeben von Sabine Krüger am /)).textContent).toContain(
+      "Text und Freigabe sind von derselben Person.",
+    );
   });
 
   test("somebody added more than documents meanwhile: the page says so and loads again", async () => {

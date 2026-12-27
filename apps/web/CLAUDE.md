@@ -171,7 +171,7 @@ Read the note before changing what its line names.
 - [„Was hängt an diesem System?“](notes/system-dependents.md): a system page's dependents, its Überblick link or tile.
 - [Element pages](notes/element-pages.md): an element page's card, rail or header buttons.
 - [Documents](notes/documents.md): `features/documents`, showing Markdown, printing, `/d/$key` or `/admin/work-instructions`.
-- [Writing](notes/writing-documents.md) and [reviewing documents](notes/reviewing-documents.md): `document-editor`, approving.
+- [Writing](notes/writing-documents.md), [reviewing](notes/reviewing-documents.md) them.
 - [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
 - [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
 - [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.
