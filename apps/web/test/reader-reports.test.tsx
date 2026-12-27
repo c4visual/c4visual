@@ -684,6 +684,27 @@ test("a Key-User corrects and approves in one step: the app offers to close the 
   expect(s.asked.some(({ url }) => url.endsWith("/state"))).toBe(false);
 });
 
+test("Management mode reads the reports and offers nothing to do with them, on the card and on the proposal", async () => {
+  const admin = { role: "admin" as const };
+  const s = server({ reports: [report({ answer: { proposal: 7, merged: true } })] });
+  const card = await open(DOCUMENT, s, admin);
+  const panel = within(await screen.findByRole("region", { name: "Hinweise (1)" }));
+  expect(panel.getByText(report().text)).toBeTruthy();
+  const item = within(panel.getByRole("listitem"));
+  expect(item.queryAllByRole("button")).toEqual([]);
+  card.unmount();
+  await renderApp({
+    url: "/r/main/review/proposals/7",
+    session: session(admin),
+    routes: (request) =>
+      request.url === "/api/v1/proposals/7"
+        ? json(200, { ...proposal(7, { status: "merged" }), description: "", events: [] })
+        : s.routes(request),
+  });
+  expect(await screen.findByText(report().text)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Hinweis ist erledigt" })).toBeNull();
+});
+
 describe("the help of the dialog in Administration", () => {
   test("an admin enters a text and a link; another scheme is refused before it is sent", async () => {
     const s = server();

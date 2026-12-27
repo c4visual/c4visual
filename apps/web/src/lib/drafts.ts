@@ -24,8 +24,8 @@ export interface StoredDraft {
 
 /** The storage behind `Drafts`: IndexedDB in the browser, a map in tests. Calls may reject. */
 export interface DraftAdapter {
-  /** The drafts of `user` at `ref`, any base. */
-  list(user: string, ref: string): Promise<StoredDraft[]>;
+  /** The drafts of `user` at `ref`, or at every ref; any base. */
+  list(user: string, ref?: string): Promise<StoredDraft[]>;
   /** Replaces every draft of `user` at `ref` with `draft`, in one step; none removes them. */
   replace(user: string, ref: string, draft: StoredDraft | undefined): Promise<void>;
   /** Removes every draft of `user`. */
@@ -34,8 +34,8 @@ export interface DraftAdapter {
 
 /** What the app uses: never throws, never rejects. */
 export interface Drafts {
-  /** The drafts of `user` at `ref`; `undefined` when this browser keeps none (no storage). */
-  list(user: string, ref: string): Promise<readonly StoredDraft[] | undefined>;
+  /** The drafts of `user` at `ref`, or all; `undefined` when this browser keeps none (no storage). */
+  list(user: string, ref?: string): Promise<readonly StoredDraft[] | undefined>;
   /** False when the browser refused to store it. */
   replace(user: string, ref: string, draft: StoredDraft | undefined): Promise<boolean>;
   /** Removes every draft of `user` (sign-out); false when that failed. */
@@ -181,7 +181,8 @@ export function guardDrafts(
       try {
         const found = await opened().list(user, ref);
         return found.filter(
-          (draft) => isStoredDraft(draft) && draft.user === user && draft.ref === ref,
+          (draft) =>
+            isStoredDraft(draft) && draft.user === user && (ref === undefined || draft.ref === ref),
         );
       } catch {
         return undefined;
@@ -223,7 +224,7 @@ export function memoryDraftAdapter(): DraftAdapter & { readonly size: () => numb
   const prefix = (...parts: string[]) => JSON.stringify(parts).slice(0, -1);
   return {
     async list(user, ref) {
-      const start = `${prefix(user, ref)},`;
+      const start = `${ref === undefined ? prefix(user) : prefix(user, ref)},`;
       return [...drafts]
         .filter(([key]) => key.startsWith(start))
         .map(([, draft]) => structuredClone(draft));
@@ -314,12 +315,15 @@ export function indexedDbDraftAdapter(
     opening.catch(() => forget(opening));
     return opening;
   };
+  const ofUser = (user: string) => keyRange.bound([user], [user, []]);
   const ofRef = (user: string, ref: string) => keyRange.bound([user, ref], [user, ref, []]);
   return {
     async list(user, ref) {
       const db = await open();
       const store = db.transaction(STORE, "readonly").objectStore(STORE);
-      return (await request(store.getAll(ofRef(user, ref)))) as StoredDraft[];
+      return (await request(
+        store.getAll(ref === undefined ? ofUser(user) : ofRef(user, ref)),
+      )) as StoredDraft[];
     },
     async replace(user, ref, draft) {
       const db = await open();
@@ -332,7 +336,7 @@ export function indexedDbDraftAdapter(
     async removeUser(user) {
       const db = await open();
       const transaction = db.transaction(STORE, "readwrite");
-      transaction.objectStore(STORE).delete(keyRange.bound([user], [user, []]));
+      transaction.objectStore(STORE).delete(ofUser(user));
       await done(transaction);
     },
   };

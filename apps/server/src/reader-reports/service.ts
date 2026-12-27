@@ -223,11 +223,11 @@ export class ReaderReportService {
         and(this.readable(principal), ref === undefined ? undefined : eq(readerReports.ref, ref)),
       );
     if (rows.length === 0) return [];
-    const [staffed, answers, heads] = await Promise.all([
+    const [staffed, heads] = await Promise.all([
       departmentsWithKeyUser(this.db),
-      this.answersOf(rows),
       this.headsOf(rows),
     ]);
+    const answers = await this.answersOf(rows, heads);
     const reports: ReaderReport[] = [];
     for (const row of rows) {
       const head = heads.get(row.ref) ?? row.commit;
@@ -265,26 +265,40 @@ export class ReaderReportService {
     );
   }
 
-  /** What was made from the reports; a proposal that was declined or withdrawn is no answer any more. */
+  /**
+   * What was made from the reports. No answer any more: a proposal that was declined or withdrawn, and a change that the version the
+   * report belongs to now does not contain, such as one of a scenario that was given up.
+   */
   private async answersOf(
     rows: readonly Row[],
+    heads: ReadonlyMap<string, string | null>,
   ): Promise<ReadonlyMap<string, NonNullable<ReaderReport["answer"]>>> {
     const numbers = rows.flatMap(({ proposal }) => proposal ?? []);
     const known =
       numbers.length === 0
         ? []
         : await this.db
-            .select({ number: proposals.number, status: proposals.status })
+            .select({
+              number: proposals.number,
+              status: proposals.status,
+              commit: proposals.mergeCommit,
+            })
             .from(proposals)
             .where(inArray(proposals.number, [...new Set(numbers)]));
-    const status = new Map(known.map((proposal) => [proposal.number, proposal.status]));
+    const made = new Map(known.map((proposal) => [proposal.number, proposal]));
+    const isIn = async (ref: string, commit: string | null): Promise<boolean> => {
+      const head = heads.get(ref) ?? null;
+      return head !== null && commit !== null && (await this.deps.history(head)).contains(commit);
+    };
     const answers = new Map<string, NonNullable<ReaderReport["answer"]>>();
-    for (const { id, proposal, answerCommit } of rows) {
-      if (answerCommit !== null) answers.set(id, { commit: answerCommit, merged: true });
-      else if (proposal !== null) {
-        const is = status.get(proposal);
-        if (is === "open" || is === "merged")
-          answers.set(id, { proposal, merged: is === "merged" });
+    for (const { id, ref, proposal, answerCommit } of rows) {
+      if (answerCommit !== null) {
+        if (await isIn(ref, answerCommit)) answers.set(id, { commit: answerCommit, merged: true });
+      } else if (proposal !== null) {
+        const { status, commit = null } = made.get(proposal) ?? {};
+        if (status === "open") answers.set(id, { proposal, merged: false });
+        else if (status === "merged" && (await isIn(ref, commit)))
+          answers.set(id, { proposal, merged: true });
       }
     }
     return answers;
@@ -503,9 +517,14 @@ export class ReaderReportService {
     return [...names].find(isDepartment) ?? otherwise;
   }
 
-  /** A deleted branch settles its reports at once: a scenario of the same name may follow. Never fails the write. */
+  /**
+   * Places told before are told anew ({@link Places.forget}). A deleted branch settles its reports at once: a scenario of the same
+   * name may follow. Never fails the write.
+   */
   async refUpdated(event: AuditEvent): Promise<void> {
-    if (event.type !== "ref-update" || event.new !== null) return;
+    if (event.type !== "ref-update") return;
+    this.places.forget();
+    if (event.new !== null) return;
     try {
       await this.settle();
     } catch (error) {
@@ -562,7 +581,7 @@ export class ReaderReportService {
   }
 }
 
-/** The audit port, telling the reports about every ref that ended, after the event is recorded. */
+/** The audit port, telling the reports about every ref update, after the event is recorded. */
 export function settledAudit(
   recordAudit: RecordAudit,
   reports: () => Pick<ReaderReportService, "refUpdated">,

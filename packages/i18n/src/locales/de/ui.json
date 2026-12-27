@@ -2235,11 +2235,19 @@
       "draft": {
         "discard": "Entwurf verwerfen",
         "replaced": "Dieses Dokument ist auch in einem anderen Tab offen. Der Entwurf dort ist neuer. Sobald Sie hier weiterschreiben, wird Ihr Text wieder der Entwurf.",
-        "restored": "Sie schreiben dort weiter, wo Sie am {{time}} aufgehört haben."
+        "restored": "Sie schreiben dort weiter, wo Sie am {{time}} aufgehört haben.",
+        "toCopy": "Ihr Entwurf vom {{time}} liegt noch in diesem Browser. Kopieren Sie, was Sie davon brauchen."
       },
       "edit": "Bearbeiten",
       "editTitle": "{{name}} bearbeiten",
       "editorHelp": "In Listen und Tabellen bewegt die Tabulatortaste den Cursor. Drücken Sie Escape und danach Tab, um den Text zu verlassen.",
+      "ended": {
+        "copy": "Ihr Text bleibt hier stehen. Kopieren Sie, was Sie davon brauchen.",
+        "label": "Hier können Sie nicht mehr speichern.",
+        "proposal": "Der Vorschlag ist inzwischen geschlossen.",
+        "rights": "Sie dürfen hier nicht mehr schreiben.",
+        "version": "Die Version {{ref}} gibt es nicht mehr."
+      },
       "gone": {
         "label": "Dieses Dokument gibt es nicht mehr.",
         "text": "In {{ref}} wurde es inzwischen gelöscht oder umbenannt. Ihr Text bleibt hier stehen. Kopieren Sie, was Sie davon brauchen."
@@ -2249,7 +2257,8 @@
         "kept": "Ihr Text ist noch nicht gespeichert. Er bleibt als Entwurf in diesem Browser und ist wieder da, wenn Sie die Seite erneut öffnen.",
         "lost": "Ihr Text ist noch nicht gespeichert. Beim Verlassen geht er verloren.",
         "signOut": "Ihr Text ist noch nicht gespeichert. Beim Abmelden werden die Entwürfe in diesem Browser gelöscht.",
-        "title": "Seite verlassen?"
+        "title": "Seite verlassen?",
+        "toCopy": "Ihr Text ist nicht gespeichert und lässt sich hier nicht mehr speichern. Er bleibt als Entwurf in diesem Browser. Öffnen Sie diese Adresse noch einmal, um ihn zu kopieren."
       },
       "link": {
         "address": "Adresse",
@@ -2290,6 +2299,7 @@
       },
       "reason": {
         "changed": "Erst entscheiden, welcher Text gilt",
+        "ended": "Hier nicht mehr möglich",
         "gone": "Nicht mehr in {{ref}}",
         "name": "Es fehlt noch der Name",
         "place": "Es fehlt noch die Abteilung",
@@ -2310,9 +2320,11 @@
         "helpApprove": "Als Key-User von {{department}} können Sie den Text gleich freigeben oder ihn als Vorschlag jemand anderem zeigen.",
         "helpCommit": "Der Text und die Angaben werden zusammen gespeichert.",
         "helpPropose": "Der Text und die Angaben gehen zusammen als Vorschlag zur Prüfung.",
+        "nobody": "Ihre Sitzung ist beendet. Es wurde nichts gesendet, und der Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
         "notApproved": "Gesendet, noch nicht freigegeben",
         "notApprovedText": "Ihr Text ist als Vorschlag #{{number}} gespeichert, und {{ref}} ist unverändert.",
         "ofText": "Text von „{{name}}“ ändern",
+        "otherPerson": "In diesem Browser ist jetzt eine andere Person angemeldet. Es wurde nichts gesendet, und der Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
         "privacy": "Prüfen Sie den Text und die Bilder auf Namen und Kundendaten. Ein gespeicherter Text bleibt für immer in der Versionsgeschichte und lässt sich nicht endgültig löschen.",
         "refused": {
           "changed": "Jemand hat den Vorschlag inzwischen geändert. Sehen Sie ihn sich an und geben Sie ihn dort frei.",
@@ -9090,7 +9102,7 @@
       "replaceHelp": "Art und Zuordnung des vorhandenen Dokuments bleiben.",
       "rest_one": "Eine Datei wurde nicht vorgeschlagen. Der Grund steht in der Tabelle.",
       "rest_other": "{{count}} Dateien wurden nicht vorgeschlagen. Die Gründe stehen in der Tabelle.",
-      "saveHelp": "Für jeden Prozess, jede Abteilung und jedes System entsteht ein Vorschlag. Experten prüfen und übernehmen ihn.",
+      "saveHelp": "Für jeden Prozess, jede Abteilung und jedes System entsteht ein Vorschlag. Dokumente einer Abteilung gibt einer ihrer Key-User frei oder übernimmt ein Experte, Systemanleitungen gibt ein Experte frei.",
       "save_one": "{{count}} Dokument vorschlagen",
       "save_other": "{{count}} Dokumente vorschlagen",
       "saving": "{{done}} von {{count}} Dokumenten vorgeschlagen",
@@ -9100,7 +9112,7 @@
       "sessionText": "Ihre Sitzung ist beendet. Melden Sie sich in einem anderen Tab erneut an und machen Sie dann hier weiter. Wenn Sie sich auf dieser Seite anmelden, gehen die Dateien in der Tabelle verloren.",
       "sessionTitle": "Sitzung beendet",
       "stepOf": "Schritt von {{file}}",
-      "subtitle": "Aus Word-Dateien werden Dokumente mit Text und Bildern. Zuerst sind es Vorschläge, die ein Experte prüft.",
+      "subtitle": "Aus Word-Dateien werden Dokumente mit Text und Bildern. Zuerst sind es Vorschläge, über die die Abteilung oder ein Experte entscheidet.",
       "systemOf": "System von {{file}}",
       "table": "Dateien dieses Imports",
       "target": "Die Dokumente kommen in",

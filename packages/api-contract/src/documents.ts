@@ -286,7 +286,7 @@ export const DocumentStatesParams = z.strictObject({ ref: RefOrCommit });
 
 /**
  * Answer of `documentStates`: every document of the version that has a text here, by key. `proposed`: a proposal adds or
- * changes the text and nobody has let it in. `changed`: the mark „Schritt seit der Freigabe geändert“.
+ * changes the text and nobody has let it in, also not in the scenario it was made from. `changed`: the mark „Schritt seit der Freigabe geändert“.
  */
 export const DocumentStatesResponse = z.object({
   commit: CommitId,

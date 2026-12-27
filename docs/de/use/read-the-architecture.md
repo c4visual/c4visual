@@ -22,7 +22,7 @@ Die Navigation links führt zu den Hauptseiten. Jede beantwortet eine Frage:
 | **Fähigkeiten** | Was muss das Unternehmen können, und welche Systeme tragen das? |
 | **Architektur** | Jedes Element mit seinen Details, Schnittstellen und Prozesse als Tabellen, Kosten und Vertragsdaten |
 | **Diagnosen** | Was hat C4visual gefunden, das Aufmerksamkeit verdient? |
-| **Prüfung** | Welche Änderungen haben Fachbereiche vorgeschlagen? Alle dürfen sie lesen; die Experten der IT entscheiden. |
+| **Prüfung** | Welche Änderungen haben Fachbereiche vorgeschlagen? Alle dürfen sie lesen; die Experten der IT entscheiden, über Dokumente einer Abteilung auch deren Key-User. |
 
 Alle sehen zusätzlich **Mein Bereich**: die Rollen, Systeme, Prozesse und Stammdaten eines
 Fachbereichs, für Key-User die ihres eigenen. Im Modus **Expert** kommt der **Editor** hinzu.

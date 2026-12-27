@@ -177,8 +177,8 @@ export async function scenario(s: Started) {
   });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
 }
-/** The scenario merged into `main` through its proposal. */
-export async function goLive(s: Started) {
+/** The scenario as a proposal for `main`. */
+export async function proposeScenario(s: Started) {
   const made = await call(
     s,
     { cookie: s.expert.cookie },
@@ -187,12 +187,24 @@ export async function goLive(s: Started) {
     { title: "Go-live", expectedHead: await s.workspace.resolve(SCENARIO) },
   );
   expect(made.status, JSON.stringify(made.body)).toBe(201);
+  return made.body as { number: number; head: string; ref: string };
+}
+/** The scenario merged into `main` through its proposal. */
+export async function goLive(s: Started) {
+  const { number } = await proposeScenario(s);
+  await mergeAsItIs(s, number);
+}
+/** Merges a proposal at the heads as they are now. */
+export async function mergeAsItIs(s: Started, number: number) {
   const merged = await call(
     s,
     { cookie: s.expert.cookie },
     "POST",
-    `/api/v1/proposals/${made.body.number}/merge`,
-    { expectedHead: made.body.head, expectedTargetHead: await s.workspace.resolve("main") },
+    `/api/v1/proposals/${number}/merge`,
+    {
+      expectedHead: await s.workspace.resolve(`proposal/${number}`),
+      expectedTargetHead: await s.workspace.resolve("main"),
+    },
   );
   expect(merged.status, JSON.stringify(merged.body)).toBe(200);
 }

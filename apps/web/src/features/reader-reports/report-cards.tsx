@@ -21,6 +21,7 @@ import {
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
+import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { useDocumentAccess } from "../documents/document-access";
 import { fieldClass, LABEL } from "../edit/fields";
@@ -166,6 +167,8 @@ function ReportCard(props: {
     writes.setState.mutate({ id: report.id, state });
   const { answer } = report;
   const open = report.state === "open";
+  // Management mode reads.
+  const acts = showsEditEntries(audience);
   return (
     <li
       data-reader-report={report.id}
@@ -229,53 +232,55 @@ function ReportCard(props: {
           )}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {open && compiled !== undefined && answer?.merged !== true && (
-          <Corrections currentRef={currentRef} report={report} compiled={compiled} />
-        )}
-        {open ? (
-          <>
-            <Button
-              className="min-h-9"
-              {...(answer?.merged === true ? { variant: "primary" as const } : {})}
-              disabled={busy}
-              onClick={() => setState("done")}
-            >
-              {t("readerReports.action.done")}
+      {acts && (
+        <div className="flex flex-wrap items-center gap-2">
+          {open && compiled !== undefined && answer?.merged !== true && (
+            <Corrections currentRef={currentRef} report={report} compiled={compiled} />
+          )}
+          {open ? (
+            <>
+              <Button
+                className="min-h-9"
+                {...(answer?.merged === true ? { variant: "primary" as const } : {})}
+                disabled={busy}
+                onClick={() => setState("done")}
+              >
+                {t("readerReports.action.done")}
+              </Button>
+              <Button className="min-h-9" disabled={busy} onClick={() => setState("dismissed")}>
+                {t("readerReports.action.dismiss")}
+              </Button>
+            </>
+          ) : (
+            <Button className="min-h-9" disabled={busy} onClick={() => setState("open")}>
+              {t("readerReports.action.reopen")}
             </Button>
-            <Button className="min-h-9" disabled={busy} onClick={() => setState("dismissed")}>
-              {t("readerReports.action.dismiss")}
-            </Button>
-          </>
-        ) : (
-          <Button className="min-h-9" disabled={busy} onClick={() => setState("open")}>
-            {t("readerReports.action.reopen")}
-          </Button>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              ref={menu}
-              size="icon"
-              className="size-9"
-              aria-label={t("readerReports.action.more")}
-              title={t("readerReports.action.more")}
-            >
-              <EllipsisIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {open && (
-              <DropdownMenuItem onSelect={() => setAsking("pass")}>
-                {t("readerReports.action.pass")}
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={menu}
+                size="icon"
+                className="size-9"
+                aria-label={t("readerReports.action.more")}
+                title={t("readerReports.action.more")}
+              >
+                <EllipsisIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {open && (
+                <DropdownMenuItem onSelect={() => setAsking("pass")}>
+                  {t("readerReports.action.pass")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setAsking("delete")}>
+                {t("readerReports.action.delete")}
               </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onSelect={() => setAsking("delete")}>
-              {t("readerReports.action.delete")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
       {writes.setState.isError && (
         <DialogNote role="alert">{t("readerReports.problem.write")}</DialogNote>
       )}

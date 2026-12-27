@@ -470,6 +470,63 @@ describe("a report outlives its version", () => {
     expect(reports.every(({ read: { ref } }) => ref === SCENARIO)).toBe(true);
   });
 
+  test("a change made from it is in only where its version contains it: not on main when the scenario is given up", async () => {
+    const s = await world();
+    const text = { [SCAN]: "# Scannen im neuen ERP\n\nRichtig.\n" };
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO, text: "commit" });
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO, text: "proposal" });
+    const reports = async () =>
+      Object.fromEntries(
+        (await s.list(s.keyuser)).map(({ text, ref, state, answer }) => [
+          text,
+          { ref, state, answer },
+        ]),
+      );
+    const answer = async (text: string, made: object) => {
+      const report = (await s.list(s.expert)).find((one) => one.text === text);
+      await s.ok(s.call(s.expert, "PUT", `/api/v1/reader-reports/${report?.id}/answer`, made));
+    };
+    await s.commit(s.expert, text, { ref: SCENARIO });
+    const commit = await s.head(SCENARIO);
+    await answer("commit", { commit });
+    const proposal = await s.propose(
+      s.keyuser,
+      { [SCAN]: "# Scannen im neuen ERP\n\nBesser.\n" },
+      { target: SCENARIO },
+    );
+    await answer("proposal", { proposal: proposal.number });
+    await s.merge(s.keyuser, proposal);
+    const there = { ref: SCENARIO, state: "open" };
+    expect(await reports()).toEqual({
+      commit: { ...there, answer: { commit, merged: true } },
+      proposal: { ...there, answer: { proposal: proposal.number, merged: true } },
+    });
+    await s.ok(s.call(s.expert, "POST", "/api/v1/scenarios/neues-erp/archive"), 200);
+    const onMain = { ref: "main", state: "open", answer: null };
+    expect(await reports()).toEqual({ commit: onMain, proposal: onMain });
+  });
+
+  test("a page opened while a rename is being saved does not lose the reports", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    const commitFiles = s.workspace.commit.bind(s.workspace);
+    const during = vi.spyOn(s.workspace, "commit").mockImplementation(async (request) => {
+      const result = await commitFiles(request);
+      await s.open(s.viewer);
+      return result;
+    });
+    await s.commit(
+      s.expert,
+      { [LAGER]: lager.replace("document scan", "document scannen") },
+      { renamedKeys: { "document:lager.scan": "document:lager.scannen" } },
+    );
+    expect(during).toHaveBeenCalled();
+    during.mockRestore();
+    expect((await s.open(s.viewer)).open).toMatchObject([
+      { element: "document:lager.scannen", count: 1 },
+    ]);
+  });
+
   test("a department renamed only in a scenario that is given up: main's department answers", async () => {
     const s = await world();
     const moved = await s.renamedDepartment(SCENARIO);

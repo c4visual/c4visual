@@ -1205,7 +1205,7 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   anything else; a new one; one whose own text changed. When `main` changed the text of a listed document as well, the row says so,
   also after the scenario was updated from `main` and kept its own text, with „Texte vergleichen“; so does the row of a document the scenario removed. A moved shape, another order and a renamed key touch nothing.
 - **One state for each**, the first that applies: „Liegt woanders“ (`url`), „Wartet auf Freigabe“ (an open proposal for this
-  version changes it, with a link; in the list of a proposal every document it changes itself), „Nicht überarbeitet“ (it shows the mark, and since the
+  version changes it, with a link; in the list of a proposal every document it changes itself, except what a proposal made from a scenario has unchanged from there), „Nicht überarbeitet“ (it shows the mark, and since the
   older version nobody changed or confirmed the text), „Schritt seither geändert“, „Übernommen“, „Fertig“. A text that is missing or cannot be read is „Nicht überarbeitet“ and says why. „Was der Stand bedeutet“ below the table explains each. A removed document stands last without one.
 - **„Fehlt“:** a changed process on a value stream without a work instruction, whatever is chosen about the warnings
   ([below](#who-is-warned-about-missing-work-instructions)).

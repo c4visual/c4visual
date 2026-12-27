@@ -3,22 +3,24 @@
  * and what it belongs to as one change, the way the role may (`EditSubmitModes`). A change of the text alone needs no
  * preview; everything else is previewed as in the other forms (`features/edit`).
  */
-import type { FileChanges } from "@c4visual/api-contract";
+import type { FileChanges, Session } from "@c4visual/api-contract";
 import type { DocumentKey, EditOperation, OrgKey } from "@c4visual/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { adoptSession, signedInNow } from "../../lib/auth";
 import { useAudience } from "../../preferences/audience-provider";
 import { documentTextQuery } from "../documents/queries";
-import { editProblem, editProblemText } from "../edit/errors";
+import { type EditProblem, editProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import { type EditContext, useEditPreview, useEditSubmit, useRequestIds } from "../edit/use-edit";
 import { PROPOSAL_TITLE_MAX, proposalTitle } from "../editor/save";
+import { sameGrants } from "../process-edit/held-session";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
 import {
   ReviewFooter,
@@ -32,7 +34,7 @@ import {
 } from "../proposals/review-submit";
 import type { Compiled } from "../views/compiled";
 import { nameOf } from "../views/text";
-import { saveText, TextChangedError } from "./save-text";
+import { type AskedProposal, saveText, TextChangedError } from "./save-text";
 
 /** What is saved. */
 export interface DocumentChange {
@@ -54,9 +56,8 @@ export function SaveDocumentDialog(props: {
   readonly modes: EditSubmitModes;
   /** The department the person approves this document for (ADR-0051): „Speichern und freigeben“ is offered. */
   readonly approves?: OrgKey | undefined;
-  readonly role: EditContext["role"];
-  /** Asked before anything is sent: the person may have signed in again in another tab. */
-  readonly ready: () => Promise<unknown>;
+  /** Who writes: nothing is sent once somebody else, or nobody, is signed in (another tab of this browser). */
+  readonly writer: Session | undefined;
   /** Another person changed the text: the page asks which of the two stays. */
   readonly onChanged: () => void;
   readonly onSaved: (submitted: EditSubmitted) => void;
@@ -72,8 +73,8 @@ export function SaveDocumentDialog(props: {
   const { operations, text, base, document } = change;
   const alone = operations.length === 0;
   const context: EditContext = useMemo(
-    () => ({ role: props.role ?? null, technical: audience === "expert" }),
-    [props.role, audience],
+    () => ({ role: props.writer?.role ?? null, technical: audience === "expert" }),
+    [props.writer?.role, audience],
   );
   const extraChanges: FileChanges | undefined = useMemo(
     () => (text === undefined ? undefined : { upsert: [text], delete: [] }),
@@ -99,6 +100,8 @@ export function SaveDocumentDialog(props: {
   }, [changed, onChanged]);
 
   const submit = useEditSubmit({ ref: currentRef, context });
+  const requests = useRequestIds();
+  const asked = useRef<AskedProposal>(undefined);
   const save = useMutation({
     mutationFn: (request: { readonly kind: EditSubmitKind; readonly title: string }) =>
       saveText(queryClient, {
@@ -107,6 +110,8 @@ export function SaveDocumentDialog(props: {
         base: base ?? "",
         text: text?.content ?? "",
         ...request,
+        requestId: (commit) => requests.idOf([commit, request.title, text?.content]),
+        asked,
       }),
     onError: (error) => {
       if (error instanceof TextChangedError) onChanged();
@@ -120,6 +125,9 @@ export function SaveDocumentDialog(props: {
   const [title, setTitle] = useState<string>();
   const [sending, setSending] = useState<EditSubmitKind>(modes.primary);
   const [waiting, setWaiting] = useState(false);
+  // The person the dialog opened for, whoever the page's session is by now.
+  const [writer] = useState(props.writer?.user.id);
+  const [unsent, setUnsent] = useState<"otherPerson" | "nobody" | EditProblem>();
   const textOptions: EditTextOptions = {
     t,
     locale,
@@ -138,16 +146,36 @@ export function SaveDocumentDialog(props: {
     : reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggested;
   const busy = waiting || submit.submitting || save.isPending;
-  const problem = alone
+  const failed = alone
     ? save.error === null || save.error instanceof TextChangedError
       ? undefined
       : editProblem(save.error, { ...context, ref: currentRef, operations: [] })
     : (submit.problem ?? (state.status === "failed" ? state.problem : undefined));
+  const problem = typeof unsent === "object" ? unsent : failed;
+  /** Whether the writer is still the one signed in; else the dialog says why nothing goes out. */
+  const isWriter = async () => {
+    try {
+      const now = await signedInNow(queryClient);
+      if (now === null || now.user.id !== writer) {
+        setUnsent(now === null ? "nobody" : "otherPerson");
+        return false;
+      }
+      // Signed in again in another tab: the app's session from here on.
+      if (props.writer !== undefined && sameGrants(props.writer, now))
+        adoptSession(queryClient, now);
+      return true;
+    } catch (error) {
+      setUnsent(editProblem(error, { ...context, ref: currentRef, operations: [] }));
+      return false;
+    }
+  };
   const send = async (kind: EditSubmitKind) => {
     setSending(kind);
+    setUnsent(undefined);
     setWaiting(true);
-    await props.ready();
+    const goes = await isWriter();
     setWaiting(false);
+    if (!goes) return;
     if (alone) save.mutate({ kind, title: proposalTitle(shownTitle, suggested) });
     else if (state.status === "ready")
       submit.submit({
@@ -224,18 +252,22 @@ export function SaveDocumentDialog(props: {
                   disabled={busy}
                 />
               )}
-              {problem !== undefined && (
-                <ReviewProblem
-                  retry={
-                    problem.retry !== true
-                      ? undefined
-                      : alone || submit.problem !== undefined
-                        ? () => void send(sending)
-                        : retry
-                  }
-                >
-                  {editProblemText(problem, textOptions, preview)}
-                </ReviewProblem>
+              {typeof unsent === "string" ? (
+                <DialogNote role="alert">{t(`documents.write.save.${unsent}`)}</DialogNote>
+              ) : (
+                problem !== undefined && (
+                  <ReviewProblem
+                    retry={
+                      problem.retry !== true
+                        ? undefined
+                        : alone || unsent !== undefined || submit.problem !== undefined
+                          ? () => void send(sending)
+                          : retry
+                    }
+                  >
+                    {editProblemText(problem, textOptions, preview)}
+                  </ReviewProblem>
+                )
               )}
             </div>
             <ReviewFooter

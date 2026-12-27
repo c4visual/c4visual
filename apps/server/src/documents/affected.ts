@@ -47,6 +47,8 @@ export interface AffectedDocumentsDeps {
 interface ProposedChange {
   readonly there: DocumentKey | undefined;
   readonly here: DocumentKey | undefined;
+  /** What of it differs; `undefined` for one that is new or gone, which differs as a whole. */
+  readonly fields: ReadonlySet<string> | undefined;
 }
 
 /** What a proposal changed in documents since it left its target. */
@@ -194,7 +196,8 @@ export class AffectedDocumentsService {
 
   /**
    * Which of `documents` an open proposal for the version `ref` changes, with the first such proposal; for a proposal those
-   * it changes itself, without a number.
+   * it changes itself, without a number. What a proposal made from a scenario has from there was let in there, and what an update
+   * brought from its target is the target's: only what is as in neither of the two is its own.
    */
   private async waitingAt(
     ref: string,
@@ -208,9 +211,16 @@ export class AffectedDocumentsService {
     if (kind === "proposal") {
       const proposal = await loadProposalByRef(db, ref);
       const target = proposal === null ? null : await models.resolve(proposal.targetRef);
-      if (target === null) return waiting;
-      for (const { here } of await this.proposed(target, head)) {
-        if (here !== undefined) waiting.set(here, null);
+      if (proposal === null || target === null) return waiting;
+      const { sourceHead } = proposal;
+      const own =
+        sourceHead === null
+          ? undefined
+          : new Map((await this.proposed(sourceHead, head)).map((change) => [change.here, change]));
+      for (const change of await this.proposed(target, head)) {
+        const { here } = change;
+        if (here === undefined) continue;
+        if (own === undefined || differAlike(change, own.get(here))) waiting.set(here, null);
       }
       return waiting;
     }
@@ -273,9 +283,12 @@ export class AffectedDocumentsService {
             .find((element) => element?.kind === "document");
           // The target has the very same by now, or both have it no longer.
           if (after === undefined && there === undefined) return [];
-          if (after !== undefined && there !== undefined && isSame(there, after, renamedKeys))
-            return [];
-          return [{ there: there?.key, here: after?.key }];
+          const fields =
+            after === undefined || there === undefined
+              ? undefined
+              : differences(there, after, renamedKeys);
+          if (fields?.size === 0) return [];
+          return [{ there: there?.key, here: after?.key, fields }];
         }),
       );
     } catch (error) {
@@ -310,7 +323,7 @@ export class AffectedDocumentsService {
           .filter(about)
           .map(({ key }) => ({ before: key as DocumentKey, after: undefined })),
         ...changed
-          .filter((entry) => about(entry) && saysMore(entry.fields))
+          .filter((entry) => about(entry) && said(entry.fields).length > 0)
           .map((entry) => ({
             before: (former.get(entry.key) ?? entry.key) as DocumentKey,
             after: now(entry),
@@ -320,9 +333,17 @@ export class AffectedDocumentsService {
   }
 }
 
-/** Whether anything but the document's key or the place of its file differs: nobody has to approve those. */
-const saysMore = (fields: ChangedElement["fields"]) =>
-  fields.some(({ path }) => path[0] !== "key" && path[0] !== "file");
+/** What differs but for the document's key and the place of its file: nobody has to approve those. */
+const said = (fields: ChangedElement["fields"]): string[] =>
+  fields.flatMap(({ path: [field] }) => (field === "key" || field === "file" ? [] : [`${field}`]));
+
+/** Whether two changes to one document have something in common; a document that is new or gone differs in everything. */
+function differAlike(change: ProposedChange, other: ProposedChange | undefined): boolean {
+  if (other === undefined) return false;
+  const { fields } = other;
+  if (fields === undefined || change.fields === undefined) return true;
+  return [...change.fields].some((field) => fields.has(field));
+}
 
 /** What `cache` has for `key`, else what `read` gives: once for everybody who asks meanwhile, and not kept when it fails. */
 function remembered<T>(
@@ -346,8 +367,12 @@ const modelOf = (documents: readonly ModelDocument[]): CompanyModel => ({
   ) as unknown as CompanyModel["elements"],
 });
 
-/** Whether `there` says what `here` says already, with what the proposal renamed under its new name. */
-function isSame(there: ModelDocument, here: ModelDocument, renamedKeys: RenamedKeys): boolean {
+/** What `here` says otherwise than `there`, with what the proposal renamed under its new name. */
+function differences(
+  there: ModelDocument,
+  here: ModelDocument,
+  renamedKeys: RenamedKeys,
+): ReadonlySet<string> {
   const followed = new Map(Object.entries(renamedKeys));
   const renamed: ModelDocument = {
     ...there,
@@ -359,7 +384,7 @@ function isSame(there: ModelDocument, here: ModelDocument, renamedKeys: RenamedK
     })),
   };
   const { changed } = diff(modelOf([renamed]), modelOf([here]));
-  return changed.every(({ fields }) => !saysMore(fields));
+  return new Set(changed.flatMap(({ fields }) => said(fields)));
 }
 
 function documentsAt(model: CompanyModel, keys: readonly DocumentKey[]): ModelDocument[] {

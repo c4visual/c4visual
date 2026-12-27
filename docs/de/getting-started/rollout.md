@@ -126,7 +126,7 @@ Jede Art von Inhalt hat genau eine zuständige Stelle, und jede baut auf der vor
 |---|---|---|---|
 | 1 | *Katalog*: Systeme, Schnittstellen, Stammdaten, Wertströme | Die IT, als Experten | Die Installation läuft |
 | 2 | *Prozesse*: Schritte, Rollen, genutzte Systeme | Die Key-User der Abteilung; ein Experte prüft | Die Abteilung und ihre Systeme im Katalog stehen |
-| 3 | *Arbeitsanweisungen und Testfälle* | Die Abteilung, der der Prozess gehört; ein Experte übernimmt sie | Der Prozess mit seinen Schritten auf seinem Wertstrom steht |
+| 3 | *Arbeitsanweisungen und Testfälle* | Die Abteilung, der der Prozess gehört: Ihre Key-User geben sie frei, oder ein Experte übernimmt sie | Der Prozess mit seinen Schritten auf seinem Wertstrom steht |
 | 4 | *Systemanleitungen*: bekannte Fehler, Einstellungen | Die IT, als Experten | Das System im Katalog steht |
 | 5 | *Bilder in Dokumenten* | Wer den Text schreibt; ein Admin behält den Platz im Blick und löscht eines endgültig | Zusammen mit dem Text |
 

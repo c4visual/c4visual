@@ -61,6 +61,10 @@ describe.each(ADAPTERS)("the %s adapter", (_name, create) => {
     expect(await adapter.list("u-dirk", "main")).toEqual([draft()]);
     expect(await adapter.list("u-sabine", "main")).toEqual([draft({ user: "u-sabine", base: B })]);
     expect(await adapter.list("u-dirk", "scenario")).toEqual([]);
+    expect((await adapter.list("u-dirk")).map(({ ref }) => ref)).toEqual([
+      "main",
+      "scenario/erp-2027",
+    ]);
     expect(await adapter.list("u-dan", "main")).toEqual([]);
   });
 

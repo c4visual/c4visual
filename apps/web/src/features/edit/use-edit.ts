@@ -25,6 +25,7 @@ import {
 import { useMemo, useRef } from "react";
 import { callApi, refQueryKey, refsQuery } from "../../lib/api";
 import { useSettled } from "../../lib/use-settled";
+import { newUuid } from "../../lib/uuid";
 import { proposalNumberAt } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { type EditProblem, type EditProblemContext, editProblem, replansPreview } from "./errors";
@@ -262,6 +263,27 @@ async function send(
 }
 
 /**
+ * The ids of a dialog's requests. The same change sent again, after an answer that was lost, is the same request: it
+ * finds the proposal it made.
+ */
+export function useRequestIds(): {
+  readonly idOf: (change: readonly unknown[]) => string;
+  readonly done: () => void;
+} {
+  const asked = useRef<{ readonly change: string; readonly id: string }>(undefined);
+  return {
+    idOf: (parts) => {
+      const change = JSON.stringify(parts);
+      if (asked.current?.change !== change) asked.current = { change, id: newUuid() };
+      return asked.current.id;
+    },
+    done: () => {
+      asked.current = undefined;
+    },
+  };
+}
+
+/**
  * Submits the previewed operations at `ref`. After a commit, also one added to the proposal at the
  * ref, the ref's queries are refreshed; after every submit the ref list and the proposal queries
  * (lists, detail, review: an author's commit ends a Rückfrage); the ref's previews are marked
@@ -280,13 +302,12 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
 } {
   const queryClient = useQueryClient();
   const { ref, context } = input;
-  // The same change sent again, after an answer that was lost, is the same request: it finds the proposal it made.
-  const asked = useRef<{ readonly change: string; readonly id: string }>(undefined);
+  const requests = useRequestIds();
   const mutation = useMutation({
     mutationFn: (request: EditSubmitRequest) => send(queryClient, ref, request),
     // The sent state shows at once; the refreshes run behind it.
     onSuccess: (submitted) => {
-      asked.current = undefined;
+      requests.done();
       void queryClient.invalidateQueries({ queryKey: editPreviewsKey(ref), refetchType: "none" });
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
@@ -318,11 +339,8 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
           }),
     [mutation.error, mutation.variables, context, ref],
   );
-  const requestIdOf = ({ operations, preview, title, extraChanges }: ProposeRequest) => {
-    const change = JSON.stringify([operations, preview.baseCommit, title, extraChanges]);
-    if (asked.current?.change !== change) asked.current = { change, id: crypto.randomUUID() };
-    return asked.current.id;
-  };
+  const requestIdOf = ({ operations, preview, title, extraChanges }: ProposeRequest) =>
+    requests.idOf([operations, preview.baseCommit, title, extraChanges]);
   return {
     submit: (request) =>
       mutation.mutate(

@@ -41,7 +41,7 @@ install per company, and is open source under the MIT license.
    system's context to its modules.
 4. *Change, reviewed.* Changes come in through guided forms, the process editor, the department
    interview, the editor, a spreadsheet import or git. Each one is checked against the whole model,
-   and a key user's change waits as a proposal until IT merges it.
+   and a key user's change waits as a proposal until IT merges it. A department approves its own documents itself.
 
 ## Who does what
 

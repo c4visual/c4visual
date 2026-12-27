@@ -153,15 +153,15 @@ export function registerProposalRoutes(
     author: Signature,
   ): Promise<ProposalSummary> => {
     const acting = actingOf(request);
+    const { requestId, ...content } = body;
+    const proposalRequest =
+      requestId === undefined
+        ? undefined
+        : {
+            id: requestId,
+            hash: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
+          };
     if (body.source === "operations") {
-      const { requestId, ...content } = body;
-      const proposalRequest =
-        requestId === undefined
-          ? undefined
-          : {
-              id: requestId,
-              hash: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
-            };
       const origin = editOrigin(body.operations);
       const created = await proposeOperations(deps, {
         ...acting,
@@ -181,19 +181,24 @@ export function registerProposalRoutes(
       );
       return created;
     }
-    return proposals.create({
-      ...acting,
-      author,
-      target: body.target,
-      baseCommit: body.baseCommit,
-      title: body.title,
-      description: body.description,
-      origin: body.origin,
-      changes: body.changes,
-      message: body.message,
-      renamedKeys: body.renamedKeys,
-      movedPaths: body.movedPaths,
-    });
+    const createChanges = () =>
+      proposals.create({
+        ...acting,
+        request: proposalRequest,
+        author,
+        target: body.target,
+        baseCommit: body.baseCommit,
+        title: body.title,
+        description: body.description,
+        origin: body.origin,
+        changes: body.changes,
+        message: body.message,
+        renamedKeys: body.renamedKeys,
+        movedPaths: body.movedPaths,
+      });
+    return proposalRequest === undefined
+      ? createChanges()
+      : proposals.withProposalRequest(acting.principal.userId, proposalRequest, createChanges);
   };
 
   addContractRoute(

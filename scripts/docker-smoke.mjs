@@ -1440,16 +1440,21 @@ async function findsDocument(cookie, label) {
   );
 }
 
+/** What a reader reports in an example without documents, that of a release before 0.6.0. */
+const OLD_ELEMENT = "element:erp";
+
 /**
- * Reports a gap at the example's work instruction (ADR-0052) and answers how many are open there; `null` from a release
- * before 0.6.1, which has no such route.
+ * Reports a gap (ADR-0052) at the example's work instruction, or at its ERP when `document` (what {@link documentApproval}
+ * answered) is `null`, and answers how many are open there; `null` from a release before 0.6.1, which has no such route.
  */
-async function reportAsReader(cookie, commit) {
+export async function reportAsReader(cookie, commit, document) {
   const url = "/api/v1/refs/main/reader-reports";
-  const body = { kind: "missing", text: "Wohin mit der Palette?", element: DOCUMENT, commit };
+  const element = document === null ? OLD_ELEMENT : DOCUMENT;
+  const body = { kind: "missing", text: "Wohin mit der Palette?", element, commit };
   const sent = await request("POST", url, { cookie, body });
-  if (sent.status === 404) return null;
-  check(sent.status === 204, "a reader's report is stored");
+  // Only an unknown route: `element_not_found` is a 404 as well.
+  if (sent.status === 404 && sent.json?.code === "not_found") return null;
+  check(sent.status === 204, `a reader's report is stored (${sent.status} ${sent.text})`);
   return openReports(cookie);
 }
 
@@ -1473,7 +1478,7 @@ async function fillRelease() {
   const picture = await storePicture(cookie);
   const document = await documentApproval(cookie);
   const confirmation = document === null ? null : await confirmDocument(cookie);
-  const reports = await reportAsReader(cookie, pushed);
+  const reports = await reportAsReader(cookie, pushed, document);
   return {
     cookie,
     account,
@@ -1551,10 +1556,10 @@ async function checkUpgraded(before) {
     );
   }
   await readWordFile(cookie, "upgrade");
-  const reports = before.reports ?? (await reportAsReader(cookie, before.main));
+  const reports = before.reports ?? (await reportAsReader(cookie, before.main, before.document));
   check(
     reports.length === 1 && isDeepStrictEqual(await openReports(cookie), reports),
-    "upgrade: a reader's report is open at its document",
+    "upgrade: a reader's report is open at its place",
   );
 
   let head = before.main;

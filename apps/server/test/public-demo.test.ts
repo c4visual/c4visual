@@ -29,6 +29,7 @@ import {
 import type { PublicDemoConfig } from "../src/config.ts";
 import {
   documentApprovals,
+  documentConfirmations,
   elementComments,
   pictures,
   proposals,
@@ -398,6 +399,26 @@ describe("start-up", () => {
       day: "2027-03-03",
     });
     await expect(server.app.ready()).rejects.toThrow("the database holds reports of readers");
+  });
+
+  test("refuses a database in which somebody confirmed a document: visitors would read the name (#571)", async () => {
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath: demo().shared.repoPath },
+      deps: { workspace: demo().shared.workspace },
+    });
+    await server.db.insert(documentConfirmations).values({
+      document: "document:logistik.lieferung_annehmen",
+      content: "0".repeat(64),
+      commit: (await demo().shared.workspace.resolve("main")) as string,
+      state: "approved",
+      personId: null,
+      personName: "Kai Keyuser",
+      at: new Date(),
+      facts: [],
+    });
+    await expect(server.app.ready()).rejects.toThrow(
+      "the database holds confirmations of documents",
+    );
   });
 
   test("refuses a database that holds another install's pictures (#557)", async () => {

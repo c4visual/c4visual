@@ -353,7 +353,8 @@ process page; **rejected** says it will not be done. MCP clients read the same l
 | Add commits, update without conflicts | | Own proposals (not from an interview), own department | ✓ |
 | Withdraw | | Own proposals (not from an interview) | Own proposals (not from an interview) |
 | Edit title and description | | Own proposals (not from an interview) | ✓ |
-| Request changes, decline, merge, resolve conflicts | | | ✓ |
+| Request changes, decline, merge | | Only documents of own department | ✓ |
+| Resolve conflicts | | | ✓ |
 | Promote and map local elements | | | ✓ |
 | Invite to an interview | | | ✓ |
 | Delete anyone's comment | | | Admin |
