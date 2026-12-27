@@ -170,9 +170,10 @@ export function VisualEditor(props: Props) {
         addFiles(pasted);
         return true;
       },
-      handleDrop(target, event) {
+      handleDrop(target, event, _, moved) {
         const dropped = [...(event.dataTransfer?.files ?? [])];
-        if (dropped.length === 0) return false;
+        // A picture of the text that is moved inside it is no new file.
+        if (moved || dropped.length === 0) return false;
         event.preventDefault();
         const at = target.posAtCoords({ left: event.clientX, top: event.clientY });
         if (at !== null) {
