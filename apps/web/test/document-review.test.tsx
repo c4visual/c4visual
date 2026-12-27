@@ -266,6 +266,13 @@ describe("the review page", () => {
     approval: null,
     target: null,
     basis: [],
+    standing: {
+      changes: [],
+      confirmation: null,
+      comparable: true,
+      noKeyUser: false,
+      confirm: null,
+    },
     ...more,
   });
   const documentServer = (
