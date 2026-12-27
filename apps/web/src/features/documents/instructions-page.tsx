@@ -14,6 +14,7 @@ import { type Compiled, useCompiled } from "../views/compiled";
 import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
+import { WordImportButton } from "../word-import/word-import-page";
 import {
   type GroupedDocument,
   INSTRUCTION_LISTS,
@@ -48,7 +49,10 @@ export function InstructionsPage(props: PageProps) {
         subtitle={t("documents.list.subtitle")}
         actions={
           compiled.data !== undefined && (
-            <LinkDocumentButton currentRef={props.currentRef} compiled={compiled.data} />
+            <>
+              <LinkDocumentButton currentRef={props.currentRef} compiled={compiled.data} />
+              <WordImportButton currentRef={props.currentRef} compiled={compiled.data} />
+            </>
           )
         }
       />

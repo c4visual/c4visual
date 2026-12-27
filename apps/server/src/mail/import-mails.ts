@@ -99,7 +99,7 @@ export function importMail(
       const last = kept.at(-1);
       if (last === undefined) return null;
       const { recipient } = last;
-      // The proposals of an import have one target.
+      // The list shows the whole import whatever version the link opens.
       const target = encodeURIComponent(last.target);
       const mail = renderImportMail({
         locale: await delivery.localeOf(recipient.locale),

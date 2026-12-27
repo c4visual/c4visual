@@ -1,0 +1,293 @@
+/**
+ * Accepting several proposals of one Word import in one go (#564, ADR-0023 update 2026-12-27), in the list filtered by that
+ * import: marks on the proposals that hold nothing but documents, one confirmation, and what became of each. In
+ * Expert mode, for Experts and admins, like „Übernehmen“ on a review page.
+ */
+import {
+  type ApiError,
+  hasRole,
+  InvalidChangesDetails,
+  MixedImportProposalDetails,
+  type ProposalListItem,
+  ROUTES,
+} from "@c4visual/api-contract";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
+import { useAudience } from "../../preferences/audience-provider";
+import { PROPOSALS_QUERY_KEY } from "./queries";
+
+export interface ImportMarks {
+  /** The proposals that can be marked. */
+  readonly offers: readonly ProposalListItem[];
+  readonly marked: ReadonlySet<number>;
+  readonly mark: (numbers: readonly number[], on: boolean) => void;
+  readonly pending: { readonly done: number; readonly count: number } | undefined;
+}
+
+interface Refused {
+  readonly number: number;
+  readonly target: string;
+  readonly error: ApiError;
+}
+
+/** What became of the last run. */
+export interface ImportMergeOutcome {
+  readonly merged: number;
+  readonly refused: readonly Refused[];
+  /** The connection broke before all were handled. */
+  readonly broken: boolean;
+}
+
+export function useImportMerge(
+  wordImport: string | undefined,
+  proposals: readonly ProposalListItem[],
+) {
+  const queryClient = useQueryClient();
+  const { audience } = useAudience();
+  const role = useSession().data?.role;
+  const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
+  const [pending, setPending] = useState<ImportMarks["pending"]>();
+  const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
+  const may = audience === "expert" && role != null && hasRole(role, ROUTES.mergeProposal.role);
+  const offers = useMemo(
+    () =>
+      may && wordImport !== undefined
+        ? proposals.filter((item) => item.documentsOnly === true && item.import === wordImport)
+        : [],
+    [may, wordImport, proposals],
+  );
+  // One that was closed meanwhile, or is of another import, is not marked any more.
+  const marked = useMemo(
+    () => new Set(offers.map(({ number }) => number).filter((number) => chosen.has(number))),
+    [offers, chosen],
+  );
+  const mark = (numbers: readonly number[], on: boolean) => {
+    const next = new Set(marked);
+    for (const number of numbers) {
+      if (on) next.add(number);
+      else next.delete(number);
+    }
+    setChosen(next);
+  };
+
+  const run = async () => {
+    if (wordImport === undefined) return;
+    // In the order they were made, as the import lists them.
+    const items = offers
+      .filter(({ number }) => marked.has(number))
+      .sort((a, b) => a.number - b.number);
+    const targets = new Map(items.map(({ number, target }) => [number, target]));
+    let left = items.map(({ number, head }) => ({ number, expectedHead: head }));
+    let merged = 0;
+    let broken = false;
+    const refused: Refused[] = [];
+    setOutcome(undefined);
+    setPending({ done: 0, count: items.length });
+    try {
+      while (left.length > 0) {
+        const answer = await callApi(ROUTES.mergeImportProposals, {
+          body: { import: wordImport, proposals: left },
+        });
+        merged += answer.merged.length;
+        for (const { number, error } of answer.refused) {
+          refused.push({ number, error, target: targets.get(number) ?? "" });
+        }
+        const waiting = new Set(answer.waiting);
+        if (waiting.size >= left.length) throw new Error("the merges do not get on");
+        left = left.filter(({ number }) => waiting.has(number));
+        setPending({ done: items.length - left.length, count: items.length });
+      }
+    } catch {
+      broken = true;
+    }
+    setChosen(new Set(left.map(({ number }) => number)));
+    setOutcome({ of: wordImport, outcome: { merged, refused, broken } });
+    setPending(undefined);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: refsQuery.queryKey }),
+      ...[...new Set(targets.values())].map((target) =>
+        queryClient.invalidateQueries({ queryKey: refQueryKey(target) }),
+      ),
+    ]);
+  };
+
+  return {
+    offered: offers.length > 0 || pending !== undefined,
+    offers,
+    marked,
+    mark,
+    pending,
+    run,
+    target: offers[0]?.target ?? "",
+    result: outcome !== undefined && outcome.of === wordImport ? outcome.outcome : undefined,
+  };
+}
+
+export function MarkAll({ marks }: { readonly marks: ImportMarks }) {
+  const { t } = useTranslation();
+  const { offers, marked } = marks;
+  const all = offers.length > 0 && marked.size === offers.length;
+  return (
+    <input
+      type="checkbox"
+      className="size-4 accent-accent-fill"
+      aria-label={t("proposals.import.all")}
+      checked={all}
+      disabled={marks.pending !== undefined}
+      ref={(box) => {
+        if (box !== null) box.indeterminate = !all && marked.size > 0;
+      }}
+      onChange={() =>
+        marks.mark(
+          offers.map(({ number }) => number),
+          !all,
+        )
+      }
+    />
+  );
+}
+
+/** Nothing for a proposal that is closed or holds more than documents. */
+export function MarkOne(props: {
+  readonly marks: ImportMarks;
+  readonly proposal: ProposalListItem;
+}) {
+  const { t } = useTranslation();
+  const { marks } = props;
+  const { number } = props.proposal;
+  if (!marks.offers.some((offer) => offer.number === number)) return null;
+  return (
+    <input
+      type="checkbox"
+      className="size-4 accent-accent-fill"
+      aria-label={t("proposals.import.mark", { number })}
+      checked={marks.marked.has(number)}
+      disabled={marks.pending !== undefined}
+      onChange={(event) => marks.mark([number], event.currentTarget.checked)}
+    />
+  );
+}
+
+/** How many are marked, the button that accepts them, and its one confirmation. */
+export function ImportMergeBar({ merge }: { readonly merge: ReturnType<typeof useImportMerge> }) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const count = merge.marked.size;
+  if (merge.pending !== undefined) {
+    return (
+      <span role="status" className="text-[13px] text-text-2">
+        {t("proposals.import.pending", { ...merge.pending })}
+      </span>
+    );
+  }
+  return (
+    <>
+      {count === 0 ? (
+        <span className="text-[13px] text-text-3">{t("proposals.import.none")}</span>
+      ) : (
+        <Button variant="primary" onClick={() => setAsking(true)}>
+          {t("proposals.import.take", { count })}
+        </Button>
+      )}
+      <Dialog open={asking && count > 0} onOpenChange={setAsking}>
+        <DialogContent
+          className="w-[520px]"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            cancel.current?.focus();
+          }}
+        >
+          <div className="border-border border-b px-[18px] py-3.5">
+            <DialogTitle>
+              {t("proposals.import.dialogTitle", { count, target: merge.target })}
+            </DialogTitle>
+            <DialogDescription className="mt-1">
+              {t("proposals.import.dialogText")}
+            </DialogDescription>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
+            <Button ref={cancel} onClick={() => setAsking(false)}>
+              {t("proposals.import.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAsking(false);
+                void merge.run();
+              }}
+            >
+              {t("proposals.import.confirm")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+const REASONS = {
+  proposal_changed: "proposals.import.reason.changed",
+  proposal_not_open: "proposals.import.reason.closed",
+  proposal_not_found: "proposals.import.reason.closed",
+  merge_conflict: "proposals.import.reason.conflict",
+  compile_errors: "proposals.import.reason.errors",
+  ref_changed: "proposals.import.reason.targetChanged",
+} as const;
+
+function reasonOf({ code, details }: ApiError) {
+  if (code === "conflict" && MixedImportProposalDetails.safeParse(details).success) {
+    return "proposals.import.reason.mixed";
+  }
+  if (code === "invalid_changes") {
+    const parsed = InvalidChangesDetails.safeParse(details);
+    return parsed.success && parsed.data.reason === "no-changes"
+      ? "proposals.import.reason.nothing"
+      : "proposals.import.reason.failed";
+  }
+  return code in REASONS ? REASONS[code as keyof typeof REASONS] : "proposals.import.reason.failed";
+}
+
+/** How many were accepted, and which stayed open and why. */
+export function ImportMergeResult(props: {
+  readonly result: ImportMergeOutcome | undefined;
+  readonly currentRef: string;
+}) {
+  const { t } = useTranslation();
+  const { result } = props;
+  return (
+    <div role="status">
+      {result !== undefined && (
+        <div className="flex flex-col gap-2 border-border border-b px-4 py-3 text-[13px] leading-[19px]">
+          <p className="font-semibold">{t("proposals.import.done", { count: result.merged })}</p>
+          {result.broken && <p>{t("proposals.import.network")}</p>}
+          {result.refused.length > 0 && (
+            <>
+              <p>{t("proposals.import.refused")}</p>
+              <ul className="flex list-disc flex-col gap-1 pl-5">
+                {result.refused.map(({ number, target, error }) => (
+                  <li key={number}>
+                    <Link
+                      to="/r/$ref/review/proposals/$number"
+                      params={{ ref: props.currentRef, number: String(number) }}
+                      className="font-semibold text-accent"
+                    >
+                      #{number}
+                    </Link>{" "}
+                    {t(reasonOf(error), { target })}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

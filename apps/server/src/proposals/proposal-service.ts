@@ -166,6 +166,7 @@ import {
   countProposalsByStatus,
   deleteEvent,
   deleteProposal,
+  documentsOnlyAmong,
   findProposalRequest,
   hasProposalChangeSummary,
   insertEvent,
@@ -2023,8 +2024,8 @@ export class ProposalService {
       ]);
       const { files, gate } = changesBetween(fromSide, toSide, renamedKeys, moves);
       if (input.wordImport !== undefined) {
-        const { documentsOnly } = await loadListRowFacts(this.db, [row]);
-        if (!documentsOnly.has(row.number) || !onlyDocuments(fromSide, toSide, files)) {
+        const known = head === row.headCommit && (await documentsOnlyAmong(this.db, [row]));
+        if (known === false || !known.has(row.number) || !onlyDocuments(fromSide, toSide, files)) {
           const details: MixedImportProposalDetails = { reason: "not-only-documents" };
           throw new ApiProblem("conflict", `#${row.number} holds more than documents`, details);
         }

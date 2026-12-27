@@ -12,6 +12,7 @@ import {
   type DiffSummary,
   type InterviewOperation,
   isDocumentOperationKind,
+  isDocumentPath,
   type OperationSummary,
   type OrgKey,
 } from "@c4visual/model";
@@ -638,10 +639,7 @@ export interface ListRowFacts {
   readonly changesRequests: ReadonlyMap<number, ProposalChangesRequest>;
   /** By user id. */
   readonly closers: ReadonlyMap<string, SessionUser>;
-  /**
-   * The open proposals of a Word import that hold nothing but documents, as far as the stored operations say: every
-   * one is a document operation, and no commit of files came later.
-   */
+  /** The open proposals of a Word import that hold nothing but documents ({@link documentsOnlyAmong}). */
   readonly documentsOnly: ReadonlySet<number>;
 }
 
@@ -727,17 +725,7 @@ export async function loadListRowFacts(
       count: diff.count,
     });
   }
-  const documentsOnly = new Set(
-    rows
-      .filter((row) => row.status === "open" && wordImportOf(row) !== undefined)
-      .map(({ number }) => number)
-      .filter(
-        (number) => !fromFiles.has(number) && batches.some((batch) => batch.number === number),
-      ),
-  );
   for (const batch of batches) {
-    if (!batch.summaries.every(({ op }) => isDocumentOperationKind(op)))
-      documentsOnly.delete(batch.number);
     if (fromFiles.has(batch.number)) continue;
     const entry = changeSummaries.get(batch.number) ?? { summaries: [], count: 0 };
     const room = PROPOSAL_LIST_SUMMARIES_MAX - entry.summaries.length;
@@ -771,8 +759,63 @@ export async function loadListRowFacts(
       ]),
     ),
     closers: new Map(closers.map((user) => [user.id, user])),
-    documentsOnly,
+    documentsOnly: await documentsOnlyAmong(db, rows),
   };
+}
+
+/**
+ * Which of `rows` are open proposals of a Word import whose every change is known to be about documents: each commit
+ * of the timeline was planned from document operations alone, came with no file but texts, and the head is one of
+ * them or a clean refresh. What nothing is recorded about counts as something else: these proposals can be
+ * accepted without a look at their review (`mergeImportProposals`).
+ */
+export async function documentsOnlyAmong(
+  db: Database,
+  rows: readonly ProposalRow[],
+): Promise<ReadonlySet<number>> {
+  const candidates = rows.filter((row) => row.status === "open" && wordImportOf(row) !== undefined);
+  if (candidates.length === 0) return new Set();
+  const numbers = candidates.map((row) => row.number);
+  const [events, batches] = await Promise.all([
+    db
+      .select({
+        number: proposalEvents.number,
+        type: proposalEvents.type,
+        data: proposalEvents.data,
+      })
+      .from(proposalEvents)
+      .where(inArray(proposalEvents.number, numbers))
+      .orderBy(proposalEvents.id),
+    db
+      .select({
+        number: proposalOperations.number,
+        commit: proposalOperations.commit,
+        summaries: proposalOperations.summaries,
+        extraPaths: proposalOperations.extraPaths,
+      })
+      .from(proposalOperations)
+      .where(inArray(proposalOperations.number, numbers)),
+  ]);
+  const planned = new Map(batches.map((batch) => [`${batch.number} ${batch.commit}`, batch]));
+  const isKnown = ({ number, headCommit }: ProposalRow): boolean => {
+    let head: unknown;
+    for (const { type, data } of events.filter((event) => event.number === number)) {
+      if (type === "commented" || type === "close_intent") continue;
+      if (type === "refreshed") {
+        // Texts that a person chose or wrote to resolve a conflict.
+        if (data.resolved !== false) return false;
+      } else if (type === "created" || type === "committed") {
+        const batch = planned.get(`${number} ${String(data.commit)}`);
+        const isAboutDocuments =
+          batch?.summaries.every(({ op }) => isDocumentOperationKind(op)) === true &&
+          batch.extraPaths.every(isDocumentPath);
+        if (!isAboutDocuments) return false;
+      } else return false;
+      head = data.commit;
+    }
+    return head === headCommit;
+  };
+  return new Set(candidates.filter(isKnown).map((row) => row.number));
 }
 
 /** What {@link countActivity} counts for. */

@@ -10,7 +10,13 @@ import {
 } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { auditEvents, pictures, wordImportFiles, wordImports } from "../src/db/schema.ts";
+import {
+  auditEvents,
+  pictures,
+  proposalChangeSummaries,
+  wordImportFiles,
+  wordImports,
+} from "../src/db/schema.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -563,6 +569,52 @@ describe("taking over several proposals of an import", () => {
       expectedTargetHead: await s.workspace.resolve("main"),
     });
     expect(alone.status, JSON.stringify(alone.body)).toBe(200);
+  });
+
+  test("files that came along unseen, or that nothing is recorded about, are looked at first", async () => {
+    const s = await three();
+    const c4v = (await s.read(LAGER)) as string;
+    const append = (item: ProposalListItem, payload: object) =>
+      s.call(s.keyuser, "POST", `/proposals/${item.number}/commits`, {
+        expectedHead: item.head,
+        ...payload,
+      });
+    // A document operation that changes nothing, with files that no list names.
+    const hidden = await append(s.c, {
+      source: "operations",
+      operations: [
+        { op: "setDocumentField", document: "document:lager.scan", file: `${ANLEITUNGEN}/scan.md` },
+      ],
+      extraChanges: {
+        upsert: [{ path: "departments/lager/geheim.c4v", content: "// Freigegeben\n" }],
+        delete: [],
+      },
+    });
+    expect(hidden.status, JSON.stringify(hidden.body)).toBeLessThan(300);
+    // A commit of files whose summary was not stored.
+    const text = (await s.workspace.readFile(s.b.head, LAGER))?.toString() ?? c4v;
+    const files = await append(s.b, {
+      origin: "editor",
+      changes: { upsert: [{ path: LAGER, content: `// Freigegeben\n${text}` }], delete: [] },
+    });
+    expect(files.status, JSON.stringify(files.body)).toBeLessThan(300);
+    await s.server.db.delete(proposalChangeSummaries);
+    // One more document as an operation is fine.
+    const more = await append(s.a, {
+      source: "operations",
+      operations: [{ op: "renameDocument", document: "document:lager.a", name: "Annahme" }],
+    });
+    expect(more.status, JSON.stringify(more.body)).toBeLessThan(300);
+
+    const { proposals } = await s.list(s.expert, `import=${s.id}`);
+    const open = proposals.filter(({ documentsOnly }) => documentsOnly).map(({ number }) => number);
+    expect(open).toEqual([s.a.number]);
+    const answer = await s.mergeAll(s.expert, s.id, proposals);
+    expect(answer.merged.map(({ number }) => number)).toEqual([s.a.number]);
+    expect(answer.refused.map(({ error }) => error.details)).toEqual([
+      { reason: "not-only-documents" },
+      { reason: "not-only-documents" },
+    ]);
   });
 
   test("a KeyUser merges none", async () => {

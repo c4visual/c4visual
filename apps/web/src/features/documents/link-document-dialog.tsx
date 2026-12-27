@@ -30,7 +30,7 @@ import {
 } from "./link-document";
 
 /** How the user may change a department's documents at this ref; `undefined`: not at all, or not in this mode. */
-function useDepartmentAccess(
+export function useDepartmentAccess(
   currentRef: string,
 ): (department: OrgKey) => EditSubmitModes | undefined {
   const { audience } = useAudience();
