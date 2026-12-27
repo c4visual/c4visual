@@ -370,9 +370,27 @@ async function rewrittenFiles(
  * They are not proposed again, whatever other files the person sends with them now.
  */
 async function earlierProposals(
-  { db, proposals: service }: Pick<ProposeWordImportDependencies, "db" | "proposals">,
-  { id, target, principal }: Pick<ProposeWordImportInput, "id" | "target" | "principal">,
+  deps: Pick<ProposeWordImportDependencies, "db" | "proposals">,
+  input: Pick<ProposeWordImportInput, "id" | "target" | "principal">,
   known: ReadonlySet<string>,
+): Promise<SaveWordImportResponse["proposals"]> {
+  return (await proposalsOfImport(deps, input)).flatMap(({ files, ...proposal }) => {
+    const still = files.filter((file) => known.has(file));
+    return still.length === 0 ? [] : [{ ...proposal, files: still }];
+  });
+}
+
+/**
+ * The person's open and merged proposals of an import, for one target or all, with the files each holds: from the
+ * proposals' own records, so also when nothing is left of the import.
+ */
+export async function proposalsOfImport(
+  { db, proposals: service }: Pick<ProposeWordImportDependencies, "db" | "proposals">,
+  {
+    id,
+    target,
+    principal,
+  }: Pick<ProposeWordImportInput, "id" | "principal"> & { readonly target?: string },
 ): Promise<SaveWordImportResponse["proposals"]> {
   // First of all the writes whose branch moved and whose records are missing get those.
   await service.refLabels();
@@ -395,7 +413,7 @@ async function earlierProposals(
     .where(
       and(
         inArray(proposals.status, ["open", "merged"]),
-        eq(proposals.targetRef, target),
+        target === undefined ? undefined : eq(proposals.targetRef, target),
         eq(proposals.createdBy, principal.userId),
         eq(proposals.origin, "import"),
         eq(proposals.originRef, id),
@@ -406,11 +424,7 @@ async function earlierProposals(
   for (const { number, title, type, created, data } of rows) {
     const request = type === "created" ? created : data.request;
     if (typeof request !== "string" || !request.startsWith(REQUEST_PREFIX)) continue;
-    const files = request
-      .slice(REQUEST_PREFIX.length)
-      .split(" ")
-      .filter((file) => known.has(file));
-    if (files.length === 0) continue;
+    const files = request.slice(REQUEST_PREFIX.length).split(" ");
     found.set(number, { number, title, files: [...(found.get(number)?.files ?? []), ...files] });
   }
   return [...found.values()];

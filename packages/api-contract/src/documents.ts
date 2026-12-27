@@ -28,8 +28,8 @@ export type DocumentParams = z.infer<typeof DocumentParams>;
 
 /**
  * How a text came in (ADR-0049 §7): `approved` („Freigegeben von …“), merged or committed by a KeyUser of the
- * owning department, or by an Expert for a document about a system; `taken-over` („Übernommen von …“) in every other
- * case.
+ * owning department, or by an Expert for a document about a system, from a login session or with a git push; `taken-over`
+ * („Übernommen von …“) in every other case, also with an API token over REST.
  */
 export const DOCUMENT_APPROVAL_STATES = ["approved", "taken-over"] as const;
 

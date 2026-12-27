@@ -15,6 +15,12 @@ const item = (number: number, more: Partial<ProposalListItem> = {}) =>
     origin: "import",
     import: IMPORT,
     documentsOnly: true,
+    approval: {
+      by: "department",
+      department: "org:vertrieb",
+      allowed: true,
+      approves: { departments: [], catalog: true },
+    },
     ...more,
   });
 const LIST = [
@@ -29,10 +35,11 @@ function app(
   answer: (request: MergeImportProposalsRequest, call: number) => Response | Promise<Response>,
   role: "expert" | "keyuser" = "expert",
   url = `/r/main/review?import=${IMPORT}`,
+  list = LIST,
 ) {
   const merges: MergeImportProposalsRequest[] = [];
   const lists: string[] = [];
-  const proposals = proposalRoutes(() => page(LIST));
+  const proposals = proposalRoutes(() => page(list));
   const review = reviewRoutes();
   return renderApp({
     url,
@@ -121,6 +128,20 @@ describe("the proposals of one Word import", () => {
       proposals: LIST.slice(0, 3).map(({ number, head }) => ({ number, expectedHead: head })),
     });
     expect(screen.getByText(/Er steht im Konflikt mit main/).textContent).toContain("#22");
+  });
+
+  test("nothing is said to be taken over where the server records the viewer's word as the department's", async () => {
+    const approves = { departments: ["org:vertrieb" as const], catalog: true };
+    const { user } = await app(() => json(500, {}), "expert", undefined, [
+      item(21, {
+        approval: { by: "department", department: "org:vertrieb", allowed: true, approves },
+      }),
+    ]);
+    await user.click(await screen.findByRole("checkbox", { name: "Vorschlag #21 markieren" }));
+    await user.click(screen.getByRole("button", { name: "1 Vorschlag übernehmen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("button", { name: "Übernehmen" })).toBeDefined();
+    expect(dialog.queryByText(/steht danach „Übernommen von /)).toBeNull();
   });
 
   test("a broken connection says what was done and keeps the rest marked", async () => {

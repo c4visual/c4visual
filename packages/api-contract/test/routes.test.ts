@@ -291,6 +291,7 @@ describe("route table", () => {
       wordImportOriginal: "none",
       wordImportPicture: "none",
       removeWordImportFile: "none",
+      wordImportProposals: "none",
       saveWordImport: "none",
       proposedDocuments: "none",
       mergeImportProposals: "none",

@@ -306,6 +306,7 @@ import {
   WordImportParams,
   WordImportPictureFile,
   WordImportPictureParams,
+  WordImportProposalsResponse,
 } from "./word-imports";
 
 export const ROUTES = {
@@ -2894,6 +2895,20 @@ export const ROUTES = {
     request: { params: WordImportFileParams },
     response: NoContent,
     errors: ["word_import_not_found", "conflict"],
+  },
+  /**
+   * The caller's proposals of an import with the files each holds, also when the import is gone; of an import that is not
+   * the caller's, or that nobody knows: none.
+   */
+  wordImportProposals: {
+    method: "GET",
+    path: "/api/v1/word-imports/:id/proposals",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WordImportParams },
+    response: WordImportProposalsResponse,
+    errors: [],
   },
   /**
    * Makes proposals of an import's files, never a commit: one per process, one per department for its documents

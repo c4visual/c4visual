@@ -4,8 +4,10 @@ import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
-import { parseMarkdown } from "../src/features/documents/markdown-tree";
-import { saysTheSame, writeMarkdown } from "../src/features/documents/write-markdown";
+import { type Block, parseMarkdown } from "../src/features/documents/markdown-tree";
+import { saysTheSame } from "../src/features/documents/same-text";
+import { settledText, writeMarkdown } from "../src/features/documents/write-markdown";
+import { randomMarkdown } from "./random-markdown";
 
 const HASH = "0123456789abcdef".repeat(4);
 
@@ -91,81 +93,77 @@ test("what is no part of the subset stays the text it is written as", () => {
 });
 
 test("random texts of everything there is", () => {
-  // A generator of its own, so that a failure names a text that fails again.
-  let seed = 568;
-  const next = (below: number) => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    return Math.floor((seed / 2147483648) * below);
+  const next = randomMarkdown(568);
+  for (let round = 0; round < 300; round++) written(next());
+});
+
+test("a link whose label shows nothing keeps its address, as the page shows it", () => {
+  expect(written("[` `](https://a.example/b)\n")).toBe("<https://a.example/b>\n");
+});
+
+test("a space that is left of a link when its label is deleted in the editor is no link", () => {
+  const left: Block = {
+    kind: "paragraph",
+    children: [
+      { kind: "text", text: "Siehe" },
+      { kind: "link", href: "https://a.example/b", children: [{ kind: "text", text: " " }] },
+      { kind: "text", text: "an" },
+    ],
   };
-  const pick = <T>(all: readonly T[]): T => all[next(all.length)] as T;
-  const words = [
-    "Bestellung",
-    "a",
-    "*",
-    "**",
-    "_x_",
-    "#",
-    "1.",
-    "-",
-    "|",
-    "`",
-    "[",
-    "](",
-    "!",
-    "<b>",
-    "&amp;",
-    "\\",
-    "„x“",
-    "100 %",
-    "+",
-    "~",
-    ":",
-    ">",
-    "=",
-    "---",
-  ];
-  const inline = (depth: number): string => {
-    const parts = Array.from({ length: 1 + next(4) }, () => {
-      const kind = depth > 2 ? 0 : next(9);
-      if (kind === 1) return `**${inline(depth + 1)}**`;
-      if (kind === 2) return `*${inline(depth + 1)}*`;
-      if (kind === 3) return `[${inline(depth + 1)}](https://example.com/a_b?c=${next(9)})`;
-      if (kind === 4) return `![${pick(words)} Bild](picture:${HASH})`;
-      if (kind === 5) return `\`${pick(["x", "a|b", "a`b", " "])}\``;
-      if (kind === 6) return `${pick(words)}\\\n${pick(words)}`;
-      if (kind === 7) return `${pick(words)}\n${pick(words)}`;
-      return pick(words);
+  expect(writeMarkdown([left])).toBe("Siehe an\n");
+  expect(writeMarkdown(treeOf(docOf([left])))).toBe("Siehe an\n");
+});
+
+test("a picture's description that goes on in the next line is one line", () => {
+  expect(written(`![Maske\nmit Knopf](picture:${HASH})\n`)).toBe(
+    `![Maske mit Knopf](picture:${HASH})\n`,
+  );
+});
+
+describe("what the visual editor would lose keeps a text out of it", () => {
+  const same = (a: string, b: string) => saysTheSame(parseMarkdown(a), parseMarkdown(b));
+  const other = HASH.replace("0", "f");
+
+  test.each([
+    ["bold is gone", "Ware **sofort** prüfen", "Ware sofort prüfen"],
+    ["italic is bold", "*sofort*", "**sofort**"],
+    ["a link leads somewhere else", "[x](https://a.example)", "[x](https://b.example)"],
+    ["a link is gone", "[x](https://a.example)", "x"],
+    ["the title of a link is gone", '[x](https://a.example "alt")', "[x](https://a.example)"],
+    ["a tick is flipped", "- [ ] geprüft", "- [x] geprüft"],
+    ["a box is gone", "- [ ] geprüft", "- geprüft"],
+    ["another picture", `![Maske](picture:${HASH})`, `![Maske](picture:${other})`],
+    ["another description", `![Maske](picture:${HASH})`, `![Knopf](picture:${HASH})`],
+    ["a list starts elsewhere", "4. vier\n5. fünf", "1. vier\n2. fünf"],
+    ["numbers became dots", "1. eins\n2. zwei", "- eins\n- zwei"],
+    ["a step is deeper", "- a\n- b", "- a\n  - b"],
+    ["a heading of another level", "# Ablauf", "## Ablauf"],
+    ["another cell", "| A |\n|---|\n| 1 |", "| A |\n|---|\n| 2 |"],
+    ["a column is aligned otherwise", "| A |\n|---|\n| 1 |", "| A |\n|--:|\n| 1 |"],
+    ["a break is gone", "eins\\\nzwei", "eins zwei"],
+    ["a space in a code is gone", "`a  b`", "`a b`"],
+    ["the language of a code is gone", "```sql\nx\n```", "```\nx\n```"],
+    ["a quote is none", "> Achtung", "Achtung"],
+    ["a line across is gone", "a\n\n***\n\nb", "a\n\nb"],
+  ])("%s", (_name, before, after) => {
+    expect(same(before, after)).toBe(false);
+    expect(same(before, before)).toBe(true);
+  });
+
+  test.each([
+    ["the space between entries", "- a\n- b", "- a\n\n- b"],
+    ["lines broken elsewhere", "Ein Satz\nauf zwei Zeilen.", "Ein Satz auf\nzwei Zeilen."],
+    ["marks in another order", "***x***", "**_x_**"],
+    ["a short row", "| A | B |\n|---|---|\n| 1 |", "| A | B |\n|---|---|\n| 1 | |"],
+  ])("not %s", (_name, before, after) => expect(same(before, after)).toBe(true));
+
+  test("a text goes into it with its tree and its one form, and not when it has too many parts", () => {
+    expect(settledText("* a\n* __b__")).toEqual({
+      tree: parseMarkdown("* a\n* __b__"),
+      written: "- a\n- **b**\n",
     });
-    return parts.join(pick([" ", "", " "]));
-  };
-  const indented = (text: string, by: string) => text.replace(/\n(?=[^\n])/g, `\n${by}`);
-  const block = (depth: number): string => {
-    const kind = depth > 2 ? next(3) : next(9);
-    const line = () => inline(0).replaceAll("\n", " ");
-    if (kind === 0) return `${"#".repeat(1 + next(6))} ${line()}`;
-    if (kind === 3 || kind === 4) {
-      const gap = pick(["\n", "\n\n"]);
-      const start = next(3) * 4;
-      return Array.from({ length: 1 + next(3) }, (_, at) => {
-        const mark = kind === 3 ? pick(["-", "- [ ]", "- [x]"]) : `${start + at}.`;
-        return `${mark} ${indented(blocks(depth + 1, gap), " ".repeat(kind === 3 ? 2 : `${start + at}. `.length))}`;
-      }).join(gap);
-    }
-    if (kind === 5) return blocks(depth + 1, "\n\n").replace(/^/gm, "> ");
-    if (kind === 6) {
-      const row = () => `| ${line()} | ${line()} |`;
-      return [
-        row(),
-        pick(["|---|---|", "|:-:|--:|"]),
-        ...Array.from({ length: next(3) }, row),
-      ].join("\n");
-    }
-    if (kind === 7)
-      return `\`\`\`${pick(["", "sql", "js x=1"])}\n${pick(["a\n  b", "", "``` "])}\n\`\`\``;
-    if (kind === 8) return `${line()}\n${pick(["===", "---"])}`;
-    return inline(0);
-  };
-  const blocks = (depth: number, gap: string): string =>
-    Array.from({ length: 1 + next(depth === 0 ? 5 : 2) }, () => block(depth)).join(gap);
-  for (let round = 0; round < 300; round++) written(blocks(0, "\n\n"));
+    const row = `|${" x |".repeat(400)}`;
+    const table = [row, `|${"---|".repeat(400)}`, ...new Array(130).fill(row)].join("\n");
+    expect(settledText(table)).toBeNull();
+  });
 });

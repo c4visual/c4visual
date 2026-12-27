@@ -76,6 +76,8 @@ export const WordImport = z.object({
   createdAt: IsoDateTime,
   /** From then on it is gone. */
   expiresAt: IsoDateTime,
+  /** The largest Word file it takes, in the answer that opens it: a page need not read a larger one. */
+  maxFileBytes: z.int().positive().optional(),
   /** In the order they were added. */
   files: z.array(WordImportFile),
 });
@@ -143,15 +145,28 @@ export const SaveWordImportRequest = z.strictObject({
 
 export type SaveWordImportRequest = z.infer<typeof SaveWordImportRequest>;
 
+/** A proposal and the files of the import that it holds. */
+const ProposalOfFiles = z.object({
+  number: ProposalNumber,
+  title: z.string(),
+  files: z.array(z.uuid()).min(1),
+});
+
+/**
+ * Answer of `wordImportProposals`: which files of the import the caller's proposals hold, open or merged. Only this
+ * says that a file was proposed: an import also goes when its time is over or a newer one takes its place.
+ */
+export const WordImportProposalsResponse = z.object({ proposals: z.array(ProposalOfFiles) });
+
+export type WordImportProposalsResponse = z.infer<typeof WordImportProposalsResponse>;
+
 /**
  * Answer of `saveWordImport`. Every file of the request is in exactly one of the lists. The server works for a
  * limited time and answers what it got done: a client sends the `waiting` files again until none is left. Files
  * that became proposals or were unchanged are gone from the import; the others stay in it.
  */
 export const SaveWordImportResponse = z.object({
-  proposals: z.array(
-    z.object({ number: ProposalNumber, title: z.string(), files: z.array(z.uuid()).min(1) }),
-  ),
+  proposals: z.array(ProposalOfFiles),
   /** Replaced documents that already have exactly this text: nothing to propose. */
   unchanged: z.array(z.uuid()),
   /** What was refused, one entry per proposal that was not made. The others are not affected. */

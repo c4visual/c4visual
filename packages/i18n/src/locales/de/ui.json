@@ -9292,7 +9292,7 @@
       "systems": "Dokumente zu den Systemen"
     },
     "save": {
-      "again": "Der Import war abgelaufen. Die Dateien werden noch einmal gelesen, Ihre Angaben bleiben. Senden Sie danach erneut.",
+      "again": "Der Server hat nicht mehr alle Dateien. Sie werden noch einmal gelesen, Ihre Angaben bleiben. Senden Sie danach erneut.",
       "errors": "Der Vorschlag brächte neue Fehler in das Modell. Ein Experte kann im Editor nachsehen.",
       "failed": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
       "forbidden": "Dafür fehlen Ihnen die Rechte. Key-User bringen Dokumente für ihre eigenen Abteilungen ein, Systemanleitungen nur Experten.",

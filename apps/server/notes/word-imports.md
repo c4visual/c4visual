@@ -18,8 +18,9 @@ text, the pictures and what is lost of each, and saves them as change proposals 
 - **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 2000 MB for all, three open imports per
   person; a fourth discards the person's oldest. One advisory lock, taken before the import's row, holds the total
   with files sent at once. No variables: the file and the picture have theirs.
-- **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a second save
-  nor the removal of a file touches it. `take(files)` puts their pictures into the store, all or none
+- **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a newer import,
+  a second save nor the removal of a file touches it. Whatever deletes takes the import's row lock first and looks at
+  `saving` then; `save` marks it first and waits for the row. `take(files)` puts their pictures into the store, all or none
   (`PictureService.addCleaned`), and answers the final texts; `done(files)` takes them out of the import, which goes with
   its last file. What `work` did not finish stays. Pictures nobody names in the end show as unused after 30 days.
 - **A picture an admin removed for good** is left out when the file is read and again when the import is saved,
@@ -61,5 +62,7 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   event of a later commit names those that joined (`request` in its data, stored with the commit's records and kept in
   its write intent; the API leaves it out). The next save finds them (`earlierProposals`, after the open write intents are
   finished) and proposes only the others.
+- **What became of a file** says only `wordImportProposals` (`proposalsOfImport`, from the same records, also when the
+  import is gone): the page asks it after a lost answer. A missing import or file is no proof of a proposal.
 - **Time:** `write/steps.ts` starts new steps for 20 s (`STEPS_BUDGET_MS`) and answers the rest as `waiting`; one refused step
   stops no other. `proposals/merge-import.ts` uses the same for merging marked proposals.

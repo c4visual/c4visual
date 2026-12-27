@@ -1,7 +1,7 @@
 /**
  * Proposals about documents without React (#570, ADR-0051): which documents one changes, who approves it, and whether taking it
  * over reads „Freigeben“ or „Übernehmen“ for the viewer. This only shapes the UI; the server decides (invariant 8), and it
- * records at the merge which of the two it was (ADR-0049 §7).
+ * says beforehand whose texts it will record as approved (`approval.approves`, ADR-0049 §7).
  */
 import {
   type Audience,
@@ -165,19 +165,15 @@ export function approvesAsKeyUser(
 }
 
 /**
- * How taking the proposal over reads: „Freigeben“ (`approve`) when the record will say so for every document and nothing
- * else changes, i.e. for a KeyUser of each document's department, and for an Expert on documents about systems; else
- * „Übernehmen“ (`merge`).
+ * How taking the proposal over reads: „Freigeben“ (`approve`) when the server will record that for every document and nothing
+ * else changes, else „Übernehmen“ (`merge`), also while the server does not say.
  */
 export function mergeWord(
   proposal: Pick<ProposalDetail, "approval">,
   review: Pick<ProposalReview, "diff"> | undefined,
-  viewer: Pick<ApprovalViewer, "role" | "departments">,
 ): "approve" | "merge" {
   const { approval } = proposal;
-  if (approval?.by === "department" && viewer.departments.includes(approval.department)) {
-    return "approve";
-  }
+  if (approval?.by === "department" && isApproved(approval, approval.department)) return "approve";
   if (review === undefined || !changesOnlyDocuments(review.diff)) return "merge";
   // Something no model shows changes along: the answer for the present heads knows.
   if (
@@ -185,36 +181,42 @@ export function mergeWord(
     ["file", "content", "text", "scenario"].includes(approval.reason)
   )
     return "merge";
-  return documentChanges(review.diff).every(({ entry }) => standsFor(entry.department, viewer))
+  return documentChanges(review.diff).every(({ entry }) => isApproved(approval, entry.department))
     ? "approve"
     : "merge";
 }
 
-/** Whether a text the viewer lets in for `department` (none: the catalog) reads „Freigegeben“. */
-function standsFor(
+/** Whether the server will record a text of `department` (none: the catalog) as approved when the viewer lets it in. */
+function isApproved(
+  approval: ProposalApproval | undefined,
   department: OrgKey | undefined,
-  viewer: Pick<ApprovalViewer, "role" | "departments">,
 ): boolean {
-  return department === undefined
-    ? viewer.role != null && hasRole(viewer.role, "expert")
-    : viewer.departments.includes(department);
+  const approves = approval?.approves;
+  if (approves === undefined) return false;
+  return department === undefined ? approves.catalog : approves.departments.includes(department);
+}
+
+/** Those of `departments` whose texts will read „Übernommen“; none while the server does not say. */
+export function notApproved(
+  approval: ProposalApproval | undefined,
+  departments: readonly OrgKey[],
+): OrgKey[] {
+  if (approval?.approves === undefined) return [];
+  return departments.filter((department) => !isApproved(approval, department));
 }
 
 /** The departments whose texts will read „Übernommen von …“ when the viewer lets the proposal in, sorted. */
 export function takenOverFrom(
-  proposal: Pick<ProposalDetail, "origin">,
+  proposal: Pick<ProposalDetail, "origin" | "approval">,
   review: Pick<ProposalReview, "diff" | "addedElements"> | undefined,
-  viewer: Pick<ApprovalViewer, "role" | "departments">,
 ): OrgKey[] {
   // A text approved in a scenario keeps that approval on its way to `main`, and which ones are is not known here.
   if (review === undefined || proposal.origin === "scenario") return [];
   const departments = documentChanges(review.diff).flatMap((change) => {
     const { department } = change.entry;
-    return bringsText(change, review) && department !== undefined && !standsFor(department, viewer)
-      ? [department]
-      : [];
+    return bringsText(change, review) && department !== undefined ? [department] : [];
   });
-  return [...new Set(departments)].sort();
+  return notApproved(proposal.approval, [...new Set(departments)].sort());
 }
 
 /** The line that says who approves an open proposal about documents; `undefined` where nothing is to be said. */

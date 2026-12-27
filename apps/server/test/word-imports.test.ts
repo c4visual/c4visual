@@ -200,6 +200,10 @@ describe("files that are refused", () => {
     const server = await startServer({ config: { upload: { maxBytes: 200_000, maxFiles: 5 } } });
     const { cookie } = await keyuser(server);
     const id = await opened(server, cookie);
+    // A page need not read a file that is larger.
+    expect((await call(server, cookie, "POST", URL)).json()).toMatchObject({
+      maxFileBytes: 200_000,
+    });
     const refused = async (data: Uint8Array) => {
       const answer = await call(server, cookie, "POST", `${URL}/${id}/files`, body(data));
       return [answer.statusCode, answer.json().code, answer.json().details];
@@ -223,7 +227,7 @@ describe("files that are refused", () => {
       "payload_too_large",
       { limit: "maxBytes", maxBytes: 200_000, maxFiles: 5 },
     ]);
-    expect(await kept(server)).toEqual({ ...NOTHING, imports: 1 });
+    expect(await kept(server)).toEqual({ ...NOTHING, imports: 2 });
   });
 
   test("while too many others are read, the answer says to try again", async () => {
@@ -535,6 +539,23 @@ describe("saving", () => {
     expect(await kept(server)).toMatchObject({ imports: 2, files: 2 });
     await server.app.wordImports.save({ userId }, text, write);
     expect(written).toBe(1);
+  });
+
+  test("a picture that is gone from the import stops the save: a text never names one that is missing", async () => {
+    const server = await startServer();
+    const { cookie, userId } = await keyuser(server);
+    const id = await opened(server, cookie);
+    const file = await added(server, cookie, id);
+    const mask = file.pictures[1]?.hash as string;
+    const save = server.app.wordImports.save({ userId }, id, async ({ take }) => {
+      await server.db.delete(wordImportPictures).where(eq(wordImportPictures.hash, mask));
+      return take([file.id]);
+    });
+    await expect(save).rejects.toThrow("a picture of the import is gone");
+    // Nor when it was gone before the save.
+    const again = server.app.wordImports.save({ userId }, id, ({ take }) => take([file.id]));
+    await expect(again).rejects.toThrow("a picture of the import is gone");
+    expect(await kept(server)).toEqual({ imports: 1, files: 1, importPictures: 1, stored: 0 });
   });
 
   test("another person cannot save it", async () => {

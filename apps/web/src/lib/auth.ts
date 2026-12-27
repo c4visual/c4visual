@@ -254,7 +254,12 @@ export function useLogout() {
     mutationFn: async (): Promise<SignOutResult> => {
       const guard = guards.current;
       if (guard !== undefined && !(await guard.confirm())) return { stayed: true };
-      return { stayed: false, answer: await callApi(ROUTES.logout), guard };
+      try {
+        return { stayed: false, answer: await callApi(ROUTES.logout), guard };
+      } catch (error) {
+        guard?.failed?.();
+        throw error;
+      }
     },
     onSuccess: async (result) => {
       if (result.stayed) return;

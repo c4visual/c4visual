@@ -804,6 +804,7 @@ test("the package exports exactly the documented runtime API", () => {
     "WordImportParams",
     "WordImportPictureFile",
     "WordImportPictureParams",
+    "WordImportProposalsResponse",
     "WordImportRow",
     "WordLost",
     "WordLostKind",

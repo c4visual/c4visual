@@ -13,7 +13,7 @@ text ──readMarkdown──► Block[] ──docOf──► ProseMirror docume
 
 There is no second reader or writer of Markdown, and `schema.ts` allows exactly the closed subset (ADR-0049 §5), so a paste
 loses what is not in it. A new kind of block goes into the tree, the page, the schema, `docOf`/`treeOf` and
-`write-markdown.ts`, and into the random texts of `test/write-markdown.test.ts`, which checks the whole way.
+`write-markdown.ts`, and into the random texts of `test/random-markdown.ts`, with which `write-markdown.test.ts` checks the whole way.
 
 **One form.** `writeMarkdown` writes as the Word reader does (`packages/import/src/word/markdown.ts`), through
 `mdast-util-to-markdown`. `title` of a link and `info` of a code block are kept though no page shows them.

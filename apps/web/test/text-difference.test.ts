@@ -3,13 +3,17 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
+import { differingBlocks } from "../src/features/documents/differing-blocks";
 import { type Block, type Inline, parseMarkdown } from "../src/features/documents/markdown-tree";
+import { hasContent, saysTheSame } from "../src/features/documents/same-text";
 import {
   type BlockDifference,
   type LineDifference,
   saysSomethingElse,
   textDifference,
 } from "../src/features/documents/text-difference";
+import { writeMarkdown } from "../src/features/documents/write-markdown";
+import { randomMarkdown } from "./random-markdown";
 
 const [A, B] = ["a", "b"].map((letter) => letter.repeat(64)) as [string, string];
 
@@ -23,12 +27,16 @@ const words = (nodes: readonly Inline[]): string =>
   nodes
     .map((node) =>
       "children" in node
-        ? words(node.children) || (node.kind === "link" ? node.href : "")
+        ? node.kind === "link" && !hasContent(node.children)
+          ? node.href
+          : words(node.children)
         : node.kind === "picture"
           ? `<${node.hash.slice(0, 1)}>`
           : node.kind === "break"
-            ? "/"
-            : node.text,
+            ? "⏎"
+            : node.kind === "code"
+              ? `\`${node.text}\``
+              : node.text,
     )
     .join("");
 const line = ({ pieces, pictures }: LineDifference) =>
@@ -114,6 +122,49 @@ describe("what is told", () => {
     ],
     ["a heading of another level", "# Ablauf", "## Ablauf", ["removed Ablauf", "added Ablauf"]],
     ["the whole text new", "", "# Neu\n\nText", ["added Neu", "added Text"]],
+    [
+      "a tick that was set: the entry stands there twice",
+      "1. [ ] Menge prüfen\n2. [ ] Buchen",
+      "1. [x] Menge prüfen\n2. [ ] Buchen",
+      ["1. removed Menge prüfen", "1. added Menge prüfen", "2. same Buchen"],
+    ],
+    [
+      "another start of a list: every step has another number",
+      "5. Prüfen\n6. Buchen",
+      "1. Prüfen\n2. Buchen",
+      ["removed list", "added list"],
+    ],
+    ["numbers that became dots", "1. Prüfen", "- Prüfen", ["removed list", "added list"]],
+    [
+      "words inside a quote",
+      "> Bei Fragen den Leiter rufen.\n>\n> Nichts buchen.",
+      "> Bei Fragen den Schichtleiter rufen.\n>\n> Nichts buchen.",
+      ["quote line Bei Fragen den [-Leiter][+Schichtleiter] rufen.", "quote same Nichts buchen."],
+    ],
+    [
+      "a name in the head of a table",
+      "| Feld | Wert |\n|---|---|\n| Werk | 1000 |",
+      "| Feld | Inhalt |\n|---|---|\n| Werk | 1000 |",
+      ["row Feld|[-Wert][+Inhalt]", "row same Werk|1000"],
+    ],
+    [
+      "a table with another head altogether",
+      "| Feld | Wert |\n|---|---|\n| Werk | 1000 |",
+      "| Rolle | Aufgabe |\n|---|---|\n| Werk | 1000 |",
+      ["removed table", "added table"],
+    ],
+    [
+      "a row that got another number of cells",
+      "| A | B | C |\n|---|---|---|\n| Werk | 1000 |\n| Lager | 1 | x |",
+      "| A | B | C |\n|---|---|---|\n| Werk | 1000 | Süd |\n| Lager | 1 | x |",
+      ["row same A|B|C", "row removed Werk|1000", "row added Werk|1000|Süd", "row same Lager|1|x"],
+    ],
+    [
+      "one word in a paragraph that is also wrapped otherwise and marked in another order",
+      "Ware ***sofort***\nprüfen und\neinlagern.",
+      "Ware **_sofort_** genau prüfen und einlagern.",
+      ["line Ware sofort [+genau ]prüfen und einlagern."],
+    ],
   ])("%s", (_name, before, after, expected) => {
     expect(told(difference(before, after))).toEqual(expected);
   });
@@ -124,6 +175,81 @@ describe("what is told", () => {
       "- eins\n\n- **zwei**\n\n```\nSELECT 1\n```\n\n[x](https://a.example)",
     );
     expect(saysSomethingElse(parts)).toBe(false);
+  });
+
+  test("a picture that got a link, or stands elsewhere, is gone and new, not described anew", () => {
+    const linked = `[![Maske](picture:${A})](https://a.example)`;
+    expect(told(difference(`![Maske](picture:${A})`, linked))).toEqual([
+      "removed <a>",
+      "added <a>",
+    ]);
+    expect(
+      told(
+        difference(
+          `Die Maske ![Maske](picture:${A}) öffnen`,
+          `![Maske](picture:${A}) Die Maske öffnen`,
+        ),
+      ),
+    ).toEqual(["line [+<a> ]Die Maske [-<a> ]öffnen"]);
+  });
+
+  test("the description of a picture alone", () => {
+    const [part] = difference(`![Maske](picture:${A})`, `![Knopf](picture:${A})`);
+    if (part?.state !== "rewritten" || part.kind !== "line") throw new Error("no line");
+    expect(part.line.pictures.map(({ before, after }) => [before.alt, after.alt])).toEqual([
+      ["Maske", "Knopf"],
+    ]);
+  });
+});
+
+/** What reads the same, wherever it stands: a comparison that shows it as changed has nothing to mark in it. */
+const SAME: [string, string, string][] = [
+  ["a paragraph with other line ends", "Ware sofort\nprüfen.", "Ware\nsofort prüfen."],
+  ["marks in another order", "***x***", "**_x_**"],
+  ["a space that does not break", "100\u00a0% prüfen", "100 % prüfen"],
+  ["a description with other line ends", `![a\nb](picture:${A})`, `![a b](picture:${A})`],
+  ["a break in bold", "**a\\\nb**", "**a**\\\n**b**"],
+  ["a picture in bold", `**![a](picture:${A})**`, `![a](picture:${A})`],
+  ["the title of a link", '[x](https://a.example "alt")', "[x](https://a.example)"],
+  ["a short row", "| A | B |\n|---|---|\n| 1 |", "| A | B |\n|---|---|\n| 1 | |"],
+  ["the side of a column", "| A |\n|---|\n| 1 |", "| A |\n|--:|\n| 1 |"],
+  ["an empty column", "| A |\n|---|\n| 1 |", "| A | |\n|---|---|\n| 1 | |"],
+  ["an empty heading", "Text", "#\n\nText"],
+];
+const inside = (first: string, rest: string) => (text: string) =>
+  `${first}${text.replaceAll("\n", `\n${rest}`)}`;
+
+describe.each<[string, (text: string) => string]>([
+  ["alone", (text) => text],
+  ["in a step", inside("1. Schritt\n\n   ", "   ")],
+  ["in a quote", inside("> Hinweis\n>\n> ", "> ")],
+])("what reads the same is marked by neither comparison: %s", (_name, put) => {
+  test.each(SAME)("%s", (_what, before, after) => {
+    const [old, now] = [parseMarkdown(put(before)), parseMarkdown(put(after))];
+    expect(saysSomethingElse(textDifference(old, now) ?? [])).toBe(false);
+    const marks = differingBlocks(old, now);
+    expect([marks?.before.size, marks?.after.size]).toEqual([0, 0]);
+  });
+});
+
+describe("side by side", () => {
+  const marks = (before: string, after: string) => {
+    const found = differingBlocks(parseMarkdown(before), parseMarkdown(after));
+    return [[...(found?.before ?? [])], [...(found?.after ?? [])]];
+  };
+
+  test("a list of another kind or with other numbers is marked, entry by entry", () => {
+    const both = [
+      ["0.0", "0.1"],
+      ["0.0", "0.1"],
+    ];
+    expect(marks("1. Prüfen\n2. Buchen", "- Prüfen\n- Buchen")).toEqual(both);
+    expect(marks("5. Prüfen\n6. Buchen", "1. Prüfen\n2. Buchen")).toEqual(both);
+    expect(marks("- [ ] Prüfen", "- [x] Prüfen")).toEqual([["0.0"], ["0.0"]]);
+  });
+
+  test("a new first step marks itself, not the ones after it", () => {
+    expect(marks("1. Prüfen\n2. Buchen", "1. Öffnen\n2. Prüfen\n3. Buchen")).toEqual([[], ["0.0"]]);
   });
 });
 
@@ -163,7 +289,9 @@ describe("nothing of either version is lost", () => {
   const all = (blocks: readonly Block[]): string =>
     blocks
       .map((block): string => {
-        if (block.kind === "heading" || block.kind === "paragraph") return words(block.children);
+        // A break at the edge of a line breaks nothing.
+        if (block.kind === "heading" || block.kind === "paragraph")
+          return words(block.children).replace(/^[\s⏎]+|[\s⏎]+$/g, "");
         if (block.kind === "list") return block.items.map((item) => all(item.blocks)).join("");
         if (block.kind === "table") return [block.head, ...block.rows].flat().map(words).join("");
         if (block.kind === "quote") return all(block.blocks);
@@ -197,20 +325,67 @@ describe("nothing of either version is lost", () => {
       .join("\n");
   };
 
+  /** Whether each part that is said to be rewritten has something in it that is marked. */
+  const marked = (part: BlockDifference): boolean => {
+    const inLine = ({ pieces, pictures }: LineDifference) =>
+      pictures.length > 0 || pieces.some(({ state }) => state !== "same");
+    if (part.state !== "rewritten") return part.state !== "same";
+    const every = (parts: readonly BlockDifference[]) =>
+      parts.some(marked) && parts.every((one) => one.state === "same" || marked(one));
+    if (part.kind === "line") return inLine(part.line);
+    if (part.kind === "quote") return every(part.blocks);
+    if (part.kind === "table") {
+      const rows = [part.head, ...part.rows].filter(({ state }) => state !== "same");
+      return (
+        rows.length > 0 &&
+        rows.every((row) => (row.state === "rewritten" ? row.cells.some(inLine) : true))
+      );
+    }
+    const items = part.items.filter(({ state }) => state !== "same");
+    return (
+      items.length > 0 &&
+      items.every(({ state, blocks }) => (state === "rewritten" ? every(blocks) : true))
+    );
+  };
+  const check = (text: string, other: string) => {
+    const [before, after] = [parseMarkdown(text), parseMarkdown(other)];
+    const parts = textDifference(before, after);
+    const message = `${text}\n→\n${other}`;
+    expect(parts, message).toBeDefined();
+    expect(letters(joined(parts ?? [], "removed")), message).toBe(letters(all(before)));
+    expect(letters(joined(parts ?? [], "added")), message).toBe(letters(all(after)));
+    expect(
+      (parts ?? []).filter((part) => part.state !== "same" && !marked(part)),
+      message,
+    ).toEqual([]);
+    // Both comparisons and the editor agree on whether anything changed.
+    const sides = differingBlocks(before, after);
+    const differs = (sides?.before.size ?? 0) + (sides?.after.size ?? 0) > 0;
+    expect(saysSomethingElse(parts ?? []), message).toBe(differs);
+    if (saysTheSame(before, after)) expect(differs, message).toBe(false);
+  };
+
   test("the examples' texts, changed in many places and against each other", () => {
     expect(texts.length).toBeGreaterThan(10);
     for (const [index, text] of texts.entries()) {
-      for (const other of [
-        edited(text, index),
-        edited(text, index + 570),
-        texts[(index + 1) % texts.length] as string,
-      ]) {
-        const [before, after] = [parseMarkdown(text), parseMarkdown(other)];
-        const parts = textDifference(before, after);
-        expect(parts).toBeDefined();
-        expect(letters(joined(parts ?? [], "removed"))).toBe(letters(all(before)));
-        expect(letters(joined(parts ?? [], "added"))).toBe(letters(all(after)));
-      }
+      check(text, edited(text, index));
+      check(text, edited(text, index + 570));
+      check(text, texts[(index + 1) % texts.length] as string);
+    }
+  });
+
+  test("random texts of everything there is: changed, written anew and against each other", () => {
+    const next = randomMarkdown(629);
+    let last = next();
+    for (let round = 0; round < 80; round++) {
+      const text = next();
+      check(text, edited(text, round));
+      check(text, last);
+      const again = writeMarkdown(parseMarkdown(text));
+      check(text, again);
+      const [tree, written] = [parseMarkdown(text), parseMarkdown(again)];
+      expect(saysSomethingElse(textDifference(tree, written) ?? []), text).toBe(false);
+      last = text;
     }
   });
 });
@@ -227,7 +402,7 @@ test("long texts: words of what fits, then whole parts, then none; never a page 
   ).toBeUndefined();
 });
 
-test("texts that have nothing in common are compared in a moment", () => {
+test("texts that have nothing in common: each attempt to pair two parts counts, so the work ends", () => {
   // Each new part would be held against each removed one.
   let seed = 7;
   const word = () => {
@@ -238,11 +413,39 @@ test("texts that have nothing in common are compared in a moment", () => {
   const text = (count: number) => Array.from({ length: count }, paragraph).join("\n\n");
   const table = (rows: number) =>
     `| A | B | C |\n|---|---|---|\n${Array.from({ length: rows }, () => `| ${paragraph()} | ${word()} | ${paragraph()} |`).join("\n")}`;
-  for (const make of [() => text(1000), () => text(2500), () => table(800)]) {
+  const [paragraphs, rows] = [500, 200];
+  for (const [make, whole, attempt] of [
+    // 20 words and the 19 spaces between them on each side; the lines themselves are never aligned.
+    [() => text(paragraphs), paragraphs ** 2, 2 * 39 * 20],
+    // Two cells of 39 and one of 1.
+    [() => table(rows), rows ** 2 + 1, 2 * 39 ** 2 + 1],
+  ] as const) {
     const [before, after] = [parseMarkdown(make()), parseMarkdown(make())];
-    const start = performance.now();
-    textDifference(before, after);
-    // Seconds before the budget counted every attempt; far above what it takes now, so that a busy machine passes.
-    expect(performance.now() - start).toBeLessThan(1500);
+    const [enough, little] = [{ left: 1e9 }, { left: whole + 10 * attempt }];
+    expect(textDifference(before, after, enough)).toBeDefined();
+    // So many attempts for each removed part, except near the end.
+    const attempts = (1e9 - enough.left - whole) / attempt;
+    expect(attempts).toBeGreaterThan(20 * rows);
+    textDifference(before, after, little);
+    expect(little.left).toBeGreaterThanOrEqual(0);
+    expect(little.left).toBeLessThan(attempt);
   }
+});
+
+test("a long label with a long address, and more empty entries than a call takes", () => {
+  const link = `[${"wort ".repeat(5000)}x](https://a.example/${"b".repeat(50_000)})`;
+  const [old, now] = [parseMarkdown(`${link} alt`), parseMarkdown(`${link} neu`)];
+  // With the address in the key of every word the keys alone would be 500 MB.
+  expect(differingBlocks(old, now)?.after.size).toBe(1);
+  const entries = (count: number, text: string): Block => ({
+    kind: "list",
+    ordered: false,
+    start: 1,
+    tight: true,
+    items: [
+      { blocks: parseMarkdown(text) },
+      ...Array.from({ length: count }, () => ({ blocks: [] })),
+    ],
+  });
+  expect(textDifference([entries(0, "a")], [entries(200_000, "a")])).toHaveLength(1);
 });
