@@ -125,7 +125,7 @@ describe("the spec's example of spec 1.6 (spec §21)", () => {
         [...files].map(([path, text]) => [
           path,
           path === "c4visual.json"
-            ? text.replace("{", `{${setting}`)
+            ? `{${setting}${text.slice(1)}`
             : text.replace(new RegExp(`^  document ${id} "[^]*?^  }\n`, "m"), ""),
         ]),
       );
