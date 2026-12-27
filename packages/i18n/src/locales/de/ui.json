@@ -1899,7 +1899,7 @@
       "count_one": "{{count}} Dokument",
       "count_other": "{{count}} Dokumente",
       "instructions": "Arbeitsanweisungen",
-      "noMatch": "Kein Dokument passt zu Ihrer Auswahl. Ändern Sie die Suche, die Abteilung oder die Rolle.",
+      "noMatch": "Kein Dokument passt zu Ihrer Auswahl. Ändern Sie die Suche, die Abteilung, die Rolle oder den Stand.",
       "noProcess": "Ohne Prozess",
       "none": "Hier gibt es noch keine Dokumente.",
       "role": "Rolle",
@@ -2003,6 +2003,7 @@
         "approved": "Freigegeben",
         "changed": "Schritt geändert",
         "changedSystem": "System geändert",
+        "failed": "Wie die Texte stehen, konnte nicht ermittelt werden. Laden Sie die Seite neu.",
         "label": "Stand",
         "pending": "Der Stand der Texte wird ermittelt …",
         "takenOver": "Übernommen"

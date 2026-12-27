@@ -106,13 +106,15 @@ async function open(
     standing?: Partial<DocumentStanding>;
     approval?: DocumentApproval;
     origins?: DocumentChangeOriginsResponse["origins"];
-    states?: DocumentStatesResponse["documents"];
+    /** `"failed"`: the server cannot tell them; `"pending"`: not yet. */
+    states?: DocumentStatesResponse["documents"] | "failed" | "pending";
     /** The answer to the click; the page then reads what `after` says. */
     confirm?: () => Response;
     after?: Partial<DocumentStanding>;
   } = {},
 ) {
   let clicked: unknown;
+  const searched: unknown[] = [];
   const rendered = await renderApp({
     url: options.url ?? `/r/main/e/documents/${encodeURIComponent(KEY)}`,
     session: session({ role: options.role ?? "keyuser", departments: ["org:einkauf"] }),
@@ -120,9 +122,13 @@ async function open(
     routes: async ({ url, body }: ApiRequest) => {
       const path = decodeURIComponent(url);
       if (path.endsWith("/documents/states")) {
-        return json(200, { commit: COMMIT, documents: options.states ?? [] });
+        if (options.states === "pending") return new Promise<Response>(() => {});
+        return options.states === "failed"
+          ? json(500, { code: "internal_error", message: "" })
+          : json(200, { commit: COMMIT, documents: options.states ?? [] });
       }
       if (path.endsWith("/documents/search")) {
+        searched.push(body);
         const hit = { document: GUIDE, inName: false, passage: [{ text: "Neu", found: true }] };
         return json(200, {
           commit: COMMIT,
@@ -162,7 +168,7 @@ async function open(
       });
     },
   });
-  return { ...rendered, clicked: () => clicked };
+  return { ...rendered, clicked: () => clicked, searched };
 }
 const standing = () => document.querySelector("[data-document-standing]") as HTMLElement;
 /** Text of the page itself: the printed sheet has the same lines. */
@@ -356,4 +362,48 @@ test("an Expert sees the version's id at the link", async () => {
     ],
   });
   expect(await screen.findByRole("link", { name: "Version bbbbbbb" })).toBeTruthy();
+});
+
+test("two gone steps of one name on the sheet, and a process without steps that is gone", async () => {
+  await open({
+    standing: {
+      changes: [
+        {
+          target: "process:p2p",
+          gone: false,
+          parts: ["a", "b"].map((step) => part({ step, name: "Prüfen", state: "gone" })),
+        },
+        {
+          target: "process:leer",
+          gone: true,
+          parts: [{ name: "leer", state: "gone", facts: [] }],
+        },
+      ],
+    },
+  });
+  await waitFor(() => expect(document.querySelectorAll("[data-since]")).toHaveLength(3));
+  const since = " · seit der Freigabe am 12.12.2026";
+  expect(lines()).toEqual([
+    `Prüfen – Dieser Schritt ist weggefallen${since}`,
+    `Prüfen – Dieser Schritt ist weggefallen${since}`,
+    `leer – gibt es nicht mehr${since}`,
+  ]);
+});
+
+test("a filter by state says when the state cannot be read, not that nothing is to be checked", async () => {
+  await open({ url: "/r/main/instructions?state=changed", states: "failed" });
+  expect(await screen.findByText(/konnte nicht ermittelt werden/)).toBeTruthy();
+  expect(screen.queryByText(/Kein Dokument passt/)).toBeNull();
+  expect(screen.queryByText(/0 Dokumente/)).toBeNull();
+});
+
+test("no text is searched as long as nobody knows which ones have the state", async () => {
+  const { user, searched } = await open({
+    url: "/r/main/instructions?state=changed",
+    states: "pending",
+  });
+  await pasteInto(user, await screen.findByRole("searchbox"), "starten");
+  expect(await screen.findByText(/Der Stand der Texte wird ermittelt/)).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(searched).toEqual([]);
 });

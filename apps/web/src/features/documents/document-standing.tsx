@@ -340,8 +340,15 @@ function ConfirmButton(props: { readonly click: Click; readonly confirm: string 
 export function useDocumentStates(
   currentRef: string,
   any: boolean,
-): { readonly states: ReadonlyMap<string, State> | undefined; readonly pending: boolean } {
-  const { data, isPending } = useQuery({ ...documentStatesQuery(currentRef), enabled: any });
+): {
+  readonly states: ReadonlyMap<string, State> | undefined;
+  readonly pending: boolean;
+  readonly failed: boolean;
+} {
+  const { data, isPending, isError } = useQuery({
+    ...documentStatesQuery(currentRef),
+    enabled: any,
+  });
   const states = useMemo(
     () =>
       data === undefined
@@ -349,7 +356,7 @@ export function useDocumentStates(
         : new Map(data.documents.map((state) => [state.document as string, state])),
     [data],
   );
-  return { states, pending: any && isPending };
+  return { states, pending: any && isPending, failed: isError && data === undefined };
 }
 
 /** The mark of a document in a list, a search result or the palette; nothing for a text that still stands. */

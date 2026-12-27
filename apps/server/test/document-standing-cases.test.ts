@@ -1,6 +1,8 @@
 // Rare histories for whether a text is still approved for its step (#571): keys used again, lines given up on one side of a merge,
 // versions nothing is recorded for. In each the list of a version says what the page of the document says.
+import { isNotNull } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
+import { documentFactRows } from "../src/db/schema.ts";
 import {
   BASE,
   call,
@@ -238,12 +240,8 @@ test("of two documents with one text one is removed and the other gets its key: 
   expect(await agree(s, "main")).toMatchObject({ [DOCUMENT]: "taken-over" });
 });
 
-test("given up in the scenario, kept by the go-live's conflict: the step that goes counts", async () => {
-  const s = await start();
-  await commit(s, "main", { [EINKAUF]: einkauf({ describes: both }) });
-  await scenario(s);
-  await commit(s, SCENARIO, { [EINKAUF]: einkauf({ describes: ORDER }) });
-  await commit(s, "main", { [EINKAUF]: einkauf({ describes: `${both}\n    // bleibt` }) });
+/** The go-live, with its conflict decided for the file of main. */
+async function goLiveKeepingMain(s: Started) {
   const made = await call(
     s,
     { cookie: s.expert.cookie },
@@ -274,10 +272,95 @@ test("given up in the scenario, kept by the go-live's conflict: the step that go
       expectedTargetHead: await s.workspace.resolve("main"),
     },
   ).then(({ status, body }) => expect(status, JSON.stringify(body)).toBe(200));
+}
+
+test("given up in the scenario, kept by the go-live's conflict: the step that goes counts", async () => {
+  const s = await start();
+  await commit(s, "main", { [EINKAUF]: einkauf({ describes: both }) });
+  await scenario(s);
+  await commit(s, SCENARIO, { [EINKAUF]: einkauf({ describes: ORDER }) });
+  await commit(s, "main", { [EINKAUF]: einkauf({ describes: `${both}\n    // bleibt` }) });
+  await goLiveKeepingMain(s);
   expect((await textAt(s)).basis).toHaveLength(2);
   await commit(s, "main", { [EINKAUF]: einkauf({ describes: ORDER, release: null }) });
   await agree(s, "main");
   expect(await mark(s)).toEqual(["Freigeben: gone"]);
+});
+
+test("a line main kept in the go-live's conflict stays confirmed for its step of now", async () => {
+  const s = await start();
+  await commit(s, "main", { [EINKAUF]: einkauf({ describes: both }) });
+  await scenario(s);
+  await commit(s, SCENARIO, { [EINKAUF]: einkauf({ describes: ORDER }) });
+  await commit(s, "main", {
+    [EINKAUF]: einkauf({ describes: `${both}\n    // bleibt`, release: "system neu" }),
+  });
+  expect(await mark(s)).toEqual(["Freigeben: system ERP -> Neues ERP"]);
+  await confirm(s);
+  await goLiveKeepingMain(s);
+  await agree(s, "main");
+  expect(await mark(s)).toEqual([]);
+});
+
+test.each([
+  ["the step goes with the first save after the upgrade", false],
+  ["the step was gone before the upgrade", true],
+])("a line given up with 0.6.0, which did not record it: %s", async (_, before) => {
+  const s = await start();
+  await commit(s, "main", { [EINKAUF]: einkauf({ describes: both }) });
+  await commit(s, "main", { [EINKAUF]: einkauf({ describes: ORDER }) });
+  const forget = () => s.db.delete(documentFactRows).where(isNotNull(documentFactRows.line));
+  if (!before) await forget();
+  await commit(s, "main", { [EINKAUF]: einkauf({ describes: ORDER, release: null }) });
+  if (before) {
+    await forget();
+    s.app.documentApprovals.recordsChanged();
+    // Nothing tells until the sweep, which every start makes, has looked it up.
+    expect(await mark(s)).toEqual(["Freigeben: gone"]);
+    await s.app.documentApprovals.sweep(undefined, 0);
+  }
+  expect(await agree(s, "main")).toMatchObject({ [DOCUMENT]: "taken-over" });
+});
+
+test("an adopted repository with an older branch: main gave the line up before its step went", async () => {
+  const s = await start();
+  const parent = (await s.workspace.resolve("main")) as string;
+  await writeCommits(s.repoPath, [
+    { ref: "main", parent, files: { [EINKAUF]: einkauf({ describes: both }), [TEXT]: "Neu.\n" } },
+    { ref: "main", parent: 0, files: { [EINKAUF]: einkauf({ describes: ORDER }) } },
+    { ref: "main", parent: 1, files: { [EINKAUF]: einkauf({ describes: ORDER, release: null }) } },
+    { ref: "scenario/alt", parent: 0, files: { "catalog/stoerungen.md": "Alt.\n" } },
+  ]);
+  await s.app.documentApprovals.sweep(undefined, 0);
+  await agree(s, "main");
+  expect(await mark(s)).toEqual([]);
+});
+
+test("two documents of one text in a version nothing is recorded for are both marked", async () => {
+  const s = await start();
+  const parent = (await s.workspace.resolve("main")) as string;
+  const [, second] = (await writeCommits(s.repoPath, [
+    {
+      ref: "main",
+      parent,
+      files: {
+        [TEXT]: "Zwei.\n",
+        "departments/einkauf/a.c4v": more("kopie", "kopie.md", ORDER),
+        "departments/einkauf/kopie.md": "Zwei.\n",
+      },
+    },
+    { ref: "main", parent: 0, files: { [EINKAUF]: einkauf({ order: "system neu" }) } },
+    {
+      ref: "main",
+      parent: 1,
+      files: { [TEXT]: "Drei.\n", "departments/einkauf/kopie.md": "Vier.\n" },
+    },
+  ])) as [string, string];
+  await s.app.documentApprovals.sweep(undefined, 0);
+  expect(await agree(s, second)).toMatchObject({
+    [DOCUMENT]: "taken-over*",
+    "document:einkauf.kopie": "taken-over*",
+  });
 });
 
 test("a line given up on main before the scenario's text went live: the step may go", async () => {

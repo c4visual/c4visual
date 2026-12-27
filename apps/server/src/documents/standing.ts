@@ -173,9 +173,9 @@ export function formerLines(
     ...records.confirmations.filter(mine).flatMap((row) => wordOf(row).confirmed ?? []),
   ].filter(
     (row) =>
-      !row.detached &&
+      row.line === null &&
       !present.some((target) => isLine(version, row, target)) &&
-      !isDetached(version, facts, row),
+      !isGivenUp(version, facts, row),
   );
   const lines = new Map<string, { target: string; step: string }>();
   for (const { target, step, commit } of rows) {
@@ -227,7 +227,7 @@ function wordOf(row: ConfirmationRow): Word {
         target: line.target,
         step: line.step ?? "",
         added: false,
-        detached: false,
+        line: null,
         parts: line.parts.map((part): StoredFactPart => ({ ...part, changed: null })),
         fromCommit: false,
       }),
@@ -255,7 +255,7 @@ function linesOf(
       (row) =>
         row.added && (row.commit === word.commit || !version.reaches(word.commit, row.commit)),
     ),
-  ].filter((row) => !row.detached && !isPresent(row) && !isDetached(version, facts, row));
+  ].filter((row) => row.line === null && !isPresent(row) && !isGivenUp(version, facts, row));
   // Of one line the latest facts.
   const latest: FactRow[] = [];
   for (const row of former) {
@@ -266,18 +266,17 @@ function linesOf(
   return { present: found, all: [...found.map(({ row }) => row), ...latest] };
 }
 
-/** Whether the document gave the line up after `row` was stored, while its step was still there. */
-export function isDetached(
-  version: VersionNames,
-  facts: readonly FactRow[],
-  row: FactRow,
-): boolean {
+/** Whether the document gave the line up after `row` was stored, while its step was still there, and no merge kept it since. */
+export function isGivenUp(version: VersionNames, facts: readonly FactRow[], row: FactRow): boolean {
+  const after = (later: FactRow, earlier: FactRow) =>
+    later.commit !== earlier.commit &&
+    version.reaches(later.commit, earlier.commit) &&
+    isSameLine(version, earlier, later);
   return facts.some(
-    (other) =>
-      other.detached &&
-      other.commit !== row.commit &&
-      version.reaches(other.commit, row.commit) &&
-      isSameLine(version, row, other),
+    (given) =>
+      given.line === "given-up" &&
+      after(given, row) &&
+      !facts.some((kept) => kept.line === "kept" && after(kept, given)),
   );
 }
 
@@ -320,7 +319,7 @@ export function factsOf(
     a.id - b.id;
   return [...facts, ...own]
     .filter(
-      (row) => !row.detached && isLine(version, row, target) && !isDetached(version, facts, row),
+      (row) => row.line === null && isLine(version, row, target) && !isGivenUp(version, facts, row),
     )
     .reduce<FactRow | undefined>(
       (best, row) => (best === undefined || later(row, best) > 0 ? row : best),

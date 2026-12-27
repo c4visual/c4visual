@@ -1,5 +1,5 @@
 {
-  "id": "c717a84e-a5d5-43e5-8f83-9ce0bee2ca1a",
+  "id": "746f6c26-5438-4953-9dd9-5bafbd10a252",
   "prevId": "e408df0b-3e60-4c34-a67c-e784388458db",
   "version": "7",
   "dialect": "postgresql",
@@ -1304,12 +1304,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "detached": {
-          "name": "detached",
-          "type": "boolean",
+        "line": {
+          "name": "line",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
         "parts": {
           "name": "parts",
@@ -1351,7 +1350,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "document_facts_line_check": {
+          "name": "document_facts_line_check",
+          "value": "\"document_facts\".\"line\" is null or \"document_facts\".\"line\" in ('given-up', 'kept')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.document_texts": {

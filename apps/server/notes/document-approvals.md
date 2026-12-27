@@ -70,9 +70,11 @@ version (`statesAt`). It takes the stored records, the compiled version and the 
 first in the order of their weight whose facts match the present ones wins; without one the weightiest, and
 `documentChanges` (`@c4visual/model`) tells the difference. A line is compared with the facts of its attachment when that came
 after the word; of two attachments beside each other the one that fits. Lines the document has no longer count only while nothing
-recorded that it gave them up (`detached` rows in `document_facts`) and only for a step that is gone. `recordUpdate` writes such a row
-at every update that leaves a former line without one, also when the text came with a merge, and the old facts once more when a
-merge brings such a row for a line the document kept. `asPresent` leaves one name of several: the likeliest the version has.
+recorded that it gave them up and only for a step that is gone. Rows of `document_facts` with a `line` say so and hold no facts:
+`given-up`, which `recordUpdate` writes at every update that leaves a former line without one, also when the text came with a merge, and
+`kept`, which ends such a row when a merge brought it for a line the document names still. What was given up before that was recorded
+(0.6.0, a push nobody saw, an adopted repository) `sweepGivenUp` looks up in the history after each sweep, only for a text that names a step as
+gone it does not describe. `asPresent` leaves one name of several: the likeliest the version has.
 
 **`statesAt` says what the page says** (`test/document-standing-cases.test.ts` compares them). It reads no older version but where
 `settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts without a record. The states are kept in

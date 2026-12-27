@@ -826,6 +826,9 @@ export interface StoredFactPart extends DocumentFactPart {
   readonly changed: boolean | null;
 }
 
+/** What became of a `describes` line, in a row of {@link documentFactRows} without facts. */
+const DOCUMENT_LINE_MARKS = ["given-up", "kept"] as const;
+
 /**
  * What a text rests on (ADR-0049 §7), one row for each `describes` line: the facts as of `commit`, the
  * commit of its approval, or, with `added`, the one that attached the text to this step, process or
@@ -843,10 +846,11 @@ export const documentFactRows = pgTable(
     step: text("step").notNull().default(""),
     added: boolean("added").notNull(),
     /**
-     * The document gave this line up although the step is still there (#571), so the step no longer concerns the text, also
-     * when it goes later. Such a row has no parts.
+     * For a row that holds no facts but what became of the line (#571). `given-up`: the document does not name it any more
+     * although the step was still there, so the step no longer concerns the text, also when it goes later. `kept`: a merge
+     * brought such a row, but the document names the line still.
      */
-    detached: boolean("detached").notNull().default(false),
+    line: text("line", { enum: DOCUMENT_LINE_MARKS }),
     parts: json("parts").$type<readonly StoredFactPart[]>().notNull(),
     /** As in {@link documentApprovals}: read from the commit alone, later. */
     fromCommit: boolean("from_commit").notNull(),
@@ -860,6 +864,10 @@ export const documentFactRows = pgTable(
       table.step,
     ),
     index("document_facts_content_idx").on(table.content),
+    check(
+      "document_facts_line_check",
+      sql`${table.line} is null or ${table.line} in (${sqlList(DOCUMENT_LINE_MARKS)})`,
+    ),
   ],
 );
 

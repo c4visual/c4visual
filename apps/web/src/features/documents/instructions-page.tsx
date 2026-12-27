@@ -143,7 +143,11 @@ function Instructions({
     () => elementsOfKind(model, "document").some(({ file }) => file !== undefined),
     [model],
   );
-  const { states, pending: statesPending } = useDocumentStates(currentRef, texts);
+  const {
+    states,
+    pending: statesPending,
+    failed: statesFailed,
+  } = useDocumentStates(currentRef, texts);
   const { state } = search;
   const among = useMemo(() => documentsInState(states?.values(), state), [states, state]);
   const groups = useMemo(
@@ -188,7 +192,10 @@ function Instructions({
     );
   }, [compiled, model, department, role, among]);
   const found = useDocumentSearch(currentRef, query, {
-    any: counts.instructions + counts.tests + counts.systems > 0,
+    // Until the states are there nobody knows which texts to look in.
+    any:
+      counts.instructions + counts.tests + counts.systems > 0 &&
+      (state === undefined || states !== undefined),
     documents,
     limit: HITS_SHOWN,
   });
@@ -265,10 +272,11 @@ function Instructions({
       </div>
       <p role="status" className="m-0 text-[13px] text-text-muted">
         {[
-          ...(shown.size === 0 && hits.length > 0
+          ...((shown.size === 0 && hits.length > 0) || (statesFailed && state !== undefined)
             ? []
             : [t("documents.list.count", { count: shown.size })]),
           ...(statesPending && state !== undefined ? [t("documents.standing.filter.pending")] : []),
+          ...(statesFailed && state !== undefined ? [t("documents.standing.filter.failed")] : []),
           ...(found.pending ? [t("documents.search.pending")] : []),
           ...(found.failed ? [t("documents.search.failed")] : []),
           ...(hits.length > 0
@@ -283,7 +291,7 @@ function Instructions({
       {groups.length === 0 &&
       (hits.length > 0 ||
         found.pending ||
-        (statesPending && state !== undefined)) ? null : groups.length === 0 ? (
+        ((statesPending || statesFailed) && state !== undefined)) ? null : groups.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface">
           <PanelMessage>
             {t(counts[list] === 0 ? "documents.list.none" : "documents.list.noMatch")}

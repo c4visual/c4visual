@@ -491,8 +491,9 @@ function PrintHead(props: {
           <p className="font-semibold">{t("documents.print.scenario", { name: props.scenario })}</p>
         )}
         {props.line !== null && <p className="font-semibold">{props.line}</p>}
-        {props.standing.map(({ text, strong }) => (
-          <p key={text} className={cn(strong && "font-semibold")}>
+        {props.standing.map(({ text, strong }, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two steps of one name give the same line, and none ever moves
+          <p key={index} className={cn(strong && "font-semibold")}>
             {text}
           </p>
         ))}

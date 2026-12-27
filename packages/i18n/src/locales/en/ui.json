@@ -1899,7 +1899,7 @@
       "count_one": "{{count}} document",
       "count_other": "{{count}} documents",
       "instructions": "Work instructions",
-      "noMatch": "No document fits your choice. Change the search, the department or the role.",
+      "noMatch": "No document fits your choice. Change the search, the department, the role or the state.",
       "noProcess": "Without a process",
       "none": "There are no documents here yet.",
       "role": "Role",
@@ -2003,6 +2003,7 @@
         "approved": "Approved",
         "changed": "Step changed",
         "changedSystem": "System changed",
+        "failed": "How the texts stand could not be read. Reload the page.",
         "label": "State",
         "pending": "Checking how the texts stand …",
         "takenOver": "Taken over"

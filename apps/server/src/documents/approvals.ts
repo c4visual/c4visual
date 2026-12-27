@@ -48,8 +48,10 @@ import {
   type FactRow,
   factsOf,
   formerLines,
+  isGivenUp,
   NO_RECORDS,
   type Standing,
+  type StandingChange,
   standingOf,
   type TextDocument,
   type TextRecords,
@@ -103,6 +105,9 @@ type DocumentStates = DocumentStatesResponse["documents"];
  * records soon. The rest reads „Übernommen“ without a mark until then.
  */
 const UNRECORDED_MAX = 20;
+
+/** Texts remembered as looked up in the history, over all heads. */
+const EXAMINED = 10_000;
 
 /** The states of versions kept in memory: „Anleitungen“, a process's page and the palette ask for the same one. */
 const STATES = 16;
@@ -164,6 +169,8 @@ export class DocumentApprovals {
   private readonly histories = new Map<string, Promise<RefHistory>>();
   private readonly declarations: DeclarationCache = new Map();
   private readonly states = new LruCache<string, Promise<DocumentStates>>(STATES);
+  /** Texts whose lines were looked up already ({@link sweepGivenUp}). */
+  private readonly examined = new LruCache<string, true>(EXAMINED);
   /** Counts what was stored about texts, so no state older than a record is answered. */
   private revision = 0;
   private stopped = false;
@@ -271,7 +278,15 @@ export class DocumentApprovals {
         if (added) {
           // Lines it gave up while their step is still there, here or on a side of a merge.
           for (const { target, step } of formerLines(history, after, document, records)) {
-            if (!isThere(after, document, target, step === "" ? undefined : step)) continue;
+            const line = step === "" ? undefined : step;
+            const formerly = names.before(target);
+            // Given up in this update or, before that was recorded (0.6.0), in an earlier one.
+            const earlier =
+              known !== undefined &&
+              formerly !== undefined &&
+              !known.describes.some((one) => one.target === formerly && one.step === line) &&
+              isThere(before, known, formerly, line);
+            if (!earlier && !isThere(after, document, target, line)) continue;
             newFacts.push({
               document: document.key,
               content: document.content,
@@ -279,7 +294,7 @@ export class DocumentApprovals {
               target,
               step,
               added: false,
-              detached: true,
+              line: "given-up",
               parts: [],
               fromCommit: false,
             });
@@ -303,17 +318,17 @@ export class DocumentApprovals {
             names.later(line.target).has(target.target) && line.step === target.step;
           if (added) {
             if (same && known.describes.some(named)) {
-              // Another side of the merge gave the line up and this one kept it: its facts go on.
-              const kept = keptAgainst(history, old, records.facts, document, target);
-              if (kept !== undefined) {
+              // Another side of the merge gave the line up and this one kept it.
+              if (isKeptAgainst(history, old, records.facts, document, target)) {
                 newFacts.push({
                   document: document.key,
                   content: document.content,
                   commit: head,
                   target: target.target,
                   step: target.step ?? "",
-                  added: true,
-                  parts: kept.parts,
+                  added: false,
+                  line: "kept",
+                  parts: [],
                   fromCommit: false,
                 });
               }
@@ -445,9 +460,11 @@ export class DocumentApprovals {
   private async store(
     approvals: readonly (typeof documentApprovals.$inferInsert)[],
     facts: readonly (typeof documentFactRows.$inferInsert)[],
+    /** `false`: the caller stores more and says so once at its end. */
+    tell = true,
   ): Promise<void> {
     if (approvals.length + facts.length === 0) return;
-    this.recordsChanged();
+    if (tell) this.recordsChanged();
     await this.db.transaction(async (tx) => {
       for (const row of approvals) {
         // A record made from the commit alone gives way to the one of the write; no other changes.
@@ -483,7 +500,7 @@ export class DocumentApprovals {
           });
       }
     });
-    this.recordsChanged();
+    if (tell) this.recordsChanged();
   }
 
   /** Something was stored about a text: states told before are told anew. */
@@ -559,17 +576,18 @@ export class DocumentApprovals {
     const compiled = await models.compiledCommit(head);
     const documents = textDocuments(compiled.model);
     if (documents.length === 0) return [];
-    const [here, stored] = await Promise.all([
+    const [here, records] = await Promise.all([
       this.historyOf(head),
       this.recordsOf([...new Set(documents.map(({ content }) => content))]),
     ]);
-    const records = new Map(stored);
+    /** What git tells of texts without a record, by document: two with one text each have their own. */
+    const looked = new Map<string, TextRecords>();
     const sides = target === null ? undefined : await this.sidesOf(here, target);
     const work = () =>
       documents.map((document) => {
         const known = sides === undefined ? { names: here } : sides.known(document);
         if (known === null) return { document, known, standing: undefined };
-        const mine = records.get(document.content) ?? NO_RECORDS;
+        const mine = looked.get(document.key) ?? records.get(document.content) ?? NO_RECORDS;
         return { document, known, standing: standingOf(known.names, compiled, document, mine) };
       });
     // As the page does: a rename beside a merge may need the version both sides left from.
@@ -579,8 +597,7 @@ export class DocumentApprovals {
     const lacking = first.filter(({ known, standing }) => known !== null && standing === undefined);
     if (target === null && lacking.length > 0 && (await this.isShared(ref, head))) {
       for (const { document } of lacking.slice(0, UNRECORDED_MAX)) {
-        const { content } = document;
-        records.set(content, await this.recordsWith(ref, here, document));
+        looked.set(document.key, await this.recordsWith(ref, here, document));
       }
     }
     const found = lacking.length === 0 ? first : await here.settle(work);
@@ -1080,6 +1097,15 @@ export class DocumentApprovals {
           this.log.error({ err: error, commit: head }, "document approvals: sweep failed");
         }
       }
+      // Once every head has its records, since those of an older branch say what a newer one gave up.
+      for (const head of new Set(seen)) {
+        if (this.stopped) return;
+        try {
+          await this.sweepGivenUp(head);
+        } catch (error) {
+          this.log.error({ err: error, commit: head }, "document approvals: sweep failed");
+        }
+      }
     });
     this.sweeping = run.catch(() => undefined);
     return run;
@@ -1110,6 +1136,7 @@ export class DocumentApprovals {
       await this.store(
         missing.approval === undefined ? [] : [approval as typeof documentApprovals.$inferInsert],
         missing.facts.map(({ id: __, ...fact }) => fact),
+        false,
       );
       return (missing.approval === undefined ? 0 : 1) + missing.facts.length;
     };
@@ -1130,8 +1157,94 @@ export class DocumentApprovals {
       );
     }
     if (recorded > 0) {
+      this.recordsChanged();
       this.log.info({ commit: head, recorded }, "document approvals recorded from commits");
     }
+  }
+
+  /**
+   * Finds in the history of `head` which lines its documents gave up before that was recorded: with 0.6.0, by a push nobody saw, or in an
+   * adopted repository. Only for a text that names a step as gone although it does not describe it any more; each once.
+   */
+  private async sweepGivenUp(head: string): Promise<void> {
+    const models = this.models();
+    if ((await models.readDocuments(head)).length === 0) return;
+    const { result: compiled } = await models.readCompiled(head);
+    const history = await this.historyOf(head);
+    const documents = textDocuments(compiled.model);
+    const records = await this.recordsOf([...new Set(documents.map(({ content }) => content))]);
+    const standings = await history.settle(() =>
+      documents.map((document) => ({
+        document,
+        changes:
+          standingOf(history, compiled, document, records.get(document.content) ?? NO_RECORDS)
+            ?.changes ?? [],
+      })),
+    );
+    for (const { document, changes } of standings) {
+      const former = changes.filter(
+        ({ target, step }) =>
+          !document.describes.some((line) => line.target === target && line.step === step),
+      );
+      const key = `${document.key} ${document.content} ${head}`;
+      if (former.length === 0 || this.examined.has(key)) continue;
+      if (this.stopped) return;
+      this.examined.set(key, true);
+      const rows = await this.givenUpIn(history, document, former);
+      await this.store([], rows);
+      if (rows.length > 0) {
+        this.log.info({ commit: head, recorded: rows.length }, "document lines found given up");
+      }
+    }
+  }
+
+  /** For each line of `former` the commit that took it from the document, when its step was there still. */
+  private async givenUpIn(
+    history: RefHistory,
+    document: TextDocument,
+    former: readonly StandingChange[],
+  ): Promise<(typeof documentFactRows.$inferInsert)[]> {
+    const rows: (typeof documentFactRows.$inferInsert)[] = [];
+    const open = new Set(former);
+    const changes = documentChanges(this.historyDeps(), history, placeOf(document), {
+      reader: this.reader(),
+      maxCommits: MAX_COMMITS,
+    });
+    for await (const change of changes) {
+      const { commit, after, before, parent, index } = change;
+      for (const line of [...open]) {
+        const { row } = line;
+        const step = row.step === "" ? undefined : row.step;
+        const names =
+          parent === null || !change.history.reaches(parent, row.commit)
+            ? new Set<string>()
+            : await change.history.settle(() =>
+                change.history.laterKeys(row.target, row.commit, change.history.indexOf(parent)),
+              );
+        const had = before?.describes.some((one) => names.has(one.target) && one.step === step);
+        if (had !== true) continue;
+        open.delete(line);
+        const { result } = await this.models().readCompiled(commit.commit);
+        const now = await change.history.settle(() =>
+          change.history.laterKeys(row.target, row.commit, index),
+        );
+        const target = [...now].find((name) => isThere(result, document, name, step));
+        if (target === undefined) continue;
+        rows.push({
+          document: after.key,
+          content: document.content,
+          commit: commit.commit,
+          target,
+          step: row.step,
+          added: false,
+          line: "given-up",
+          parts: [],
+          fromCommit: true,
+        });
+      }
+      if (open.size === 0 || before?.content !== after.content) break;
+    }
+    return rows;
   }
 
   private async pause(ms: number): Promise<void> {
@@ -1318,21 +1431,31 @@ function isThere(
 }
 
 /**
- * The facts of a line the document has still, when what a merge brought into the version says that it was given up; the version `old`
- * did not say so. `undefined` for every other line.
+ * Whether what a merge brought into the version says that a line was given up which the document names still; the version `old`
+ * did not say so.
  */
-function keptAgainst(
+function isKeptAgainst(
   history: RefHistory,
   old: string | null,
   rows: readonly FactRow[],
   document: TextDocument,
   target: DocumentTargetFacts,
-): FactRow | undefined {
-  if (old === null || !rows.some(({ detached }) => detached)) return undefined;
+): boolean {
+  if (old === null || !rows.some(({ line }) => line === "given-up")) return false;
   const mine = rows.filter(countsAt(history, document.key, document.content, 0));
-  if (factsOf(history, [], mine, target, { commit: old }) !== undefined) return undefined;
-  const before = mine.filter((row) => history.reaches(old, row.commit));
-  return factsOf(history, [], before, target, { commit: old });
+  return mine.some(
+    (row) =>
+      row.line === null &&
+      row.step === (target.step ?? "") &&
+      history.laterKeys(row.target, row.commit).has(target.target) &&
+      history.reaches(old, row.commit) &&
+      isGivenUp(history, mine, row) &&
+      !isGivenUp(
+        history,
+        mine.filter(({ commit }) => history.reaches(old, commit)),
+        row,
+      ),
+  );
 }
 
 /** Two branches that left each other in `base`: each with its model. */
@@ -1405,7 +1528,7 @@ function factRow(
     target: target.target,
     step: target.step ?? "",
     added: false,
-    detached: false,
+    line: null,
     parts: target.parts.map((part) => ({ ...part, changed: null })),
     fromCommit: true,
   };
