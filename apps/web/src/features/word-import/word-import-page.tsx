@@ -217,7 +217,7 @@ function WordImport(props: {
   const signedOut = useRef(false);
   const [signingOut, setSigningOut] = useState<(leave: boolean) => void>();
   const hasRows = rows.length > 0;
-  const { discard } = work;
+  const { discard, resume } = work;
   const guard = useMemo(
     (): SignOutGuard | undefined =>
       hasRows
@@ -226,9 +226,10 @@ function WordImport(props: {
             release: () => {
               signedOut.current = true;
             },
+            failed: resume,
           }
         : undefined,
-    [hasRows],
+    [hasRows, resume],
   );
   useSignOutGuard(guard);
 

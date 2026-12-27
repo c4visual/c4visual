@@ -43,6 +43,12 @@ const KEY = "document:vertrieb.auftrag";
 const VERTRIEB = "org:vertrieb" as const;
 const byDepartment: ProposalApproval = { by: "department", department: VERTRIEB, allowed: true };
 const asksExperts: ProposalApproval = { ...byDepartment, asksExperts: true };
+/** The answer as the server gives it to somebody whose merge records as approved what is named here (`approves`). */
+const approvedBy = (
+  approval: ProposalApproval,
+  departments: (typeof VERTRIEB)[],
+  catalog = false,
+): ProposalApproval => ({ ...approval, approves: { departments, catalog } });
 const onlyExperts = (reason: "content" | "catalog", allowed = false): ProposalApproval => ({
   by: "experts",
   reason,
@@ -69,8 +75,16 @@ const guideDiff: ModelDiff = {
   removed: [],
   changed: [],
 };
-const FORM = { origin: "form" } as const;
+const BY_EXPERT = {
+  origin: "form",
+  approval: approvedBy(onlyExperts("content", true), [], true),
+} as const;
+const BY_BOTH = {
+  origin: "form",
+  approval: approvedBy(onlyExperts("content", true), [VERTRIEB], true),
+} as const;
 const mixedDiff: ModelDiff = { ...textDiff, added: [{ key: "process:x", kind: "process" }] };
+const lineOf = (element: Element) => element.textContent?.trim();
 const detail = (approval: ProposalApproval | undefined, more: Partial<ProposalDetail> = {}) =>
   proposalDetail({
     departments: [VERTRIEB],
@@ -123,33 +137,40 @@ describe("the rules", () => {
   });
 
   test("„Freigeben“ is what the record will say", () => {
-    const word = (approval: ProposalApproval, diff: ModelDiff, who: typeof expert | typeof both) =>
-      mergeWord({ approval }, { diff }, who);
-    expect(mergeWord({ approval: byDepartment }, undefined, keyuser)).toBe("approve");
-    expect(word(byDepartment, textDiff, expert)).toBe("merge");
-    expect(word(byDepartment, textDiff, both)).toBe("approve");
+    const word = (approval: ProposalApproval, diff?: ModelDiff) =>
+      mergeWord({ approval }, diff && { diff });
+    const asExpert = (approval: ProposalApproval) => approvedBy(approval, [], true);
+    const asBoth = (approval: ProposalApproval) => approvedBy(approval, [VERTRIEB], true);
+    expect(word(approvedBy(byDepartment, [VERTRIEB]))).toBe("approve");
+    expect(word(asExpert(byDepartment), textDiff)).toBe("merge");
+    expect(word(asBoth(byDepartment), textDiff)).toBe("approve");
     // A guide about a system is IT's own.
-    expect(word(onlyExperts("catalog", true), guideDiff, expert)).toBe("approve");
-    expect(word(onlyExperts("catalog", true), mixedDiff, both)).toBe("merge");
+    expect(word(asExpert(onlyExperts("catalog", true)), guideDiff)).toBe("approve");
+    expect(word(asBoth(onlyExperts("catalog", true)), mixedDiff)).toBe("merge");
     // Something the model does not show changes along.
-    expect(word(onlyExperts("content", true), textDiff, both)).toBe("merge");
+    expect(word(asBoth(onlyExperts("content", true)), textDiff)).toBe("merge");
+    // An older server does not say what it records: nothing is promised.
+    expect(word(byDepartment, textDiff)).toBe("merge");
+    expect(mergeWord({}, { diff: guideDiff })).toBe("merge");
     expect(changesOnlyDocuments({ ...textDiff, propertyScales: [] })).toBe(false);
     expect(changesOnlyDocuments({ added: [], removed: [], changed: [] })).toBe(false);
   });
 
   test("whose texts read „Übernommen“: only those with a new text", () => {
-    expect(takenOverFrom(FORM, { diff: mixedDiff }, expert)).toEqual([VERTRIEB]);
-    expect(takenOverFrom(FORM, { diff: textDiff }, both)).toEqual([]);
-    expect(takenOverFrom(FORM, { diff: guideDiff }, expert)).toEqual([]);
+    expect(takenOverFrom(BY_EXPERT, { diff: mixedDiff })).toEqual([VERTRIEB]);
+    expect(takenOverFrom(BY_BOTH, { diff: textDiff })).toEqual([]);
+    expect(takenOverFrom(BY_EXPERT, { diff: guideDiff })).toEqual([]);
     const renamed = { ...textDiff.changed[0], fields: [textDiff.changed[0]?.fields[1]] };
     expect(
-      takenOverFrom(FORM, { diff: { ...textDiff, changed: [renamed as never] } }, expert),
+      takenOverFrom(BY_EXPERT, { diff: { ...textDiff, changed: [renamed as never] } }),
     ).toEqual([]);
+    // An older server does not say it.
+    expect(takenOverFrom({ origin: "form" }, { diff: textDiff })).toEqual([]);
   });
 
   test("nothing is said to be taken over where the server records nothing", () => {
     // What a department approved in a scenario stays approved on its way to main.
-    expect(takenOverFrom({ origin: "scenario" }, { diff: textDiff }, expert)).toEqual([]);
+    expect(takenOverFrom({ ...BY_EXPERT, origin: "scenario" }, { diff: textDiff })).toEqual([]);
     const added = {
       added: [{ key: KEY, kind: "document", department: VERTRIEB }],
       removed: [],
@@ -160,7 +181,7 @@ describe("the rules", () => {
       items: [{ key: KEY, truncated: false, fields: [{ path: [path], value: "x" }] }],
     });
     const of = (path: string) =>
-      takenOverFrom(FORM, { diff: added, addedElements: snapshot(path) as never }, expert);
+      takenOverFrom(BY_EXPERT, { diff: added, addedElements: snapshot(path) as never });
     expect(of("url")).toEqual([]);
     expect(of("file")).toEqual([VERTRIEB]);
     // The file moved, the text did not change.
@@ -168,7 +189,7 @@ describe("the rules", () => {
       ...textDiff.changed[0],
       fields: [{ type: "value", path: ["file"], before: "a.md", after: "b.md" }],
     } as never;
-    expect(takenOverFrom(FORM, { diff: { ...textDiff, changed: [moved] } }, expert)).toEqual([]);
+    expect(takenOverFrom(BY_EXPERT, { diff: { ...textDiff, changed: [moved] } })).toEqual([]);
   });
 
   test("who approves is said to everyone who does not", () => {
@@ -336,9 +357,76 @@ describe("the review page", () => {
     expect(panel.getByRole("heading", { name: "Schritte" })).toBeDefined();
   });
 
+  test("seven documents: five texts at once, the others on demand, a link without a text, a text that fails", async () => {
+    const key = (name: string) => `document:vertrieb.${name}` as const;
+    const entry = (name: string) => ({
+      key: key(name),
+      kind: "document" as const,
+      department: VERTRIEB,
+    });
+    const text = { type: "value" as const, path: ["content"], before: "1", after: "2" };
+    const url = { type: "value" as const, path: ["url"], before: "https://a", after: "https://b" };
+    const names = ["neu1", "neu2", "link", "text", "kaputt", "spaet", "weg"];
+    const diff: ModelDiff = {
+      added: [entry("neu1"), entry("neu2")],
+      changed: [
+        { ...entry("link"), fields: [url] },
+        ...["text", "kaputt", "spaet"].map((name) => ({ ...entry(name), fields: [text] })),
+      ],
+      removed: [entry("weg")],
+    };
+    const server = proposalServer({
+      detail: detail(byDepartment),
+      review: reviewOf(diff, {
+        names: { ...Object.fromEntries(names.map((name) => [key(name), name])), [VERTRIEB]: "V" },
+      }),
+    });
+    const read: string[] = [];
+    const routes = (request: ApiRequest) => {
+      const at = /^\/api\/v1\/refs\/([^/]+)\/documents\/([^/?]+)/.exec(request.url);
+      if (at === null) return server.routes(request);
+      const [commit, name] = [
+        at[1],
+        decodeURIComponent(at[2] ?? "")
+          .split(".")
+          .at(-1),
+      ];
+      read.push(`${commit === TARGET_HEAD ? "alt" : "neu"} ${name}`);
+      return name === "kaputt" && commit === HEAD
+        ? json(500, { code: "internal_error", message: "kaputt" })
+        : json(200, answer(`${commit === TARGET_HEAD ? "Alter" : "Neuer"} Text von ${name}`, OLD));
+    };
+    const { user } = await open(OTHER_KEYUSER, { ...server, routes });
+    const panel = within(await screen.findByRole("region", { name: "Geänderte Dokumente" }));
+    const part = (name: string) =>
+      document.querySelector(`[data-document-change="${key(name)}"]`) as HTMLElement;
+    // Added: the text alone.
+    expect((await panel.findByText("Neuer Text von neu1")).closest("ins")).toBeNull();
+    expect((await within(part("text")).findByText("Neuer")).closest("ins")).not.toBeNull();
+    expect((await within(part("kaputt")).findByRole("alert")).textContent).toBe(
+      "Der Text konnte nicht geladen werden.",
+    );
+    // A link to another system has no text here, and what lies behind the fifth document waits.
+    expect(lineOf(part("link"))).toBe("Ganzes Dokument öffnen");
+    const atOnce = ["alt kaputt", "alt text", "neu kaputt", "neu neu1", "neu neu2", "neu text"];
+    expect([...new Set(read)].sort()).toEqual(atOnce);
+    await user.click(panel.getByRole("button", { name: "Text zeigen: spaet" }));
+    expect((await within(part("spaet")).findByText("Neuer")).closest("ins")).not.toBeNull();
+    await user.click(panel.getByRole("button", { name: "Text zeigen: weg" }));
+    expect(await within(part("weg")).findByText("Dieser Text entfällt:")).toBeDefined();
+    expect(within(part("weg")).getByText("Alter Text von weg")).toBeDefined();
+    expect(within(part("weg")).queryByRole("link", { name: /Ganzes Dokument/ })).toBeNull();
+    expect([...new Set(read)].sort()).toEqual(
+      [...atOnce, "alt spaet", "alt weg", "neu spaet"].sort(),
+    );
+  });
+
   test("a Key-User of the department approves in Key-User mode", async () => {
     const { user, writes } = await (async () => {
-      const server = documentServer({ detail: detail(byDepartment), review: reviewOf(textDiff) });
+      const server = documentServer({
+        detail: detail(approvedBy(byDepartment, [VERTRIEB])),
+        review: reviewOf(textDiff),
+      });
       return { ...(await open(OTHER_KEYUSER, server)), writes: server.writes };
     })();
     expect(screen.queryByText(/kann Vertrieb freigeben/)).toBeNull();
@@ -356,7 +444,10 @@ describe("the review page", () => {
   });
 
   test("the only Key-User of the department reads that IT looks at it, and may approve it all the same", async () => {
-    await show(SABINE_KEYUSER, { detail: detail(asksExperts), review: reviewOf(textDiff) });
+    await show(SABINE_KEYUSER, {
+      detail: detail(approvedBy(asksExperts, [VERTRIEB])),
+      review: reviewOf(textDiff),
+    });
     expect(await screen.findByRole("button", { name: "Freigeben" })).toBeDefined();
     expect(document.querySelector('[data-notice="approver"]')?.textContent).toBe(
       "in Prüfung bei der IT",
@@ -366,7 +457,7 @@ describe("the review page", () => {
 
   test("an Expert takes over, and reads what that means for the text", async () => {
     const { user } = await show(EXPERT, {
-      detail: detail(byDepartment),
+      detail: detail(approvedBy(byDepartment, [], true)),
       review: reviewOf(textDiff),
     });
     expect((await screen.findByText("Diesen Vorschlag kann Vertrieb freigeben.")).isConnected).toBe(
@@ -420,7 +511,7 @@ describe("the review page", () => {
 
   test("somebody added more than documents meanwhile: the page says so and loads again", async () => {
     const { user } = await show(OTHER_KEYUSER, {
-      detail: detail(byDepartment),
+      detail: detail(approvedBy(byDepartment, [VERTRIEB])),
       review: reviewOf(textDiff),
       refuse: {
         merge: {

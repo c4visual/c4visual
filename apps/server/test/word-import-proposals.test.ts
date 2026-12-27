@@ -7,6 +7,7 @@ import {
   SaveWordImportResponse,
   WordImport,
   WordImportFileText,
+  WordImportProposalsResponse,
   type WordImportRow,
 } from "@c4visual/api-contract";
 import { eq, sql } from "drizzle-orm";
@@ -921,6 +922,33 @@ describe("the proposals of an import", () => {
     // What the request was stays inside: the timeline does not show it.
     const { body } = await s.call(s.expert, "GET", `/proposals/${first.proposals[0]?.number}`);
     expect(JSON.stringify(body)).not.toContain(files.b);
+  });
+
+  test("the server names the files that became proposals, also when a fourth import took the place (#621)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n", c: "c\n" });
+    const held = async (who: Session, of = id) => {
+      const answer = await s.call(who, "GET", `/word-imports/${of}/proposals`);
+      expect(answer.status).toBe(200);
+      return WordImportProposalsResponse.parse(answer.body).proposals;
+    };
+    expect(await held(s.keyuser)).toEqual([]);
+    const saved = await s.save(s.keyuser, id, [
+      instruction(files.a, "A"),
+      instruction(files.b, "B", { department: "org:zoll" }),
+    ]);
+    expect(saved.refused.map(({ files: of }) => of)).toEqual([[files.b]]);
+    expect(await held(s.keyuser)).toEqual(saved.proposals);
+    // A file that joins the same proposal is named with it.
+    await s.save(s.keyuser, id, [instruction(files.c, "C")]);
+    const both = [{ ...saved.proposals[0], files: [files.a, files.c] }];
+    expect(await held(s.keyuser)).toEqual(both);
+    for (let count = 0; count < 3; count++) await s.call(s.keyuser, "POST", "/word-imports");
+    expect((await s.call(s.keyuser, "GET", `/word-imports/${id}`)).status).toBe(404);
+    // The refused file is in none.
+    expect(await held(s.keyuser)).toEqual(both);
+    expect(await held(s.expert)).toEqual([]);
+    expect(await held(s.keyuser, files.a)).toEqual([]);
   });
 
   test("pictures reach the store only with a proposal that may be made", async () => {

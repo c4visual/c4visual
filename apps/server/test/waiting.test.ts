@@ -157,6 +157,7 @@ describe("documents to approve", () => {
       by: "department",
       department: "org:lager",
       allowed: true,
+      approves: { departments: ["org:lager"], catalog: false },
     });
     await w.server.db.delete(roleAssignments).where(eq(roleAssignments.userId, kim.userId));
     expect(await w.activity(w.expert)).toBe(1);

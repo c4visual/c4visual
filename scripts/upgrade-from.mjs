@@ -1,5 +1,5 @@
-// What `node scripts/docker-smoke.mjs --upgrade-from <version|previous>` needs beside the smoke
-// test itself: which release came before this checkout, that release's own files, and the
+// What `node scripts/docker-smoke.mjs --upgrade-from <tested|previous|version,…>` needs beside the
+// smoke test itself: which releases an install may come from, a release's own files, and the
 // comparison of data across two versions. Tests: scripts/upgrade-from.test.mjs.
 
 import { readFileSync } from "node:fs";
@@ -11,8 +11,22 @@ import { MANIFEST_TYPES } from "./release-publication.mjs";
 /** Where the releases are published: their tags and, as ghcr.io/c4visual/c4visual, their images. */
 export const RELEASE_REPOSITORY = "https://github.com/c4visual/c4visual.git";
 
+/**
+ * The oldest release the upgrade is tested from: the first that `fillRelease` can fill (value stream
+ * reports). The install guide and the runbook name it (scripts/docs.test.mjs). Nothing refuses an older
+ * install: its migrations are applied in order as well.
+ */
+export const OLDEST_TESTED_RELEASE = "0.4.0";
+
 const STABLE = /^\d+\.\d+\.\d+$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+/** Whether stable release `version` came before `other`, by their numbers. */
+export function olderThan(version, other) {
+  const [a, b] = [version, other].map((text) => text.split("-")[0].split(".").map(Number));
+  const at = a.findIndex((part, index) => part !== b[index]);
+  return at !== -1 && a[at] < b[at];
+}
 
 /** The published image of a release. */
 export const releaseImage = (version) => `ghcr.io/c4visual/c4visual:${version}`;
@@ -28,10 +42,12 @@ export function previousReleases(version, changelog) {
   const own = sections.findIndex((section) => section.title === `[${version}]`);
   if (own === -1) throw new Error(`CHANGELOG.md has no [${version}] section`);
   const unreleased = sections.find((section) => section.title === "Unreleased");
+  // By version, not by place: a later patch of an older minor stands above this one.
   const releases = sections
-    .slice(unreleased?.notes ? own : own + 1)
     .map((section) => section.title.slice(1, -1))
-    .filter((title) => STABLE.test(title));
+    .filter((title) => STABLE.test(title) && !olderThan(version, title))
+    .filter((title) => title !== version || unreleased?.notes)
+    .sort((a, b) => (olderThan(a, b) ? 1 : -1));
   if (releases.length === 0) throw new Error(`CHANGELOG.md names no release before ${version}`);
   return releases;
 }
@@ -64,27 +80,55 @@ export async function isPublished(version, fetcher = fetch) {
   throw new Error(`Whether release ${version} is published is unknown (HTTP ${manifest.status})`);
 }
 
-/** Checks the value of `--upgrade-from`: a release, or `previous`. */
-export function upgradeVersion(value) {
-  if (value !== "previous" && (typeof value !== "string" || !VERSION.test(value))) {
-    throw new Error("--upgrade-from needs a released version such as 0.4.5, or previous");
+/** Checks the value of `--upgrade-from`: `tested`, `previous`, or releases separated by commas. */
+export function upgradeVersions(value) {
+  if (value === "tested" || value === "previous") return value;
+  const versions = typeof value === "string" ? value.split(",") : [];
+  if (versions.length === 0 || !versions.every((version) => VERSION.test(version))) {
+    throw new Error(
+      "--upgrade-from needs tested, previous or released versions such as 0.4.5,0.5.1",
+    );
   }
-  return value;
+  const early = versions.find((version) => olderThan(version, OLDEST_TESTED_RELEASE));
+  if (early !== undefined) {
+    throw new Error(
+      `--upgrade-from needs a release the test can fill: ${early} is before ${OLDEST_TESTED_RELEASE}`,
+    );
+  }
+  return versions;
 }
 
 /**
- * The release to upgrade from: the one named, or for `previous` the newest of
- * {@link previousReleases} that is published. The root version is not yet, from the merge of the
- * release commit to the end of its publication, when another change merges in between.
+ * The releases CI upgrades from, of `releases` (newest first, the first one published): that one, and the
+ * last of each earlier minor down to {@link OLDEST_TESTED_RELEASE}.
  */
-export async function resolveUpgradeVersion(
+export function testedReleases([newest, ...older]) {
+  const minorOf = (version) => version.split(".").slice(0, 2).join(".");
+  const last = new Map([[minorOf(newest), newest]]);
+  for (const version of older) {
+    if (olderThan(version, OLDEST_TESTED_RELEASE)) continue;
+    if (!last.has(minorOf(version))) last.set(minorOf(version), version);
+  }
+  return [...last.values()];
+}
+
+/**
+ * The releases to upgrade from: the ones named; for `previous` the newest of {@link previousReleases}
+ * that is published; for `tested` {@link testedReleases} from that one on. The root version is not
+ * published yet from the merge of the release commit to the end of its publication, when another change
+ * merges in between.
+ */
+export async function resolveUpgradeVersions(
   value,
   { published = isPublished, read = (file) => readFileSync(path.join(ROOT, file), "utf8") } = {},
 ) {
-  if (value !== "previous") return value;
+  if (Array.isArray(value)) return value;
   const { version } = JSON.parse(read("package.json"));
-  for (const release of previousReleases(version, read("CHANGELOG.md"))) {
-    if (await published(release)) return release;
+  const releases = previousReleases(version, read("CHANGELOG.md"));
+  for (const [index, release] of releases.entries()) {
+    if (await published(release)) {
+      return value === "previous" ? [release] : testedReleases(releases.slice(index));
+    }
     console.log(`Release ${release} is not published yet; trying the one before it.`);
   }
   throw new Error(`No release before ${version} is published`);

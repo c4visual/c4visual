@@ -281,6 +281,12 @@ const approvalBase = {
   allowed: z.boolean(),
   /** Why not, as the refusal of a merge would name it. */
   refusal: RefusalReason.optional(),
+  /**
+   * What the server records for the texts of documents the caller lets in by merging it (ADR-0049 §7): „Freigegeben“ for those of
+   * these departments and, with `catalog`, for documents of the catalog, „Übernommen“ for all others. Says nothing about whether the caller may
+   * merge. A text that was approved in a scenario keeps that approval. An older server leaves it out: then nothing is known.
+   */
+  approves: z.object({ departments: z.array(OrgKeySchema), catalog: z.boolean() }).optional(),
 };
 
 /**

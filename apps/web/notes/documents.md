@@ -21,7 +21,16 @@ then the page shows the text as it is written. The parser's character names use 
 pages print as before; the shell's parts carry `data-shell-part`. `useLightPrint` takes the `dark` class off while the
 browser prints. The QR code is one SVG path from `uqr`.
 
-**Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has. No Monaco: this page is for every audience.
+**Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has; an entry carries the kind and the
+first number of its list. No Monaco: this page is for every audience.
+
+**When two texts say the same** is answered in `same-text.ts` alone (#629). `saysTheSame` is the editor's check and loses nothing. The keys
+(`blockKey`, `itemKey`, `rowKey`, `wordsOf`) are what a reader sees, for both comparisons: line ends, the order of marks, titles, the
+language of a code, a column's side and empty cells at the end of a row are no change. They are kept per part, since a list
+in a list is asked for on every level.
+
+**One set of frames.** `HeadingFrame`, `ListFrame`, `ItemFrame`, `TableFrame` and `RowFrame` of `document-markdown.tsx` are filled by
+the page and by the comparison: never draw a list or a table a second time.
 
 **Beside the diagram** (#561). `process-documents.ts` (pure) lists the documents of a process and its steps in the order
 of `stepSequences`; `process-instructions.tsx` shows them, in the rail of the process page
@@ -83,12 +92,15 @@ the same commit.
 
 **„Word-Dateien einbringen“** (`/r/$ref/instructions/import`, #564, `features/word-import`). `rows.ts` is the pure part: what a
 change of kind, department or process clears, several rows at once, the document of the same name (each for one row
-only), the request. `use-word-import.ts` does the work: it opens the import with the first file, never on load, because a
-person's fourth import discards their oldest; it reads one file after the other, because the server reads one at a time;
-it sends `waiting` files again until none is left. The table keeps what was refused. The version is the ref in the address
+only), the request. `use-word-import.ts` holds the rows; two plain modules, which take the wait between two tries as a parameter, do
+the work. `reading.ts` opens the import with the first file, never on load, because a person's fourth import discards their
+oldest, and reads one file after the other, because the server reads one at a time. `saving.ts` sends `waiting` files again
+until none is left. The table keeps what was refused. The version is the ref in the address
 and fixed while there are files; leaving asks first and deletes the import. **What was entered is never lost:** the page follows the role, not the mode; it holds an
-ended session (`useHeldSession`) and asks before a sign-out; after a lost answer it reads the import again and drops what
-is not there any more (`reconcile`); an import whose time was over is opened anew and its files are read again from the
-`File` objects it keeps. The preview is `DocumentMarkdown` with the
+ended session (`useHeldSession`) and asks before a sign-out. **A row leaves the table only when the server says that its file
+was proposed or unchanged.** After a lost answer the request is sent again, which waits until the server is done with the
+first one; when a file is not in the import then, `wordImportProposals` says which files became proposals. That the import is
+gone says nothing: it also goes with its time or for a newer one. What nobody proposed is read again from the `File` objects
+the page keeps, into a new import if need be. The preview is `DocumentMarkdown` with the
 import's own picture route, only for the opened file. The route file is `r.$ref.instructions_.import.tsx`: without the `_` it
 would nest in a page that has no outlet.

@@ -192,7 +192,9 @@ eigenen Tokens in der App an; Admins sehen jedes Token und widerrufen jedes davo
      auf `proposal/*`; „Ändern“ (Experten und Admins) speichert direkt auf `main` und in Szenarien,
      legt Szenarien und Snapshots an, übernimmt oder lehnt Vorschläge ab und pusht `main` und
      `scenario/*` mit Git. Der Dialog warnt, dass ein Token mit „Ändern“ `main` ohne Prüfung
-     ändert; legen Sie eines nur dort an, wo das nötig ist.
+     ändert; legen Sie eines nur dort an, wo das nötig ist. Über dem Text eines Dokuments, den jemand
+     mit einem Token über die API speichert oder übernimmt, steht „Übernommen von …“, nie „Freigegeben
+     von …“, gleich wem das Token gehört. Ein Git-Push zählt als Wort der Person, die pusht.
 3. „Token angelegt“ zeigt das Token **einmal**, mit dem, was einzufügen ist: dem Befehl für Claude
    Code, der URL und dem Header für andere MCP-Clients und, für Experten und Admins, den
    Git-Zeilen. C4visual speichert nur einen Hash des Tokens und kann es nicht erneut zeigen: Ein
