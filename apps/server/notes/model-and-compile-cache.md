@@ -258,6 +258,9 @@ or about an element declared there, owned by it (`owner`) or Stammdaten it maint
 - `model/document-updates.ts`: `documentUpdates(workspace, { scenario, source })` lists the documents that
   had changed on both sides each time a scenario was updated, from the merge commits alone: it asks
   `mergeTree` for the same merge again, so moves are followed and it agrees with the dialog.
+  „Betroffene Dokumente“ (#574) asks for it.
+- `compiledAside` (`CompileCache.getAside`) reads and stores in the table as `compiledCommit` does and keeps nothing in memory: for a
+  look at many versions at once.
 - Every compile gets them, the interview's too (`DraftPlanOptions.baseDocuments`): a compile that
   forgets them would be cached for its commit. `sentOptions` of the pool names each `ApplyOptions` field
   it forwards, so a new option is added there.

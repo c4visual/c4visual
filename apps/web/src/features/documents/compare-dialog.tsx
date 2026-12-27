@@ -18,12 +18,14 @@ export function CompareDialog(props: {
   /** The document on `main`, which may have another name there. */
   readonly mainKey: DocumentKey;
   readonly scenario: string;
-  readonly text: string;
+  /** `undefined` while it is loaded, `null` when it could not be. */
+  readonly text: string | null | undefined;
   readonly pictures: readonly DocumentPicture[];
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
   const main = useQuery(documentTextQuery(DEFAULT_REF, props.mainKey));
+  const loading = main.isPending || props.text === undefined;
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogContent className="flex max-h-[calc(100dvh-108px)] w-[1400px] max-w-[calc(100vw-32px)] flex-col">
@@ -39,9 +41,9 @@ export function CompareDialog(props: {
           tabIndex={0}
           className="min-h-0 flex-1 overflow-y-auto p-[18px]"
         >
-          {main.data?.text == null ? (
-            <p role={main.isPending ? "status" : "alert"} className="text-sm text-text-muted">
-              {t(main.isPending ? "documents.text.loading" : "documents.compare.failed")}
+          {main.data?.text == null || props.text == null ? (
+            <p role={loading ? "status" : "alert"} className="text-sm text-text-muted">
+              {t(loading ? "documents.text.loading" : "documents.compare.failed")}
             </p>
           ) : (
             <TextSides

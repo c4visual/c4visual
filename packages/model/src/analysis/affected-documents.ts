@@ -9,7 +9,7 @@ import {
   type ProcessKey,
 } from "../keys";
 import { type CompanyModel, elementsOfKind, type ModelElement } from "../model";
-import { activeProcesses } from "../portfolio";
+import { activeProcesses, isArchivedProcess } from "../portfolio";
 import type { ModelDocument } from "../types/document";
 import type { DocumentKind } from "../types/values";
 import {
@@ -38,6 +38,8 @@ export type AffectedDocumentReason =
   | { readonly reason: "removed" }
   /** Its own text is another one (content id). */
   | { readonly reason: "text" }
+  /** Its file is missing or cannot be read (C4V-DOC-001, C4V-DOC-005). */
+  | { readonly reason: "no-text" }
   /** The branch the change is compared with has another text by now, neither the former nor this one: its name there. */
   | { readonly reason: "base-text"; readonly document: DocumentKey }
   /** What it describes rests on other facts: steps that changed, came or went, a system's name or lifecycle. */
@@ -60,6 +62,8 @@ export interface AffectedDocument {
   readonly documentKind?: DocumentKind;
   /** Absent for a document of the catalog. */
   readonly department?: OrgKey;
+  /** The department's name, also when the change removed it. */
+  readonly departmentName?: string;
   readonly removed: boolean;
   /** What of its subjects the change touches; all of them when only the text did. In the written order. */
   readonly places: readonly AffectedDocumentPlace[];
@@ -69,12 +73,15 @@ export interface AffectedDocument {
   readonly sameText: boolean;
 }
 
-/** An active process that is new or whose steps rest on other facts. */
+/**
+ * An active process that is new (`added`), whose steps rest on other facts (`changed`), or that needs a work instruction and has
+ * none only since this change (`uncovered`): it lost it, was put on a value stream or is no longer archived.
+ */
 export interface AffectedProcess {
   readonly process: ProcessKey;
   readonly name: string;
   readonly department: OrgKey;
-  readonly change: "added" | "changed";
+  readonly change: "added" | "changed" | "uncovered";
   /** It is on a value stream and nothing says how to do it, whatever the settings say about warnings (ADR-0050). */
   readonly instructionMissing: boolean;
   /** The test cases of the process and of its steps, by key. */
@@ -92,7 +99,15 @@ export interface AffectedDocumentsOptions {
   /** What the app renamed from `before` to `after`. */
   readonly renamedKeys?: RenamedKeys;
   /** The branch `before` was left from, as it is now, and what the app renamed on it since. */
-  readonly base?: { readonly model: CompanyModel; readonly renamedKeys?: RenamedKeys };
+  readonly base?: {
+    readonly model: CompanyModel;
+    readonly renamedKeys?: RenamedKeys;
+    /**
+     * The files whose text both sides had changed when `after` was last brought up to date with the branch: `before` is as
+     * new as the branch then and shows it no more.
+     */
+    readonly bothChanged?: ReadonlySet<string>;
+  };
 }
 
 /**
@@ -134,7 +149,8 @@ export function affectedDocuments(
     const reasons: AffectedDocumentReason[] = [];
     if (previous === undefined) reasons.push({ reason: "added" });
     else {
-      if (previous.content !== document.content) reasons.push({ reason: "text" });
+      if (previous.content !== document.content && document.content !== undefined)
+        reasons.push({ reason: "text" });
       const basis = documentFacts(before.model, before.stepSequences, previous);
       const changes = documentChanges(after.model, after.stepSequences, document, basis, later);
       if (changes.length > 0) reasons.push({ reason: "facts", changes });
@@ -146,11 +162,14 @@ export function affectedDocuments(
         }
       }
     }
+    const unreadable = document.file !== undefined && document.content === undefined;
+    if (unreadable && (reasons.length > 0 || previous?.content !== undefined))
+      reasons.push({ reason: "no-text" });
     if (reasons.length === 0) continue;
     const moved = base === undefined ? undefined : textMovedIn(base, previous, document);
     if (moved !== undefined) reasons.push({ reason: "base-text", document: moved });
     documents.push({
-      ...headOf(document),
+      ...headOf(after.model, document),
       removed: false,
       places: placesOf(before, after, document, reasons),
       reasons: reasons.sort((a, b) => rank(a) - rank(b)),
@@ -159,11 +178,15 @@ export function affectedDocuments(
   }
   for (const document of elementsOfKind(before.model, "document")) {
     if (kept.has(document.key)) continue;
+    const moved = base === undefined ? undefined : textMovedIn(base, document, undefined);
     documents.push({
-      ...headOf(document),
+      ...headOf(before.model, document),
       removed: true,
       places: placesOf(before, before, document, []),
-      reasons: [{ reason: "removed" }],
+      reasons: [
+        { reason: "removed" },
+        ...(moved === undefined ? [] : [{ reason: "base-text", document: moved } as const]),
+      ],
       sameText: false,
     });
   }
@@ -182,10 +205,14 @@ function affectedProcesses(
   later: LaterKeys,
 ): AffectedProcess[] {
   const missing = new Set(processesWithoutInstruction(after.model).map(({ process }) => process));
+  const missed = new Set<string>(
+    processesWithoutInstruction(before.model).map(({ process }) => process),
+  );
   const byElement = documentsByElement(after.model);
   return activeProcesses(after.model)
     .flatMap((process): AffectedProcess[] => {
       const previous = formerOf(process.key);
+      let change: AffectedProcess["change"] = "added";
       const whole = (key: ProcessKey, department: OrgKey) => ({
         department,
         describes: [{ target: key }],
@@ -198,7 +225,9 @@ function affectedProcesses(
         );
         const now = whole(process.key, process.department);
         const changes = documentChanges(after.model, after.stepSequences, now, basis, later);
-        if (changes.length === 0) return [];
+        if (changes.length > 0) change = "changed";
+        else if (missing.has(process.key) && !missed.has(previous.key)) change = "uncovered";
+        else return [];
       }
       const testCases = (byElement[process.key] ?? [])
         .map(({ document }) => document)
@@ -208,7 +237,7 @@ function affectedProcesses(
           process: process.key,
           name: process.name,
           department: process.department,
-          change: previous?.kind === "process" ? "changed" : "added",
+          change,
           instructionMissing: missing.has(process.key),
           testCases: [...new Set(testCases)],
         },
@@ -217,31 +246,39 @@ function affectedProcesses(
     .sort((a, b) => compareElementKeys(a.process, b.process));
 }
 
-/** What the document is called on the branch, when that has a text by now that is neither the former one nor `document`'s. */
+/**
+ * What the document is called on the branch, when that has another text than `document` and changed it itself: since `before`, or
+ * before the last update. `document` is absent for one that was removed.
+ */
 function textMovedIn(
   base: NonNullable<AffectedDocumentsOptions["base"]>,
   previous: ModelDocument | undefined,
-  document: ModelDocument,
+  document: ModelDocument | undefined,
 ): DocumentKey | undefined {
-  const key = previous?.key ?? document.key;
+  const key = previous?.key ?? document?.key;
+  if (key === undefined) return undefined;
   const renamed = base.renamedKeys ?? {};
   const there = find(base.model, Object.hasOwn(renamed, key) ? (renamed[key] as string) : key);
-  return there?.kind === "document" &&
-    there.content !== undefined &&
-    there.content !== previous?.content &&
-    there.content !== document.content
-    ? there.key
-    : undefined;
+  if (there?.kind !== "document" || there.content === undefined) return undefined;
+  if (there.content === document?.content) return undefined;
+  const file = document?.file ?? previous?.file;
+  const updated = file !== undefined && base.bothChanged?.has(file) === true;
+  return updated || there.content !== previous?.content ? there.key : undefined;
 }
 
-const headOf = ({ key, name, documentKind, department }: ModelDocument) => ({
+const headOf = (model: CompanyModel, { key, name, documentKind, department }: ModelDocument) => ({
   document: key,
   name,
   ...(documentKind === undefined ? {} : { documentKind }),
-  ...(department === undefined ? {} : { department }),
+  ...(department === undefined
+    ? {}
+    : {
+        department,
+        departmentName: find(model, department)?.name ?? department.slice("org:".length),
+      }),
 });
 
-const RANKS = ["added", "removed", "text", "base-text", "facts", "element"] as const;
+const RANKS = ["added", "removed", "no-text", "text", "base-text", "facts", "element"] as const;
 const rank = ({ reason }: AffectedDocumentReason) => RANKS.indexOf(reason);
 
 function targetsOf(model: CompanyModel, document: ModelDocument): ModelElement[] {
@@ -306,7 +343,8 @@ export interface SystemStepDocument {
 
 /**
  * The work instructions and test cases of the steps that run in `system` or one of its modules, or in one module (#574):
- * one entry per document and step, by process, step and key. Whatever only describes a process as a whole is none.
+ * one entry per document and step, by process, step and key. Whatever only describes a process as a whole is none, and an
+ * archived process runs nowhere.
  */
 export function documentsOfSystemSteps(
   model: CompanyModel,
@@ -321,7 +359,7 @@ export function documentsOfSystemSteps(
   return Object.entries(documentsByElement(model))
     .flatMap(([key, documents = []]) => {
       const process = find(model, key);
-      if (process?.kind !== "process") return [];
+      if (process?.kind !== "process" || isArchivedProcess(model, process)) return [];
       return documents.flatMap(({ document, step }): SystemStepDocument[] =>
         step !== undefined && runsIn(process.steps.find(({ id }) => id === step)?.system)
           ? [{ document, process: process.key, step }]

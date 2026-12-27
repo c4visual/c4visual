@@ -96,8 +96,10 @@ only for the way before it.
 **The documents a change touches** (`affected.ts`, #574, route `affectedDocuments`): the versions of `comparedRefs` (`model/compare.ts`, as
 the comparison), the reasons of `affectedDocuments` (`@c4visual/model`), and here the state: `statesAt`, `confirmedSince` (a
 confirmation counts only when the older version does not have its commit) and the open proposals. Of those only the ones for this
-version are looked at that change a file of a listed document's department, one after the other; what a pair of heads would change is kept in
-memory (`PAIRS`). A proposal changes a document when its text or its declaration differs from its merge base and from the target.
+version are looked at that change a file of a listed document's department, one after the other. What a proposal changed since it left its target
+is kept in memory (`PROPOSALS`) and read with `compiledAside`, so many open proposals never push out the models of the open pages; only the comparison
+with the target is done anew. A text or a declaration that differs counts, a new key or place alone does not. `documentUpdates`
+(`model/document-updates.ts`) tells which texts `main` had changed as well before the last update.
 
 **In a proposal** a text word for word as in the branch it is for has the approval from there; one the proposal did not
 touch has that of its own start; every other one has none, also a text of long ago (`beforeProposal`).

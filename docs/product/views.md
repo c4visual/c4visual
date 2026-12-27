@@ -1202,20 +1202,21 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
 
 - **What is listed, with the reason in words:** a document whose step, process or system rests on other facts (the facts of
   [„Schritt seit der Freigabe geändert“](#the-page-of-a-document)); one about a system, module or interface that changed in
-  anything else; a new one; one whose own text changed. When a listed document has another text on `main` by now, the row says so,
-  in a scenario with „Texte vergleichen“. A moved shape, another order and a renamed key touch nothing.
+  anything else; a new one; one whose own text changed. When `main` changed the text of a listed document as well, the row says so,
+  also after the scenario was updated from `main` and kept its own text, with „Texte vergleichen“; so does the row of a document the scenario removed. A moved shape, another order and a renamed key touch nothing.
 - **One state for each**, the first that applies: „Liegt woanders“ (`url`), „Wartet auf Freigabe“ (an open proposal for this
   version changes it, with a link; in the list of a proposal every document it changes itself), „Nicht überarbeitet“ (it shows the mark, and since the
-  older version nobody changed or confirmed the text), „Schritt seither geändert“, „Übernommen“, „Fertig“. A removed document stands last without one.
+  older version nobody changed or confirmed the text), „Schritt seither geändert“, „Übernommen“, „Fertig“. A text that is missing or cannot be read is „Nicht überarbeitet“ and says why. „Was der Stand bedeutet“ below the table explains each. A removed document stands last without one.
 - **„Fehlt“:** a changed process on a value stream without a work instruction, whatever is chosen about the warnings
   ([below](#who-is-warned-about-missing-work-instructions)).
-- **„Geänderte Prozesse“** below: every active process that is new or whose steps rest on other facts, whether it has test
+- **„Geänderte Prozesse“** below: every active process that is new, whose steps rest on other facts, or that lacks a work instruction only since this change (it lost it, was
+  put on a value stream or is no longer archived); whether it has test
   cases, whether all of them are ready, and its review status.
 - **The numbers** per state stand on top, of the rows shown. `department` (with those below it) and `kind` are in the address.
   „Exportieren“ saves the rows shown as Excel, CSV or picture.
 - It is no finding and blocks nothing.
 - **On the page of a system or a module**, „Anleitungen zu den Schritten in diesem System“ lists the documents of the steps that
-  run in it, by process, below the documents about it.
+  run in it, by process, below the documents about it; archived processes are left out.
 
 ## Instructions beside the diagram
 

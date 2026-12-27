@@ -77,6 +77,7 @@ const ANSWER: AffectedDocumentsResponse = {
       name: "Bestellen im ERP",
       documentKind: "work_instruction",
       department: "org:einkauf",
+      departmentName: "Einkauf",
       places: [{ ...P2P, step: "bestellen", stepName: "Bestellung anlegen" }],
       reasons: [
         { reason: "text" },
@@ -114,6 +115,7 @@ const ANSWER: AffectedDocumentsResponse = {
       name: "Prüfung",
       documentKind: "test_case",
       department: "org:einkauf",
+      departmentName: "Einkauf",
       places: [{ ...P2P, step: "pruefen", stepName: "Bestellung prüfen" }],
       reasons: [{ reason: "text" }],
       state: "waiting",
@@ -129,10 +131,11 @@ const ANSWER: AffectedDocumentsResponse = {
       proposal: null,
     },
     {
-      document: "document:einkauf.alt",
+      document: "document:telefax.alt",
       name: "Faxen",
       documentKind: "work_instruction",
-      department: "org:einkauf",
+      department: "org:telefax",
+      departmentName: "Telefaxstelle",
       places: [P2P],
       reasons: [{ reason: "removed" }],
       state: null,
@@ -175,9 +178,42 @@ async function open(
     workspace: { result, files, commit: COMMIT, documents: texts },
     routes: async ({ url: requested }: ApiRequest) => {
       const { pathname, searchParams } = new URL(requested, "http://localhost");
+      if (pathname === "/api/v1/refs" && url.includes("proposal")) {
+        const ref = { commit: COMMIT, committedAt: ANSWER.fromCommittedAt, author: "Eva" };
+        const proposal = { number: 12, title: "Neuer Text" };
+        return json(200, {
+          refs: [
+            { name: "main", kind: "main", ...ref },
+            { name: "proposal/12", kind: "proposal", proposal, ...ref },
+          ],
+        });
+      }
+      if (pathname === "/api/v1/proposals/12") {
+        return json(404, { code: "proposal_not_found", message: "" });
+      }
       if (pathname === "/api/v1/compare/documents") {
         asked.push(["base", "head", "mode"].map((name) => searchParams.get(name)).join(" "));
         return json(200, options.answer ?? ANSWER);
+      }
+      const document = /\/refs\/([^/]+)\/documents\/(document[^/]+)$/.exec(pathname);
+      if (document !== null) {
+        const main = document[1] === "main";
+        return json(200, {
+          document: decodeURIComponent(document[2] as string),
+          commit: COMMIT,
+          text: main ? "Im CRM.\n" : "Im neuen ERP.\n",
+          pictures: [],
+          approval: null,
+          target: null,
+          basis: [],
+          standing: {
+            changes: [],
+            confirmation: null,
+            comparable: true,
+            noKeyUser: false,
+            confirm: null,
+          },
+        });
       }
       if (pathname.endsWith("/documents/states"))
         return json(200, { commit: COMMIT, documents: [] });
@@ -241,16 +277,17 @@ describe("the page", () => {
         "Das Dokument wurde entfernt.",
         "Purchase-to-Pay",
         "",
-        "Einkauf",
+        // The change removed the department too: its name comes with the document.
+        "Telefaxstelle",
         "Arbeitsanweisung",
       ],
     ]);
     expect(document.querySelector("[data-count]")?.textContent).toBe(
-      "1 fehlt · bei 1 der Schritt seither geändert · 1 wartet auf Freigabe · 1 fertig · 1 entfernt",
+      "1 fehlt · bei 1 Schritt oder System seither geändert · 1 wartet auf Freigabe · 1 fertig · 1 entfernt",
     );
     // What is gone can still be read where it was.
     expect(screen.getByRole("link", { name: "Faxen" }).getAttribute("href")).toBe(
-      `/r/${FROM}/e/documents/document%3Aeinkauf.alt`,
+      `/r/${FROM}/e/documents/document%3Atelefax.alt`,
     );
     expect(screen.queryByText("document:einkauf.bestellen")).toBeNull();
     const processes = within(screen.getByRole("table", { name: "Geänderte Prozesse" }));
@@ -318,6 +355,37 @@ describe("the page", () => {
     expect(await screen.findByText("Die Änderung betrifft kein Dokument.")).not.toBeNull();
   });
 
+  test("„Texte vergleichen“ shows main's text beside the scenario's", async () => {
+    await open(PAGE);
+    await loaded();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Texte von „Bestellen im ERP“ vergleichen" }),
+    );
+    const dialog = within(await screen.findByRole("dialog", { name: "Vergleich mit main" }));
+    expect(await dialog.findByText("Im CRM.")).not.toBeNull();
+    expect(dialog.getByText("Im neuen ERP.")).not.toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Schließen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  test("says what each state in the list means", async () => {
+    await open(PAGE);
+    await loaded();
+    const legend = screen.getByText("Was der Stand bedeutet").closest("details") as HTMLElement;
+    expect([...legend.querySelectorAll("dt")].map((term) => term.textContent)).toEqual([
+      "Fehlt",
+      "Schritt seither geändert",
+      "Wartet auf Freigabe",
+      "Fertig",
+    ]);
+  });
+
+  test("a proposal that cannot be read is said so, and nobody is asked what to compare", async () => {
+    await open("/r/proposal%2F12/instructions/changes");
+    expect(await screen.findByText(/Die Liste konnte nicht geladen werden/)).not.toBeNull();
+    expect(screen.queryByText(/Wählen Sie, womit/)).toBeNull();
+  });
+
   test("technical names in Expert mode only", async () => {
     await open(PAGE, { audience: "expert" });
     await loaded();
@@ -383,7 +451,7 @@ describe("the rules", () => {
       const t = i18n.t as unknown as Parameters<typeof affectedRows>[0];
       const compare = new Intl.Collator(locale).compare;
       const all = affectedRows(t, ANSWER, result.model, "main", compare);
-      return affectedCsvRows(t, result.model, all);
+      return affectedCsvRows(t, all);
     };
     const german = await exported("de");
     expect(german[0]).toEqual([

@@ -2,10 +2,11 @@
  * „Betroffene Dokumente“ (`/r/$ref/instructions/changes`, #574): which documents a change touches, why, and which are ready, for
  * the comparison of the version shown. A help for the project team: nothing here is a finding.
  */
+import { refKind } from "@c4visual/api-contract";
 import { DOCUMENT_KINDS, isElementKey, type OrgKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useNarrowNavigation } from "../../components/shell/use-narrow-navigation";
@@ -36,6 +37,7 @@ import {
   countText,
   departmentFilter,
   filterRows,
+  ROW_STATES,
   type RowState,
   stateHelp,
   stateText,
@@ -96,7 +98,8 @@ export function AffectedDocumentsPage({ currentRef, search, onSearch }: PageProp
   const compare = useRefCompare();
   const compiled = useCompiled(currentRef);
   const model = compiled.data?.model;
-  const target = useProposalTarget(currentRef);
+  const proposal = useProposalTarget(currentRef);
+  const { target } = proposal;
   const comparison = affectedComparison(currentRef, compare, target);
   const list = useQuery({
     ...affectedDocumentsQuery(comparison?.base ?? "main", currentRef, comparison?.mode ?? "fork"),
@@ -132,7 +135,7 @@ export function AffectedDocumentsPage({ currentRef, search, onSearch }: PageProp
             currentRef={currentRef}
             title={title}
             fileName={t("documents.affected.fileName")}
-            rows={model === undefined ? undefined : affectedCsvRows(pt, model, shown)}
+            rows={model === undefined ? undefined : affectedCsvRows(pt, shown)}
             disabled={shown.length === 0}
           />
         }
@@ -145,7 +148,8 @@ export function AffectedDocumentsPage({ currentRef, search, onSearch }: PageProp
       />
       {compiled.data !== undefined && (
         <div className="flex flex-col gap-4">
-          {target !== undefined && comparison?.mode === "fork" ? (
+          {comparison === undefined && proposal.state !== "ready" ? null : target !== undefined &&
+            comparison?.mode === "fork" ? (
             <p className="m-0 text-[13px] text-text-muted">
               {t("documents.affected.comparedProposal", { base })}
             </p>
@@ -164,7 +168,20 @@ export function AffectedDocumentsPage({ currentRef, search, onSearch }: PageProp
               />
             </div>
           )}
-          {comparison === undefined ? (
+          {comparison === undefined && proposal.state !== "ready" ? (
+            <Panel title={title}>
+              <p
+                role={proposal.state === "failed" ? "alert" : "status"}
+                className="px-[18px] py-6 text-sm text-text-3"
+              >
+                {t(
+                  proposal.state === "failed"
+                    ? "documents.affected.failed"
+                    : "documents.affected.loading",
+                )}
+              </p>
+            </Panel>
+          ) : comparison === undefined ? (
             <Panel title={title}>
               <PanelMessage>{t("documents.affected.ask")}</PanelMessage>
             </Panel>
@@ -207,12 +224,19 @@ export function AffectedDocumentsPage({ currentRef, search, onSearch }: PageProp
   );
 }
 
-/** The branch an open proposal is for, when the version shown is one. */
-function useProposalTarget(currentRef: string): string | undefined {
-  const refs = useRefs().data?.refs;
-  const number = refs?.find(({ name }) => name === currentRef)?.proposal?.number;
+/** The branch an open proposal is for, when the version shown is one, and whether that is still to be read or could not be. */
+function useProposalTarget(currentRef: string): {
+  readonly target: string | undefined;
+  readonly state: "ready" | "loading" | "failed";
+} {
+  const refs = useRefs();
+  const number = refs.data?.refs.find(({ name }) => name === currentRef)?.proposal?.number;
   const proposal = useQuery({ ...proposalQuery(number ?? 0), enabled: number !== undefined });
-  return proposal.data?.target;
+  const target = proposal.data?.target;
+  if (refKind(currentRef) !== "proposal" || target !== undefined) return { target, state: "ready" };
+  if (refs.isError || proposal.isError) return { target, state: "failed" };
+  // A pushed branch nobody has registered has no proposal: then it is compared as any other version.
+  return { target, state: refs.isPending || number !== undefined ? "loading" : "ready" };
 }
 
 function Panel(props: {
@@ -255,10 +279,15 @@ function Documents(props: {
   const columns = narrow ? NARROW_COLUMNS : AFFECTED_COLUMNS;
   const widths: Partial<typeof WIDTHS> = narrow ? NARROW_WIDTHS : WIDTHS;
   const departments = useMemo(() => {
-    const keys = new Set(rows.flatMap(({ department }) => department ?? []));
-    if (search.department !== undefined) keys.add(search.department);
-    return [...keys]
-      .map((value) => ({ value, label: nameOf(model, value) }))
+    const names = new Map(
+      rows.flatMap(({ department, departmentName }) =>
+        department === undefined ? [] : [[department, departmentName] as const],
+      ),
+    );
+    if (search.department !== undefined && !names.has(search.department))
+      names.set(search.department, nameOf(model, search.department));
+    return [...names]
+      .map(([value, label]) => ({ value, label }))
       .sort((a, b) => collator.compare(a.label, b.label));
   }, [rows, search.department, model, collator]);
   const title = t("documents.affected.title");
@@ -344,6 +373,7 @@ function Documents(props: {
                   currentRef={currentRef}
                   onCompare={
                     row.baseDocument !== undefined &&
+                    row.state !== undefined &&
                     props.comparison.base === "main" &&
                     currentRef.startsWith("scenario/")
                       ? () => setCompared(row)
@@ -355,6 +385,7 @@ function Documents(props: {
           </table>
         </div>
       )}
+      <Legend rows={shown} />
       {compared?.document !== undefined && compared.baseDocument !== undefined && (
         <CompareTexts
           currentRef={currentRef}
@@ -387,7 +418,7 @@ function DocumentRow(props: {
     row.state === undefined ? (
       <span className="text-text-muted">–</span>
     ) : (
-      <span className="flex flex-col items-start gap-1" title={stateHelp(pt, row.state)}>
+      <span className="flex flex-col items-start gap-1">
         <Chip tone={TONES[row.state]}>{stateText(pt, row)}</Chip>
         {proposal !== null && (
           <Link
@@ -471,7 +502,7 @@ function DocumentRow(props: {
         {row.steps.join(", ")}
       </td>
       <td className={cn(CELL, MIDDLE)} lang={content}>
-        {row.department === undefined ? "" : nameOf(model, row.department)}
+        {row.departmentName}
       </td>
       <td className={cn(CELL, LAST, "text-text-3")}>
         {row.kind === undefined ? "" : enumLabel(pt, "documentKind", row.kind)}
@@ -510,6 +541,28 @@ function Reasons({ reasons }: { readonly reasons: readonly string[] }) {
   );
 }
 
+/** What each state in the list means, for keyboard and touch as well. */
+function Legend({ rows }: { readonly rows: readonly AffectedRow[] }) {
+  const pt = usePlainT();
+  const states = ROW_STATES.filter((state) => rows.some((row) => row.state === state));
+  if (states.length === 0) return null;
+  return (
+    <details className="border-border border-t px-4 py-3 text-[13px]">
+      <summary className="cursor-pointer font-semibold">{pt("documents.affected.legend")}</summary>
+      <dl className="m-0 mt-2.5 grid gap-x-4 gap-y-1.5 md:grid-cols-[max-content_1fr]">
+        {states.map((state) => (
+          <Fragment key={state}>
+            <dt>
+              <Chip tone={TONES[state]}>{stateText(pt, { state, department: "org:" })}</Chip>
+            </dt>
+            <dd className="m-0 mb-1.5 text-text-2 md:mb-0">{stateHelp(pt, state)}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 /** The scenario's text beside `main`'s, as the document's own page compares them. */
 function CompareTexts(props: {
   readonly currentRef: string;
@@ -517,21 +570,13 @@ function CompareTexts(props: {
   readonly mainKey: Parameters<typeof documentTextQuery>[1];
   readonly onClose: () => void;
 }) {
-  const { t } = useTranslation();
   const own = useQuery(documentTextQuery(props.currentRef, props.document));
-  if (own.data?.text == null) {
-    return own.isPending ? null : (
-      <p role="alert" className="border-border border-t px-4 py-3 text-danger-text text-sm">
-        {t("documents.affected.failed")}
-      </p>
-    );
-  }
   return (
     <CompareDialog
       mainKey={props.mainKey}
       scenario={props.currentRef.slice("scenario/".length)}
-      text={own.data.text}
-      pictures={own.data.pictures}
+      text={own.data?.text ?? (own.isPending ? undefined : null)}
+      pictures={own.data?.pictures ?? []}
       onClose={props.onClose}
     />
   );

@@ -152,8 +152,8 @@ Jede Zeile nennt das Dokument, den Grund und den Stand. Was noch zu tun ist, ste
 
 | Stand | Bedeutung |
 |---|---|
-| **Fehlt** | Der Prozess ist neu oder geändert, steht auf einem Wertstrom und hat keine Arbeitsanweisung. |
-| **Nicht überarbeitet** | Der Schritt ist anders als bei der Freigabe, der Text ist noch der alte. |
+| **Fehlt** | Der Prozess steht auf einem Wertstrom und hat keine Arbeitsanweisung, und er ist neu, seine Schritte haben sich geändert oder sie fehlt erst seit dieser Änderung. |
+| **Nicht überarbeitet** | Der Schritt ist anders als bei der Freigabe, der Text ist noch der alte. Auch ein Text, der fehlt oder sich nicht lesen lässt, steht hier. |
 | **Schritt seither geändert** | Der Text wurde bearbeitet oder bestätigt, danach hat sich der Schritt noch einmal geändert. Bei einer Systemanleitung heißt es **System seither geändert**. |
 | **Wartet auf Freigabe** | Ein offener Vorschlag ändert das Dokument. |
 | **Übernommen** | Der Text ist da, aber die Abteilung hat ihn noch nicht freigegeben. |

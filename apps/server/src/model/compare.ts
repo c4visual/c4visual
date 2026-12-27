@@ -1,5 +1,6 @@
 import { type CompareQuery, type CompareResponse, diffChangeCount } from "@c4visual/api-contract";
 import {
+  type CompanyModel,
   composeRenames,
   diff,
   type ElementKey,
@@ -153,19 +154,18 @@ export async function comparedRefs(
   };
 }
 
-/** What the app renamed from the commit `from` to its descendant `to`, both compiled. */
+/** What the app renamed from the commit `from` to its descendant `to`, whose models are given. */
 export async function renamesSince(
-  deps: CompareDependencies,
-  from: string,
-  to: string,
+  deps: Pick<CompareDependencies, "workspace" | "appCommits">,
+  from: { readonly commit: string; readonly model: CompanyModel },
+  to: { readonly commit: string; readonly model: CompanyModel },
 ): Promise<RenamedKeys> {
-  if (from === to) return {};
-  const [fromSide, toSide] = await Promise.all([
-    deps.models.readCompiled(from),
-    deps.models.readCompiled(to),
-  ]);
-  const sides = { mergeBase: from, from, to, fromSide, toSide };
-  return comparedRenames(deps, sides, await trailersOf(deps, await deps.workspace(), sides));
+  const { renames } = await trailersOf(deps, await deps.workspace(), {
+    mergeBase: from.commit,
+    from: from.commit,
+    to: to.commit,
+  });
+  return renamedKeysOf(renames.towardTo, from.model, to.model);
 }
 
 function refNotFound(ref: string): ApiProblem {
@@ -209,9 +209,9 @@ const NO_TRAILERS: ComparedTrailers = {
  * Four `git log` at most.
  */
 async function trailersOf(
-  deps: CompareDependencies,
+  deps: Pick<CompareDependencies, "appCommits">,
   workspace: GitWorkspace,
-  sides: ComparedSides,
+  sides: Pick<ComparedSides, "mergeBase" | "from" | "to">,
 ): Promise<ComparedTrailers> {
   const { mergeBase, from, to } = sides;
   if (mergeBase === null || from === to) return NO_TRAILERS;

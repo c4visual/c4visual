@@ -3029,11 +3029,11 @@ The token roles are in [Editor](#editor).
 
 *Built with #574 without a drawn design; the coordinating session checked the look on the owner's behalf.*
 
-- **The page** follows „Schnittstellen“: one panel with its heading, the numbers beside it in 13px `text-3`, a row with two selects,
+- **The page** follows „Schnittstellen“, with the names as visible links: one panel with its heading, the numbers beside it in 13px `text-3`, a row with two selects,
   the table in 13px. Above it „Vergleichen mit“ as in the comparison's side list, at most 360px wide.
 - **The state** is a chip: `warning` for „Fehlt“, „Nicht überarbeitet“ and „Schritt seither geändert“, `accent` for „Wartet auf
   Freigabe“ with the link to the proposal below it, `ok` for „Fertig“, neutral for „Übernommen“ and „Liegt woanders“.
-- **Reasons** stand one below the other; of many the first four, the rest on „n weitere Änderungen“.
+- **Reasons** stand one below the other; of many the first four, the rest on „n weitere Änderungen“. „Was der Stand bedeutet“ is a closed disclosure at the panel's end.
 - Below 780px the state and the reasons stand under the document's name; the other columns scroll in the panel.
 
 ## External actors in the catalog tree

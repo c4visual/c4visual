@@ -806,6 +806,18 @@ export class ModelService {
     return this.compiledAt(commit);
   }
 
+  /** {@link compiledCommit} without keeping files or model in memory (`CompileCache.getAside`). */
+  compiledAside(commit: string): Promise<CompileResult> {
+    return this.cache.getAside(commit, async () => {
+      const workspace = await this.workspace();
+      const [files, documents] = await Promise.all([
+        workspace.readFiles(commit),
+        workspace.readDocuments(commit, contentIdOf),
+      ]);
+      return this.compile(files, documentList(documents));
+    });
+  }
+
   /**
    * The workspace files of a commit (`resolve` it first) and their compile, from the compile cache
    * by commit SHA (compiled on a miss). The files are read once.

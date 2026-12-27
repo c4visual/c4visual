@@ -82,6 +82,12 @@ export function stateText(t: Translate, row: Pick<AffectedRow, "state" | "depart
 export const stateHelp = (t: Translate, state: RowState) =>
   t(`documents.affected.stateHelp.${STATE_KEYS[state]}`);
 
+const MISSING_KEYS = {
+  added: "missingAdded",
+  changed: "missingChanged",
+  uncovered: "missingUncovered",
+} as const satisfies Record<AffectedProcessEntry["change"], string>;
+
 /** One line of the table: a document, or a changed process without a work instruction. */
 export interface AffectedRow {
   readonly key: string;
@@ -91,6 +97,8 @@ export interface AffectedRow {
   readonly process?: AffectedProcessEntry;
   readonly kind: DocumentKind | undefined;
   readonly department: OrgKey | undefined;
+  /** As the newer version calls it, or the older one when the change removed it; empty for the catalog. */
+  readonly departmentName: string;
   readonly places: readonly string[];
   readonly steps: readonly string[];
   readonly reasons: readonly string[];
@@ -118,12 +126,15 @@ export function affectedRows(
       document,
       kind: document.documentKind,
       department: document.department,
+      departmentName: document.departmentName ?? "",
       places: unique(document.places.map(({ name }) => name)),
       steps: unique(document.places.map(({ stepName }) => stepName)),
       reasons: document.reasons.flatMap((reason): string[] => {
         switch (reason.reason) {
           case "base-text":
             return [t("documents.affected.reason.baseText", { base })];
+          case "no-text":
+            return [t("documents.affected.reason.noText")];
           case "element":
             return [t("documents.affected.reason.element", { name: reason.name })];
           case "facts":
@@ -147,24 +158,19 @@ export function affectedRows(
         process,
         kind: "work_instruction",
         department: process.department,
+        departmentName: nameOf(model, process.department),
         places: [process.name],
         steps: [],
-        reasons: [
-          t(
-            `documents.affected.reason.${process.change === "added" ? "missingAdded" : "missingChanged"}`,
-          ),
-        ],
+        reasons: [t(`documents.affected.reason.${MISSING_KEYS[process.change]}`)],
         state: "missing",
       }),
     );
   const rank = ({ state }: AffectedRow) =>
     state === undefined ? ROW_STATES.length : ROW_STATES.indexOf(state);
-  const department = (row: AffectedRow) =>
-    row.department === undefined ? "" : nameOf(model, row.department);
   return [...missing, ...documents].sort(
     (a, b) =>
       rank(a) - rank(b) ||
-      compare(department(a), department(b)) ||
+      compare(a.departmentName, b.departmentName) ||
       compare(a.places[0] ?? "", b.places[0] ?? "") ||
       compare(a.name, b.name),
   );
@@ -206,11 +212,7 @@ export const AFFECTED_COLUMNS = [
 ] as const;
 
 /** The table as rows of text for Excel and CSV: the header, then every row shown with all its reasons. */
-export function affectedCsvRows(
-  t: Translate,
-  model: CompanyModel,
-  rows: readonly AffectedRow[],
-): string[][] {
+export function affectedCsvRows(t: Translate, rows: readonly AffectedRow[]): string[][] {
   return [
     AFFECTED_COLUMNS.map((column) => t(`documents.affected.column.${column}`)),
     ...rows.map((row) => [
@@ -219,7 +221,7 @@ export function affectedCsvRows(
       row.reasons.join("; "),
       row.places.join(", "),
       row.steps.join(", "),
-      row.department === undefined ? "" : nameOf(model, row.department),
+      row.departmentName,
       row.kind === undefined ? "" : enumLabel(t, "documentKind", row.kind),
     ]),
   ];

@@ -147,8 +147,8 @@ Each row names the document, the reason and the state. What is still to be done 
 
 | State | Meaning |
 |---|---|
-| **Missing** | The process is new or changed, stands on a value stream and has no work instruction. |
-| **Not revised** | The step is not what it was at the approval, and the text is still the old one. |
+| **Missing** | The process stands on a value stream and has no work instruction, and it is new, its steps have changed, or the instruction is missing only since this change. |
+| **Not revised** | The step is not what it was at the approval, and the text is still the old one. A text that is missing or cannot be read stands here too. |
 | **Step changed since** | The text was edited or confirmed, and after that the step changed once more. For a system guide it reads **System changed since**. |
 | **Waiting for approval** | An open proposal changes the document. |
 | **Taken over** | The text is there, but the department has not approved it yet. |

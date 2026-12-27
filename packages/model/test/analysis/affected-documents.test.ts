@@ -289,9 +289,47 @@ describe("affectedDocuments", () => {
       "document:einkauf.gleich": ["text"],
       "document:einkauf.nur_hier": ["text"],
     });
+    // One that is gone here: the branch's correction goes with it.
+    const without = compare(before, version([instruction("nur_hier"), instruction("gleich")]), {
+      base: { model: base, renamedKeys },
+    });
+    expect(reasonsOf(without)).toEqual({ "document:einkauf.beide": ["removed", "base-text"] });
     // What only the branch changed is no matter of this change.
     expect(compare(before, before, { base: { model: base, renamedKeys } }).documents).toEqual([]);
   });
+});
+
+test("a text both sides had changed before the last update: the branch's own is still another one", () => {
+  const file = "departments/einkauf/a.md";
+  const onBase = version([instruction("a", undefined, { content: THIRD })]);
+  const here = version([instruction("a", undefined, { content: NEW })]);
+  // The update made the branch's present state the one compared with.
+  const reasons = (bothChanged?: ReadonlySet<string>, after = here) =>
+    reasonsOf(
+      compare(onBase, after, {
+        base: { model: onBase.model, ...(bothChanged === undefined ? {} : { bothChanged }) },
+      }),
+    )["document:einkauf.a"];
+  expect(reasons()).toEqual(["text"]);
+  expect(reasons(new Set([file]))).toEqual(["text", "base-text"]);
+  expect(reasons(new Set([file]), version([]))).toEqual(["removed", "base-text"]);
+  expect(reasons(new Set([file]), onBase)).toBeUndefined();
+});
+
+test("a text that is missing or cannot be read by now", () => {
+  const { content: _, ...unreadable } = instruction("a", "pruefen");
+  const found = compare(version([instruction("a", "pruefen")]), version([unreadable]));
+  expect(reasonsOf(found)).toEqual({ "document:einkauf.a": ["no-text"] });
+  expect(compare(version([unreadable]), version([unreadable])).documents).toEqual([]);
+});
+
+test("the name of a department that went with its document", () => {
+  const more = b.document("lager.a", { kind: "work_instruction", file: "a.md", content: OLD });
+  const { documents } = compare(
+    version([b.department("lager", { name: "Lager" }), more]),
+    version([]),
+  );
+  expect(documents).toMatchObject([{ department: "org:lager", departmentName: "Lager" }]);
 });
 
 describe("the processes that changed", () => {
@@ -329,6 +367,21 @@ describe("the processes that changed", () => {
       compare(version([...documents, p2p(on)]), version([...documents, p2p(on, { manual: true })]))
         .processes,
     ).toMatchObject([{ instructionMissing: false }]);
+  });
+
+  test("one that lacks an instruction only since this change, though its steps are the same", () => {
+    const archived = { properties: { lifecycle: "end_of_life" } };
+    const now = version([...stream, p2p(on)]);
+    for (const before of [
+      version([...stream, p2p()]),
+      version([...stream, p2p({ ...on, ...archived })]),
+      version([...stream, p2p(on), instruction("a", "pruefen")]),
+    ]) {
+      expect(compare(before, now).processes).toMatchObject([
+        { process: "process:p2p", change: "uncovered", instructionMissing: true },
+      ]);
+    }
+    expect(compare(now, now).processes).toEqual([]);
   });
 
   test("a new process with its test cases, each once; an archived one is none", () => {
@@ -380,4 +433,9 @@ test("documentsOfSystemSteps: the documents of the steps in a system and its mod
   ]);
   expect(found("element:erp.mm")).toEqual([["document:einkauf.bestellen", "bestellen"]]);
   expect(found("element:edi")).toEqual([]);
+  const archived = version([
+    p2p({ properties: { lifecycle: "end_of_life" } }),
+    instruction("bestellen", "bestellen"),
+  ]);
+  expect(documentsOfSystemSteps(archived.model, "element:erp")).toEqual([]);
 });

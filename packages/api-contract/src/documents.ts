@@ -303,7 +303,7 @@ export type DocumentStatesResponse = z.infer<typeof DocumentStatesResponse>;
 
 /**
  * How far a document is in the newer version of a comparison (#574), the first that applies: `elsewhere`, linked with `url`,
- * so nobody here can judge it; `waiting`, an open proposal for this version changes it; `not-revised`, it shows the mark of
+ * so nobody here can judge it; a text that is missing or cannot be read is `not-revised`; `waiting`, an open proposal for this version changes it; `not-revised`, it shows the mark of
  * #571, and since the older version its text is the same and nobody confirmed it; `step-changed`, it shows the mark although
  * somebody did; `taken-over`, no mark, but the department has not confirmed the text; `ready`, approved and no mark.
  */
@@ -329,6 +329,7 @@ export const AffectedDocumentReasonSchema = z.discriminatedUnion("reason", [
   z.object({ reason: z.literal("added") }),
   z.object({ reason: z.literal("removed") }),
   z.object({ reason: z.literal("text") }),
+  z.object({ reason: z.literal("no-text") }),
   z.object({ reason: z.literal("base-text"), document: DocumentKeySchema }),
   z.object({ reason: z.literal("facts"), changes: z.array(DocumentTargetChangeSchema) }),
   z.object({ reason: z.literal("element"), target: AnyElementKey, name: z.string() }),
@@ -341,6 +342,8 @@ export const AffectedDocumentSchema = z.object({
   documentKind: DocumentKindSchema.optional(),
   /** Absent for a document of the catalog. */
   department: OrgKeySchema.optional(),
+  /** The department's name, also when the change removed it. */
+  departmentName: z.string().optional(),
   /** What it is about, with the names of the newer version, or the former ones of what is gone. */
   places: z.array(
     z.object({
@@ -359,12 +362,12 @@ export const AffectedDocumentSchema = z.object({
 
 export type AffectedDocumentEntry = z.infer<typeof AffectedDocumentSchema>;
 
-/** A process that is new or whose steps changed. */
+/** A process that is new, whose steps changed, or that lacks a work instruction only since this change (`uncovered`). */
 export const AffectedProcessSchema = z.object({
   process: ProcessKeySchema,
   name: z.string(),
   department: OrgKeySchema,
-  change: z.enum(["added", "changed"]),
+  change: z.enum(["added", "changed", "uncovered"]),
   /** On a value stream and without a work instruction, whatever is chosen about the warnings (ADR-0050). */
   instructionMissing: z.boolean(),
   /** `review_status` as the model holds it. */

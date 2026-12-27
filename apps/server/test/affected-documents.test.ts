@@ -162,6 +162,65 @@ test("a text that main changed as well, under the name it has there", async () =
   ]);
 });
 
+test("after an update from main that kept the scenario's text, main's correction is still named", async () => {
+  const s = await start();
+  await scenario(s);
+  const written = await commit(s, SCENARIO, { [TEXT]: "Im neuen ERP.\n" });
+  const main = await commit(s, "main", { [TEXT]: "Korrigiert.\n" });
+  const url = "/api/v1/scenarios/neues-erp/refresh";
+  const body = {
+    expectedHead: written,
+    expectedMainHead: main,
+    resolutions: [{ path: TEXT, take: "proposal" }],
+  };
+  const updated = await call(s, { cookie: s.expert.cookie }, "POST", url, body);
+  expect(updated.status, JSON.stringify(updated.body)).toBe(200);
+  expect(await list(s)).toEqual({ [DOCUMENT]: "taken-over: text, base-text" });
+  // Main's text taken over by hand: nothing is left to compare.
+  await commit(s, SCENARIO, { [TEXT]: "Korrigiert.\n" });
+  expect(await list(s)).toEqual({});
+});
+
+test("a proposal that only renames a process does not make its documents wait", async () => {
+  const s = await start();
+  await scenario(s);
+  await commit(s, SCENARIO, NEW_SYSTEM);
+  const renamed = (NEW_SYSTEM[EINKAUF] as string).replaceAll("p2p", "beschaffen");
+  const sent = await call(s, { cookie: s.expert.cookie }, "POST", "/api/v1/proposals", {
+    title: "Umbenennen",
+    target: SCENARIO,
+    baseCommit: await s.workspace.resolve(SCENARIO),
+    origin: "editor",
+    changes: { upsert: [{ path: EINKAUF, content: renamed }] },
+    renamedKeys: { "process:p2p": "process:beschaffen" },
+  });
+  expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+  expect(await list(s)).toMatchObject({ [DOCUMENT]: "not-revised: facts" });
+  expect(await list(s, SCENARIO, `proposal/${sent.body.number}`)).toEqual({});
+});
+
+test("many open proposals leave the models of the open pages in memory", async () => {
+  const s = await start();
+  await scenario(s);
+  await commit(s, SCENARIO, NEW_SYSTEM);
+  for (const index of [1, 2, 3]) {
+    await propose(s, { [TEXT]: `Fassung ${index}.\n` }, SCENARIO);
+  }
+  const { models } = s.app;
+  const kept = vi.spyOn(models, "compiledCommit");
+  const aside = vi.spyOn(models, "compiledAside");
+  const waiting = (await affected(s)).documents.find(({ document }) => document === DOCUMENT);
+  expect(waiting).toMatchObject({ state: "waiting" });
+  const heads = await s.workspace.resolveAll(["proposal/1", "proposal/2", "proposal/3"]);
+  expect(aside.mock.calls.map(([commit]) => commit)).toEqual(expect.arrayContaining(heads));
+  expect(kept.mock.calls.filter(([commit]) => heads.includes(commit))).toEqual([]);
+  // Asked again, also after the scenario moved on: what each proposal changes is known.
+  aside.mockClear();
+  await commit(s, SCENARIO, { [EINKAUF]: einkauf({ order: "manual" }) });
+  await affected(s);
+  expect(aside).not.toHaveBeenCalled();
+});
+
 test("the processes that changed: their test cases, the review status and a missing instruction", async () => {
   const s = await start();
   await scenario(s);

@@ -1875,8 +1875,8 @@
         "ready_other": "{{count}} ready",
         "removed_one": "{{count}} removed",
         "removed_other": "{{count}} removed",
-        "stepChanged_one": "{{count}} with a step changed since",
-        "stepChanged_other": "{{count}} with a step changed since",
+        "stepChanged_one": "{{count}} with a step or system changed since",
+        "stepChanged_other": "{{count}} with a step or system changed since",
         "takenOver_one": "{{count}} taken over",
         "takenOver_other": "{{count}} taken over",
         "waiting_one": "{{count}} waiting for approval",
@@ -1887,6 +1887,7 @@
       "failed": "The list could not be loaded. Reload the page.",
       "fileName": "affected-documents",
       "kindAll": "All kinds",
+      "legend": "What the state means",
       "less": "Show less",
       "loading": "The list is being made …",
       "missing": "No work instruction",
@@ -1896,7 +1897,7 @@
         "added": "New",
         "change": "Change",
         "changed": "Changed",
-        "help": "Processes that are new or whose steps have changed.",
+        "help": "Processes that are new, whose steps have changed, or that now lack a work instruction.",
         "process": "Process",
         "status": "Status",
         "tests": "Test cases",
@@ -1905,7 +1906,8 @@
         "testsPart_other": "{{count}} test cases, {{ready}} of them ready",
         "testsReady_one": "{{count}} test case, ready",
         "testsReady_other": "{{count}} test cases, all ready",
-        "title": "Changed processes"
+        "title": "Changed processes",
+        "uncovered": "Work instruction now missing"
       },
       "reason": {
         "added": "The document is new.",
@@ -1913,6 +1915,8 @@
         "element": "{{name}} was changed.",
         "missingAdded": "The process is new and stands on a value stream.",
         "missingChanged": "The process was changed and stands on a value stream.",
+        "missingUncovered": "The process stands on a value stream and has had no work instruction since this change.",
+        "noText": "The text is missing or cannot be read.",
         "removed": "The document was removed.",
         "text": "The text was changed."
       },
@@ -1929,7 +1933,7 @@
       "stateHelp": {
         "elsewhere": "The text is kept in another system. C4visual cannot judge it.",
         "missing": "The process stands on a value stream and has no work instruction.",
-        "notRevised": "The step or the system is not what it was at the approval. Nobody has changed or confirmed the text since.",
+        "notRevised": "The step or the system is not what it was at the approval, and nobody has changed or confirmed the text since. A text that is missing or cannot be read stands here too.",
         "ready": "Approved, and the step is still what it was at the approval.",
         "stepChanged": "The text was edited or confirmed. After that the step or the system changed once more.",
         "takenOver": "The text is there, but the department has not approved it yet.",
