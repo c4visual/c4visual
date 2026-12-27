@@ -69,6 +69,7 @@ import { Route as RRefProcessIdRouteImport } from "./../routes/r.$ref.process.$i
 import { Route as RRefReviewIndexRouteImport } from "./../routes/r.$ref.review.index";
 import { Route as RRefReviewInterviewsRouteImport } from "./../routes/r.$ref.review.interviews";
 import { Route as RRefReviewLocalRouteImport } from "./../routes/r.$ref.review.local";
+import { Route as RRefReviewWaitingRouteImport } from "./../routes/r.$ref.review.waiting";
 import { Route as RRefEDataSourcesIndexRouteImport } from "./../routes/r.$ref.e.data-sources.index";
 import { Route as RRefEDataSourcesKeyRouteImport } from "./../routes/r.$ref.e.data-sources.$key";
 import { Route as RRefEDocumentsKeyRouteImport } from "./../routes/r.$ref.e.documents.$key";
@@ -379,6 +380,11 @@ const RRefReviewLocalRoute = RRefReviewLocalRouteImport.update({
   path: "/review/local",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefReviewWaitingRoute = RRefReviewWaitingRouteImport.update({
+  id: "/review/waiting",
+  path: "/review/waiting",
+  getParentRoute: () => RRefRoute,
+} as any);
 const RRefEDataSourcesIndexRoute = RRefEDataSourcesIndexRouteImport.update({
   id: "/e/data-sources/",
   path: "/e/data-sources/",
@@ -473,6 +479,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/process/$id": typeof RRefProcessIdRoute;
   "/r/$ref/review/interviews": typeof RRefReviewInterviewsRoute;
   "/r/$ref/review/local": typeof RRefReviewLocalRoute;
+  "/r/$ref/review/waiting": typeof RRefReviewWaitingRoute;
   "/r/$ref/e/": typeof RRefEIndexRoute;
   "/r/$ref/kpis/": typeof RRefKpisIndexRoute;
   "/r/$ref/process/": typeof RRefProcessIndexRoute;
@@ -537,6 +544,7 @@ export interface FileRoutesByTo {
   "/r/$ref/process/$id": typeof RRefProcessIdRoute;
   "/r/$ref/review/interviews": typeof RRefReviewInterviewsRoute;
   "/r/$ref/review/local": typeof RRefReviewLocalRoute;
+  "/r/$ref/review/waiting": typeof RRefReviewWaitingRoute;
   "/r/$ref/e": typeof RRefEIndexRoute;
   "/r/$ref/kpis": typeof RRefKpisIndexRoute;
   "/r/$ref/process": typeof RRefProcessIndexRoute;
@@ -607,6 +615,7 @@ export interface FileRoutesById {
   "/r/$ref/process/$id": typeof RRefProcessIdRoute;
   "/r/$ref/review/interviews": typeof RRefReviewInterviewsRoute;
   "/r/$ref/review/local": typeof RRefReviewLocalRoute;
+  "/r/$ref/review/waiting": typeof RRefReviewWaitingRoute;
   "/r/$ref/e/": typeof RRefEIndexRoute;
   "/r/$ref/kpis/": typeof RRefKpisIndexRoute;
   "/r/$ref/process/": typeof RRefProcessIndexRoute;
@@ -678,6 +687,7 @@ export interface FileRouteTypes {
     | "/r/$ref/process/$id"
     | "/r/$ref/review/interviews"
     | "/r/$ref/review/local"
+    | "/r/$ref/review/waiting"
     | "/r/$ref/e/"
     | "/r/$ref/kpis/"
     | "/r/$ref/process/"
@@ -742,6 +752,7 @@ export interface FileRouteTypes {
     | "/r/$ref/process/$id"
     | "/r/$ref/review/interviews"
     | "/r/$ref/review/local"
+    | "/r/$ref/review/waiting"
     | "/r/$ref/e"
     | "/r/$ref/kpis"
     | "/r/$ref/process"
@@ -811,6 +822,7 @@ export interface FileRouteTypes {
     | "/r/$ref/process/$id"
     | "/r/$ref/review/interviews"
     | "/r/$ref/review/local"
+    | "/r/$ref/review/waiting"
     | "/r/$ref/e/"
     | "/r/$ref/kpis/"
     | "/r/$ref/process/"
@@ -1257,6 +1269,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefReviewLocalRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/review/waiting": {
+      id: "/r/$ref/review/waiting";
+      path: "/review/waiting";
+      fullPath: "/r/$ref/review/waiting";
+      preLoaderRoute: typeof RRefReviewWaitingRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/e/data-sources/": {
       id: "/r/$ref/e/data-sources/";
       path: "/e/data-sources";
@@ -1419,6 +1438,7 @@ interface RRefRouteChildren {
   RRefProcessIdRoute: typeof RRefProcessIdRoute;
   RRefReviewInterviewsRoute: typeof RRefReviewInterviewsRoute;
   RRefReviewLocalRoute: typeof RRefReviewLocalRoute;
+  RRefReviewWaitingRoute: typeof RRefReviewWaitingRoute;
   RRefEIndexRoute: typeof RRefEIndexRoute;
   RRefKpisIndexRoute: typeof RRefKpisIndexRoute;
   RRefProcessIndexRoute: typeof RRefProcessIndexRoute;
@@ -1457,6 +1477,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefProcessIdRoute: RRefProcessIdRoute,
   RRefReviewInterviewsRoute: RRefReviewInterviewsRoute,
   RRefReviewLocalRoute: RRefReviewLocalRoute,
+  RRefReviewWaitingRoute: RRefReviewWaitingRoute,
   RRefEIndexRoute: RRefEIndexRoute,
   RRefKpisIndexRoute: RRefKpisIndexRoute,
   RRefProcessIndexRoute: RRefProcessIndexRoute,

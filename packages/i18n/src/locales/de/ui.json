@@ -4659,6 +4659,20 @@
       },
       "findings": {
         "empty": "Nichts zu prüfen.",
+        "kind": {
+          "capabilities": "Fähigkeiten",
+          "dataSources": "Datenquellen",
+          "documents": "Dokumente",
+          "files": "Dateien und Angaben",
+          "interfaces": "Schnittstellen",
+          "kpis": "Kennzahlen",
+          "local": "Lokale Elemente",
+          "masterData": "Stammdaten",
+          "processes": "Prozesse",
+          "shopFloor": "Shopfloor",
+          "systems": "Systeme",
+          "valueStreams": "Wertströme"
+        },
         "openDocument": "Dokument öffnen",
         "openProcess": "Prozess öffnen",
         "recordDataFlow": "Datenfluss erfassen",
@@ -9019,6 +9033,81 @@
       "checkout": "C4visual kann den Ordner „{{root}}“ nicht lesen, deshalb fehlen seine Befunde oder sind veraltet: {{reason}}",
       "file": "„{{path}}“ ist kein gültiges UTF-8, deshalb kann C4visual die Datei nicht prüfen. Speichern Sie sie nicht, solange sie � zeigt, sonst gehen die ursprünglichen Zeichen verloren. Klicken Sie in der Statusleiste von VS Code auf die Codierung, wählen Sie „Mit Codierung erneut öffnen“ und die tatsächliche Codierung der Datei, oft Western (Windows 1252), danach „Mit Codierung speichern“ und UTF-8. Bis dahin können andere Dateien Befunde zeigen, die daraus folgen.",
       "files": "{{count}} Dateien sind kein gültiges UTF-8, deshalb kann C4visual sie nicht prüfen: {{paths}}. Speichern Sie eine Datei nicht, solange sie � zeigt, sonst gehen die ursprünglichen Zeichen verloren. Klicken Sie in der Statusleiste von VS Code auf die Codierung, wählen Sie „Mit Codierung erneut öffnen“ und die tatsächliche Codierung der Datei, oft Western (Windows 1252), danach „Mit Codierung speichern“ und UTF-8. Bis dahin können andere Dateien Befunde zeigen, die daraus folgen."
+    }
+  },
+  "waiting": {
+    "action": {
+      "approve": "Prüfen und freigeben",
+      "compare": "Text prüfen",
+      "look": "Ansehen",
+      "read": "Lesen",
+      "resolve": "Konflikt lösen"
+    },
+    "all": "Alle {{count}} anzeigen",
+    "approval": {
+      "by": "Vorschlag {{number}} von {{author}}",
+      "byUnnamed": "Vorschlag {{number}}",
+      "conflict": "Der Text wurde inzwischen auch anderswo geändert. Zuerst löst ein Experte den Konflikt.",
+      "conflictExperts": "Sobald der Konflikt gelöst ist, kann die Abteilung ihn freigeben."
+    },
+    "changed": {
+      "since": "Zuletzt von {{person}} am {{date}} bestätigt oder freigegeben",
+      "sinceUnnamed": "Zuletzt am {{date}} bestätigt oder freigegeben"
+    },
+    "checking": "Einiges wird noch geprüft. Die Liste ergänzt sich gleich.",
+    "conflict": "Konflikt",
+    "elsewhere": {
+      "changed_one": "ein Dokument mit geändertem Schritt",
+      "changed_other": "{{count}} Dokumente mit geändertem Schritt",
+      "line": "Auch in <open>{{ref}}</open> wartet etwas: {{list}}.",
+      "proposals_one": "ein Vorschlag",
+      "proposals_other": "{{count}} Vorschläge",
+      "reports_one": "Hinweise an einer Stelle",
+      "reports_other": "Hinweise an {{count}} Stellen"
+    },
+    "empty": "Nichts wartet.",
+    "error": "Die Liste konnte nicht geladen werden.",
+    "fewer": "Weniger anzeigen",
+    "kind": {
+      "approval": "Zur Freigabe",
+      "changed": "Schritt geändert, Text prüfen",
+      "question": "Offene Rückfragen",
+      "report": "Hinweise von Lesern",
+      "revised": "Zusammen mit dem Schritt geändert"
+    },
+    "loading": "Wird geladen …",
+    "navLabel": "{{label}}, {{count}} zu erledigen",
+    "page": {
+      "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
+      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, und Vorschläge zu Dokumenten, deren Konflikt Sie lösen",
+      "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
+    },
+    "question": {
+      "answers": "Es antwortet: {{author}}",
+      "answersUnnamed": "Es antwortet, wer den Vorschlag gemacht hat",
+      "asked": "Rückfrage von {{asker}}",
+      "askedUnnamed": "Rückfrage"
+    },
+    "report": {
+      "gone": "gibt es in dieser Version nicht mehr",
+      "inProposal": "zu einem offenen Vorschlag",
+      "open_one": "Ein offener Hinweis vom {{date}}",
+      "open_other": "{{count}} offene Hinweise, der letzte vom {{date}}"
+    },
+    "revised": {
+      "by": "{{person}} hat am {{date}} Text und Schritt zusammen geändert",
+      "byUnnamed": "Text und Schritt wurden am {{date}} zusammen geändert",
+      "outdated": "Text oder Schritt haben sich gerade geändert. Lesen Sie das Dokument noch einmal."
+    },
+    "title": "Zu erledigen",
+    "unconfirmed": {
+      "changed_one": "Bei einem hat sich der Schritt geändert",
+      "changed_other": "Bei {{count}} hat sich der Schritt geändert",
+      "count_one": "Ein übernommenes Dokument hat die Abteilung noch nicht bestätigt.",
+      "count_other": "{{count}} übernommene Dokumente hat die Abteilung noch nicht bestätigt.",
+      "experts_one": "Ein übernommenes Dokument hat noch niemand bestätigt.",
+      "experts_other": "{{count}} übernommene Dokumente hat noch niemand bestätigt.",
+      "show": "In „Anleitungen“ ansehen"
     }
   },
   "wordImport": {

@@ -17,6 +17,7 @@ import {
 import type { ElementKey, OrgKey } from "@c4visual/model";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { callApi, refQueryKey, useSession } from "../../lib/api";
+import { refreshWaiting } from "../waiting/queries";
 
 /** An element, or a step of a process. */
 export interface ReportPlace {
@@ -116,6 +117,7 @@ export function useReportWrites() {
   const client = useQueryClient();
   const onSettled = () =>
     Promise.all([
+      refreshWaiting(client),
       client.invalidateQueries({ queryKey: REPORTS_KEY }),
       client.invalidateQueries({
         predicate: ({ queryKey }) => queryKey.at(-1) === "open-reader-reports",

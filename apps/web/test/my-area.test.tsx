@@ -162,7 +162,20 @@ describe("Mein Bereich page", () => {
     ).toBe("/r/main/masterdata/data-ownership");
 
     const review = screen.getByRole("region", { name: "Zu prüfen" });
-    expect(within(review).getByRole("heading").textContent).toBe("Zu prüfen · 8");
+    expect(within(review).getByRole("heading", { level: 2 }).textContent).toBe("Zu prüfen · 8");
+    // By kind (#573), each with its number.
+    const kinds = within(review)
+      .getAllByRole("heading", { level: 3 })
+      .map(({ textContent }) => textContent?.split(" · ") ?? []);
+    expect(kinds.map(([kind]) => kind).sort()).toEqual([
+      "Dokumente",
+      "Kennzahlen",
+      "Prozesse",
+      "Schnittstellen",
+      "Stammdaten",
+      "Wertströme",
+    ]);
+    expect(kinds.reduce((sum, [, count]) => sum + Number(count), 0)).toBe(8);
     expect(
       [...review.querySelectorAll("[data-code]")].map((card) => card.getAttribute("data-code")),
     ).toEqual(

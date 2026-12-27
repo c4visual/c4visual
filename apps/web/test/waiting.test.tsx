@@ -1,0 +1,292 @@
+// „Zu erledigen“ (#573) in the app: who sees the list and where, each kind with the way to where it is settled, the click „Gilt weiterhin“, the texts
+// that are only counted, the other versions, and the number at „Mein Bereich“.
+import type { Session, WaitingEntry, WaitingResponse } from "@c4visual/api-contract";
+import { type CompileResult, compile } from "@c4visual/engine";
+import { documentFileOf } from "@c4visual/model";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, describe, expect, test } from "vitest";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  json,
+  REFS,
+  refInfo,
+  renderApp,
+  session,
+} from "./helpers";
+
+const COMMIT = "2".repeat(40);
+const SCAN = "departments/lager/scan.md";
+const FILES = new Map([
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  ["catalog/catalog.c4v", 'company muster "Muster" {}\nsystem erp "ERP" { category erp }\n'],
+  [
+    "departments/lager/lager.c4v",
+    `department lager "Lager" {
+  process annehmen "Ware annehmen" {
+    step scannen "Scannen" { manual }
+  }
+  document scan "Ware scannen" {
+    kind work_instruction
+    file "scan.md"
+    describes annehmen step "scannen"
+  }
+}
+`,
+  ],
+  ["departments/zoll/zoll.c4v", 'department zoll "Zoll" {\n}\n'],
+]);
+let result: CompileResult;
+beforeAll(async () => {
+  result = await compile(FILES, [documentFileOf(SCAN, "x\n")]);
+});
+
+const AT = "2026-11-12T09:00:00.000Z";
+const approval = (proposal: number, conflict = false): WaitingEntry => ({
+  kind: "approval",
+  ref: "main",
+  department: "org:lager",
+  proposal,
+  title: `Anleitung ${proposal}`,
+  author: "Anna Weber",
+  updatedAt: AT,
+  conflict,
+});
+const about = {
+  ref: "main",
+  department: "org:lager",
+  document: "document:lager.scan",
+  name: "Ware scannen",
+  person: "Emil Expert",
+  since: AT,
+} as const;
+const EVERYTHING: WaitingEntry[] = [
+  approval(7),
+  approval(8, true),
+  {
+    kind: "question",
+    ref: "main",
+    department: "org:lager",
+    proposal: 9,
+    title: "Anleitung 9",
+    author: "Anna Weber",
+    asked: { by: "Lena Lager", at: AT },
+  },
+  {
+    kind: "report",
+    ref: "main",
+    department: "org:lager",
+    at: "main",
+    element: "process:annehmen",
+    step: "scannen",
+    name: "Ware annehmen",
+    stepName: "Scannen",
+    count: 2,
+    latest: "2026-11-11",
+    gone: false,
+  },
+  { kind: "changed", ...about },
+  { kind: "revised", ...about, confirm: "seal" },
+];
+
+function server(options: { answer?: Partial<WaitingResponse>; refuse?: boolean } = {}) {
+  let entries = [...(options.answer?.entries ?? [])];
+  const asked: string[] = [];
+  const confirmed: unknown[] = [];
+  const routes = async ({ method, url, body }: ApiRequest): Promise<Response | undefined> => {
+    if (/\/waiting\/count$/.test(url)) {
+      asked.push(url);
+      return json(200, { count: entries.length, complete: true });
+    }
+    if (/\/waiting\?/.test(url)) {
+      asked.push(url);
+      return json(200, {
+        commit: COMMIT,
+        unconfirmed: { count: 0, changed: 0 },
+        elsewhere: [],
+        complete: true,
+        ...options.answer,
+        entries,
+      } satisfies WaitingResponse);
+    }
+    if (method === "POST" && url.endsWith("/confirmation")) {
+      confirmed.push(body);
+      if (options.refuse) return apiErrorResponse(409, "conflict", { reason: "changed" });
+      entries = entries.filter(({ kind }) => kind !== "revised");
+      return json(200, {
+        document: about.document,
+        commit: COMMIT,
+        approval: { state: "approved", person: "Lena", at: AT, commit: COMMIT, channel: "rest" },
+        confirmation: null,
+      });
+    }
+    return undefined;
+  };
+  return { routes, asked, confirmed };
+}
+
+const keyuser = (over: Partial<Session> = {}) =>
+  session({ role: "keyuser", departments: ["org:lager"], ...over });
+
+const open = (
+  url: string,
+  who: Session,
+  given: ReturnType<typeof server>,
+  audience: "management" | "keyuser" | "expert" = who.role === "keyuser" ? "keyuser" : "expert",
+) =>
+  renderApp({
+    url,
+    session: who,
+    preferences: { audience },
+    refs: [...REFS, refInfo("scenario/erp-2027", "scenario")],
+    workspace: { result, files: FILES, commit: COMMIT, documents: new Map([[SCAN, "x\n"]]) },
+    routes: given.routes,
+  });
+
+const panel = async () => within(await screen.findByRole("region", { name: "Zu erledigen" }));
+
+describe("Mein Bereich", () => {
+  test("lists each kind in its order, with the way to where it is settled", async () => {
+    await open("/r/main/my-area", keyuser(), server({ answer: { entries: EVERYTHING } }));
+    const list = await panel();
+    await list.findByText("Anleitung 7");
+    expect(list.getAllByRole("heading").map(({ textContent }) => textContent)).toEqual([
+      "Zu erledigen · 6",
+      "Zur Freigabe · 2",
+      "Offene Rückfragen · 1",
+      "Hinweise von Lesern · 1",
+      "Schritt geändert, Text prüfen · 1",
+      "Zusammen mit dem Schritt geändert · 1",
+    ]);
+    const to = (name: string) => list.getByRole("link", { name }).getAttribute("href");
+    expect(to("Prüfen und freigeben: Anleitung 7")).toBe("/r/main/review/proposals/7");
+    // One in conflict stays, without the offer to approve it.
+    expect(list.queryByRole("link", { name: "Prüfen und freigeben: Anleitung 8" })).toBeNull();
+    expect(to("Ansehen: Anleitung 8")).toBe("/r/main/review/proposals/8");
+    expect(list.getByText(/Zuerst löst ein Experte den Konflikt/)).toBeTruthy();
+    expect(list.getByText("Es antwortet: Anna Weber")).toBeTruthy();
+    expect(to("Ansehen: Ware annehmen · Schritt „Scannen“")).toBe(
+      "/r/main/process/annehmen?step=scannen",
+    );
+    expect(list.getByText(/2 offene Hinweise/)).toBeTruthy();
+    expect(to("Text prüfen: Ware scannen")).toBe("/r/main/e/documents/document%3Alager.scan");
+    // No technical id for a KeyUser.
+    expect(document.querySelector("[data-waiting]")?.textContent).not.toContain("document:");
+  });
+
+  test("„Gilt weiterhin“ sends what the list was given, and the row goes", async () => {
+    const given = server({ answer: { entries: EVERYTHING } });
+    await open("/r/main/my-area", keyuser(), given);
+    const list = await panel();
+    await userEvent.click(
+      await list.findByRole("button", { name: "Gilt weiterhin: Ware scannen" }),
+    );
+    await waitFor(() =>
+      expect(list.queryByRole("button", { name: "Gilt weiterhin: Ware scannen" })).toBeNull(),
+    );
+    expect(given.confirmed).toEqual([{ confirm: "seal" }]);
+    expect(list.getByRole("heading", { level: 2 }).textContent).toBe("Zu erledigen · 5");
+    expect(document.activeElement).toBe(list.getByRole("heading", { level: 2 }));
+    expect(await screen.findByRole("link", { name: "Mein Bereich, 5 zu erledigen" })).toBeTruthy();
+  });
+
+  test("a click that comes too late says so", async () => {
+    await open(
+      "/r/main/my-area",
+      keyuser(),
+      server({ answer: { entries: EVERYTHING }, refuse: true }),
+    );
+    const list = await panel();
+    await userEvent.click(
+      await list.findByRole("button", { name: "Gilt weiterhin: Ware scannen" }),
+    );
+    expect((await list.findByRole("alert")).textContent).toMatch(/haben sich gerade geändert/);
+  });
+
+  test("with nothing left the unconfirmed texts are a number with the filter set, and other versions have a line", async () => {
+    await open(
+      "/r/main/my-area",
+      keyuser(),
+      server({
+        answer: {
+          unconfirmed: { count: 12, changed: 3 },
+          elsewhere: [{ ref: "scenario/erp-2027", proposals: 2, reports: 0, changed: 1 }],
+        },
+      }),
+    );
+    const list = await panel();
+    expect(await list.findByText("Nichts wartet.")).toBeTruthy();
+    expect(list.getByText(/^12 übernommene Dokumente/)).toBeTruthy();
+    const to = (name: string) => list.getByRole("link", { name }).getAttribute("href");
+    expect(to("In „Anleitungen“ ansehen")).toBe(
+      "/r/main/instructions?department=org%3Alager&state=taken-over",
+    );
+    expect(to("Bei 3 hat sich der Schritt geändert")).toBe(
+      "/r/main/instructions?department=org%3Alager&state=changed",
+    );
+    const line = document.querySelector("[data-elsewhere]");
+    expect(line?.textContent).toBe(
+      "Auch in scenario/erp-2027 wartet etwas: 2 Vorschläge und ein Dokument mit geändertem Schritt.",
+    );
+    expect(to("scenario/erp-2027")).toBe("/r/scenario%2Ferp-2027/my-area?department=org%3Alager");
+    // An offer is no task.
+    expect(screen.getByRole("link", { name: "Mein Bereich" })).toBeTruthy();
+  });
+
+  test("many of a kind are shown on a click", async () => {
+    const entries = Array.from({ length: 8 }, (_, index) => approval(index + 1));
+    await open("/r/main/my-area", keyuser(), server({ answer: { entries } }));
+    const list = await panel();
+    await list.findByText("Anleitung 1");
+    expect(list.getAllByRole("listitem")).toHaveLength(5);
+    await userEvent.click(list.getByRole("button", { name: "Alle 8 anzeigen" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(8);
+  });
+
+  test("not in Management mode, not for another department, not for a viewer", async () => {
+    for (const [who, audience, path] of [
+      [keyuser(), "management", "/r/main/my-area"],
+      [keyuser(), "keyuser", "/r/main/my-area?department=org%3Azoll"],
+      [session({ role: "viewer", departments: [] }), "management", "/r/main/my-area"],
+    ] as const) {
+      const given = server({ answer: { entries: EVERYTHING } });
+      const { unmount } = await open(path, who, given, audience);
+      await screen.findByRole("region", { name: "Zu prüfen" });
+      expect(screen.queryByRole("region", { name: "Zu erledigen" })).toBeNull();
+      expect(given.asked.filter((url) => url.includes("for="))).toEqual([]);
+      unmount();
+    }
+  });
+});
+
+describe("Prüfung", () => {
+  test("Experts have the tab with the list of what no department answers for", async () => {
+    const given = server({
+      answer: {
+        entries: [approval(8, true)],
+        elsewhere: [{ ref: "scenario/erp-2027", proposals: 0, reports: 1, changed: 0 }],
+      },
+    });
+    await open("/r/main/review/waiting", session({ role: "expert", departments: [] }), given);
+    const list = await panel();
+    expect(
+      (await list.findByRole("link", { name: "Konflikt lösen: Anleitung 8" })).getAttribute("href"),
+    ).toBe("/r/main/review/proposals/8");
+    // Whose it is.
+    expect(await list.findByText("Lager")).toBeTruthy();
+    expect(list.getByRole("link", { name: "scenario/erp-2027" }).getAttribute("href")).toBe(
+      "/r/scenario%2Ferp-2027/review/waiting",
+    );
+    expect(screen.getByRole("button", { name: "Zu erledigen", pressed: true })).toBeTruthy();
+    // No department of theirs, so no number.
+    expect(given.asked.some((url) => url.endsWith("/count"))).toBe(false);
+  });
+
+  test("a KeyUser is sent to Mein Bereich", async () => {
+    const given = server();
+    await open("/r/main/review/waiting", keyuser(), given);
+    expect(await screen.findByText(/steht unter „Mein Bereich“/)).toBeTruthy();
+    expect(given.asked.filter((url) => url.includes("for="))).toEqual([]);
+  });
+});
