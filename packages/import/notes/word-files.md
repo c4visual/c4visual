@@ -26,6 +26,10 @@ XML reader without them, writes HTML first and does not say what it left out.
 - **Steps stay together.** A picture between step 2 and step 3 becomes a part of step 2, or Markdown would end the
   list. Bullets do that only for lists in between, since bullets pages apart often share one list. A list that
   starts anew right behind another gets the other mark (`1)` for `1.`).
+- **Numbers and hidden text as Word shows them.** `test/word.test.ts` ("numbers as Word counts them") holds what
+  Word for Microsoft 365 showed for the same constructed files: a step in a deleted row does not count, one in a
+  hidden row does; a list whose style is missing has no numbers; a paragraph style and a character style that both
+  hide cancel each other out. Look it up in Word before changing one of them.
 - **Names.** Authors of changes and comments are attributes nobody reads. Fields and content controls that print a
   person or a path from the properties are left out and counted.
 - **A cropped picture comes back whole**: cutting it needs an image library (ADR-0014). `picture_cropped` says so,

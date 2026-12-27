@@ -131,15 +131,19 @@ existing files.
 
 ### Fixed
 
+- The search on „Anleitungen“ also shows the documents that hold a word only in their text when the word stands in many
+  names: names the page lists already no longer take their places under „Weitere Treffer“. A search that waited ten seconds
+  for others answers 503 as before, without a warning in the log each time (#624).
 - Three rare cases when Word files are brought in and more files of the same import follow (#603). A corrected file now
   goes into the open proposal that already replaces the text of the same document, and no longer makes a second one that
   conflicts with it. A file for a step or a document that is newer than the open proposal it belongs to no longer gets the
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
-- The search on „Anleitungen“ also shows the documents that hold a word only in their text when the word stands in many
-  names: names the page lists already no longer take their places under „Weitere Treffer“. A search that waited ten seconds
-  for others answers 503 as before, without a warning in the log each time (#624).
+- Word files come in closer to what Word shows (#632). A numbered step behind a table row that was deleted with tracked
+  changes keeps its right number, text that a paragraph style hides stays hidden also where a character style is
+  set in it, a picture's description such as „A: Startmaske“ is no longer taken for a file path, and the path of the
+  template that a field prints is left out as other paths are.
 
 ## [0.6.0] - 2026-12-27
 

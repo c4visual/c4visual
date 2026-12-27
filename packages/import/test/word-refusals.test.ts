@@ -6,6 +6,7 @@ import {
   drawing,
   inList,
   list,
+  markdownOf,
   NAMESPACES,
   numbering,
   p,
@@ -130,12 +131,27 @@ describe("damaged files are never read in part", () => {
     ["a table in a paragraph", `<w:p>${tbl(tr(tc(p("x"))))}</w:p>`],
     ["a cell without a row", tc(p("x"))],
     ["a row without a table", tr()],
+    ["a row in a row", tbl(`<w:tr>${tc(p("weg"))}${tr(tc(p("x")))}</w:tr>`)],
     [
       "a field without an end that would swallow the rest",
       `<w:p><w:r><w:fldChar w:fldCharType="begin"/><w:instrText>TOC</w:instrText><w:fldChar w:fldCharType="separate"/></w:r></w:p>${p("x")}`,
     ],
   ])("%s", (_, body) => {
     expect(refused({ body })).toBe("damaged");
+  });
+
+  test.each(["w:pPr", "w:rPr", "w:trPr"])("a stray cell in %s ends no other cell", (properties) => {
+    const stray = `<${properties}><w:tc/><${properties}/><w:tbl/><w:tr/><w:p/></${properties}>`;
+    const inRow = properties === "w:trPr" ? stray : "";
+    const inParagraph = properties === "w:pPr" ? stray : "";
+    const inRun = properties === "w:rPr" ? stray : "";
+    const text = (content: string) =>
+      `<w:p>${inParagraph}<w:r>${inRun}<w:t>${content}</w:t></w:r></w:p>`;
+    const body =
+      text("davor") +
+      tbl(`<w:tr>${inRow}${tc(text("a"))}${tc(text("b"))}</w:tr>`, tr(tc(p("c")), tc(p("d")))) +
+      p("danach");
+    expect(markdownOf(body)).toBe("davor\n\n| a | b |\n| --- | --- |\n| c | d |\n\ndanach\n");
   });
 
   test("a missing or unreadable text part", () => {
@@ -198,6 +214,12 @@ describe("hostile files", () => {
     const wide = tc(p("x"), '<w:gridSpan w:val="999999999"/>');
     expect(refused({ body: tbl(tr(wide), tr(wide)) })).toBe("read");
     expect(refused({ body: tbl(tr(...Array.from({ length: 100 }, () => wide))) })).toBe("damaged");
+    // Refused at the 501st column, not once all thirty million are there.
+    const empty = tc("", '<w:gridSpan w:val="63"/>');
+    expect(refused({ body: tbl(tr(empty.repeat(500_000))) })).toBe("damaged");
+    const skipped = '<w:tr><w:trPr><w:gridBefore w:val="63"/></w:trPr>';
+    expect(refused({ body: tbl(`${skipped}${tc(p("x")).repeat(437)}</w:tr>`) })).toBe("read");
+    expect(refused({ body: tbl(`${skipped}${tc(p("x")).repeat(438)}</w:tr>`) })).toBe("damaged");
     const rows = Array.from({ length: 20_000 }, () => tr(tc("")));
     const row = tr(...Array.from({ length: 7 }, () => wide), tc(p("x")));
     expect(refused({ body: tbl(row, ...rows) })).toBe("text_too_long");
@@ -232,5 +254,12 @@ describe("hostile files", () => {
     expect(refused({ body: p(mixed.join("")) })).toBe("read");
     const open = '<w:fldChar w:fldCharType="begin"/>'.repeat(8000);
     expect(refused({ body: p(`<w:r>${open}</w:r>`) })).toBe("damaged");
+  });
+
+  // Half a second; asking every content control around each text would be past the test's timeout.
+  test("texts in content controls without end", () => {
+    const depth = 300_000;
+    const nested = `<w:sdtContent>${r("a")}`.repeat(depth) + "</w:sdtContent>".repeat(depth);
+    expect(refused({ body: p(nested) })).toBe("read");
   });
 });
