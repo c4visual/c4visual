@@ -281,6 +281,12 @@ const approvalBase = {
   allowed: z.boolean(),
   /** Why not, as the refusal of a merge would name it. */
   refusal: RefusalReason.optional(),
+  /**
+   * What the server records for the texts of documents the caller lets in by merging it (ADR-0049 §7): „Freigegeben“ for those of
+   * these departments and, with `catalog`, for documents of the catalog, „Übernommen“ for all others. Says nothing about whether the caller may
+   * merge. A text that was approved in a scenario keeps that approval. An older server leaves it out: then nothing is known.
+   */
+  approves: z.object({ departments: z.array(OrgKeySchema), catalog: z.boolean() }).optional(),
 };
 
 /**
@@ -469,9 +475,14 @@ export const ProposalListItem = ProposalSummary.extend({
    * Open only: merging it into the target head would conflict (`git merge-tree`, `.bpmn` files
    * whole, as the review). `false` without a git call while it is not `stale`; the outcome is
    * cached by both heads. Left out for a closed proposal, while the check cannot run (the
-   * target branch or the head commit gone) and while it takes longer than the list waits (the next one has it).
+   * target branch or the head commit gone) and while there is no answer yet (`conflictPending`).
    */
   conflict: z.boolean().optional(),
+  /**
+   * The merge check behind `conflict` takes longer than the list waits, or is to be tried again: a later answer has it, so
+   * ask again. Left out when there is nothing to wait for, also once the check failed too often.
+   */
+  conflictPending: z.literal(true).optional(),
   /**
    * While `reviewState` is `changes_requested`: the latest Rückfrage that is not deleted. Left
    * out otherwise, and when every Rückfrage that keeps the state open was deleted.

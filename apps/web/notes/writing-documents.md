@@ -13,7 +13,7 @@ text ──readMarkdown──► Block[] ──docOf──► ProseMirror docume
 
 There is no second reader or writer of Markdown, and `schema.ts` allows exactly the closed subset (ADR-0049 §5), so a paste
 loses what is not in it. A new kind of block goes into the tree, the page, the schema, `docOf`/`treeOf` and
-`write-markdown.ts`, and into the random texts of `test/write-markdown.test.ts`, which checks the whole way.
+`write-markdown.ts`, and into the random texts of `test/random-markdown.ts`, with which `write-markdown.test.ts` checks the whole way.
 
 **One form.** `writeMarkdown` writes as the Word reader does (`packages/import/src/word/markdown.ts`), through
 `mdast-util-to-markdown`. `title` of a link and `info` of a code block are kept though no page shows them.
@@ -26,14 +26,17 @@ at 4, a pipe in a cell, HTML as text), bundled alone: ProseMirror with our tree 
 nothing lost; Tiptap 161 KiB, lost 3 and inserts a `<style>`; Lexical 182 KiB, lost 4. All are MIT and need no `eval`.
 
 **Saving** (`save-dialog.tsx`). A new document and a changed declaration are operations with the text as `extraChanges`,
-previewed and sent as every form's; the text the preview's version holds must be the one the work started from. The text
+previewed and sent as every form's. The preview is made on the newest version, which the page may not know yet: the text
+there must be the one the work started from, and the new one goes into the file which that version names. The text
 alone is no operation: `save-text.ts` sends a change set onto the version whose text is still that one, again when only
 something else moved. In both ways another person's change of the text ends in the note „Der Text wurde inzwischen
 geändert“, never in an overwrite; a text that is there already counts as saved (a lost answer); the server refuses what slips in between (ADR-0022, `planHash` and `ref_changed`).
 
 **The form keeps its seed** (`document-change.ts`): it compares with what it was filled from, never with a newer model.
 The id and the file of a new document are chosen when „Speichern …“ is pressed and stay: after the commit they count as
-taken.
+taken. The rule is the Word import's (`newDocumentPlace` in `packages/model`): the folder follows the language of the
+workspace, never the person's, and nothing takes an id or a file that an open proposal has, or on a proposal's version its
+target (`beside.ts`).
 
 **Drafts** (`document-draft.ts`) use the store of the `.c4v` editor (`lib/drafts.ts`) under a slot of their own, one per
 document and version, and per place for new ones; a sign-out removes them too. They hold the text the work started from.

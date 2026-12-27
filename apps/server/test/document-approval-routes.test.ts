@@ -22,6 +22,7 @@ import {
   roleMappings,
   users,
 } from "../src/db/schema.ts";
+import { CONFLICT_CHECK_WAIT_MS } from "../src/proposals/conflict-check.ts";
 import { seedProposals, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { sessionFor, userWith, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -83,10 +84,10 @@ interface Person {
   readonly userId: string;
 }
 
-async function setup() {
+async function setup(deps: { readonly conflictWaitMs?: number } = {}) {
   const { commits, copy } = seeded();
   const { repoPath, workspace } = await copy();
-  const server = await startServer({ config: { repoPath }, deps: { workspace } });
+  const server = await startServer({ config: { repoPath }, deps: { workspace, ...deps } });
   const person = async (name: string, grants: Parameters<typeof sessionFor>[1]) => {
     const made = await sessionFor(server, grants);
     await server.db
@@ -196,6 +197,10 @@ const refusal = ({ status, body }: { status: number; body: { details?: Forbidden
   status,
   body.details,
 ];
+/** What a merge records as approved (`approval.approves`): for a KeyUser of Lager, for an Expert, for a viewer or a token. */
+const LAGER_ONLY = { departments: ["org:lager"], catalog: false };
+const CATALOG_ONLY = { departments: [], catalog: true };
+const NOTHING = { departments: [], catalog: false };
 const TEXT = { [SCAN]: "# Scannen\n\nZuerst das Licht an.\n" };
 const MIXED = { [LAGER]: lager.replace('"Ware annehmen"', '"Ware prüfen"') };
 
@@ -660,6 +665,7 @@ describe("what a KeyUser does not approve", () => {
       reason: "scenario",
       allowed: false,
       refusal: "role",
+      approves: LAGER_ONLY,
     });
   });
 
@@ -813,10 +819,16 @@ describe("what clients are told", () => {
     await s.settled();
     await s.server.db.delete(proposalDocumentChecks);
     const first = approvals(await s.list(s.keyuser));
-    expect(first.get(text.number)).toEqual({ by: "checking", allowed: false, refusal: "role" });
+    expect(first.get(text.number)).toEqual({
+      by: "checking",
+      allowed: false,
+      refusal: "role",
+      approves: LAGER_ONLY,
+    });
     expect(approvals(await s.list(s.expert)).get(text.number)).toEqual({
       by: "checking",
       allowed: true,
+      approves: CATALOG_ONLY,
     });
     await s.settled();
     const told = async (who: Person) => {
@@ -828,21 +840,31 @@ describe("what clients are told", () => {
     const experts = { by: "experts", reason: "content" };
     const role = { allowed: false, refusal: "role" };
     expect(await told(s.colleague)).toEqual([
-      { ...department, allowed: true },
-      { ...experts, ...role },
+      { ...department, allowed: true, approves: LAGER_ONLY },
+      { ...experts, ...role, approves: LAGER_ONLY },
     ]);
+    const zoll = { departments: ["org:zoll"], catalog: false };
     expect(await told(s.stranger)).toEqual([
-      { ...department, allowed: false, refusal: "department" },
-      { ...experts, ...role },
+      { ...department, allowed: false, refusal: "department", approves: zoll },
+      { ...experts, ...role, approves: zoll },
     ]);
     expect(await told(s.viewer)).toEqual([
-      { ...department, ...role },
-      { ...experts, ...role },
+      { ...department, ...role, approves: NOTHING },
+      { ...experts, ...role, approves: NOTHING },
     ]);
     expect(await told(s.expert)).toEqual([
-      { ...department, allowed: true },
-      { ...experts, allowed: true },
+      { ...department, allowed: true, approves: CATALOG_ONLY },
+      { ...experts, allowed: true, approves: CATALOG_ONLY },
     ]);
+    // With a token of the same Expert a merge records „Übernommen“ throughout.
+    const { token } = await createApiToken(s.server.db, {
+      userId: s.expert.userId,
+      name: "Skript",
+      expiresInDays: 1,
+      scopes: ["read", "propose", "commit"],
+    });
+    const { body } = await s.call({ token }, "GET", `/api/v1/proposals/${text.number}`);
+    expect(body.approval).toEqual({ ...department, allowed: true, approves: NOTHING });
     // A closed proposal is nobody's to approve.
     await s.decline(s.keyuser, text.number);
     expect(await s.detail(s.keyuser, text.number)).not.toHaveProperty("approval");
@@ -876,7 +898,8 @@ describe("what clients are told", () => {
   });
 
   test("50 open document proposals: after a merge the list answers within one second and compiles nothing", async () => {
-    const s = await setup();
+    // As in the app: it does not wait for the merge checks either.
+    const s = await setup({ conflictWaitMs: CONFLICT_CHECK_WAIT_MS });
     const numbers = Array.from({ length: 50 }, (_, index) => 101 + index);
     const file = (number: number) => `departments/lager/d${number}.md`;
     const documents = numbers.map(

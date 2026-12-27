@@ -29,7 +29,7 @@ Ansicht zeigt. Rolle und Abteilungszuordnung bestimmen, was der Server erlaubt: 
 | Wer | Liest | Ändert |
 |---|---|---|
 | Eine Person mit einer App-Rolle | Das Unternehmensmodell | Was die Rolle erlaubt |
-| Ein Key-User | Das Unternehmensmodell | Vorschläge nur für die eigenen Abteilungen; den Status der Prozesse ihrer Abteilungen direkt |
+| Ein Key-User | Das Unternehmensmodell | Vorschläge nur für die eigenen Abteilungen; direkt den Status der Prozesse und die Freigabe der Anleitungen der eigenen Abteilungen |
 | Eine zum Interview eingeladene Person ohne Rolle | Nur ihr eigenes Interview | Nur den Vorschlag dieses Interviews, soweit erlaubt |
 
 Siehe [Key-User-Leitfaden](keep-your-department-current.md) und

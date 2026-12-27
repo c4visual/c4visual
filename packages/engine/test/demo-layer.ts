@@ -79,9 +79,15 @@ interface Hunk {
   readonly new: readonly string[];
 }
 
-/** The hunks of a unified diff, by the path it changes. */
-export function parsePatch(patch: string): ReadonlyMap<string, readonly Hunk[]> {
-  const files = new Map<string, Hunk[]>();
+/** What a patch does to one file: its hunks, and whether it adds the file (then one hunk, all of it new). */
+interface PatchedFile {
+  readonly added: boolean;
+  readonly hunks: readonly Hunk[];
+}
+
+/** What a unified diff does, by path: changes of existing files and new files. */
+export function parsePatch(patch: string): ReadonlyMap<string, PatchedFile> {
+  const files = new Map<string, { added: boolean; hunks: Hunk[] }>();
   const lines = patch.split("\n");
   if (lines.at(-1) === "") lines.pop();
   let hunks: Hunk[] | undefined;
@@ -93,13 +99,14 @@ export function parsePatch(patch: string): ReadonlyMap<string, readonly Hunk[]> 
       const target = lines[++index] ?? "";
       const from = line.slice(4);
       const to = target.startsWith("+++ ") ? target.slice(4) : undefined;
-      if (to === undefined || !from.startsWith("a/") || from.slice(2) !== to.slice(2)) {
-        throw new Error(`Only changes of an existing file are supported: ${line} / ${target}`);
+      const added = from === "/dev/null";
+      const path = to?.startsWith("b/") ? to.slice(2) : undefined;
+      if (path === undefined || !(added || from === `a/${path}`)) {
+        throw new Error(`Only changed and new files are supported: ${line} / ${target}`);
       }
-      const path = to.slice(2);
       if (files.has(path)) throw new Error(`${path} appears twice in the patch`);
       hunks = [];
-      files.set(path, hunks);
+      files.set(path, { added, hunks });
     } else if (line.startsWith("@@ ")) {
       const counts = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
       if (hunks === undefined || counts === null) throw new Error(`Unexpected hunk: ${line}`);
@@ -132,12 +139,21 @@ export function parsePatch(patch: string): ReadonlyMap<string, readonly Hunk[]> 
 /**
  * The files with a unified diff applied. Each hunk is found by its lines, not by its line
  * numbers, so an edit elsewhere in the same file does not break it; it must occur exactly once.
- * Only changes of existing files: the upload write path overlays a branch and cannot delete.
+ * A new file must not exist yet. No deletions: the upload write path overlays a branch.
  */
 export function applyPatch(files: FileSet, patch: string): FileSet {
   const result = new Map(files);
-  for (const [path, hunks] of parsePatch(patch)) {
+  for (const [path, { added, hunks }] of parsePatch(patch)) {
     const content = result.get(path);
+    if (added) {
+      if (content !== undefined) throw new Error(`The patch adds ${path}, which exists already`);
+      const [hunk] = hunks;
+      if (hunk === undefined || hunks.length > 1 || hunk.old.length > 0) {
+        throw new Error(`A new file is one hunk of added lines: ${path}`);
+      }
+      result.set(path, `${hunk.new.join("\n")}\n`);
+      continue;
+    }
     if (content === undefined) throw new Error(`The patch changes ${path}, which does not exist`);
     let lines = content.split("\n");
     for (const hunk of hunks) {

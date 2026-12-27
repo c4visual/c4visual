@@ -20,6 +20,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { ApiRequestError, callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
+import { notApproved } from "./document-review";
 import { TakenOverNote } from "./proposal-action-dialogs";
 import { PROPOSALS_QUERY_KEY } from "./queries";
 
@@ -53,7 +54,6 @@ export function useImportMerge(
   const { audience } = useAudience();
   const session = useSession().data;
   const role = session?.role;
-  const own = session?.departments ?? [];
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [pending, setPending] = useState<ImportMarks["pending"]>();
   const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
@@ -136,8 +136,7 @@ export function useImportMerge(
       ...new Set(
         offers
           .filter(({ number }) => marked.has(number))
-          .flatMap(({ departments }) => departments)
-          .filter((key) => !own.includes(key)),
+          .flatMap(({ approval, departments }) => notApproved(approval, departments)),
       ),
     ].sort(),
     result: outcome !== undefined && outcome.of === wordImport ? outcome.outcome : undefined,

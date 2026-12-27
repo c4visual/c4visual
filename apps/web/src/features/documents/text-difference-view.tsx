@@ -7,22 +7,21 @@ import { createContext, Fragment, type ReactNode, useContext, useMemo, useState 
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/utils";
 import { Segmented } from "../views/ui/panel";
-import { type Side, TextSides } from "./compare-dialog";
+import { BothSides, type Side } from "./compare-dialog";
+import { CELL_LOOK, QUOTE_LOOK } from "./document-look";
 import {
-  alignLook,
-  BULLET_LOOK,
-  CELL_LOOK,
-  HEAD_CELL_LOOK,
-  HEADING_LOOK,
-  HEADING_SIZE,
-  listSpace,
-  ORDERED_LOOK,
-  QUOTE_LOOK,
-  TABLE_FRAME_LOOK,
-  TABLE_LOOK,
-  TASK_BOX_LOOK,
-} from "./document-look";
-import { Blocks, Inlines, TextFrame, useMarkdownTree } from "./document-markdown";
+  Blocks,
+  columnsOf,
+  HeadingFrame,
+  Inlines,
+  ItemBlocks,
+  ItemFrame,
+  ListFrame,
+  RowFrame,
+  TableFrame,
+  TextFrame,
+  useMarkdownTree,
+} from "./document-markdown";
 import type { Block, Inline } from "./markdown-tree";
 import {
   type BlockDifference,
@@ -79,7 +78,7 @@ export function TextDifference(props: {
     return (
       <div className="space-y-4">
         <p className="text-sm text-text-muted">{t("documents.difference.sideBySide")}</p>
-        <TextSides left={before} right={after} />
+        <BothSides left={{ ...before, tree: old }} right={{ ...after, tree: now }} />
       </div>
     );
   }
@@ -199,13 +198,16 @@ function PartView({ part, heading }: { readonly part: BlockDifference; readonly 
   switch (part.kind) {
     case "line": {
       const { block, line } = part;
-      if (block.kind === "paragraph") return <LineView line={line} as="p" />;
-      const level = Math.min(6, block.level + heading - 1);
+      if (block.kind === "paragraph")
+        return <LineView line={line} frame={(text) => <p>{text}</p>} />;
       return (
         <LineView
           line={line}
-          as={`h${level}` as "h2"}
-          className={cn(HEADING_LOOK, HEADING_SIZE[block.level - 1])}
+          frame={(text) => (
+            <HeadingFrame level={block.level} heading={heading}>
+              {text}
+            </HeadingFrame>
+          )}
         />
       );
     }
@@ -222,22 +224,21 @@ function PartView({ part, heading }: { readonly part: BlockDifference; readonly 
   }
 }
 
+/** The words of a line in its `frame`, and below it the pictures that changed. */
 function LineView(props: {
   readonly line: LineDifference;
-  readonly as: "p" | "h2" | "span";
-  readonly className?: string;
+  readonly frame: (text: ReactNode) => ReactNode;
 }) {
-  const { line, as: Tag, className } = props;
+  const { line, frame } = props;
   return (
     <>
-      {line.pieces.length > 0 && (
-        <Tag className={className}>
-          {line.pieces.map((piece, index) => (
+      {line.pieces.length > 0 &&
+        frame(
+          line.pieces.map((piece, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one difference never change their order
             <PieceView key={index} {...piece} />
-          ))}
-        </Tag>
-      )}
+          )),
+        )}
       {line.pictures.map((pair, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: see above
         <PictureChange key={index} pair={pair} />
@@ -315,37 +316,25 @@ function ListView(props: {
   const { t } = useTranslation();
   const { heading, short } = useContext(ShownContext);
   const { block, items } = props;
-  const List = block.ordered ? "ol" : "ul";
   return (
-    <List className={cn(block.ordered ? ORDERED_LOOK : BULLET_LOOK, listSpace(block.tight))}>
+    <ListFrame list={block}>
       {withGaps(
         items,
         placesToShow(items, short),
         ({ state, item, blocks, number }) => (
-          <li
-            {...(block.ordered ? { value: number } : {})}
-            className={cn(
-              state === "added" && ADDED_PART,
-              state === "removed" && REMOVED_PART,
-              item.checked !== undefined && "list-none",
-            )}
+          <ItemFrame
+            item={item}
+            list={block}
+            number={number}
+            look={state === "added" ? ADDED_PART : state === "removed" ? REMOVED_PART : undefined}
           >
             <Spoken state={state} />
-            {item.checked !== undefined && (
-              <input
-                type="checkbox"
-                disabled
-                checked={item.checked}
-                aria-label={t(item.checked ? "documents.text.done" : "documents.text.open")}
-                className={cn(TASK_BOX_LOOK, "mr-2.5 align-[-2px]")}
-              />
-            )}
             {state === "rewritten" ? (
               <BlockDifferences parts={blocks} />
             ) : (
-              <Blocks blocks={item.blocks} heading={heading} />
+              <ItemBlocks item={item} tight={block.tight} heading={heading} />
             )}
-          </li>
+          </ItemFrame>
         ),
         (count) => (
           <li className="list-none text-sm text-text-muted">
@@ -353,7 +342,7 @@ function ListView(props: {
           </li>
         ),
       )}
-    </List>
+    </ListFrame>
   );
 }
 
@@ -365,70 +354,52 @@ function TableView({
   const { t } = useTranslation();
   const { short } = useContext(ShownContext);
   const { head, rows, align } = part;
-  const columns = Math.max(head.cells.length, ...rows.map(({ cells }) => cells.length));
-  const cellsOf = (row: RowDifference, cell: (content: ReactNode, column: number) => ReactNode) =>
+  const columns = columnsOf([head.cells, ...rows.map(({ cells }) => cells)]);
+  const cellsOf = (row: RowDifference): ReactNode[] =>
     row.state === "rewritten"
-      ? row.cells.map((line, column) => cell(<LineView line={line} as="span" />, column))
-      : row.cells.map((nodes, column) =>
-          cell(
-            <>
-              {column === 0 && <Spoken state={row.state} />}
-              <Inlines nodes={nodes} />
-            </>,
-            column,
-          ),
-        );
+      ? row.cells.map((line, column) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the cells of one difference never change their order
+          <LineView key={column} line={line} frame={(text) => <span>{text}</span>} />
+        ))
+      : row.cells.map((nodes, column) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: see above
+          <Fragment key={column}>
+            {column === 0 && <Spoken state={row.state} />}
+            <Inlines nodes={nodes} />
+          </Fragment>
+        ));
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a wide table scrolls, and by keyboard only when it can have the focus
-    <div
-      role="group"
-      aria-label={t("documents.text.table")}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
-      tabIndex={0}
-      className={TABLE_FRAME_LOOK}
-    >
-      <table className={TABLE_LOOK}>
-        <thead>
-          <tr>
-            {cellsOf(head, (content, column) => (
-              <th
-                key={column}
-                scope="col"
-                className={cn(HEAD_CELL_LOOK, "bg-surface-subtle", alignLook(align[column]))}
-              >
-                {content}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {withGaps(
-            rows,
-            placesToShow(rows, short),
-            (row) => (
-              <tr
-                className={cn(
-                  row.state === "added" && "bg-accent-tint",
-                  row.state === "removed" && REMOVED,
-                )}
-              >
-                {cellsOf(row, (content, column) => (
-                  <td key={column} className={cn(CELL_LOOK, alignLook(align[column]))}>
-                    {content}
-                  </td>
-                ))}
-              </tr>
-            ),
-            (count) => (
-              <tr>
-                <td colSpan={columns} className={cn(CELL_LOOK, "text-text-muted")}>
-                  {t("documents.difference.skippedRows", { count })}
-                </td>
-              </tr>
-            ),
-          )}
-        </tbody>
-      </table>
-    </div>
+    <TableFrame>
+      <thead>
+        <RowFrame head cells={cellsOf(head)} columns={columns} align={align} />
+      </thead>
+      <tbody>
+        {withGaps(
+          rows,
+          placesToShow(rows, short),
+          (row) => (
+            <RowFrame
+              cells={cellsOf(row)}
+              columns={columns}
+              align={align}
+              look={
+                row.state === "added"
+                  ? "bg-accent-tint"
+                  : row.state === "removed"
+                    ? REMOVED
+                    : undefined
+              }
+            />
+          ),
+          (count) => (
+            <tr>
+              <td colSpan={columns} className={cn(CELL_LOOK, "text-text-muted")}>
+                {t("documents.difference.skippedRows", { count })}
+              </td>
+            </tr>
+          ),
+        )}
+      </tbody>
+    </TableFrame>
   );
 }

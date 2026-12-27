@@ -329,6 +329,8 @@ export interface AppDependencies {
    * time at startup (hourly), and how long that waits for a write to finish its own record (30 s).
    */
   readonly documentApprovals?: { readonly sweepIntervalMs?: number; readonly settleMs?: number };
+  /** How long a proposal list waits for its merge checks. Default: `CONFLICT_CHECK_WAIT_MS`. */
+  readonly conflictWaitMs?: number;
   /**
    * How often API tokens that expired long ago are deleted after the prune at startup.
    * Default: {@link TOKEN_PRUNE_INTERVAL_MS} (daily).
@@ -652,6 +654,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     models,
     workspace,
     limits: config.upload,
+    ...(deps.conflictWaitMs === undefined ? {} : { conflictWaitMs: deps.conflictWaitMs }),
     recordAudit,
     ...(refUpdateRecorded === undefined ? {} : { refUpdateRecorded }),
     log: app.log,

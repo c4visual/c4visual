@@ -42,7 +42,7 @@ existing files.
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: none in the app. Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Before the upgrade, check who holds the KeyUser role, since it now approves documents, and tell your KeyUsers and the works council about readers' reports; with mail switched on, tell them about the new mails too and check that the KeyUsers have an email address (entries below). Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
 
 ### Changed
 
@@ -73,6 +73,9 @@ existing files.
   Konto → „Benachrichtigungen“ with „Prüfanfragen“. Tell your KeyUsers before the upgrade, and update your record of processing
   activities ([Email notifications](docs/operate/email-notifications.md),
   [ADR-0036](docs/adr/0036-email-notifications.md#update-2026-12-27--whoever-decides-hears-of-it-and-a-weekly-summary)) (#573).
+- **A script that saves or merges the text of a document with an API token approves nothing any more.** The text reads „Übernommen von …“ also when
+  the token's owner is a KeyUser of the department, or an Expert for a document about a system. A login session approves as
+  before, and so does a git push. What is recorded already stays as it is (#627).
 - The number at „Prüfung“ no longer counts proposals that a department approves itself. They are still in the list. One in conflict counts again (#573).
 - „Zu prüfen“ in Mein Bereich groups the findings by what they are about (#573).
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
@@ -81,7 +84,7 @@ existing files.
   tested from 0.4.0 on. An older install upgrades the same way, untested: take the backup and, if you can, try a copy first
   ([Upgrade](docs/operate/install.md#upgrade)) (#619).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
-- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
+- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow a moment later, by itself (#569, #630).
 
 ### Added
 
@@ -126,15 +129,31 @@ existing files.
   a text somebody else changed meanwhile is never overwritten unasked. The first save of a text written elsewhere brings its
   Markdown into the one form C4visual writes; what readers see stays the same
   ([Write or correct an instruction](docs/use/keep-your-department-current.md#write-or-correct-an-instruction), #568).
+- **The demo company shows how instructions stay true while a system changes.** In its scenario `soll-2027` Einkauf starts with a
+  new ERP. The instruction and the test case at the step „Bestellung anlegen“ then read as not revised, so everyone can try the
+  revision, the approval and a reader's report. A demo that is loaded already keeps its old content; the public demo starts over
+  (above). The guides explain the work for departments, readers, project teams and admins
+  ([A tour with the demo company](docs/getting-started/tour.md#revise-an-instruction-for-the-new-erp), #575).
 
 ### Fixed
 
+- **„Word-Dateien einbringen“ no longer takes a file as sent that was never proposed.** When the import was gone on the
+  server, for example because the same person had opened three newer ones in other tabs, files that had been refused could leave
+  the table under „Vorschläge gesendet“. Now a file leaves it only when the server says that a proposal holds it or that the
+  document already has this text; every other one is read again and keeps what was entered. A file that is too large is
+  refused before the browser reads it (#621).
 - Three rare cases when Word files are brought in and more files of the same import follow (#603). A corrected file now
   goes into the open proposal that already replaces the text of the same document, and no longer makes a second one that
   conflicts with it. A file for a step or a document that is newer than the open proposal it belongs to no longer gets the
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
+- **„Mit main vergleichen“ marks what reads differently, and nothing else.** A list that got other numbers, or dots instead of
+  numbers, is marked now; a paragraph that is only wrapped differently in its file no longer is.
+- Word files come in closer to what Word shows (#632). A numbered step behind a table row that was deleted with tracked
+  changes keeps its right number, text that a paragraph style hides stays hidden also where a character style is
+  set in it, a picture's description such as „A: Startmaske“ is no longer taken for a file path, and the path of the
+  template that a field prints is left out as other paths are.
 
 ## [0.6.0] - 2026-12-27
 

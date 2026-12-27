@@ -16,9 +16,13 @@ sees the record, and it never fails the write (`document approvals not recorded`
 - nothing for a rename or a move the app recorded, and nothing for what a merge or a second branch brings along:
   a record whose commit the new head contains and the old one did not. No write replaces another write's record.
 
-`approved` needs the KeyUser role for the owning department at that moment (`loadAuthContext`), or Expert for a
-document of the catalog. A merge repaired after a crash (`RefUpdateEvent.recovered`) is never `approved`. Each step's
-`changed` says whether the version before had it with other facts (`sameFacts`: elements by key, so a new
+**Whose word approves** (`whose-word.ts`, #627) is one function, `speaksForOwner`: the KeyUser role for the owning department at that
+moment (`loadAuthContext`), or Expert for a document of the catalog. The callers differ only in `counts`: the record of a write takes a
+login session or a git push (`givesWord`), never an API token over REST, and no merge repaired after a crash
+(`RefUpdateEvent.recovered`); a confirmation takes a session. `approvesOf` tells clients the same beforehand (`approval.approves` of a
+proposal), so the web shows it and works nothing out.
+
+Each step's `changed` says whether the version before had it with other facts (`sameFacts`: elements by key, so a new
 display name of a system is no change).
 
 **The writer** (`writersOf`, ADR-0051): who wrote the text last before it was let in, beside who let it in. The author of the commit

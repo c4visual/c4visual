@@ -5,7 +5,11 @@ import { authorOf } from "../auth/author.ts";
 import type { UploadConfig } from "../config.ts";
 import { openDocuments } from "../proposals/proposed-documents.ts";
 import { IMAGE_CONTENT_SECURITY_POLICY } from "../web/security-headers.ts";
-import { type ProposeWordImportDependencies, proposeWordImport } from "../word-imports/propose.ts";
+import {
+  type ProposeWordImportDependencies,
+  proposalsOfImport,
+  proposeWordImport,
+} from "../word-imports/propose.ts";
 import { addContractRoute, BODY_OVERHEAD } from "./descriptors.ts";
 
 const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -91,6 +95,10 @@ export function registerWordImportRoutes(
     return undefined;
   });
 
+  addContractRoute(app, API.wordImportProposals, async ({ params }, request) => ({
+    proposals: await proposalsOfImport(deps, { id: params.id, principal: principalOf(request) }),
+  }));
+
   addContractRoute(app, API.saveWordImport, async ({ params, body }, request) => {
     const principal = principalOf(request);
     const saved = await proposeWordImport(
@@ -116,7 +124,7 @@ export function registerWordImportRoutes(
   });
 
   addContractRoute(app, API.proposedDocuments, async ({ query }) => ({
-    documents: (await openDocuments(deps.db, query.target)).map(({ file: _, ...rest }) => rest),
+    documents: await openDocuments(deps.db, query.target),
   }));
 
   addContractRoute(app, API.discardWordImport, async ({ params }, request) => {

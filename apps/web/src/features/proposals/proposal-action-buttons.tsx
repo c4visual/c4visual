@@ -153,7 +153,7 @@ export function ProposalActions(props: { readonly context: ProposalReviewContext
     departments: session?.departments ?? [],
   };
   const actions = proposalActions(proposal, viewer);
-  const word = mergeWord(proposal, review, viewer);
+  const word = mergeWord(proposal, review);
   const model = useCompiled(proposal.head).data?.model;
   const names = diagnosticLabels(model, "keyuser", review);
 
@@ -222,7 +222,7 @@ export function ProposalActions(props: { readonly context: ProposalReviewContext
         proposal={proposal}
         request={merging}
         word={word}
-        takenOver={takenOverFrom(proposal, review, viewer).map((key) => names.element(key))}
+        takenOver={takenOverFrom(proposal, review).map((key) => names.element(key))}
         open={dialog === "merge"}
         onClose={closeDialog}
         onReloadProblem={setNotice}

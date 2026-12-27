@@ -192,7 +192,9 @@ eigenen Tokens in der App an; Admins sehen jedes Token und widerrufen jedes davo
      auf `proposal/*`; „Ändern“ (Experten und Admins) speichert direkt auf `main` und in Szenarien,
      legt Szenarien und Snapshots an, übernimmt oder lehnt Vorschläge ab und pusht `main` und
      `scenario/*` mit Git. Der Dialog warnt, dass ein Token mit „Ändern“ `main` ohne Prüfung
-     ändert; legen Sie eines nur dort an, wo das nötig ist.
+     ändert; legen Sie eines nur dort an, wo das nötig ist. Über dem Text eines Dokuments, den jemand
+     mit einem Token über die API speichert oder übernimmt, steht „Übernommen von …“, nie „Freigegeben
+     von …“, gleich wem das Token gehört. Ein Git-Push zählt als Wort der Person, die pusht.
 3. „Token angelegt“ zeigt das Token **einmal**, mit dem, was einzufügen ist: dem Befehl für Claude
    Code, der URL und dem Header für andere MCP-Clients und, für Experten und Admins, den
    Git-Zeilen. C4visual speichert nur einen Hash des Tokens und kann es nicht erneut zeigen: Ein
@@ -454,8 +456,8 @@ die heute kein Dokument nennt. Sie zu löschen gibt Platz frei und sperrt nichts
 
 ### In der Freigabe eines Dokuments
 
-Jeder Text eines Dokuments nennt, wer ihn freigegeben oder übernommen hat, für alle, die das Modell lesen, und
-auf seinem Ausdruck. Dieser Eintrag läuft nicht ab, und die App hat keine Aktion, die einen Namen daraus
+Jeder Text eines Dokuments nennt, wer ihn freigegeben oder übernommen und wer ihn zuletzt bestätigt hat, für alle, die das Modell lesen, und
+auf seinem Ausdruck. Diese Einträge laufen nicht ab, die Fassungen nennen auch, wer jeden Text geschrieben hat, und die App hat keine Aktion, die einen Namen daraus
 entfernt: Eine Anweisung in der Fertigung muss noch sagen, wer hinter ihr steht. Sprechen Sie vor den ersten
 Dokumenten mit dem Betriebsrat darüber ([ADR-0049](../../adr/0049-documents-belong-to-processes-and-steps.md)).
 

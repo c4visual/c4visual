@@ -7,11 +7,12 @@ const DraftsContext = createContext<Drafts | undefined>(undefined);
  * What a page with unsaved work registers so a sign-out asks before the session ends (the
  * editor): `confirm` asks the user (true: sign out); `release` follows once the
  * session has ended, so the page writes no draft and asks nothing more while the app forgets the
- * user and leaves.
+ * user and leaves. `failed` follows instead when the server did not end the session: the page stays.
  */
 export interface SignOutGuard {
   readonly confirm: () => Promise<boolean>;
   readonly release: () => void;
+  readonly failed?: () => void;
 }
 
 /** The registered guard: one page at a time registers one. */

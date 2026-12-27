@@ -983,5 +983,6 @@ export {
   WordImportParams,
   WordImportPictureFile,
   WordImportPictureParams,
+  WordImportProposalsResponse,
   WordImportRow,
 } from "./word-imports";

@@ -6,6 +6,7 @@ import { inArray } from "drizzle-orm";
 import { authorizeChange, type Principal, type Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import { proposalDocumentChecks } from "../db/schema.ts";
+import { approvesOf, givesWord } from "../documents/whose-word.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { ProposalLog } from "./core.ts";
 import { type DocumentDecision, documentApprovalAt, fromScenario } from "./document-approval.ts";
@@ -334,7 +335,11 @@ export function proposalApprovalOf(
     transport,
     documentsOf: department,
   });
-  const rights = verdict.allowed ? { allowed: true } : { allowed: false, refusal: verdict.reason };
+  const { role, departments, tokenId } = principal;
+  const rights = {
+    ...(verdict.allowed ? { allowed: true } : { allowed: false, refusal: verdict.reason }),
+    approves: approvesOf({ role, departments, counts: givesWord({ tokenId, transport }) }),
+  };
   if (answer === undefined) return { by: "checking", ...rights };
   return "department" in answer
     ? {

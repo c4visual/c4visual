@@ -17,8 +17,9 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   `pictures/clean.ts`), so they have the hash they will have in the store.
 - **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 2000 MB for all, three open imports per
   person; a fourth discards the person's oldest. No variables: the file and the picture have theirs.
-- **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a second save
-  nor the removal of a file touches it. `take(files)` puts their pictures into the store, all or none
+- **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a newer import,
+  a second save nor the removal of a file touches it. Whatever deletes takes the import's row lock first and looks at
+  `saving` then; `save` marks it first and waits for the row. `take(files)` puts their pictures into the store, all or none
   (`PictureService.addCleaned`), and answers the final texts; `done(files)` takes them out of the import, which goes with
   its last file. What `work` did not finish stays. Pictures nobody names in the end show as unused after 30 days.
 - **A picture an admin removed for good** is left out when the file is read and again when the import is saved,
@@ -45,12 +46,12 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   Otherwise it is not touched, because a refresh also ends a "Rückfrage". A refresh that needs a person is refused
   with the number of the proposal (`ProposalBehindDetails`), and the page says so.
 - **Order in one group:** rights on the folder, whether the folder can be written to at all, names, pictures, the proposal.
-  `FreeNames` must always find a name: a condition that refuses every candidate would loop for ever, so what
+  `newDocumentPlace` must always find a name: a condition that refuses every candidate would loop for ever, so what
   concerns the folder is checked before it.
 - **Names:** ids and files are free on the target, among the documents that open operation proposals add
   (`proposals/proposed-documents.ts`) and among the files that documents name without having them. One request at a time
-  chooses and proposes (`WordImportService.choosing`). Folders as in the example workspace, by the workspace's language,
-  in the spelling the workspace has already.
+  chooses and proposes (`WordImportService.choosing`). The rule for the folder, the file and the id is
+  `newDocumentPlace` in `packages/model`, the same for a document written in the app.
 - **A replaced document** keeps its declaration. The operation is `setDocumentField` with the file it has, which changes
   nothing and names the document in the review; the text comes as an extra file. A text that several documents share, or
   one in another system, becomes a new file. The same text is no proposal (`unchanged`).
@@ -58,5 +59,7 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   event of a later commit names those that joined (`request` in its data, stored with the commit's records and kept in
   its write intent; the API leaves it out). The next save finds them (`earlierProposals`, after the open write intents are
   finished) and proposes only the others.
+- **What became of a file** says only `wordImportProposals` (`proposalsOfImport`, from the same records, also when the
+  import is gone): the page asks it after a lost answer. A missing import or file is no proof of a proposal.
 - **Time:** `write/steps.ts` starts new steps for 20 s (`STEPS_BUDGET_MS`) and answers the rest as `waiting`; one refused step
   stops no other. `proposals/merge-import.ts` uses the same for merging marked proposals.

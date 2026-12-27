@@ -17,7 +17,7 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
   `SnapshotSource` and an optional note; `scenario` with a `RefSlug` and a `ScenarioSource`),
   reads the example the manifest names (`FolderWorkspace`: the workspace files and the texts of its
   documents, so its README stays out) and applies each commit step's patch in memory (`applyPatch`: hunks found by their
-  lines, exactly once; only changes of existing files). A broken layer throws before the first
+  lines, exactly once; changed and new files, no deleted ones). A broken layer throws before the first
   write (500, logged). `packages/engine/test/demo-layer.ts` holds the same patch reader for the
   layer's own test (the engine test cannot import the server); `test/demo-patch-reader.test.ts`
   cross-checks the two on the layer's patches and broken variants of them (hunks, files

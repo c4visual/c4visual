@@ -110,6 +110,29 @@ const withoutBlocks = (text) =>
 /** The text with inline code blanked out as well: what remains can hold links. */
 const prose = (text) => withoutBlocks(text).replace(/(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g, blank);
 
+/**
+ * The numbered items that neither start at 1 nor go on counting in their section: a list a merge has cut in two. A stray
+ * item that happens to fit the count is not seen.
+ */
+function cutLists(text) {
+  const cut = [];
+  let last = 0;
+  let before = "";
+  withoutBlocks(text)
+    .split("\n")
+    .forEach((line, index) => {
+      const number = /^(\d+)\. /.exec(line)?.[1];
+      if (/^#{1,6} /.test(line)) last = 0;
+      // In the middle of a sentence a number is no list item; right below a finished one it was meant as one.
+      else if (number !== undefined && /^(?:$|\s|\d+\. )|[.:!?)]$/.test(before)) {
+        if (Number(number) !== 1 && Number(number) !== last + 1) cut.push(index + 1);
+        last = Number(number);
+      }
+      before = line;
+    });
+  return cut;
+}
+
 /** GitHub's heading anchor: lower case, punctuation dropped, each space a hyphen. */
 function slug(heading) {
   return heading
@@ -200,6 +223,17 @@ describe("docs links", () => {
         !anchorsOf(link.target).has(link.anchor.toLowerCase()),
     );
     expect(broken.map(where)).toEqual([]);
+  });
+
+  test("a numbered list starts at 1 or goes on counting in its section (#617)", () => {
+    expect(cutLists("## A\n\n1. a\n2. b\n\nText.\n\n3. c\n\n## B\n\n1. a\n")).toEqual([]);
+    expect(cutLists("## A\n\n1. a\n2. b\n\n## B\n\n1. a\n2. b\n\nOn the\n16. day.\n")).toEqual([]);
+    expect(cutLists("## A\n\n1. a\n2. b\n\n## B\n\nText.\n\n3. c\n")).toEqual([10]);
+    expect(cutLists("## A\n\n1. a\n2. b\n3. c\n\nText.\n3. d\n")).toEqual([8]);
+    const guides = DOCS.filter((file) => !isInternal(file) && file !== "CHANGELOG.md");
+    expect(guides.flatMap((file) => cutLists(read(file)).map((line) => `${file}:${line}`))).toEqual(
+      [],
+    );
   });
 
   test("no user doc links into CLAUDE.md, process/ or design/", () => {

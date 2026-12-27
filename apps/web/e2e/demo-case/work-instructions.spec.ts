@@ -1,7 +1,8 @@
 // One case from start to end on the demo company (#565), which later releases extend: Einkauf brings in a Word file for
 // a step of Procure-to-Pay, an Expert merges the proposal, and a viewer finds the instruction, reads it and sees who
 // took it over, on its page and beside the process. The department says that the text holds; then its step gets another
-// system, the text says so by itself, and the department confirms it again (#571).
+// system, the text says so by itself, and the department confirms it again (#571). In the scenario a step moves to a new
+// ERP: the department revises and approves its instruction, a viewer reports a mistake, and it is corrected (#575).
 //
 // The Playwright project `demo-case` on a stack of its own (`pnpm e2e --demo -- --project demo-case`, CI job e2e): the
 // case changes `main`, and the guides' screenshots of the other demo stack show `main` as it was loaded.
@@ -239,4 +240,106 @@ test("the step gets another system: the text says so, and the department confirm
   await expect(theirs.getByRole("button", click)).toHaveCount(0);
   await shot(theirs, info, "9-confirmed");
   await other.close();
+});
+
+// The same department while a system changes (#575): in the demo's scenario the step „Bestellung anlegen“ runs in a new ERP.
+const SCENARIO = `/r/${encodeURIComponent("scenario/soll-2027")}`;
+const ORDER = "Bestellung anlegen";
+const row = (page: Page, id: string) => page.locator(`tr[data-affected="document:einkauf.${id}"]`);
+const openReports = (page: Page) => page.locator("[data-open-reports]");
+const MISTAKE = "Im neuen ERP gibt es keinen Knopf „Sichern“. Er heißt „Speichern“.";
+
+/** Writes `words` at the end of the short line `line` of the open text, then saves and approves it in one step. */
+async function writeAndApprove(page: Page, line: string, words: string) {
+  await page
+    .getByRole("textbox", { name: t("documents.write.text") })
+    .getByText(line)
+    .click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(words);
+  await page
+    .getByRole("button", { name: t("documents.write.saveButton"), exact: true })
+    .first()
+    .click();
+  const saving = page.getByRole("dialog", { name: t("documents.write.save.title"), exact: true });
+  await saving.getByRole("button", { name: t("edit.submit.approve"), exact: true }).click();
+  await expect(saving.getByText(t("documents.write.save.approved"), { exact: true })).toBeVisible();
+  await saving
+    .getByRole("button", { name: t("proposals.local.promote.close"), exact: true })
+    .click();
+}
+
+test("the scenario moves a step to a new ERP: the Key-User revises its instruction and approves it", async ({
+  page,
+}, info) => {
+  await signIn(page, "keyuser-einkauf", `${SCENARIO}/instructions/changes`, COMPANY);
+  await expect(row(page, "bestellung_anlegen")).toHaveAttribute("data-state", "not-revised");
+  await expect(row(page, "bestellung_testen")).toHaveAttribute("data-state", "not-revised");
+  // The approval by signature stays as it is, and so does its instruction.
+  await expect(row(page, "bestellung_freigeben")).toHaveCount(0);
+  await shot(page, info, "10-affected");
+
+  await row(page, "bestellung_anlegen").getByRole("link", { name: ORDER, exact: true }).click();
+  const standing = page.locator("[data-document-standing]");
+  await expect(standing.getByText(t("documents.standing.step.takenOver"))).toBeVisible();
+  await expect(standing.getByRole("listitem")).toContainText("Neues ERP");
+  await shot(page, info, "11-step-changed");
+
+  await page.getByRole("link", { name: t("documents.write.edit"), exact: true }).click();
+  await writeAndApprove(
+    page,
+    "Das ERP vergibt die Bestellnummer.",
+    " Das neue ERP gibt die Bestellung sofort an das heutige weiter.",
+  );
+  await expect(page.getByText("sofort an das heutige weiter")).toBeVisible();
+  await expect(page.locator("[data-approval]")).toContainText(
+    upToDate("documents.approval.approved"),
+  );
+  await expect(standing).toHaveAttribute("data-document-standing", "holds");
+
+  await page.goto(`${SCENARIO}/instructions/changes`);
+  await expect(row(page, "bestellung_anlegen")).toHaveAttribute("data-state", "ready");
+  await expect(row(page, "bestellung_testen")).toHaveAttribute("data-state", "not-revised");
+  await shot(page, info, "12-ready");
+});
+
+test("a viewer reports a mistake in it, without a name", async ({ page }, info) => {
+  await signIn(page, "viewer", `${SCENARIO}/instructions`, COMPANY);
+  await page.getByRole("link", { name: ORDER, exact: true }).click();
+  await page.getByRole("button", { name: t("readerReports.button"), exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: t("readerReports.title"), exact: true });
+  await dialog.getByText(t("readerReports.kind.wrong"), { exact: true }).click();
+  await dialog.getByLabel(t("readerReports.text"), { exact: true }).fill(MISTAKE);
+  await shot(page, info, "13-report");
+  await dialog.getByRole("button", { name: t("readerReports.send"), exact: true }).click();
+  await expect(page.getByText(t("readerReports.sent.title"), { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: t("readerReports.sent.close"), exact: true }).click();
+  await expect(openReports(page)).toHaveAttribute("data-open-reports", "1");
+});
+
+test("the Key-User corrects the text from the report, approves it and closes the report", async ({
+  page,
+}, info) => {
+  await signIn(page, "keyuser-einkauf", `${SCENARIO}/instructions`, COMPANY);
+  await page.getByRole("link", { name: ORDER, exact: true }).click();
+  const card = page.locator("[data-reader-report]");
+  await expect(card).toContainText(MISTAKE);
+  await expect(card).not.toContainText(OIDC_USERS.viewer.name);
+  await expect(page.getByText("sofort an das heutige weiter")).toBeVisible();
+  await shot(page, info, "14-report-card");
+  await card.getByRole("link", { name: t("readerReports.action.correct"), exact: true }).click();
+  await expect(page.getByText(MISTAKE)).toBeVisible();
+  await writeAndApprove(
+    page,
+    "Das ERP vergibt die Bestellnummer.",
+    " Der Knopf heißt dort Speichern.",
+  );
+
+  const closing = page.getByRole("dialog", { name: t("readerReports.close.title"), exact: true });
+  await closing
+    .getByRole("button", { name: t("readerReports.close.confirm"), exact: true })
+    .click();
+  await expect(page.getByText("Der Knopf heißt dort Speichern.")).toBeVisible();
+  await expect(openReports(page)).toHaveCount(0);
+  await shot(page, info, "15-corrected");
 });

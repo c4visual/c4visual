@@ -108,11 +108,13 @@ export class WordImportService {
         .values({ createdBy: person.userId, createdAt, expiresAt })
         .returning({ id: wordImports.id });
       if (created === undefined) throw new Error("the import was not created");
+      // Locked before `saving` is read: a save that starts now waits, and finds its import gone.
       const older = await tx
         .select({ id: wordImports.id })
         .from(wordImports)
         .where(eq(wordImports.createdBy, person.userId))
-        .orderBy(desc(wordImports.createdAt), desc(wordImports.id));
+        .orderBy(desc(wordImports.createdAt), desc(wordImports.id))
+        .for("update");
       const dropped = older
         .map(({ id }) => id)
         .filter((id) => id !== created.id && !this.saving.has(id))
@@ -122,6 +124,7 @@ export class WordImportService {
         id: created.id,
         createdAt: createdAt.toISOString(),
         expiresAt: expiresAt.toISOString(),
+        maxFileBytes: this.deps.uploads.maxBytes,
         files: [],
       };
     });
@@ -240,18 +243,18 @@ export class WordImportService {
   /** Takes a file out of the import, with the pictures only it shows. */
   async removeFile(person: Person, id: string, file: string): Promise<void> {
     await this.file(person, id, file);
-    if (this.saving.has(id)) throw new ApiProblem("conflict", "The import is being saved");
     await this.db.transaction(async (tx) => {
-      await this.find(person, id, tx);
+      await this.findUnsaved(person, id, tx);
       await this.dropFiles(tx, id, [file]);
     });
   }
 
   /** Deletes the import with everything in it. */
   async discard(person: Person, id: string): Promise<void> {
-    await this.find(person, id);
-    if (this.saving.has(id)) throw new ApiProblem("conflict", "The import is being saved");
-    await this.db.delete(wordImports).where(eq(wordImports.id, id));
+    await this.db.transaction(async (tx) => {
+      await this.findUnsaved(person, id, tx);
+      await tx.delete(wordImports).where(eq(wordImports.id, id));
+    });
   }
 
   /**
@@ -273,7 +276,8 @@ export class WordImportService {
     }
     this.saving.add(id);
     try {
-      await this.find(person, id);
+      // `saving` is set and the row was free once: a removal under way is over, and a later one is refused.
+      await this.db.transaction((tx) => this.find(person, id, tx));
       const files = await this.texts(id);
       return await work({
         files,
@@ -285,6 +289,12 @@ export class WordImportService {
           ),
         done: (ids) =>
           this.db.transaction(async (tx) => {
+            // A file that is being added counts, with the pictures it shares with these.
+            await tx
+              .select({ id: wordImports.id })
+              .from(wordImports)
+              .where(eq(wordImports.id, id))
+              .for("update");
             await this.dropFiles(tx, id, ids);
             if ((await tx.$count(wordImportFiles, eq(wordImportFiles.import, id))) === 0)
               await tx.delete(wordImports).where(eq(wordImports.id, id));
@@ -300,12 +310,15 @@ export class WordImportService {
     id: string,
     files: readonly WordImportFileText[],
   ): Promise<WordImportFileText[]> {
-    const hashes = [...new Set(files.flatMap(({ pictures }) => pictures.map(({ hash }) => hash)))];
+    // Those the texts name, also one that the import lacks.
+    const hashes = [...new Set(files.flatMap(({ markdown }) => picturesOf(markdown)))];
     const refused = await this.deps.pictures.addCleaned(person, hashes, async (tx, hash) => {
       const [picture] = await tx
         .select({ ...pictureColumns, content: wordImportPictures.content })
         .from(wordImportPictures)
         .where(and(eq(wordImportPictures.import, id), eq(wordImportPictures.hash, hash)));
+      // All or none: a document must not name a picture that nobody stored.
+      if (picture === undefined) throw new Error("a picture of the import is gone");
       return picture;
     });
     return files.map((file) => ({
@@ -347,17 +360,24 @@ export class WordImportService {
 
   /** Deletes the imports whose time is over; answers how many. */
   async prune(): Promise<number> {
-    const saving = [...this.saving];
-    const gone = await this.db
-      .delete(wordImports)
-      .where(
-        and(
-          lte(wordImports.expiresAt, this.now()),
-          saving.length === 0 ? undefined : notInArray(wordImports.id, saving),
-        ),
-      )
-      .returning({ id: wordImports.id });
-    return gone.length;
+    return this.db.transaction(async (tx) => {
+      const over = await tx
+        .select({ id: wordImports.id })
+        .from(wordImports)
+        .where(lte(wordImports.expiresAt, this.now()))
+        .orderBy(desc(wordImports.createdAt), desc(wordImports.id))
+        .for("update");
+      const gone = over.map(({ id }) => id).filter((id) => !this.saving.has(id));
+      if (gone.length > 0) await tx.delete(wordImports).where(inArray(wordImports.id, gone));
+      return gone.length;
+    });
+  }
+
+  /** The person's own import, held until the end of the transaction, unless it is being saved. */
+  private async findUnsaved(person: Person, id: string, tx: Database): Promise<void> {
+    await this.find(person, id, tx);
+    // Only now: a save that starts later waits for this transaction.
+    if (this.saving.has(id)) throw new ApiProblem("conflict", "The import is being saved");
   }
 
   /** The person's own import, while its time is not over; in a transaction, held until its end. */
