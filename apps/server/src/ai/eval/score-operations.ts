@@ -177,6 +177,14 @@ export function scoreOperationShare(
       case "restoreProcess":
         entity(op.process);
         break;
+      // The document operations are none of the interview's either (#562).
+      case "renameDocument":
+      case "setDocumentField":
+      case "removeDocument":
+        entity(op.document);
+        break;
+      case "addDocument":
+        break;
       case "setMaintainedBy":
         add("structured", "maintenance", op.group, op.department);
         break;

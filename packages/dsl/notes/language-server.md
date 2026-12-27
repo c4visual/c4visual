@@ -206,7 +206,8 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   without findings): on a process's header line (the line its CST node starts on),
   `removeProcess` with `removeReferences: true` (the own department's `triggers`, `notTriggers`
   and steps' `calls`; `QuickFix` `{ fix: "removeProcess", process }`),
-  offered only when the plan succeeds. A client whose `initialize` declared
+  offered only when the plan succeeds. A document that describes nothing else stays for the department
+  (`planKeepingDocuments`, ADR-0049 §3), since there is no dialog to ask in. A client whose `initialize` declared
   `resourceOperations` `delete` gets the process's `.bpmn` file as a `DeleteFile` with
   `ignoreIfNotExists` (the server passes its resolved path as `workspacePaths`: it sees no
   `.bpmn` files, so the planner still checks that no other process names it); another client

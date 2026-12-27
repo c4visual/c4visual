@@ -879,6 +879,70 @@ const SUMMARIES: readonly (readonly [OperationSummary, string])[] = [
     { op: "setProcessReviewStatus", process: "process:auftrag", status: null },
     "Status von Prozess Auftrag erfassen entfernen",
   ),
+  // The document operations (#562).
+  sample(
+    {
+      op: "addDocument",
+      department: "org:vertrieb",
+      name: "Angebot schreiben",
+      kind: "work_instruction",
+      url: "https://dms.example/1",
+      describes: [{ target: "process:o2c", step: "Task_Auftrag" }],
+    },
+    "Dokument „Angebot schreiben“ (Arbeitsanweisung) für Order-to-Cash anlegen",
+  ),
+  sample(
+    {
+      op: "addDocument",
+      department: "org:vertrieb",
+      name: "Hausordnung",
+      kind: "test_case",
+      url: "https://dms.example/1",
+    },
+    "Dokument „Hausordnung“ (Testfall) in Vertrieb anlegen",
+  ),
+  sample(
+    { op: "addDocument", name: "Neustart", kind: "system_guide", file: "catalog/neustart.md" },
+    "Dokument „Neustart“ (Systemanleitung) im Katalog anlegen",
+  ),
+  sample(
+    { op: "renameDocument", document: "document:vertrieb.angebot", name: "Angebote" },
+    "Dokument vertrieb.angebot umbenennen in „Angebote“",
+  ),
+  sample(
+    { op: "setDocumentField", document: "document:vertrieb.angebot", kind: "test_case" },
+    "Art des Dokuments vertrieb.angebot auf „Testfall“ setzen",
+  ),
+  sample(
+    { op: "setDocumentField", document: "document:vertrieb.angebot", url: "https://dms.example/2" },
+    "Adresse des Dokuments vertrieb.angebot ändern",
+  ),
+  sample(
+    {
+      op: "setDocumentField",
+      document: "document:vertrieb.angebot",
+      describes: [{ target: "process:o2c" }],
+    },
+    "Dokument vertrieb.angebot gehört zu Order-to-Cash",
+  ),
+  sample(
+    { op: "setDocumentField", document: "document:vertrieb.angebot", describes: [] },
+    "Dokument vertrieb.angebot keinem Prozess oder System mehr zuordnen",
+  ),
+  sample(
+    { op: "removeDocument", document: "document:vertrieb.angebot" },
+    "Dokument vertrieb.angebot löschen",
+  ),
+  sample(
+    {
+      op: "removeStep",
+      process: "process:o2c",
+      step: "Task_Auftrag",
+      keepDocuments: ["document:vertrieb.a", "document:vertrieb.b"],
+      removeDocuments: ["document:vertrieb.c"],
+    },
+    "Schritt Auftrag erfassen aus Order-to-Cash entfernen; bleibt für die Abteilung: vertrieb.a, vertrieb.b; wird gelöscht: vertrieb.c",
+  ),
 ];
 
 /** A text with every placeholder filled and no key left raw. */
@@ -1584,6 +1648,10 @@ describe("editProblem (errors of the edit routes)", () => {
     [
       { reason: "own_review_scale", params: { process: "process:auftrag" } },
       "Dieser Arbeitsbereich legt eigene Status fest (propertyScale review_status). Ändern Sie den Status im Editor.",
+    ],
+    [
+      { reason: "documents_unanswered", params: { documents: ["document:vertrieb.a"] } },
+      "Entscheiden Sie zuerst, was mit diesen Dokumenten geschieht: vertrieb.a. Sie gehören danach zu keinem Prozess mehr. Sie können für die Abteilung bleiben oder gelöscht werden.",
     ],
     [
       { reason: "unsupported_operation", params: { op: "setDescription" } },

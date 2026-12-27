@@ -789,6 +789,16 @@ byte-identical.
     with `removeNodes`), and its steps lose every `calls` that names it (the step stays). References elsewhere stay and break (C4V-REF-001, the gate's). Not
     idempotent. `test/edit-remove-process.test.ts` (a fixture across two departments and two
     files of one, CRLF and tabs, the example).
+  - `removeStep` and `removeProcess` and the documents (`ops/document-lines.ts`, ADR-0049 §3, #562): `lostLines` finds the
+    `describes` lines of the department's documents that name the process or the step, the documents that lose their last
+    one and the answer for them (`documents_unanswered` without one). `removeStep` asks only when the step is gone:
+    `isDrawn` (`ops/process.ts`) reads `PlanHints.drawnTasks`; `undefined`, since the drawing cannot be read, keeps the
+    lines. Whole declarations go through `wholeRemovals`, all of one file together. `unusedTexts` gives the Markdown
+    files nobody names afterwards. `planKeepingDocuments` (`edit/keep-documents.ts`) answers "it stays" for the callers that
+    have nobody to ask.
+  - `addDocument`, `renameDocument`, `setDocumentField`, `removeDocument` (`ops/document.ts`, ADR-0022 update 2026-12-27):
+    where a new one goes is in [declaration insertion](declaration-insertion.md); `describes` lines are kept and replaced as a
+    measure's `by` lines (`lineEdits`). `test/edit-documents.test.ts`.
   - `archiveProcess` and `restoreProcess` (`ops/archive-process.ts`, ADR-0022 update
     2026-12-06, #272): the process (`processTarget`) gets `lifecycle "end_of_life"` through
     `propertyEdits` (`set-element-field.ts`, `planSetProperty`'s body: the first entry's value

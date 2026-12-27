@@ -99,6 +99,12 @@ const FILES: Readonly<Record<string, string>> = {
       reads kundenauftrag
     }
   }
+
+  document pruefung "Rechnungen prüfen" {
+    kind work_instruction
+    url "https://dms.example/1"
+    describes rechnung_stellen step "rechnung_pruefen"
+  }
 }`,
   "departments/vertrieb/processes/rechnung.bpmn": BPMN,
 };
@@ -511,6 +517,10 @@ describe("drafts from a report's idea", () => {
     ).draft;
     expect(drawn).toMatchObject({ status: "ready", refusal: null });
     expect(drawn.preview?.summaries.map((summary) => summary.op)).toEqual(["removeStep"]);
+    // The task stays drawn, so its document keeps the line and nobody has to be asked (ADR-0049 §3).
+    expect(drawn.preview?.changes.changed.map(({ key }) => key)).toEqual([
+      "process:rechnung_stellen",
+    ]);
     // Only the .c4v changes: the drawing keeps its task.
     expect(drawn.preview?.files.map((file) => file.path)).toEqual([
       "departments/vertrieb/vertrieb.c4v",
@@ -750,6 +760,20 @@ describe("checkDraftAnswer", () => {
     expect(checkDraftAnswer(answer("process:a"), context, { hasBpmn: () => false })).toMatchObject({
       refusal: { reason: "step_without_bpmn" },
     });
+  });
+
+  test("never an answer for a document, which is a person's (#562)", () => {
+    for (const field of ["keepDocuments", "removeDocuments"]) {
+      const operation = {
+        op: "removeStep",
+        process: "process:a",
+        step: "s1",
+        [field]: ["document:a.x"],
+      };
+      expect(
+        checkDraftAnswer(JSON.stringify({ explanation: "", operations: [operation] }), context),
+      ).toMatchObject({ refusal: { reason: "operation_not_allowed", index: 0, op: "removeStep" } });
+    }
   });
 
   test("the agreed operations pass; the first fault refuses the whole answer", () => {

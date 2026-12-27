@@ -1,6 +1,7 @@
 import {
   type CapabilityKey,
   type DataKey,
+  type DocumentKey,
   type ElementKey,
   type FieldKey,
   type InterfaceKey,
@@ -18,10 +19,12 @@ import {
 import type { ReviewStatus } from "./portfolio";
 import type { Usage } from "./types/common";
 import type { FieldValue } from "./types/data";
+import type { DocumentTarget } from "./types/document";
 import type { DataPath, MeasureFilter, MeasureFormula } from "./types/measure";
 import type { PerformerKey } from "./types/process";
 import type { SchemaLanding } from "./types/schema";
 import type {
+  DocumentKind,
   FieldType,
   HistoryRole,
   IsaLevel,
@@ -55,7 +58,7 @@ import type {
  * structure operations (same update), the schema operations (ADR-0022 update
  * 2026-11-29), the value stream operations (2026-12-05), `removeProcess` (2026-12-06) and
  * `archiveProcess` and `restoreProcess` (2026-12-06, #272) and `setProcessReviewStatus`
- * (2026-12-12, #402). Append only;
+ * (2026-12-12, #402) and the document operations (2026-12-27, #562). Append only;
  * `packages/i18n` renders a summary per name (`edit.summary.<op>`).
  */
 export const EDIT_OPERATION_KINDS = [
@@ -117,6 +120,10 @@ export const EDIT_OPERATION_KINDS = [
   "archiveProcess",
   "restoreProcess",
   "setProcessReviewStatus",
+  "addDocument",
+  "renameDocument",
+  "setDocumentField",
+  "removeDocument",
 ] as const;
 
 export type EditOperationKind = (typeof EDIT_OPERATION_KINDS)[number];
@@ -182,6 +189,19 @@ export const HAND_OFF_OPERATION_KINDS = [
   "removeFollowUp",
   "declineHandOff",
 ] as const satisfies readonly EditOperationKind[];
+
+/** The document operations (ADR-0022 update 2026-12-27, ADR-0049). */
+export const DOCUMENT_OPERATION_KINDS = [
+  "addDocument",
+  "renameDocument",
+  "setDocumentField",
+  "removeDocument",
+] as const satisfies readonly EditOperationKind[];
+
+/** `true` for a document operation: the interview does not draft with them yet (#562). */
+export function isDocumentOperationKind(op: string): boolean {
+  return (DOCUMENT_OPERATION_KINDS as readonly string[]).includes(op);
+}
 
 /** Sets (`string`) or removes (`null`) the `description` of any keyed declaration. */
 export interface SetDescription {
@@ -362,7 +382,7 @@ export interface SetLanePerformer {
 }
 
 /** Removes a step declaration (the fix of C4V-PR-002). */
-export interface RemoveStep {
+export interface RemoveStep extends LastLineAnswer {
   readonly op: "removeStep";
   readonly process: ProcessKey;
   readonly step: string;
@@ -1376,7 +1396,11 @@ export type EditOperation =
   | RemoveProcess
   | ArchiveProcess
   | RestoreProcess
-  | SetProcessReviewStatus;
+  | SetProcessReviewStatus
+  | AddDocument
+  | RenameDocument
+  | SetDocumentField
+  | RemoveDocument;
 
 /** A stage of a new value stream (`AddValueStream.stages`), in the stream's order. */
 export interface NewStage {
@@ -1465,7 +1489,7 @@ export interface DeclineHandOff {
  * own department's out in the same change; another department's are that department's to remove.
  * A department operation: the process's own folder (planned-path). Not idempotent.
  */
-export interface RemoveProcess {
+export interface RemoveProcess extends LastLineAnswer {
   readonly op: "removeProcess";
   readonly process: ProcessKey;
   /**
@@ -1513,6 +1537,83 @@ export interface SetProcessReviewStatus {
   readonly op: "setProcessReviewStatus";
   readonly process: ProcessKey;
   readonly status: ReviewStatus | null;
+}
+
+/**
+ * The person's answer for the documents that lose their last `describes` line with a step or a process
+ * (ADR-0049 §3, #562): each goes with it or stays for the department. The lines themselves always go. A
+ * document named by neither list is refused with `documents_unanswered`; one that keeps another line, or
+ * never had one of these, needs no answer, and an answer for it changes nothing. In both lists: it stays.
+ */
+export interface LastLineAnswer {
+  /** These documents stay and belong to the department as a whole. */
+  readonly keepDocuments?: readonly DocumentKey[];
+  /** These documents go, with their Markdown files that no other document names. */
+  readonly removeDocuments?: readonly DocumentKey[];
+}
+
+/**
+ * Declares `document <id> "<name>"` (spec §13, ADR-0049; ADR-0022 update 2026-12-27) with its `kind`, its
+ * `file` or its `url`, and one `describes` line per target. In a department it goes directly after the
+ * process its first target names, without a target before the first declaration of the block that declares the
+ * department. In the catalog it goes after the system (a module's system) or the interface its first target
+ * names, without a target before the first declaration of the first file, by path, that declares a system. Always
+ * into an existing file.
+ *
+ * The text itself comes with the operation as an extra change at `file` (the edit routes' `extraChanges`), so
+ * both are one commit or proposal; without it the gate reports the missing text (C4V-DOC-001). Not idempotent.
+ */
+export interface AddDocument {
+  readonly op: "addDocument";
+  /** The owning department; absent in the catalog (Experts, planned-path). */
+  readonly department?: OrgKey;
+  readonly name: string;
+  /** The document's id; default: suggested from `name`, unique in its department or the catalog. */
+  readonly id?: string;
+  /** `work_instruction` or `test_case` in a department, `system_guide` in the catalog. */
+  readonly kind: DocumentKind;
+  /** Exactly one of `file` and `url`: the workspace path of the text, below the document's own folder. */
+  readonly file?: string;
+  /** The address of a text that stays in another system. */
+  readonly url?: string;
+  readonly describes?: readonly DocumentTarget[];
+}
+
+/** Sets a document's display name; its key and its file stay. Idempotent. */
+export interface RenameDocument {
+  readonly op: "renameDocument";
+  readonly document: DocumentKey;
+  readonly name: string;
+}
+
+/** The closed field list of `SetDocumentField` (ADR-0022 update 2026-12-27). Append only. */
+export const DOCUMENT_FIELDS = ["kind", "file", "url", "describes"] as const;
+
+export type DocumentField = (typeof DOCUMENT_FIELDS)[number];
+
+/**
+ * Sets one field of `DOCUMENT_FIELDS` on an existing document, with `SetMeasureField`'s rules: exactly one
+ * field is present. `file` and `url` replace each other, since a document has exactly one of them; a Markdown
+ * file that no document names afterwards is deleted. `describes` replaces the list: a line that stays keeps its place
+ * and its comments. Idempotent.
+ */
+export interface SetDocumentField {
+  readonly op: "setDocumentField";
+  readonly document: DocumentKey;
+  readonly kind?: DocumentKind;
+  readonly file?: string;
+  readonly url?: string;
+  /** Empty: the document belongs to the department, or the systems, as a whole. */
+  readonly describes?: readonly DocumentTarget[];
+}
+
+/**
+ * Removes a document: its declaration with its comments, and its Markdown file unless another document names it.
+ * Not idempotent.
+ */
+export interface RemoveDocument {
+  readonly op: "removeDocument";
+  readonly document: DocumentKey;
 }
 
 /** Maximum UTF-16 code units in one interview fallback (bounded before parsing). */
@@ -1591,6 +1692,11 @@ export const EDIT_FAILURE_REASONS = [
    * values outside it (C4V-VAL-003), so the status route refuses (#424).
    */
   "own_review_scale",
+  /**
+   * Removing a step or a process takes the last `describes` line of the documents `params.documents`, and the
+   * operation does not say whether they stay or go (`LastLineAnswer`, #562).
+   */
+  "documents_unanswered",
 ] as const;
 
 export type EditFailureReason = (typeof EDIT_FAILURE_REASONS)[number];

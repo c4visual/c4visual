@@ -35,6 +35,7 @@ import {
 import type {
   EditOperation,
   FileSet,
+  LastLineAnswer,
   PerformerKey,
   Process,
   ProcessKey,
@@ -93,10 +94,19 @@ export function processSaveMode(
   return number === undefined ? undefined : { kind: "proposal", ref, number };
 }
 
-/** The edit operations that remove the orphaned links (ADR-0022): `removeStep`, a lane's `null`. */
-export function orphanOperations(process: ProcessKey, orphans: OrphanedLinks): EditOperation[] {
+/**
+ * The edit operations that remove the orphaned links (ADR-0022): `removeStep`, a lane's `null`. `answer`: what happens to
+ * the documents that lose their last line with one of the steps (#562), on every step, since any may be the last.
+ */
+export function orphanOperations(
+  process: ProcessKey,
+  orphans: OrphanedLinks,
+  answer: LastLineAnswer = {},
+): EditOperation[] {
   return [
-    ...orphans.steps.map((step): EditOperation => ({ op: "removeStep", process, step })),
+    ...[...orphans.steps, ...orphans.tasks].map(
+      (step): EditOperation => ({ op: "removeStep", process, step, ...answer }),
+    ),
     ...orphans.lanes.map(
       (lane): EditOperation => ({ op: "setLanePerformer", process, lane, performer: null }),
     ),
@@ -111,15 +121,20 @@ function comparePaths(a: string, b: string): number {
  * The one `FileChanges` of the save on the loaded commit (ADR-0021): every file of `files` whose
  * text differs from `loaded` (or that is new), and the loaded paths `files` lacks, sorted by path.
  * `files` is the working copy with the `.bpmn` as the save writes it: the drawing when it changed,
- * else the loaded text, so a links-only save sends only the `.c4v` (ADR-0025).
+ * else the loaded text, so a links-only save sends only the `.c4v` (ADR-0025). `deletedTexts`: the Markdown files that
+ * go with their documents, which no `FileSet` holds.
  */
-export function processFileChanges(loaded: FileSet, files: FileSet): FileChanges {
+export function processFileChanges(
+  loaded: FileSet,
+  files: FileSet,
+  deletedTexts: readonly string[] = [],
+): FileChanges {
   const upsert = [...files]
     .filter(([path, content]) => loaded.get(path) !== content)
     .map(([path, content]) => ({ path, content }))
     .sort((a, b) => comparePaths(a.path, b.path));
-  const remove = [...loaded.keys()].filter((path) => !files.has(path)).sort(comparePaths);
-  return { upsert, delete: remove };
+  const remove = [...loaded.keys()].filter((path) => !files.has(path));
+  return { upsert, delete: [...new Set([...remove, ...deletedTexts])].sort(comparePaths) };
 }
 
 /** True when the change set writes or deletes something. */

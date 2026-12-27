@@ -11,6 +11,7 @@ import {
   COLUMN_FIELDS,
   type ColumnField,
   type Diagnostic,
+  DOCUMENT_KINDS,
   type EditParams,
   ELEMENT_FIELD_NAMES,
   type ElementField,
@@ -472,6 +473,25 @@ export function summaryKey(summary: OperationSummary): SummaryKey {
       return removed(params).includes("status")
         ? "edit.summary.setProcessReviewStatus_removed"
         : "edit.summary.setProcessReviewStatus";
+    case "addDocument":
+      if (Array.isArray(params.describes) && params.describes.length > 0)
+        return "edit.summary.addDocument_describes";
+      return params.department === undefined
+        ? "edit.summary.addDocument_catalog"
+        : "edit.summary.addDocument";
+    case "renameDocument":
+      return "edit.summary.renameDocument";
+    case "setDocumentField":
+      if (params.kind !== undefined) return "edit.summary.setDocumentField_kind";
+      if (params.file !== undefined) return "edit.summary.setDocumentField_file";
+      if (params.url !== undefined) return "edit.summary.setDocumentField_url";
+      if (Array.isArray(params.describes))
+        return params.describes.length > 0
+          ? "edit.summary.setDocumentField_describes"
+          : "edit.summary.setDocumentField_describes_removed";
+      return "edit.summary.setDocumentField";
+    case "removeDocument":
+      return "edit.summary.removeDocument";
   }
 }
 
@@ -485,8 +505,38 @@ export function summaryText(
   names: PreviewNames,
   options: EditTextOptions,
 ): string {
+  const text = operationText(summary, names, options);
+  // What happens to the documents of a step or a process that goes, as the person decided (#562).
+  const { keepDocuments, removeDocuments } = interpolate(
+    summary.params,
+    headLabels(options, names),
+    options,
+  );
+  return [
+    text,
+    ...(keepDocuments === undefined || keepDocuments === ""
+      ? []
+      : [options.t("edit.summaryDocuments.kept", { documents: keepDocuments })]),
+    ...(removeDocuments === undefined || removeDocuments === ""
+      ? []
+      : [options.t("edit.summaryDocuments.removed", { documents: removeDocuments })]),
+  ].join("; ");
+}
+
+function operationText(
+  summary: OperationSummary,
+  names: PreviewNames,
+  options: EditTextOptions,
+): string {
   const labels = headLabels(options, names);
   const values = interpolate(summary.params, labels, options);
+  const kind = DOCUMENT_KINDS.find((value) => value === summary.params.kind);
+  if ((summary.op === "addDocument" || summary.op === "setDocumentField") && kind !== undefined) {
+    return options.t(summaryKey(summary), {
+      ...values,
+      kind: options.t(`documentKind.${kind}`, { ns: "enums" }),
+    });
+  }
   const category = PROCESS_CATEGORIES.find((value) => value === summary.params.category);
   if (summary.op === "setProcessCategory" && category !== undefined) {
     return options.t(summaryKey(summary), {

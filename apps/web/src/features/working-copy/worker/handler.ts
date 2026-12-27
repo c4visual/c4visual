@@ -158,6 +158,9 @@ export function createWorkingCopyHandler(
       const changes = new PendingChanges();
       changes.add(drawn);
       changes.add({ upsert: [...applied.files], delete: applied.deleted });
+      // The text of a document that went is no file of the working copy: the list says that it is gone.
+      const left = listed?.filter(({ path }) => !applied.deleted.includes(path));
+      if (left !== undefined && left.length !== listed?.length) changes.add({ documents: left });
       const step = changes.toCompilerChange();
       current = false;
       const result = await updated(step);

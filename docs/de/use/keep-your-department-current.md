@@ -268,6 +268,18 @@ Nicht jeder Schritt braucht das. Macht jemand aus einer anderen Abteilung einen 
 genügt dessen Rolle daran, und ein Prozess, der nach Ihrem beginnt, ist ein Nachfolger. [Verknüpfte
 Prozesse](../model/linked-processes.md#was-passt-wann) hilft bei der Wahl.
 
+## Eine Anleitung verknüpfen, die in einem anderen System liegt
+
+Ihre Anleitungen können bleiben, wo sie sind, zum Beispiel in Ihrer Dokumentenablage. C4visual zeigt sie dann beim
+richtigen Prozess und öffnet sie dort. **Mein Bereich** sagt Ihnen unter **Zu prüfen**, welche Prozesse eines Wertstroms
+noch keine Anleitung haben.
+
+1. Wählen Sie **Vorhandenes Dokument verknüpfen**: bei der Warnung in **Mein Bereich**, unter **Anleitungen** in der
+   Navigation oder auf der Seite eines Prozesses neben dem Diagramm.
+2. Füllen Sie **Name** und **Adresse im anderen System** aus. Kopieren Sie die Adresse aus Ihrem Browser.
+3. Wählen Sie die **Art**, den **Prozess** und, wenn das Dokument nur einen Schritt betrifft, den **Schritt**.
+4. **Vorschlag senden**. Sobald ein Experte ihn übernimmt, steht das Dokument beim Prozess, und die Warnung ist weg.
+
 ## Einen Prozess löschen
 
 Ein Prozess, den Ihre Abteilung nicht mehr haben will, ein Test, ein Versehen oder ein Duplikat,
@@ -285,7 +297,8 @@ wird auf seiner Seite gelöscht:
    - Die einer anderen Abteilung stehen bei dieser Abteilung. Sie entfernt sie selbst; solange sie
      stehen, wird das Löschen abgelehnt, und der Dialog sagt, warum.
 3. **Was mit dem Prozess endet** zeigt, was mit ihm geht: sein Diagramm, die Fähigkeiten, die er
-   unterstützt, und sein Platz im Wertstrom.
+   unterstützt, sein Platz im Wertstrom und die Zuordnung seiner Dokumente. Gehört ein Dokument zu nichts anderem,
+   entscheiden Sie, ob Sie es **Für die Abteilung behalten** oder **Löschen**; C4visual wählt nicht für Sie.
 4. Prüfen Sie die **Änderung** und den **Titel des Vorschlags**, dann **Vorschlag senden**.
    Ein Experte löscht den Prozess, wenn er den Vorschlag übernimmt; die Prüfung listet das
    Diagramm als gelöschte Datei.

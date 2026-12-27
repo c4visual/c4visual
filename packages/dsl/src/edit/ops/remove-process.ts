@@ -12,6 +12,7 @@ import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { removeListItems, removeNodes } from "../primitives.js";
 import { createWorkspaceEdit, type TextEdit } from "../text-edit.js";
 import { isDepartmentFile } from "./department.js";
+import { lostLines, unusedTexts, wholeRemovals } from "./document-lines.js";
 import type { PlanHints } from "./index.js";
 import { processTarget } from "./metadata.js";
 
@@ -61,20 +62,23 @@ export function planRemoveProcess(
   const add = (file: string, more: readonly TextEdit[]) => {
     if (more.length > 0) edits.set(file, [...(edits.get(file) ?? []), ...more]);
   };
-  const options = { leadingComments: true, blankLines: "collapse" } as const;
-  for (const file of new Set(copies.map((copy) => copy.file))) {
-    const nodes = copies.filter((copy) => copy.file === file).map(({ node }) => node);
-    add(file, removeNodes(nodes, options));
-  }
+  const department = (first.node.$container as ast.Department).name;
+  const lost = lostLines(linked, department, key, undefined, operation);
+  if (isEditFailure(lost)) return lost;
+  // Together: a document stands directly after its process, and two removals must not touch.
+  for (const { file, edits: gone } of wholeRemovals([...copies, ...lost.removed])) add(file, gone);
+  for (const [file, lines] of lost.lines) add(file, removeNodes(lines));
   if (operation.removeReferences === true) {
-    const department = (first.node.$container as ast.Department).name;
     for (const { file, ast: root } of linked.files) {
       if (isDepartmentFile(file, department)) add(file, referenceEdits(root, key, removed));
     }
   }
   return createWorkspaceEdit({
     files: [...edits].map(([file, fileEdits]) => ({ file, edits: fileEdits })),
-    deletes: bpmnDeletes(linked, copies, removed, hints),
+    deletes: [
+      ...bpmnDeletes(linked, copies, removed, hints),
+      ...unusedTexts(linked, lost.removed, hints),
+    ],
   });
 }
 

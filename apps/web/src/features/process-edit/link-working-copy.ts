@@ -42,20 +42,22 @@
  */
 import type { Audience, BpmnCoverage, WorkspaceFile } from "@c4visual/api-contract";
 import { type BpmnDocument, parseBpmn } from "@c4visual/bpmn";
-import type {
-  AddLocalSystem,
-  DocumentList,
-  EditFailure,
-  EditOperation,
-  FileSet,
-  LandscapeKey,
-  LinkStep,
-  PerformerKey,
-  Process,
-  ProcessKey,
-  ProcessStep,
-  SetLanePerformer,
-  SetProcessBpmn,
+import {
+  type AddLocalSystem,
+  type DocumentList,
+  type EditFailure,
+  type EditOperation,
+  elementsOfKind,
+  type FileSet,
+  type LandscapeKey,
+  type LinkStep,
+  type ModelDocument,
+  type PerformerKey,
+  type Process,
+  type ProcessKey,
+  type ProcessStep,
+  type SetLanePerformer,
+  type SetProcessBpmn,
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -726,7 +728,11 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
           process: processOf(base, process),
           document: linked.found ? linked.document : drawn.base,
         },
-        { process: processOf(shown ?? base, process), document: drawn.document },
+        {
+          process: processOf(shown ?? base, process),
+          document: drawn.document,
+          documents: documentsOf(shown ?? base),
+        },
       ),
     [base, shown, process, drawn, linked],
   );
@@ -886,6 +892,10 @@ const UNDRAWN: DrawnState = {
 };
 
 /** The process in a compile, if the compile has it. */
+function documentsOf(compiled: Compiled | undefined): readonly ModelDocument[] {
+  return compiled === undefined ? [] : elementsOfKind(compiled.model, "document");
+}
+
 function processOf(compiled: Compiled | undefined, key: ProcessKey): Process | undefined {
   const element = compiled === undefined ? undefined : findElement(compiled.model, key);
   return element?.kind === "process" ? element : undefined;

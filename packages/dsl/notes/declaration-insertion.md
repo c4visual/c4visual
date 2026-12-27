@@ -23,6 +23,15 @@ The normal primitives preserve comments, existing child text, indentation and li
 compact-block and combined department/role `usedBy` handling stays in force. Usage purpose and
 list grouping are unchanged.
 
+## Documents
+
+A document does not go beside its id neighbour but beside what it is about (ADR-0049, `ops/document.ts`): directly after
+the process its first `describes` names, also in a contribution; in the catalog after the system (a module's system) or
+the interface. So two proposals for different processes insert at different places. Without a `describes` line it goes
+before the first declaration of the block that declares the department (its first role, process, …), in the catalog before
+the first declaration of the first file, by path, that declares a system. That place is never the one behind the last
+process. Two documents of one process still share a gap and conflict.
+
 ## Catalog
 
 `addSystem`, `addInterface`, `addMasterData`, `addTransactionData` and `promoteLocal` insert a

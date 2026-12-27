@@ -16,6 +16,7 @@ import {
   type LspDiagnostic,
   toLspDiagnostic,
 } from "../src/lsp/index.js";
+import { link } from "./link-helpers.js";
 
 // Quick fixes: a local element offers promote (C4V-LOC-001) and map (C4V-LOC-002), a
 // reference finding its suggestion ("did you mean"), each as targeted text edits. The findings
@@ -380,6 +381,35 @@ describe("„Prozess löschen“ (#264): a refactoring on a process's header lin
   }
 }
 `);
+  });
+
+  test("is offered for the only process a document describes: the document stays (#562)", async () => {
+    const ws = await workspace({
+      [VERTRIEB]: `department vertrieb "Vertrieb" {
+  process ziel "Ziel" {
+    step a "A" { manual }
+  }
+
+  document anleitung "Anleitung" {
+    kind work_instruction
+    file "anleitung.md"
+    // Der erste Schritt.
+    describes ziel step "a"
+  }
+}
+`,
+    });
+    const [action] = at(ws, 1, ["refactor"]);
+    const after = ws.applied(action as C4visualCodeAction);
+    expect(after[VERTRIEB]).toBe(`department vertrieb "Vertrieb" {
+  document anleitung "Anleitung" {
+    kind work_instruction
+    file "anleitung.md"
+    // Der erste Schritt.
+  }
+}
+`);
+    expect((await link(after)).diagnostics).toEqual([]);
   });
 
   test("clears the `calls` of the own department's steps, not another department's", async () => {

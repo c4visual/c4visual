@@ -66,10 +66,16 @@
   `ParsedFile`, BPMN parses by path and content, step orders by parse. An operation that changes
   no `.c4v` file (a link the step already has) is not relinked: the next one gets the same linked
   workspace and hints. The hints also carry `workspacePaths`, the paths of the files as the
-  operations before left them (`.bpmn` files included; `removeProcess` deletes a diagram only when
-  it is there); a plan without edits, creates or deletes keeps the files and so the hints.
+  operations before left them (`.bpmn` files and the documents' texts included; a planner deletes a diagram
+  or a text only when it is there), and `drawnTasks`, the tasks of each readable drawing, as lazy as `stepOrder`; a plan without edits, creates or deletes keeps the files and so the hints.
   The planning loop (`planInOrder`) is shared with `plannedDeclarations`, which runs it without a
   compile and answers per operation the keys its partial models gain.
+- **Texts of documents** (ADR-0049, #562): a `FileSet` never holds a Markdown file. `planInOrder` keeps the paths of
+  `ApplyOptions.documents` beside the files: a planned deletion of one goes into `deleted`, the later operations see it as
+  gone, and the compile gets the list without it. Without the list no operation deletes a text. Extra changes bring a
+  new text. The `planHash` covers the content ids of deleted files.
+- **The interview's answer:** with `ApplyOptions.interview` a document that loses its last `describes` line stays
+  (`planKeepingDocuments`); `AppliedOperations.operations` are the operations with that answer, which the server stores.
 - **Summaries** (`summarizeOperation`): `{ op, params }` for `edit.summary.<op>` in
   `packages/i18n`. `params` are the operation's present fields except `op`, by name in name
   order: strings, numbers, booleans and key lists as they are; `uses` → the target keys; `steps`

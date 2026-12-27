@@ -1,6 +1,7 @@
 import {
   compareStrings,
   type DataPath,
+  type DocumentTarget,
   type EditParam,
   type FieldKey,
   type FieldValue,
@@ -26,6 +27,7 @@ import {
  * - `uses` (`Usage[]`): the target keys; `steps` (`NewProcessStep[]`): the step names;
  * - `values` (a field's code list, `FieldValue[]`): the codes;
  * - `stages` (a new value stream's, `NewStage[]`): the stage names;
+ * - a document's `describes` (`DocumentTarget[]`): the keys they name, each once;
  * - `trigger`: its kind, plus `schedule` for a schedule;
  * - a measure's data links (`setMeasureField`): `time` the field its path ends at,
  *   `by` and `where` the field each path ends at, `formula` its operands (`formulaOperands`);
@@ -66,6 +68,10 @@ export function summarizeOperation(operation: InterviewOperation): OperationSumm
       params.stages = (value as readonly NewStage[]).map((stage) => stage.name);
     } else if (name === "steps") {
       params.steps = (value as readonly NewProcessStep[]).map((step) => step.name);
+    } else if (name === "describes") {
+      params.describes = [
+        ...new Set((value as readonly DocumentTarget[]).map(({ target }) => target)),
+      ];
     } else if (name === "trigger") {
       const trigger = value as Trigger;
       params.trigger = trigger.kind;

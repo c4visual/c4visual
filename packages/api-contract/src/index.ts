@@ -272,6 +272,7 @@ export {
   InterfaceTriggerSchema,
   InterviewLinkStepSchema,
   InterviewOperationSchema,
+  InterviewRemoveStepSchema,
   InterviewSetMeasureFieldSchema,
   InterviewSetProcessReviewStatusSchema,
   InvalidEditDetails,

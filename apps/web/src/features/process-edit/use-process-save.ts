@@ -7,7 +7,7 @@
  * there as the rebase's "Meine Fassung" does.
  */
 import { diagnosticTexts } from "@c4visual/diagnostic-text";
-import type { ProcessKey } from "@c4visual/model";
+import type { LastLineAnswer, ProcessKey } from "@c4visual/model";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
@@ -65,7 +65,7 @@ export interface ProcessSave {
   readonly isOpen: () => boolean;
   readonly open: () => void;
   readonly close: () => void;
-  readonly prepare: () => Promise<ProcessSavePreparation>;
+  readonly prepare: (answer?: LastLineAnswer) => Promise<ProcessSavePreparation>;
   readonly onSaved: (result: ProcessSaved, sent: PreparedProcessSave) => void;
   /** Everything is saved and the page leaves: the ref's new head is the user's own commit. */
   readonly saved: boolean;
@@ -112,57 +112,61 @@ export function useProcessSave(input: ProcessSaveInput): ProcessSave {
   // Each prepared save with what it was prepared from, for its answer.
   const snapshots = useRef(new WeakMap<PreparedProcessSave, PreparedFrom>());
   const { loaded: loadedFiles, files: workingFiles, documents, operations } = links;
-  const prepare = useCallback(async () => {
-    if (
-      bpmnFile === undefined ||
-      loadedFiles === undefined ||
-      workingFiles === undefined ||
-      loadedCompiled === undefined
-    ) {
-      throw new Error("nothing is loaded to save");
-    }
-    const version = drawingVersion.current;
-    const drawing = await readDrawing();
-    const prepared = await prepareProcessSave({
-      process,
-      bpmnFile,
-      loaded: loadedFiles,
-      working: workingFiles,
-      documents,
-      drawing,
-      ...(created === undefined
-        ? {}
-        : {
-            template: created.xml,
-            ...(created.generated === true ? { drawingGenerated: true } : {}),
-          }),
-      base: loadedCompiled,
-      render: { texts: diagnosticTexts(locale), audience },
-    });
-    if (prepared.kind === "ready") {
-      snapshots.current.set(prepared, {
-        snapshot: { ref: currentRef, commit: loadedCompiled.commit, operations, drawing },
-        version,
-        generation,
+  const prepare = useCallback(
+    async (answer?: LastLineAnswer) => {
+      if (
+        bpmnFile === undefined ||
+        loadedFiles === undefined ||
+        workingFiles === undefined ||
+        loadedCompiled === undefined
+      ) {
+        throw new Error("nothing is loaded to save");
+      }
+      const version = drawingVersion.current;
+      const drawing = await readDrawing();
+      const prepared = await prepareProcessSave({
+        process,
+        bpmnFile,
+        answer,
+        loaded: loadedFiles,
+        working: workingFiles,
+        documents,
+        drawing,
+        ...(created === undefined
+          ? {}
+          : {
+              template: created.xml,
+              ...(created.generated === true ? { drawingGenerated: true } : {}),
+            }),
+        base: loadedCompiled,
+        render: { texts: diagnosticTexts(locale), audience },
       });
-    }
-    return prepared;
-  }, [
-    generation,
-    bpmnFile,
-    loadedFiles,
-    workingFiles,
-    documents,
-    loadedCompiled,
-    process,
-    readDrawing,
-    drawingVersion,
-    created,
-    locale,
-    audience,
-    currentRef,
-    operations,
-  ]);
+      if (prepared.kind === "ready") {
+        snapshots.current.set(prepared, {
+          snapshot: { ref: currentRef, commit: loadedCompiled.commit, operations, drawing },
+          version,
+          generation,
+        });
+      }
+      return prepared;
+    },
+    [
+      generation,
+      bpmnFile,
+      loadedFiles,
+      workingFiles,
+      documents,
+      loadedCompiled,
+      process,
+      readDrawing,
+      drawingVersion,
+      created,
+      locale,
+      audience,
+      currentRef,
+      operations,
+    ],
+  );
 
   // An answer reads the page as it is then.
   const latest = useRef({ diagram, links, drawingDirty, generation });

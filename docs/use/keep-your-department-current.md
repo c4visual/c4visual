@@ -246,6 +246,18 @@ Not every step needs this. Someone from another department doing one step needs 
 it, and a process that starts after yours is a follow-up. [Linked
 processes](../model/linked-processes.md#which-one-fits) helps you choose.
 
+## Link an instruction that lies in another system
+
+Your instructions may stay where they are, for example in your document management. C4visual then shows them at the
+right process and opens them there. **My area** tells you under **To review** which processes of a value stream have no
+instruction yet.
+
+1. Choose **Link an existing document**: at the warning in **My area**, under **Instructions** in the navigation, or on
+   the page of a process beside the diagram.
+2. Enter the **Name** and the **Address in the other system**. Copy the address from your browser.
+3. Choose the **Kind**, the **Process** and, if the document is about one step, the **Step**.
+4. **Send proposal**. Once an Expert merges it, the document stands at the process and the warning is gone.
+
 ## Delete a process
 
 A process your department no longer wants, a test, a mistake or a duplicate, is deleted from its
@@ -261,7 +273,8 @@ page:
    - Another department's are listed with that department. It removes them itself; while they
      stand, the delete is refused, and the dialog says why.
 3. **What ends with the process** shows what goes with it: its diagram, the capabilities it
-   supports and its place on the value stream.
+   supports, its place on the value stream and the assignment of its documents. When a document belongs to
+   nothing else, decide whether to **Keep it for the department** or **Delete it**; C4visual does not choose for you.
 4. Check the **Change** and the **Proposal title**, then **Send proposal**. An Expert deletes the
    process when the proposal is merged; the review lists the diagram as a deleted file.
 

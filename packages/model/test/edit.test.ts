@@ -103,6 +103,11 @@ test("EDIT_OPERATION_KINDS names every variant of EditOperation, each once", () 
     "restoreProcess",
     // ADR-0022 update 2026-12-12: a process's review status (#402).
     "setProcessReviewStatus",
+    // ADR-0022 update 2026-12-27: documents (#562).
+    "addDocument",
+    "renameDocument",
+    "setDocumentField",
+    "removeDocument",
   ]);
 });
 
@@ -308,6 +313,8 @@ test("EditOperationOf picks one variant by name", () => {
     readonly op: "removeStep";
     readonly process: `process:${string}`;
     readonly step: string;
+    readonly keepDocuments?: readonly `document:${string}`[];
+    readonly removeDocuments?: readonly `document:${string}`[];
   }>();
 });
 
@@ -330,6 +337,7 @@ test("EDIT_FAILURE_REASONS is the closed list of ADR-0022", () => {
     "duplicate_declaration",
     "archived_process",
     "own_review_scale",
+    "documents_unanswered",
   ]);
 });
 

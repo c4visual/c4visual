@@ -41,3 +41,12 @@ browser remembers (`c4v.instructions`): an address that names a department or a 
 written into it. `isActiveEntry` (`components/shell/navigation.ts`) marks this entry on a document's page too, though
 its address lies below Architektur. The documents on element pages come from `elementFacts` (`packages/views`),
 which needs the step sequences for a role that performs a step by its lane.
+
+**A document that loses its place** (#562). `last-documents.tsx` is the one question „behalten oder löschen“, without a
+preselected answer. `OperationDialog` shows it for any operation the server refuses with `documents_unanswered`: the
+refusal names the documents, and the operation gets the answer once each has one, so a document that appeared
+meanwhile is asked about too. The save dialog of the process editor asks from its own preparation.
+
+**„Vorhandenes Dokument verknüpfen“** (#562). `LinkDocumentButton` (`link-document-dialog.tsx`) decides by itself whether it
+shows (`editPanelAccess` of the process's department) and opens the short form: on C4V-DOC-006 in Mein Bereich, in the
+rail, on „Anleitungen“ in the header and on each process card. `link-document.ts` is the pure part.

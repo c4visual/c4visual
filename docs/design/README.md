@@ -2920,6 +2920,17 @@ The token roles are in [Editor](#editor).
 - **Mark:** the comment chip's frame (`surface`, `border-control`) around a written page, without a number.
 - **Presenting:** a popover 560px wide, the same list and text.
 
+## Linking a document, and one that loses its place
+
+*Built with #562 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **„Vorhandenes Dokument verknüpfen“:** the 600px operation dialog of „Prozess löschen“ with the fields of the guided forms
+  under one section „Dokument“: name, address, kind, process (grouped by department), step. In the header of „Anleitungen“
+  a button with lucide `link`; inside cards, findings and the rail a 13px 600 accent text button.
+- **„Dokumente ohne Zuordnung“:** a section of the dialog with one sentence and per document its name in 600 over two native
+  radios, neither chosen. The disabled submit says „Erst über die Dokumente entscheiden“. Not a finding, so no severity
+  colour.
+
 ## The page of a document
 
 *Built with #559 without a drawn design; the owner signs it off on that story's screenshots.*

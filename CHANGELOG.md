@@ -46,6 +46,13 @@ existing files.
 
 ### Added
 
+- **Link an instruction that lies in another system.** „Vorhandenes Dokument verknüpfen“ takes a name, an address, the kind
+  and the process or step. It opens from the warning that a process has no instruction, from the page of a process and
+  from „Anleitungen“; a Key-User's entry becomes a proposal
+  ([Link an instruction](docs/use/keep-your-department-current.md#link-an-instruction-that-lies-in-another-system)) (#562).
+- **No instruction gets lost with its step.** Deleting a process, or a task in the process editor, takes the documents'
+  assignment along. When a document then belongs to nothing, C4visual asks whether it stays for the department or is
+  deleted with its text. In the interview and with „Prozess löschen“ in the editors it stays (#562).
 - **Instructions beside the diagram.** On the page of a process, „Anleitungen“ stands beside „Kommentare“: click a step
   and read its instruction next to the flow, with its pictures and who approved it, then note a comment on that step
   without leaving the page. Steps with an instruction carry a mark in the diagram and in the list of steps. While

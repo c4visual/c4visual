@@ -189,6 +189,21 @@ const SAMPLES: readonly EditOperation[] = [
   { op: "archiveProcess", process: "process:o2c" },
   { op: "restoreProcess", process: "process:o2c" },
   { op: "setProcessReviewStatus", process: "process:o2c", status: "approved" },
+  {
+    op: "addDocument",
+    department: "org:vertrieb",
+    name: "Angebot schreiben",
+    kind: "work_instruction",
+    url: "https://dms.example/1",
+    describes: [
+      { target: "process:o2c", step: "Task_Angebot" },
+      { target: "process:o2c" },
+      { target: "process:mahnung" },
+    ],
+  },
+  { op: "renameDocument", document: "document:vertrieb.angebot", name: "Angebote" },
+  { op: "setDocumentField", document: "document:vertrieb.angebot", describes: [] },
+  { op: "removeDocument", document: "document:vertrieb.angebot" },
 ];
 
 /** The summary of the sample of `op`. */
@@ -242,6 +257,16 @@ test("lists flatten to keys or names, and removed fields are named", () => {
     reads: ["data:kunde"],
     removed: ["system"],
     step: "Task_Angebot",
+  });
+});
+
+test("a document names what it belongs to, each process once (#562)", () => {
+  expect(summaryOf("addDocument").params).toEqual({
+    department: "org:vertrieb",
+    describes: ["process:o2c", "process:mahnung"],
+    kind: "work_instruction",
+    name: "Angebot schreiben",
+    url: "https://dms.example/1",
   });
 });
 

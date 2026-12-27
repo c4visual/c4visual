@@ -25,6 +25,7 @@ import {
   type InterviewOperation,
   isCatalogOperationKind,
   isDocumentFinding,
+  isDocumentOperationKind,
   isElementKey,
   isSafeWorkspacePath,
   type KeyUserFieldOperation,
@@ -85,6 +86,7 @@ function outside(message: string, index?: number, batchIndex?: number): ApiProbl
   });
 }
 const CALLED_PROCESS = "A step's called process is not part of the interview";
+const DOCUMENTS_OUTSIDE = "Documents are not part of the interview";
 /**
  * Refuses a `linkStep` with `calls` (key or `null`; ADR-0022 update 2026-12-23): the interview
  * neither asks about nor writes a step's called process, on the manual route and a replayed
@@ -148,6 +150,35 @@ export function asDraftProcesses(
 ): readonly InterviewOperation[] {
   return operations.map((operation) =>
     operation.op === "addProcess" ? { ...operation, reviewStatus: "draft" } : operation,
+  );
+}
+/** Without what a client says about documents that stay: only the server's own answer is stored (ADR-0049 §3). */
+function withoutAnswers(operations: readonly InterviewOperation[]): InterviewOperation[] {
+  return operations.map((operation) => {
+    if (operation.op !== "removeStep") return operation;
+    const { keepDocuments: _given, ...rest } = operation;
+    return rest;
+  });
+}
+/** What the department's documents say, one text per declaration and per `describes` line. */
+function documentStatements(model: CompanyModel, department: OrgKey): Set<string> {
+  return new Set(
+    allElements(model).flatMap((element) =>
+      element.kind === "document" && element.department === department
+        ? [
+            JSON.stringify([
+              element.key,
+              element.name,
+              element.documentKind,
+              element.file,
+              element.url,
+            ]),
+            ...element.describes.map(({ target, step }) =>
+              JSON.stringify([element.key, target, step]),
+            ),
+          ]
+        : [],
+    ),
   );
 }
 function generatedOrThrow(result: ProcessDraftResult, offset = 0) {
@@ -330,6 +361,11 @@ function scopedOperation(
     throw outside("Deleting a process belongs to the process page, not the interview", index);
   if (operation.op === "archiveProcess" || operation.op === "restoreProcess")
     throw outside("Archiving a process belongs to the process page, not the interview", index);
+  // The document operations (ADR-0022 update 2026-12-27) are the forms' until 0.6.2; an interview never deletes a
+  // document, it stays for the department when its step goes.
+  if (isDocumentOperationKind(operation.op)) throw outside(DOCUMENTS_OUTSIDE, index);
+  if (operation.op === "removeStep" && operation.removeDocuments !== undefined)
+    throw outside("An interview does not delete a document", index);
   // ADR-0017 update 2026-12-12 (#402): the interview marks its processes „Entwurf“ or „In
   // Abstimmung“ at most; „Abgestimmt“ and „Überarbeitung nötig“ are a review's verdict.
   if (
@@ -532,7 +568,7 @@ export class InterviewDraftPlanner {
     };
     verifyOperations();
     if (input.change && "operations" in input.change)
-      operations.push(...asDraftProcesses(input.change.operations));
+      operations.push(...withoutAnswers(asDraftProcesses(input.change.operations)));
     if (input.change && "description" in input.change) {
       const description = ProcessDescriptionSchema.parse(input.change.description);
       if (description.department !== department)
@@ -687,6 +723,9 @@ export class InterviewDraftPlanner {
           ),
         )),
     );
+    // With the answer "it stays" for each document that lost its last line (ADR-0049 §3): stored in the intent, so it
+    // is confirmed, replayed and shown in the review by the document's name.
+    operations = [...applied.operations];
     const paths = [
       ...new Set([
         ...applied.edits.flatMap((edit) => [
@@ -745,6 +784,10 @@ export class InterviewDraftPlanner {
     const known = calledProcesses(baseCompiled.model, department);
     for (const called of calledProcesses(applied.result.model, department))
       if (!known.has(called)) throw outside(CALLED_PROCESS);
+    // Nor does it declare or change a document; a step that goes only takes lines away.
+    const stated = documentStatements(baseCompiled.model, department);
+    for (const statement of documentStatements(applied.result.model, department))
+      if (!stated.has(statement)) throw outside(DOCUMENTS_OUTSIDE);
     if ("verifyStored" in input) await input.verifyStored();
     else {
       const principal = await input.check();

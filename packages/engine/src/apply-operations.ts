@@ -7,6 +7,7 @@ import {
   type LinkedWorkspace,
   type ParsedFile,
   type PlanHints,
+  planKeepingDocuments,
   planOperation,
   type WorkspaceEdit,
   type WorkspaceSession,
@@ -55,8 +56,9 @@ export interface ApplyOptions {
    */
   readonly extraChanges?: FileChangeSet;
   /**
-   * The Markdown files of the workspace (spec 1.6), as `compile` takes them: for both compiles. No
-   * operation changes them; `extraChanges` may write or delete one, by its text.
+   * The Markdown files of the workspace (spec 1.6), as `compile` takes them: for both compiles. An
+   * operation may delete one (`removeDocument`), `extraChanges` may write or delete one, by its text. Without
+   * the list no operation deletes a text.
    */
   readonly documents?: DocumentList;
 }
@@ -80,7 +82,13 @@ export interface AppliedOperations {
   readonly renamedKeys: RenamedKeys;
   /** One summary per operation, in operation order. */
   readonly summaries: readonly OperationSummary[];
-  /** Stable hash of the batch's `FileChanges` (`files` and `deleted`), 64 hex digits. */
+  /**
+   * The operations as they were planned, in order: the given ones, in an interview (`ApplyOptions.interview`) with the
+   * answer "it stays" for each document that lost its last `describes` line, since nobody can be asked there
+   * (ADR-0049 §3). Whoever stores the intent stores these.
+   */
+  readonly operations: readonly InterviewOperation[];
+  /** Stable hash of the batch's `FileChanges` (`files`, `deleted` and what the deleted ones held), 64 hex digits. */
   readonly planHash: string;
   /** The compile of the resulting workspace: `compile(files after the batch)`. */
   readonly result: CompileResult;
@@ -158,7 +166,7 @@ export async function applyOperations(
       current = next;
     }
 
-    const documents = documentsAfter(options.documents, extra);
+    const documents = documentsAfter(options.documents, extra, planned.deletedTexts);
     const changes = fileChanges(files, current, documents);
     const result = await pipeline.compile(current, linked, documents.list);
     const delta = diagnosticsDelta(before.diagnostics, result.diagnostics, {
@@ -171,8 +179,9 @@ export async function applyOperations(
       deleted: changes.delete,
       edits,
       renamedKeys,
-      summaries: operations.map(summarizeOperation),
-      planHash: planHashOf(changes),
+      summaries: planned.operations.map(summarizeOperation),
+      operations: planned.operations,
+      planHash: planHashOf(changes, { files, documents: options.documents }),
       result,
       introduced: delta.introduced,
       resolved: delta.resolved,
@@ -210,7 +219,7 @@ export type PlannedDeclarations =
 export async function plannedDeclarations(
   files: FileSet,
   operations: readonly InterviewOperation[],
-  options: Pick<ApplyOptions, "interview"> = {},
+  options: Pick<ApplyOptions, "interview" | "documents"> = {},
 ): Promise<PlannedDeclarations> {
   const pipeline = new Pipeline(files, undefined);
   const session = createWorkspaceSession();
@@ -249,17 +258,25 @@ async function planInOrder(
   files: FileSet,
   linked: LinkedWorkspace,
   operations: readonly InterviewOperation[],
-  options: Pick<ApplyOptions, "interview">,
+  options: Pick<ApplyOptions, "interview" | "documents">,
   planned: (plan: WorkspaceEdit, linked: LinkedWorkspace) => void,
 ): Promise<
   | {
       readonly ok: true;
       readonly current: ReadonlyMap<string, string>;
       readonly linked: LinkedWorkspace;
+      /** The Markdown files of `options.documents` that the plans delete. */
+      readonly deletedTexts: ReadonlySet<string>;
+      /** See `AppliedOperations.operations`. */
+      readonly operations: readonly InterviewOperation[];
     }
   | RefusedOperation
 > {
   let current: ReadonlyMap<string, string> = files;
+  // A `FileSet` never holds the texts of documents, so what the plans do to them is kept beside it.
+  let texts: ReadonlySet<string> = new Set((options.documents ?? []).map(({ path }) => path));
+  const deletedTexts = new Set<string>();
+  const answered: InterviewOperation[] = [];
   const basePaths = new Set(files.keys());
   const createdPaths = new Set<string>();
   const interview: PlanHints["interview"] =
@@ -271,15 +288,24 @@ async function planInOrder(
   // "draft"` into every `addProcess` it accepts (ADR-0017 update 2026-12-12), so a stored
   // intent replays to the plan it was confirmed with, also one stored before that rule (#420).
   for (const [index, operation] of operations.entries()) {
-    const plan = planOperation(
-      linked,
-      operation,
-      pipeline.plannerHints(linked, interview, current),
-    );
+    const hints = pipeline.plannerHints(linked, interview, current, texts);
+    const { plan, operation: given } =
+      interview === undefined
+        ? { plan: planOperation(linked, operation, hints), operation }
+        : planKeepingDocuments(linked, operation, hints);
     if (isEditFailure(plan)) return { ok: false, index, failure: plan };
+    answered.push(given);
     for (const { file } of plan.creates) if (!basePaths.has(file)) createdPaths.add(file);
     for (const file of plan.deletes) createdPaths.delete(file);
-    const next = applyWorkspaceEdit(current, plan);
+    const gone = plan.deletes.filter((path) => texts.has(path) && !current.has(path));
+    if (gone.length > 0) {
+      for (const path of gone) deletedTexts.add(path);
+      texts = new Set([...texts].filter((path) => !deletedTexts.has(path)));
+    }
+    const next = applyWorkspaceEdit(current, {
+      ...plan,
+      deletes: plan.deletes.filter((path) => !deletedTexts.has(path)),
+    });
     // A plan that leaves every `.c4v` file as it was (a link the step already has) keeps the
     // linked workspace, and with it the planner hints of the next operation.
     const change = changeBetween(current, next);
@@ -290,7 +316,7 @@ async function planInOrder(
     if (plan.files.length > 0 || plan.creates.length > 0 || plan.deletes.length > 0) current = next;
     planned(plan, linked);
   }
-  return { ok: true, current, linked };
+  return { ok: true, current, linked, deletedTexts, operations: answered };
 }
 
 interface ExtraChanges {
@@ -316,13 +342,17 @@ interface DocumentsAfter {
   readonly deleted: readonly string[];
 }
 
-/** The Markdown files once `extra` is applied: a `FileSet` never holds the ones that were there. */
+/**
+ * The Markdown files once the plans' deletions (`planned`) and `extra` are applied: a `FileSet` never holds the
+ * ones that were there.
+ */
 function documentsAfter(
   documents: DocumentList | undefined,
   extra: ExtraChanges | undefined,
+  planned: ReadonlySet<string> = new Set(),
 ): DocumentsAfter {
   const byPath = new Map((documents ?? []).map((file) => [file.path, file]));
-  const deleted = (extra?.delete ?? []).filter((path) => byPath.delete(path));
+  const deleted = [...planned, ...(extra?.delete ?? [])].filter((path) => byPath.delete(path));
   const unchanged = new Set<string>();
   for (const [path, content] of extra?.upsert ?? []) {
     if (!isDocumentPath(path)) continue;
@@ -417,11 +447,11 @@ export function composeRenames(
  * parse, and the planner hints of a linked workspace created once (an operation that changes no
  * `.c4v` file keeps them).
  *
- * The hints are lazy: their `stepOrder` builds and merges the partial models and reads the
- * step orders only when a planner reads it (only `linkStep` does), so the other operations of a
- * batch plan without that work. A planner reads it while its linked workspace is current; once
+ * The hints are lazy: `stepOrder` and `drawnTasks` build and merge the partial models and read the
+ * drawings only when a planner reads them (`linkStep`, the removals and the document operations do), so the
+ * other operations of a batch plan without that work. A planner reads it while its linked workspace is current; once
  * the hints are retired (the next operation's hints are created, or the batch ends), a
- * `stepOrder` not read yet throws when read.
+ * hint not read yet throws when read.
  */
 class Pipeline {
   /** The `.bpmn` files the hints read: the input with the `.bpmn` files of `extraChanges`. */
@@ -431,10 +461,12 @@ class Pipeline {
   readonly #partials = new WeakMap<ParsedFile, PartialModel>();
   readonly #bpmn = new Map<string, { content: string; result: Promise<BpmnParseResult> }>();
   readonly #stepOrders = new WeakMap<BpmnParseResult, readonly string[]>();
+  readonly #tasks = new WeakMap<BpmnParseResult, readonly string[]>();
   #hints:
     | {
         readonly linked: LinkedWorkspace;
         readonly files: ReadonlyMap<string, string>;
+        readonly texts: ReadonlySet<string>;
         readonly lazy: LazyHints;
       }
     | undefined;
@@ -475,49 +507,68 @@ class Pipeline {
 
   /**
    * The planner hints on the linked files: `interview` as given, `workspacePaths` the paths of
-   * `files` (the workspace as the operations before left it, `.bpmn` files included), and
-   * `stepOrder`, the BPMN step order of every process whose `.bpmn` file parses, computed when
-   * first read (see the class).
+   * `files` (the workspace as the operations before left it, `.bpmn` files included) and of the documents'
+   * `texts`, `stepOrder`, the BPMN step order of every process whose `.bpmn` file parses, and
+   * `drawnTasks`, the tasks of its drawing; the last two are computed when first read (see the class).
    */
   plannerHints(
     linked: LinkedWorkspace,
     interview: PlanHints["interview"],
     files: ReadonlyMap<string, string>,
+    texts: ReadonlySet<string>,
   ): PlanHints {
-    if (this.#hints?.linked !== linked || this.#hints.files !== files) {
+    let current = this.#hints;
+    if (current?.linked !== linked || current.files !== files || current.texts !== texts) {
       this.retireHints();
-      const paths = new Set(files.keys());
-      this.#hints = {
-        linked,
-        files,
-        lazy: lazyHints(() => this.#stepOrderHint(linked), interview, paths),
+      const paths = new Set([...files.keys(), ...texts]);
+      const compute = {
+        stepOrder: () => this.#drawingHint(linked, (parsed) => this.#stepOrder(parsed)),
+        drawnTasks: () => this.#drawingHint(linked, (parsed) => this.#tasksOf(parsed)),
       };
+      current = { linked, files, texts, lazy: lazyHints(compute, interview, paths) };
+      this.#hints = current;
     }
-    return this.#hints.lazy.hints;
+    return current.lazy.hints;
   }
 
   /**
    * Ends the current hints: the session relinks (the next hints are for another linked
-   * workspace) or the batch is over. A `stepOrder` not read by then can no longer be computed.
+   * workspace) or the batch is over. A hint not read by then can no longer be computed.
    */
   retireHints(): void {
     this.#hints?.lazy.retire();
     this.#hints = undefined;
   }
 
-  /** The merged model of the linked files (no BPMN, no rules) gives each process's `.bpmn` file. */
-  #stepOrderHint(linked: LinkedWorkspace): Record<ProcessKey, readonly string[]> {
+  /**
+   * What `read` finds in the drawing of every process whose `.bpmn` file parses. The merged model of the linked
+   * files (no BPMN, no rules) gives each process's file.
+   */
+  #drawingHint(
+    linked: LinkedWorkspace,
+    read: (parsed: ReadBpmn) => readonly string[],
+  ): Record<ProcessKey, readonly string[]> {
     const { model } = merge(this.#partialModels(linked.files));
-    const order: Record<ProcessKey, readonly string[]> = {};
+    const found: Record<ProcessKey, readonly string[]> = {};
     for (const process of elementsOfKind(model, "process")) {
       const path = process.bpmnFile;
       const parsed = path === undefined ? undefined : this.#hintParses.get(path);
-      if (parsed?.ok === true) order[process.key] = this.#stepOrder(parsed);
+      if (parsed?.ok === true) found[process.key] = read(parsed);
     }
-    return order;
+    return found;
   }
 
-  #stepOrder(parsed: Extract<BpmnParseResult, { ok: true }>): readonly string[] {
+  /** The tasks of a drawing (ADR-0049 §2: what the BPMN coverage counts). */
+  #tasksOf(parsed: ReadBpmn): readonly string[] {
+    let tasks = this.#tasks.get(parsed);
+    if (tasks === undefined) {
+      tasks = parsed.document.flowNodes.filter(({ task }) => task).map(({ id }) => id);
+      this.#tasks.set(parsed, tasks);
+    }
+    return tasks;
+  }
+
+  #stepOrder(parsed: ReadBpmn): readonly string[] {
     let order = this.#stepOrders.get(parsed);
     if (order === undefined) {
       order = stepOrder(parsed.document);
@@ -571,6 +622,11 @@ class Pipeline {
   }
 }
 
+type ReadBpmn = Extract<BpmnParseResult, { ok: true }>;
+
+/** The hints read from the drawings, computed when a planner first reads them. */
+type DrawingHints = Required<Pick<PlanHints, "stepOrder" | "drawnTasks">>;
+
 /** Planner hints that stop computing once retired, before the workspace they read changes. */
 interface LazyHints {
   readonly hints: PlanHints;
@@ -578,29 +634,31 @@ interface LazyHints {
 }
 
 /**
- * Planner hints whose `stepOrder` is computed on its first read: an enumerable getter, so the
- * hints read and compare like a plain `PlanHints` object. Once retired, a `stepOrder` not read
- * yet throws when read, since the linked files it would read have changed.
+ * Planner hints whose `stepOrder` and `drawnTasks` are computed on their first read: enumerable getters, so the
+ * hints read and compare like a plain `PlanHints` object. Once retired, one that was not read yet throws when
+ * read, since the linked files it would read have changed.
  */
 function lazyHints(
-  compute: () => Readonly<Record<ProcessKey, readonly string[]>>,
+  compute: { readonly [K in keyof DrawingHints]: () => DrawingHints[K] },
   interview: PlanHints["interview"],
   workspacePaths: ReadonlySet<string>,
 ): LazyHints {
-  let stepOrder: Readonly<Record<ProcessKey, readonly string[]>> | undefined;
+  const read: { -readonly [K in keyof DrawingHints]?: DrawingHints[K] } = {};
   let retired = false;
   const hints: PlanHints =
     interview === undefined ? { workspacePaths } : { interview, workspacePaths };
-  Object.defineProperty(hints, "stepOrder", {
-    enumerable: true,
-    get: () => {
-      if (stepOrder === undefined) {
-        if (retired) throw new Error("planner hints read after their workspace was relinked");
-        stepOrder = compute();
-      }
-      return stepOrder;
-    },
-  });
+  for (const name of ["stepOrder", "drawnTasks"] as const) {
+    Object.defineProperty(hints, name, {
+      enumerable: true,
+      get: () => {
+        if (read[name] === undefined) {
+          if (retired) throw new Error("planner hints read after their workspace was relinked");
+          read[name] = compute[name]();
+        }
+        return read[name];
+      },
+    });
+  }
   return {
     hints,
     retire: () => {

@@ -10,6 +10,8 @@
   [Update 2026-11-17](#update-2026-11-17))
 - **Updated:** 2026-12-23, a step linked to a process is drawn as a call activity (see
   [Update 2026-12-23](#update-2026-12-23))
+- **Updated:** 2026-12-27, the documents of tasks that leave the drawing (see
+  [Update 2026-12-27](#update-2026-12-27))
 
 ## Context
 
@@ -221,3 +223,17 @@ The link itself stays in the `.c4v`.
   `calledElement` of a call activity whose link is cleared. ADR-0048 keeps `calledElement` and
   never reads it; a plain task has no place for it. Until the diagram is imported again, changing
   the type back writes the value again. The save dialog and the linked-processes guides say so.
+
+## Update 2026-12-27
+
+A task may have documents ([ADR-0049](0049-documents-belong-to-processes-and-steps.md)), also one without a `step`
+(#562):
+
+- **A save takes the `describes` lines of deleted tasks along,** in the same `FileChanges` as the drawing, as it does
+  with orphaned links. The save dialog names the documents. A task that is drawn differently but still a task keeps
+  them; one that became an event, a gateway or an expanded sub-process and has no `step` does not.
+- **A document that would lose its last line is asked about in the save dialog** before anything is sent: it stays for
+  the department or it is deleted. Nothing is preselected. The browser passes the answer to the planner the server
+  uses too ([ADR-0022](0022-semantic-edit-operations.md#update-2026-12-27-documents)).
+- **The change set of a save may delete Markdown files:** the texts of the documents that go.
+- A line that named nothing in the loaded commit already stays as it is, as an old broken link does.

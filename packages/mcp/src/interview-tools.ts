@@ -5,6 +5,7 @@ import {
   EditOperationSchema,
   InterfaceTriggerSchema,
   InterviewLinkStepSchema,
+  InterviewRemoveStepSchema,
   InterviewSetMeasureFieldSchema,
   InterviewSetProcessReviewStatusSchema,
   KeyUserAddFieldSchema,
@@ -27,6 +28,7 @@ import {
   type InterviewOperation,
   isCatalogOperationKind,
   isDocumentFinding,
+  isDocumentOperationKind,
   isElementKey,
   isProcessDescriptionText,
   isSafeWorkspacePath,
@@ -186,10 +188,12 @@ export interface InterviewDraftTool {
  * 2026-12-06) are department operations and part of it in every interview: a focus steers the
  * questions, it grants nothing. `removeProcess`, `archiveProcess` and `restoreProcess` (ADR-0022
  * updates 2026-12-06) are not: deleting and archiving a process are the process page's and the
- * editor's, never the interview's.
+ * editor's, never the interview's. The document operations (ADR-0022 update 2026-12-27) are not yet.
  */
 function isInterviewOperationKind(op: string): boolean {
-  return !isCatalogOperationKind(op) && !PROCESS_PAGE_OPERATIONS.has(op);
+  return (
+    !isCatalogOperationKind(op) && !PROCESS_PAGE_OPERATIONS.has(op) && !isDocumentOperationKind(op)
+  );
 }
 
 /** The operations on a whole process that only the process page and the editor send. */
@@ -203,7 +207,8 @@ const PROCESS_PAGE_OPERATIONS: ReadonlySet<string> = new Set([
  * The vocabulary the interview drafts with: `EditOperationSchema` without the catalog operations,
  * `setMeasureField` in its interview form (ADR-0017 update 2026-11-28: a KPI's business
  * statements, never its data links), `linkStep` in its interview form (never `calls`, ADR-0022
- * update 2026-12-23), `setProcessReviewStatus` in its interview form (`draft` or
+ * update 2026-12-23), `removeStep` in its interview form (never an answer for documents, update
+ * 2026-12-27), `setProcessReviewStatus` in its interview form (`draft` or
  * `in_review`, update 2026-12-12), plus ADR-0041's two field operations in their key-user form:
  * `addField` and `setElementField` on a field with only what a key user sets.
  * `operationAllowed` checks their target (data the department maintains or writes) and refuses
@@ -217,9 +222,11 @@ const DepartmentOperationSchema = z.discriminatedUnion("op", [
         ? InterviewSetMeasureFieldSchema
         : option.unwrap().shape.op.value === "linkStep"
           ? InterviewLinkStepSchema
-          : option.unwrap().shape.op.value === "setProcessReviewStatus"
-            ? InterviewSetProcessReviewStatusSchema
-            : option,
+          : option.unwrap().shape.op.value === "removeStep"
+            ? InterviewRemoveStepSchema
+            : option.unwrap().shape.op.value === "setProcessReviewStatus"
+              ? InterviewSetProcessReviewStatusSchema
+              : option,
     ),
   KeyUserAddFieldSchema,
   KeyUserSetFieldSchema,

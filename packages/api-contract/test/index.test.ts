@@ -328,6 +328,7 @@ test("the package exports exactly the documented runtime API", () => {
     "InterviewProposalEvidenceRecord",
     "InterviewProposalEvidenceUnavailable",
     "InterviewProposalReview",
+    "InterviewRemoveStepSchema",
     "InterviewRetention",
     "InterviewSessionResponse",
     "InterviewSetMeasureFieldSchema",

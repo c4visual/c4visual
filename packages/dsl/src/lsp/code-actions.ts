@@ -24,6 +24,7 @@ import type {
   TextDocumentEdit,
 } from "vscode-languageserver";
 import { isEditFailure } from "../edit/failure.js";
+import { planKeepingDocuments } from "../edit/keep-documents.js";
 import { planOperation } from "../edit/plan-operation.js";
 import type { WorkspaceEdit } from "../edit/text-edit.js";
 import * as ast from "../generated/ast.js";
@@ -249,7 +250,8 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
    * „Prozess löschen“ on a process's header line (#264): `removeProcess` with the own
    * department's references (`removeReferences`), and, for a client that deletes files, the
    * `.bpmn` file the process names when no other process names it (`ignoreIfNotExists`: the
-   * language server sees only `.c4v` files). Offered only when the plan succeeds.
+   * language server sees only `.c4v` files). A document that describes nothing else stays for the department
+   * (`planKeepingDocuments`): there is no dialog here to ask in. Offered only when the plan succeeds.
    */
   #refactorings(document: LangiumDocument, file: string, range: Range): C4visualCodeAction[] {
     if (this.#unreadableFile() !== undefined) return [];
@@ -265,7 +267,7 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
         ? new Set([resolveRelativePath(file, path)])
         : undefined;
     const operation: RemoveProcess = { op: "removeProcess", process, removeReferences: true };
-    const plan = planOperation(
+    const { plan } = planKeepingDocuments(
       linkedDocuments(this.#services),
       operation,
       workspacePaths === undefined ? {} : { workspacePaths },

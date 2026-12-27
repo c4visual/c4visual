@@ -45,6 +45,8 @@ const O2C_ORDER = [
   "Task_Rechnung",
   "EndEvent_Abgeschlossen",
 ];
+/** Its tasks: what the drawing holds beside the events (ADR-0049 §2). */
+const O2C_TASKS = O2C_ORDER.filter((id) => id.startsWith("Task_"));
 /** The findings delta is not under test: an empty "before" spares the compile of the input. */
 const NO_BASE = { base: { diagnostics: [] } };
 const describe: EditOperation = {
@@ -64,6 +66,7 @@ beforeAll(async () => {
 test("each operation gets the BPMN step order of the example", () => {
   expect(exampleHints).toHaveLength(2);
   expect(exampleHints[0]).toEqual({
+    drawnTasks: { "process:o2c": expect.arrayContaining(O2C_TASKS) },
     stepOrder: { "process:o2c": O2C_ORDER },
     workspacePaths: new Set(readExample().keys()),
   });
@@ -89,19 +92,23 @@ test("the step order reads the .bpmn files as the extra changes leave them", asy
 
   hints.length = 0;
   await applyOperations(vertrieb, [describe], NO_BASE);
-  expect(hints).toEqual([{ stepOrder: {}, workspacePaths: expect.any(Set) }]);
+  expect(hints).toEqual([{ drawnTasks: {}, stepOrder: {}, workspacePaths: expect.any(Set) }]);
 
   hints.length = 0;
   await applyOperations(vertrieb, [describe], upsert(exampleFile(BPMN)));
   expect(hints).toEqual([
-    { stepOrder: { "process:o2c": O2C_ORDER }, workspacePaths: expect.any(Set) },
+    {
+      drawnTasks: { "process:o2c": expect.arrayContaining(O2C_TASKS) },
+      stepOrder: { "process:o2c": O2C_ORDER },
+      workspacePaths: expect.any(Set),
+    },
   ]);
 
   // An extra change that breaks the file takes the order away.
   const withBpmn = new Map([...vertrieb, [BPMN, exampleFile(BPMN)]]);
   hints.length = 0;
   await applyOperations(withBpmn, [describe], upsert("<kein-bpmn/>"));
-  expect(hints).toEqual([{ stepOrder: {}, workspacePaths: expect.any(Set) }]);
+  expect(hints).toEqual([{ drawnTasks: {}, stepOrder: {}, workspacePaths: expect.any(Set) }]);
 });
 
 test("an operation that changes no .c4v file keeps the linked workspace and the hints", async () => {
@@ -126,6 +133,7 @@ test("an operation that changes no .c4v file keeps the linked workspace and the 
   expect(workspaces[2]).toBe(workspaces[1]);
   expect(hints[2]).toBe(hints[1]);
   expect(hints[1]).toEqual({
+    drawnTasks: { "process:o2c": expect.arrayContaining(O2C_TASKS) },
     stepOrder: { "process:o2c": O2C_ORDER },
     workspacePaths: new Set(vertrieb.keys()),
   });

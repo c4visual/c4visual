@@ -8,20 +8,26 @@
  * and what they show above the gate.
  */
 
-import type { EditOperation } from "@c4visual/model";
-import { type ReactNode, useMemo, useState } from "react";
+import type { DocumentKey, EditOperation } from "@c4visual/model";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
+import {
+  type DocumentAnswers,
+  LastDocumentsQuestion,
+  lastLineAnswer,
+} from "../documents/last-documents";
 import { type EditProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import type { Compiled } from "../views/compiled";
+import { dslPath } from "../views/text";
 import { Findings, Gate } from "./promote-local-dialog";
 import {
   ReviewFooter,
@@ -34,10 +40,19 @@ import {
   sendsProposal,
 } from "./review-submit";
 
+/** The documents a refused preview asks about (`documents_unanswered`); `undefined` for every other problem. */
+function unansweredDocuments(problem: EditProblem): readonly DocumentKey[] | undefined {
+  const { invalid } = problem;
+  return invalid?.reason === "documents_unanswered"
+    ? (invalid.params.documents as readonly DocumentKey[])
+    : undefined;
+}
+
 export function OperationDialog(props: {
   readonly currentRef: string;
   readonly compiled: Compiled;
-  readonly operation: EditOperation;
+  /** The change, or `undefined` while what it needs is not filled in. */
+  readonly operation: EditOperation | undefined;
   readonly title: string;
   readonly description: string;
   /** The heading over the change in words. */
@@ -68,11 +83,27 @@ export function OperationDialog(props: {
     () => ({ role: session?.role ?? null, technical: audience === "expert" }),
     [session?.role, audience],
   );
+  // The documents the server asks about: they would lose their last `describes` line (#562). The operation carries the
+  // answer once every one of them has it; until then it is refused and names them.
+  const [asked, setAsked] = useState<readonly DocumentKey[]>([]);
+  const [answers, setAnswers] = useState<DocumentAnswers>({});
+  const answer = lastLineAnswer(asked, answers);
   const { state, retry } = useEditPreview({
     ref: currentRef,
-    operations: [props.operation],
+    operations:
+      props.operation === undefined
+        ? []
+        : [answer === undefined ? props.operation : { ...props.operation, ...answer }],
     context,
   });
+  const refused = state.status === "failed" ? unansweredDocuments(state.problem) : undefined;
+  useEffect(() => {
+    if (refused === undefined) return;
+    setAsked((before) => {
+      const more = refused.filter((key) => !before.includes(key));
+      return more.length === 0 ? before : [...before, ...more];
+    });
+  }, [refused]);
   const submit = useEditSubmit({ ref: currentRef, context });
   // The typed proposal title; until one is typed, the preview's suggestion.
   const [title, setTitle] = useState<string | undefined>(undefined);
@@ -89,7 +120,8 @@ export function OperationDialog(props: {
   const summaries =
     text === undefined ? [] : shownSummaries(text, MAX_PANEL_SUMMARIES, textOptions).shown;
   const problem: EditProblem | undefined =
-    submit.problem ?? (state.status === "failed" ? state.problem : undefined);
+    submit.problem ??
+    (state.status === "failed" && refused === undefined ? state.problem : undefined);
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggestedTitle;
   const { submitted, submitting: busy } = submit;
@@ -128,6 +160,20 @@ export function OperationDialog(props: {
               data-preview-state={state.status}
             >
               {props.sections?.({ busy, changed: submit.reset })}
+              {asked.length > 0 && (
+                <LastDocumentsQuestion
+                  documents={asked.map((key) => ({
+                    key,
+                    name: compiled.model.elements[key]?.name ?? dslPath(key),
+                  }))}
+                  answers={answers}
+                  onAnswer={(key, next) => {
+                    submit.reset();
+                    setAnswers((before) => ({ ...before, [key]: next }));
+                  }}
+                  disabled={busy}
+                />
+              )}
               <Gate
                 currentRef={currentRef}
                 pending={state.status === "pending"}
@@ -164,7 +210,15 @@ export function OperationDialog(props: {
               )}
             </div>
             <ReviewFooter
-              blockers={reviewBlockers(state, shownTitle)}
+              blockers={reviewBlockers(
+                state,
+                shownTitle,
+                props.operation === undefined
+                  ? "edit.submit.fillFields"
+                  : asked.length > 0 && answer === undefined
+                    ? "edit.submit.answerDocuments"
+                    : undefined,
+              )}
               modes={modes}
               submitting={busy ? sending : undefined}
               onCancel={close}

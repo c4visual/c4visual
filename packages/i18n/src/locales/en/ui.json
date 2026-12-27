@@ -1837,6 +1837,25 @@
       "descriptionScenario": "Neither today's version nor the scenario {{name}} contains it, so the printout is no longer valid. Ask the department for the current instruction.",
       "title": "This document no longer exists"
     },
+    "last": {
+      "help": "After this change these documents no longer belong to any process or step. Decide what happens to them.",
+      "keep": "Keep it for the department",
+      "remove": "Delete it",
+      "title": "Documents without an assignment"
+    },
+    "link": {
+      "action": "Link an existing document",
+      "choose": "Choose a process",
+      "document": "Document",
+      "help": "The document stays in the system it is in. C4visual shows it at the process and opens it there.",
+      "kind": "Kind",
+      "name": "Name",
+      "process": "Process",
+      "step": "Step",
+      "url": "Address in the other system",
+      "urlInvalid": "The address starts with https:// or http://.",
+      "wholeProcess": "Whole process"
+    },
     "list": {
       "allRoles": "All roles",
       "archived": "archived",
@@ -1946,6 +1965,7 @@
       "invalid": {
         "archived_process": "{{process}} is archived. An archived process gets no status; restore it first.",
         "depends_on_local": "{{element}} cannot be promoted to the catalog yet: it depends on {{local}}, which is still local.",
+        "documents_unanswered": "Decide first what happens to these documents: {{documents}}. After this change they no longer belong to any process. They can stay for the department or be deleted.",
         "duplicate_declaration": "{{element}} is declared more than once. Remove the other declarations first; then it can be mapped or taken into the catalog.",
         "file_exists": "The file {{file}} was not created by this draft. Append to it instead of creating it again.",
         "file_exists_plain": "The file already exists. Add only the new text.",
@@ -2254,10 +2274,12 @@
       "proposalDescription": "#{{number}} “{{title}}” is waiting for IT to review it. You find it under “My proposals”. Until it is accepted, My area shows {{ref}}."
     },
     "submit": {
+      "answerDocuments": "Decide about the documents first",
       "append": "Add to proposal",
       "appending": "Adding …",
       "commit": "Save",
       "committing": "Saving …",
+      "fillFields": "Fill in all fields first",
       "fixError": "Fix the error first",
       "propose": "Send proposal",
       "proposeAsExpert": "Save as proposal",
@@ -2269,6 +2291,9 @@
       "addCapability": "Add the capability “{{name}}” to the catalog",
       "addCapability_parent": "Add the capability “{{name}}” under {{parent}} to the catalog",
       "addColumn": "Add the column “{{name}}” to the table {{table}}",
+      "addDocument": "Add the document “{{name}}” ({{kind}}) to {{department}}",
+      "addDocument_catalog": "Add the document “{{name}}” ({{kind}}) to the catalog",
+      "addDocument_describes": "Add the document “{{name}}” ({{kind}}) for {{describes}}",
       "addField": "Add the field “{{name}}” to {{data}}",
       "addFollowUp": "Make {{followUp}} a follow-up process of {{process}}",
       "addInterface": "Add the interface “{{name}}” from {{source}} to {{target}} to the catalog",
@@ -2316,12 +2341,14 @@
       "mapLocal": "Map {{local}} to the existing element {{target}}",
       "promoteLocal": "Promote {{local}} to the catalog",
       "removeDeclaration": "Remove {{element}}",
+      "removeDocument": "Delete the document {{document}}",
       "removeFollowUp": "{{followUp}} is no longer a follow-up process of {{process}}",
       "removeProcess": "Delete process {{process}}",
       "removeProcess_references": "Delete process {{process}} with its own department's references to it",
       "removeStep": "Remove the step {{step}} from {{process}}",
       "removeStep_unnamed": "Remove a step from {{process}}",
       "removeUsage": "{{by}} stops using {{target}}",
+      "renameDocument": "Rename the document {{document}} to “{{name}}”",
       "renameProcess": "Rename process {{process}} to “{{name}}”",
       "restoreProcess": "Restore process {{process}}",
       "setColumnField": "Change the column {{column}}",
@@ -2345,6 +2372,12 @@
       "setDepartmentSites_removed": "Remove the site assignments of {{department}}",
       "setDescription": "Change the description of {{element}}",
       "setDescription_removed": "Remove the description of {{element}}",
+      "setDocumentField": "Change the document {{document}}",
+      "setDocumentField_describes": "The document {{document}} belongs to {{describes}}",
+      "setDocumentField_describes_removed": "The document {{document}} no longer belongs to a process or system",
+      "setDocumentField_file": "Change the file of the document {{document}}",
+      "setDocumentField_kind": "Set the kind of the document {{document}} to “{{kind}}”",
+      "setDocumentField_url": "Change the address of the document {{document}}",
       "setElementField": "Change {{element}}",
       "setElementField_aliases": "Set the other names of {{element}} to {{aliases}}",
       "setElementField_aliases_removed": "Remove the other names of {{element}}",
@@ -2497,6 +2530,10 @@
       "writeDepartmentText_create": "Create free text in {{path}} ({{lines}} lines)",
       "writeDepartmentText_create_plain": "Add new free text (lines: {{lines}})",
       "writeDepartmentText_plain": "Free text (lines: {{lines}})"
+    },
+    "summaryDocuments": {
+      "kept": "stays for the department: {{documents}}",
+      "removed": "is deleted: {{documents}}"
     }
   },
   "editor": {
@@ -4615,6 +4652,7 @@
         "capabilities": "It no longer supports a capability: {{capabilities}}.",
         "diagram": "Its diagram is deleted.",
         "diagramFile": "The diagram {{file}} is deleted.",
+        "documents": "The assignment of these documents: {{documents}}",
         "nothing": "Nothing but the process itself.",
         "stages": "It leaves its place on the value stream: {{stages}}.",
         "title": "What ends with the process"
@@ -6160,9 +6198,11 @@
       "links": "Links",
       "linksNone": "No links changed.",
       "manualNow": "now without IT (manual)",
+      "orphanDocuments": "These documents lose their assignment to these tasks: {{documents}}",
       "orphanLane": "The lane <lane>{{lane}}</lane> no longer exists. Its role {{role}} is removed.",
       "orphanStep": "<task>{{task}}</task> no longer exists. Its link to {{links}} is removed.",
       "orphanStepBare": "<task>{{task}}</task> no longer exists. Its link is removed.",
+      "orphanTask": "<task>{{task}}</task> is no longer a task of the diagram. The assignment of the documents to it is removed.",
       "orphans": "Links that will be removed",
       "orphansRefused": "The links of deleted tasks could not be removed. Saving waits until they can be.",
       "reads": "reads {{names}}",
