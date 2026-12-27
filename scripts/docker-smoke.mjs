@@ -1386,6 +1386,16 @@ async function documentApproval(cookie) {
 }
 const DOCUMENT = "document:logistik.lieferung_annehmen";
 
+/** The search in the texts of documents (#566) on the plain PostgreSQL image: a word that only the text has. */
+async function findsDocument(cookie, label) {
+  const body = { query: "Etikett Lagerplatz" };
+  const answer = await request("POST", "/api/v1/refs/main/documents/search", { cookie, body });
+  check(
+    answer.status === 200 && answer.json?.hits?.[0]?.document === DOCUMENT,
+    `${label}: a word of its text finds the work instruction`,
+  );
+}
+
 /** Fills the running release through its own API; returns what the upgrade must keep. */
 async function fillRelease() {
   const cookie = await login();
@@ -1464,6 +1474,7 @@ async function checkUpgraded(before) {
       isDeepStrictEqual(await documentApproval(cookie), before.document),
       "upgrade: the approval of a document and its facts are unchanged",
     );
+    await findsDocument(cookie, "upgrade");
   }
   await readWordFile(cookie, "upgrade");
 
@@ -1609,6 +1620,7 @@ async function main(options) {
       document?.approval?.person !== null && document?.basis.length > 0,
       "documents: the upload recorded who let the work instruction in, and its facts",
     );
+    await findsDocument(cookie, "documents");
     await backupAndRestore(cookie, pushed, proposals, interview, picture, document);
     console.log("Docker smoke test passed.");
   } catch (error) {

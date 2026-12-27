@@ -46,6 +46,11 @@ existing files.
 
 ### Added
 
+- **Find words inside instructions.** The search field on „Anleitungen“ and the command palette also find a document by a
+  word of its text: a transaction code or an error message as it stands on the screen, a part of a long word, another
+  form of it. A hit shows the passage and the process or system. It works in every version, `main`, scenarios,
+  snapshots and proposals, and what people search for is neither stored nor logged. After the upgrade the server
+  prepares the texts by itself (#566).
 - **Link an instruction that lies in another system.** „Vorhandenes Dokument verknüpfen“ takes a name, an address, the kind
   and the process or step. It opens from the warning that a process has no instruction, from the page of a process and
   from „Anleitungen“; a Key-User's entry becomes a proposal

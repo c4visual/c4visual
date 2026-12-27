@@ -56,7 +56,8 @@ flowchart LR
   and the MCP endpoint (Streamable HTTP, `POST /mcp`).
 - **Company git repo**: a bare repository on a volume. The single source of truth for architecture
   facts ([ADR-0004](../adr/0004-app-managed-git-repository.md)).
-- **PostgreSQL**: app data + derived caches only. Can be rebuilt from git, except the app data:
+- **PostgreSQL**: app data + derived caches only (the compiled models, and `document_texts` for the search in
+  documents). Can be rebuilt from git, except the app data:
   users and roles, local accounts, MCP connections, proposal metadata and comments, comments on
   processes and steps (`element_comments`, [ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)),
   colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI

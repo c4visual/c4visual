@@ -126,7 +126,7 @@ src/proposals/       ProposalService (its parts: core, recovery, interview-submi
                      comments, review, refresh
 src/comments/        process comments (ADR-0044): service, fingerprint
 src/pictures/        documents' pictures (ADR-0049): cleaning, store, archive
-src/documents/       documents' versions, approvals and facts (ADR-0049 §7)
+src/documents/       documents' versions, approvals and facts (ADR-0049 §7), search
 src/word-imports/    Word files being brought in (ADR-0049)
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
@@ -166,13 +166,14 @@ Read the note before changing what its line names.
 - [Bundle and Docker image](notes/bundle-and-docker-image.md): `vite.config.ts`, the Dockerfile, deployment or docker-smoke.
 - [Error log privacy](notes/error-log-privacy.md): `logging.ts` or database error codes and startup hints.
 - [Tests](notes/tests.md): before writing or changing server tests, fixtures, timeouts or test databases.
-- [Edits (ADR-0022)](notes/edits.md): `write/edits.ts` or `routes/edits.ts`.
+- [Edits (ADR-0022)](notes/edits.md): `write/edits.ts`, its routes.
 - [Spreadsheet import (ADR-0032)](notes/spreadsheet-import.md).
-- [Word files being brought in](notes/word-imports.md): `word-imports/` or its routes.
+- [Word files being brought in](notes/word-imports.md): `word-imports/`.
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
-- [Pictures of documents](notes/pictures.md): `pictures/` or its routes.
-- [Approvals and facts of documents](notes/document-approvals.md): `documents/` or its routes.
+- [Pictures of documents](notes/pictures.md): `pictures/`.
+- [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
+- [Search in documents](notes/document-search.md): `documents/search*`.
 - [Snapshots (ADR-0004)](notes/snapshots.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): `mail/`.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): `routes/colour-profiles.ts` or the profile preference.
@@ -209,4 +210,4 @@ Read the note before changing what its line names.
 - [Interview scorer](notes/private-offline-interview-scorer.md): `ai/eval/interview-score.ts`.
 - [Interview workflow scoring](notes/offline-interview-workflow-scoring.md): `ai/eval/interview-workflow.ts`.
 - [Opt-in persona evaluation](notes/opt-in-persona-evaluation.md): `ai/eval/persona-*` or `pnpm eval-interview`.
-- [Interview quality evidence](notes/interview-quality-evidence.md): the persona test's saved report.
+- [Interview quality evidence](notes/interview-quality-evidence.md).

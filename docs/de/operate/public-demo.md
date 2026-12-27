@@ -21,6 +21,7 @@ der kürzere Weg.
   Snapshot `snapshot/ist-2026-q3`, mit dem Vergleich zwischen ihnen. Der Ansichtsmodus (Management,
   Key-User, Experte), die Sprache und das Farbschema funktionieren; die Wahl bleibt im Browser des
   Besuchers.
+- **Die Suche**, auch in den Texten der Anleitungen. Wonach ein Besucher sucht, wird weder gespeichert noch protokolliert.
 - **Nichts, womit sich schreiben ließe.** Kein Hochladen, kein Speichern im Editor, kein Vorschlag,
   kein Kommentar, kein API-Token, kein MCP, kein git, kein Interview, keine Administration. Der
   Server lehnt jedes davon für einen Besucher ab, was auch immer die Seite anbietet.
