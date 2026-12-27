@@ -19,10 +19,8 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
 - Die Logs enthalten Benutzer-IDs, nie Namen, Passwörter, Tokens oder Modellinhalte. Die
   `remoteAddress` jeder Anfrage ist die verbindende Adresse: hinter dem Reverse Proxy die des
   Proxys, es sei denn, `C4V_TRUST_PROXY` nennt ihn ([Reverse Proxy](install.md#reverse-proxy)).
-- Eine Anfrage steht mit ihrer Route im Log, etwa `/api/v1/refs/:ref/documents/:key`, nie mit ihrer Adresse. Das Log sagt also
-  nicht, wer welches Dokument gelesen hat. Von den Seiten der Web-App steht nur der erste Teil des Pfads darin. Ein Hinweis eines Lesers
-  hinterlässt keine Zeile; ein abgelehnter oder fehlgeschlagener steht als `refused` mit Route und Status darin, ohne
-  Person und Adresse.
+- Ein [Hinweis eines Lesers](#in-einem-hinweis-eines-lesers) hinterlässt keine Zeile für seine Anfrage. Ein abgelehnter oder
+  fehlgeschlagener steht als `refused` mit Route und Status im Log, ohne Person und Adresse.
 - Eine Warnung wert sind: `audit record failed` (error: ein Protokolleintrag konnte nicht
   gespeichert werden, die Änderung, die er festhält, bleibt bestehen), `mirror push failed` (warn:
   siehe [Push-Spiegelung](git-and-mirror.md#push-spiegelung)),
@@ -477,8 +475,8 @@ Tag. Im Text selbst kann ein Name stehen: Ein Key-User der Abteilung, ein Expert
 „Endgültig löschen …“ im Menü des Hinweises. Das Protokoll hält das Löschen ohne den Text fest. Datenbanksicherungen von vorher
 enthalten ihn noch, bis sie ausrotiert sind.
 
-Wer einen Hinweis geschrieben hat, lässt sich trotzdem erraten, an seinen Worten oder am Zeitpunkt. Auch ein Admin, der eine Seite live
-beobachtet und das Server-Log liest, könnte darauf kommen. Sagen Sie das bei der Einführung, auch dem Betriebsrat. Steht ein Reverse
+Wer einen Hinweis geschrieben hat, lässt sich trotzdem erraten, an seinen Worten oder am Zeitpunkt. Das Server-Log nennt, wer wann welche Seite
+geöffnet hat: Auch ein Admin, der eine Seite live beobachtet und das Log liest, könnte darauf kommen. Sagen Sie das bei der Einführung, auch dem Betriebsrat. Steht ein Reverse
 Proxy davor, prüfen Sie, was dessen Zugriffslog aufbewahrt.
 
 ### Git behält seine Historie

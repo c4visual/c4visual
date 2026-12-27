@@ -124,15 +124,6 @@ export class CompileCache {
   }
 
   /**
-   * The result for `commit` without a trace: neither level is written, no row is marked as used. For a reader whose moment nobody may
-   * find out (ADR-0052 §3): `last_used_at` and `created_at` would tell it.
-   */
-  async peek(commit: string, compile: () => Promise<CompileResult>): Promise<CompileResult> {
-    const known = this.memory.get(commit) ?? (await this.fetch(commit));
-    return known?.result ?? compile();
-  }
-
-  /**
    * Stores a result computed elsewhere, e.g. the staged compile of an upload once it is committed:
    * the new commit's tree is exactly the files that were compiled.
    */

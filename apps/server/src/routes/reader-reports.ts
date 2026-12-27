@@ -1,7 +1,6 @@
 import { ROUTES as API } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
 import { principalOf, requireAuth, transportOf } from "../auth/access.ts";
-import { ApiProblem } from "../errors.ts";
 import type { ReaderReportService } from "../reader-reports/service.ts";
 import { addContractRoute } from "./descriptors.ts";
 
@@ -20,16 +19,8 @@ export function registerReaderReportRoutes(
   addContractRoute(
     app,
     API.createReaderReport,
-    async ({ params, body }, request, reply) => {
-      try {
-        await reports.create(requireAuth(request).userId, params.ref, body);
-      } catch (error) {
-        if (error instanceof ApiProblem && error.code === "rate_limited") {
-          const { retryAfterSeconds } = error.details as { retryAfterSeconds: number };
-          reply.header("retry-after", retryAfterSeconds);
-        }
-        throw error;
-      }
+    async ({ params, body }, request) => {
+      await reports.create(requireAuth(request).userId, params.ref, body);
       return undefined;
     },
     { anonymous: true },

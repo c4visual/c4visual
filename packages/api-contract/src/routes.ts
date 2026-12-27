@@ -2980,7 +2980,7 @@ export const ROUTES = {
   /**
    * Reports something. The server writes no request line for it (ADR-0052 §3). `ref_changed`: the version does not hold the commit
    * that was read; `element_not_found`: no such element or step in it; `conflict`: the place or the
-   * version holds the most open ones (`READER_REPORT_LIMITS`); `rate_limited`: the person sent `perHour` in this hour.
+   * version holds the most open ones (`READER_REPORT_LIMITS`); `rate_limited`: the person sent `perHour` within an hour.
    */
   createReaderReport: {
     method: "POST",

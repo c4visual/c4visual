@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import type { PublicDemoLinks } from "@c4visual/api-contract";
+import { ROUTES as API, type PublicDemoLinks } from "@c4visual/api-contract";
 import { type GitRunner, type GitWorkspace, WorkspaceError } from "@c4visual/workspace";
 import { fastifyCompress } from "@fastify/compress";
 import { fastifyCookie } from "@fastify/cookie";
@@ -411,33 +410,27 @@ export const COMPRESSED_TYPES = /^application\/(?:[\w.-]+\+)?json(?:\s*;|$)/i;
 /** Smaller answers go out as they are: compressing them saves less than it costs. */
 export const COMPRESS_THRESHOLD_BYTES = 1024;
 
+/** URLs whose query carries secrets (the OIDC authorization code and state). */
+const SECRET_QUERY_PATHS = new Set<string>([API.oidcCallback.path]);
+
 interface LoggedRequest {
   readonly method?: string;
   readonly url?: string;
-  readonly routeOptions?: { readonly url?: string | undefined };
   readonly host?: string;
   readonly ip?: string;
   readonly socket?: { readonly remotePort?: number } | null;
 }
 
-/**
- * The address of a request as the log has it: the route it reached, never the address itself. With the user id and the time beside it, that
- * would say who opened which document in which version, and so, on a quiet day, who reported a mistake in it
- * (ADR-0052 §3). It would also hold the secrets of the OIDC callback. What no route serves is a page of the web app: only
- * the first part of its path.
- */
-function loggedUrl(request: LoggedRequest): string | undefined {
-  const route = request.routeOptions?.url;
-  if (route !== undefined) return route;
-  const first = /^\/[^/?#]*/.exec(request.url ?? "")?.[0];
-  return first === undefined || first === request.url ? first : `${first}/[…]`;
-}
-
-/** Fastify's default request serializer with {@link loggedUrl}. */
+/** Fastify's default request serializer, minus secret query strings. */
 function serializeRequest(request: LoggedRequest) {
+  let url = request.url;
+  const query = url?.indexOf("?") ?? -1;
+  if (url !== undefined && query !== -1 && SECRET_QUERY_PATHS.has(url.slice(0, query))) {
+    url = `${url.slice(0, query)}?[redacted]`;
+  }
   return {
     method: request.method,
-    url: loggedUrl(request),
+    url,
     host: request.host,
     remoteAddress: request.ip,
     remotePort: request.socket?.remotePort,
@@ -480,8 +473,6 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       ...(deps.logStream ? { stream: deps.logStream } : {}),
     },
     routerOptions: { maxParamLength: MAX_PARAM_LENGTH },
-    // Fastify counts requests: a missing number would show that somebody just called an anonymous route (ADR-0052).
-    genReqId: () => randomUUID(),
     // C4V_TRUST_PROXY: the proxies whose X-Forwarded-For names the client (`request.ip`).
     trustProxy: config.trustProxy.length === 0 ? false : [...config.trustProxy],
   });

@@ -99,7 +99,7 @@ only the decision: read the ADR before changing what it covers.
 | [0049](docs/adr/0049-documents-belong-to-processes-and-steps.md) | `document`: instructions, test cases and system guides as Markdown in git, never merged by lines, no compile input; pictures and approvals are app data |
 | [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions (C4V-DOC-006) is set in `c4visual.json`; default: departments that have one |
 | [0051](docs/adr/0051-departments-approve-their-own-documents.md) | A KeyUser merges, declines and asks back on a proposal of nothing but the own department's documents, decided from the merge result, session only |
-| [0052](docs/adr/0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: no person, no time, no log line |
+| [0052](docs/adr/0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: no person, no time, only the day |
 
 ## Architecture map
 

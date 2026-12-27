@@ -4,10 +4,10 @@
 those who answer for them.
 
 - **Sending asks the server for nothing else** (`useSendReport`): a request right after it would stand in the server's log with the
-  user id and the time. So the page counts up by itself, the help of the dialog comes with `openReportsQuery`, which the
+  user id and the time (ADR-0052 §3). So the page counts up by itself, the help of the dialog comes with `openReportsQuery`, which the
   page loads anyway, and the dialog is part of the page's bundle, never a lazy chunk. Never invalidate a query there.
-- **`openReportsQuery` asks for all places of a version at once**, and `readerReportsQuery` for all reports of one: an address with a place would
-  say who looked at it.
+- **`openReportsQuery` asks for all places of a version at once**, and `readerReportsQuery` for all reports of one: one request for the page, and
+  no address in the log that names the place.
 - `report-button.tsx`: the button (`inline`: a text link) and the dialog. `places`: what can be reported from here, the first
   preselected; the typed text belongs to them (`key`) and stays while the page is open. `mayReport` hides it on snapshots, commit ids and in
   a public demo.

@@ -110,7 +110,6 @@ describe("reporting", () => {
     }
     const again = await s.send(s.viewer, STEP);
     expect([again.status, again.body.code]).toEqual([429, "rate_limited"]);
-    expect(Number(again.headers["retry-after"])).toBeGreaterThan(0);
     const { token } = await createSession(
       s.server.db,
       { userId: s.viewer.userId, ttlHours: 1 },

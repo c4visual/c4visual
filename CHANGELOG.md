@@ -68,9 +68,6 @@ existing files.
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
   before the upgrade have no writer (#569).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
-- **The server log names the route of a request instead of its address**, such as `/api/v1/refs/:ref/documents/:key`, and a request id is
-  random. So it no longer says who read which document. A tool that looks for addresses in `req.url` needs the route instead. The time at which
-  somebody last opened a proposal is no longer stored (#572).
 - The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
 
 ### Added

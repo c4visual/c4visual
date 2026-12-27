@@ -154,7 +154,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: caches | Compiled models per commit, the texts of documents prepared for the search, and for each open proposal which department may approve it; rebuilt from git on demand | Pruned hourly ([Compiling](running.md#compiling)); a prepared text goes a day after the last version that holds it |
 | Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status | Until used, expired or the next restart |
 | `.env` and secret files on the host | The session secret, the database password, the local admin's password hash, the OIDC client secret, the mirror token, the AI key, the SMTP login | Yours to keep and rotate |
-| Server log (container output) | JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content, and never what somebody searches for in documents: the words travel in the body of the request, not in its address. A request is named by its route, not by its address, so the log says that a person read a document and when, not which one. Sending a report of a reader leaves no line. PostgreSQL shows search words and reports only when you turn on its logging of statements with their parameters ([Logs](running.md#logs)) | Your log rotation |
+| Server log (container output) | JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content, and never what somebody searches for in documents: the words travel in the body of the request, not in its address. The address of a request names the page or document somebody opened. Sending a report of a reader leaves no line. PostgreSQL shows search words and reports only when you turn on its logging of statements with their parameters ([Logs](running.md#logs)) | Your log rotation |
 
 Secrets are read from the environment (the mirror token, the AI key and the SMTP address with
 its login also from a file) and are never written to the database, sent to the browser or logged. Tokens that C4visual issues
@@ -715,7 +715,7 @@ What C4visual does not do today. Plan around these.
   SCIM and no back-channel logout. With mail configured, a person removed at the IdP also keeps
   getting notification mails until an admin ends their sessions or removes their role.
 - **A report without a name can still be guessed.** People may recognise who wrote it from its words, or because few read a
-  page. It is visible at once, and the server log says who used the app when: an admin who watches a page live and reads the
+  page. It is visible at once, and the server log names who opened which page and when: an admin who watches a page live and reads the
   log could work out the person. A reverse proxy may keep a log of its own
   ([Reports of readers](running.md#in-a-report-of-a-reader)).
 - **Mails cannot be taken back.** A redaction or a deleted comment does not reach a mail that

@@ -168,11 +168,7 @@ export class LoadMonitor {
   register(app: FastifyInstance): void {
     app.addHook("onRequest", (request, reply, done) => {
       const load: RequestLoad = {
-        // Another request's line may name who held the connections: never that somebody just called an anonymous route.
-        route:
-          request.routeOptions.config.anonymous === true
-            ? BACKGROUND
-            : `${request.method} ${request.routeOptions.url ?? "(no route)"}`,
+        route: `${request.method} ${request.routeOptions.url ?? "(no route)"}`,
         start: this.now(),
         poolWaitMs: 0,
         poolWaitMaxMs: 0,

@@ -134,7 +134,6 @@ export class RateLimit {
   readonly #windowMs: number;
   readonly #maxKeys: number;
   readonly #now: () => number;
-  readonly #aligned: boolean;
   #windowStart = 0;
   readonly #counts = new Map<string, number>();
 
@@ -143,24 +142,18 @@ export class RateLimit {
     readonly windowMs?: number;
     readonly maxKeys?: number;
     readonly now?: () => number;
-    /**
-     * The windows follow the clock (every full hour) instead of starting with the first take: {@link retryAfterSeconds} would tell everyone when
-     * that was, and with one take by whom (ADR-0052 §3).
-     */
-    readonly aligned?: boolean;
   }) {
     this.#limit = options.limit;
     this.#windowMs = options.windowMs ?? 60_000;
     this.#maxKeys = options.maxKeys ?? 10_000;
     this.#now = options.now ?? Date.now;
-    this.#aligned = options.aligned ?? false;
   }
 
   /** Counts one request of `key`; `false` when the key is over its limit for this window. */
   take(key: string): boolean {
     const now = this.#now();
     if (now - this.#windowStart >= this.#windowMs) {
-      this.#windowStart = this.#aligned ? now - (now % this.#windowMs) : now;
+      this.#windowStart = now;
       this.#counts.clear();
     }
     const count = this.#counts.get(key);

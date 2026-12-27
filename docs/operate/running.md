@@ -18,9 +18,8 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
 - Logs carry user ids, never names, passwords, tokens or model content. Each request's
   `remoteAddress` is the connecting address: behind the reverse proxy the proxy's, unless
   `C4V_TRUST_PROXY` names it ([Reverse proxy](install.md#reverse-proxy)).
-- A request is named by its route, such as `/api/v1/refs/:ref/documents/:key`, never by its address, so the log does not say
-  who read which document. Pages of the web app show only the first part of their path. A report of a reader leaves no
-  line; one that was refused or failed is logged as `refused` with the route and the status, without a person or an address.
+- A [report of a reader](#in-a-report-of-a-reader) leaves no request line. One that was refused or failed is logged as `refused`
+  with the route and the status, without a person or an address.
 - Worth an alert: `audit record failed` (error: an audit event could not be stored, the change it
   records stands), `mirror push failed` (warn: see [Push mirror](git-and-mirror.md#push-mirror)),
   `health check: database unavailable` and `database unavailable` (error: the database did not
@@ -433,8 +432,8 @@ day. The text itself may hold a name: a key user of the department, an Expert or
 „Delete for good …“ („Endgültig löschen …“) in the menu of the report. The audit log records the deletion
 without the text. Database backups made before still hold it until they are rotated out.
 
-People may still guess who wrote a report, from its words or its moment. An admin who watches a page live and reads the server
-log could work it out as well. Say so when you introduce it, also to the works council. If a reverse proxy stands in front, check what its access
+People may still guess who wrote a report, from its words or its moment. The server log names who opened which page and when, so an admin
+who watches a page live and reads the log could work it out as well. Say so when you introduce it, also to the works council. If a reverse proxy stands in front, check what its access
 log keeps.
 
 ### Git keeps its history

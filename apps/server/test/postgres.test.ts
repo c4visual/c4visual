@@ -12,11 +12,11 @@ import { join } from "node:path";
 import { ProposalSummary } from "@c4visual/api-contract";
 import { applyOperations, compile } from "@c4visual/engine";
 import { GitWorkspace } from "@c4visual/workspace";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { proposalEvents, proposals, readerReports } from "../src/db/schema.ts";
+import { proposalEvents, proposals } from "../src/db/schema.ts";
 import {
   buildApp,
   connectDatabase,
@@ -122,60 +122,6 @@ test.skipIf(!adminUrl)("admins setting different default colour profiles at once
     expect(ids).toContain(list.json().defaultProfile);
   }
 });
-
-// The hourly upkeep writes every row anew (ADR-0052 §3): a change or a deletion at that moment must not find its row gone, and
-// nothing deleted may come back.
-test.skipIf(!adminUrl)(
-  "reports of readers are changed while all of them are written anew",
-  async () => {
-    if (!app || !connection) throw new Error("no app");
-    const server = app;
-    const { db } = connection;
-    const cookie = await login(server);
-    const ids = Array.from({ length: 40 }, () => randomUUID());
-    await db.insert(readerReports).values(
-      ids.map((id) => ({
-        id,
-        kind: "wrong" as const,
-        text: "Stimmt nicht",
-        elementKey: "element:erp",
-        readRef: "main",
-        ref: "main",
-        commit: "a".repeat(40),
-        day: "2027-03-03",
-      })),
-    );
-    let running = true;
-    const upkeep = (async () => {
-      while (running) await server.readerReports.upkeep();
-    })();
-    const answers = await Promise.all(
-      ids.map((id, index) =>
-        server.inject({
-          method: index % 2 === 0 ? "PUT" : "DELETE",
-          url: `/api/v1/reader-reports/${id}${index % 2 === 0 ? "/state" : ""}`,
-          headers: { cookie },
-          ...(index % 2 === 0 ? { payload: { state: "dismissed" } } : {}),
-        }),
-      ),
-    );
-    running = false;
-    await upkeep;
-    expect(new Set(answers.map(({ statusCode }) => statusCode))).toEqual(new Set([204]));
-    const left = await db.select().from(readerReports);
-    expect(left.map(({ id }) => id).sort()).toEqual(
-      ids.filter((_, index) => index % 2 === 0).sort(),
-    );
-    expect(new Set(left.map(({ state }) => state))).toEqual(new Set(["dismissed"]));
-    // The old rows are gone from the file of the table, not only marked: those of 40 reports fill one page of 8 KB.
-    await server.readerReports.upkeep();
-    const { rows } = await db.execute<{ dead: number }>(
-      sql`select n_dead_tup::int as dead from pg_stat_user_tables where relname = 'reader_reports'`,
-    );
-    expect(rows[0]?.dead).toBe(0);
-    await db.delete(readerReports);
-  },
-);
 
 // PGlite answers every query on one connection, so only a real pool lets the writes of one server
 // meet in the database: the numbers, the events' foreign keys and the closes of proposals.

@@ -729,8 +729,7 @@ export const elementCommentReplies = pgTable(
  * Reports of readers (ADR-0052): something is wrong or missing at an element or a step. **No column names a person or a
  * time**: not who reported, closed or passed one on, only the day. The id is random. `element_key`, `step`, `read_ref`
  * and `commit` are what was read and never change; `ref` is the version the report belongs to now, `department` (an org key) who answers
- * for it (`null`: the Experts). Written by `reader-reports/service.ts` only, whose hourly upkeep also writes all rows
- * anew, since a row's place and its transaction number tell when it came.
+ * for it (`null`: the Experts). Written by `reader-reports/service.ts` only.
  */
 export const readerReports = pgTable(
   "reader_reports",
@@ -977,8 +976,7 @@ export const wordImportPictures = pgTable(
  * Read markers (ADR-0023 "notifications are in-app only"): per proposal and user, the newest
  * `proposal_events` id the user saw when they last opened the proposal's detail. A proposal is
  * unread for a user while its timeline has a newer event by someone else (or by nobody: the
- * startup reconcile). Event ids, not times: the identity orders events without a clock. No time is stored at all: beside a
- * report on the proposal it would tell who wrote that (ADR-0052 §3).
+ * startup reconcile). Event ids, not times: the identity orders events without a clock.
  */
 export const proposalReads = pgTable(
   "proposal_reads",
@@ -991,6 +989,7 @@ export const proposalReads = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** The newest event id of the detail the user last read; only ever moves forward. */
     lastEventId: bigint("last_event_id", { mode: "number" }).notNull(),
+    readAt: timestamptz("read_at").notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.number, table.userId] })],
 );

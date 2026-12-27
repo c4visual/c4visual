@@ -258,8 +258,7 @@ export interface ContractRouteOptions extends RouteOptions {
   readonly fileLimits?: FileChangesLimits;
   /**
    * Nobody may find out who called the route (ADR-0052): `request.log` is silent, so there is no request line and none with the user
-   * id. The app logs a refusal or failure by route and status alone (`anonymous-routes.ts`), and the load monitor does not name the
-   * route. The handler logs nothing itself.
+   * id. The app logs a refusal or failure by route and status alone (`anonymous-routes.ts`). The handler logs nothing itself.
    */
   readonly anonymous?: true;
 }
@@ -394,7 +393,7 @@ export function undeclaredProblem(
 ): ApiError | null {
   const declared = request.routeOptions.config.declaredErrors;
   if (declared === undefined || declared.includes(problem.code)) return null;
-  const route = `${request.method} ${request.routeOptions.url ?? "(no route)"}`;
+  const route = `${request.method} ${request.routeOptions.url ?? request.url}`;
   const message = `${route} answered the error code ${problem.code}, which its contract does not declare`;
   if (mode === "log") {
     request.log.warn({ code: problem.code, route }, message);

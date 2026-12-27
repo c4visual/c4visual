@@ -6,7 +6,6 @@
   step), [ADR-0044](0044-comments-on-processes-are-app-data.md) (app data anchored by key),
   [ADR-0051](0051-departments-approve-their-own-documents.md) (§4, whether a department has a KeyUser) and
   [ADR-0037](0037-public-read-only-demo.md) (the public demo refuses foreign app data)
-- **Amends:** the server's request log: a request is logged by its route, not by its address (section 3)
 
 ## Context
 
@@ -44,37 +43,28 @@ a time of last use. The route takes the key of any element, so a later page only
 | When does it end? | When somebody sets it to done or dismissed; 90 days later it is deleted. It does not end with its version (section 5) |
 | How is a mistake reported? | Whoever reads a report can dismiss it, pass it on or delete it for good |
 
-### 3. What keeps the name out
+### 3. What keeps the name out, and what does not
 
-Storing no name is not enough: every other trace with a person **and** a time or a place would give it back.
-
-- **No row names a person,** also not who closed or passed on a report. The ids are random, the answers are sorted by day and
-  then by id.
-- **The place in the table is no clock.** PostgreSQL keeps rows in the order they came and marks each with the number of its
-  transaction, which other tables tie to a time. Every hour all rows are written anew in random order in one transaction, and
-  the old ones, like deleted ones, are removed from the table's file at once.
-- **No other table is a clock.** Sending leaves no mark in the cache of the models, and who opened a proposal is kept without
-  the time (until now with it, which nothing used).
+- **No row names a person or a time,** also not who closed or passed on a report. The ids are random, the answers are sorted by
+  day and then by id.
 - **Sending is not audited** and starts no mail.
-- **The server writes no request lines for the route,** also none that says a request was slow or held a database
-  connection. A refusal or failure is logged with its route and status, without address, user id and element.
-- **The app loads nothing because somebody reports.** The help text comes with the page, the dialog is no file of its own, and after
-  sending the page counts up by itself. A request at that moment would stand in the log with the user id.
-- **Request lines do not say what was read.** They carry the user id and the time, and until now the address with the key of
-  the document. Where one person opened an instruction that day, the log would have named the reporter. So a request is logged by its
-  route (`/api/v1/refs/:ref/documents/:key`), the web app's pages without their path, and request ids are random.
-- **The limit** of 30 reports per person and hour is kept in memory only. It counts the person and not the session, or a second sign-in would
-  bring a second limit. Its hours are those of the clock: a wait that began with the first report would tell everyone its second.
+- **The server writes no request lines for the route.** A refusal or failure is logged with its route and status, without address,
+  user id and element. A refusal by the limit names no time to wait, since that would tell when the hour's first report came.
+- **The app asks the server for nothing else when somebody reports,** since that request would stand in the log. The help text comes with the page,
+  the dialog is no file of its own, and after sending the page counts up by itself.
+- **The limit** of 30 reports per person and hour is kept in memory only. It counts the person and not the session, or a second sign-in
+  would bring a second limit.
 
-**What remains.** The dialog promises „Ihr Name wird nicht gespeichert.“ and no more, and the security overview and the guides say the rest:
+**It goes no further, by the owner's decision of 2026-12-27:** the way a text is written gives its writer away anyway, so hiding the moment is
+pointless, and it must not cost existing installs anything. So a report is visible at once, and the server log, the database and its
+tables stay as they were. The dialog promises „Ihr Name wird nicht gespeichert.“ and no more. The security overview and the guides say the rest:
 
-- People may guess who wrote a report: from its words, its day, or because few read a scenario or a proposal. The list of who opened a
-  proposal stays, without times.
-- **A report is visible at once.** The log says who used the app when, so an admin who watches the page live and reads the log can work out the
-  person. The owner decided this (2026-12-27): the next reader is to be warned at once, and hiding the moment would not
-  help against the words of a text.
+- People may guess who wrote a report: from its words, its day, or because few read a page, a scenario or a proposal.
+- **The server log names who opened which page, and when,** as for every request. An admin who watches a page live and reads the log can work
+  out who sent a report.
+- Whoever administers the database can tell from its internals in which order and roughly when rows came, and the list of who opened a
+  proposal holds the time.
 - The commit says which version was read, so on a day with several commits it narrows the time.
-- PostgreSQL's own write-ahead log keeps every write with its time until it is recycled, for whoever administers the database.
 - A reverse proxy in front of C4visual may keep its own access log with addresses.
 
 ### 4. Who reads what
@@ -115,9 +105,8 @@ author that may be missing, and one forgotten join would show the text to everyo
 - There is no reply and no way to ask back. The dialog says so before sending.
 - Abuse cannot be traced. The limits (30 per person and hour, 30 open ones per place, 500 per version) and the deletion are the
   answer to it.
-- The log is a little poorer for operators: a failing request is found by its route and the error, no longer by its address.
-- One migration: `reader_reports`, `reader_report_help`, two audit event types, and `proposal_reads` without its time. The deletion
-  for good does not reach backups.
+- One migration that only adds: `reader_reports`, `reader_report_help` and two audit event types. The deletion for good does not
+  reach backups.
 - #573 builds the department's list on the same routes.
 
 ## Alternatives considered
@@ -128,4 +117,6 @@ author that may be missing, and one forgotten join would show the text to everyo
 - **Show new reports only at the next full hour,** so that nobody watching sees one arrive: the next reader would be warned later, and
   the words of a text still give their writer away.
 - **A comment without an author:** see above.
-- **Keep the addresses in the log and only shorten its retention:** the log belongs to the operator's Docker or Kubernetes, not to C4visual.
+- **Log every request without its address or user, and remove the traces inside the database** (row order, transaction numbers,
+  marks in caches): built and taken out again. It changed the log that every install relies on for support, for a promise the words of a
+  text break anyway.

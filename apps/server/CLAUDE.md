@@ -171,7 +171,7 @@ Read the note before changing what its line names.
 - [Word files being brought in](notes/word-imports.md): `word-imports/`.
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
-- [Reports of readers (ADR-0052)](notes/reader-reports.md): `reader-reports/`, an `anonymous` route, the request log.
+- [Reports of readers (ADR-0052)](notes/reader-reports.md): `reader-reports/` or an `anonymous` route.
 - [Pictures of documents](notes/pictures.md): `pictures/`.
 - [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
 - [Search in documents](notes/document-search.md): `documents/search*`.

@@ -169,7 +169,7 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
 | PostgreSQL: Caches | Kompilierte Modelle je Commit, die für die Suche aufbereiteten Texte der Dokumente und zu jedem offenen Vorschlag, welche Abteilung ihn freigeben darf; bei Bedarf aus Git neu gebaut | Stündlich bereinigt ([Kompilieren](running.md#kompilieren)); ein aufbereiteter Text verschwindet einen Tag nach der letzten Version, die ihn enthält |
 | Arbeitsspeicher des Servers | Uploads, die auf ihre Bestätigung warten, der Status des Mirrors und der Mail | Bis sie verwendet werden oder ablaufen, oder bis zum nächsten Neustart |
 | `.env` und Secret-Dateien auf dem Host | Das Sitzungsgeheimnis, das Datenbankpasswort, der Passwort-Hash des lokalen Admins, das OIDC-Client-Secret, das Mirror-Token, der KI-Schlüssel, die SMTP-Anmeldedaten | Von Ihnen aufzubewahren und zu rotieren |
-| Serverprotokoll (Ausgabe des Containers) | JSON-Zeilen mit Benutzer-IDs und der verbindenden Adresse (der des Proxys, sofern `C4V_TRUST_PROXY` nicht gesetzt ist); nie Namen, Passwörter, Tokens oder Modellinhalte und nie, wonach jemand in Dokumenten sucht: Die Wörter stehen im Inhalt der Anfrage, nicht in ihrer Adresse. Eine Anfrage steht mit ihrer Route darin, nicht mit ihrer Adresse: Das Log sagt also, dass und wann eine Person ein Dokument gelesen hat, aber nicht, welches. Ein gesendeter Hinweis hinterlässt keine Zeile. PostgreSQL zeigt Suchwörter und Hinweise nur, wenn Sie dort das Protokollieren von Anweisungen mit ihren Parametern einschalten ([Logs](running.md#logs)) | Ihre Log-Rotation |
+| Serverprotokoll (Ausgabe des Containers) | JSON-Zeilen mit Benutzer-IDs und der verbindenden Adresse (der des Proxys, sofern `C4V_TRUST_PROXY` nicht gesetzt ist); nie Namen, Passwörter, Tokens oder Modellinhalte und nie, wonach jemand in Dokumenten sucht: Die Wörter stehen im Inhalt der Anfrage, nicht in ihrer Adresse. Die Adresse einer Anfrage nennt die Seite oder das Dokument, das jemand geöffnet hat. Ein gesendeter Hinweis hinterlässt keine Zeile. PostgreSQL zeigt Suchwörter und Hinweise nur, wenn Sie dort das Protokollieren von Anweisungen mit ihren Parametern einschalten ([Logs](running.md#logs)) | Ihre Log-Rotation |
 
 Geheimnisse werden aus der Umgebung gelesen (das Mirror-Token, der KI-Schlüssel und die SMTP-Adresse
 mit ihren Anmeldedaten auch aus einer Datei) und nie in die Datenbank geschrieben, an den Browser
@@ -776,7 +776,7 @@ Was C4visual heute nicht tut. Planen Sie damit.
   eine beim IdP entfernte Person außerdem weiter Benachrichtigungsmails, bis ein Admin ihre Sitzungen
   beendet oder ihre Rolle entfernt.
 - **Wer einen Hinweis ohne Namen gab, lässt sich trotzdem erraten.** Vielleicht an seinen Worten oder weil nur wenige eine Seite
-  lesen. Ein Hinweis ist sofort sichtbar, und das Server-Log sagt, wer die App wann benutzt hat: Ein Admin, der eine Seite
+  lesen. Ein Hinweis ist sofort sichtbar, und das Server-Log nennt, wer wann welche Seite geöffnet hat: Ein Admin, der eine Seite
   live beobachtet und das Log liest, könnte auf die Person kommen. Ein Reverse Proxy führt vielleicht ein eigenes Log
   ([Hinweise von Lesern](running.md#in-einem-hinweis-eines-lesers)).
 - **Mails lassen sich nicht zurückholen.** Eine Schwärzung oder ein gelöschter Kommentar erreicht

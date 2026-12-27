@@ -23,7 +23,7 @@ export const ReaderReportState = z.enum(READER_REPORT_STATES);
 export type ReaderReportState = z.infer<typeof ReaderReportState>;
 
 /**
- * `text`: characters of a report. `perHour`: what one person sends in an hour of the clock, over all their sessions (`rate_limited`).
+ * `text`: characters of a report. `perHour`: what one person sends in an hour, over all their sessions (`rate_limited`).
  * `openPerPlace`, `openPerVersion`: open reports at one element or step of a version, and in all of it (`conflict`). `keptDays`: how
  * long a closed one is kept.
  */

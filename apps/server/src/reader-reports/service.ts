@@ -46,8 +46,8 @@ export interface ReaderReportServiceDeps {
 
 const HOUR_MS = 60 * 60_000;
 
-/** How often closed reports are deleted and the others written anew: a trace of the moment is never older than this. */
-export const READER_REPORT_UPKEEP_INTERVAL_MS = HOUR_MS;
+/** How often closed reports are deleted. */
+export const READER_REPORT_UPKEEP_INTERVAL_MS = 24 * HOUR_MS;
 
 const NO_HELP: ReaderReportHelp = { text: null, link: null };
 
@@ -70,7 +70,6 @@ export class ReaderReportService {
     this.limit = new RateLimit({
       limit: READER_REPORT_LIMITS.perHour,
       windowMs: HOUR_MS,
-      aligned: true,
       now: () => this.now().getTime(),
     });
   }
@@ -83,8 +82,7 @@ export class ReaderReportService {
   // ---------------------------------------------------------------------------------- every reader
 
   /**
-   * Stores a report. `limitKey` stands for the person in the limit, in memory only. Everything is read without a trace
-   * (`peekCompiled`): the caches of the models and of the histories tell when a commit was last used. The version must hold the commit that was
+   * Stores a report. `limitKey` stands for the person in the limit, in memory only. The version must hold the commit that was
    * read, and the element or step must be in that commit: a page left open for a day still reports what it shows.
    */
   async create(
@@ -96,9 +94,8 @@ export class ReaderReportService {
       throw new ApiProblem("forbidden", "A public demo takes no reports");
     }
     if (!this.limit.take(limitKey)) {
-      throw new ApiProblem("rate_limited", "Too many reports of one person; try again later", {
-        retryAfterSeconds: this.limit.retryAfterSeconds(),
-      });
+      // Without a time: the window began with somebody's first report, so the wait would tell everyone when that was.
+      throw new ApiProblem("rate_limited", "Too many reports of one person; try again later");
     }
     const { models } = this.deps;
     const head = await models.resolve(ref);
@@ -106,7 +103,7 @@ export class ReaderReportService {
     if (input.commit !== head && !(await this.holds(head, input.commit))) {
       throw new ApiProblem("ref_changed", "The version does not hold the commit that was read");
     }
-    const read = (await models.peekCompiled(input.commit)).model;
+    const read = (await models.compiledCommit(input.commit)).model;
     const element = elementAt(read, input.element);
     const step =
       input.step === undefined || element?.kind !== "process"
@@ -116,7 +113,7 @@ export class ReaderReportService {
       throw new ApiProblem("element_not_found", "No such element or step in the version");
     }
     // The department as it is now; one that is renamed at this moment follows with the next upkeep.
-    const now = (await models.peekCompiled(head)).model;
+    const now = (await models.compiledCommit(head)).model;
     const department = answeringDepartment(
       elementAt(now, input.element) === undefined ? read : now,
       input.element,
@@ -371,19 +368,6 @@ export class ReaderReportService {
         { report: row.id },
       );
     });
-    await this.sweepRows();
-  }
-
-  /**
-   * Deleted and rewritten rows leave the files of the table: PostgreSQL only marks them, with their text and their transaction, and in a table this small
-   * its own cleaning may not come by for months.
-   */
-  private async sweepRows(): Promise<void> {
-    try {
-      await this.db.execute(sql`vacuum ${readerReports}`);
-    } catch (error) {
-      this.deps.log.error({ err: error }, "reader reports: old rows not removed yet");
-    }
   }
 
   // -------------------------------------------------------------------------------------- the help
@@ -534,28 +518,14 @@ export class ReaderReportService {
 
   // ---------------------------------------------------------------------------------------- upkeep
 
-  /**
-   * Every hour: deletes what was closed {@link READER_REPORT_LIMITS}.keptDays ago, and writes all others anew in a random order.
-   * PostgreSQL keeps rows in the order they came, each with the number of its transaction (`ctid`, `xmin`), and other tables tie such
-   * numbers to a time: afterwards both only say that a report came before this hour (ADR-0052 §3).
-   */
+  /** Once a day: deletes what was closed {@link READER_REPORT_LIMITS}.keptDays ago; answers how many. */
   async upkeep(): Promise<number> {
     await this.followMissedDepartments();
-    const { deleted, kept } = await this.db.transaction(async (tx) => {
-      // A change or a deletion waiting for a row that is written anew would find it gone: they wait for the whole.
-      await tx.execute(sql`lock table ${readerReports} in exclusive mode`);
-      const old = await tx
-        .delete(readerReports)
-        .where(lt(readerReports.closedOn, this.day(READER_REPORT_LIMITS.keptDays)))
-        .returning({ id: readerReports.id });
-      const kept = await tx.$count(readerReports);
-      await tx.execute(sql`
-        with before as (delete from ${readerReports} returning *)
-        insert into ${readerReports} select * from before order by random()`);
-      return { deleted: old.length, kept };
-    });
-    if (deleted + kept > 0) await this.sweepRows();
-    return deleted;
+    const deleted = await this.db
+      .delete(readerReports)
+      .where(lt(readerReports.closedOn, this.day(READER_REPORT_LIMITS.keptDays)))
+      .returning({ id: readerReports.id });
+    return deleted.length;
   }
 
   /** The reports of a department that `main` does not have follow the renames the app recorded: one came while it was renamed. */
