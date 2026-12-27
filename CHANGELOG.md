@@ -37,6 +37,22 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Fixed
+
+- Three rare cases when Word files are brought in and more files of the same import follow (#603). A corrected file now
+  goes into the open proposal that already replaces the text of the same document, and no longer makes a second one that
+  conflicts with it. A file for a step or a document that is newer than the open proposal it belongs to no longer gets the
+  answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
+  page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
+  file a second time.
+
 ## [0.6.0] - 2026-12-27
 
 ### Upgrade notes

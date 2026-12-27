@@ -31,9 +31,17 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   the same place: `groups.ts` compares the lines each would change (from the model's provenance) and joins groups that
   touch, for example one-line declarations below each other, the end of a file without a line break, or a file that a push
   stored with Windows line endings (`rewrittenFiles`). A new way to place a document changes `regionsOf` in the same
-  change, and is checked with random layouts against `git merge-file`, both ways round.
-- **Files sent later** (corrected after a refusal, or added) join the open proposal of the same import that writes to their
-  place (`siblingOf`, `appendOperations`).
+  change, and is checked with random layouts against `git merge-file`, both ways round, also with files sent later in
+  several goes.
+- **Files sent later** (corrected or added) join an open proposal of the same import (`joinedBy`, `appendOperations`): first
+  the one that replaces the text of the same document, then one that writes to their place, then one about the same
+  process, department or system. A group whose texts lie in several open proposals is taken apart first (`partsOf`). They are
+  planned on that proposal's head, so a corrected text replaces the first one there. One case stays: a new document
+  exactly between the places of two open proposals conflicts with one of them.
+- **A proposal that is behind** (`broughtUpToDate`): a file may name a step or a document that is newer than the
+  proposal it joins. When the proposal refuses it and the target has moved, the proposal is refreshed as its
+  author would do it, and the file is tried once more. A refresh that needs a person is refused with the number of the
+  proposal (`ProposalBehindDetails`), and the page says so.
 - **Order in one group:** rights on the folder, whether the folder can be written to at all, names, pictures, the proposal.
   `FreeNames` must always find a name: a condition that refuses every candidate would loop for ever, so what
   concerns the folder is checked before it.
@@ -44,7 +52,9 @@ text, the pictures and what is lost of each, and saves them as change proposals 
 - **A replaced document** keeps its declaration. The operation is `setDocumentField` with the file it has, which changes
   nothing and names the document in the review; the text comes as an extra file. A text that several documents share, or
   one in another system, becomes a new file. The same text is no proposal (`unchanged`).
-- **After a crash** between the proposal and `done`: the proposal's `request_hash` names its files, so the next save finds
-  them (`earlierProposals`) and proposes only the others.
+- **After a crash** between the proposal and `done`: the proposal's `request_hash` names its files, and the `committed`
+  event of a later commit names those that joined (`request` in its data, stored with the commit's records and kept in
+  its write intent; the API leaves it out). The next save finds them (`earlierProposals`, after the open write intents are
+  finished) and proposes only the others.
 - **Time:** `write/steps.ts` starts new steps for 20 s (`STEPS_BUDGET_MS`) and answers the rest as `waiting`; one refused step
   stops no other. `proposals/merge-import.ts` uses the same for merging marked proposals.

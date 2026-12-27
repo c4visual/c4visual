@@ -61,20 +61,58 @@ function groupsByPlace(rows: readonly WordImportRow[], model: CompanyModel): Gro
   return [...groups.values()];
 }
 
+/** The operations of one open proposal of the import. */
+type Operations = readonly InterviewOperation[];
+
 /**
- * Whether the group writes to a place that a proposal of these operations writes to as well. Then the two could not both be
- * merged, and the group belongs into that proposal.
+ * The group in parts, when several open proposals already replace texts of its documents: a corrected text goes to the
+ * proposal that has the first one, and what none of them has stays with the first part.
  */
-export function writesBeside(
+export function partsOf(group: Group, open: readonly Operations[]): Group[] {
+  const parts = new Map<number, WordImportRow[]>();
+  const others: WordImportRow[] = [];
+  for (const row of group.rows) {
+    const holder = open.findIndex((operations) => replacesTextOf(row, operations));
+    if (holder === -1) others.push(row);
+    else parts.set(holder, [...(parts.get(holder) ?? []), row]);
+  }
+  const [first, ...rest] = [...parts.values()];
+  if (first === undefined || rest.length === 0) return [group];
+  return [[...first, ...others], ...rest].map((rows) => ({ about: group.about, rows }));
+}
+
+/**
+ * Which of the open proposals the group joins: one that replaces a text of its documents, one that writes to a place the
+ * group writes to as well (the two could not both be merged), or one about the same process, department or system.
+ */
+export function joinedBy(
   group: Group,
-  operations: readonly InterviewOperation[],
+  open: readonly Operations[],
   base: GroupingBase,
-): boolean {
-  const rows = operations.flatMap(rowOf);
-  const theirs = groupsByPlace(rows, base.compiled.result.model).flatMap((one) =>
-    regionsOf(one, base),
-  );
-  return regionsOf(group, base).some((region) => theirs.some(touches(region)));
+): number | undefined {
+  const { model } = base.compiled.result;
+  const regions = regionsOf(group, base);
+  const abouts = aboutsOf(groupsByPlace(group.rows, model), model);
+  const theirs = open.map((operations) => groupsByPlace(operations.flatMap(rowOf), model));
+  const found = [
+    open.findIndex((operations) => group.rows.some((row) => replacesTextOf(row, operations))),
+    theirs.findIndex((groups) =>
+      groups.some((one) => regionsOf(one, base).some((region) => regions.some(touches(region)))),
+    ),
+    theirs.findIndex((groups) => aboutsOf(groups, model).some((one) => abouts.includes(one))),
+  ];
+  return found.find((index) => index !== -1);
+}
+
+const replacesTextOf = (row: WordImportRow, operations: Operations): boolean =>
+  "replace" in row &&
+  operations.some((one) => one.op === "setDocumentField" && one.document === row.replace);
+
+/** What the groups are about, without a document that is gone meanwhile: nobody knows what that one was about. */
+function aboutsOf(groups: readonly Group[], model: CompanyModel): Group["about"][] {
+  const isKnown = (row: WordImportRow) =>
+    !("replace" in row) || documentOf(model, row.replace) !== undefined;
+  return groups.filter(({ rows }) => rows.some(isKnown)).map(({ about }) => about);
 }
 
 /** A stored operation of an import as the row it came from. */
@@ -143,9 +181,10 @@ function regionsOf({ about, rows }: Group, base: GroupingBase): Region[] {
   const regions = rows.flatMap((row) => {
     if (!("replace" in row)) return [];
     const document = documentOf(model, row.replace);
-    // Its declaration changes only when the text gets another file.
-    if (document === undefined || ownText(model, document) !== undefined) return [];
-    return [insideOf(document.provenance, files)];
+    if (document === undefined) return [];
+    // Its declaration changes only when the text gets another file; else all of the text does.
+    const text = ownText(model, document);
+    return [text === undefined ? insideOf(document.provenance, files) : wholeOf(text)];
   });
   if (rows.some((row) => !("replace" in row))) {
     const anchor = about === undefined ? undefined : model.elements[about];
@@ -156,12 +195,14 @@ function regionsOf({ about, rows }: Group, base: GroupingBase): Region[] {
     }
     // One that is gone meanwhile has no place: its proposal is refused, and no other one with it.
   }
-  return regions.map((region) =>
-    base.rewritten.has(region.file)
-      ? { file: region.file, from: Number.NEGATIVE_INFINITY, to: Number.POSITIVE_INFINITY }
-      : region,
-  );
+  return regions.map((region) => (base.rewritten.has(region.file) ? wholeOf(region.file) : region));
 }
+
+const wholeOf = (file: string): Region => ({
+  file,
+  from: Number.NEGATIVE_INFINITY,
+  to: Number.POSITIVE_INFINITY,
+});
 
 const linesOf = (files: CompiledFiles["files"], file: string) =>
   (files.get(file) ?? "").split("\n");

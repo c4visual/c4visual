@@ -50,8 +50,8 @@ export function kindsOf(expert: boolean): readonly DocumentKind[] {
 
 export function ProblemText({ problem }: { readonly problem: WordImportProblem }) {
   const { t } = useTranslation();
-  const { key, max } = problem;
-  return <>{t(key, max === undefined ? {} : { max })}</>;
+  const { key, ...values } = problem;
+  return <>{t(key, values)}</>;
 }
 
 export interface WordImportTableProps {

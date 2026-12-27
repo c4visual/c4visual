@@ -9,7 +9,7 @@ import {
   WordImportFileText,
   type WordImportRow,
 } from "@c4visual/api-contract";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import {
   auditEvents,
@@ -630,6 +630,159 @@ describe("the proposals of an import", () => {
     );
     const { proposals } = await s.list(s.expert, `import=${id}&target=scenario/umbau`);
     expect(proposals).toHaveLength(1);
+  });
+
+  /** Someone else's save on main: the file as `change` makes it. */
+  async function onMain(
+    s: Awaited<ReturnType<typeof setup>>,
+    path: string,
+    change: (text: string) => string,
+  ) {
+    const committed = await s.call(s.expert, "POST", "/refs/main/commits", {
+      expectedParent: await s.workspace.resolve("main"),
+      origin: "editor",
+      message: "Dazwischen",
+      changes: { upsert: [{ path, content: change((await s.read(path)) ?? "") }], delete: [] },
+    });
+    expect(committed.status, JSON.stringify(committed.body)).toBeLessThan(300);
+  }
+
+  test("a corrected file joins the proposal that replaces the same text (#603)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, {
+      scan: "# Scannen, falsch\n",
+      regeln: "# Regeln, falsch\n",
+      scan2: "# Scannen, richtig\n",
+      regeln2: "# Regeln, richtig\n",
+      scan3: "# Scannen, richtig\n",
+      neu: "# Neu\n",
+    });
+    const replace = (scan: string, regeln: string): WordImportRow[] => [
+      { file: files[scan] as string, replace: "document:lager.scan" },
+      { file: files[regeln] as string, replace: "document:lager.regeln" },
+    ];
+    const first = await s.save(s.keyuser, id, replace("scan", "regeln"));
+    expect(first.proposals).toHaveLength(2);
+    const second = await s.save(s.keyuser, id, replace("scan2", "regeln2"));
+    expect(second.refused).toEqual([]);
+    const numbers = (answer: SaveWordImportResponse) => answer.proposals.map((one) => one.number);
+    expect(numbers(second)).toEqual(numbers(first));
+    // The proposal has this text already. A new document about the same process goes there too.
+    const third = await s.save(s.keyuser, id, [
+      { file: files.scan3 as string, replace: "document:lager.scan" },
+      instruction(files.neu, "Neu", lager),
+    ]);
+    expect(third).toMatchObject({ unchanged: [files.scan3], refused: [] });
+    expect(third.proposals).toEqual([{ ...first.proposals[0], files: [files.neu] }]);
+
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals).toHaveLength(2);
+    expect((await s.mergeAll(s.expert, id, proposals)).refused).toEqual([]);
+    expect(await s.read(`${ANLEITUNGEN}/scan.md`)).toBe("# Scannen, richtig\n");
+    // Its text lay in another system: the first file gave it one, and the second corrects that one.
+    expect(await s.read(`${ANLEITUNGEN}/regeln.md`)).toBe("# Regeln, richtig\n");
+    expect(await s.read(`${ANLEITUNGEN}/regeln-2.md`)).toBeNull();
+  });
+
+  test("a step that is newer than the open proposal: the proposal is brought up to date first (#603)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n" });
+    const first = await s.save(s.keyuser, id, [instruction(files.a, "Vorher", lager)]);
+    await onMain(s, LAGER, (text) =>
+      text.replace(
+        'step scannen "Scannen" { role lagerist }',
+        'step scannen "Scannen" { role lagerist }\n    step wiegen "Wiegen" { role lagerist }',
+      ),
+    );
+    const second = await s.save(s.keyuser, id, [
+      instruction(files.b, "Wiegen", { process: "process:annehmen", step: "wiegen" }),
+    ]);
+    expect(second.refused).toEqual([]);
+    expect(second.proposals).toEqual([{ ...first.proposals[0], files: [files.b] }]);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals).toMatchObject([{ documentsOnly: true, stale: false }]);
+    expect((await s.mergeAll(s.expert, id, proposals)).refused).toEqual([]);
+    expect(await s.read(LAGER)).toContain('describes annehmen step "wiegen"');
+  });
+
+  test("a proposal that cannot be brought up to date is named (#603)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { scan: "# Aus Word\n", b: "b\n" });
+    const first = await s.save(s.keyuser, id, [
+      { file: files.scan as string, replace: "document:lager.scan" },
+    ]);
+    // Someone changes the same text by hand, and the process gets a step.
+    await onMain(s, `${ANLEITUNGEN}/scan.md`, () => "# Von Hand\n");
+    await onMain(s, LAGER, (text) =>
+      text.replace(
+        'step scannen "Scannen" { role lagerist }',
+        'step scannen "Scannen" { role lagerist }\n    step wiegen "Wiegen" { role lagerist }',
+      ),
+    );
+    const wiegen = (step: string) =>
+      instruction(files.b, "Wiegen", { process: "process:annehmen", step });
+    const second = await s.save(s.keyuser, id, [wiegen("wiegen")]);
+    expect(second.proposals).toEqual([]);
+    expect(second.refused).toEqual([
+      {
+        files: [files.b],
+        error: expect.objectContaining({
+          code: "merge_conflict",
+          details: expect.objectContaining({ proposal: first.proposals[0]?.number }),
+        }),
+      },
+    ]);
+    // The file is still there, and the proposal is as it was.
+    expect(await s.server.db.$count(wordImportFiles)).toBe(1);
+    expect((await s.list(s.expert, `import=${id}`)).proposals).toMatchObject([{ stale: true }]);
+  });
+
+  test("a server that stopped after a file joined a proposal does not add it twice (#603)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n", c: "c\n", d: "d\n" });
+    const first = await s.save(s.keyuser, id, [instruction(files.a, "Eins")]);
+    const stored = await s.server.db.select().from(wordImportFiles);
+    const joined = await s.save(s.keyuser, id, [instruction(files.b, "Zwei")]);
+    expect(joined.proposals).toEqual([{ ...first.proposals[0], files: [files.b] }]);
+    // As if the file had not left the import yet.
+    const { position: _, ...file } = stored.find((one) => one.id === files.b) as (typeof stored)[0];
+    await s.server.db.insert(wordImportFiles).values(file);
+    const again = await s.save(s.keyuser, id, [instruction(files.b, "Zwei")]);
+    expect(again).toEqual(joined);
+
+    // The branch moved, and nothing about it could be stored.
+    await s.server.db.execute(
+      sql.raw(`create function c4v_test_refuse() returns trigger language plpgsql as $$ begin
+        raise exception 'refused'; end $$;`),
+    );
+    await s.server.db.execute(
+      sql.raw(
+        "create trigger c4v_test_refuse before insert on proposal_operations for each row execute function c4v_test_refuse()",
+      ),
+    );
+    const failed = await s.save(s.keyuser, id, [instruction(files.c, "Drei")]);
+    expect(failed.refused.map(({ files: of }) => of)).toEqual([[files.c]]);
+    await s.server.db.execute(sql.raw("drop trigger c4v_test_refuse on proposal_operations"));
+    const last = await s.save(s.keyuser, id, [
+      instruction(files.c, "Drei"),
+      instruction(files.d, "Vier"),
+    ]);
+    expect(last.proposals.map(({ files: of }) => of)).toEqual([[files.c], [files.d]]);
+
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect((await s.mergeAll(s.expert, id, proposals)).refused).toEqual([]);
+    const names = [...((await s.read(LAGER)) ?? "").matchAll(/^ {2}document (\w+)/gm)];
+    expect(names.map((match) => match[1]).sort()).toEqual([
+      "drei",
+      "eins",
+      "regeln",
+      "scan",
+      "vier",
+      "zwei",
+    ]);
+    // What the request was stays inside: the timeline does not show it.
+    const { body } = await s.call(s.expert, "GET", `/proposals/${first.proposals[0]?.number}`);
+    expect(JSON.stringify(body)).not.toContain(files.b);
   });
 
   test("pictures reach the store only with a proposal that may be made", async () => {

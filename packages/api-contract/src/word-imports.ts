@@ -161,6 +161,14 @@ export const SaveWordImportResponse = z.object({
 
 export type SaveWordImportResponse = z.infer<typeof SaveWordImportResponse>;
 
+/**
+ * `details` of a refused `merge_conflict` or `compile_errors` in `SaveWordImportResponse`: the files belong into this open
+ * proposal, which lacks something newer that they name, and only a person can bring it up to date.
+ */
+export const ProposalBehindDetails = z.object({ proposal: ProposalNumber });
+
+export type ProposalBehindDetails = z.infer<typeof ProposalBehindDetails>;
+
 export const ProposedDocumentsQuery = z.strictObject({ target: WritableRef });
 
 /** A document that an open proposal adds or changes. */
