@@ -405,6 +405,7 @@ describe("saving and approving in one step (ADR-0051)", () => {
     expect(dialog.getByRole("button", { name: "Als Vorschlag speichern" })).toBeDefined();
     await user.click(dialog.getByRole("button", { name: SAVE }));
     await dialog.findByText("Freigegeben");
+    expect(dialog.queryByText(/können Sie den Text gleich freigeben/)).toBeNull();
     expect(
       dialog.getByText(/Vorschlag #41 hält fest, dass Sie sie geschrieben und freigegeben haben/),
     ).toBeDefined();

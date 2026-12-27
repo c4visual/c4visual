@@ -2975,7 +2975,7 @@ The token roles are in [Editor](#editor).
 
 ## Reviewing a document
 
-*Built with #570 without a drawn design; the owner signs it off on that story's screenshots.*
+*Built with #570 without a drawn design; the look was checked on that story's screenshots on the owner's behalf.*
 
 - **„Geänderte Dokumente“:** the review page's panel and element blocks. Below the field lines the text in the document page's
   look. **New** words are underlined in `accent` on `accent-tint`, **removed** ones struck through in `text-muted`; a whole new

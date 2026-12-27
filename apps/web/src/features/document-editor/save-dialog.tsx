@@ -162,22 +162,28 @@ export function SaveDocumentDialog(props: {
     shownTitle.trim() === "" ? ({ propose: "proposals.local.proposal.titleMissing" } as const) : {};
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="flex w-[600px] flex-col">
+      <DialogContent
+        className="flex w-[600px] flex-col"
+        {...(submitted === undefined ? {} : { "aria-describedby": undefined })}
+      >
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("documents.write.save.title")}</DialogTitle>
-          <DialogDescription className="mt-1 text-text-2">
-            {approves !== undefined
-              ? t("documents.write.save.helpApprove", {
-                  department: nameOf(compiled.model, approves),
-                })
-              : t(
-                  modes.primary === "propose"
-                    ? "documents.write.save.helpPropose"
-                    : modes.primary === "append"
-                      ? "documents.write.save.helpAppend"
-                      : "documents.write.save.helpCommit",
-                )}
-          </DialogDescription>
+          {/* What can be chosen is over once it is saved. */}
+          {submitted === undefined && (
+            <DialogDescription className="mt-1 text-text-2">
+              {approves !== undefined
+                ? t("documents.write.save.helpApprove", {
+                    department: nameOf(compiled.model, approves),
+                  })
+                : t(
+                    modes.primary === "propose"
+                      ? "documents.write.save.helpPropose"
+                      : modes.primary === "append"
+                        ? "documents.write.save.helpAppend"
+                        : "documents.write.save.helpCommit",
+                  )}
+            </DialogDescription>
+          )}
         </div>
         {submitted !== undefined ? (
           <ReviewSent submitted={submitted} currentRef={currentRef} onClose={close} />
