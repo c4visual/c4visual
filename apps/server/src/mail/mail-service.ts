@@ -50,6 +50,7 @@ import {
   type NotNow,
   noteCreated,
   notNowOf,
+  Patience,
   tellDuties,
 } from "./duties.ts";
 import { dueImportMails, importMail, notOfImport } from "./import-mails.ts";
@@ -59,7 +60,7 @@ import {
   queueInvitationMail,
 } from "./invitation-mails.ts";
 import { candidatesOf, isMailAddress, recipientOf } from "./recipients.ts";
-import { deliverSummaryMails, type WaitingForAll } from "./summaries.ts";
+import { deliverSummaryMails, type SummaryMemory, type WaitingForAll } from "./summaries.ts";
 import { type DigestItem, renderDigest, renderTestMail } from "./texts.ts";
 import { type MailTransport, sanitizeMailError, smtpTransport } from "./transport.ts";
 import {
@@ -177,6 +178,9 @@ export class MailService {
   private readonly decided: Decided;
   private readonly waiting: WaitingForAll | undefined;
   private readonly notNow: NotNow;
+  private readonly patience = new Patience();
+  /** Since when the weekly look waits for a complete list. */
+  private readonly summaries: SummaryMemory = {};
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
   private chain: Promise<void> = Promise.resolve();
@@ -202,6 +206,7 @@ export class MailService {
       db: this.db,
       decided: this.decided,
       now: this.now,
+      patience: this.patience,
       patienceMs: this.digestMs,
     });
     this.delivery = this.deliveryOf(options);
@@ -406,6 +411,7 @@ export class MailService {
       db: this.db,
       decided: this.decided,
       now: this.now(),
+      patience: this.patience,
       patienceMs: this.digestMs,
       pauseMs: this.dropAfterMs,
       queued: (tx, mail) => this.recordQueued(tx, mail),
@@ -417,7 +423,9 @@ export class MailService {
   /** The weekly summary of what waits (`summaries.ts`). */
   async deliverSummaries(): Promise<number> {
     const { delivery, waiting } = this;
-    return delivery === null || waiting === undefined ? 0 : deliverSummaryMails(delivery, waiting);
+    return delivery === null || waiting === undefined
+      ? 0
+      : deliverSummaryMails(delivery, waiting, this.summaries);
   }
 
   /**

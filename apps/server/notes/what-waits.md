@@ -15,7 +15,8 @@ function beside `proposalsIn`, `reportsIn` and `textsIn`, and a row in the web's
 requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then has the older texts and `complete: false`; the client asks again.
 - What is kept counts for its head and `DocumentApprovals.recordsAt(head)`: an update of one branch does not make the others old. After a click on „Gilt weiterhin“
   the other versions follow within `ELSEWHERE_MS`.
-- A look that failed is no answer (`failed`): `complete` stays `false`, and it is tried again after a minute.
+- A look that failed is no answer (`failed`): `complete` stays `false`, and it is tried again after a minute. After `MAX_FAILURES` in a row the
+  version is left out, and the reports likewise, or one broken scenario would keep every list and mail waiting.
 - `textsAt` uses `compiledAside` and keeps no history, so twenty scenarios do not push out what the open pages need.
 
 **Reports** come from `ReaderReportService.waiting`, which hands out all open ones: `isIn` is what keeps them to those who answer for them. The text never

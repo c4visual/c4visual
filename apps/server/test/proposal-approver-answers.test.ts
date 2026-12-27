@@ -45,7 +45,9 @@ describe("a check that fails", () => {
 
     failing();
     await w.commit(w.expert, { "catalog/teile.c4v": 'system neu "Neu" { category erp }\n' });
-    expect(await look()).toEqual({ answer: lager, current: true, decided: [lager] });
+    // Marked for the mails: on the day of an upgrade an older answer must not use the silence up.
+    const older = { ...lager, failed: true };
+    expect(await look()).toEqual({ answer: lager, current: true, decided: [older] });
     expect(await shown()).toBe("checking");
   });
 });

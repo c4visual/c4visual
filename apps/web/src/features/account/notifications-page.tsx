@@ -1,4 +1,4 @@
-import { hasRole } from "@c4visual/api-contract";
+import { ROUTES, roleAllows } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -15,7 +15,7 @@ import {
 
 /**
  * `/account/notifications` (ADR-0036): the caller's own mail switches, one per kind:
- * "Prüfanfragen" (Experts and admins: what waits for a reviewer) and "Aktivität zu meinen
+ * "Prüfanfragen" (KeyUsers, Experts and admins: what waits for a decision, and the weekly summary) and "Aktivität zu meinen
  * Vorschlägen". Built from the parts of the API token page (docs/design/README.md "API-Tokens":
  * the page header, one panel with a header row, the status line above its body) and the checkbox
  * row of the interview settings. A switch is on unless the user turned it off, and a change is
@@ -34,8 +34,8 @@ export function NotificationsPage() {
   const [status, setStatus] = useState("");
   const headingId = useId();
   const name = session?.user.displayName ?? session?.user.id ?? "";
-  // The reviewers are the roles that review proposals: Experts and admins (ADR-0023).
-  const reviewer = session?.role != null && hasRole(session.role, "expert");
+  // Whoever may decide on a proposal: Experts and admins, and KeyUsers on their documents (ADR-0051).
+  const reviewer = roleAllows(ROUTES.mergeProposal.role, session?.role);
   const roleless = session !== undefined && session.role === null;
 
   const change = (key: MailSwitch, on: boolean) => {

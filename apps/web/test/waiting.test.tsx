@@ -52,6 +52,7 @@ const approval = (proposal: number, conflict = false): WaitingEntry => ({
   author: "Anna Weber",
   updatedAt: AT,
   conflict,
+  byDepartment: true,
 });
 const about = {
   ref: "main",
@@ -90,20 +91,29 @@ const EVERYTHING: WaitingEntry[] = [
   { kind: "revised", ...about, confirm: "seal" },
 ];
 
-function server(options: { answer?: Partial<WaitingResponse>; refuse?: boolean } = {}) {
+function server(
+  options: { answer?: Partial<WaitingResponse>; refuse?: boolean; zoll?: number } = {},
+) {
   let entries = [...(options.answer?.entries ?? [])];
   const asked: string[] = [];
   const confirmed: unknown[] = [];
   const routes = async ({ method, url, body }: ApiRequest): Promise<Response | undefined> => {
     if (/\/waiting\/count$/.test(url)) {
       asked.push(url);
-      return json(200, { count: entries.length, complete: true });
+      return json(200, {
+        count: entries.length + (options.zoll ?? 0),
+        departments: [
+          ...(entries.length > 0 ? [{ department: "org:lager", count: entries.length }] : []),
+          ...(options.zoll ? [{ department: "org:zoll", count: options.zoll }] : []),
+        ],
+        complete: true,
+      });
     }
     if (/\/waiting\?/.test(url)) {
       asked.push(url);
       return json(200, {
         commit: COMMIT,
-        unconfirmed: { count: 0, changed: 0 },
+        unconfirmed: { count: 0, changed: 0, places: [] },
         elsewhere: [],
         complete: true,
         ...options.answer,
@@ -210,7 +220,14 @@ describe("Mein Bereich", () => {
       keyuser(),
       server({
         answer: {
-          unconfirmed: { count: 12, changed: 3 },
+          unconfirmed: {
+            count: 12,
+            changed: 3,
+            places: [
+              { department: "org:lager", list: "instructions", count: 10, changed: 3 },
+              { department: "org:lager", list: "tests", count: 2, changed: 0 },
+            ],
+          },
           elsewhere: [{ ref: "scenario/erp-2027", proposals: 2, reports: 0, changed: 1 }],
         },
       }),
@@ -219,11 +236,14 @@ describe("Mein Bereich", () => {
     expect(await list.findByText("Nichts wartet.")).toBeTruthy();
     expect(list.getByText(/^12 übernommene Dokumente/)).toBeTruthy();
     const to = (name: string) => list.getByRole("link", { name }).getAttribute("href");
-    expect(to("In „Anleitungen“ ansehen")).toBe(
+    expect(to("Arbeitsanweisungen · 7")).toBe(
       "/r/main/instructions?department=org%3Alager&state=taken-over",
     );
-    expect(to("Bei 3 hat sich der Schritt geändert")).toBe(
+    expect(to("Arbeitsanweisungen, Schritt geändert · 3")).toBe(
       "/r/main/instructions?department=org%3Alager&state=changed",
+    );
+    expect(to("Testfälle · 2")).toBe(
+      "/r/main/instructions?department=org%3Alager&list=tests&state=taken-over",
     );
     const line = document.querySelector("[data-elsewhere]");
     expect(line?.textContent).toBe(
@@ -232,6 +252,21 @@ describe("Mein Bereich", () => {
     expect(to("scenario/erp-2027")).toBe("/r/scenario%2Ferp-2027/my-area?department=org%3Alager");
     // An offer is no task.
     expect(screen.getByRole("link", { name: "Mein Bereich" })).toBeTruthy();
+  });
+
+  test("says in which other department of the viewer something waits, and names no step by its id", async () => {
+    const [, , , report] = EVERYTHING;
+    const drawn = { ...report, step: "Activity_0x1", stepName: null } as WaitingEntry;
+    const who = keyuser({ departments: ["org:lager", "org:zoll"] });
+    await open("/r/main/my-area", who, server({ answer: { entries: [drawn] }, zoll: 2 }));
+    const list = await panel();
+    expect(await list.findByText("Ware annehmen · Schritt ohne Namen")).toBeTruthy();
+    expect((await list.findByRole("link", { name: "Zoll" })).getAttribute("href")).toBe(
+      "/r/main/my-area?department=org%3Azoll",
+    );
+    expect(document.querySelector("[data-other-department]")?.textContent).toBe(
+      "In Ihrer Abteilung Zoll warten 2 Einträge.",
+    );
   });
 
   test("many of a kind are shown on a click", async () => {
@@ -264,7 +299,15 @@ describe("Prüfung", () => {
   test("Experts have the tab with the list of what no department answers for", async () => {
     const given = server({
       answer: {
-        entries: [approval(8, true)],
+        entries: [approval(8, true), { ...approval(9, true), byDepartment: false } as WaitingEntry],
+        unconfirmed: {
+          count: 3,
+          changed: 1,
+          places: [
+            { department: null, list: "systems", count: 2, changed: 1 },
+            { department: "org:zoll", list: "tests", count: 1, changed: 0 },
+          ],
+        },
         elsewhere: [{ ref: "scenario/erp-2027", proposals: 0, reports: 1, changed: 0 }],
       },
     });
@@ -273,8 +316,20 @@ describe("Prüfung", () => {
     expect(
       (await list.findByRole("link", { name: "Konflikt lösen: Anleitung 8" })).getAttribute("href"),
     ).toBe("/r/main/review/proposals/8");
-    // Whose it is.
-    expect(await list.findByText("Lager")).toBeTruthy();
+    // Whose it is, and who decides afterwards.
+    expect(await list.findAllByText("Lager")).toHaveLength(2);
+    expect(list.getByText(/kann die Abteilung den Vorschlag freigeben/)).toBeTruthy();
+    expect(list.getByText(/Danach können Sie den Vorschlag übernehmen/)).toBeTruthy();
+    const to = (name: string) => list.getByRole("link", { name }).getAttribute("href");
+    expect(to("Anleitungen zu Systemen · 1")).toBe(
+      "/r/main/instructions?list=systems&state=taken-over",
+    );
+    expect(to("Anleitungen zu Systemen, System geändert · 1")).toBe(
+      "/r/main/instructions?list=systems&state=changed",
+    );
+    expect(to("Zoll: Testfälle · 1")).toBe(
+      "/r/main/instructions?department=org%3Azoll&list=tests&state=taken-over",
+    );
     expect(list.getByRole("link", { name: "scenario/erp-2027" }).getAttribute("href")).toBe(
       "/r/scenario%2Ferp-2027/review/waiting",
     );

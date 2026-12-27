@@ -6276,7 +6276,7 @@
       "declined": "{{actor}} declined the proposal.",
       "merged": "{{actor}} accepted the proposal.",
       "refreshed": "{{actor}} brought the proposal up to date.",
-      "review-conflict": "The proposal conflicts with the current state. Please resolve the conflict; the department can approve it then.",
+      "review-conflict": "The proposal conflicts with the current state. Please resolve the conflict; the department can approve the proposal then.",
       "review-requested": "{{actor}} submitted the proposal. It waits for review."
     },
     "footer": {
@@ -9048,7 +9048,8 @@
       "by": "Proposal {{number}} by {{author}}",
       "byUnnamed": "Proposal {{number}}",
       "conflict": "The text was also changed elsewhere meanwhile. An Expert resolves the conflict first.",
-      "conflictExperts": "Once the conflict is resolved, the department can approve it."
+      "conflictDepartment": "Once the conflict is resolved, the department can approve the proposal.",
+      "conflictExperts": "Resolve the conflict first. Then you can merge the proposal."
     },
     "changed": {
       "since": "Last confirmed or approved by {{person}} on {{date}}",
@@ -9077,6 +9078,8 @@
     },
     "loading": "Loading …",
     "navLabel": "{{label}}, {{count}} to do",
+    "otherDepartment_one": "One item waits in your department <open>{{name}}</open>.",
+    "otherDepartment_other": "{{count}} items wait in your department <open>{{name}}</open>.",
     "page": {
       "role": "This list is for Experts and admins. What waits for your department is under “My area”.",
       "subtitle": "Documents about systems and of departments without a key user, and document proposals whose conflict you resolve",
@@ -9092,7 +9095,8 @@
       "gone": "no longer in this version",
       "inProposal": "about an open proposal",
       "open_one": "One open report from {{date}}",
-      "open_other": "{{count}} open reports, the latest from {{date}}"
+      "open_other": "{{count}} open reports, the latest from {{date}}",
+      "unnamedStep": "step without a name"
     },
     "revised": {
       "by": "{{person}} changed the text and the step together on {{date}}",
@@ -9101,13 +9105,17 @@
     },
     "title": "To do",
     "unconfirmed": {
-      "changed_one": "The step of one has changed",
-      "changed_other": "The steps of {{count}} have changed",
+      "changedStep": "{{list}}, step changed",
+      "changedSystem": "{{list}}, system changed",
       "count_one": "The department has not confirmed one taken-over document yet.",
       "count_other": "The department has not confirmed {{count}} taken-over documents yet.",
       "experts_one": "Nobody has confirmed one taken-over document yet.",
       "experts_other": "Nobody has confirmed {{count}} taken-over documents yet.",
-      "show": "View in “Instructions”"
+      "list": {
+        "instructions": "Work instructions",
+        "systems": "System guides",
+        "tests": "Test cases"
+      }
     }
   },
   "wordImport": {

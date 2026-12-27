@@ -64,6 +64,8 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     updatedAt: IsoDateTime,
     /** It conflicts with its target: an Expert resolves that first, and only then somebody can approve it. */
     conflict: z.boolean(),
+    /** The department approves it, once nothing conflicts; `false`: the Experts decide. */
+    byDepartment: z.boolean(),
   }),
   z.object({
     kind: z.literal("question"),
@@ -104,6 +106,19 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
 
 export type WaitingEntry = z.infer<typeof WaitingEntry>;
 
+/** The lists of „Anleitungen“: work instructions, test cases, guides to systems. */
+export const DOCUMENT_LISTS = ["instructions", "tests", "systems"] as const;
+
+export const UnconfirmedPlace = z.object({
+  /** `null`: the catalog. */
+  department: OrgKeySchema.nullable(),
+  list: z.enum(DOCUMENT_LISTS),
+  count: z.int().min(1),
+  changed: z.int().min(0),
+});
+
+export type UnconfirmedPlace = z.infer<typeof UnconfirmedPlace>;
+
 /** What waits in another open version, in numbers. */
 export const WaitingElsewhere = z.object({
   ref: WritableRef,
@@ -127,6 +142,8 @@ export const WaitingResponse = z.object({
     count: z.int().min(0),
     /** Of these, those with a changed step. */
     changed: z.int().min(0),
+    /** The same by where they are listed: one filter of „Anleitungen“ each. */
+    places: z.array(UnconfirmedPlace),
   }),
   /** The other open versions with something in them, `main` first. */
   elsewhere: z.array(WaitingElsewhere),
@@ -138,6 +155,8 @@ export type WaitingResponse = z.infer<typeof WaitingResponse>;
 /** Answer of `waitingCount`: the entries of all departments the caller is a KeyUser of. */
 export const WaitingCountResponse = z.object({
   count: z.int().min(0),
+  /** The same for each of these departments with something in it. */
+  departments: z.array(z.object({ department: OrgKeySchema, count: z.int().min(1) })),
   complete: z.boolean(),
 });
 

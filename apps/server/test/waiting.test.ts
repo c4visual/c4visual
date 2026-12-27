@@ -77,6 +77,7 @@ describe("documents to approve", () => {
         author: "Emil Expert",
         updatedAt: expect.any(String),
         conflict: false,
+        byDepartment: true,
       },
     ]);
     expect(await w.count(w.keyuser)).toBe(1);
@@ -207,7 +208,7 @@ describe("texts whose step changed", () => {
         confirm: expect.any(String),
       },
     ]);
-    expect(unconfirmed).toEqual({ count: 0, changed: 0 });
+    expect(unconfirmed).toEqual({ count: 0, changed: 0, places: [] });
     expect((await w.list(w.admin)).entries).toMatchObject([{ kind: "revised", confirm: null }]);
     const [entry] = entries;
     await w.ok(
@@ -317,9 +318,35 @@ describe("other versions", () => {
     expect(await w.count(w.keyuser)).toBe(0);
     const there = await w.list(w.keyuser, "org:lager", SCENARIO);
     expect(kinds(there.entries)).toEqual(["approval", "approval", "report"]);
-    expect(there.unconfirmed).toEqual({ count: 2, changed: 2 });
+    expect(there.unconfirmed).toEqual({
+      count: 2,
+      changed: 2,
+      places: [{ department: "org:lager", list: "instructions", count: 2, changed: 2 }],
+    });
     expect(there.elsewhere).toEqual([]);
     expect(await w.count(w.keyuser, SCENARIO)).toBe(3);
+  });
+});
+
+describe("the texts nobody has confirmed", () => {
+  test("are counted by where „Anleitungen“ lists them", async () => {
+    const w = await world();
+    await w.commit(w.expert, {
+      [LAGER]: lager.replace(
+        "  local system",
+        '  document probe "Probe" {\n    kind test_case\n    file "probe.md"\n    describes annehmen\n  }\n\n  local system',
+      ),
+      "departments/lager/probe.md": "# Probe\n",
+    });
+    const place = { department: "org:lager", count: 1, changed: 0 };
+    expect((await w.list(w.keyuser)).unconfirmed).toEqual({
+      count: 2,
+      changed: 0,
+      places: [
+        { ...place, list: "instructions" },
+        { ...place, list: "tests" },
+      ],
+    });
   });
 });
 
@@ -373,6 +400,11 @@ describe("who may ask", () => {
       .values({ userId: zoll.userId, role: "keyuser", department: "lager" });
     await w.propose(w.keyuser, { [SCAN]: "# Neu\n" });
     await w.list(zoll);
-    expect(await w.count(zoll)).toBe(1);
+    const answer = await w.call(zoll, "GET", `${MAIN}/count`);
+    expect(WaitingCountResponse.parse(answer.body)).toEqual({
+      count: 1,
+      departments: [{ department: "org:lager", count: 1 }],
+      complete: true,
+    });
   });
 });

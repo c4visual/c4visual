@@ -37,14 +37,21 @@ export function weekOf(now: Date): Date {
   return new Date(monday > now.getTime() ? monday - WEEK_MS : monday);
 }
 
+/** What the looks of one process remember. */
+export interface SummaryMemory {
+  /** Since when the list has not been complete. */
+  incompleteSince?: number | undefined;
+}
+
 /** Looks once a week what is new for each person, and sends the mails that wait. Answers how many went out. */
 export async function deliverSummaryMails(
   delivery: MailDelivery,
   waiting: WaitingForAll,
+  memory: SummaryMemory = {},
 ): Promise<number> {
   const { db, log } = delivery;
   const now = delivery.now();
-  await lookAt(db, now, waiting);
+  await lookAt(db, now, waiting, memory);
   const dropped = await db
     .update(workSummaryMails)
     .set({ queuedAt: null, attempts: 0, nextAttemptAt: null })
@@ -73,7 +80,12 @@ const mayHaveList = and(
   sql`(exists (select 1 from ${roleAssignments} where ${roleAssignments.userId} = ${users.id} and ${roleAssignments.role} in ('keyuser', 'expert', 'admin')) or exists (select 1 from ${roleMappings} where ${roleMappings.idpGroup} = any(${users.groups}) and ${roleMappings.role} in ('keyuser', 'expert', 'admin')))`,
 );
 
-async function lookAt(db: Database, now: Date, waiting: WaitingForAll): Promise<void> {
+async function lookAt(
+  db: Database,
+  now: Date,
+  waiting: WaitingForAll,
+  memory: SummaryMemory,
+): Promise<void> {
   const week = weekOf(now);
   const people = await db
     .select({ userId: users.id, state: workSummaryMails })
@@ -95,8 +107,15 @@ async function lookAt(db: Database, now: Date, waiting: WaitingForAll): Promise<
   for (const { userId, week: last, seen } of known) {
     const person = await loadAuthContext(db, userId, "session");
     const { ids, complete } = waitsFor(person);
-    // Something is still being worked out: the next round looks again, for as long as that is Monday morning.
-    if (!complete && now.getTime() - week.getTime() < PATIENCE_MS) continue;
+    if (complete) memory.incompleteSince = undefined;
+    else {
+      // Something is still being worked out, as after every start: the next round looks again. Should that never end, this week
+      // has no summary, and the next one is compared with the last complete list.
+      memory.incompleteSince ??= now.getTime();
+      if (now.getTime() - memory.incompleteSince < PATIENCE_MS) continue;
+      await db.update(workSummaryMails).set({ week }).where(eq(workSummaryMails.userId, userId));
+      continue;
+    }
     // A Monday was left out: mail was off, or switched off by the person. Then this one only takes note.
     const before =
       seen === null || week.getTime() - last.getTime() > WEEK_MS ? undefined : new Set(seen);
@@ -112,7 +131,7 @@ async function lookAt(db: Database, now: Date, waiting: WaitingForAll): Promise<
   }
 }
 
-/** How long a Monday waits for a complete list. */
+/** How long the weekly look waits for a complete list, from its first try. */
 const PATIENCE_MS = 6 * HOUR_MS;
 
 interface SummaryRecipient {

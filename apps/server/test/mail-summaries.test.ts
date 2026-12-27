@@ -231,6 +231,43 @@ describe("the summary", () => {
     expect(h.sent).toHaveLength(1);
   });
 
+  test("a start late on Monday decides nothing from a list that is not complete", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    b.entries.push(
+      { id: "a", kind: "changed", of: "lager" },
+      { id: "b", kind: "changed", of: "lager" },
+    );
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    // The next Monday the server comes back in the afternoon and knows nothing yet.
+    const entries = b.entries.splice(0);
+    b.state.complete = false;
+    h.advance(7 * DAY + 10 * HOUR);
+    await h.mail.tick();
+    b.entries.push(...entries);
+    b.state.complete = true;
+    h.advance(MINUTE);
+    await h.mail.tick();
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    // A list that never completes costs one summary, and the next one compares with the last complete list.
+    b.state.complete = false;
+    b.entries.push({ id: "c", kind: "report", of: "lager" });
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    h.advance(7 * HOUR);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    b.state.complete = true;
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+  });
+
   test("waits on Monday morning until everything is known, and looks once a week otherwise", async () => {
     const b = board();
     const h = await harness({ waiting: b.waiting });

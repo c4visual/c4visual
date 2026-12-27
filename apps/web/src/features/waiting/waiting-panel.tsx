@@ -5,6 +5,7 @@
 import {
   ConfirmDocumentParams,
   ROUTES,
+  type UnconfirmedPlace,
   WAITING_KINDS,
   type WaitingElsewhere,
   type WaitingEntry,
@@ -12,7 +13,7 @@ import {
   type WaitingResponse,
   type WaitingScope,
 } from "@c4visual/api-contract";
-import type { CompanyModel } from "@c4visual/model";
+import type { CompanyModel, OrgKey } from "@c4visual/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
@@ -21,13 +22,14 @@ import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, callApi } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
+import { useAudience } from "../../preferences/audience-provider";
 import { refreshStandings } from "../documents/document-standing";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { When } from "../proposals/proposal-line-text";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
 import { dslPath, findElement, nameOf } from "../views/text";
 import { Chip } from "../views/ui/panel";
-import { waitingQuery } from "./queries";
+import { useWaitingCount, waitingQuery } from "./queries";
 
 type Of<K extends WaitingKind> = Extract<WaitingEntry, { readonly kind: K }>;
 
@@ -45,6 +47,12 @@ export function WaitingPanel(props: {
   const { currentRef, scope } = props;
   const waiting = useQuery(waitingQuery(currentRef, scope, props.commit));
   const answer = waiting.data;
+  // The number at the sidebar and the weekly mail count every department of the viewer; the page shows one of them.
+  const number = useWaitingCount(currentRef);
+  const others =
+    scope === "experts"
+      ? []
+      : (number?.departments ?? []).filter(({ department }) => department !== scope);
   const count = answer?.entries.length ?? 0;
   const title = useRef<HTMLHeadingElement>(null);
   // A click on „Gilt weiterhin“ takes its row along: the focus then goes to the heading, not to the top of the page.
@@ -77,8 +85,16 @@ export function WaitingPanel(props: {
           })}
           {!answer.complete && <Quiet role="status">{t("waiting.checking")}</Quiet>}
           <Unconfirmed {...props} unconfirmed={answer.unconfirmed} />
-          {answer.elsewhere.length > 0 && (
+          {answer.elsewhere.length + others.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-1.5 border-border border-t p-0 pt-3">
+              {others.map((other) => (
+                <OtherDepartment
+                  key={other.department}
+                  {...other}
+                  currentRef={currentRef}
+                  model={props.model}
+                />
+              ))}
               {answer.elsewhere.map((there) => (
                 <Elsewhere key={there.ref} there={there} scope={scope} />
               ))}
@@ -271,7 +287,13 @@ function ApprovalRow({
         <>
           {" · "}
           <span className="text-warning-text">
-            {t(experts ? "waiting.approval.conflictExperts" : "waiting.approval.conflict")}
+            {t(
+              !experts
+                ? "waiting.approval.conflict"
+                : entry.byDepartment
+                  ? "waiting.approval.conflictDepartment"
+                  : "waiting.approval.conflictExperts",
+            )}
           </span>
         </>
       )}
@@ -314,10 +336,15 @@ function QuestionRow({ entry, ...shared }: Shared & { readonly entry: Of<"questi
 function ReportRow({ entry, model, ...shared }: Shared & { readonly entry: Of<"report"> }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  const { audience } = useAudience();
+  // A drawn step may have no name; its id is for Experts only.
+  const called = entry.stepName ?? (audience === "expert" ? entry.step : undefined);
   const step =
     entry.step === undefined
       ? undefined
-      : t("documents.process.step", { step: entry.stepName ?? entry.step });
+      : called === undefined
+        ? t("waiting.report.unnamedStep")
+        : t("documents.process.step", { step: called });
   const name = [entry.name, ...(step === undefined ? [] : [step])].join(" · ");
   return (
     <Line
@@ -473,48 +500,119 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
   );
 }
 
-/** The texts taken over that nobody has confirmed: an offer, so a number with the way to them. */
+/** Lists shown at once below the number of texts nobody confirmed. */
+const PLACES_SHOWN = 6;
+
+const LIST_LABELS = {
+  instructions: "waiting.unconfirmed.list.instructions",
+  tests: "waiting.unconfirmed.list.tests",
+  systems: "waiting.unconfirmed.list.systems",
+} as const;
+
+/**
+ * The texts taken over that nobody has confirmed: an offer, so a number, with the way to them. „Anleitungen“ has a list for each kind and one
+ * filter for each state, so every link shows as many as it says.
+ */
 function Unconfirmed(props: {
   readonly currentRef: string;
   readonly scope: WaitingScope;
+  readonly model: CompanyModel | undefined;
   readonly unconfirmed: WaitingResponse["unconfirmed"];
 }) {
   const { t } = useTranslation();
-  const { currentRef, scope } = props;
-  const { count, changed } = props.unconfirmed;
+  const { currentRef, scope, model } = props;
+  const { count, places } = props.unconfirmed;
+  const [all, setAll] = useState(false);
   if (count === 0) return null;
-  const department = scope === "experts" ? {} : { department: scope };
+  const links = places.flatMap((place) => [
+    ...(place.count > place.changed
+      ? [{ place, state: "taken-over" as const, count: place.count - place.changed }]
+      : []),
+    ...(place.changed > 0 ? [{ place, state: "changed" as const, count: place.changed }] : []),
+  ]);
+  const labelOf = ({ department, list }: UnconfirmedPlace, state: "taken-over" | "changed") => {
+    const name = t(LIST_LABELS[list]);
+    const about =
+      scope !== "experts" || department === null
+        ? name
+        : `${model === undefined ? dslPath(department) : nameOf(model, department)}: ${name}`;
+    return state === "changed"
+      ? t(
+          list === "systems"
+            ? "waiting.unconfirmed.changedSystem"
+            : "waiting.unconfirmed.changedStep",
+          { list: about },
+        )
+      : about;
+  };
   return (
-    <p
+    <div
       data-unconfirmed={count}
-      className="m-0 flex flex-wrap gap-x-3 gap-y-1 border-border border-t pt-3 text-[13px] text-text-2"
+      className="flex flex-col gap-1.5 border-border border-t pt-3 text-[13px] text-text-2"
     >
-      <span>
+      <p className="m-0">
         {t(scope === "experts" ? "waiting.unconfirmed.experts" : "waiting.unconfirmed.count", {
           count,
         })}
-      </span>
-      {count > changed && (
-        <Link
-          to="/r/$ref/instructions"
-          params={{ ref: currentRef }}
-          search={{ ...department, state: "taken-over" }}
-          className="font-semibold"
-        >
-          {t("waiting.unconfirmed.show")}
-        </Link>
-      )}
-      {changed > 0 && (
-        <Link
-          to="/r/$ref/instructions"
-          params={{ ref: currentRef }}
-          search={{ ...department, state: "changed" }}
-          className="font-semibold"
-        >
-          {t("waiting.unconfirmed.changed", { count: changed })}
-        </Link>
-      )}
-    </p>
+      </p>
+      <p className="m-0 flex flex-wrap gap-x-4 gap-y-1">
+        {(all ? links : links.slice(0, PLACES_SHOWN)).map(({ place, state, count: here }) => (
+          <Link
+            key={`${place.department} ${place.list} ${state}`}
+            to="/r/$ref/instructions"
+            params={{ ref: currentRef }}
+            search={{
+              ...(place.department === null ? {} : { department: place.department }),
+              ...(place.list === "instructions" ? {} : { list: place.list }),
+              state,
+            }}
+            className="font-semibold"
+          >
+            {labelOf(place, state)} · {here}
+          </Link>
+        ))}
+        {links.length > PLACES_SHOWN && (
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+            className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover"
+          >
+            {all ? t("waiting.fewer") : t("waiting.all", { count: links.length })}
+          </button>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** Another department of the viewer in which something waits. */
+function OtherDepartment(props: {
+  readonly department: OrgKey;
+  readonly count: number;
+  readonly currentRef: string;
+  readonly model: CompanyModel | undefined;
+}) {
+  const { department, count, currentRef, model } = props;
+  const name = model === undefined ? dslPath(department) : nameOf(model, department);
+  return (
+    <li className="text-[13px] text-text-2" data-other-department={department}>
+      <Trans
+        i18nKey="waiting.otherDepartment"
+        count={count}
+        values={{ name }}
+        components={{
+          open: (
+            <Link
+              to="/r/$ref/my-area"
+              params={{ ref: currentRef }}
+              search={{ department }}
+              className="font-semibold"
+            />
+          ),
+        }}
+      />
+    </li>
   );
 }
 

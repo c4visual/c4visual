@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   type ReaderReport,
   refKind,
+  type UnconfirmedPlace,
   WAITING_KINDS,
   type WaitingCountResponse,
   type WaitingEntry,
@@ -69,8 +70,13 @@ export interface WaitingForPerson {
   readonly complete: boolean;
 }
 
+/** After this many failures in a row the list is told without reports. */
+const REPORT_FAILURES = 3;
+
 export class WaitingService {
   private readonly deps: WaitingServiceDeps;
+  /** How often in a row the reports could not be read. */
+  private reportFailures = 0;
 
   constructor(deps: WaitingServiceDeps) {
     this.deps = deps;
@@ -92,6 +98,7 @@ export class WaitingService {
       unconfirmed: {
         count: unconfirmed.length,
         changed: unconfirmed.filter(({ changed }) => changed).length,
+        places: placesOf(unconfirmed),
       },
       elsewhere: all.versions.flatMap((version) => {
         if (version.ref === ref) return [];
@@ -114,16 +121,20 @@ export class WaitingService {
 
   /** The number at „Mein Bereich“: the entries of every department the person is a KeyUser of. */
   async count(ref: string, person: WaitingPerson): Promise<WaitingCountResponse> {
-    if (person.departments.length === 0) return { count: 0, complete: true };
+    if (person.departments.length === 0) return { count: 0, departments: [], complete: true };
     const all = await this.read(ref);
     if (!all.versions.some((version) => version.ref === ref)) {
       throw new ApiProblem("ref_not_found", `No version ${ref}`);
     }
+    const departments = person.departments
+      .map((id) => {
+        const department = `org:${id}` as OrgKey;
+        return { department, count: foundIn(all, ref, department, person).length };
+      })
+      .filter(({ count }) => count > 0);
     return {
-      count: person.departments.reduce(
-        (sum, id) => sum + foundIn(all, ref, `org:${id}` as OrgKey, person).length,
-        0,
-      ),
+      count: departments.reduce((sum, { count }) => sum + count, 0),
+      departments,
       complete: isComplete(all),
     };
   }
@@ -147,11 +158,18 @@ export class WaitingService {
       proposals.openForApproval(),
       // A version that is still being compiled for the first time holds up nobody: the next look has them.
       within(
-        reports.waiting().catch((error: unknown) => {
-          // One version that cannot be read must not cost every department its list.
-          log.error({ err: error }, "open reader reports not looked up");
-          return undefined;
-        }),
+        reports.waiting().then(
+          (found) => {
+            this.reportFailures = 0;
+            return found;
+          },
+          (error: unknown) => {
+            // One version that cannot be read must not cost every department its list, nor keep it waiting for ever.
+            log.error({ err: error }, "open reader reports not looked up");
+            this.reportFailures += 1;
+            return this.reportFailures < REPORT_FAILURES ? undefined : [];
+          },
+        ),
         TEXTS_WAIT_MS,
       ),
       texts.read(versions, open),
@@ -212,6 +230,23 @@ function kindOf(
   return revised ? "revised" : "unconfirmed";
 }
 
+/** The texts by where „Anleitungen“ lists them, the largest first. */
+function placesOf(texts: readonly WaitingText[]): UnconfirmedPlace[] {
+  const places = new Map<string, UnconfirmedPlace>();
+  for (const { department, list, changed } of texts) {
+    const key = `${department ?? ""} ${list}`;
+    const place = places.get(key) ?? { department: keyOf(department), list, count: 0, changed: 0 };
+    places.set(key, {
+      ...place,
+      count: place.count + 1,
+      changed: place.changed + (changed ? 1 : 0),
+    });
+  }
+  return [...places.entries()]
+    .sort(([a, one], [b, other]) => other.count - one.count || compareStrings(a, b))
+    .map(([, place]) => place);
+}
+
 /** Why only Experts decide on a proposal that is still about documents alone. */
 const EXPERTS_DOCUMENTS: ReadonlySet<string> = new Set(["catalog", "departments", "conflict"]);
 
@@ -269,6 +304,7 @@ function proposalsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
           ...about,
           updatedAt: row.updatedAt.toISOString(),
           conflict: "expertsOnly" in answer && answer.expertsOnly === "conflict",
+          byDepartment: approver !== undefined && all.staffed.has(approver.department),
         },
         ids: [`approval ${row.number}`],
       },

@@ -38,7 +38,7 @@ describe("what waits (#573)", () => {
     const empty = {
       commit: "a".repeat(40),
       entries: [],
-      unconfirmed: { count: 0, changed: 0 },
+      unconfirmed: { count: 0, changed: 0, places: [] },
       elsewhere: [],
       complete: true,
     };

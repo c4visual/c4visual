@@ -52,10 +52,32 @@ function wordOf(answer: KeptAnswer): string {
   return `${approver.conflict ? "conflict " : ""}${approver.department}`;
 }
 
+/**
+ * Since when this process waits for the answer about a proposal. From its first look, not from the proposal's creation: after a stop
+ * the server knows nothing yet, and an old proposal must not go to the Experts for that.
+ */
+export class Patience {
+  private readonly since = new Map<number, number>();
+
+  /** Whether the answer about `number` has been missing for `ms`. */
+  isOver(number: number, now: Date, ms: number): boolean {
+    const since = this.since.get(number) ?? now.getTime();
+    this.since.set(number, since);
+    return now.getTime() - since >= ms;
+  }
+
+  /** `known` have their answer, and of the others only `open` are still waited for. */
+  settle(known: ReadonlyMap<number, unknown>, open: ReadonlySet<number>): void {
+    for (const number of this.since.keys())
+      if (known.has(number) || !open.has(number)) this.since.delete(number);
+  }
+}
+
 export interface DutyOptions {
   readonly db: Database;
   readonly decided: Decided;
   readonly now: Date;
+  readonly patience: Patience;
   /** A proposal whose answer takes longer than this is the Experts', as before. */
   readonly patienceMs: number;
   /** After a pause this long nobody is told what changed in it. */
@@ -109,11 +131,15 @@ export async function tellDuties(options: DutyOptions): Promise<number> {
       options.decided(waiting.map(({ row }) => row)),
       departmentsWithKeyUser(db),
     ]);
+    options.patience.settle(answers, new Set(waiting.map(({ row }) => row.number)));
     for (const { row, state } of waiting) {
       const known = answers.get(row.number);
       // What is only taken note of has time: a stopgap for an answer would use the silence up, and the real one would be news.
       if (state.silent && (known === undefined || isFailed(known))) continue;
-      const late = state.duty === null && now.getTime() - state.at.getTime() >= options.patienceMs;
+      const late =
+        known === undefined &&
+        options.patience.isOver(row.number, now, options.patienceMs) &&
+        state.duty === null;
       const answer: KeptAnswer | undefined =
         known ?? (late ? { expertsOnly: "content" } : undefined);
       if (answer === undefined) continue;
@@ -310,13 +336,13 @@ export type NotNow = (
 
 /**
  * The second look, right before a mail goes out: a row whose people have nothing to decide any more, or of whom that is just being worked
- * out, waits. The next {@link tellDuties} takes it back, or a later round sends it. One that has waited for `patienceMs` more than its window goes
- * out as last noted.
+ * out, waits. The next {@link tellDuties} takes it back, or a later round sends it. Once the patience is over it goes out as last noted.
  */
 export function notNowOf(options: {
   readonly db: Database;
   readonly decided: Decided;
   readonly now: () => Date;
+  readonly patience: Patience;
   readonly patienceMs: number;
 }): NotNow {
   return async (rows, about, together = false) => {
@@ -328,11 +354,11 @@ export function notNowOf(options: {
       departmentsWithKeyUser(options.db),
     ]);
     const isOpen = new Set(open.map(({ number }) => number));
-    const now = options.now().getTime();
-    const isUnknown = ({ proposal, createdAt }: (typeof telling)[number]) =>
+    const now = options.now();
+    const isUnknown = ({ proposal }: (typeof telling)[number]) =>
       isOpen.has(proposal) &&
       !answers.has(proposal) &&
-      now - createdAt.getTime() < 2 * options.patienceMs;
+      !options.patience.isOver(proposal, now, options.patienceMs);
     if (together && telling.some(isUnknown)) return new Set(telling.map(({ id }) => id));
     return new Set(
       telling

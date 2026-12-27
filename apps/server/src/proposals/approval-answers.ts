@@ -29,15 +29,17 @@ export interface ApprovalQuestion {
   readonly targetHead: string | null;
 }
 
-export type KeptAnswer =
+export type KeptAnswer = (
   | { readonly department: string }
   | {
       readonly expertsOnly: ExpertsOnlyReason;
       /** With `conflict`: the department that could approve the proposal without it. */
       readonly conflictOf?: string;
-      /** It could not be worked out: the Experts look at it meanwhile. Never stored. */
-      readonly failed?: true;
-    };
+    }
+) & {
+  /** Only from `decided`: the present heads could not be worked out, so this is an older answer or a stopgap. Never stored. */
+  readonly failed?: true;
+};
 
 /** What stands for a pair that could not be worked out, until the next try. */
 const FAILED: KeptAnswer = { expertsOnly: "content", failed: true };
@@ -103,8 +105,10 @@ export class ApprovalAnswers {
    */
   async decided(questions: readonly ApprovalQuestion[]): Promise<ReadonlyMap<number, KeptAnswer>> {
     return new Map(
-      [...(await this.latest(questions))].flatMap(([number, { answer, current }]) =>
-        answer !== undefined && current ? [[number, answer] as const] : [],
+      [...(await this.latest(questions))].flatMap(([number, { answer, current, failed }]) =>
+        answer !== undefined && current
+          ? [[number, failed === true ? { ...answer, failed } : answer] as const]
+          : [],
       ),
     );
   }
@@ -336,9 +340,8 @@ export function proposalApprovalOf(
     : { by: "experts", reason: answer.expertsOnly, ...rights };
 }
 
-/** Whether the answer only stands for one that could not be worked out. */
-export const isFailed = (answer: KeptAnswer): boolean =>
-  "expertsOnly" in answer && answer.failed === true;
+/** Whether the answer only stands in for one that could not be worked out. */
+export const isFailed = (answer: KeptAnswer): boolean => answer.failed === true;
 
 function pairOf({ row, head, targetHead }: ApprovalQuestion): string {
   return `${row.number} ${head} ${targetHead}`;

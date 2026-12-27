@@ -752,11 +752,12 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
 5. **Zusammen mit dem Schritt geändert:** texts an Expert took over in the very commit that changed their step, with „Gilt weiterhin“.
 
 - An entry goes once it is settled. More than five of a kind fold behind „Alle n anzeigen“.
-- **All other taken-over texts are only a number**, with how many of them have a changed step and links to „Anleitungen“ with the filter set. They are
+- **All other taken-over texts are only a number**, with a link for each list of „Anleitungen“ and state, the filter set and its own number. They are
   an offer, not a task: with nothing else left the panel says „Nichts wartet.“ and still shows them.
 - **The list belongs to the open version.** One line for each other one, `main` or a scenario, names how many proposals, places with reports and texts with
   a changed step wait there, and opens Mein Bereich in it. A proposal or a snapshot has no list.
 - **The number at „Mein Bereich“** in the sidebar counts the entries of all departments the viewer is a KeyUser of.
+  A line names each other department of the viewer in which something waits.
 - **„Zu prüfen“** keeps the findings, grouped by what they are about.
 - **At „Prüfung“** Experts and admins have the same list as a tab: documents about systems, departments without a KeyUser, proposals about documents of
   several departments, and those whose conflict they resolve.

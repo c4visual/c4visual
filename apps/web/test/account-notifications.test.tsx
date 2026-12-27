@@ -115,7 +115,13 @@ describe("Konto · Benachrichtigungen", () => {
     expect(box("Aktivität zu meinen Vorschlägen").checked).toBe(true);
   });
 
-  test.each([["keyuser"], ["viewer"], [null]] as const)(
+  test("a KeyUser turns off the mails about documents to approve and the weekly summary (#573)", async () => {
+    const { user, storedPreferences } = await openPage({ role: "keyuser" });
+    await user.click(box("Prüfanfragen"));
+    await waitFor(() => expect(storedPreferences()).toMatchObject({ mailReview: false }));
+  });
+
+  test.each([["viewer"], [null]] as const)(
     "role %s has no reviewers' switch, only the one for their own proposals",
     async (role) => {
       // Without a role, only with the consent beside an interview's data notice.

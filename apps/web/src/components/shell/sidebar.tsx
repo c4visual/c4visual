@@ -38,7 +38,7 @@ export function Sidebar({
   const { audience } = useAudience();
   const routeIds = useMatches({ select: (matches) => matches.map((match) => match.routeId) });
   const activity = useProposalActivityCount();
-  const waiting = useWaitingCount(currentRef);
+  const waiting = useWaitingCount(currentRef)?.count;
   return (
     <nav
       id={id}

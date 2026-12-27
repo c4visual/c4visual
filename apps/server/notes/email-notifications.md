@@ -113,13 +113,15 @@ each open proposal: `duty` (`experts`, `conflict`, `org:<id>`), the `answer` it 
   the unsent rows of the former one (`mail_outbox.duty`), forgets that it was told if nobody of it had the mail, and queues once for each duty.
 - **`silent`: the next answer is only taken note of.** `takeNote` sets it for open proposals without a row whose `created` event was
   read (the upgrade, mail switched on, days without mail) and for all rows after a pause (`mail_cursor.duties_at`). Only a real answer uses
-  the silence up, never a stopgap: that mistake sent a mail for every open proposal on the day of the upgrade.
+  the silence up, never a stopgap or an older one (`isFailed`): that mistake sent a mail for every open proposal on the day of the upgrade.
 - The row of a proposal exists before its `created` event. Never take a proposal without that event for an old one.
 - The answer changes with a commit or the target; that a department got or lost its KeyUser changes `duty` alone and is no news.
 - `notNowOf` is the second look before sending: rows whose people have nothing to decide any more, or of whom that is just being worked out, stay.
   For an import `together`: all or none, or it would become several mails.
+- `Patience`: how long an answer has been missing counts from this process's first look, in memory, never from the proposal's creation.
 - Tests: `test/mail-duties.test.ts`; the harness's `decisions` says who decides.
 
 **The weekly summary (#573).** `mail/summaries.ts`, one row per person in `work_summary_mails`. The first round after Monday 05:00 UTC compares the
 hashes of `WaitingService.everything` with `seen`; something new sets `queued_at`. `prepare` reads recipient and numbers again. Nothing is
-decided from an incomplete list, neither the look nor the mail: after a start it knows nothing yet. Tests: `test/mail-summaries.test.ts`.
+decided from an incomplete list, neither the look nor the mail: after a start it knows nothing yet. One that stays incomplete for `PATIENCE_MS` costs
+that week's summary and leaves `seen` as it was. Tests: `test/mail-summaries.test.ts`.

@@ -148,9 +148,22 @@ describe("while nobody knows yet who approves it", () => {
     const people = await company(h);
     await created(h, people.anna, undefined);
     await h.mail.tick();
-    expect(await digest(h)).toEqual([]);
-    // Queued with the window of the creation; it goes out once it is known, at the latest ten minutes later.
     expect(await to(h, people, await digest(h))).toEqual(["ada", "erik"]);
+  });
+
+  test("the ten minutes begin with the first look: after a stop nobody is asked by mistake", async () => {
+    const h = await harness();
+    const people = await company(h);
+    const number = await created(h, people.anna, undefined);
+    // The server stood still and knows nothing yet.
+    h.advance(25 * MINUTE);
+    await h.mail.tick();
+    expect(await h.queued()).toEqual([]);
+    h.advance(MINUTE);
+    h.decisions.set(number, LAGER);
+    await h.mail.tick();
+    expect(await to(h, people, h.sent)).toEqual(["ben"]);
+    expect(await digest(h)).toEqual([]);
   });
 
   test("a mail that is due waits while the target has just moved", async () => {
@@ -244,7 +257,7 @@ describe("somebody else decides now", () => {
     const sent = await digest(h);
     expect(await to(h, people, sent)).toEqual(["ada", "erik"]);
     expect(sent[0]?.text).toContain(
-      "- Der Vorschlag steht im Konflikt mit dem aktuellen Stand. Bitte lösen Sie den Konflikt, dann kann ihn die Abteilung freigeben.\n",
+      "- Der Vorschlag steht im Konflikt mit dem aktuellen Stand. Bitte lösen Sie den Konflikt, dann kann die Abteilung den Vorschlag freigeben.\n",
     );
     expect(sent[0]?.text).toContain("weil Sie in C4visual Vorschläge prüfen");
     for (const answer of [LAGER, CONFLICT, LAGER]) {
@@ -340,7 +353,9 @@ describe("the day of the upgrade", () => {
       await h.mail.tick();
       h.advance(12 * MINUTE);
     }
-    for (const number of numbers) h.decisions.set(number, { ...EXPERTS, failed: true });
+    // Neither the stopgap for a check that failed nor an answer from before the upgrade uses the silence up.
+    for (const [index, number] of numbers.entries())
+      h.decisions.set(number, { ...(index < 3 ? EXPERTS : LAGER), failed: true });
     await h.mail.tick();
     h.advance(MINUTE);
     for (const [index, number] of numbers.entries())

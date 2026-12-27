@@ -79,6 +79,26 @@ describe("the texts of the open versions", () => {
     expect(await read()).toMatchObject({ current: true, texts: [{ name: "main" }] });
   });
 
+  test("one that fails again and again is left out, so nobody waits for it for ever", async () => {
+    const w = world();
+    w.state.fails.add("scenario/b");
+    const read = async () => {
+      const all = await w.texts.read(versions("main", "scenario/b"), "main");
+      return all.get("scenario/b")?.current;
+    };
+    for (const current of [false, false, true]) {
+      expect(await read()).toBe(current);
+      w.advance(MINUTE);
+    }
+    const { length } = w.looked;
+    expect(await read()).toBe(true);
+    expect(w.looked).toHaveLength(length);
+    w.state.fails.clear();
+    w.advance(10 * MINUTE);
+    expect(await read()).toBe(true);
+    expect(w.looked).toHaveLength(length + 2);
+  });
+
   test("an answer waits only so long, and has the older texts then", async () => {
     const w = world();
     await w.texts.read(versions("main"), "main");

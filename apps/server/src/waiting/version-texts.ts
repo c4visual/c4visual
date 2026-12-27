@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { UnconfirmedPlace } from "@c4visual/api-contract";
 import type { DocumentKey } from "@c4visual/model";
 import type { DocumentApprovals, TextState } from "../documents/approvals.ts";
 import { sealOf } from "../documents/confirmations.ts";
@@ -20,6 +21,8 @@ export interface WaitingText {
   readonly name: string;
   /** The department's id; `undefined` for a document of the catalog. */
   readonly department: string | undefined;
+  /** Where „Anleitungen“ lists it. */
+  readonly list: UnconfirmedPlace["list"];
   readonly state: "approved" | "taken-over";
   /** The mark „Schritt seit der Freigabe geändert“. */
   readonly changed: boolean;
@@ -40,8 +43,8 @@ interface Kept {
   readonly records: string;
   readonly at: number;
   readonly texts: readonly WaitingText[];
-  /** The version could not be read: `texts` are older ones, or none. */
-  readonly failed: boolean;
+  /** How often in a row the version could not be read: `texts` are older ones then, or none. */
+  readonly failures: number;
 }
 
 export interface VersionTextsDeps {
@@ -58,6 +61,9 @@ const MAX_AGE_MS = 10 * 60_000;
 
 /** A version that could not be read (a busy compile pool, a database that was away) is tried again after this time. */
 const FAILED_RETRY_MS = 60_000;
+
+/** One that failed this often in a row is left out until {@link MAX_AGE_MS} is over: it must not keep every list and mail waiting. */
+const MAX_FAILURES = 3;
 
 /** Somebody confirmed a text somewhere: the other versions, which may hold the same one, are looked at again this much later. */
 const ELSEWHERE_MS = 30_000;
@@ -127,8 +133,9 @@ export class VersionTexts {
 
   private isCurrent({ ref, head }: Version, open: boolean): boolean {
     const kept = this.kept.get(ref);
-    if (kept === undefined || kept.head !== head || kept.failed) return false;
+    if (kept === undefined || kept.head !== head) return false;
     const age = this.deps.now().getTime() - kept.at;
+    if (kept.failures > 0) return kept.failures >= MAX_FAILURES && age < MAX_AGE_MS;
     if (kept.records === this.deps.approvals.recordsAt(head)) return age < MAX_AGE_MS;
     return !open && age < ELSEWHERE_MS;
   }
@@ -137,7 +144,8 @@ export class VersionTexts {
   private rests({ ref, head }: Version): boolean {
     const kept = this.kept.get(ref);
     return (
-      kept?.failed === true &&
+      kept !== undefined &&
+      kept.failures > 0 &&
       kept.head === head &&
       this.deps.now().getTime() - kept.at < FAILED_RETRY_MS
     );
@@ -202,16 +210,17 @@ export class VersionTexts {
     // Before reading: what is stored meanwhile makes this answer old.
     const records = approvals.recordsAt(head);
     let texts: readonly WaitingText[];
-    let failed = false;
+    const before = this.kept.get(ref);
+    let failures = 0;
     try {
       const { compiled, texts: all } = await approvals.textsAt(ref, head);
       texts = all.flatMap((text) => waitingText(compiled, text));
     } catch (error) {
-      failed = true;
+      failures = (before?.head === head ? before.failures : 0) + 1;
       log.error({ err: error, ref, commit: head }, "texts of a version not looked up");
-      texts = this.kept.get(ref)?.texts ?? [];
+      texts = before?.texts ?? [];
     }
-    this.kept.set(ref, { head, records, at: now().getTime(), texts, failed });
+    this.kept.set(ref, { head, records, at: now().getTime(), texts, failures });
   }
 }
 
@@ -234,6 +243,12 @@ function waitingText(
       document: document.key as DocumentKey,
       name: document.name,
       department: document.department?.slice("org:".length),
+      list:
+        document.department === undefined
+          ? "systems"
+          : document.documentKind === "test_case"
+            ? "tests"
+            : "instructions",
       state,
       changed,
       revised,
