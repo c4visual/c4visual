@@ -11,6 +11,7 @@ import {
   summarizeDiff,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
+import type { InstructionWarningSettings } from "../src/analysis/work-instructions";
 import {
   actor,
   asset,
@@ -73,6 +74,37 @@ describe("workspace settings", () => {
     expect(diff(proposed, EMPTY).workspaceSettings).toEqual(
       settings.map(({ setting, before, after }) => ({ setting, before: after, after: before })),
     );
+  });
+});
+
+describe("who is told about missing work instructions", () => {
+  const elements = [
+    department("lager", { name: "Lager" }),
+    department("vertrieb", { name: "Vertrieb" }),
+  ];
+  const plain = model(...elements);
+  const changes = (from: InstructionWarningSettings, to: InstructionWarningSettings) =>
+    diff({ ...plain, workInstructionWarnings: from }, { ...plain, workInstructionWarnings: to })
+      .workspaceSettings;
+  const setting = "workInstructionWarnings";
+
+  test("the company's choice and each department's own are compared, null is the company's", () => {
+    expect(
+      changes(
+        { departments: { "org:lager": "never" } },
+        { company: "always", departments: { "org:vertrieb": "automatic" } },
+      ),
+    ).toEqual([
+      { setting, before: "automatic", after: "always" },
+      { setting, department: "org:lager", name: "Lager", before: "never", after: null },
+      { setting, department: "org:vertrieb", name: "Vertrieb", before: null, after: "automatic" },
+    ]);
+  });
+
+  test("a default written out and a department that does not exist are no change", () => {
+    expect(
+      changes({}, { company: "automatic", departments: { "org:weg": "never" } }),
+    ).toBeUndefined();
   });
 });
 

@@ -229,7 +229,11 @@ MCP-Clients, das Interview und die KI erzeugen immer einen Änderungsvorschlag, 
 übernimmt oder ablehnt ([ADR-0023](../../adr/0023-change-proposal-workflow.md#permissions)). Eine
 Ausnahme: In der App setzt ein Key-User den Status der Prozesse seiner eigenen Abteilung direkt,
 auf `main` oder in einem Szenario; der Server prüft die Abteilung und schreibt jede Änderung ins
-Audit-Log ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)). Kein
+Audit-Log ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)). Auch eine Seite der
+Administration committet auf `main`: Dort legt ein Admin fest, welche Abteilungen bei fehlenden
+Arbeitsanweisungen gewarnt werden. Sie ist für Admins mit einer Anmeldesitzung, nie mit einem API-Token, und
+ändert nur diese Einstellung in `c4visual.json`. Experten können die Datei selbst weiterhin ändern
+([ADR-0050](../../adr/0050-missing-instruction-warning-follows-the-department.md)). Kein
 Schreibvorgang auf `main` oder ein Szenario darf neue Fehler in das Modell bringen, und es gibt keine
 Übersteuerung.
 

@@ -3,7 +3,8 @@
 ```
 src/
   classify.ts          classifyFile, FileKind, WORKSPACE_CONFIG_FILE
-  workspace-config.ts  checkDslVersion, SUPPORTED_DSL_VERSIONS (C4V-FILE-005), workspaceSettings
+  workspace-config.ts  checkDslVersion, SUPPORTED_DSL_VERSIONS (C4V-FILE-005), workspaceSettings,
+                       setInstructionWarnings
   starter-workspace.ts starterWorkspace, STARTER_ORGANIZATION_FILE: c4visual.json and the company
   scaffold.ts          scaffoldFiles, identifierOf: the four files of a new workspace
   step-names.ts        withBpmnStepNames (internal): BPMN flow-node names for unnamed steps

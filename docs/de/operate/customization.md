@@ -23,7 +23,9 @@ Drei Arten von Einstellungen, drei Orte:
   Farbprofile), und für das, was jede Person für sich selbst wählt (Ansichtsmodus, Sprache,
   Farbschema, Farbprofil).
 - **Der Arbeitsbereich**, im Unternehmens-Repository: `c4visual.json` enthält die Sprache des
-  Arbeitsbereichs (`defaultLocale`).
+  Arbeitsbereichs (`defaultLocale`), seine Währung, den Beginn des Geschäftsjahrs und wer bei fehlenden
+  Arbeitsanweisungen gewarnt wird
+  ([Settings in the workspace](../../reference/configuration.md#settings-in-the-workspace)).
 
 ### Auf einen Blick
 
@@ -41,6 +43,7 @@ Drei Arten von Einstellungen, drei Orte:
 | Git-Zugriff ein oder aus | `C4V_GIT_HTTP` | Ein | [Git-Zugriff ein oder aus](#git-zugriff-ein-oder-aus) |
 | MCP-Anmeldung ein oder aus | `C4V_MCP_OAUTH` | Ein | [MCP-Anmeldung ein oder aus](#mcp-anmeldung-ein-oder-aus) |
 | Beginn des Arbeitsbereichs | Die App (Upload, Beispielunternehmen, „Eigenes Unternehmen anlegen“) oder `c4visual init` | Ein leeres Repository | [Womit der Arbeitsbereich beginnt](#womit-der-arbeitsbereich-beginnt) |
+| Warnungen bei fehlenden Arbeitsanweisungen | Die App: Administration → „Arbeitsanweisungen“, gespeichert in `c4visual.json` | „Automatisch“: sobald eine Abteilung eine eigene Arbeitsanweisung hat | [Warnungen bei fehlenden Arbeitsanweisungen](#warnungen-bei-fehlenden-arbeitsanweisungen) |
 | Name des Unternehmens | `C4V_BRAND_NAME` | Keiner | [Erscheinungsbild des Unternehmens](#erscheinungsbild-des-unternehmens) |
 | Logo des Unternehmens | `C4V_BRAND_LOGO_FILE` | Das Zeichen von C4visual | [Erscheinungsbild des Unternehmens](#erscheinungsbild-des-unternehmens) |
 | Akzentfarbe | `C4V_BRAND_ACCENT` | Das Blau von C4visual | [Erscheinungsbild des Unternehmens](#erscheinungsbild-des-unternehmens) |
@@ -67,7 +70,8 @@ vollständigen Leitfaden; kurz gefasst:
 - **Vier Rollen** ([Die vier Rollen](sign-in.md#die-vier-rollen)): `viewer` liest alles und
   kommentiert, `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor und setzt den
   Status ihrer Prozesse direkt, `expert` ändert das ganze Modell und prüft Vorschläge, `admin`
-  führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile, Bilder).
+  führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile,
+  Warnungen bei fehlenden Arbeitsanweisungen, Bilder).
   Die höchste Rolle, die eine Person hat, gilt.
 - **Der Abteilungsbereich** gilt nur für Key-User: Ein Key-User schlägt Änderungen an den Dateien
   seiner Abteilungen vor (`departments/<id>/`, wobei `<id>` die ID der Abteilung ist), per
@@ -266,6 +270,40 @@ es noch kein Modell gibt. Drei Wege, es zu füllen:
 - **Die Sprache des Arbeitsbereichs:** `c4visual init` schreibt die Sprache, in der es läuft
   (`--lang`, sonst die Umgebung, siehe [Sprachen](#sprachen)), als `defaultLocale` in
   `c4visual.json`; die des Referenz-Arbeitsbereichs ist Deutsch.
+
+## Warnungen bei fehlenden Arbeitsanweisungen
+
+C4visual kann warnen, wenn ein Prozess auf einem Wertstrom keine Arbeitsanweisung hat. Nicht jede Abteilung
+schreibt Arbeitsanweisungen. Deshalb legen Sie fest, wer diese Warnung bekommt:
+**Administration → „Arbeitsanweisungen“**.
+
+| Wahl | Was eine Abteilung bekommt |
+|---|---|
+| „Automatisch“, die Voreinstellung | Die Warnungen, sobald sie eine eigene Arbeitsanweisung hat |
+| „Immer“ | Die Warnungen von Anfang an |
+| „Nie“ | Keine Warnung |
+
+1. Wählen Sie unter „Ganzes Unternehmen“, was für jede Abteilung gilt.
+2. Ändern Sie unter „Abteilungen“ einzelne Abteilungen. „Wie das Unternehmen (Automatisch)“ heißt: keine
+   eigene Wahl. Neben jeder Abteilung steht, wie viele Warnungen sie jetzt hat.
+3. „Speichern“ sichert alle Änderungen zusammen.
+
+- **Was als Arbeitsanweisung zählt:** ein Text in C4visual oder ein Link in ein anderes System. Ein Testfall
+  zählt nicht.
+- **Mit der ersten Arbeitsanweisung** bekommt eine Abteilung mit „Automatisch“ auch die Warnungen für ihre
+  anderen Prozesse auf Wertströmen. Sagen Sie es der Abteilung vorher, oder wählen Sie für sie „Nie“.
+- **Die Seite eines Prozesses** auf einem Wertstrom sagt in jedem Fall, wenn eine Arbeitsanweisung fehlt.
+- **Nichts wird gesperrt.** Speichern, Vorschlagen und Übernehmen gehen auch mit diesen Warnungen.
+- **Einmal speichern für alles:** Jedes Speichern macht eine neue Version von `main`. Die KI-Bewertungen der
+  Wertströme heißen dann „veraltet“, und eine wöchentliche Bewertung läuft erneut und verbraucht Tokens
+  ([Wöchentliche Bewertungen](ai-assistant.md#wöchentliche-bewertungen)). Ändern Sie also zuerst alles und speichern Sie
+  dann einmal.
+- **Szenarien** behalten ihre Wahl. Ein Szenario übernimmt die neue, wenn Sie es aus `main` aktualisieren.
+- **Wo es steht:** in `c4visual.json` im Unternehmens-Repository. So zeigen die Kommandozeile und VS Code
+  dieselben Warnungen ([Settings in the workspace](../../reference/configuration.md#settings-in-the-workspace)).
+  Nutzen Sie beide ab Release 0.6.1: Ältere kennen die Wahl nicht und zeigen jede Warnung.
+- **Wer es ändern darf:** Die Seite ist für Admins. Experten können die Datei selbst weiterhin im Editor
+  ändern. Jedes Speichern steht im Protokoll und in der Historie von `main`.
 
 ## Farben
 

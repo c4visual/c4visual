@@ -871,7 +871,10 @@ Datensätze, keine Stichproben und keine Anzahlen.
   (`examples/muster-fertigung/catalog/systems.c4v`); `--json` fügt `folder` hinzu, und seine
   `file`s sind relativ zum Ordner. Ein Commit ohne diesen Ordner ist ein Fehler (Exit-Code `2`).
 - `--max-warnings <n>` (validate, build) schlägt bei mehr als `n` Warnungen fehl;
-  `--max-warnings 0` schlägt bei jeder Warnung fehl.
+  `--max-warnings 0` schlägt bei jeder Warnung fehl. Welche Abteilungen C4V-DOC-006 bekommen, die Warnung
+  bei einer fehlenden Arbeitsanweisung, ist eine Einstellung in `c4visual.json`
+  ([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen));
+  eine Kommandozeile vor 0.6.1 beachtet sie nicht.
 - `--today <YYYY-MM-DD>` (validate) ist das Bezugsdatum der beiden Befunde, die vom Tag abhängen:
   beendeter Herstellersupport für ein System, das Prozesse noch nutzen (C4V-VAL-008), und ein
   Vertragsende innerhalb seiner Kündigungsfrist (C4V-VAL-009), beides Hinweise zu den bekannten

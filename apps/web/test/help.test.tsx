@@ -149,11 +149,21 @@ test.each(
 );
 
 test.each([
-  ["en", "/help/operate/email-notifications#what-is-sent-to-whom", "en"],
-  ["de", "/help/de/operate/email-notifications#was-an-wen-geht", "de"],
-] as const)("an Operate guide opens in the reader's language (%s)", (locale, href, language) => {
-  const help = pageGuide("/admin/mail", { audience: "expert", locale, role: "admin" });
+  ["/admin/mail", "en", "/help/operate/email-notifications#what-is-sent-to-whom"],
+  ["/admin/mail", "de", "/help/de/operate/email-notifications#was-an-wen-geht"],
+  [
+    "/admin/work-instructions",
+    "en",
+    "/help/operate/customization#warnings-about-missing-work-instructions",
+  ],
+  [
+    "/admin/work-instructions",
+    "de",
+    "/help/de/operate/customization#warnungen-bei-fehlenden-arbeitsanweisungen",
+  ],
+] as const)("an Operate guide of %s opens in the reader's language (%s)", (page, locale, href) => {
+  const help = pageGuide(page, { audience: "expert", locale, role: "admin" });
   expect(help.href).toBe(href);
-  expect(help.language).toBe(language);
+  expect(help.language).toBe(locale);
   expect(help.fallback).toBe(false);
 });

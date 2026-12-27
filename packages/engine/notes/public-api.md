@@ -102,6 +102,9 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
   folder rule is `dsl`'s `sourceFileArea`.
 - **`checkDslVersion(config: string | undefined) → Diagnostic | undefined`**,
   `SUPPORTED_DSL_VERSIONS` (`["0"]`), `UNSUPPORTED_DSL_VERSION` (`"C4V-FILE-005"`).
+- **`setInstructionWarnings(text, edit: InstructionWarningsEdit) → string | undefined`**: `c4visual.json` with
+  other choices of who is told about missing work instructions (spec 1.7, ADR-0050;
+  [details](workspace-currency.md#warnings-about-missing-work-instructions)).
 - **`starterWorkspace({ company, locale, comment? }) → FileSet`**: `c4visual.json` (the
   supported `dslVersion`, `defaultLocale`) and the one `company` in `STARTER_ORGANIZATION_FILE`
   (`catalog/organization.c4v`; its id from `suggestId`), which compile without a diagnostic. The

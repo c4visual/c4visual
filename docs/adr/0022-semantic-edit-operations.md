@@ -57,6 +57,9 @@
 - **Updated:** 2026-12-27: the document operations `addDocument`, `renameDocument`, `setDocumentField` and
   `removeDocument`, the answer for documents that lose their place (`keepDocuments`, `removeDocuments`), and what a
   deleted file held in the `planHash` (see [Update 2026-12-27](#update-2026-12-27-documents)).
+- **Updated:** 2026-12-27: a setting in `c4visual.json` is no edit operation
+  ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md); see
+  [Update 2026-12-27 (settings)](#update-2026-12-27-settings)).
 
 ## Current decision
 
@@ -65,7 +68,8 @@ Rewrite it with every update ([the ADR rule](README.md)).
 
 - **One closed, additive vocabulary** of edit operations (`op`) for forms, the review queue, the BPMN
   panel, the interview, the import and AI drafts. A variant is never renamed, removed or given another
-  meaning. The planner in `packages/dsl` turns it into minimal text edits or fails as a whole.
+  meaning. The planner in `packages/dsl` turns it into minimal text edits or fails as a whole. A setting in
+  `c4visual.json` is none of them ([Update 2026-12-27 (settings)](#update-2026-12-27-settings)).
 - **Authorization is the planned path**, never the department an operation names. "By path" in the table:
   Experts and admins everywhere, a KeyUser in the own department's files. The exceptions are
   [ADR-0026](0026-keyuser-maintained-by.md) (`setMaintainedBy`) and
@@ -120,7 +124,9 @@ traceable across a key change, and how `mcp` reaches the schemas.
 
 - An **edit operation** is a plain JSON object discriminated by `op`. The vocabulary is
   **closed**: every change a form, a review action, the BPMN panel or a draft tool makes is one of
-  the listed variants, and there is no plug-in registry. There is no "raw DSL" variant, with one
+  the listed variants, except a setting in `c4visual.json`
+  ([Update 2026-12-27 (settings)](#update-2026-12-27-settings)), and there is no plug-in registry. There
+  is no "raw DSL" variant, with one
   exception: **`writeDepartmentText`**, the interview's free-text fallback (see below), accepted
   on the `interview` transport only.
 - It is **additive**: variants and optional fields are added; an existing variant never changes
@@ -719,6 +725,20 @@ Within this ADR's scope, for [ADR-0049](0049-documents-belong-to-processes-and-s
 
 Stored operations, proposals and drafts keep their meaning: every field is optional, and a workspace without
 documents plans as before.
+
+## Update 2026-12-27 (settings)
+
+Update 2026-12-27 ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md), #604): the page
+Administration · Arbeitsanweisungen changes `workInstructionWarnings` in `c4visual.json`. It is a form, but its
+change is no variant of the vocabulary.
+
+- **How:** a route of its own takes the choices. `setInstructionWarnings` in `packages/engine` plans the text
+  edit, beside the code that reads the settings. The rest of the file stays as it is written.
+- **Why:** the vocabulary is about declarations, which `packages/dsl` finds in the linked `.c4v` files. The
+  settings are JSON. A variant would also reach the routes for KeyUsers and Experts, and could never be
+  removed.
+- **Before:** every change a form makes was one of the variants, and no form changed a setting.
+- What the two have in common is ADR-0021: authorization, the gate, compare-and-swap and the audit.
 
 ## Consequences
 

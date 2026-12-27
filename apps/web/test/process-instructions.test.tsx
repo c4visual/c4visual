@@ -9,7 +9,7 @@ import { documentFileOf } from "@c4visual/model";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { processDocuments } from "../src/features/documents/process-documents";
-import { type ApiRequest, json, REFS, refInfo, renderApp } from "./helpers";
+import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
 import { queriesSettled, viewsSettled } from "./settle";
 
 const bpmn = vi.hoisted(() => ({ props: undefined as BpmnViewProps | undefined }));
@@ -158,6 +158,9 @@ async function open(
     process?: string;
     search?: string;
     approval?: DocumentTextResponse["approval"];
+    /** Another compile result of the same files. */
+    result?: CompileResult;
+    role?: "viewer" | "expert";
     /** The answer to a new comment waits for it. */
     saved?: () => Promise<void>;
   } = {},
@@ -168,7 +171,8 @@ async function open(
   const app = await renderApp({
     url: `/r/${encodeURIComponent(ref)}/process/${options.process ?? "angebot"}${options.search ?? ""}`,
     refs: [...REFS, refInfo(SCENARIO, "scenario"), refInfo(PROPOSAL, "proposal")],
-    workspace: { result, files, commit: COMMIT, documents: texts },
+    workspace: { result: options.result ?? result, files, commit: COMMIT, documents: texts },
+    ...(options.role === undefined ? {} : { session: session({ role: options.role }) }),
     routes: async ({ method, url, body }: ApiRequest) => {
       const text = /\/documents\/([^/]+)$/.exec(url);
       if (text !== null) {
@@ -485,6 +489,31 @@ describe("„Anleitungen“ in the rail", () => {
     expect(screen.queryByText(missing)).toBeNull();
     expect(within(rail()).getByText("Zu diesem Prozess gibt es keine Dokumente.")).toBeTruthy();
   });
+
+  test.each(["main", SCENARIO])(
+    "on %s it says so and offers to link one, also where nobody is warned (ADR-0050)",
+    async (ref) => {
+      localStorage.setItem("c4v.processRail.tab", "instructions");
+      const silent = await compile(
+        new Map(files).set(
+          "c4visual.json",
+          '{ "dslVersion": "0", "workInstructionWarnings": { "departments": { "vertrieb": "never" } } }',
+        ),
+        [...texts].map(([path, text]) => documentFileOf(path, text)),
+      );
+      const warned = ({ diagnostics }: CompileResult) =>
+        diagnostics.some(({ code }) => code === "C4V-DOC-006");
+      expect([warned(result), warned(silent)]).toEqual([true, false]);
+      await open({ ref, process: "leer", result: silent, role: "expert" });
+      const shown = document.querySelector<HTMLElement>("[data-process-rail]") as HTMLElement;
+      expect(
+        within(shown).getByText("Für diesen Prozess gibt es noch keine Arbeitsanweisung."),
+      ).toBeTruthy();
+      expect(
+        within(shown).getByRole("button", { name: "Vorhandenes Dokument verknüpfen" }),
+      ).toBeTruthy();
+    },
+  );
 
   test("a chosen step without a document shows its name and the way to the others, no gap", async () => {
     localStorage.setItem("c4v.processRail.tab", "instructions");

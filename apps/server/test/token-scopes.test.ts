@@ -281,6 +281,7 @@ describe("route token scopes (ADR-0024)", () => {
       "saveWordImport",
       "sendTestMail",
       "setDefaultColourProfile",
+      "setInstructionWarnings",
       "setInterviewProcess",
       "setValueStreamReportSchedule",
       "startOwnInterview",

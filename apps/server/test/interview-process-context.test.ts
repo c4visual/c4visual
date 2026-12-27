@@ -14,7 +14,7 @@ import { ORDER_BPMN, PROCESS_FILES } from "./interview-process-fixture.ts";
 // maturity score's points against it (#396). Pure: one compile, no server.
 
 const BASE = {
-  "c4visual.json": '{"dslVersion":"0"}',
+  "c4visual.json": '{"dslVersion":"0","workInstructionWarnings":{"company":"always"}}',
   "catalog/org.c4v": 'company demo "Demo" {}',
   "catalog/systems.c4v": 'system erp "ERP" { category erp }\nsystem crm "CRM" { category crm }',
 };

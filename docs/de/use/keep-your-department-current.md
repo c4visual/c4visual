@@ -300,14 +300,15 @@ bringen sie noch einmal ein: Sie ersetzt den Text.
 ## Eine Anleitung verknüpfen, die in einem anderen System liegt
 
 Ihre Anleitungen können bleiben, wo sie sind, zum Beispiel in Ihrer Dokumentenablage. C4visual zeigt sie dann beim
-richtigen Prozess und öffnet sie dort. **Mein Bereich** sagt Ihnen unter **Zu prüfen**, welche Prozesse eines Wertstroms
-noch keine Anleitung haben.
+richtigen Prozess und öffnet sie dort. Sobald Ihre Abteilung die erste Arbeitsanweisung hat, sagt Ihnen **Mein Bereich**
+unter **Zu prüfen**, welchen ihrer Prozesse auf einem Wertstrom noch eine fehlt. Ihr Admin kann das ändern
+([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen)).
 
-1. Wählen Sie **Vorhandenes Dokument verknüpfen**: bei der Warnung in **Mein Bereich**, unter **Anleitungen** in der
-   Navigation oder auf der Seite eines Prozesses neben dem Diagramm.
+1. Wählen Sie **Vorhandenes Dokument verknüpfen**: unter **Anleitungen** in der Navigation, auf der Seite eines
+   Prozesses neben dem Diagramm oder bei der Warnung in **Mein Bereich**.
 2. Füllen Sie **Name** und **Adresse im anderen System** aus. Kopieren Sie die Adresse aus Ihrem Browser.
 3. Wählen Sie die **Art**, den **Prozess** und, wenn das Dokument nur einen Schritt betrifft, den **Schritt**.
-4. **Vorschlag senden**. Sobald ein Experte ihn übernimmt, steht das Dokument beim Prozess, und die Warnung ist weg.
+4. **Vorschlag senden**. Sobald ein Experte ihn übernimmt, steht das Dokument beim Prozess, und eine Warnung dazu ist weg.
 
 ## Einen Prozess löschen
 

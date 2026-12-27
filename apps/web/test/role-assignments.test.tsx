@@ -184,6 +184,7 @@ describe("direct roles page", () => {
       "Spiegelung",
       "E-Mail",
       "Farben",
+      "Arbeitsanweisungen",
       "Bilder",
     ]);
     expect(

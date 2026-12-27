@@ -1,3 +1,4 @@
+import type { InstructionWarningSettings } from "./analysis/work-instructions";
 import {
   type CapabilityKey,
   compareElementKeys,
@@ -154,6 +155,12 @@ export interface CompanyModel {
    * `fiscalYearStartOf`, which answers 1 (January) then.
    */
   readonly fiscalYearStart?: number;
+  /**
+   * Which departments are told about missing work instructions (spec §3, spec 1.7):
+   * `workInstructionWarnings` of `c4visual.json`. Absent when the settings name no valid choice; read it
+   * with `instructionWarningsOf`, which answers `automatic` then.
+   */
+  readonly workInstructionWarnings?: InstructionWarningSettings;
 }
 
 /**

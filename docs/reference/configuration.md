@@ -1,6 +1,6 @@
 # Configuration
 
-<p class="lead">Every environment variable of C4visual, with its default and what it does.</p>
+<p class="lead">Every environment variable of C4visual, with its default and what it does, and the settings kept in the workspace.</p>
 
 C4visual reads its configuration from the environment at startup. With the reference
 `compose.yaml`, you write the variables into a file `.env` beside it; the
@@ -26,6 +26,9 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 - **`_FILE` variables** name a file *inside the container* that holds the secret, such as a
   Docker secret you mount with a Compose override. Set the value or its file, never both.
 - **Keep `.env` private.** It holds secrets; git ignores it.
+
+- **Settings of the workspace** are no variables: they stand in `c4visual.json`
+  ([below](#settings-in-the-workspace)).
 
 ## Required
 
@@ -195,3 +198,34 @@ demo](../operate/public-demo.md).
 | `DATABASE_URL` | the `postgres` service | The PostgreSQL connection, `postgres://…` |
 | `NODE_ENV` | `production` | Node's mode |
 | `C4V_QUICKSTART_LOGINS` | only in the quick start | The file the quick start writes its logins to ([Try it in 5 minutes](../getting-started/quick-start.md)) |
+
+## Settings in the workspace
+
+These settings are about your architecture, not about the server. They stand in the file `c4visual.json` at
+the top of the company repository, so the app, the command line and VS Code read the same ones. Experts change
+the file in the editor or over git; a change applies with its commit, without a restart. The rules in full:
+[language specification §3](language-specification.md#3-files-and-workspace-layout).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `dslVersion` | required: `"0"` | The version of the file format. Leave it as it is. |
+| `defaultLocale` | none; the app then falls back to German | The workspace's language, `"de"` or `"en"` ([Languages](../operate/customization.md#languages)). |
+| `currency` | `"EUR"` | The currency of the yearly costs, as three letters such as `"CHF"`. |
+| `fiscalYearStart` | `1` | The month your fiscal year starts in, from `1` (January) to `12`. |
+| `workInstructionWarnings` | `"automatic"` for every department | Which departments get a warning when a process on a value stream has no work instruction: `"automatic"`, `"always"` or `"never"`. Admins set it in the app, see [Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions). |
+
+```json
+{
+  "dslVersion": "0",
+  "defaultLocale": "de",
+  "currency": "CHF",
+  "fiscalYearStart": 4,
+  "workInstructionWarnings": {
+    "company": "automatic",
+    "departments": { "vertrieb": "never", "service": "always" }
+  }
+}
+```
+
+`departments` names each department by its id, the name of its folder. Except for `dslVersion`, a value that is
+wrong or missing means the default, without an error.

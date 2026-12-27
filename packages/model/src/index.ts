@@ -187,6 +187,15 @@ export {
   targetFit,
   valueStreamHasTarget,
 } from "./analysis/value-stream-targets";
+export {
+  INSTRUCTION_WARNINGS,
+  type InstructionWarningSettings,
+  type InstructionWarnings,
+  instructionWarningsOf,
+  isInstructionWarnings,
+  ownInstructionWarnings,
+  processesWithoutInstruction,
+} from "./analysis/work-instructions";
 export { contentIdOf, storedText, textBytes } from "./content-id";
 export {
   compareDiagnostics,
@@ -226,6 +235,7 @@ export {
   elementReferences,
   type FieldChange,
   type FieldPath,
+  type InstructionWarningsChange,
   type ItemsChange,
   type ModelDiff,
   type OrderChange,
