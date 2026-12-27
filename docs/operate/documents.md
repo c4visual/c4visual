@@ -29,6 +29,10 @@ that department ([Plan roles and departments](sign-in.md#plan-roles-and-departme
 approving. Whoever has the role may write *and* approve; whoever should not approve must not have it. An Expert can let in
 any text, but in the name of the department only a key user approves.
 
+Key users see what waits for them under **To do** in **My area**. With email set up they also get a mail
+when a text waits, and a summary on Mondays
+([who gets which mail, and when the first one comes](email-notifications.md#what-changes-with-release-061)).
+
 ### Who approved a text is visible to everyone
 
 Every document shows and prints **the name of the person** who approved its text or took it over, with the date.

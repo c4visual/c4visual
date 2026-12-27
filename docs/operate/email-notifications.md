@@ -20,7 +20,7 @@ address and gets no mail.
 | What happened | Who gets a mail |
 |---|---|
 | A new proposal (from the app, an MCP client, a git push or an interview) | every Expert and admin, not its author |
-| An Expert marked a comment as Rückfrage („Changes requested“) | the proposal's author |
+| Somebody who may decide on the proposal marked a comment as Rückfrage („Changes requested“): an Expert, an admin or, for documents of their department, a key user | the proposal's author |
 | Someone else commented | the author |
 | The author replied | everyone who asked a Rückfrage on that proposal |
 | The proposal was accepted or declined | the author |
@@ -71,6 +71,31 @@ address and gets no mail.
 
 The in-app notifications (the badge at „Review“, the unread markers, „My proposals“) work with or
 without mail.
+
+## What changes with release 0.6.1
+
+Does your install send mails already? Then more people get some from 0.6.1 on, above all your **key users**. An install without mail
+notices nothing.
+
+| New or different | Who gets it | The first one comes |
+|---|---|---|
+| **A document waits for approval.** Somebody proposed a change of nothing but documents of one department | The key users of that department. Until now they got no mail about proposals of other people. Experts and admins no longer get this one | With the first such proposal after the upgrade, some ten minutes after it was sent |
+| **Such a proposal needs an Expert after all**: it is in conflict, or somebody added more than documents | Experts and admins, once for each reason | When it happens for the first time |
+| **The weekly summary**: how much is new under „To do“ („Zu erledigen“) | Key users, Experts and admins, each only when something is new for them | On the **second** Monday after the upgrade at the earliest, from 05:00 UTC (in Germany 6 a.m. in winter, 7 a.m. in summer). The first Monday only takes note |
+
+**The upgrade itself sends no mail** about what is already open that day. All of it stands under „To do“. A mail that was already waiting to
+be sent still goes out, to whoever decides now.
+
+*Before you upgrade:* tell your key users that these mails will come, and what for. Update your record of processing activities, and tell the
+works council if you have one.
+
+**Who turns them off, and where:**
+
+- *Each person for themselves:* account menu (the initials, top right) → „Notifications“ („Benachrichtigungen“) → „Review requests“
+  („Prüfanfragen“). This one switch covers both the approvals and the weekly summary. It is on until the person turns it off.
+- *An admin for everybody:* only all mails together, [as below](#turn-it-off). There is no switch for one kind of mail, and an admin cannot set
+  the switch of another person.
+- *Whoever should not approve texts* must not have the role key user for the department. Then they get none of these mails either.
 
 ## Before you turn it on
 

@@ -132,6 +132,8 @@ Jede Art von Inhalt hat genau eine zuständige Stelle, und jede baut auf der vor
 | 6 | *Freigaben*: ob der Text stimmt und ob er nach einer Änderung am Schritt noch gilt | Die Key-User der Abteilung; Experten bei Systemanleitungen und wo eine Abteilung keinen Key-User hat | Die Abteilung einen Key-User hat und ihr erster Text steht |
 | 7 | *Hinweise der Leser*: was nicht stimmt oder fehlt | Wer den Text freigibt; ein Experte bei Systemen und Schnittstellen | Mit den ersten Anleitungen gearbeitet wird. Vorher trägt ein Admin ein, wo es Hilfe gibt |
 
+Was auf jemanden wartet, steht unter **Zu erledigen**: für eine Abteilung in **Mein Bereich**, für die Experten in **Prüfung**.
+
 Warten Sie nicht, bis eine Zeile vollständig ist: Eine Abteilung geht durch alle hindurch, während die nächste mit ihren
 Prozessen beginnt. Wie viele Word-Dateien auf einmal hineinkommen, auch für ein neues ERP, steht in
 [Arbeitsanweisungen einbringen](../use/work-instructions.md). Vor der ersten liest die IT

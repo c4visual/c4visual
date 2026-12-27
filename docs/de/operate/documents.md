@@ -29,6 +29,10 @@ Geben Sie deshalb jeder Abteilung mit Dokumenten mindestens einen Key-User, bess
 für das Freigeben gibt es nicht. Wer die Rolle hat, darf schreiben *und* freigeben; wer nicht freigeben soll, darf sie nicht haben.
 Ein Experte kann jeden Text übernehmen, aber im Namen der Abteilung gibt nur ein Key-User frei.
 
+Was auf sie wartet, sehen Key-User unter **Zu erledigen** in **Mein Bereich**. Ist E-Mail eingerichtet, bekommen sie außerdem eine
+E-Mail, wenn ein Text wartet, und montags eine Zusammenfassung
+([wer welche E-Mail bekommt und wann die erste kommt](email-notifications.md#was-sich-mit-version-061-ändert)).
+
 ### Wer einen Text freigegeben hat, sehen alle
 
 Jedes Dokument zeigt und druckt **den Namen der Person**, die seinen Text freigegeben oder übernommen hat, mit dem Datum.

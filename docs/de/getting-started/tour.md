@@ -205,8 +205,8 @@ beschreibt noch das alte.
 3. *Korrigieren Sie sie*: **Bearbeiten**, schreiben, dass die Bestellung im neuen ERP angelegt wird, **Speichern …**, **Speichern und
    freigeben**. Der Kasten ist weg, und über dem Text steht **Freigegeben von … am …** mit dem Namen von Markus Becker.
 4. *Sehen Sie noch einmal in die Liste*: In der Zeile steht **Fertig**. Der Testfall ist noch offen.
-5. *Als Leser*: Melden Sie sich als `management` an, öffnen Sie dieselbe Anweisung im Szenario und wählen Sie **Stimmt nicht oder fehlt?**. Markus Becker sieht den
-   Hinweis dann unter dem Text, ohne Namen.
+5. *Als Leser*: Melden Sie sich als `management` an, öffnen Sie dieselbe Anweisung im Szenario und wählen Sie **Stimmt nicht oder fehlt?**. Markus Becker findet den
+   Hinweis dann unter **Zu erledigen** in **Mein Bereich** und unter dem Text, ohne Namen.
 
 [Den eigenen Bereich pflegen](../use/keep-your-department-current.md#bestätigen-dass-eine-anleitung-noch-stimmt) erklärt es ganz. Auf
 `main` hat sich nichts geändert: Dort gilt der alte Text, bis das Szenario live geht.

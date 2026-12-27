@@ -286,7 +286,7 @@ Zwischenablage.
    speichern** zeigt ihn vorher jemand anderem.
 
 *Einen Text korrigieren:* Öffnen Sie das Dokument und wählen Sie **Bearbeiten**. Über **Angaben ändern** benennen Sie es
-um oder ordnen es einem anderen Schritt zu, **Dokument löschen** steht unter dem Text. Hat ein Experte eine Rückfrage zu Ihrem
+um oder ordnen es einem anderen Schritt zu, **Dokument löschen** steht unter dem Text. Hat jemand eine Rückfrage zu Ihrem
 Vorschlag, führt **Vorschlag ändern** wieder zu Ihrem Text, und die Korrektur kommt in denselben Vorschlag.
 
 Klappt das Freigeben nicht, etwa weil sich `main` gerade geändert hat, geht Ihr Text nicht verloren: Er wartet als Vorschlag,

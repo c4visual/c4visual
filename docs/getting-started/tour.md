@@ -195,8 +195,8 @@ the old one.
 3. *Correct it*: **Edit**, write that the order is created in the new ERP, **Save …**, **Save and approve**. The box is gone, and
    above the text stands **Approved by … on …** with Markus Becker's name.
 4. *Look at the list again*: the row reads **Ready**. The test case is still open.
-5. *As a reader*: sign in as `management`, open the same instruction in the scenario and choose **Wrong or missing?**. Markus Becker then sees the report below the
-   text, without a name.
+5. *As a reader*: sign in as `management`, open the same instruction in the scenario and choose **Wrong or missing?**. Markus Becker then finds the report under **To do**
+   in **My area** and below the text, without a name.
 
 [Keep your department current](../use/keep-your-department-current.md#confirm-that-an-instruction-still-holds) explains it in full. On
 `main` nothing has changed: there the old text stays valid until the scenario goes live.

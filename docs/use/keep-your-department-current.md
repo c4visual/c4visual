@@ -263,7 +263,7 @@ You write a work instruction or a test case right in C4visual, as in a word proc
    shows it to somebody else first.
 
 *Correct a text:* open the document and choose **Edit**. **Change details** renames it or moves it to another step,
-**Delete document** stands below the text. When an Expert has a Rückfrage about your proposal, **Change proposal** leads
+**Delete document** stands below the text. When somebody has a Rückfrage about your proposal, **Change proposal** leads
 back to your text, and the correction goes into the same proposal.
 
 If approving does not work, for example because `main` has just changed, your text is not lost: it waits as a proposal, and
