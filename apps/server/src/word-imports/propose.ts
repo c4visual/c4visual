@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type {
   InvalidChangesDetails,
   SaveWordImportRequest,
@@ -13,38 +13,41 @@ import {
   contentIdOf,
   type DocumentKey,
   type DocumentKind,
-  describedTarget,
   documentFolder,
   type EditOperation,
   elementsOfKind,
-  isDocumentPath,
   isPortablePathSegment,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
   type ModelDocument,
-  type ModelElement,
   type OrgKey,
-  type ProcessKey,
-  type Provenance,
   suggestId,
-  systemOf,
 } from "@c4visual/model";
-import { type Signature, toStoredText } from "@c4visual/workspace";
-import { and, eq } from "drizzle-orm";
+import { type GitWorkspace, type Signature, toStoredText } from "@c4visual/workspace";
+import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import type { Database } from "../db/client.ts";
-import { proposalEvents, proposals } from "../db/schema.ts";
+import { proposalEvents, proposalOperations, proposals } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { workspacePaths } from "../model/documents.ts";
 import type { CompiledFiles } from "../model/model-service.ts";
 import { documentKey, type OpenDocument, openDocuments } from "../proposals/proposed-documents.ts";
 import {
+  appendOperations,
   authorizePlan,
   type EditActing,
   type EditDependencies,
   proposeOperations,
 } from "../write/edits.ts";
 import { runSteps } from "../write/steps.ts";
+import {
+  documentOf,
+  type Group,
+  type GroupingBase,
+  groupsOf,
+  ownText,
+  writesBeside,
+} from "./groups.ts";
 import type { WordImportSave, WordImportService } from "./service.ts";
 
 // The files of a Word import become change proposals (ADR-0049, ADR-0023 update 2026-12-27): one per process, one
@@ -54,6 +57,7 @@ import type { WordImportSave, WordImportService } from "./service.ts";
 export interface ProposeWordImportDependencies extends EditDependencies {
   readonly db: Database;
   readonly imports: WordImportService;
+  readonly workspace: () => Promise<Pick<GitWorkspace, "listFiles">>;
   /** `defaultLocale` of the workspace: the language of the folders new texts lie in. */
   readonly workspaceLocale: () => Promise<Locale | undefined>;
   readonly log: Pick<FastifyBaseLogger, "error">;
@@ -67,12 +71,6 @@ export interface ProposeWordImportInput extends EditActing, SaveWordImportReques
   readonly author: Signature;
 }
 
-/** The files of one proposal. `about`: the process, the department or the system; none: the systems as a whole. */
-interface Group {
-  readonly about: ProcessKey | OrgKey | `element:${string}` | undefined;
-  readonly rows: WordImportRow[];
-}
-
 /** @throws ApiProblem `word_import_not_found`, `conflict`, `ref_not_found`, `invalid_changes` (`base-not-on-target`) */
 export async function proposeWordImport(
   deps: ProposeWordImportDependencies,
@@ -83,9 +81,10 @@ export async function proposeWordImport(
     if (input.files.some(({ file }) => !known.has(file))) {
       throw new ApiProblem("word_import_not_found", "A file is not in this import");
     }
-    const { target, base } = input;
-    const head = await deps.proposals.targetHeadFor(target, base);
+    const { target } = input;
+    const head = await deps.proposals.targetHeadFor(target, input.base);
     const compiled = await deps.models.readCompiled(head);
+    const base = { compiled, rewritten: await rewrittenFiles(deps, head, compiled) };
     const earlier = await earlierProposals(deps.db, input, known);
     const proposed = new Set(earlier.flatMap(({ files }) => files));
     if (proposed.size > 0) await save.done([...proposed]);
@@ -93,11 +92,11 @@ export async function proposeWordImport(
     const steps = await runSteps(
       groupsOf(
         input.files.filter(({ file }) => !proposed.has(file)),
-        compiled,
+        base,
       ),
       (group) =>
         deps.imports.choosing.run(target, () =>
-          proposeGroup(deps, input, save, group, (file) => unchanged.push(file)),
+          proposeGroup(deps, input, save, group, base.rewritten, (file) => unchanged.push(file)),
         ),
       { log: deps.log, budgetMs: deps.budgetMs },
     );
@@ -120,6 +119,7 @@ async function proposeGroup(
   input: ProposeWordImportInput,
   save: WordImportSave,
   group: Group,
+  rewritten: ReadonlySet<string>,
   isUnchanged: (file: string) => void,
 ): Promise<SaveWordImportResponse["proposals"][number] | undefined> {
   const { principal, transport, target, locale } = input;
@@ -137,7 +137,7 @@ async function proposeGroup(
   const paths = folders.map((folder) => `${folder}x.md`).sort();
   authorizePlan(principal, { action: "propose", target }, { paths }, transport, []);
   for (const path of paths) requireWritable(path);
-  const planned = group.rows.map((row) => ({ row, ...documentOf(row, model, names) }));
+  const planned = group.rows.map((row) => ({ row, ...plannedDocument(row, model, names) }));
 
   const texts = new Map(
     (await save.take(group.rows.map(({ file }) => file))).map((file) => [file.id, file]),
@@ -149,13 +149,10 @@ async function proposeGroup(
   const same = planned.filter((item) => !changed.includes(item)).map(({ row }) => row.file);
   if (changed.length > 0) {
     const files = changed.map(({ row }) => row.file);
-    const proposal = await proposeOperations(deps, {
+    const change = {
       principal,
       transport,
       author: input.author,
-      target,
-      base: head,
-      title: titleOf(group.about, model, locale),
       // Each goes directly behind its process or system, so the last one goes first.
       operations: changed.map(({ operation }) => operation).reverse(),
       extraChanges: {
@@ -165,10 +162,22 @@ async function proposeGroup(
         })),
         delete: [],
       },
-      origin: "import",
-      originRef: input.id,
-      request: requestOf(input.id, files),
-    });
+    };
+    const title = titleOf(group.about, model, locale);
+    // Files that were corrected and sent later join the proposal that is there already for their place.
+    const sibling = await siblingOf(deps.db, input, group, { compiled, rewritten });
+    const proposal =
+      sibling === undefined
+        ? await proposeOperations(deps, {
+            ...change,
+            target,
+            base: head,
+            title,
+            origin: "import",
+            originRef: input.id,
+            request: requestOf(files),
+          })
+        : await appendOperations(deps, { ...change, ...sibling, message: title });
     await save.done([...files, ...same]);
     for (const file of same) isUnchanged(file);
     return { number: proposal.number, title: proposal.title, files };
@@ -182,19 +191,65 @@ async function proposeGroup(
 const REQUEST_PREFIX = "word-import ";
 
 /** Names the files in the request of their proposal, which is stored with it before anything else. */
-function requestOf(wordImport: string, files: readonly string[]): { id: string; hash: string } {
-  const hash = `${REQUEST_PREFIX}${[...files].sort().join(" ")}`;
-  const digest = createHash("sha256").update(`${wordImport} ${hash}`).digest("hex");
-  return { id: uuidOf(digest), hash };
+function requestOf(files: readonly string[]): { id: string; hash: string } {
+  return { id: randomUUID(), hash: `${REQUEST_PREFIX}${[...files].sort().join(" ")}` };
+}
+
+/** The open proposal of the same import that writes to the group's place, at its head. */
+async function siblingOf(
+  db: Database,
+  { id, target, principal }: Pick<ProposeWordImportInput, "id" | "target" | "principal">,
+  group: Group,
+  base: GroupingBase,
+): Promise<{ readonly number: number; readonly expectedHead: string } | undefined> {
+  const rows = await db
+    .select({
+      number: proposals.number,
+      expectedHead: proposals.headCommit,
+      operations: proposalOperations.operations,
+    })
+    .from(proposals)
+    .innerJoin(proposalOperations, eq(proposalOperations.number, proposals.number))
+    .where(
+      and(
+        eq(proposals.status, "open"),
+        eq(proposals.targetRef, target),
+        eq(proposals.createdBy, principal.userId),
+        eq(proposals.origin, "import"),
+        eq(proposals.originRef, id),
+      ),
+    )
+    .orderBy(proposals.number, proposalOperations.id);
+  const found = rows.find(({ operations }) => writesBeside(group, operations, base));
+  return found === undefined
+    ? undefined
+    : { number: found.number, expectedHead: found.expectedHead };
+}
+
+/** The files whose stored bytes are not the text the app reads and would write (`GroupingBase.rewritten`). */
+async function rewrittenFiles(
+  { workspace }: Pick<ProposeWordImportDependencies, "workspace">,
+  head: string,
+  { files }: CompiledFiles,
+): Promise<ReadonlySet<string>> {
+  const stored = await (await workspace()).listFiles(head);
+  return new Set(
+    stored
+      .filter(({ path, size }) => {
+        const text = path.endsWith(".c4v") ? files.get(path) : undefined;
+        return text !== undefined && Buffer.byteLength(text) !== size;
+      })
+      .map(({ path }) => path),
+  );
 }
 
 /**
- * The proposals this import has made already whose files are still in it: the server stopped between the two. They are
- * not proposed again, whatever other files the person sends with them now.
+ * The proposals for this target this import has made already whose files are still in it: the server stopped between the
+ * two. They are not proposed again, whatever other files the person sends with them now.
  */
 async function earlierProposals(
   db: Database,
-  { id, principal }: Pick<ProposeWordImportInput, "id" | "principal">,
+  { id, target, principal }: Pick<ProposeWordImportInput, "id" | "target" | "principal">,
   known: ReadonlySet<string>,
 ): Promise<SaveWordImportResponse["proposals"]> {
   const rows = await db
@@ -210,6 +265,8 @@ async function earlierProposals(
     )
     .where(
       and(
+        inArray(proposals.status, ["open", "merged"]),
+        eq(proposals.targetRef, target),
         eq(proposals.createdBy, principal.userId),
         eq(proposals.origin, "import"),
         eq(proposals.originRef, id),
@@ -223,137 +280,6 @@ async function earlierProposals(
       .filter((file) => known.has(file));
     return files.length === 0 ? [] : [{ number, title, files }];
   });
-}
-
-/** The files by the proposal they belong to, in the order of their first file. */
-function groupsOf(rows: readonly WordImportRow[], compiled: CompiledFiles): Group[] {
-  const { model } = compiled.result;
-  const groups = new Map<Group["about"], Group>();
-  for (const row of rows) {
-    const about = aboutOf(row, model);
-    const group = groups.get(about);
-    if (group === undefined) groups.set(about, { about, rows: [row] });
-    else group.rows.push(row);
-  }
-  return joinedWhereTheyTouch([...groups.values()], compiled);
-}
-
-/**
- * Places of a file two proposals write to: git merges two changes only when a line that neither of them changes lies
- * between. In half lines, so that a place between two lines has a number too.
- */
-interface Region {
-  readonly file: string;
-  readonly from: number;
-  readonly to: number;
-}
-
-/** Joins proposals that write to the same place or directly beside each other, which could not both be merged. */
-function joinedWhereTheyTouch(groups: Group[], compiled: CompiledFiles): Group[] {
-  const { model } = compiled.result;
-  let joined = groups.map((group) => ({ group, regions: regionsOf(group, compiled) }));
-  for (let index = 0; index < joined.length; index++) {
-    const here = joined[index];
-    if (here === undefined) break;
-    const other = joined.findIndex(
-      ({ regions }, at) =>
-        at > index && regions.some((region) => here.regions.some(touches(region))),
-    );
-    const there = joined[other];
-    if (there === undefined) continue;
-    const both = {
-      group: {
-        about: commonOf(here.group, there.group, model),
-        rows: [...here.group.rows, ...there.group.rows],
-      },
-      regions: [...here.regions, ...there.regions],
-    };
-    joined = joined
-      .map((entry, at) => (at === index ? both : entry))
-      .filter((_, at) => at !== other);
-    // The joined one may touch one that was passed already.
-    index = -1;
-  }
-  return joined.map(({ group }) => group);
-}
-
-const touches = (a: Region) => (b: Region) => a.file === b.file && a.from <= b.to && b.from <= a.to;
-
-/** The department of both, or the systems as a whole. */
-function commonOf(a: Group, b: Group, model: CompanyModel): Group["about"] {
-  const departmentOf = ({ about }: Group) => {
-    const element = about === undefined ? undefined : model.elements[about];
-    if (element?.kind === "process") return element.department;
-    return element?.kind === "department" ? element.key : undefined;
-  };
-  const department = departmentOf(a);
-  return department !== undefined && department === departmentOf(b) ? department : undefined;
-}
-
-function regionsOf({ about, rows }: Group, { files, result }: CompiledFiles): Region[] {
-  const { model } = result;
-  const lines = ({ file, range }: Provenance): Region => ({
-    file,
-    from: 2 * range.start.line - 1,
-    to: 2 * range.end.line + 1,
-  });
-  const regions = rows.flatMap((row) => {
-    if (!("replace" in row)) return [];
-    const document = existing(model, row.replace);
-    // Its declaration changes only when the text gets another file.
-    return document === undefined || ownText(model, document) !== undefined
-      ? []
-      : [lines(document.provenance)];
-  });
-  const anchor = about === undefined ? undefined : model.elements[about];
-  const isNew = rows.some((row) => !("replace" in row));
-  if (isNew && anchor !== undefined && anchor.kind !== "department") {
-    const { file, to } = lines(anchor.provenance);
-    const text = files.get(file) ?? "";
-    // Behind the last line of a file without a line break at its end, that line changes as well.
-    const isLast =
-      !text.endsWith("\n") && anchor.provenance.range.end.line === text.split("\n").length - 1;
-    regions.push({ file, from: isLast ? to - 2 : to, to });
-  }
-  if (isNew && (anchor === undefined || anchor.kind === "department")) {
-    regions.push(...firstPlaceOf(anchor, model));
-  }
-  return regions;
-}
-
-/** Before the first declaration of the department or of a catalog file: where a document without a target goes. */
-function firstPlaceOf(department: ModelElement | undefined, model: CompanyModel): Region[] {
-  const starts = new Map<string, number>();
-  for (const element of Object.values(model.elements)) {
-    if (element === undefined || element === department || !("provenance" in element)) continue;
-    const { file, range, department: owner } = element.provenance;
-    if (owner !== department?.key) continue;
-    starts.set(file, Math.min(starts.get(file) ?? Number.POSITIVE_INFINITY, range.start.line));
-  }
-  return [...starts].map(([file, line]) => ({ file, from: 2 * line - 1, to: 2 * line - 1 }));
-}
-
-/**
- * What the file's proposal is about. Two proposals that write to the same place would conflict, and a document goes
- * behind its process or behind its system as a whole, also when it is about a module.
- */
-function aboutOf(row: WordImportRow, model: CompanyModel): Group["about"] {
-  if (!("replace" in row)) {
-    return row.system === undefined ? (row.process ?? row.department) : systemOf(model, row.system);
-  }
-  const document = existing(model, row.replace);
-  for (const target of document?.describes ?? []) {
-    const element = document && describedTarget(model, document, target);
-    if (element?.kind === "process") return element.key;
-    if (element?.kind === "system" || element?.kind === "module")
-      return systemOf(model, element.key);
-  }
-  return document?.department;
-}
-
-function existing(model: CompanyModel, key: DocumentKey): ModelDocument | undefined {
-  const element = model.elements[key];
-  return element?.kind === "document" ? element : undefined;
 }
 
 /** The folder the file's document belongs into. */
@@ -371,7 +297,7 @@ function folderOf(row: WordImportRow, model: CompanyModel): string {
 }
 
 function requireDocument(key: DocumentKey, model: CompanyModel): ModelDocument {
-  const document = existing(model, key);
+  const document = documentOf(model, key);
   if (document !== undefined) return document;
   throw new ApiProblem("element_not_found", `No document ${key}`, { element: key });
 }
@@ -384,7 +310,7 @@ function requireWritable(path: string): void {
 }
 
 /** The operation a file becomes and where its text goes; `content`: the text that is there now. */
-function documentOf(
+function plannedDocument(
   row: WordImportRow,
   model: CompanyModel,
   names: FreeNames,
@@ -426,18 +352,6 @@ function documentOf(
     },
     path,
   };
-}
-
-/** The document's text file, when it is its own: in its folder and named by no other document. */
-function ownText(model: CompanyModel, document: ModelDocument): string | undefined {
-  const { file } = document;
-  if (file === undefined || !file.startsWith(documentFolder(document)) || !isDocumentPath(file)) {
-    return undefined;
-  }
-  const shared = elementsOfKind(model, "document").some(
-    (other) => other.key !== document.key && other.file === file,
-  );
-  return shared ? undefined : file;
 }
 
 /** The folder of a kind of document below its department's folder or `catalog/`, as the example workspace has it. */
@@ -537,18 +451,4 @@ function cut(characters: readonly string[], length: number): string {
     text += character;
   }
   return `${text.trimEnd()}…`;
-}
-
-/** A UUID (version 8, RFC 9562) of the first bits of a digest. */
-function uuidOf(digest: string): string {
-  const hex = `${digest.slice(0, 12)}8${digest.slice(13, 16)}8${digest.slice(17, 32)}`;
-  return [8, 4, 4, 4, 12]
-    .reduce<{ parts: string[]; at: number }>(
-      ({ parts, at }, length) => ({
-        parts: [...parts, hex.slice(at, at + length)],
-        at: at + length,
-      }),
-      { parts: [], at: 0 },
-    )
-    .parts.join("-");
 }

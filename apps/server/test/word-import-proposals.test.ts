@@ -67,6 +67,8 @@ const CLOSE: Readonly<Record<string, string>> = {
     'system erp "ERP" { category erp }\nsystem lvs "LVS" {\n  category wms\n}\nsystem mes "MES" { category mes }',
   "departments/con/con.c4v":
     'department con "Controlling" {\n  process planen "Planen" {\n  }\n}\n',
+  "departments/win/win.c4v":
+    'department win "Win" {\r\n  process w1 "W1" {\r\n  }\r\n\r\n  process w2 "W2" {\r\n  }\r\n}\r\n',
   "departments/eins/eins.c4v": `department eins "Eins" {
   process e1 "E1" {
   }
@@ -422,12 +424,21 @@ describe("the proposals of an import", () => {
       "schritt.docx",
       "system.docx",
     ]);
-    // Corrected, it goes as well.
+    // Corrected, they go as well: one to its own process, one to the process that has its proposal already.
     const again = await s.save(s.keyuser, id, [
       instruction(files.schritt, "Schritt", { process: "process:annehmen", step: "scannen" }),
+      instruction(files.fremd, "Doch hier", { process: "process:versenden" }),
     ]);
-    expect(again.proposals).toHaveLength(1);
-    for (const file of [files.fremd, files.lang, files.system])
+    expect(again.refused).toEqual([]);
+    expect(again.proposals.map(({ number }) => number)).toEqual([
+      expect.any(Number),
+      saved.proposals[0]?.number,
+    ]);
+    const { proposals: open } = await s.list(s.expert, `import=${id}`);
+    expect(open.map(({ documentsOnly }) => documentsOnly)).toEqual([true, true]);
+    expect((await s.mergeAll(s.expert, id, open)).refused).toEqual([]);
+    expect(await s.read(LAGER)).toContain("document doch_hier");
+    for (const file of [files.lang, files.system])
       expect((await s.call(s.keyuser, "DELETE", `/word-imports/${id}/files/${file}`)).status).toBe(
         204,
       );
@@ -499,6 +510,22 @@ describe("the proposals of an import", () => {
     expect(text).toContain('file "anleitungen/y.md"');
   });
 
+  test("a file that was pushed with Windows line endings gets one proposal", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { a: "a\n", b: "b\n" });
+    const win = { department: "org:win" } as const;
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        instruction(files.a, "A", { ...win, process: "process:w1" }),
+        instruction(files.b, "B", { ...win, process: "process:w2" }),
+      ],
+      "scenario/eng",
+    );
+    expect(saved.proposals.map(({ files: of }) => of)).toEqual([[files.a, files.b]]);
+  });
+
   test("a text that a document names and nobody has is not given to another one", async () => {
     const s = await setup();
     const { id, files } = await s.bringIn(s.expert, { neu: "neu\n", alt: "alt\n" });
@@ -552,6 +579,7 @@ describe("the proposals of an import", () => {
     const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n" });
     const rows = [instruction(files.a, "Einmal")];
     const [file] = await s.server.db.select().from(wordImportFiles);
+    const [row] = await s.server.db.select().from(wordImports);
     const first = await s.save(s.keyuser, id, rows);
     // As if the file had not left the import yet.
     const { position: _, ...stored } = file as typeof wordImportFiles.$inferSelect;
@@ -560,8 +588,19 @@ describe("the proposals of an import", () => {
     const second = await s.save(s.keyuser, id, [...rows, instruction(files.b, "Zweimal")]);
     expect(second.proposals.map(({ files: of }) => of)).toEqual([[files.a], [files.b]]);
     expect(second.proposals[0]).toEqual(first.proposals[0]);
-    expect((await s.list(s.expert, "")).totals.open).toBe(2);
+    // It joined the department's proposal, where its place is.
+    expect((await s.list(s.expert, "")).totals.open).toBe(1);
     expect(await s.server.db.$count(wordImports)).toBe(0);
+
+    // For another version it is not proposed yet.
+    await s.server.db.insert(wordImports).values(row as typeof wordImports.$inferInsert);
+    await s.server.db.insert(wordImportFiles).values(stored);
+    const elsewhere = await s.save(s.keyuser, id, rows, "scenario/umbau");
+    expect(elsewhere.proposals.map(({ number }) => number)).not.toContain(
+      first.proposals[0]?.number,
+    );
+    const { proposals } = await s.list(s.expert, `import=${id}&target=scenario/umbau`);
+    expect(proposals).toHaveLength(1);
   });
 
   test("pictures reach the store only with a proposal that may be made", async () => {

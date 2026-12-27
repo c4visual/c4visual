@@ -33,7 +33,8 @@ const BUSY_RETRIES = 30;
 /** What was sent of this page's import so far. */
 export interface SentImport {
   readonly id: string;
-  readonly proposals: number;
+  /** Their numbers; files that are sent later may join one that is there. */
+  readonly proposals: readonly number[];
   readonly unchanged: number;
 }
 
@@ -272,7 +273,7 @@ export function useWordImport(options: { readonly retryMs?: number } = {}) {
     ): Promise<ReadonlySet<string> | undefined> => {
       const { id, expiresAt } = open.current as { id: string; expiresAt: number };
       const { proposals } = await listEveryProposal({ import: id }, signal);
-      const count = proposals.length;
+      const numbers = proposals.map(({ number }) => number);
       let left: ReadonlySet<string>;
       try {
         const there = await callApi(ROUTES.wordImport, { params: { id }, signal });
@@ -280,7 +281,7 @@ export function useWordImport(options: { readonly retryMs?: number } = {}) {
       } catch (error) {
         if (!isImportGone(error)) throw error;
         // An import goes with its last file, or when its time is over: then nothing of it was sent just now.
-        if (count === 0 || Date.now() >= expiresAt) {
+        if (numbers.length === 0 || Date.now() >= expiresAt) {
           startOver();
           void readAll();
           return undefined;
@@ -288,7 +289,7 @@ export function useWordImport(options: { readonly retryMs?: number } = {}) {
         left = new Set();
       }
       drop(new Set([...wanted].filter((file) => !left.has(file))));
-      setSent((before) => ({ id, proposals: count, unchanged: before?.unchanged ?? 0 }));
+      setSent((before) => ({ id, proposals: numbers, unchanged: before?.unchanged ?? 0 }));
       return left;
     },
     [drop, readAll, startOver],
@@ -353,10 +354,12 @@ export function useWordImport(options: { readonly retryMs?: number } = {}) {
             }),
           );
           setSent((before) => {
-            const sofar = before?.id === id ? before : { proposals: 0, unchanged: 0 };
+            const sofar = before?.id === id ? before : { proposals: [], unchanged: 0 };
             return {
               id,
-              proposals: sofar.proposals + answer.proposals.length,
+              proposals: [
+                ...new Set([...sofar.proposals, ...answer.proposals.map(({ number }) => number)]),
+              ],
               unchanged: sofar.unchanged + answer.unchanged.length,
             };
           });

@@ -28,9 +28,12 @@ text, the pictures and what is lost of each, and saves them as change proposals 
 
 - **Groups:** one proposal per process, per department for documents without a process, per system with its modules, and one
   for the systems as a whole. A document goes directly behind its process or system, so two groups must never write to
-  the same place: `joinedWhereTheyTouch` compares the lines each would change (from the model's provenance) and joins
-  groups that touch, for example one-line declarations below each other or the end of a file without a line break.
-  A new way to place a document changes `regionsOf` in the same change.
+  the same place: `groups.ts` compares the lines each would change (from the model's provenance) and joins groups that
+  touch, for example one-line declarations below each other, the end of a file without a line break, or a file that a push
+  stored with Windows line endings (`rewrittenFiles`). A new way to place a document changes `regionsOf` in the same
+  change, and is checked with random layouts against `git merge-file`, both ways round.
+- **Files sent later** (corrected after a refusal, or added) join the open proposal of the same import that writes to their
+  place (`siblingOf`, `appendOperations`).
 - **Order in one group:** rights on the folder, whether the folder can be written to at all, names, pictures, the proposal.
   `FreeNames` must always find a name: a condition that refuses every candidate would loop for ever, so what
   concerns the folder is checked before it.

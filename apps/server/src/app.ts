@@ -1139,6 +1139,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     models,
     proposals,
     imports: wordImports,
+    workspace,
     uploads: config.upload,
     workspaceLocale: workspaceLocaleReader(models, app.log),
     budgetMs: deps.stepsBudgetMs,

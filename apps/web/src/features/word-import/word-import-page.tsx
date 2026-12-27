@@ -454,12 +454,12 @@ function Sent(props: {
     >
       <div className="flex flex-[1_1_320px] flex-col gap-1 text-[13px] leading-[19px]">
         <p className="font-semibold text-base">
-          {t("wordImport.page.sent", { count: sent.proposals })}
+          {t("wordImport.page.sent", { count: sent.proposals.length })}
         </p>
         {sent.unchanged > 0 && <p>{t("wordImport.page.unchanged", { count: sent.unchanged })}</p>}
         {rest > 0 && <p>{t("wordImport.page.rest", { count: rest })}</p>}
       </div>
-      {sent.proposals > 0 && (
+      {sent.proposals.length > 0 && (
         <Button asChild variant={rest === 0 ? "primary" : "secondary"}>
           <Link to="/r/$ref/review" params={{ ref: props.currentRef }} search={{ import: sent.id }}>
             {t("wordImport.page.open")}

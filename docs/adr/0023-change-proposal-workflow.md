@@ -840,7 +840,8 @@ documents in one go, and nobody opens 30 review pages for them.
 - **Several proposals, never a commit**, for an Expert too: one per process, one per department for its documents
   without a process, one per system (its modules included), one for the systems as a whole. Two proposals that write
   to the same place in a `.c4v` file would conflict, and a document goes directly behind what it describes. So the
-  proposals of one import merge in any order.
+  proposals of one import merge in any order. Where two of them would still touch, for example in declarations of one line
+  each below each other, they are one proposal. Files sent later join the import's open proposal for their place.
 - **Each is an operation proposal** (ADR-0022) with the texts as its extra files, its own gate and its own
   authorization. Its origin is `import`, and `originRef` is the id of the import; a spreadsheet's import has none. The
   API answers it as `import`, and the list of proposals can be filtered by it.
