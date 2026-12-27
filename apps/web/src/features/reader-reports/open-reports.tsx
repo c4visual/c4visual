@@ -8,6 +8,7 @@ import { type ReportPlace, useOpenReports } from "./reports-data";
 /**
  * „2 Hinweise offen, zuletzt am …“ (ADR-0052 §4): warns every reader at the place itself, never with a text of a report. Not printed: a
  * sheet on the wall would warn for years.
+ * Neutral with an amber icon: „Schritt seit der Freigabe geändert“ (#571) above it is the amber box, and asks for something.
  */
 export function OpenReportsLine(props: {
   readonly currentRef: string;
@@ -22,7 +23,7 @@ export function OpenReportsLine(props: {
     <p
       data-open-reports={open.count}
       className={cn(
-        "m-0 flex items-start gap-2 rounded-md border border-warning-card-border bg-warning-card px-3 py-2 text-[13px] print:hidden",
+        "m-0 flex items-start gap-2 rounded-md border border-border bg-surface-subtle px-3 py-2 text-[13px] print:hidden",
         props.className,
       )}
     >
