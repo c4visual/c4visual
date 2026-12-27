@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { draftKept } from "../support/drafts";
 import { editorUrl, source, viewLine } from "../support/editor";
 import { signIn } from "../support/oidc";
 import { expect, guardPage, test } from "../support/test";
@@ -24,30 +25,7 @@ test("reopen a persisted DSL editor draft", async ({ page, context }) => {
   await page.keyboard.press("Control+Home");
   await page.keyboard.insertText("// browser-smoke-draft\n");
   await expect(viewLine(page, /browser-smoke-draft/).first()).toBeVisible();
-  // Wait for the debounced IndexedDB write before reloading the document.
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<boolean>((resolve, reject) => {
-            const open = indexedDB.open("c4v.editor");
-            open.onerror = () => reject(open.error);
-            open.onsuccess = () => {
-              const db = open.result;
-              const drafts = db.transaction("drafts").objectStore("drafts").getAll();
-              drafts.onsuccess = () => {
-                db.close();
-                resolve(JSON.stringify(drafts.result).includes("browser-smoke-draft"));
-              };
-              drafts.onerror = () => {
-                db.close();
-                reject(drafts.error);
-              };
-            };
-          }),
-      ),
-    )
-    .toBe(true);
+  await draftKept(page, "browser-smoke-draft");
   const reopened = await context.newPage();
   const check = await guardPage(reopened);
   try {

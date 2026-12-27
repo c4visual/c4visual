@@ -3,8 +3,9 @@
 // What was not saved is back in a new tab. All of it in a scenario of the run's own, so `main` stays as it is.
 import { ProposalSummary } from "@c4visual/api-contract";
 import type { Page } from "@playwright/test";
+import { draftKept } from "../support/drafts";
 import { signIn } from "../support/oidc";
-import { expect, test } from "../support/test";
+import { expect, guardPage, test } from "../support/test";
 import { t } from "../support/texts";
 import { screenPicture } from "../support/word";
 import { asAdmin, runId } from "../support/writes";
@@ -127,9 +128,10 @@ test("after the merge an Expert finds it, and what they did not save is back in 
   await page.keyboard.press("End");
   await page.keyboard.type(", dann ablegen");
   await expect(save(page)).toBeEnabled();
-  // The draft is written half a second later; a tab that closes writes it at once.
-  await page.close({ runBeforeUnload: false });
+  await draftKept(page, "dann ablegen");
   const again = await page.context().newPage();
+  const check = await guardPage(again);
+  await page.close();
   await again.goto(address);
   await expect(editor(again).getByText("vergleichen, dann ablegen")).toBeVisible();
   await expect(again.getByText(t("editor.drafts.restored.label"))).toBeVisible();
@@ -149,4 +151,5 @@ test("after the merge an Expert finds it, and what they did not save is back in 
     .click();
   await expect(again.getByRole("heading", { level: 1, name: RENAMED })).toBeVisible();
   await expect(again.getByText("vergleichen, dann ablegen")).toBeVisible();
+  check();
 });
