@@ -675,7 +675,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   const readerReports = new ReaderReportService({
     db,
     models,
-    history: (head) => approvals.historyOf(head),
+    history: (head) => approvals.histories.aside(head),
     recordAudit,
     log: app.log,
     publicDemo: config.publicDemo !== null,

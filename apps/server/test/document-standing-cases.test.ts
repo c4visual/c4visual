@@ -314,7 +314,7 @@ test.each([
   await commit(s, "main", { [EINKAUF]: einkauf({ describes: ORDER, release: null }) });
   if (before) {
     await forget();
-    s.app.documentApprovals.recordsChanged();
+    s.app.documentApprovals.records.changed();
     // Nothing tells until the sweep, which every start makes, has looked it up.
     expect(await mark(s)).toEqual(["Freigeben: gone"]);
     await s.app.documentApprovals.sweep(undefined, 0);
@@ -418,13 +418,11 @@ test("one new key on both sides of a merge: list and page agree without the hist
   await goLive(s);
   await commit(s, "main", { [EINKAUF]: einkauf({ order: "system zus2" }) });
   // As after a restart, or eight other versions.
-  (
-    s.app.documentApprovals as unknown as { histories: Map<string, unknown>; revision: number }
-  ).histories.clear();
-  s.app.documentApprovals.recordsChanged();
+  s.app.documentApprovals.histories.clear();
+  s.app.documentApprovals.records.changed();
   const list = await states(s);
   expect(await mark(s)).toEqual(["Bestellen: system Y -> Z"]);
-  s.app.documentApprovals.recordsChanged();
+  s.app.documentApprovals.records.changed();
   const after = await states(s);
   expect(list).toEqual(after);
 });

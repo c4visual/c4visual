@@ -14,6 +14,11 @@ import { type StepSequence, type StepSequences, stepPerformer } from "./journey"
  * `system` or module it runs on, the data it `reads` and `writes`, the interfaces it goes `via`, whether it
  * is done `manual`ly, and the process it `calls`. Of a system, a module or an interface: its `name` and
  * its `lifecycle`.
+ *
+ * **Before you add a kind:** the facts stored so far do not know it and must not be compared for it (ADR-0049, update 2026-12-27, „approved
+ * for this state of the step“), or every approved text reads „Schritt seit der Freigabe geändert“ after the upgrade. The rows of
+ * `document_facts`, `document_confirmations` and what is compared with them carry no version yet: the same change gives them one, with
+ * these nine kinds for all rows there are.
  */
 export const DOCUMENT_FACT_KINDS = [
   "name",

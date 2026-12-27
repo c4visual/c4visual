@@ -822,7 +822,7 @@ export const pictures = pgTable(
  * Who let a text in (ADR-0049 §7): one row for each time a document was new or its text changed on
  * `main` or in a scenario, with the document's key and the content id as they were at `commit`. An approval
  * counts in every version that contains its commit; a renamed document finds its earlier ones by the
- * renames the app recorded. Written by `documents/approvals.ts` only, never changed afterwards, except
+ * renames the app recorded. Written by `documents/text-records.ts` only, never changed afterwards, except
  * that the record of a write replaces one made from the same commit alone, and it does not expire.
  */
 export const documentApprovals = pgTable(

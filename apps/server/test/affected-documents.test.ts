@@ -24,6 +24,7 @@ import {
   textAt,
   useStanding,
 } from "./document-standing-fixtures.ts";
+import { writeCommits } from "./git-seed.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
@@ -124,6 +125,54 @@ describe("open proposals", () => {
     expect(waiting).toMatchObject({ state: "waiting", proposal: number });
     await merge();
     expect(await list(s)).toMatchObject({ [DOCUMENT]: "taken-over: text, facts" });
+  });
+
+  test("one for the catalog makes the guide wait; of several the first is named", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, {
+      ...NEW_SYSTEM,
+      [SYSTEMS]: systems('erp "ERP"', '  properties { "lifecycle" "phase_out" }\n'),
+    });
+    const guide = await propose(s, { "catalog/stoerungen.md": "Abschalten.\n" }, SCENARIO);
+    const first = await propose(s, { [TEXT]: "Erster.\n" }, SCENARIO);
+    await propose(s, { [TEXT]: "Zweiter.\n" }, SCENARIO);
+    await propose(s, { [TEXT]: "Dritter.\n" }, SCENARIO);
+    const waiting = (await affected(s)).documents.map(({ document, state, proposal }) => [
+      document,
+      state,
+      proposal,
+    ]);
+    expect(waiting).toEqual([
+      [DOCUMENT, "waiting", first.number],
+      [ELSEWHERE, "elsewhere", null],
+      [GUIDE, "waiting", guide.number],
+    ]);
+  });
+
+  test("a text the scenario has by now does not wait; one that a proposal deletes does", async () => {
+    const s = await start();
+    await scenario(s);
+    await commit(s, SCENARIO, NEW_SYSTEM);
+    await propose(s, { [TEXT]: "Im neuen ERP.\n" }, SCENARIO);
+    await commit(s, SCENARIO, { [TEXT]: "Im neuen ERP.\n" });
+    expect(await list(s)).toMatchObject({ [DOCUMENT]: "taken-over: text, facts" });
+    const without = (NEW_SYSTEM[EINKAUF] as string).replace(
+      / {2}document bestellen .*?\n {2}}\n/s,
+      "",
+    );
+    expect(without).not.toContain("document bestellen");
+    const { number } = await propose(s, { [EINKAUF]: without }, SCENARIO, [TEXT]);
+    const [document] = (await affected(s)).documents;
+    expect(document).toMatchObject({ document: DOCUMENT, state: "waiting", proposal: number });
+  });
+
+  test("a text whose file is gone from the scenario is still to be written", async () => {
+    const s = await start();
+    await scenario(s);
+    const parent = (await s.workspace.resolve(SCENARIO)) as string;
+    await writeCommits(s.repoPath, [{ ref: SCENARIO, parent, files: NEW_SYSTEM, delete: [TEXT] }]);
+    expect((await list(s))[DOCUMENT]).toMatch(/^not-revised: /);
   });
 
   test("the list of a proposal: every document it changes itself waits", async () => {

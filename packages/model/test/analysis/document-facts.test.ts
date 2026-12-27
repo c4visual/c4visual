@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import {
   type CompanyModel,
+  DOCUMENT_FACT_KINDS,
   type DocumentTargetFacts,
   documentChanges,
   documentFacts,
@@ -413,4 +414,37 @@ describe("documentChanges: what is different since a text was approved", () => {
     expect(changes(company(), company(), { now: attached })).toEqual([]);
     expect(changes(company(), company({ manual: true }), { describes: [], now: [] })).toEqual([]);
   });
+});
+
+// ADR-0049 (update 2026-12-27): a stored record that does not know a kind must not be compared for it, or every approved text is marked as
+// changed after the upgrade. Nothing in the stored facts says which kinds they know. If this fails since you added a kind, do not
+// just extend the list: give the stored facts a version first, these nine for all there are, and leave the new kind out for them.
+test("the kinds of facts are those every stored record knows", () => {
+  expect(DOCUMENT_FACT_KINDS).toEqual([
+    "name",
+    "performer",
+    "system",
+    "reads",
+    "writes",
+    "via",
+    "manual",
+    "calls",
+    "lifecycle",
+  ]);
+  // What such a record says of a kind it does not know: nothing, which reads as a change.
+  const known = documentFacts(
+    company(),
+    {},
+    b.document("einkauf.bestellen", { describes: STEP_TARGET }),
+  );
+  const older = known.map((line) => ({
+    ...line,
+    parts: line.parts.map((part) => ({
+      ...part,
+      facts: part.facts.filter(({ fact }) => fact !== "calls"),
+    })),
+  }));
+  const [before, now] = [older[0]?.parts[0], known[0]?.parts[0]];
+  if (before === undefined || now === undefined) throw new Error("the step has facts");
+  expect(sameFacts(before, now)).toBe(false);
 });
