@@ -25,7 +25,10 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
 
 - **`c4visual.json`** enthält `{ "dslVersion": "0", "defaultLocale": "de" }`. Ohne diese Datei oder
   ohne eine unterstützte `dslVersion` wird nichts anderes kompiliert (C4V-FILE-005). `defaultLocale`
-  ist die Sprache des Arbeitsbereichs, etwa der Meldungen der Kommandozeile.
+  ist die Sprache des Arbeitsbereichs, etwa der Meldungen der Kommandozeile. `workInstructionWarnings`
+  sagt, welche Abteilungen bei einer fehlenden Arbeitsanweisung gewarnt werden (Spezifikation 1.7);
+  Admins legen es in der App fest
+  ([die Auswahl](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen)).
 - **Katalogdateien** deklarieren, was das Unternehmen gemeinsam nutzt: `company` (genau eines),
   `actor`, `system`, `masterData`, `transactionData`, `interface`, `capability`, `zone`, `asset`,
   `schema` (das physische Schema eines Systems mit seinen Tabellen und Spalten, Spezifikation 1.2,

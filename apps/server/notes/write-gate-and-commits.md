@@ -203,3 +203,21 @@ then one `<change>: <path>` line per file. Proposal refs are `bad_request` (they
 `commitToProposal`). The route declares `tokenScope: "commit"`, so the access hook refuses an
 Expert `[read, propose]` token with 403 `forbidden` `details.scope: "commit"` before the
 handler runs; `authorizeChange` checks the scope again.
+
+## Warnings about missing work instructions
+
+**`setInstructionWarnings`** (`PUT /api/v1/admin/instruction-warnings`, admin, session only; #604,
+[ADR-0050](../../../docs/adr/0050-missing-instruction-warning-follows-the-department.md)) is
+`write/instruction-warnings.ts`'s `changeInstructionWarnings`: the one route that writes a member of
+`c4visual.json`, always on `main`. The body names only the choices that change, all of one save, so one
+save is one commit and one `ref-update` event. Per attempt: the head (`ref_not_found`) → the file as the
+engine reads it (`checkDslVersion`; missing, no JSON, comments or an unknown `dslVersion` is `conflict`
+with `SettingsUnreadableDetails`, and the file is never rewritten) → every named key is an element of the
+kind `department` on the head (`element_not_found`, also when nothing would change; `org:` names the
+company and sites too) → the engine's `setInstructionWarnings` on the text, which leaves the rest of the
+file as it is; the same text answers `commit: null` → `authorizeCommit`, the change-set limits,
+`compileOverlay`, `requireGate` → `commitFiles` (origin `form`) with compare-and-swap. A lost one plans
+again on the new head (`EDIT_COMMIT_ATTEMPTS`, then `ref_changed`), so another admin's choice for another
+department stays; for the same one the later save counts. The commit message names each choice that
+changed, old and new. The admin floor is the route's role: Experts write the same file through the editor,
+an upload or git. Tests: `test/instruction-warnings.test.ts`.

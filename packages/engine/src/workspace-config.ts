@@ -112,7 +112,7 @@ export interface InstructionWarningsEdit {
 
 /**
  * The text of `c4visual.json` with the choices of `edit`. Only the member `workInstructionWarnings` is
- * written, one line per department so that git merges changes of different ones; every other character
+ * written, one line per department in a file with line breaks; every other character
  * stays, and so does what the member holds beside the changed choices. The same text when nothing
  * changes; `undefined` when `text` is no JSON object.
  */

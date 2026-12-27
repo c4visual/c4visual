@@ -22,6 +22,8 @@ import { CLEAN_FILES, runCli } from "./helpers";
  *   the trailer; `clone/ws` is made in the working tree (`main` has no `ws`);
  * - `topic/scales` off `base`: `scales` adds two value scales and no element, `rescaled`
  *   changes one, removes the other and adds a third (its property a quoted string);
+ * - `topic/settings` and `topic/warnings` off `base`: another `c4visual.json` each (currency and
+ *   fiscal year; who is told about missing work instructions);
  * - `topic/stages` off `base`: `staged` adds a value stream and a process on two of its stages,
  *   `restaged` swaps the process's two `stage` lines;
  * - `topic/documents` off `base`: `documented` adds a document with its text in the folder `ws`,
@@ -39,6 +41,7 @@ let ids: Record<
   | "scales"
   | "rescaled"
   | "settings"
+  | "warnings"
   | "staged"
   | "restaged"
   | "documented"
@@ -114,6 +117,14 @@ beforeAll(async () => {
       upsert: {
         "c4visual.json":
           '{ "dslVersion": "0", "defaultLocale": "en", "currency": "USD", "fiscalYearStart": 4 }\n',
+      },
+    },
+    warnings: {
+      branch: "topic/warnings",
+      parent: "base",
+      upsert: {
+        "c4visual.json":
+          '{ "dslVersion": "0", "defaultLocale": "en", "workInstructionWarnings": { "company": "always", "departments": { "it": "never", "gone": "never" } } }\n',
       },
     },
     rescaled: {
@@ -357,6 +368,28 @@ describe("diff", () => {
         workspaceSettings: [
           { setting: "currency", before: "EUR", after: "USD" },
           { setting: "fiscalYearStart", before: 1, after: 4 },
+        ],
+      },
+    });
+  });
+
+  test("who is told about missing work instructions: the company, and a department by its id", async () => {
+    const args = ["diff", ids.base, ids.warnings, "company.git"];
+    const { stdout, code } = await cli(args);
+    expect(code).toBe(0);
+    // "gone" is no department, so its entry is no change.
+    expect(stdout.trimEnd().split("\n").slice(2)).toEqual([
+      '~ c4visual.json.workInstructionWarnings.company: "automatic" → "always"',
+      '~ c4visual.json.workInstructionWarnings.departments.it: null → "never"',
+      "",
+      "Changes to the model: 0 added, 0 removed, 2 changed.",
+    ]);
+    expect(await diffJson(args)).toMatchObject({
+      changeCount: 2,
+      diff: {
+        workspaceSettings: [
+          { setting: "workInstructionWarnings", before: "automatic", after: "always" },
+          { department: "org:it", name: "IT", before: null, after: "never" },
         ],
       },
     });

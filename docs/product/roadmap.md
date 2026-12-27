@@ -33,7 +33,8 @@ next. It is a direction, not a promise of dates.
 - **Work instructions.** Work instructions, test cases and guides to systems as documents with pictures, at
   their process, step or system; found by department and role, read beside the diagram, printed with a QR
   code that opens today's version, with who approved or took over each text; brought in from Word files as
-  proposals, with a text of its own per scenario ([guide](../use/work-instructions.md)).
+  proposals, with a text of its own per scenario ([guide](../use/work-instructions.md)). A department that writes
+  instructions is told which of its processes lack one; an admin can change that for each department.
 - **Interview assistant.** An optional AI assistant interviews a department, or the people who
   run one of its processes, and drafts its processes, roles, systems, KPIs, reports and their
   places on the value streams as one proposal; it is off until an admin turns it on, and its

@@ -24,7 +24,8 @@ import { holds, previewSettled } from "./settle";
 
 const LAGER = "departments/lager/lager.c4v";
 const FILES: ReadonlyMap<string, string> = new Map([
-  ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  // Lager has no work instruction of its own: only „Immer“ warns it (ADR-0050).
+  ["c4visual.json", '{ "dslVersion": "0", "workInstructionWarnings": { "company": "always" } }\n'],
   [
     "catalog/organization.c4v",
     'company muster "Muster GmbH" {\n}\nvalueStream auftrag "Auftrag" {\n  stage eingang "Eingang"\n}\n',

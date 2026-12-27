@@ -292,6 +292,7 @@ const REF_WRITERS = {
     "apps/server/src/write/commit-changes.ts",
     "apps/server/src/write/edits.ts",
     "apps/server/src/write/imports.ts",
+    "apps/server/src/write/instruction-warnings.ts",
     "apps/server/src/write/review-status.ts",
   ],
   createSnapshot: ["apps/server/src/demo/load-demo.ts", "apps/server/src/routes/snapshots.ts"],

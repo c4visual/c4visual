@@ -4,6 +4,7 @@
 // run's id and is removed at the end.
 import type { Page } from "@playwright/test";
 import { commit, drawing } from "../support/documents";
+import { signInAtProvider } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
 import { runId } from "../support/writes";
@@ -172,8 +173,10 @@ test("a printed code opens the document after a rename, also for somebody who si
   try {
     const other = await stranger.newPage();
     await other.goto(`/d/${key(id)}`);
-    await expect(other).toHaveURL(/returnTo=/);
-    expect(new URL(other.url()).searchParams.get("returnTo")).toBe(`/d/${key(id)}`);
+    await signInAtProvider(other, "viewer");
+    // Only the code's address leads from the old key to the renamed document.
+    await expect(other).toHaveURL(opened);
+    await expect(heading(other)).toBeVisible();
   } finally {
     await stranger.close();
   }

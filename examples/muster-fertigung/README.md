@@ -8,7 +8,7 @@ the engine. All companies, vendors and URLs are fictional.
 
 | Path | Owner | Content |
 |---|---|---|
-| `c4visual.json` | IT | DSL version, default locale |
+| `c4visual.json` | IT | DSL version, default locale, warnings about missing work instructions for every department (`workInstructionWarnings`, spec 1.7) |
 | `catalog/organization.c4v` | IT | Company, legal entities, sites (text block, nested declarations); each site's plant code as the well-known property `code` |
 | `catalog/actors.c4v` | IT | Kunde, Lieferant, Spediteur |
 | `catalog/systems.c4v` | IT | ERP (modules, containers, component, tags/url/properties), CRM, PLM, CAD, MES, WMS, DMS, EDI, webshop, external carrier portal; every system carries the well-known properties (lifecycle, criticality, hosting, owners, vendor support, contract, yearly cost, users, disposition; spec §5) |
@@ -40,7 +40,9 @@ process Auftragsannahme per Fax leaves the value-stream findings, and no active 
 einlagern is a core process on no value stream, but Procure-to-Pay, which has a stage, calls it:
 no C4V-VS-006. That one call leads back to no process and names no archived one, so neither
 C4V-PR-010 nor C4V-PR-011 appears, and since that process has a work instruction, Procure-to-Pay
-gets no C4V-DOC-006. Each of the three documents has its text, no `.md` file below `departments/` or
+gets no C4V-DOC-006. Vertrieb and Produktion have no work instruction of their own and would get no
+C4V-DOC-006 by default; `c4visual.json` says `"always"` (spec 1.7), so that the example shows the finding and
+the setting. Each of the three documents has its text, no `.md` file below `departments/` or
 `catalog/` is left without a document, and each described step exists, so none of C4V-DOC-001 to
 C4V-DOC-005 appears. The two
 date-relative findings (C4V-VAL-008, C4V-VAL-009) are not part of a compile; `validate` adds them

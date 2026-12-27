@@ -6,13 +6,13 @@
 import {
   type CompanyModel,
   type DescribingDocument,
-  type Diagnostic,
   type DocumentKey,
   documentsByElement,
   type ElementKey,
   type ModelDocument,
   type Process,
   type ProcessKey,
+  processesWithoutInstruction,
   type StepSequences,
 } from "@c4visual/model";
 
@@ -45,20 +45,17 @@ export interface ProcessDocuments {
   readonly count: number;
   /** How many documents each step has, by its id. */
   readonly perStep: ReadonlyMap<string, number>;
-  /** The process is on a value stream and has no work instruction (C4V-DOC-006). */
+  /** The process is on a value stream and has no work instruction, whoever is warned about it (ADR-0050). */
   readonly missing: boolean;
 }
 
 interface Workspace {
   readonly model: CompanyModel;
-  readonly diagnostics: readonly Diagnostic[];
   readonly stepSequences: StepSequences;
 }
 
-const MISSING = "C4V-DOC-006";
-
 export function processDocuments(
-  { model, diagnostics, stepSequences }: Workspace,
+  { model, stepSequences }: Workspace,
   process: Process,
 ): ProcessDocuments {
   const described = documentsByElement(model);
@@ -117,7 +114,7 @@ export function processDocuments(
         step === undefined ? [] : [[step.id, documents.length] as const],
       ),
     ),
-    missing: diagnostics.some(({ code, target }) => code === MISSING && target === process.key),
+    missing: processesWithoutInstruction(model).some((missing) => missing.process === process.key),
   };
 }
 

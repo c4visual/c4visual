@@ -77,6 +77,7 @@ src/
                 trailers (withTrailers; renamedKeysOf is @c4visual/model's), audit (the recordAudit port, recordAuditSafely),
                 commit-changes (commitChanges: editor and modeler saves), edits (planEdits,
                 previewEdits, commitEdits: the edit operations of forms and the review queue),
+                instruction-warnings (changeInstructionWarnings: the setting in c4visual.json),
                 import-reader (ImportReader: reads a spreadsheet or a Word file in import-worker),
                 word-reader (readWordWithCleanPictures: the worker's part for a Word file),
                 imports (previewImport, commitImport, proposeImport: the spreadsheet import;

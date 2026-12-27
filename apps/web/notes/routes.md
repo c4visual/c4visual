@@ -42,6 +42,7 @@
 | `/admin` | layout of the Administration pages: the guard and `RefFreeLayout` of `/account`; index → role mappings |
 | `/admin/ai-settings` | Administration · KI-Assistent: nonsecret AI policy, usage and data notice; admins only |
 | `/admin/mirror` | Administration · Spiegelung: the push mirror's status and "Jetzt spiegeln"; admins only |
+| `/admin/work-instructions` | Administration · Arbeitsanweisungen: who is told about missing work instructions, for the company and per department; admins only (ADR-0050, [documents.md](documents.md)) |
 | `/admin/mail` | Administration · E-Mail: whether notification mails are sent, the SMTP host and sender, "Testmail an mich senden"; admins only (ADR-0036) |
 | `/admin/role-mappings` | Administration · Rollen-Zuordnung: IdP group → role mappings, admins only (see Administration) |
 | `/admin/role-assignments` | Administration · Direkte Rollen: roles given to one person directly, admins only |

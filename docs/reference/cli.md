@@ -209,7 +209,7 @@ c4visual diff <base> <head> [folder] [options]
 ```
 
 Compares two revisions of a git repository: the elements added, removed and changed between
-`<base>` and `<head>`, and the value scales that differ. The folder is a git repository (bare, a
+`<base>` and `<head>`, and the value scales and the settings in `c4visual.json` that differ. The folder is a git repository (bare, a
 clone or its `.git` folder) or a folder inside a clone. An element renamed in C4visual between
 the two counts as one changed element.
 

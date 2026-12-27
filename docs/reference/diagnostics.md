@@ -200,9 +200,13 @@ A capability that no system carries. The rules: [specification](language-specifi
 ## DOC: Documents
 
 Work instructions, test cases and system guides, and the `.md` files that hold their texts. The rules:
-[specification](language-specification.md#documents-spec-16). Only C4V-DOC-001 is an error. C4V-DOC-006 also
-appears where a company has no document yet: it shows which processes of the value streams have no
-instruction.
+[specification](language-specification.md#documents-spec-16). Only C4V-DOC-001 is an error.
+
+C4V-DOC-006 shows which processes of the value streams have no work instruction. A department gets it once it
+has a work instruction of its own, a text or a link. An admin can choose „Always“ („Immer“) or „Never“ („Nie“)
+instead, for the whole company or for one department
+([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions)).
+The page of a process says it in any case.
 
 | Code | Severity | What C4visual says |
 |---|---|---|

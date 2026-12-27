@@ -112,7 +112,8 @@ beside it, which only narrows. "Experts and admins only" goes through `requireRe
 proposal, a counter-change, a Rückfrage, the import, the interview roster), "REST only" through
 `requireRest`. The other floors stay with their step: `requireLocalImporter` and the template's reading
 role (`write/imports.ts`), the proposal service's author, reviewer and admin checks
-(`isAuthorOrReviewer`, the admin-only redaction), and the process comments' `mayResolve` and
+(`isAuthorOrReviewer`, the admin-only redaction), the role `admin` of `setInstructionWarnings`
+(ADR-0050), and the process comments' `mayResolve` and
 author-or-admin deletes (`comments/service.ts`: app data, so no `authorizeChange`). A handler gets the principal
 with `principalOf(request)` (`auth/access.ts`), which is `principalFromAuth(auth, transport)`:
 `{ userId, role | null, departments, scopes, grants, tokenId }`, only the grants bound to the

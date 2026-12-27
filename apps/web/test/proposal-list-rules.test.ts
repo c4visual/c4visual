@@ -305,6 +305,29 @@ describe("a line of the model diff in words", () => {
       "Werteskala „lifecycle“ entfernen",
       "Remove the value scale “lifecycle”",
     ],
+    // Who is told about missing work instructions: the company, a department, "as the company".
+    [
+      {
+        change: "workspaceSettingChanged",
+        setting: "workInstructionWarnings",
+        before: "automatic",
+        after: "always",
+      },
+      "Warnungen bei fehlenden Arbeitsanweisungen für das Unternehmen von „Automatisch“ auf „Immer“ ändern",
+      "Change the warnings about missing work instructions for the company from “Automatic” to “Always”",
+    ],
+    [
+      {
+        change: "workspaceSettingChanged",
+        setting: "workInstructionWarnings",
+        department: "org:vertrieb",
+        name: "Vertrieb",
+        before: null,
+        after: "never",
+      },
+      "Warnungen bei fehlenden Arbeitsanweisungen für Vertrieb von „wie das Unternehmen“ auf „Nie“ ändern",
+      "Change the warnings about missing work instructions for Vertrieb from “as the company” to “Never”",
+    ],
   ] as const)("%o", (line, german, english) => {
     expect(diffSummaryText(line, { t: I18N.de.t })).toBe(german);
     expect(diffSummaryText(line, { t: I18N.en.t })).toBe(english);

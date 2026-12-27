@@ -1303,6 +1303,9 @@ behind them are [ADR-0024](../adr/0024-api-tokens-and-git-access.md) (tokens, sc
 | Administration · KI-Assistent | `/admin/ai-settings` | admin | the Administration tabs, after "API-Tokens" |
 | Administration · Spiegelung | `/admin/mirror` | admin | the Administration tabs, after "KI-Assistent" |
 | Administration · E-Mail | `/admin/mail` | admin | the Administration tabs, after "Spiegelung"; palette "E-Mail" |
+| Administration · Farben | `/admin/colours` | admin | the Administration tabs, after "E-Mail" |
+| Administration · Arbeitsanweisungen | `/admin/work-instructions` | admin | the Administration tabs, after "Farben"; palette "Arbeitsanweisungen" |
+| Administration · Bilder | `/admin/pictures` | admin | the Administration tabs, the last one |
 
 - **Pages without a ref.** These pages show no model data, so they live outside `/r/$ref`, in the
   usual app shell (navigation, top bar, palette). The shell remembers the last ref opened in this
@@ -1334,11 +1337,10 @@ behind them are [ADR-0024](../adr/0024-api-tokens-and-git-access.md) (tokens, sc
   every mode, as the upload preview keeps its file paths in every mode that offers the upload.
 
 - **Layout (1440px):** page header (eyebrow, h1, 14px `text-3` subtitle, one primary action on
-  the right), then full-width panels. The Administration pages put a row of nine links in the
+  the right), then full-width panels. The Administration pages put a row of links in the
   `Segmented` look under the header ("Rollen-Zuordnung | Direkte Rollen | Lokale Konten |
-  Personen | Protokoll | API-Tokens | KI-Assistent | Spiegelung | E-Mail"; "Personen",
-  "E-Mail", "Lokale Konten"), with `aria-current="page"` on the
-  open one instead of `aria-pressed`.
+  Personen | Protokoll | API-Tokens | KI-Assistent | Spiegelung | E-Mail | Farben |
+  Arbeitsanweisungen | Bilder"), with `aria-current="page"` on the open one instead of `aria-pressed`.
 - **Tables** are the diagnostics table: label-style column heads, 13px rows with a bottom
   divider, `overflow-x: auto` inside the panel, never the page. Row actions are secondary 36px
   buttons (the preview's pin button), right-aligned. Dates are the browser's local time:
@@ -1789,6 +1791,28 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
 - **On the landscape:** "Farbprofil" with a select beside „Einfärben nach“, in the same look,
   only while a property colours the cards and a profile is saved: "Standard" and the profiles,
   the default named "<Name> (Unternehmensstandard)".
+
+### Administration · Arbeitsanweisungen (`/admin/work-instructions`)
+
+No canvas: built from the parts of the pages above (#604, ADR-0050).
+
+- **Header:** h1 "Warnungen bei fehlenden Arbeitsanweisungen", subtitle "Legen Sie fest, welche Abteilungen eine Warnung
+  bekommen, …". Under the tabs the neutral note: the page of a process still says when an instruction is missing, and a
+  scenario takes the choice over when it is refreshed.
+- **Panel "Ganzes Unternehmen"**, hint "Gilt für jede Abteilung ohne eigene Wahl.": a `Segmented` with "Automatisch",
+  "Immer", "Nie", and below it one `text-2` line that says what the chosen one does.
+- **Panel "Abteilungen":** one row per department, a list and no table, so a phone needs no sideways scroll. The name and
+  its id (Plex Mono 12px), "2 Warnungen" as a link to them in the diagnostics of `main` or "Keine Warnungen" in `text-3`,
+  and a select with "Wie das Unternehmen (Automatisch)" and the three choices. The number is that of `main` now, not of
+  the draft.
+- **Save bar** as on "Farben": "2 Änderungen nicht gespeichert", "Verwerfen" and the primary "Speichern", sticky while
+  something is unsaved. **One save sends every change as one commit**, never one per click. Leaving the page or
+  "Verwerfen" asks first. Afterwards "Gespeichert. Die Warnungen sind neu berechnet."
+- **Errors** in the bar (role `alert`), the draft stays: "main wurde inzwischen geändert. Speichern Sie noch einmal.",
+  "Eine der Abteilungen gibt es auf main nicht mehr. …".
+- **States:** without a `main` "Es gibt noch keinen Arbeitsbereich."; with a `c4visual.json` the app cannot read "Die Datei
+  c4visual.json ist nicht lesbar. …" and no controls; without departments "Es gibt noch keine Abteilungen."; a non-admin
+  gets the "Nur für Administratoren." note and the page reads nothing.
 
 ### Administration · Bilder (`/admin/pictures`)
 

@@ -207,7 +207,11 @@ clients, the interview and the AI always produce a change proposal, which an Exp
 declines ([ADR-0023](../adr/0023-change-proposal-workflow.md#permissions)). One exception: in the app,
 a KeyUser sets the review status of their own department's processes directly, on `main` or in a
 scenario; the server checks the department and writes each change to the audit log
-([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)). No write to `main` or
+([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)). One page of Administration commits to
+`main` too: an admin sets there which departments get warnings about missing work instructions. It is for
+admins with a login session, never with an API token, and changes only this setting in `c4visual.json`.
+Experts can still change the file itself
+([ADR-0050](../adr/0050-missing-instruction-warning-follows-the-department.md)). No write to `main` or
 a scenario may add new errors to the model, and there is no override.
 
 **API tokens** let git and MCP clients act for a person. Each has scopes (read, propose, commit,

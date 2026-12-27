@@ -24,7 +24,9 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
 
 - **`c4visual.json`** holds `{ "dslVersion": "0", "defaultLocale": "de" }`. Without it, or
   without a supported `dslVersion`, nothing else is compiled (C4V-FILE-005). `defaultLocale` is the
-  workspace's language, for example of the command line's messages.
+  workspace's language, for example of the command line's messages. `workInstructionWarnings` says which
+  departments get a warning about a missing work instruction (spec 1.7); admins set it in the app
+  ([the choices](../operate/customization.md#warnings-about-missing-work-instructions)).
 - **Catalog files** declare what the company shares: `company` (exactly one), `actor`, `system`,
   `masterData`, `transactionData`, `interface`, `capability`, `zone`, `asset`, `schema` (a
   system's physical schema with its tables and columns, spec 1.2, in `catalog/schemas/<system>.c4v`

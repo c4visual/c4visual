@@ -28,6 +28,7 @@ import {
   scaleValuesText,
   shownValue,
 } from "./proposal-review";
+import { instructionWarningsText, settingDepartment } from "./setting-text";
 
 // The one renderer of a `FieldChange`: the review page's field rows, the upload preview's
 // and the edit panel's (`FieldRow`), and the save dialog's 13px lines (`FieldLine`). Both read a
@@ -679,20 +680,47 @@ export function WorkspaceSettingsChanges(props: {
   const { locale } = useLocale();
   if (props.changes === undefined || props.changes.length === 0) return null;
   const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
-  const label = (value: string | number) =>
-    typeof value === "number" ? month.format(new Date(Date.UTC(2020, value - 1, 1))) : value;
+  const row = (change: WorkspaceSettingChange) => {
+    switch (change.setting) {
+      case "currency":
+        return { before: change.before, after: change.after };
+      case "fiscalYearStart": {
+        const name = (value: number) => month.format(new Date(Date.UTC(2020, value - 1, 1)));
+        return { before: name(change.before), after: name(change.after) };
+      }
+      case "workInstructionWarnings":
+        return {
+          before: instructionWarningsText(change.before, t),
+          after: instructionWarningsText(change.after, t),
+        };
+    }
+  };
+  const label = (change: WorkspaceSettingChange) => {
+    const department =
+      change.setting === "workInstructionWarnings" ? settingDepartment(change) : undefined;
+    return department === undefined
+      ? t(`proposals.review.changes.workspaceSettings.${change.setting}`)
+      : t("proposals.review.changes.workspaceSettings.workInstructionWarningsOf", {
+          name: department,
+        });
+  };
   return (
     <div className="rounded-lg bg-surface-subtle px-3 py-2 text-[13px]" data-workspace-settings="">
       <p className="mb-1 font-medium">{t("proposals.review.changes.workspaceSettings.title")}</p>
       <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {props.changes.map(({ setting, before, after }) => (
-          <Fragment key={setting}>
-            <dt>{t(`proposals.review.changes.workspaceSettings.${setting}`)}</dt>
-            <dd className="text-text-2">
-              {label(before)} → {label(after)}
-            </dd>
-          </Fragment>
-        ))}
+        {props.changes.map((change) => {
+          const { before, after } = row(change);
+          // One line per setting, and per department for the work instructions.
+          const of = "department" in change ? change.department : undefined;
+          return (
+            <Fragment key={`${change.setting} ${of ?? ""}`}>
+              <dt>{label(change)}</dt>
+              <dd className="text-text-2">
+                {before} → {after}
+              </dd>
+            </Fragment>
+          );
+        })}
       </dl>
     </div>
   );
