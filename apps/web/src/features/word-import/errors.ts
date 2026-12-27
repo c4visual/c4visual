@@ -38,6 +38,11 @@ export function isAnswerLost(error: unknown): boolean {
   );
 }
 
+/** A Word file larger than an upload may be. */
+export function tooLarge(maxBytes: number): WordImportProblem {
+  return { key: "wordImport.errors.tooLarge", max: Math.floor(maxBytes / MIB) };
+}
+
 /** `addWordImportFile` was refused. */
 export function readProblem(error: unknown): WordImportProblem {
   if (!(error instanceof ApiRequestError)) return { key: "wordImport.save.failed" };
@@ -58,7 +63,7 @@ export function readProblem(error: unknown): WordImportProblem {
     case "payload_too_large": {
       const details = PayloadTooLargeDetails.safeParse(error.details);
       return details.success
-        ? { key: "wordImport.errors.tooLarge", max: Math.floor(details.data.maxBytes / MIB) }
+        ? tooLarge(details.data.maxBytes)
         : { key: "wordImport.errors.unpacked_too_large" };
     }
     case "service_unavailable":

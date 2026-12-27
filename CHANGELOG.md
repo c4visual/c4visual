@@ -132,6 +132,11 @@ existing files.
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
+- **„Word-Dateien einbringen“ no longer takes a file as sent that was never proposed.** When the import was gone on the
+  server, for example because the same person had opened three newer ones in other tabs, files that had been refused could leave
+  the table under „Vorschläge gesendet“. Now a file leaves it only when the server says that a proposal holds it or that the
+  document already has this text; every other one is read again and keeps what was entered. A file that is too large is
+  refused before the browser reads it (#621).
 
 ## [0.6.0] - 2026-12-27
 

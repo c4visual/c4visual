@@ -312,6 +312,7 @@ describe("route token scopes (ADR-0024)", () => {
       "wordImportFile",
       "wordImportOriginal",
       "wordImportPicture",
+      "wordImportProposals",
     ]);
     for (const probe of sessionOnly) {
       const response = await call(app, probe, { authorization: `Bearer ${viewer}` });

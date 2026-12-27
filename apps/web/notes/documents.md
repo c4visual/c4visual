@@ -83,12 +83,15 @@ the same commit.
 
 **„Word-Dateien einbringen“** (`/r/$ref/instructions/import`, #564, `features/word-import`). `rows.ts` is the pure part: what a
 change of kind, department or process clears, several rows at once, the document of the same name (each for one row
-only), the request. `use-word-import.ts` does the work: it opens the import with the first file, never on load, because a
-person's fourth import discards their oldest; it reads one file after the other, because the server reads one at a time;
-it sends `waiting` files again until none is left. The table keeps what was refused. The version is the ref in the address
+only), the request. `use-word-import.ts` holds the rows; two plain modules, which take the wait between two tries as a parameter, do
+the work. `reading.ts` opens the import with the first file, never on load, because a person's fourth import discards their
+oldest, and reads one file after the other, because the server reads one at a time. `saving.ts` sends `waiting` files again
+until none is left. The table keeps what was refused. The version is the ref in the address
 and fixed while there are files; leaving asks first and deletes the import. **What was entered is never lost:** the page follows the role, not the mode; it holds an
-ended session (`useHeldSession`) and asks before a sign-out; after a lost answer it reads the import again and drops what
-is not there any more (`reconcile`); an import whose time was over is opened anew and its files are read again from the
-`File` objects it keeps. The preview is `DocumentMarkdown` with the
+ended session (`useHeldSession`) and asks before a sign-out. **A row leaves the table only when the server says that its file
+was proposed or unchanged.** After a lost answer the request is sent again, which waits until the server is done with the
+first one; when a file is not in the import then, `wordImportProposals` says which files became proposals. That the import is
+gone says nothing: it also goes with its time or for a newer one. What nobody proposed is read again from the `File` objects
+the page keeps, into a new import if need be. The preview is `DocumentMarkdown` with the
 import's own picture route, only for the opened file. The route file is `r.$ref.instructions_.import.tsx`: without the `_` it
 would nest in a page that has no outlet.
