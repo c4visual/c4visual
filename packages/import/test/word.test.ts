@@ -332,6 +332,10 @@ describe("lists", () => {
       const table = (property: string) => markdownOf(rows(property), { numbering: steps.join("") });
       expect(table("<w:del/>")).toBe("| 1. A | x |\n| --- | --- |\n| 2. B | z |\n");
       expect(table("<w:del/><w:hidden/>")).toBe(table("<w:del/>"));
+      const nested = tbl(
+        `<w:tr><w:trPr><w:del/></w:trPr>${tc(tbl(tr(tc(p("weg", inList(1))))) + p(""))}</w:tr>`,
+      );
+      expect(markdownOf(nested + p("A", inList(1)), { numbering: steps.join("") })).toBe("1. A\n");
       expect(table("<w:hidden/>")).toBe("| 1. A | x |\n| --- | --- |\n| 3. B | z |\n");
     });
   });
@@ -392,8 +396,11 @@ describe("pictures", () => {
   test.each([
     ["A: Startmaske", "A: Startmaske"],
     ["Export als .png", "Export als .png"],
-    ["Auswahl der Datei bild.png", "Auswahl der Datei bild.png"],
     ["/n vor der Transaktion", "/n vor der Transaktion"],
+    ["/SCWM/MON Lagermonitor", "/SCWM/MON Lagermonitor"],
+    ["Foto Erika Beispiel.jpg", ""],
+    ["Macintosh HD:Users:erika.beispiel:maske.png", ""],
+    ["Eigene Bilder/Erika Beispiel/maske.png", ""],
     ["C:\\Users\\Erika Beispiel\\Maske", ""],
     ["D:/Bilder/maske.png", ""],
     ["\\\\server\\Erika Beispiel\\maske", ""],

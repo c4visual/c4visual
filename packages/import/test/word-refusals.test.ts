@@ -214,8 +214,9 @@ describe("hostile files", () => {
     const wide = tc(p("x"), '<w:gridSpan w:val="999999999"/>');
     expect(refused({ body: tbl(tr(wide), tr(wide)) })).toBe("read");
     expect(refused({ body: tbl(tr(...Array.from({ length: 100 }, () => wide))) })).toBe("damaged");
-    // Refused at the 501st column, not once all twenty million are there.
-    expect(refused({ body: tbl(tr(wide.repeat(300_000))) })).toBe("damaged");
+    // Refused at the 501st column, not once all thirty million are there.
+    const empty = tc("", '<w:gridSpan w:val="63"/>');
+    expect(refused({ body: tbl(tr(empty.repeat(500_000))) })).toBe("damaged");
     const skipped = '<w:tr><w:trPr><w:gridBefore w:val="63"/></w:trPr>';
     expect(refused({ body: tbl(`${skipped}${tc(p("x")).repeat(437)}</w:tr>`) })).toBe("read");
     expect(refused({ body: tbl(`${skipped}${tc(p("x")).repeat(438)}</w:tr>`) })).toBe("damaged");
@@ -257,7 +258,7 @@ describe("hostile files", () => {
 
   // Half a second; asking every content control around each text would be past the test's timeout.
   test("texts in content controls without end", () => {
-    const depth = 200_000;
+    const depth = 300_000;
     const nested = `<w:sdtContent>${r("a")}`.repeat(depth) + "</w:sdtContent>".repeat(depth);
     expect(refused({ body: p(nested) })).toBe("read");
   });

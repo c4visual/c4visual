@@ -145,6 +145,11 @@ describe("two ways to say the same", () => {
       `<mc:AlternateContent><mc:Choice Requires="w14">${formatted}</mc:Choice><mc:Fallback>${r("doppelt")}</mc:Fallback></mc:AlternateContent>`,
     );
     expect(markdownOf(body)).toBe("**fett**\n");
+    const hidden = r(
+      "geheim",
+      `${/<mc:AlternateContent>.*?<\/mc:AlternateContent>/.exec(formatted)?.[0]}<w:vanish/>`,
+    );
+    expect(both({ body: p(r("sichtbar") + hidden) })).toEqual(["sichtbar\n", { hidden_text: 1 }]);
   });
 });
 
@@ -261,7 +266,8 @@ describe("text", () => {
   test("behind characters with a reading aid, in the same run", () => {
     const ruby = `<w:ruby><w:rt>${r("とう")}</w:rt><w:rubyBase>${r("東", "<w:b/>")}</w:rubyBase></w:ruby>`;
     const body = p(`<w:r><w:rPr><w:i/></w:rPr>${ruby}<w:t>京</w:t></w:r>`);
-    expect(markdownOf(body).replace(/\*/g, "")).toBe("東京\n");
+    // The bold sign, then the italic one of the run around it.
+    expect(markdownOf(body)).toBe("**東***京*\n");
   });
 
   test("words stay apart at a page break and at a tab to the margin", () => {

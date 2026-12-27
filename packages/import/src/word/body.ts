@@ -216,15 +216,16 @@ export function linkAddress(address: string): string | undefined {
   return written.length <= MAX_LINK ? written : undefined;
 }
 
-/**
- * A picture's alternative text; older versions of Word wrote the path of the picture's file there. A sentence
- * that only looks like one ("A: Maske", "Export als .png") stays.
- */
+/** The start of a path; "/SCWM/MON" is a transaction, and "A: Maske" a sentence. */
+const PATH_START =
+  /^(?:[a-z]:[\\/]|\\\\|~?\/(?:users|home|volumes|private|mnt|media|tmp|var)\/|[a-z][\w+.-]*:\/\/)/i;
+/** The end of a file's name; "Export als .png" is none. */
+const PICTURE_FILE = /\S\.(?:png|jpe?g|gif|bmp|emf|wmf|tiff?|webp|svg|heic)$/i;
+
+/** A picture's alternative text; older versions of Word wrote the name or the path of the picture's file there. */
 function alternativeText(text: string | undefined): string {
   const clean = (text ?? "").replace(CONTROL, "").replace(/\s+/g, " ").trim();
-  if (/^(?:[a-z]:[\\/]|\\\\|\/\S+\/)|^[a-z][\w+.-]*:\/\//i.test(clean)) return "";
-  const isFile = /\.(?:png|jpe?g|gif|bmp|emf|wmf|tiff?|webp|svg|heic)$/i.test(clean);
-  if (isFile && (!clean.includes(" ") || clean.includes("\\"))) return "";
+  if (PATH_START.test(clean) || PICTURE_FILE.test(clean)) return "";
   return [...clean].slice(0, MAX_ALTERNATIVE_TEXT).join("").trim();
 }
 
