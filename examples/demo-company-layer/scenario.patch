@@ -1,3 +1,46 @@
+diff --git a/catalog/erp-neu.c4v b/catalog/erp-neu.c4v
+new file mode 100644
+--- /dev/null
++++ b/catalog/erp-neu.c4v
+@@ -0,0 +1,38 @@
++// The scenario's step „Neues ERP“: Einkauf is the first department on a new ERP. It writes its purchase
++// orders there; everything after them, from the approval to the invoice, stays in today's ERP.
++system erp_neu "Neues ERP" {
++  description """
++    Nachfolger des heutigen ERP, in Stufen eingeführt.
++    Stufe 1: Der Einkauf legt seine Bestellungen hier an.
++    """
++  category erp
++  vendor "Beispiel Business Cloud SE"
++  owner it
++  level 4
++  sites stammwerk, montagewerk
++  properties {
++    lifecycle "planned"
++    criticality "hoch"
++    hosting "saas"
++    business_owner "Leitung Einkauf"
++    it_owner "IT-Anwendungsbetreuung"
++    cost_per_year "48000"
++    users "10"
++    disposition "invest"
++  }
++  supports beschaffung
++}
++
++// Suppliers and materials stay led by today's ERP and come over; each order goes back at once, so that
++// approval, EDI, goods receipt and invoice find it there as before.
++interface erp_neu_erp erp_neu <-> erp "Stammdaten und Bestellungen" {
++  description """
++    Lieferanten und Material aus dem heutigen ERP ins neue,
++    Bestellungen aus dem neuen zurück ins heutige
++    """
++  protocol rest
++  format json
++  trigger event
++  carries lieferant, material, bestellung
++  owner it
++}
 diff --git a/catalog/interfaces.c4v b/catalog/interfaces.c4v
 --- a/catalog/interfaces.c4v
 +++ b/catalog/interfaces.c4v
@@ -66,10 +109,19 @@ diff --git a/catalog/masterdata.c4v b/catalog/masterdata.c4v
    }
  
 -  consumers mes, leitstand, erp_montage, wms, nc_cam, ersatzteilkatalog, webshop
-+  consumers mes, leitstand, wms, nc_cam, ersatzteilkatalog, webshop
++  consumers mes, leitstand, wms, nc_cam, ersatzteilkatalog, webshop, erp_neu
  }
  
  masterData stueckliste "Stückliste" {
+@@ -170,7 +170,7 @@ masterData lieferant "Lieferantenstamm" {
+   key "Lieferantennummer"
+   leading erp
+   maintainedBy einkauf
+-  consumers dms, lieferantenportal
++  consumers dms, lieferantenportal, erp_neu
+   aliases "Kreditor"
+   field nummer "Lieferantennummer" {
+     key
 @@ -239,7 +239,7 @@ masterData kostenstelle "Kostenstelle" {
    owner controlling
    leading erp.kore
@@ -372,7 +424,25 @@ diff --git a/departments/controlling/kennzahlen.c4v b/departments/controlling/ke
 diff --git a/departments/einkauf/einkauf.c4v b/departments/einkauf/einkauf.c4v
 --- a/departments/einkauf/einkauf.c4v
 +++ b/departments/einkauf/einkauf.c4v
-@@ -204,9 +204,9 @@ department einkauf "Einkauf" {
+@@ -9,7 +9,7 @@ department einkauf "Einkauf" {
+   }
+   role einkaeufer "Einkäufer/in" {
+     count 6
+-    uses erp.einkauf, dms, lieferantenportal, lieferantenbewertung
++    uses erp.einkauf, erp_neu, dms, lieferantenportal, lieferantenbewertung
+   }
+ 
+   uses dms "Lieferantenverträge ablegen"
+@@ -96,7 +96,7 @@ department einkauf "Einkauf" {
+       role einkaeufer
+     }
+     step bestellen "Bestellung anlegen" {
+-      system erp.einkauf
++      system erp_neu
+       reads lieferant, material
+       writes bestellung
+       role einkaeufer
+@@ -205,9 +205,9 @@ department einkauf "Einkauf" {
      properties { review_status "rework" }
  
      step liste "Überfällige Bestellungen auswerten" {

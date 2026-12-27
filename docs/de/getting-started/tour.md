@@ -52,7 +52,8 @@ das Beispielunternehmen in der App lädt, bekommt Modell, Snapshot und Szenario 
   meldet über seine Software statt direkt in die Datenbank des ERP. Dazu ein eigenes DWH (Eigenes
   DWH): Die heutigen Berichte laufen auf einem gehosteten BI-Dienst, dessen Vertrag am 30.09.2027
   endet, und ziehen auf eine eigene Plattform um, zusammen mit dem Monatsbericht des Montagewerks aus
-  Excel.
+  Excel. Und der Einkauf beginnt mit einem neuen ERP (Neues ERP): Der Schritt Bestellung anlegen in Procure-to-Pay läuft
+  dort, also sind seine Arbeitsanweisung und sein Testfall zu überarbeiten.
 - Nur in der vorbereiteten Demo drei offene Vorschläge unter **Prüfung**:
   - #1 von Julia Schneider,
     `Eigenes Werkzeug „Angebotskalkulation.xlsx“ für Vertrieb erfassen, genutzt von Vertriebsinnendienst`,
@@ -153,11 +154,12 @@ alle.
 
 ## Als Key-User Vertrieb
 
-Melden Sie sich ab, als `vertrieb` an und öffnen Sie **Mein Bereich**: die Abteilung Vertrieb mit
-**Meine Prozesse**, **Wer nutzt was**, **Unsere Daten** und **Kennzahlen und Berichte** links, **Zu
+Melden Sie sich ab, als `vertrieb` an und öffnen Sie **Mein Bereich**: die Abteilung Vertrieb mit **Zu erledigen** oben, **Meine Prozesse**, **Unsere Anleitungen**,
+**Wer nutzt was**, **Unsere Daten** und **Kennzahlen und Berichte** links, **Zu
 prüfen** und **Meine Vorschläge** rechts. Jede Änderung wird vor dem Senden geprüft (die **Vorschau**,
 etwa mit **Keine neuen Fehler**) und geht als Vorschlag an die IT; `main` bleibt bis zur Übernahme
-unverändert. Nur den Status eines Prozesses speichert die App direkt.
+unverändert. Zwei Dinge brauchen die IT nicht: den Status eines Prozesses und die Anleitungen der eigenen Abteilung, die Sie
+selbst freigeben.
 [Den eigenen Bereich pflegen](../use/keep-your-department-current.md) erklärt jedes Formular.
 
 1. *Die Rückfrage beantworten*: Unter **Meine Vorschläge** hat #1 zur Angebotskalkulation den Status
@@ -191,10 +193,29 @@ seiner Schatten-IT (der Lieferantenbewertung in Excel) und seinem Vorschlag #2. 
 Initialen listet **Meine Interviews** sein Interview als **Gesendet**; geöffnet zeigt es **Vorschlag
 gesendet** und den Vorschlag #3 in Prüfung ([Das Abteilungsinterview](../use/interview.md#nach-dem-senden)).
 
+### Eine Anweisung für das neue ERP überarbeiten
+
+Bleiben Sie als `einkauf` angemeldet. Im Plan für 2027 arbeitet der Einkauf in einem neuen ERP, und eine seiner Anweisungen
+beschreibt noch das alte.
+
+1. Öffnen Sie `scenario/soll-2027` in der Standliste, dann **Mein Bereich** und **Betroffene Dokumente**. Bei Bestellung anlegen steht
+   **Nicht überarbeitet**, ebenso bei ihrem Testfall. Die Anweisung Bestellung freigeben fehlt in der Liste: Ihr Schritt
+   bleibt, wie er ist.
+2. *Öffnen Sie die Anweisung.* Der Kasten über dem Text sagt **Schritt seit der Übernahme geändert** und nennt das System
+   vorher und jetzt.
+3. *Korrigieren Sie sie*: **Bearbeiten**, schreiben, dass die Bestellung im neuen ERP angelegt wird, **Speichern …**, **Speichern und
+   freigeben**. Der Kasten ist weg, und über dem Text steht **Freigegeben von … am …** mit dem Namen von Markus Becker.
+4. *Sehen Sie noch einmal in die Liste*: In der Zeile steht **Fertig**. Der Testfall ist noch offen.
+5. *Als Leser*: Melden Sie sich als `management` an, öffnen Sie dieselbe Anweisung im Szenario und wählen Sie **Stimmt nicht oder fehlt?**. Markus Becker findet den
+   Hinweis dann unter **Zu erledigen** in **Mein Bereich** und unter dem Text, ohne Namen.
+
+[Den eigenen Bereich pflegen](../use/keep-your-department-current.md#bestätigen-dass-eine-anleitung-noch-stimmt) erklärt es ganz. Auf
+`main` hat sich nichts geändert: Dort gilt der alte Text, bis das Szenario live geht.
+
 ## Als Expert: Prüfung und Editor
 
-Melden Sie sich als `expert` an und öffnen Sie **Prüfung**: die Reiter **Vorschläge** und **Lokale
-Elemente**. [Prüfen und entscheiden](../use/review-and-decide.md) erklärt eine Prüfung vollständig;
+Melden Sie sich als `expert` an und öffnen Sie **Prüfung**: die Reiter **Vorschläge**, **Zu erledigen** und
+**Lokale Elemente**. [Prüfen und entscheiden](../use/review-and-decide.md) erklärt eine Prüfung vollständig;
 hier sind die Schritte am Beispielunternehmen.
 
 1. *Lesen und übernehmen*: Öffnen Sie #1. **Änderungen am Modell** nennt das neue Werkzeug, das

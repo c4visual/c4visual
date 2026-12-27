@@ -12,7 +12,7 @@ companies, places, vendors and URLs are fictional.
 |---|---|
 | `snapshot/ist-2026-q3` | The predecessor: Q3 2026, before the warehouse (LVS) handed shipping orders to the carrier portal |
 | `main` | The demo company, unchanged |
-| `scenario/soll-2027` | „ERP-Konsolidierung Montagewerk“: the assembly plant's own small ERP instance is retired, the plant plans and checks its assembly orders in the central ERP, and the test bench reports through its software; „Eigenes DWH“: the company's own reporting platform with its own DWH replaces the hosted BI service and the plant's Excel report, the reports, the DWH's loads and the reporting steps move there; the customer dimension stays behind |
+| `scenario/soll-2027` | „ERP-Konsolidierung Montagewerk“: the assembly plant's own small ERP instance is retired, the plant plans and checks its assembly orders in the central ERP, and the test bench reports through its software; „Eigenes DWH“: the company's own reporting platform with its own DWH replaces the hosted BI service and the plant's Excel report, the reports, the DWH's loads and the reporting steps move there; the customer dimension stays behind; „Neues ERP“: Einkauf writes its purchase orders in a new ERP, so the instruction and the test case at that step have to be revised |
 
 ## Files
 
@@ -41,9 +41,10 @@ ref slugs (`RefSlug`); messages and the note are German, like a real customer's 
 
 ## The patches
 
-Both patches are unified diffs (`git diff` output) of files that exist in the demo company,
-with paths relative to its root (`a/catalog/…`, `b/catalog/…`). They only change existing files:
-no new, deleted or renamed files, since an upload overlays a branch and cannot delete. A hunk is
+Both patches are unified diffs (`git diff` output) of the demo company, with paths relative to its root
+(`a/catalog/…`, `b/catalog/…`). They change existing files and may add new ones (`--- /dev/null`, one hunk
+of added lines, for a path the company does not have); no deleted or renamed files, since an upload
+overlays a branch and cannot delete. In an existing file a hunk is
 found by its lines (context and removed lines), not by its line numbers, and must occur exactly
 once in the file. So the company may change elsewhere, also in the same file, and the patches
 still apply; a change inside a hunk's lines fails the demo-layer test until the patch is
@@ -99,15 +100,23 @@ regenerated.
   the Managementbericht, and the reports' and steps' new tool; on `bi`'s „Was hängt an diesem
   System?“ every report, KPI, step, role, interface and DWH table is „im Szenario umgezogen“ but
   the customer dimension (`compareDependents`, `packages/engine/test/demo-layer.test.ts`).
+- „Neues ERP“: Einkauf is the first department on a new ERP. The new file `catalog/erp-neu.c4v` adds the
+  planned system `erp_neu` and its interface with today's ERP, `erp_neu_erp` (both ways: suppliers and
+  material over, purchase orders back). The step `bestellen` of `p2p` runs in `erp_neu`, the role
+  `einkaeufer` uses it, and Lieferantenstamm and Materialstamm name it as a consumer. Today's ERP and the
+  step `freigabe` stay as they are, so „Betroffene Dokumente“ against `main` lists the instruction
+  `bestellung_anlegen` and the test case `bestellung_testen` as „nicht überarbeitet“, and not
+  `bestellung_freigeben`. The scenario holds **no revised text**: everybody can try the revision
+  (`packages/engine/test/demo-document-marks.test.ts`, `apps/web/e2e/demo-case/`).
 
 To change a patch, apply it to a copy of the demo company, edit the copy and diff again, for
 example from a scratch folder:
 
 ```sh
 cp -r <repo>/examples/demo-company base && rm base/README.md && cp -r base soll
-(cd soll && git apply <repo>/examples/demo-company-layer/scenario.patch)
+(cd soll && git -c core.autocrlf=false apply <repo>/examples/demo-company-layer/scenario.patch)
 # edit soll/…
-git diff --no-index base soll | sed -e 's#a/base/#a/#g' -e 's#b/soll/#b/#g' -e '/^index /d'   > <repo>/examples/demo-company-layer/scenario.patch
+git -c core.autocrlf=false diff --no-index base soll | sed -e 's#a/base/#a/#g' -e 's#a/soll/#a/#g' -e 's#b/soll/#b/#g' -e '/^index /d'   > <repo>/examples/demo-company-layer/scenario.patch
 ```
 
 ## The pictures
@@ -127,7 +136,7 @@ each text finds its pictures and that no picture is left over.
 **exactly** these findings per ref (code, severity and target), cross-checked against the tables
 and counts below, like the golden test. The company's four linked processes (`calls`, spec 1.5) and its
 documents (spec 1.6) are the same on all three refs: neither patch touches them, and they add or resolve no
-finding on any.
+finding on any. The scenario changes the step two of the documents describe, which is a mark in the app and no finding.
 
 ### `snapshot/ist-2026-q3`
 
@@ -157,6 +166,8 @@ The own DWH adds no other SRC finding: `bi_eigen.dwh` has a technology (a dialec
 C4V-SRC-020), `erp_bi_eigen` carries every record the facts hold, the materials and the suppliers
 and `crm_bi_eigen` the customers (no C4V-SRC-005), and every fact table keeps its grain, every
 role and its time column.
+The new ERP adds no finding: `erp_neu_erp` carries what the step reads and writes (no C4V-PR-003), and it is a
+consumer of the suppliers and the material (no C4V-PR-005).
 The remainder `bi_mart.dim_kunde` keeps the demo's intended gap, C4V-SRC-005 with the same target and params.
 
 | Severity | Code | Target | Why it goes |

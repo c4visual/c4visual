@@ -40,14 +40,14 @@ tutorial and compares the result file by file, so the tutorial and this folder c
   trigger no date-relative finding before 2029-12-30 but one on purpose: the BI platform's
   contract-end hint (C4V-VAL-009, `bi`'s twelve months' notice, due 2026-09-30 to 2027-09-30, the
   link of „Was hängt an diesem System?“; its README's "Try it" counts it). Its physical
-  schemas (`catalog/schemas/`) exist on `main` only: the patches never add files. Keep its BPMN
+  schemas (`catalog/schemas/`) exist on `main` only: the patches change them, and add none. Keep its BPMN
   files valid with DI, its KeyUser departments `vertrieb` and `einkauf` and the ids that
   `scripts/demo-proposals.json` names (the seeded proposals and interview), and
   `scenario.patch`'s hunks.
 - The demo company's documents (spec 1.6) stand in `dokumente.c4v` files of their own, so no patch hunk meets them.
   Their pictures lie in `demo-company-layer/pictures/`, drawn from `pictures.html` by `node scripts/demo-pictures.mjs`,
   which also corrects the addresses in the texts (`apps/server/test/demo-pictures.test.ts`).
-- The demo layer never changes the demo company. Its patches change existing files only and
+- The demo layer never changes the demo company. Its patches change existing files, may add new ones and
   find each hunk by its lines, so edits elsewhere keep them working; an edit inside a hunk's
   lines, or a rule change that moves a finding, means regenerating the patch or updating the
   expected diagnostics in the same change (`packages/engine/test/demo-layer.test.ts`; the

@@ -48,7 +48,7 @@ install per company, and is open source under the MIT license.
 | Role | Does |
 |---|---|
 | Management, viewers | Read the landscape, the processes, the KPIs and the findings |
-| Key users | Keep their department's processes, roles, tools and master data current, as proposals; they set a process's review status directly |
+| Key users | Keep their department's processes, roles, tools and master data current, as proposals; they set a process's review status directly, and write and approve their department's instructions |
 | Department heads | Describe their department in an interview, when an Expert or an admin invites them |
 | Experts | Keep the catalog, review and merge the proposals, plan scenarios |
 | Admins | Install and run C4visual, manage sign-in and roles |

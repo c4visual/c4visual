@@ -50,7 +50,7 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
 | Rolle | Tut |
 |---|---|
 | Geschäftsführung, Betrachter | Lesen die Landschaft, die Prozesse, die Kennzahlen und die Befunde |
-| Key-User | Halten Prozesse, Rollen, Werkzeuge und Stammdaten ihrer Abteilung aktuell, als Vorschläge; den Status eines Prozesses setzen sie direkt |
+| Key-User | Halten Prozesse, Rollen, Werkzeuge und Stammdaten ihrer Abteilung aktuell, als Vorschläge; den Status eines Prozesses setzen sie direkt, und die Anleitungen ihrer Abteilung schreiben sie und geben sie frei |
 | Abteilungsleitungen | Beschreiben ihre Abteilung in einem Interview, wenn ein Experte oder ein Admin sie einlädt |
 | Experten | Pflegen den Katalog, prüfen und übernehmen die Vorschläge, planen Szenarien |
 | Admins | Installieren und betreiben C4visual, verwalten Anmeldung und Rollen |
