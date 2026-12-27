@@ -44,6 +44,7 @@ Drei Arten von Einstellungen, drei Orte:
 | MCP-Anmeldung ein oder aus | `C4V_MCP_OAUTH` | Ein | [MCP-Anmeldung ein oder aus](#mcp-anmeldung-ein-oder-aus) |
 | Beginn des Arbeitsbereichs | Die App (Upload, Beispielunternehmen, „Eigenes Unternehmen anlegen“) oder `c4visual init` | Ein leeres Repository | [Womit der Arbeitsbereich beginnt](#womit-der-arbeitsbereich-beginnt) |
 | Warnungen bei fehlenden Arbeitsanweisungen | Die App: Administration → „Arbeitsanweisungen“, gespeichert in `c4visual.json` | „Automatisch“: sobald eine Abteilung eine eigene Arbeitsanweisung hat | [Warnungen bei fehlenden Arbeitsanweisungen](#warnungen-bei-fehlenden-arbeitsanweisungen) |
+| Wo Leser Hilfe bekommen | Die App: Administration → „Hinweise“ | Nichts: die Zeile fehlt | [Hilfe für Leser](#hilfe-für-leser) |
 | Name des Unternehmens | `C4V_BRAND_NAME` | Keiner | [Erscheinungsbild des Unternehmens](#erscheinungsbild-des-unternehmens) |
 | Logo des Unternehmens | `C4V_BRAND_LOGO_FILE` | Das Zeichen von C4visual | [Erscheinungsbild des Unternehmens](#erscheinungsbild-des-unternehmens) |
 | Akzentfarbe | `C4V_BRAND_ACCENT` | Das Blau von C4visual | [Erscheinungsbild des Unternehmens](#erscheinungsbild-des-unternehmens) |
@@ -67,11 +68,11 @@ Für Rollen gibt es keine Umgebungsvariable: Ein Admin ordnet in der App IdP-Gru
 gibt einer Person direkt eine Rolle. [Anmeldung und Rollen](sign-in.md) enthält den
 vollständigen Leitfaden; kurz gefasst:
 
-- **Vier Rollen** ([Die vier Rollen](sign-in.md#die-vier-rollen)): `viewer` liest alles und
-  kommentiert, `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor und setzt den
-  Status ihrer Prozesse direkt, `expert` ändert das ganze Modell und prüft Vorschläge, `admin`
+- **Vier Rollen** ([Die vier Rollen](sign-in.md#die-vier-rollen)): `viewer` liest alles,
+  kommentiert und meldet Fehler ohne Namen, `keyuser` schlägt außerdem Änderungen für die eigenen Abteilungen vor, setzt den
+  Status ihrer Prozesse und gibt ihre Dokumente direkt frei, `expert` ändert das ganze Modell und prüft Vorschläge, `admin`
   führt außerdem die Administration (Rollen, lokale Konten, der KI-Assistent, E-Mail, Farbprofile,
-  Warnungen bei fehlenden Arbeitsanweisungen, Bilder).
+  Warnungen bei fehlenden Arbeitsanweisungen, Bilder, Hilfe für Leser).
   Die höchste Rolle, die eine Person hat, gilt.
 - **Der Abteilungsbereich** gilt nur für Key-User: Ein Key-User schlägt Änderungen an den Dateien
   seiner Abteilungen vor (`departments/<id>/`, wobei `<id>` die ID der Abteilung ist), per
@@ -139,7 +140,8 @@ Ein Upload ist ein Ordner oder ein Zip mit Dateien des Arbeitsbereichs, aus der 
 
 - `C4V_UPLOAD_MAX_MB` (1 bis 200, Voreinstellung 20): die gesamte unkomprimierte Größe der Dateien
   `.c4v`, `.bpmn` und `c4visual.json` und der `.md`-Texte von Dokumenten des Uploads, in MB. Der Text
-  eines Dokuments darf höchstens 1 MiB groß sein, unabhängig von dieser Grenze.
+  eines Dokuments darf höchstens 1 MiB groß sein, unabhängig von dieser Grenze. Dieselbe Zahl begrenzt jede Word-Datei, die jemand
+  einbringt, und die Datei eines Tabellen-Imports.
 - `C4V_UPLOAD_MAX_FILES` (1 bis 100000, Voreinstellung 2000): die Zahl der Dateien oder Zip-Einträge.
 - **Der Reverse Proxy** muss Request-Bodys von zweimal `C4V_UPLOAD_MAX_MB` plus 1 MB zulassen (41 MB
   mit der Voreinstellung), siehe [Reverse Proxy](install.md#reverse-proxy).

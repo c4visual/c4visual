@@ -22,6 +22,7 @@ mails start is in [Email notifications](email-notifications.md#what-changes-with
 | Names under the texts, and what readers report | Works council, data protection | See [below](#who-approved-a-text-is-visible-to-everyone) |
 | Where readers get help at once | IT hotline, departments | A report gets no reply: [Help for readers](customization.md#help-for-readers) |
 | Which documents stay in document control | Quality management | See [below](#what-stays-in-document-control) |
+| Who is warned about processes without a work instruction | Departments, IT | By default departments that have one already: [the setting](customization.md#warnings-about-missing-work-instructions) |
 | Room for the pictures | IT operations | The database and each of its dumps grow with them |
 | Who looks after which documents | Departments, IT | [Who looks after what](../getting-started/rollout.md#who-looks-after-what) |
 

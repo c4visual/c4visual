@@ -242,7 +242,9 @@ Die Zeile unter den Reitern nennt die Deklaration, in der der Cursor steht (`sys
 `catalog/`, eine `.c4v`- oder `.bpmn`-Datei unter `departments/<id>/` oder der Text eines Dokuments,
 eine `.md`-Datei unter einem der beiden Ordner
 ([Dokumente](../../reference/language-specification.md#documents-spec-16)). Der Text eines Dokuments
-öffnet sich als einfacher Text.
+öffnet sich als einfacher Text. Die Schreibseite der App (**Bearbeiten** auf der Seite eines Dokuments) schreibt Markdown in einer
+einzigen Form: Das erste Speichern dort kann die Form eines von Hand geschriebenen Textes ändern, etwa Aufzählungszeichen und Leerzeilen. Was die
+Leser sehen, bleibt gleich.
 
 Die Aktionen einer Datei im Baum bieten „Umbenennen oder verschieben“ (F2 im Baum) und „Löschen“
 (Entf). Ein Ordner funktioniert genauso: F2 oder Entf auf seiner Zeile, oder „Dateiaktionen“,
@@ -913,6 +915,9 @@ Compared main (commit 3f2a…) with scenario/erp-2027 (commit 9c41…) in the gi
 
 Changes to the model: 1 added, 1 removed, 1 changed.
 ```
+
+Hat sich der Text eines Dokuments geändert, erscheint sein Dokument als geändert. Eine geänderte Einstellung erscheint mit ihrer Stelle, etwa
+`~ c4visual.json.currency: "EUR" → "USD"`.
 
 Jedes Element wird mit `+` (hinzugefügt), `-` (entfernt) oder `~` (geändert), seiner Art und seinem
 Pfad ausgegeben, und ein geändertes Element listet darunter seine geänderten Felder. Ein Element, das

@@ -245,6 +245,10 @@ System, in dem sie läuft, und mit den Daten, die sie liest und schreibt.
    (optional)** ein, dann **Vorschlag senden**. Die App zeigt den Prozess danach so, wie er in Ihrem
    Vorschlag ist; oben links steht die Nummer des Vorschlags statt `main`.
 
+Haben Sie eine Aufgabe gelöscht, zu der es eine Anleitung gibt? Der Dialog nennt die Dokumente, die ihre Zuordnung verlieren. Gehört
+ein Dokument zu nichts anderem, entscheiden Sie: **Für die Abteilung behalten** oder **Löschen**. Einem Dokument, das Sie behalten, geben Sie mit
+**Angaben ändern** auf seiner Seite einen anderen Schritt.
+
 Verlassen Sie die Seite mit ungespeicherten Änderungen, fragt die App **Änderungen verwerfen?**, ebenso
 **Verwerfen** in der Leiste. **Zur Journey** führt zurück zum Prozess.
 
@@ -298,7 +302,7 @@ Prozesse](../model/linked-processes.md#was-passt-wann) hilft bei der Wahl.
 ## Eine Anleitung schreiben oder korrigieren
 
 Eine Arbeitsanweisung oder einen Testfall schreiben Sie direkt in C4visual, wie in einer Textverarbeitung, mit Bildern aus der
-Zwischenablage.
+Zwischenablage. Was einen Text hilfreich macht, steht auf einer Seite: [Eine Anweisung schreiben, die hilft](write-instructions.md).
 
 1. Wählen Sie **Dokument schreiben**: unter **Anleitungen** in der Navigation, auf der Seite eines Prozesses neben dem
    Diagramm oder bei der Warnung in **Mein Bereich**. Prozess und Schritt sind dann schon ausgefüllt.
@@ -399,7 +403,8 @@ gehen an die Experten, ebenso die einer Abteilung ohne Key-User.
 ## Word-Dateien einbringen
 
 Liegen Ihre Anleitungen als Word-Dateien auf einem Laufwerk? C4visual macht aus bis zu 50 auf einmal Dokumente, mit
-ihren Bildern. Abtippen müssen Sie nichts.
+ihren Bildern. Abtippen müssen Sie nichts. Für ein ganzes Projekt, alte `.doc`-Dateien oder ein neues System lesen Sie zuerst
+[Arbeitsanweisungen einbringen](work-instructions.md).
 
 1. Wählen Sie unter **Anleitungen** in der Navigation **Word-Dateien einbringen**. **Die Dokumente kommen in** nennt den
    Stand, `main` oder ein Szenario; ändern Sie ihn, bevor Sie Dateien wählen.

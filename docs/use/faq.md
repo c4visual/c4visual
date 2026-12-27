@@ -41,6 +41,25 @@ reply does not reopen the submitted interview or restore file-editing rights. Se
 [following proposals](keep-your-department-current.md#follow-your-proposals) and
 [after an interview](interview.md#after-sending).
 
+## Why does an instruction read **Taken over** and not **Approved**?
+
+An Expert accepted the text, and nobody from the department has said yet that it is right. Work by it all the same. A key user of the
+department opens it and chooses **Still valid**; then it reads **Approved by … on …**. In a department without a key user it stays
+**Taken over** ([What an approval says](keep-your-department-current.md#what-an-approval-says)).
+
+## Why did warnings about missing work instructions appear?
+
+Your department has its first work instruction. From then on C4visual names its other processes on a value stream that have none
+yet. Or an admin has chosen **Always**. An upgrade alone brings no such
+warnings. An admin can change this for the company or for one department
+([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions)).
+
+## Why do I get no reply to my report?
+
+Because C4visual does not store who sent it. When the line about open reports is gone from the page, the report
+is settled. If you need help now, the dialog may say where to get it
+([Say that something is wrong or missing](read-the-architecture.md#say-that-something-is-wrong-or-missing)).
+
 ## Do we need AI to model the company?
 
 No. Forms, the process editor, spreadsheet imports and architecture files work without the

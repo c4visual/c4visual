@@ -48,6 +48,11 @@ as Stammdaten or Medienbruch also appear in the English pages.
 | Freigegeben | approved | app data | A document's text that a KeyUser of the owning department merged or confirmed; for a document about a system, an Expert did ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)). Not the review status „Abgestimmt“ of a process, which is about its modelling |
 | Gilt weiterhin | still valid | app data | Somebody's word that a document's text still holds although its step or system changed since the approval, or that a text taken over is right ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)) |
 | Übernommen (Dokument) | taken over | app data | A department's text that an Expert merged or committed: it is in, but the department has not approved it yet. Also a text without a recorded approval, for example after a restore. For a change proposal, „Übernommen“ means merged |
+| Hinweis (eines Lesers) | report (of a reader) | app data | What a reader says with „Stimmt nicht oder fehlt?“ about a document, a step or a system: without a name, with the day only ([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)). „Hinweis“ also names the severity `info` of a finding and a kind of comment on a process; the three have nothing to do with each other |
+| Schritt seit der Freigabe geändert | step changed since the approval | derived | The step a document describes rests on another system, role, data, interface or name than when its text was approved or last confirmed. A mark for the readers, no finding; it blocks nothing |
+| Betroffene Dokumente | affected documents | derived | The documents a scenario, a proposal or the difference between two versions touches, with the reason and how far each is |
+| Wartet auf Freigabe | waiting for approval | derived | In „Betroffene Dokumente“: an open proposal changes the document |
+| Zu erledigen | to do | derived | What waits for a department's KeyUsers, or for the Experts: documents to approve, open Rückfragen, reports of readers and texts whose step changed |
 | Zielbild | target | `expects`, `avoids` | Systems or system categories a value stream's or a stage's steps should run in, and those they should avoid; measured as the maturity score's „Zielbild“ dimension (C4V-VS-010) |
 | Leitlinie | guideline | `guideline` | A value stream's or a stage's rule in plain words, for readers and the AI; never measured |
 | Reifegrad | maturity score | derived | A value stream's score from 1.0 to 10.0, computed by fixed rules from the model (placement, links, hand-offs, findings and, with a target, „Zielbild“); never set by the AI |
@@ -172,7 +177,7 @@ States and review terms of [ADR-0023](../adr/0023-change-proposal-workflow.md).
 |---|---|---|
 | In Prüfung | open | Status `open`: the proposal waits for review |
 | Übernommen | merged | Status `merged`: merged into its target (`main` or a scenario) |
-| Abgelehnt | declined | Status `declined`: an Expert declined it, with a reason |
+| Abgelehnt | declined | Status `declined`: an Expert, or a KeyUser who may approve the proposal, declined it, with a reason |
 | Zurückgezogen | withdrawn | Status `withdrawn`: the author withdrew it |
 | Rückfrage | changes requested | Review state `changes_requested`: an Expert, or a KeyUser who may approve the proposal, asks the author to answer or change something |
 | Gegenänderung | counter-change | A new proposal that takes back a merged proposal's merge on the target's current head; the original stays merged ([ADR-0023](../adr/0023-change-proposal-workflow.md) update 2026-11-15) |

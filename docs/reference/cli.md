@@ -48,7 +48,8 @@ prints the options of one command.
 `validate`, `build`, `assess`, `export` and `mcp` read a folder's files by default. With `--ref <rev>` they
 read the commit `<rev>` (a branch, tag, commit id or any other git revision) from the git
 repository in the folder instead: a bare repository, a clone or its `.git` folder. In a folder
-inside a clone, they read that folder of the commit. Nothing is checked out.
+inside a clone, they read that folder of the commit. Nothing is checked out. Either way the texts of documents
+(`.md` below `catalog/` and `departments/<id>/`) are read as well.
 
 ```sh
 c4visual validate . --ref main
@@ -209,7 +210,8 @@ c4visual diff <base> <head> [folder] [options]
 ```
 
 Compares two revisions of a git repository: the elements added, removed and changed between
-`<base>` and `<head>`, and the value scales and the settings in `c4visual.json` that differ. The folder is a git repository (bare, a
+`<base>` and `<head>`, and the value scales and the settings in `c4visual.json` that differ. A document whose text differs is a changed
+document; the text itself is not shown. The folder is a git repository (bare, a
 clone or its `.git` folder) or a folder inside a clone. An element renamed in C4visual between
 the two counts as one changed element.
 

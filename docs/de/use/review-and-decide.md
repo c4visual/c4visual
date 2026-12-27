@@ -62,7 +62,9 @@ Der Kopf nennt Nummer, Titel, Ziel (*nach main*) und Autor des Vorschlags, mit *
 | **Gespräch**, **Verlauf** | Die Kommentare, und wer den Vorschlag angelegt, geändert, aktualisiert, übernommen oder abgelehnt hat, mit jedem Commit |
 
 **In den Ansichten öffnen** zeigt Landschaft, Abläufe und Matrizen im Stand des Vorschlags; der
-Stand oben links lautet dann `#12 · Titel` statt `main`.
+Stand oben links lautet dann `#12 · Titel` statt `main`. **Betroffene Dokumente** listet die Arbeitsanweisungen,
+Testfälle und Systemanleitungen, die der Vorschlag trifft, und welche fertig sind
+([Welche Anleitungen betroffen sind](scenarios.md#welche-anleitungen-betroffen-sind)).
 
 ## Kommentieren und zurückfragen
 
@@ -349,6 +351,19 @@ zurückziehen. Den Rest machen also Sie:
 3. **Aktualisieren** und Konflikte lösen wie bei jedem Vorschlag; ein zweites Interview derselben
    Abteilung gerät meist mit dem ersten in Konflikt, sobald dieses übernommen ist.
 4. **Übernehmen**, oder **Ablehnen** mit Grund. Beides beendet den Zugang der Person zum Vorschlag.
+
+## Die Anleitungen zu Systemen pflegen
+
+Um ihre eigenen Anleitungen kümmert sich jede Abteilung selbst. Die Systemanleitungen gehören Ihnen, mit bekannten Fehlern und Einstellungen.
+
+1. *Eine schreiben:* Öffnen Sie die Seite des Systems und wählen Sie **Dokument schreiben**. Speichern Sie direkt, gilt das als Freigabe: Über der
+   Anleitung steht **Freigegeben von … am …**. Sie können auch eine Word-Datei einbringen und dabei das **System** wählen. Daraus wird ein Vorschlag, und
+   wer ihn übernimmt, gibt die Anleitung frei.
+2. *Eine prüfen:* Bekommt ein System einen anderen Namen oder kommt es in eine andere Phase seines Lebenszyklus, steht über seinen Anleitungen **System seit
+   der Freigabe geändert**. Stimmt der Text noch, wählen Sie **Gilt weiterhin**. Sonst korrigieren Sie ihn mit **Bearbeiten**.
+3. *Den Lesern antworten:* Hinweise zu Systemen, Modulen und Schnittstellen kommen zu Ihnen, ebenso die einer Abteilung ohne Key-User. Sie
+   stehen auf der Seite, um die es geht, und unter **Zu erledigen** in der **Prüfung**. Wie Sie einen erledigen, steht unter
+   [Die Hinweise der Leser abarbeiten](keep-your-department-current.md#die-hinweise-der-leser-abarbeiten).
 
 ## Die Kommentare zu Prozessen abarbeiten
 

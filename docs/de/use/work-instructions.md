@@ -92,6 +92,7 @@ Schritt. Für ein ganzes Projekt:
    dann steht **Übernommen von … am …** darüber, bis die Abteilung sie bestätigt.
 
 Für neue Anweisungen gibt es Word-Vorlagen und eine Seite Anleitung: [Eine Anweisung schreiben, die hilft](write-instructions.md).
+Ein neuer Text oder eine kleine Korrektur braucht keine Word-Datei: [Schreiben Sie sie in C4visual](keep-your-department-current.md#eine-anleitung-schreiben-oder-korrigieren).
 
 ## Für ein System schreiben, das erst noch kommt
 
@@ -168,5 +169,5 @@ Zwei Kopien sagen bald zweierlei. An dem Tag, an dem die Dokumente auf `main` st
 ## Wie es weitergeht
 
 - [Eine Anweisung schreiben, die hilft](write-instructions.md): eine Seite, mit Word-Vorlagen.
-- [Eine Anweisung lesen und drucken](read-the-architecture.md#eine-anweisung-lesen-und-drucken): für alle, die damit arbeiten.
+- [Eine Anleitung lesen und drucken](read-the-architecture.md#eine-anleitung-lesen-und-drucken): für alle, die damit arbeiten.
 - [Dokumente und ihre Bilder](../operate/documents.md): für Admins, vor dem ersten Import.

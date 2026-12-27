@@ -119,8 +119,13 @@ Jede Anfrage enthält:
   und die oben genannten Schlüssel und Namen;
 - die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
 
-Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten und
-alles außerhalb der Abteilung und der Katalogzusammenfassung.
+Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten, die Texte und
+Bilder der Dokumente und wer sie freigegeben hat, die Hinweise der Leser und alles außerhalb der Abteilung und der
+Katalogzusammenfassung.
+
+Dokumente sind Arbeitsanweisungen, Testfälle und Systemanleitungen. Der Name eines Dokuments, seine Adresse in einem anderen System und sein
+Schritt stehen in den `.c4v`-Dateien der Abteilung: Sie werden gesendet, wenn der Assistent eine solche Datei nachschlägt. Was eine Person in eine Antwort einfügt, wird gesendet, auch wenn es der Text
+einer Anweisung ist.
 
 Vor jedem Aufruf des Modells bittet C4visual den Anbieter, die Tokens der Anfrage zu zählen, damit
 es die Grenzen unten prüfen kann. Diese Zählung ist selbst eine Anfrage mit demselben Inhalt.
@@ -164,7 +169,7 @@ die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse �
 denen sie einen Schritt verknüpfen, mit dem Reifegrad die der Kernprozesse beteiligter
 Abteilungen auf keinem Wertstrom, und die Schlüssel der Prozesse, die der Text eines Befunds nennt,
 zum Beispiel alle Prozesse in einem Kreis verknüpfter Prozesse), Interview-Gespräche, das
-Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
+Projektbriefing, Dokumente und die Befunde dazu, die Hinweise der Leser, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
 auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
 
 Ein Prozess kann auf mehreren Wertströmen stehen, und seine Nachfolger und Schritte sind auf

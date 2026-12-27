@@ -41,6 +41,7 @@ Three kinds of setting, three places:
 | MCP sign-in on or off | `C4V_MCP_OAUTH` | On | [MCP sign-in on or off](#mcp-sign-in-on-or-off) |
 | Workspace start | The app (upload, demo company, „Eigenes Unternehmen anlegen“) or `c4visual init` | An empty repository | [Where the workspace starts](#where-the-workspace-starts) |
 | Warnings about missing work instructions | The app: Administration → „Work instructions“, kept in `c4visual.json` | „Automatic“: once a department has a work instruction of its own | [Warnings about missing work instructions](#warnings-about-missing-work-instructions) |
+| Where readers get help | The app: Administration → „Reports“ | None: the line is left out | [Help for readers](#help-for-readers) |
 | Company name | `C4V_BRAND_NAME` | None | [Company branding](#company-branding) |
 | Company logo | `C4V_BRAND_LOGO_FILE` | The C4visual mark | [Company branding](#company-branding) |
 | Accent colour | `C4V_BRAND_ACCENT` | C4visual's blue | [Company branding](#company-branding) |
@@ -62,11 +63,11 @@ Three kinds of setting, three places:
 There is no environment variable for roles: an admin maps IdP groups to roles in the app, or gives
 one person a role directly. [Sign-in and roles](sign-in.md) has the full guide; in short:
 
-- **Four roles** ([The four roles](sign-in.md#the-four-roles)): `viewer` reads everything and
-  comments, `keyuser` also proposes changes for their own departments and sets the review status
-  of their processes directly, `expert` changes the whole model and reviews proposals, `admin` also
+- **Four roles** ([The four roles](sign-in.md#the-four-roles)): `viewer` reads everything, comments and
+  reports mistakes without a name, `keyuser` also proposes changes for their own departments, sets the review status
+  of their processes and approves their documents directly, `expert` changes the whole model and reviews proposals, `admin` also
   runs Administration (roles, local accounts, the AI assistant, email, colour profiles,
-  warnings about missing work instructions, pictures). The highest role a person has wins.
+  warnings about missing work instructions, pictures, help for readers). The highest role a person has wins.
 - **Department scope** applies to Key-Users only: a Key-User proposes changes to the files of
   their departments (`departments/<id>/`, `<id>` being the department's id), by form, process
   editor, upload or interview, and may add or remove their department as a maintainer of a
@@ -130,7 +131,8 @@ An upload is a folder or a zip of workspace files, from the app („Upload“, �
 
 - `C4V_UPLOAD_MAX_MB` (1 to 200, default 20): the total uncompressed size of the upload's
   `.c4v`, `.bpmn` and `c4visual.json` files and of the `.md` texts of documents, in MB. A document's text
-  may have at most 1 MiB, whatever this limit is.
+  may have at most 1 MiB, whatever this limit is. The same number limits each Word file somebody brings in, and the file of a spreadsheet
+  import.
 - `C4V_UPLOAD_MAX_FILES` (1 to 100000, default 2000): the number of files or zip entries.
 - **The reverse proxy** must allow request bodies of twice `C4V_UPLOAD_MAX_MB` plus 1 MB (41 MB
   with the default), see [Reverse proxy](install.md#reverse-proxy).

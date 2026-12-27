@@ -7,6 +7,9 @@ not Node or pnpm. Choose one of these three setups; never run an exercise that w
 company data. For a look on one machine, the [quick start](../getting-started/quick-start.md) is
 enough: one file, the demo company and a login per role, without a checkout.
 
+In each of them the demo company brings its documents along: work instructions, two test cases and a guide to its ERP, nine of them with
+text and pictures. Loading it puts the pictures into the database.
+
 ## A dedicated seeded demo from a checkout
 
 This provides the named demonstration accounts, prepared proposals and interview for the full

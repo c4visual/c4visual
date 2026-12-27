@@ -161,7 +161,15 @@ test.each([
     "de",
     "/help/de/operate/customization#warnungen-bei-fehlenden-arbeitsanweisungen",
   ],
-] as const)("an Operate guide of %s opens in the reader's language (%s)", (page, locale, href) => {
+  ["/admin/reader-reports", "en", "/help/operate/customization#help-for-readers"],
+  ["/admin/reader-reports", "de", "/help/de/operate/customization#hilfe-für-leser"],
+  ["/r/main/instructions/changes", "en", "/help/use/scenarios#which-instructions-are-affected"],
+  [
+    "/r/main/instructions/changes",
+    "de",
+    "/help/de/use/scenarios#welche-anleitungen-betroffen-sind",
+  ],
+] as const)("the guide of %s opens in the reader's language (%s)", (page, locale, href) => {
   const help = pageGuide(page, { audience: "expert", locale, role: "admin" });
   expect(help.href).toBe(href);
   expect(help.language).toBe(locale);

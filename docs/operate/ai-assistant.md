@@ -102,8 +102,12 @@ Each request carries:
   keys and names listed above;
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
 
-Not sent: other departments' files, the API key, user accounts, and anything outside the
-department and the catalog summary.
+Not sent: other departments' files, the API key, user accounts, the texts and pictures of documents and who
+approved them, the reports of readers, and anything outside the department and the catalog summary.
+
+Documents are work instructions, test cases and guides to systems. The name of one, its address in another system and the step it belongs to
+stand in the department's `.c4v` files: they are sent when the assistant looks up such a file. What a person pastes into an answer is sent, also when it is the text of an
+instruction.
 
 Before each call to the model, C4visual asks the provider to count the request's tokens, so it can
 check the limits below. That count is itself a request with the same content. If a limit or a
@@ -144,7 +148,8 @@ Not sent with a review: data records of any kind, the architecture files themsel
 that are not on the value stream (but the names of those its processes hand over to or link a
 step to, of the involved departments' core processes on no value stream with the maturity score,
 and the keys of processes that a finding's text names, for example every process on a loop of
-linked processes), interview conversations, the project briefing, the API key and user accounts.
+linked processes), interview conversations, the project briefing, documents
+and the findings about them, the reports of readers, the API key and user accounts.
 The same value stream on the same version of `main` gives the same request, word for word.
 
 A process can stand on several value streams, and its follow-ups and steps are the same on all of

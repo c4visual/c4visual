@@ -30,6 +30,12 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
   fehlgeschlagen; die Meldung nennt die Ursache, z. B. eine volle Festplatte oder eine
   Sperrdatei), `repository maintenance failed` (warn, siehe
   [Pflege des Repositorys](#pflege-des-repositorys)) und `compile cache: prune failed` (warn).
+- Einen Blick wert, wenn sie sich wiederholen (alle error; kein Text geht verloren): `document approvals not recorded`, `document
+  approvals: some documents not recorded` und `document approvals: sweep failed` (ein von der Abteilung freigegebener Text kann als
+  „Übernommen“ erscheinen, bis ein Key-User „Gilt weiterhin“ wählt); `document search: sweep failed` und `document search: texts not
+  indexed` (die nächste Suche dauert länger); `document search: text not searchable` (diesen einen Text findet die Suche nur an seinem
+  Namen); `reader reports: upkeep failed` (geschlossene Hinweise bleiben länger als 90 Tage); `reader reports not moved` (Hinweise eines
+  beendeten Szenarios oder Vorschlags ziehen beim nächsten Ansehen um); `word imports: prune failed` (Word-Dateien bleiben länger als einen Tag).
 - Ein Start, der fehlschlägt, schreibt `startup failed` (fatal), und der Container startet neu.
   Für die üblichen Ursachen bei der Datenbank sagt die Zeile in einfachen Worten, was nicht
   stimmt: ein abgelehntes Passwort (in `.env` geändert, nachdem das Datenbank-Volume angelegt

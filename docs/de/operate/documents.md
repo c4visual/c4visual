@@ -22,6 +22,7 @@ Hilfe bekommen. Welche E-Mails beginnen, steht in [E-Mail-Benachrichtigungen](em
 | Namen unter den Texten und die Hinweise der Leser | Betriebsrat, Datenschutz | Siehe [unten](#wer-einen-text-freigegeben-hat-sehen-alle) |
 | Wo Leser sofort Hilfe bekommen | IT-Hotline, Fachbereiche | Ein Hinweis bekommt keine Antwort: [Hilfe für Leser](customization.md#hilfe-für-leser) |
 | Welche Dokumente in der Dokumentenlenkung bleiben | Qualitätsmanagement | Siehe [unten](#was-in-der-dokumentenlenkung-bleibt) |
+| Wer bei Prozessen ohne Arbeitsanweisung gewarnt wird | Fachbereiche, IT | Ohne andere Wahl Abteilungen, die schon eine haben: [die Einstellung](customization.md#warnungen-bei-fehlenden-arbeitsanweisungen) |
 | Platz für die Bilder | IT-Betrieb | Die Datenbank und jeder ihrer Dumps wachsen mit |
 | Wer sich um welche Dokumente kümmert | Fachbereiche, IT | [Wer sich worum kümmert](../getting-started/rollout.md#wer-sich-worum-kümmert) |
 
