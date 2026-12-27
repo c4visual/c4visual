@@ -443,7 +443,8 @@ export class ReaderReportService {
         .update(readerReports)
         .set({ ref: to })
         .where(and(eq(readerReports.ref, ref), where))
-        .returning({ id: readerReports.id });
+        .returning();
+      await this.keepDepartments(to, rows);
       return rows.length > 0;
     };
     if (refKind(ref) === "proposal") {
@@ -480,6 +481,25 @@ export class ReaderReportService {
         live.map(({ commit }) => commit),
       ),
     );
+  }
+
+  /**
+   * A department that was renamed only in the version that ended does not exist where its reports went: there the element tells who answers.
+   */
+  private async keepDepartments(ref: string, rows: readonly Row[]): Promise<void> {
+    if (rows.every(({ department }) => department === null)) return;
+    const now = await this.deps.models.getCompiled(ref);
+    if (now === null) return;
+    const { model } = now.result;
+    for (const row of rows) {
+      if (row.department === null || elementAt(model, row.department) !== undefined) continue;
+      const place = await this.places.standingAt(now.commit, { ...row, element: row.elementKey });
+      if (place.gone === "element") continue;
+      await this.db
+        .update(readerReports)
+        .set({ department: answeringDepartment(model, place.element) })
+        .where(eq(readerReports.id, row.id));
+    }
   }
 
   /** A deleted branch settles its reports at once: a scenario of the same name may follow. Never fails the write. */

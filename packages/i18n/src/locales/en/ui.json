@@ -7477,7 +7477,6 @@
       "failed": "That did not work. Your text is still here, please try again.",
       "outdated": "This version has changed. Load the page again and check whether it is still true.",
       "placeFull": "So many reports are open here that no more can be added. Those who answer for it know.",
-      "signedOut": "You are no longer signed in. Copy your text and sign in again.",
       "tooMany": "You sent a great many reports in the last hour. Try again later.",
       "write": "That did not work. Somebody else may have changed the report in the meantime."
     },

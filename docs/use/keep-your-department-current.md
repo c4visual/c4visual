@@ -279,10 +279,10 @@ processes and steps come to you. They stand at their place: below the document, 
 document no longer exists, its reports stand at the end of the page **Instructions**.
 
 1. Read the report. It says on which day and in which version it was written, but not by whom, and you cannot ask back.
-2. **Correct the document**, **Write a document** or **Edit process** leads straight to the change. The report stays in
-   view while you write.
-3. **Done** settles it, **Dismiss** says that nothing needs to change. Once your change is merged, C4visual asks whether the report is
-   settled. It never closes one by itself.
+2. **Correct the document**, **Write a document** or **Edit process** leads straight to the change. While you write a
+   document, the report stays in view.
+3. **Done** settles it, **Dismiss** says that nothing needs to change. Once a text you wrote from a report is merged, C4visual asks whether
+   the report is settled. It never closes one by itself. After a change of the process, choose **Done** yourself.
 
 Behind the three dots, **Pass on …** sends a report to another department or to the Experts. **Delete for good …** removes it at once, for example
 because a name stands in it. A closed report is deleted after 90 days.

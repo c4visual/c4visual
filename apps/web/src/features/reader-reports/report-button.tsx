@@ -8,10 +8,12 @@ import {
   READER_REPORT_KINDS,
   READER_REPORT_LIMITS,
   type ReaderReportKind,
+  reportPlace,
 } from "@c4visual/api-contract";
-import { useQuery } from "@tanstack/react-query";
+import { isElementKey } from "@c4visual/model";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircleWarningIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
@@ -21,6 +23,7 @@ import { ApiRequestError } from "../../lib/api";
 import { refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { documentTextQuery } from "../documents/queries";
 import { choiceClass, fieldClass, LABEL } from "../edit/fields";
 import { HeaderButtonIcon } from "../element/element-rail";
 import { openReportsQuery, type ReportPlace, useMayReport, useSendReport } from "./reports-data";
@@ -32,7 +35,7 @@ export interface NamedPlace extends ReportPlace {
 
 interface Props {
   readonly currentRef: string;
-  /** The commit the page shows. */
+  /** The commit of the page's model; a document's text says itself which commit it is of. */
   readonly commit: string;
   readonly places: readonly [NamedPlace, ...NamedPlace[]];
   /** A text link inside a card, instead of a button. */
@@ -40,28 +43,52 @@ interface Props {
 }
 
 export function ReportButton(props: Props) {
-  // Another place starts over: what was typed belongs to the one it was typed for.
-  return useMayReport(props.currentRef) ? (
-    <ReportEntry key={JSON.stringify(props.places)} {...props} />
-  ) : null;
+  return useMayReport(props.currentRef) ? <ReportEntry {...props} /> : null;
 }
 
-const NOTHING = { kind: undefined, text: "", place: 0 } as {
+interface Draft {
   readonly kind: ReaderReportKind | undefined;
   readonly text: string;
-  readonly place: number;
-};
+  /** What was chosen in the dialog; else its first place. */
+  readonly place: string | undefined;
+}
+
+const NOTHING: Draft = { kind: undefined, text: "", place: undefined };
 
 function ReportEntry(props: Props) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const opener = useRef<string>(undefined);
+  // The places and the commit as they were when the dialog opened: a colleague's save, or another step chosen meanwhile, must neither
+  // take the typed text away nor send it for a place the person did not see.
+  const [opened, setOpened] = useState<{
+    readonly places: Props["places"];
+    readonly commitOf: (place: ReportPlace) => string;
+  }>();
+  const client = useQueryClient();
+  const open = opened !== undefined;
   const [draft, setDraft] = useState(NOTHING);
   const send = useSendReport(props.currentRef);
+  const start = () => {
+    const { places, commit, currentRef } = props;
+    // What was typed belongs to the place it was typed for.
+    if (opener.current !== reportPlace(places[0])) setDraft(NOTHING);
+    opener.current = reportPlace(places[0]);
+    // The text of a document is loaded by itself, so it may be of another commit than the model beside it.
+    const shown = new Map(
+      places.map(({ element }) => [
+        element,
+        isElementKey(element, "document")
+          ? client.getQueryData(documentTextQuery(currentRef, element).queryKey)?.commit
+          : undefined,
+      ]),
+    );
+    setOpened({ places, commitOf: ({ element }) => shown.get(element) ?? commit });
+  };
   const close = () => {
     if (send.isPending) return;
     if (send.isSuccess) setDraft(NOTHING);
     send.reset();
-    setOpen(false);
+    setOpened(undefined);
   };
   const label = t("readerReports.button");
   return (
@@ -69,23 +96,30 @@ function ReportEntry(props: Props) {
       {props.inline === true ? (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={start}
           className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-[13px] text-accent hover:text-accent-hover hover:underline"
         >
           {label}
         </button>
       ) : (
-        <Button onClick={() => setOpen(true)}>
+        <Button onClick={start}>
           <HeaderButtonIcon icon={MessageCircleWarningIcon} />
           {label}
         </Button>
       )}
       <Dialog open={open} onOpenChange={(next) => !next && close()}>
         <DialogContent className="w-[520px]">
-          {send.isSuccess ? (
+          {send.isSuccess || opened === undefined ? (
             <Sent onClose={close} />
           ) : (
-            <ReportForm {...props} draft={draft} onDraft={setDraft} send={send} onCancel={close} />
+            <ReportForm
+              currentRef={props.currentRef}
+              {...opened}
+              draft={draft}
+              onDraft={setDraft}
+              send={send}
+              onCancel={close}
+            />
           )}
         </DialogContent>
       </Dialog>
@@ -113,9 +147,10 @@ function Sent(props: { readonly onClose: () => void }) {
 }
 
 function ReportForm(
-  props: Props & {
-    readonly draft: typeof NOTHING;
-    readonly onDraft: (draft: typeof NOTHING) => void;
+  props: Pick<Props, "currentRef" | "places"> & {
+    readonly commitOf: (place: ReportPlace) => string;
+    readonly draft: Draft;
+    readonly onDraft: (draft: Draft) => void;
     readonly send: ReturnType<typeof useSendReport>;
     readonly onCancel: () => void;
   },
@@ -123,16 +158,17 @@ function ReportForm(
   const { t } = useTranslation();
   const content = useContentLocale();
   const id = useId();
-  const { draft, onDraft, send, places, currentRef, commit } = props;
+  const { draft, onDraft, send, places, currentRef } = props;
   // Loaded with the page: the dialog itself must ask for nothing.
   const help = useQuery({ ...openReportsQuery(currentRef), enabled: false }).data?.help;
   const { audience } = useAudience();
+  const place = places.find((one) => reportPlace(one) === draft.place) ?? places[0];
+  const commit = props.commitOf(place);
   // The commit is sent as well; as every technical id it shows to Experts.
   const version = [
     refDisplayName(currentRef),
     ...(audience === "expert" ? [shortCommit(commit)] : []),
   ].join(", ");
-  const place = places[draft.place] ?? places[0];
   const ready = draft.kind !== undefined && draft.text.trim() !== "" && !send.isPending;
   const submit = () => {
     if (!ready || draft.kind === undefined) return;
@@ -184,15 +220,14 @@ function ReportForm(
             </label>
             <select
               id={`${id}-place`}
-              value={draft.place}
+              value={reportPlace(place)}
               disabled={send.isPending}
-              onChange={(event) => onDraft({ ...draft, place: Number(event.target.value) })}
+              onChange={(event) => onDraft({ ...draft, place: event.target.value })}
               className={fieldClass(undefined, "h-10 px-3")}
             >
-              {places.map(({ label }, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the places of one dialog never change their order
-                <option key={index} value={index}>
-                  {label}
+              {places.map((one) => (
+                <option key={reportPlace(one)} value={reportPlace(one)}>
+                  {one.label}
                 </option>
               ))}
             </select>
@@ -267,8 +302,6 @@ function problemOf(error: unknown) {
     case "ref_not_found":
     case "element_not_found":
       return "readerReports.problem.outdated";
-    case "unauthenticated":
-      return "readerReports.problem.signedOut";
     default:
       return "readerReports.problem.failed";
   }

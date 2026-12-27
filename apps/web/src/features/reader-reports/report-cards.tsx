@@ -7,7 +7,7 @@ import type { DocumentTarget, OrgKey } from "@c4visual/model";
 import { elementsOfKind, isElementKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
@@ -81,8 +81,27 @@ export function ReportList(props: {
   const [all, setAll] = useState(false);
   const open = props.reports.filter(({ state }) => state === "open");
   const closed = props.reports.filter(({ state }) => state !== "open");
+  const shown = open.length + (all ? closed.length : 0);
+  // A card that goes takes its button along, and with it the focus of whoever pressed it: then the list has it.
+  const root = useRef<HTMLDivElement>(null);
+  const before = useRef(shown);
+  useLayoutEffect(() => {
+    const fewer = shown < before.current;
+    before.current = shown;
+    const { activeElement } = document;
+    if (fewer && (activeElement === null || activeElement === document.body)) {
+      root.current?.focus({ preventScroll: true });
+    }
+  }, [shown]);
   return (
-    <div className={props.className}>
+    // biome-ignore lint/a11y/useSemanticElements: a group that can have the focus, no form
+    <div
+      ref={root}
+      role="group"
+      aria-label={t("readerReports.panel", { count: props.reports.length })}
+      tabIndex={-1}
+      className={cn("outline-none", props.className)}
+    >
       <ul className="m-0 list-none p-0">
         {[...open, ...(all ? closed : [])].map((report) => (
           <ReportCard
@@ -136,9 +155,13 @@ function ReportCard(props: {
         </Chip>
         {(props.named || report.step !== undefined) && (
           <span lang={content} className="font-semibold text-text">
-            {report.step !== undefined
-              ? t("documents.process.step", { step: report.stepName ?? report.step })
-              : report.name}
+            {[
+              // Beside its process the step says enough; without it, only both do.
+              ...(report.step === undefined || report.gone === "element" ? [report.name] : []),
+              ...(report.step === undefined
+                ? []
+                : [t("documents.process.step", { step: report.stepName ?? report.step })]),
+            ].join(" · ")}
           </span>
         )}
         <span>
@@ -387,7 +410,7 @@ function PassDialog({ open, report, writes, onClose, back }: AskProps) {
       : [{ key: EXPERTS, name: t("readerReports.pass.experts") }]),
     ...departments,
   ];
-  const chosen = to ?? choices[0]?.key;
+  const chosen = choices.find(({ key }) => key === to)?.key ?? choices[0]?.key;
   const close = () => {
     if (writes.pass.isPending) return;
     writes.pass.reset();
@@ -433,7 +456,12 @@ function PassDialog({ open, report, writes, onClose, back }: AskProps) {
                   department:
                     chosen !== undefined && isElementKey(chosen, "org") ? (chosen as OrgKey) : null,
                 },
-                { onSuccess: onClose },
+                {
+                  onSuccess: () => {
+                    setTo(undefined);
+                    onClose();
+                  },
+                },
               )
             }
           >

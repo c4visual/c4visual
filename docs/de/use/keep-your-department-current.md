@@ -303,10 +303,11 @@ ein Dokument nicht mehr, stehen seine Hinweise am Ende der Seite **Anleitungen**
 
 1. Lesen Sie den Hinweis. Er sagt, an welchem Tag und in welcher Fassung er geschrieben wurde, aber nicht von wem, und
    zurückfragen können Sie nicht.
-2. **Dokument korrigieren**, **Dokument schreiben** oder **Prozess bearbeiten** führt direkt zur Änderung. Der Hinweis bleibt
-   beim Schreiben sichtbar.
-3. **Erledigt** schließt ihn ab, **Verwerfen** sagt, dass sich nichts ändern muss. Ist Ihre Änderung übernommen, fragt C4visual, ob der
-   Hinweis damit erledigt ist. Von selbst schließt es keinen.
+2. **Dokument korrigieren**, **Dokument schreiben** oder **Prozess bearbeiten** führt direkt zur Änderung. Während Sie ein
+   Dokument schreiben, bleibt der Hinweis sichtbar.
+3. **Erledigt** schließt ihn ab, **Verwerfen** sagt, dass sich nichts ändern muss. Ist ein Text übernommen, den Sie aus einem Hinweis
+   geschrieben haben, fragt C4visual, ob der Hinweis damit erledigt ist. Von selbst schließt es keinen. Nach einer Änderung am Prozess wählen Sie
+   selbst **Erledigt**.
 
 Hinter den drei Punkten gibt **Weitergeben …** einen Hinweis an eine andere Abteilung oder an die Experten. **Endgültig löschen …** entfernt ihn
 sofort, etwa weil ein Name darin steht. Ein geschlossener Hinweis wird nach 90 Tagen gelöscht.

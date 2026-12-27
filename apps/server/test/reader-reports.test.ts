@@ -471,6 +471,22 @@ describe("a report outlives its version", () => {
     expect(reports.every(({ read: { ref } }) => ref === SCENARIO)).toBe(true);
   });
 
+  test("a department renamed only in a scenario that is given up: main's department answers", async () => {
+    const s = await world();
+    const moved = await s.renamedDepartment(SCENARIO);
+    await s.commit(s.expert, moved.files, { ...moved.options, ref: SCENARIO });
+    await s.report(s.viewer, { element: "document:logistik.scan" }, { ref: SCENARIO });
+    expect((await s.server.db.select().from(readerReports))[0]?.department).toBe("org:logistik");
+    await s.ok(s.call(s.expert, "POST", "/api/v1/scenarios/neues-erp/archive"), 200);
+    expect(await s.list(s.keyuser)).toEqual([
+      expect.objectContaining({
+        element: "document:lager.scan",
+        department: "org:lager",
+        gone: null,
+      }),
+    ]);
+  });
+
   test("the department's own rename", async () => {
     const s = await world();
     await s.report(s.viewer, DOCUMENT);
@@ -480,26 +496,8 @@ describe("a report outlives its version", () => {
     const department = async () => (await s.server.db.select().from(readerReports))[0]?.department;
     expect(await department()).toBe("org:logistik");
     // One that came in while the department was renamed follows with the upkeep.
-    // Its folder goes along, and with it everything in it.
-    const moved = Object.fromEntries(
-      [...(await s.workspace.readFiles("main"))].flatMap(([path, text]) => {
-        if (path === "c4visual.json") return [];
-        const now = text
-          .replace("department lager", "department logistik")
-          .replace("owner lager", "owner logistik");
-        return [
-          [path.replace("/lager/", "/logistik/").replace("/lager.c4v", "/logistik.c4v"), now],
-        ];
-      }),
-    );
-    await s.commit(
-      s.expert,
-      { ...moved, "departments/logistik/scan.md": "# Scannen\n" },
-      {
-        renamedKeys: { "org:lager": "org:logistik" },
-        delete: [LAGER, SCAN, "departments/lager/annehmen.bpmn"],
-      },
-    );
+    const moved = await s.renamedDepartment();
+    await s.commit(s.expert, moved.files, moved.options);
     await s.server.db.update(readerReports).set({ department: "org:lager" });
     await s.server.app.readerReports.upkeep();
     expect(await department()).toBe("org:logistik");

@@ -3,8 +3,10 @@
 import type { ReaderReport } from "@c4visual/api-contract";
 import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
 import { diff, documentFileOf } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compiledQuery } from "../src/features/views/compiled";
 import {
   type ApiRequest,
   apiErrorResponse,
@@ -15,6 +17,7 @@ import {
   renderApp,
   session,
 } from "./helpers";
+import { proposal } from "./proposal-fixtures";
 import { previewSettled, queriesSettled } from "./settle";
 
 const COMMIT = "2".repeat(40);
@@ -22,7 +25,10 @@ const OLD = "1".repeat(40);
 const SCAN = "departments/lager/anleitungen/scan.md";
 const FILES = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],
-  ["catalog/catalog.c4v", 'company muster "Muster" {}\nsystem erp "ERP" {\n  category erp\n}\n'],
+  [
+    "catalog/catalog.c4v",
+    'company muster "Muster" {}\nsystem erp "ERP" {\n  category erp\n  module wm "Lager" {}\n}\nsystem atlas "Zollsystem" {}\ninterface erp_zoll erp -> atlas "Zollmeldung" {\n  protocol manual\n}\n',
+  ],
   [
     "departments/lager/lager.c4v",
     `department lager "Lager" {
@@ -31,6 +37,10 @@ const FILES = new Map([
     step scannen "Scannen" { manual }
     step buchen "Buchen" { manual }
   }
+  process gezeichnet "Gezeichnet" {
+    bpmn "gezeichnet.bpmn"
+    step T1 "Prüfen" { manual }
+  }
   document scan "Ware scannen" {
     kind work_instruction
     file "anleitungen/scan.md"
@@ -38,6 +48,13 @@ const FILES = new Map([
   }
 }
 `,
+  ],
+  [
+    "departments/lager/gezeichnet.bpmn",
+    `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d" targetNamespace="x">
+  <bpmn:process id="P"><bpmn:task id="T1" name="Prüfen" /></bpmn:process>
+</bpmn:definitions>`,
   ],
   ["departments/zoll/zoll.c4v", 'department zoll "Zoll" {\n}\n'],
 ]);
@@ -77,7 +94,14 @@ const report = (over: Partial<ReaderReport> = {}): ReaderReport => ({
 
 /** The server with its reports; `asked` holds every request in order. */
 function server(
-  options: { reports?: ReaderReport[]; accepts?: boolean; refuse?: () => Response } = {},
+  options: {
+    reports?: ReaderReport[];
+    accepts?: boolean;
+    refuse?: () => Response;
+    /** Refuses what is done with a report. */
+    stuck?: boolean;
+    textCommit?: string;
+  } = {},
 ) {
   let reports = options.reports ?? [];
   const asked: { method: string; url: string; body: unknown }[] = [];
@@ -112,10 +136,13 @@ function server(
     if (method === "GET" && url.startsWith("/api/v1/reader-reports")) return json(200, { reports });
     const change = /^\/api\/v1\/reader-reports\/([^/]+)(?:\/(\w+))?$/.exec(url);
     if (change !== null) {
+      if (options.stuck) return apiErrorResponse(500, "internal_error");
       const [, id, what] = change;
       reports = reports.flatMap((one) => {
         if (one.id !== id) return [one];
         if (what === "state") return [{ ...one, ...(body as Pick<ReaderReport, "state">) }];
+        if (what === "department")
+          return [{ ...one, ...(body as Pick<ReaderReport, "department">) }];
         if (what === "answer") return [{ ...one, answer: { ...(body as object), merged: true } }];
         return [];
       });
@@ -125,7 +152,7 @@ function server(
     if (text !== null) {
       return json(200, {
         document: decodeURIComponent(text[1] ?? ""),
-        commit: COMMIT,
+        commit: options.textCommit ?? COMMIT,
         text: "# Scannen\n",
         pictures: [],
         approval: null,
@@ -231,6 +258,78 @@ describe("reporting", () => {
     expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("");
   });
 
+  test("the commit is the one of the text that was read, not of the model beside it", async () => {
+    const s = server({ textCommit: "9".repeat(40) });
+    const { user, queryClient } = await open(DOCUMENT, s);
+    await queriesSettled(queryClient);
+    await user.click(await screen.findByRole("button", { name: BUTTON }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("radio", { name: "Etwas fehlt" }));
+    await pasteInto(user, dialog.getByRole("textbox"), "Text");
+    await user.click(dialog.getByRole("button", { name: "Senden" }));
+    await dialog.findByText("Danke, Ihr Hinweis ist da.");
+    expect(s.asked.find(({ method }) => method === "POST")?.body).toMatchObject({
+      commit: "9".repeat(40),
+    });
+  });
+
+  test("a colleague's save while the dialog is open takes neither the text nor the place away", async () => {
+    localStorage.setItem("c4v.processComments.rail", "open");
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    const s = server();
+    const { user, queryClient } = await open(`${PROCESS}?step=buchen`, s);
+    await user.click(await screen.findByRole("button", { name: BUTTON }));
+    await pasteInto(user, screen.getByRole("textbox"), "Wie storniere ich?");
+    const lager = FILES.get("departments/lager/lager.c4v") as string;
+    const next = await compile(
+      new Map([
+        ...FILES,
+        [
+          "departments/lager/lager.c4v",
+          lager.replace('describes annehmen step "scannen"', 'describes annehmen step "buchen"'),
+        ],
+      ]),
+      [documentFileOf(SCAN, "x\n")],
+    );
+    const { queryKey } = compiledQuery("main");
+    await act(async () => {
+      queryClient.setQueryData(queryKey, (now) =>
+        now === undefined
+          ? now
+          : {
+              ...now,
+              commit: "3".repeat(40),
+              model: next.model,
+              stepSequences: next.stepSequences,
+            },
+      );
+    });
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Wie storniere ich?");
+    await user.click(dialog.getByRole("radio", { name: "Etwas fehlt" }));
+    await user.click(dialog.getByRole("button", { name: "Senden" }));
+    await dialog.findByText("Danke, Ihr Hinweis ist da.");
+    expect(s.asked.find(({ method }) => method === "POST")?.body).toMatchObject({
+      element: "process:annehmen",
+      step: "buchen",
+      commit: COMMIT,
+    });
+  });
+
+  test("a module and an interface have the button, another element has none", async () => {
+    for (const [key, there] of [
+      ["element:erp.wm", true],
+      ["interface:erp_zoll", true],
+      ["org:lager", false],
+    ] as const) {
+      const view = await open(`/r/main/e/${encodeURIComponent(key)}`, server());
+      await screen.findByRole("heading", { level: 1 });
+      await queriesSettled(view.queryClient);
+      expect(screen.queryByRole("button", { name: BUTTON }) !== null, key).toBe(there);
+      view.unmount();
+    }
+  });
+
   test("a refusal keeps the text and says what to do", async () => {
     let code = "ref_changed";
     const s = server({ refuse: () => apiErrorResponse(409, code as "ref_changed") });
@@ -329,6 +428,8 @@ describe("what is open", () => {
     );
     await user.click(card.getByRole("button", { name: "Erledigt" }));
     await waitFor(() => expect(panel.getAllByRole("listitem")).toHaveLength(1));
+    // The button went with its card: the list has the focus, not the top of the page.
+    expect(document.activeElement?.getAttribute("role")).toBe("group");
     expect(await screen.findByText(/^1 Hinweis offen/)).toBeTruthy();
     await user.click(panel.getByRole("button", { name: "1 geschlossenen anzeigen" }));
     expect(panel.getByRole("button", { name: "Wieder öffnen" })).toBeTruthy();
@@ -347,12 +448,100 @@ describe("what is open", () => {
     });
   });
 
+  test("passed on twice, it goes where the dialog says each time", async () => {
+    const s = server({ reports: [report()] });
+    const { user } = await open(DOCUMENT, s, EXPERT);
+    const pass = async (choose?: string) => {
+      await user.click(await screen.findByRole("button", { name: /Weitere Aktionen/ }));
+      await user.click(await screen.findByRole("menuitem", { name: "Weitergeben …" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      const to = dialog.getByRole<HTMLSelectElement>("combobox");
+      if (choose !== undefined) await user.selectOptions(to, choose);
+      const shown = to.selectedOptions[0]?.text;
+      await user.click(dialog.getByRole("button", { name: "Weitergeben" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      return shown;
+    };
+    expect(await pass("Zoll")).toBe("Zoll");
+    await screen.findByText("an Zoll");
+    expect(await pass()).toBe("Experten");
+    expect(s.asked.filter(({ method }) => method === "PUT").map(({ body }) => body)).toEqual([
+      { department: "org:zoll" },
+      { department: null },
+    ]);
+  });
+
+  test("a report on a step leads to a new document there and to the drawing at that step", async () => {
+    localStorage.setItem("c4v.processComments.rail", "open");
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    const s = server({
+      reports: [report({ element: "process:gezeichnet", step: "T1", stepName: "Prüfen" })],
+    });
+    await open("/r/main/process/gezeichnet", s, KEYUSER);
+    const card = within(await screen.findByRole("listitem"));
+    const { id } = report();
+    expect(card.getByRole("link", { name: "Dokument schreiben" }).getAttribute("href")).toBe(
+      `/r/main/instructions/new?report=${id}&process=process%3Agezeichnet&step=T1`,
+    );
+    expect(card.getByRole("link", { name: "Prozess bearbeiten" }).getAttribute("href")).toBe(
+      "/r/main/process/gezeichnet/edit?task=T1",
+    );
+  });
+
+  test("once the proposal made from it is in, card and proposal offer to close it, and a failure shows", async () => {
+    const merged = report({ answer: { proposal: 7, merged: true } });
+    const s = server({ reports: [merged] });
+    const page = await open(DOCUMENT, s, KEYUSER);
+    expect(await screen.findByText(/ist übernommen. Ist er damit erledigt/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Dokument korrigieren" })).toBeNull();
+    page.unmount();
+
+    const user = userEvent.setup();
+    const answered = (stuck: boolean) => {
+      const { routes, asked } = server({
+        reports: [merged, report({ id: report().id.replace("0001", "0003") })],
+        stuck,
+      });
+      return { routes, asked };
+    };
+    for (const stuck of [true, false]) {
+      const { routes, asked } = answered(stuck);
+      const view = await renderApp({
+        url: "/r/main/review/proposals/7",
+        session: session(KEYUSER),
+        routes: (request) =>
+          request.url === "/api/v1/proposals/7"
+            ? json(200, { ...proposal(7, { status: "merged" }), description: "", events: [] })
+            : routes(request),
+      });
+      // Only the one made from this proposal.
+      await user.click(await screen.findByRole("button", { name: "Hinweis ist erledigt" }));
+      if (stuck)
+        expect(await screen.findByText(/^Das hat nicht geklappt\. Vielleicht/)).toBeTruthy();
+      else {
+        await waitFor(() =>
+          expect(screen.queryByRole("button", { name: "Hinweis ist erledigt" })).toBeNull(),
+        );
+      }
+      expect(asked.filter(({ method }) => method === "PUT")).toMatchObject([
+        { url: `/api/v1/reader-reports/${merged.id}/state`, body: { state: "done" } },
+      ]);
+      view.unmount();
+    }
+  });
+
   test("a report whose document is gone stands on „Anleitungen“, and one of a gone step at its process", async () => {
     localStorage.setItem("c4v.processComments.rail", "open");
     localStorage.setItem("c4v.processRail.tab", "instructions");
     const s = server({
       reports: [
-        report({ gone: "element", element: "document:lager.weg", name: "Altes Blatt" }),
+        report({
+          gone: "element",
+          element: "process:alt",
+          name: "Altes Blatt",
+          step: "x",
+          stepName: "Falten",
+        }),
         report({
           id: report().id.replace("0001", "0002"),
           gone: "step",
@@ -364,7 +553,7 @@ describe("what is open", () => {
     });
     const list = await open("/r/main/instructions", s, KEYUSER);
     const lost = within(await screen.findByRole("region", { name: "1 Hinweis ohne Stelle" }));
-    expect(lost.getByText("Altes Blatt")).toBeTruthy();
+    expect(lost.getByText("Altes Blatt · Schritt „Falten“")).toBeTruthy();
     expect(lost.getByText("In main gibt es das nicht mehr, worum es hier geht.")).toBeTruthy();
     expect(lost.queryByRole("link")).toBeNull();
     list.unmount();

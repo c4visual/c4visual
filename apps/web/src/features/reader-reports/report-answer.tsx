@@ -4,6 +4,7 @@
  */
 import { type ReaderReport, refKind } from "@c4visual/api-contract";
 import { useTranslation } from "react-i18next";
+import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import type { EditSubmitted } from "../edit/submit";
@@ -65,6 +66,9 @@ export function CloseReportDialog(props: {
           {report !== undefined && (
             <p className="m-0 whitespace-pre-wrap break-words text-sm">{report.text}</p>
           )}
+          {setState.isError && (
+            <DialogNote role="alert">{t("readerReports.problem.write")}</DialogNote>
+          )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose}>{t("readerReports.close.keep")}</Button>
@@ -73,7 +77,7 @@ export function CloseReportDialog(props: {
             disabled={setState.isPending || report === undefined}
             onClick={() =>
               report !== undefined &&
-              setState.mutate({ id: report.id, state: "done" }, { onSettled: props.onClose })
+              setState.mutate({ id: report.id, state: "done" }, { onSuccess: props.onClose })
             }
           >
             {t("readerReports.close.confirm")}
@@ -106,6 +110,11 @@ export function AnsweredReports(props: { readonly proposal: number; readonly mer
     >
       <b className="text-text">{t("readerReports.answer.fromReport", { name: report.name })}</b>{" "}
       <span className="whitespace-pre-wrap break-words">{report.text}</span>
+      {setState.isError && setState.variables.id === report.id && (
+        <b role="alert" className="mt-1 block text-text">
+          {t("readerReports.problem.write")}
+        </b>
+      )}
     </Note>
   ));
 }

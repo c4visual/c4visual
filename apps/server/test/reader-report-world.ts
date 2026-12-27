@@ -201,7 +201,35 @@ export function useReportWorld() {
         }),
         200,
       );
+    /** The change that renames the department Lager to Logistik: its folder goes along, and with it everything in it. */
+    const renamedDepartment = async (ref = "main") => ({
+      files: {
+        ...Object.fromEntries(
+          [...(await workspace.readFiles(ref))].flatMap(([path, text]) =>
+            path === "c4visual.json"
+              ? []
+              : [
+                  [
+                    path.replace("/lager/", "/logistik/").replace("/lager.c4v", "/logistik.c4v"),
+                    text
+                      .replace("department lager", "department logistik")
+                      .replace("owner lager", "owner logistik"),
+                  ],
+                ],
+          ),
+        ),
+        "departments/logistik/scan.md": "# Scannen\n",
+      },
+      options: {
+        renamedKeys: {
+          "org:lager": "org:logistik",
+          "document:lager.scan": "document:logistik.scan",
+        },
+        delete: [LAGER, SCAN, "departments/lager/annehmen.bpmn"],
+      },
+    });
     return {
+      renamedDepartment,
       server,
       workspace,
       repoPath,
