@@ -38,8 +38,8 @@ export type AffectedDocumentReason =
   | { readonly reason: "removed" }
   /** Its own text is another one (content id). */
   | { readonly reason: "text" }
-  /** The branch the change is compared with has another text by now, neither the former nor this one. */
-  | { readonly reason: "base-text" }
+  /** The branch the change is compared with has another text by now, neither the former nor this one: its name there. */
+  | { readonly reason: "base-text"; readonly document: DocumentKey }
   /** What it describes rests on other facts: steps that changed, came or went, a system's name or lifecycle. */
   | { readonly reason: "facts"; readonly changes: readonly DocumentTargetChange[] }
   /** The system, module or interface it is about changed in anything else. */
@@ -147,8 +147,8 @@ export function affectedDocuments(
       }
     }
     if (reasons.length === 0) continue;
-    if (base !== undefined && textMoved(base, previous, document))
-      reasons.push({ reason: "base-text" });
+    const moved = base === undefined ? undefined : textMovedIn(base, previous, document);
+    if (moved !== undefined) reasons.push({ reason: "base-text", document: moved });
     documents.push({
       ...headOf(document),
       removed: false,
@@ -217,21 +217,21 @@ function affectedProcesses(
     .sort((a, b) => compareElementKeys(a.process, b.process));
 }
 
-/** Whether the branch has a text by now that is neither the former one nor `document`'s. */
-function textMoved(
+/** What the document is called on the branch, when that has a text by now that is neither the former one nor `document`'s. */
+function textMovedIn(
   base: NonNullable<AffectedDocumentsOptions["base"]>,
   previous: ModelDocument | undefined,
   document: ModelDocument,
-): boolean {
+): DocumentKey | undefined {
   const key = previous?.key ?? document.key;
   const renamed = base.renamedKeys ?? {};
   const there = find(base.model, Object.hasOwn(renamed, key) ? (renamed[key] as string) : key);
-  return (
-    there?.kind === "document" &&
+  return there?.kind === "document" &&
     there.content !== undefined &&
     there.content !== previous?.content &&
     there.content !== document.content
-  );
+    ? there.key
+    : undefined;
 }
 
 const headOf = ({ key, name, documentKind, department }: ModelDocument) => ({

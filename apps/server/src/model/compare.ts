@@ -58,6 +58,64 @@ export async function compareRefModels(
   query: CompareQuery,
 ): Promise<CompareResponse> {
   const { models } = deps;
+  const compared = await comparedRefs(deps, query);
+  const { baseCommit, headCommit, mergeBase, from, fromSide, toSide } = compared;
+  const { baseCommitsSinceFork, fromCommittedAt, trailers, renamedKeys } = compared;
+  const { gate } = changesBetween(fromSide, toSide, renamedKeys, comparedMoves(trailers));
+  const before = fromSide.result.model;
+  const after = toSide.result.model;
+  const modelDiff = diff(before, after, { renamedKeys });
+  const diagrams = await models.compareDiagrams(collectDiagramPairs(fromSide, toSide, renamedKeys));
+  const changedKeys = new Set(
+    [...modelDiff.added, ...modelDiff.removed, ...modelDiff.changed].map((entry) => entry.key),
+  );
+  const changeCount =
+    diffChangeCount(modelDiff) + diagrams.filter((entry) => !changedKeys.has(entry.process)).length;
+  const { introduced, resolved } = gate.delta;
+  return {
+    mode: query.mode,
+    base: { ref: query.base, commit: baseCommit },
+    head: { ref: query.head, commit: headCommit },
+    mergeBase,
+    from,
+    fromCommittedAt,
+    diff: modelDiff,
+    diagrams,
+    changeCount,
+    diagnosticsDelta: { introduced: [...introduced], resolved: [...resolved] },
+    baseCommitsSinceFork,
+    ...previewNames(
+      before,
+      after,
+      elementChanges(modelDiff),
+      [...introduced, ...resolved],
+      // The renamed elements' old keys, which the diff names in its `key` changes only.
+      [...Object.keys(renamedKeys), ...diagrams.map((entry) => entry.process)] as ElementKey[],
+    ),
+  };
+}
+
+/** The two versions a comparison is about, compiled, with what the app renamed and moved between them. */
+export interface ComparedRefs extends ComparedSides {
+  readonly baseCommit: string;
+  readonly headCommit: string;
+  readonly baseCommitsSinceFork: number | null;
+  readonly fromCommittedAt: string;
+  readonly trailers: ComparedTrailers;
+  readonly renamedKeys: RenamedKeys;
+}
+
+/**
+ * Which two versions `query` compares ({@link compareRefModels} says how), shared with the list of the documents a change
+ * touches (`documents/affected.ts`).
+ *
+ * @throws ApiProblem `ref_not_found`, `unrelated_histories`
+ */
+export async function comparedRefs(
+  deps: CompareDependencies,
+  query: CompareQuery,
+): Promise<ComparedRefs> {
+  const { models } = deps;
   const [baseCommit, headCommit] = await Promise.all([
     models.resolve(query.base),
     models.resolve(query.head),
@@ -84,38 +142,30 @@ export async function compareRefModels(
   const sides = { mergeBase, from, to: headCommit, fromSide, toSide };
   const trailers = await trailersOf(deps, workspace, sides);
   const renamedKeys = await comparedRenames(deps, sides, trailers);
-  const { gate } = changesBetween(fromSide, toSide, renamedKeys, comparedMoves(trailers));
-  const before = fromSide.result.model;
-  const after = toSide.result.model;
-  const modelDiff = diff(before, after, { renamedKeys });
-  const diagrams = await models.compareDiagrams(collectDiagramPairs(fromSide, toSide, renamedKeys));
-  const changedKeys = new Set(
-    [...modelDiff.added, ...modelDiff.removed, ...modelDiff.changed].map((entry) => entry.key),
-  );
-  const changeCount =
-    diffChangeCount(modelDiff) + diagrams.filter((entry) => !changedKeys.has(entry.process)).length;
-  const { introduced, resolved } = gate.delta;
   return {
-    mode: query.mode,
-    base: { ref: query.base, commit: baseCommit },
-    head: { ref: query.head, commit: headCommit },
-    mergeBase,
-    from,
-    fromCommittedAt: fromCommit.committer.date,
-    diff: modelDiff,
-    diagrams,
-    changeCount,
-    diagnosticsDelta: { introduced: [...introduced], resolved: [...resolved] },
+    ...sides,
+    baseCommit,
+    headCommit,
     baseCommitsSinceFork,
-    ...previewNames(
-      before,
-      after,
-      elementChanges(modelDiff),
-      [...introduced, ...resolved],
-      // The renamed elements' old keys, which the diff names in its `key` changes only.
-      [...Object.keys(renamedKeys), ...diagrams.map((entry) => entry.process)] as ElementKey[],
-    ),
+    fromCommittedAt: fromCommit.committer.date,
+    trailers,
+    renamedKeys,
   };
+}
+
+/** What the app renamed from the commit `from` to its descendant `to`, both compiled. */
+export async function renamesSince(
+  deps: CompareDependencies,
+  from: string,
+  to: string,
+): Promise<RenamedKeys> {
+  if (from === to) return {};
+  const [fromSide, toSide] = await Promise.all([
+    deps.models.readCompiled(from),
+    deps.models.readCompiled(to),
+  ]);
+  const sides = { mergeBase: from, from, to, fromSide, toSide };
+  return comparedRenames(deps, sides, await trailersOf(deps, await deps.workspace(), sides));
 }
 
 function refNotFound(ref: string): ApiProblem {

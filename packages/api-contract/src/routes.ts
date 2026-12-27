@@ -43,6 +43,7 @@ import {
 import { CounterChangePreview, CreateCounterChangeRequest } from "./counter-change";
 import { NoContent, Redirect, type RouteDescriptor } from "./descriptor";
 import {
+  AffectedDocumentsResponse,
   ConfirmDocumentParams,
   ConfirmDocumentRequest,
   ConfirmDocumentResponse,
@@ -1886,6 +1887,20 @@ export const ROUTES = {
     status: 200,
     request: { query: CompareQuery },
     response: CompareResponse,
+    errors: ["ref_not_found", "unrelated_histories"],
+  },
+  /**
+   * The documents that the change between two refs touches, with the reasons, and how far each is (#574): the same versions
+   * as `compare` with the same query. A proposal is compared with its target.
+   */
+  affectedDocuments: {
+    method: "GET",
+    path: "/api/v1/compare/documents",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { query: CompareQuery },
+    response: AffectedDocumentsResponse,
     errors: ["ref_not_found", "unrelated_histories"],
   },
   /**

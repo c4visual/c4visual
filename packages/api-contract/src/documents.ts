@@ -1,8 +1,11 @@
 import {
   DOCUMENT_FACT_KINDS,
+  DOCUMENT_KINDS,
   type DocumentKey,
   type ElementKey,
   isElementKey,
+  type OrgKey,
+  type ProcessKey,
 } from "@c4visual/model";
 import { z } from "zod";
 import { AuditTransport } from "./audit";
@@ -297,6 +300,96 @@ export const DocumentStatesResponse = z.object({
 });
 
 export type DocumentStatesResponse = z.infer<typeof DocumentStatesResponse>;
+
+/**
+ * How far a document is in the newer version of a comparison (#574), the first that applies: `elsewhere`, linked with `url`,
+ * so nobody here can judge it; `waiting`, an open proposal for this version changes it; `not-revised`, it shows the mark of
+ * #571, and since the older version its text is the same and nobody confirmed it; `step-changed`, it shows the mark although
+ * somebody did; `taken-over`, no mark, but the department has not confirmed the text; `ready`, approved and no mark.
+ */
+export const AFFECTED_DOCUMENT_STATES = [
+  "not-revised",
+  "step-changed",
+  "waiting",
+  "taken-over",
+  "ready",
+  "elsewhere",
+] as const;
+
+export const AffectedDocumentState = z.enum(AFFECTED_DOCUMENT_STATES);
+
+export type AffectedDocumentState = z.infer<typeof AffectedDocumentState>;
+
+const DocumentKindSchema = z.enum(DOCUMENT_KINDS);
+const OrgKeySchema = z.custom<OrgKey>((value) => isElementKey(value, "org"));
+const ProcessKeySchema = z.custom<ProcessKey>((value) => isElementKey(value, "process"));
+
+/** Why a document is in the list (`AffectedDocumentReason` of `@c4visual/model`). */
+export const AffectedDocumentReasonSchema = z.discriminatedUnion("reason", [
+  z.object({ reason: z.literal("added") }),
+  z.object({ reason: z.literal("removed") }),
+  z.object({ reason: z.literal("text") }),
+  z.object({ reason: z.literal("base-text"), document: DocumentKeySchema }),
+  z.object({ reason: z.literal("facts"), changes: z.array(DocumentTargetChangeSchema) }),
+  z.object({ reason: z.literal("element"), target: AnyElementKey, name: z.string() }),
+]);
+
+export const AffectedDocumentSchema = z.object({
+  /** Its key in the newer version; the former one once it is removed. */
+  document: DocumentKeySchema,
+  name: z.string(),
+  documentKind: DocumentKindSchema.optional(),
+  /** Absent for a document of the catalog. */
+  department: OrgKeySchema.optional(),
+  /** What it is about, with the names of the newer version, or the former ones of what is gone. */
+  places: z.array(
+    z.object({
+      target: AnyElementKey,
+      name: z.string(),
+      step: z.string().optional(),
+      stepName: z.string().optional(),
+    }),
+  ),
+  reasons: z.array(AffectedDocumentReasonSchema),
+  /** `null` for a document that was removed: those come last. */
+  state: AffectedDocumentState.nullable(),
+  /** The open proposal that changes it, for `waiting`; `null` on the list of the proposal itself. */
+  proposal: ProposalNumber.nullable(),
+});
+
+export type AffectedDocumentEntry = z.infer<typeof AffectedDocumentSchema>;
+
+/** A process that is new or whose steps changed. */
+export const AffectedProcessSchema = z.object({
+  process: ProcessKeySchema,
+  name: z.string(),
+  department: OrgKeySchema,
+  change: z.enum(["added", "changed"]),
+  /** On a value stream and without a work instruction, whatever is chosen about the warnings (ADR-0050). */
+  instructionMissing: z.boolean(),
+  /** `review_status` as the model holds it. */
+  reviewStatus: z.string().nullable(),
+  testCases: z.array(
+    z.object({ document: DocumentKeySchema, name: z.string(), state: AffectedDocumentState }),
+  ),
+});
+
+export type AffectedProcessEntry = z.infer<typeof AffectedProcessSchema>;
+
+/**
+ * Answer of `affectedDocuments`: the documents that a change touches, why, and how far each is. A help for the project
+ * team, no finding: nothing is blocked by it.
+ */
+export const AffectedDocumentsResponse = z.object({
+  /** The commits compared: `from` is the branch point in `fork` mode. */
+  from: CommitId,
+  fromCommittedAt: IsoDateTime,
+  commit: CommitId,
+  documents: z.array(AffectedDocumentSchema),
+  processes: z.array(AffectedProcessSchema),
+});
+
+export type AffectedDocumentsResponse = z.infer<typeof AffectedDocumentsResponse>;
 
 /** The commit that brought a change, and the proposal it merged. */
 export const DocumentChangeOrigin = z.object({
