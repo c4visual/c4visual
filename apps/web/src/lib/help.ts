@@ -181,6 +181,13 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
         locale,
       );
     case "e":
+      if (/^\/documents(?:\/|$)/.test(page[2] ?? ""))
+        return guide(
+          de
+            ? "de/use/read-the-architecture#eine-anweisung-lesen-und-drucken"
+            : "use/read-the-architecture#read-and-print-an-instruction",
+          locale,
+        );
       if (/^\/data-sources(?:\/|$)/.test(page[2] ?? ""))
         return guide(
           de

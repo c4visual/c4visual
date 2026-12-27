@@ -41,6 +41,7 @@ export function Sidebar({
     <nav
       id={id}
       aria-label={t("shell.nav.label")}
+      data-shell-part=""
       className={cn(
         "flex flex-col border-border border-r bg-sidebar",
         rail

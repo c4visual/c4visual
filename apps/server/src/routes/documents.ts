@@ -4,7 +4,7 @@ import {
   type DocumentPicture,
   pictureUrl,
 } from "@c4visual/api-contract";
-import { picturesOf } from "@c4visual/model";
+import { type ModelDocument, picturesOf } from "@c4visual/model";
 import type { FastifyInstance } from "fastify";
 import type { DocumentApprovals } from "../documents/approvals.ts";
 import { ApiProblem } from "../errors.ts";
@@ -43,11 +43,24 @@ export function registerDocumentRoutes(
       document.file === undefined || document.content === undefined
         ? null
         : await models.readFile(commit, document.file);
-    const [shown, { approval, basis }] = await Promise.all([
+    const [shown, { approval, basis }, target] = await Promise.all([
       picturesIn(pictures, text ?? ""),
       approvals.approvalAt(params.ref, commit, document),
+      approvals.targetOf(params.ref),
     ]);
-    return { document: document.key, commit, text, pictures: shown, approval, basis };
+    return { document: document.key, commit, text, pictures: shown, approval, target, basis };
+  });
+
+  addContractRoute(app, API.documentLink, async ({ params, query }) => {
+    const found = await approvals.locate(params.key, query.scenario);
+    const place = (ref: string, document: ModelDocument | undefined) =>
+      document === undefined
+        ? null
+        : { ref, document: document.key, content: document.content ?? null };
+    return {
+      main: place("main", found.main),
+      scenario: place(`scenario/${query.scenario}`, found.scenario),
+    };
   });
 
   addContractRoute(app, API.documentVersions, async ({ params }) => {

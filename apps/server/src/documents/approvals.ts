@@ -17,6 +17,7 @@ import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { documentApprovals, documentFactRows, type StoredFactPart, users } from "../db/schema.ts";
 import type { ModelService } from "../model/model-service.ts";
+import { loadProposalByRef } from "../proposals/store.ts";
 import { type Schedule, schedule } from "../schedule.ts";
 import type { RecordAudit, RefUpdateEvent } from "../write/audit.ts";
 import {
@@ -345,6 +346,141 @@ export class DocumentApprovals {
   /** Who stands behind the text of `document` in the version `head`, and what it rests on. */
   async approvalAt(ref: string, head: string, document: ModelDocument): Promise<TextApproval> {
     if (!hasText(document)) return { approval: null, basis: [] };
+    if (refKind(ref) !== "proposal") return this.approvalIn(ref, head, document);
+    const known = await this.beforeProposal(ref, head, document);
+    if (known === null) return { approval: null, basis: [] };
+    const { approval, basis } = await this.approvalIn(known.ref, known.head, known.document);
+    if (known.head === head) return { approval, basis };
+    // Of the lines the proposal has as well, under the names it has for them.
+    const [here, there] = await Promise.all([this.historyOf(head), this.historyOf(known.head)]);
+    const lines: DocumentBasis[] = [];
+    for (const entry of basis) {
+      const then = await there.settle(() => there.earlierKeys(entry.target, known.base));
+      const names = await here.settle(
+        () => new Set(then.flatMap(({ name }) => [...here.laterKeys(name, known.base)])),
+      );
+      const line = document.describes.find(
+        ({ target, step }) => names.has(target) && step === entry.step,
+      );
+      if (line !== undefined) lines.push({ ...entry, target: line.target });
+    }
+    return { approval, basis: lines };
+  }
+
+  /** The branch a proposal is for; `null` for every other ref. */
+  async targetOf(ref: string): Promise<string | null> {
+    if (refKind(ref) !== "proposal") return null;
+    return (await loadProposalByRef(this.db, ref))?.targetRef ?? null;
+  }
+
+  /**
+   * A text of a proposal as it was let in before: in the version the proposal is for, or, when that has another text
+   * by now, in the proposal's own. `null` when the proposal adds or changes it, also back to a text of long ago:
+   * that one was approved for its time, and nobody has let it in again.
+   */
+  private async beforeProposal(
+    ref: string,
+    head: string,
+    document: TextDocument,
+  ): Promise<{ ref: string; head: string; base: string; document: TextDocument } | null> {
+    const models = this.models();
+    const proposal = await loadProposalByRef(this.db, ref);
+    const target = proposal === null ? null : await models.resolve(proposal.targetRef);
+    if (proposal === null || target === null) return { ref, head, base: head, document };
+    const base = await models.mergeBase(target, head);
+    if (base === null) return null;
+    const { then, now } = await this.across(document.key, head, base, target);
+    // Word for word what the target has: let in there, however it got into the proposal.
+    if (now !== undefined && hasText(now) && now.content === document.content) {
+      return { ref: proposal.targetRef, head: target, base, document: now };
+    }
+    return then?.content === document.content ? { ref, head, base, document } : null;
+  }
+
+  /**
+   * The same document on another branch: `then` as it was in `base`, where the two left each other, and `now` as it is in
+   * `other`. A document that is new here has a counterpart only when the other branch has a new one of that key too.
+   */
+  private async across(
+    key: string,
+    head: string,
+    base: string,
+    other: string,
+  ): Promise<{ then: ModelDocument | undefined; now: ModelDocument | undefined }> {
+    const [here, there] = await Promise.all([this.historyOf(head), this.historyOf(other)]);
+    const names = await here.settle(() => here.earlierKeys(key, base));
+    const own = (await this.models().readCompiled(head)).result.model;
+    const then = await this.documentAmong(
+      base,
+      // A name whose element has another one here belongs to that one.
+      names.flatMap(({ name, instead }) =>
+        instead.some((one) => elementOf(own, one) !== undefined) ? [] : [name],
+      ),
+    );
+    if (then !== undefined) {
+      const later = await there.settle(() => there.laterKeys(then.key, base));
+      return { then, now: await this.documentAmong(other, later) };
+    }
+    const known = elementOf((await this.models().readCompiled(base)).result.model, key);
+    return {
+      then,
+      now: known === undefined ? await this.documentAmong(other, [key]) : undefined,
+    };
+  }
+
+  /** The first of `keys` that is a document in the version `commit`. */
+  private async documentAmong(
+    commit: string,
+    keys: Iterable<string>,
+  ): Promise<ModelDocument | undefined> {
+    const { model } = (await this.models().readCompiled(commit)).result;
+    for (const key of keys) {
+      const element = elementOf(model, key);
+      if (element?.kind === "document") return element;
+    }
+    return undefined;
+  }
+
+  /**
+   * The documents a printed key leads to today (#559), on `main` and in the scenario it was printed from: under
+   * the key itself, else under what the app renamed it to since. A key printed from a scenario means the scenario's
+   * document, and `main`'s is that one's counterpart: a key can stand for two documents while a scenario is open.
+   * An archived scenario has no document to open, but still tells what it renamed.
+   */
+  async locate(
+    key: string,
+    scenario: string | undefined,
+  ): Promise<{ main: ModelDocument | undefined; scenario: ModelDocument | undefined }> {
+    const models = this.models();
+    const [main, open] = await Promise.all([
+      models.resolve("main"),
+      scenario === undefined ? null : models.resolve(`scenario/${scenario}`),
+    ]);
+    const find = async (head: string) => {
+      const itself = await this.documentAmong(head, [key]);
+      if (itself !== undefined) return itself;
+      const history = await this.historyOf(head);
+      return this.documentAmong(head, await history.settle(() => history.keysSince(key)));
+    };
+    const side =
+      open ?? (scenario === undefined ? null : await models.archivedScenarioHead(scenario));
+    const there = side === null ? undefined : await find(side);
+    const shown = open === null ? undefined : there;
+    if (main === null) return { main: undefined, scenario: shown };
+    const base = side === null || there === undefined ? null : await models.mergeBase(main, side);
+    if (side === null || there === undefined || base === null) {
+      return { main: await find(main), scenario: shown };
+    }
+    const { now } = await this.across(there.key, side, base, main);
+    // The scenario is gone and never came to main: its own new document is none, main's of that key may be.
+    return { main: now ?? (open === null ? await find(main) : undefined), scenario: shown };
+  }
+
+  private async approvalIn(
+    ref: string,
+    head: string,
+    document: TextDocument,
+  ): Promise<TextApproval> {
     const history = await this.historyOf(head);
     const [approvals, facts] = await Promise.all([
       this.approvalsOf([document.content]),
@@ -435,9 +571,14 @@ export class DocumentApprovals {
     for (const [index, approval] of (await this.shown(known)).entries()) {
       shown.set(known[index] as ApprovalRow, approval);
     }
+    // What a proposal wrote itself is let in by nobody yet, also when it is a text of long ago.
+    const proposal = refKind(ref) === "proposal" ? await loadProposalByRef(this.db, ref) : null;
+    const target = proposal === null ? null : await this.models().resolve(proposal.targetRef);
+    const base = target === null ? null : await this.models().mergeBase(target, head);
     return {
       versions: found.map(({ commit, content }, index) => {
-        const row = rows[index];
+        const own = base !== null && !history.reaches(base, commit.commit);
+        const row = own ? undefined : rows[index];
         return {
           commit: commit.commit,
           at: isoDate(commit.date),

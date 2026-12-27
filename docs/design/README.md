@@ -2893,6 +2893,22 @@ The token roles are in [Editor](#editor).
 - **„Genutzt von“:** a section card like „Vorher / Nachher“, right below it, its entries as that
   section's plain cards, three in a row.
 
+## The page of a document
+
+*Built with #559 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **Layout:** the element pages' row of card and rail. The card holds the text in `text-base` with 28px lines, the size
+  for reading at the workplace; the rail starts with „Angaben“, then „Befunde“ and, for Experts, „Quelle“.
+- **Approval:** the first line of the card, 14px and 600, its explanation in `text-muted`, set off by a `border` line.
+  Plain text, no severity colour: „Übernommen“ is no error. „Gilt ab Go-live“ and the hint to a scenario's text use the
+  info colours.
+- **Text:** headings start one level below the page's title. Tables have `border` lines and a `surface-subtle` head and
+  scroll in themselves. Task lists show boxes in place of the bullets, numbered ones keep their numbers. A picture that
+  is gone is a dashed box with its description.
+- **Comparison:** the blocks, list entries and table rows only one side has on `accent-tint`, named „Unterschied:“ for screen readers.
+- **The printed sheet:** the light theme whatever the screen shows; the head with a 32 mm QR code at the right, then the
+  text, nothing of the app around it.
+
 ## External actors in the catalog tree
 
 The catalog tree of

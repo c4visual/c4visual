@@ -30,6 +30,7 @@ import { Route as AdminPeopleRouteImport } from "./../routes/admin.people";
 import { Route as AdminPicturesRouteImport } from "./../routes/admin.pictures";
 import { Route as AdminRoleAssignmentsRouteImport } from "./../routes/admin.role-assignments";
 import { Route as AdminRoleMappingsRouteImport } from "./../routes/admin.role-mappings";
+import { Route as DKeyRouteImport } from "./../routes/d.$key";
 import { Route as InterviewsIndexRouteImport } from "./../routes/interviews.index";
 import { Route as InterviewsIdRouteImport } from "./../routes/interviews.$id";
 import { Route as InterviewsNotificationsRouteImport } from "./../routes/interviews.notifications";
@@ -64,6 +65,7 @@ import { Route as RRefReviewInterviewsRouteImport } from "./../routes/r.$ref.rev
 import { Route as RRefReviewLocalRouteImport } from "./../routes/r.$ref.review.local";
 import { Route as RRefEDataSourcesIndexRouteImport } from "./../routes/r.$ref.e.data-sources.index";
 import { Route as RRefEDataSourcesKeyRouteImport } from "./../routes/r.$ref.e.data-sources.$key";
+import { Route as RRefEDocumentsKeyRouteImport } from "./../routes/r.$ref.e.documents.$key";
 import { Route as RRefKpisKeyLineageRouteImport } from "./../routes/r.$ref.kpis.$key_.lineage";
 import { Route as RRefProcessIdEditRouteImport } from "./../routes/r.$ref.process.$id_.edit";
 import { Route as RRefReviewProposalsNumberRouteImport } from "./../routes/r.$ref.review.proposals.$number";
@@ -172,6 +174,11 @@ const AdminRoleMappingsRoute = AdminRoleMappingsRouteImport.update({
   id: "/role-mappings",
   path: "/role-mappings",
   getParentRoute: () => AdminRoute,
+} as any);
+const DKeyRoute = DKeyRouteImport.update({
+  id: "/d/$key",
+  path: "/d/$key",
+  getParentRoute: () => rootRouteImport,
 } as any);
 const InterviewsIndexRoute = InterviewsIndexRouteImport.update({
   id: "/",
@@ -345,6 +352,11 @@ const RRefEDataSourcesKeyRoute = RRefEDataSourcesKeyRouteImport.update({
   path: "/e/data-sources/$key",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefEDocumentsKeyRoute = RRefEDocumentsKeyRouteImport.update({
+  id: "/e/documents/$key",
+  path: "/e/documents/$key",
+  getParentRoute: () => RRefRoute,
+} as any);
 const RRefKpisKeyLineageRoute = RRefKpisKeyLineageRouteImport.update({
   id: "/kpis/$key_/lineage",
   path: "/kpis/$key/lineage",
@@ -382,6 +394,7 @@ export interface FileRoutesByFullPath {
   "/admin/pictures": typeof AdminPicturesRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
+  "/d/$key": typeof DKeyRoute;
   "/interviews/$id": typeof InterviewsIdRouteWithChildren;
   "/interviews/notifications": typeof InterviewsNotificationsRoute;
   "/interviews/password": typeof InterviewsPasswordRoute;
@@ -417,6 +430,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/process/": typeof RRefProcessIndexRoute;
   "/r/$ref/review/": typeof RRefReviewIndexRoute;
   "/r/$ref/e/data-sources/$key": typeof RRefEDataSourcesKeyRoute;
+  "/r/$ref/e/documents/$key": typeof RRefEDocumentsKeyRoute;
   "/r/$ref/kpis/$key/lineage": typeof RRefKpisKeyLineageRoute;
   "/r/$ref/process/$id/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
@@ -439,6 +453,7 @@ export interface FileRoutesByTo {
   "/admin/pictures": typeof AdminPicturesRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
+  "/d/$key": typeof DKeyRoute;
   "/interviews/notifications": typeof InterviewsNotificationsRoute;
   "/interviews/password": typeof InterviewsPasswordRoute;
   "/oauth/consent": typeof OauthConsentRoute;
@@ -472,6 +487,7 @@ export interface FileRoutesByTo {
   "/r/$ref/process": typeof RRefProcessIndexRoute;
   "/r/$ref/review": typeof RRefReviewIndexRoute;
   "/r/$ref/e/data-sources/$key": typeof RRefEDataSourcesKeyRoute;
+  "/r/$ref/e/documents/$key": typeof RRefEDocumentsKeyRoute;
   "/r/$ref/kpis/$key/lineage": typeof RRefKpisKeyLineageRoute;
   "/r/$ref/process/$id/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
@@ -498,6 +514,7 @@ export interface FileRoutesById {
   "/admin/pictures": typeof AdminPicturesRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
+  "/d/$key": typeof DKeyRoute;
   "/interviews/$id": typeof InterviewsIdRouteWithChildren;
   "/interviews/notifications": typeof InterviewsNotificationsRoute;
   "/interviews/password": typeof InterviewsPasswordRoute;
@@ -533,6 +550,7 @@ export interface FileRoutesById {
   "/r/$ref/process/": typeof RRefProcessIndexRoute;
   "/r/$ref/review/": typeof RRefReviewIndexRoute;
   "/r/$ref/e/data-sources/$key": typeof RRefEDataSourcesKeyRoute;
+  "/r/$ref/e/documents/$key": typeof RRefEDocumentsKeyRoute;
   "/r/$ref/kpis/$key_/lineage": typeof RRefKpisKeyLineageRoute;
   "/r/$ref/process/$id_/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
@@ -560,6 +578,7 @@ export interface FileRouteTypes {
     | "/admin/pictures"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
+    | "/d/$key"
     | "/interviews/$id"
     | "/interviews/notifications"
     | "/interviews/password"
@@ -595,6 +614,7 @@ export interface FileRouteTypes {
     | "/r/$ref/process/"
     | "/r/$ref/review/"
     | "/r/$ref/e/data-sources/$key"
+    | "/r/$ref/e/documents/$key"
     | "/r/$ref/kpis/$key/lineage"
     | "/r/$ref/process/$id/edit"
     | "/r/$ref/review/proposals/$number"
@@ -617,6 +637,7 @@ export interface FileRouteTypes {
     | "/admin/pictures"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
+    | "/d/$key"
     | "/interviews/notifications"
     | "/interviews/password"
     | "/oauth/consent"
@@ -650,6 +671,7 @@ export interface FileRouteTypes {
     | "/r/$ref/process"
     | "/r/$ref/review"
     | "/r/$ref/e/data-sources/$key"
+    | "/r/$ref/e/documents/$key"
     | "/r/$ref/kpis/$key/lineage"
     | "/r/$ref/process/$id/edit"
     | "/r/$ref/review/proposals/$number"
@@ -675,6 +697,7 @@ export interface FileRouteTypes {
     | "/admin/pictures"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
+    | "/d/$key"
     | "/interviews/$id"
     | "/interviews/notifications"
     | "/interviews/password"
@@ -710,6 +733,7 @@ export interface FileRouteTypes {
     | "/r/$ref/process/"
     | "/r/$ref/review/"
     | "/r/$ref/e/data-sources/$key"
+    | "/r/$ref/e/documents/$key"
     | "/r/$ref/kpis/$key_/lineage"
     | "/r/$ref/process/$id_/edit"
     | "/r/$ref/review/proposals/$number"
@@ -722,6 +746,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren;
   InterviewsRoute: typeof InterviewsRouteWithChildren;
   LoginRoute: typeof LoginRoute;
+  DKeyRoute: typeof DKeyRoute;
   OauthConsentRoute: typeof OauthConsentRoute;
   RRefRoute: typeof RRefRouteWithChildren;
 }
@@ -874,6 +899,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/admin/role-mappings";
       preLoaderRoute: typeof AdminRoleMappingsRouteImport;
       parentRoute: typeof AdminRoute;
+    };
+    "/d/$key": {
+      id: "/d/$key";
+      path: "/d/$key";
+      fullPath: "/d/$key";
+      preLoaderRoute: typeof DKeyRouteImport;
+      parentRoute: typeof rootRouteImport;
     };
     "/interviews/": {
       id: "/interviews/";
@@ -1113,6 +1145,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefEDataSourcesKeyRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/e/documents/$key": {
+      id: "/r/$ref/e/documents/$key";
+      path: "/e/documents/$key";
+      fullPath: "/r/$ref/e/documents/$key";
+      preLoaderRoute: typeof RRefEDocumentsKeyRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/kpis/$key_/lineage": {
       id: "/r/$ref/kpis/$key_/lineage";
       path: "/kpis/$key/lineage";
@@ -1244,6 +1283,7 @@ interface RRefRouteChildren {
   RRefProcessIndexRoute: typeof RRefProcessIndexRoute;
   RRefReviewIndexRoute: typeof RRefReviewIndexRoute;
   RRefEDataSourcesKeyRoute: typeof RRefEDataSourcesKeyRoute;
+  RRefEDocumentsKeyRoute: typeof RRefEDocumentsKeyRoute;
   RRefKpisKeyLineageRoute: typeof RRefKpisKeyLineageRoute;
   RRefProcessIdEditRoute: typeof RRefProcessIdEditRoute;
   RRefReviewProposalsNumberRoute: typeof RRefReviewProposalsNumberRoute;
@@ -1276,6 +1316,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefProcessIndexRoute: RRefProcessIndexRoute,
   RRefReviewIndexRoute: RRefReviewIndexRoute,
   RRefEDataSourcesKeyRoute: RRefEDataSourcesKeyRoute,
+  RRefEDocumentsKeyRoute: RRefEDocumentsKeyRoute,
   RRefKpisKeyLineageRoute: RRefKpisKeyLineageRoute,
   RRefProcessIdEditRoute: RRefProcessIdEditRoute,
   RRefReviewProposalsNumberRoute: RRefReviewProposalsNumberRoute,
@@ -1290,6 +1331,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   InterviewsRoute: InterviewsRouteWithChildren,
   LoginRoute: LoginRoute,
+  DKeyRoute: DKeyRoute,
   OauthConsentRoute: OauthConsentRoute,
   RRefRoute: RRefRouteWithChildren,
 };

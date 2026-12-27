@@ -1146,6 +1146,34 @@ Who may do what is the server's: every reading role writes and replies (not the 
 visitor), Experts, admins and the department's KeyUsers set the state, the author deletes before a
 reply, admins always.
 
+## The page of a document
+
+*How do I do this step, and is the sheet on the wall still the current one?* A work instruction, a test case or a
+system guide ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)) opens on
+`/r/<ref>/e/documents/<key>`; the element page and the search lead there. Everyone reads it, in every mode.
+
+- **The text:** the closed subset of Markdown (ADR-0049 §5), built from elements, never from HTML. Links open only
+  `http`, `https` and `mailto`; pictures come only from the store, enlarge on a click, and say so when they were
+  removed. What is outside the subset stays the text it is written as. A text no page can draw in time is shown as
+  written.
+- **Who stands behind it**, above the text: „Freigegeben von …“ or „Übernommen von …“ with the date and what
+  „Übernommen“ means, „(per git)“ for a push. In a proposal, a text the proposal adds or changes reads „Vorschlag, noch
+  nicht freigegeben“; every other one has the approval of the version the proposal is for.
+- **„Angaben“** in the rail: who is responsible, the date of the version, and what it belongs to: processes with their
+  steps, roles and systems, or systems, modules and interfaces.
+- **In a scenario** the page shows the scenario's text and whether `main` has the same, another or none („Gilt ab
+  Go-live“). „Mit main vergleichen“ puts both whole texts beside each other, below each other on a phone, with the
+  blocks, steps and table rows highlighted that only one of them has.
+- **„Drucken“**, also from the browser's menu, prints a sheet of its own on A4 in the light theme: title, kind,
+  department, the line on the approval, date and short commit of the version, and a QR code; from a scenario also
+  „Szenario …: gilt ab Go-live“. No code on a text that is
+  only proposed, nor on the demo company's.
+- **The code** opens `/d/<key>`, for a print from a scenario with `?scenario=<name>`. It holds no version: it follows
+  the renames the app recorded, asks for the sign-in when needed, and opens `main`, else the scenario. When `main` has
+  another text than the scenario, the page links to the scenario's. When neither has the document, a plain
+  message says that the printout is no longer valid. **This address never changes**, since the sheets hang in the hall.
+- **A document with a `url`** is marked „extern“ and opens the other system in a new tab.
+
 ## View and catalog exports
 
 The existing dropdown button „Exportieren“ sits in each diagram/table page's header action slot

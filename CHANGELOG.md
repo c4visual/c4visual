@@ -46,13 +46,19 @@ existing files.
 
 ### Added
 
+- **A page for every document.** A work instruction, a test case or a system guide opens as a page with its text,
+  its pictures and who stands behind it, on a phone and a tablet too. It prints on A4 with title, version, approval
+  and a **QR code that opens the version valid today**, also after a rename and after signing in. In a scenario the
+  page shows the scenario's text and compares it with the one on `main`. Links in a document open only web and mail
+  addresses, and HTML appears as text
+  ([Read and print an instruction](docs/use/read-the-architecture.md#read-and-print-an-instruction)) (#559).
 - **Who stands behind a text.** From this release on the server records, for every text of a document that comes
   onto `main` or into a scenario, who merged, committed or pushed it, whether the department itself approved it
   („Freigegeben“) or IT took it over („Übernommen“), and the facts of the step it describes at that moment. Texts
   that were there before get their record from their commit and count as taken over. The record names a person,
   is shown to everyone who reads the model and does not expire
   ([security overview](docs/operate/security.md#what-is-stored-where)). The API answers a document's text and its
-  versions for any ref or commit; the page follows in this release (#558).
+  versions for any ref or commit (#558).
 - **Pictures for documents.** PNG, JPEG and WebP pictures of work instructions, test cases and system
   guides are kept in the database, not in git, so one that should never have been uploaded can be deleted for
   good. The server removes the place, the device and other details of a photo before it stores it.

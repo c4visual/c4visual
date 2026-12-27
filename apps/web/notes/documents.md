@@ -1,0 +1,27 @@
+# The page of a document (ADR-0049, #559)
+
+`features/documents/`: `/r/$ref/e/documents/$key` (`document-page.tsx`), and `/d/$key` (`document-link-page.tsx`), the
+address in the printed QR code. **`/d/$key?scenario=` never changes**: the sheets hang in the hall. It has no
+content of its own, asks `documentLink` where the document is today, and sends there.
+
+**Markdown.** `markdown-tree.ts` reads a text with `mdast-util-from-markdown` (micromark, which the Word reader's output is
+tested with) into a tree of the closed subset; `document-markdown.tsx` draws the tree. No HTML string anywhere, no
+`dangerouslySetInnerHTML`. Whatever is not in the subset becomes the text it is written as, taken from the source by its
+place: HTML and link definitions are switched off in the parser, links pass `safeHref`, and only `picture:<hash>` is a
+picture, shown by the `url` the server gave for the hash. `picturesIn` must find what `picturesOf`
+(`@c4visual/model`) finds.
+
+**A hostile text cannot hold up the page.** Some 64 KB texts keep every Markdown parser busy for minutes, and a 20 KB
+table can ask for millions of cells. So the text is read in `markdown.worker.ts`, which is ended after
+`PARSE_LIMIT_MS` (counted from its `ready`, not from the download), and a tree with more than `MAX_PARTS` parts is none:
+then the page shows the text as it is written. The parser's character names use the DOM in browsers;
+`src/lib/character-references.ts` replaces them (alias in `vite.config.ts`).
+
+**Printing** is the page itself with `@media print` rules in `theme/index.css`, bound to `[data-document-page]`, so other
+pages print as before; the shell's parts carry `data-shell-part`. `useLightPrint` takes the `dark` class off while the
+browser prints. The QR code is one SVG path from `uqr`.
+
+**Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has. No Monaco: this page is for every audience.
+
+`DocumentMarkdown` (or `useMarkdownTree` with `MarkdownView`) is the renderer for every other place that shows a
+document. The interview's `AssistantMarkdown` stays apart: it shows no links on purpose.

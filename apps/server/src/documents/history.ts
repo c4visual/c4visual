@@ -397,10 +397,22 @@ export class RefHistory {
 
   /**
    * What `key`, as it was at `commit`, may be called in the version at `index`. Almost always one name; more
-   * when it was renamed on one side of a merge only, or differently on both, where only the version tells.
+   * when it was renamed on one side of a merge only, or differently on both, where only the version tells;
+   * the likely ones first.
    */
   laterKeys(key: string, commit: string, index = 0): ReadonlySet<string> {
-    return new Set(this.later(this.graph.keys, key, commit, index).keys());
+    const names = [...this.later(this.graph.keys, key, commit, index)];
+    return new Set(names.sort(([, a], [, b]) => Number(b) - Number(a)).map(([name]) => name));
+  }
+
+  /**
+   * What an element may be called now that was once called `key`, when nobody knows in which version: what it became
+   * after the last rename that took the name away. None when no recorded rename did.
+   */
+  keysSince(key: string): ReadonlySet<string> {
+    const left = this.graph.keys.naming(key).findLast((step) => step.later.has(key));
+    const before = left === undefined ? undefined : this.parentsOf(left.commit)[0];
+    return before === undefined ? new Set() : this.laterKeys(key, before);
   }
 
   /**

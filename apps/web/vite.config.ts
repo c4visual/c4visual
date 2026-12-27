@@ -29,6 +29,11 @@ export default defineConfig({
         find: /^zod$/,
         replacement: fileURLToPath(new URL("src/lib/zod-jitless.ts", import.meta.url)),
       },
+      // The Markdown parser's character names without the DOM (src/lib/character-references.ts).
+      {
+        find: /^decode-named-character-reference$/,
+        replacement: fileURLToPath(new URL("src/lib/character-references.ts", import.meta.url)),
+      },
     ],
   },
   server: {

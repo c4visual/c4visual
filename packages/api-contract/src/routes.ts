@@ -42,7 +42,14 @@ import {
 } from "./compiled";
 import { CounterChangePreview, CreateCounterChangeRequest } from "./counter-change";
 import { NoContent, Redirect, type RouteDescriptor } from "./descriptor";
-import { DocumentParams, DocumentTextResponse, DocumentVersionsResponse } from "./documents";
+import {
+  DocumentLinkParams,
+  DocumentLinkQuery,
+  DocumentLinkResponse,
+  DocumentParams,
+  DocumentTextResponse,
+  DocumentVersionsResponse,
+} from "./documents";
 import {
   CommitEditsRequest,
   CommitEditsResponse,
@@ -2610,6 +2617,21 @@ export const ROUTES = {
     request: { params: DocumentParams },
     response: DocumentVersionsResponse,
     errors: ["ref_not_found", "element_not_found"],
+  },
+  /**
+   * Where the document of a key is today, on `main` and in a scenario: what a printed code opens (#559). The code
+   * holds the key and no version, so a key of long ago leads to today's document through the renames the app
+   * recorded. Nothing found is an answer, no error.
+   */
+  documentLink: {
+    method: "GET",
+    path: "/api/v1/documents/:key",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: DocumentLinkParams, query: DocumentLinkQuery },
+    response: DocumentLinkResponse,
+    errors: [],
   },
   /**
    * The documents of a version as one zip (`DocumentArchiveFile`, an attachment): the Markdown

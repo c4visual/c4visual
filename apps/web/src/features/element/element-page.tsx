@@ -47,6 +47,16 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
       />
     );
   }
+  if (element?.kind === "document") {
+    return (
+      <Navigate
+        to="/r/$ref/e/documents/$key"
+        params={{ ref: props.currentRef, key: element.key }}
+        search={{ scenario: undefined }}
+        replace
+      />
+    );
+  }
   return (
     <>
       <PageHeader

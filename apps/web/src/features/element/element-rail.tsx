@@ -32,17 +32,20 @@ export function ElementRow(props: { readonly children: ReactNode }) {
   return <div className="flex flex-wrap items-start gap-4">{props.children}</div>;
 }
 
-/** The rail: „Befunde“, then „Quelle“ for Experts. */
+/** The rail: a page's own panel, „Befunde“, then „Quelle“ for Experts. */
 export function ElementRail(props: {
   readonly findings: readonly Diagnostic[];
   readonly model: CompanyModel;
   /** Where the element is declared: the „Quelle“ panel (Expert mode only). */
   readonly source: SourceLocation;
   readonly currentRef: string;
+  /** A page's own panel, above the others (a document's „Angaben“). */
+  readonly children?: ReactNode;
 }) {
   const { audience } = useAudience();
   return (
     <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-4" data-rail="">
+      {props.children}
       <FindingsPanel findings={props.findings} model={props.model} />
       {audience === "expert" && <SourcePanel source={props.source} currentRef={props.currentRef} />}
     </div>

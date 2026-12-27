@@ -303,6 +303,30 @@ Ein **Medienbruch** heißt: Zwischen zwei Schritten gehen Daten ohne Schnittstel
 ins andere, von Hand. Hier gehen Zeit und Qualität verloren, deshalb lohnt sich der Blick hierher
 zuerst.
 
+### Eine Anweisung lesen und drucken
+
+Arbeitsanweisungen, Testfälle und die Anleitungen zu Systemen sind Dokumente mit einer eigenen Seite. Sie finden sie
+mit der Suche und auf der Seite eines Systems oder einer Schnittstelle, die sie beschreiben. Die Seite zeigt den
+Text mit seinen Bildern; *klicken Sie auf ein Bild*, um es zu vergrößern. **Angaben** neben dem Text nennt, wer
+zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rollen und Systemen.
+
+Über dem Text steht, wer hinter ihm steht:
+
+- **Freigegeben von … am …**: Die Abteilung selbst hat diesen Text eingebracht oder, bei einer Systemanleitung, die IT.
+- **Übernommen von … am …**: Die IT hat den Text eingebracht. Die Abteilung hat ihn noch nicht freigegeben.
+- **Vorschlag, noch nicht freigegeben**: Sie sehen eine Änderung, die jemand vorgeschlagen hat.
+
+**Drucken** macht daraus ein Blatt für den Arbeitsplatz: Titel, Stand, dieselbe Zeile zur Freigabe und ein QR-Code.
+*Scannen Sie den Code*, um die Fassung zu öffnen, die heute gilt; sind Sie nicht angemeldet, fragt C4visual danach
+und öffnet dann das Dokument. So sehen Sie, ob das Blatt an der Wand noch das aktuelle ist. Gibt es das Dokument
+nicht mehr, sagt die Seite, dass der Ausdruck nicht mehr gilt.
+
+In einem [Szenario](scenarios.md) zeigt die Seite den Text für die Zukunft. **Mit main vergleichen** stellt ihn neben
+den, der heute gilt, und hebt die Unterschiede hervor.
+
+Ein Dokument, das in einem anderen System liegt, ist mit **extern** gekennzeichnet; **Im anderen System öffnen** führt
+dorthin.
+
 ## Sehen, wer welche Stammdaten führt
 
 **Stammdaten** öffnet die **Datenhoheitsmatrix**. Im Beispielunternehmen ist jede Zeile ein System

@@ -1809,6 +1809,77 @@
     "pictureMissing": "Bild fehlt",
     "pictureRemoved": "Bild entfernt"
   },
+  "documents": {
+    "approval": {
+      "approved": "Freigegeben von {{person}} am {{date}}",
+      "approvedUnnamed": "Freigegeben am {{date}}",
+      "git": "(per git)",
+      "none": "Noch nicht freigegeben",
+      "proposed": "Vorschlag, noch nicht freigegeben",
+      "takenOver": "Übernommen von {{person}} am {{date}}",
+      "takenOverUnnamed": "Übernommen am {{date}}"
+    },
+    "compare": {
+      "close": "Schließen",
+      "different": "Unterschied:",
+      "failed": "Der Text aus main konnte nicht geladen werden.",
+      "help": "Beide Texte ganz. Farbig hinterlegt ist, was nur auf einer Seite so steht.",
+      "main": "Heute (main)",
+      "open": "Mit main vergleichen",
+      "scenario": "Szenario {{name}}",
+      "title": "Vergleich mit main"
+    },
+    "gone": {
+      "description": "Der heutige Stand enthält es nicht mehr. Der Ausdruck gilt also nicht mehr. Fragen Sie die Abteilung nach der aktuellen Anweisung.",
+      "descriptionScenario": "Weder der heutige Stand noch das Szenario {{name}} enthält es. Der Ausdruck gilt also nicht mehr. Fragen Sie die Abteilung nach der aktuellen Anweisung.",
+      "title": "Dieses Dokument gibt es nicht mehr"
+    },
+    "page": {
+      "about": "Angaben",
+      "allSystems": "Die Systeme insgesamt",
+      "belongsTo": "Gehört zu",
+      "department": "Zuständig",
+      "elsewhere": "Dieses Dokument liegt in einem anderen System:",
+      "external": "extern",
+      "fromGoLive": "Gilt ab Go-live: Heute gibt es dieses Dokument auf main noch nicht.",
+      "noText": "Zu diesem Dokument gibt es keinen lesbaren Text. Die Befunde sagen, woran es liegt.",
+      "openExternal": "Im anderen System öffnen",
+      "openScenario": "Fassung im Szenario öffnen",
+      "otherInScenario": "Ihr Ausdruck stammt aus dem Szenario {{name}}. Dort steht ein anderer Text; hier sehen Sie den, der heute gilt.",
+      "otherOnMain": "Heute gilt auf main ein anderer Text.",
+      "sameOnMain": "Derselbe Text gilt heute auf main.",
+      "systems": "IT",
+      "takenOverHelp": "Übernommen heißt: Die IT hat den Text eingebracht. Die Abteilung hat ihn noch nicht freigegeben.",
+      "takenOverHelpCatalog": "Übernommen heißt: Der Text wurde eingebracht, aber noch von keinem Experten freigegeben.",
+      "version": "Stand",
+      "wholeDepartment": "Die Abteilung insgesamt"
+    },
+    "picture": {
+      "close": "Schließen",
+      "enlarge": "Bild vergrößern: {{alt}}",
+      "enlargeUnnamed": "Bild ohne Beschreibung vergrößern",
+      "missing": "Bild fehlt",
+      "noDescription": "Bild ohne Beschreibung",
+      "removed": "Bild entfernt",
+      "title": "Bild"
+    },
+    "print": {
+      "button": "Drucken",
+      "code": "QR-Code zur aktuellen Fassung dieses Dokuments",
+      "codeHelp": "Der Code öffnet die Fassung, die heute gilt.",
+      "noVersion": "Stand nicht ermittelbar",
+      "scenario": "Szenario {{name}}: gilt ab Go-live",
+      "version": "Stand {{date}} · Version {{id}}"
+    },
+    "text": {
+      "asWritten": "Der Text ließ sich nicht aufbereiten. Er steht hier so, wie er geschrieben ist.",
+      "done": "Erledigt",
+      "loading": "Text wird geladen …",
+      "newTab": "(öffnet in neuem Tab)",
+      "open": "Offen",
+      "table": "Tabelle"
+    }
+  },
   "edit": {
     "diffSummary": {
       "added": "{{kind}} „{{name}}“ hinzufügen",
