@@ -28,7 +28,9 @@ Before you change anything, check three things at the top:
    scenario goes to that scenario, not to `main`. A snapshot is read-only: choose `main` again.
 
 **To review** collects your department's findings by what they are about, such as a Medienbruch (a manual handover
-between systems) in one of your processes, or a tool of your own that IT does not know yet.
+between systems) in one of your processes, or a tool of your own that IT does not know yet. There and in
+**Diagnostics**, **Record data flow** at a manual handover opens the form with the systems and data filled in, and **Review successor** opens a
+suggested follow-up process, which you confirm or decline.
 
 ## Work through what waits
 
@@ -44,7 +46,8 @@ your departments together.
 | **Changed together with the step** | Instructions an Expert changed together with their step | **Read**, and choose **Still valid** if it is right |
 
 An entry goes as soon as it is settled. The line below names the documents an Expert took over that nobody of your department has confirmed yet, for
-example after a Word import. You can confirm them, but nobody waits for it, so the number leaves them out.
+example after a Word import. You can confirm them, but nobody waits for it, so the number leaves them out. Look first at a link in this line that names a
+changed step: there the text may no longer fit.
 
 The list belongs to the version you have open. If something waits in a scenario or on `main` as well, a line at the end says so and leads there.
 
@@ -53,8 +56,6 @@ can still approve it yourself.
 
 If your admin has set up email, you hear by mail when a document needs your approval. On Mondays you also get a short summary if
 something new came to the list, with numbers only. You turn both off in the account menu under **Notifications** with **Review requests**.
-
-In **Diagnostics**, choose **Record data flow** on a manual handover to open your department’s form with the systems and data filled in. **Review successor** takes you to the suggested process hand-off where you can confirm or decline it.
 
 ## How a change becomes a proposal
 
@@ -287,7 +288,7 @@ You write a work instruction or a test case right in C4visual, as in a word proc
    shows it to somebody else first.
 
 *Correct a text:* open the document and choose **Edit**. **Change details** renames it or moves it to another step,
-**Delete document** stands below the text. When an Expert has a Rückfrage about your proposal, **Change proposal** leads
+**Delete document** stands below the text. When somebody asks for changes to your proposal (a Rückfrage), **Change proposal** leads
 back to your text, and the correction goes into the same proposal.
 
 If approving does not work, for example because `main` has just changed, your text is not lost: it waits as a proposal, and
@@ -304,7 +305,7 @@ Steps on the left, the expected result on the right. When it is missing, the edi
 
 When somebody else proposes a text for your department, an Expert or a colleague, you decide whether it is right.
 
-1. Open **Review** in the navigation. Proposals that change nothing but documents carry **documents only**; **Documents
+1. In **My area**, choose **Review and approve** under **To do**. Or open **Review** in the navigation: proposals that change nothing but documents carry **documents only**; **Documents
    only** under **Content** shows just these.
 2. Open the proposal. **Changed documents** shows the text to read: what is new is underlined, what is gone is struck
    through, and a new picture stands beside the old one. **Whole text** shows all of it.
@@ -314,16 +315,31 @@ When somebody else proposes a text for your department, an Expert or a colleague
 You do not see **Approve** when the proposal also changes something else, such as a step of the process. A line under the
 title says who decides then.
 
+### What an approval says
+
+With **Approve** or **Save and approve** you say: *this text is right for the step as it is today.* From then on your name
+and the date stand above the text, for everybody who reads it, and on every printout. An approval has no expiry date.
+
+- *You may approve your own text.* C4visual keeps who wrote it and who approved it, and says so when that was one person.
+- *Would a mistake be expensive or dangerous?* Then let a second person read the text. Choose **Save as proposal**: it asks the other
+  key users of your department, or the Experts when there is no other one.
+- *An Expert can accept a text as well.* It then reads **Taken over by … on …**: the text applies, but your department has
+  not said yet that it is right. **Still valid** above the text says so.
+
 ## Confirm that an instruction still holds
 
 When a step gets another system, another role or other data, its instructions say so by themselves: **Step changed since the
-approval**. Nothing is blocked, and the text stays in force. But somebody of your department should look at it.
+approval** (or **Step changed since the text was taken over**). Nothing is blocked, and the text stays in force. But somebody of your department should look at it.
 
 1. Under **Instructions** choose your **Department** and then **Step changed**. The list shows the texts to check;
    **Test cases** beside it has its own.
 2. Open one. The box above the text says what changed: **System: before … now …**, since when, and with which proposal.
 3. *The text is still right?* Choose **Still valid**. Your name then stands above the text, and the box is gone.
    *It is not?* Choose **Edit** and correct it. The new text is approved for the step as it is now.
+
+*When is **Still valid** right?* When you have read the text against the step and every sentence and every picture still
+fits, for example because another role does the step now and the text names none. When the step runs in another system, the buttons and
+pictures are rarely the same: then correct the text.
 
 The same button stands above a text that an Expert took over. With it you approve the text for your department, also when no step changed.
 
@@ -499,7 +515,7 @@ can upload them. Most key users do not need this: the forms cover the usual chan
 | *Waits for approval by Sales* | It changes only documents, and the key users of that department can approve it |
 | **Changes requested** | IT or a key user of the department has a question for you ([Answer a Rückfrage](#answer-a-rückfrage)) |
 | **Accepted** | The change applies now; every view shows it |
-| **Declined** | IT closed it; the reason is on the proposal |
+| **Declined** | IT or a key user of the department closed it; the reason is on the proposal |
 | **Withdrawn** | You closed it yourself |
 
 Click a proposal: its page shows **What changes**, the **Check result**, the **Conversation** and

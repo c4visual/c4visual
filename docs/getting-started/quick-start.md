@@ -119,6 +119,8 @@ Vertrieb, and a change Julia proposes there waits for `expert` or `admin` under 
   changes** on the landscape: what the scenario adds, changes and removes.
 - *A process.* **Processes**, then Order-to-Cash: the BPMN diagram with the systems and data of each
   step, across six departments.
+- *An instruction.* **Instructions**, then Bestellung anlegen: the text with its picture, who took it over and the step it
+  belongs to. **Print** adds a QR code; on your company's server it opens the version valid that day.
 - *Search.* <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac) finds every system, process and master data
   object.
 

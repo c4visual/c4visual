@@ -39,7 +39,23 @@ function variants(patch: string): Readonly<Record<string, string>> {
       return `@@ -${start},${Number(count) + 1} `;
     }),
     "a file without its last newline": `${patch}\\ No newline at end of file\n`,
-    "a new file": patch.replace(/^--- a\/.*$/m, "--- /dev/null"),
+    "a file that exists added again": patch.replace(/^--- a\/.*$/m, "--- /dev/null"),
+    "a new file": `${patch}diff --git a/catalog/x.c4v b/catalog/x.c4v
+new file mode 100644
+--- /dev/null
++++ b/catalog/x.c4v
+@@ -0,0 +1,2 @@
++eins
++zwei
+`,
+    "a new file in two hunks": `${patch}--- /dev/null
++++ b/catalog/x.c4v
+@@ -0,0 +1 @@
++eins
+@@ -0,0 +2 @@
++zwei
+`,
+    "a deleted file": patch.replace(/^\+\+\+ b\/.*$/m, "+++ /dev/null"),
     "a renamed file": patch.replace(/^\+\+\+ b\//m, "+++ b/renamed/"),
     "a file twice": `${patch}${patch}`,
     "a stray line after a hunk": patch.replace(/^diff /m, "stray\ndiff "),
