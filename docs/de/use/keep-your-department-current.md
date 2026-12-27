@@ -282,11 +282,16 @@ Zwischenablage.
    los. Ein Strich oder eine Zahl mit Punkt am Anfang einer Zeile beginnt eine Liste.
 4. Fügen Sie ein Bildschirmfoto mit Strg+V ein, ziehen Sie eine Datei in den Text oder wählen Sie **Bild einfügen**.
    Beschreiben Sie in wenigen Worten, was das Bild zeigt. Nehmen Sie Bilder ohne Namen und Kundendaten.
-5. **Speichern …**, dann **Vorschlag senden**. Text, Bilder und Angaben gehen zusammen zur Prüfung.
+5. **Speichern …**, dann **Speichern und freigeben**: Der Text gilt sofort, mit Ihrem Namen als Freigabe. **Als Vorschlag
+   speichern** zeigt ihn vorher jemand anderem.
 
 *Einen Text korrigieren:* Öffnen Sie das Dokument und wählen Sie **Bearbeiten**. Über **Angaben ändern** benennen Sie es
 um oder ordnen es einem anderen Schritt zu, **Dokument löschen** steht unter dem Text. Hat ein Experte eine Rückfrage zu Ihrem
 Vorschlag, führt **Vorschlag ändern** wieder zu Ihrem Text, und die Korrektur kommt in denselben Vorschlag.
+
+Klappt das Freigeben nicht, etwa weil sich `main` gerade geändert hat, geht Ihr Text nicht verloren: Er wartet als Vorschlag,
+und der Dialog nennt den Grund. Ein Experte speichert einen Text direkt; dann steht **Übernommen von …** darüber, bis Ihre
+Abteilung ihn bestätigt.
 
 Was Sie noch nicht gespeichert haben, bleibt als Entwurf in diesem Browser. Hat inzwischen jemand anders den Text
 geändert, zeigt C4visual beide Fassungen, und Sie entscheiden, welche gilt.
@@ -294,6 +299,20 @@ geändert, zeigt C4visual beide Fassungen, und Sie entscheiden, welche gilt.
 ::: tip Ein Testfall braucht eine Tabelle
 Schritte links, erwartetes Ergebnis rechts. Fehlt sie, sagt es der Editor. Speichern können Sie trotzdem.
 :::
+
+## Eine Anleitung freigeben
+
+Schlägt jemand anders einen Text für Ihre Abteilung vor, ein Experte oder eine Kollegin, entscheiden Sie, ob er stimmt.
+
+1. Öffnen Sie **Prüfung** in der Navigation. Vorschläge, die nichts als Dokumente ändern, tragen **nur Dokumente**; **Nur
+   Dokumente** unter **Inhalt** zeigt nur diese.
+2. Öffnen Sie den Vorschlag. **Geänderte Dokumente** zeigt den Text zum Lesen: Neues ist unterstrichen, Entferntes
+   durchgestrichen, und ein neues Bild steht neben dem alten. **Ganzer Text** zeigt alles.
+3. Stimmt er? **Freigeben**. Die neue Fassung gilt sofort. Ist ein Satz unklar, wählen Sie **Rückfrage** und schreiben Ihre
+   Frage. **Ablehnen** schließt den Vorschlag und fragt nach dem Grund.
+
+**Freigeben** fehlt, wenn der Vorschlag auch etwas anderes ändert, zum Beispiel einen Schritt des Prozesses. Eine Zeile unter
+dem Titel sagt, wer dann entscheidet.
 
 ## Word-Dateien einbringen
 
@@ -449,7 +468,8 @@ die üblichen Änderungen ab.
 | Status | Bedeutet |
 |---|---|
 | **in Prüfung bei der IT** | Die IT hat noch nicht entschieden |
-| **Rückfrage** | Die IT hat eine Frage an Sie ([Eine Rückfrage beantworten](#eine-rückfrage-beantworten)) |
+| *wartet auf Freigabe durch Vertrieb* | Er ändert nur Dokumente, und die Key-User dieser Abteilung können ihn freigeben |
+| **Rückfrage** | Die IT oder ein Key-User der Abteilung hat eine Frage an Sie ([Eine Rückfrage beantworten](#eine-rückfrage-beantworten)) |
 | **übernommen** | Die Änderung gilt jetzt; jede Ansicht zeigt sie |
 | **abgelehnt** | Die IT hat ihn geschlossen; der Grund steht am Vorschlag |
 | **zurückgezogen** | Sie haben ihn selbst geschlossen |
@@ -476,7 +496,7 @@ Vorschlag aus einem Abteilungsinterview ergänzt nur die IT; dort antworten Sie 
 
 ## Eine Rückfrage beantworten
 
-Hat ein Experte eine Frage zu Ihrem Vorschlag, markiert er seinen Kommentar als Rückfrage, eine Bitte
+Hat ein Experte oder ein Key-User der Abteilung eine Frage zu Ihrem Vorschlag, markiert er seinen Kommentar als Rückfrage, eine Bitte
 um Änderung.
 
 1. In **Meine Vorschläge** trägt der Vorschlag dann **Rückfrage** und darunter, wer gefragt hat. Eine

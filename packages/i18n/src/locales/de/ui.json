@@ -2152,7 +2152,8 @@
           "rights": "Ihre Rechte haben sich geändert. Jemand anderes muss ihn freigeben.",
           "unknown": "Beim Freigeben ist etwas schiefgegangen. Ob der Text schon gilt, zeigt die Seite des Vorschlags #{{number}}."
         },
-        "title": "Dokument speichern"
+        "title": "Dokument speichern",
+        "titleHint": "So steht die Änderung in der Prüfung und in der Versionsgeschichte. Höchstens {{max}} Zeichen."
       },
       "saveButton": "Speichern …",
       "sessionEnded": "Ihr Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",

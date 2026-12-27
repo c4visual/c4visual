@@ -256,7 +256,8 @@ function PieceView({
   if (state === "same") return <Inlines nodes={nodes} />;
   const Mark = state === "added" ? "ins" : "del";
   return (
-    <Mark className={cn("rounded-sm", state === "added" ? ADDED : REMOVED)}>
+    // Apart from its neighbour: a "2" struck beside a new "3" must not read as 23.
+    <Mark className={cn("mx-0.5 rounded-sm", state === "added" ? ADDED : REMOVED)}>
       <Spoken state={state} />
       <Inlines nodes={nodes} />
     </Mark>
@@ -278,7 +279,7 @@ function PictureChange({ pair }: { readonly pair: PicturePair }) {
     );
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2" data-picture-change="picture">
+    <div className="my-2 grid gap-3 sm:grid-cols-2" data-picture-change="picture">
       {(["before", "after"] as const).map((side) => (
         <figure
           key={side}

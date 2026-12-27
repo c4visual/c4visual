@@ -2973,6 +2973,23 @@ The token roles are in [Editor](#editor).
 - **In „Prüfung“:** the same bar above the list with „Vorschläge eines Word-Imports“, checkboxes as the first column, and the
   confirmation in the merge dialog's look.
 
+## Reviewing a document
+
+*Built with #570 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **„Geänderte Dokumente“:** the review page's panel and element blocks. Below the field lines the text in the document page's
+  look. **New** words are underlined in `accent` on `accent-tint`, **removed** ones struck through in `text-muted`; a whole new
+  or removed paragraph, entry or row has a 3px bar at its left instead of the underline (`accent` on `accent-tint`,
+  `border-control`). Never colour alone, and „Neu:“ / „Entfernt:“ for screen readers. No green or red: they are for findings.
+- **Pictures:** two bordered cards side by side, below each other on a phone, „Bisher“ and „Neu“, the new one with an `accent`
+  border on `accent-tint`.
+- **What is left out** reads „… 4 Abschnitte unverändert“ in `text-muted`; the segmented control „Geänderte Stellen“ |
+  „Ganzer Text“ stands above the text with the legend.
+- **Who approves:** the bordered neutral note under the header. „Freigeben“ is the header's primary button, its confirmation the
+  merge dialog with other words; what an Expert should know stands there as a neutral note.
+- **„Fassungen“:** a card of the rail, 13px, the day and time in 600, „aktuell“ as a neutral chip, „Vergleichen“ as an accent text
+  button. The dialog (900px) has two selects, the text, and „Ältere Fassung wieder vorschlagen“ as its primary.
+
 ## Writing a document
 
 *Built with #568 without a drawn design; the owner signs it off on that story's screenshots.*

@@ -18,7 +18,7 @@ import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
-import { proposalTitle } from "../editor/save";
+import { PROPOSAL_TITLE_MAX, proposalTitle } from "../editor/save";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
 import {
   ReviewFooter,
@@ -209,6 +209,7 @@ export function SaveDocumentDialog(props: {
               {sendsProposal(modes) && (alone || preview !== undefined) && (
                 <ReviewProposalSection
                   title={shownTitle}
+                  hint={t("documents.write.save.titleHint", { max: PROPOSAL_TITLE_MAX })}
                   onTitle={(next) => {
                     submit.reset();
                     save.reset();

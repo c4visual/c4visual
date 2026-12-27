@@ -38,7 +38,7 @@ push, interview) changes the workspace with one shape and names itself from one 
   `payload_too_large` (`maxFiles`, the server's limits) over `maxFiles`. The server runs it before
   `parseRequest`, so neither the schemas' `FILE_CHANGES_MAX` nor the value budget refuses such a
   set first; `hasFileLists(route)` names the routes (`commitChanges`, `createProposal`,
-  `commitToProposal`, `previewEdits`, `commitEdits`, `stageUpload`). The largest valid set
+  `createAndMergeProposal`, `commitToProposal`, `previewEdits`, `commitEdits`, `stageUpload`). The largest valid set
   (`maxFiles` upserts, or a recorded move of half as many files, with `FILE_CHANGES_MAX`
   renamed keys; a full batch of operations with `maxFiles` generated files) fits
   `REQUEST_VALUES_MAX` (`test/request-limits.test.ts`).

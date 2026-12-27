@@ -2152,7 +2152,8 @@
           "rights": "Your rights have changed. Somebody else has to approve it.",
           "unknown": "Something went wrong while approving. The page of proposal #{{number}} shows whether the text applies already."
         },
-        "title": "Save document"
+        "title": "Save document",
+        "titleHint": "This is how the change is listed in the review and in the version history. At most {{max}} characters."
       },
       "saveButton": "Save …",
       "sessionEnded": "Your text stays here. Sign in again in a new tab, then save here.",
@@ -6986,7 +6987,7 @@
       "all": "All in review",
       "empty": "You have not sent any proposals yet.",
       "status": {
-        "department": "waits for approval by {{department}}",
+        "department": "Waits for approval by {{department}}",
         "open": "In review by IT"
       },
       "title": "My proposals"

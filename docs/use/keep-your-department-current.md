@@ -259,11 +259,15 @@ You write a work instruction or a test case right in C4visual, as in a word proc
    number with a full stop at the start of a line begins a list.
 4. Paste a screenshot with Ctrl+V, drag a file into the text or choose **Insert picture**. Say in a few words what the
    picture shows. Take pictures without names and customer data.
-5. **Save …**, then **Send proposal**. Text, pictures and details go for review together.
+5. **Save …**, then **Save and approve**: the text applies at once, with your name as the approval. **Save as proposal**
+   shows it to somebody else first.
 
 *Correct a text:* open the document and choose **Edit**. **Change details** renames it or moves it to another step,
 **Delete document** stands below the text. When an Expert has a Rückfrage about your proposal, **Change proposal** leads
 back to your text, and the correction goes into the same proposal.
+
+If approving does not work, for example because `main` has just changed, your text is not lost: it waits as a proposal, and
+the dialog says why. An Expert saves a text directly; it then reads **Taken over by … on …** until your department confirms it.
 
 What you have not saved yet stays in this browser as a draft. When somebody else changed the text in the meantime,
 C4visual shows both versions, and you decide which one counts.
@@ -271,6 +275,20 @@ C4visual shows both versions, and you decide which one counts.
 ::: tip A test case needs a table
 Steps on the left, the expected result on the right. When it is missing, the editor says so. You can save all the same.
 :::
+
+## Approve an instruction
+
+When somebody else proposes a text for your department, an Expert or a colleague, you decide whether it is right.
+
+1. Open **Review** in the navigation. Proposals that change nothing but documents carry **documents only**; **Documents
+   only** under **Content** shows just these.
+2. Open the proposal. **Changed documents** shows the text to read: what is new is underlined, what is gone is struck
+   through, and a new picture stands beside the old one. **Whole text** shows all of it.
+3. Is it right? **Approve**. The new version applies at once. Is a sentence unclear, choose **Request changes** and write
+   your question. **Decline** closes the proposal and asks for the reason.
+
+You do not see **Approve** when the proposal also changes something else, such as a step of the process. A line under the
+title says who decides then.
 
 ## Bring in Word files
 
@@ -417,7 +435,8 @@ can upload them. Most key users do not need this: the forms cover the usual chan
 | Status | Means |
 |---|---|
 | **In review by IT** | IT has not decided yet |
-| **Changes requested** | IT has a question for you ([Answer a Rückfrage](#answer-a-rückfrage)) |
+| *Waits for approval by Sales* | It changes only documents, and the key users of that department can approve it |
+| **Changes requested** | IT or a key user of the department has a question for you ([Answer a Rückfrage](#answer-a-rückfrage)) |
 | **Accepted** | The change applies now; every view shows it |
 | **Declined** | IT closed it; the reason is on the proposal |
 | **Withdrawn** | You closed it yourself |
@@ -444,7 +463,7 @@ interview is amended only by IT; there you reply in the conversation.
 
 ## Answer a Rückfrage
 
-When an Expert has a question about your proposal, they mark their comment as a Rückfrage, a
+When an Expert, or a key user of the department, has a question about your proposal, they mark their comment as a Rückfrage, a
 request for changes.
 
 1. In **My proposals** the proposal then carries **Changes requested** and, below it, who asked. An

@@ -11,7 +11,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { refQueryKey, useSession } from "../../lib/api";
-import { formatIsoDate } from "../portfolio/portfolio";
+import { fullTime } from "../../lib/relative-time";
 import type { Compiled } from "../views/compiled";
 import { usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
@@ -65,7 +65,8 @@ export function DocumentVersions(props: {
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {list.slice(0, all ? undefined : SHOWN).map((version, index) => {
             const { approval } = version;
-            const date = formatIsoDate(version.at.slice(0, 10), locale);
+            // With the time: a text is often corrected twice on one day.
+            const date = fullTime(new Date(version.at), locale);
             return (
               <li key={version.commit} className="space-y-0.5" data-version={version.commit}>
                 <p className="flex flex-wrap items-center gap-2 font-semibold">
@@ -159,7 +160,10 @@ function VersionsDialog(props: {
   const { access } = useDocumentAccess(currentRef);
   const place = document.department ?? "catalog";
   const modes = access(place);
-  const date = (index: number) => formatIsoDate((versions[index]?.at ?? "").slice(0, 10), locale);
+  const date = (index: number) => {
+    const at = versions[index]?.at;
+    return at === undefined ? "" : fullTime(new Date(at), locale);
+  };
   const nameOf = (index: number) => {
     const version = versions[index];
     const person = version?.approval?.person ?? version?.author;

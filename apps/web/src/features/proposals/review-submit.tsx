@@ -104,6 +104,8 @@ export function ReviewProposalSection(props: {
   readonly title: string;
   readonly onTitle: (title: string) => void;
   readonly disabled: boolean;
+  /** Under the field, where the dialog has other buttons than „Als Vorschlag senden“. */
+  readonly hint?: string;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -124,7 +126,7 @@ export function ReviewProposalSection(props: {
           className={FIELD}
         />
         <span id={`${id}-title-hint`} className="text-text-muted text-xs">
-          {t("proposals.local.proposal.titleHint", { max: PROPOSAL_TITLE_MAX })}
+          {props.hint ?? t("proposals.local.proposal.titleHint", { max: PROPOSAL_TITLE_MAX })}
         </span>
       </div>
     </DialogSection>

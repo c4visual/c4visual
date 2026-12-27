@@ -4,7 +4,7 @@
 (`url: route.path`, the route's role, token scope, `grantAware` and status, `parseRequest`
 before the handler; with the option `fileLimits`, `fileListsTooLarge` before that: more file
 entries than the configured `maxFiles` is 413 `payload_too_large` on `commitChanges`,
-`previewEdits`, `commitEdits`, `createProposal`, `commitToProposal` and `stageUpload`, and the
+`previewEdits`, `commitEdits`, `createProposal`, `createAndMergeProposal`, `commitToProposal` and `stageUpload`, and the
 option on a route without file lists (`hasFileLists`) throws when it is registered), the token, role-mapping
 and auth routes included (`logout` answers 204 when
 its handler returns `undefined`; the OIDC routes return the reply they redirected). Departments
