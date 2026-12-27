@@ -121,6 +121,7 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
             <>
               <ElementDetails
                 elementKey={element.key}
+                stepSequences={compiled.data.stepSequences}
                 model={compiled.data.model}
                 diagnostics={compiled.data.diagnostics}
                 currentRef={props.currentRef}

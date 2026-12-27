@@ -207,13 +207,14 @@ describe("Mein Bereich page", () => {
       );
     }
     expect(columns.map((column) => [...column.children].map(regionName))).toEqual([
-      ["Meine Prozesse"],
+      ["Meine Prozesse", "Unsere Anleitungen"],
       ["Rollen und Systeme", "Unsere Daten", "Kennzahlen und Berichte"],
     ]);
     // The reading and keyboard order is the visual one: the left column, then the middle one top
     // to bottom, then the rail (also the one column of a narrow window); no CSS order moves a card.
     expect(topRegions("[data-content-grid]")).toEqual([
       "Meine Prozesse",
+      "Unsere Anleitungen",
       "Rollen und Systeme",
       "Unsere Daten",
       "Kennzahlen und Berichte",
@@ -232,6 +233,20 @@ describe("Mein Bereich page", () => {
     );
     expect(screen.queryByRole("region", { name: "Änderung vorschlagen" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Änderung vorschlagen" })).toHaveLength(1);
+  });
+
+  test("a process of a value stream without an instruction is a warning that opens it (C4V-DOC-006)", async () => {
+    await renderApp({
+      url: "/r/main/my-area",
+      session: VERTRIEB_KEYUSER,
+      workspace: await workspace(),
+    });
+    const findings = within(await screen.findByRole("region", { name: /^Zu prüfen/ }));
+    const link = findings.getByRole("link", { name: "Prozess öffnen" });
+    expect(link.getAttribute("href")).toBe("/r/main/process/o2c");
+    const card = link.closest("li, article, [data-finding]") ?? link.parentElement?.parentElement;
+    expect(card?.textContent).toContain("Warnung");
+    expect(card?.textContent).toContain("Der Prozess „Order-to-Cash“ auf dem Abschnitt „Auftrag“");
   });
 
   test("„Unsere Daten“: the Stammdaten we maintain and their fields, then our Bewegungsdaten", async () => {

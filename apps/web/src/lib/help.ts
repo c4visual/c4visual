@@ -110,6 +110,13 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
           : "use/keep-your-department-current#open-my-area",
         locale,
       );
+    case "instructions":
+      return guide(
+        de
+          ? "de/use/read-the-architecture#eine-anweisung-lesen-und-drucken"
+          : "use/read-the-architecture#read-and-print-an-instruction",
+        locale,
+      );
     case "process":
       if (page[2]?.endsWith("/edit"))
         return guide(

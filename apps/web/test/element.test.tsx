@@ -14,7 +14,7 @@ async function workspace() {
 describe("element facts", () => {
   test("a system: category, owner, sites, parts; used by departments, roles and processes", async () => {
     const { model, diagnostics } = await exampleCompiled();
-    const facts = elementFacts(model, diagnostics, "element:erp");
+    const facts = elementFacts(model, diagnostics, "element:erp", {});
     const names = facts?.details.map((fact) => fact.name);
     expect(names).toEqual(expect.arrayContaining(["category", "owner", "sites", "parts"]));
     const usedBy = facts?.usage.find((fact) => fact.name === "usedBy")?.values ?? [];
@@ -27,13 +27,13 @@ describe("element facts", () => {
 
   test("a capability gap has its finding; master data its lead and consumers", async () => {
     const { model, diagnostics } = await exampleCompiled();
-    const gap = elementFacts(model, diagnostics, "capability:qualitaetspruefung");
+    const gap = elementFacts(model, diagnostics, "capability:qualitaetspruefung", {});
     expect(gap?.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(["C4V-CAP-001"]);
-    const group = elementFacts(model, diagnostics, "data:material.konstruktion");
+    const group = elementFacts(model, diagnostics, "data:material.konstruktion", {});
     expect(group?.details.find((fact) => fact.name === "leading")?.values).toEqual([
       { kind: "element", key: "element:plm" },
     ]);
-    expect(elementFacts(model, diagnostics, "element:nope")).toBeUndefined();
+    expect(elementFacts(model, diagnostics, "element:nope", {})).toBeUndefined();
   });
 
   test("diagnostic messages use display names, DSL paths for Experts", async () => {

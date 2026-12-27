@@ -15,6 +15,7 @@
 | `/r/$ref/masterdata/transaction-data` | Stammdaten, tab Bewegungsdaten: the transaction data ([stammdaten-fields-and-records.md](stammdaten-fields-and-records.md)); the tab and its palette entry in KeyUser and Expert mode only; `/r/$ref/masterdata/transactions` |
 | `/r/$ref/masterdata/data-model` | Stammdaten, tab Datenmodell: „Diagramm \| Busmatrix“. Search `view` (`busMatrix`: the bus matrix under the coverage line, absent: the data model diagram, the default), `focus` (a record's key, `data:…`: its star; only with the diagram), `colorBy` (`leadingSystem`; only with the diagram); [stammdaten-fields-and-records.md](stammdaten-fields-and-records.md). The tab and its two palette entries („Datenmodell“, „Busmatrix“) in KeyUser and Expert mode only; the page itself, its star and the links „Im Datenmodell zeigen“ (KPI page, record page, Berichtswesen) in every mode; the shell fills the window only for the bus matrix (`fillsWindow`); the hyphen keeps it apart from every data id |
 | `/r/$ref/masterdata/$id` | Stammdaten map of one object (`material` → `data:material`) plus its „Felder“ and the matrix; the id of transaction data (`rechnung` → `data:rechnung`) shows that record's page; every tab's segment holds a hyphen, so every data id has this page; `matrix` and `transactions`, the tabs' former segments, send to their tab (a guarded `navigate({ replace: true })` in an effect, not `<Navigate>`, which loops on re-render; the matrix's search kept) when no data has that id |
+| `/r/$ref/instructions` | Anleitungen: the documents by process ([documents.md](documents.md)); search `department` (org key), `role` (role key), `list` (`tests`, `systems`), `q` |
 | `/r/$ref/kpis` | Kennzahlen, tab Kennzahlen: the KPI catalogue ([kpis.md](kpis.md)); search `q` (text: id, name, alias), `department` (org key), `withoutData` (`true`) |
 | `/r/$ref/kpis/reports` | Kennzahlen, tab Berichte: the report inventory; search `q`, `department` |
 | `/r/$ref/kpis/origin` | Kennzahlen, tab Herkunft: the coverage report „Herkunft der Kennzahlen“ ([kpis.md](kpis.md)); search `q`, `department`, `report` (report key), `sourced` (`yes`, `no`); the tab shows on a ref with physical tables; the „Bis zur Quelle belegt“ tile opens it with `sourced=no`, the lineage diagram's grey card with `sourced=no` and, for a report, `report` |
@@ -56,6 +57,7 @@ validated search over the raw one, so a key left out keeps its raw value
 
 The sidebar and the palette list `NAV_ENTRIES` (`components/shell/navigation.ts`): the six entries
 of the designs (Landschaft, Mein Bereich, Prozesse, Stammdaten, Fähigkeiten, Architektur) with
+„Anleitungen“ after Prozesse and
 „Kennzahlen“ between Stammdaten and Fähigkeiten (its tab „Berichte“,
 `KPI_TABS`, follows it in the palette as Architektur's tables follow theirs; Stammdaten's tabs
 „Bewegungsdaten“ and „Datenmodell“ and the Datenmodell's „Busmatrix“ (an entry with a `search`), `MASTER_DATA_TABS`, follow Stammdaten in the modes their `audiences` name), the
@@ -63,7 +65,7 @@ Editor (palette: "Editor öffnen"), then Diagnosen and, last and for every role,
 (clipboard-with-check icon; in the sidebar, not the palette, with the count badge of the
 proposal activity, see Prüfung). An entry with an `audience` shows only in that
 mode (`navEntriesFor`: the Editor in Expert mode). An entry is active while a matched route id
-starts with its `section`. The two tables of Architektur (`ARCHITECTURE_TABLES`: "Schnittstellen",
+starts with its `section`; a document's page belongs to „Anleitungen“ (`isActiveEntry`). The two tables of Architektur (`ARCHITECTURE_TABLES`: "Schnittstellen",
 "Prozesse × Systeme") are tabs of that page, so the sidebar has no entry for them; the
 palette lists them after the Architektur entry ("Katalog"), with the table icon, each in its
 `audiences` and, with `roles`, only for those roles („Kommentare“: Experts and admins, #425). From 780px the

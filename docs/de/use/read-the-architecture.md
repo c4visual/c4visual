@@ -305,8 +305,14 @@ zuerst.
 
 ### Eine Anweisung lesen und drucken
 
-Arbeitsanweisungen, Testfälle und die Anleitungen zu Systemen sind Dokumente mit einer eigenen Seite. Sie finden sie
-mit der Suche und auf der Seite eines Systems oder einer Schnittstelle, die sie beschreiben. Die Seite zeigt den
+**Anleitungen** in der Navigation listet jedes Dokument beim Prozess, zu dem es gehört. *Tippen Sie ein Wort* aus der
+Anleitung, dem Prozess oder dem Schritt in das Feld oben, oder wählen Sie Ihre **Abteilung** und Ihre **Rolle**: Dann
+sehen Sie nur, womit Ihre Rolle arbeitet. C4visual merkt sich beides in diesem Browser. **Testfälle** und **Zu
+Systemen** daneben zeigen die übrigen Dokumente. Die Adresse der Seite enthält Ihre Auswahl; so kann Ihr Intranet auf
+alle Anleitungen des Lagers verlinken.
+
+Ein Dokument steht auch auf der Seite der Rolle, die damit arbeitet, und auf der Seite des Systems oder der
+Schnittstelle, die es beschreibt; die Seite eines Systems listet auch die Dokumente zu seinen Modulen. Die Seite eines Dokuments zeigt den
 Text mit seinen Bildern; *klicken Sie auf ein Bild*, um es zu vergrößern. **Angaben** neben dem Text nennt, wer
 zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rollen und Systemen.
 

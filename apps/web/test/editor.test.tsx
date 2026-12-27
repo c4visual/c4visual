@@ -687,6 +687,7 @@ describe("entries", () => {
       "Landschaft",
       "Mein Bereich",
       "Prozesse",
+      "Anleitungen",
       "Stammdaten",
       "Kennzahlen",
       "Fähigkeiten",

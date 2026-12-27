@@ -12,6 +12,7 @@ import {
   type Diagnostic,
   type ModelElement,
   portfolioDateFindings,
+  type StepSequences,
 } from "@c4visual/model";
 import {
   type ElementFacts,
@@ -329,6 +330,7 @@ export interface ElementPanelAction {
 export function ElementPanel(props: {
   readonly elementKey: string;
   readonly model: CompanyModel;
+  readonly stepSequences: StepSequences;
   readonly diagnostics: readonly Diagnostic[];
   readonly currentRef: string;
   readonly onClose: () => void;
@@ -341,7 +343,7 @@ export function ElementPanel(props: {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const technical = audience === "expert";
-  const facts = elementFacts(props.model, props.diagnostics, props.elementKey);
+  const facts = elementFacts(props.model, props.diagnostics, props.elementKey, props.stepSequences);
   const { locale } = useLocale();
   if (facts === undefined) return null;
   const sheet = props.sheet === true;
@@ -426,10 +428,11 @@ export function ElementPanel(props: {
 export function ElementDetails(props: {
   readonly elementKey: string;
   readonly model: CompanyModel;
+  readonly stepSequences: StepSequences;
   readonly diagnostics: readonly Diagnostic[];
   readonly currentRef: string;
 }) {
-  const facts = elementFacts(props.model, props.diagnostics, props.elementKey);
+  const facts = elementFacts(props.model, props.diagnostics, props.elementKey, props.stepSequences);
   if (facts === undefined) return null;
   return <ElementBody {...props} facts={facts} />;
 }

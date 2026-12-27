@@ -28,6 +28,7 @@ import {
   type CompanyModel,
   type DataKey,
   type Diagnostic,
+  isElementKey,
   type OrgKey,
   parseElementKey,
   type Severity,
@@ -54,6 +55,7 @@ import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { departmentOptions, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import { DocumentLinks } from "../documents/instructions-page";
 import type { DataFieldStart } from "../edit/edit-form";
 import { EditPanel, type EditPanelOpen, PANEL_FORM } from "../edit/edit-panel";
 import { DATA_FIELD_FORM } from "../edit/forms/data-field-form";
@@ -81,6 +83,7 @@ import { StateMessage } from "../views/view-frame";
 import {
   type DepartmentArea,
   departmentArea,
+  departmentDocuments,
   type MaintainedGroup,
   myAreaDepartment,
 } from "./my-area-data";
@@ -487,6 +490,7 @@ function MyArea(props: {
                     </p>
                   ))}
                 </AreaPanel>
+                <InstructionsPanel area={area} compiled={compiled} currentRef={currentRef} />
               </div>
               <div data-content-column="" className={CONTENT_COLUMN}>
                 <UsagePanel
@@ -533,6 +537,7 @@ function MyArea(props: {
             <FindingsPanel
               findings={area.findings}
               model={model}
+              currentRef={currentRef}
               onRecordDataFlow={recordDataFlow}
             />
             {proposes && <MyProposalsPanel currentRef={currentRef} model={model} />}
@@ -1372,10 +1377,84 @@ function HolderItem(props: {
   );
 }
 
+/**
+ * „Unsere Anleitungen“ (#560): the department's work instructions and test cases by process, as on the page
+ * „Anleitungen“, which the link below opens for this department.
+ */
+function InstructionsPanel(props: {
+  readonly area: DepartmentArea;
+  readonly compiled: Compiled;
+  readonly currentRef: string;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { area, compiled, currentRef } = props;
+  const groups = useMemo(
+    () => departmentDocuments(compiled, area.key, locale),
+    [compiled, area.key, locale],
+  );
+  return (
+    <AreaPanel label={t("explore.myArea.instructions.title")}>
+      {groups.length === 0 ? (
+        <Quiet>{t("explore.myArea.instructions.empty")}</Quiet>
+      ) : (
+        groups.map((group) => (
+          <div key={group.key ?? ""} className="flex min-w-0 flex-col gap-2">
+            <h3 className={LIST_LABEL}>{group.name ?? t("documents.list.noProcess")}</h3>
+            <DocumentLinks documents={group.documents} currentRef={currentRef} kinds />
+          </div>
+        ))
+      )}
+      <Link
+        to="/r/$ref/instructions"
+        params={{ ref: currentRef }}
+        search={{ department: area.key }}
+        className="font-semibold text-[13px]"
+      >
+        {t("explore.myArea.instructions.all")}
+      </Link>
+    </AreaPanel>
+  );
+}
+
+/** From a finding about a document to where it is solved: the process without an instruction, or the document. */
+function DocumentFindingLink(props: {
+  readonly diagnostic: Diagnostic;
+  readonly currentRef: string;
+}) {
+  const { t } = useTranslation();
+  const { diagnostic, currentRef } = props;
+  const { target } = diagnostic;
+  if (!diagnostic.code.startsWith("C4V-DOC-") || target === undefined) return null;
+  const className = "mt-1.5 block font-semibold text-[13px]";
+  if (isElementKey(target, "process")) {
+    return (
+      <Link
+        to="/r/$ref/process/$id"
+        params={{ ref: currentRef, id: dslPath(target) }}
+        className={className}
+      >
+        {t("explore.myArea.findings.openProcess")}
+      </Link>
+    );
+  }
+  return isElementKey(target, "document") ? (
+    <Link
+      to="/r/$ref/e/documents/$key"
+      params={{ ref: currentRef, key: target }}
+      search={{ scenario: undefined }}
+      className={className}
+    >
+      {t("explore.myArea.findings.openDocument")}
+    </Link>
+  ) : null;
+}
+
 /** "Zu prüfen · n": the department's findings as cards, in the one diagnostic renderer's words. */
 function FindingsPanel(props: {
   readonly findings: readonly Diagnostic[];
   readonly model: CompanyModel;
+  readonly currentRef: string;
   /** "Datenfluss erfassen" on a Medienbruch: only with the edit panel. */
   readonly onRecordDataFlow?: ((finding: Diagnostic) => void) | undefined;
 }) {
@@ -1428,6 +1507,7 @@ function FindingsPanel(props: {
                   {t("explore.myArea.findings.recordDataFlow")}
                 </button>
               )}
+              <DocumentFindingLink diagnostic={diagnostic} currentRef={props.currentRef} />
             </span>
           </div>
         ))
