@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { InstructionsPage } from "../features/documents/instructions-page";
 import { parseInstructionsSearch } from "../features/documents/instructions-search";
 
 /**
- * „Anleitungen“: `?department=org:lager&role=role:lager.lagerist&list=tests&q=retoure` (`instructions-search.ts`), so a
- * company can link to the instructions of one department from its intranet.
+ * „Anleitungen“: `?department=org:lager&role=role:lager.lagerist&list=tests` (`instructions-search.ts`), so a company can
+ * link to the instructions of one department from its intranet.
  */
 export const Route = createFileRoute("/r/$ref/instructions")({
   validateSearch: parseInstructionsSearch,
@@ -19,7 +19,15 @@ function InstructionsRoute() {
       key={ref}
       currentRef={ref}
       search={Route.useSearch()}
-      onSearch={(search) => void navigate({ search, replace: true, resetScroll: false })}
+      query={useLocation({ select: ({ state }) => state.instructionsQuery }) ?? ""}
+      onSearch={(search, query) =>
+        void navigate({
+          search,
+          state: query === "" ? {} : { instructionsQuery: query },
+          replace: true,
+          resetScroll: false,
+        })
+      }
     />
   );
 }

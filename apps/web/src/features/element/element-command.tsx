@@ -42,6 +42,31 @@ const RANKINGS = new WeakMap<
   { readonly search: string; readonly ranked: PaletteMatch[] }
 >();
 
+/** The keys of the elements the palette lists for a search, by name or by another text. */
+export function usePaletteElementKeys(currentRef: string, search: string): ReadonlySet<string> {
+  const elements = usePaletteElements(currentRef);
+  return useMemo(
+    () => new Set(sharedRanking(elements, search).map(({ element }) => element.key)),
+    [elements, search],
+  );
+}
+
+function usePaletteElements(currentRef: string): readonly PaletteElement[] {
+  const plainT = usePlainT();
+  const { locale } = useLocale();
+  const { audience } = useAudience();
+  const model = useCompiled(currentRef).data?.model;
+  const categoryLabel = useCallback<CategoryLabel>(
+    (set, value) => enumLabel(plainT, set, value),
+    [plainT],
+  );
+  return useMemo(
+    () =>
+      model === undefined ? NO_ELEMENTS : sharedElements(model, locale, audience, categoryLabel),
+    [model, locale, audience, categoryLabel],
+  );
+}
+
 /** The palette elements of a model, built once for both groups (the label follows the locale). */
 function sharedElements(
   model: Parameters<typeof paletteElements>[0],
@@ -85,6 +110,11 @@ const FULL_TEXT_MARK = "\uE000";
  */
 const FULL_TEXT_SCORE = 1e-9;
 
+/** The cmdk value of an entry something else than cmdk chose, at `index` of its group (see {@link paletteFilter}). */
+export function chosenValue(index: number, value: string): string {
+  return `${FULL_TEXT_MARK}${index} ${value}`;
+}
+
 /**
  * The palette's cmdk filter: cmdk's own, except for a full-text match, which
  * `rankPaletteElements` already chose and which scores `FULL_TEXT_SCORE`, less for each later
@@ -117,21 +147,9 @@ export function ElementCommandGroup(props: {
 }) {
   const { t } = useTranslation();
   const plainT = usePlainT();
-  const { locale } = useLocale();
-  const { audience } = useAudience();
   const navigate = useNavigate();
   const search = useCommandState((state) => state.search);
-  const { data } = useCompiled(props.currentRef);
-  const model = data?.model;
-  const categoryLabel = useCallback<CategoryLabel>(
-    (set, value) => enumLabel(plainT, set, value),
-    [plainT],
-  );
-  const elements = useMemo(
-    () =>
-      model === undefined ? NO_ELEMENTS : sharedElements(model, locale, audience, categoryLabel),
-    [model, locale, audience, categoryLabel],
-  );
+  const elements = usePaletteElements(props.currentRef);
   const ranked = useMemo(() => sharedRanking(elements, search), [elements, search]);
   const fullText = props.part === "fullText";
   const matches = ranked.filter(({ rank }) => (rank === FULL_TEXT_RANK) === fullText);
@@ -164,7 +182,7 @@ export function ElementCommandGroup(props: {
             key={element.key}
             value={
               fullText
-                ? `${FULL_TEXT_MARK}${index} ${element.name} ${element.key}`
+                ? chosenValue(index, `${element.name} ${element.key}`)
                 : `${element.name} ${element.key}`
             }
             keywords={fullText ? [] : [...element.keywords]}

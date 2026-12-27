@@ -6,6 +6,7 @@ import {
   type CompanyModel,
   compareElementKeys,
   compareStrings,
+  type DocumentKey,
   documentFacts,
   type ElementKey,
   elementsOfKind,
@@ -70,24 +71,57 @@ interface Entry {
   }[];
 }
 
-function entriesOf({ model, stepSequences }: Workspace): Entry[] {
-  return elementsOfKind(model, "document").map((document) => {
-    const roles = new Set<string>();
-    const targets = new Map<ElementKey, { key: ElementKey; name: string; steps: string[] }>();
-    for (const { target, step, parts } of documentFacts(model, stepSequences, document)) {
-      const element = model.elements[target];
-      if (element === undefined) continue;
-      const entry = targets.get(element.key) ?? { key: element.key, name: element.name, steps: [] };
-      targets.set(element.key, entry);
-      for (const part of parts) {
-        for (const { fact, key, name } of part.facts) {
-          if (fact === "performer" && key !== undefined) roles.add(key);
-          if (fact === "name" && step !== undefined && name !== undefined) entry.steps.push(name);
-        }
+function entriesOf(workspace: Workspace): Entry[] {
+  return elementsOfKind(workspace.model, "document").map((document) =>
+    entryOf(workspace, document),
+  );
+}
+
+function entryOf({ model, stepSequences }: Workspace, document: ModelDocument): Entry {
+  const roles = new Set<string>();
+  const targets = new Map<ElementKey, { key: ElementKey; name: string; steps: string[] }>();
+  for (const { target, step, parts } of documentFacts(model, stepSequences, document)) {
+    const element = model.elements[target];
+    if (element === undefined) continue;
+    const entry = targets.get(element.key) ?? { key: element.key, name: element.name, steps: [] };
+    targets.set(element.key, entry);
+    for (const part of parts) {
+      for (const { fact, key, name } of part.facts) {
+        if (fact === "performer" && key !== undefined) roles.add(key);
+        if (fact === "name" && step !== undefined && name !== undefined) entry.steps.push(name);
       }
     }
-    return { document, list: listOf(document), roles, targets: [...targets.values()] };
-  });
+  }
+  return { document, list: listOf(document), roles, targets: [...targets.values()] };
+}
+
+/** The processes with their steps, or the systems, a document is about. */
+export function documentPlaces(
+  workspace: Workspace,
+  document: ModelDocument,
+): readonly { readonly name: string; readonly steps: readonly string[] }[] {
+  return entryOf(workspace, document).targets;
+}
+
+/**
+ * The documents whose texts are searched while a department or a role is chosen: theirs from every list, and the
+ * guides to systems, which belong to nobody and hold the error messages everybody looks for. `undefined`: all.
+ */
+export function searchedDocuments(
+  workspace: Workspace,
+  { department, role }: Pick<InstructionFilter, "department" | "role">,
+): DocumentKey[] | undefined {
+  if (department === undefined && role === undefined) return undefined;
+  const departments =
+    department === undefined ? undefined : departmentsBelow(workspace.model, department);
+  return entriesOf(workspace)
+    .filter(
+      ({ document, list, roles }) =>
+        list === "systems" ||
+        ((departments?.has(document.department as OrgKey) ?? true) &&
+          (role === undefined || roles.has(role))),
+    )
+    .map(({ document }) => document.key as DocumentKey);
 }
 
 /** The groups of the page: each process or system with its documents by name, those of none last. */

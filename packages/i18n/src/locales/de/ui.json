@@ -1866,7 +1866,7 @@
       "noProcess": "Ohne Prozess",
       "none": "Hier gibt es noch keine Dokumente.",
       "role": "Rolle",
-      "search": "Anleitung, Prozess oder Schritt suchen",
+      "search": "Name, Prozess oder Wort im Text suchen",
       "show": "Anzeigen",
       "steps_one": "Schritt: {{names}}",
       "steps_other": "Schritte: {{names}}",
@@ -1923,6 +1923,18 @@
       "step": "Schritt „{{step}}“",
       "title": "Anleitungen",
       "whole": "Zum ganzen Prozess"
+    },
+    "search": {
+      "all": "Alle Treffer unter „Anleitungen“ zeigen",
+      "best": "Das sind die besten {{count}} von {{total}} Treffern. Ein weiteres Wort grenzt die Suche ein.",
+      "failed": "Die Texte konnten nicht durchsucht werden",
+      "help": "Dokumente aller Listen, auch nach den Wörtern in ihren Texten gefunden",
+      "more_one": "{{count}} weiterer Treffer",
+      "more_other": "{{count}} weitere Treffer",
+      "palette": "In Anleitungen",
+      "pending": "Texte werden durchsucht …",
+      "someWords": "Kein Dokument enthält alle Wörter. Diese enthalten die meisten davon.",
+      "title": "Weitere Treffer"
     },
     "text": {
       "asWritten": "Der Text ließ sich nicht aufbereiten. Er steht hier so, wie er geschrieben ist.",
