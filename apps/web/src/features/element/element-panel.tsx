@@ -12,6 +12,7 @@ import {
   type Diagnostic,
   type ModelElement,
   portfolioDateFindings,
+  type StepSequences,
 } from "@c4visual/model";
 import {
   type ElementFacts,
@@ -426,10 +427,11 @@ export function ElementPanel(props: {
 export function ElementDetails(props: {
   readonly elementKey: string;
   readonly model: CompanyModel;
+  readonly stepSequences: StepSequences;
   readonly diagnostics: readonly Diagnostic[];
   readonly currentRef: string;
 }) {
-  const facts = elementFacts(props.model, props.diagnostics, props.elementKey);
+  const facts = elementFacts(props.model, props.diagnostics, props.elementKey, props.stepSequences);
   if (facts === undefined) return null;
   return <ElementBody {...props} facts={facts} />;
 }

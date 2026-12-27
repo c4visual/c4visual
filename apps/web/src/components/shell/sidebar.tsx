@@ -9,7 +9,7 @@ import {
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { Brand, BrandFooter } from "./brand";
-import { navEntriesFor, REVIEW_ENTRY_ID } from "./navigation";
+import { isActiveEntry, navEntriesFor, REVIEW_ENTRY_ID } from "./navigation";
 
 /**
  * Main navigation: brand, then the views, the editor (Expert mode) and the review pages at the
@@ -51,7 +51,7 @@ export function Sidebar({
     >
       <Brand compact={rail} />
       {navEntriesFor(audience).map((view) => {
-        const active = routeIds.some((id) => id.startsWith(view.section));
+        const active = isActiveEntry(view, routeIds);
         const Icon = view.icon;
         const label = t(view.label);
         const badge = view.id === REVIEW_ENTRY_ID ? activity : undefined;
@@ -61,6 +61,8 @@ export function Sidebar({
             key={view.id}
             to={view.to}
             params={{ ref: currentRef }}
+            // Without it the router marks each entry whose address the page's begins with.
+            activeOptions={{ exact: true }}
             aria-current={active ? "page" : undefined}
             aria-label={rail || name !== label ? name : undefined}
             title={rail ? label : undefined}

@@ -43,6 +43,7 @@ describe("command palette", () => {
       "Katalog",
       "Schnittstellen",
       "Prozesse × Systeme",
+      "Anleitungen",
       "Diagnosen",
       "Prüfung",
       "Hilfe",

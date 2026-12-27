@@ -207,13 +207,14 @@ describe("Mein Bereich page", () => {
       );
     }
     expect(columns.map((column) => [...column.children].map(regionName))).toEqual([
-      ["Meine Prozesse"],
+      ["Meine Prozesse", "Unsere Anleitungen"],
       ["Rollen und Systeme", "Unsere Daten", "Kennzahlen und Berichte"],
     ]);
     // The reading and keyboard order is the visual one: the left column, then the middle one top
     // to bottom, then the rail (also the one column of a narrow window); no CSS order moves a card.
     expect(topRegions("[data-content-grid]")).toEqual([
       "Meine Prozesse",
+      "Unsere Anleitungen",
       "Rollen und Systeme",
       "Unsere Daten",
       "Kennzahlen und Berichte",

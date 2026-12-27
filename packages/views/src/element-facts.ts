@@ -11,8 +11,10 @@ import {
   type DataField,
   type DataPath,
   type Diagnostic,
+  type DocumentKey,
   departmentUsage,
   describedTarget,
+  documentFacts,
   documentsByElement,
   type ElementKey,
   elementsOfKind,
@@ -23,6 +25,7 @@ import {
   type PortfolioField,
   type ProcessStep,
   portfolioFields,
+  type StepSequences,
   schemaDialect,
   systemOf,
   systemUsers,
@@ -234,6 +237,8 @@ export function elementFacts(
   model: CompanyModel,
   diagnostics: readonly Diagnostic[],
   key: string,
+  /** Who performs a step by its lane, for a role's documents; without it only the steps' own roles count. */
+  stepSequences: StepSequences = {},
 ): ElementFacts | undefined {
   const element = findElement(model, key);
   if (element === undefined) return undefined;
@@ -243,11 +248,7 @@ export function elementFacts(
     portfolio: portfolioFields(model, element),
     usage: present([
       ...usageOf(model, element),
-      // The documents that describe it (spec 1.6): of a process also those of one of its steps.
-      fact(
-        "documents",
-        elements((documentsByElement(model)[element.key] ?? []).map((entry) => entry.document)),
-      ),
+      fact("documents", elements(documentsAbout(model, element, stepSequences))),
       // Keyboard access to the same direct interfaces that a pointer can select on the canvas.
       fact(
         "interfaces",
@@ -260,6 +261,34 @@ export function elementFacts(
     ]),
     diagnostics: diagnostics.filter((diagnostic) => diagnostic.target === element.key),
   };
+}
+
+/**
+ * The documents about an element (spec 1.6): of a process also those of one of its steps, of a system also those of
+ * its modules and of a module those of its system, since the one is not understood without the other; of a role
+ * those of the steps it performs.
+ */
+function documentsAbout(
+  model: CompanyModel,
+  element: ModelElement,
+  stepSequences: StepSequences,
+): DocumentKey[] {
+  if (element.kind === "role") {
+    return elementsOfKind(model, "document")
+      .filter((document) =>
+        documentFacts(model, stepSequences, document).some(({ parts }) =>
+          parts.some(({ facts }) =>
+            facts.some(({ fact: kind, key }) => kind === "performer" && key === element.key),
+          ),
+        ),
+      )
+      .map(({ key }) => key);
+  }
+  const about: ElementKey[] = [element.key];
+  if (element.kind === "system") about.push(...childrenOf(model, element.key, ["module"]));
+  if (element.kind === "module") about.push(element.parent);
+  const documents = documentsByElement(model);
+  return about.flatMap((key) => (documents[key] ?? []).map((entry) => entry.document));
 }
 
 /**

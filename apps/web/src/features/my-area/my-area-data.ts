@@ -23,6 +23,7 @@ import {
   type RoleKey,
   sequenceOf,
 } from "@c4visual/model";
+import { type InstructionGroup, instructionGroups } from "../documents/instructions-data";
 import { type ProcessSummary, processSummary } from "../process-journey/journey-data";
 import type { Compiled } from "../views/compiled";
 
@@ -126,6 +127,18 @@ export interface DepartmentArea {
   readonly reports: readonly Report[];
   /** What to review, in the diagnostics' sorted order. */
   readonly findings: readonly Diagnostic[];
+}
+
+/**
+ * „Unsere Anleitungen“: the department's own work instructions and test cases by process, those of no process last. Not
+ * those of the departments below it: each of them has its own area.
+ */
+export function departmentDocuments(
+  compiled: Pick<Compiled, "model" | "stepSequences">,
+  department: OrgKey,
+  locale: string,
+): InstructionGroup[] {
+  return instructionGroups(compiled, { list: "department", department }, locale);
 }
 
 function elementOf(model: CompanyModel, key: string): ModelElement | undefined {

@@ -1,0 +1,267 @@
+/**
+ * „Anleitungen“ (`/r/$ref/instructions`, #560): every document by the process it belongs to, found by name, by department
+ * or by role; test cases and the guides to systems are lists of their own beside the work instructions. For
+ * somebody who does not know C4visual: a click in the sidebar, a click on the instruction.
+ */
+import { isElementKey, type OrgKey, type RoleKey } from "@c4visual/model";
+import { Link } from "@tanstack/react-router";
+import { useEffect, useId, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { PageHeader } from "../../components/shell/page-header";
+import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { FilterSelect } from "../proposals/proposal-list-page";
+import { type Compiled, useCompiled } from "../views/compiled";
+import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
+import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
+import { StateMessage } from "../views/view-frame";
+import {
+  type GroupedDocument,
+  INSTRUCTION_LISTS,
+  type InstructionGroup,
+  type InstructionList,
+  instructionChoices,
+  instructionCounts,
+  instructionGroups,
+} from "./instructions-data";
+import {
+  type InstructionsChoice,
+  type InstructionsSearch,
+  rememberChoice,
+  rememberedChoice,
+} from "./instructions-search";
+
+interface PageProps {
+  readonly currentRef: string;
+  readonly search: InstructionsSearch;
+  readonly onSearch: (search: InstructionsSearch) => void;
+}
+
+export function InstructionsPage(props: PageProps) {
+  const { t } = useTranslation();
+  const compiled = useCompiled(props.currentRef);
+  return (
+    <>
+      <PageHeader
+        eyebrow={t("nav.instructions")}
+        title={t("documents.list.title")}
+        subtitle={t("documents.list.subtitle")}
+      />
+      <StateMessage
+        loading={compiled.isPending}
+        error={compiled.error}
+        step="model"
+        currentRef={props.currentRef}
+      />
+      {compiled.data !== undefined && <Instructions {...props} compiled={compiled.data} />}
+    </>
+  );
+}
+
+function Instructions({
+  compiled,
+  currentRef,
+  search,
+  onSearch,
+}: PageProps & { readonly compiled: Compiled }) {
+  const { t } = useTranslation();
+  const pt = usePlainT();
+  const { locale } = useLocale();
+  const { model } = compiled;
+  // An address that names a department or a role wins over what this browser remembers.
+  const named = search.department !== undefined || search.role !== undefined;
+  const [remembered, setRemembered] = useState((): InstructionsChoice => {
+    const { department, role } = rememberedChoice();
+    return {
+      department:
+        department !== undefined && findElement(model, department) ? department : undefined,
+      role: role !== undefined && findElement(model, role) ? role : undefined,
+    };
+  });
+  const { department, role } = named ? search : remembered;
+  const restored = !named && (department !== undefined || role !== undefined);
+  // The address then says what the page shows, so copying it shares the same list.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the page opens without a choice
+  useEffect(() => {
+    if (restored) onSearch({ ...search, department, role });
+  }, [restored]);
+  const list = search.list ?? "instructions";
+  const [query, setQuery] = useState(search.q ?? "");
+  const searchId = useId();
+
+  const counts = useMemo(() => instructionCounts(model), [model]);
+  const choices = useMemo(
+    () => instructionChoices(compiled, { list, department }),
+    [compiled, list, department],
+  );
+  const groups = useMemo(
+    () => instructionGroups(compiled, { list, department, role, query }, locale),
+    [compiled, list, department, role, query, locale],
+  );
+  const choose = (choice: InstructionsChoice) => {
+    rememberChoice(choice);
+    setRemembered(choice);
+    onSearch({ ...search, department: undefined, role: undefined, ...choice });
+  };
+  const options = (keys: readonly (OrgKey | RoleKey)[]) => {
+    const { compare } = new Intl.Collator(locale);
+    return keys
+      .map((key) => ({ value: key, label: nameOf(model, key) }))
+      .sort((a, b) => compare(a.label, b.label));
+  };
+  const total = new Set(groups.flatMap(({ documents }) => documents.map((one) => one.document.key)))
+    .size;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor={searchId} className="sr-only">
+          {t("documents.list.search")}
+        </label>
+        <input
+          id={searchId}
+          type="search"
+          value={query}
+          maxLength={200}
+          placeholder={t("documents.list.search")}
+          onChange={(event) => {
+            const q = event.currentTarget.value;
+            setQuery(q);
+            onSearch({ ...search, q: q.trim() === "" ? undefined : q });
+          }}
+          className="min-h-11 w-full max-w-[420px] rounded-lg border border-border-input bg-surface px-3 text-base text-text placeholder:text-text-muted"
+        />
+        {list !== "systems" && (
+          <>
+            <FilterSelect<OrgKey>
+              label={t("explore.filters.department.label")}
+              value={department}
+              allLabel={t("explore.filters.department.all")}
+              options={options(choices.departments) as { value: OrgKey; label: string }[]}
+              parse={(value) => (isElementKey(value, "org") ? value : undefined)}
+              // A role of another department would leave an empty list behind.
+              onChange={(next) => choose({ department: next, role: undefined })}
+            />
+            <FilterSelect<RoleKey>
+              label={t("documents.list.role")}
+              value={role}
+              allLabel={t("documents.list.allRoles")}
+              options={options(choices.roles) as { value: RoleKey; label: string }[]}
+              parse={(value) => (isElementKey(value, "role") ? value : undefined)}
+              onChange={(next) => choose({ department, role: next })}
+            />
+          </>
+        )}
+        <Segmented<InstructionList>
+          label={t("documents.list.show")}
+          value={list}
+          options={INSTRUCTION_LISTS.map((value) => ({
+            value,
+            label: `${pt(`documents.list.${value}`)} (${counts[value]})`,
+          }))}
+          onChange={(next) =>
+            onSearch({ ...search, list: next === "instructions" ? undefined : next })
+          }
+        />
+      </div>
+      <p role="status" className="m-0 text-[13px] text-text-muted">
+        {t("documents.list.count", { count: total })}
+      </p>
+      {groups.length === 0 ? (
+        <div className="rounded-xl border border-border bg-surface">
+          <PanelMessage>
+            {t(counts[list] === 0 ? "documents.list.none" : "documents.list.noMatch")}
+          </PanelMessage>
+        </div>
+      ) : (
+        <div className="columns-[340px] gap-4">
+          {groups.map((group) => (
+            <GroupCard
+              key={group.key ?? ""}
+              group={group}
+              list={list}
+              compiled={compiled}
+              currentRef={currentRef}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function GroupCard(props: {
+  readonly group: InstructionGroup;
+  readonly list: InstructionList;
+  readonly compiled: Compiled;
+  readonly currentRef: string;
+}) {
+  const { t } = useTranslation();
+  const content = useContentLocale();
+  const { group, list, currentRef } = props;
+  const none = t(list === "systems" ? "documents.page.allSystems" : "documents.list.noProcess");
+  return (
+    <section
+      aria-label={group.name ?? none}
+      className="mb-4 flex break-inside-avoid flex-col gap-3 rounded-xl border border-border bg-surface px-5 py-[18px]"
+    >
+      <div className="min-w-0">
+        <h2 className="m-0 break-words font-semibold text-base">
+          {group.key === undefined ? none : <span lang={content}>{group.name}</span>}
+          {group.archived && <Chip className="ml-2">{t("documents.list.archived")}</Chip>}
+        </h2>
+        {group.department !== undefined && (
+          <p className="m-0 text-[13px] text-text-muted">
+            {nameOf(props.compiled.model, group.department)}
+          </p>
+        )}
+      </div>
+      <DocumentLinks documents={group.documents} currentRef={currentRef} />
+    </section>
+  );
+}
+
+/** Documents as links to their pages, each with the steps it is about. */
+export function DocumentLinks(props: {
+  readonly documents: readonly GroupedDocument[];
+  readonly currentRef: string;
+  /** Names the kind too, where instructions and test cases stand together. */
+  readonly kinds?: boolean;
+}) {
+  const { t } = useTranslation();
+  const pt = usePlainT();
+  const content = useContentLocale();
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+      {props.documents.map(({ document, steps }) => {
+        const facts = [
+          ...(props.kinds === true && document.documentKind !== undefined
+            ? [enumLabel(pt, "documentKind", document.documentKind)]
+            : []),
+          ...(steps.length === 0
+            ? []
+            : [t("documents.list.steps", { count: steps.length, names: steps.join(", ") })]),
+        ];
+        return (
+          <li key={document.key} data-document={document.key} className="min-w-0 text-sm">
+            <Link
+              to="/r/$ref/e/documents/$key"
+              params={{ ref: props.currentRef, key: document.key }}
+              search={{ scenario: undefined }}
+              className="break-words font-semibold"
+              lang={content}
+            >
+              {document.name}
+            </Link>
+            {document.url !== undefined && (
+              <Chip className="ml-2">{t("documents.page.external")}</Chip>
+            )}
+            {facts.length > 0 && (
+              <span className="block break-words text-[13px] text-text-muted">
+                {facts.join(" · ")}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
