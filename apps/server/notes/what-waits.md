@@ -1,0 +1,27 @@
+# What waits: „Zu erledigen“ (#573)
+
+`waiting/service.ts` and `routes/waiting.ts` (`waiting`, `waitingCount`): the list of a department (`for=org:lager`) or of the Experts
+(`for=experts`), the number at „Mein Bereich“, and what the weekly mail counts.
+
+**It decides nothing and records nothing.** Who approves a proposal says `proposals/approval-answers.ts`, how a text stands
+`documents/standing.ts`, who answers for a report `reader-reports/owner.ts`, whether a department has a KeyUser
+`auth/department-keyusers.ts`. One snapshot of all of it (`read`) serves every question; `foundIn` picks a list from it.
+
+**A new kind of entry** is a member of `WaitingEntry` (`packages/api-contract/src/waiting.ts`), its place in `WAITING_KINDS`, a
+function beside `proposalsIn`, `reportsIn` and `textsIn`, and a row in the web's `waiting-panel.tsx`; the mail has a text for each kind. `ref` may be
+`null`: then it belongs to no version. Never a second list beside this one.
+
+**It compiles nothing inside a request.** `VersionTexts` (`version-texts.ts`) looks at the open versions one after the other, behind the
+requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then has the older texts and `complete: false`; the client asks again.
+- What is kept counts for its head and `DocumentApprovals.recordsAt(head)`: an update of one branch does not make the others old. After a click on „Gilt weiterhin“
+  the other versions follow within `ELSEWHERE_MS`.
+- A look that failed is no answer (`failed`): `complete` stays `false`, and it is tried again after a minute.
+- `textsAt` uses `compiledAside` and keeps no history, so twenty scenarios do not push out what the open pages need.
+
+**Reports** come from `ReaderReportService.waiting`, which hands out all open ones: `isIn` is what keeps them to those who answer for them. The text never
+leaves the service. No address names a place.
+
+**The ids of the mail** (`Found.ids`) leave the version of a text out, or a new scenario would make every text new.
+
+Tests: `waiting.test.ts` (what is listed and what makes it go, over REST), `waiting-versions.test.ts`, `waiting-speed.test.ts` (500 documents, 50 proposals,
+ten scenarios).

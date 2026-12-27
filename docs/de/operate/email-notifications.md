@@ -20,12 +20,15 @@ E-Mail.
 
 | Was geschehen ist | Wer eine E-Mail bekommt |
 |---|---|
-| Ein neuer Vorschlag (aus der App, von einem MCP-Client, über git-Push oder aus einem Interview) | jeder Experte und Administrator, nicht der Verfasser |
+| Ein neuer Vorschlag (aus der App, von einem MCP-Client, über git-Push oder aus einem Interview) | jeder Experte und Administrator, nicht der Verfasser. Ein Vorschlag, der nur Dokumente einer Abteilung ändert, geht stattdessen an die **Key-User dieser Abteilung**, wenn sie welche hat |
+| Über einen offenen Vorschlag entscheidet jetzt jemand anderes, weil etwas dazukam oder sich sein Ziel bewegt hat | wer jetzt entscheidet, einmal je Vorschlag |
+| Ein Vorschlag, den die Abteilung freigeben könnte, steht im Konflikt mit seinem Ziel | jeder Experte und Administrator, einmal je Vorschlag |
+| In der letzten Woche ist etwas unter „Zu erledigen“ dazugekommen | die Key-User der Abteilung; bei Dokumenten über Systeme und bei Abteilungen ohne Key-User die Experten und Administratoren. **Eine Zusammenfassung am Montag**, nur mit Zahlen |
 | Ein Experte hat einen Kommentar als Rückfrage markiert („Als Rückfrage markieren“) | der Verfasser des Vorschlags |
 | Jemand anderes hat kommentiert | der Verfasser |
 | Der Verfasser hat geantwortet | alle, die zu diesem Vorschlag eine Rückfrage gestellt haben |
 | Der Vorschlag wurde übernommen oder abgelehnt | der Verfasser |
-| Jemand hat Word-Dateien eingebracht | jeder Experte und Administrator, nicht die Person, die sie eingebracht hat: **eine E-Mail für den ganzen Import**, mit der Zahl der Vorschläge und einem Link dorthin |
+| Jemand hat Word-Dateien eingebracht | die Key-User der betroffenen Abteilungen, sonst jeder Experte und Administrator, nicht die Person, die sie eingebracht hat: **eine E-Mail für den ganzen Import**, mit der Zahl der Vorschläge und einem Link dorthin |
 | Vorschläge eines Word-Imports wurden übernommen oder abgelehnt | ihr Verfasser, auf dieselbe Weise gesammelt |
 | Ein Experte hat den Vorschlag auf den aktuellen Stand gebracht (eine Aktualisierung) | der Verfasser |
 | Ein Experte oder Administrator hat jemanden zu einem Interview eingeladen | die eingeladene Person: die Adresse ihres Kontos oder die Adresse, auf die eine Einladung für jemanden wartet, der sich noch nicht angemeldet hat |
@@ -34,8 +37,8 @@ E-Mail.
 
 - **Nie über die eigene Aktion**, und nur an Personen, die den Vorschlag öffnen dürfen: Ihre Rolle
   wird geprüft, wenn die E-Mail in die Warteschlange kommt, und noch einmal beim Versand. Eine
-  Prüfanfrage geht außerdem nur hinaus, solange die Person noch Experte oder Administrator und der
-  Vorschlag noch offen ist.
+  Prüfanfrage geht außerdem nur hinaus, solange der Vorschlag noch offen ist und die Person noch darüber entscheidet. C4visual braucht einen Moment, um
+  das festzustellen; gelingt es in zehn Minuten nicht, fragt es die Experten.
 - **Eine E-Mail pro Person und Vorschlag in 10 Minuten.** Alles, was innerhalb von 10 Minuten an
   einem Vorschlag geschieht, kommt als eine E-Mail an, 10 Minuten nach dem ersten Ereignis. Eine
   Rückfrage mit drei Kommentaren ist eine E-Mail, nicht drei. Die Vorschläge eines Word-Imports zählen hier als einer:
@@ -49,10 +52,15 @@ E-Mail.
   E-Mail Bescheid geben, wenn es zu meinem Vorschlag eine Rückfrage gibt“ an. Das ist standardmäßig
   aus und gilt nur für die Rückfrage.
 - **Jede Person schaltet E-Mails ab** im Kontomenü (ihre Initialen, oben rechts) →
-  „Benachrichtigungen“: ein Schalter für Prüfanfragen (Experten und Administratoren), einer für
+  „Benachrichtigungen“: ein Schalter für Prüfanfragen und die wöchentliche Zusammenfassung (Key-User, Experten und Administratoren), einer für
   Aktivität zu den eigenen Vorschlägen. Beide sind standardmäßig an. Ein Interviewteilnehmer ohne
   weitere Rolle, der das Kästchen nicht angekreuzt hat, sieht dort keinen Schalter, nur den Hinweis,
   dass keine E-Mail vereinbart wurde.
+
+- **Die wöchentliche Zusammenfassung** kommt montags ab 05:00 UTC, und nur, wenn seit dem Montag davor etwas dazugekommen ist: ein Dokument zur Freigabe, eine
+  Rückfrage, ein Hinweis von Lesern, ein geänderter Schritt. Sie nennt, wie viel davon wartet, auf `main` und in Szenarien zusammen, und hat einen Link. Sie enthält nie einen
+  Titel, einen Text, einen Hinweis oder einen Namen. Hinweise und geänderte Schritte lösen keine eigene E-Mail aus. Der erste Montag nach dem Upgrade, nach dem
+  Einschalten der E-Mail oder nachdem eine Person ihre Rolle bekommen hat, merkt sich nur, was wartet.
 
 - **Eine Interview-Einladung** geht einmal hinaus, kurz nach der Einladung, solange sie noch
   wartet: nicht für das eigene Interview eines Key-Users, nicht mehr, wenn die Person begonnen hat,
@@ -74,7 +82,7 @@ E-Mail.
   solange der Assistent aus ist. Beide sind in der Sprache der Person, sonst in der des
   Arbeitsbereichs.
 
-Die Benachrichtigungen in der App (das Abzeichen an „Prüfung“, die Ungelesen-Markierungen, „Meine
+Die Benachrichtigungen in der App (die Zahlen an „Prüfung“ und „Mein Bereich“, „Zu erledigen“, die Ungelesen-Markierungen, „Meine
 Vorschläge“) funktionieren mit und ohne E-Mail.
 
 ## Bevor Sie sie einschalten
@@ -170,7 +178,8 @@ und `mail round failed`; keine enthält eine Adresse.
   die Warteschlange kam, mit ihrer Art, dem Vorschlag und dem Empfänger, und jede Testmail mit dem
   Administrator, der sie gesendet hat. Es hält nie eine Adresse oder den Text einer E-Mail fest.
 - Der **Postausgang** in der Datenbank hält je wartender Benachrichtigung die Benutzer-ID der
-  Person, die Nummer des Vorschlags und die Art; keine Adresse und keinen Text. Ein gesendeter
+  Person, die Nummer des Vorschlags, die Art und wer an der Reihe ist; keine Adresse und keinen Text. Zu jedem offenen Vorschlag steht dort, wem Bescheid
+  gesagt wurde, für die wöchentliche Zusammenfassung je Person der Montag und kurze Prüfsummen dessen, was damals wartete. Ein gesendeter
   Eintrag wird nach einem Tag gelöscht, ein wartender zusammen mit seiner Person oder seinem
   Vorschlag. Eine wartende Einladungs-E-Mail hält nur fest, zu welcher Einladung sie gehört, und
   den Namen der Abteilung; sie wird nach dem Versand oder mit ihrer Einladung gelöscht, und dass

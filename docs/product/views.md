@@ -738,6 +738,36 @@ the visual order. No new colour or shape.
   (ADR-0026). Unchecking the last department shows "danach: keine Abteilung"; the leading system
   and the attributes stay IT's.
 
+### Zu erledigen
+
+*What waits for my department?* A panel on top of Mein Bereich (#573), across its whole width, for the department's KeyUsers and for
+Experts and admins, in Key-User and Expert mode. Its entries, by kind in this order, each with the way to where it is settled:
+
+1. **Zur Freigabe:** proposals the department can approve, „Prüfen und freigeben“. One that conflicts with its target stays, without that
+   button, and says that an Expert resolves the conflict first.
+2. **Offene Rückfragen** on such proposals, with the person who has to answer.
+3. **Hinweise von Lesern** ([Reports of readers](#reports-of-readers)), one entry for each element or step. Never the text.
+4. **Schritt geändert, Text prüfen:** approved texts whose step changed since; in a department without a KeyUser also taken-over ones an
+   Expert confirmed.
+5. **Zusammen mit dem Schritt geändert:** texts an Expert took over in the very commit that changed their step, with „Gilt weiterhin“.
+
+- An entry goes once it is settled. More than five of a kind fold behind „Alle n anzeigen“.
+- **All other taken-over texts are only a number**, with how many of them have a changed step and links to „Anleitungen“ with the filter set. They are
+  an offer, not a task: with nothing else left the panel says „Nichts wartet.“ and still shows them.
+- **The list belongs to the open version.** One line for each other one, `main` or a scenario, names how many proposals, places with reports and texts with
+  a changed step wait there, and opens Mein Bereich in it. A proposal or a snapshot has no list.
+- **The number at „Mein Bereich“** in the sidebar counts the entries of all departments the viewer is a KeyUser of.
+- **„Zu prüfen“** keeps the findings, grouped by what they are about.
+- **At „Prüfung“** Experts and admins have the same list as a tab: documents about systems, departments without a KeyUser, proposals about documents of
+  several departments, and those whose conflict they resolve.
+- While the server still works out who approves a proposal the panel says that the list completes itself.
+
+| Mode | Sees | Does |
+|---|---|---|
+| Management | Nothing: no panel, no number, no tab | Nothing |
+| KeyUser | The panel of the own departments and the number | Approves, answers, confirms |
+| Expert | The panel of every department, the tab at „Prüfung“ | Resolves conflicts, confirms for systems and departments without a KeyUser |
+
 ### Meine Vorschläge
 
 *A KeyUser sees what happened to their proposals.* A section of Mein Bereich with the latest own
@@ -838,8 +868,8 @@ as in the views, and the diagnostics delta against the loaded commit ("Änderung
 ### Prüfung: proposals and local elements
 
 *Everyone follows change proposals; Experts review and merge them, and a department approves those about its documents.* One nav entry "Prüfung" for
-every role, with a count badge of what waits for the viewer, at `/r/$ref/review` with two tabs:
-**Vorschläge** and **Lokale Elemente**. The ref switcher shows a proposal as `#10 · <title>`.
+every role, with a count badge of what waits for the viewer (for Experts without what a department approves), at `/r/$ref/review` with the tabs
+**Vorschläge** and **Lokale Elemente**, for Experts and admins also **[Zu erledigen](#zu-erledigen)**. The ref switcher shows a proposal as `#10 · <title>`.
 
 - **Vorschläge:** a list (open or closed; filters by department, content, origin and target; „nur Dokumente“ marks a proposal
   about documents alone) with number,

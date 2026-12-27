@@ -63,7 +63,8 @@ sessions an admin ended until it signs in again (below).
 
 | Event (the proposal's timeline) | Recipient | Kind |
 |---|---|---|
-| A proposal is created (the app, MCP, a git push, an interview) | Experts and admins, not its author | `review-requested` |
+| A proposal is created (the app, MCP, a git push, an interview), or somebody else has to decide on it now | whoever decides, not its author: Experts and admins, or the department's KeyUsers ([update 2026-12-27](#update-2026-12-27--whoever-decides-hears-of-it-and-a-weekly-summary)) | `review-requested` |
+| A proposal its department could approve conflicts with its target | Experts and admins | `review-conflict` |
 | A comment marked as Rückfrage, by someone else | the author | `changes-requested` |
 | Another comment by someone else | the author | `commented` |
 | A comment by the author | everyone who asked a Rückfrage on it (not deleted) | `author-replied` |
@@ -77,7 +78,7 @@ sessions an admin ended until it signs in again (below).
   that proposal access is not revoked and the proposal is open with no close under way (the
   app's own rule for that page), and the mail links to the interview's proposal page.
 - **A review request is checked as one** both times: `review-requested` goes only to an account
-  that is still an Expert or admin, and only while the proposal is open. A reviewer demoted
+  that still decides on the proposal, and only while it is open. A reviewer demoted
   during the 10 minutes gets none, and nobody is asked to review a proposal that was merged,
   declined or withdrawn meanwhile.
 - **Ending a person's sessions pauses their mails.** When an admin ends all sessions of a person
@@ -133,8 +134,8 @@ sessions an admin ended until it signs in again (below).
 
 - **Konto → "Benachrichtigungen"** (`/account/notifications`; for an account without a role, which
   has no account pages, the same page at `/interviews/notifications`): one switch per kind of
-  mail, stored through the preferences API as `mailReview` ("Prüfanfragen": new proposals
-  and replies to one's Rückfrage; shown to Experts and admins) and `mailActivity` ("Aktivität zu
+  mail, stored through the preferences API as `mailReview` ("Prüfanfragen": proposals that wait
+  for a decision, replies to one's Rückfrage and the weekly summary; shown to KeyUsers, Experts and admins) and `mailActivity` ("Aktivität zu
   meinen Vorschlägen"). **Default on** while the server has mail configured: a missing field means
   on, only `false` turns a kind off. The account menu shows the entry only while mail is
   configured (the session's `mail`). An account without a role that did not agree beside an
@@ -272,6 +273,43 @@ admin for a review by a mail of its own.
 - **No new table and no new setting:** the outbox rows are the same; only which of them make one mail differs. Rows that
   wait during the upgrade go out as they would have.
 
+## Update 2026-12-27 — whoever decides hears of it, and a weekly summary
+
+Since [ADR-0051](0051-departments-approve-their-own-documents.md) a department approves its own documents, but the mails
+still went to the Experts (story #573).
+
+**Whose turn it is.** Each open proposal is somebody's: the **Experts'** and admins', a **department's**, when it changes nothing
+but its documents and it has a KeyUser, or the Experts' **because of a conflict**, when the department could approve it otherwise.
+The server decides it as ADR-0051 says, from the kept answer for the present heads.
+
+- **Whoever's turn it is gets the mail about a new proposal**, not its author. An Expert gets none for what a department
+  approves, unless they are a KeyUser of it.
+- **When a later commit or a moved target changes whose turn it is**, those now responsible get that mail, **once for each
+  proposal and side**, however often it goes back and forth. A conflict is a side of its own with a mail of its own (`review-conflict`). After
+  the refresh it is the department's again, which has had its mail.
+- **Checked twice**, when the mail is queued and when it is sent. A mail that still waits for somebody whose turn it is no more is taken
+  back; if nobody of them had it, they are told should it be their turn again. While the answer is being worked out no mail goes out; after ten
+  minutes without one the Experts are asked, as before.
+- **A role that is given or taken is no news about a proposal.** Otherwise one click of an admin would send a mail for every open one.
+  The list „Zu erledigen“ and the summary tell those who are responsible now.
+- **What is open on the day of the upgrade is only taken note of**, and so is what is open when mail is first switched on and what changed while
+  mail was off for more than a day. Mails to the Experts that wait at that moment go to whoever decides.
+- **One Word import stays one mail** for each person, now to the KeyUsers of the departments it concerns. It waits until
+  it is known for all its proposals who decides.
+
+**The weekly summary.** On Monday from 05:00 UTC everyone who has something **new** under „Zu erledigen“ since the Monday before gets one mail: the
+number of each kind and one link, **never a title, a text, a report or a name**. For KeyUsers it is about their departments, for Experts and
+admins about systems and departments without a KeyUser, on `main` and in the scenarios together.
+
+- Reports of readers and changed steps send no mail of their own: they come by the dozen while a process is being redrawn, and a mail about a
+  report would carry its moment ([ADR-0052](0052-readers-report-mistakes-without-a-name.md)).
+- The first Monday a person is known only takes note, so nobody hears of an old pile. So does one after a Monday that was left out.
+- Stored per person: the Monday, short hashes of the entries that waited, whether a mail waits. No text, no address.
+- The switch „Prüfanfragen“ turns it off as well. No `mail-queue` event, which names a proposal.
+
+**Content.** The mail may say that a document waits for approval. It carries the proposal's title as before, never the
+document's text and not the department's name.
+
 ## Consequences
 
 - An install that sets no `C4V_SMTP_URL` behaves exactly as before: no outbound connection, no
@@ -280,7 +318,7 @@ admin for a review by a mail of its own.
   `docs/operate/install.md` lists it.
 - Mail delivery is "at least once" in one case: a crash between the SMTP server's "queued" and
   the row being marked sent repeats that mail after two minutes.
-- Other notification channels (chat, webhooks) and a daily summary stay out of scope.
+- Other notification channels (chat, webhooks) stay out of scope.
 
 ## Alternatives considered
 

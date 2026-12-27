@@ -65,6 +65,16 @@ existing files.
   Only a login session counts, never an API token, MCP or a git push. Experts and admins keep every right they
   have. Whoever should not approve texts must not hold the KeyUser role for that department
   ([Security overview](docs/operate/security.md), [ADR-0051](docs/adr/0051-departments-approve-their-own-documents.md)) (#569).
+- **Installs with mail switched on: other people get mails about new proposals than before.** When a department can approve a proposal,
+  its KeyUsers get the mail, and Experts and admins do not. Until now KeyUsers got none about proposals of others. Experts and admins get one mail when such a
+  proposal runs into a conflict or changes more than documents later, and everything else as before. New is a summary on Mondays, for KeyUsers, Experts and
+  admins, only when something was added under „Zu erledigen“: numbers and a link, never a title, a text, a report or a name.
+  **The upgrade itself sends nothing:** proposals that are open that day are only taken note of, and so is the first Monday. Everyone turns both off under
+  Konto → „Benachrichtigungen“ with „Prüfanfragen“. Tell your KeyUsers before the upgrade, and update your record of processing
+  activities ([Email notifications](docs/operate/email-notifications.md),
+  [ADR-0036](docs/adr/0036-email-notifications.md#update-2026-12-27--whoever-decides-hears-of-it-and-a-weekly-summary)) (#573).
+- The number at „Prüfung“ no longer counts proposals that a department approves itself. They are still in the list. One in conflict counts again (#573).
+- „Zu prüfen“ in Mein Bereich groups the findings by what they are about (#573).
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
   before the upgrade have no writer (#569).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
@@ -72,6 +82,11 @@ existing files.
 
 ### Added
 
+- **„Zu erledigen“: what waits for your department, in one place.** On top of Mein Bereich a KeyUser finds the documents to approve, open
+  Rückfragen with who has to answer, reports of readers, and instructions whose step has changed, each with the way to settle it, and one line for each other
+  version where something waits. The number stands beside „Mein Bereich“. Texts that an Expert took over and nobody confirmed are only counted. Experts
+  and admins find the same list for documents about systems and for departments without a KeyUser as a tab at „Prüfung“. It works without mail
+  ([Work through what waits](docs/use/keep-your-department-current.md#work-through-what-waits)) (#573).
 - **Readers say that something is wrong or missing, without their name.** „Stimmt nicht oder fehlt?“ („Wrong or missing?“)
   stands on every document, beside a process's diagram and on the page of a system, module or interface, for every signed-in
   reader. The key users of the department read the report, for systems and interfaces the Experts, and correct the

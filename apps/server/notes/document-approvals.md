@@ -82,6 +82,9 @@ gone it does not describe. `asPresent` leaves one name of several: the likeliest
 `settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts without a record. The states are kept in
 memory by head, target and `revision`: every ref update and every stored record raises it (`recordsChanged`).
 
+**`textsAt`** is the same for the list of what waits (#573, [what-waits.md](what-waits.md)), with the standing itself. `recordsAt(head)` says whether something was stored since that
+may count there: what an update records counts at its own head only (`recordsChanged(head)`), everything else everywhere.
+
 **`DocumentConfirmations`** (`confirmations.ts`) is the one writer of `document_confirmations`. No `authorizeChange`: no file changes, as
 with process comments. `confirm` in the answer of `documentText` is a hash of the text, the present facts by key and
 the steps shown as gone; the click sends it back, so a change nobody saw is refused.

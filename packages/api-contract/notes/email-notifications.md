@@ -3,7 +3,7 @@
 `mail.ts`: `MAIL_VARIABLES` (`C4V_SMTP_URL`, its `_FILE`, `C4V_MAIL_FROM`, `C4V_PUBLIC_URL`),
 `MAIL_REQUIRED_VARIABLES` / `MailRequiredVariable` (the URL and the sender), `MAIL_KINDS` /
 `MailKind` (`review-requested`, `changes-requested`, `commented`, `author-replied`, `merged`,
-`declined`, `refreshed`), `MAIL_TOPICS` / `MailTopic` with `mailTopicOf` (the switch a kind
+`declined`, `refreshed`, `review-conflict`), `MAIL_TOPICS` / `MailTopic` with `mailTopicOf` (the switch a kind
 belongs to: `review` or `activity`), `MAIL_STATES` / `MailState` (`off`, `idle`, `ok`,
 `failing`), `MailStatusResponse` (`state`, `configured`, `missing`, `host`, `from`,
 `publicUrl`, `queued`, `lastSuccessAt`, `lastError { message, since }`, `recipientAddress`),

@@ -10,6 +10,7 @@ Diese Seite beginnt dort, wo Sie etwas ändern.
 Wählen Sie links **Mein Bereich**. Die Seite zeigt Ihre Abteilung:
 
 - oben ihre Rollen, Personen und Werke;
+- darunter **Zu erledigen**: [was für Ihre Abteilung wartet](#abarbeiten-was-wartet);
 - links **Meine Prozesse**, **Unsere Anleitungen**, **Wer nutzt was**, **Unsere Daten** und **Kennzahlen und
   Berichte**;
 - rechts **Zu prüfen** und **Meine Vorschläge**.
@@ -28,9 +29,30 @@ Bevor Sie etwas ändern, prüfen Sie oben drei Dinge:
    Szenario geht an dieses Szenario, nicht an `main`. Ein Snapshot ist nur lesbar: Wählen Sie wieder
    `main`.
 
-**Zu prüfen** sammelt die Befunde Ihrer Abteilung, etwa einen Medienbruch (eine Übergabe von Hand
+**Zu prüfen** sammelt die Befunde Ihrer Abteilung, geordnet nach dem, worum es geht, etwa einen Medienbruch (eine Übergabe von Hand
 zwischen Systemen) in einem Ihrer Prozesse oder ein eigenes Werkzeug, das die IT noch nicht kennt.
-Hier sehen Sie zuerst, was zu tun ist.
+
+## Abarbeiten, was wartet
+
+**Zu erledigen** oben in **Mein Bereich** listet auf, worum sich Ihre Abteilung kümmern muss. Die Zahl neben **Mein Bereich** in der Navigation
+zählt es, für alle Ihre Abteilungen zusammen.
+
+| Unter | Finden Sie | Was Sie tun |
+|---|---|---|
+| **Zur Freigabe** | Vorschläge, die nur Ihre Dokumente ändern | **Prüfen und freigeben** ([Eine Anleitung freigeben](#eine-anleitung-freigeben)). Bei **Konflikt** muss ihn zuerst ein Experte lösen, danach können Sie freigeben |
+| **Offene Rückfragen** | Solche Vorschläge mit einer offenen Frage | Antworten, wenn dort Ihr Name steht. Sonst sehen Sie, wer antworten muss |
+| **Hinweise von Lesern** | Stellen, an denen jemand einen Fehler gefunden hat | **Ansehen** und abarbeiten ([Die Hinweise der Leser abarbeiten](#die-hinweise-der-leser-abarbeiten)) |
+| **Schritt geändert, Text prüfen** | Freigegebene Anleitungen, deren Schritt jetzt ein anderer ist | **Text prüfen** ([Bestätigen, dass eine Anleitung noch stimmt](#bestätigen-dass-eine-anleitung-noch-stimmt)) |
+| **Zusammen mit dem Schritt geändert** | Anleitungen, die ein Experte zusammen mit ihrem Schritt geändert hat | **Lesen** und, wenn sie stimmt, **Gilt weiterhin** wählen |
+
+Ein Eintrag verschwindet, sobald er erledigt ist. Die Zeile darunter nennt die Dokumente, die ein Experte übernommen hat und die niemand aus Ihrer
+Abteilung bestätigt hat, zum Beispiel nach einem Word-Import. Sie können sie bestätigen, aber niemand wartet darauf. Deshalb zählt die Zahl sie nicht mit.
+
+Die Liste gehört zu dem Stand, den Sie geöffnet haben. Wartet auch in einem Szenario oder auf `main` etwas, steht das in einer Zeile am Ende, und sie
+führt dorthin.
+
+Hat Ihr Admin E-Mail eingerichtet, erfahren Sie per Mail, wenn ein Dokument Ihre Freigabe braucht. Montags kommt außerdem eine kurze Zusammenfassung, wenn
+etwas Neues auf die Liste gekommen ist, nur mit Zahlen. Beides schalten Sie im Kontomenü unter **Benachrichtigungen** mit **Prüfanfragen** ab.
 
 Unter **Diagnosen** öffnet **Datenfluss erfassen** bei einem Medienbruch das Formular Ihrer Abteilung mit den beiden Systemen und den übergebenen Daten. **Nachfolge prüfen** führt zur vorgeschlagenen Prozessübergabe. Dort können Sie die Nachfolge bestätigen oder ablehnen.
 
