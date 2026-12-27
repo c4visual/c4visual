@@ -458,7 +458,7 @@ function PrintHead(props: {
   readonly document: ModelDocument;
   readonly department: string;
   readonly line: string | null;
-  readonly standing: readonly string[];
+  readonly standing: ReturnType<typeof useStandingSheet>;
   readonly version: { readonly commit: string; readonly at: string } | undefined;
   readonly scenario: string | undefined;
   /** What the code opens; `undefined` for a sheet without one. */
@@ -491,8 +491,10 @@ function PrintHead(props: {
           <p className="font-semibold">{t("documents.print.scenario", { name: props.scenario })}</p>
         )}
         {props.line !== null && <p className="font-semibold">{props.line}</p>}
-        {props.standing.map((text) => (
-          <p key={text}>{text}</p>
+        {props.standing.map(({ text, strong }) => (
+          <p key={text} className={cn(strong && "font-semibold")}>
+            {text}
+          </p>
         ))}
         {version === undefined && <p>{t("documents.print.noVersion")}</p>}
         {version !== undefined && (

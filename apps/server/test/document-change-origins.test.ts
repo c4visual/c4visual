@@ -119,8 +119,6 @@ test("a change that went away and came back is the last one, also when it was lo
   expect(await mark(s)).toEqual([]);
   const last = await commit(s, "main", { [EINKAUF]: einkauf({ order: "system neu" }) });
   const kept = short(await originsAt(s));
-  await s.db.delete(documentChangeOrigins);
-  const fresh = short(await originsAt(s));
   expect(kept).toMatchObject([{ fact: "system", commit: last, proposal: null }]);
 });
 
@@ -142,10 +140,10 @@ test("approved on main after the proposal began", async () => {
   const { number, ref, merge } = await propose(s, { [EINKAUF]: einkauf({ order: "system neu" }) });
   await commit(s, "main", { "catalog/stoerungen.md": "1.\n" });
   await confirm(s);
+  // The proposal itself brings the change, although main got the word after it began.
+  expect((await originsAt(s, ref))[0]?.origin).toMatchObject({ proposal: null });
   const merged = await merge();
   const kept = short(await originsAt(s));
-  await s.db.delete(documentChangeOrigins);
-  const fresh = short(await originsAt(s));
   expect(kept).toMatchObject([{ fact: "system", commit: merged, proposal: number }]);
 });
 
@@ -166,7 +164,7 @@ test("a version that is not UTF-8 in between is passed over", async () => {
     },
     { ref: "main", parent: 1, delete: ["departments/einkauf/x.c4v"] },
   ]);
-  const before = short(await originsAt(s));
+  expect(short(await originsAt(s))[0]?.commit).toBe(c[0]);
   await commit(s, "main", { "catalog/stoerungen.md": "1.\n" });
   await commit(s, "main", { "catalog/stoerungen.md": "2.\n" });
   expect(short(await originsAt(s))[0]?.commit).toBe(c[0]);
@@ -209,8 +207,8 @@ test("several changes in a long history, each with its own commit, within the bo
     { part: "freigeben", fact: "system", commit: commits[161] },
     { part: "freigeben", fact: "manual", commit: commits[161] },
   ]);
-  // Only the versions around the commits that touched the department's file.
-  expect(old.mock.calls.length).toBeLessThanOrEqual(3);
+  // Only the two versions around each commit that changed the step's file.
+  expect(old.mock.calls.length).toBeLessThanOrEqual(4);
 });
 
 test("more changes of the file than are looked at: since the approval, and found again once it can be", async () => {

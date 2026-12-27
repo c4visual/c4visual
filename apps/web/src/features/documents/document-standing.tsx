@@ -101,20 +101,22 @@ function changeLines(
   );
 }
 
-/** What the printed sheet says about the standing: who confirmed last, the mark, and each change. */
+/** What the printed sheet says about the standing: who confirmed last, the mark (`strong`), and each change. */
 export function useStandingSheet(
   document: ModelDocument,
   model: CompanyModel,
   answer: Answer | undefined,
-): readonly string[] {
+): readonly { readonly text: string; readonly strong?: true }[] {
   const t = usePlainT();
   const { locale } = useLocale();
   if (answer === undefined || answer.approval === null) return [];
   const { changes, confirmation } = answer.standing;
   return [
-    ...(confirmation === null ? [] : [confirmedText(t, confirmation, locale)]),
-    ...(changes.length === 0 ? [] : [markText(t, document, answer.approval.state)]),
-    ...changeLines(t, model, changes).map(({ about, text }) => `${about} – ${text}`),
+    ...(confirmation === null ? [] : [{ text: confirmedText(t, confirmation, locale) }]),
+    ...(changes.length === 0
+      ? []
+      : [{ text: markText(t, document, answer.approval.state), strong: true as const }]),
+    ...changeLines(t, model, changes).map(({ about, text }) => ({ text: `${about} – ${text}` })),
   ];
 }
 
@@ -183,12 +185,12 @@ export function StandingNote(props: {
         <p className="text-text-muted">{t("documents.standing.nothingToCompare")}</p>
       )}
       {marked && (
-        <div className="space-y-2 rounded-md border border-warning-card-border bg-warning-card px-3 py-2.5">
+        <div className="flex flex-col items-start gap-2.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3">
           <p className="flex items-start gap-1.5 font-semibold text-sm text-warning-text">
             <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {markText(pt, document, approval.state)}
           </p>
-          <ul className="m-0 list-none space-y-1 p-0">
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {lines.map(({ id, about, text }) => (
               <li key={id} className="break-words">
                 <span className="font-semibold">{about}</span>
