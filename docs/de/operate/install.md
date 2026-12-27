@@ -79,7 +79,7 @@ und eine Handvoll Experten.
   (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Am
   meisten Platz können die Bilder von Dokumenten brauchen: bis zu
   [`C4V_DOCUMENT_PICTURES_MAX_MB`](customization.md#bilder-von-dokumenten) (Standard 2000 MB) in PostgreSQL und
-  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Während Personen Word-Dateien übernehmen, brauchen
+  etwa noch einmal so viel in jedem Dump, den Sie aufbewahren. Während Personen Word-Dateien einbringen, brauchen
   die Dateien und was daraus gelesen wurde für höchstens 24 Stunden bis zu 2000 MB mehr. Der Rest ist klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
   Compile-Cache (eine Zeile je kompiliertem Commit, Megabytes bei einem großen Modell, standardmäßig
   100 aufbewahrt), das Audit-Log und die Interviewtexte. API-Tokens werden 90 Tage nach ihrem
@@ -1297,6 +1297,9 @@ probieren Sie die Aktualisierung nach Möglichkeit zuerst an einer wiederhergest
    ausdrücklich `dev+unknown` und meldet einen leeren Commit (null). Alte Images (und der Cache
    eines Builds aus dem Quellcode) bleiben auf der Festplatte, bis `docker image prune` (und
    `docker builder prune`) sie entfernen.
+4. Aktualisieren Sie danach die Kommandozeile `c4visual` und die VS-Code-Erweiterung auf dasselbe
+   Release ([Werkzeuge für Experten](../model/expert-tools.md)). Der Server kommt zuerst: Neuere Werkzeuge können Dateien
+   annehmen, die ein älterer Server noch ablehnt.
 
 **Ihre Architekturdateien.** Eine Aktualisierung schreibt die `.c4v`-, `.bpmn`- und `.md`-Dateien im
 Git-Repository nie um. Ein Arbeitsbereich, der kompiliert, kompiliert auch mit späteren Releases;
