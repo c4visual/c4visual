@@ -5,7 +5,7 @@
 Work instructions, test cases and system guides are texts in git and pictures in the database. How teams bring them in is in
 [Bring your work instructions in](../use/work-instructions.md).
 
-::: warning Do you upgrade from 0.6.0?
+::: warning Do you upgrade from 0.6.0 or earlier?
 Three things start with the upgrade, and none has a switch: key users approve the documents of their department, every reader can report
 a mistake without a name, and C4visual keeps who wrote and who confirmed a text. *Before* you upgrade, check who has the role key
 user, and tell the works council. As soon as the new version runs, enter under **Administration → Reports** where readers get help. Which

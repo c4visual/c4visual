@@ -91,7 +91,11 @@ E-Mail verschickt keine davon; die übrigen Änderungen von 0.6.1 gelten auch do
 **Das Upgrade selbst verschickt keine E-Mail** zu dem, was an diesem Tag schon offen ist. Sie finden es unter „Zu erledigen“ und in „Prüfung“. Eine E-Mail, die
 gerade auf den Versand wartet, geht noch hinaus, an die Person, die jetzt entscheidet.
 
-*Vor dem Upgrade:* Sagen Sie Ihren Key-Usern, dass diese E-Mails kommen und wofür. Ergänzen Sie Ihr Verzeichnis der
+**Prüfen Sie, ob Ihre Key-User erreichbar sind.** Hat kein Key-User einer Abteilung eine E-Mail-Adresse, oder haben alle die E-Mails
+abgeschaltet, bekommt niemand eine E-Mail zu einem solchen Vorschlag. Bis 0.6.0 bekamen sie alle Experten und Administratoren. Der Vorschlag wartet dann unter
+„Zu erledigen“ und in der Liste bei „Prüfung“, bis jemand dort nachsieht.
+
+*Vor dem Upgrade:* Stellen Sie sicher, dass die Key-User eine E-Mail-Adresse haben. Sagen Sie Ihren Key-Usern, dass diese E-Mails kommen und wofür. Ergänzen Sie Ihr Verzeichnis der
 Verarbeitungstätigkeiten, und informieren Sie den Betriebsrat, falls es einen gibt
 ([was er außerdem wissen sollte](documents.md#wer-einen-text-freigegeben-hat-sehen-alle)).
 

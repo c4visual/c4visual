@@ -5,7 +5,7 @@
 Arbeitsanweisungen, Testfälle und Systemanleitungen sind Texte in Git und Bilder in der Datenbank. Wie die Teams sie
 einbringen, steht in [Arbeitsanweisungen einbringen](../use/work-instructions.md).
 
-::: warning Kommen Sie von Version 0.6.0?
+::: warning Kommen Sie von Version 0.6.0 oder älter?
 Drei Dinge beginnen mit dem Upgrade, und keines hat einen Schalter: Key-User geben die Dokumente ihrer Abteilung frei, jeder Leser kann
 ohne Namen einen Fehler melden, und C4visual hält fest, wer einen Text geschrieben und wer ihn bestätigt hat. Prüfen Sie *vorher*, wer die Rolle
 Key-User hat, und informieren Sie den Betriebsrat. Sobald die neue Version läuft, tragen Sie unter **Administration → Hinweise** ein, wo Leser

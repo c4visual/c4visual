@@ -203,7 +203,8 @@ the old one.
 
 ## As Expert: review and editor
 
-Sign in as `expert` and open **Review**: the tabs **Proposals** and **Local elements**.
+Sign in as `expert` and open **Review**: the tabs **Proposals**, **To do** and
+**Local elements**.
 [Review and decide](../use/review-and-decide.md) explains a review in full; here are the steps on the
 demo company.
 

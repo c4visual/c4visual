@@ -214,8 +214,8 @@ beschreibt noch das alte.
 
 ## Als Expert: Prüfung und Editor
 
-Melden Sie sich als `expert` an und öffnen Sie **Prüfung**: die Reiter **Vorschläge** und **Lokale
-Elemente**. [Prüfen und entscheiden](../use/review-and-decide.md) erklärt eine Prüfung vollständig;
+Melden Sie sich als `expert` an und öffnen Sie **Prüfung**: die Reiter **Vorschläge**, **Zu erledigen** und
+**Lokale Elemente**. [Prüfen und entscheiden](../use/review-and-decide.md) erklärt eine Prüfung vollständig;
 hier sind die Schritte am Beispielunternehmen.
 
 1. *Lesen und übernehmen*: Öffnen Sie #1. **Änderungen am Modell** nennt das neue Werkzeug, das

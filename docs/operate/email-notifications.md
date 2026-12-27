@@ -85,7 +85,11 @@ Does your install send mails already? Then more people get some from 0.6.1 on, a
 **The upgrade itself sends no mail** about what is already open that day. You find it under „To do“ and in „Review“ („Prüfung“). A mail that was already waiting to
 be sent still goes out, to whoever decides now.
 
-*Before you upgrade:* tell your key users that these mails will come, and what for. Update your record of processing activities, and tell the works council if you have one
+**Check that your key users can be reached.** When none of a department's key users has an email address, or all of them turned the
+mails off, nobody gets a mail about such a proposal. Up to 0.6.0 every Expert and admin got one. It then waits under „To do“ and in the list at
+„Review“ until somebody looks there.
+
+*Before you upgrade:* make sure that the key users have an email address. Tell your key users that these mails will come, and what for. Update your record of processing activities, and tell the works council if you have one
 ([what else to tell it](documents.md#who-approved-a-text-is-visible-to-everyone)).
 
 **Who turns them off, and where:**
