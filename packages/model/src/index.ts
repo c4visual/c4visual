@@ -1,4 +1,16 @@
 export {
+  type AffectedDocument,
+  type AffectedDocumentPlace,
+  type AffectedDocumentReason,
+  type AffectedDocuments,
+  type AffectedDocumentsOptions,
+  type AffectedProcess,
+  affectedDocuments,
+  documentsOfSystemSteps,
+  type ModelVersion,
+  type SystemStepDocument,
+} from "./analysis/affected-documents";
+export {
   DOCUMENT_FACT_KINDS,
   type DocumentFact,
   type DocumentFactChange,

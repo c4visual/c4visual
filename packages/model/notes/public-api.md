@@ -139,6 +139,10 @@ change there is deliberate and updates this section.
   `DOCUMENT_FACT_KINDS`. `sameFacts(before, after, renamed)` compares two parts by keys, not by display names,
   where a fact has a key. `documentChanges(model, sequences, document, basis, later)` tells what of a stored basis is
   different now, `DocumentTargetChange` per line with `changed`, `added` and `gone` parts (#571).
+  `affectedDocuments(before, after, { renamedKeys, base })` (`analysis/affected-documents.ts`, #574) lists the documents a
+  change touches with their reasons (`added`, `removed`, `text`, `base-text`, `facts`, `element`) and the active processes
+  whose facts changed with `instructionMissing` and their test cases; how far each document is, only the server knows.
+  `documentsOfSystemSteps(model, key)` gives the documents of the steps that run in a system or a module.
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`
