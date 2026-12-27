@@ -87,6 +87,9 @@ const SETTLE_MS = 30_000;
  */
 const MAX_COMMITS = 10_000;
 
+/** Commits looked up for the writers of one update, one `git log` each: a large upload names nobody after them. */
+const MAX_WRITER_LOOKUPS = 100;
+
 /** Histories kept in memory, one for each head. */
 const HISTORIES = 8;
 
@@ -206,6 +209,7 @@ export class DocumentApprovals {
 
     const person = await this.personOf(event);
     const at = this.now();
+    const writers = this.writersOf(event, head, history);
     const { newApprovals, newFacts } = await history.settle(() => {
       const newApprovals: (typeof documentApprovals.$inferInsert)[] = [];
       const newFacts: (typeof documentFactRows.$inferInsert)[] = [];
@@ -259,6 +263,12 @@ export class DocumentApprovals {
       }
       return { newApprovals, newFacts };
     });
+    const files = new Map(documents.map(({ key, file }) => [key as string, file]));
+    for (const approval of newApprovals) {
+      const writer = await writers(files.get(approval.document));
+      approval.writerId = writer?.id ?? null;
+      approval.writerName = writer?.name ?? null;
+    }
     await this.store(newApprovals, newFacts);
     if (newApprovals.length + newFacts.length > 0) {
       this.log.info(
@@ -273,6 +283,44 @@ export class DocumentApprovals {
     if (refKind(ref) === "main") return null;
     const main = await this.models().resolve("main");
     return main === null ? null : this.models().mergeBase(main, head);
+  }
+
+  /**
+   * Who wrote a text last before this update let it in (ADR-0051): the author of the commit that changed its file, never of a merge
+   * that only brought it along. `undefined` for a text that was there before the update and past
+   * {@link MAX_WRITER_LOOKUPS} lookups. Never fails: an approval without its writer is still one.
+   */
+  private writersOf(
+    event: RefUpdateEvent,
+    head: string,
+    history: RefHistory,
+  ): (file: string | undefined) => Promise<Writer | undefined> {
+    const models = this.models();
+    let left = MAX_WRITER_LOOKUPS;
+    const find = async (file: string) => {
+      let tip = (event.proposal === undefined ? undefined : history.parentsOf(head)[1]) ?? head;
+      for (; left > 0; left -= 1) {
+        const [commit] = await models.commitsChanging(tip, [file], null, 1);
+        if (commit === undefined) return undefined;
+        if (event.old !== null && history.reaches(event.old, commit.commit)) return undefined;
+        const [, brought] = history.parentsOf(commit.commit);
+        if (brought === undefined) {
+          const person = (await this.peopleOf([commit])).get(commit.author.email.toLowerCase());
+          return person ?? { id: null, name: commit.author.name || null };
+        }
+        tip = brought;
+      }
+      return undefined;
+    };
+    return async (file) => {
+      if (file === undefined) return undefined;
+      try {
+        return await find(file);
+      } catch (error) {
+        this.log.error({ err: error, commit: head }, "document approvals: writer not found");
+        return undefined;
+      }
+    };
   }
 
   /** Who acts, and for which documents their word is the department's own (ADR-0049 §7). */
@@ -593,7 +641,9 @@ export class DocumentApprovals {
 
   /** The approvals as the contract tells them, each person by their name of today. */
   private async shown(rows: readonly ApprovalRow[]): Promise<DocumentApproval[]> {
-    const ids = [...new Set(rows.flatMap(({ personId }) => personId ?? []))];
+    const ids = [
+      ...new Set(rows.flatMap(({ personId, writerId }) => [personId ?? [], writerId ?? []].flat())),
+    ];
     const people =
       ids.length === 0
         ? []
@@ -602,13 +652,24 @@ export class DocumentApprovals {
             .from(users)
             .where(inArray(users.id, ids));
     const names = new Map(people.map(({ id, displayName }) => [id, displayName]));
-    return rows.map((row) => ({
-      state: row.state,
-      person: (row.personId === null ? null : names.get(row.personId)) ?? row.personName,
-      at: row.at.toISOString(),
-      commit: row.commit,
-      channel: row.transport,
-    }));
+    const nameOf = (id: string | null, then: string | null) =>
+      (id === null ? null : names.get(id)) ?? then;
+    return rows.map((row) => {
+      const writer = nameOf(row.writerId, row.writerName);
+      return {
+        state: row.state,
+        person: nameOf(row.personId, row.personName),
+        at: row.at.toISOString(),
+        commit: row.commit,
+        channel: row.transport,
+        ...(writer === null
+          ? {}
+          : {
+              writer,
+              sameAsWriter: row.writerId !== null && row.writerId === row.personId,
+            }),
+      };
+    });
   }
 
   // -------------------------------------------------------------------- from the commit alone
@@ -937,6 +998,12 @@ interface Person {
   readonly name: string;
 }
 
+/** Who wrote a text: a person of this install, or only the name its commit carries. */
+interface Writer {
+  readonly id: string | null;
+  readonly name: string | null;
+}
+
 function hasText(document: ModelDocument): document is TextDocument {
   return document.content !== undefined;
 }
@@ -986,6 +1053,8 @@ function fromCommit(
     transport: null,
     at: dateOf(commit.date),
     fromCommit: true,
+    writerId: null,
+    writerName: null,
   };
 }
 

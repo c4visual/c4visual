@@ -20,6 +20,7 @@ import {
   SafeRelativePath,
   WritableRef,
 } from "./primitives";
+import { ExpertsOnlyReason, RefusalReason } from "./refusals";
 
 // Change proposals (ADR-0023): a numbered `proposal/*` branch against a target (`main` or
 // `scenario/*`), reviewed and merged by an Expert. PostgreSQL holds the metadata, the events and
@@ -274,6 +275,27 @@ export const ProposalOperationBatch = z.strictObject({
 });
 export type ProposalOperationBatch = z.infer<typeof ProposalOperationBatch>;
 
+const approvalBase = {
+  /** Whether the caller may merge and decline it, and ask back unless it is their own. A right only: a conflict or a new
+   * error still refuses the merge. */
+  allowed: z.boolean(),
+  /** Why not, as the refusal of a merge would name it. */
+  refusal: RefusalReason.optional(),
+};
+
+/**
+ * Who approves an open proposal (ADR-0051), from the server function that decides the merge. `department`: it changes nothing
+ * but documents of this department, so its KeyUsers may, and Experts and admins. `experts`: only they, with the reason.
+ * `checking`: not known yet for these heads (the server works it out in the background); it counts for the Experts.
+ */
+export const ProposalApproval = z.discriminatedUnion("by", [
+  z.object({ by: z.literal("checking"), ...approvalBase }),
+  z.object({ by: z.literal("department"), department: OrgKeySchema, ...approvalBase }),
+  z.object({ by: z.literal("experts"), reason: ExpertsOnlyReason, ...approvalBase }),
+]);
+
+export type ProposalApproval = z.infer<typeof ProposalApproval>;
+
 /** Answer of GET /api/v1/proposals/:number, including optional operation-sourced explanations. */
 export const ProposalDetail = ProposalSummary.extend({
   /** `""` when the author gave none. */
@@ -287,6 +309,8 @@ export const ProposalDetail = ProposalSummary.extend({
    * oldest first (ADR-0023 update 2026-11-15); left out while there is none.
    */
   counterChanges: z.array(ProposalNumber).min(1).optional(),
+  /** Open only: who approves it. Left out for a closed one and for an interview's participant. */
+  approval: ProposalApproval.optional(),
 });
 
 export type ProposalDetail = z.infer<typeof ProposalDetail>;
@@ -444,6 +468,8 @@ export const ProposalListItem = ProposalSummary.extend({
    * Left out for every other one.
    */
   documentsOnly: z.literal(true).optional(),
+  /** Open only: who approves it, as in the detail. */
+  approval: ProposalApproval.optional(),
 });
 
 export type ProposalListItem = z.infer<typeof ProposalListItem>;
@@ -483,7 +509,7 @@ export type ProposalsResponse = z.infer<typeof ProposalsResponse>;
 export const ProposalActivity = z.object({
   /**
    * Open proposals without an open 'Rückfrage' that someone else created: what waits for the
-   * caller's review. Always 0 below the role `expert` (only Experts and admins merge).
+   * caller's review. Always 0 below the role `expert`, also for a KeyUser whose department can approve one (`approval`).
    */
   awaitingReview: z.number().int().nonnegative(),
   /** The caller's own proposals, any status, that are `unread` (see `ProposalListItem`). */

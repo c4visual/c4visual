@@ -636,6 +636,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("proposals", proposals);
+  app.addHook("onClose", () => proposals.stop());
   // Comments on processes and steps (ADR-0044): app data that follows a rename onto `main`.
   const processComments = new ProcessCommentService({
     db,

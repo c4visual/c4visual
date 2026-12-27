@@ -586,13 +586,14 @@ export const ROUTES = {
     ],
   },
   /**
-   * A reviewer closes an open proposal with a reason; its head is archived, the branch deleted.
+   * A reviewer closes an open proposal with a reason; its head is archived, the branch deleted. An Expert or
+   * admin, or from a session a KeyUser who may merge it (ADR-0051, `forbidden` otherwise).
    * `proposal_changed`, `proposal_head_missing` and `conflict` as on withdraw.
    */
   declineProposal: {
     method: "POST",
     path: "/api/v1/proposals/:number/decline",
-    role: "expert",
+    role: "keyuser",
     tokenScope: "commit",
     status: 200,
     request: { params: ProposalParams, body: DeclineProposalRequest },
@@ -610,8 +611,8 @@ export const ROUTES = {
    * element the proposal changes; `proposal_changed`: the anchor cannot be checked because the
    * proposal's branch or a commit it compares is gone (only after a crash, until the startup
    * reconcile closes it); `proposal_head_missing`: the branch is gone and so is the proposal's
-   * head commit (a partial restore); `requestsChanges` from a KeyUser, a viewer or the
-   * proposal's creator is `forbidden`. grantAware.
+   * head commit (a partial restore); `requestsChanges` needs the rights of a merge and is `forbidden` for
+   * the proposal's creator. grantAware.
    */
   createComment: {
     method: "POST",
@@ -1029,7 +1030,7 @@ export const ROUTES = {
     ],
   },
   /**
-   * Merges an open proposal into its target (ADR-0023 "Merge"): a merge commit by the Expert with
+   * Merges an open proposal into its target (ADR-0023 "Merge"): a merge commit by the caller with
    * the parents [target head, proposal head] and the trailers `C4visual-Proposal: <n>` and
    * `C4visual-Origin: merge`; then the head is archived and the branch deleted. Compare-and-swap
    * on both reviewed heads: `proposal_changed` or `ref_changed` when either moved (nothing
@@ -1038,12 +1039,13 @@ export const ROUTES = {
    * already holds the proposal head (`invalid_changes`, `no-changes`). A branch that is gone
    * together with the head commit (a partial restore) is `proposal_head_missing`; an archive ref
    * that holds another commit is `conflict` (`ProposalArchiveConflictDetails`), before the target
-   * moves.
+   * moves. An Expert or admin, or from a session a KeyUser when it changes nothing but documents of a department of
+   * theirs (ADR-0051, `ProposalApproval`; `forbidden` with `expertsOnly` or `department` otherwise).
    */
   mergeProposal: {
     method: "POST",
     path: "/api/v1/proposals/:number/merge",
-    role: "expert",
+    role: "keyuser",
     tokenScope: "commit",
     status: 200,
     request: { params: ProposalParams, body: MergeProposalRequest },

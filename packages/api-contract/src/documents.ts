@@ -42,6 +42,12 @@ export const DocumentApproval = z.object({
   commit: CommitId,
   /** How it came in: `git` for a push, named as such. `null` when only the commit tells of it. */
   channel: AuditTransport.nullable(),
+  /**
+   * Who wrote the text last before it was let in, by name, and whether that is the person above (ADR-0051). Both left out where
+   * nothing is recorded: before release 0.6.1, and when only the commit tells of the approval.
+   */
+  writer: z.string().optional(),
+  sameAsWriter: z.boolean().optional(),
 });
 
 export type DocumentApproval = z.infer<typeof DocumentApproval>;
@@ -122,7 +128,7 @@ export const DOCUMENT_VERSIONS_MAX = 50;
 export const DocumentVersion = z.object({
   commit: CommitId,
   at: IsoDateTime,
-  /** The commit's author. */
+  /** The commit's author: of a merged proposal who merged it (`approval.writer` wrote it). */
   author: z.string().nullable(),
   /** The content id of the text (git's blob id of it as it is stored). */
   content: z.string(),

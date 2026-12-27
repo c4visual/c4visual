@@ -1000,3 +1000,70 @@ describe("the role floors beside authorizeChange", () => {
       ).toEqual({ code: "forbidden", message: "REST only", details: { reason: "transport" } });
   });
 });
+
+describe("authorizeChange: the documents of a department (ADR-0051)", () => {
+  const TEXT = "departments/einkauf/anleitungen/bestellen.md";
+  const ask = (
+    who: Who | PrincipalSource,
+    request: {
+      paths?: readonly string[];
+      transport?: Transport;
+      target?: string;
+      documentsOf?: string | undefined;
+      action?: "merge" | "commit";
+    } = {},
+  ) => {
+    const transport = request.transport ?? "rest";
+    const source = typeof who === "string" ? SOURCES[who] : who;
+    return authorizeChange(principalFromAuth(source, transport), {
+      action: request.action ?? "merge",
+      target: request.target ?? "main",
+      paths: request.paths ?? [EINKAUF, TEXT],
+      transport,
+      documentsOf: "documentsOf" in request ? request.documentsOf : "einkauf",
+    });
+  };
+  const refused = (reason: RefusalReason): Authorization => ({ allowed: false, reason });
+
+  test("a keyuser merges their department's documents, into main or a scenario", () => {
+    expect(ask("keyuser")).toEqual({ allowed: true });
+    expect(ask("keyuser", { target: "scenario/soll" })).toEqual({ allowed: true });
+    // Without the server's word a keyuser merges nothing, and it is a word about merges only.
+    expect(ask("keyuser", { documentsOf: undefined })).toEqual(refused("role"));
+    expect(ask("keyuser", { action: "commit" })).toEqual(refused("role"));
+  });
+
+  test("another department, a path elsewhere, a proposal ref, another transport or a token are refused", () => {
+    expect(ask("keyuser", { documentsOf: "vertrieb", paths: [VERTRIEB] })).toEqual(
+      refused("department"),
+    );
+    expect(ask("keyuser", { paths: [EINKAUF, VERTRIEB] })).toEqual(refused("department"));
+    expect(ask("keyuser", { paths: [CATALOG] })).toEqual(refused("department"));
+    expect(ask("keyuser", { paths: ["README.md"] })).toEqual(refused("department"));
+    expect(ask("keyuser", { target: "proposal/1" })).toEqual(refused("ref"));
+    for (const transport of ["mcp", "git", "interview"] as const) {
+      expect(ask("keyuser", { transport }), transport).toEqual(refused("transport"));
+    }
+    const token = { userId: "k", role: "keyuser", departments: ["einkauf"], tokenId: "t" } as const;
+    expect(ask({ ...token, scopes: ["read", "propose"] })).toEqual(refused("token-scope"));
+    // Kept from an earlier Expert role: still no session.
+    expect(ask({ ...token, scopes: ["read", "propose", "commit"] })).toEqual(
+      refused("token-scope"),
+    );
+  });
+
+  test("a keyuser of two departments approves one of them at a time", () => {
+    const both = { userId: "k", role: "keyuser", departments: ["einkauf", "vertrieb"] } as const;
+    expect(ask(both)).toEqual({ allowed: true });
+    expect(ask(both, { paths: [EINKAUF, VERTRIEB] })).toEqual(refused("department"));
+  });
+
+  test("experts and admins merge as always; viewers and grants never", () => {
+    expect(ask("expert", { documentsOf: undefined, paths: [CATALOG] })).toEqual({ allowed: true });
+    expect(ask("admin", { documentsOf: "vertrieb" })).toEqual({ allowed: true });
+    expect(ask("viewer")).toEqual(refused("role"));
+    expect(ask("vertriebInvitee", { documentsOf: "vertrieb", paths: [VERTRIEB] }).allowed).toBe(
+      false,
+    );
+  });
+});

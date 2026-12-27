@@ -1327,6 +1327,16 @@ export class GitWorkspace {
     return parseDiffTreeEntries(await this.diffTree(from, to));
   }
 
+  /**
+   * {@link changedEntries} of the commit `from` and a tree that no commit has yet (a full tree id, `MergeTreeResult.tree`):
+   * every file that merging would change on `from`, also one git moved along with a renamed folder.
+   */
+  async changedTreeEntries(from: string, tree: string): Promise<ChangedEntry[]> {
+    const base = await this.resolveOrThrow(from);
+    const args = ["diff-tree", "-r", "-z", "--no-renames", base, assertObjectId(tree, "tree")];
+    return parseDiffTreeEntries((await this.readById(args)).stdout);
+  }
+
   /** `git diff-tree -r -z --no-renames` of two revs (`from: null`: the empty tree). */
   private async diffTree(from: string | null, to: string): Promise<Buffer> {
     const commits = await this.resolveAllOrThrow(from === null ? [to] : [from, to]);
