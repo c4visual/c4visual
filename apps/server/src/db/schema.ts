@@ -813,7 +813,8 @@ export const documentTexts = pgTable("document_texts", {
   plain: text("plain").notNull(),
   words: text("words").notNull(),
   headings: text("headings").notNull(),
-  createdAt: timestamptz("created_at").notNull().defaultNow(),
+  /** When a ref last held the text, to about half a day: the sweep deletes a row a day after it. */
+  lastUsedAt: timestamptz("last_used_at").notNull().defaultNow(),
 });
 
 /** The facts of one step or element as stored: `changed` says whether the version before had others. */

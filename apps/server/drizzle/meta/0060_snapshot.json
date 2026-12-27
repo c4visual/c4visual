@@ -1,5 +1,5 @@
 {
-  "id": "46ced30e-4b34-46c2-90e5-e86c9cd4d3ed",
+  "id": "47e79530-7a1b-4ca2-abfc-3eaf35f4b2fe",
   "prevId": "64de27b2-ca76-40ff-a4d0-ffae075cf2c6",
   "version": "7",
   "dialect": "postgresql",
@@ -1180,8 +1180,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
+        "last_used_at": {
+          "name": "last_used_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,

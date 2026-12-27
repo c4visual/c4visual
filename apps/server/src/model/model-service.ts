@@ -1295,6 +1295,11 @@ export class ModelService {
     return (await this.workspace()).readBlobs(ids);
   }
 
+  /** The sizes of blobs in bytes by their ids (`GitWorkspace.blobSizes`), without reading them. */
+  async blobSizes(ids: Iterable<string>): Promise<ReadonlyMap<string, number>> {
+    return (await this.workspace()).blobSizes(ids);
+  }
+
   /** The texts of a commit's documents, one after the other (`GitWorkspace.documentTexts`). */
   async *documentTexts(commit: string): AsyncGenerator<{ path: string; text: string | null }> {
     yield* (await this.workspace()).documentTexts(commit);

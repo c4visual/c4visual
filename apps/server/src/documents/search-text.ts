@@ -16,7 +16,7 @@ export const SEARCH_WORDS_MAX = 8;
 export interface SearchableText {
   /** What a reader sees: one line for each paragraph, heading, list entry and table row. */
   readonly plain: string;
-  /** The same lines folded ({@link fold}), each between two spaces. */
+  /** The same lines folded ({@link foldSearched}), each between two spaces. */
   readonly words: string;
   /** The folded headings alone. */
   readonly headings: string;
@@ -99,6 +99,26 @@ export function fold(line: string): { readonly text: string; readonly at: readon
     inWord = true;
   }
   if (text !== " ") {
+    text += " ";
+    at.push(line.length);
+  }
+  return { text, at };
+}
+
+/** What is also written, and searched, as one word: `E-Mail`, `Not-Halt`, `5.000`. */
+const JOINED = / (\p{L}+(?:-\p{L}+)+|\d{1,3}(?:\.\d{3})+)(?= )/gu;
+
+/** {@link fold}, and behind it once more in one word what has a hyphen or a thousands separator. */
+export function foldSearched(line: string): ReturnType<typeof fold> {
+  const folded = fold(line);
+  let { text } = folded;
+  const at = [...folded.at];
+  for (const { 1: word = "", index } of folded.text.matchAll(JOINED)) {
+    for (let unit = 0; unit < word.length; unit++) {
+      if (word[unit] === "-" || word[unit] === ".") continue;
+      text += word[unit];
+      at.push(folded.at[index + 1 + unit] as number);
+    }
     text += " ";
     at.push(line.length);
   }
@@ -188,7 +208,7 @@ export function searchableText(markdown: string): SearchableText {
       heading,
     }))
     .filter(({ text }) => text !== "")
-    .map((line) => ({ ...line, words: fold(line.text).text }));
+    .map((line) => ({ ...line, words: foldSearched(line.text).text }));
   return {
     plain: kept.map(({ text }) => text).join("\n"),
     words: kept.map(({ words }) => words).join("\n"),
@@ -277,7 +297,9 @@ const STOP_WORDS = new Set(
 );
 
 const LETTERS = /^\p{L}+$/u;
-const ENDINGS = ["ungen", "ung", "ien", "ern", "en", "er", "em", "es", "et", "e", "n", "s", "t"];
+const ENDINGS = "ierungen ierung ieren iert ungen ung ien ern ier en er em es et a e n o s t".split(
+  " ",
+);
 /** The shortest beginning that is searched: a shorter one stands in too many other words. */
 const STEM_MIN = 4;
 /** First parts that take the `ge` and the `zu` behind them: anlegen, angelegt, anzulegen. */
@@ -309,12 +331,20 @@ export function searchWords(query: string): SearchWord[] {
       forms.add(foldWord(token.replace(/[äöü]/gi, "$&e")));
       forms.add(base.replace(/([ao])e|(?<![aeoq])(u)e/g, "$1$2"));
     }
-    const joined = base.replaceAll("-", "");
-    if (joined !== base && LETTERS.test(joined)) forms.add(joined);
+    // „SAP-System“ also finds „SAP System“ and „SAPSystem“, `5.000` also `5000`.
+    if (/^\p{L}+(?:-\p{L}+)+$/u.test(base)) {
+      forms.add(base.replaceAll("-", ""));
+      forms.add(base.replaceAll("-", " "));
+    } else if (/^\d{1,3}(?:\.\d{3})+$/.test(base)) forms.add(base.replaceAll(".", ""));
+    // A single digit counts only where it stands alone: „Halle 3“.
+    if (/^\d$/.test(base)) {
+      words.set(base, { forms: [` ${base} `], stems: [` ${base} `] });
+      continue;
+    }
     words.set(base, { forms: [...forms], stems: shortest([...forms].flatMap(stemsOf)) });
   }
   const all = [...words];
-  const long = all.filter(([base]) => base.length > 1);
+  const long = all.filter(([base]) => base.length > 1 || /\d/.test(base));
   const telling = long.filter(([base]) => !STOP_WORDS.has(base));
   const kept = [telling, long].find((some) => some.length > 0) ?? [];
   const isCode = ([base]: (typeof kept)[number]) => !LETTERS.test(base);
@@ -336,7 +366,11 @@ function stemsOf(word: string): string[] {
   let stem = word;
   for (let round = 0; round < 2; round++) {
     const ending = ENDINGS.find(
-      (one) => stem.endsWith(one) && stem.length - one.length >= STEM_MIN,
+      (one) =>
+        stem.endsWith(one) &&
+        stem.length - one.length >= STEM_MIN &&
+        // The end of „Abschluss“ is no ending.
+        !(one === "s" && stem.endsWith("ss")),
     );
     if (ending === undefined) break;
     stem = stem.slice(0, -ending.length);
@@ -377,6 +411,19 @@ export function levelOf(folded: string, { forms, stems }: SearchWord): SearchLev
   return stems.some((stem) => folded.includes(` ${stem}`)) ? 2 : 1;
 }
 
+/**
+ * How well a name has a word, as {@link levelOf}, but another form of the word counts nearly like the word itself, and
+ * a word that only shares a beginning counts little: „Bestellungen“ is in „Bestellung anlegen“, „Stelle“ is not.
+ */
+export function levelInName(folded: string, word: SearchWord): SearchLevel {
+  const level = levelOf(folded, word);
+  if (level === 0 || level >= 3) return level;
+  const same = folded
+    .split(" ")
+    .some((one) => one !== "" && stemsOf(one).some((stem) => word.stems.includes(stem)));
+  return same ? 4 : 1;
+}
+
 // -------------------------------------------------------------------------------------- the passage
 
 /** A piece of a name or a passage; `found` where it holds a word of the search. */
@@ -412,20 +459,23 @@ function goesOn(text: string, position: number, step: 1 | -1): boolean {
 
 /** Where the words stand in a text, each range a whole word of it. */
 function rangesIn(text: string, words: readonly SearchWord[]): Range[] {
-  const { text: folded, at } = fold(text);
+  const { text: folded, at } = foldSearched(text);
   const found: Range[] = [];
   for (const [index, word] of words.entries()) {
     const typed = word.forms.filter((form) => folded.includes(form));
     for (const needle of typed.length > 0 ? typed : word.stems) {
       let places = 0;
       for (let from = folded.indexOf(needle); from !== -1 && places < PLACES_MAX; places++) {
-        let start = at[from] as number;
-        let end = (at[from + needle.length - 1] as number) + 1;
+        // A single digit is searched with the spaces around it.
+        const alone = needle.startsWith(" ") ? 1 : 0;
+        let start = at[from + alone] as number;
+        const until = at[from + needle.length - 1 - alone] as number;
+        let end = until + ((text.codePointAt(until) ?? 0) > 0xffff ? 2 : 1);
         const [first, last] = [start - MARKED_MAX, end + MARKED_MAX];
         while (start > Math.max(0, first) && goesOn(text, start - 1, -1)) start--;
         while (end < Math.min(text.length, last) && goesOn(text, end, 1)) end++;
         found.push({ start, end, words: new Set([index]) });
-        from = folded.indexOf(needle, from + needle.length);
+        from = folded.indexOf(needle, from + needle.length - alone);
       }
     }
   }

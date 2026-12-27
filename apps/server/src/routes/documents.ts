@@ -6,6 +6,7 @@ import {
 } from "@c4visual/api-contract";
 import { type ModelDocument, picturesOf } from "@c4visual/model";
 import type { FastifyInstance } from "fastify";
+import { requireAuth } from "../auth/access.ts";
 import type { DocumentApprovals } from "../documents/approvals.ts";
 import type { DocumentSearch } from "../documents/search.ts";
 import { ApiProblem } from "../errors.ts";
@@ -69,7 +70,12 @@ export function registerDocumentRoutes(
   addContractRoute(app, API.searchDocuments, async ({ params, body }, request) => {
     const compiled = await models.getCompiled(params.ref);
     if (compiled === null) throw new ApiProblem("ref_not_found", `No ref or commit ${params.ref}`);
-    const found = await search.search(compiled, body, () => request.raw.socket?.destroyed === true);
+    const found = await search.search(
+      compiled,
+      body,
+      requireAuth(request).userId,
+      () => request.raw.socket?.destroyed === true,
+    );
     return { commit: compiled.commit, ...found };
   });
 

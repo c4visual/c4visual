@@ -4,5 +4,5 @@ CREATE TABLE "document_texts" (
 	"plain" text NOT NULL,
 	"words" text NOT NULL,
 	"headings" text NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"last_used_at" timestamp with time zone DEFAULT now() NOT NULL
 );

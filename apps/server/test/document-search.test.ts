@@ -161,7 +161,96 @@ describe("what a search finds", () => {
   });
 });
 
+/** A server on a version of its own whose documents are `name: text`. */
+async function startWith(texts: Readonly<Record<string, string>>) {
+  const { copy } = seeded();
+  const { repoPath, workspace: opened } = await copy();
+  const documents = Object.fromEntries(
+    Object.entries(texts).map(([name, text], index) => [`d${index}`, { name, text }]),
+  );
+  await writeCommits(repoPath, [
+    { ref: "scenario/eigen", parent: null, files: workspace(documents) },
+  ]);
+  const server = await startServer({ config: { repoPath }, deps: { workspace: opened } });
+  const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+  return async (query: string) => {
+    const { hits } = await searchAt(server.app, cookie, "scenario/eigen", { query });
+    return hits.map((hit) => ({ ...hit, title: textOf(hit.name) }));
+  };
+}
+
+describe("ordinary German words", () => {
+  test("the exact word in a text stands before a name that only looks like it", async () => {
+    const search = await startWith({
+      "Bestellung anlegen": "Lieferant wählen.\n",
+      "Anleitung zum Drucken": "Papier einlegen.\n",
+      "Update einspielen": "Neu starten.\n",
+      "Kartons falten": "Deckel zu.\n",
+      Abteilungen: "Übersicht.\n",
+      Umzug:
+        "Die Stelle wechseln, die Leiter aufstellen, Daten sichern, Karte zeigen, Teile zählen.\n",
+    });
+    for (const query of ["Stelle", "Stellen", "Leiter", "Daten", "Karte", "Teile"]) {
+      expect((await search(query))[0]?.title, query).toBe("Umzug");
+    }
+    // Another form of a word in a name is a hit in the name all the same.
+    expect((await search("Bestellungen"))[0]).toMatchObject({ inName: true });
+  });
+
+  test.each([
+    ["Abschluss", "Den Auftrag abschließen."],
+    ["abschließen", "Nach dem Abschluss drucken."],
+    ["schließen", "Das Tor ist geschlossen."],
+    ["angeschlossen", "Den Scanner anschließen."],
+    ["Freigabe", "Die Bestellung freigeben."],
+    ["Konto", "Konten abstimmen."],
+    ["Firma", "Zwei Firmen."],
+    ["Storno", "Den Beleg stornieren."],
+    ["Email", "Eine E-Mail senden."],
+    ["Nothalt", "Den Not-Halt drücken."],
+    ["SAP-System", "Im SAP System."],
+    ["5000", "Ab 5.000 Euro."],
+    ["5.000", "Ab 5000 Euro."],
+  ])("%s finds „%s“", async (query, text) => {
+    const search = await startWith({ Eins: `${text}\n`, Zwei: "Etwas anderes.\n" });
+    const hits = await search(query);
+    expect(hits.map(({ title }) => title)).toEqual(["Eins"]);
+    expect(foundIn(hits[0]?.passage)).not.toEqual([]);
+  });
+
+  test("a single digit counts where it stands alone", async () => {
+    const search = await startWith({ Eins: "In Halle 5, Regal 13.\n", Zwei: "In Halle 3.\n" });
+    const hits = await search("Halle 3");
+    expect(hits.map(({ title }) => title)).toEqual(["Zwei"]);
+    expect(foundIn(hits[0]?.passage)).toEqual(["Halle", "3"]);
+  });
+
+  test("the marks keep every character whole", async () => {
+    const search = await startWith({
+      Eins: "Vor \u{1D400}\u{1D401}\u{1D402} da\u0308nn Gro\u00ADße.\n",
+    });
+    expect(foundIn((await search("abc"))[0]?.passage)).toEqual(["\u{1D400}\u{1D401}\u{1D402}"]);
+    expect(foundIn((await search("große"))[0]?.passage)).toEqual(["Gro\u00ADße"]);
+  });
+});
+
 describe("the index", () => {
+  test("a text that cannot be prepared costs the others nothing", async () => {
+    // More list markers in one line than a call takes arguments (`replacePictures`).
+    const hostile = `${"- ".repeat(200_000)}![x](picture:${"a".repeat(64)})\n`;
+    const search = await startWith({ Eins: hostile, Zwei: "Den Gabelstapler laden.\n" });
+    expect((await search("Gabelstapler")).map(({ title }) => title)).toEqual(["Zwei"]);
+  });
+
+  test("nobody waits for more than one search of somebody else", async () => {
+    const { app } = await start();
+    const order: string[] = [];
+    const turn = (user: string, name: string) =>
+      app.documentSearch.inTurn(user, async () => void order.push(name));
+    await Promise.all([turn("a", "a1"), turn("a", "a2"), turn("a", "a3"), turn("b", "b1")]);
+    expect(order.indexOf("b1")).toBeLessThan(order.indexOf("a3"));
+  });
+
   test("searches every kind of version, each with its own text", async () => {
     const { search, commits } = await start();
     expect(keysOf(await search("Transportkachel"))).toEqual([]);
@@ -222,7 +311,7 @@ describe("the index", () => {
     const { app, db } = await start();
     const old = { format: SEARCH_FORMAT, plain: "", words: "", headings: "" };
     await db.insert(documentTexts).values([
-      { ...old, content: "a".repeat(40), createdAt: new Date(Date.now() - 48 * 3_600_000) },
+      { ...old, content: "a".repeat(40), lastUsedAt: new Date(Date.now() - 48 * 3_600_000) },
       { ...old, content: "b".repeat(40) },
     ]);
     await app.documentSearch.sweep();

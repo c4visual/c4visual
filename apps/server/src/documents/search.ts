@@ -8,16 +8,19 @@ import {
 import { and, eq, lt, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { documentTexts } from "../db/schema.ts";
+import { ApiProblem } from "../errors.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
-import { KeyedLock } from "../proposals/keyed-lock.ts";
+import { KeyedLock, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
 import { type Schedule, schedule } from "../schedule.ts";
 import {
   fold,
+  foldSearched,
   LEVEL_WEIGHTS,
-  levelOf,
+  levelInName,
   markWords,
   passageOf,
   SEARCH_FORMAT,
+  type SearchableText,
   type SearchLevel,
   type SearchPiece,
   type SearchWord,
@@ -35,10 +38,15 @@ import {
 export const SEARCH_SWEEP_INTERVAL_MS = 60 * 60_000;
 /** A text no ref holds any more is kept this long: an open page may still search its commit. */
 const UNUSED_MS = 24 * 60 * 60_000;
-/** So many texts are read from git and written at once. */
+/** At most so many texts, and so many bytes of them, are read from git and written at once. */
 const FILL_BATCH = 50;
+const FILL_BYTES = 2 * 1024 * 1024;
+/** Longer nobody waits for the searches before their own. */
+const WAIT_MS = 10_000;
 /** What a document's name counts beside its text, for each word. */
 const NAME_WEIGHT = 2;
+/** The same where the name only shares a beginning with the word: an exact word in a text is worth more. */
+const LIKE_NAME_WEIGHT = 0.5;
 const HEADING_WEIGHT = 0.5;
 /** Without a document that has all the words, one must have words worth this share of them. */
 const SHARE_MIN = 0.5;
@@ -90,7 +98,10 @@ export class DocumentSearch {
   private readonly models: () => ModelService;
   private readonly log: SearchLog;
   private readonly now: () => Date;
-  /** One search and one filling at a time, so nobody's typing uses up the database connections. */
+  /**
+   * One search and one filling at a time, so nobody's typing uses up the database connections. A person's searches wait
+   * for each other first (`user:…`), so everybody else waits for one of them at most.
+   */
   private readonly lock = new KeyedLock();
   private stopped = false;
 
@@ -103,10 +114,15 @@ export class DocumentSearch {
 
   // -------------------------------------------------------------------------------- searching
 
-  /** Finds the documents of a version by name and text. `gone`: nobody waits for the answer any more. */
+  /**
+   * Finds the documents of a version by name and text, for `user`. `gone`: nobody waits for the answer any more.
+   *
+   * @throws ApiProblem 503 `service_unavailable` when others' searches take too long
+   */
   async search(
     { commit, result }: CompiledRef,
     { query, documents: among, limit }: DocumentSearchRequest,
+    user: string,
     gone: () => boolean = () => false,
   ): Promise<DocumentSearchResult> {
     const nothing = { hits: [], total: 0, everyWord: true };
@@ -117,19 +133,20 @@ export class DocumentSearch {
     );
     if (words.length === 0 || documents.length === 0) return nothing;
     const contents = await this.fill(commit, documents);
-    const found = await this.lock.run("search", async () =>
-      gone() ? undefined : this.match(contents, words, fold(query).text.trimEnd()),
+    const phrase = fold(query).text;
+    const found = await this.inTurn(user, async () =>
+      gone() ? undefined : this.match(contents, words, phrase.trimEnd()),
     );
     if (found === undefined) return nothing;
 
     const entries = documents.map((document) => {
       const text = document.content === undefined ? undefined : found.get(document.content);
-      const name = fold(document.name).text;
+      const name = foldSearched(document.name).text;
       return {
         document,
         texts: words.map((_, at) => text?.words[at] ?? NOWHERE),
-        names: words.map((word) => levelOf(name, word)),
-        phrase: text?.phrase === true || (words.length > 1 && name.includes(fold(query).text)),
+        names: words.map((word) => levelInName(name, word)),
+        phrase: text?.phrase === true || (words.length > 1 && name.includes(phrase)),
       };
     });
     const has = ({ texts, names }: (typeof entries)[number], at: number) =>
@@ -156,17 +173,18 @@ export class DocumentSearch {
     )
       .map((entry) => ({
         document: entry.document,
-        inName: entry.names.every((level) => level !== 0),
+        inName: entry.names.every((level) => level >= 3),
         score:
           (entry.phrase ? all / words.length : 0) +
           weights.reduce((sum, weight, at) => {
             const { level, count, heading } = entry.texts[at] ?? NOWHERE;
+            const name = entry.names[at] ?? 0;
             return (
               sum +
               weight *
                 (LEVEL_WEIGHTS[level] * (0.5 + count / (count + 3)) +
                   (heading ? HEADING_WEIGHT : 0) +
-                  LEVEL_WEIGHTS[entry.names[at] ?? 0] * NAME_WEIGHT)
+                  LEVEL_WEIGHTS[name] * (name >= 3 ? NAME_WEIGHT : LIKE_NAME_WEIGHT))
             );
           }, 0),
       }))
@@ -193,6 +211,17 @@ export class DocumentSearch {
       total: hits.length,
       everyWord,
     };
+  }
+
+  /** Runs `task` after the searches before it, one of each person at a time. */
+  async inTurn<T>(user: string, task: () => Promise<T>): Promise<T> {
+    const wait = { waitMs: WAIT_MS };
+    try {
+      return await this.lock.run(`user:${user}`, () => this.lock.run("search", task, wait), wait);
+    } catch (error) {
+      if (!(error instanceof KeyWaitTimeout)) throw error;
+      throw new ApiProblem("service_unavailable", "Too many searches at once; try again");
+    }
   }
 
   /** What each text has of the words, by content id; a text that has none of them is left out. */
@@ -304,9 +333,21 @@ export class DocumentSearch {
     // Asked again under the lock: whoever had it may have made the same ones.
     await this.lock.run("fill", async () => {
       const lacking = await missing();
-      for (let at = 0; at < lacking.length && !this.stopped; at += FILL_BATCH) {
-        await this.add(commit, lacking.slice(at, at + FILL_BATCH), files);
+      const sizes = await this.models().blobSizes(lacking);
+      let batch: string[] = [];
+      let bytes = 0;
+      for (const content of lacking) {
+        if (this.stopped) return;
+        const size = sizes.get(content) ?? 0;
+        if (batch.length === FILL_BATCH || (batch.length > 0 && bytes + size > FILL_BYTES)) {
+          await this.add(commit, batch, files);
+          batch = [];
+          bytes = 0;
+        }
+        batch.push(content);
+        bytes += size;
       }
+      if (batch.length > 0) await this.add(commit, batch, files);
     });
     return contents;
   }
@@ -320,14 +361,15 @@ export class DocumentSearch {
     const texts = await models.readBlobs(contents);
     const rows: (typeof documentTexts.$inferInsert)[] = [];
     for (const content of contents) {
+      if (this.stopped) return;
       // The id is that of the text as the app stores it; a file with other line ends has another blob.
       const text = texts.get(content) ?? (await models.readFile(commit, files.get(content) ?? ""));
       if (text === null) continue;
       rows.push({
         content,
         format: SEARCH_FORMAT,
-        ...searchableText(text),
-        createdAt: this.now(),
+        ...this.searchable(content, text),
+        lastUsedAt: this.now(),
       });
       // Other requests get their turn between two texts.
       await new Promise((resolve) => setImmediate(resolve));
@@ -343,9 +385,19 @@ export class DocumentSearch {
           plain: sql`excluded.plain`,
           words: sql`excluded.words`,
           headings: sql`excluded.headings`,
-          createdAt: sql`excluded.created_at`,
+          lastUsedAt: sql`excluded.last_used_at`,
         },
       });
+  }
+
+  /** One text that cannot be prepared costs its version nothing but the words of this text. */
+  private searchable(content: string, text: string): SearchableText {
+    try {
+      return searchableText(text);
+    } catch (error) {
+      this.log.error({ err: error, content }, "document search: text not searchable");
+      return { plain: "", words: "", headings: "" };
+    }
   }
 
   /** Makes the entries every ref needs, so the first search after an upgrade is quick, and drops those none needs. */
@@ -368,10 +420,18 @@ export class DocumentSearch {
       }
     }
     if (!complete || this.stopped) return;
-    const old = lt(documentTexts.createdAt, new Date(this.now().getTime() - UNUSED_MS));
+    const inUse = sql`${documentTexts.content} = any(${sql.param([...used])}::text[])`;
+    const now = this.now();
+    // Written twice a day at most for each row, not every hour.
+    await this.db
+      .update(documentTexts)
+      .set({ lastUsedAt: now })
+      .where(and(inUse, lt(documentTexts.lastUsedAt, new Date(now.getTime() - UNUSED_MS / 2))));
     await this.db
       .delete(documentTexts)
-      .where(and(old, sql`not ${documentTexts.content} = any(${sql.param([...used])}::text[])`));
+      .where(
+        and(sql`not ${inUse}`, lt(documentTexts.lastUsedAt, new Date(now.getTime() - UNUSED_MS))),
+      );
   }
 
   schedule(intervalMs = SEARCH_SWEEP_INTERVAL_MS): Schedule {
