@@ -833,3 +833,9 @@
   config, and a start that creates the repository and fails only at the database. With
   `C4V_TEST_DATABASE_URL` it also starts `server.mjs` against a real PostgreSQL (health, app
   shell).
+
+## Counting git processes
+
+A list or detail of proposals leaves missing answers of who approves them to the background (ADR-0051), whose git calls
+land beside whatever a test counts next. A file that counts the processes of requests calls `useHeldApprovals()`
+(`test/held-approvals.ts`), so it counts the request's own only.

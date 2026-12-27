@@ -1,4 +1,4 @@
-import { RefInfo, RefsResponse } from "@c4visual/api-contract";
+import { ProposalsResponse, RefInfo, RefsResponse } from "@c4visual/api-contract";
 import { type GitRunner, type GitWorkspace, processGitRunner } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -6,6 +6,7 @@ import { describe, expect, test, vi } from "vitest";
 import { proposals } from "../src/db/schema.ts";
 import { archiveRefOf } from "../src/proposals/proposal-service.ts";
 import { seedProposals, useSeededRepository, writeCommit, writeCommits } from "./git-seed.ts";
+import { useHeldApprovals } from "./held-approvals.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
@@ -18,6 +19,7 @@ import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 // tests then repeat the request, and their comments say what the workspace already
 // holds.
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+useHeldApprovals();
 
 const startServer = useTestServer({ warm: true, compiles: true });
 
@@ -146,6 +148,18 @@ const CONFLICT_READS = [
 ] as const;
 
 describe("git processes per request", () => {
+  // Who approves each row (ADR-0051) is read from the table; what is missing is left to the background.
+  test("a list whose rows have no kept answer yet: one ref listing, whatever the number of rows", async () => {
+    const fixture = await setup();
+    await fixture.seedProposals([1, 2, 3, 4, 5, 6, 7, 8]);
+    fixture.processes();
+    const { proposals: items } = ProposalsResponse.parse(
+      await fixture.send("GET", "/api/v1/proposals?status=open"),
+    );
+    expect(items.map(({ approval }) => approval?.by)).toEqual(Array(8).fill("checking"));
+    expect(fixture.processes()).toEqual({ "for-each-ref": 1 });
+  });
+
   // Both heads with one `for-each-ref` (they were two, and a `cat-file` each), the merge base
   // once (it was asked in both orders), and the merge base's commit known from `merge-base` (the
   // conflicts route asked for it twice at once).

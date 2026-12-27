@@ -403,8 +403,12 @@ test("pnpm demo's seed: two open KeyUser proposals, one with the Expert's Rückf
     interviewed: undefined,
     refs: ["main"],
   });
-  expect(again.proposals).toEqual(first.proposals);
+  // Who approves each (ADR-0051) is worked out behind the first list, so only that may have changed meanwhile.
+  const settled = (items: unknown) =>
+    ProposalsResponse.shape.proposals.parse(items).map(({ approval: _, ...item }) => item);
+  expect(settled(again.proposals)).toEqual(settled(first.proposals));
   // `pnpm demo status` reads the same back, adding nothing.
   const held = await script.demoHoldings({ baseUrl, admin: SETUP });
-  expect(held).toEqual({ refs: again.refs, proposals: again.proposals });
+  expect(held.refs).toEqual(again.refs);
+  expect(settled(held.proposals)).toEqual(settled(again.proposals));
 });
