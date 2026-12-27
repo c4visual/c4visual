@@ -5,7 +5,13 @@ import { join } from "node:path";
 import { contentIdOf } from "@c4visual/model";
 import { expect, test } from "vitest";
 import { client } from "./git-client.ts";
-import { expectRefused, PUSH_TIMEOUT, pushing, useSeededBase } from "./git-push-fixtures.ts";
+import {
+  expectRefused,
+  indexInfo,
+  PUSH_TIMEOUT,
+  pushing,
+  useSeededBase,
+} from "./git-push-fixtures.ts";
 import { writeCommits } from "./git-seed.ts";
 import { useTestServer } from "./helpers.ts";
 
@@ -86,6 +92,44 @@ test(
       await back();
       await p.commit({ "README.md": TEXT });
       await expectRefused(p, ["main"], "not-workspace-file", "refs/heads/main");
+    } finally {
+      await p.cleanup();
+    }
+  },
+  PUSH_TIMEOUT,
+);
+
+test(
+  "a text whose name differs from another one in letter case only, or is not UTF-8, is refused",
+  async () => {
+    const p = await pushing(startServer, { seeded });
+    try {
+      await p.commit({ [DOCUMENT]: TEXT });
+      const first = await p.push(["main"]);
+      expect(first.code, first.stderr).toBe(0);
+      p.events.length = 0;
+      const main = await client(p.work, ["rev-parse", "HEAD"]);
+      const blob = await client(p.work, ["rev-parse", `HEAD:${DOCUMENT}`]);
+      // Into the index only: a working tree on Windows or macOS cannot hold these files.
+      const commit = async (name: Buffer) => {
+        const entry = [
+          Buffer.from(`100644 ${blob}\tdepartments/einkauf/`),
+          name,
+          Buffer.from("\0"),
+        ];
+        await client(p.work, ["reset", "--quiet", "--soft", main]);
+        await client(p.work, ["read-tree", main]);
+        await indexInfo(p.work, Buffer.concat(entry));
+        await client(p.work, ["-c", "core.ignoreCase=false", "commit", "--quiet", "-m", "Name"]);
+      };
+      await commit(Buffer.from("Bestellen.md"));
+      const twin = await expectRefused(p, ["main"], "unsafe-path", "refs/heads/main");
+      expect(twin[1]).toContain("“departments/einkauf/Bestellen.md” is not a safe workspace path");
+
+      await commit(Buffer.from("pr\u00fcfen.md", "latin1"));
+      const unreadable = await expectRefused(p, ["main"], "unreadable", "refs/heads/main");
+      expect(unreadable[1]).toContain("“departments/einkauf/pr\ufffdfen.md” cannot be read");
+      expect(await p.repository.resolve("main")).toBe(main);
     } finally {
       await p.cleanup();
     }

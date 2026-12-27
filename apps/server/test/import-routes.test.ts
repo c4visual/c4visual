@@ -756,3 +756,22 @@ describe("import routes", () => {
     UPLOAD_TIMEOUT,
   );
 });
+
+test("while too many others are read, the answer says to try again", async () => {
+  const { repoPath, workspace } = await seeded().copy();
+  const readImport = async () => {
+    throw new ApiProblem("service_unavailable", "The reader of imported files is unavailable", {
+      dependency: "import_reader",
+      reason: "overloaded",
+      retryable: true,
+    });
+  };
+  const server = await startServer({ config: { repoPath }, deps: { workspace, readImport } });
+  const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+  const answer = await preview(server.app, { cookie }, "main");
+  expect([answer.status, answer.body.code, answer.body.details?.retryable]).toEqual([
+    503,
+    "service_unavailable",
+    true,
+  ]);
+});

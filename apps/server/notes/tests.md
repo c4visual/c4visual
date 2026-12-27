@@ -778,6 +778,9 @@
   proposals run over HTTP on the pool's own connections: eight creates at once, a merge and a
   decline of one proposal at once, two merges and a late decline, one winner each. One proposal
   is closed after the other: closes at once also meet at git's `packed-refs.lock`.
+  A limit that several writes share (the picture store, open reports, all Word imports) is proven here only: PGlite runs
+  transactions one after the other, so such a test passes there without the lock. `meeting` holds the table until every
+  write waits, so the outcome does not depend on the machine's speed.
 - CI runs the server's tests in a job of their own, `server`, with at most 8 Vitest workers,
  and sets `C4V_TEST_DATABASE_URL` there, against a disposable `postgres:17`
   service (docs/process/ci-runner.md), so `test/postgres.test.ts`, every

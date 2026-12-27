@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   DocumentSearchResponse,
   MergeImportProposalsResponse,
@@ -18,7 +19,8 @@ import {
   wordImportFiles,
   wordImports,
 } from "../src/db/schema.ts";
-import { useSeededRepository } from "./git-seed.ts";
+import { insertEvent, updateProposal } from "../src/proposals/store.ts";
+import { useSeededRepository, writeCommits } from "./git-seed.ts";
 import { useHeldApprovals } from "./held-approvals.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -932,6 +934,45 @@ describe("the proposals of an import", () => {
     expect(await stored()).toBe(1);
   });
 
+  test("a file that was only a picture an admin removed since is refused alone", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, {
+      scan: `![Seite](picture:${PICTURE.hash})\n`,
+      text: "Text\n",
+    });
+    const { hash, type, width, height, content } = PICTURE;
+    const at = new Date();
+    await s.server.db.insert(pictures).values({
+      hash,
+      purpose: "document",
+      type,
+      width,
+      height,
+      bytes: content.length,
+      content: null,
+      createdAt: at,
+      uploadedAt: at,
+      removedAt: at,
+      refused: true,
+    });
+    const process = "process:versenden" as const;
+    const saved = await s.save(s.keyuser, id, [
+      instruction(files.scan, "Seite", { process }),
+      instruction(files.text, "Text", { process }),
+    ]);
+    expect(saved.proposals.map((proposal) => proposal.files)).toEqual([[files.text]]);
+    expect(saved.refused).toEqual([
+      {
+        files: [files.scan],
+        error: expect.objectContaining({
+          code: "invalid_word_file",
+          details: { reason: "empty" },
+        }),
+      },
+    ]);
+    expect(await s.server.db.$count(wordImportFiles)).toBe(1);
+  });
+
   test("another person's import, an unknown file and a stranger's scenario are refused", async () => {
     const s = await setup();
     const { id, files } = await s.bringIn(s.keyuser, { a: "a\n" });
@@ -1102,6 +1143,73 @@ describe("taking over several proposals of an import", () => {
       { reason: "not-only-documents" },
       { reason: "not-only-documents" },
     ]);
+  });
+
+  test("one in which a person resolved a conflict, or that was force-pushed, is looked at first", async () => {
+    const s = await three();
+    // Someone else writes to the place where A goes.
+    const now = (await s.read(LAGER)) as string;
+    const place = "\n  document scan";
+    const [main] = await writeCommits(s.server.repoPath, [
+      {
+        ref: "main",
+        parent: s.commits[0] as string,
+        files: {
+          [LAGER]: now.replace(place, `\n  process zwischen "Zwischen" {\n  }\n${place}`),
+        },
+      },
+    ]);
+    const refreshed = await s.call(s.expert, "POST", `/proposals/${s.a.number}/refresh`, {
+      expectedHead: s.a.head,
+      expectedTargetHead: main,
+      resolutions: [{ path: LAGER, take: "proposal" }],
+    });
+    expect(refreshed.status, JSON.stringify(refreshed.body)).toBe(200);
+    // One without a conflict brings only what main has already.
+    const clean = await s.call(s.expert, "POST", `/proposals/${s.c.number}/refresh`, {
+      expectedHead: s.c.head,
+      expectedTargetHead: main,
+    });
+    expect(clean.status, JSON.stringify(clean.body)).toBe(200);
+    // What a force push leaves behind (git-push-proposals.test.ts pushes a real one): another head, and the event.
+    const text = (await s.workspace.readFile(s.b.head, LAGER)) as string;
+    const [forced] = await writeCommits(s.server.repoPath, [
+      {
+        ref: "refs/seed/forced",
+        parent: s.commits[0] as string,
+        files: { [LAGER]: `// Unbesehen\n${text}` },
+      },
+    ]);
+    execFileSync("git", [
+      "-C",
+      s.server.repoPath,
+      "update-ref",
+      `refs/heads/${s.b.ref}`,
+      forced as string,
+    ]);
+    await updateProposal(s.server.db, s.b.number, { headCommit: forced as string });
+    await insertEvent(s.server.db, {
+      number: s.b.number,
+      type: "review_restarted",
+      actor: s.expert.userId,
+      data: { from: s.b.head, to: forced },
+      at: new Date(),
+    });
+    // Up to date again since, without a conflict: the last event alone would say nothing of it.
+    const since = await s.call(s.expert, "POST", `/proposals/${s.b.number}/refresh`, {
+      expectedHead: forced,
+      expectedTargetHead: main,
+    });
+    expect(since.status, JSON.stringify(since.body)).toBe(200);
+
+    const { proposals } = await s.list(s.expert, `import=${s.id}`);
+    const open = proposals.filter(({ documentsOnly }) => documentsOnly).map(({ number }) => number);
+    expect(open).toEqual([s.c.number]);
+    const answer = await s.mergeAll(s.expert, s.id, proposals);
+    expect(answer.merged.map(({ number }) => number)).toEqual([s.c.number]);
+    expect(new Map(answer.refused.map(({ number, error }) => [number, error.details]))).toEqual(
+      new Map([s.a, s.b].map(({ number }) => [number, { reason: "not-only-documents" }])),
+    );
   });
 
   test("a KeyUser merges none", async () => {

@@ -82,6 +82,69 @@ describe("extractUpload", () => {
     );
   });
 
+  describe("the texts of documents in a zip", () => {
+    const MIB = 1024 * 1024;
+    const SMALL = { maxBytes: 200_000, maxFiles: 10 };
+    const zip = (data: string, limits = SMALL) =>
+      extractUpload(UploadRequest.parse({ kind: "zip", data }), limits);
+    /** Each document declares the size `sizes` gives it; what it holds is a few bytes. */
+    const declaring = (sizes: Readonly<Record<string, number>>) => {
+      const names = Object.keys(sizes).sort();
+      const data = rawZipBase64([
+        ...names.map((name) => [name, "Text\n"] as const),
+        ["catalog/a.c4v", "x"],
+      ]);
+      return patchDirectory(data, (record, index) => {
+        const size = sizes[names[index] ?? ""];
+        if (size !== undefined) record.setUint32(24, size, true);
+      });
+    };
+
+    test("one that declares 3 MiB is left out without being inflated", () => {
+      // Inflating it would tell that the size is a lie, and the reason would be "encoding".
+      const { files, ignored, skippedDocuments } = zip(declaring({ "catalog/a.md": 3 * MIB }));
+      expect([...files.keys()]).toEqual(["catalog/a.c4v"]);
+      expect(ignored).toEqual(["catalog/a.md"]);
+      expect(skippedDocuments).toEqual([{ path: "catalog/a.md", reason: "size" }]);
+    });
+
+    test("together they declare at most five times the limit of an upload", () => {
+      const documents = (total: number) =>
+        declaring({ "catalog/a.md": total / 2, "catalog/b.md": total / 2 });
+      // At the limit each is inflated, and found to lie about its size.
+      expect(zip(documents(5 * SMALL.maxBytes)).skippedDocuments).toEqual([
+        { path: "catalog/a.md", reason: "encoding" },
+        { path: "catalog/b.md", reason: "encoding" },
+      ]);
+      expect(() => zip(documents(5 * SMALL.maxBytes + 2))).toThrow(
+        expect.objectContaining({
+          code: "payload_too_large",
+          details: { limit: "maxBytes", ...SMALL },
+        }),
+      );
+    });
+
+    test("one with damaged data is left out, the rest is taken", () => {
+      const text = Array.from({ length: 200 }, (_, line) => `Zeile ${line}\n`).join("");
+      const bytes = Buffer.from(
+        zipBase64([
+          ["catalog/a.md", text],
+          ["catalog/b.md", "Heil\n"],
+          ["catalog/a.c4v", "x"],
+        ]),
+        "base64",
+      );
+      // The data of the first entry, behind its header of 30 bytes and its name.
+      bytes.fill(0xff, 30 + "catalog/a.md".length, 30 + "catalog/a.md".length + 20);
+      const { files, skippedDocuments } = zip(bytes.toString("base64"));
+      expect([...files]).toEqual([
+        ["catalog/a.c4v", "x"],
+        ["catalog/b.md", "Heil\n"],
+      ]);
+      expect(skippedDocuments).toEqual([{ path: "catalog/a.md", reason: "encoding" }]);
+    });
+  });
+
   test("refuses an entry larger than it declares instead of cutting it short", () => {
     const text = "x".repeat(5000);
     const data = patchDirectory(zipBase64([["catalog/a.c4v", text]]), (record) =>

@@ -58,6 +58,12 @@ export interface WordImportPicture {
   readonly content: Uint8Array;
 }
 
+/**
+ * Taken by every file that is stored, before the row of its import, so that the total of all imports holds with
+ * files sent at the same time.
+ */
+const TOTAL_LOCK = sql`select pg_advisory_xact_lock(hashtextextended('c4v:word-imports', 0))`;
+
 const notFound = () => new ApiProblem("word_import_not_found", "No such import");
 
 const pictureColumns = {
@@ -73,8 +79,15 @@ export interface WordImportSave {
   /** Its files in the order they were added. */
   readonly files: readonly WordImportFileText[];
   /**
+   * Which of the files are nothing any more without the pictures that an admin removed for good since they were read,
+   * each with its refusal: told before the files are put together, so that such a one holds up no other.
+   */
+  emptied(): Promise<ReadonlyMap<string, ApiProblem>>;
+  /**
    * Puts the pictures of these files into the picture store, all or none, and answers the files as they may become
    * documents: without a picture that an admin removed for good since the file was read, which is listed as lost.
+   *
+   * @throws ApiProblem `invalid_word_file` (`empty`) when nothing is left of a file without such a picture
    */
   take(ids: readonly string[]): Promise<WordImportFileText[]>;
   /** These files are documents of a proposal now: they leave the import, which goes with its last file. */
@@ -143,10 +156,11 @@ export class WordImportService {
     const read = await this.read(file.data);
     const refused = await this.deps.pictures.refusedOf(read.pictures.map(({ hash }) => hash));
     const text = withoutPictures(read, refused);
-    if (text.markdown.trim() === "") throw invalidWordFile("empty", "Nothing is left of the text");
+    if (isEmpty(text)) throw nothingLeft(file);
     const pictures = read.pictures.filter(({ hash }) => !refused.has(hash));
 
     return this.db.transaction(async (tx) => {
+      await tx.execute(TOTAL_LOCK);
       const found = await this.find(person, id, tx);
       const known = new Set(
         (
@@ -277,6 +291,15 @@ export class WordImportService {
       const files = await this.texts(id);
       return await work({
         files,
+        emptied: async () => {
+          const hashes = files.flatMap(({ pictures }) => pictures.map(({ hash }) => hash));
+          const refused = await this.deps.pictures.refusedOf([...new Set(hashes)]);
+          return new Map(
+            files
+              .filter((file) => isEmpty(withoutPictures(file, refused)))
+              .map((file) => [file.id, nothingLeft(file)]),
+          );
+        },
         take: (ids) =>
           this.withStoredPictures(
             person,
@@ -308,11 +331,16 @@ export class WordImportService {
         .where(and(eq(wordImportPictures.import, id), eq(wordImportPictures.hash, hash)));
       return picture;
     });
-    return files.map((file) => ({
-      ...file,
-      ...withoutPictures(file, refused),
-      pictures: file.pictures.filter(({ hash }) => !refused.has(hash)),
-    }));
+    return files.map((file) => {
+      const text = withoutPictures(file, refused);
+      // As when it was read: a page that was one scanned picture is no document without it.
+      if (isEmpty(text)) throw nothingLeft(file);
+      return {
+        ...file,
+        ...text,
+        pictures: file.pictures.filter(({ hash }) => !refused.has(hash)),
+      };
+    });
   }
 
   /** Deletes files of an import and the pictures no other file of it shows, and gives their room back. */
@@ -449,6 +477,11 @@ function invalidWordFile(reason: InvalidWordFileDetails["reason"], message: stri
   const details: InvalidWordFileDetails = { reason };
   return new ApiProblem("invalid_word_file", message, details);
 }
+
+const isEmpty = ({ markdown }: { readonly markdown: string }) => markdown.trim() === "";
+
+const nothingLeft = ({ name }: { readonly name: string }) =>
+  invalidWordFile("empty", `Nothing is left of the text of ${name}`);
 
 /** The text without the pictures an admin removed for good, which it lists as lost. */
 function withoutPictures(

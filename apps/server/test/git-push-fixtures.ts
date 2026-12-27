@@ -221,3 +221,16 @@ export function hashObject(cwd: string, content: string): Promise<string> {
     child.stdin?.end(content);
   });
 }
+
+/** Writes `update-index --index-info` records (`<mode> <blob>\t<path>\0`) into the index of `work`, whatever bytes a path holds. */
+export function indexInfo(work: string, entries: Uint8Array): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const child = execFile(
+      "git",
+      ["-c", "core.ignoreCase=false", "update-index", "--add", "-z", "--index-info"],
+      { cwd: work, env: clientEnvironment() },
+      (error) => (error ? reject(error) : resolve()),
+    );
+    child.stdin?.end(entries);
+  });
+}

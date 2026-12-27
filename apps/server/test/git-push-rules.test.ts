@@ -1,13 +1,13 @@
 // Refused pushes land nothing (ADR-0024 "Push rules"): each rule of git/push-policy.ts with a
 // real `git push` against a listening server; neither the ref nor the pushed objects arrive, and
 // the refusal names the ref and its rule.
-import { execFile } from "node:child_process";
 import { describe, expect, test } from "vitest";
-import { client, clientEnvironment } from "./git-client.ts";
+import { client } from "./git-client.ts";
 import {
   BROKEN_MASTERDATA,
   CRM,
   expectRefused,
+  indexInfo,
   PUSH_TIMEOUT,
   pushing,
   remoteLines,
@@ -21,27 +21,18 @@ const startServer = useTestServer({ warm: true, compiles: true });
 const seeded = useSeededBase();
 
 /**
- * One `update-index --index-info` record for `catalog/sch<0xfc>ler.c4v` in `work`, its name as
- * bytes (a Latin-1 `ü`): no argument and no Windows file name holds them. `entry` is the record's
- * `<mode> <blob>`; mode 0 removes the path.
+ * An index entry `catalog/sch<0xfc>ler.c4v`, a Latin-1 name, which no argument and no Windows file name holds. `entry`: its
+ * mode and blob; mode 0 removes the path.
  */
-function indexInfo(work: string, entry: string): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const child = execFile(
-      "git",
-      ["update-index", "--add", "-z", "--index-info"],
-      { cwd: work, env: clientEnvironment() },
-      (error) => (error ? reject(error) : resolve()),
-    );
-    child.stdin?.end(
-      Buffer.concat([
-        Buffer.from(`${entry}\tcatalog/sch`),
-        Buffer.from([0xfc]),
-        Buffer.from("ler.c4v\0"),
-      ]),
-    );
-  });
-}
+const invalidName = (work: string, entry: string) =>
+  indexInfo(
+    work,
+    Buffer.concat([
+      Buffer.from(`${entry}\tcatalog/sch`),
+      Buffer.from([0xfc]),
+      Buffer.from("ler.c4v\0"),
+    ]),
+  );
 
 describe("refused pushes land nothing", () => {
   test(
@@ -230,7 +221,7 @@ describe("refused pushes land nothing", () => {
       const p = await pushing(startServer, { seeded });
       try {
         const blob = await client(p.work, ["rev-parse", "HEAD:catalog/systems.c4v"]);
-        await indexInfo(p.work, `100644 ${blob}`);
+        await invalidName(p.work, `100644 ${blob}`);
         await client(p.work, ["commit", "--quiet", "-m", "Latin-1"]);
         await expectRefused(p, ["main"], "unreadable", "refs/heads/main");
       } finally {
@@ -246,7 +237,7 @@ describe("refused pushes land nothing", () => {
       const p = await pushing(startServer, { seeded });
       try {
         const blob = await client(p.work, ["rev-parse", "HEAD:catalog/systems.c4v"]);
-        await indexInfo(p.work, `100644 ${blob}`);
+        await invalidName(p.work, `100644 ${blob}`);
         await client(p.work, ["commit", "--quiet", "-m", "Altbestand"]);
         // Into the repository past the server, as a restore or an adopted repository brings it.
         await client(p.server.repoPath, [
@@ -256,7 +247,7 @@ describe("refused pushes land nothing", () => {
           "+refs/heads/main:refs/heads/main",
         ]);
         // Mode 0 removes the entry from the index.
-        await indexInfo(p.work, `0 ${"0".repeat(blob.length)}`);
+        await invalidName(p.work, `0 ${"0".repeat(blob.length)}`);
         await client(p.work, ["commit", "--quiet", "-m", "Reparatur"]);
         const lines = await expectRefused(p, ["main"], "unreadable", "refs/heads/main");
         // The name as its lossy text: U+FFFD for the byte that is no UTF-8.
