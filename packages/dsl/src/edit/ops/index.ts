@@ -11,6 +11,12 @@ import { planAddMeasure, planAddReport } from "./add-measure.js";
 import { planAddProcess } from "./add-process.js";
 import { planAddTransactionData, planSetOrigin } from "./add-transaction-data.js";
 import { planArchiveProcess, planRestoreProcess } from "./archive-process.js";
+import {
+  planAddDocument,
+  planRemoveDocument,
+  planRenameDocument,
+  planSetDocumentField,
+} from "./document.js";
 import { planEnsureDepartment } from "./ensure-department.js";
 import { planAddField, planAttributesToFields } from "./field.js";
 import { planLinkStep } from "./link-step.js";
@@ -62,8 +68,14 @@ export interface PlanHints {
   /** Per process with BPMN: its flow-node ids in step order, where `linkStep` places a new step. */
   readonly stepOrder?: Readonly<Record<ProcessKey, readonly string[]>>;
   /**
-   * Every path of the workspace as the operations before left it, `.bpmn` files included:
-   * `removeProcess` deletes a process's diagram only when it is there. Absent: no file is deleted.
+   * Per process whose drawing can be read: the ids of its tasks (what the BPMN coverage counts). A drawn task is
+   * a step also without a `step` (ADR-0049 §2), so its documents keep it when only the `step` goes. A process
+   * with a `bpmn` file and no entry here: nobody knows its tasks.
+   */
+  readonly drawnTasks?: Readonly<Record<ProcessKey, readonly string[]>>;
+  /**
+   * Every path of the workspace as the operations before left it, `.bpmn` files and the documents' Markdown
+   * files included: a planner deletes a diagram or a text only when it is there. Absent: no file is deleted.
    */
   readonly workspacePaths?: ReadonlySet<string>;
   /** Trusted engine context; never client body fields. Replayed from the original draft base. */
@@ -141,4 +153,8 @@ export const PLANNERS: { readonly [K in EditOperationKind]?: OperationPlanner<K>
   archiveProcess: planArchiveProcess,
   restoreProcess: planRestoreProcess,
   setProcessReviewStatus: planSetProcessReviewStatus,
+  addDocument: planAddDocument,
+  renameDocument: planRenameDocument,
+  setDocumentField: planSetDocumentField,
+  removeDocument: planRemoveDocument,
 };

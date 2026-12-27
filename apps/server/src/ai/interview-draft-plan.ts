@@ -25,6 +25,7 @@ import {
   type InterviewOperation,
   isCatalogOperationKind,
   isDocumentFinding,
+  isDocumentOperationKind,
   isElementKey,
   isSafeWorkspacePath,
   type KeyUserFieldOperation,
@@ -330,6 +331,12 @@ function scopedOperation(
     throw outside("Deleting a process belongs to the process page, not the interview", index);
   if (operation.op === "archiveProcess" || operation.op === "restoreProcess")
     throw outside("Archiving a process belongs to the process page, not the interview", index);
+  // The document operations (ADR-0022 update 2026-12-27) are the forms' until 0.6.2; an interview never deletes a
+  // document, it stays for the department when its step goes.
+  if (isDocumentOperationKind(operation.op))
+    throw outside("Documents are not part of the interview", index);
+  if (operation.op === "removeStep" && operation.removeDocuments !== undefined)
+    throw outside("An interview does not delete a document", index);
   // ADR-0017 update 2026-12-12 (#402): the interview marks its processes „Entwurf“ or „In
   // Abstimmung“ at most; „Abgestimmt“ and „Überarbeitung nötig“ are a review's verdict.
   if (
@@ -687,6 +694,9 @@ export class InterviewDraftPlanner {
           ),
         )),
     );
+    // With the answer "it stays" for each document that lost its last line (ADR-0049 §3): stored in the intent, so it
+    // is confirmed, replayed and shown in the review by the document's name.
+    operations = [...applied.operations];
     const paths = [
       ...new Set([
         ...applied.edits.flatMap((edit) => [

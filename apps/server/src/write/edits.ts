@@ -37,7 +37,7 @@ import {
 import { refusalDetails, refusalMessage } from "../auth/refusal-messages.ts";
 import { hasRole } from "../auth/roles.ts";
 import { ApiProblem } from "../errors.ts";
-import { comparableFiles, documentMark } from "../model/documents.ts";
+import { comparableFiles, documentMark, workspacePaths } from "../model/documents.ts";
 import type { CompiledFiles, ModelService, OverlayFile } from "../model/model-service.ts";
 import { elementChanges, previewNames } from "../model/preview-names.ts";
 import { scopeOf } from "../proposals/paths.ts";
@@ -277,7 +277,8 @@ function namedPaths(changes: FileChanges): string[] {
 
 /** The `EditPreview` of a plan: files, semantic diff, findings, names, summaries, `planHash`. */
 export function editPreviewOf(plan: EditPlan): EditPreview {
-  const { applied, files: before } = plan;
+  const { applied } = plan;
+  const before = new Set(workspacePaths(plan));
   const files: { path: string; change: EditFileChange }[] = [
     ...plan.changes.upsert.map((file) => ({
       path: file.path,

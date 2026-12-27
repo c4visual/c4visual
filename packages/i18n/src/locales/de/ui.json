@@ -1946,6 +1946,7 @@
       "invalid": {
         "archived_process": "{{process}} ist archiviert. Ein archivierter Prozess bekommt keinen Status; stellen Sie ihn zuerst wieder her.",
         "depends_on_local": "{{element}} lässt sich noch nicht in den Katalog übernehmen: Es hängt von {{local}} ab, das noch lokal ist.",
+        "documents_unanswered": "Entscheiden Sie zuerst, was mit diesen Dokumenten geschieht: {{documents}}. Sie gehören danach zu keinem Prozess mehr. Sie können für die Abteilung bleiben oder gelöscht werden.",
         "duplicate_declaration": "{{element}} ist mehrfach deklariert. Entfernen Sie zuerst die übrigen Deklarationen, dann lässt es sich zuordnen oder in den Katalog übernehmen.",
         "file_exists": "Die Datei {{file}} wurde nicht in diesem Entwurf angelegt. Ergänzen Sie sie, statt sie neu anzulegen.",
         "file_exists_plain": "Die Datei gibt es bereits. Ergänzen Sie nur den neuen Text.",
@@ -2269,6 +2270,9 @@
       "addCapability": "Fähigkeit „{{name}}“ in den Katalog aufnehmen",
       "addCapability_parent": "Fähigkeit „{{name}}“ unter {{parent}} in den Katalog aufnehmen",
       "addColumn": "Spalte „{{name}}“ zur Tabelle {{table}} hinzufügen",
+      "addDocument": "Dokument „{{name}}“ ({{kind}}) in {{department}} anlegen",
+      "addDocument_catalog": "Dokument „{{name}}“ ({{kind}}) im Katalog anlegen",
+      "addDocument_describes": "Dokument „{{name}}“ ({{kind}}) für {{describes}} anlegen",
       "addField": "Feld „{{name}}“ zu {{data}} hinzufügen",
       "addFollowUp": "{{followUp}} als Nachfolger von Prozess {{process}} eintragen",
       "addInterface": "Schnittstelle „{{name}}“ von {{source}} nach {{target}} in den Katalog aufnehmen",
@@ -2316,12 +2320,14 @@
       "mapLocal": "{{local}} dem vorhandenen Element {{target}} zuordnen",
       "promoteLocal": "{{local}} in den Katalog übernehmen",
       "removeDeclaration": "{{element}} entfernen",
+      "removeDocument": "Dokument {{document}} löschen",
       "removeFollowUp": "{{followUp}} ist kein Nachfolger von Prozess {{process}} mehr",
       "removeProcess": "Prozess {{process}} löschen",
       "removeProcess_references": "Prozess {{process}} löschen, mit den Verweisen der eigenen Abteilung auf ihn",
       "removeStep": "Schritt {{step}} aus {{process}} entfernen",
       "removeStep_unnamed": "Einen Schritt aus {{process}} entfernen",
       "removeUsage": "{{by}} nutzt {{target}} nicht mehr",
+      "renameDocument": "Dokument {{document}} umbenennen in „{{name}}“",
       "renameProcess": "Prozess {{process}} umbenennen in „{{name}}“",
       "restoreProcess": "Prozess {{process}} wiederherstellen",
       "setColumnField": "Spalte {{column}} ändern",
@@ -2345,6 +2351,12 @@
       "setDepartmentSites_removed": "Standortzuordnungen von {{department}} entfernen",
       "setDescription": "Beschreibung von {{element}} ändern",
       "setDescription_removed": "Beschreibung von {{element}} entfernen",
+      "setDocumentField": "Dokument {{document}} ändern",
+      "setDocumentField_describes": "Dokument {{document}} gehört zu {{describes}}",
+      "setDocumentField_describes_removed": "Dokument {{document}} keinem Prozess oder System mehr zuordnen",
+      "setDocumentField_file": "Datei des Dokuments {{document}} ändern",
+      "setDocumentField_kind": "Art des Dokuments {{document}} auf „{{kind}}“ setzen",
+      "setDocumentField_url": "Adresse des Dokuments {{document}} ändern",
       "setElementField": "{{element}} ändern",
       "setElementField_aliases": "Andere Namen von {{element}} auf {{aliases}} setzen",
       "setElementField_aliases_removed": "Andere Namen von {{element}} entfernen",
@@ -2497,6 +2509,10 @@
       "writeDepartmentText_create": "Freitext in {{path}} neu anlegen ({{lines}} Zeilen)",
       "writeDepartmentText_create_plain": "Freitext neu anlegen (Zeilen: {{lines}})",
       "writeDepartmentText_plain": "Freitext (Zeilen: {{lines}})"
+    },
+    "summaryDocuments": {
+      "kept": "bleibt für die Abteilung: {{documents}}",
+      "removed": "wird gelöscht: {{documents}}"
     }
   },
   "editor": {

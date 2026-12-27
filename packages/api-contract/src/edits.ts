@@ -2,6 +2,8 @@ import {
   type CapabilityKey,
   COLUMN_FIELDS,
   type DataKey,
+  DOCUMENT_FIELDS,
+  DOCUMENT_KINDS,
   DSL_RESERVED_WORDS,
   EDIT_FAILURE_REASONS,
   ELEMENT_FIELD_NAMES,
@@ -16,6 +18,7 @@ import {
   INTERVIEW_TEXT_MAX_LENGTH,
   type InterfaceKey,
   ISA_LEVELS,
+  isDocumentPath,
   isMeasureFormula,
   KNOWN_SYSTEM_CATEGORIES,
   type LandscapeKey,
@@ -49,6 +52,7 @@ import {
 } from "@c4visual/model";
 import { z } from "zod";
 import { FileChangesShape, RenamedKeysSchema } from "./changes";
+import { DocumentKeySchema } from "./documents";
 import { EditParamsSchema, OperationSummarySchema } from "./edit-summaries";
 import { MANUAL_STEP_DESCRIPTION } from "./process-description";
 
@@ -227,6 +231,13 @@ const DataKeySchema = key<DataKey>("Expected a data key such as data:material.di
 const InterfaceKeySchema = key<InterfaceKey>("Expected an interface key", {
   namespace: "interface",
 });
+/** What a `describes` line may name. */
+const DocumentTargetKeySchema = key<ProcessKey | LandscapeKey | InterfaceKey>(
+  "Expected a process, system, module or interface key",
+  { namespace: "process", segments: 1 },
+  { namespace: "element" },
+  { namespace: "interface" },
+);
 const CapabilityKeySchema = key<CapabilityKey>(
   "Expected an existing catalog capability key such as capability:vertrieb",
   { namespace: "capability", segments: 1 },
@@ -486,13 +497,22 @@ const SetLanePerformerSchema = z
   })
   .readonly();
 
-const RemoveStepSchema = z
-  .strictObject({
-    op: z.literal("removeStep"),
-    process: ProcessKeySchema,
-    step: StepId,
-  })
-  .readonly();
+const REMOVE_STEP_SHAPE = {
+  op: z.literal("removeStep"),
+  process: ProcessKeySchema,
+  step: StepId,
+};
+/** The person's answer for documents that lose their last `describes` line (`LastLineAnswer`, ADR-0049 §3). */
+const LAST_LINE_ANSWER = {
+  keepDocuments: list(DocumentKeySchema).optional(),
+  removeDocuments: list(DocumentKeySchema).optional(),
+};
+const RemoveStepSchema = z.strictObject({ ...REMOVE_STEP_SHAPE, ...LAST_LINE_ANSWER }).readonly();
+/**
+ * `removeStep` in the interview's form (ADR-0022 update 2026-12-27): without the answer for documents, which the
+ * server gives itself there ("it stays").
+ */
+export const InterviewRemoveStepSchema = z.strictObject(REMOVE_STEP_SHAPE).readonly();
 
 const SetProcessBpmnSchema = z
   .strictObject({
@@ -1293,6 +1313,7 @@ const RemoveProcessSchema = z
     op: z.literal("removeProcess"),
     process: ProcessKeySchema,
     removeReferences: z.boolean().optional(),
+    ...LAST_LINE_ANSWER,
   })
   .readonly();
 /**
@@ -1333,6 +1354,61 @@ export const InterviewSetProcessReviewStatusSchema = z
         "draft (Entwurf) or in_review (In Abstimmung) when the participants say the process is ready to be agreed; never approved",
       ),
   })
+  .readonly();
+
+/** A `describes` line (ADR-0049): a process or one of its steps, or in the catalog a system, module or interface. */
+const DocumentTargetSchema = z
+  .strictObject({
+    target: DocumentTargetKeySchema,
+    step: StepId.optional(),
+  })
+  .readonly();
+const Describes = list(DocumentTargetSchema, ({ target, step }) =>
+  JSON.stringify([target, step ?? null]),
+);
+/** The text of a document: a `.md` file below `catalog/` or a department's folder. */
+const DocumentPath = z
+  .string()
+  .refine(
+    (path) => isWorkspaceFilePath(path) && isDocumentPath(path),
+    "Expected a .md file under departments/<id>/ or catalog/",
+  );
+/**
+ * The document operations (ADR-0022 update 2026-12-27, #562). The text of a `file` comes with them as an extra
+ * change; the planner checks where it lies and which `kind` and targets fit the place.
+ */
+const AddDocumentSchema = z
+  .strictObject({
+    op: z.literal("addDocument"),
+    department: DepartmentKey.optional(),
+    name: Name,
+    id: Identifier.optional(),
+    kind: z.enum(DOCUMENT_KINDS),
+    file: DocumentPath.optional(),
+    url: Url.optional(),
+    describes: Describes.optional(),
+  })
+  .refine((op) => (op.file === undefined) !== (op.url === undefined), {
+    message: "Expected either the text's file or its url",
+    path: ["url"],
+  })
+  .readonly();
+const RenameDocumentSchema = z
+  .strictObject({ op: z.literal("renameDocument"), document: DocumentKeySchema, name: Name })
+  .readonly();
+const SetDocumentFieldSchema = z
+  .strictObject({
+    op: z.literal("setDocumentField"),
+    document: DocumentKeySchema,
+    kind: z.enum(DOCUMENT_KINDS).optional(),
+    file: DocumentPath.optional(),
+    url: Url.optional(),
+    describes: Describes.optional(),
+  })
+  .superRefine(exactlyOneField(DOCUMENT_FIELDS))
+  .readonly();
+const RemoveDocumentSchema = z
+  .strictObject({ op: z.literal("removeDocument"), document: DocumentKeySchema })
   .readonly();
 
 export const EditOperationSchema = z.discriminatedUnion("op", [
@@ -1394,6 +1470,10 @@ export const EditOperationSchema = z.discriminatedUnion("op", [
   ArchiveProcessSchema,
   RestoreProcessSchema,
   SetProcessReviewStatusSchema,
+  AddDocumentSchema,
+  RenameDocumentSchema,
+  SetDocumentFieldSchema,
+  RemoveDocumentSchema,
 ]);
 
 /** The fallback is accepted only by trusted interview callers, never the ordinary edit schema. */

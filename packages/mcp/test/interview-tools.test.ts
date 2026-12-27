@@ -3,6 +3,7 @@ import {
   InterfaceTriggerSchema,
   InterviewLinkStepSchema,
   InterviewOperationSchema,
+  InterviewRemoveStepSchema,
   InterviewSetMeasureFieldSchema,
   InterviewSetProcessReviewStatusSchema,
   KeyUserAddFieldSchema,
@@ -210,7 +211,9 @@ test("the actual public definitions reuse strict shared schemas and remain separ
   // `linkStep` in its interview form, without a step's called process (ADR-0022 update 2026-12-23).
   const interviewKind = (kind: string) =>
     !isCatalogOperationKind(kind) &&
-    !["removeProcess", "archiveProcess", "restoreProcess"].includes(kind);
+    !["removeProcess", "archiveProcess", "restoreProcess"].includes(kind) &&
+    // The document operations follow in 0.6.2 (#562).
+    !["addDocument", "renameDocument", "setDocumentField", "removeDocument"].includes(kind);
   const semanticOptions = (semantic.shape.operation as typeof EditOperationSchema).options;
   expect(semanticOptions).toEqual([
     ...EditOperationSchema.options
@@ -220,9 +223,11 @@ test("the actual public definitions reuse strict shared schemas and remain separ
           ? InterviewSetMeasureFieldSchema
           : option.unwrap().shape.op.value === "linkStep"
             ? InterviewLinkStepSchema
-            : option.unwrap().shape.op.value === "setProcessReviewStatus"
-              ? InterviewSetProcessReviewStatusSchema
-              : option,
+            : option.unwrap().shape.op.value === "removeStep"
+              ? InterviewRemoveStepSchema
+              : option.unwrap().shape.op.value === "setProcessReviewStatus"
+                ? InterviewSetProcessReviewStatusSchema
+                : option,
       ),
     KeyUserAddFieldSchema,
     KeyUserSetFieldSchema,

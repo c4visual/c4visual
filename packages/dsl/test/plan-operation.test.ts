@@ -71,6 +71,10 @@ const PLANNED: readonly string[] = [
   "archiveProcess",
   "restoreProcess",
   "setProcessReviewStatus",
+  "addDocument",
+  "renameDocument",
+  "setDocumentField",
+  "removeDocument",
 ];
 
 const files = {

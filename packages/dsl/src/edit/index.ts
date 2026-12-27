@@ -10,6 +10,7 @@ export {
   statementsOf,
 } from "./declarations.js";
 export { editFailure, isEditFailure, type PlanResult } from "./failure.js";
+export { planKeepingDocuments } from "./keep-documents.js";
 export { stringLiteral, textLiteral } from "./literals.js";
 export { DEFAULT_CATALOG_FILES } from "./ops/catalog-file.js";
 export type { PlanHints } from "./ops/index.js";

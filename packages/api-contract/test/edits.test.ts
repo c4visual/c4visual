@@ -16,6 +16,7 @@ import {
   EditTargetParams,
   InterviewLinkStepSchema,
   InterviewOperationSchema,
+  InterviewRemoveStepSchema,
   InterviewSetMeasureFieldSchema,
   InvalidEditDetails,
   OperationSummarySchema,
@@ -629,7 +630,80 @@ describe("EditOperationSchema", () => {
       accept: { op: "setProcessReviewStatus", process: "process:o2c", status: "approved" },
       reject: { op: "setProcessReviewStatus", process: "process:o2c", status: "done" },
     },
+    addDocument: {
+      accept: {
+        op: "addDocument",
+        department: "org:einkauf",
+        name: "Bestellung anlegen",
+        kind: "work_instruction",
+        file: "departments/einkauf/anleitungen/bestellen.md",
+        describes: [{ target: "process:p2p", step: "Task_Bestellen" }],
+      },
+      reject: { op: "addDocument", name: "Ohne Text", kind: "system_guide" },
+    },
+    renameDocument: {
+      accept: { op: "renameDocument", document: "document:erp_fehler", name: "ERP-Fehler" },
+      reject: { op: "renameDocument", document: "process:p2p", name: "ERP-Fehler" },
+    },
+    setDocumentField: {
+      accept: { op: "setDocumentField", document: "document:einkauf.bestellen", describes: [] },
+      reject: {
+        op: "setDocumentField",
+        document: "document:einkauf.bestellen",
+        kind: "test_case",
+        url: "https://dms.example/1",
+      },
+    },
+    removeDocument: {
+      accept: { op: "removeDocument", document: "document:einkauf.bestellen" },
+      reject: { op: "removeDocument", document: "einkauf.bestellen" },
+    },
   };
+
+  test("a document has either a Markdown file or an address, and describes what `describes` takes", () => {
+    const add = { op: "addDocument", name: "X", kind: "system_guide" };
+    const accepts = (more: object) => EditOperationSchema.safeParse({ ...add, ...more }).success;
+    const url = "https://dms.example/1";
+    expect(
+      accepts({ url, describes: [{ target: "interface:edi" }, { target: "element:erp.pps" }] }),
+    ).toBe(true);
+    expect(accepts({ url, file: "catalog/x.md" })).toBe(false);
+    const step = { target: "process:p2p", step: "a" };
+    expect(
+      accepts({ url, describes: [step, { ...step, step: "b" }, { target: "process:p2p" }] }),
+    ).toBe(true);
+    expect(accepts({ url, describes: [step, step] })).toBe(false);
+    for (const file of [
+      "catalog/x.docx",
+      "README.md",
+      "departments/a/../b/x.md",
+      "/catalog/x.md",
+    ]) {
+      expect(accepts({ file }), file).toBe(false);
+    }
+    for (const target of ["role:einkauf.x", "document:x", "process:a.b"]) {
+      expect(accepts({ url, describes: [{ target }] }), target).toBe(false);
+    }
+  });
+
+  test("the answer for documents that lose their last line: keys of documents, never the interview's", () => {
+    const step = { op: "removeStep", process: "process:o2c", step: "Task_Alt" };
+    expect(InterviewRemoveStepSchema.parse(step)).toEqual(step);
+    for (const field of ["keepDocuments", "removeDocuments"]) {
+      const answered = { ...step, [field]: ["document:vertrieb.alt"] };
+      expect(EditOperationSchema.parse(answered)).toEqual(answered);
+      expect(InterviewRemoveStepSchema.safeParse(answered).success).toBe(false);
+      const process = {
+        op: "removeProcess",
+        process: "process:o2c",
+        [field]: ["document:vertrieb.alt"],
+      };
+      expect(EditOperationSchema.parse(process)).toEqual(process);
+      expect(EditOperationSchema.safeParse({ ...step, [field]: ["process:o2c"] }).success).toBe(
+        false,
+      );
+    }
+  });
 
   test("setProcessReviewStatus: removes the status with null, never without the field", () => {
     const remove = { op: "setProcessReviewStatus", process: "process:o2c", status: null };

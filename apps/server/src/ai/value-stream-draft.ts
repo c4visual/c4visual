@@ -264,6 +264,12 @@ export function checkDraftAnswer(
     const operation = parsed.data as EditOperation;
     if (operation.op === "linkStep" && operation.calls !== undefined)
       return refuse({ reason: "operation_not_allowed", index, op });
+    // Whether a document goes with its step is a person's answer, never the AI's (ADR-0049 §3).
+    if (
+      operation.op === "removeStep" &&
+      (operation.keepDocuments !== undefined || operation.removeDocuments !== undefined)
+    )
+      return refuse({ reason: "operation_not_allowed", index, op });
     const targets = [
       Reflect.get(operation, "process"),
       operation.op === "addStage" || operation.op === "setProcessStage"

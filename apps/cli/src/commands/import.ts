@@ -553,6 +553,8 @@ export function refusalMessage(
       return { key: "edit.errors.invalid.archived_process", params };
     case "own_review_scale":
       return { key: "edit.errors.invalid.own_review_scale", params: {} };
+    case "documents_unanswered":
+      return { key: "edit.errors.invalid.documents_unanswered", params };
     case "unsupported_operation":
       return { key: "edit.errors.invalid.unsupported_operation", params: {} };
   }
