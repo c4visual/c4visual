@@ -175,6 +175,48 @@ describe("the element change list (scenario side list, upload preview, edit pane
     expect(root.textContent).toBe(settings?.textContent);
   });
 
+  test("who is told about missing work instructions reads per company and department", () => {
+    const warnings = { setting: "workInstructionWarnings" } as const;
+    const root = list(
+      {
+        added: [],
+        removed: [],
+        changed: [],
+        workspaceSettings: [
+          { ...warnings, before: "automatic", after: "always" },
+          {
+            ...warnings,
+            department: "org:lager",
+            name: "Lager",
+            before: "never",
+            after: null,
+          },
+          {
+            ...warnings,
+            department: "org:vertrieb",
+            name: "Vertrieb",
+            before: null,
+            after: "never",
+          },
+        ],
+      },
+      "keyuser",
+      "de",
+    );
+    const texts = (tag: string) =>
+      [...root.querySelectorAll(tag)].map(({ textContent }) => textContent);
+    expect(texts("dt")).toEqual([
+      "Warnungen bei fehlenden Arbeitsanweisungen",
+      "Warnungen bei fehlenden Arbeitsanweisungen (Lager)",
+      "Warnungen bei fehlenden Arbeitsanweisungen (Vertrieb)",
+    ]);
+    expect(texts("dd")).toEqual([
+      "Automatisch → Immer",
+      "Nie → wie das Unternehmen",
+      "wie das Unternehmen → Nie",
+    ]);
+  });
+
   test("a diff with only a scale change is not “Keine Elemente geändert”: it names the property", () => {
     const root = list(SCALES_ONLY, "keyuser", "de");
     expect(root.textContent).not.toContain("Keine Elemente geändert.");

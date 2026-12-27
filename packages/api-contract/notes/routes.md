@@ -80,6 +80,7 @@
 | `importTemplate` | `GET /api/v1/refs/:ref/import/template` | viewer | read | 200 | `RefParams`, query `ImportTemplateQuery` | `ImportTemplateFile`: the `.xlsx` or one `.csv` as an attachment; 404 `ref_not_found` |
 | `userPreferences` | `GET /api/v1/me/preferences` | authenticated | none | 200 | | `UserPreferences` (the caller's own) |
 | `updateUserPreferences` | `PUT /api/v1/me/preferences` | authenticated | none | 200 | body `UpdateUserPreferencesRequest` | `UserPreferences` as stored (the set replaced as a whole) |
+| `setInstructionWarnings` | `PUT /api/v1/admin/instruction-warnings` | admin | none | 200 | body `SetInstructionWarningsRequest` | `SetInstructionWarningsResponse` (`{ commit, parent }`, `commit` `null` when nothing changed); 404 `ref_not_found` (no `main`), `element_not_found` (no such department), 409 `ref_changed`, `conflict` (`SettingsUnreadableDetails`), 422 `invalid_changes`, `compile_errors` |
 | `authMethods` | `GET /api/v1/auth/methods` | public | none | 200 | | `AuthMethods` |
 | `oidcLogin` | `GET /api/v1/auth/oidc/login` | public | none | 302 | query `OidcLoginQuery` | `Redirect` to the IdP; failures redirect to `loginPageHref({ error, returnTo })`; 404 `oidc_disabled` |
 | `oidcCallback` | `GET /api/v1/auth/oidc/callback` | public | none | 302 | (the IdP's authorization response, read raw) | `Redirect` to `returnTo`; failures redirect to the sign-in page; 404 `oidc_disabled` |
@@ -226,6 +227,17 @@ hook sends (server: `requireTokenScope`).
   (`UploadPreview.baseCommit`; `proposal_changed` when it moved), which keeps its title and
   description (both are `bad_request`). Staging onto a proposal ref needs its author or a
   reviewer, as `commitToProposal` (an interview proposal: a reviewer only). The answer is the proposal's `ProposalSummary`.
+
+## Warnings about missing work instructions (ADR-0050)
+
+`src/instruction-warnings.ts`: `setInstructionWarnings` writes `workInstructionWarnings` of `c4visual.json` on
+`main`. The body holds **only the choices that change**, all in one request, so one save is one commit and two
+admins do not overwrite each other: `company?` and `departments: [{ department, choice }]` (org keys, `null` = as
+the company; each once, at most `INSTRUCTION_WARNINGS_MAX_DEPARTMENTS`). There is no route to read it: the
+choices are in the `model` of `main`, the warnings in its diagnostics.
+
+`WorkspaceSettingChangeSchema` (`edit-summaries.ts`) lists the change with a plain pattern for `department`, not
+`OrgKeySchema`: MCP publishes it as JSON Schema, which has no custom types.
 
 ## Process comments (ADR-0044)
 

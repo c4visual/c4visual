@@ -331,9 +331,13 @@ describe("findings about documents (spec 1.6)", () => {
     `  process ${id} "${id}" {\n    category support\n    stage p2p.bestellung\n${more}  }\n`;
   const department = (body: string) => `department einkauf {\n${body}}\n`;
   /** A workspace of spec 1.3 with a process on a stage and no document: `scenario/bestand`. */
-  const existing = async (grants?: Parameters<typeof sessionFor>[1]) => {
+  const existing = async (
+    grants?: Parameters<typeof sessionFor>[1],
+    more: Readonly<Record<string, string>> = {},
+  ) => {
     const s = await start(grants);
     const files = {
+      ...more,
       [STREAM]: 'valueStream p2p "Einkauf" {\n  stage bestellung "Bestellung"\n}\n',
       [ORDER]: department(process("bestellen")),
     };
@@ -345,8 +349,16 @@ describe("findings about documents (spec 1.6)", () => {
   const findings = async (app: FastifyInstance, cookie: string, ref: string) =>
     documentFindings(await findingsAt(app, cookie, ref));
 
-  test("an upgraded workspace with value streams shows the gap and saves as before, more gaps too", async () => {
-    const { app, cookie, head } = await existing();
+  test("an upgraded workspace whose departments have no instruction gets no warning about them", async () => {
+    const { app, cookie } = await existing();
+    expect((await findings(app, cookie, "scenario/bestand")).join()).not.toContain("DOC-006");
+  });
+
+  test("with the warnings always on, the gap shows and saves go on as before, more gaps too", async () => {
+    const { app, cookie, head } = await existing(undefined, {
+      "c4visual.json":
+        '{ "dslVersion": "0", "workInstructionWarnings": { "company": "always" } }\n',
+    });
     const ref = "scenario/bestand";
     const gap = "warning C4V-DOC-006 process:bestellen";
     expect(await findings(app, cookie, ref)).toContain(gap);

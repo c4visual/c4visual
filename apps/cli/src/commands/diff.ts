@@ -15,6 +15,7 @@ import {
   RENAMED_KEY_TRAILER,
   type RenamedKeys,
   renamedKeysOf,
+  type WorkspaceSettingChange,
 } from "@c4visual/model";
 import { WORKSPACE_CONFIG_FILE, WorkspaceError } from "@c4visual/workspace";
 import type { Command } from "../context";
@@ -202,8 +203,8 @@ function diffLines(modelDiff: ModelDiff, messages: Messages): string[] {
     ...rows.flatMap((row) => row.lines),
     ...scales.flatMap(scaleLines),
     ...settings.map(
-      ({ setting, before, after }) =>
-        `~ c4visual.json.${setting}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`,
+      (change) =>
+        `~ c4visual.json.${settingPath(change)}: ${JSON.stringify(change.before)} → ${JSON.stringify(change.after)}`,
     ),
     "",
     messages.text("cli.diff.summary", {
@@ -212,6 +213,14 @@ function diffLines(modelDiff: ModelDiff, messages: Messages): string[] {
       changed: modelDiff.changed.length + scalesWith("changed") + settings.length,
     }),
   ];
+}
+
+/** Where a workspace setting stands in `c4visual.json`; a department's `null` is "as the company". */
+function settingPath(change: WorkspaceSettingChange): string {
+  if (change.setting !== "workInstructionWarnings") return change.setting;
+  return change.department === undefined
+    ? "workInstructionWarnings.company"
+    : `workInstructionWarnings.departments.${change.department.slice("org:".length)}`;
 }
 
 const DSL_ID = /^[A-Za-z_][A-Za-z0-9_]*$/;

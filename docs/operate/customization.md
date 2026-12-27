@@ -21,7 +21,8 @@ Three kinds of setting, three places:
   profiles) and what each person chooses for themselves (view mode, language, theme, colour
   profile).
 - **The workspace**, in the company repository: `c4visual.json` holds the workspace's language
-  (`defaultLocale`).
+  (`defaultLocale`), its currency, the start of the fiscal year and who gets warnings about missing work
+  instructions ([Settings in the workspace](../reference/configuration.md#settings-in-the-workspace)).
 
 ### At a glance
 
@@ -39,6 +40,7 @@ Three kinds of setting, three places:
 | Git access on or off | `C4V_GIT_HTTP` | On | [Git access on or off](#git-access-on-or-off) |
 | MCP sign-in on or off | `C4V_MCP_OAUTH` | On | [MCP sign-in on or off](#mcp-sign-in-on-or-off) |
 | Workspace start | The app (upload, demo company, „Eigenes Unternehmen anlegen“) or `c4visual init` | An empty repository | [Where the workspace starts](#where-the-workspace-starts) |
+| Warnings about missing work instructions | The app: Administration → „Work instructions“, kept in `c4visual.json` | „Automatic“: once a department has a work instruction of its own | [Warnings about missing work instructions](#warnings-about-missing-work-instructions) |
 | Company name | `C4V_BRAND_NAME` | None | [Company branding](#company-branding) |
 | Company logo | `C4V_BRAND_LOGO_FILE` | The C4visual mark | [Company branding](#company-branding) |
 | Accent colour | `C4V_BRAND_ACCENT` | C4visual's blue | [Company branding](#company-branding) |
@@ -63,8 +65,8 @@ one person a role directly. [Sign-in and roles](sign-in.md) has the full guide; 
 - **Four roles** ([The four roles](sign-in.md#the-four-roles)): `viewer` reads everything and
   comments, `keyuser` also proposes changes for their own departments and sets the review status
   of their processes directly, `expert` changes the whole model and reviews proposals, `admin` also
-  runs Administration (roles, local accounts, the AI assistant, email, colour profiles, pictures). The
-  highest role a person has wins.
+  runs Administration (roles, local accounts, the AI assistant, email, colour profiles,
+  warnings about missing work instructions, pictures). The highest role a person has wins.
 - **Department scope** applies to Key-Users only: a Key-User proposes changes to the files of
   their departments (`departments/<id>/`, `<id>` being the department's id), by form, process
   editor, upload or interview, and may add or remove their department as a maintainer of a
@@ -243,6 +245,39 @@ Three ways to fill it:
 - **The workspace's language:** `c4visual init` writes the language it runs in (`--lang`, else
   the environment, see [Languages](#languages)) to `c4visual.json` as `defaultLocale`; the
   reference workspace's is German.
+
+## Warnings about missing work instructions
+
+C4visual can warn when a process on a value stream has no work instruction. Not every department writes work
+instructions, so you decide who gets this warning: **Administration → „Work instructions“**
+(„Arbeitsanweisungen“).
+
+| Choice | What a department gets |
+|---|---|
+| „Automatic“ („Automatisch“), the default | The warnings, once it has a work instruction of its own |
+| „Always“ („Immer“) | The warnings from the start |
+| „Never“ („Nie“) | No warning |
+
+1. Under „Whole company“ („Ganzes Unternehmen“), choose what applies to every department.
+2. Under „Departments“ („Abteilungen“), change single departments. „As the company (Automatic)“ means: no
+   choice of its own. Beside each department you see how many warnings it has now.
+3. „Save“ („Speichern“) saves all your changes together.
+
+- **What counts as a work instruction:** a text in C4visual or a link to another system. A test case does not
+  count.
+- **With its first work instruction**, a department in „Automatic“ also gets the warnings for its other
+  processes on value streams. Tell the department before it starts, or choose „Never“ for it.
+- **The page of a process** on a value stream says in any case when a work instruction is missing.
+- **Nothing is blocked.** Saving, proposals and merging work with these warnings.
+- **One save for everything:** each save makes a new version of `main`. The AI reviews of the value streams
+  then read „outdated“ („veraltet“), and a weekly review runs again and uses tokens
+  ([Weekly reviews](ai-assistant.md#weekly-reviews)). So make all changes first, then save once.
+- **Scenarios** keep the choice they have. A scenario takes over the new one when you refresh it from `main`.
+- **Where it is kept:** in `c4visual.json` in the company repository, so the command line and VS Code show the
+  same warnings ([Settings in the workspace](../reference/configuration.md#settings-in-the-workspace)). Use
+  them from release 0.6.1 on: older ones ignore the choice and show every warning.
+- **Who may change it:** the page is for admins. Experts can still change the file itself in the editor. Each
+  save is in the audit log and in the history of `main`.
 
 ## Colours
 

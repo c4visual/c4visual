@@ -327,7 +327,8 @@ beside them.
   either, because their place is the KPI catalogue of "Kennzahlen"; the header still counts
   them. Nor do the findings of the physical schemas (C4V-SRC-*, spec 1.2), whose place is the
   data-source views; the header counts them too. Nor do the findings about documents (C4V-DOC-*, spec 1.6):
-  a company without work instructions has one per process of its value streams.
+  while a department brings its work instructions in, it has one per process that lacks one
+  ([Who is warned](#who-is-warned-about-missing-work-instructions)).
 - **Key figures at company size (L0):** each KPI tile is a link to where its number is
   listed: the systems to "Architektur", the interfaces to its interface catalogue (the manual
   ones to the catalogue filtered to them), the shadow IT to the review tab "Lokale Elemente", the
@@ -1174,7 +1175,8 @@ reply, admins always.
   intranet can link to it. Department and role are remembered in this browser; an address that names one wins.
 - **Mein Bereich**, „Unsere Anleitungen“: the department's own instructions and test cases by process, and a link to this
   page for the department. Under „Zu prüfen“ a finding about a document leads to it, and that a process of a value
-  stream has no instruction (C4V-DOC-006) leads to the process.
+  stream has no instruction (C4V-DOC-006) leads to the process
+  ([who is warned](#who-is-warned-about-missing-work-instructions)).
 - **Element pages:** „Dokumente“ on a role's page lists those of the steps it performs, on a system's page also those of
   its modules, on a module's page also those of its system. A step's system in the process journey links to that page.
 
@@ -1197,17 +1199,32 @@ reads the instruction of a step beside the diagram and comments on the step with
   presentation shows an instruction.
 - **The mark:** a neutral chip with a page and without a number, beside the comment chip, in the diagram and the step
   list; the legend names it „Anleitung vorhanden“. Exports never draw it.
-- **Without an instruction:** a process with C4V-DOC-006 reads „Für diesen Prozess gibt es noch keine
-  Arbeitsanweisung.“ A step without one says nothing about it.
+- **Without an instruction:** a process on a value stream without a work instruction reads „Für diesen Prozess gibt
+  es noch keine Arbeitsanweisung.“ That is a text and stands there also where nobody is warned about it
+  ([Who is warned](#who-is-warned-about-missing-work-instructions)). A step without one says nothing about it.
 - **Presenting:** „Anleitung“ in the floating bar beside „Kommentar“, on a process that has a document: the same list
   and text in a popover.
-- **In scenarios and proposals** the rail holds the instructions alone, with that version's texts and approvals; without
-  a document or a finding there is no rail.
+- **In scenarios and proposals** the rail holds the instructions alone, with that version's texts and approvals. Where
+  there is neither a document nor the text that one is missing, there is no rail.
 
 **„Vorhandenes Dokument verknüpfen“** (#562): a short form with name, kind, process or step and the address in the other
 system, for whoever may change the process's department (a Key-User proposes, an Expert saves), in Key-User and Expert
 mode. It opens from the warning C4V-DOC-006 in Mein Bereich, from the rail beside a process, and from „Anleitungen“ (its
 header, or a process's card), with the process filled in where there is one.
+
+### Who is warned about missing work instructions
+
+*We do not write instructions, so stop telling us.* An admin decides who gets the warning C4V-DOC-006 on „Administration ·
+Arbeitsanweisungen“ (#604, [ADR-0050](../adr/0050-missing-instruction-warning-follows-the-department.md)).
+
+- **Three choices:** „Automatisch“ (the default) warns a department once it has a work instruction of its own, „Immer“ from
+  the start, „Nie“ not at all. One choice for the whole company; a department can have its own.
+- **The list of departments** shows each one's choice and the number of warnings it has on `main` now, with a link to them.
+- **One save for all changes**, because each save is a commit on `main`: the AI reviews of the value streams then read
+  „veraltet“, and a weekly one runs again.
+- **The choice is part of the version** (`c4visual.json`). A scenario takes it over when it is refreshed, and a comparison
+  or a review lists the change under „Arbeitsbereichseinstellungen“.
+- **The page of a process** says in any case that it has no work instruction.
 
 ## Word files
 

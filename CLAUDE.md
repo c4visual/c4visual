@@ -97,6 +97,7 @@ only the decision: read the ADR before changing what it covers.
 | [0047](docs/adr/0047-vscode-extension-on-the-marketplace.md) | The release publishes the VS Code extension on the Marketplace, without vsce |
 | [0048](docs/adr/0048-a-step-calls-a-process.md) | A step may call one process (`calls`), never a follow-up; the step keeps its own links |
 | [0049](docs/adr/0049-documents-belong-to-processes-and-steps.md) | `document`: work instructions, test cases and system guides as Markdown in git, never merged by lines and no compile input; pictures and approvals are app data |
+| [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions (C4V-DOC-006) is a setting in `c4visual.json`, by default once the department has one of its own |
 
 ## Architecture map
 

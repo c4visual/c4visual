@@ -42,7 +42,21 @@ existing files.
 - Database schema: unchanged
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: none
+- Manual steps: none in the app. Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
+
+### Changed
+
+- **Fewer warnings about missing work instructions.** `C4V-DOC-006` now appears only in departments that have a work
+  instruction of their own, a text or a link. Coming from 0.6.0, the warnings of the other departments disappear.
+  Coming from 0.5.x, the upgrade itself brings none; a department gets them once it has its first work instruction.
+  This replaces the note on new warnings under 0.6.0. **To get them all back**, choose „Always“ under
+  Administration → „Work instructions“, or write `"workInstructionWarnings": { "company": "always" }` into
+  `c4visual.json`. An admin sets it for the whole company or for one department, also „Never“, and one save is one
+  commit on `main`
+  ([Warnings about missing work instructions](docs/operate/customization.md#warnings-about-missing-work-instructions)).
+  The page of a process still says when a work instruction is missing. A script that runs `c4visual validate` or
+  `c4visual build` with `--max-warnings` can take a lower number. The setting is spec 1.7 of the language; no file
+  needs a change (#604).
 
 ### Added
 

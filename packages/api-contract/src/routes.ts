@@ -75,6 +75,10 @@ import {
   ProposeLocalImportRequest,
 } from "./import";
 import {
+  SetInstructionWarningsRequest,
+  SetInstructionWarningsResponse,
+} from "./instruction-warnings";
+import {
   InterviewBriefingResponse,
   InterviewBriefingVersion,
   InterviewBriefingVersionParams,
@@ -2480,6 +2484,31 @@ export const ROUTES = {
     request: { body: LoginWithNewPasswordRequest },
     response: Session,
     errors: ["invalid_credentials", "invalid_password", "rate_limited", "too_many_attempts"],
+  },
+  /**
+   * Administration · Arbeitsanweisungen (ADR-0050): which departments are told about missing work
+   * instructions. Writes `workInstructionWarnings` of `c4visual.json` on `main` as one commit through the
+   * one write path: planned again when `main` moves (`ref_changed` after the last attempt), and the rest
+   * of the file stays as written. No `main` is `ref_not_found`, a key that is no department on `main`
+   * `element_not_found`, a file the app cannot read `conflict` (`SettingsUnreadableDetails`). Audited as
+   * `ref-update`. Admins only; Experts can still edit the file itself.
+   */
+  setInstructionWarnings: {
+    method: "PUT",
+    path: "/api/v1/admin/instruction-warnings",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    request: { body: SetInstructionWarningsRequest },
+    response: SetInstructionWarningsResponse,
+    errors: [
+      "ref_not_found",
+      "ref_changed",
+      "element_not_found",
+      "conflict",
+      "invalid_changes",
+      "compile_errors",
+    ],
   },
   /**
    * The colour profiles of „Einfärben nach“ (ADR-0039): the saved ones by name and the company

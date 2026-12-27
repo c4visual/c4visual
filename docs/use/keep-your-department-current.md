@@ -303,14 +303,15 @@ Bringing in the Word file again replaces the text.
 ## Link an instruction that lies in another system
 
 Your instructions may stay where they are, for example in your document management. C4visual then shows them at the
-right process and opens them there. **My area** tells you under **To review** which processes of a value stream have no
-instruction yet.
+right process and opens them there. Once your department has its first work instruction, **My area** tells you under
+**To review** which of its processes on a value stream have none yet. Your admin can change that
+([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions)).
 
-1. Choose **Link an existing document**: at the warning in **My area**, under **Instructions** in the navigation, or on
-   the page of a process beside the diagram.
+1. Choose **Link an existing document**: under **Instructions** in the navigation, on the page of a process beside the
+   diagram, or at the warning in **My area**.
 2. Enter the **Name** and the **Address in the other system**. Copy the address from your browser.
 3. Choose the **Kind**, the **Process** and, if the document is about one step, the **Step**.
-4. **Send proposal**. Once an Expert merges it, the document stands at the process and the warning is gone.
+4. **Send proposal**. Once an Expert merges it, the document stands at the process, and a warning about it is gone.
 
 ## Delete a process
 

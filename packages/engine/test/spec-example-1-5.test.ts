@@ -100,13 +100,12 @@ describe("the spec's example of spec 1.5 (spec §20)", () => {
     expect(losses.map((loss) => loss.reason)).not.toContain("processOffStream");
   });
 
-  test("without its calls lines, it gets the warning and the three infos the section names", async () => {
+  test("without its calls lines, it gets the three infos the section names", async () => {
     const without = new Map(
       [...files].map(([path, text]) => [path, text.replace(/^ +calls \w+\n/gm, "")]),
     );
     const { diagnostics } = await compile(without);
     expect(diagnostics.map((d) => [d.code, d.severity, d.target, d.params.followUp])).toEqual([
-      ["C4V-DOC-006", "warning", "process:wareneingang_buchen", undefined],
       ["C4V-VS-004", "info", "process:wareneingang_buchen", "process:ware_pruefen"],
       ["C4V-VS-006", "info", "process:ware_einlagern", undefined],
       ["C4V-VS-004", "info", "process:ware_pruefen", "process:wareneingang_buchen"],

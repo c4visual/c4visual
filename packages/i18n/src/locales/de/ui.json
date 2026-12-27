@@ -1134,7 +1134,8 @@
       "people": "Personen",
       "pictures": "Bilder",
       "roleAssignments": "Direkte Rollen",
-      "roleMappings": "Rollen-Zuordnung"
+      "roleMappings": "Rollen-Zuordnung",
+      "workInstructions": "Arbeitsanweisungen"
     },
     "unassign": {
       "cancel": "Abbrechen",
@@ -1143,6 +1144,40 @@
       "localAdmin": "Der lokale Administrator bekommt sie bei seiner nächsten Anmeldung zurück.",
       "self": "Es ist Ihre eigene: Sie verlieren die Administration, wenn keine andere Rolle sie Ihnen gibt.",
       "title": "Rolle entfernen?"
+    },
+    "workInstructions": {
+      "changedMeanwhile": "main wurde inzwischen geändert. Speichern Sie noch einmal.",
+      "choice": {
+        "always": "Immer",
+        "automatic": "Automatisch",
+        "never": "Nie"
+      },
+      "company": "Ganzes Unternehmen",
+      "companyHint": "Gilt für jede Abteilung ohne eigene Wahl.",
+      "count_one": "{{count}} Warnung",
+      "count_other": "{{count}} Warnungen",
+      "departmentGone": "Eine der Abteilungen gibt es auf main nicht mehr. Die Liste ist aktualisiert.",
+      "departments": "Abteilungen",
+      "discard": "Verwerfen",
+      "hint": {
+        "always": "Die Warnungen erscheinen von Anfang an.",
+        "automatic": "Eine Abteilung bekommt die Warnungen, sobald sie eine eigene Arbeitsanweisung hat.",
+        "never": "Es erscheint keine Warnung."
+      },
+      "inherit": "Wie das Unternehmen ({{choice}})",
+      "noDepartments": "Es gibt noch keine Abteilungen.",
+      "noMain": "Es gibt noch keinen Arbeitsbereich.",
+      "none": "Keine Warnungen",
+      "note": "Die Seite eines Prozesses auf einem Wertstrom sagt weiterhin, wenn eine Arbeitsanweisung fehlt. Ein Szenario übernimmt die Wahl, wenn es aktualisiert wird.",
+      "save": "Speichern",
+      "saved": "Gespeichert. Die Warnungen sind neu berechnet.",
+      "saving": "Wird gespeichert …",
+      "selectLabel": "Warnungen für {{department}}",
+      "subtitle": "Legen Sie fest, welche Abteilungen eine Warnung bekommen, wenn ein Prozess auf einem Wertstrom keine Arbeitsanweisung hat.",
+      "title": "Warnungen bei fehlenden Arbeitsanweisungen",
+      "unsaved_one": "{{count}} Änderung nicht gespeichert",
+      "unsaved_other": "{{count}} Änderungen nicht gespeichert",
+      "unusable": "Die Datei c4visual.json ist nicht lesbar. Ein Experte kann sie im Editor korrigieren."
     }
   },
   "audience": {
@@ -2126,7 +2161,9 @@
       "stepRenamed": "Schritt „{{from}}“ in {{name}} in „{{step}}“ umbenennen",
       "workspaceSettingChanged": {
         "currency": "Währung des Arbeitsbereichs von {{before}} auf {{after}} ändern",
-        "fiscalYearStart": "Geschäftsjahresbeginn von Monat {{before}} auf Monat {{after}} verschieben"
+        "fiscalYearStart": "Geschäftsjahresbeginn von Monat {{before}} auf Monat {{after}} verschieben",
+        "workInstructionWarnings": "Warnungen bei fehlenden Arbeitsanweisungen für das Unternehmen von „{{before}}“ auf „{{after}}“ ändern",
+        "workInstructionWarningsOf": "Warnungen bei fehlenden Arbeitsanweisungen für {{name}} von „{{before}}“ auf „{{after}}“ ändern"
       }
     },
     "errors": {
@@ -7044,9 +7081,12 @@
           "yes": "ja"
         },
         "workspaceSettings": {
+          "asTheCompany": "wie das Unternehmen",
           "currency": "Währung",
           "fiscalYearStart": "Geschäftsjahresbeginn",
-          "title": "Arbeitsbereichseinstellungen"
+          "title": "Arbeitsbereichseinstellungen",
+          "workInstructionWarnings": "Warnungen bei fehlenden Arbeitsanweisungen",
+          "workInstructionWarningsOf": "Warnungen bei fehlenden Arbeitsanweisungen ({{name}})"
         }
       },
       "closed": {

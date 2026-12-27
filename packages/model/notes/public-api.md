@@ -127,6 +127,12 @@ change there is deliberate and updates this section.
   `describes` does not accept there: `describedTarget(model, document, line)` gives the element it relates
   or `undefined`, and `documentsByElement(model)` the documents of each process, system, module and
   interface (`analysis/documents.ts`). Never read `describes` without one of the two.
+  Who is told about missing work instructions (`analysis/work-instructions.ts`, spec 1.7, ADR-0050):
+  `CompanyModel.workInstructionWarnings?` holds the valid choices of `c4visual.json` (`INSTRUCTION_WARNINGS`:
+  `automatic`, `always`, `never`; departments by `org:<id>`). `instructionWarningsOf(model, department?)` is what
+  applies, `ownInstructionWarnings` a department's own choice or `undefined`.
+  `processesWithoutInstruction(model)` lists the active processes on a stage without an instruction **whatever
+  the setting says**, for a page that always says so; C4V-DOC-006 keeps those whose department is told.
   `documentFacts(model, sequences, document)` (`analysis/document-facts.ts`, ADR-0049 §7) lists what a text rests
   on: `DocumentTargetFacts { target, step?, parts }` per `describes` line, each `DocumentFactPart { step?, facts }`
   a step (all of them for a whole process) or the element, each `DocumentFact { fact, key?, name }` of
@@ -753,6 +759,11 @@ change there is deliberate and updates this section.
   `summarizeDiff` (the change line of the proposal lists). The
   exception is the server's git push summary (`pushSummary`), whose line names elements
   ("Elemente neu, geändert, entfernt") and counts only them; a changed scale is in its file count.
+  **Workspace settings** that differ are `ModelDiff.workspaceSettings` (`WorkspaceSettingChange`), absent when
+  none does: `currency` and `fiscalYearStart` by their effective values, `workInstructionWarnings`
+  (`InstructionWarningsChange`) once for the company by its effective choice and once per department of `after`,
+  with `department` and `name`, by its own choice (`null` = as the company). A list of them needs the
+  department in its key. They count as changes as the scales do.
 
 - **Diff summary** (`diff-summary.ts`): `summarizeDiff(diff, before, after) →
   DiffSummary[]`, a model diff in lines without text, as `OperationSummary` is for an operation
@@ -779,7 +790,8 @@ change there is deliberate and updates this section.
   `RuleContext` is `ProcessRuleContext` plus `documents`, the workspace's Markdown files, which
   C4V-DOC-001, -002 and -005 read: absent means unknown, then none says that a text is missing or that
   nobody names it. C4V-DOC-006 needs no list; a document with a finding of its own still answers it
-  (one mistake, one finding). `isDocumentFinding(diagnostic)` is the one test for "about documents":
+  (one mistake, one finding), and a work instruction with one still counts as the department's own, which
+  turns `automatic` on (ADR-0050). `isDocumentFinding(diagnostic)` is the one test for "about documents":
   whatever builds a request to an AI provider or an interview's answer leaves these out (ADR-0049 §8).
   `stepSequences` (keyed by process) gives PR-003/PR-005 the
   BPMN order and flow graph (handovers follow reachability, ADR-0030); processes without a sequence

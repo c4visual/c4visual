@@ -264,6 +264,7 @@ describe("route table", () => {
       // ADR-0039: colour profiles are presentation, read as every read; admins save them from a
       // session only.
       listColourProfiles: "read",
+      setInstructionWarnings: "none",
       createColourProfile: "none",
       updateColourProfile: "none",
       deleteColourProfile: "none",

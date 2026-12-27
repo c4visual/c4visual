@@ -115,6 +115,13 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
       de ? "de/operate/git-and-mirror#push-spiegelung" : "operate/git-and-mirror#push-mirror",
       locale,
     );
+  if (pathname.startsWith("/admin/work-instructions"))
+    return guide(
+      de
+        ? "de/operate/customization#warnungen-bei-fehlenden-arbeitsanweisungen"
+        : "operate/customization#warnings-about-missing-work-instructions",
+      locale,
+    );
   const page = /^\/r\/[^/]+\/([^/]+)(.*)$/.exec(pathname);
   switch (page?.[1]) {
     case "landscape":

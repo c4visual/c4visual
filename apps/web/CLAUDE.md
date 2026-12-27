@@ -120,7 +120,7 @@ src/features/proposals/  Prüfung: list, review page, Gespräch, actions, refres
 src/features/edit/       guided-form plumbing, edit panel, forms, section edits, "Neuer Prozess"
 src/features/editor/     Expert DSL editor: files, save, rebase, drafts, preview, Monaco, LSP
 src/features/working-copy/   live compile of unsaved changes (worker + language server)
-src/features/word-import/, document-editor/  many Word files; writing a document
+src/features/word-import/, document-editor/  Word files; writing a document
 src/features/scenarios/  scenarios, snapshots, comparison, scenario sync
 src/features/account/, admin/, demo/, interviews/   their pages
 src/lib/                 api client, auth, drafts, query client, refs and small helpers
@@ -170,7 +170,7 @@ Read the note before changing what its line names.
 - [Architektur › Datenquellen](notes/datenquellen.md): the Datenquellen tab, a table's page, the table list download, a system page's „Tabellen“ or `views/ui/breaks.tsx`.
 - [„Was hängt an diesem System?“](notes/system-dependents.md): a system page's dependents, its Überblick link or tile.
 - [Element pages](notes/element-pages.md): an element page's card, rail or header buttons.
-- [Documents](notes/documents.md): `features/documents`, showing Markdown, printing or `/d/$key`.
+- [Documents](notes/documents.md): `features/documents`, showing Markdown, printing, `/d/$key` or `/admin/work-instructions`.
 - [Writing documents](notes/writing-documents.md): `features/document-editor`.
 - [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
 - [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
@@ -189,7 +189,7 @@ Read the note before changing what its line names.
 - [Interview chat and deterministic consent](notes/interview-chat-and-deterministic-consent.md): the interview chat or consent.
 - [Compose interview lifecycle](notes/compose-interview-lifecycle.md): the interview lifecycle, guide screenshots or the README's screenshots.
 - [Betrieb und Portfolio](notes/betrieb-und-portfolio.md): portfolio properties or findings.
-- [Compact property controls](notes/compact-property-controls.md): the filter menu or fact lists.
+- [Compact property controls](notes/compact-property-controls.md): filter menu, fact lists.
 - [About C4visual](notes/about-c4visual.md).
 - [Installed help](notes/installed-help.md): the Help entry and guide links.
 - [Release-review polish](notes/release-review-polish.md): language and property formatting.

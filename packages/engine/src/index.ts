@@ -57,6 +57,8 @@ export {
 } from "./starter-workspace";
 export {
   checkDslVersion,
+  type InstructionWarningsEdit,
   SUPPORTED_DSL_VERSIONS,
+  setInstructionWarnings,
   UNSUPPORTED_DSL_VERSION,
 } from "./workspace-config";

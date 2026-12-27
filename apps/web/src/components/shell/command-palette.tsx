@@ -5,6 +5,7 @@ import {
   BellIcon,
   BookOpenIcon,
   FileSearchIcon,
+  FileWarningIcon,
   HistoryIcon,
   KeyRoundIcon,
   LanguagesIcon,
@@ -332,6 +333,17 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
               <MailIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
               <b>{t("shell.palette.mail")}</b>
               <CommandItemHint>{t("shell.palette.mailHint")}</CommandItemHint>
+            </CommandItem>
+            <CommandItem
+              value="admin:work-instructions"
+              keywords={[t("admin.tabs.workInstructions"), t("admin.workInstructions.title")]}
+              onSelect={run(() => {
+                void navigate({ to: "/admin/work-instructions" });
+              })}
+            >
+              <FileWarningIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              <b>{t("admin.tabs.workInstructions")}</b>
+              <CommandItemHint>{t("admin.workInstructions.title")}</CommandItemHint>
             </CommandItem>
           </CommandGroup>
         )}

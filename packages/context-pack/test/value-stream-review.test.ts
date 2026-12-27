@@ -14,7 +14,10 @@ import { readDemoCompany } from "./helpers";
 // and locale, with the keys a point may name; a process on two value streams says so.
 
 const FILES = new Map<string, string>([
-  ["c4visual.json", '{ "dslVersion": "0", "defaultLocale": "de" }'],
+  [
+    "c4visual.json",
+    '{ "dslVersion": "0", "defaultLocale": "de", "workInstructionWarnings": { "company": "always" } }',
+  ],
   ["catalog/organization.c4v", 'company muster "Muster Fertigung GmbH" {}'],
   [
     "catalog/systems.c4v",

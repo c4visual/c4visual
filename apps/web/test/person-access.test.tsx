@@ -224,6 +224,7 @@ describe("person access page", () => {
       "Spiegelung",
       "E-Mail",
       "Farben",
+      "Arbeitsanweisungen",
       "Bilder",
     ]);
     expect(within(tabs).getByRole("link", { name: "Personen" }).getAttribute("aria-current")).toBe(
