@@ -137,6 +137,10 @@ existing files.
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
+- Word files come in closer to what Word shows (#632). A numbered step behind a table row that was deleted with tracked
+  changes keeps its right number, text that a paragraph style hides stays hidden also where a character style is
+  set in it, a picture's description such as „A: Startmaske“ is no longer taken for a file path, and the path of the
+  template that a field prints is left out as other paths are.
 
 ## [0.6.0] - 2026-12-27
 
