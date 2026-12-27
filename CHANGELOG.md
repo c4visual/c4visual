@@ -50,7 +50,8 @@ existing files.
   word of its text: a transaction code or an error message as it stands on the screen, a part of a long word, another
   form of it. A hit shows the passage and the process or system. It works in every version, `main`, scenarios,
   snapshots and proposals, and what people search for is neither stored nor logged. After the upgrade the server
-  prepares the texts by itself (#566).
+  prepares the texts by itself
+  ([Find a word inside the instructions](docs/use/read-the-architecture.md#find-a-word-inside-the-instructions)) (#566).
 - **Work instructions in the demo company, and guides to bring in your own.** Muster Antriebstechnik has six work
   instructions, two test cases and a guide to the ERP's error messages, with drawn pictures, and links to procedures kept in
   another system. Loading the demo brings the pictures too, also beside real data, where they take half a megabyte of the

@@ -105,6 +105,22 @@ test("a viewer finds the instruction, on its page and beside the process", async
 }, info) => {
   await signIn(page, "viewer", "/r/main/landscape", COMPANY);
   await page.getByRole("link", { name: t("nav.instructions"), exact: true }).click();
+  // By words that stand only in its text (#566); they enter no address.
+  const words = "zehn Minuten Protokoll nachsehen";
+  await page.getByRole("searchbox").fill(words);
+  const found = page.getByRole("region", { name: t("documents.search.titleAlone"), exact: true });
+  await expect(found.getByRole("link", { name: NAME, exact: true })).toBeVisible();
+  await expect(found.locator("mark", { hasText: "Protokoll" }).first()).toBeVisible();
+  expect(decodeURIComponent(page.url())).not.toContain("Protokoll");
+  await shot(page, info, "3-search");
+  // The command palette finds it the same way.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").getByRole("combobox").fill(words);
+  await expect(
+    page.getByRole("group", { name: t("documents.search.palette") }).getByText(NAME),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
   await page.getByRole("searchbox").fill("Lieferanten senden");
   await shot(page, info, "3-instructions");
   await page.getByRole("link", { name: NAME, exact: true }).click();

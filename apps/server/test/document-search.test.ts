@@ -5,7 +5,8 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { documentTexts } from "../src/db/schema.ts";
 import { SEARCH_FORMAT } from "../src/documents/search-text.ts";
-import { DOCUMENTS, QUERIES } from "./document-search-fixture.ts";
+import { companyUpload } from "./demo-company.ts";
+import { DEMO_QUERIES, DOCUMENTS, QUERIES } from "./document-search-fixture.ts";
 import { type SeedCommit, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -96,6 +97,25 @@ describe("what a search finds", () => {
     }
     expect(QUERIES).toHaveLength(20);
     expect(missed).toEqual([]);
+  });
+
+  test("twenty more on the demo company: at least 18", async () => {
+    const { copy } = seeded();
+    const { repoPath, workspace: opened } = await copy();
+    await writeCommits(repoPath, [
+      { ref: "scenario/demo", parent: null, files: Object.fromEntries(companyUpload) },
+    ]);
+    const server = await startServer({ config: { repoPath }, deps: { workspace: opened } });
+    const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+    const missed: string[] = [];
+    for (const [query, id] of DEMO_QUERIES) {
+      const keys = keysOf(await searchAt(server.app, cookie, "scenario/demo", { query }));
+      if (!keys.slice(0, 5).includes(`document:${id}` as DocumentKey))
+        missed.push(`${query}: ${keys.join(", ")}`);
+    }
+    expect(DEMO_QUERIES).toHaveLength(20);
+    // „Lieferung annehmen“ never says „Wareneingang“, the word somebody types for it.
+    expect(missed.length, missed.join("\n")).toBeLessThanOrEqual(2);
   });
 
   test.each([

@@ -1,7 +1,4 @@
-/**
- * The search in documents (#566) on twelve short texts, and twenty things people type. The queries name a document by
- * its id, so the list can move to other texts: give each id its new one.
- */
+/** The search in documents (#566) on twelve short texts, and twenty things people type. */
 export const DOCUMENTS: Readonly<Record<string, { readonly name: string; readonly text: string }>> =
   {
     bestellung_anlegen: {
@@ -154,4 +151,31 @@ export const QUERIES: readonly (readonly [query: string, document: string])[] = 
   ["Rechnung gesperrt", "rechnung_pruefen"],
   ["Kennwort zurücksetzen", "passwort"],
   ["Auftragsbestätigungen fehlen", "edi"],
+];
+
+/**
+ * The same on the demo company (`examples/demo-company`): word forms, umlauts, codes, whole questions and pasted messages,
+ * written down before the first run. A document there is `document:<department>.<id>`, in the catalog `document:<id>`.
+ */
+export const DEMO_QUERIES: readonly (readonly [query: string, document: string])[] = [
+  ["Wareneingang buchen", "logistik.lieferung_annehmen"],
+  ["Lieferscheine gescannt", "logistik.lieferung_annehmen"],
+  ["beschädigte Ware", "logistik.lieferung_annehmen"],
+  ["Teillieferungen", "logistik.teillieferung_testen"],
+  ["Etiketten drucken", "logistik.lieferung_annehmen"],
+  ["EK-2140", "erp_fehlermeldungen"],
+  ["we-1120", "erp_fehlermeldungen"],
+  ["VK-0410: Kreditlimit überschritten", "erp_fehlermeldungen"],
+  ["3075", "arbeitsvorbereitung.neuteil_anlegen"],
+  ["Pflichtfelder Neuteile", "arbeitsvorbereitung.neuteil_anlegen"],
+  ["Losgroesse", "arbeitsvorbereitung.neuteil_anlegen"],
+  ["Wer muss die Bestellung unterschreiben?", "einkauf.bestellung_freigeben"],
+  ["Freigabeblatt", "einkauf.bestellung_freigeben"],
+  ["freigabe ab 50.000 Euro", "einkauf.bestellung_freigeben"],
+  ["Bestellungen anlegen", "einkauf.bestellung_anlegen"],
+  ["Lieferwerk ändern", "einkauf.bestellung_anlegen"],
+  ["Wunschtermin eintragen", "auftragsabwicklung.kundenauftrag_anlegen"],
+  ["Kundenaufträge erfassen", "auftragsabwicklung.kundenauftrag_anlegen"],
+  ["Nothalt Prüfstand", "qualitaet.endpruefung_am_pruefstand"],
+  ["Motor nicht bestanden", "qualitaet.endpruefung_am_pruefstand"],
 ];

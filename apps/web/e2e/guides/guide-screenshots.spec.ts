@@ -93,6 +93,16 @@ for (const locale of LOCALES) {
       await shoot(page, "instructions", locale);
     });
 
+    test(`viewing: a word inside the instructions (${locale})`, async ({ page }) => {
+      await page.goto("/r/main/instructions");
+      await page.getByRole("searchbox").fill("EK-2140");
+      const found = page.getByRole("region", { name: tr("documents.search.titleAlone") });
+      await expect(
+        found.getByRole("link", { name: "Bestellung anlegen", exact: true }),
+      ).toBeVisible();
+      await shoot(page, "instructions-search", locale);
+    });
+
     test(`viewing: the process journey of Order-to-Cash (${locale})`, async ({ page }) => {
       await page.goto("/r/main/process/o2c");
       await expect(page.getByRole("heading", { level: 1, name: "Order-to-Cash" })).toBeVisible();
