@@ -342,7 +342,7 @@ function Existing(
           : t("wordImport.page.exists")}{" "}
         <Link
           to="/r/$ref/e/documents/$key"
-          params={{ ref: props.currentRef, key: document.key.slice("document:".length) }}
+          params={{ ref: props.currentRef, key: document.key }}
           target="_blank"
           className="font-semibold text-accent"
         >
