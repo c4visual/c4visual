@@ -61,6 +61,7 @@ import {
   requirePublicDemoContent,
 } from "./demo/public-demo-content.ts";
 import { approvedAudit, DocumentApprovals } from "./documents/approvals.ts";
+import { DocumentSearch } from "./documents/search.ts";
 import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
@@ -166,6 +167,8 @@ declare module "fastify" {
     readonly mail: MailService;
     /** Who stands behind the texts of documents (documents/approvals.ts, ADR-0049 §7). */
     readonly documentApprovals: DocumentApprovals;
+    /** Finds words in documents (documents/search.ts, #566). */
+    readonly documentSearch: DocumentSearch;
   }
 }
 
@@ -648,6 +651,16 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   app.addHook("onClose", async () => {
     await Promise.all([approvals.stop(), approvalSweep.stop()]);
   });
+  // The words of the documents (#566): made at startup (onReady), every hour, and by a search that misses one.
+  const search = new DocumentSearch({
+    db,
+    models: () => models,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const searchSweep = search.schedule();
+  app.decorate("documentSearch", search);
+  app.addHook("onClose", () => searchSweep.stop());
   // The pictures of documents (ADR-0049 §6).
   const pictures = new PictureService({
     db,
@@ -1067,7 +1080,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
-  registerDocumentRoutes(app, { models, approvals, pictures });
+  registerDocumentRoutes(app, { models, approvals, pictures, search });
   registerRoleMappingRoutes(app, { db, recordAudit });
   registerRoleAssignmentRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerLocalAccountRoutes(app, {
@@ -1265,6 +1278,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       app.log.error({ err: error }, "document approvals: sweep failed");
     });
     approvalSweep.start();
+    // Later by itself: a start waits for no index, and a search before it makes what it needs.
+    searchSweep.start();
     // Comments a rename left behind when the process stopped before it moved them (#425).
     await processComments.followMissedRenames().catch((error: unknown) => {
       app.log.error({ err: error }, "process comment renames not followed");

@@ -135,14 +135,18 @@ describe("the groups", () => {
 });
 
 test("an address that holds nonsense is no filter", () => {
-  expect(
-    parseInstructionsSearch({ department: "x", role: "org:lager", list: "alles", q: "" }),
-  ).toEqual({ department: undefined, role: undefined, list: undefined, q: undefined });
+  expect(parseInstructionsSearch({ department: "x", role: "org:lager", list: "alles" })).toEqual({
+    department: undefined,
+    role: undefined,
+    list: undefined,
+  });
 });
 
 describe("the page", () => {
   beforeEach(() => localStorage.clear());
   const open = (url: string) => renderApp({ url, session: session({ role: "viewer" }), workspace });
+  const typed = (router: Awaited<ReturnType<typeof open>>["router"]) =>
+    router.state.location.state.instructionsQuery;
   const groups = () =>
     screen
       .getAllByRole("region")
@@ -219,9 +223,10 @@ describe("the page", () => {
   });
 
   test("the sidebar's entry starts again, the search field included", async () => {
-    const { user, router } = await open("/r/main/instructions?q=zoll");
+    const { user, router } = await open("/r/main/instructions");
+    await pasteInto(user, await screen.findByRole("searchbox"), "zoll");
     const field = await screen.findByRole<HTMLInputElement>("searchbox", {
-      name: /Anleitung, Prozess/,
+      name: /Wort im Text/,
     });
     expect(groups()).toEqual(["Verzollen"]);
     const nav = within(screen.getByRole("navigation", { name: "Hauptnavigation" }));
@@ -231,19 +236,21 @@ describe("the page", () => {
     expect(groups()).toHaveLength(6);
     // What is typed letter by letter stays as typed.
     await user.type(field, "zoll");
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ q: "zoll" }));
+    await waitFor(() => expect(typed(router)).toBe("zoll"));
     expect(field.value).toBe("zoll");
   });
 
   test("searches while typing and says when nothing fits", async () => {
     const { user, router } = await open("/r/main/instructions");
-    const field = await screen.findByRole("searchbox", { name: /Anleitung, Prozess oder Schritt/ });
+    const field = await screen.findByRole("searchbox", { name: /Wort im Text/ });
     await pasteInto(user, field, "zoll");
     expect(groups()).toEqual(["Verzollen"]);
-    expect(screen.getByRole("status").textContent).toBe("1 Dokument");
-    expect(router.state.location.search).toMatchObject({ q: "zoll" });
+    expect(screen.getByRole("status").textContent).toMatch(/^1 Dokument · /);
+    expect(typed(router)).toBe("zoll");
+    // No address holds the words: a server and its proxy log addresses.
+    expect(router.state.location.href).toBe("/r/main/instructions");
     await pasteInto(user, field, "xyz");
-    expect(screen.getByText(/Kein Dokument passt/)).toBeDefined();
+    expect(await screen.findByText(/Kein Dokument passt/)).toBeDefined();
   });
 
   test("test cases and system guides are one click, those without department and role", async () => {

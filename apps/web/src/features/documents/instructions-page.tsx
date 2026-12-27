@@ -3,7 +3,8 @@
  * or by role; test cases and the guides to systems are lists of their own beside the work instructions. For
  * somebody who does not know C4visual: a click in the sidebar, a click on the instruction.
  */
-import { isElementKey, type OrgKey, type RoleKey } from "@c4visual/model";
+import type { DocumentSearchHit, DocumentSearchResponse } from "@c4visual/api-contract";
+import { isElementKey, type ModelDocument, type OrgKey, type RoleKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +16,7 @@ import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { WordImportButton } from "../word-import/word-import-page";
+import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-search";
 import {
   type GroupedDocument,
   INSTRUCTION_LISTS,
@@ -23,6 +25,7 @@ import {
   instructionChoices,
   instructionCounts,
   instructionGroups,
+  searchedDocuments,
 } from "./instructions-data";
 import {
   type InstructionsChoice,
@@ -32,10 +35,15 @@ import {
 } from "./instructions-search";
 import { LinkDocumentButton } from "./link-document-dialog";
 
+/** At most this many documents found in the texts. */
+const HITS_SHOWN = 30;
+
 interface PageProps {
   readonly currentRef: string;
   readonly search: InstructionsSearch;
-  readonly onSearch: (search: InstructionsSearch) => void;
+  /** What is typed into the search field: never part of the address (`instructions-search.ts`). */
+  readonly query: string;
+  readonly onSearch: (search: InstructionsSearch, query: string) => void;
 }
 
 export function InstructionsPage(props: PageProps) {
@@ -71,6 +79,7 @@ function Instructions({
   compiled,
   currentRef,
   search,
+  query: shownQuery,
   onSearch,
 }: PageProps & { readonly compiled: Compiled }) {
   const { t } = useTranslation();
@@ -92,18 +101,18 @@ function Instructions({
   // The address then says what the page shows, so copying it shares the same list.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the page opens without a choice
   useEffect(() => {
-    if (restored) onSearch({ ...search, department, role });
+    if (restored) onSearch({ ...search, department, role }, shownQuery);
   }, [restored]);
   const list = search.list ?? "instructions";
-  const [query, setQuery] = useState(search.q ?? "");
-  // The field is ahead of the address while somebody types; a value it did not write comes from a link or the back
+  const [query, setQuery] = useState(shownQuery);
+  // The field is ahead of the history while somebody types; a value it did not write comes from a link or the back
   // button, and the field follows it.
-  const written = useRef<(string | undefined)[]>([]);
+  const written = useRef<string[]>([]);
   useEffect(() => {
-    const index = written.current.indexOf(search.q);
-    if (index === -1) setQuery(search.q ?? "");
+    const index = written.current.indexOf(shownQuery);
+    if (index === -1) setQuery(shownQuery);
     written.current = written.current.slice(index + 1);
-  }, [search.q]);
+  }, [shownQuery]);
   const searchId = useId();
 
   const counts = useMemo(() => instructionCounts(model), [model]);
@@ -118,7 +127,7 @@ function Instructions({
   const choose = (choice: InstructionsChoice) => {
     rememberChoice(choice);
     setRemembered(choice);
-    onSearch({ ...search, department: undefined, role: undefined, ...choice });
+    onSearch({ ...search, department: undefined, role: undefined, ...choice }, query);
   };
   // What is chosen stays an option, also on a list where it has no document.
   const options = <K extends OrgKey | RoleKey>(offered: readonly K[], chosen: K | undefined) => {
@@ -142,8 +151,22 @@ function Instructions({
       })
       .sort((a, b) => compare(a.label, b.label));
   };
-  const total = new Set(groups.flatMap(({ documents }) => documents.map((one) => one.document.key)))
-    .size;
+  const shown = new Set<string>(
+    groups.flatMap(({ documents }) => documents.map((one) => one.document.key)),
+  );
+  const documents = useMemo(
+    () => searchedDocuments(compiled, { department, role }),
+    [compiled, department, role],
+  );
+  const texts = useDocumentSearch(currentRef, query, {
+    any: counts.instructions + counts.tests + counts.systems > 0,
+    documents,
+    limit: HITS_SHOWN,
+  });
+  const hits = (texts.found?.hits ?? []).flatMap((hit) => {
+    const document = findElement(model, hit.document);
+    return document?.kind === "document" && !shown.has(document.key) ? [{ ...hit, document }] : [];
+  });
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -158,10 +181,10 @@ function Instructions({
           placeholder={t("documents.list.search")}
           onChange={(event) => {
             const value = event.currentTarget.value;
-            const q = value.trim() === "" ? undefined : value;
+            const next = value.trim() === "" ? "" : value;
             setQuery(value);
-            if (q !== search.q) written.current.push(q);
-            onSearch({ ...search, q });
+            if (next !== shownQuery) written.current.push(next);
+            onSearch(search, next);
           }}
           className="min-h-11 w-full max-w-[420px] rounded-lg border border-border-input bg-surface px-3 text-base text-text placeholder:text-text-muted"
         />
@@ -194,14 +217,27 @@ function Instructions({
             label: `${pt(`documents.list.${value}`)} (${counts[value]})`,
           }))}
           onChange={(next) =>
-            onSearch({ ...search, list: next === "instructions" ? undefined : next })
+            onSearch({ ...search, list: next === "instructions" ? undefined : next }, query)
           }
         />
       </div>
       <p role="status" className="m-0 text-[13px] text-text-muted">
-        {t("documents.list.count", { count: total })}
+        {[
+          ...(shown.size === 0 && hits.length > 0
+            ? []
+            : [t("documents.list.count", { count: shown.size })]),
+          ...(texts.pending ? [t("documents.search.pending")] : []),
+          ...(texts.failed ? [t("documents.search.failed")] : []),
+          ...(hits.length > 0
+            ? [
+                t(shown.size === 0 ? "documents.search.found" : "documents.search.more", {
+                  count: hits.length,
+                }),
+              ]
+            : []),
+        ].join(" · ")}
       </p>
-      {groups.length === 0 ? (
+      {groups.length === 0 && (hits.length > 0 || texts.pending) ? null : groups.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface">
           <PanelMessage>
             {t(counts[list] === 0 ? "documents.list.none" : "documents.list.noMatch")}
@@ -220,7 +256,78 @@ function Instructions({
           ))}
         </div>
       )}
+      {texts.found !== undefined && hits.length > 0 && (
+        <DocumentHits
+          hits={hits}
+          answer={texts.found}
+          alone={shown.size === 0}
+          compiled={compiled}
+          currentRef={currentRef}
+        />
+      )}
     </>
+  );
+}
+
+/** The documents found by a word of their text, below those found by a name on the list shown. */
+function DocumentHits(props: {
+  readonly hits: readonly (Omit<DocumentSearchHit, "document"> & {
+    readonly document: ModelDocument;
+  })[];
+  readonly answer: DocumentSearchResponse;
+  /** Nothing was found by a name on the list. */
+  readonly alone: boolean;
+  readonly compiled: Compiled;
+  readonly currentRef: string;
+}) {
+  const { t } = useTranslation();
+  const content = useContentLocale();
+  const placeOf = useDocumentPlace();
+  const { answer } = props;
+  const heading = useId();
+  return (
+    <section
+      aria-labelledby={heading}
+      className="rounded-xl border border-border bg-surface px-5 py-[18px]"
+    >
+      <h2 id={heading} className="m-0 font-semibold text-base">
+        {t(props.alone ? "documents.search.titleAlone" : "documents.search.title")}
+      </h2>
+      <p className="m-0 text-[13px] text-text-muted">
+        {t(answer.everyWord ? "documents.search.help" : "documents.search.someWords")}
+      </p>
+      <ul className="m-0 mt-3 flex list-none flex-col gap-4 p-0">
+        {props.hits.map(({ document, name, passage }) => (
+          <li key={document.key} data-document={document.key} className="min-w-0 text-sm">
+            <Link
+              to="/r/$ref/e/documents/$key"
+              params={{ ref: props.currentRef, key: document.key }}
+              search={{ scenario: undefined }}
+              className="break-words font-semibold"
+              lang={content}
+            >
+              <MarkedText pieces={name} />
+            </Link>
+            {document.url !== undefined && (
+              <Chip className="ml-2">{t("documents.page.external")}</Chip>
+            )}
+            <span className="block break-words text-[13px] text-text-muted">
+              {placeOf(props.compiled, document)}
+            </span>
+            {passage !== null && (
+              <p className="m-0 mt-1 max-w-[80ch] break-words text-text-2" lang={content}>
+                <MarkedText pieces={passage} />
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {answer.total > answer.hits.length && (
+        <p className="m-0 mt-3 text-[13px] text-text-muted">
+          {t("documents.search.best", { count: answer.hits.length, total: answer.total })}
+        </p>
+      )}
+    </section>
   );
 }
 

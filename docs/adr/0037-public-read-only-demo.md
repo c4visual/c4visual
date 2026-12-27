@@ -37,8 +37,8 @@ the checks.
 - **Narrowed further, in the same hook.** A visitor session carries the scope `read` alone (every
   other session carries all scopes), and the hook admits it only to routes of one rule
   (`visitorMayCall`): `GET` routes over REST with the token scope `read`, and its own identity.
-  The rule is positive, so a new route is refused unless it is such a read. Refused by it: every
-  write (`POST`, `PUT`, `PATCH`, `DELETE`, also the previews), every session-only route (API
+  The rule is positive, so a new route is refused unless it is such a read; the search in documents is the one
+  `POST` it names (update of 2026-12-27). Refused by it: every write (`POST`, `PUT`, `PATCH`, `DELETE`, also the previews), every session-only route (API
   tokens, preferences, interviews, the MCP consent, every admin page), the MCP endpoint and git.
   What stays is the reads of the views: refs, model, diagnostics, elements, files, the workspace,
   the comparison and the proposal reads. `apps/server/test/public-demo.test.ts` walks every
@@ -131,6 +131,19 @@ URL or a path on the demo's own address. The server refuses other schemes, proto
 before there is a session. The app stays without pages of its own for them: what an Impressum says
 is the operator's, and it lives at their address or reverse proxy. Nothing about the visitor
 changes: the links load nothing until clicked, and the content security policy stays as it was.
+
+## Update 2026-12-27 — the visitor searches in documents
+
+Since 0.6.0 the page „Anleitungen“ and the command palette find words in the texts of documents (#566). What somebody
+searches for must stand in no address, because a server and a reverse proxy log addresses, so the words travel in a
+request body and the route `searchDocuments` is a `POST`. **It is the one named exception to the rule that a visitor
+calls `GET` routes only** (`visitorMayCall`, by method and path). It changes nothing the rule protects:
+
+- It only reads, with the token scope `read`, what the visitor may read anyway: the texts of the demo company.
+- It keeps nothing of a visit: the words are neither stored nor logged. The index it may fill holds the texts of the
+  demo and is derived from git.
+- It counts toward the visitor's requests per minute, and one search runs at a time.
+- Another `POST` that only reads needs an update of its own here; the test that walks every route fails until then.
 
 ## Alternatives considered
 

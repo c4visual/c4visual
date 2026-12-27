@@ -22,8 +22,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { callApi, refQueryKey, refsQuery } from "../../lib/api";
+import { useSettled } from "../../lib/use-settled";
 import { proposalNumberAt } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { type EditProblem, type EditProblemContext, editProblem, replansPreview } from "./errors";
@@ -134,16 +135,6 @@ export interface EditPreviewInput {
   readonly enabled?: boolean;
   /** Debounce in ms (`EDIT_PREVIEW_DELAY_MS`). */
   readonly delay?: number;
-}
-
-function useSettled(value: string, delay: number): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    if (value === settled) return;
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, settled, delay]);
-  return settled;
 }
 
 /**

@@ -168,11 +168,14 @@ and not hint labels. Bounds (`FULL_TEXT_LIMITS`): a description up to 1000 chara
 other value up to 200, 2000 per element; words past a bound are not found. Matching is the same
 as above (whitespace words, `toLowerCase` only, literal substrings, words across fields), and a
 match that needs the full text is rank 3, below every name/path match, each rank in name, then
-key order. These render in their own group "Weitere Elemente" / "More elements", last in the
-palette (after "Sprache"), in the same rows and hints, so they never take the highlight from a
+key order. These render in their own group "Weitere Elemente" / "More elements", after "Sprache" in the
+palette, in the same rows and hints, so they never take the highlight from a
 view, an action or a name match. Their cmdk value starts with a private-use mark and their
 position; the palette's `filter` (`paletteFilter`) gives them a tiny score in that order instead
 of cmdk's fuzzy one (cmdk would hide a match its own score puts at 0 and say "Keine Treffer").
+
+After them, last, „In Anleitungen“ (`features/documents/document-command.tsx`): what the server finds in the texts of
+documents ([documents.md](documents.md)). While it searches, a palette without any other match says so.
 
 Diagnostic search aliases (`features/diagnostics/diagnostic-command.tsx`): while the
 search has text, "Ansichten" lists "Medienbrüche" / "Manual handovers" (C4V-PR-003) and

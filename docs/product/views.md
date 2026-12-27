@@ -1155,12 +1155,22 @@ reply, admins always.
 
 - **The list:** the documents by process, each with the steps it describes, processes by name, archived ones behind and
   marked, the documents of no process last („Ohne Prozess“). A document of two processes stands with both.
-- **Finding:** the field on top searches the names of documents, processes and steps, ignoring case and accents. The
-  selects take a department with the ones below it, and a role: the documents of the steps that role performs, by its
+- **Finding:** the field on top searches the names of documents, processes and steps, ignoring case and accents, and
+  shows them at once. The selects take a department with the ones below it, and a role: the documents of the steps that role performs, by its
   own `role` or by the lane, those of a whole process included. Both offer only what has a document.
+- **Words inside the texts** (#566): when somebody pauses while typing, the server searches the texts of this version too.
+  What is not listed above stands below as „Weitere Treffer“, from every list: the name, kind and place, and the
+  passage with the words marked, names that have all the words first. A code is found as typed or by a part (`ME21N`,
+  `ORA-00942`, `C_ORDER_ID`), a word by a part of a compound and in its other forms. When no document has all the words,
+  those with most of them stand there, and the page says so. A chosen department or role narrows the hits; guides to
+  systems stay in. A document with a `url` is found by its name. Words of pictures are not searched.
+- **The command palette** lists the same hits last, „In Anleitungen“, once they arrive; the other results neither
+  wait for them nor move.
+- **What people search for** is neither stored nor logged, and stands in no address. „Zurück“ from a document finds the
+  words again, from the browser's own history.
 - **„Arbeitsanweisungen“, „Testfälle“, „Zu Systemen“** with their numbers. The guides to systems have no department and
   no role; those of no system read „Die Systeme insgesamt“.
-- **The address** holds department, role, list and search (`?department=org:lager&role=role:lager.lagerist`), so an
+- **The address** holds department, role and list (`?department=org:lager&role=role:lager.lagerist`), so an
   intranet can link to it. Department and role are remembered in this browser; an address that names one wins.
 - **Mein Bereich**, „Unsere Anleitungen“: the department's own instructions and test cases by process, and a link to this
   page for the department. Under „Zu prüfen“ a finding about a document leads to it, and that a process of a value

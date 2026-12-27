@@ -101,15 +101,24 @@ export interface VisitorRoute {
 const VISITOR_SESSION_READS: ReadonlySet<string> = new Set([API.identitySession.path]);
 
 /**
+ * The one route a visitor may call that is no `GET` (ADR-0037, update of 2026-12-27): the search in documents. It only
+ * reads; its words travel in the body so that they stand in no logged address.
+ */
+const VISITOR_SEARCH = API.searchDocuments;
+
+/**
  * Whether the public demo's visitor may call `route` at all (ADR-0037), on top of the role and
  * scope checks every caller gets: only reads over REST, that is `GET` (and `HEAD`) routes with
- * the token scope `read`, and its own identity. Everything else is refused by rule, not by a
+ * the token scope `read`, its own identity, and {@link VISITOR_SEARCH}. Everything else is refused by rule, not by a
  * list, so a new route is refused unless it is such a read: every write (`POST`, `PUT`, `PATCH`,
  * `DELETE`, whatever its scope), every session-only route (API tokens, preferences, the
  * interview, the MCP consent, the admin pages), the MCP endpoint and git.
  */
 export function visitorMayCall(route: VisitorRoute): boolean {
   if ((route.transport ?? "rest") !== "rest") return false;
+  if (route.method === VISITOR_SEARCH.method && route.url === VISITOR_SEARCH.path) {
+    return route.tokenScope === "read";
+  }
   if (route.method !== "GET" && route.method !== "HEAD") return false;
   return route.tokenScope === "read" || VISITOR_SESSION_READS.has(route.url);
 }

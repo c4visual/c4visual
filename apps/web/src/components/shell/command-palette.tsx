@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DiagnosticAliasItems } from "../../features/diagnostics/diagnostic-command";
+import { DocumentCommandGroup } from "../../features/documents/document-command";
 import { ElementCommandGroup, paletteFilter } from "../../features/element/element-command";
 import { UploadCommandGroup } from "../../features/upload/upload-command";
 import { useLocale } from "../../i18n/use-locale";
@@ -34,7 +35,6 @@ import { THEME_PREFERENCES } from "../../theme/theme";
 import { useTheme } from "../../theme/theme-provider";
 import {
   CommandDialog,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -60,7 +60,8 @@ const THEME_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as c
 /**
  * Ctrl+K command palette: once the search has text, jump to an element of the model at the
  * current ref ("Elemente": every kind, technical parts in Expert mode; also by a
- * description, vendor, category, tag or property value: "Weitere Elemente", last) or to
+ * description, vendor, category, tag or property value: "Weitere Elemente"), to a document by a
+ * word of its text ("In Anleitungen", last, asked of the server) or to
  * the diagnostics filtered by Medienbrüche or shadow IT (after "Diagnosen"); on the
  * editor page "Datei öffnen" with its key, Ctrl+P or ⌘ P (the editor's file search); open a
  * view, the editor (Expert mode, "Editor öffnen"), the diagnostics or one of the two tables of
@@ -107,7 +108,6 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
         placeholder={t("shell.palette.placeholder")}
       />
       <CommandList label={t("shell.palette.results")}>
-        <CommandEmpty>{t("shell.palette.empty")}</CommandEmpty>
         <ElementCommandGroup currentRef={currentRef} part="names" run={run} />
         {openFile !== undefined && (
           <CommandGroup heading={t("editor.palette.group")}>
@@ -403,6 +403,8 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
         </CommandGroup>
         {/* Last: the elements found only by a description, vendor, tag …. */}
         <ElementCommandGroup currentRef={currentRef} part="fullText" run={run} />
+        {/* Below them: what the server finds in the texts of documents, once it is there. */}
+        <DocumentCommandGroup currentRef={currentRef} run={run} />
       </CommandList>
     </CommandDialog>
   );

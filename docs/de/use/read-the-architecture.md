@@ -304,10 +304,30 @@ Ein **Medienbruch** heißt: Zwischen zwei Schritten gehen Daten ohne Schnittstel
 ins andere, von Hand. Hier gehen Zeit und Qualität verloren, deshalb lohnt sich der Blick hierher
 zuerst.
 
+### Ein Wort in den Anleitungen finden
+
+Sie kennen das Wort auf dem Bildschirm, aber nicht den Namen der Anleitung? *Tippen Sie es in das Feld* auf
+**Anleitungen**: eine Meldungsnummer, einen Transaktionscode oder die Wörter einer Fehlermeldung.
+
+![Die Seite Anleitungen nach der Suche nach EK-2140: die Anleitung zu den Fehlermeldungen des ERP und weitere Dokumente, jedes mit der Stelle, an der die Nummer steht](../../img/instructions-search-de.png "Die Suche nach der Meldungsnummer EK-2140.")
+
+- Was in einem Namen steht, erscheint sofort. Einen Moment später folgen die Dokumente, die die Wörter **in ihrem Text**
+  enthalten, jedes mit der Stelle und den markierten Wörtern. Sie kommen aus allen Listen, auch Testfälle und
+  Anleitungen zu Systemen.
+- *Ein Teil genügt*: *2140* findet *EK-2140*, *freigabe* findet *Bestellfreigabe*. Auch andere Wortformen werden
+  gefunden, *Bestellungen* ebenso wie *Bestellung*.
+- *Mehrere Wörter* grenzen die Suche ein. Enthält kein Dokument alle, sagt C4visual das und zeigt die mit den meisten.
+- Auch Ihre **Abteilung** und Ihre **Rolle** grenzen die Treffer ein. Anleitungen zu Systemen bleiben dabei, denn sie
+  erklären die Fehlermeldungen.
+
+Wörter in Bildern werden nicht gefunden, und von einem Dokument in einem anderen System nur der Name. Wonach Sie
+suchen, wird weder gespeichert noch protokolliert.
+
 ### Eine Anweisung lesen und drucken
 
 **Anleitungen** in der Navigation listet jedes Dokument beim Prozess, zu dem es gehört. *Tippen Sie ein Wort* aus der
-Anleitung, dem Prozess oder dem Schritt in das Feld oben, oder wählen Sie Ihre **Abteilung** und Ihre **Rolle**: Dann
+Anleitung, dem Prozess oder dem Schritt in das Feld oben
+([Ein Wort in den Anleitungen finden](#ein-wort-in-den-anleitungen-finden)), oder wählen Sie Ihre **Abteilung** und Ihre **Rolle**: Dann
 sehen Sie nur, womit Ihre Rolle arbeitet. C4visual merkt sich beides in diesem Browser. **Testfälle** und **Zu
 Systemen** daneben zeigen die übrigen Dokumente. Die Adresse der Seite enthält Ihre Auswahl; so kann Ihr Intranet auf
 alle Anleitungen des Lagers verlinken.
@@ -514,6 +534,7 @@ drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
 | **Ansichtsmodus**, **Design**, **Sprache** | Umschalten, ohne zur Maus zu greifen |
 | **Hilfe** | Der Leitfaden zu Ihrem Ansichtsmodus, in einem neuen Tab |
 | **Konto** | Ihre API-Tokens; Admins finden hier auch die Seiten der **Administration** |
+| **In Anleitungen** | Zuletzt: Dokumente, die Ihre Wörter in ihrem Text enthalten, mit der Stelle. Sie erscheinen einen Moment nach den übrigen |
 
 Jedes Element sagt, was es ist, und wo es hilft seine Abteilung oder seine Endpunkte, etwa
 *Schnittstelle · CRM → ERP*. Ein Prozess öffnet seinen Ablauf, Stammdaten ihre Karte, eine

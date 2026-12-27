@@ -171,3 +171,51 @@ export const DocumentLinkResponse = z.object({
 });
 
 export type DocumentLinkResponse = z.infer<typeof DocumentLinkResponse>;
+
+/** Path of `searchDocuments`: the version that is searched. */
+export const DocumentSearchParams = z.strictObject({ ref: RefOrCommit });
+
+/** At most this many characters are searched for: a pasted error message fits. */
+export const DOCUMENT_SEARCH_LENGTH_MAX = 200;
+/** At most this many hits in one answer. */
+export const DOCUMENT_SEARCH_HITS_MAX = 50;
+
+/** What somebody looks for in the documents of a version (#566). Sent in the body, since addresses are logged. */
+export const DocumentSearchRequest = z.strictObject({
+  query: z.string().max(DOCUMENT_SEARCH_LENGTH_MAX),
+  /** Only these documents, as a filter of the page left them; absent: all of the version. */
+  documents: z.array(DocumentKeySchema).max(10_000).optional(),
+  limit: z.int().min(1).max(DOCUMENT_SEARCH_HITS_MAX).default(20),
+});
+
+export type DocumentSearchRequest = z.infer<typeof DocumentSearchRequest>;
+
+/** A piece of a name or a passage; `found` where it holds a word that was searched. */
+export const DocumentSearchPiece = z.object({ text: z.string(), found: z.boolean() });
+
+export type DocumentSearchPiece = z.infer<typeof DocumentSearchPiece>;
+
+/** One document found: its name and the passage with the words. */
+export const DocumentSearchHit = z.object({
+  document: DocumentKeySchema,
+  name: z.array(DocumentSearchPiece),
+  /** Whether its name alone has every word: these hits come first. */
+  inName: z.boolean(),
+  /** `null` when the text has none of the words, and for a document with a `url`. */
+  passage: z.array(DocumentSearchPiece).nullable(),
+});
+
+export type DocumentSearchHit = z.infer<typeof DocumentSearchHit>;
+
+/** Answer of `searchDocuments`, best hits first. */
+export const DocumentSearchResponse = z.object({
+  /** The commit the ref stood at. */
+  commit: CommitId,
+  hits: z.array(DocumentSearchHit).max(DOCUMENT_SEARCH_HITS_MAX),
+  /** How many documents were found, also those beyond `limit`. */
+  total: z.int().nonnegative(),
+  /** `false`: no document has all the words, the hits have most of them. */
+  everyWord: z.boolean(),
+});
+
+export type DocumentSearchResponse = z.infer<typeof DocumentSearchResponse>;

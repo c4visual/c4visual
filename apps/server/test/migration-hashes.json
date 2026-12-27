@@ -238,5 +238,9 @@
   "0059_document_approvals": {
     "sha256": "0be375f64589a1230ae4d7a89f95fb3c5fee493f81c131b0558febb1bf6ae06e",
     "when": 1798319973306
+  },
+  "0060_document_texts": {
+    "sha256": "cd2434db1b8225832c773a5a244190945e43caca282003e6fa6c5e7a91842185",
+    "when": 1798374436354
   }
 }

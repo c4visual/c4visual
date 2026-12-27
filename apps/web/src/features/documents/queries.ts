@@ -16,6 +16,27 @@ export const documentVersionsQuery = (ref: string, key: DocumentKey) =>
     queryFn: ({ signal }) => callApi(ROUTES.documentVersions, { params: { ref, key }, signal }),
   });
 
+/**
+ * The documents that have the words of `query` in their names or texts (#566). The words travel in the body and
+ * stand in this query's key only: nowhere they are logged or kept once the page is left.
+ */
+export const documentSearchQuery = (
+  ref: string,
+  query: string,
+  { documents, limit }: { readonly documents?: DocumentKey[] | undefined; readonly limit: number },
+) =>
+  queryOptions({
+    queryKey: [...refQueryKey(ref), "document-search", query, documents ?? null, limit],
+    queryFn: ({ signal }) =>
+      callApi(ROUTES.searchDocuments, {
+        params: { ref },
+        body: { query, limit, ...(documents === undefined ? {} : { documents }) },
+        signal,
+      }),
+    retry: false,
+    gcTime: 60_000,
+  });
+
 /** Where a document is on `main` and in a scenario, also under a name of long ago. */
 export const documentLinkQuery = (key: DocumentKey, scenario: string | undefined) =>
   queryOptions({

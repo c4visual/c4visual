@@ -235,6 +235,8 @@ export {
 } from "./descriptor";
 export {
   DOCUMENT_APPROVAL_STATES,
+  DOCUMENT_SEARCH_HITS_MAX,
+  DOCUMENT_SEARCH_LENGTH_MAX,
   DOCUMENT_VERSIONS_MAX,
   DocumentApproval,
   DocumentApprovalState,
@@ -248,6 +250,11 @@ export {
   DocumentParams,
   DocumentPicture,
   DocumentPlace,
+  DocumentSearchHit,
+  DocumentSearchParams,
+  DocumentSearchPiece,
+  DocumentSearchRequest,
+  DocumentSearchResponse,
   DocumentTextResponse,
   DocumentVersion,
   DocumentVersionsResponse,

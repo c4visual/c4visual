@@ -1,4 +1,5 @@
 import {
+  DocumentSearchResponse,
   MergeImportProposalsResponse,
   type ProposalListItem,
   ProposalsResponse,
@@ -335,6 +336,34 @@ describe("the proposals of an import", () => {
     expect(await s.read(`${ANLEITUNGEN}/etikett-drucken.md`)).toBe("1\n");
     expect(await s.read(`${ANLEITUNGEN}/etikett-drucken-2.md`)).toBe("2\n");
     expect(await s.read(`${ANLEITUNGEN}/lose.md`)).toContain("Kein Dokument");
+  });
+
+  test("the search finds the texts in their proposals, and on main once they are merged together (#566)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, {
+      a: "# A\n\nDen Transportschaden fotografieren.\n",
+      b: "# B\n\nDas Trockenmittel beilegen.\n",
+    });
+    await s.save(s.expert, id, [
+      instruction(files.a, "Annahme prüfen", lager),
+      instruction(files.b, "Paket packen", { process: "process:versenden" }),
+    ]);
+    const found = async (query: string, ref = "main") => {
+      const url = `/refs/${encodeURIComponent(ref)}/documents/search`;
+      const answer = await s.call(s.keyuser, "POST", url, { query });
+      return DocumentSearchResponse.parse(answer.body).hits.map(({ document }) => document);
+    };
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals).toHaveLength(2);
+    // Main is searched before the merge, so its index is there already when the texts come.
+    expect(await found("Transportschaden")).toEqual([]);
+    const proposed = await Promise.all(
+      proposals.map(({ number }) => found("Trockenmittel", `proposal/${number}`)),
+    );
+    expect(proposed.flat()).toEqual(["document:lager.paket_packen"]);
+    expect((await s.mergeAll(s.expert, id, proposals)).merged).toHaveLength(2);
+    expect(await found("Transportschaden")).toEqual(["document:lager.annahme_pruefen"]);
+    expect(await found("Trockenmittel")).toEqual(["document:lager.paket_packen"]);
   });
 
   test("a scenario takes an import and main stays as it is", async () => {

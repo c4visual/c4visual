@@ -231,10 +231,29 @@ shows. The legend under a diagram calls it **linked process**.
    runs it), its **Systems** and the data it **reads** and **writes**.
 2. *Click its name* to open that process. Your browser's Back button brings you back to the step.
 
+### Find a word inside the instructions
+
+You know the word on the screen, not the name of the instruction? *Type it into the field* on **Instructions**: a message
+number, a transaction code or the words of an error message.
+
+![The page Instructions after a search for EK-2140: the guide to the ERP's error messages and other documents, each with the passage that holds the number](../img/instructions-search-en.png "A search for the message number EK-2140.")
+
+- What a name holds appears at once. A moment later the documents follow that hold the words **in their text**, each with
+  the passage, the words marked. They come from all lists, test cases and guides to systems included.
+- *A part is enough*: *2140* finds *EK-2140*, *order* finds *C_ORDER_ID*. German words are also found in other forms,
+  *Bestellungen* as well as *Bestellung*.
+- *Several words* narrow the search. When no document has them all, C4visual says so and shows those with most of them.
+- Your **Department** and your **Role** narrow the results too. Guides to systems stay in, since they explain the error
+  messages.
+
+Words inside pictures are not found, and of a document that lies in another system only the name. What you search for is
+neither stored nor logged.
+
 ### Read and print an instruction
 
 **Instructions** in the navigation lists every document by the process it belongs to. *Type a word* of the
-instruction, the process or the step into the field on top, or choose your **Department** and your **Role**: then
+instruction, the process or the step into the field on top
+([Find a word inside the instructions](#find-a-word-inside-the-instructions)), or choose your **Department** and your **Role**: then
 you see only what your role works with. C4visual remembers both in this browser. **Test cases** and **About systems**
 beside them show the other documents. The address of the page holds your choice, so your intranet can link to all
 instructions of the warehouse.
@@ -486,6 +505,7 @@ Press <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac), or click the search field, 
 | **View mode**, **Theme**, **Language** | Switch without reaching for the mouse |
 | **Help** | The guide for your view mode, opened in a new tab |
 | **Account** | Your API tokens; admins also find the **Administration** pages here |
+| **In instructions** | Last: documents that hold your words in their text, with the passage. They appear a moment after the rest |
 
 Each element says what it is and, where useful, its department or endpoints, such as
 *Interface · CRM → ERP*. A process opens its journey, master data its map, a KPI or report its

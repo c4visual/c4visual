@@ -19,6 +19,7 @@ start in this mode on anything but the demo company. To try C4visual on your own
   matrix, the capabilities, the diagnostics, `main`, the scenario `scenario/soll-2027` and the
   snapshot `snapshot/ist-2026-q3`, with the comparison between them. The view mode (Management,
   Key-User, Expert), the language and the theme work; the choice stays in the visitor's browser.
+- **The search**, also in the texts of the instructions. What a visitor searches for is neither stored nor logged.
 - **Nothing to write with.** No upload, no editor save, no proposal, no comment, no API token, no
   MCP, no git, no interview, no administration. The server refuses each of these for a visitor,
   whatever the page offers.

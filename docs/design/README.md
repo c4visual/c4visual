@@ -2903,6 +2903,9 @@ The token roles are in [Editor](#editor).
 - **Groups:** cards in columns of 340px like the processes' cards: the process as the h2, its department in
   `text-muted`, each document a 14px 600 accent link with its steps in `text-muted` under it, „extern“ and „archiviert“
   as neutral chips.
+- **„Weitere Treffer“** (#566, signed off on 2026-12-27): one card under the groups, each hit its name as the groups' link, kind and place in
+  `text-muted`, the passage at 14px `text-2`, at most 80 characters wide. Words found: 600 on `accent-tint`, in the name
+  too. In the command palette a row of two lines, name with place, then the passage (two lines at most).
 - **Mein Bereich:** „Unsere Anleitungen“ under „Meine Prozesse“, the processes as the small list labels of „Kennzahlen
   und Berichte“.
 
