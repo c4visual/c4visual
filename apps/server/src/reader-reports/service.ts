@@ -33,6 +33,12 @@ import { Places } from "./places.ts";
 
 type Row = typeof readerReports.$inferSelect;
 
+/** An open report with the department its row names, also when that has no KeyUser. */
+export interface WaitingReport {
+  readonly report: ReaderReport;
+  readonly owner: OrgKey | null;
+}
+
 export interface ReaderReportServiceDeps {
   readonly db: Database;
   readonly models: ModelService;
@@ -222,13 +228,27 @@ export class ReaderReportService {
       .where(
         and(this.readable(principal), ref === undefined ? undefined : eq(readerReports.ref, ref)),
       );
+    return (await this.told(rows)).map(({ report }) => report);
+  }
+
+  /** Every open report, for the list of what waits (`waiting/service.ts`), which gives each only to those who may read it. */
+  async waiting(): Promise<WaitingReport[]> {
+    if (this.deps.publicDemo) return [];
+    await this.settle();
+    return this.told(
+      await this.db.select().from(readerReports).where(eq(readerReports.state, "open")),
+    );
+  }
+
+  /** What is told about `rows`, the newest day first. */
+  private async told(rows: readonly Row[]): Promise<WaitingReport[]> {
     if (rows.length === 0) return [];
     const [staffed, answers, heads] = await Promise.all([
       departmentsWithKeyUser(this.db),
       this.answersOf(rows),
       this.headsOf(rows),
     ]);
-    const reports: ReaderReport[] = [];
+    const reports: WaitingReport[] = [];
     for (const row of rows) {
       const head = heads.get(row.ref) ?? row.commit;
       const { stepName, ...place } = await this.places.at(head, {
@@ -236,7 +256,7 @@ export class ReaderReportService {
         element: row.elementKey,
       });
       const answering = row.department?.slice("org:".length);
-      reports.push({
+      const report: ReaderReport = {
         id: row.id,
         kind: row.kind,
         state: row.state,
@@ -250,10 +270,13 @@ export class ReaderReportService {
         department:
           answering !== undefined && staffed.has(answering) ? (row.department as OrgKey) : null,
         answer: answers.get(row.id) ?? null,
-      });
+      };
+      reports.push({ report, owner: row.department as OrgKey | null });
     }
     // The newest day first. The random ids then: any other order would tell which came first.
-    return reports.sort((a, b) => compareStrings(b.day, a.day) || compareStrings(a.id, b.id));
+    return reports.sort(
+      ({ report: a }, { report: b }) => compareStrings(b.day, a.day) || compareStrings(a.id, b.id),
+    );
   }
 
   private async headsOf(rows: readonly Row[]): Promise<ReadonlyMap<string, string | null>> {

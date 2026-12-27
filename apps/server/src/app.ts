@@ -139,10 +139,13 @@ import { registerScenarioRoutes } from "./routes/scenarios.ts";
 import { registerSnapshotRoutes } from "./routes/snapshots.ts";
 import { registerUploadRoutes } from "./routes/uploads.ts";
 import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.ts";
+import { registerWaitingRoutes } from "./routes/waiting.ts";
 import { registerWordImportRoutes } from "./routes/word-imports.ts";
 import { schedule } from "./schedule.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
 import { buildInfo } from "./version.ts";
+import { WaitingService } from "./waiting/service.ts";
+import { VersionTexts } from "./waiting/version-texts.ts";
 import { registerSecurityHeaders } from "./web/security-headers.ts";
 import { registerSpa } from "./web/spa.ts";
 import {
@@ -575,10 +578,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       : { settleMs: deps.documentApprovals.settleMs }),
     ...(deps.now ? { now: deps.now } : {}),
   });
-  const recordAudit = settledAudit(
+  const settled = settledAudit(
     approvedAudit(mirroredAudit(deps.recordAudit ?? databaseAudit(db), mirror), approvals),
     () => readerReports,
   );
+  const recordAudit: typeof settled = async (event, tx) => {
+    await settled(event, tx);
+    // Who approves an open proposal may be somebody else now (ADR-0051).
+    if (event.type === "ref-update") proposals.refsMoved();
+  };
   const auditPrune = scheduleAuditPrune({
     prune: () => pruneAuditEvents(db, config.auditRetentionDays),
     intervalMs: deps.auditPruneIntervalMs ?? AUDIT_PRUNE_INTERVAL_MS,
@@ -713,6 +721,14 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
+  // „Zu erledigen“ (#573): reads what the services above keep.
+  const texts = new VersionTexts({
+    approvals,
+    log: app.log,
+    now: deps.now ?? (() => new Date()),
+  });
+  const waiting = new WaitingService({ db, models, proposals, reports: readerReports, texts });
+  app.addHook("onClose", () => texts.stop());
   // Email notifications (ADR-0036): reads the proposals' timeline, so no write path calls it.
   const mail = new MailService({
     config: config.mail,
@@ -722,6 +738,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     recordAudit,
     workspaceLocale: workspaceLocaleReader(models, app.log),
+    decided: (rows) => proposals.decided(rows),
+    waiting: () => waiting.everything(),
     ...(deps.mail?.transport ? { transport: deps.mail.transport } : {}),
     ...(deps.mail?.digestMs === undefined ? {} : { digestMs: deps.mail.digestMs }),
     ...(deps.mail?.settleMs === undefined ? {} : { settleMs: deps.mail.settleMs }),
@@ -1234,6 +1252,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   registerProcessCommentRoutes(app, { comments: processComments });
   registerReaderReportRoutes(app, { reports: readerReports });
+  registerWaitingRoutes(app, { waiting });
   registerMcpRoutes(app, {
     db,
     models,
@@ -1324,6 +1343,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     await proposals.reconcile().catch((error: unknown) => {
       app.log.error({ err: error }, "proposal reconcile failed");
     });
+    proposals.refsMoved();
     // Texts that came in without a record of who let them in (ADR-0049 §7).
     await approvals.sweepAtStart().catch((error: unknown) => {
       app.log.error({ err: error }, "document approvals: sweep failed");

@@ -104,7 +104,7 @@
       "panel": "Email",
       "retry": "Try again",
       "review": "Review requests",
-      "reviewHint": "A new proposal waits for review, or the author replied after you requested changes.",
+      "reviewHint": "A new proposal waits for review or approval, or the author replied after you requested changes. Also, at most once a week, a summary of what is under “To do”.",
       "saveError": "That did not work. Try again.",
       "saved": "Saved.",
       "subtitle": "Which emails C4visual sends you.",
@@ -540,6 +540,7 @@
         "declined": "decline",
         "merged": "acceptance",
         "refreshed": "update",
+        "review-conflict": "conflict",
         "review-requested": "new proposal"
       },
       "more": "Load more",
@@ -6253,6 +6254,7 @@
     }
   },
   "mail": {
+    "approval": "{{actor}} submitted the proposal. It changes documents of your department only and waits for your approval.",
     "event": {
       "author-replied": "{{actor}} replied to the requested changes.",
       "changes-requested": "{{actor}} requested changes.",
@@ -6260,16 +6262,22 @@
       "declined": "{{actor}} declined the proposal.",
       "merged": "{{actor}} accepted the proposal.",
       "refreshed": "{{actor}} brought the proposal up to date.",
+      "review-conflict": "The proposal conflicts with the current state. Please resolve the conflict; the department can approve it then.",
       "review-requested": "{{actor}} submitted the proposal. It waits for review."
     },
     "footer": {
       "activity": "You get this email because it is about your proposal in {{product}}. Turn it off under Account → Notifications:",
+      "department": "You get this email because you approve your department's documents in {{product}}. Turn it off under Account → Notifications:",
       "interview": "You get this email because you agreed to notifications about requested changes when you started the interview. Turn it off under Account → Notifications:",
       "review": "You get this email because you review proposals in {{product}}. Turn it off under Account → Notifications:"
     },
     "greeting": "Hello {{name}},",
     "greetingNoName": "Hello,",
     "import": {
+      "approval": {
+        "one": "{{actor}} submitted one proposal about a document of your department. It waits for your approval.",
+        "other": "{{actor}} submitted {{count}} proposals about documents of your department. They wait for your approval."
+      },
       "event": {
         "declined": {
           "one": "{{actor}} declined one proposal.",
@@ -6278,6 +6286,10 @@
         "merged": {
           "one": "{{actor}} accepted one proposal.",
           "other": "{{actor}} accepted {{count}} proposals."
+        },
+        "review-conflict": {
+          "one": "One proposal conflicts with the current state. Please resolve the conflict.",
+          "other": "{{count}} proposals conflict with the current state. Please resolve the conflicts."
         },
         "review-requested": {
           "one": "{{actor}} submitted one proposal. It waits for review.",
@@ -6309,6 +6321,35 @@
     "someone": "Someone",
     "subject": "{{product}}: proposal #{{number}} “{{title}}”",
     "subjectRedacted": "{{product}}: proposal #{{number}} (title redacted)",
+    "summary": {
+      "footer": "You get this email at most once a week because you look after documents in {{product}}. Turn it off under Account → Notifications, switch “Review requests”:",
+      "intro": "something was added since last week. This is waiting under “To do” now:",
+      "kind": {
+        "approval": {
+          "one": "one proposal with documents to approve",
+          "other": "{{count}} proposals with documents to approve"
+        },
+        "changed": {
+          "one": "one document whose step has changed",
+          "other": "{{count}} documents whose step has changed"
+        },
+        "question": {
+          "one": "one proposal with requested changes",
+          "other": "{{count}} proposals with requested changes"
+        },
+        "report": {
+          "one": "one place with open reports",
+          "other": "{{count}} places with open reports"
+        },
+        "revised": {
+          "one": "one document that was changed together with its step",
+          "other": "{{count}} documents that were changed together with their steps"
+        }
+      },
+      "link": "Open “To do”",
+      "subject_one": "{{product}}: one item to do",
+      "subject_other": "{{product}}: {{count}} items to do"
+    },
     "test": {
       "body": "This test email shows that {{product}} can send emails. It was sent from Administration, Email.",
       "link": "Open Administration",

@@ -1,0 +1,227 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { DocumentKey } from "@c4visual/model";
+import type { DocumentApprovals, TextState } from "../documents/approvals.ts";
+import { sealOf } from "../documents/confirmations.ts";
+import type { Compiled } from "../documents/standing.ts";
+
+// How the texts of every open version stand, as far as something about them can wait (#573). Worked out one version after the
+// other behind the requests and kept in memory, so the list and the number at „Mein Bereich“ never compile, and one more scenario
+// makes no page slower.
+
+/** An open version: `main` or a scenario. */
+export interface Version {
+  readonly ref: string;
+  readonly head: string;
+}
+
+/** A text that is not simply approved and unchanged. */
+export interface WaitingText {
+  readonly document: DocumentKey;
+  readonly name: string;
+  /** The department's id; `undefined` for a document of the catalog. */
+  readonly department: string | undefined;
+  readonly state: "approved" | "taken-over";
+  /** The mark „Schritt seit der Freigabe geändert“. */
+  readonly changed: boolean;
+  /** Taken over in the very commit that changed its step (`StoredFactPart.changed`). */
+  readonly revised: boolean;
+  /** Somebody said „Gilt weiterhin“ after it was let in. */
+  readonly confirmed: boolean;
+  /** Whose word counts, since when, and by which commit. */
+  readonly person: string | null;
+  readonly since: Date | undefined;
+  readonly word: string;
+  /** What a click on „Gilt weiterhin“ sends; only for a `revised` one. */
+  readonly confirm: string | undefined;
+}
+
+interface Kept {
+  readonly head: string;
+  readonly records: string;
+  readonly at: number;
+  readonly texts: readonly WaitingText[];
+}
+
+export interface VersionTextsDeps {
+  readonly approvals: Pick<DocumentApprovals, "textsAt" | "recordsAt">;
+  readonly log: { error(object: object, message: string): void };
+  readonly now: () => Date;
+}
+
+/** How long a request waits for versions that are being worked out: then it answers with what is known. */
+export const TEXTS_WAIT_MS = 700;
+
+/** Looked at again after this time, whatever changed: a record may have been stored in the very moment a version was read. */
+const MAX_AGE_MS = 10 * 60_000;
+
+/** Somebody confirmed a text somewhere: the other versions, which may hold the same one, are looked at again this much later. */
+const ELSEWHERE_MS = 30_000;
+
+export class VersionTexts {
+  private readonly deps: VersionTextsDeps;
+  private readonly kept = new Map<string, Kept>();
+  private readonly waiting = new Map<string, Version>();
+  private running: Promise<void> | undefined;
+  private stopped = false;
+  /** Runs work outside the request that asked: its compiles are nobody's (`CompileCallers`). */
+  private readonly outside = AsyncLocalStorage.snapshot();
+
+  constructor(deps: VersionTextsDeps) {
+    this.deps = deps;
+  }
+
+  /**
+   * The texts of `versions`, of `open` first. What is missing or old is worked out in the background; the answer waits a moment for it,
+   * then has the older texts, or none, with `current` `false`.
+   */
+  async read(
+    versions: readonly Version[],
+    open: string | undefined,
+    waitMs = TEXTS_WAIT_MS,
+  ): Promise<ReadonlyMap<string, { texts: readonly WaitingText[]; current: boolean }>> {
+    const known = new Set(versions.map(({ ref }) => ref));
+    for (const ref of this.kept.keys()) if (!known.has(ref)) this.kept.delete(ref);
+    const missing = versions
+      .filter((version) => !this.isCurrent(version, version.ref === open))
+      .sort((a, b) => Number(b.ref === open) - Number(a.ref === open));
+    if (missing.length > 0) {
+      const before = [...this.waiting.values()].filter(({ ref }) => ref !== open);
+      this.waiting.clear();
+      for (const version of [...missing, ...before]) {
+        if (!this.waiting.has(version.ref)) this.waiting.set(version.ref, version);
+      }
+      this.start();
+      await this.settled(missing, waitMs);
+    }
+    return new Map(
+      versions.map((version) => [
+        version.ref,
+        {
+          texts: this.kept.get(version.ref)?.texts ?? [],
+          current: this.isCurrent(version, version.ref === open),
+        },
+      ]),
+    );
+  }
+
+  /** Waits until nothing is being worked out. */
+  async idle(): Promise<void> {
+    while (this.running !== undefined) await this.running;
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    this.waiting.clear();
+    await this.idle();
+  }
+
+  private isCurrent({ ref, head }: Version, open: boolean): boolean {
+    const kept = this.kept.get(ref);
+    if (kept === undefined || kept.head !== head) return false;
+    const age = this.deps.now().getTime() - kept.at;
+    if (kept.records === this.deps.approvals.recordsAt(head)) return age < MAX_AGE_MS;
+    return !open && age < ELSEWHERE_MS;
+  }
+
+  /** Until `versions` are worked out, at most `waitMs`. */
+  private async settled(versions: readonly Version[], waitMs: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), waitMs);
+    });
+    const refs = new Set(versions.map(({ ref }) => ref));
+    const done = async (): Promise<void> => {
+      // Each version is told when it is done, so nobody waits for the versions of others.
+      while (this.running !== undefined && [...refs].some((ref) => this.isUnderWay(ref))) {
+        await new Promise<void>((resolve) => this.listeners.add(resolve));
+      }
+    };
+    try {
+      await Promise.race([done(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private readonly listeners = new Set<() => void>();
+  private current: string | undefined;
+
+  private isUnderWay(ref: string): boolean {
+    return this.current === ref || this.waiting.has(ref);
+  }
+
+  private tell(): void {
+    const listeners = [...this.listeners];
+    this.listeners.clear();
+    for (const listener of listeners) listener();
+  }
+
+  private start(): void {
+    if (this.stopped) return;
+    this.running ??= this.outside(() => this.work()).finally(() => {
+      this.running = undefined;
+      this.tell();
+      if (this.waiting.size > 0) this.start();
+    });
+  }
+
+  private async work(): Promise<void> {
+    for (;;) {
+      const [next] = this.waiting.values();
+      if (next === undefined || this.stopped) return;
+      this.waiting.delete(next.ref);
+      this.current = next.ref;
+      await this.look(next);
+      this.current = undefined;
+      this.tell();
+    }
+  }
+
+  private async look({ ref, head }: Version): Promise<void> {
+    const { approvals, log, now } = this.deps;
+    // Before reading: what is stored meanwhile makes this answer old.
+    const records = approvals.recordsAt(head);
+    let texts: readonly WaitingText[];
+    try {
+      const { compiled, texts: all } = await approvals.textsAt(ref, head);
+      texts = all.flatMap((text) => waitingText(compiled, text));
+    } catch (error) {
+      // A version that cannot be read has nothing in the list, and nobody waits for it.
+      log.error({ err: error, ref, commit: head }, "texts of a version not looked up");
+      texts = this.kept.get(ref)?.texts ?? [];
+    }
+    this.kept.set(ref, { head, records, at: now().getTime(), texts });
+  }
+}
+
+function waitingText(
+  compiled: Compiled,
+  { document, state, standing }: TextState,
+): readonly WaitingText[] {
+  const changed = (standing?.changes.length ?? 0) > 0;
+  if (state === "proposed" || (state === "approved" && !changed)) return [];
+  const { approval, counting, confirmation } = standing ?? {};
+  const revised =
+    state === "taken-over" &&
+    approval?.fromCommit === false &&
+    (standing?.lines ?? []).some(
+      ({ row }) =>
+        row.commit === approval.commit && row.parts.some((part) => part.changed === true),
+    );
+  return [
+    {
+      document: document.key as DocumentKey,
+      name: document.name,
+      department: document.department?.slice("org:".length),
+      state,
+      changed,
+      revised,
+      confirmed: confirmation !== undefined,
+      person: counting?.personName ?? null,
+      since: counting?.at,
+      word: counting?.commit ?? "",
+      confirm:
+        revised && standing !== undefined ? sealOf(compiled, document, { standing }) : undefined,
+    },
+  ];
+}

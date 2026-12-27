@@ -16,7 +16,7 @@ import type { ProposalRow } from "./store.ts";
 // for the present heads it says so and asks for one. Merges, declines and Rückfragen never read it.
 
 /** Raise when the rule of document-approval.ts changes: every kept answer is then worked out anew. */
-const RULE_VERSION = 1;
+const RULE_VERSION = 2;
 
 /** How long a pair that could not be worked out (a busy compile pool, a commit that is gone) is left alone. */
 export const FAILED_CHECK_RETRY_MS = 60_000;
@@ -30,7 +30,21 @@ export interface ApprovalQuestion {
 }
 
 export type KeptAnswer =
-  { readonly department: string } | { readonly expertsOnly: ExpertsOnlyReason };
+  | { readonly department: string }
+  | {
+      readonly expertsOnly: ExpertsOnlyReason;
+      /** With `conflict`: the department that could approve the proposal without it. */
+      readonly conflictOf?: string;
+    };
+
+/** The newest answer there is, and whether it is for the present heads. */
+export interface LatestAnswer {
+  readonly answer: KeptAnswer | undefined;
+  readonly current: boolean;
+}
+
+/** After this many milliseconds a moved branch is looked at: several writes in a row make one look. */
+const REFS_MOVED_MS = 2_000;
 
 export interface ApprovalAnswersDeps {
   readonly db: Database;
@@ -51,6 +65,8 @@ export class ApprovalAnswers {
   /** Runs work outside the request that asked: its compiles are nobody's (`CompileCallers`). */
   private readonly outside = AsyncLocalStorage.snapshot();
   private stopped = false;
+  private moved: ReturnType<typeof setTimeout> | undefined;
+  private looking: Promise<void> | undefined;
 
   constructor(deps: ApprovalAnswersDeps) {
     this.deps = deps;
@@ -61,13 +77,43 @@ export class ApprovalAnswers {
    * in the background.
    */
   async kept(questions: readonly ApprovalQuestion[]): Promise<ReadonlyMap<number, KeptAnswer>> {
-    const answers = new Map<number, KeptAnswer>();
+    const latest = await this.latest(questions);
+    return new Map(
+      [...latest].flatMap(([number, { answer, current }]) =>
+        answer !== undefined && current ? [[number, answer] as const] : [],
+      ),
+    );
+  }
+
+  /**
+   * Who decides on `questions` for the mails: as {@link kept}, but one that cannot be worked out is the Experts', so nobody
+   * waits for it for ever.
+   */
+  async decided(questions: readonly ApprovalQuestion[]): Promise<ReadonlyMap<number, KeptAnswer>> {
+    const answers = new Map(await this.kept(questions));
+    for (const question of questions) {
+      const { number } = question.row;
+      if (answers.has(number) || question.targetHead === null) continue;
+      const pair = pairOf({ ...question, targetHead: question.targetHead });
+      if (this.failed.get(number)?.pair === pair) answers.set(number, { expertsOnly: "content" });
+    }
+    return answers;
+  }
+
+  /**
+   * As {@link kept}, with the answer for older heads where the present ones are still being worked out: a list then keeps
+   * an entry in its place instead of dropping it for a moment after every write.
+   */
+  async latest(questions: readonly ApprovalQuestion[]): Promise<ReadonlyMap<number, LatestAnswer>> {
+    const answers = new Map<number, LatestAnswer>();
+    const settle = (number: number, answer: KeptAnswer) =>
+      answers.set(number, { answer, current: true });
     const asked: (ApprovalQuestion & { targetHead: string })[] = [];
     for (const question of questions) {
       const { row, targetHead } = question;
       // Known without a look at the change.
-      if (fromScenario(row)) answers.set(row.number, { expertsOnly: "scenario" });
-      else if (targetHead === null) answers.set(row.number, { expertsOnly: "target" });
+      if (fromScenario(row)) settle(row.number, { expertsOnly: "scenario" });
+      else if (targetHead === null) settle(row.number, { expertsOnly: "target" });
       else asked.push({ ...question, targetHead });
     }
     if (asked.length === 0) return answers;
@@ -84,26 +130,48 @@ export class ApprovalAnswers {
     for (const question of asked) {
       const { number } = question.row;
       const row = stored.get(number);
-      const answer =
-        row !== undefined &&
-        row.head === question.head &&
+      const answer = row === undefined ? undefined : answerOf(row);
+      const current =
+        answer !== undefined &&
+        row?.head === question.head &&
         row.targetHead === question.targetHead &&
-        row.version === this.version
-          ? answerOf(row)
-          : undefined;
-      if (answer === undefined) this.ask(question);
-      else answers.set(number, answer);
+        row.version === this.version;
+      if (!current) this.ask(question);
+      answers.set(number, { answer, current });
     }
     return answers;
   }
 
+  /**
+   * A branch moved: soon `look` asks for the answers of every open proposal, so that the numbers and the mails do not depend on
+   * somebody opening a list. Several moves in a row make one look.
+   */
+  refsMoved(look: () => Promise<unknown>): void {
+    if (this.stopped || this.moved !== undefined) return;
+    this.moved = setTimeout(() => {
+      this.moved = undefined;
+      this.looking = this.outside(look)
+        .then(() => undefined)
+        .catch((error: unknown) => {
+          this.deps.log.warn({ err: error }, "open proposals not looked at");
+        })
+        .finally(() => {
+          this.looking = undefined;
+        });
+    }, REFS_MOVED_MS);
+    this.moved.unref();
+  }
+
   /** Waits until nothing is being worked out (tests), or until the check under way ends once stopped. */
   async idle(): Promise<void> {
+    await this.looking;
     while (this.running !== undefined) await this.running;
   }
 
   async stop(): Promise<void> {
     this.stopped = true;
+    clearTimeout(this.moved);
+    this.moved = undefined;
     this.waiting.clear();
     await this.idle();
   }
@@ -151,6 +219,23 @@ export class ApprovalAnswers {
     }
   }
 
+  /**
+   * The department that could approve a proposal in conflict: whatever it changed since it left its target is judged by the
+   * same rule, as if the target had stayed where it was.
+   */
+  private async withoutConflict(
+    { row, head, targetHead }: ApprovalQuestion & { readonly targetHead: string },
+    decision: DocumentDecision,
+  ): Promise<string | null> {
+    if ("department" in decision || decision.expertsOnly !== "conflict") return null;
+    const { models } = this.deps;
+    const base = await models.mergeBase(targetHead, head);
+    if (base === null) return null;
+    const workspace = await this.deps.workspace();
+    const own = await documentApprovalAt({ workspace, models }, row, { head, targetHead: base });
+    return "department" in own ? own.department : null;
+  }
+
   private next(): (ApprovalQuestion & { readonly targetHead: string }) | undefined {
     const [question] = this.waiting.values();
     if (question === undefined || this.stopped) return undefined;
@@ -174,6 +259,7 @@ export class ApprovalAnswers {
       targetHead,
       version: this.version,
       ...columnsOf(decision),
+      conflictDepartment: await this.withoutConflict(question, decision),
       checkedAt: now(),
     };
     await db
@@ -181,6 +267,17 @@ export class ApprovalAnswers {
       .values({ number: row.number, ...values })
       .onConflictDoUpdate({ target: proposalDocumentChecks.number, set: values });
   }
+}
+
+/** What the mails and the lists ask of a kept answer: whose the proposal is, and whether it conflicts with its target. */
+export function approverOf(
+  answer: KeptAnswer | undefined,
+): { readonly department: string; readonly conflict: boolean } | undefined {
+  if (answer === undefined) return undefined;
+  if ("department" in answer) return { department: answer.department, conflict: false };
+  return answer.conflictOf === undefined
+    ? undefined
+    : { department: answer.conflictOf, conflict: true };
 }
 
 /**
@@ -221,5 +318,9 @@ function columnsOf(decision: DocumentDecision) {
 function answerOf(row: typeof proposalDocumentChecks.$inferSelect): KeptAnswer | undefined {
   if (row.department !== null) return { department: row.department };
   const reason = ExpertsOnlyReason.safeParse(row.expertsOnly);
-  return reason.success ? { expertsOnly: reason.data } : undefined;
+  if (!reason.success) return undefined;
+  return {
+    expertsOnly: reason.data,
+    ...(row.conflictDepartment === null ? {} : { conflictOf: row.conflictDepartment }),
+  };
 }

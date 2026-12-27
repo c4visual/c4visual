@@ -44,6 +44,14 @@ import {
   type PreparedMail,
   type WaitingMail,
 } from "./delivery.ts";
+import {
+  type Decided,
+  isApproval,
+  type NotNow,
+  noteCreated,
+  notNowOf,
+  tellDuties,
+} from "./duties.ts";
 import { dueImportMails, importMail, notOfImport } from "./import-mails.ts";
 import {
   deliverInvitationMails,
@@ -51,6 +59,7 @@ import {
   queueInvitationMail,
 } from "./invitation-mails.ts";
 import { candidatesOf, isMailAddress, recipientOf } from "./recipients.ts";
+import { deliverSummaryMails, type WaitingForAll } from "./summaries.ts";
 import { type DigestItem, renderDigest, renderTestMail } from "./texts.ts";
 import { type MailTransport, sanitizeMailError, smtpTransport } from "./transport.ts";
 import {
@@ -83,6 +92,10 @@ export interface MailServiceOptions {
   readonly recordAudit: RecordAudit;
   /** `defaultLocale` of `c4visual.json` on `main`: the language of a person who chose none. */
   readonly workspaceLocale: () => Promise<Locale | undefined>;
+  /** Who decides on open proposals (`ProposalService.decided`); default: always the Experts. */
+  readonly decided?: Decided;
+  /** What waits for each person (`WaitingService.everything`); without it no weekly summary. */
+  readonly waiting?: WaitingForAll;
   /** Default: SMTP as configured ({@link smtpTransport}). */
   readonly transport?: MailTransport;
   readonly now?: () => Date;
@@ -161,6 +174,9 @@ export class MailService {
   private readonly pollMs: number;
   private readonly settleMs: number;
   private readonly dropAfterMs: number;
+  private readonly decided: Decided;
+  private readonly waiting: WaitingForAll | undefined;
+  private readonly notNow: NotNow;
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
   private chain: Promise<void> = Promise.resolve();
@@ -178,6 +194,16 @@ export class MailService {
     this.pollMs = options.pollMs ?? MAIL_POLL_MS;
     this.settleMs = options.settleMs ?? MAIL_SETTLE_MS;
     this.dropAfterMs = options.dropAfterMs ?? MAIL_DROP_AFTER_MS;
+    this.decided =
+      options.decided ??
+      (async (rows) => new Map(rows.map(({ number }) => [number, { expertsOnly: "content" }])));
+    this.waiting = options.waiting;
+    this.notNow = notNowOf({
+      db: this.db,
+      decided: this.decided,
+      now: this.now,
+      patienceMs: this.digestMs,
+    });
     this.delivery = this.deliveryOf(options);
   }
 
@@ -240,9 +266,11 @@ export class MailService {
       if (!this.enabled || this.stopped) return;
       try {
         await this.scan();
+        await this.tellDuties();
         await this.deliver();
         await this.deliverInvitations();
         await this.deliverReportMails();
+        await this.deliverSummaries();
       } catch (error) {
         this.log.error({ err: error }, "mail round failed");
       }
@@ -301,6 +329,11 @@ export class MailService {
         await tx.insert(mailScannedEvents).values({ eventId: event.id, readAt: now });
         if (!(NOTIFYING_EVENTS as readonly string[]).includes(event.type)) continue;
         if (now.getTime() - event.at.getTime() > this.dropAfterMs) continue;
+        if (event.type === "created") {
+          if (event.proposal.status === "open")
+            await noteCreated(tx, event.proposal.number, event.at);
+          continue;
+        }
         for (const candidate of await candidatesOf(tx, event, event.proposal)) {
           const recipient = await recipientOf(
             tx,
@@ -320,19 +353,11 @@ export class MailService {
             createdAt: event.at,
           });
           queued += 1;
-          // Kind, proposal and recipient's user id only: never the address or the text.
-          await recordAuditSafely(
-            (audit) => this.recordAudit(audit, tx),
-            {
-              type: "mail-queue",
-              actor: null,
-              kind: candidate.kind,
-              proposal: event.proposal.number,
-              userId: candidate.userId,
-            },
-            this.log,
-            { proposal: event.proposal.number },
-          );
+          await this.recordQueued(tx, {
+            kind: candidate.kind,
+            proposal: event.proposal.number,
+            userId: candidate.userId,
+          });
         }
       }
       // The cursor moves over the read events at its front, in id order, and their read rows go.
@@ -362,6 +387,39 @@ export class MailService {
     });
   }
 
+  /** Kind, proposal and recipient's user id only: never the address or the text. */
+  private recordQueued(
+    tx: Database,
+    mail: { readonly kind: MailKind; readonly proposal: number; readonly userId: string },
+  ): Promise<void> {
+    return recordAuditSafely(
+      (audit) => this.recordAudit(audit, tx),
+      { type: "mail-queue", actor: null, ...mail },
+      this.log,
+      { proposal: mail.proposal },
+    );
+  }
+
+  /** Tells whoever has to decide on an open proposal now and was not told yet (`duties.ts`); answers how many mails it queued. */
+  tellDuties(): Promise<number> {
+    return tellDuties({
+      db: this.db,
+      decided: this.decided,
+      now: this.now(),
+      patienceMs: this.digestMs,
+      pauseMs: this.dropAfterMs,
+      queued: (tx, mail) => this.recordQueued(tx, mail),
+      mayTell: async (tx, userId, proposal, kind, duty) =>
+        (await recipientOf(tx, this.publicUrl, userId, proposal, kind, duty)) !== null,
+    });
+  }
+
+  /** The weekly summary of what waits (`summaries.ts`). */
+  async deliverSummaries(): Promise<number> {
+    const { delivery, waiting } = this;
+    return delivery === null || waiting === undefined ? 0 : deliverSummaryMails(delivery, waiting);
+  }
+
   /**
    * Sends every due mail, first those about a Word import (`import-mails.ts`), then the digests, each oldest first,
    * and answers how many went out ({@link deliverAll}: a failed delivery ends the queue's round).
@@ -389,7 +447,7 @@ export class MailService {
       .limit(MAIL_BATCH);
     const imports = await dueImportMails(this.db, now, window);
     const sent = await deliverAll(delivery, [
-      ...imports.map((due) => importMail(delivery, due.userId, due.import)),
+      ...imports.map((due) => importMail(delivery, due.userId, due.import, this.notNow)),
       ...due.map(({ userId, proposal }) => this.digestMail(delivery, userId, proposal)),
     ]);
     // A sent row is the mark of the last mail: it is needed for one window, and kept for a day.
@@ -602,20 +660,25 @@ export class MailService {
 
     const kept: OutboxRow[] = [];
     let recipient: Awaited<ReturnType<typeof recipientOf>> = null;
-    const verdicts = new Map<MailKind, Awaited<ReturnType<typeof recipientOf>>>();
+    const verdicts = new Map<string, Awaited<ReturnType<typeof recipientOf>>>();
+    const later = await this.notNow(rows, [proposal.row]);
     for (const row of rows) {
-      if (!verdicts.has(row.kind)) {
+      if (later.has(row.id)) continue;
+      const about = `${row.kind} ${row.duty}`;
+      if (!verdicts.has(about)) {
         verdicts.set(
-          row.kind,
-          await recipientOf(this.db, this.publicUrl, userId, proposal.row, row.kind),
+          about,
+          await recipientOf(this.db, this.publicUrl, userId, proposal.row, row.kind, row.duty),
         );
       }
-      const verdict = verdicts.get(row.kind) ?? null;
+      const verdict = verdicts.get(about) ?? null;
       if (verdict === null) continue;
       recipient = verdict;
       kept.push(row);
     }
-    const gone = rows.filter((row) => !kept.includes(row)).map((row) => row.id);
+    const gone = rows
+      .filter((row) => !kept.includes(row) && !later.has(row.id))
+      .map((row) => row.id);
     if (gone.length > 0) await this.db.delete(mailOutbox).where(inArray(mailOutbox.id, gone));
     if (recipient === null || kept.length === 0) return null;
 
@@ -643,6 +706,7 @@ export class MailService {
     const bodyOf = new Map(comments.map((comment) => [comment.id, comment.body]));
     const items: DigestItem[] = kept.map((row) => ({
       kind: row.kind,
+      ...(isApproval(row) ? { approval: true } : {}),
       actor: row.actor === null ? null : (nameOf.get(row.actor) ?? null),
       comment: row.comment === null ? null : (bodyOf.get(row.comment) ?? null),
     }));

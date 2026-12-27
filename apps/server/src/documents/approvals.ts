@@ -92,6 +92,13 @@ export interface TextApproval {
   readonly standing: Standing | undefined;
 }
 
+/** One text of a version: how it stands, and what that is told from. */
+export interface TextState {
+  readonly document: TextDocument;
+  readonly state: DocumentStates[number]["state"];
+  readonly standing: Standing | undefined;
+}
+
 const NOBODY: TextApproval = {
   approval: null,
   confirmation: null,
@@ -130,6 +137,9 @@ const MAX_COMMITS = 10_000;
 
 /** Commits looked up for the writers of one update, one `git log` each: the write waits for them. */
 const MAX_WRITER_LOOKUPS = 20;
+
+/** Heads remembered with what their update recorded. */
+const UPDATED_HEADS = 200;
 
 /** Histories kept in memory, one for each head. */
 const HISTORIES = 8;
@@ -174,6 +184,10 @@ export class DocumentApprovals {
   private readonly examined = new LruCache<string, true>(EXAMINED);
   /** Counts what was stored about texts, so no state older than a record is answered. */
   private revision = 0;
+  /** The same without what an update of a branch records: that is about the update's own head only ({@link recordsAt}). */
+  private words = 0;
+  /** How often something was recorded for the head of an update. */
+  private readonly updated = new LruCache<string, number>(UPDATED_HEADS);
   private stopped = false;
   /** The sweep running now; the next one waits for it. */
   private sweeping: Promise<void> = Promise.resolve();
@@ -194,7 +208,7 @@ export class DocumentApprovals {
     if (head === null) return;
     // Somebody may have looked at the head before the app had noted its own commit with the renames in it.
     this.histories.delete(head);
-    this.recordsChanged();
+    this.recordsChanged(head);
     try {
       if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
       // Set onto commits that exist already: nobody let a text in, so the commits themselves tell.
@@ -361,7 +375,7 @@ export class DocumentApprovals {
       approval.writerId = writer?.id ?? null;
       approval.writerName = writer?.name ?? null;
     }
-    await this.store(newApprovals, newFacts);
+    await this.store(newApprovals, newFacts, head);
     if (newApprovals.length + newFacts.length > 0) {
       this.log.info(
         { ref: event.ref, commit: head, approvals: newApprovals.length, facts: newFacts.length },
@@ -461,11 +475,11 @@ export class DocumentApprovals {
   private async store(
     approvals: readonly (typeof documentApprovals.$inferInsert)[],
     facts: readonly (typeof documentFactRows.$inferInsert)[],
-    /** `false`: the caller stores more and says so once at its end. */
-    tell = true,
+    /** The head of the update the rows are about; `false`: the caller stores more and says so once at its end. */
+    tell?: string | false,
   ): Promise<void> {
     if (approvals.length + facts.length === 0) return;
-    if (tell) this.recordsChanged();
+    if (tell !== false) this.recordsChanged(tell);
     await this.db.transaction(async (tx) => {
       for (const row of approvals) {
         // A record made from the commit alone gives way to the one of the write; no other changes.
@@ -501,12 +515,22 @@ export class DocumentApprovals {
           });
       }
     });
-    if (tell) this.recordsChanged();
+    if (tell !== false) this.recordsChanged(tell);
   }
 
-  /** Something was stored about a text: states told before are told anew. */
-  recordsChanged(): void {
+  /**
+   * Something was stored about a text: states told before are told anew. `head`: by the update of a branch to it, so only this
+   * version has it.
+   */
+  recordsChanged(head?: string): void {
     this.revision += 1;
+    if (head === undefined) this.words += 1;
+    else this.updated.set(head, (this.updated.get(head) ?? 0) + 1);
+  }
+
+  /** Changes when something was stored that may count in the version `head`: with it, what is known about its texts is old. */
+  recordsAt(head: string): string {
+    return `${this.words}.${this.updated.get(head) ?? 0}`;
   }
 
   // --------------------------------------------------------------------------------- reading
@@ -573,8 +597,31 @@ export class DocumentApprovals {
     head: string,
     target: string | null,
   ): Promise<DocumentStates> {
-    const models = this.models();
-    const compiled = await models.compiledCommit(head);
+    const compiled = await this.models().compiledCommit(head);
+    return (await this.standingsAt(ref, head, target, compiled)).map(
+      ({ document, state, standing }) => ({
+        document: document.key,
+        state,
+        changed: (standing?.changes.length ?? 0) > 0,
+      }),
+    );
+  }
+
+  /**
+   * How every text of the version `head` of `main` or a scenario stands, for the list of what waits (#573): as {@link statesAt}, with what
+   * the state is told from. Nothing of it is kept here, and the model does not push out those of the open pages.
+   */
+  async textsAt(ref: string, head: string): Promise<{ compiled: Compiled; texts: TextState[] }> {
+    const compiled = await this.models().compiledAside(head);
+    return { compiled, texts: await this.standingsAt(ref, head, null, compiled) };
+  }
+
+  private async standingsAt(
+    ref: string,
+    head: string,
+    target: string | null,
+    compiled: Compiled,
+  ): Promise<TextState[]> {
     const documents = textDocuments(compiled.model);
     if (documents.length === 0) return [];
     const [here, records] = await Promise.all([
@@ -606,12 +653,12 @@ export class DocumentApprovals {
     const unknown = found.some(({ known, standing }) => known !== null && standing === undefined);
     const shared = !unknown || (await this.isShared(ref, head));
     return found.map(({ document, known, standing }) => ({
-      document: document.key,
+      document,
       state:
         known === null
           ? "proposed"
           : (standing?.approval.state ?? (shared ? "taken-over" : "proposed")),
-      changed: (standing?.changes.length ?? 0) > 0,
+      standing,
     }));
   }
 

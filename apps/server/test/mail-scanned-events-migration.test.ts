@@ -51,7 +51,7 @@ test("the cursor of an upgraded install still marks what was read", async () => 
     events.push(await insertEvent(db, { number, type: "created", actor: author, at }));
   }
   // Read up to the first event before the upgrade.
-  await db.insert(mailCursor).values({ lastEventId: events[0] ?? 0 });
+  await db.execute(sql`insert into ${mailCursor} (last_event_id) values (${events[0] ?? 0})`);
 
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 

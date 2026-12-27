@@ -40,6 +40,7 @@ import {
   interviewSubmissionAttempts,
   proposalChangeSummaries,
   proposalComments,
+  proposalDocumentChecks,
   proposalEvents,
   proposalOperations,
   proposalReads,
@@ -891,22 +892,31 @@ export interface ActivityFilter {
   readonly reader: string;
   /** The caller reviews (expert, admin): count what awaits review, else 0. */
   readonly reviewer: boolean;
+  /** The departments (ids) with a KeyUser: what one of them approves (`proposal_document_checks`) awaits no reviewer. */
+  readonly approving: readonly string[];
   /** Only proposals with one of these `origin_ref`s (a grant-only reader, ADR-0023). */
   readonly originRefs?: readonly string[] | undefined;
 }
 
 /**
  * The counts of `ProposalActivity` in one query: open proposals without a review state that
- * someone else created (for a reviewer), and the reader's own proposals that are unread for
+ * someone else created and no department approves (for a reviewer), and the reader's own proposals that are unread for
  * them ({@link unreadFor}).
  */
 export async function countActivity(
   db: Database,
   filter: ActivityFilter,
 ): Promise<{ awaitingReview: number; mineWithNews: number }> {
-  const { reader } = filter;
+  const { reader, approving } = filter;
+  const byDepartment =
+    approving.length === 0
+      ? sql``
+      : sql` and not exists (select 1 from ${proposalDocumentChecks} as "checks" where "checks"."number" = ${proposals.number} and "checks"."department" in (${sql.join(
+          approving.map((id) => sql`${id}`),
+          sql`, `,
+        )}))`;
   const awaiting = filter.reviewer
-    ? sql`count(*) filter (where ${proposals.status} = 'open' and ${proposals.reviewState} is null and ${proposals.createdBy}::text <> ${reader})`
+    ? sql`count(*) filter (where ${proposals.status} = 'open' and ${proposals.reviewState} is null and ${proposals.createdBy}::text <> ${reader}${byDepartment})`
     : sql`0`;
   const [counts] = await db
     .select({

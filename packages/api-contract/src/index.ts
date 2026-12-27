@@ -945,6 +945,17 @@ export {
   ValueStreamReportWeekday,
 } from "./value-stream-reports";
 export {
+  WAITING_KINDS,
+  WaitingCountResponse,
+  WaitingElsewhere,
+  WaitingEntry,
+  WaitingKind,
+  WaitingParams,
+  WaitingQuery,
+  WaitingResponse,
+  WaitingScope,
+} from "./waiting";
+export {
   INVALID_WORD_FILE_REASONS,
   InvalidWordFileReason,
   WORD_LOST_KINDS,

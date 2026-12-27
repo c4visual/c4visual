@@ -104,7 +104,7 @@
       "panel": "E-Mail",
       "retry": "Erneut versuchen",
       "review": "Prüfanfragen",
-      "reviewHint": "Ein neuer Vorschlag wartet auf Prüfung, oder jemand hat auf Ihre Rückfrage geantwortet.",
+      "reviewHint": "Ein neuer Vorschlag wartet auf Prüfung oder Freigabe, oder jemand hat auf Ihre Rückfrage geantwortet. Dazu höchstens einmal in der Woche eine Zusammenfassung dessen, was unter „Zu erledigen“ steht.",
       "saveError": "Das hat nicht geklappt. Versuchen Sie es erneut.",
       "saved": "Gespeichert.",
       "subtitle": "Welche E-Mails C4visual Ihnen schickt.",
@@ -540,6 +540,7 @@
         "declined": "Ablehnung",
         "merged": "Übernahme",
         "refreshed": "Aktualisierung",
+        "review-conflict": "Konflikt",
         "review-requested": "neuer Vorschlag"
       },
       "more": "Weitere laden",
@@ -6253,6 +6254,7 @@
     }
   },
   "mail": {
+    "approval": "{{actor}} hat den Vorschlag eingereicht. Er ändert nur Dokumente Ihrer Abteilung und wartet auf Ihre Freigabe.",
     "event": {
       "author-replied": "{{actor}} hat auf die Rückfrage geantwortet.",
       "changes-requested": "{{actor}} hat eine Rückfrage gestellt.",
@@ -6260,16 +6262,22 @@
       "declined": "{{actor}} hat den Vorschlag abgelehnt.",
       "merged": "{{actor}} hat den Vorschlag übernommen.",
       "refreshed": "{{actor}} hat den Vorschlag auf den aktuellen Stand gebracht.",
+      "review-conflict": "Der Vorschlag steht im Konflikt mit dem aktuellen Stand. Bitte lösen Sie den Konflikt, dann kann ihn die Abteilung freigeben.",
       "review-requested": "{{actor}} hat den Vorschlag eingereicht. Er wartet auf Prüfung."
     },
     "footer": {
       "activity": "Sie erhalten diese E-Mail, weil es um Ihren Vorschlag in {{product}} geht. Abbestellen unter Konto → Benachrichtigungen:",
+      "department": "Sie erhalten diese E-Mail, weil Sie in {{product}} die Dokumente Ihrer Abteilung freigeben. Abbestellen unter Konto → Benachrichtigungen:",
       "interview": "Sie erhalten diese E-Mail, weil Sie beim Start des Interviews der Benachrichtigung zu Rückfragen zugestimmt haben. Abbestellen unter Konto → Benachrichtigungen:",
       "review": "Sie erhalten diese E-Mail, weil Sie in {{product}} Vorschläge prüfen. Abbestellen unter Konto → Benachrichtigungen:"
     },
     "greeting": "Guten Tag {{name}},",
     "greetingNoName": "Guten Tag,",
     "import": {
+      "approval": {
+        "one": "{{actor}} hat einen Vorschlag zu einem Dokument Ihrer Abteilung eingereicht. Er wartet auf Ihre Freigabe.",
+        "other": "{{actor}} hat {{count}} Vorschläge zu Dokumenten Ihrer Abteilung eingereicht. Sie warten auf Ihre Freigabe."
+      },
       "event": {
         "declined": {
           "one": "{{actor}} hat einen Vorschlag abgelehnt.",
@@ -6278,6 +6286,10 @@
         "merged": {
           "one": "{{actor}} hat einen Vorschlag übernommen.",
           "other": "{{actor}} hat {{count}} Vorschläge übernommen."
+        },
+        "review-conflict": {
+          "one": "Ein Vorschlag steht im Konflikt mit dem aktuellen Stand. Bitte lösen Sie den Konflikt.",
+          "other": "{{count}} Vorschläge stehen im Konflikt mit dem aktuellen Stand. Bitte lösen Sie die Konflikte."
         },
         "review-requested": {
           "one": "{{actor}} hat einen Vorschlag eingereicht. Er wartet auf Prüfung.",
@@ -6309,6 +6321,35 @@
     "someone": "Jemand",
     "subject": "{{product}}: Vorschlag #{{number}} „{{title}}“",
     "subjectRedacted": "{{product}}: Vorschlag #{{number}} (Titel geschwärzt)",
+    "summary": {
+      "footer": "Sie erhalten diese E-Mail höchstens einmal in der Woche, weil Sie sich in {{product}} um Dokumente kümmern. Abbestellen unter Konto → Benachrichtigungen, Schalter „Prüfanfragen“:",
+      "intro": "seit der letzten Woche ist etwas dazugekommen. Das wartet jetzt unter „Zu erledigen“:",
+      "kind": {
+        "approval": {
+          "one": "ein Vorschlag mit Dokumenten zur Freigabe",
+          "other": "{{count}} Vorschläge mit Dokumenten zur Freigabe"
+        },
+        "changed": {
+          "one": "ein Dokument, dessen Schritt sich geändert hat",
+          "other": "{{count}} Dokumente, deren Schritt sich geändert hat"
+        },
+        "question": {
+          "one": "eine offene Rückfrage",
+          "other": "{{count}} offene Rückfragen"
+        },
+        "report": {
+          "one": "eine Stelle mit offenen Hinweisen",
+          "other": "{{count}} Stellen mit offenen Hinweisen"
+        },
+        "revised": {
+          "one": "ein Dokument, das zusammen mit seinem Schritt geändert wurde",
+          "other": "{{count}} Dokumente, die zusammen mit ihrem Schritt geändert wurden"
+        }
+      },
+      "link": "„Zu erledigen“ öffnen",
+      "subject_one": "{{product}}: ein Eintrag zu erledigen",
+      "subject_other": "{{product}}: {{count}} Einträge zu erledigen"
+    },
     "test": {
       "body": "Diese Testmail zeigt, dass {{product}} E-Mails verschicken kann. Sie wurde in der Administration unter E-Mail ausgelöst.",
       "link": "Zur Administration",

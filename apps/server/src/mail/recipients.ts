@@ -49,11 +49,6 @@ function commentOf(data: Record<string, unknown>): number | null {
   return typeof id === "string" && /^[1-9][0-9]{0,14}$/.test(id) ? Number(id) : null;
 }
 
-/** Every account whose effective role is Expert or admin: the reviewers. */
-export async function reviewers(db: Database): Promise<string[]> {
-  return accountsWithRole(db, ["expert", "admin"]);
-}
-
 /** Every account with a direct or mapped role among `roles`, by id. */
 export async function accountsWithRole(
   db: Database,
@@ -68,6 +63,18 @@ export async function accountsWithRole(
     .from(users)
     .where(
       sql`exists (select 1 from ${roleAssignments} where ${roleAssignments.userId} = ${users.id} and ${roleAssignments.role} in (${list})) or exists (select 1 from ${roleMappings} where ${roleMappings.idpGroup} = any(${users.groups}) and ${roleMappings.role} in (${list}))`,
+    )
+    .orderBy(users.id);
+  return rows.map((row) => row.id);
+}
+
+/** Every account with the KeyUser role for the department `id`, assigned directly or through a mapped group, by id. */
+export async function keyUsersOf(db: Database, id: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      sql`exists (select 1 from ${roleAssignments} where ${roleAssignments.userId} = ${users.id} and ${roleAssignments.role} = 'keyuser' and ${roleAssignments.department} = ${id}) or exists (select 1 from ${roleMappings} where ${roleMappings.idpGroup} = any(${users.groups}) and ${roleMappings.role} = 'keyuser' and ${roleMappings.department} = ${id})`,
     )
     .orderBy(users.id);
   return rows.map((row) => row.id);
@@ -93,12 +100,12 @@ async function askers(db: Database, number: number, except: string): Promise<str
 /**
  * The people a timeline event concerns, never the one who did it:
  *
- * - `created`: the reviewers (Experts and admins) → `review-requested`;
  * - `commented` by someone else: the author → `changes-requested` (a Rückfrage) or `commented`;
  * - `commented` by the author: everyone who asked a Rückfrage → `author-replied`;
  * - `merged`, `declined`, and `refreshed` by someone else: the author.
  *
- * Every other event (a commit, a restarted review, a withdrawal, the reconcile) mails nobody.
+ * Every other event (a commit, a restarted review, a withdrawal, the reconcile) mails nobody. A new proposal asks whoever
+ * decides on it, which its creation does not tell: `duties.ts`.
  */
 export async function candidatesOf(
   db: Database,
@@ -108,10 +115,6 @@ export async function candidatesOf(
   const author = proposal.createdBy;
   const byAuthor = event.actor === author;
   switch (event.type) {
-    case "created":
-      return (await reviewers(db))
-        .filter((userId) => userId !== event.actor)
-        .map((userId) => ({ userId, kind: "review-requested", comment: null }));
     case "commented": {
       const comment = commentOf(event.data);
       if (!byAuthor) {
@@ -183,9 +186,9 @@ async function participantMayOpen(db: Database, proposal: ProposalFacts): Promis
  *   review page; without one, as the participant of the interview the proposal came from, while
  *   that access is not revoked and the proposal is open with no close under way (the rule of
  *   `ai/proposal-access.ts`) → the interview's proposal page;
- * - a review request (`review-requested`) goes only to who is still an Expert or admin, and only
- *   while the proposal is open: nobody is asked to review what was merged, declined or withdrawn
- *   meanwhile;
+ * - what tells whose turn it is (`review-requested`, `review-conflict`) goes only to who still has that `duty`, an Expert or
+ *   admin or a KeyUser of the department, and only while the proposal is open: nobody is asked to review what was merged, declined or
+ *   withdrawn meanwhile;
  * - the author of an interview's proposal gets the Rückfrage mail only, and only when they agreed
  *   to it beside the interview's data notice (`interviews.mail_notifications`).
  */
@@ -195,6 +198,8 @@ export async function recipientOf(
   userId: string,
   proposal: ProposalFacts,
   kind: MailKind,
+  /** For what tells whose turn it is; `null`: the Experts', as in rows of an earlier version. */
+  duty: string | null = null,
 ): Promise<Recipient | null> {
   const [user] = await db
     .select({
@@ -245,10 +250,14 @@ export async function recipientOf(
   }
 
   const auth = await loadAuthContext(db, userId, "session");
-  if (kind === "review-requested") {
-    if (auth.role === null || !hasRole(auth.role, "expert") || proposal.status !== "open") {
-      return null;
-    }
+  const waits = kind === "review-requested" || kind === "review-conflict";
+  const department = waits && duty?.startsWith("org:") ? duty.slice("org:".length) : undefined;
+  if (waits) {
+    const has =
+      department === undefined
+        ? auth.role !== null && hasRole(auth.role, "expert")
+        : auth.departments.includes(department);
+    if (!has || proposal.status !== "open") return null;
   }
   const reads =
     auth.role !== null &&
@@ -272,6 +281,12 @@ export async function recipientOf(
     locale: user.locale,
     url,
     settingsUrl: `${base}${auth.role === null ? "/interviews" : "/account"}/notifications`,
-    reason: interview ? "interview" : isAuthor ? "activity" : "review",
+    reason: interview
+      ? "interview"
+      : department !== undefined
+        ? "department"
+        : isAuthor && !waits
+          ? "activity"
+          : "review",
   };
 }

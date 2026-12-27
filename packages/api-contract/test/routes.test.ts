@@ -314,6 +314,9 @@ describe("route table", () => {
       deleteReaderReport: "none",
       setReaderReportHelp: "none",
       readerReportHelp: "none",
+      // #573: the list holds readers' reports.
+      waiting: "none",
+      waitingCount: "none",
       // ADR-0045: everyone who reads the value stream reads its reports; only a session (an
       // Expert's or admin's) starts one, so an API token never spends the AI budget.
       valueStreamReports: "read",

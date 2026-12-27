@@ -1,0 +1,370 @@
+import { createHash } from "node:crypto";
+import {
+  type ReaderReport,
+  refKind,
+  WAITING_KINDS,
+  type WaitingCountResponse,
+  type WaitingEntry,
+  type WaitingKind,
+  type WaitingResponse,
+  type WaitingScope,
+} from "@c4visual/api-contract";
+import { compareStrings, type OrgKey } from "@c4visual/model";
+import { departmentsWithKeyUser } from "../auth/department-keyusers.ts";
+import type { AuthContext } from "../auth/grants.ts";
+import { hasRole } from "../auth/roles.ts";
+import type { Database } from "../db/client.ts";
+import { wordOf } from "../documents/confirmations.ts";
+import { ApiProblem } from "../errors.ts";
+import type { ModelService } from "../model/model-service.ts";
+import { approverOf } from "../proposals/approval-answers.ts";
+import type { OpenForApproval, ProposalService } from "../proposals/proposal-service.ts";
+import type { ReaderReportService, WaitingReport } from "../reader-reports/service.ts";
+import {
+  TEXTS_WAIT_MS,
+  type Version,
+  type VersionTexts,
+  type WaitingText,
+} from "./version-texts.ts";
+
+// „Zu erledigen“ (#573): what waits for a department or for the Experts, in one list for Mein Bereich, the tab at „Prüfung“, the number at
+// the sidebar and the weekly mail. It decides nothing: who approves says `proposals/approval-answers.ts`, how a text stands
+// `documents/standing.ts`, who answers for a report `reader-reports/owner.ts`. It reads what those keep and compiles nothing.
+
+export interface WaitingServiceDeps {
+  readonly db: Database;
+  readonly models: Pick<ModelService, "listBranchHeads">;
+  readonly proposals: Pick<ProposalService, "openForApproval">;
+  readonly reports: Pick<ReaderReportService, "waiting">;
+  readonly texts: VersionTexts;
+}
+
+/** Who asks: their rights decide which lists they get and which button they see. */
+export type WaitingPerson = Pick<AuthContext, "role" | "departments" | "via">;
+
+/** Everything that may wait for somebody, in every open version. */
+interface Snapshot {
+  readonly versions: readonly Version[];
+  readonly proposals: readonly OpenForApproval[];
+  readonly reports: readonly WaitingReport[] | undefined;
+  readonly texts: Awaited<ReturnType<VersionTexts["read"]>>;
+  /** The departments (ids) with a KeyUser. */
+  readonly staffed: ReadonlySet<string>;
+}
+
+/** An entry with what tells it from others, so that the weekly mail knows a new one. */
+interface Found {
+  readonly entry: WaitingEntry;
+  readonly ids: readonly string[];
+}
+
+/** What waits for one person in every version, for the weekly mail. */
+export interface WaitingForPerson {
+  readonly counts: ReadonlyMap<WaitingKind, number>;
+  /** Short hashes, sorted: they name nothing. */
+  readonly ids: readonly string[];
+  /** The version the mail opens, and whether its list is the one of the Experts. */
+  readonly open: { readonly ref: string; readonly experts: boolean } | undefined;
+  readonly complete: boolean;
+}
+
+export class WaitingService {
+  private readonly deps: WaitingServiceDeps;
+
+  constructor(deps: WaitingServiceDeps) {
+    this.deps = deps;
+  }
+
+  /** @throws ApiProblem `ref_not_found`; `forbidden` for a list the person has no part in */
+  async list(ref: string, scope: WaitingScope, person: WaitingPerson): Promise<WaitingResponse> {
+    requireScope(scope, person);
+    const all = await this.read(ref);
+    const open = all.versions.find((version) => version.ref === ref);
+    if (open === undefined) throw new ApiProblem("ref_not_found", `No version ${ref}`);
+    const texts = (all.texts.get(ref)?.texts ?? []).filter(({ department }) =>
+      isIn(scope, department, all.staffed),
+    );
+    const unconfirmed = texts.filter((text) => kindOf(text, all.staffed) === "unconfirmed");
+    return {
+      commit: open.head,
+      entries: foundIn(all, ref, scope, person).map(({ entry }) => entry),
+      unconfirmed: {
+        count: unconfirmed.length,
+        changed: unconfirmed.filter(({ changed }) => changed).length,
+      },
+      elsewhere: all.versions.flatMap((version) => {
+        if (version.ref === ref) return [];
+        const there = foundIn(all, version.ref, scope, person).map(({ entry }) => entry);
+        const count = (...kinds: WaitingKind[]) =>
+          there.filter(({ kind }) => kinds.includes(kind)).length;
+        const line = {
+          ref: version.ref,
+          proposals: count("approval", "question"),
+          reports: count("report"),
+          changed: (all.texts.get(version.ref)?.texts ?? []).filter(
+            ({ department, changed }) => changed && isIn(scope, department, all.staffed),
+          ).length,
+        };
+        return line.proposals + line.reports + line.changed === 0 ? [] : [line];
+      }),
+      complete: isComplete(all),
+    };
+  }
+
+  /** The number at „Mein Bereich“: the entries of every department the person is a KeyUser of. */
+  async count(ref: string, person: WaitingPerson): Promise<WaitingCountResponse> {
+    if (person.departments.length === 0) return { count: 0, complete: true };
+    const all = await this.read(ref);
+    if (!all.versions.some((version) => version.ref === ref)) {
+      throw new ApiProblem("ref_not_found", `No version ${ref}`);
+    }
+    return {
+      count: person.departments.reduce(
+        (sum, id) => sum + foundIn(all, ref, `org:${id}` as OrgKey, person).length,
+        0,
+      ),
+      complete: isComplete(all),
+    };
+  }
+
+  /** Everything that waits, for several people after each other: the weekly mail asks for all of them at once. */
+  async everything(): Promise<(person: WaitingPerson) => WaitingForPerson> {
+    const all = await this.read(undefined);
+    return (person) => forPerson(all, person);
+  }
+
+  private async read(open: string | undefined): Promise<Snapshot> {
+    const { db, models, proposals, reports, texts } = this.deps;
+    const heads = await models.listBranchHeads();
+    const versions = heads
+      .filter(({ ref }) => refKind(ref) === "main" || refKind(ref) === "scenario")
+      .sort(
+        (a, b) =>
+          Number(b.ref === "main") - Number(a.ref === "main") || compareStrings(a.ref, b.ref),
+      );
+    const [waiting, reported, standing, staffed] = await Promise.all([
+      proposals.openForApproval(),
+      // A version that is still being compiled for the first time holds up nobody: the next look has them.
+      within(reports.waiting(), TEXTS_WAIT_MS),
+      texts.read(versions, open),
+      departmentsWithKeyUser(db),
+    ]);
+    return { versions, proposals: waiting, reports: reported, texts: standing, staffed };
+  }
+}
+
+/** The answer of `work`, or `undefined` when it takes longer: it goes on, and what it learned is kept. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+    // After the answer nobody is told of a failure: the next look asks again.
+    work.catch(() => undefined);
+  }
+}
+
+function requireScope(scope: WaitingScope, { role, departments }: WaitingPerson): void {
+  if (role !== null && hasRole(role, "expert")) return;
+  if (scope !== "experts" && departments.includes(idOf(scope))) return;
+  throw new ApiProblem("forbidden", "This list is for the department's KeyUsers and for Experts", {
+    reason: scope === "experts" ? "role" : "department",
+  });
+}
+
+const idOf = (key: string) => key.slice("org:".length);
+const keyOf = (id: string | null | undefined) =>
+  id === null || id === undefined ? null : (`org:${id}` as OrgKey);
+
+/** Whether something of `department` (none: of the catalog) belongs into the list: the Experts stand in where nobody is there. */
+function isIn(
+  scope: WaitingScope,
+  department: string | null | undefined,
+  staffed: ReadonlySet<string>,
+): boolean {
+  if (scope === "experts") return department == null || !staffed.has(department);
+  return department === idOf(scope);
+}
+
+/**
+ * What a text asks for. In a department with a KeyUser a text taken over together with a change of its step is worth a look; every
+ * other one taken over is only counted. Without a KeyUser an Expert's word is the best there is.
+ */
+function kindOf(
+  { department, state, changed, revised, confirmed }: WaitingText,
+  staffed: ReadonlySet<string>,
+): "changed" | "revised" | "unconfirmed" | undefined {
+  if (state === "approved") return changed ? "changed" : undefined;
+  if (department !== undefined && !staffed.has(department)) {
+    if (!confirmed) return "unconfirmed";
+    return changed ? "changed" : undefined;
+  }
+  return revised ? "revised" : "unconfirmed";
+}
+
+/** Why only Experts decide on a proposal that is still about documents alone. */
+const EXPERTS_DOCUMENTS: ReadonlySet<string> = new Set(["catalog", "departments", "conflict"]);
+
+/** The list of `scope` in the version `ref`, in its order. */
+function foundIn(
+  all: Snapshot,
+  ref: string,
+  scope: WaitingScope,
+  person: WaitingPerson,
+): readonly Found[] {
+  const found = [
+    ...proposalsIn(all, ref, scope),
+    ...reportsIn(all, ref, scope),
+    ...textsIn(all, ref, scope, person),
+  ];
+  return found.sort(
+    (a, b) => WAITING_KINDS.indexOf(a.entry.kind) - WAITING_KINDS.indexOf(b.entry.kind),
+  );
+}
+
+function proposalsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
+  return all.proposals.flatMap(({ row, author, answer, aboutDocuments, question }): Found[] => {
+    if (row.targetRef !== ref || answer === undefined) return [];
+    const approver = approverOf(answer);
+    const forExperts =
+      approver === undefined
+        ? aboutDocuments && "expertsOnly" in answer && EXPERTS_DOCUMENTS.has(answer.expertsOnly)
+        : approver.conflict || !all.staffed.has(approver.department);
+    const mine =
+      scope === "experts"
+        ? forExperts
+        : approver !== undefined && isIn(scope, approver.department, all.staffed);
+    if (!mine) return [];
+    const about = {
+      ref,
+      department: keyOf(approver?.department),
+      proposal: row.number,
+      title: row.title,
+      author: author.displayName,
+    };
+    if (row.reviewState === "changes_requested") {
+      const asked =
+        question === undefined ? null : { by: question.by.displayName, at: question.at };
+      return [
+        {
+          entry: { kind: "question", ...about, asked },
+          ids: [`question ${row.number} ${asked?.at ?? ""}`],
+        },
+      ];
+    }
+    return [
+      {
+        entry: {
+          kind: "approval",
+          ...about,
+          updatedAt: row.updatedAt.toISOString(),
+          conflict: "expertsOnly" in answer && answer.expertsOnly === "conflict",
+        },
+        ids: [`approval ${row.number}`],
+      },
+    ];
+  });
+}
+
+/** The reports of one place are one entry. What was said about an open proposal stands in the list of the version it is for. */
+function reportsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
+  const targets = new Map(all.proposals.map(({ row }) => [row.ref, row.targetRef]));
+  const places = new Map<string, WaitingReport[]>();
+  for (const one of all.reports ?? []) {
+    const { report, owner } = one;
+    if ((targets.get(report.ref) ?? report.ref) !== ref) continue;
+    if (!isIn(scope, owner === null ? null : idOf(owner), all.staffed)) continue;
+    const place = `${report.ref} ${report.element} ${report.step ?? ""}`;
+    places.set(place, [...(places.get(place) ?? []), one]);
+  }
+  return [...places.entries()]
+    .map(([place, reports]) => {
+      const [first] = reports as [WaitingReport, ...WaitingReport[]];
+      const report: ReaderReport = first.report;
+      const days = reports.map((one) => one.report.day).sort(compareStrings);
+      const entry: WaitingEntry = {
+        kind: "report",
+        ref,
+        department: first.owner,
+        at: report.ref,
+        element: report.element,
+        ...(report.step === undefined ? {} : { step: report.step }),
+        name: report.name,
+        stepName: report.stepName,
+        count: reports.length,
+        latest: days.at(-1) ?? report.day,
+        gone: report.gone !== null,
+      };
+      return { place, entry, ids: reports.map((one) => `report ${one.report.id}`) };
+    })
+    .sort(
+      (a, b) => compareStrings(b.entry.latest, a.entry.latest) || compareStrings(a.place, b.place),
+    )
+    .map(({ entry, ids }) => ({ entry, ids }));
+}
+
+function textsIn(all: Snapshot, ref: string, scope: WaitingScope, person: WaitingPerson): Found[] {
+  return (all.texts.get(ref)?.texts ?? [])
+    .filter(({ department }) => isIn(scope, department, all.staffed))
+    .flatMap((text): Found[] => {
+      const kind = kindOf(text, all.staffed);
+      if (kind !== "changed" && kind !== "revised") return [];
+      const about = {
+        ref,
+        department: keyOf(text.department),
+        document: text.document,
+        name: text.name,
+        person: text.person,
+        since: (text.since ?? new Date(0)).toISOString(),
+      };
+      const ids = [`${kind} ${ref} ${text.document} ${text.word}`];
+      if (kind === "changed") return [{ entry: { kind, ...about }, ids }];
+      const owner = keyOf(text.department) ?? undefined;
+      const says = wordOf(person, { department: owner }, false);
+      return [{ entry: { kind, ...about, confirm: (says && text.confirm) ?? null }, ids }];
+    })
+    .sort((a, b) => compareStrings(nameOf(a), nameOf(b)));
+}
+
+const nameOf = ({ entry }: Found) => ("document" in entry ? `${entry.name} ${entry.document}` : "");
+
+/** Whether every answer is for the versions as they are now. */
+function isComplete({ proposals, reports, texts }: Snapshot): boolean {
+  return (
+    reports !== undefined &&
+    proposals.every(({ current }) => current) &&
+    [...texts.values()].every(({ current }) => current)
+  );
+}
+
+function forPerson(all: Snapshot, person: WaitingPerson): WaitingForPerson {
+  const scopes: WaitingScope[] = person.departments.map((id) => `org:${id}` as OrgKey);
+  if (person.role !== null && hasRole(person.role, "expert")) scopes.push("experts");
+  const counts = new Map<WaitingKind, number>();
+  const ids = new Map<string, true>();
+  let open: WaitingForPerson["open"];
+  for (const { ref } of all.versions) {
+    for (const scope of scopes) {
+      for (const { entry, ids: mine } of foundIn(all, ref, scope, person)) {
+        // A conflict stands in the list of the department and in the one of the Experts.
+        const first = mine.filter((id) => !ids.has(id));
+        if (first.length === 0) continue;
+        for (const id of first) ids.set(id, true);
+        counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
+        open ??= { ref, experts: scope === "experts" };
+      }
+    }
+  }
+  return {
+    counts,
+    ids: [...ids.keys()].map(shortHash).sort(compareStrings),
+    open,
+    complete: isComplete(all),
+  };
+}
+
+const shortHash = (id: string) => createHash("sha256").update(id).digest("base64url").slice(0, 16);

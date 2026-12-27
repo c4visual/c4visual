@@ -1,8 +1,9 @@
 import type { MailKind } from "@c4visual/api-contract";
 import { and, eq, inArray, isNotNull, isNull, not, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { mailOutbox, proposals, users } from "../db/schema.ts";
+import { mailOutbox, proposalMailDuties, proposals, users } from "../db/schema.ts";
 import { isDue, MAIL_BATCH, type MailDelivery, type WaitingMail } from "./delivery.ts";
+import { isApproval, type NotNow } from "./duties.ts";
 import { type Recipient, recipientOf } from "./recipients.ts";
 import { type ImportMailLine, renderImportMail } from "./texts.ts";
 
@@ -15,6 +16,7 @@ type OutboxRow = typeof mailOutbox.$inferSelect;
 
 const IMPORT_KINDS = [
   "review-requested",
+  "review-conflict",
   "merged",
   "declined",
 ] as const satisfies readonly MailKind[];
@@ -29,7 +31,10 @@ const ofImport = and(
 /** The other rows: the digest of one proposal. */
 export const notOfImport = not(ofImport);
 
-/** Persons and imports with a mail that is due: the oldest news is a window old, and so is the last mail. */
+/**
+ * Persons and imports with a mail that is due: the oldest news is a window old, and so is the last mail. While it is still open who
+ * decides on one of its proposals (`duties.ts`) the mail waits, so that it counts them all.
+ */
 export async function dueImportMails(
   db: Database,
   now: Date,
@@ -50,6 +55,7 @@ export async function dueImportMails(
         sql`min(${mailOutbox.createdAt}) <= ${window}`,
         sql`coalesce(max(${mailOutbox.nextAttemptAt}), ${now}) <= ${now}`,
         sql`not exists (select 1 from ${mailOutbox} as sent join ${proposals} as sibling on sibling.number = sent.proposal where sent.user_id = ${mailOutbox.userId} and sibling.origin = 'import' and sibling.origin_ref = ${proposals.originRef} and sent.kind in (${kinds}) and sent.sent_at > ${window})`,
+        sql`not exists (select 1 from ${proposalMailDuties} as unsettled join ${proposals} as sibling on sibling.number = unsettled.number where unsettled.duty is null and not unsettled.silent and sibling.status = 'open' and sibling.origin = 'import' and sibling.origin_ref = ${proposals.originRef})`,
       ),
     )
     .orderBy(sql`min(${mailOutbox.createdAt})`, mailOutbox.userId, proposals.originRef)
@@ -64,6 +70,8 @@ export function importMail(
   delivery: MailDelivery,
   userId: string,
   wordImport: string,
+  /** The rows whose people have to decide no more, or of whom that is not known at this moment: they stay. */
+  notNow: NotNow,
 ): WaitingMail<OutboxRow> {
   const { db } = delivery;
   const idsOf = (rows: readonly OutboxRow[]) =>
@@ -95,7 +103,7 @@ export function importMail(
       return rows.sort((a, b) => a.id - b.id);
     },
     prepare: async (rows) => {
-      const kept = await qualified(delivery, userId, rows);
+      const kept = await qualified(delivery, userId, rows, notNow);
       const last = kept.at(-1);
       if (last === undefined) return null;
       const { recipient } = last;
@@ -132,6 +140,7 @@ async function qualified(
   { db, baseUrl }: MailDelivery,
   userId: string,
   rows: readonly OutboxRow[],
+  notNow: NotNow,
 ): Promise<{ row: OutboxRow; recipient: Recipient; target: string }[]> {
   const numbers = [...new Set(rows.map(({ proposal }) => proposal))];
   const about = new Map(
@@ -142,10 +151,14 @@ async function qualified(
   );
   const kept: { row: OutboxRow; recipient: Recipient; target: string }[] = [];
   const gone: number[] = [];
+  const later = await notNow(rows, [...about.values()]);
   for (const row of rows) {
+    if (later.has(row.id)) continue;
     const proposal = about.get(row.proposal);
     const recipient =
-      proposal === undefined ? null : await recipientOf(db, baseUrl, userId, proposal, row.kind);
+      proposal === undefined
+        ? null
+        : await recipientOf(db, baseUrl, userId, proposal, row.kind, row.duty);
     if (recipient === null || proposal === undefined) gone.push(row.id);
     else kept.push({ row, recipient, target: proposal.targetRef });
   }
@@ -167,11 +180,13 @@ async function linesOf(db: Database, rows: readonly OutboxRow[]): Promise<Import
         ).map((user) => [user.id, user.displayName]),
   );
   const lines = new Map<string, { line: Omit<ImportMailLine, "count">; proposals: Set<number> }>();
-  for (const { kind, actor, proposal } of rows) {
-    const key = `${kind} ${actor}`;
+  for (const { kind, duty, actor, proposal } of rows) {
+    const approval = isApproval({ kind, duty });
+    const key = `${kind} ${approval} ${actor}`;
     const entry = lines.get(key) ?? {
       line: {
         kind: kind as ImportMailLine["kind"],
+        ...(approval ? { approval } : {}),
         actor: actor === null ? null : (names.get(actor) ?? null),
       },
       proposals: new Set(),
