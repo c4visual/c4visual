@@ -201,16 +201,10 @@ async function proposeGroup(
           });
     return { same, files, proposal };
   };
-  /** Whether the target would take the files: only then does it help to bring a proposal up to date with it. */
-  const fitsTarget = async () => {
-    try {
-      const { operations, extraChanges } = await prepare(compiled);
-      requireGate((await planEdits(deps.models, head, operations, extraChanges)).gate);
-      return true;
-    } catch (error) {
-      if (error instanceof ApiProblem) return false;
-      throw error;
-    }
+  /** Refuses files that the target would not take either: then it does not help to bring a proposal up to date with it. */
+  const requireFitsTarget = async () => {
+    const { operations, extraChanges } = await prepare(compiled);
+    requireGate((await planEdits(deps.models, head, operations, extraChanges)).gate);
   };
 
   // Files that were corrected and sent later join the proposal that is there already for their place.
@@ -220,12 +214,15 @@ async function proposeGroup(
   if (sibling !== undefined && !sibling.isCurrent) {
     const there = await deps.models.readCompiled(sibling.expectedHead);
     if (replacesNewerText(group, sibling, model, there.result.model)) {
+      await requireFitsTarget();
       sibling = await broughtUpToDate(deps, input, sibling, head);
     }
   }
   const { same, files, proposal } = await write(sibling).catch(async (error: unknown) => {
     if (sibling === undefined || sibling.isCurrent || !mayBeNewer(error)) throw error;
-    if (!(await fitsTarget())) throw error;
+    await requireFitsTarget().catch(() => {
+      throw error;
+    });
     return write(await broughtUpToDate(deps, input, sibling, head));
   });
   await save.done([...files, ...same]);

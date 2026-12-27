@@ -39,9 +39,9 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   several open proposals is taken apart first (`partsOf`). The files are planned on that proposal's head, so a corrected
   text replaces the first one there. One case stays: a new document exactly between the places of two open proposals
   conflicts with one of them.
-- **A proposal that is behind** (`broughtUpToDate`) is refreshed before files join it, as its author would do it, in two
-  cases only: the target has changed a text since that a file replaces (`replacesNewerText`; else the file would be compared with
-  the older text), or the proposal refuses the files and the target would take them (`fitsTarget`: a newer step or document).
+- **A proposal that is behind** (`broughtUpToDate`) is refreshed before files join it, as its author would do it, when the
+  target would take the files (`requireFitsTarget`), and in two cases only: the target has changed a text since that a file replaces (`replacesNewerText`; else the file would be compared with
+  the older text), or the proposal refuses the files (a newer step or document).
   Otherwise it is not touched, because a refresh also ends a "Rückfrage". A refresh that needs a person is refused
   with the number of the proposal (`ProposalBehindDetails`), and the page says so.
 - **Order in one group:** rights on the folder, whether the folder can be written to at all, names, pictures, the proposal.

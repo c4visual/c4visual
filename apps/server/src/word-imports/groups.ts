@@ -114,7 +114,8 @@ function neededBy(
   base: GroupingBase,
 ): number | undefined {
   const { model } = base.compiled.result;
-  const regions = regionsOf(group, base);
+  // By process and system, also for a group that was joined of several.
+  const regions = groupsByPlace(group.rows, model).flatMap((one) => regionsOf(one, base));
   return (
     indexOf(open, (one) => group.rows.some((row) => replacesTextOf(row, one.operations))) ??
     indexOf(open, (one) =>
@@ -139,7 +140,10 @@ export const replacesTextOf = (
   operations: OpenProposal["operations"],
 ): boolean =>
   "replace" in row &&
-  operations.some((one) => one.op === "setDocumentField" && one.document === row.replace);
+  operations.some(
+    (one) =>
+      one.op === "setDocumentField" && one.document === row.replace && one.file !== undefined,
+  );
 
 /** What the groups are about, without a document that is gone meanwhile: nobody knows what that one was about. */
 function aboutsOf(groups: readonly Group[], model: CompanyModel): Group["about"][] {

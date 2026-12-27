@@ -637,12 +637,14 @@ describe("the proposals of an import", () => {
     s: Awaited<ReturnType<typeof setup>>,
     path: string,
     change: (text: string) => string,
+    ref = "main",
   ) {
-    const committed = await s.call(s.expert, "POST", "/refs/main/commits", {
-      expectedParent: await s.workspace.resolve("main"),
+    const url = `/refs/${encodeURIComponent(ref)}/commits`;
+    const committed = await s.call(s.expert, "POST", url, {
+      expectedParent: await s.workspace.resolve(ref),
       origin: "editor",
       message: "Dazwischen",
-      changes: { upsert: [{ path, content: change((await s.read(path)) ?? "") }], delete: [] },
+      changes: { upsert: [{ path, content: change((await s.read(path, ref)) ?? "") }], delete: [] },
     });
     expect(committed.status, JSON.stringify(committed.body)).toBeLessThan(300);
   }
@@ -757,6 +759,61 @@ describe("the proposals of an import", () => {
       expect(await s.state()).toEqual(before);
     },
   );
+
+  test("a missing step beside a text that main changed: the proposal stays as it is (#603)", async () => {
+    const s = await behind({ b: "b\n", neu: "# Neu\n" }, "text");
+    const before = await s.state();
+    const { refused } = await s.save(s.keyuser, s.id, [
+      atStep(s.files.b, "nirgends"),
+      { file: s.files.neu as string, replace: "document:lager.scan" },
+    ]);
+    expect(refused.map(({ error }) => error.code)).toEqual(["invalid_edit"]);
+    expect(await s.state()).toEqual(before);
+  });
+
+  test("a form changed something else of the document: its text is still compared with main (#603)", async () => {
+    const s = await behind({ old: "# Scannen\n", b: "b\n" }, "text");
+    const form = await s.call(s.keyuser, "POST", `/proposals/${s.number}/commits`, {
+      source: "operations",
+      expectedHead: (await s.state())?.head,
+      operations: [{ op: "setDocumentField", document: "document:lager.scan", kind: "test_case" }],
+    });
+    expect(form.status, JSON.stringify(form.body)).toBeLessThan(300);
+    const saved = await s.save(s.keyuser, s.id, [
+      { file: s.files.old as string, replace: "document:lager.scan" },
+    ]);
+    expect(saved).toMatchObject({ unchanged: [], refused: [], proposals: [{ number: s.number }] });
+    const { proposals } = await s.list(s.expert, `import=${s.id}`);
+    expect((await s.mergeAll(s.expert, s.id, proposals)).refused).toEqual([]);
+    expect(await s.read(`${ANLEITUNGEN}/scan.md`)).toBe("# Scannen\n");
+  });
+
+  test("two systems that share a proposal: later files find it, also when it is behind (#603)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { a: "a\n", b: "b\n", c: "c\n", d: "d\n" });
+    const guides = (lvs: string, mes: string) =>
+      [
+        [lvs, "element:lvs"],
+        [mes, "element:mes"],
+      ].map(([file, system]) =>
+        instruction(files[file as string], `Anleitung ${file}`, {
+          kind: "system_guide",
+          department: undefined,
+          system: system as "element:lvs",
+        }),
+      );
+    const eng = "scenario/eng";
+    const first = await s.save(s.expert, id, guides("a", "b"), eng);
+    expect(first.proposals).toHaveLength(1);
+    await onMain(
+      s,
+      "departments/zoll/zoll.c4v",
+      (text) => text.replace('"Zoll" {', '"Zollamt" {'),
+      eng,
+    );
+    const second = await s.save(s.expert, id, guides("c", "d"), eng);
+    expect(second.proposals.map(({ number }) => number)).toEqual([first.proposals[0]?.number]);
+  });
 
   test("a text that main changed meanwhile: compared with main, and the proposals still merge (#603)", async () => {
     // `old` is the text from before: on main it is a change again.
