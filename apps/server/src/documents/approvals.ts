@@ -18,7 +18,6 @@ import {
 import type { PathCommit } from "@c4visual/workspace";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { loadAuthContext } from "../auth/grants.ts";
-import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import {
   documentApprovals,
@@ -59,6 +58,7 @@ import {
   type VersionNames,
   weightiest,
 } from "./standing.ts";
+import { givesWord, isApprovingRef, speaksForOwner } from "./whose-word.ts";
 
 // Who stands behind a document's text, and what the text rests on (ADR-0049 §7, #558). App data in
 // PostgreSQL: this file is its one writer. Every channel that moves `main` or a scenario tells it
@@ -143,12 +143,6 @@ const UPDATED_HEADS = 200;
 
 /** Histories kept in memory, one for each head. */
 const HISTORIES = 8;
-
-/** `main` and the scenarios: a text that reaches one of them has been let in by somebody. */
-function isApprovingRef(ref: string): boolean {
-  const kind = refKind(ref);
-  return kind === "main" || kind === "scenario";
-}
 
 /** The refs whose commits get a record later: whatever only a proposal holds has none. */
 function isSharedRef(ref: string): boolean {
@@ -459,12 +453,11 @@ export class DocumentApprovals {
         .where(eq(users.id, actor.userId)),
       loadAuthContext(this.db, actor.userId, "session"),
     ]);
-    const approves = ({ department }: ModelDocument) =>
-      // After a crash nobody knows which roles the person had when they merged.
-      event.recovered !== true &&
-      (department === undefined
-        ? access.role !== null && hasRole(access.role, "expert")
-        : access.departments.includes(department.slice("org:".length)));
+    const { role, departments } = access;
+    // After a crash nobody knows which roles the person had when they merged.
+    const counts = event.recovered !== true && givesWord(actor);
+    const approves = (document: ModelDocument) =>
+      speaksForOwner({ role, departments, counts }, document);
     return {
       id: user === undefined ? null : actor.userId,
       name: user === undefined ? null : (user.displayName ?? user.subject),

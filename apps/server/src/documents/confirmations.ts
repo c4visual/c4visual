@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import {
-  type ConfirmDocumentResponse,
-  type DocumentApprovalState,
-  type DocumentStanding,
-  refKind,
+import type {
+  ConfirmDocumentResponse,
+  DocumentApprovalState,
+  DocumentStanding,
 } from "@c4visual/api-contract";
 import { documentFacts, type ModelDocument } from "@c4visual/model";
 import { eq } from "drizzle-orm";
@@ -17,6 +16,7 @@ import type { ModelService } from "../model/model-service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import type { DocumentApprovals, TextApproval } from "./approvals.ts";
 import type { Compiled } from "./standing.ts";
+import { isApprovingRef, speaksForOwner } from "./whose-word.ts";
 
 // „Gilt weiterhin“ (#571): a person says that a text still holds for its step as it is now. App data, so no
 // `authorizeChange`: no file changes. This service is the one writer of `document_confirmations`.
@@ -49,7 +49,7 @@ export class DocumentConfirmations {
   ): Promise<DocumentStanding> {
     const { standing } = text;
     const noKeyUser = await this.lacksKeyUser(document);
-    const says = isBranch(ref) ? wordOf(person, document, noKeyUser) : undefined;
+    const says = isApprovingRef(ref) ? wordOf(person, document, noKeyUser) : undefined;
     return {
       changes: (standing?.changes ?? []).map(({ row: _, ...change }) => ({
         ...change,
@@ -154,23 +154,19 @@ export class DocumentConfirmations {
 
 const idOf = (department: string) => department.slice("org:".length);
 
-const isBranch = (ref: string) => refKind(ref) === "main" || refKind(ref) === "scenario";
-
 /**
  * How a text reads once `person` confirmed it, `undefined` when they may not (ADR-0049 §7, ADR-0051 §4): „Freigegeben“ by
- * a KeyUser of the owning department, and by an Expert for a document of the catalog; „Übernommen“ by an Expert for a
- * department that has no KeyUser.
+ * whoever speaks for its owner, from a login session only; „Übernommen“ by an Expert for a department that has no KeyUser.
  */
 export function wordOf(
   { role, departments, via }: Pick<Person, "role" | "departments" | "via">,
-  { department }: Pick<ModelDocument, "department">,
+  document: Pick<ModelDocument, "department">,
   noKeyUser: boolean,
 ): DocumentApprovalState | undefined {
   if (via !== "session" || role === null) return undefined;
-  const expert = hasRole(role, "expert");
-  if (department === undefined) return expert ? "approved" : undefined;
-  if (departments.includes(idOf(department))) return "approved";
-  return expert && noKeyUser ? "taken-over" : undefined;
+  if (speaksForOwner({ role, departments, counts: true }, document)) return "approved";
+  const stepsIn = document.department !== undefined && noKeyUser && hasRole(role, "expert");
+  return stepsIn ? "taken-over" : undefined;
 }
 
 /** Whether the word of somebody would change anything: something is different, or nobody of theirs has approved yet. */

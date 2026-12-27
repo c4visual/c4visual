@@ -5,7 +5,8 @@ turns it into what the page offers, pure and tested in `test/document-review.tes
 
 - `approvesAsKeyUser`: „Freigeben“, „Ablehnen“ and „Rückfrage“ in Key-User mode, the one exception to actions in Expert mode only. By
   `approval.allowed` and the session's departments (those of the KeyUser role, also an Expert's), never by the role of the route.
-- `mergeWord`: „Freigeben“ only where the server's record will say so (`DocumentApprovals`, `approves`). Change both together.
+- `mergeWord`: „Freigeben“ only where the server's record will say so. Whose texts these are says `approval.approves`; nothing here goes by the
+  viewer's role. Without the field (an older server) it reads „Übernehmen“ and nobody's text is said to be taken over.
 - `takenOverFrom`: whose texts read „Übernommen von …“ afterwards. The dialog and the one for a Word import (`TakenOverNote`) say it.
   Only for a text that comes in (`bringsText`), as the server records nothing else, and never for a proposal from a scenario, where a text
   keeps the approval it got there.
