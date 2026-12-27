@@ -118,7 +118,8 @@ function oneLine(max: number) {
     .refine((value) => !CONTROL.test(value), "Expected one line without control characters");
 }
 
-const Name = oneLine(EDIT_LIMITS.name);
+/** A display name: one line of text. */
+export const Name = oneLine(EDIT_LIMITS.name);
 const Text = oneLine(EDIT_LIMITS.text);
 const Url = oneLine(EDIT_LIMITS.url);
 const Description = z
@@ -161,7 +162,7 @@ export const SYSTEM_CATEGORY_DESCRIPTION = `System category, an open set. Known 
  * A step or lane id: a BPMN element id (an XML NCName such as `Task_Auftrag` or `sid-4F2A-91C3`)
  * or, without BPMN, a DSL identifier (which is an NCName too).
  */
-const StepId = z
+export const StepId = z
   .string()
   .max(EDIT_LIMITS.bpmnId)
   .regex(/^[\p{L}_][\p{L}\p{N}_.-]*$/u, "Expected a BPMN element id or a DSL identifier");
@@ -219,12 +220,18 @@ function key<K extends ElementKey>(message: string, ...rules: KeyRule[]) {
 const DEPARTMENT: KeyRule = { namespace: "org", segments: 1 };
 const ROLE: KeyRule = { namespace: "role", segments: 2 };
 
-const DepartmentKey = key<OrgKey>("Expected a department key such as org:einkauf", DEPARTMENT);
+export const DepartmentKey = key<OrgKey>(
+  "Expected a department key such as org:einkauf",
+  DEPARTMENT,
+);
 const SiteKeySchema = key<OrgKey>("Expected an existing site key such as org:werk_a", DEPARTMENT);
 const RoleKeySchema = key<RoleKey>("Expected a role key such as role:vertrieb.innendienst", ROLE);
-const LandscapeKeySchema = key<LandscapeKey>("Expected an element key such as element:erp.pps", {
-  namespace: "element",
-});
+export const LandscapeKeySchema = key<LandscapeKey>(
+  "Expected an element key such as element:erp.pps",
+  {
+    namespace: "element",
+  },
+);
 const DataKeySchema = key<DataKey>("Expected a data key such as data:material.dispo", {
   namespace: "data",
 });

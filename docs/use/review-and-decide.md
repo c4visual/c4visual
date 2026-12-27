@@ -11,7 +11,7 @@ a proposal, waits on the page **Review** until an Expert merges or declines it. 
 |---|---|
 | *Your role* | Merging, declining, requesting changes, resolving conflicts and promoting or mapping local elements need the role Expert or admin. Everyone else reads the proposals and comments on them; key users also reply to a Rückfrage, change their own proposals and withdraw them. |
 | *Expert mode* | Choose **Expert** under **View mode** at the top. Only this mode shows element keys, the files, a proposal's branch and commits and the panel **Merge**. An admin starts in **Management** mode, which offers no review action besides comments; an open proposal then reminds you: **To merge or decline, switch to Expert mode at the top.** |
-| *Where proposals come from* | The column **Origin** says it: **Form** (a key user's guided form), **Process editor**, **Upload**, **Editor**, **Review** (a promote or map sent as a proposal), **MCP**, **Git** (a pushed `proposal/*` branch), **Interview**, **Scenario**, **Spreadsheet import** and **AI draft** (a draft from an idea of a value stream's AI review). |
+| *Where proposals come from* | The column **Origin** says it: **Form** (a key user's guided form), **Process editor**, **Upload**, **Editor**, **Review** (a promote or map sent as a proposal), **MCP**, **Git** (a pushed `proposal/*` branch), **Interview**, **Scenario**, **Spreadsheet import**, **Word import** and **AI draft** (a draft from an idea of a value stream's AI review). |
 
 ## Find what waits for you
 
@@ -92,6 +92,19 @@ review.
 A merge checks that neither the proposal nor the target moved while you were reading. If one did,
 nothing is merged and the page says **The proposal has changed.** or **main has changed.** Read the
 new state and merge again.
+
+### Merge the proposals of a Word import together
+
+Someone who brings in many Word files makes many proposals at once. You get one mail about them, and its link opens
+the list with only this import. **See the proposals** on the import page does the same.
+
+1. Open one or two proposals and look at the texts and pictures.
+2. Switch to **Expert** mode and mark the proposals in the list, or all with the box in the head of the table.
+3. **Accept 8 proposals** asks once and names the target.
+
+C4visual checks and accepts one after the other, each with its own merge commit and audit entry. One that is in
+conflict or would bring an error stays open; the list says which and why. Only proposals that hold nothing but
+documents have a box. If someone added another change to one, accept it on its own page.
 
 ### Take a merge back
 

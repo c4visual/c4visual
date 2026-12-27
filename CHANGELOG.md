@@ -54,6 +54,12 @@ existing files.
   `.doc` files and scenarios for a new system; [Write an instruction that helps](docs/use/write-instructions.md), one page with
   Word templates; [Documents and their pictures](docs/operate/documents.md) for admins, to read **before the first
   import**: every document shows who approved it or took it over (#565).
+- **Bring in many Word files at once.** „Word-Dateien einbringen“ on „Anleitungen“ takes up to 50 `.docx` files, shows
+  what each becomes and what its text lacks, and sets kind, department, process or system for several of them in one
+  go. Saving makes proposals, one per process, department and system, on `main` or in a scenario. The Experts get **one
+  mail per import** with a link to its proposals, and accept marked ones together; each keeps its own check and audit
+  entry. A file brought in again can replace the text of the document that is there
+  ([Bring in Word files](docs/use/keep-your-department-current.md#bring-in-word-files)) (#564).
 - **Link an instruction that lies in another system.** „Vorhandenes Dokument verknüpfen“ takes a name, an address, the kind
   and the process or step. It opens from the warning that a process has no instruction, from the page of a process and
   from „Anleitungen“; a Key-User's entry becomes a proposal
@@ -102,8 +108,7 @@ existing files.
   the names in tracked changes stay out. A `.doc` file is recognised and refused: save it as `.docx` in Word
   first. So are files with macros, with a password or with damage. Until the import is saved the files are kept
   for the person who brought them in only, for 24 hours at most; **a database dump taken in that time holds
-  them** ([Security overview](docs/operate/security.md#backup-and-restore)). The page to bring them in follows in this
-  release (#563).
+  them** ([Security overview](docs/operate/security.md#backup-and-restore)) (#563).
 - The `.c4v` language has `document` (spec 1.6): a work instruction or a test case in a department, for a
   process or one of its steps, and a guide to a system, a module or an interface in the catalog. Its text is
   a Markdown file or stays in another system (`url`). The editor completes, explains and renames it, the

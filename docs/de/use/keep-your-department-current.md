@@ -268,6 +268,35 @@ Nicht jeder Schritt braucht das. Macht jemand aus einer anderen Abteilung einen 
 genügt dessen Rolle daran, und ein Prozess, der nach Ihrem beginnt, ist ein Nachfolger. [Verknüpfte
 Prozesse](../model/linked-processes.md#was-passt-wann) hilft bei der Wahl.
 
+## Word-Dateien einbringen
+
+Liegen Ihre Anleitungen als Word-Dateien auf einem Laufwerk? C4visual macht aus bis zu 50 auf einmal Dokumente, mit
+ihren Bildern. Abtippen müssen Sie nichts.
+
+1. Wählen Sie unter **Anleitungen** in der Navigation **Word-Dateien einbringen**. **Die Dokumente kommen in** nennt den
+   Stand, `main` oder ein Szenario; ändern Sie ihn, bevor Sie Dateien wählen.
+2. **Dateien wählen** und alle markieren. C4visual liest eine nach der anderen. Kann es eine Datei nicht lesen, steht der
+   Grund dabei, zum Beispiel weil es eine alte `.doc`-Datei ist; die anderen gehen weiter.
+3. Sagen Sie, was aus jeder wird: **Name**, **Art** und die Abteilung mit Prozess und Schritt. Betrifft das Dokument die
+   ganze Abteilung, lassen Sie **Ohne Prozess** stehen. Für mehrere auf einmal markieren Sie sie und nutzen die Leiste über
+   der Tabelle. Experten können für eine Systemanleitung auch ein **System** wählen.
+4. **Vorschau** zeigt den Text, wie er erscheinen wird. **Fehlt im Text** listet, was eine Word-Datei enthält und ein
+   Dokument nicht, etwa Textfelder oder Fußnoten.
+5. Prüfen Sie Texte und Bilder auf Namen und Kundendaten. Texte bleiben für immer in der Versionsgeschichte.
+6. **12 Dokumente vorschlagen**. Für jeden Prozess und jede Abteilung entsteht ein Vorschlag. Ein Experte prüft sie, danach
+   stehen die Dokumente bei ihrem Prozess.
+
+Hat die Abteilung schon ein Dokument mit demselben Namen, sagt es die Zeile: **Text des vorhandenen Dokuments ersetzen**
+oder **Als weiteres Dokument anlegen**. Steckt es noch in einem offenen Vorschlag, führt ein Link dorthin.
+
+Was nicht vorgeschlagen werden konnte, bleibt mit dem Grund in der Tabelle. Korrigieren Sie es und senden Sie es noch
+einmal. Wenn Sie die Seite verlassen, werden die Dateien in der Tabelle verworfen.
+
+::: tip Einen Text nachträglich korrigieren
+Bis der Editor für Dokumente kommt, korrigiert ein Experte Texte im **Editor**. Oder Sie korrigieren die Word-Datei und
+bringen sie noch einmal ein: Sie ersetzt den Text.
+:::
+
 ## Eine Anleitung verknüpfen, die in einem anderen System liegt
 
 Ihre Anleitungen können bleiben, wo sie sind, zum Beispiel in Ihrer Dokumentenablage. C4visual zeigt sie dann beim

@@ -1,7 +1,7 @@
 # Word files being brought in (ADR-0049)
 
 `src/word-imports/service.ts`, `routes/word-imports.ts`: a person opens an import, adds `.docx` files and gets the
-text, the pictures and what is lost of each. The page and the saving as proposals come with #564.
+text, the pictures and what is lost of each, and saves them as change proposals (#564, `propose.ts`).
 
 - **Working data of one person.** `find` checks the author in every method; for everyone else, admins included, the
   import does not exist (404). Login sessions only (`tokenScope: "none"`). The logs hold ids and sizes, never a
@@ -17,9 +17,34 @@ text, the pictures and what is lost of each. The page and the saving as proposal
   `pictures/clean.ts`), so they have the hash they will have in the store.
 - **Limits** (`WORD_IMPORT_LIMITS`): 50 files and 500 MB per import, 2000 MB for all, three open imports per
   person; a fourth discards the person's oldest. No variables: the file and the picture have theirs.
-- **`save(person, id, write)`** has no route yet. It puts the pictures into the store, all or none
-  (`PictureService.addCleaned`), hands `write` the texts, and deletes the import when `write` is done. When it
-  fails, the import stays; the pictures stay too, because `write` may already have made proposals that name some.
-  Those nobody names show as unused after 30 days. While it runs, neither the prune nor a second save touches it.
+- **`save(person, id, work)`** holds the import while `work` makes documents of its files: neither the prune, a second save
+  nor the removal of a file touches it. `take(files)` puts their pictures into the store, all or none
+  (`PictureService.addCleaned`), and answers the final texts; `done(files)` takes them out of the import, which goes with
+  its last file. What `work` did not finish stays. Pictures nobody names in the end show as unused after 30 days.
 - **A picture an admin removed for good** is left out when the file is read and again when the import is saved,
   and listed as `picture_removed`.
+
+**Saving as proposals** (`propose.ts`, ADR-0023 update 2026-12-27).
+
+- **Groups:** one proposal per process, per department for documents without a process, per system with its modules, and one
+  for the systems as a whole. A document goes directly behind its process or system, so two groups must never write to
+  the same place: `groups.ts` compares the lines each would change (from the model's provenance) and joins groups that
+  touch, for example one-line declarations below each other, the end of a file without a line break, or a file that a push
+  stored with Windows line endings (`rewrittenFiles`). A new way to place a document changes `regionsOf` in the same
+  change, and is checked with random layouts against `git merge-file`, both ways round.
+- **Files sent later** (corrected after a refusal, or added) join the open proposal of the same import that writes to their
+  place (`siblingOf`, `appendOperations`).
+- **Order in one group:** rights on the folder, whether the folder can be written to at all, names, pictures, the proposal.
+  `FreeNames` must always find a name: a condition that refuses every candidate would loop for ever, so what
+  concerns the folder is checked before it.
+- **Names:** ids and files are free on the target, among the documents that open operation proposals add
+  (`proposals/proposed-documents.ts`) and among the files that documents name without having them. One request at a time
+  chooses and proposes (`WordImportService.choosing`). Folders as in the example workspace, by the workspace's language,
+  in the spelling the workspace has already.
+- **A replaced document** keeps its declaration. The operation is `setDocumentField` with the file it has, which changes
+  nothing and names the document in the review; the text comes as an extra file. A text that several documents share, or
+  one in another system, becomes a new file. The same text is no proposal (`unchanged`).
+- **After a crash** between the proposal and `done`: the proposal's `request_hash` names its files, so the next save finds
+  them (`earlierProposals`) and proposes only the others.
+- **Time:** `write/steps.ts` starts new steps for 20 s (`STEPS_BUDGET_MS`) and answers the rest as `waiting`; one refused step
+  stops no other. `proposals/merge-import.ts` uses the same for merging marked proposals.

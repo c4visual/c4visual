@@ -247,6 +247,8 @@ export interface AppDependencies {
   readonly readWord?: ReadWordFunction;
   /** The size limits of Word imports. Default: `WORD_IMPORT_LIMITS`. */
   readonly wordImportLimits?: WordImportLimits;
+  /** How long one request starts new steps: proposals of a Word import, or merges of them. */
+  readonly stepsBudgetMs?: number;
   /** Compile results kept in memory (LRU). Default: {@link DEFAULT_COMPILE_CACHE_SIZE}. */
   readonly compileCacheSize?: number;
   /**
@@ -1134,7 +1136,16 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("wordImports", wordImports);
-  registerWordImportRoutes(app, { imports: wordImports, uploads: config.upload });
+  registerWordImportRoutes(app, {
+    db,
+    models,
+    proposals,
+    imports: wordImports,
+    workspace,
+    uploads: config.upload,
+    workspaceLocale: workspaceLocaleReader(models, app.log),
+    budgetMs: deps.stepsBudgetMs,
+  });
   const wordImportPrune = schedule({
     job: async () => {
       const deleted = await wordImports.prune();
@@ -1158,6 +1169,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     models,
     limits: config.upload,
     engineVersion: models.engineVersion,
+    stepsBudgetMs: deps.stepsBudgetMs,
   });
   registerProcessCommentRoutes(app, { comments: processComments });
   registerMcpRoutes(app, {

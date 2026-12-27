@@ -24,6 +24,17 @@ export const ORIGIN_LABELS = {
   ai: "proposals.origin.ai",
 } as const satisfies Record<Origin, string>;
 
+/** Where a proposal came from; an import says of which files. */
+export function originLabel({
+  origin,
+  import: wordImport,
+}: Pick<ProposalSummary, "origin" | "import">) {
+  if (origin !== "import") return ORIGIN_LABELS[origin];
+  return wordImport === undefined
+    ? "proposals.origin.spreadsheetImport"
+    : "proposals.import.origin";
+}
+
 /**
  * The text of a proposal whose head commit is gone after a partial restore
  * (`proposal_head_missing`): the review page's sentence (`proposals.review.headMissing`) and that

@@ -50,3 +50,15 @@ meanwhile is asked about too. The save dialog of the process editor asks from it
 **„Vorhandenes Dokument verknüpfen“** (#562). `LinkDocumentButton` (`link-document-dialog.tsx`) decides by itself whether it
 shows (`editPanelAccess` of the process's department) and opens the short form: on C4V-DOC-006 in Mein Bereich, in the
 rail, on „Anleitungen“ in the header and on each process card. `link-document.ts` is the pure part.
+
+**„Word-Dateien einbringen“** (`/r/$ref/instructions/import`, #564, `features/word-import`). `rows.ts` is the pure part: what a
+change of kind, department or process clears, several rows at once, the document of the same name (each for one row
+only), the request. `use-word-import.ts` does the work: it opens the import with the first file, never on load, because a
+person's fourth import discards their oldest; it reads one file after the other, because the server reads one at a time;
+it sends `waiting` files again until none is left. The table keeps what was refused. The version is the ref in the address
+and fixed while there are files; leaving asks first and deletes the import. **What was entered is never lost:** the page follows the role, not the mode; it holds an
+ended session (`useHeldSession`) and asks before a sign-out; after a lost answer it reads the import again and drops what
+is not there any more (`reconcile`); an import whose time was over is opened anew and its files are read again from the
+`File` objects it keeps. The preview is `DocumentMarkdown` with the
+import's own picture route, only for the opened file. The route file is `r.$ref.instructions_.import.tsx`: without the `_` it
+would nest in a page that has no outlet.

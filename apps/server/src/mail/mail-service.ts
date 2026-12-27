@@ -6,7 +6,19 @@ import {
   type ValueStreamReportRunReason,
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
-import { and, asc, eq, gt, inArray, isNull, lt, lte, notExists, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import type { MailConfig } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -32,6 +44,7 @@ import {
   type PreparedMail,
   type WaitingMail,
 } from "./delivery.ts";
+import { dueImportMails, importMail, notOfImport } from "./import-mails.ts";
 import {
   deliverInvitationMails,
   type QueuedInvitation,
@@ -350,8 +363,8 @@ export class MailService {
   }
 
   /**
-   * Sends every due digest, oldest first, and answers how many mails went out
-   * ({@link deliverAll}: a failed delivery ends the queue's round).
+   * Sends every due mail, first those about a Word import (`import-mails.ts`), then the digests, each oldest first,
+   * and answers how many went out ({@link deliverAll}: a failed delivery ends the queue's round).
    */
   async deliver(): Promise<number> {
     const { delivery } = this;
@@ -362,7 +375,8 @@ export class MailService {
     const due = await this.db
       .select({ userId: mailOutbox.userId, proposal: mailOutbox.proposal })
       .from(mailOutbox)
-      .where(isNull(mailOutbox.sentAt))
+      .innerJoin(proposals, eq(proposals.number, mailOutbox.proposal))
+      .where(and(isNull(mailOutbox.sentAt), notOfImport))
       .groupBy(mailOutbox.userId, mailOutbox.proposal)
       .having(
         and(
@@ -373,10 +387,11 @@ export class MailService {
       )
       .orderBy(sql`min(${mailOutbox.createdAt})`, mailOutbox.userId, mailOutbox.proposal)
       .limit(MAIL_BATCH);
-    const sent = await deliverAll(
-      delivery,
-      due.map(({ userId, proposal }) => this.digestMail(delivery, userId, proposal)),
-    );
+    const imports = await dueImportMails(this.db, now, window);
+    const sent = await deliverAll(delivery, [
+      ...imports.map((due) => importMail(delivery, due.userId, due.import)),
+      ...due.map(({ userId, proposal }) => this.digestMail(delivery, userId, proposal)),
+    ]);
     // A sent row is the mark of the last mail: it is needed for one window, and kept for a day.
     await this.db
       .delete(mailOutbox)
@@ -542,15 +557,18 @@ export class MailService {
         const rows = await this.db
           .update(mailOutbox)
           .set({ nextAttemptAt: until })
+          .from(proposals)
           .where(
             and(
+              eq(proposals.number, mailOutbox.proposal),
+              notOfImport,
               eq(mailOutbox.userId, userId),
               eq(mailOutbox.proposal, number),
               isNull(mailOutbox.sentAt),
               isDue(mailOutbox.nextAttemptAt, now),
             ),
           )
-          .returning();
+          .returning(getTableColumns(mailOutbox));
         return rows.sort((a, b) => a.id - b.id);
       },
       prepare: (rows) => this.prepareDigest(delivery, rows, userId, number),

@@ -51,7 +51,13 @@ import {
   shownFields,
   viewsRef,
 } from "./proposal-review";
-import { HEAD_MISSING_KEY, ORIGIN_LABELS, statusChip, userName } from "./proposal-text";
+import {
+  HEAD_MISSING_KEY,
+  ORIGIN_LABELS,
+  originLabel,
+  statusChip,
+  userName,
+} from "./proposal-text";
 import { proposalQuery, proposalReviewQuery } from "./queries";
 import { ReviewPanel } from "./review-panel";
 
@@ -309,7 +315,7 @@ function ReviewHeader(props: {
         }}
       />
     ) : proposal.source === undefined ? (
-      t(ORIGIN_LABELS[proposal.origin])
+      t(originLabel(proposal))
     ) : (
       <Trans
         i18nKey="proposals.review.meta.fromScenario"
@@ -1098,7 +1104,7 @@ function EventText(props: { readonly event: ProposalEvent; readonly proposal: Pr
       case "created":
         return t("proposals.review.timeline.created", {
           name,
-          origin: t(ORIGIN_LABELS[props.proposal.origin]),
+          origin: t(originLabel(props.proposal)),
         });
       case "committed":
         return t("proposals.review.timeline.committed", {
