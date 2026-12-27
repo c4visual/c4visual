@@ -486,6 +486,30 @@ describe("a report outlives its version", () => {
     ]);
   });
 
+  test("a department renamed on main: its KeyUser reads reports of a scenario that still has the old name", async () => {
+    const s = await world();
+    const moved = await s.renamedDepartment();
+    await s.commit(s.expert, moved.files, moved.options);
+    const lena = await s.person("Lena Logistik", [{ role: "keyuser", department: "logistik" }]);
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO, text: "im Szenario" });
+    const proposal = await s.propose(s.expert, { [SCAN]: "# Neu\n" }, { target: SCENARIO });
+    await s.report(s.viewer, DOCUMENT, {
+      ref: `proposal/${proposal.number}`,
+      text: "im Vorschlag",
+    });
+    const seen = async () =>
+      (await s.list(lena)).map(({ text, ref, department }) => [text, ref, department]).sort();
+    expect(await seen()).toEqual([
+      ["im Szenario", SCENARIO, "org:logistik"],
+      ["im Vorschlag", `proposal/${proposal.number}`, "org:logistik"],
+    ]);
+    await s.ok(s.call(s.expert, "POST", `/api/v1/proposals/${proposal.number}/withdraw`), 200);
+    expect(await seen()).toEqual([
+      ["im Szenario", SCENARIO, "org:logistik"],
+      ["im Vorschlag", SCENARIO, "org:logistik"],
+    ]);
+  });
+
   test("the department's own rename", async () => {
     const s = await world();
     await s.report(s.viewer, DOCUMENT);

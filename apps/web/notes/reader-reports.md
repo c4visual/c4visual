@@ -9,7 +9,8 @@ those who answer for them.
 - **`openReportsQuery` asks for all places of a version at once**, and `readerReportsQuery` for all reports of one: one request for the page, and
   no address in the log that names the place.
 - `report-button.tsx`: the button (`inline`: a text link) and the dialog. `places`: what can be reported from here, the first
-  preselected; the typed text belongs to them (`key`) and stays while the page is open. `mayReport` hides it on snapshots, commit ids and in
+  preselected; they and the commit are fixed while the dialog is open, and the
+  typed text stays while the page is open. A session that ends loses it on purpose: on a shared device the next person would see it. `mayReport` hides it on snapshots, commit ids and in
   a public demo.
 - `open-reports.tsx`: „2 Hinweise offen“, `print:hidden`. `matches` picks the places a page stands for.
 - `report-cards.tsx`: `ReportsPanel` below a page, `LostReportsPanel` on „Anleitungen“ for what has no page any more, `ReportList` for #573

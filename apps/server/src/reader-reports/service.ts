@@ -27,7 +27,7 @@ import { type AuditEvent, type RecordAudit, recordAuditSafely } from "../write/a
 import { answeringDepartment, elementAt } from "./owner.ts";
 import { Places } from "./places.ts";
 
-// Reports of readers (ADR-0052): the one writer of `reader_reports`. **Nobody may find out who reported.** `create` gets no user, only a key
+// Reports of readers (ADR-0052): the one writer of `reader_reports`. **The name of who reported is stored nowhere.** `create` gets no user, only a key
 // for the limit that never leaves the memory; it logs nothing, records no audit event and answers nothing. Never add a name, a time
 // or a log line there: `test/reader-report-privacy.test.ts` lists what would give the name back.
 
@@ -112,11 +112,10 @@ export class ReaderReportService {
     if (element === undefined || (input.step !== undefined && step === undefined)) {
       throw new ApiProblem("element_not_found", "No such element or step in the version");
     }
-    // The department as it is now; one that is renamed at this moment follows with the next upkeep.
+    // One that is renamed at this very moment follows with the next upkeep.
     const now = (await models.compiledCommit(head)).model;
-    const department = answeringDepartment(
-      elementAt(now, input.element) === undefined ? read : now,
-      input.element,
+    const department = await this.asOnMain(
+      answeringDepartment(elementAt(now, input.element) === undefined ? read : now, input.element),
     );
     await this.db.transaction(async (tx) => {
       // Two at once must not pass the limit together.
@@ -468,7 +467,7 @@ export class ReaderReportService {
   }
 
   /**
-   * A department that was renamed only in the version that ended does not exist where its reports went: there the element tells who answers.
+   * A department that was renamed only in the version that ended is none on `main`: where its reports went, the element tells who answers.
    */
   private async keepDepartments(ref: string, rows: readonly Row[]): Promise<void> {
     if (rows.every(({ department }) => department === null)) return;
@@ -476,14 +475,32 @@ export class ReaderReportService {
     if (now === null) return;
     const { model } = now.result;
     for (const row of rows) {
-      if (row.department === null || elementAt(model, row.department) !== undefined) continue;
+      if (row.department === null || (await this.asOnMain(row.department, null)) !== null) continue;
       const place = await this.places.standingAt(now.commit, { ...row, element: row.elementKey });
       if (place.gone === "element") continue;
       await this.db
         .update(readerReports)
-        .set({ department: answeringDepartment(model, place.element) })
+        .set({ department: await this.asOnMain(answeringDepartment(model, place.element)) })
         .where(eq(readerReports.id, row.id));
     }
+  }
+
+  /**
+   * The department by the name it has on `main`, which the roles of the KeyUsers use: a scenario may still have an older one. `otherwise`, by default
+   * the name itself, when `main` has none.
+   */
+  private async asOnMain<T extends string | null>(
+    department: T,
+    otherwise: T | null = department,
+  ): Promise<string | null> {
+    if (department === null) return null;
+    const main = await this.deps.models.getCompiled("main");
+    if (main === null) return otherwise;
+    const isDepartment = (key: string) => elementAt(main.result.model, key)?.kind === "department";
+    if (isDepartment(department)) return department;
+    const history = await this.deps.history(main.commit);
+    const names = await history.settle(() => history.keysSince(department));
+    return [...names].find(isDepartment) ?? otherwise;
   }
 
   /** A deleted branch settles its reports at once: a scenario of the same name may follow. Never fails the write. */
@@ -534,19 +551,12 @@ export class ReaderReportService {
       .selectDistinct({ department: readerReports.department })
       .from(readerReports)
       .where(isNotNull(readerReports.department));
-    if (known.length === 0) return;
-    const main = await this.deps.models.getCompiled("main");
-    if (main === null) return;
-    const isDepartment = (key: string) => elementAt(main.result.model, key)?.kind === "department";
     for (const { department } of known) {
-      if (department === null || isDepartment(department)) continue;
-      const history = await this.deps.history(main.commit);
-      const names = await history.settle(() => history.keysSince(department));
-      const to = [...names].find(isDepartment);
-      if (to === undefined) continue;
+      const now = await this.asOnMain(department);
+      if (department === null || now === department) continue;
       await this.db
         .update(readerReports)
-        .set({ department: to })
+        .set({ department: now })
         .where(eq(readerReports.department, department));
     }
   }

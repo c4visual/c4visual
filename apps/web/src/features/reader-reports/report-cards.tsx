@@ -7,7 +7,7 @@ import type { DocumentTarget, OrgKey } from "@c4visual/model";
 import { elementsOfKind, isElementKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type FocusEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
@@ -39,6 +39,7 @@ export function ReportsPanel(props: {
 }) {
   const { t } = useTranslation();
   const reports = useReaderReports(props.currentRef).filter(props.matches);
+  const focus = useFocusAfterCard(reports.length, () => document.querySelector("main"));
   if (reports.length === 0) return null;
   return (
     <Panel
@@ -47,6 +48,7 @@ export function ReportsPanel(props: {
       hint={t("readerReports.panelHint")}
       className="print:hidden"
       data-reader-reports=""
+      {...focus}
     >
       <ReportList currentRef={props.currentRef} reports={reports} />
     </Panel>
@@ -70,6 +72,34 @@ export function LostReportsPanel(props: { readonly currentRef: string }) {
   );
 }
 
+/**
+ * A card that goes takes its button along, and with it the focus of whoever pressed it, who would start again at the top of the page. Then
+ * `next` has it: only after a card, never because a list became shorter by itself.
+ */
+export function useFocusAfterCard(cards: number, next: () => HTMLElement | null) {
+  const held = useRef(false);
+  const before = useRef(cards);
+  const target = useRef(next);
+  target.current = next;
+  useLayoutEffect(() => {
+    const fewer = cards < before.current;
+    before.current = cards;
+    const { activeElement } = document;
+    if (fewer && held.current && (activeElement === null || activeElement === document.body)) {
+      target.current()?.focus({ preventScroll: true });
+    }
+  }, [cards]);
+  return {
+    onFocusCapture: () => {
+      held.current = true;
+    },
+    // Without a next element the focused one went away, or somebody clicked beside it.
+    onBlurCapture: (event: FocusEvent) => {
+      if (event.relatedTarget !== null) held.current = false;
+    },
+  };
+}
+
 export function ReportList(props: {
   readonly currentRef: string;
   readonly reports: readonly ReaderReport[];
@@ -82,17 +112,8 @@ export function ReportList(props: {
   const open = props.reports.filter(({ state }) => state === "open");
   const closed = props.reports.filter(({ state }) => state !== "open");
   const shown = open.length + (all ? closed.length : 0);
-  // A card that goes takes its button along, and with it the focus of whoever pressed it: then the list has it.
   const root = useRef<HTMLDivElement>(null);
-  const before = useRef(shown);
-  useLayoutEffect(() => {
-    const fewer = shown < before.current;
-    before.current = shown;
-    const { activeElement } = document;
-    if (fewer && (activeElement === null || activeElement === document.body)) {
-      root.current?.focus({ preventScroll: true });
-    }
-  }, [shown]);
+  const focus = useFocusAfterCard(shown, () => root.current);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group that can have the focus, no form
     <div
@@ -101,6 +122,7 @@ export function ReportList(props: {
       aria-label={t("readerReports.panel", { count: props.reports.length })}
       tabIndex={-1}
       className={cn("outline-none", props.className)}
+      {...focus}
     >
       <ul className="m-0 list-none p-0">
         {[...open, ...(all ? closed : [])].map((report) => (

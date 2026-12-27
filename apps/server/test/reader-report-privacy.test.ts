@@ -7,7 +7,7 @@ import { LoadMonitor } from "../src/load-monitor.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 import { DOCUMENT, useReportWorld } from "./reader-report-world.ts";
 
-// Nobody can find out who reported something (ADR-0052 §3): not from the table, the audit log, the server's log, an error or the order of
+// The name of who reported something is stored nowhere (ADR-0052 §3): not in the table, the audit log, the server's log, an error or the order of
 // the ids. Each test here is one way a name or a time would come back.
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
 

@@ -448,6 +448,39 @@ describe("what is open", () => {
     });
   });
 
+  test("the last report goes: the focus is on the page's content, and only when a card had it", async () => {
+    const s = server({ reports: [report()] });
+    const { user } = await open(DOCUMENT, s, KEYUSER);
+    await user.click(await screen.findByRole("button", { name: /Weitere Aktionen/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Endgültig löschen …" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Endgültig löschen" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Hinweise/ })).toBeNull());
+    await waitFor(() => expect(document.activeElement?.id).toBe("content"));
+  });
+
+  test("another step has fewer reports: the list does not take the focus", async () => {
+    localStorage.setItem("c4v.processComments.rail", "open");
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    const at = (step: string, id: string) =>
+      report({ id: report().id.replace("0001", id), element: "process:annehmen", step });
+    const s = server({
+      reports: [at("scannen", "0001"), at("scannen", "0002"), at("buchen", "0003")],
+    });
+    const { user, router } = await open(`${PROCESS}?step=scannen`, s, KEYUSER);
+    await waitFor(() => expect(document.querySelectorAll("[data-reader-report]")).toHaveLength(2));
+    await user.click(document.body);
+    await act(() =>
+      router.navigate({
+        to: "/r/$ref/process/$id",
+        params: { ref: "main", id: "annehmen" },
+        search: { step: "buchen" },
+      }),
+    );
+    await waitFor(() => expect(document.querySelectorAll("[data-reader-report]")).toHaveLength(1));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   test("passed on twice, it goes where the dialog says each time", async () => {
     const s = server({ reports: [report()] });
     const { user } = await open(DOCUMENT, s, EXPERT);

@@ -257,7 +257,7 @@ export interface ContractRouteOptions extends RouteOptions {
    */
   readonly fileLimits?: FileChangesLimits;
   /**
-   * Nobody may find out who called the route (ADR-0052): `request.log` is silent, so there is no request line and none with the user
+   * Who calls the route is written nowhere (ADR-0052): `request.log` is silent, so there is no request line and none with the user
    * id. The app logs a refusal or failure by route and status alone (`anonymous-routes.ts`). The handler logs nothing itself.
    */
   readonly anonymous?: true;

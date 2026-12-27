@@ -15,8 +15,8 @@ as a report about the person who wrote it, or about the one who worked by it.
 
 The forces:
 
-- **Nobody can find out who reported.** A company with a works council relies on that promise. It is broken by one place
-  that knows, not by the table alone.
+- **The name is stored nowhere.** A company with a works council relies on that, so no other place may hold it either: not the
+  audit log, not a line of the server's log, not an error.
 - **The department must be able to work with a report:** what it is about, which version was read, roughly when.
 - **The next reader must be warned**, also when nobody has answered yet.
 - **C4visual is no ticket system.** Without a name there is no answer and no question back.
@@ -86,12 +86,13 @@ tables stay as they were. The dialog promises „Ihr Name wird nicht gespeichert
 - **When a version ends, its reports move:** those of a proposal to its target once it is merged, declined or withdrawn; those of a
   scenario to `main` once it is merged into `main` or archived. This follows from the state of the proposal and the scenario, checked before every
   read, so a crash loses none.
-- The department is set when the report is made and by passing it on. It follows a rename of the department.
+- The department is set when the report is made and by passing it on, by its name on `main`. It follows a rename there. When a version ends
+  whose department `main` does not know, the element tells again who answers.
 
 ### 6. From a report to the correction
 
-A report leads to the editor of its document, to a new document at that place, to the process editor or to the form of the
-element. The proposal or commit made from it is remembered beside the report. Once it is in, the app offers to close the
+A report leads to the editor of its document, to a new document at that place, to the process editor or to the declaration of
+the element in the editor (systems and interfaces have no guided form). The proposal or commit made from it is remembered beside the report. Once it is in, the app offers to close the
 report. It never closes one by itself.
 
 ## Why reports are not comments

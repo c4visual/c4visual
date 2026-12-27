@@ -3,13 +3,14 @@
  * whole process. What is reported can be the step or one of its documents; the person chooses.
  */
 import type { Process } from "@c4visual/model";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProcessDocuments } from "../documents/process-documents";
 import type { InstructionStep } from "../documents/process-instructions";
 import type { Compiled } from "../views/compiled";
 import { OpenReportsLine } from "./open-reports";
 import { type NamedPlace, ReportButton } from "./report-button";
-import { ReportList } from "./report-cards";
+import { ReportList, useFocusAfterCard } from "./report-cards";
 import { type ReportPlace, useReaderReports } from "./reports-data";
 
 export function StepReports(props: {
@@ -42,8 +43,16 @@ export function StepReports(props: {
   const here = (place: ReportPlace) =>
     ofProcess(place) || listed.some(({ key }) => key === place.element);
   const reports = useReaderReports(currentRef).filter(here);
+  const root = useRef<HTMLDivElement>(null);
+  const focus = useFocusAfterCard(reports.length, () => root.current);
   return (
-    <div className="flex flex-col gap-3 border-border border-t pt-3" data-step-reports="">
+    <div
+      ref={root}
+      tabIndex={-1}
+      className="flex flex-col gap-3 border-border border-t pt-3 outline-none"
+      data-step-reports=""
+      {...focus}
+    >
       <OpenReportsLine currentRef={currentRef} matches={here} className="mx-[18px]" />
       <div className="px-[18px] pb-3 empty:hidden">
         <ReportButton currentRef={currentRef} commit={compiled.commit} places={places} inline />
@@ -53,7 +62,8 @@ export function StepReports(props: {
           <h3 className="m-0 border-border border-t px-[18px] pt-3 font-semibold text-sm">
             {t("readerReports.panel", { count: reports.length })}
           </h3>
-          <ReportList currentRef={currentRef} reports={reports} named />
+          {/* Another step is another list, not a shorter one. */}
+          <ReportList key={step?.id ?? ""} currentRef={currentRef} reports={reports} named />
         </section>
       )}
     </div>
