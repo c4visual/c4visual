@@ -66,8 +66,10 @@ ${document("zollpapiere", "Zollpapiere", `${instruction}\n    describes verzolle
     "departments/einkauf/einkauf.c4v",
     `department einkauf "Einkauf" {
   role einkaeufer "Einkäufer/in"
+  role leiter "Lagerleitung"
   process bestellen "Bestellen" { step anlegen "Anlegen" { role einkaeufer  system erp } }
-${document("bestellung", "Bestellung anlegen", `${instruction}\n    describes bestellen step "anlegen"`)}}
+  process freigeben "Freigeben" { step pruefen "Prüfen" { role leiter  system erp } }
+${document("bestellung", "Bestellung anlegen", `${instruction}\n    describes bestellen step "anlegen"`)}${document("regeln", "Einkaufsregeln", `${instruction}\n    describes freigeben`)}}
 `,
   ],
 ]);
@@ -89,6 +91,7 @@ describe("the groups", () => {
   test("by process and by name, archived processes behind, documents of none last", () => {
     expect(names()).toEqual([
       ["Bestellen", "Bestellung anlegen"],
+      ["Freigeben", "Einkaufsregeln"],
       ["Verzollen", "Zollpapiere"],
       ["Ware annehmen", "Ablauf Ärmellager", "Lieferschein scannen"],
       ["Ware auf Papier annehmen", "Papierformular"],
@@ -182,14 +185,54 @@ describe("the page", () => {
 
     const linked = await open("/r/main/instructions?department=org%3Aeinkauf");
     await screen.findByRole("link", { name: "Bestellung anlegen" });
-    expect(groups()).toEqual(["Bestellen"]);
+    expect(groups()).toEqual(["Bestellen", "Freigeben"]);
     // Another department drops the role; everything again forgets the choice.
     await linked.user.selectOptions(screen.getByLabelText("Abteilung"), "");
-    expect(groups()).toHaveLength(5);
+    expect(groups()).toHaveLength(6);
     linked.unmount();
     await open("/r/main/instructions");
     await screen.findByRole("link", { name: "Hausordnung" });
-    expect(groups()).toHaveLength(5);
+    expect(groups()).toHaveLength(6);
+  });
+
+  test("what is chosen keeps its name on a list where it has no document", async () => {
+    const { user } = await open(
+      "/r/main/instructions?department=org%3Aeinkauf&role=role%3Aeinkauf.leiter",
+    );
+    await user.click(await screen.findByRole("button", { name: "Testfälle (1)" }));
+    const chosen = (label: string) =>
+      (screen.getByLabelText(label) as HTMLSelectElement).selectedOptions[0]?.textContent;
+    expect([chosen("Abteilung"), chosen("Rolle")]).toEqual(["Einkauf", "Lagerleitung"]);
+  });
+
+  test("roles of one name are told apart by their department", async () => {
+    await open("/r/main/instructions");
+    const select = within(await screen.findByLabelText("Rolle"));
+    expect(select.getAllByRole("option").map((one) => one.textContent)).toEqual([
+      "Alle Rollen",
+      "Einkäufer/in",
+      "Lagerist/in",
+      "Lagerleitung · Einkauf",
+      "Lagerleitung · Lager",
+      "Zollbeauftragte/r",
+    ]);
+  });
+
+  test("the sidebar's entry starts again, the search field included", async () => {
+    const { user, router } = await open("/r/main/instructions?q=zoll");
+    const field = await screen.findByRole<HTMLInputElement>("searchbox", {
+      name: /Anleitung, Prozess/,
+    });
+    expect(groups()).toEqual(["Verzollen"]);
+    const nav = within(screen.getByRole("navigation", { name: "Hauptnavigation" }));
+    await user.click(nav.getByRole("link", { name: "Anleitungen" }));
+    await waitFor(() => expect(field.value).toBe(""));
+    expect(router.state.location.search).toEqual({});
+    expect(groups()).toHaveLength(6);
+    // What is typed letter by letter stays as typed.
+    await user.type(field, "zoll");
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ q: "zoll" }));
+    expect(field.value).toBe("zoll");
   });
 
   test("searches while typing and says when nothing fits", async () => {

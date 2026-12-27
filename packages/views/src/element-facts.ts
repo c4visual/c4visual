@@ -237,8 +237,8 @@ export function elementFacts(
   model: CompanyModel,
   diagnostics: readonly Diagnostic[],
   key: string,
-  /** Who performs a step by its lane, for a role's documents; without it only the steps' own roles count. */
-  stepSequences: StepSequences = {},
+  /** Who performs a step by its lane, for a role's documents. */
+  stepSequences: StepSequences,
 ): ElementFacts | undefined {
   const element = findElement(model, key);
   if (element === undefined) return undefined;

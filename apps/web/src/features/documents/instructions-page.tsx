@@ -5,7 +5,7 @@
  */
 import { isElementKey, type OrgKey, type RoleKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
@@ -86,6 +86,14 @@ function Instructions({
   }, [restored]);
   const list = search.list ?? "instructions";
   const [query, setQuery] = useState(search.q ?? "");
+  // The field is ahead of the address while somebody types; a value it did not write comes from a link or the back
+  // button, and the field follows it.
+  const written = useRef<(string | undefined)[]>([]);
+  useEffect(() => {
+    const index = written.current.indexOf(search.q);
+    if (index === -1) setQuery(search.q ?? "");
+    written.current = written.current.slice(index + 1);
+  }, [search.q]);
   const searchId = useId();
 
   const counts = useMemo(() => instructionCounts(model), [model]);
@@ -102,10 +110,26 @@ function Instructions({
     setRemembered(choice);
     onSearch({ ...search, department: undefined, role: undefined, ...choice });
   };
-  const options = (keys: readonly (OrgKey | RoleKey)[]) => {
+  // What is chosen stays an option, also on a list where it has no document.
+  const options = <K extends OrgKey | RoleKey>(offered: readonly K[], chosen: K | undefined) => {
     const { compare } = new Intl.Collator(locale);
-    return keys
-      .map((key) => ({ value: key, label: nameOf(model, key) }))
+    const keys = new Set(offered);
+    if (chosen !== undefined && findElement(model, chosen)) keys.add(chosen);
+    const names = [...keys].map((key) => nameOf(model, key));
+    return [...keys]
+      .map((value) => {
+        const name = nameOf(model, value);
+        const element = findElement(model, value);
+        // Two departments may each have a role „Leitung“.
+        const shared = names.indexOf(name) !== names.lastIndexOf(name);
+        return {
+          value,
+          label:
+            shared && element?.kind === "role"
+              ? `${name} · ${nameOf(model, element.department)}`
+              : name,
+        };
+      })
       .sort((a, b) => compare(a.label, b.label));
   };
   const total = new Set(groups.flatMap(({ documents }) => documents.map((one) => one.document.key)))
@@ -123,9 +147,11 @@ function Instructions({
           maxLength={200}
           placeholder={t("documents.list.search")}
           onChange={(event) => {
-            const q = event.currentTarget.value;
-            setQuery(q);
-            onSearch({ ...search, q: q.trim() === "" ? undefined : q });
+            const value = event.currentTarget.value;
+            const q = value.trim() === "" ? undefined : value;
+            setQuery(value);
+            if (q !== search.q) written.current.push(q);
+            onSearch({ ...search, q });
           }}
           className="min-h-11 w-full max-w-[420px] rounded-lg border border-border-input bg-surface px-3 text-base text-text placeholder:text-text-muted"
         />
@@ -135,7 +161,7 @@ function Instructions({
               label={t("explore.filters.department.label")}
               value={department}
               allLabel={t("explore.filters.department.all")}
-              options={options(choices.departments) as { value: OrgKey; label: string }[]}
+              options={options(choices.departments, department)}
               parse={(value) => (isElementKey(value, "org") ? value : undefined)}
               // A role of another department would leave an empty list behind.
               onChange={(next) => choose({ department: next, role: undefined })}
@@ -144,7 +170,7 @@ function Instructions({
               label={t("documents.list.role")}
               value={role}
               allLabel={t("documents.list.allRoles")}
-              options={options(choices.roles) as { value: RoleKey; label: string }[]}
+              options={options(choices.roles, role)}
               parse={(value) => (isElementKey(value, "role") ? value : undefined)}
               onChange={(next) => choose({ department, role: next })}
             />
