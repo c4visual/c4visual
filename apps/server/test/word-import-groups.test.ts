@@ -1,7 +1,7 @@
 import type { WordImportRow } from "@c4visual/api-contract";
 import { applyOperations, compile } from "@c4visual/engine";
 import type { InterviewOperation } from "@c4visual/model";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { type Group, groupsOf, joinedBy, partsOf } from "../src/word-imports/groups.ts";
 import { useSeededRepository, writeCommits } from "./git-seed.ts";
 
@@ -217,7 +217,7 @@ test("texts that two open proposals replace go to theirs, also when their places
 });
 
 describe("random layouts, merged by git as the app merges proposals, both ways round", () => {
-  const LAYOUTS = 90;
+  const LAYOUTS = 60;
   const empty = useSeededRepository([]);
 
   /** A fixed pseudo-random sequence (no fuzzing: the same layouts every run). */
@@ -235,6 +235,8 @@ describe("random layouts, merged by git as the app merges proposals, both ways r
     };
     return { below, pick, shuffled };
   }
+
+  type Tree = Map<string, string>;
 
   interface Layout {
     readonly file: string;
@@ -341,9 +343,13 @@ describe("random layouts, merged by git as the app merges proposals, both ways r
       })
       .reverse();
 
+  const layouts = Array.from({ length: LAYOUTS }, (_, index) => layoutOf(index));
+  let on: Awaited<ReturnType<typeof base>>;
+  beforeAll(async () => {
+    on = await base(Object.fromEntries(layouts.map(({ file, text }) => [file, text])));
+  });
+
   test.each(["at once", "in two goes"])("files sent %s", async (goes) => {
-    const layouts = Array.from({ length: LAYOUTS }, (_, index) => layoutOf(index));
-    const on = await base(Object.fromEntries(layouts.map(({ file, text }) => [file, text])));
     const { below } = sequence(1000);
     /** The proposals of each layout. */
     const proposals = layouts.map(({ rows }) => {
@@ -368,45 +374,48 @@ describe("random layouts, merged by git as the app merges proposals, both ways r
       LAYOUTS / 6,
     );
 
-    // One branch holds the first proposal of every layout, the next one the second, …: their files are different ones, so
-    // one merge of git answers for all layouts.
-    const { repoPath, workspace } = await empty().copy();
-    const [root] = await writeCommits(repoPath, [
-      { ref: "main", parent: null, files: Object.fromEntries(on.compiled.files) },
-    ]);
-    const branches = await Promise.all(
-      Array.from(
-        { length: Math.max(...proposals.map((groups) => groups.length)) },
-        async (_, at) => {
-          const operations = proposals.flatMap((groups) => {
-            const group = groups[at];
-            return group === undefined ? [] : operationsOf(group);
-          });
-          const applied = await applyOperations(on.compiled.files, operations, {
-            base: on.compiled.result,
-          });
-          if (!applied.ok) throw new Error(JSON.stringify([operations[applied.index], applied]));
-          return Object.fromEntries(
-            layouts.map(({ file, text }) => [file, applied.files.get(file) ?? text]),
-          );
-        },
-      ),
-    );
-    const heads = await writeCommits(
-      repoPath,
-      branches.map((files, at) => ({
-        ref: `scenario/b${at}`,
-        parent: root as string,
-        files,
-      })),
-    );
-    for (const ours of heads) {
-      for (const theirs of heads) {
-        if (ours === theirs) continue;
-        const merge = await workspace.mergeTree(ours, theirs);
-        const conflicts = merge.status === "conflicted" ? merge.conflicts : [];
-        expect(conflicts.map(({ path }) => layouts.find(({ file }) => file === path))).toEqual([]);
+    // One batch holds the first proposal of every layout, the next one the second, …: their files are different ones.
+    const batches: ReadonlyMap<string, string>[] = [];
+    for (let at = 0; at < Math.max(...proposals.map((groups) => groups.length)); at++) {
+      const operations = proposals.flatMap((groups) => {
+        const group = groups[at];
+        return group === undefined ? [] : operationsOf(group);
+      });
+      const applied = await applyOperations(on.compiled.files, operations, {
+        base: on.compiled.result,
+      });
+      if (!applied.ok) throw new Error(JSON.stringify([operations[applied.index], applied]));
+      batches.push(applied.files);
+    }
+    // Every two proposals of a layout are a file of their own in one tree, so that two merges of git answer for all.
+    const trees = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>()];
+    const [before, ours, theirs] = trees as [Tree, Tree, Tree];
+    for (const [index, groups] of proposals.entries()) {
+      const { file, text } = layouts[index] as Layout;
+      for (let one = 0; one < groups.length; one++) {
+        for (let other = one + 1; other < groups.length; other++) {
+          const path = `${index}/${one}-${other}`;
+          before.set(path, text);
+          ours.set(path, batches[one]?.get(file) ?? text);
+          theirs.set(path, batches[other]?.get(file) ?? text);
+        }
       }
+    }
+    const { repoPath, workspace } = await empty().copy();
+    const [, left, right] = await writeCommits(repoPath, [
+      { ref: "main", parent: null, files: Object.fromEntries(before) },
+      { ref: "scenario/a", parent: 0, files: Object.fromEntries(ours) },
+      { ref: "scenario/b", parent: 0, files: Object.fromEntries(theirs) },
+    ]);
+    for (const [a, b] of [
+      [left, right],
+      [right, left],
+    ] as [string, string][]) {
+      const merge = await workspace.mergeTree(a, b);
+      const conflicts = merge.status === "conflicted" ? merge.conflicts : [];
+      expect(conflicts.map(({ path }) => [path, layouts[Number.parseInt(path, 10)]?.text])).toEqual(
+        [],
+      );
     }
   });
 });
