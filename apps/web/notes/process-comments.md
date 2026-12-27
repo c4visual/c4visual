@@ -12,19 +12,22 @@
   clears only the text it sent, what was typed meanwhile stays. With `openForm` it takes part in
   the page's one-form host (the step details' entry: typed text asks „Änderungen verwerfen?“
   before another step shows, #425). The rail's entry has no `openForm`: it follows the chosen step
-  and keeps its text.
+  and keeps its text. `draft` (a ref of the parent) keeps
+  typed text while the entry is unmounted: the rail collapsed, the presentation's popover closed (#561).
 - `comment-thread.tsx`: one comment, its replies and the caller's actions as the answer allows
   (`canResolve`, `canDelete`, replies' `canDelete`); one error line for the last write (every
   write resets the others), a reply's delete disabled while one runs.
-- `comments-rail.tsx`: „Kommentare“ on the process page as a rail beside the Flow panel (#450):
-  `CommentsRow` puts the Flow panel and the rail in one row from a 1280px window on (a media
+- `comments-panel.tsx`: „Kommentare“ on the process page, a tab of the rail beside the Flow panel (#450): the quick entry
+  on top, on the step chosen on the diagram or in the step list (`step`; „Bezug“ turns it to the process until another
+  step is chosen; no key per target, so the typed text stays), then „Offene | Alle“ and the threads.
+- `process-journey/process-rail.tsx`: the rail itself, with „Kommentare“ and „Anleitungen“ as tabs
+  ([documents.md](documents.md)); without comments (another ref) the instructions alone under a heading.
+  `RailRow` puts the Flow panel and the rail in one row from a 1280px window on (a media
   query, `min-[80rem]:`, never a container query: a query container would hold the presented
-  diagram, which is `position: fixed`), below it in a narrower one. Open, „Kommentare (n)“ (n the
-  open ones, „n offen“ for a screen reader), the quick entry on top, on the step chosen on the
-  diagram or in the step list (`step`; „Bezug“ turns it to the process until another step is
-  chosen; no key per target, so the typed text stays), then „Offene | Alle“ and the threads; beside
-  the flow the rail is as tall as the Flow panel (at least 440px) and its list scrolls. Collapsed,
-  a strip whose one button („Kommentare aufklappen, n offen“) opens it; both toggles carry
+  diagram, which is `position: fixed`), below it in a narrower one. Beside
+  the flow the rail is as tall as the Flow panel (at least 440px) and its lists scroll. Both tabs stay mounted while it
+  is open, so changing between them loses nothing; the tab is `c4v.processRail.tab`. Collapsed,
+  a strip whose one button opens it and names both numbers; both toggles carry
   `aria-expanded` and hand the focus to the other. The choice is per browser,
   `c4v.processComments.rail` (`open` | `collapsed`, `preferences/storage.ts`); without one the
   rail starts collapsed, so the diagram fits on first view (owner, #450). A toggle calls the

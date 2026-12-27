@@ -310,6 +310,7 @@ export function PresentationInstruction(props: Props) {
       </PopoverTrigger>
       <PopoverContent
         aria-label={t("documents.process.title")}
+        collisionPadding={12}
         className="flex w-[560px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden"
       >
         <ProcessInstructions {...props} className="min-h-0 flex-1" />

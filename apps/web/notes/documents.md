@@ -23,5 +23,14 @@ browser prints. The QR code is one SVG path from `uqr`.
 
 **Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has. No Monaco: this page is for every audience.
 
-`DocumentMarkdown` (or `useMarkdownTree` with `MarkdownView`) is the renderer for every other place that shows a
-document. The interview's `AssistantMarkdown` stays apart: it shows no links on purpose.
+**Beside the diagram** (#561). `process-documents.ts` (pure) lists the documents of a process and its steps in the order
+of `stepSequences`; `process-instructions.tsx` shows them, in the rail of the process page
+(`process-journey/process-rail.tsx`) and in the presentation bar. The page owns the chosen step and counts each choice
+(`InstructionStep.choice`): a new number starts the list over, also for the same step. Opening a step's document from
+the whole list goes through the page's `choose`, so the one-form guard may refuse it; what was opened is only set in its
+`then`. A hidden tab loads no text (`visible`). A drawn task without a `step` is no journey step: `drawnStep`
+(`process-journey-page.tsx`) makes it one the page can choose when it has a document. `document-approval.tsx` words the
+line on the approval for every place.
+
+`DocumentMarkdown` (or `useMarkdownTree` with `MarkdownView`; `dense` for a narrow column) is the renderer for every
+other place that shows a document. The interview's `AssistantMarkdown` stays apart: it shows no links on purpose.

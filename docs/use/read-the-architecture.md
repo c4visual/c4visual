@@ -253,6 +253,26 @@ In a [scenario](scenarios.md) the page shows the text for the future. **Compare 
 that is valid today, with the differences highlighted.
 
 A document kept in another system is marked **external**; **Open in the other system** leads there.
+
+### Read an instruction beside the diagram
+
+On the page of a process you read its instructions next to the flow, in a review session or on your own. A step
+with an instruction carries a small sheet of paper in the flow and in the list of steps; the legend calls it **has an
+instruction**.
+
+1. Beside the flow, choose **Expand comments and instructions**, then the tab **Instructions**. The number in it
+   counts the documents: first those of the whole process, then those of its steps in order.
+2. *Click a step* in the flow or in the list of steps: only its instruction stays and opens at once. When the step has
+   several, *click the one* you need. **All instructions** brings back the whole list.
+3. Read the text and who approved it, and *click a picture* to enlarge it. **Open** leads to the document's page, where
+   you print it.
+4. Is something wrong? Change to **Comments**: your remark is noted on the step whose instruction you just read.
+   What you had already typed there is still there.
+
+When a step is described in a [process of its own](#when-a-step-has-a-process-of-its-own), the instructions of that
+process stand with the step too. A process of a value stream without a work instruction says **There is no work
+instruction for this process yet.** While presenting, **Instruction** in the bar opens the same text over the diagram.
+In a scenario or a proposal there are no comments, so **Instructions** stands there alone, with the text of that version.
 3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
    its process. A click opens that process at the step. A process no step is linked to has no **Used
    by**.
@@ -280,7 +300,7 @@ change: the model stays as it is until someone proposes the change.
 ![The comments on Order-to-Cash after a review: a change request on a step with a reply, a question on another step and a note on the process, each with its state, beside the flow, the field for a new comment above them](../img/process-comments-en.png "Comments on Order-to-Cash, noted during a review.")
 
 1. **Comments** beside the flow lists the comments on the process and its steps; the number in its
-   heading counts the open ones. **Open** shows the open ones, **All** every one. A step's comment
+   tab counts the open ones. **Open** shows the open ones, **All** every one. A step's comment
    names its step: a click shows that step. In a narrow window **Comments** sits below the flow.
 2. To comment, write into the field at the top of **Comments**, pick the **Kind** (**Note** unless
    you choose **Change request**, **Question** or **Problem**) and choose **Add comment**.
@@ -292,9 +312,10 @@ change: the model stays as it is until someone proposes the change.
 4. While presenting, **Comment** in the bar opens the field without leaving the presentation: on
    the step you clicked, or on the process (**About**).
 
-At first **Comments** is a narrow strip beside the flow with the number of open comments, so the
-diagram gets the whole width. **Expand comments** opens it and fits the diagram to the narrower
-flow; **Collapse comments** folds it back. Your browser remembers the choice.
+At first **Comments** is a narrow strip beside the flow with the number of open comments and of
+[instructions](#read-an-instruction-beside-the-diagram), so the diagram gets the whole width. **Expand
+comments and instructions** opens it and fits the diagram to the narrower flow; **Collapse comments and
+instructions** folds it back. Your browser remembers the choice and the tab.
 
 Under a comment, **Reply** adds a short answer. Experts, admins and the key users of the process's
 department set the **State**: **open**, **done** or **rejected**; the comment then names who did
