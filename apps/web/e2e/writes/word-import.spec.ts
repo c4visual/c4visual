@@ -3,11 +3,10 @@
 // where they are accepted in one go. `main` stays as it is. A Key-User sees the same page on a phone.
 import { ProposalSummary } from "@c4visual/api-contract";
 import type { Page } from "@playwright/test";
-import { drawing } from "../support/documents";
 import { signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
-import { wordFile } from "../support/word";
+import { savedByWord, screenPicture, type UploadedFile, wordFile } from "../support/word";
 import { asAdmin, runId } from "../support/writes";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -18,26 +17,32 @@ const slug = id.replace(/_/g, "-");
 const SCENARIO = `scenario/${slug}`;
 const REF = encodeURIComponent(SCENARIO);
 
+const SAVED_BY_WORD = "Schulung_neue_Kollegen";
+
 /** Ten files; two of them have the same name, as in two folders of a network drive. */
-const FILES = [
-  "Auftrag_erfassen",
-  "Auftrag_bestaetigen",
-  "Drucker_einrichten",
-  "Bestellung_anlegen",
-  "Bestellung_freigeben",
-  "Drucker_einrichten",
-  "Monatsabschluss",
-  "Neustart_nach_Stoerung",
-  "Schulung_neue_Kollegen",
-  "Ladeliste_pruefen",
-].map((name, index) =>
-  wordFile(
-    `${name}.docx`,
-    `${name.replaceAll("_", " ")} ${id}`,
-    ["Öffnen Sie die Maske.", "Prüfen Sie die Angaben und speichern Sie."],
-    index === 0 ? drawing(`${id}-word`, 640, 320) : undefined,
-  ),
-);
+const filesWith = (picture?: Buffer): UploadedFile[] =>
+  [
+    "Auftrag_erfassen",
+    "Auftrag_bestaetigen",
+    "Drucker_einrichten",
+    "Bestellung_anlegen",
+    "Bestellung_freigeben",
+    "Drucker_einrichten",
+    "Monatsabschluss",
+    "Neustart_nach_Stoerung",
+    "Schulung_neue_Kollegen",
+    "Ladeliste_pruefen",
+  ].map((name, index) =>
+    // One of them was saved by Word itself.
+    name === SAVED_BY_WORD
+      ? savedByWord(`${name}.docx`)
+      : wordFile(
+          `${name}.docx`,
+          name.replaceAll("_", " "),
+          ["Öffnen Sie die Maske.", "Prüfen Sie die Angaben.", "Speichern Sie den Vorgang."],
+          index === 0 ? picture : undefined,
+        ),
+  );
 
 const row = (page: Page, index: number) => page.locator("[data-file]").nth(index);
 const bar = (page: Page, count: number) =>
@@ -70,10 +75,13 @@ test.afterAll(async ({ playwright }) => {
 test("ten Word files become proposals of a scenario and are accepted together", async ({
   page,
 }, info) => {
+  const window = page.viewportSize();
+  const files = filesWith(await screenPicture(page, id));
+  if (window !== null) await page.setViewportSize(window);
   await signIn(page, "expert", `/r/${REF}/instructions`);
   await page.getByRole("link", { name: t("wordImport.page.action"), exact: true }).click();
   await expect(page.getByLabel(t("wordImport.page.target"), { exact: true })).toHaveValue(SCENARIO);
-  await page.locator("[data-word-files]").setInputFiles(FILES);
+  await page.locator("[data-word-files]").setInputFiles(files);
   await expect(page.locator("[data-file]")).toHaveCount(10);
   const missing = page.getByText(t("wordImport.page.missing", { count: 10 }), { exact: true });
   await expect(missing).toBeVisible();
@@ -101,13 +109,26 @@ test("ten Word files become proposals of a scenario and are accepted together", 
     })
     .click();
   const preview = page.getByRole("dialog", { name: "Auftrag_erfassen.docx" });
-  await expect(preview.getByText("Prüfen Sie die Angaben und speichern Sie.")).toBeVisible();
+  await expect(preview.getByRole("heading", { name: "Auftrag erfassen" })).toBeVisible();
+  await expect(preview.getByRole("listitem")).toHaveCount(3);
   const picture = preview.getByRole("img", { name: "Bildschirmmaske" });
   await expect
     .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBe(640);
   await info.attach("preview", { body: await page.screenshot(), contentType: "image/png" });
   await preview.getByRole("button", { name: t("wordImport.page.close"), exact: true }).click();
+  await row(page, 8)
+    .getByRole("button", {
+      name: t("wordImport.page.previewOf", { file: `${SAVED_BY_WORD}.docx` }),
+    })
+    .click();
+  const word = page.getByRole("dialog", { name: `${SAVED_BY_WORD}.docx` });
+  await expect(word.getByRole("heading").nth(1)).toBeVisible();
+  // A long text scrolls inside the dialog, and the way out stays in sight.
+  const close = word.getByRole("button", { name: t("wordImport.page.close"), exact: true });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await info.attach("preview-word", { body: await page.screenshot(), contentType: "image/png" });
+  await close.click();
   await info.attach("table", {
     body: await page.screenshot({ fullPage: true }),
     contentType: "image/png",
@@ -150,7 +171,7 @@ test("ten Word files become proposals of a scenario and are accepted together", 
 test("on a phone the page never scrolls sideways", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "keyuser-vertrieb", `/r/${REF}/instructions/import`);
-  await page.locator("[data-word-files]").setInputFiles(FILES.slice(0, 2));
+  await page.locator("[data-word-files]").setInputFiles(filesWith().slice(0, 2));
   // The name is there already: the import of the Expert.
   await expect(row(page, 0).getByText(t("wordImport.page.exists"))).toBeVisible();
   const widths = () =>

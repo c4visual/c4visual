@@ -492,7 +492,7 @@ function Preview(props: {
   );
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-32px)] w-[860px] flex-col">
+      <DialogContent className="flex w-[860px] flex-col">
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle className="break-all">{props.name}</DialogTitle>
           <DialogDescription className="mt-1">{t("wordImport.page.previewHelp")}</DialogDescription>
