@@ -6344,8 +6344,8 @@
           "other": "{{count}} proposals with documents to approve"
         },
         "changed": {
-          "one": "one document whose step has changed",
-          "other": "{{count}} documents whose step has changed"
+          "one": "one document whose step or system has changed",
+          "other": "{{count}} documents whose step or system has changed"
         },
         "question": {
           "one": "one proposal with requested changes",
@@ -6356,8 +6356,8 @@
           "other": "{{count}} places with open reports"
         },
         "revised": {
-          "one": "one document that was changed together with its step",
-          "other": "{{count}} documents that were changed together with their steps"
+          "one": "one document that was changed together with its step or system",
+          "other": "{{count}} documents that were changed together with their step or system"
         }
       },
       "link": "Open “To do”",
@@ -9058,6 +9058,8 @@
     "checking": "Some things are still being checked. The list completes itself shortly.",
     "conflict": "Conflict",
     "elsewhere": {
+      "changedAny_one": "one document whose step or system has changed",
+      "changedAny_other": "{{count}} documents whose step or system has changed",
       "changed_one": "one document whose step has changed",
       "changed_other": "{{count}} documents whose step has changed",
       "line": "Something also waits in <open>{{ref}}</open>: {{list}}.",
@@ -9069,12 +9071,20 @@
     "empty": "Nothing is waiting.",
     "error": "The list could not be loaded.",
     "fewer": "Show fewer",
+    "hidden": {
+      "switch": "Switch to Key user mode",
+      "text": "What waits for your department is shown in Key user mode."
+    },
     "kind": {
       "approval": "To approve",
       "changed": "Step changed, check the text",
       "question": "Requested changes",
       "report": "Reports from readers",
       "revised": "Changed together with the step"
+    },
+    "kindOfAny": {
+      "changed": "Step or system changed, check the text",
+      "revised": "Changed together with the step or system"
     },
     "loading": "Loading …",
     "navLabel": "{{label}}, {{count}} to do",
@@ -9092,16 +9102,27 @@
       "askedUnnamed": "Asked"
     },
     "report": {
-      "gone": "no longer in this version",
+      "gone": {
+        "element": "no longer in this version",
+        "step": "the step no longer exists"
+      },
       "inProposal": "about an open proposal",
       "open_one": "One open report from {{date}}",
       "open_other": "{{count}} open reports, the latest from {{date}}",
       "unnamedStep": "step without a name"
     },
     "revised": {
-      "by": "{{person}} changed the text and the step together on {{date}}",
-      "byUnnamed": "The text and the step were changed together on {{date}}",
-      "outdated": "The text or the step has just changed. Read the document again."
+      "outdated": "The document, or what it describes, has just changed. Read it again.",
+      "step": {
+        "again": "The step changed once more after that. The document says what changed.",
+        "by": "{{person}} changed the text and the step together on {{date}}",
+        "byUnnamed": "The text and the step were changed together on {{date}}"
+      },
+      "system": {
+        "again": "The system changed once more after that. The document says what changed.",
+        "by": "{{person}} changed the text and the system together on {{date}}",
+        "byUnnamed": "The text and the system were changed together on {{date}}"
+      }
     },
     "title": "To do",
     "unconfirmed": {

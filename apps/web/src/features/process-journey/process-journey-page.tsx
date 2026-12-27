@@ -128,7 +128,8 @@ import { UsedBySection } from "./used-by-section";
 /**
  * `changes`: "Änderungen zeigen" is on (`?changes=true`). `system`: the system whose steps open
  * highlighted (`?system=`, a cell of "Prozesse × Systeme"). `step`: the id of the step it opens at
- * (`?step=`); one the journey does not have is ignored. `onStepChange`: a step was chosen.
+ * (`?step=`); one the journey does not have is ignored. `onStepChange`: a step was chosen. `rail`: the rail opens at
+ * „Anleitungen“, with the reports in view (`?rail=`).
  */
 export function ProcessJourneyPage(props: {
   readonly currentRef: string;
@@ -136,6 +137,7 @@ export function ProcessJourneyPage(props: {
   readonly changes?: boolean;
   readonly system?: JourneySystem;
   readonly step?: string;
+  readonly rail?: "instructions";
   readonly onStepChange: (step: string | undefined) => void;
 }) {
   const { currentRef } = props;
@@ -254,6 +256,7 @@ export function ProcessJourneyPage(props: {
               onStepChange={props.onStepChange}
               {...(props.system === undefined ? {} : { system: props.system })}
               {...(props.step === undefined ? {} : { step: props.step })}
+              {...(props.rail === undefined ? {} : { rail: props.rail })}
             />
           )}
           {process.description && (
@@ -531,6 +534,8 @@ function Journey(props: {
   readonly system?: JourneySystem;
   /** The step it opens at (`?step=`), and what a choice of a step reports. */
   readonly step?: string;
+  /** The rail opens at this tab, whatever the browser remembers. */
+  readonly rail?: "instructions";
   readonly onStepChange: (step: string | undefined) => void;
   readonly onDrawing: (drawing: JourneyDrawing | undefined) => void;
 }) {
@@ -871,6 +876,7 @@ function Journey(props: {
         rail={
           comments.shown || documents.count > 0 || documents.missing || reporting ? (
             <ProcessRail
+              {...(props.rail === undefined ? {} : { openAt: props.rail })}
               {...(comments.shown
                 ? {
                     comments: {
@@ -928,6 +934,7 @@ function Journey(props: {
                           process={props.process}
                           documents={documents}
                           step={instructionStep.chosen}
+                          reveal={props.rail === "instructions"}
                         />
                       </>
                     }

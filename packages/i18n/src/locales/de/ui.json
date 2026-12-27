@@ -6344,8 +6344,8 @@
           "other": "{{count}} Vorschläge mit Dokumenten zur Freigabe"
         },
         "changed": {
-          "one": "ein Dokument, dessen Schritt sich geändert hat",
-          "other": "{{count}} Dokumente, deren Schritt sich geändert hat"
+          "one": "ein Dokument, dessen Schritt oder System sich geändert hat",
+          "other": "{{count}} Dokumente, deren Schritt oder System sich geändert hat"
         },
         "question": {
           "one": "eine offene Rückfrage",
@@ -6356,8 +6356,8 @@
           "other": "{{count}} Stellen mit offenen Hinweisen"
         },
         "revised": {
-          "one": "ein Dokument, das zusammen mit seinem Schritt geändert wurde",
-          "other": "{{count}} Dokumente, die zusammen mit ihrem Schritt geändert wurden"
+          "one": "ein Dokument, das zusammen mit seinem Schritt oder System geändert wurde",
+          "other": "{{count}} Dokumente, die zusammen mit ihrem Schritt oder System geändert wurden"
         }
       },
       "link": "„Zu erledigen“ öffnen",
@@ -9058,6 +9058,8 @@
     "checking": "Einiges wird noch geprüft. Die Liste ergänzt sich gleich.",
     "conflict": "Konflikt",
     "elsewhere": {
+      "changedAny_one": "ein Dokument mit geändertem Schritt oder System",
+      "changedAny_other": "{{count}} Dokumente mit geändertem Schritt oder System",
       "changed_one": "ein Dokument mit geändertem Schritt",
       "changed_other": "{{count}} Dokumente mit geändertem Schritt",
       "line": "Auch in <open>{{ref}}</open> wartet etwas: {{list}}.",
@@ -9069,12 +9071,20 @@
     "empty": "Nichts wartet.",
     "error": "Die Liste konnte nicht geladen werden.",
     "fewer": "Weniger anzeigen",
+    "hidden": {
+      "switch": "Zum Modus Key-User wechseln",
+      "text": "Was für Ihre Abteilung wartet, zeigt der Modus Key-User."
+    },
     "kind": {
       "approval": "Zur Freigabe",
       "changed": "Schritt geändert, Text prüfen",
       "question": "Offene Rückfragen",
       "report": "Hinweise von Lesern",
       "revised": "Zusammen mit dem Schritt geändert"
+    },
+    "kindOfAny": {
+      "changed": "Schritt oder System geändert, Text prüfen",
+      "revised": "Zusammen mit Schritt oder System geändert"
     },
     "loading": "Wird geladen …",
     "navLabel": "{{label}}, {{count}} zu erledigen",
@@ -9092,16 +9102,27 @@
       "askedUnnamed": "Rückfrage"
     },
     "report": {
-      "gone": "gibt es in dieser Version nicht mehr",
+      "gone": {
+        "element": "gibt es in dieser Version nicht mehr",
+        "step": "den Schritt gibt es nicht mehr"
+      },
       "inProposal": "zu einem offenen Vorschlag",
       "open_one": "Ein offener Hinweis vom {{date}}",
       "open_other": "{{count}} offene Hinweise, der letzte vom {{date}}",
       "unnamedStep": "Schritt ohne Namen"
     },
     "revised": {
-      "by": "{{person}} hat am {{date}} Text und Schritt zusammen geändert",
-      "byUnnamed": "Text und Schritt wurden am {{date}} zusammen geändert",
-      "outdated": "Text oder Schritt haben sich gerade geändert. Lesen Sie das Dokument noch einmal."
+      "outdated": "Das Dokument oder das, was es beschreibt, hat sich gerade geändert. Lesen Sie es noch einmal.",
+      "step": {
+        "again": "Danach hat sich der Schritt noch einmal geändert. Was sich geändert hat, steht beim Dokument.",
+        "by": "{{person}} hat am {{date}} Text und Schritt zusammen geändert",
+        "byUnnamed": "Text und Schritt wurden am {{date}} zusammen geändert"
+      },
+      "system": {
+        "again": "Danach hat sich das System noch einmal geändert. Was sich geändert hat, steht beim Dokument.",
+        "by": "{{person}} hat am {{date}} Text und System zusammen geändert",
+        "byUnnamed": "Text und System wurden am {{date}} zusammen geändert"
+      }
     },
     "title": "Zu erledigen",
     "unconfirmed": {

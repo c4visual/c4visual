@@ -85,7 +85,7 @@ import { dslPath, findElement, nameOf, qualifiedName, usePlainT } from "../views
 import { Chip, FINDING_CARD, PanelMessage, SEVERITY_TEXT } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { seesWaiting } from "../waiting/queries";
-import { WaitingPanel } from "../waiting/waiting-panel";
+import { WaitingHiddenNote, WaitingPanel } from "../waiting/waiting-panel";
 import {
   type DepartmentArea,
   departmentArea,
@@ -444,6 +444,9 @@ function MyArea(props: {
         }
       />
       <StartInterview key={area.key} department={area.key} currentRef={currentRef} />
+      {!showsEditEntries(audience) &&
+        session?.departments.includes(area.key) === true &&
+        seesWaiting(session, currentRef, area.key) && <WaitingHiddenNote />}
       {showsEditEntries(audience) && seesWaiting(session, currentRef, area.key) && (
         <WaitingPanel
           key={panelKey}

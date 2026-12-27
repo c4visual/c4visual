@@ -1,9 +1,10 @@
 // How long the list of what waits takes in a large install (#573): 500 documents, 50 open proposals for them and ten scenarios, within one
-// second once the versions have been looked at, and the number at „Mein Bereich“ with it. It compiles and merges nothing.
+// second once the versions have been looked at, with readers' reports in each of them, and the number at „Mein Bereich“ with it. It compiles and merges nothing.
+import { randomUUID } from "node:crypto";
 import { WaitingCountResponse, WaitingResponse } from "@c4visual/api-contract";
 import { documentFacts, elementsOfKind } from "@c4visual/model";
 import { expect, test, vi } from "vitest";
-import { documentApprovals, documentFactRows } from "../src/db/schema.ts";
+import { documentApprovals, documentFactRows, readerReports } from "../src/db/schema.ts";
 import { DocumentApprovals } from "../src/documents/approvals.ts";
 import { ModelService } from "../src/model/model-service.ts";
 import { seedProposals, useSeededRepository, writeCommits } from "./git-seed.ts";
@@ -113,6 +114,31 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
       files: { [`departments/lager/d${index + 100}.md`]: `Neu ${index}.\n` },
     })),
   );
+  const heads = [
+    { ref: "main", commit: head },
+    ...(await Promise.all(
+      Array.from({ length: 10 }, async (_, index) => ({
+        ref: `scenario/s${index}`,
+        commit: (await workspace.resolve(`scenario/s${index}`)) as string,
+      })),
+    )),
+  ];
+  await server.db.insert(readerReports).values(
+    heads.flatMap(({ ref, commit }) =>
+      [1, 2].map((step) => ({
+        id: randomUUID(),
+        kind: "wrong" as const,
+        text: "Die Maske heißt anders.",
+        elementKey: "process:p1",
+        step: `s${step}`,
+        readRef: ref,
+        ref,
+        commit,
+        department: "org:lager",
+        day: "2026-12-27",
+      })),
+    ),
+  );
   const ask = async (path: string) => {
     const started = performance.now();
     const answer = await server.app.inject({
@@ -134,17 +160,21 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
     ModelService.prototype as unknown as { compiledAt(): unknown },
     "compiledAt",
   );
+  // Nor does it load the model of any version once more.
+  const loads = vi.spyOn(ModelService.prototype, "compiledAside");
   const { ms, body } = await ask("waiting?for=org:lager");
   const { entries, elsewhere } = WaitingResponse.parse(body);
   expect(entries.filter(({ kind }) => kind === "approval")).toHaveLength(PROPOSALS);
   expect(entries.filter(({ kind }) => kind === "changed")).toHaveLength(PROCESSES);
   // In each scenario the one text of its own waits for nobody: it is only counted.
-  expect(elsewhere).toEqual([]);
+  expect(elsewhere).toHaveLength(10);
+  expect(elsewhere[0]).toEqual({ ref: "scenario/s0", proposals: 0, reports: 2, changed: 0 });
   const number = await ask("waiting/count");
-  expect(WaitingCountResponse.parse(number.body).count).toBe(PROPOSALS + PROCESSES);
+  expect(WaitingCountResponse.parse(number.body).count).toBe(PROPOSALS + PROCESSES + 2);
   if (process.env.C4V_SEARCH_TIMES)
     console.info(`list: ${Math.round(ms)} ms, number: ${Math.round(number.ms)} ms`);
   expect(ms).toBeLessThan(LIMIT_MS);
   expect(number.ms).toBeLessThan(LIMIT_MS);
   expect(compiles).not.toHaveBeenCalled();
+  expect(loads).not.toHaveBeenCalled();
 });

@@ -20,7 +20,10 @@ requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then
 - `textsAt` uses `compiledAside` and keeps no history, so twenty scenarios do not push out what the open pages need.
 
 **Reports** come from `ReaderReportService.waiting`, which hands out all open ones: `isIn` is what keeps them to those who answer for them. The text never
-leaves the service. No address names a place.
+leaves the service. A look that takes too long or fails leaves those last known in the list, and no second one starts beside it. `Places.at` keeps its answers, so a
+poll loads no model. No address names a place.
+
+**„Gilt weiterhin“** has a seal only while the step is as it was when the text came in: a later change is for the document's page to show.
 
 **The ids of the mail** (`Found.ids`) leave the version of a text out, or a new scenario would make every text new.
 

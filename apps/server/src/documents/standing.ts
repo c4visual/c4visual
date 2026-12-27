@@ -73,6 +73,8 @@ export interface Standing {
   readonly changes: readonly StandingChange[];
   /** Whether the text ever belonged to anything it can be compared with. */
   readonly comparable: boolean;
+  /** Whether anybody said „Gilt weiterhin“ in this version, also when that word is the one shown as the approval. */
+  readonly confirmed: boolean;
 }
 
 /** Somebody's word for a text: an approval, or a confirmation with the facts it was given for. */
@@ -127,6 +129,7 @@ export function standingOf(
       lines: lines.present,
       changes,
       comparable: present.length + lines.all.length > 0,
+      confirmed: confirmations.length > 0,
     };
     if (changes.length === 0) return standing;
     first ??= standing;

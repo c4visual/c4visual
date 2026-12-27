@@ -85,10 +85,10 @@ const EVERYTHING: WaitingEntry[] = [
     stepName: "Scannen",
     count: 2,
     latest: "2026-11-11",
-    gone: false,
+    gone: null,
   },
   { kind: "changed", ...about },
-  { kind: "revised", ...about, confirm: "seal" },
+  { kind: "revised", ...about, changed: false, confirm: "seal" },
 ];
 
 function server(
@@ -177,7 +177,7 @@ describe("Mein Bereich", () => {
     expect(list.getByText(/Zuerst löst ein Experte den Konflikt/)).toBeTruthy();
     expect(list.getByText("Es antwortet: Anna Weber")).toBeTruthy();
     expect(to("Ansehen: Ware annehmen · Schritt „Scannen“")).toBe(
-      "/r/main/process/annehmen?step=scannen",
+      "/r/main/process/annehmen?rail=instructions&step=scannen",
     );
     expect(list.getByText(/2 offene Hinweise/)).toBeTruthy();
     expect(to("Text prüfen: Ware scannen")).toBe("/r/main/e/documents/document%3Alager.scan");
@@ -201,6 +201,40 @@ describe("Mein Bereich", () => {
     expect(await screen.findByRole("link", { name: "Mein Bereich, 5 zu erledigen" })).toBeTruthy();
   });
 
+  test("a text whose step changed once more has no click, only the way to the document", async () => {
+    const again = { kind: "revised", ...about, changed: true, confirm: null } as const;
+    await open("/r/main/my-area", keyuser(), server({ answer: { entries: [again] } }));
+    const list = await panel();
+    expect(await list.findByText(/Danach hat sich der Schritt noch einmal geändert/)).toBeTruthy();
+    expect(list.queryByRole("button", { name: /^Gilt weiterhin/ })).toBeNull();
+    expect(list.getByRole("link", { name: "Lesen: Ware scannen" })).toBeTruthy();
+  });
+
+  test("a report leads to its place by what is gone, not by what another version knows", async () => {
+    const [, , , report] = EVERYTHING;
+    const inProposal = { ...report, ref: "main", at: "proposal/12" } as WaitingEntry;
+    const entries = [
+      // Deleted in the proposal, still there on main.
+      { ...inProposal, element: "document:lager.scan", step: undefined, gone: "element" },
+      // New in the proposal, so main does not know it; only the step is gone.
+      { ...inProposal, element: "process:neu", name: "Neu", gone: "step" },
+    ] as WaitingEntry[];
+    await open("/r/main/my-area", keyuser(), server({ answer: { entries } }));
+    const list = await panel();
+    await list.findByText(/den Schritt gibt es nicht mehr/);
+    expect(
+      list.getAllByRole("link", { name: /^Ansehen/ }).map((link) => link.getAttribute("href")),
+    ).toEqual(["/r/proposal%2F12/instructions", "/r/proposal%2F12/process/neu?rail=instructions"]);
+  });
+
+  test("Management mode says where the list is, to a KeyUser of the department, and leads there", async () => {
+    const given = server({ answer: { entries: EVERYTHING } });
+    const { user } = await open("/r/main/my-area", keyuser(), given, "management");
+    await user.click(await screen.findByRole("button", { name: "Zum Modus Key-User wechseln" }));
+    expect(await (await panel()).findByText("Anleitung 7")).toBeTruthy();
+    expect(document.querySelector("[data-waiting-hidden]")).toBeNull();
+  });
+
   test("a click that comes too late says so", async () => {
     await open(
       "/r/main/my-area",
@@ -211,7 +245,7 @@ describe("Mein Bereich", () => {
     await userEvent.click(
       await list.findByRole("button", { name: "Gilt weiterhin: Ware scannen" }),
     );
-    expect((await list.findByRole("alert")).textContent).toMatch(/haben sich gerade geändert/);
+    expect((await list.findByRole("alert")).textContent).toMatch(/hat sich gerade geändert/);
   });
 
   test("with nothing left the unconfirmed texts are a number with the filter set, and other versions have a line", async () => {
@@ -236,13 +270,13 @@ describe("Mein Bereich", () => {
     expect(await list.findByText("Nichts wartet.")).toBeTruthy();
     expect(list.getByText(/^12 übernommene Dokumente/)).toBeTruthy();
     const to = (name: string) => list.getByRole("link", { name }).getAttribute("href");
-    expect(to("Arbeitsanweisungen · 7")).toBe(
+    expect(to("Arbeitsanweisungen")).toBe(
       "/r/main/instructions?department=org%3Alager&state=taken-over",
     );
-    expect(to("Arbeitsanweisungen, Schritt geändert · 3")).toBe(
+    expect(to("Arbeitsanweisungen, Schritt geändert")).toBe(
       "/r/main/instructions?department=org%3Alager&state=changed",
     );
-    expect(to("Testfälle · 2")).toBe(
+    expect(to("Testfälle")).toBe(
       "/r/main/instructions?department=org%3Alager&list=tests&state=taken-over",
     );
     const line = document.querySelector("[data-elsewhere]");
@@ -299,7 +333,19 @@ describe("Prüfung", () => {
   test("Experts have the tab with the list of what no department answers for", async () => {
     const given = server({
       answer: {
-        entries: [approval(8, true), { ...approval(9, true), byDepartment: false } as WaitingEntry],
+        entries: [
+          approval(8, true),
+          { ...approval(9, true), byDepartment: false } as WaitingEntry,
+          {
+            kind: "revised",
+            ...about,
+            department: null,
+            document: "document:erp_hilfe",
+            name: "ERP bedienen",
+            changed: false,
+            confirm: "seal",
+          },
+        ],
         unconfirmed: {
           count: 3,
           changed: 1,
@@ -320,14 +366,17 @@ describe("Prüfung", () => {
     expect(await list.findAllByText("Lager")).toHaveLength(2);
     expect(list.getByText(/kann die Abteilung den Vorschlag freigeben/)).toBeTruthy();
     expect(list.getByText(/Danach können Sie den Vorschlag übernehmen/)).toBeTruthy();
+    // A guide to a system has no step.
+    expect(list.getByText("Zusammen mit Schritt oder System geändert")).toBeTruthy();
+    expect(list.getByText(/Emil Expert hat am .* Text und System zusammen geändert/)).toBeTruthy();
     const to = (name: string) => list.getByRole("link", { name }).getAttribute("href");
-    expect(to("Anleitungen zu Systemen · 1")).toBe(
+    expect(to("Anleitungen zu Systemen")).toBe(
       "/r/main/instructions?list=systems&state=taken-over",
     );
-    expect(to("Anleitungen zu Systemen, System geändert · 1")).toBe(
+    expect(to("Anleitungen zu Systemen, System geändert")).toBe(
       "/r/main/instructions?list=systems&state=changed",
     );
-    expect(to("Zoll: Testfälle · 1")).toBe(
+    expect(to("Zoll: Testfälle")).toBe(
       "/r/main/instructions?department=org%3Azoll&list=tests&state=taken-over",
     );
     expect(list.getByRole("link", { name: "scenario/erp-2027" }).getAttribute("href")).toBe(

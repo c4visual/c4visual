@@ -27,7 +27,7 @@ import { refreshStandings } from "../documents/document-standing";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { When } from "../proposals/proposal-line-text";
 import { useFocusAfterCard } from "../reader-reports/report-cards";
-import { dslPath, findElement, nameOf } from "../views/text";
+import { dslPath, nameOf } from "../views/text";
 import { Chip } from "../views/ui/panel";
 import { useWaitingCount, waitingQuery } from "./queries";
 
@@ -106,6 +106,23 @@ export function WaitingPanel(props: {
   );
 }
 
+/** In Management mode, for a KeyUser of the department: the weekly mail leads here, and the list is not shown in this mode. */
+export function WaitingHiddenNote() {
+  const { t } = useTranslation();
+  const { setAudience } = useAudience();
+  return (
+    <p
+      data-waiting-hidden=""
+      className="m-0 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-5 py-3 text-[13px] text-text-2"
+    >
+      {t("waiting.hidden.text")}
+      <Button className="min-h-9" onClick={() => setAudience("keyuser")}>
+        {t("waiting.hidden.switch")}
+      </Button>
+    </p>
+  );
+}
+
 function Quiet(props: { readonly role?: "status" | "alert"; readonly children: ReactNode }) {
   return (
     <p role={props.role} className="m-0 text-[13px] text-text-3">
@@ -128,7 +145,11 @@ function Group(props: {
   return (
     <div data-waiting-kind={kind}>
       <h3 className="m-0 mb-1 font-semibold text-[13px] text-text-2">
-        {t(`waiting.kind.${kind}`)}
+        {t(
+          props.scope === "experts" && (kind === "changed" || kind === "revised")
+            ? `waiting.kindOfAny.${kind}`
+            : `waiting.kind.${kind}`,
+        )}
         <span className="font-normal text-text-muted"> · {entries.length}</span>
       </h3>
       <ul className="m-0 list-none rounded-lg border border-border p-0">
@@ -333,7 +354,7 @@ function QuestionRow({ entry, ...shared }: Shared & { readonly entry: Of<"questi
   );
 }
 
-function ReportRow({ entry, model, ...shared }: Shared & { readonly entry: Of<"report"> }) {
+function ReportRow({ entry, ...shared }: Shared & { readonly entry: Of<"report"> }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { audience } = useAudience();
@@ -352,7 +373,7 @@ function ReportRow({ entry, model, ...shared }: Shared & { readonly entry: Of<"r
       department={shared.department}
       action={
         <Button asChild className={ACTION}>
-          <ReportLink entry={entry} model={model} label={`${t("waiting.action.look")}: ${name}`}>
+          <ReportLink entry={entry} label={`${t("waiting.action.look")}: ${name}`}>
             {t("waiting.action.look")}
           </ReportLink>
         </Button>
@@ -363,7 +384,7 @@ function ReportRow({ entry, model, ...shared }: Shared & { readonly entry: Of<"r
         date: formatIsoDate(entry.latest, locale),
       })}
       {entry.at !== entry.ref && ` · ${t("waiting.report.inProposal")}`}
-      {entry.gone && ` · ${t("waiting.report.gone")}`}
+      {entry.gone !== null && ` · ${t(`waiting.report.gone.${entry.gone}`)}`}
     </Line>
   );
 }
@@ -374,20 +395,16 @@ function ReportRow({ entry, model, ...shared }: Shared & { readonly entry: Of<"r
  */
 function ReportLink({
   entry,
-  model,
   label,
   ...link
 }: {
   readonly entry: Of<"report">;
-  readonly model: CompanyModel | undefined;
   readonly label: string;
   readonly children: string;
 }) {
   const ref = entry.at;
   const shared = { ...link, "aria-label": label };
-  // The model is the one of the list's version: of a proposal's own elements it may know nothing.
-  const element = model === undefined ? undefined : findElement(model, entry.element);
-  if (entry.gone && element === undefined)
+  if (entry.gone === "element")
     return <Link {...shared} to="/r/$ref/instructions" params={{ ref }} />;
   if (entry.element.startsWith("document:")) {
     return <Link {...shared} to="/r/$ref/e/documents/$key" params={{ ref, key: entry.element }} />;
@@ -398,7 +415,11 @@ function ReportLink({
         {...shared}
         to="/r/$ref/process/$id"
         params={{ ref, id: dslPath(entry.element) }}
-        search={entry.step === undefined || entry.gone ? {} : { step: entry.step }}
+        // The reports stand in the rail, which most browsers have collapsed.
+        search={{
+          rail: "instructions",
+          ...(entry.step === undefined || entry.gone === "step" ? {} : { step: entry.step }),
+        }}
       />
     );
   }
@@ -450,6 +471,7 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
   const { locale } = useLocale();
   const client = useQueryClient();
   const { confirm } = entry;
+  const about = entry.department === null ? "system" : "step";
   const { currentRef } = shared;
   const click = useMutation({
     mutationFn: (seal: string) =>
@@ -494,8 +516,14 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
       }
     >
       {entry.person === null
-        ? t("waiting.revised.byUnnamed", { date })
-        : t("waiting.revised.by", { date, person: entry.person })}
+        ? t(`waiting.revised.${about}.byUnnamed`, { date })
+        : t(`waiting.revised.${about}.by`, { date, person: entry.person })}
+      {entry.changed && (
+        <>
+          {" · "}
+          <span className="text-warning-text">{t(`waiting.revised.${about}.again`)}</span>
+        </>
+      )}
     </Line>
   );
 }
@@ -510,8 +538,8 @@ const LIST_LABELS = {
 } as const;
 
 /**
- * The texts taken over that nobody has confirmed: an offer, so a number, with the way to them. „Anleitungen“ has a list for each kind and one
- * filter for each state, so every link shows as many as it says.
+ * The texts taken over that nobody has confirmed: an offer, so a number, with the way to them. The links have no number: „Anleitungen“ filters by
+ * list and state, and shows confirmed and approved texts of the same state as well.
  */
 function Unconfirmed(props: {
   readonly currentRef: string;
@@ -525,10 +553,8 @@ function Unconfirmed(props: {
   const [all, setAll] = useState(false);
   if (count === 0) return null;
   const links = places.flatMap((place) => [
-    ...(place.count > place.changed
-      ? [{ place, state: "taken-over" as const, count: place.count - place.changed }]
-      : []),
-    ...(place.changed > 0 ? [{ place, state: "changed" as const, count: place.changed }] : []),
+    ...(place.count > place.changed ? [{ place, state: "taken-over" as const }] : []),
+    ...(place.changed > 0 ? [{ place, state: "changed" as const }] : []),
   ]);
   const labelOf = ({ department, list }: UnconfirmedPlace, state: "taken-over" | "changed") => {
     const name = t(LIST_LABELS[list]);
@@ -556,7 +582,7 @@ function Unconfirmed(props: {
         })}
       </p>
       <p className="m-0 flex flex-wrap gap-x-4 gap-y-1">
-        {(all ? links : links.slice(0, PLACES_SHOWN)).map(({ place, state, count: here }) => (
+        {(all ? links : links.slice(0, PLACES_SHOWN)).map(({ place, state }) => (
           <Link
             key={`${place.department} ${place.list} ${state}`}
             to="/r/$ref/instructions"
@@ -568,7 +594,7 @@ function Unconfirmed(props: {
             }}
             className="font-semibold"
           >
-            {labelOf(place, state)} · {here}
+            {labelOf(place, state)}
           </Link>
         ))}
         {links.length > PLACES_SHOWN && (
@@ -622,7 +648,13 @@ function Elsewhere(props: { readonly there: WaitingElsewhere; readonly scope: Wa
   const parts = [
     ...(there.proposals > 0 ? [t("waiting.elsewhere.proposals", { count: there.proposals })] : []),
     ...(there.reports > 0 ? [t("waiting.elsewhere.reports", { count: there.reports })] : []),
-    ...(there.changed > 0 ? [t("waiting.elsewhere.changed", { count: there.changed })] : []),
+    ...(there.changed > 0
+      ? [
+          t(scope === "experts" ? "waiting.elsewhere.changedAny" : "waiting.elsewhere.changed", {
+            count: there.changed,
+          }),
+        ]
+      : []),
   ];
   const list = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(parts);
   const params = { ref: there.ref };

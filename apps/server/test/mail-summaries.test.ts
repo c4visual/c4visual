@@ -85,7 +85,7 @@ describe("the summary", () => {
     expect(mail?.to).toBe(await addressOf(h.db, anna));
     expect(mail?.subject).toBe("C4visual: 4 Einträge zu erledigen");
     expect(mail?.text).toContain(
-      "- 2 Vorschläge mit Dokumenten zur Freigabe\n- eine Stelle mit offenen Hinweisen\n- ein Dokument, dessen Schritt sich geändert hat\n",
+      "- 2 Vorschläge mit Dokumenten zur Freigabe\n- eine Stelle mit offenen Hinweisen\n- ein Dokument, dessen Schritt oder System sich geändert hat\n",
     );
     expect(mail?.text).toContain(`„Zu erledigen“ öffnen: ${PUBLIC_URL}/r/main/my-area\n`);
     expect(mail?.text).toContain(`${PUBLIC_URL}/account/notifications`);
@@ -262,8 +262,12 @@ describe("the summary", () => {
     h.advance(7 * HOUR);
     await h.mail.tick();
     expect(h.sent).toEqual([]);
-    b.state.complete = true;
+    // Its first look is not complete either, as after ten quiet minutes: that takes a round, not the week.
     h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    b.state.complete = true;
+    h.advance(MINUTE);
     await h.mail.tick();
     expect(h.sent).toHaveLength(1);
   });

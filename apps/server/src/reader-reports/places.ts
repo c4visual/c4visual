@@ -26,17 +26,21 @@ export interface PlaceToday extends Standing {
 }
 
 export interface PlaceDependencies {
-  readonly models: Pick<ModelService, "compiledCommit" | "readFile" | "diagramNodes" | "mergeBase">;
+  readonly models: Pick<ModelService, "compiledAside" | "readFile" | "diagramNodes" | "mergeBase">;
   readonly history: (head: string) => Promise<RefHistory>;
 }
 
 /** Places kept in memory; an answer for the same commits never changes. */
 const KEPT = 5000;
 
+/** Models held: the version a report belongs to, the one that was read, and the one both left from. */
+const MODELS = 3;
+
 export class Places {
   private readonly deps: PlaceDependencies;
   private readonly standing = new Map<string, Promise<Standing>>();
   private readonly read = new Map<string, Promise<Names>>();
+  private readonly models = new Map<string, Promise<CompanyModel>>();
   private readonly nodes = new Map<string, Promise<ReadonlyMap<string, string | undefined>>>();
 
   constructor(deps: PlaceDependencies) {
@@ -49,10 +53,20 @@ export class Places {
     return keep(this.standing, id, () => this.find(head, read));
   }
 
-  /** The same with the names of today, or of the version that was read for what is gone. */
-  async at(head: string, read: ReadPlace): Promise<PlaceToday> {
+  /**
+   * The same with the names of today, or of the version that was read for what is gone. Kept beside {@link standingAt}'s answers: the list
+   * of what waits asks for every open report of every version, each minute.
+   */
+  at(head: string, read: ReadPlace): Promise<PlaceToday> {
+    const id = `names ${head} ${read.commit} ${read.element} ${read.step ?? ""}`;
+    return keep(this.standing as Map<string, Promise<PlaceToday>>, id, () =>
+      this.placeAt(head, read),
+    );
+  }
+
+  private async placeAt(head: string, read: ReadPlace): Promise<PlaceToday> {
     const standing = await this.standingAt(head, read);
-    const now = (await this.deps.models.compiledCommit(head)).model;
+    const now = await this.modelAt(head);
     const element = standing.gone === "element" ? undefined : elementAt(now, standing.element);
     if (standing.gone === null && element !== undefined) {
       const step =
@@ -90,7 +104,7 @@ export class Places {
   }
 
   private async find(head: string, read: ReadPlace): Promise<Standing> {
-    const { model } = await this.deps.models.compiledCommit(head);
+    const model = await this.modelAt(head);
     for (const key of await this.namesAt(head, read)) {
       const element = elementAt(model, key);
       if (element === undefined) continue;
@@ -143,8 +157,20 @@ export class Places {
     return there.settle(() => there.laterKeys(first.name, base));
   }
 
+  /**
+   * The model of a version, which must not push out those of the open pages. The last few are held here, since the reports of one version
+   * are looked up one after the other.
+   */
   private async modelAt(commit: string): Promise<CompanyModel> {
-    return (await this.deps.models.compiledCommit(commit)).model;
+    let reading = this.models.get(commit);
+    if (reading === undefined) {
+      reading = this.deps.models.compiledAside(commit).then(({ model }) => model);
+      this.models.set(commit, reading);
+      reading.catch(() => this.models.delete(commit));
+      const [oldest] = this.models.keys();
+      if (this.models.size > MODELS && oldest !== undefined) this.models.delete(oldest);
+    }
+    return reading;
   }
 
   /** The names in the version that was read; the key where that cannot be read any more. */

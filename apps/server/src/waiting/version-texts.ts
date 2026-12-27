@@ -230,7 +230,7 @@ function waitingText(
 ): readonly WaitingText[] {
   const changed = (standing?.changes.length ?? 0) > 0;
   if (state === "proposed" || (state === "approved" && !changed)) return [];
-  const { approval, counting, confirmation } = standing ?? {};
+  const { approval, counting } = standing ?? {};
   const revised =
     state === "taken-over" &&
     approval?.fromCommit === false &&
@@ -252,7 +252,7 @@ function waitingText(
       state,
       changed,
       revised,
-      confirmed: confirmation !== undefined,
+      confirmed: standing?.confirmed === true,
       person: counting?.personName ?? null,
       since: counting?.at,
       word: counting?.commit ?? "",

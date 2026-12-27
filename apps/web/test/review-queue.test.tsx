@@ -187,7 +187,7 @@ describe("tab Lokale Elemente", () => {
       within(tabs)
         .getAllByRole("button")
         .map((tab) => tab.textContent),
-    ).toEqual(["Vorschläge · 2", "Lokale Elemente · 3", "Interviews"]);
+    ).toEqual(["Vorschläge · 2", "Zu erledigen", "Lokale Elemente · 3", "Interviews"]);
     expect(within(tabs).getByRole("button", { pressed: true }).textContent).toBe(
       "Lokale Elemente · 3",
     );

@@ -39,6 +39,8 @@ export function weekOf(now: Date): Date {
 
 /** What the looks of one process remember. */
 export interface SummaryMemory {
+  /** The week the rest is about: a week that was given up must not cost the next one its patience. */
+  week?: number;
   /** Since when the list has not been complete. */
   incompleteSince?: number | undefined;
 }
@@ -100,6 +102,10 @@ async function lookAt(
       .insert(workSummaryMails)
       .values(unknown.map((userId) => ({ userId, week })))
       .onConflictDoNothing();
+  }
+  if (memory.week !== week.getTime()) {
+    memory.week = week.getTime();
+    memory.incompleteSince = undefined;
   }
   const known = people.flatMap(({ state }) => state ?? []);
   if (known.length === 0) return;

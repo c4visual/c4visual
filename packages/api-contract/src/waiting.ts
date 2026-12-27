@@ -84,8 +84,8 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     stepName: z.string().nullable(),
     count: z.int().min(1),
     latest: ReaderReportDay,
-    /** The element or its step is no longer in the version. */
-    gone: z.boolean(),
+    /** What is no longer in the version `at`: the element, or only its step. */
+    gone: z.enum(["element", "step"]).nullable(),
   }),
   z.object({
     kind: z.literal("changed"),
@@ -99,7 +99,9 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     ...aboutText,
     person: z.string().nullable(),
     since: IsoDateTime,
-    /** What `confirmDocument` has to be sent for „Gilt weiterhin“; `null` when the caller may not say so. */
+    /** The step changed once more after that: only the document's page shows how, so it is confirmed there. */
+    changed: z.boolean(),
+    /** What `confirmDocument` has to be sent for „Gilt weiterhin“; `null` when the caller may not say so, and when `changed`. */
     confirm: z.string().nullable(),
   }),
 ]);

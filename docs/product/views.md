@@ -749,10 +749,11 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
 3. **Hinweise von Lesern** ([Reports of readers](#reports-of-readers)), one entry for each element or step. Never the text.
 4. **Schritt geändert, Text prüfen:** approved texts whose step changed since; in a department without a KeyUser also taken-over ones an
    Expert confirmed.
-5. **Zusammen mit dem Schritt geändert:** texts an Expert took over in the very commit that changed their step, with „Gilt weiterhin“.
+5. **Zusammen mit dem Schritt geändert:** texts an Expert took over in the very commit that changed their step, with „Gilt weiterhin“. When the
+   step has changed once more since, the entry says so and leads to the document, where it can be confirmed.
 
 - An entry goes once it is settled. More than five of a kind fold behind „Alle n anzeigen“.
-- **All other taken-over texts are only a number**, with a link for each list of „Anleitungen“ and state, the filter set and its own number. They are
+- **All other taken-over texts are only a number**, with a link for each list of „Anleitungen“ and state, the filter set. They are
   an offer, not a task: with nothing else left the panel says „Nichts wartet.“ and still shows them.
 - **The list belongs to the open version.** One line for each other one, `main` or a scenario, names how many proposals, places with reports and texts with
   a changed step wait there, and opens Mein Bereich in it. A proposal or a snapshot has no list.
@@ -765,7 +766,7 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
 
 | Mode | Sees | Does |
 |---|---|---|
-| Management | Nothing: no panel, no number, no tab | Nothing |
+| Management | One line for a KeyUser of the department that Key-User mode shows it; no panel, no number, no tab | Switches the mode |
 | KeyUser | The panel of the own departments and the number | Approves, answers, confirms |
 | Expert | The panel of every department, the tab at „Prüfung“ | Resolves conflicts, confirms for systems and departments without a KeyUser |
 

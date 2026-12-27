@@ -236,7 +236,12 @@ export class ReaderReportService {
     if (this.deps.publicDemo) return [];
     await this.settle();
     return this.told(
-      await this.db.select().from(readerReports).where(eq(readerReports.state, "open")),
+      // By version: the places of one are found with one model.
+      await this.db
+        .select()
+        .from(readerReports)
+        .where(eq(readerReports.state, "open"))
+        .orderBy(readerReports.ref, readerReports.commit),
     );
   }
 

@@ -48,7 +48,8 @@ export type WaitingPerson = Pick<AuthContext, "role" | "departments" | "via">;
 interface Snapshot {
   readonly versions: readonly Version[];
   readonly proposals: readonly OpenForApproval[];
-  readonly reports: readonly WaitingReport[] | undefined;
+  /** `current`: as they are now, not as last looked up. */
+  readonly reports: { readonly open: readonly WaitingReport[]; readonly current: boolean };
   readonly texts: Awaited<ReturnType<VersionTexts["read"]>>;
   /** The departments (ids) with a KeyUser. */
   readonly staffed: ReadonlySet<string>;
@@ -70,13 +71,17 @@ export interface WaitingForPerson {
   readonly complete: boolean;
 }
 
-/** After this many failures in a row the list is told without reports. */
+/** After this many failures in a row nobody waits for the reports any more: the list has those last known. */
 const REPORT_FAILURES = 3;
 
 export class WaitingService {
   private readonly deps: WaitingServiceDeps;
   /** How often in a row the reports could not be read. */
   private reportFailures = 0;
+  /** A look at the reports that outlived its request: the next ones do not start another beside it. */
+  private lateReports: Promise<unknown> | undefined;
+  /** The reports as last looked up: a slow moment must not make entries come and go. */
+  private lastReports: readonly WaitingReport[] = [];
 
   constructor(deps: WaitingServiceDeps) {
     this.deps = deps;
@@ -145,8 +150,34 @@ export class WaitingService {
     return (person) => forPerson(all, person);
   }
 
+  /** The open reports, as last known while they are being looked up: a version that is compiled for the first time holds up nobody. */
+  private async openReports(): Promise<Snapshot["reports"]> {
+    if (this.lateReports !== undefined) return { open: this.lastReports, current: false };
+    const looking = this.deps.reports.waiting().then(
+      (found) => {
+        this.reportFailures = 0;
+        this.lastReports = found;
+        return true;
+      },
+      (error: unknown) => {
+        // One version that cannot be read must not cost every department its list, nor keep it waiting for ever.
+        this.deps.log.error({ err: error }, "open reader reports not looked up");
+        this.reportFailures += 1;
+        return this.reportFailures >= REPORT_FAILURES;
+      },
+    );
+    let isDone = false;
+    const late = looking.finally(() => {
+      isDone = true;
+      if (this.lateReports === late) this.lateReports = undefined;
+    });
+    const current = (await within(late, TEXTS_WAIT_MS)) === true;
+    if (!isDone) this.lateReports = late;
+    return { open: this.lastReports, current };
+  }
+
   private async read(open: string | undefined): Promise<Snapshot> {
-    const { db, models, proposals, reports, texts, log } = this.deps;
+    const { db, models, proposals, texts } = this.deps;
     const heads = await models.listBranchHeads();
     const versions = heads
       .filter(({ ref }) => refKind(ref) === "main" || refKind(ref) === "scenario")
@@ -156,22 +187,7 @@ export class WaitingService {
       );
     const [waiting, reported, standing, staffed] = await Promise.all([
       proposals.openForApproval(),
-      // A version that is still being compiled for the first time holds up nobody: the next look has them.
-      within(
-        reports.waiting().then(
-          (found) => {
-            this.reportFailures = 0;
-            return found;
-          },
-          (error: unknown) => {
-            // One version that cannot be read must not cost every department its list, nor keep it waiting for ever.
-            log.error({ err: error }, "open reader reports not looked up");
-            this.reportFailures += 1;
-            return this.reportFailures < REPORT_FAILURES ? undefined : [];
-          },
-        ),
-        TEXTS_WAIT_MS,
-      ),
+      this.openReports(),
       texts.read(versions, open),
       departmentsWithKeyUser(db),
     ]);
@@ -316,7 +332,7 @@ function proposalsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
 function reportsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
   const targets = new Map(all.proposals.map(({ row }) => [row.ref, row.targetRef]));
   const places = new Map<string, WaitingReport[]>();
-  for (const one of all.reports ?? []) {
+  for (const one of all.reports.open) {
     const { report, owner } = one;
     if ((targets.get(report.ref) ?? report.ref) !== ref) continue;
     if (!isIn(scope, owner === null ? null : idOf(owner), all.staffed)) continue;
@@ -339,7 +355,7 @@ function reportsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
         stepName: report.stepName,
         count: reports.length,
         latest: days.at(-1) ?? report.day,
-        gone: report.gone !== null,
+        gone: report.gone,
       };
       return { place, entry, ids: reports.map((one) => `report ${one.report.id}`) };
     })
@@ -368,7 +384,9 @@ function textsIn(all: Snapshot, ref: string, scope: WaitingScope, person: Waitin
       if (kind === "changed") return [{ entry: { kind, ...about }, ids }];
       const owner = keyOf(text.department) ?? undefined;
       const says = wordOf(person, { department: owner }, false);
-      return [{ entry: { kind, ...about, confirm: (says && text.confirm) ?? null }, ids }];
+      // Its step changed once more since: that is for the page to show, and nobody confirms what they were not told.
+      const confirm = text.changed ? null : ((says && text.confirm) ?? null);
+      return [{ entry: { kind, ...about, changed: text.changed, confirm }, ids }];
     })
     .sort((a, b) => compareStrings(nameOf(a), nameOf(b)));
 }
@@ -378,7 +396,7 @@ const nameOf = ({ entry }: Found) => ("document" in entry ? `${entry.name} ${ent
 /** Whether every answer is for the versions as they are now. */
 function isComplete({ proposals, reports, texts }: Snapshot): boolean {
   return (
-    reports !== undefined &&
+    reports.current &&
     proposals.every(({ current }) => current) &&
     [...texts.values()].every(({ current }) => current)
   );

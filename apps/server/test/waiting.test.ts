@@ -205,6 +205,7 @@ describe("texts whose step changed", () => {
         kind: "revised",
         document: "document:lager.scan",
         person: "Emil Expert",
+        changed: false,
         confirm: expect.any(String),
       },
     ]);
@@ -218,6 +219,45 @@ describe("texts whose step changed", () => {
       200,
     );
     expect((await w.list(w.keyuser)).entries).toEqual([]);
+  });
+
+  test("nor does the list confirm a second change of the step, which it does not show", async () => {
+    const w = await world();
+    await w.commit(w.expert, { [LAGER]: withSystem, [SCAN]: "# Scannen im ERP\n" });
+    await w.commit(w.expert, { [LAGER]: withSystem.replace("system erp", "system erp.wm") });
+    expect((await w.list(w.keyuser)).entries).toMatchObject([
+      { kind: "revised", changed: true, confirm: null },
+    ]);
+    // The document's page shows the change, and there it can be confirmed.
+    const text = await w.call(w.keyuser, "GET", "/api/v1/refs/main/documents/document:lager.scan");
+    const { standing } = text.body as { standing: { confirm: string; changes: unknown[] } };
+    expect(standing.changes).toHaveLength(1);
+    await w.ok(
+      w.call(w.keyuser, "POST", "/api/v1/refs/main/documents/document:lager.scan/confirmation", {
+        confirm: standing.confirm,
+      }),
+      200,
+    );
+    expect((await w.list(w.keyuser)).entries).toEqual([]);
+  });
+
+  test("a text a KeyUser approved before they left is settled by an Expert's word", async () => {
+    const w = await world();
+    await w.merge(w.keyuser, await w.propose(w.keyuser, { [SCAN]: "# Geprüft\n" }));
+    await w.server.db.delete(roleAssignments).where(eq(roleAssignments.userId, w.keyuser.userId));
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    expect((await w.list(w.expert, "experts")).entries).toMatchObject([{ kind: "changed" }]);
+    const text = await w.call(w.expert, "GET", "/api/v1/refs/main/documents/document:lager.scan");
+    await w.ok(
+      w.call(w.expert, "POST", "/api/v1/refs/main/documents/document:lager.scan/confirmation", {
+        confirm: (text.body as { standing: { confirm: string } }).standing.confirm,
+      }),
+      200,
+    );
+    expect(await w.list(w.expert, "experts")).toMatchObject({
+      entries: [],
+      unconfirmed: { count: 0 },
+    });
   });
 
   test("a text taken over without its step is only counted, with the mark and without", async () => {
@@ -282,7 +322,7 @@ describe("reports of readers", () => {
       stepName: "Scannen",
       count: 2,
       latest: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
-      gone: false,
+      gone: null,
     });
     // Never the text: the place itself has it, for the same people.
     expect(JSON.stringify(entries)).not.toContain("Scanner");
@@ -367,15 +407,19 @@ describe("for the weekly mail", () => {
     expect(after.ids).toEqual(before.ids);
   });
 
-  test("reports that cannot be read cost nobody the list", async () => {
+  test("reports that cannot be read cost nobody the list, which has those last known", async () => {
     const w = await world();
     await w.propose(w.keyuser, { [SCAN]: "# Neu\n" });
+    await w.report(w.viewer, STEP);
     await w.list(w.keyuser);
     vi.spyOn(w.server.app.readerReports, "waiting").mockRejectedValue(new Error("no compile"));
     const answer = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
     expect(answer.status).toBe(200);
     expect(WaitingResponse.parse(answer.body)).toMatchObject({ complete: false });
-    expect(await w.count(w.keyuser)).toBe(1);
+    expect(await w.count(w.keyuser)).toBe(2);
+    // Nobody waits for them for ever.
+    const later = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
+    expect(WaitingResponse.parse(later.body)).toMatchObject({ complete: true });
   });
 });
 
