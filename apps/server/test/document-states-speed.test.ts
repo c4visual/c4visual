@@ -1,6 +1,6 @@
 // How long the marks of a version with 500 documents take (#571): within one second once the version is compiled, over
-// REST, with an approval and facts for each and steps that changed. The page „Anleitungen“ asks for them beside its list.
-import { DocumentStatesResponse } from "@c4visual/api-contract";
+// REST, with an approval and facts for each and steps that changed. The page „Anleitungen“ asks for them beside its list. And the list of the documents a change touches (#574), within the same time.
+import { AffectedDocumentsResponse, DocumentStatesResponse } from "@c4visual/api-contract";
 import { documentFacts, elementsOfKind } from "@c4visual/model";
 import { expect, test, vi } from "vitest";
 import { documentApprovals, documentFactRows } from "../src/db/schema.ts";
@@ -94,11 +94,11 @@ test("the marks of 500 documents within one second", { timeout: 30_000 }, async 
   );
   await writeCommits(repoPath, [{ ref: "main", parent, files: { [FILE]: lager("lvs") } }]);
   const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
-  const ask = async (path: string) => {
+  const ask = async (path: string, of = "/api/v1/refs/main") => {
     const started = performance.now();
     const answer = await server.app.inject({
       method: "GET",
-      url: `/api/v1/refs/main/${path}`,
+      url: `${of}/${path}`,
       headers: { cookie },
     });
     expect(answer.statusCode, answer.body.slice(0, 300)).toBe(200);
@@ -112,4 +112,13 @@ test("the marks of 500 documents within one second", { timeout: 30_000 }, async 
   expect(documents.filter(({ changed }) => changed)).toHaveLength(95);
   if (process.env.C4V_SEARCH_TIMES) console.info(`500 documents: ${Math.round(ms)} ms`);
   expect(ms).toBeLessThan(LIMIT_MS);
+
+  // „Betroffene Dokumente“ (#574): the same ones, from the two versions with their reasons. `before` is compiled already.
+  await ask("model", `/api/v1/refs/${parent}`);
+  const list = await ask(`documents?base=${parent}&head=main&mode=direct`, "/api/v1/compare");
+  const affected = AffectedDocumentsResponse.parse(list.body);
+  expect(affected.documents.filter(({ state }) => state === "not-revised")).toHaveLength(95);
+  expect(affected.processes).toHaveLength(PROCESSES);
+  if (process.env.C4V_SEARCH_TIMES) console.info(`affected: ${Math.round(list.ms)} ms`);
+  expect(list.ms).toBeLessThan(LIMIT_MS);
 });
