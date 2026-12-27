@@ -1,6 +1,6 @@
 // „Betroffene Dokumente“ (#574): the page with its reasons, states, numbers, filters and export, the places it opens from, and
 // the documents of the steps on a system's page. What is listed and how far it is: `packages/model` and the server's tests.
-import type { AffectedDocumentsResponse } from "@c4visual/api-contract";
+import type { AffectedDocumentsResponse, RefInfo } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -164,6 +164,17 @@ const ANSWER: AffectedDocumentsResponse = {
   ],
 };
 
+const AT = { commit: COMMIT, committedAt: ANSWER.fromCommittedAt, author: "Eva" };
+const PROPOSAL_REFS: RefInfo[] = [
+  { name: "main", kind: "main", ...AT },
+  {
+    name: "proposal/12",
+    kind: "proposal",
+    proposal: { number: 12, title: "Neuer Text" },
+    ...AT,
+  },
+];
+
 async function open(
   url: string,
   options: { answer?: AffectedDocumentsResponse; audience?: "expert" } = {},
@@ -176,18 +187,9 @@ async function open(
       departments: ["org:einkauf"],
     }),
     workspace: { result, files, commit: COMMIT, documents: texts },
+    ...(url.includes("proposal") ? { refs: PROPOSAL_REFS } : {}),
     routes: async ({ url: requested }: ApiRequest) => {
       const { pathname, searchParams } = new URL(requested, "http://localhost");
-      if (pathname === "/api/v1/refs" && url.includes("proposal")) {
-        const ref = { commit: COMMIT, committedAt: ANSWER.fromCommittedAt, author: "Eva" };
-        const proposal = { number: 12, title: "Neuer Text" };
-        return json(200, {
-          refs: [
-            { name: "main", kind: "main", ...ref },
-            { name: "proposal/12", kind: "proposal", proposal, ...ref },
-          ],
-        });
-      }
       if (pathname === "/api/v1/proposals/12") {
         return json(404, { code: "proposal_not_found", message: "" });
       }
