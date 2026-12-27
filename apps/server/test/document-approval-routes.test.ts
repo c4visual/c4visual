@@ -22,6 +22,7 @@ import {
   roleMappings,
   users,
 } from "../src/db/schema.ts";
+import { CONFLICT_CHECK_WAIT_MS } from "../src/proposals/conflict-check.ts";
 import { seedProposals, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { sessionFor, userWith, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -83,10 +84,10 @@ interface Person {
   readonly userId: string;
 }
 
-async function setup() {
+async function setup(deps: { readonly conflictWaitMs?: number } = {}) {
   const { commits, copy } = seeded();
   const { repoPath, workspace } = await copy();
-  const server = await startServer({ config: { repoPath }, deps: { workspace } });
+  const server = await startServer({ config: { repoPath }, deps: { workspace, ...deps } });
   const person = async (name: string, grants: Parameters<typeof sessionFor>[1]) => {
     const made = await sessionFor(server, grants);
     await server.db
@@ -876,7 +877,8 @@ describe("what clients are told", () => {
   });
 
   test("50 open document proposals: after a merge the list answers within one second and compiles nothing", async () => {
-    const s = await setup();
+    // As in the app: it does not wait for the merge checks either.
+    const s = await setup({ conflictWaitMs: CONFLICT_CHECK_WAIT_MS });
     const numbers = Array.from({ length: 50 }, (_, index) => 101 + index);
     const file = (number: number) => `departments/lager/d${number}.md`;
     const documents = numbers.map(

@@ -481,6 +481,14 @@ export {
   propertyScaleOf,
 } from "./model";
 export {
+  documentKey,
+  type NewDocument,
+  type NewDocumentPlace,
+  newDocumentPlace,
+  type TakenByDocuments,
+  takenByDocuments,
+} from "./new-document";
+export {
   type CaseTwin,
   caseFoldedPath,
   caseSpellings,

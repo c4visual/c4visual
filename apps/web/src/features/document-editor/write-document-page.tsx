@@ -11,7 +11,9 @@ import {
   type DocumentTarget,
   MAX_DOCUMENT_BYTES,
   type ModelDocument,
+  newDocumentPlace,
   type ProcessKey,
+  takenByDocuments,
   textBytes,
 } from "@c4visual/model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +46,7 @@ import { settleInWorker } from "../documents/parse-markdown";
 import { documentTextQuery } from "../documents/queries";
 import { type SettledText, writeMarkdown } from "../documents/write-markdown";
 import type { EditSubmitted } from "../edit/submit";
+import { editPreviewsKey } from "../edit/use-edit";
 import { Note } from "../editor/note";
 import { type HeldSession, useHeldSession } from "../process-edit/held-session";
 import { SessionEndedNote } from "../process-edit/page-notes";
@@ -58,6 +61,7 @@ import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Panel, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { departmentChoices } from "../word-import/rows";
+import { besideQuery, pathsOf } from "./beside";
 import { ChangedDialog } from "./changed-dialog";
 import { insertTable } from "./commands";
 import { DetailsForm } from "./details-form";
@@ -67,7 +71,6 @@ import {
   type DocumentValue,
   lacksExpectedResults,
   missingIn,
-  newDocumentPlace,
   newValue,
   type Place,
   sameValue,
@@ -442,6 +445,7 @@ function Writer(
   const { locale } = useLocale();
   const content = useContentLocale();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const drafts = useDrafts();
   const { compiled, currentRef, document, held, found, places, first, from } = props;
   const { model } = compiled;
@@ -537,14 +541,27 @@ function Writer(
     ...commitWorkspaceQuery(compiled.commit),
     enabled: document === undefined,
   });
-  const place = useMemo(() => {
-    if (document !== undefined || files.data === undefined) return undefined;
-    const paths = [
-      ...files.data.files.keys(),
-      ...(files.data.documents ?? []).map(({ path }) => path),
-    ];
-    return newDocumentPlace(value, model, paths, locale);
-  }, [document, files.data, value, model, locale]);
+  /** Where the new document goes, also beside those that wait in open proposals. */
+  const placeOfNew = async () => {
+    if (value.place === "" || files.data === undefined) return undefined;
+    const beside = await queryClient
+      .fetchQuery(besideQuery(currentRef))
+      // Without an answer it goes on: two of one name are then found at the merge.
+      .catch(() => undefined);
+    return newDocumentPlace(
+      {
+        name: value.name,
+        department: value.place === "catalog" ? undefined : value.place,
+        kind: value.kind,
+      },
+      takenByDocuments(
+        [model, ...(beside?.models ?? [])],
+        [...pathsOf(files.data), ...(beside?.paths ?? [])],
+        beside?.proposed ?? [],
+      ),
+      held.session?.defaultLocale,
+    );
+  };
   const [change, setChange] = useState<DocumentChange>();
   // The new document as it was sent: once it is saved, its place counts as taken.
   const sent = useRef<DocumentKey>(undefined);
@@ -552,24 +569,25 @@ function Writer(
   const missing = missingIn(value, !writes || text.trim() !== "");
   // What the document lacks of a text only matters for a new one: an emptied one is the person's decision.
   const lacks = missing === "text" && document !== undefined ? undefined : missing;
-  const openSave = async () => {
+  /** What is saved; `undefined`: nothing. */
+  const changeToSave = async (): Promise<DocumentChange | undefined> => {
     const written =
       writing.mode === "visual"
         ? writeMarkdown(treeOf(writing.doc))
         : ((await settleInWorker(writing.text, NEVER).catch(() => null))?.written ?? writing.text);
     const name = value.name.trim();
     if (document === undefined) {
+      const place = await placeOfNew();
       const operation = place === undefined ? undefined : addOperation(value, place);
-      if (operation === undefined || place === undefined) return;
+      if (operation === undefined || place === undefined) return undefined;
       sent.current = place.key;
-      setChange({
+      return {
         name,
         document: undefined,
         operations: [operation],
         text: { path: place.file, content: written },
         base: null,
-      });
-      return;
+      };
     }
     const inText = writes && written !== base.settled && written !== base.stored;
     const operations = changeOperations(
@@ -578,16 +596,31 @@ function Writer(
       value,
       declared && valueOfDocument(declared),
     );
-    if (!inText && operations.length === 0) return;
+    if (!inText && operations.length === 0) return undefined;
     const file = declared?.file ?? "";
-    setChange({
+    return {
       name,
       document: document.key,
       operations,
       text: inText ? { path: file, content: written } : undefined,
       base: base.stored,
-    });
+    };
   };
+  const [opening, setOpening] = useState(false);
+  const openSave = async () => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      const next = await changeToSave();
+      // Planned on the version as it is now, not as it was when the dialog was open before.
+      queryClient.removeQueries({ queryKey: editPreviewsKey(currentRef) });
+      setChange(next);
+    } finally {
+      setOpening(false);
+    }
+  };
+  // What is typed while a text is read would be left out of it.
+  const locked = saved || switching || opening;
   const { remove } = keep;
   const origin = useWrittenFrom(currentRef, props.report);
   const remember = useRef(origin.sent);
@@ -656,7 +689,7 @@ function Writer(
               : document !== undefined && !dirty
                 ? "documents.write.reason.unchanged"
                 : undefined;
-  const waits = document === undefined && place === undefined && lacks === undefined;
+  const waits = document === undefined && files.data === undefined && lacks === undefined;
   const buttons = (id: string) => (
     <>
       {reason !== undefined && (
@@ -744,7 +777,7 @@ function Writer(
             value={value}
             onChange={setValue}
             places={document === undefined ? places : undefined}
-            disabled={saved}
+            disabled={locked}
             nameField={nameField}
           />
         ) : (
@@ -773,7 +806,7 @@ function Writer(
                 key={edition}
                 doc={writing.doc}
                 pictures={pictures}
-                disabled={saved}
+                disabled={locked}
                 label={t("documents.write.text")}
                 language={content}
                 handle={handle}
@@ -792,7 +825,7 @@ function Writer(
                   aria-label={t("documents.write.markdown")}
                   lang={content}
                   value={writing.text}
-                  disabled={saved}
+                  disabled={locked}
                   onChange={(event) =>
                     setWriting({ mode: "markdown", text: event.currentTarget.value })
                   }

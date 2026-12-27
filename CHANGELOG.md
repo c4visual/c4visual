@@ -42,7 +42,7 @@ existing files.
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: none in the app. Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Before the upgrade, check who holds the KeyUser role, since it now approves documents, and tell your KeyUsers and the works council about readers' reports; with mail switched on, tell them about the new mails too and check that the KeyUsers have an email address (entries below). Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
 
 ### Changed
 
@@ -78,7 +78,7 @@ existing files.
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
   before the upgrade have no writer (#569).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
-- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
+- The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow a moment later, by itself (#569, #630).
 
 ### Added
 
@@ -123,6 +123,11 @@ existing files.
   a text somebody else changed meanwhile is never overwritten unasked. The first save of a text written elsewhere brings its
   Markdown into the one form C4visual writes; what readers see stays the same
   ([Write or correct an instruction](docs/use/keep-your-department-current.md#write-or-correct-an-instruction), #568).
+- **The demo company shows how instructions stay true while a system changes.** In its scenario `soll-2027` Einkauf starts with a
+  new ERP. The instruction and the test case at the step „Bestellung anlegen“ then read as not revised, so everyone can try the
+  revision, the approval and a reader's report. A demo that is loaded already keeps its old content; the public demo starts over
+  (above). The guides explain the work for departments, readers, project teams and admins
+  ([A tour with the demo company](docs/getting-started/tour.md#revise-an-instruction-for-the-new-erp), #575).
 
 ### Fixed
 

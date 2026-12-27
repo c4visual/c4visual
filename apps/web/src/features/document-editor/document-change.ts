@@ -10,15 +10,11 @@ import {
   type DocumentKey,
   type DocumentKind,
   type DocumentTarget,
-  documentFolder,
   type EditOperation,
-  elementsOfKind,
   isElementKey,
-  isPortablePathSegment,
   type ModelDocument,
   type OrgKey,
   type ProcessKey,
-  suggestId,
 } from "@c4visual/model";
 import { documentAddress } from "../documents/link-document";
 import type { Block } from "../documents/markdown-tree";
@@ -51,12 +47,6 @@ export function valueOfDocument(document: ModelDocument): DocumentValue {
     targets: document.describes.map(({ target, step = "" }) => ({ target, step })),
     ...(document.url === undefined ? {} : { url: document.url }),
   };
-}
-
-function documentKey(department: OrgKey | undefined, id: string): DocumentKey {
-  return department === undefined
-    ? `document:${id}`
-    : `document:${department.slice("org:".length)}.${id}`;
 }
 
 export const kindsOf = (place: Place | ""): readonly DocumentKind[] =>
@@ -159,45 +149,6 @@ export function changeOperations(
       ? []
       : [{ op: "setDocumentField", document, describes } as const]),
   ];
-}
-
-/** The folder of a kind of document in its department's folder or `catalog/`, as the Word import names it. */
-const FOLDERS: Readonly<Record<string, Readonly<Record<DocumentKind, string>>>> = {
-  de: { work_instruction: "anleitungen", test_case: "testfaelle", system_guide: "anleitungen" },
-  en: { work_instruction: "instructions", test_case: "test-cases", system_guide: "guides" },
-};
-
-/** Where a new document goes: an id and a file that nothing has yet, both with the same number. */
-export function newDocumentPlace(
-  value: DocumentValue,
-  model: CompanyModel,
-  /** Every file of the version, also a text no document names: it must not be overwritten. */
-  paths: readonly string[],
-  locale: string,
-): { readonly id: string; readonly key: DocumentKey; readonly file: string } | undefined {
-  if (value.place === "") return undefined;
-  const department = value.place === "catalog" ? undefined : value.place;
-  const documents = elementsOfKind(model, "document");
-  const keys = new Set(documents.map(({ key }) => key));
-  const files = new Set(
-    [...paths, ...documents.flatMap(({ file }) => file ?? [])].map((path) => path.toLowerCase()),
-  );
-  const wanted = `${documentFolder(department === undefined ? {} : { department })}${
-    (FOLDERS[locale] ?? FOLDERS.de)?.[value.kind]
-  }/`;
-  // As the workspace writes it already: Windows has no second folder in other letter case.
-  const known = paths.find((path) => path.toLowerCase().startsWith(wanted.toLowerCase()));
-  const folder = known === undefined ? wanted : known.slice(0, wanted.length);
-  const fileOf = (id: string) => `${id.toLowerCase().replaceAll("_", "-")}.md`;
-  const id = suggestId(
-    value.name,
-    (candidate) =>
-      keys.has(documentKey(department, candidate)) ||
-      files.has(`${folder}${fileOf(candidate)}`.toLowerCase()) ||
-      !isPortablePathSegment(fileOf(candidate)),
-    "document",
-  );
-  return { id, key: documentKey(department, id), file: `${folder}${fileOf(id)}` };
 }
 
 export function addOperation(

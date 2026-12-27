@@ -84,8 +84,10 @@ project:
 1. *Start with one process* and its two or three instructions. Read them beside the diagram, correct the Word files if
    needed, and bring them in again with **Replace the text of the existing document**.
 2. *Then go department by department.* Up to 50 files fit into one import.
-3. *An Expert accepts the proposals* of one import together
-   ([Merge the proposals of a Word import together](review-and-decide.md#merge-the-proposals-of-a-word-import-together)).
+3. *Then somebody decides about the proposals.* A key user of the department reads them one by one and approves them; the
+   texts then read **Approved by … on …**. Or an Expert accepts those of one import together
+   ([Merge the proposals of a Word import together](review-and-decide.md#merge-the-proposals-of-a-word-import-together));
+   they read **Taken over by … on …** until the department confirms them.
 
 For new instructions there are Word templates and a one-page guide: [Write an instruction that helps](write-instructions.md).
 
@@ -99,11 +101,45 @@ While you prepare a new ERP, the old instruction stays valid. So write the new o
    For a document that exists already choose **Replace the text of the existing document**: it keeps its place at the
    step, and only its text in the scenario changes.
 3. Testers and key users read the scenario. On the page of a document, **Compare with main** shows what will change.
-4. On the day of the go-live an Expert [proposes the scenario for main](scenarios.md#propose-a-scenario-for-main) and merges it. From then
+4. The departments revise and approve their texts in the scenario
+   ([Keep a list of what is left](#keep-a-list-of-what-is-left)). On `main` the old text stays valid.
+5. On the day of the go-live an Expert [proposes the scenario for main](scenarios.md#propose-a-scenario-for-main) and merges it. From then
    on everybody reads the new text, and the QR code on an old printout leads to it.
 
 If somebody corrects the old text on `main` in the meantime, the next
 [update of the scenario](scenarios.md#update-a-scenario-from-main) asks which of the two whole texts stays. C4visual never mixes two texts.
+
+### Keep a list of what is left
+
+In the scenario, **Affected documents** lists the instructions, test cases and system guides that the change touches, each
+with the reason and its state ([Which instructions are affected](scenarios.md#which-instructions-are-affected)).
+
+1. Open the list after each change of a step or a system. **Not revised** means: the step is another one now, and the text is still the
+   old one.
+2. Choose a **Department** and send its people the address of the page. It holds your choice, so they see their own part.
+3. A key user opens a document from the list and corrects it, or confirms it with **Still valid**. After the approval its
+   row reads **Ready**. In a department without a key user it stays at **Taken over**, also when an Expert has confirmed the text: name a key
+   user there before the go-live.
+
+The list holds up nothing. Whether you go live with an open row is for the project team to decide.
+
+### Prepare the test day
+
+1. In the list, set **Kind** to **Test case**. Below it, **Changed processes** says for each process how many test cases it has. Where
+   **no test case** stands, decide whether the change is worth one, and write it.
+2. Have the test cases revised and approved like the instructions. They describe what should happen in the *new* system.
+3. **Export** saves the list as Excel, with the rows you see. Add columns for who tests what and for the result: C4visual keeps no
+   test results.
+4. On the day, each tester opens the test case in the scenario, or takes the printout along, and compares every step with the
+   expected result.
+5. Is the *text* wrong? **Wrong or missing?** on its page tells the department. Is the *system* wrong? That belongs in the list of your
+   project.
+
+::: tip Try it with the demo company
+In the scenario `scenario/soll-2027`, purchasing gets a new ERP. **Affected documents** there lists the instruction *Bestellung
+anlegen* and its test case as **Not revised**. Nobody has revised them yet, so you can. The instruction for the approval by signature
+is not in the list: its step stays as it is.
+:::
 
 ### When plants switch one after the other
 

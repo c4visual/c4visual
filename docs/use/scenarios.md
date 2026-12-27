@@ -143,6 +143,8 @@ system guides that concerns, and which are ready. The list opens in three places
 - on the page of an open proposal,
 - in **My area** while a scenario is open. Your department is then already chosen.
 
+![The page Affected documents of the demo company's scenario: the instruction and the test case for creating a purchase order are not revised, because the step runs in a new ERP](../img/affected-documents-en.png "What the scenario of the demo company affects.")
+
 Each row names the document, the reason and the state. What is still to be done comes first:
 
 | State | Meaning |

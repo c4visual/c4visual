@@ -12,7 +12,7 @@ turns it into what the page offers, pure and tested in `test/document-review.tes
 - `approverLine`: the note under the header for everyone who does not approve.
 
 **`checking`** means that the server works the answer out in the background. `proposalQuery` and `myProposalsQuery` ask again by themselves (`whileChecking`), less
-often after a while; the list in „Prüfung“ does not, as it shows nothing of it. While it lasts no text promises anybody's check. The notices after sending name the department through
+often after a while; the list in „Prüfung“ does not, as it shows nothing of it (it asks again for its „Konflikt“ only). While it lasts no text promises anybody's check. The notices after sending name the department through
 `useApprovingDepartment`.
 
 **The text** (`document-changes.tsx`, slot `documentChanges`): „Geänderte Dokumente“ takes the documents out of „Änderungen am Modell“. The new

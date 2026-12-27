@@ -72,6 +72,7 @@ src/
   content-id.ts         storedText, contentIdOf: git's blob id of a stored text, without Node or browser APIs
   edit.ts               edit operation types, summaries and failures (ADR-0022)
   dsl-keywords.ts       DSL_RESERVED_WORDS
+  new-document.ts       newDocumentPlace: folder, file and id of a new document, for the editor and the import
   suggest-id.ts         suggestId, suggestionCandidates, transliterate
   portfolio.ts          well-known property keys, portfolio values, date findings
   process-description.ts, validate-process-description.ts   interview process descriptions

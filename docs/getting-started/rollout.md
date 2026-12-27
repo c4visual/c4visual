@@ -17,7 +17,7 @@ separate tab. Return to this plan to coordinate the next step.
 |---|---|
 | *The admin* | Provides the address, the sign-in and the roles. |
 | *An Expert* | Keeps the shared catalog and reviews proposals. |
-| *Each department* | Names a contact who can explain its work; a key user can propose changes for that department. |
+| *Each department* | Names a contact who can explain its work; a key user can propose changes for that department and approves its instructions. |
 | *Management* | Names the questions the first review should answer. |
 
 Ask IT to [install C4visual](../operate/install.md) and [plan the roles](../operate/sign-in.md#plan-roles-and-departments).
@@ -119,6 +119,10 @@ Each kind of content has one owner, and each builds on the one before. Start fro
 | 3 | *Work instructions and test cases* | The department whose process it is: its key users approve them, or an Expert accepts them | The process stands on its value stream with its steps |
 | 4 | *Guides to systems*: known errors, settings | IT, as Experts | The system is in the catalog |
 | 5 | *Pictures in documents* | Whoever writes the text; an admin watches the room and deletes one for good | Together with the text |
+| 6 | *Approvals*: is the text right, and does it still hold after a change of its step | The department's key users; Experts for guides to systems and where a department has no key user | The department has a key user and its first text is in |
+| 7 | *Reports of readers*: what is wrong or missing | Whoever approves the text; an Expert for systems and interfaces | People work with the first instructions. Before that, an admin enters where they get help |
+
+What waits for somebody stands under **To do**: for a department in **My area**, for the Experts in **Review**.
 
 Do not wait until a row is complete: one department goes through all of them while the next one starts with its
 processes. How to bring many Word files in, also for a new ERP, is in
