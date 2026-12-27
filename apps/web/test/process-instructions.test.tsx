@@ -49,10 +49,7 @@ const BPMN = `<?xml version="1.0" encoding="UTF-8"?>
 const files = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],
   ["catalog/catalog.c4v", 'company muster "Muster GmbH" {}\nsystem erp "ERP" {}\n'],
-  [
-    "catalog/value-streams.c4v",
-    'valueStream auftrag "Auftrag" {\n  stage kern "Kern"\n}\n',
-  ],
+  ["catalog/value-streams.c4v", 'valueStream auftrag "Auftrag" {\n  stage kern "Kern"\n}\n'],
   ["departments/vertrieb/angebot.bpmn", BPMN],
   [
     "departments/vertrieb/vertrieb.c4v",
@@ -175,7 +172,7 @@ async function open(
     routes: async ({ method, url, body }: ApiRequest) => {
       const text = /\/documents\/([^/]+)$/.exec(url);
       if (text !== null) {
-        const document = decodeURIComponent(text[1] ?? "");
+        const document = decodeURIComponent(text[1] ?? "") as DocumentTextResponse["document"];
         read.push(document);
         return json(200, {
           document,
