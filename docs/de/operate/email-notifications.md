@@ -25,6 +25,8 @@ E-Mail.
 | Jemand anderes hat kommentiert | der Verfasser |
 | Der Verfasser hat geantwortet | alle, die zu diesem Vorschlag eine Rückfrage gestellt haben |
 | Der Vorschlag wurde übernommen oder abgelehnt | der Verfasser |
+| Jemand hat Word-Dateien eingebracht | jeder Experte und Administrator, nicht die Person, die sie eingebracht hat: **eine E-Mail für den ganzen Import**, mit der Zahl der Vorschläge und einem Link dorthin |
+| Vorschläge eines Word-Imports wurden übernommen oder abgelehnt | ihr Verfasser, auf dieselbe Weise gesammelt |
 | Ein Experte hat den Vorschlag auf den aktuellen Stand gebracht (eine Aktualisierung) | der Verfasser |
 | Ein Experte oder Administrator hat jemanden zu einem Interview eingeladen | die eingeladene Person: die Adresse ihres Kontos oder die Adresse, auf die eine Einladung für jemanden wartet, der sich noch nicht angemeldet hat |
 | Der Wochenplan eines Wertstroms hat eine KI-Bewertung erstellt (Betreff *Wertstrom-Bericht verfügbar*) | jeder Experte und Administrator, der „Aktivität zu meinen Vorschlägen“ eingeschaltet lässt |
@@ -36,7 +38,8 @@ E-Mail.
   Vorschlag noch offen ist.
 - **Eine E-Mail pro Person und Vorschlag in 10 Minuten.** Alles, was innerhalb von 10 Minuten an
   einem Vorschlag geschieht, kommt als eine E-Mail an, 10 Minuten nach dem ersten Ereignis. Eine
-  Rückfrage mit drei Kommentaren ist eine E-Mail, nicht drei.
+  Rückfrage mit drei Kommentaren ist eine E-Mail, nicht drei. Die Vorschläge eines Word-Imports zählen hier als einer:
+  höchstens eine E-Mail pro Person und Import in 10 Minuten. Ein Kommentar zu einem davon ist eine eigene E-Mail.
 - **Eine E-Mail enthält**, wer was getan hat, Nummer und Titel des Vorschlags, die ersten 200
   Zeichen des betreffenden Kommentars, einen Link zum Vorschlag und eine Fußzeile, die sagt, warum
   die Person sie bekommt und wo sie sie abschaltet. Sie enthält keine Architekturinhalte, keinen

@@ -1,0 +1,829 @@
+import {
+  DocumentSearchResponse,
+  MergeImportProposalsResponse,
+  type ProposalListItem,
+  ProposalsResponse,
+  ProposedDocumentsResponse,
+  SaveWordImportResponse,
+  WordImport,
+  WordImportFileText,
+  type WordImportRow,
+} from "@c4visual/api-contract";
+import { eq } from "drizzle-orm";
+import { describe, expect, test, vi } from "vitest";
+import {
+  auditEvents,
+  pictures,
+  proposalChangeSummaries,
+  wordImportFiles,
+  wordImports,
+} from "../src/db/schema.ts";
+import { useSeededRepository } from "./git-seed.ts";
+import { sessionFor, useTestServer } from "./helpers.ts";
+import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
+
+// The files of a Word import become change proposals (#564, ADR-0049, ADR-0023 update 2026-12-27): which file goes into
+// which proposal, under which id and file name, what a refused one does to the others, and that the proposals of
+// one import merge in any order, alone and several in one go.
+vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+const startServer = useTestServer({ warm: true, compiles: true });
+
+const LAGER = "departments/lager/lager.c4v";
+const BASE: Readonly<Record<string, string>> = {
+  "c4visual.json": WORKSPACE_CONFIG,
+  "catalog/organization.c4v": 'company muster "Muster GmbH" {\n}\n',
+  "catalog/systems.c4v":
+    'system erp "ERP" {\n  category erp\n  module lager_modul "Lager"\n  module einkauf_modul "Einkauf"\n}\n\nsystem lvs "LVS" {\n  category wms\n}\n',
+  "departments/lager/Anleitungen/scan.md": "# Scannen\n",
+  "departments/lager/Anleitungen/lose.md": "Kein Dokument nennt diese Datei.\n",
+  [LAGER]: `department lager "Lager" {
+  role lagerist "Lagerist/in"
+
+  process annehmen "Ware annehmen" {
+    step scannen "Scannen" { role lagerist }
+  }
+
+  document scan "Ware scannen" {
+    kind work_instruction
+    file "Anleitungen/scan.md"
+    describes annehmen step "scannen"
+  }
+
+  document regeln "Regeln" {
+    kind work_instruction
+    url "https://dms.example/7"
+  }
+
+  process versenden "Ware versenden" {
+    step packen "Packen" { role lagerist }
+  }
+}
+`,
+  "departments/zoll/zoll.c4v":
+    'department zoll "Zoll" {\n  role zoellner "Zoll"\n\n  process verzollen "Verzollen" {\n  }\n}\n',
+};
+/** Declarations without a line between them, a text that is missing, and a name Windows reserves. */
+const CLOSE: Readonly<Record<string, string>> = {
+  "catalog/systems.c4v":
+    'system erp "ERP" { category erp }\nsystem lvs "LVS" {\n  category wms\n}\nsystem mes "MES" { category mes }',
+  "departments/con/con.c4v":
+    'department con "Controlling" {\n  process planen "Planen" {\n  }\n}\n',
+  "departments/win/win.c4v":
+    'department win "Win" {\r\n  process w1 "W1" {\r\n  }\r\n\r\n  process w2 "W2" {\r\n  }\r\n}\r\n',
+  "departments/eins/eins.c4v": `department eins "Eins" {
+  process e1 "E1" {
+  }
+  document x "X" { kind work_instruction url "https://dms.example/1" describes e1 }
+  document y "Y" { kind work_instruction url "https://dms.example/2" describes e2 }
+  process e2 "E2" {
+  }
+
+  process e3 "E3" {
+  }
+
+  document alt "Alt" {
+    kind work_instruction
+    file "anleitungen/etikett.md"
+    describes e3
+  }
+}
+`,
+};
+const seeded = useSeededRepository(
+  [
+    { ref: "main", parent: null, files: BASE },
+    { ref: "scenario/umbau", parent: 0, files: { "catalog/extra.c4v": "// Umbau\n" } },
+    { ref: "scenario/eng", parent: 0, files: CLOSE },
+  ],
+  { answerRepeats: true, followRefs: true },
+);
+
+const PICTURE = {
+  hash: "a".repeat(64),
+  address: "",
+  type: "image/png",
+  width: 1,
+  height: 1,
+  content: new Uint8Array([1, 2, 3]),
+} as const;
+
+type Session = Awaited<ReturnType<typeof sessionFor>>;
+
+async function setup(options: { stepsBudgetMs?: number; uploadBytes?: number } = {}) {
+  const { commits, copy } = seeded();
+  const { repoPath, workspace } = await copy();
+  const server = await startServer({
+    config: {
+      repoPath,
+      ...(options.uploadBytes === undefined
+        ? {}
+        : { upload: { maxBytes: options.uploadBytes, maxFiles: 50 } }),
+    },
+    deps: {
+      workspace,
+      // A "Word file" here is its Markdown: reading real ones is tested in word-imports.test.ts.
+      readWord: async (data) => {
+        const markdown = new TextDecoder().decode(data);
+        return { markdown, lost: [], pictures: markdown.includes(PICTURE.hash) ? [PICTURE] : [] };
+      },
+      ...(options.stepsBudgetMs === undefined ? {} : { stepsBudgetMs: options.stepsBudgetMs }),
+    },
+  });
+  const keyuser = await sessionFor(server, [{ role: "keyuser", department: "lager" }]);
+  const expert = await sessionFor(server, [{ role: "expert" }]);
+  const call = async (
+    { cookie }: Session,
+    method: "GET" | "POST" | "DELETE",
+    url: string,
+    payload?: object,
+  ) => {
+    const response = await server.app.inject({
+      method,
+      url: `/api/v1${url}`,
+      headers: { cookie },
+      ...(payload === undefined ? {} : { payload }),
+    });
+    return { status: response.statusCode, body: response.body === "" ? null : response.json() };
+  };
+  /** Opens an import with files of these texts; answers its id and the files' ids. */
+  const bringIn = async (who: Session, texts: Readonly<Record<string, string>>) => {
+    const { id } = WordImport.parse((await call(who, "POST", "/word-imports")).body);
+    const files: Record<string, string> = {};
+    for (const [name, text] of Object.entries(texts)) {
+      const answer = await call(who, "POST", `/word-imports/${id}/files`, {
+        name: `${name}.docx`,
+        data: Buffer.from(text).toString("base64"),
+      });
+      expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+      files[name] = WordImportFileText.parse(answer.body).id;
+    }
+    return { id, files };
+  };
+  const save = async (
+    who: Session,
+    id: string,
+    files: readonly WordImportRow[],
+    target = "main",
+  ) => {
+    const answer = await call(who, "POST", `/word-imports/${id}/proposals`, {
+      target,
+      base: commits[["main", "scenario/umbau", "scenario/eng"].indexOf(target)],
+      locale: "de",
+      files,
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    return SaveWordImportResponse.parse(answer.body);
+  };
+  const list = async (who: Session, query: string) =>
+    ProposalsResponse.parse((await call(who, "GET", `/proposals?${query}`)).body);
+  const mergeAll = async (who: Session, wordImport: string, items: readonly ProposalListItem[]) => {
+    const answer = await call(who, "POST", "/proposals/merge-import", {
+      import: wordImport,
+      proposals: items.map(({ number, head }) => ({ number, expectedHead: head })),
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    return MergeImportProposalsResponse.parse(answer.body);
+  };
+  const read = async (path: string, ref = "main") => {
+    const at = (await workspace.resolve(ref)) as string;
+    return (await workspace.readFile(at, path))?.toString() ?? null;
+  };
+  return { server, workspace, commits, keyuser, expert, call, bringIn, save, list, mergeAll, read };
+}
+
+const instruction = (
+  file: string | undefined,
+  name: string,
+  more: Partial<Extract<WordImportRow, { name: string }>> = {},
+): WordImportRow => ({
+  file: file as string,
+  name,
+  kind: "work_instruction",
+  department: "org:lager",
+  ...more,
+});
+
+const lager = { process: "process:annehmen", step: "scannen" } as const;
+const ANLEITUNGEN = "departments/lager/Anleitungen";
+
+describe("the proposals of an import", () => {
+  const ORDERS = [
+    ["the first one first", 1],
+    ["the last one first", -1],
+  ] as const;
+
+  /** Saves the files, checks the proposals (title and files), and merges them all in the order. */
+  async function savedAndMerged(
+    order: 1 | -1,
+    texts: Readonly<Record<string, string>>,
+    rowsOf: (files: Record<string, string>) => WordImportRow[],
+    expected: (files: Record<string, string>) => [string, (string | undefined)[]][],
+  ) {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, texts);
+    const saved = await s.save(s.expert, id, rowsOf(files));
+    expect(saved).toMatchObject({ unchanged: [], refused: [], waiting: [] });
+    expect(saved.proposals.map(({ title, files: of }) => [title, of])).toEqual(expected(files));
+    // Nothing is on main yet, and nothing is left of the import.
+    expect(await s.workspace.resolve("main")).toBe(s.commits[0]);
+    expect(await s.server.db.$count(wordImports)).toBe(0);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals.every((item) => item.documentsOnly && item.import === id)).toBe(true);
+    const merged = await s.mergeAll(
+      s.expert,
+      id,
+      [...proposals].sort((x, y) => order * (x.number - y.number)),
+    );
+    expect(merged).toMatchObject({ refused: [], waiting: [] });
+    expect(merged.merged).toHaveLength(saved.proposals.length);
+    return s;
+  }
+
+  test.each(ORDERS)("one per process and one for the department, merged %s", async (_, order) => {
+    const s = await savedAndMerged(
+      order,
+      { a: "# A\n", b: "# B\n", c: "# C\n", d: "# D\n" },
+      (files) => [
+        instruction(files.a, "Annahme prüfen", lager),
+        instruction(files.b, "Paket packen", { process: "process:versenden" }),
+        instruction(files.c, "Annahme testen", { ...lager, kind: "test_case" }),
+        instruction(files.d, "Hausordnung"),
+      ],
+      (files) => [
+        ["Dokumente zum Prozess „Ware annehmen“", [files.a, files.c]],
+        ["Dokumente zum Prozess „Ware versenden“", [files.b]],
+        ["Dokumente der Abteilung „Lager“", [files.d]],
+      ],
+    );
+    const names = [...((await s.read(LAGER)) ?? "").matchAll(/^ {2}(?:process|document) (\w+)/gm)];
+    expect(names.map((match) => match[1])).toEqual([
+      "hausordnung",
+      "annehmen",
+      "annahme_pruefen",
+      "annahme_testen",
+      "scan",
+      "regeln",
+      "versenden",
+      "paket_packen",
+    ]);
+    // The folder keeps the letter case it has; Windows knows only one of the two.
+    expect(await s.read(`${ANLEITUNGEN}/annahme-pruefen.md`)).toBe("# A\n");
+    expect(await s.read("departments/lager/testfaelle/annahme-testen.md")).toBe("# C\n");
+  });
+
+  test.each(ORDERS)(
+    "one per system with its modules and one for all, merged %s",
+    async (_, order) => {
+      const guide = { kind: "system_guide", department: undefined } as const;
+      const s = await savedAndMerged(
+        order,
+        { e: "# E\n", f: "# F\n", g: "# G\n", h: "# H\n" },
+        (files) => [
+          // Both modules stand in one declaration: two proposals would write to the same place.
+          instruction(files.e, "Lager einrichten", { ...guide, system: "element:erp.lager_modul" }),
+          instruction(files.f, "Einkauf einrichten", {
+            ...guide,
+            system: "element:erp.einkauf_modul",
+          }),
+          instruction(files.g, "LVS neu starten", { ...guide, system: "element:lvs" }),
+          instruction(files.h, "Anmelden", guide),
+        ],
+        (files) => [
+          ["Dokumente zum System „ERP“", [files.e, files.f]],
+          ["Dokumente zum System „LVS“", [files.g]],
+          ["Dokumente zu den Systemen", [files.h]],
+        ],
+      );
+      expect(await s.read("catalog/anleitungen/lager-einrichten.md")).toBe("# E\n");
+      expect(await s.read("catalog/systems.c4v")).toContain("describes erp.lager_modul\n");
+    },
+  );
+
+  test("two files of the same name get two ids, also beside an earlier import still open", async () => {
+    const s = await setup();
+    const rows = (files: Record<string, string>) => [
+      instruction(files.eins, "Etikett drucken", { process: "process:annehmen" }),
+      instruction(files.zwei, "Etikett drucken", { process: "process:versenden" }),
+      // An existing file without a document, and a name Windows reserves.
+      instruction(files.drei, "Lose", { process: "process:versenden" }),
+      instruction(files.vier, "Aux", { process: "process:versenden" }),
+    ];
+    const texts = { eins: "1\n", zwei: "2\n", drei: "3\n", vier: "4\n" };
+    const first = await s.bringIn(s.keyuser, texts);
+    expect((await s.save(s.keyuser, first.id, rows(first.files))).refused).toEqual([]);
+    const second = await s.bringIn(s.keyuser, texts);
+    expect((await s.save(s.keyuser, second.id, rows(second.files))).refused).toEqual([]);
+
+    const { body } = await s.call(s.keyuser, "GET", "/proposed-documents?target=main");
+    const { documents } = ProposedDocumentsResponse.parse(body);
+    expect(documents.map(({ document, name }) => [document, name]).sort()).toEqual([
+      ["document:lager.aux_2", "Aux"],
+      ["document:lager.aux_3", "Aux"],
+      ["document:lager.etikett_drucken", "Etikett drucken"],
+      ["document:lager.etikett_drucken_2", "Etikett drucken"],
+      ["document:lager.etikett_drucken_3", "Etikett drucken"],
+      ["document:lager.etikett_drucken_4", "Etikett drucken"],
+      ["document:lager.lose_2", "Lose"],
+      ["document:lager.lose_3", "Lose"],
+    ]);
+    expect(new Set(documents.map(({ proposal }) => proposal)).size).toBe(4);
+    // Another version has none of them.
+    expect(
+      (await s.call(s.keyuser, "GET", "/proposed-documents?target=scenario/umbau")).body,
+    ).toEqual({ documents: [] });
+    const { proposals } = await s.list(s.expert, `import=${first.id}`);
+    expect((await s.mergeAll(s.expert, first.id, proposals)).refused).toEqual([]);
+    expect(await s.read(`${ANLEITUNGEN}/etikett-drucken.md`)).toBe("1\n");
+    expect(await s.read(`${ANLEITUNGEN}/etikett-drucken-2.md`)).toBe("2\n");
+    expect(await s.read(`${ANLEITUNGEN}/lose.md`)).toContain("Kein Dokument");
+  });
+
+  test("the search finds the texts in their proposals, and on main once they are merged together (#566)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, {
+      a: "# A\n\nDen Transportschaden fotografieren.\n",
+      b: "# B\n\nDas Trockenmittel beilegen.\n",
+    });
+    await s.save(s.expert, id, [
+      instruction(files.a, "Annahme prüfen", lager),
+      instruction(files.b, "Paket packen", { process: "process:versenden" }),
+    ]);
+    const found = async (query: string, ref = "main") => {
+      const url = `/refs/${encodeURIComponent(ref)}/documents/search`;
+      const answer = await s.call(s.keyuser, "POST", url, { query });
+      return DocumentSearchResponse.parse(answer.body).hits.map(({ document }) => document);
+    };
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals).toHaveLength(2);
+    // Main is searched before the merge, so its index is there already when the texts come.
+    expect(await found("Transportschaden")).toEqual([]);
+    const proposed = await Promise.all(
+      proposals.map(({ number }) => found("Trockenmittel", `proposal/${number}`)),
+    );
+    expect(proposed.flat()).toEqual(["document:lager.paket_packen"]);
+    expect((await s.mergeAll(s.expert, id, proposals)).merged).toHaveLength(2);
+    expect(await found("Transportschaden")).toEqual(["document:lager.annahme_pruefen"]);
+    expect(await found("Trockenmittel")).toEqual(["document:lager.paket_packen"]);
+  });
+
+  test("a scenario takes an import and main stays as it is", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { a: "# A\n" });
+    const saved = await s.save(
+      s.keyuser,
+      id,
+      [instruction(files.a, "Neu", { process: "process:versenden" })],
+      "scenario/umbau",
+    );
+    expect(saved.proposals).toHaveLength(1);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals.map(({ target }) => target)).toEqual(["scenario/umbau"]);
+    expect((await s.mergeAll(s.expert, id, proposals)).merged).toHaveLength(1);
+    expect(await s.read(`${ANLEITUNGEN}/neu.md`, "scenario/umbau")).toBe("# A\n");
+    expect(await s.workspace.resolve("main")).toBe(s.commits[0]);
+  });
+
+  test("a file replaces a document's text; the same text is no proposal", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, {
+      same: "# Scannen\r\n",
+      url: "# Regeln\n",
+    });
+    const saved = await s.save(s.keyuser, id, [
+      { file: files.same as string, replace: "document:lager.scan" },
+      { file: files.url as string, replace: "document:lager.regeln" },
+    ]);
+    expect(saved).toMatchObject({ unchanged: [files.same], refused: [], waiting: [] });
+    // It lay in another system; now it has a text here.
+    expect(saved.proposals.map(({ title }) => title)).toEqual(["Dokumente der Abteilung „Lager“"]);
+
+    const next = await s.bringIn(s.keyuser, { neu: "# Scannen, neu\n" });
+    const replaced = await s.save(s.keyuser, next.id, [
+      { file: next.files.neu as string, replace: "document:lager.scan" },
+    ]);
+    expect(replaced.proposals.map(({ title }) => title)).toEqual([
+      "Dokumente zum Prozess „Ware annehmen“",
+    ]);
+    const { body } = await s.call(s.keyuser, "GET", "/proposed-documents?target=main");
+    expect(ProposedDocumentsResponse.parse(body).documents).toEqual([
+      { proposal: saved.proposals[0]?.number, document: "document:lager.regeln" },
+      { proposal: replaced.proposals[0]?.number, document: "document:lager.scan" },
+    ]);
+    for (const wordImport of [id, next.id]) {
+      const { proposals } = await s.list(s.expert, `import=${wordImport}`);
+      expect((await s.mergeAll(s.expert, wordImport, proposals)).refused).toEqual([]);
+    }
+    expect(await s.read(`${ANLEITUNGEN}/scan.md`)).toBe("# Scannen, neu\n");
+    expect(await s.read(`${ANLEITUNGEN}/regeln.md`)).toBe("# Regeln\n");
+    expect(await s.read(LAGER)).not.toContain("url ");
+  });
+
+  test("what is refused stays in the import with its reason, and the rest goes on", async () => {
+    const s = await setup({ uploadBytes: 2000 });
+    const { id, files } = await s.bringIn(s.keyuser, {
+      fremd: "# Fremd\n",
+      gut: "# Gut\n",
+      lang: `${"x".repeat(1900)}\n`,
+      schritt: "# Schritt\n",
+      system: "# System\n",
+    });
+    const rows = [
+      instruction(files.fremd, "Fremd", {
+        department: "org:zoll",
+        process: "process:verzollen",
+      }),
+      instruction(files.system, "System", { kind: "system_guide", department: undefined }),
+      instruction(files.schritt, "Schritt", { process: "process:annehmen", step: "weg" }),
+      // With the file it is declared in it is over the limit of one change.
+      instruction(files.lang, "Lang"),
+      instruction(files.gut, "Gut", { process: "process:versenden" }),
+    ];
+    const saved = await s.save(s.keyuser, id, rows);
+    expect(saved.proposals.map(({ files: of }) => of)).toEqual([[files.gut]]);
+    expect(saved.refused.map(({ files: of, error }) => [of, error.code])).toEqual([
+      [[files.fremd], "forbidden"],
+      [[files.system], "forbidden"],
+      [[files.schritt], "invalid_edit"],
+      [[files.lang], "payload_too_large"],
+    ]);
+    const left = WordImport.parse((await s.call(s.keyuser, "GET", `/word-imports/${id}`)).body);
+    expect(left.files.map(({ name }) => name)).toEqual([
+      "fremd.docx",
+      "lang.docx",
+      "schritt.docx",
+      "system.docx",
+    ]);
+    // Corrected, they go as well: one to its own process, one to the process that has its proposal already.
+    const again = await s.save(s.keyuser, id, [
+      instruction(files.schritt, "Schritt", { process: "process:annehmen", step: "scannen" }),
+      instruction(files.fremd, "Doch hier", { process: "process:versenden" }),
+    ]);
+    expect(again.refused).toEqual([]);
+    expect(again.proposals.map(({ number }) => number)).toEqual([
+      expect.any(Number),
+      saved.proposals[0]?.number,
+    ]);
+    const { proposals: open } = await s.list(s.expert, `import=${id}`);
+    expect(open.map(({ documentsOnly }) => documentsOnly)).toEqual([true, true]);
+    expect((await s.mergeAll(s.expert, id, open)).refused).toEqual([]);
+    expect(await s.read(LAGER)).toContain("document doch_hier");
+    for (const file of [files.lang, files.system])
+      expect((await s.call(s.keyuser, "DELETE", `/word-imports/${id}/files/${file}`)).status).toBe(
+        204,
+      );
+    const [row] = await s.server.db.select().from(wordImports).where(eq(wordImports.id, id));
+    expect(row?.bytes).toBe(0);
+  });
+
+  test("a request works for a limited time; what waits is sent again", async () => {
+    const s = await setup({ stepsBudgetMs: 0 });
+    const { id, files } = await s.bringIn(s.expert, { a: "a\n", b: "b\n", c: "c\n" });
+    let rows = [
+      instruction(files.a, "A", { process: "process:annehmen" }),
+      instruction(files.b, "B", { process: "process:versenden" }),
+      instruction(files.c, "C"),
+    ];
+    for (let left = 2; left >= 0; left--) {
+      const saved = await s.save(s.expert, id, rows);
+      expect(saved.proposals).toHaveLength(1);
+      expect(saved.waiting).toHaveLength(left);
+      rows = rows.filter(({ file }) => saved.waiting.includes(file));
+    }
+    let { proposals } = await s.list(s.expert, `import=${id}`);
+    for (let left = 2; left >= 0; left--) {
+      const answer = await s.mergeAll(s.expert, id, proposals);
+      expect(answer.merged).toHaveLength(1);
+      expect(answer.waiting).toHaveLength(left);
+      proposals = proposals.filter(({ number }) => answer.waiting.includes(number));
+    }
+  });
+
+  test("proposals that would write to neighbouring lines are one, so the rest merge in any order", async () => {
+    const s = await setup();
+    const eins = { department: "org:eins" } as const;
+    const guide = { kind: "system_guide", department: undefined } as const;
+    const { id, files } = await s.bringIn(s.expert, {
+      x: "x\n",
+      y: "y\n",
+      neu: "neu\n",
+      drei: "drei\n",
+      lvs: "lvs\n",
+      mes: "mes\n",
+    });
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        // Their lines get a file in place of the address, and a new document goes between them.
+        { file: files.x as string, replace: "document:eins.x" },
+        { file: files.y as string, replace: "document:eins.y" },
+        instruction(files.neu, "Neu", { ...eins, process: "process:e1" }),
+        instruction(files.drei, "Drei", { ...eins, process: "process:e3" }),
+        // The last line of the file has no line break.
+        instruction(files.lvs, "LVS", { ...guide, system: "element:lvs" }),
+        instruction(files.mes, "MES", { ...guide, system: "element:mes" }),
+      ],
+      "scenario/eng",
+    );
+    expect(saved.refused).toEqual([]);
+    expect(saved.proposals.map(({ title, files: of }) => [title, of.length])).toEqual([
+      ["Dokumente der Abteilung „Eins“", 3],
+      ["Dokumente zum Prozess „E3“", 1],
+      ["Dokumente zu den Systemen", 2],
+    ]);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    const merged = await s.mergeAll(s.expert, id, proposals);
+    expect(merged.refused).toEqual([]);
+    const text = await s.read("departments/eins/eins.c4v", "scenario/eng");
+    expect(text).toContain('file "anleitungen/x.md"');
+    expect(text).toContain('file "anleitungen/y.md"');
+  });
+
+  test("a file that was pushed with Windows line endings gets one proposal", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { a: "a\n", b: "b\n" });
+    const win = { department: "org:win" } as const;
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        instruction(files.a, "A", { ...win, process: "process:w1" }),
+        instruction(files.b, "B", { ...win, process: "process:w2" }),
+      ],
+      "scenario/eng",
+    );
+    expect(saved.proposals.map(({ files: of }) => of)).toEqual([[files.a, files.b]]);
+  });
+
+  test("a text that a document names and nobody has is not given to another one", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { neu: "neu\n", alt: "alt\n" });
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        instruction(files.neu, "Etikett", { department: "org:eins", process: "process:e2" }),
+        { file: files.alt as string, replace: "document:eins.alt" },
+      ],
+      "scenario/eng",
+    );
+    expect(saved.proposals).toHaveLength(2);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect((await s.mergeAll(s.expert, id, proposals)).refused).toEqual([]);
+    expect(await s.read("departments/eins/anleitungen/etikett.md", "scenario/eng")).toBe("alt\n");
+    expect(await s.read("departments/eins/anleitungen/etikett-2.md", "scenario/eng")).toBe("neu\n");
+  });
+
+  test("a department whose folder Windows cannot have is refused at once, and so is one nobody knows", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { a: "a\n", b: "b\n", c: "c\n" });
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        instruction(files.a, "A", { department: "org:con", process: "process:planen" }),
+        instruction(files.b, "B", { department: "org:aux" }),
+        instruction(files.c, "C", { department: "org:eins" }),
+      ],
+      "scenario/eng",
+    );
+    expect(saved.refused.map(({ error }) => [error.code, error.details])).toEqual([
+      ["invalid_changes", { reason: "unsafe-path", path: "departments/con/x.md" }],
+      ["element_not_found", { element: "org:aux" }],
+    ]);
+    expect(saved.proposals).toHaveLength(1);
+    // A Key-User of another department learns only that it is not theirs.
+    const other = await s.bringIn(s.keyuser, { a: "a\n" });
+    const theirs = await s.save(
+      s.keyuser,
+      other.id,
+      [instruction(other.files.a, "A", { department: "org:con" })],
+      "scenario/eng",
+    );
+    expect(theirs.refused.map(({ error }) => error.code)).toEqual(["forbidden"]);
+  });
+
+  test("a server that stopped after the proposal makes no second one", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n" });
+    const rows = [instruction(files.a, "Einmal")];
+    const [file] = await s.server.db.select().from(wordImportFiles);
+    const [row] = await s.server.db.select().from(wordImports);
+    const first = await s.save(s.keyuser, id, rows);
+    // As if the file had not left the import yet.
+    const { position: _, ...stored } = file as typeof wordImportFiles.$inferSelect;
+    await s.server.db.insert(wordImportFiles).values(stored);
+    // Now with another file for the same department.
+    const second = await s.save(s.keyuser, id, [...rows, instruction(files.b, "Zweimal")]);
+    expect(second.proposals.map(({ files: of }) => of)).toEqual([[files.a], [files.b]]);
+    expect(second.proposals[0]).toEqual(first.proposals[0]);
+    // It joined the department's proposal, where its place is.
+    expect((await s.list(s.expert, "")).totals.open).toBe(1);
+    expect(await s.server.db.$count(wordImports)).toBe(0);
+
+    // For another version it is not proposed yet.
+    await s.server.db.insert(wordImports).values(row as typeof wordImports.$inferInsert);
+    await s.server.db.insert(wordImportFiles).values(stored);
+    const elsewhere = await s.save(s.keyuser, id, rows, "scenario/umbau");
+    expect(elsewhere.proposals.map(({ number }) => number)).not.toContain(
+      first.proposals[0]?.number,
+    );
+    const { proposals } = await s.list(s.expert, `import=${id}&target=scenario/umbau`);
+    expect(proposals).toHaveLength(1);
+  });
+
+  test("pictures reach the store only with a proposal that may be made", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, {
+      a: `![](picture:${PICTURE.hash})\n`,
+      b: "b\n",
+    });
+    const stored = () => s.server.db.$count(pictures);
+    const elsewhere = { department: "org:zoll", process: "process:verzollen" } as const;
+    const refused = await s.save(s.keyuser, id, [instruction(files.a, "Bild", elsewhere)]);
+    expect(refused.refused).toHaveLength(1);
+    expect(await stored()).toBe(0);
+    await s.save(s.keyuser, id, [instruction(files.b, "Text", lager)]);
+    expect(await stored()).toBe(0);
+    expect((await s.save(s.keyuser, id, [instruction(files.a, "Bild")])).proposals).toHaveLength(1);
+    expect(await stored()).toBe(1);
+  });
+
+  test("another person's import, an unknown file and a stranger's scenario are refused", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n" });
+    const body = (target: string, base: string | undefined, file = files.a) => ({
+      target,
+      base,
+      locale: "de",
+      files: [instruction(file, "A")],
+    });
+    const url = `/word-imports/${id}/proposals`;
+    for (const [who, payload, code] of [
+      [s.expert, body("main", s.commits[0]), "word_import_not_found"],
+      [s.keyuser, body("main", s.commits[0], id), "word_import_not_found"],
+      [s.keyuser, body("scenario/weg", s.commits[0]), "ref_not_found"],
+      [s.keyuser, body("main", s.commits[1]), "invalid_changes"],
+      [s.keyuser, body("proposal/1", s.commits[0]), "bad_request"],
+    ] as const)
+      expect((await s.call(who, "POST", url, payload)).body).toMatchObject({ code });
+    const twice = {
+      ...body("main", s.commits[0]),
+      files: [1, 2].map(() => instruction(files.a, "A")),
+    };
+    expect((await s.call(s.keyuser, "POST", url, twice)).status).toBe(400);
+    expect(await s.server.db.$count(wordImportFiles)).toBe(1);
+  });
+});
+
+describe("taking over several proposals of an import", () => {
+  async function three() {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n", c: "c\n" });
+    await s.save(s.keyuser, id, [
+      instruction(files.a, "A", { process: "process:annehmen" }),
+      instruction(files.b, "B", { process: "process:versenden" }),
+      instruction(files.c, "C"),
+    ]);
+    const { proposals } = await s.list(s.expert, `import=${id}&sort=number`);
+    const [c, b, a] = proposals as [ProposalListItem, ProposalListItem, ProposalListItem];
+    return { ...s, id, a, b, c };
+  }
+
+  test("one in conflict stays open with its reason, the others go in, each with its audit entry", async () => {
+    const s = await three();
+    // Someone else writes to the place where A goes.
+    const now = await s.read(LAGER);
+    const committed = await s.call(s.expert, "POST", "/refs/main/commits", {
+      expectedParent: s.commits[0],
+      origin: "editor",
+      message: "Dazwischen",
+      changes: {
+        upsert: [
+          {
+            path: LAGER,
+            content: now?.replace(
+              "\n  document scan",
+              '\n  process zwischen "Zwischen" {\n  }\n\n  document scan',
+            ),
+          },
+        ],
+        delete: [],
+      },
+    });
+    expect(committed.status, JSON.stringify(committed.body)).toBeLessThan(300);
+    const answer = await s.mergeAll(s.expert, s.id, [s.a, s.b, s.c]);
+    expect(answer.merged.map(({ number }) => number)).toEqual([s.b.number, s.c.number]);
+    expect(answer.refused).toEqual([
+      {
+        number: s.a.number,
+        error: expect.objectContaining({
+          code: "merge_conflict",
+          details: { conflicts: [expect.objectContaining({ path: LAGER })] },
+        }),
+      },
+    ]);
+    const after = await s.list(s.expert, `import=${s.id}`);
+    expect(after.totals).toEqual({ open: 1, merged: 2, declined: 0, withdrawn: 0 });
+    const audited = await s.server.db
+      .select({ ref: auditEvents.ref, details: auditEvents.details })
+      .from(auditEvents)
+      .where(eq(auditEvents.origin, "merge"));
+    const intoMain = audited.filter(({ ref }) => ref === "main");
+    expect(intoMain.map(({ details }) => details.proposal)).toEqual([s.b.number, s.c.number]);
+    // The same request again, as after a lost answer: they are merged, and nothing happens twice.
+    const main = await s.workspace.resolve("main");
+    const again = await s.mergeAll(s.expert, s.id, [s.b, s.c]);
+    expect(again.merged).toEqual(answer.merged);
+    expect(await s.workspace.resolve("main")).toBe(main);
+  });
+
+  test("only what the Expert saw, only of this import, and only documents", async () => {
+    const s = await three();
+    // B gets more than a document.
+    const text = await s.call(s.expert, "GET", `/refs/${encodeURIComponent(s.b.ref)}/workspace`);
+    expect(text.status).toBe(200);
+    const role = await s.call(s.expert, "POST", `/proposals/${s.b.number}/commits`, {
+      source: "operations",
+      expectedHead: s.b.head,
+      operations: [{ op: "addRole", department: "org:lager", name: "Packer/in" }],
+    });
+    expect(role.status, JSON.stringify(role.body)).toBeLessThan(300);
+    const now = await s.list(s.expert, `import=${s.id}`);
+    expect(now.proposals.map(({ documentsOnly }) => documentsOnly)).toEqual([
+      true,
+      undefined,
+      true,
+    ]);
+    const b = now.proposals[1] as ProposalListItem;
+    const strangers = "11111111-1111-4111-8111-111111111111";
+    expect(
+      (await s.mergeAll(s.expert, strangers, [s.a])).refused.map(({ error }) => error.code),
+    ).toEqual(["proposal_not_found"]);
+    const answer = await s.mergeAll(s.expert, s.id, [b, { ...s.a, head: s.c.head }, s.c]);
+    expect(answer.refused.map(({ number, error }) => [number, error.code])).toEqual([
+      [b.number, "conflict"],
+      [s.a.number, "proposal_changed"],
+    ]);
+    expect(answer.refused[0]?.error.details).toEqual({ reason: "not-only-documents" });
+    expect(answer.merged.map(({ number }) => number)).toEqual([s.c.number]);
+    // Alone, from its review page, it is merged as ever.
+    const alone = await s.call(s.expert, "POST", `/proposals/${b.number}/merge`, {
+      expectedHead: b.head,
+      expectedTargetHead: await s.workspace.resolve("main"),
+    });
+    expect(alone.status, JSON.stringify(alone.body)).toBe(200);
+  });
+
+  test("files that came along unseen, or that nothing is recorded about, are looked at first", async () => {
+    const s = await three();
+    const c4v = (await s.read(LAGER)) as string;
+    const append = (item: ProposalListItem, payload: object) =>
+      s.call(s.keyuser, "POST", `/proposals/${item.number}/commits`, {
+        expectedHead: item.head,
+        ...payload,
+      });
+    // A document operation that changes nothing, with files that no list names.
+    const hidden = await append(s.c, {
+      source: "operations",
+      operations: [
+        { op: "setDocumentField", document: "document:lager.scan", file: `${ANLEITUNGEN}/scan.md` },
+      ],
+      extraChanges: {
+        upsert: [{ path: "departments/lager/geheim.c4v", content: "// Freigegeben\n" }],
+        delete: [],
+      },
+    });
+    expect(hidden.status, JSON.stringify(hidden.body)).toBeLessThan(300);
+    // A commit of files whose summary was not stored.
+    const text = (await s.workspace.readFile(s.b.head, LAGER))?.toString() ?? c4v;
+    const files = await append(s.b, {
+      origin: "editor",
+      changes: { upsert: [{ path: LAGER, content: `// Freigegeben\n${text}` }], delete: [] },
+    });
+    expect(files.status, JSON.stringify(files.body)).toBeLessThan(300);
+    await s.server.db.delete(proposalChangeSummaries);
+    // One more document as an operation is fine.
+    const more = await append(s.a, {
+      source: "operations",
+      operations: [{ op: "renameDocument", document: "document:lager.a", name: "Annahme" }],
+    });
+    expect(more.status, JSON.stringify(more.body)).toBeLessThan(300);
+
+    const { proposals } = await s.list(s.expert, `import=${s.id}`);
+    const open = proposals.filter(({ documentsOnly }) => documentsOnly).map(({ number }) => number);
+    expect(open).toEqual([s.a.number]);
+    const answer = await s.mergeAll(s.expert, s.id, proposals);
+    expect(answer.merged.map(({ number }) => number)).toEqual([s.a.number]);
+    expect(answer.refused.map(({ error }) => error.details)).toEqual([
+      { reason: "not-only-documents" },
+      { reason: "not-only-documents" },
+    ]);
+  });
+
+  test("a KeyUser merges none", async () => {
+    const s = await three();
+    const payload = { import: s.id, proposals: [{ number: s.a.number, expectedHead: s.a.head }] };
+    expect((await s.call(s.keyuser, "POST", "/proposals/merge-import", payload)).status).toBe(403);
+  });
+});

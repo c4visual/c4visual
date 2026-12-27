@@ -8,7 +8,14 @@ import {
   type ProposalSummary,
   type SessionUser,
 } from "@c4visual/api-contract";
-import type { DiffSummary, InterviewOperation, OperationSummary, OrgKey } from "@c4visual/model";
+import {
+  type DiffSummary,
+  type InterviewOperation,
+  isDocumentOperationKind,
+  isDocumentPath,
+  type OperationSummary,
+  type OrgKey,
+} from "@c4visual/model";
 import {
   and,
   arrayOverlaps,
@@ -468,6 +475,8 @@ export interface ProposalFilter {
   readonly reviewState?: readonly string[] | undefined;
   /** Only proposals with one of these `origin_ref`s (a grant-only reader, ADR-0023). */
   readonly originRefs?: readonly string[] | undefined;
+  /** Only the proposals of this Word import ({@link wordImportOf}). */
+  readonly wordImport?: string | undefined;
   readonly interviewReader?: {
     readonly userId: string;
     readonly access: InterviewProposalAccess;
@@ -528,6 +537,9 @@ function filterConditions(filter: ProposalFilter, withStatus: boolean): SQL[] {
         ProposalRow["reviewState"]
       >[]),
     );
+  }
+  if (filter.wordImport !== undefined) {
+    conditions.push(eq(proposals.origin, "import"), eq(proposals.originRef, filter.wordImport));
   }
   if (filter.originRefs) {
     // An empty list matches nothing (`in ()` is not SQL).
@@ -627,6 +639,8 @@ export interface ListRowFacts {
   readonly changesRequests: ReadonlyMap<number, ProposalChangesRequest>;
   /** By user id. */
   readonly closers: ReadonlyMap<string, SessionUser>;
+  /** The open proposals of a Word import that hold nothing but documents ({@link documentsOnlyAmong}). */
+  readonly documentsOnly: ReadonlySet<number>;
 }
 
 export async function loadListRowFacts(
@@ -745,7 +759,63 @@ export async function loadListRowFacts(
       ]),
     ),
     closers: new Map(closers.map((user) => [user.id, user])),
+    documentsOnly: await documentsOnlyAmong(db, rows),
   };
+}
+
+/**
+ * Which of `rows` are open proposals of a Word import whose every change is known to be about documents: each commit
+ * of the timeline was planned from document operations alone, came with no file but texts, and the head is one of
+ * them or a clean refresh. What nothing is recorded about counts as something else: these proposals can be
+ * accepted without a look at their review (`mergeImportProposals`).
+ */
+export async function documentsOnlyAmong(
+  db: Database,
+  rows: readonly ProposalRow[],
+): Promise<ReadonlySet<number>> {
+  const candidates = rows.filter((row) => row.status === "open" && wordImportOf(row) !== undefined);
+  if (candidates.length === 0) return new Set();
+  const numbers = candidates.map((row) => row.number);
+  const [events, batches] = await Promise.all([
+    db
+      .select({
+        number: proposalEvents.number,
+        type: proposalEvents.type,
+        data: proposalEvents.data,
+      })
+      .from(proposalEvents)
+      .where(inArray(proposalEvents.number, numbers))
+      .orderBy(proposalEvents.id),
+    db
+      .select({
+        number: proposalOperations.number,
+        commit: proposalOperations.commit,
+        summaries: proposalOperations.summaries,
+        extraPaths: proposalOperations.extraPaths,
+      })
+      .from(proposalOperations)
+      .where(inArray(proposalOperations.number, numbers)),
+  ]);
+  const planned = new Map(batches.map((batch) => [`${batch.number} ${batch.commit}`, batch]));
+  const isKnown = ({ number, headCommit }: ProposalRow): boolean => {
+    let head: unknown;
+    for (const { type, data } of events.filter((event) => event.number === number)) {
+      if (type === "commented" || type === "close_intent") continue;
+      if (type === "refreshed") {
+        // Texts that a person chose or wrote to resolve a conflict.
+        if (data.resolved !== false) return false;
+      } else if (type === "created" || type === "committed") {
+        const batch = planned.get(`${number} ${String(data.commit)}`);
+        const isAboutDocuments =
+          batch?.summaries.every(({ op }) => isDocumentOperationKind(op)) === true &&
+          batch.extraPaths.every(isDocumentPath);
+        if (!isAboutDocuments) return false;
+      } else return false;
+      head = data.commit;
+    }
+    return head === headCommit;
+  };
+  return new Set(candidates.filter(isKnown).map((row) => row.number));
 }
 
 /** What {@link countActivity} counts for. */
@@ -851,6 +921,11 @@ export async function counterChangesOf(
 export function counteredBy(row: Pick<ProposalRow, "origin" | "originRef">): number | undefined {
   if (row.origin !== "review" || row.originRef === null) return undefined;
   return /^[1-9][0-9]{0,15}$/.test(row.originRef) ? Number(row.originRef) : undefined;
+}
+
+/** The Word import that made the proposal (ADR-0049). A spreadsheet's has the same origin and no `originRef`. */
+export function wordImportOf(row: Pick<ProposalRow, "origin" | "originRef">): string | undefined {
+  return row.origin === "import" && row.originRef !== null ? row.originRef : undefined;
 }
 
 /**
@@ -1048,5 +1123,6 @@ export function summaryOf(record: ProposalRecord, heads: ProposalHeads): Proposa
       ? {}
       : { source: { ref: row.sourceRef, head: row.sourceHead } }),
     ...(counteredBy(row) === undefined ? {} : { counters: counteredBy(row) }),
+    ...(wordImportOf(row) === undefined ? {} : { import: wordImportOf(row) }),
   };
 }

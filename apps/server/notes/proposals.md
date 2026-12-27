@@ -710,3 +710,12 @@ the server's), and the retry creates the proposal anew. Any other state stays fo
 answers 409 `conflict` `proposal_request_pending`. `findProposalRequest` qualifies its
 correlated `created` subquery by hand (Drizzle writes a bare `number` in a one-table select
 list). `test/propose-operations.test.ts`.
+
+**Several proposals of a Word import at once** (ADR-0023 update 2026-12-27, #564). `wordImportOf(row)` is the import's id
+(`origin` `import` with an `originRef`; a spreadsheet's has none); summaries answer it as `import`, and `ProposalsQuery.import`
+filters by it, beside the grant's `originRefs`, never in its place. `merge-import.ts` calls `ProposalService.merge` once per
+proposal with `wordImport` set, reads the target's head anew each time, and answers a proposal that was merged although
+the call failed as merged. With `wordImport` the merge takes only a proposal that holds nothing but documents:
+`documentsOnlyAmong` (`store.ts`) needs a record for every commit, planned from document operations, with no extra file but
+texts, and `onlyDocuments` (`review.ts`) looks at the change itself. What nothing is recorded about is refused: nobody
+opened that proposal's review. A new kind of timeline event that changes the branch is refused until it is added there.

@@ -2934,6 +2934,21 @@ The token roles are in [Editor](#editor).
   radios, neither chosen. The disabled submit says „Erst über die Dokumente entscheiden“. Not a finding, so no severity
   colour.
 
+## Word files
+
+*Built with #564 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **Page:** a panel with the version (a 40px select in Plex Mono, at most 420px wide) and „Dateien wählen“ with lucide
+  `file-up`, primary until there is a file. Below it the panel with the table.
+- **Table:** the proposal list's look (13px, `text-muted` heads at 12px, `border` lines), 36px controls. The file's name in
+  12px `text-muted` under the editable name; department, process and step below each other in one cell; what is lost as
+  a warning chip that opens a list. „Vorschau“ and „Entfernen“ as 13px 600 accent text buttons.
+- **A document that is there already:** a `surface-subtle` note in the row with the link and one select.
+- **Marked rows:** a `surface-subtle` bar above the table with the selects side by side, each with its label, and „Übernehmen“.
+- **Footer:** the neutral note about personal data, then the one primary button with what it does beside it.
+- **In „Prüfung“:** the same bar above the list with „Vorschläge eines Word-Imports“, checkboxes as the first column, and the
+  confirmation in the merge dialog's look.
+
 ## The page of a document
 
 *Built with #559 without a drawn design; the owner signs it off on that story's screenshots.*

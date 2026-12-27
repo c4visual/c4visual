@@ -78,3 +78,8 @@ shared `time` section.
   zurücksetzen" (back to the defaults).
 - **Ref switcher:** a proposal ref with `RefInfo.proposal` reads `#<n> · <title>` (trigger and
   popover row, the title truncated); an unregistered proposal branch keeps its name and kind.
+
+**One Word import** (`?import=<id>`, #564). The defaults are then all proposals, open and closed, of everyone
+(`listDefaults`), and the page holds up to 100, so that all of an import can be marked. `import-merge.tsx` offers a mark on every
+item with `documentsOnly` in Expert mode, asks once, and sends the marked ones until none is `waiting`. The origin reads
+„Word-Import“ (`originLabel`); the filter and the audit log know only `import`, „Import“.

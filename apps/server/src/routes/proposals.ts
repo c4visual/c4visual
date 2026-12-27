@@ -5,6 +5,7 @@ import { principalOf, requireTokenScope, transportOf } from "../auth/access.ts";
 import { authorOf } from "../auth/author.ts";
 import type { Database } from "../db/client.ts";
 import type { ModelService } from "../model/model-service.ts";
+import { mergeImportProposals } from "../proposals/merge-import.ts";
 import type { Acting, ProposalService } from "../proposals/proposal-service.ts";
 import { conflictsEtag } from "../proposals/refresh.ts";
 import { reviewEtag } from "../proposals/review.ts";
@@ -21,6 +22,8 @@ export interface ProposalRouteDependencies {
   readonly engineVersion: string;
   /** The change set limits (`C4V_UPLOAD_*`), for the body limit of create and append. */
   readonly limits: FileChangesLimits;
+  /** How long one request starts new merges of an import (`STEPS_BUDGET_MS`). */
+  readonly stepsBudgetMs?: number | undefined;
 }
 
 /** The caller and the route's transport (from its descriptor, never from the request). */
@@ -247,6 +250,15 @@ export function registerProposalRoutes(
       expectedTargetHead: body.expectedTargetHead,
       message: body.message,
     });
+  });
+
+  // Several of one Word import, each through the same merge (ADR-0023 update 2026-12-27).
+  addContractRoute(app, API.mergeImportProposals, async ({ body }, request) => {
+    const acting = actingOf(request);
+    return mergeImportProposals(
+      { proposals, log: request.log, budgetMs: deps.stepsBudgetMs },
+      { ...acting, ...body, author: await authorOf(deps.db, acting.principal.userId) },
+    );
   });
 
   // ADR-0023 "Refresh and scope", ADR-0024: a clean refresh needs `propose` (the route's scope),

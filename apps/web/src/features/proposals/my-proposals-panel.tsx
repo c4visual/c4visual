@@ -14,7 +14,7 @@ import { keyUserLine } from "./proposal-line";
 import { useProposalLineText, When } from "./proposal-line-text";
 import { listDefaults } from "./proposal-list-search";
 import { isRedacted, REDACTED_TEXT_KEYS } from "./proposal-redact";
-import { ORIGIN_LABELS } from "./proposal-text";
+import { originLabel } from "./proposal-text";
 import { myProposalsQuery } from "./queries";
 
 const ROW =
@@ -157,6 +157,6 @@ function Facts(props: {
     ...(proposal.touchesCatalog ? [t("proposals.list.catalog")] : []),
   ];
   return changes.length === 0
-    ? t(ORIGIN_LABELS[proposal.origin])
-    : `${t(ORIGIN_LABELS[proposal.origin])} · ${changes.join(", ")}`;
+    ? t(originLabel(proposal))
+    : `${t(originLabel(proposal))} · ${changes.join(", ")}`;
 }

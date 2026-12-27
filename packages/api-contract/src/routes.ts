@@ -177,6 +177,8 @@ import {
   EditCommentRequest,
   EditProposalRequest,
   FollowScenarioProposalRequest,
+  MergeImportProposalsRequest,
+  MergeImportProposalsResponse,
   MergeProposalRequest,
   MergeProposalResponse,
   ProposalActivity,
@@ -269,6 +271,10 @@ import {
  */
 import {
   AddWordImportFileRequest,
+  ProposedDocumentsQuery,
+  ProposedDocumentsResponse,
+  SaveWordImportRequest,
+  SaveWordImportResponse,
   WordImport,
   WordImportFileParams,
   WordImportFileText,
@@ -2736,6 +2742,59 @@ export const ROUTES = {
     request: { params: WordImportPictureParams },
     response: WordImportPictureFile,
     errors: ["word_import_not_found"],
+  },
+  /** Takes one file out of an import, with the pictures only it shows. `conflict` while the import is being saved. */
+  removeWordImportFile: {
+    method: "DELETE",
+    path: "/api/v1/word-imports/:id/files/:file",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: WordImportFileParams },
+    response: NoContent,
+    errors: ["word_import_not_found", "conflict"],
+  },
+  /**
+   * Makes proposals of an import's files, never a commit: one per process, one per department for its documents
+   * without a process, one per system. A proposal that cannot be made is listed with its error and stops no other.
+   * Works for a limited time and lists what is left (`waiting`). `conflict` while another save of it runs.
+   */
+  saveWordImport: {
+    method: "POST",
+    path: "/api/v1/word-imports/:id/proposals",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WordImportParams, body: SaveWordImportRequest },
+    response: SaveWordImportResponse,
+    errors: ["word_import_not_found", "ref_not_found", "invalid_changes", "conflict"],
+  },
+  /** The documents that the open proposals for a ref add or change, so that nobody brings one in twice. */
+  proposedDocuments: {
+    method: "GET",
+    path: "/api/v1/proposed-documents",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { query: ProposedDocumentsQuery },
+    response: ProposedDocumentsResponse,
+    errors: [],
+  },
+  /**
+   * Merges marked proposals of one Word import, one after the other, each as `mergeProposal` does: its own checks,
+   * its own merge commit and audit entries. Only proposals of that import that hold nothing but documents; from a
+   * login session. One that is refused stays open and is listed with its error; the others go on. Works for a
+   * limited time and lists what is left (`waiting`).
+   */
+  mergeImportProposals: {
+    method: "POST",
+    path: "/api/v1/proposals/merge-import",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { body: MergeImportProposalsRequest },
+    response: MergeImportProposalsResponse,
+    errors: [],
   },
   /** Deletes an import with everything in it. `conflict` while it is being saved. */
   discardWordImport: {

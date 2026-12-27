@@ -85,7 +85,8 @@ src/
                 replayMaintainedBy, combineMaintainedBy), scenarios (createScenario,
                 archiveScenario; refreshScenario, previewScenarioRefresh,
                 scenarioConflicts on the refresh core)
-  word-imports/ Word files being brought in: service (WordImportService, its limits and prune)
+  word-imports/ Word files being brought in: service (WordImportService, its limits and prune),
+                propose (their change proposals)
   audit/        the audit log: store (the audit_events table: databaseAudit,
                 listAuditEvents, pruneAuditEvents), prune (scheduleAuditPrune: daily)
   mirror/       the push mirror (ADR-0031): mirror-service (MirrorService, mirroredAudit)

@@ -24,6 +24,8 @@ address and gets no mail.
 | Someone else commented | the author |
 | The author replied | everyone who asked a Rückfrage on that proposal |
 | The proposal was accepted or declined | the author |
+| Someone brought in Word files | every Expert and admin, not the person who brought them in: **one mail for the whole import**, with the number of proposals and a link to them |
+| Proposals of a Word import were accepted or declined | their author, collected in the same way |
 | An Expert updated the proposal to the current state (a refresh) | the author |
 | An Expert or admin invited someone to an interview | the invited person: their account's address, or the address an invitation for someone who has not signed in yet waits for |
 | A value stream's weekly schedule made an AI review (subject *Value stream report available*) | every Expert and admin who keeps „Activity on my proposals“ on |
@@ -34,7 +36,8 @@ address and gets no mail.
   while the person is still an Expert or admin and the proposal is still open.
 - **One mail per person and proposal in 10 minutes.** Everything that happens on one proposal
   within 10 minutes arrives as one mail, 10 minutes after the first event. A Rückfrage with three
-  comments is one mail, not three.
+  comments is one mail, not three. The proposals of one Word import count as one here: at most one mail per person
+  and import in 10 minutes. A comment on one of them is a mail of its own.
 - **A mail contains** who did what, the proposal's number and title, the first 200 characters of
   the comment it is about, one link to the proposal, and a footer that says why the person got
   it and where to turn it off. It contains no architecture content, no diff and no decline

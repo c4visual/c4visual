@@ -346,13 +346,20 @@ describe("saving", () => {
     const id = await opened(server, cookie);
     const one = await added(server, cookie, id);
     const two = await added(server, cookie, id, { body: p("Nur Text") }, "Zwei.docx");
-    const saved = await server.app.wordImports.save({ userId }, id, async (texts) => {
-      expect(texts).toEqual([one, two]);
+    const saved = await server.app.wordImports.save({ userId }, id, async (save) => {
+      expect(save.files).toEqual([one, two]);
+      expect(await save.take([one.id])).toEqual([one]);
       // Already there: what is written now names them.
       expect(await server.db.$count(pictures)).toBe(2);
+      await save.done([one.id]);
       return "geschrieben";
     });
     expect(saved).toBe("geschrieben");
+    // The other file is still to be saved, and only its room counts.
+    expect(await kept(server)).toEqual({ imports: 1, files: 1, importPictures: 0, stored: 2 });
+    const [row] = await server.db.select({ bytes: wordImports.bytes }).from(wordImports);
+    expect(row?.bytes).toBe(two.bytes + Buffer.byteLength(two.markdown));
+    await server.app.wordImports.save({ userId }, id, ({ done }) => done([two.id]));
     expect(await kept(server)).toEqual({ ...NOTHING, stored: 2 });
     for (const { hash, bytes, type } of one.pictures) {
       const picture = await call(server, cookie, "GET", `/api/v1/pictures/${hash}`);
@@ -386,7 +393,8 @@ describe("saving", () => {
 
     // The other one goes between reading and saving.
     expect(await removed(files.png)).toBe(mask?.hash);
-    await server.app.wordImports.save({ userId }, id, async ([text]) => {
+    await server.app.wordImports.save({ userId }, id, async ({ take }) => {
+      const [text] = await take([file.id]);
       expect(text).toMatchObject({
         markdown: "Bestellung anlegen\n\nMaske:\n",
         pictures: [],
@@ -405,22 +413,27 @@ describe("saving", () => {
     const { cookie, userId } = await keyuser(server);
     const id = await opened(server, cookie);
     await added(server, cookie, id);
-    const save = (write: () => Promise<void>) => server.app.wordImports.save({ userId }, id, write);
     let written = 0;
     const write = async () => void written++;
+    const save = server.app.wordImports.save({ userId }, id, async ({ files: all, take }) => {
+      await take(all.map((file) => file.id));
+      written++;
+    });
     // The first picture would fit alone.
-    await expect(save(write)).rejects.toMatchObject({ code: "picture_store_full" });
+    await expect(save).rejects.toMatchObject({ code: "picture_store_full" });
     expect(written).toBe(0);
     expect(await kept(server)).toEqual({ imports: 1, files: 1, importPictures: 2, stored: 0 });
 
     const text = await opened(server, cookie);
-    await added(server, cookie, text, { body: p("x") });
+    const kept1 = await added(server, cookie, text, { body: p("x") });
     const failing = server.app.wordImports.save({ userId }, text, async () => {
       // While it is saved it is neither saved again nor discarded.
       await expect(server.app.wordImports.save({ userId }, text, write)).rejects.toMatchObject({
         code: "conflict",
       });
       expect((await call(server, cookie, "DELETE", `${URL}/${text}`)).statusCode).toBe(409);
+      const file = `${URL}/${text}/files/${kept1.id}`;
+      expect((await call(server, cookie, "DELETE", file)).statusCode).toBe(409);
       throw new Error("no proposal");
     });
     await expect(failing).rejects.toThrow("no proposal");
