@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { useLocale } from "../../i18n/use-locale";
 import { useRefs, useSession } from "../../lib/api";
 import { type SignOutGuard, useSignOutGuard } from "../../lib/drafts-context";
+import { wordWritingHelp } from "../../lib/help";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { DocumentMarkdown } from "../documents/document-markdown";
@@ -308,6 +309,7 @@ function WordImport(props: {
               t("wordImport.page.reading", { done: rows.length - reading, count: rows.length })}
           </span>
         </div>
+        <WritingHelp />
         {work.leftOut.length > 0 && (
           <DialogNote role="alert">
             {t("wordImport.page.tooMany", {
@@ -401,6 +403,24 @@ function WordImport(props: {
         onKeep={stay}
       />
     </div>
+  );
+}
+
+/** For who writes a new instruction: the Word template and the one-page guide. */
+function WritingHelp() {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { guide, template } = wordWritingHelp(locale);
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-text-3">
+      {t("wordImport.page.writing")}
+      <a href={template} download className="text-accent underline">
+        {t("wordImport.page.template")}
+      </a>
+      <a href={guide} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+        {t("wordImport.page.guide")}
+      </a>
+    </p>
   );
 }
 

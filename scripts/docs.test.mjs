@@ -1200,6 +1200,9 @@ test("every page and anchor of the app's help links (apps/web/src/lib/help.ts) e
     ),
   ];
   expect(literals.length).toBeGreaterThan(20);
+  const downloads = [...source.matchAll(/"(files\/[a-z-]+\.docx)"/g)].map(([, file]) => file);
+  expect(downloads).toHaveLength(2);
+  for (const file of downloads) expect(existsSync(url(`docs/public/${file}`)), file).toBe(true);
   for (const [, page, anchor] of literals) {
     const file = `docs/${page}.md`;
     expect(existsSync(url(file)), page).toBe(true);

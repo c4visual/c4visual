@@ -8467,6 +8467,7 @@
       "exists": "The department already has a document of this name.",
       "existsCatalog": "The catalog already has a document of this name.",
       "existsLabel": "What {{file}} becomes",
+      "guide": "Write an instruction that helps",
       "inProposal": "Still in an open proposal:",
       "keep": "Keep editing",
       "kindOf": "Kind of {{file}}",
@@ -8515,12 +8516,14 @@
       "table": "Files of this import",
       "target": "The documents go to",
       "targetFixed": "While there are files in the table, the version stays the same.",
+      "template": "Word template (.docx)",
       "title": "Bring in Word files",
       "tooMany": "One import takes at most {{max}} files. Left out: {{names}}.",
       "unchanged_one": "One file was unchanged and needed no proposal.",
       "unchanged_other": "{{count}} files were unchanged and needed no proposal.",
       "waiting": "Waiting",
-      "wholeProcess": "Whole process"
+      "wholeProcess": "Whole process",
+      "writing": "Write a new instruction:"
     },
     "proposal": {
       "department": "Documents of the department “{{name}}”",

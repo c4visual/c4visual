@@ -20,7 +20,8 @@
 // on Windows too. `--demo` defines the Playwright project `demo` ("Beispielunternehmen laden"),
 // which needs a repository without refs and so a stack of its own, and after it `guides` (the user
 // guides' screenshots of the demo company): `pnpm e2e --demo -- --project guides` (CI job e2e runs
-// it after the suite). `--public-demo` starts the stack as a public demo (C4V_PUBLIC_DEMO=true with
+// it after the suite). `--demo -- --project demo-case` runs the case that changes the demo company,
+// again on a fresh stack. `--public-demo` starts the stack as a public demo (C4V_PUBLIC_DEMO=true with
 // the local admin's flag, ADR-0037) without the mock IdP, which the mode refuses, and defines the
 // Playwright project `public-demo`: `pnpm e2e --public-demo -- --project public-demo`.
 // `--retake-guides` starts the `--demo` stack and takes the changed pictures of docs/img/ again, in

@@ -86,14 +86,22 @@ function literal(text: string): string {
 /**
  * Opens `path` without a session and signs `username` in via OIDC: the app sends the browser
  * straight to the IdP (OIDC wins over the local form), the user signs in on its page, and the
- * callback returns to `path`. Waits on the URLs, never on time.
+ * callback returns to `path`. Waits on the URLs, never on time. `button`: on a stack with local accounts beside
+ * the IdP (`--demo`) the sign-in page asks first, and this is its button for the company sign-in.
  */
 export async function signIn(
   page: Page,
   username: OidcUsername,
   path = "/r/main/landscape",
+  button?: string,
 ): Promise<void> {
   await page.goto(path);
+  if (button !== undefined) {
+    const company = page
+      .getByRole("link", { name: button })
+      .or(page.getByRole("button", { name: button }));
+    await company.click();
+  }
   await expect(page).toHaveURL(new RegExp(`^${literal(oidcUrl())}/realms/c4v/authorize\\?`));
   await page.getByLabel(MOCK_SIGN_IN.username).fill(username);
   await page.getByRole("button", { name: MOCK_SIGN_IN.submit, exact: true }).click();
