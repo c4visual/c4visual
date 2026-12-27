@@ -8594,6 +8594,7 @@
       "gone": "The process, the step, the system or the document no longer exists. Choose again.",
       "network": "No connection to the server. You can send again what is still in the table.",
       "picturesFull": "The store for pictures is full. Please contact your administrator.",
+      "proposalBehind": "These files belong in the open proposal #{{number}}. It is behind the current version and cannot be updated automatically. An expert can update it on its page. Then send the files again.",
       "refChanged": "This version was replaced. Reload the page.",
       "refGone": "This version no longer exists.",
       "sessionEnded": "Your session has ended. Sign in again in another tab, then go on here. The table stays.",
