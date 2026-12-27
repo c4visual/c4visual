@@ -671,6 +671,8 @@ const VISITOR_READS = [
   "proposalReview",
   "refs",
   "scenarioProposal",
+  // ADR-0037, update of 2026-12-27: the one `POST`, since searched words stand in no address.
+  "searchDocuments",
   "session",
   // ADR-0045: the visitor reads a value stream's AI review reports; the demo makes none.
   "valueStreamReport",
@@ -693,7 +695,7 @@ describe("what the visitor may call", () => {
     // nothing on the MCP or git transport.
     for (const route of EVERY_ROUTE) {
       if (!visitorMayCall({ ...route, url: route.path })) continue;
-      expect(route.method, route.name).toBe("GET");
+      expect(route.method, route.name).toBe(route.name === "searchDocuments" ? "POST" : "GET");
       expect(route.transport, route.name).toBeUndefined();
       if (route.name !== "identitySession") expect(route.tokenScope, route.name).toBe("read");
     }

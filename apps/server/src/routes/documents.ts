@@ -7,6 +7,7 @@ import {
 import { type ModelDocument, picturesOf } from "@c4visual/model";
 import type { FastifyInstance } from "fastify";
 import type { DocumentApprovals } from "../documents/approvals.ts";
+import type { DocumentSearch } from "../documents/search.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { PictureService } from "../pictures/service.ts";
@@ -22,9 +23,10 @@ export function registerDocumentRoutes(
     readonly models: ModelService;
     readonly approvals: DocumentApprovals;
     readonly pictures: PictureService;
+    readonly search: DocumentSearch;
   },
 ): void {
-  const { models, approvals, pictures } = deps;
+  const { models, approvals, pictures, search } = deps;
 
   const documentAt = async ({ ref, key }: DocumentParams) => {
     const compiled = await models.getCompiled(ref);
@@ -61,6 +63,14 @@ export function registerDocumentRoutes(
       main: place("main", found.main),
       scenario: place(`scenario/${query.scenario}`, found.scenario),
     };
+  });
+
+  // Never logs its body, and neither does anything it calls: what people search for is theirs (#566).
+  addContractRoute(app, API.searchDocuments, async ({ params, body }, request) => {
+    const compiled = await models.getCompiled(params.ref);
+    if (compiled === null) throw new ApiProblem("ref_not_found", `No ref or commit ${params.ref}`);
+    const found = await search.search(compiled, body, () => request.raw.socket?.destroyed === true);
+    return { commit: compiled.commit, ...found };
   });
 
   addContractRoute(app, API.documentVersions, async ({ params }) => {

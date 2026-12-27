@@ -1,0 +1,391 @@
+import {
+  compareStrings,
+  type DocumentKey,
+  type ElementKey,
+  elementsOfKind,
+  type ModelDocument,
+} from "@c4visual/model";
+import { and, eq, lt, type SQL, sql } from "drizzle-orm";
+import type { Database } from "../db/client.ts";
+import { documentTexts } from "../db/schema.ts";
+import type { CompiledRef, ModelService } from "../model/model-service.ts";
+import { KeyedLock } from "../proposals/keyed-lock.ts";
+import { type Schedule, schedule } from "../schedule.ts";
+import {
+  fold,
+  LEVEL_WEIGHTS,
+  levelOf,
+  markWords,
+  passageOf,
+  SEARCH_FORMAT,
+  type SearchLevel,
+  type SearchPiece,
+  type SearchWord,
+  searchableText,
+  searchWords,
+} from "./search-text.ts";
+
+// Finding words in documents (#566). `document_texts` holds what can be searched of each text once, by content
+// id: derived from git, made when a search or the sweep misses it, so it may be emptied at any time. A plain
+// scan and no extension: 500 texts of 20 KB take PostgreSQL about 15 ms for each word, `pg_trgm` needs a right
+// some installs' database user lacks, and PostgreSQL's text search tears codes apart (notes/document-search.md).
+// What was searched is never stored and never logged.
+
+/** How often the index is brought up to date without a search. */
+export const SEARCH_SWEEP_INTERVAL_MS = 60 * 60_000;
+/** A text no ref holds any more is kept this long: an open page may still search its commit. */
+const UNUSED_MS = 24 * 60 * 60_000;
+/** So many texts are read from git and written at once. */
+const FILL_BATCH = 50;
+/** What a document's name counts beside its text, for each word. */
+const NAME_WEIGHT = 2;
+const HEADING_WEIGHT = 0.5;
+/** Without a document that has all the words, one must have words worth this share of them. */
+const SHARE_MIN = 0.5;
+
+interface SearchLog {
+  error(object: object, message: string): void;
+}
+
+export interface DocumentSearchDeps {
+  readonly db: Database;
+  readonly models: () => ModelService;
+  readonly log: SearchLog;
+  readonly now?: () => Date;
+}
+
+export interface DocumentSearchRequest {
+  readonly query: string;
+  /** Only among these; absent: every document. */
+  readonly documents?: readonly DocumentKey[] | undefined;
+  readonly limit: number;
+}
+
+export interface DocumentHit {
+  readonly document: DocumentKey;
+  readonly name: SearchPiece[];
+  /** Whether its name alone has every word. */
+  readonly inName: boolean;
+  readonly passage: SearchPiece[] | null;
+}
+
+export interface DocumentSearchResult {
+  readonly hits: DocumentHit[];
+  readonly total: number;
+  /** Whether the hits have every word that counts; else they have most of them. */
+  readonly everyWord: boolean;
+}
+
+/** What a text has of one word. */
+interface Found {
+  readonly level: SearchLevel;
+  readonly count: number;
+  readonly heading: boolean;
+}
+
+const NOWHERE: Found = { level: 0, count: 0, heading: false };
+
+export class DocumentSearch {
+  private readonly db: Database;
+  private readonly models: () => ModelService;
+  private readonly log: SearchLog;
+  private readonly now: () => Date;
+  /** One search and one filling at a time, so nobody's typing uses up the database connections. */
+  private readonly lock = new KeyedLock();
+  private stopped = false;
+
+  constructor(deps: DocumentSearchDeps) {
+    this.db = deps.db;
+    this.models = deps.models;
+    this.log = deps.log;
+    this.now = deps.now ?? (() => new Date());
+  }
+
+  // -------------------------------------------------------------------------------- searching
+
+  /** Finds the documents of a version by name and text. `gone`: nobody waits for the answer any more. */
+  async search(
+    { commit, result }: CompiledRef,
+    { query, documents: among, limit }: DocumentSearchRequest,
+    gone: () => boolean = () => false,
+  ): Promise<DocumentSearchResult> {
+    const nothing = { hits: [], total: 0, everyWord: true };
+    const words = searchWords(query);
+    const wanted = among === undefined ? undefined : new Set<ElementKey>(among);
+    const documents = elementsOfKind(result.model, "document").filter(
+      ({ key }) => wanted?.has(key) ?? true,
+    );
+    if (words.length === 0 || documents.length === 0) return nothing;
+    const contents = await this.fill(commit, documents);
+    const found = await this.lock.run("search", async () =>
+      gone() ? undefined : this.match(contents, words, fold(query).text.trimEnd()),
+    );
+    if (found === undefined) return nothing;
+
+    const entries = documents.map((document) => {
+      const text = document.content === undefined ? undefined : found.get(document.content);
+      const name = fold(document.name).text;
+      return {
+        document,
+        texts: words.map((_, at) => text?.words[at] ?? NOWHERE),
+        names: words.map((word) => levelOf(name, word)),
+        phrase: text?.phrase === true || (words.length > 1 && name.includes(fold(query).text)),
+      };
+    });
+    const has = ({ texts, names }: (typeof entries)[number], at: number) =>
+      names[at] !== 0 || texts[at]?.level !== 0;
+    // A word that few documents have says more; one that none has says nothing.
+    const weights = words.map((_, at) => {
+      const having = entries.filter((entry) => has(entry, at)).length;
+      return having === 0 ? 0 : Math.log(1 + entries.length / having);
+    });
+    const all = weights.reduce((sum, weight) => sum + weight, 0);
+    if (all === 0) return nothing;
+    const complete = entries.filter((entry) => words.every((_, at) => has(entry, at)));
+    const everyWord = complete.length > 0;
+    const hits = (
+      everyWord
+        ? complete
+        : entries.filter((entry) => {
+            const share = weights.reduce(
+              (sum, weight, at) => sum + (has(entry, at) ? weight : 0),
+              0,
+            );
+            return share / all >= SHARE_MIN;
+          })
+    )
+      .map((entry) => ({
+        document: entry.document,
+        inName: entry.names.every((level) => level !== 0),
+        score:
+          (entry.phrase ? all / words.length : 0) +
+          weights.reduce((sum, weight, at) => {
+            const { level, count, heading } = entry.texts[at] ?? NOWHERE;
+            return (
+              sum +
+              weight *
+                (LEVEL_WEIGHTS[level] * (0.5 + count / (count + 3)) +
+                  (heading ? HEADING_WEIGHT : 0) +
+                  LEVEL_WEIGHTS[entry.names[at] ?? 0] * NAME_WEIGHT)
+            );
+          }, 0),
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.inName) - Number(a.inName) ||
+          b.score - a.score ||
+          compareStrings(a.document.name, b.document.name) ||
+          compareStrings(a.document.key, b.document.key),
+      );
+    const shown = hits.slice(0, limit);
+    const passages = await this.passages(
+      shown.flatMap(({ document }) => document.content ?? []),
+      words,
+      weights,
+    );
+    return {
+      hits: shown.map(({ document, inName }) => ({
+        document: document.key as DocumentKey,
+        name: markWords(document.name, words),
+        inName,
+        passage: passages.get(document.content ?? "") ?? null,
+      })),
+      total: hits.length,
+      everyWord,
+    };
+  }
+
+  /** What each text has of the words, by content id; a text that has none of them is left out. */
+  private async match(
+    contents: readonly string[],
+    words: readonly SearchWord[],
+    phrase: string,
+  ): Promise<ReadonlyMap<string, { readonly words: Found[]; readonly phrase: boolean }>> {
+    const has = (text: string) => sql`strpos(t.words, ${text}) > 0`;
+    const any = (texts: readonly string[]) => sql`(${sql.join(texts.map(has), sql` or `)})`;
+    const columns = words.map(({ forms, stems }) => {
+      // The order and the numbers of `levelOf`.
+      const level = sql`case when not ${any(stems)} then 0
+        when ${any(forms.map((form) => ` ${form} `))} then 5
+        when ${any(forms.map((form) => ` ${form}`))} then 4
+        when ${any(forms)} then 3
+        when ${any(stems.map((stem) => ` ${stem}`))} then 2 else 1 end`;
+      const count = sql.join(
+        stems.map(
+          (stem) =>
+            sql`(octet_length(t.words) - octet_length(replace(t.words, ${stem}, ''))) / octet_length(${stem}::text)`,
+        ),
+        sql` + `,
+      );
+      const heading = sql.join(
+        stems.map((stem) => sql`strpos(t.headings, ${stem}) > 0`),
+        sql` or `,
+      );
+      return sql`json_build_array(${level}, ${count}, ${heading})`;
+    });
+    const wanted = any(words.flatMap(({ stems }) => stems));
+    // `offset 0` keeps the inner select apart, so a text is unpacked once and not for every word.
+    const { rows } = (await this.db.execute(sql`
+      select t.content, json_build_array(${sql.join(columns, sql`, `)}) as words,
+        ${words.length > 1 ? has(phrase) : sql`false`} as phrase
+      from (
+        select ${documentTexts.content}, ${documentTexts.headings}, ${documentTexts.words} || '' as words
+        from ${documentTexts}
+        where ${this.current(contents)}
+        offset 0
+      ) t
+      where ${wanted}`)) as unknown as {
+      rows: {
+        content: string;
+        words: [SearchLevel, number, boolean][];
+        phrase: boolean;
+      }[];
+    };
+    return new Map(
+      rows.map((row) => [
+        row.content,
+        {
+          words: row.words.map(([level, count, heading]) => ({ level, count, heading })),
+          phrase: row.phrase,
+        },
+      ]),
+    );
+  }
+
+  private async passages(
+    contents: readonly string[],
+    words: readonly SearchWord[],
+    weights: readonly number[],
+  ): Promise<ReadonlyMap<string, SearchPiece[] | null>> {
+    const passages = new Map<string, SearchPiece[] | null>();
+    for (const content of new Set(contents)) {
+      // One after the other: a text may have a megabyte.
+      const [row] = await this.db
+        .select({ plain: documentTexts.plain, words: documentTexts.words })
+        .from(documentTexts)
+        .where(this.current([content]));
+      if (row !== undefined) passages.set(content, passageOf(row, words, weights));
+    }
+    return passages;
+  }
+
+  private current(contents: readonly string[]): SQL | undefined {
+    return and(
+      sql`${documentTexts.content} = any(${sql.param([...contents])}::text[])`,
+      eq(documentTexts.format, SEARCH_FORMAT),
+    );
+  }
+
+  // --------------------------------------------------------------------------------- the index
+
+  /**
+   * Puts the texts of `documents` that the index lacks into it and answers their content ids. So a search never
+   * depends on what was indexed before: a text just merged, pushed or restored is found by the next search.
+   */
+  private async fill(
+    commit: string,
+    documents: readonly Pick<ModelDocument, "content" | "file">[],
+  ): Promise<string[]> {
+    const files = new Map<string, string>();
+    for (const { content, file } of documents) {
+      if (content !== undefined && file !== undefined) files.set(content, file);
+    }
+    const contents = [...files.keys()];
+    const missing = async () => {
+      if (contents.length === 0) return [];
+      const rows = await this.db
+        .select({ content: documentTexts.content })
+        .from(documentTexts)
+        .where(this.current(contents));
+      const present = new Set(rows.map(({ content }) => content));
+      return contents.filter((content) => !present.has(content));
+    };
+    if ((await missing()).length === 0) return contents;
+    // Asked again under the lock: whoever had it may have made the same ones.
+    await this.lock.run("fill", async () => {
+      const lacking = await missing();
+      for (let at = 0; at < lacking.length && !this.stopped; at += FILL_BATCH) {
+        await this.add(commit, lacking.slice(at, at + FILL_BATCH), files);
+      }
+    });
+    return contents;
+  }
+
+  private async add(
+    commit: string,
+    contents: readonly string[],
+    files: ReadonlyMap<string, string>,
+  ): Promise<void> {
+    const models = this.models();
+    const texts = await models.readBlobs(contents);
+    const rows: (typeof documentTexts.$inferInsert)[] = [];
+    for (const content of contents) {
+      // The id is that of the text as the app stores it; a file with other line ends has another blob.
+      const text = texts.get(content) ?? (await models.readFile(commit, files.get(content) ?? ""));
+      if (text === null) continue;
+      rows.push({
+        content,
+        format: SEARCH_FORMAT,
+        ...searchableText(text),
+        createdAt: this.now(),
+      });
+      // Other requests get their turn between two texts.
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    if (rows.length === 0) return;
+    await this.db
+      .insert(documentTexts)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: documentTexts.content,
+        set: {
+          format: sql`excluded.format`,
+          plain: sql`excluded.plain`,
+          words: sql`excluded.words`,
+          headings: sql`excluded.headings`,
+          createdAt: sql`excluded.created_at`,
+        },
+      });
+  }
+
+  /** Makes the entries every ref needs, so the first search after an upgrade is quick, and drops those none needs. */
+  async sweep(): Promise<void> {
+    const models = this.models();
+    const heads = new Set((await models.listRefs()).map(({ commit }) => commit));
+    const used = new Set<string>();
+    let complete = true;
+    for (const head of heads) {
+      if (this.stopped) return;
+      try {
+        const files = (await models.readDocuments(head)).flatMap(({ id, path }) =>
+          id === null ? [] : [{ content: id, file: path }],
+        );
+        for (const { content } of files) used.add(content);
+        await this.fill(head, files);
+      } catch (error) {
+        complete = false;
+        this.log.error({ err: error, commit: head }, "document search: texts not indexed");
+      }
+    }
+    if (!complete || this.stopped) return;
+    const old = lt(documentTexts.createdAt, new Date(this.now().getTime() - UNUSED_MS));
+    await this.db
+      .delete(documentTexts)
+      .where(and(old, sql`not ${documentTexts.content} = any(${sql.param([...used])}::text[])`));
+  }
+
+  schedule(intervalMs = SEARCH_SWEEP_INTERVAL_MS): Schedule {
+    const sweep = schedule({
+      job: () => this.sweep(),
+      intervalMs,
+      onError: (error) => this.log.error({ err: error }, "document search: sweep failed"),
+    });
+    return {
+      ...sweep,
+      stop: () => {
+        this.stopped = true;
+        return sweep.stop();
+      },
+    };
+  }
+}

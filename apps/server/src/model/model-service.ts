@@ -1290,6 +1290,11 @@ export class ModelService {
     return reading;
   }
 
+  /** The texts of blobs by their ids (`GitWorkspace.readBlobs`): an id without a blob is absent. */
+  async readBlobs(ids: Iterable<string>): Promise<ReadonlyMap<string, string | null>> {
+    return (await this.workspace()).readBlobs(ids);
+  }
+
   /** The texts of a commit's documents, one after the other (`GitWorkspace.documentTexts`). */
   async *documentTexts(commit: string): AsyncGenerator<{ path: string; text: string | null }> {
     yield* (await this.workspace()).documentTexts(commit);

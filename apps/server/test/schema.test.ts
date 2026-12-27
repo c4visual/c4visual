@@ -40,6 +40,7 @@ describe("migrations", () => {
       "direct_commit_intents",
       "document_approvals",
       "document_facts",
+      "document_texts",
       "element_comment_replies",
       "element_comments",
       "interview_briefing_versions",

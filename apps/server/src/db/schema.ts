@@ -801,6 +801,21 @@ export const documentApprovals = pgTable(
   ],
 );
 
+/**
+ * What can be searched of a document's text (documents/search.ts, #566), one row for each content id, so every version
+ * that holds the text shares it. Derived from git: a search and the hourly sweep make what is missing, so it may
+ * be truncated at any time. `plain` is what a reader sees, `words` the same lines folded, `headings` the folded headings.
+ */
+export const documentTexts = pgTable("document_texts", {
+  content: text("content").primaryKey(),
+  /** `SEARCH_FORMAT` of the build that wrote it: a row of another number counts as missing. */
+  format: integer("format").notNull(),
+  plain: text("plain").notNull(),
+  words: text("words").notNull(),
+  headings: text("headings").notNull(),
+  createdAt: timestamptz("created_at").notNull().defaultNow(),
+});
+
 /** The facts of one step or element as stored: `changed` says whether the version before had others. */
 export interface StoredFactPart extends DocumentFactPart {
   readonly changed: boolean | null;

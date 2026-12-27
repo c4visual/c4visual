@@ -122,6 +122,8 @@ describe("the snapshot routes", () => {
       .map(([name, route]) => `${name} ${route.method} ${route.path}`);
     expect(snapshotRoutes).toEqual(["createSnapshot POST /api/v1/snapshots"]);
     for (const [name, route] of routes) {
+      // The search in documents only reads: a `POST` so that its words stand in no address (#566).
+      if (name === "searchDocuments") continue;
       if (route.method === "GET" || !route.path.includes(":ref")) continue;
       const params = route.request?.params as z.ZodObject | undefined;
       const ref = params?.shape.ref as z.ZodType | undefined;

@@ -421,6 +421,13 @@
       "when": 1798319973306,
       "tag": "0059_document_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798373254822,
+      "tag": "0060_document_texts",
+      "breakpoints": true
     }
   ]
 }
