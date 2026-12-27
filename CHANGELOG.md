@@ -137,13 +137,6 @@ existing files.
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
-- **Tidying up pictures keeps those of archived scenarios.** Pictures that only an archived scenario names no longer count as
-  unused: until now an admin could delete them, and the scenario came back without them (#635).
-- A Word file that is nothing but a picture is refused, no longer proposed as an empty document, when an admin deleted that picture
-  for good before the import was saved. The other files are proposed (#635).
-- The download of all documents leaves out texts over 1 MB, which only a git push can bring and which C4visual does not show either,
-  and names them in `left-out.txt` (#635).
-- Pages with many pictures open faster: a picture the browser already has is no longer read from the database again (#625).
 - Word files come in closer to what Word shows (#632). A numbered step behind a table row that was deleted with tracked
   changes keeps its right number, text that a paragraph style hides stays hidden also where a character style is
   set in it, a picture's description such as „A: Startmaske“ is no longer taken for a file path, and the path of the
