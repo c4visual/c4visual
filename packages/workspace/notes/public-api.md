@@ -223,7 +223,11 @@
     destination: exit 1, a `CONFLICT` message naming only paths without stages) becomes a
     `rename` conflict per file at or below the named paths that a side changed and the merged
     tree holds (git leaves it where its side put it; stages from the three commits); only an exit
-    1 with nothing to map is `git-failed` (inconsistent). `wholeFile(path)` names paths never
+    1 with nothing to map is `git-failed` (inconsistent). git's `merge.directoryRenames` stays at its default
+    (a file added in a folder that the other side moved is a conflict at the new place): `false` keeps the file in
+    the old folder, which is right where a `.c4v` file outside the moved folder names it, and wrong where the
+    `.c4v` file moved along, because paths are relative to it. Then the merge is clean and the text or
+    diagram is missing (compared over 400 histories, #603). `wholeFile(path)` names paths never
     merged line by line (ADR-0025's `.bpmn`): a matching path both sides changed since the merge
     base, to different versions, is a conflict too (stages from the three commits, `diff-tree
     --no-renames`), even when git merged it cleanly, and makes the result `conflicted`. A file one

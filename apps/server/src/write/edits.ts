@@ -670,6 +670,8 @@ export interface AppendOperationsInput extends EditActing {
   /** Generated files that come with the operations (the template of "Neuer Prozess"). */
   readonly extraChanges?: FileChanges | undefined;
   readonly message?: string | undefined;
+  /** What the request was (`AppendToProposalInput.request`); set by the server, never by a client. */
+  readonly request?: string | undefined;
 }
 
 /**
@@ -769,6 +771,7 @@ export async function appendOperations(
     maintainedBy,
     staged: stagedOf(plan),
     operations: { operations: input.operations, summaries, extraPaths: extra?.paths ?? [] },
+    request: input.request,
   });
 }
 

@@ -521,6 +521,7 @@ test("the package exports exactly the documented runtime API", () => {
     "ProposalActivity",
     "ProposalApproval",
     "ProposalArchiveConflictDetails",
+    "ProposalBehindDetails",
     "ProposalChangeLine",
     "ProposalChangeSummary",
     "ProposalChangesRequest",

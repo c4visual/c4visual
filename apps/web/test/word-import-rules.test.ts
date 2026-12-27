@@ -224,4 +224,9 @@ test("every refusal has a text of its own kind", () => {
     ["internal_error", "failed"],
   ] as const)
     expect(saveProblem(error(code)).key, code).toBe(`wordImport.save.${key}`);
+  for (const code of ["merge_conflict", "compile_errors"] as const)
+    expect(saveProblem(error(code, { conflicts: [], proposal: 12 }))).toEqual({
+      key: "wordImport.save.proposalBehind",
+      number: 12,
+    });
 });
