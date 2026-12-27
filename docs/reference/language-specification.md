@@ -3809,5 +3809,6 @@ are `document:erp_fehler`, `document:einkauf.erp_anmelden`, `document:einkauf.be
 `document:einkauf.bestellung_testen` and `document:logistik.lieferung_annehmen`. The step „Bestellung
 anlegen“ has one document, its process two: the one of its step and the test case. Without
 `bestellung_anlegen` the process would get C4V-DOC-006, because a test case is no instruction and
-„Im ERP anmelden“ describes no process. Without `lieferung_annehmen`, „Wareneingang buchen“ would get it
-too, although the linked text itself is not in C4visual.
+„Im ERP anmelden“ describes no process: Einkauf still has an instruction of its own. `lieferung_annehmen` is
+the only one of Logistik, although the linked text itself is not in C4visual. Without it, „Wareneingang
+buchen“ would get C4V-DOC-006 only with the setting `"always"` (§3, spec 1.7).

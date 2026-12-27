@@ -119,6 +119,25 @@ describe("the spec's example of spec 1.6 (spec §21)", () => {
     });
   });
 
+  test("without an instruction, the process gets the warning the section names, and when", async () => {
+    const without = async (id: string, setting = "") => {
+      const changed = new Map(
+        [...files].map(([path, text]) => [
+          path,
+          path === "c4visual.json"
+            ? text.replace("{", `{${setting}`)
+            : text.replace(new RegExp(`^  document ${id} "[^]*?^  }\n`, "m"), ""),
+        ]),
+      );
+      const { diagnostics } = await compile(changed, documentsOf(changed));
+      return diagnostics.filter(({ code }) => code === "C4V-DOC-006").map(({ target }) => target);
+    };
+    expect(await without("bestellung_anlegen")).toEqual(["process:material_bestellen"]);
+    expect(await without("lieferung_annehmen")).toEqual([]);
+    const always = ` "workInstructionWarnings": { "company": "always" },`;
+    expect(await without("lieferung_annehmen", always)).toEqual(["process:wareneingang_buchen"]);
+  });
+
   test("every document with a file carries the content id of its text", () => {
     const texts = Object.values(result.model.elements).flatMap((element) =>
       element.kind === "document" && element.file !== undefined
