@@ -52,13 +52,14 @@ const KIB = 1024;
  * runs the engine's `compile()` (web-working-copy-worker). Measured with Vite 8.3.5
  * (minified, one file): `compile` alone 156 KiB, `compile` + `langium/lsp` +
  * `vscode-languageserver/browser` 205 KiB; with spec 1.3 (value streams, their rules and edit
- * operations) 245.4 KiB. Its budget is keyed by that file's name.
+ * operations) 245.4 KiB; with spec 1.6 (documents) 249.8 KiB, with their edit operations (#562)
+ * 252.3 KiB. Its budget is keyed by that file's name.
  */
 export const EDITOR_BUDGETS: EditorBudgets = {
   editorJs: 1100 * KIB,
   editorCss: 32 * KIB,
   workers: {
-    "working-copy.worker": 250 * KIB,
+    "working-copy.worker": 257 * KIB,
     "editor.worker": 100 * KIB,
   },
 };

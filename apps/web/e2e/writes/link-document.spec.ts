@@ -77,28 +77,32 @@ test("the merge puts the document at the process and takes the warning away", as
   await expect(finding(page)).toHaveCount(0);
 });
 
-test("deleting the process asks what happens to its document", async ({ page }, info) => {
-  await page.goto(`/r/${REF}/process/o2c`);
-  // The entries for changes show in Expert mode.
-  await page
-    .getByRole("button", { name: t("shell.audience.expert"), exact: true })
-    .first()
-    .click();
-  await page.getByRole("button", { name: t("explore.removeProcess.menu"), exact: true }).click();
-  await page.getByRole("menuitem", { name: t("explore.removeProcess.title"), exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: t("explore.removeProcess.title"), exact: true });
-  const question = dialog.getByRole("group", { name: NAME });
-  const save = dialog.getByRole("button", { name: t("edit.submit.commit"), exact: true });
-  for (const answer of await question.getByRole("radio").all())
-    await expect(answer).not.toBeChecked();
-  await expect(save).toBeDisabled();
-  await info.attach("last-document", { body: await page.screenshot(), contentType: "image/png" });
-  await question.getByRole("radio", { name: t("documents.last.keep") }).check();
-  await expect(save).toBeEnabled();
-  await save.click();
-  await expect(save).toHaveCount(0);
-  await page.goto(`/r/${REF}/instructions`);
-  await expect(
-    page.getByRole("region", { name: t("documents.list.noProcess") }).getByText(NAME),
-  ).toBeVisible();
+test.describe("as an Expert", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("deleting the process asks what happens to its document", async ({ page }, info) => {
+    await signIn(page, "expert", `/r/${REF}/process/o2c`);
+    await page.getByRole("button", { name: t("explore.removeProcess.menu"), exact: true }).click();
+    await page
+      .getByRole("menuitem", { name: t("explore.removeProcess.title"), exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: t("explore.removeProcess.title"),
+      exact: true,
+    });
+    const question = dialog.getByRole("group", { name: NAME });
+    const save = dialog.getByRole("button", { name: t("edit.submit.commit"), exact: true });
+    for (const answer of await question.getByRole("radio").all())
+      await expect(answer).not.toBeChecked();
+    await expect(save).toBeDisabled();
+    await info.attach("last-document", { body: await page.screenshot(), contentType: "image/png" });
+    await question.getByRole("radio", { name: t("documents.last.keep") }).check();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(save).toHaveCount(0);
+    await page.goto(`/r/${REF}/instructions`);
+    await expect(
+      page.getByRole("region", { name: t("documents.list.noProcess") }).getByText(NAME),
+    ).toBeVisible();
+  });
 });
