@@ -95,7 +95,7 @@ test("an Expert merges the proposal", async ({ page }, info) => {
       t("proposals.review.closed.merged", {
         name: OIDC_USERS.expert.name,
         target: "main",
-      }).replace(/<[^>]+>/g, ""),
+      }).replace(/<\/?b>/g, ""),
     ),
   ).toBeVisible();
 });
