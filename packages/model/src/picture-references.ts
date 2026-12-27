@@ -98,7 +98,7 @@ export function replacePictures(text: string, replace: Replace): string {
   /** The lines a code span or a picture may reach across. */
   let run = "";
   let fence: Fence | undefined;
-  /** Where the content of the open list items starts, the outermost first. */
+  /** Where the content of the open list items starts, the outermost first: each further in than the one before. */
   let items: number[] = [];
   let quotes = 0;
   const endRun = () => {
@@ -135,11 +135,11 @@ export function replacePictures(text: string, replace: Replace): string {
       endRun();
       continue;
     }
-    if (line.items.length > 0 || run === "")
-      items = items.filter((column) => column <= line.indent);
-    items.push(...line.items);
+    if (line.items.length > 0 || run === "") items.length = countUpTo(items, line.indent);
+    // One by one: a line may open more of them than a call takes arguments.
+    for (const column of line.items) items.push(column);
     // The list item the line stands in; one further to the left than an item's content is outside it.
-    const item = line.items.at(-1) ?? items.findLast((content) => content <= line.indent) ?? 0;
+    const item = line.items.at(-1) ?? items[countUpTo(items, line.indent) - 1] ?? 0;
     // Four columns further in, a fence is a line of indented code.
     const marker = line.column - item < 4 ? FENCE.exec(line.text)?.[1] : undefined;
     // "``` x ``` y": its first backticks open a span, since the line holds more of them.
@@ -162,6 +162,18 @@ export function replacePictures(text: string, replace: Replace): string {
   }
   endRun();
   return result;
+}
+
+/** How many of the ascending `columns` are at most `column`. Every line asks, however many list items are open. */
+function countUpTo(columns: readonly number[], column: number): number {
+  let from = 0;
+  let to = columns.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if ((columns[middle] as number) <= column) from = middle + 1;
+    else to = middle;
+  }
+  return from;
 }
 
 /** {@link replacePictures} in lines without code blocks: skips code spans and escapes. */
