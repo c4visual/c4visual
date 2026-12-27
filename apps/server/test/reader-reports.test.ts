@@ -1,0 +1,471 @@
+import { READER_REPORT_LIMITS } from "@c4visual/api-contract";
+import { describe, expect, test, vi } from "vitest";
+import { createApiToken } from "../src/auth/api-tokens.ts";
+import { auditEvents, readerReportHelp, readerReports } from "../src/db/schema.ts";
+import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
+import {
+  DOCUMENT,
+  LAGER,
+  lager,
+  SCAN,
+  SCENARIO,
+  STEP,
+  useReportWorld,
+} from "./reader-report-world.ts";
+
+// Reports of readers (ADR-0052, #572): who sends and reads them, to whom they go, and where they stand when versions and names
+// change. That nobody can find out who sent one: reader-report-privacy.test.ts.
+vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+
+const world = useReportWorld();
+
+describe("reporting", () => {
+  test("every signed-in reader on main, a scenario and an open proposal; never with a token or on a snapshot", async () => {
+    const s = await world();
+    const proposal = await s.propose(s.keyuser, { [SCAN]: "# Neu\n" });
+    const ref = `proposal/${proposal.number}`;
+    for (const who of [s.viewer, s.keyuser, s.expert, s.admin]) await s.report(who, DOCUMENT);
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO });
+    await s.report(s.viewer, STEP, { ref, kind: "missing" });
+    expect((await s.list(s.expert)).map(({ ref }) => ref).sort()).toEqual([
+      "main",
+      "main",
+      "main",
+      "main",
+      ref,
+      SCENARIO,
+    ]);
+
+    const snapshot = await s.call(s.expert, "POST", "/api/v1/snapshots", {
+      name: "ist-2027",
+      ref: "main",
+    });
+    expect(snapshot.status, JSON.stringify(snapshot.body)).toBe(201);
+    const refused = await s.send(s.viewer, DOCUMENT, { ref: "snapshot/ist-2027" });
+    expect([refused.status, refused.body.code]).toEqual([400, "bad_request"]);
+
+    const { token } = await createApiToken(s.server.db, {
+      userId: s.admin.userId,
+      name: "Skript",
+      scopes: ["read", "propose", "commit"],
+      expiresInDays: 30,
+    });
+    for (const answer of [
+      await s.send({ token }, DOCUMENT),
+      await s.call({ token }, "GET", "/api/v1/reader-reports"),
+      await s.call({ token }, "GET", "/api/v1/refs/main/reader-reports/open"),
+    ]) {
+      expect([answer.status, answer.body.code]).toEqual([403, "session_required"]);
+    }
+  });
+
+  test("any element, a declared or drawn step; nothing that is not in the version that was read", async () => {
+    const s = await world();
+    const read = await s.head();
+    for (const place of [
+      DOCUMENT,
+      STEP,
+      { element: "process:annehmen", step: "buchen" },
+      { element: "element:erp.wm" },
+      { element: "data:artikel" },
+      { element: "role:lager.lagerist" },
+      { element: "org:lager" },
+    ]) {
+      await s.report(s.viewer, place);
+    }
+    for (const [place, status] of [
+      [{ element: "document:lager.weg" }, 404],
+      [{ element: "process:annehmen", step: "weg" }, 404],
+      [{ element: "element:erp", step: "scannen" }, 400],
+      [{ element: "kein schlüssel" }, 400],
+    ] as const) {
+      expect((await s.send(s.viewer, place)).status, JSON.stringify(place)).toBe(status);
+    }
+    const other = await s.send(s.viewer, DOCUMENT, { commit: await s.head(SCENARIO) });
+    expect([other.status, other.body.code]).toEqual([409, "ref_changed"]);
+
+    // A page left open: what it shows can be reported after the version moved on, also when the document is gone.
+    await s.commit(
+      s.expert,
+      { [LAGER]: lager.replace(/ {2}document scan[^}]*\}\n\n/, "") },
+      { delete: [SCAN] },
+    );
+    await s.report(s.viewer, DOCUMENT, { commit: read, text: "Vor dem Löschen gelesen" });
+    const late = (await s.list(s.keyuser)).find(({ text }) => text.startsWith("Vor"));
+    expect(late).toMatchObject({
+      gone: "element",
+      name: "Ware scannen",
+      department: "org:lager",
+      read: { ref: "main", commit: read },
+    });
+  });
+
+  test("a session sends 30 an hour and a place holds 30 open ones", async () => {
+    let now = new Date("2027-03-03T08:00:00Z");
+    const s = await world({ deps: { now: () => now } });
+    for (let index = 0; index < READER_REPORT_LIMITS.perHour; index++) {
+      await s.report(s.viewer, DOCUMENT);
+    }
+    const again = await s.send(s.viewer, STEP);
+    expect([again.status, again.body.code]).toEqual([429, "rate_limited"]);
+    expect(Number(again.headers["retry-after"])).toBeGreaterThan(0);
+    // Another session is not held up, but the place is full until one is closed.
+    const full = await s.send(s.keyuser, DOCUMENT);
+    expect([full.status, full.body.code, full.body.details]).toEqual([
+      409,
+      "conflict",
+      { limit: "open", max: READER_REPORT_LIMITS.openPerPlace },
+    ]);
+    const [first] = await s.list(s.keyuser);
+    await s.ok(
+      s.call(s.keyuser, "PUT", `/api/v1/reader-reports/${first?.id}/state`, { state: "done" }),
+    );
+    await s.report(s.keyuser, DOCUMENT);
+    now = new Date("2027-03-03T09:00:01Z");
+    await s.report(s.viewer, STEP);
+  });
+});
+
+describe("what every reader sees", () => {
+  test("how many are open and since which day, never the text; it goes when they are settled", async () => {
+    let now = new Date("2027-03-02T10:00:00Z");
+    const s = await world({ deps: { now: () => now } });
+    await s.report(s.viewer, DOCUMENT, { text: "Geheim" });
+    await s.report(s.viewer, STEP);
+    now = new Date("2027-03-03T10:00:00Z");
+    await s.report(s.keyuser, DOCUMENT, { text: "Geheim" });
+    const seen = await s.open(s.viewer);
+    expect(seen.open).toEqual([
+      { ...DOCUMENT, count: 2, latest: "2027-03-03" },
+      { ...STEP, count: 1, latest: "2027-03-02" },
+    ]);
+    expect(JSON.stringify(seen)).not.toContain("Geheim");
+    expect((await s.open(s.viewer, SCENARIO)).open).toEqual([]);
+
+    const reports = await s.list(s.keyuser);
+    for (const [index, { id }] of reports.entries()) {
+      await s.ok(
+        s.call(s.keyuser, "PUT", `/api/v1/reader-reports/${id}/state`, {
+          state: index === 0 ? "done" : "dismissed",
+        }),
+      );
+    }
+    expect((await s.open(s.viewer)).open).toEqual([]);
+  });
+
+  test("the help an admin entered; only http, https and mailto open", async () => {
+    const s = await world();
+    expect((await s.open(s.viewer)).help).toEqual({ text: null, link: null });
+    const url = "/api/v1/admin/reader-report-help";
+    const help = { text: "Hotline 4711", link: "mailto:hilfe@example.com" };
+    expect(await s.ok(s.call(s.admin, "PUT", url, help), 200)).toEqual(help);
+    expect((await s.open(s.viewer)).help).toEqual(help);
+    for (const link of ["javascript:alert(1)", "data:text/html,x", "ftp://x.example", "hilfe"]) {
+      expect((await s.call(s.admin, "PUT", url, { text: null, link })).status, link).toBe(400);
+    }
+    expect((await s.call(s.expert, "PUT", url, help)).status).toBe(403);
+    await s.ok(
+      s.call(s.admin, "PUT", url, { text: null, link: "https://intranet.example/it" }),
+      200,
+    );
+    expect(await s.server.db.select().from(readerReportHelp)).toHaveLength(1);
+    expect((await s.server.db.select().from(auditEvents)).map(({ type }) => type)).toEqual([
+      "reader-report-help",
+      "reader-report-help",
+    ]);
+  });
+});
+
+describe("who reads a report", () => {
+  test("the department that owns the element, the Experts for the rest and for a department without a KeyUser", async () => {
+    const s = await world();
+    const goesTo = async (element: string, step?: string) => {
+      await s.report(
+        s.viewer,
+        { element, ...(step === undefined ? {} : { step }) },
+        { text: element },
+      );
+      const all = await s.list(s.expert);
+      const found = all.find(({ text, step: at }) => text === element && at === step);
+      const own = (await s.list(s.keyuser)).some(({ id }) => id === found?.id);
+      return [found?.department, own];
+    };
+    expect(await goesTo("document:lager.scan")).toEqual(["org:lager", true]);
+    expect(await goesTo("process:annehmen", "buchen")).toEqual(["org:lager", true]);
+    expect(await goesTo("role:lager.lagerist")).toEqual(["org:lager", true]);
+    expect(await goesTo("data:artikel")).toEqual(["org:lager", true]);
+    expect(await goesTo("org:lager")).toEqual(["org:lager", true]);
+    expect(await goesTo("element:erp")).toEqual([null, false]);
+    expect(await goesTo("element:erp.wm")).toEqual([null, false]);
+    expect(await goesTo("element:lager.liste")).toEqual([null, false]);
+    // Zoll has nobody yet; once it does, the report is theirs.
+    expect(await goesTo("document:zoll.merkblatt")).toEqual([null, false]);
+    const zoe = await s.person("Zoe Zoll", [{ role: "keyuser", department: "zoll" }]);
+    expect((await s.list(zoe)).map(({ department, element }) => [department, element])).toEqual([
+      ["org:zoll", "document:zoll.merkblatt"],
+    ]);
+    expect((await s.list(s.admin)).length).toBe(9);
+    expect((await s.call(s.viewer, "GET", "/api/v1/reader-reports")).status).toBe(403);
+  });
+
+  test("for everyone else a report does not exist, whatever they try with it", async () => {
+    const s = await world();
+    const zoe = await s.person("Zoe Zoll", [{ role: "keyuser", department: "zoll" }]);
+    await s.report(s.viewer, DOCUMENT);
+    const [report] = await s.list(s.expert);
+    const at = `/api/v1/reader-reports/${report?.id}`;
+    const tries = [
+      ["PUT", "/state", { state: "done" }],
+      ["PUT", "/department", { department: "org:zoll" }],
+      ["PUT", "/answer", { commit: await s.head() }],
+      ["DELETE", "", undefined],
+    ] as const;
+    for (const [method, path, body] of tries) {
+      const answer = await s.call(zoe, method, `${at}${path}`, body);
+      expect([answer.status, answer.body.code], path).toEqual([404, "not_found"]);
+      const unknown = await s.call(
+        zoe,
+        method,
+        `/api/v1/reader-reports/00000000-0000-4000-8000-000000000000${path}`,
+        body,
+      );
+      expect(unknown.body, path).toEqual(answer.body);
+      expect((await s.call(s.viewer, method, `${at}${path}`, body)).status, path).toBe(403);
+    }
+    expect(await s.list(s.expert)).toEqual([report]);
+  });
+
+  test("it is passed on, set and set again, answered and deleted for good", async () => {
+    const s = await world();
+    const zoe = await s.person("Zoe Zoll", [{ role: "keyuser", department: "zoll" }]);
+    await s.report(s.viewer, DOCUMENT, { text: "Frau Meier weiß es" });
+    const [report] = await s.list(s.keyuser);
+    const at = `/api/v1/reader-reports/${report?.id}`;
+    const unknown = await s.call(s.keyuser, "PUT", `${at}/department`, { department: "org:weg" });
+    expect([unknown.status, unknown.body.code]).toEqual([404, "element_not_found"]);
+    await s.ok(s.call(s.keyuser, "PUT", `${at}/department`, { department: "org:zoll" }));
+    expect([(await s.list(s.keyuser)).length, (await s.list(zoe)).length]).toEqual([0, 1]);
+    await s.ok(s.call(zoe, "PUT", `${at}/department`, { department: null }));
+    expect([(await s.list(zoe)).length, (await s.list(s.expert)).length]).toEqual([0, 1]);
+
+    await s.ok(s.call(s.expert, "PUT", `${at}/state`, { state: "done" }));
+    await s.ok(s.call(s.expert, "PUT", `${at}/state`, { state: "open" }));
+    expect((await s.list(s.expert))[0]).toMatchObject({ state: "open", answer: null });
+
+    // The app offers to close it once the proposal made from it is in, and never closes it.
+    const proposal = await s.propose(s.keyuser, { [SCAN]: "# Scannen\n\nRichtig.\n" });
+    await s.ok(s.call(s.expert, "PUT", `${at}/answer`, { proposal: proposal.number }));
+    const answer = async () => (await s.list(s.expert))[0];
+    expect((await answer())?.answer).toEqual({ proposal: proposal.number, merged: false });
+    await s.merge(s.keyuser, proposal);
+    expect(await answer()).toMatchObject({
+      state: "open",
+      answer: { proposal: proposal.number, merged: true },
+    });
+    expect((await s.call(s.expert, "PUT", `${at}/answer`, { proposal: 999 })).body.code).toBe(
+      "proposal_not_found",
+    );
+
+    await s.server.db.delete(auditEvents);
+    await s.ok(s.call(s.expert, "DELETE", at));
+    expect(await s.server.db.select().from(readerReports)).toEqual([]);
+    const events = await s.call(s.admin, "GET", "/api/v1/admin/audit?kind=reader-reports");
+    expect(events.body.events).toEqual([
+      expect.objectContaining({
+        type: "reader-report-delete",
+        actor: expect.objectContaining({ id: s.expert.userId }),
+        readerReport: { id: report?.id, element: DOCUMENT.element, step: null, state: "open" },
+      }),
+    ]);
+    expect(JSON.stringify(events.body)).not.toContain("Meier");
+  });
+});
+
+describe("a report outlives its version", () => {
+  test("a rename on main and one merged with a proposal; a step and a document that are gone", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    await s.report(s.viewer, STEP);
+    const read = await s.head();
+    const renamed = lager.replace("document scan", "document scannen");
+    await s.commit(
+      s.expert,
+      { [LAGER]: renamed },
+      { renamedKeys: { "document:lager.scan": "document:lager.scannen" } },
+    );
+    const places = async () =>
+      (await s.list(s.keyuser)).map(({ element, step, gone }) => [element, step, gone]).sort();
+    expect(await places()).toEqual([
+      ["document:lager.scannen", undefined, null],
+      ["process:annehmen", "scannen", null],
+    ]);
+    const process = renamed
+      .replace("process annehmen", "process annahme")
+      .replace("describes annehmen", "describes annahme");
+    const proposal = await s.propose(
+      s.expert,
+      { [LAGER]: process },
+      { renamedKeys: { "process:annehmen": "process:annahme" } },
+    );
+    await s.merge(s.expert, proposal);
+    expect(await places()).toEqual([
+      ["document:lager.scannen", undefined, null],
+      ["process:annahme", "scannen", null],
+    ]);
+    expect((await s.open(s.viewer)).open.map(({ element }) => element)).toEqual([
+      "document:lager.scannen",
+      "process:annahme",
+    ]);
+
+    // Both go: the reports stay and say so, and a gone step still warns at its process.
+    const bpmn = (await s.workspace.readFile("main", "departments/lager/annehmen.bpmn")) as string;
+    await s.commit(
+      s.expert,
+      {
+        [LAGER]: process
+          .replace(/ {2}document scannen[^}]*\}\n\n/, "")
+          .replace('    step scannen "Scannen" { manual }\n', ""),
+        "departments/lager/annehmen.bpmn": bpmn.replace(/ *<bpmn:task id="scannen"[^>]*>\n/, ""),
+      },
+      { delete: [SCAN] },
+    );
+    const gone = await s.list(s.keyuser);
+    expect(
+      gone.map(({ element, gone, name, stepName }) => [element, gone, name, stepName]).sort(),
+    ).toEqual([
+      ["document:lager.scan", "element", "Ware scannen", null],
+      ["process:annahme", "step", "Ware annehmen", "Scannen"],
+    ]);
+    expect(gone.every(({ read: { commit } }) => commit === read)).toBe(true);
+    expect((await s.open(s.viewer)).open).toEqual([
+      { element: "process:annahme", count: 1, latest: gone[0]?.day },
+    ]);
+  });
+
+  test("a merged, a declined and a withdrawn proposal: to its target, also under a new name", async () => {
+    const s = await world();
+    const made = [];
+    for (const end of ["merge", "decline", "withdraw"] as const) {
+      const proposal = await s.propose(
+        s.expert,
+        { [LAGER]: lager.replace("document scan", `document scan_${end}`) },
+        { renamedKeys: { "document:lager.scan": `document:lager.scan_${end}` } },
+      );
+      const ref = `proposal/${proposal.number}`;
+      const read = await s.head(ref);
+      await s.report(s.viewer, { element: `document:lager.scan_${end}` }, { ref, text: end });
+      made.push({ end, proposal, ref, read });
+    }
+    const [merged, declined, withdrawn] = made as [
+      (typeof made)[0],
+      (typeof made)[0],
+      (typeof made)[0],
+    ];
+    await s.ok(
+      s.call(s.expert, "POST", `/api/v1/proposals/${declined.proposal.number}/decline`, {
+        reason: "Nein.",
+      }),
+      200,
+    );
+    await s.ok(
+      s.call(s.expert, "POST", `/api/v1/proposals/${withdrawn.proposal.number}/withdraw`),
+      200,
+    );
+    expect((await s.open(s.viewer)).open).toEqual([
+      expect.objectContaining({ element: "document:lager.scan", count: 2 }),
+    ]);
+    await s.merge(s.expert, merged.proposal);
+    const reports = await s.list(s.keyuser, "main");
+    expect(reports).toHaveLength(3);
+    for (const { ref, read, end } of made) {
+      expect(reports.find(({ text }) => text === end)).toMatchObject({
+        ref: "main",
+        element: "document:lager.scan_merge",
+        gone: null,
+        read: { ref, commit: read },
+      });
+    }
+  });
+
+  test("a scenario after its go-live, and what is read in it afterwards", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO });
+    expect((await s.list(s.keyuser)).map(({ ref }) => ref)).toEqual([SCENARIO]);
+    const made = await s.ok(
+      s.call(s.expert, "POST", "/api/v1/scenarios/neues-erp/proposals", {
+        title: "Go-live",
+        expectedHead: await s.head(SCENARIO),
+      }),
+      201,
+    );
+    const proposal = made as Awaited<ReturnType<typeof s.propose>>;
+    // Read in the proposal of the go-live itself: to main as well.
+    await s.report(s.viewer, STEP, { ref: `proposal/${proposal.number}` });
+    await s.merge(s.expert, proposal);
+    expect((await s.list(s.keyuser)).map(({ ref }) => ref)).toEqual(["main", "main"]);
+    // The scenario lives on; a text written in it later is not on main.
+    await s.commit(s.expert, { [SCAN]: "# Nach dem Go-live\n" }, { ref: SCENARIO });
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO });
+    expect((await s.list(s.keyuser)).map(({ ref }) => ref).sort()).toEqual([
+      "main",
+      "main",
+      SCENARIO,
+    ]);
+  });
+
+  test("an archived scenario: to main under main's name, and a new one of the same name does not get them", async () => {
+    const s = await world();
+    await s.commit(
+      s.expert,
+      {
+        [LAGER]: lager
+          .replace("document scan", "document einlesen")
+          .replace(
+            "  local system",
+            '  document neu "Neu" { kind work_instruction url "https://x.example" }\n\n  local system',
+          ),
+      },
+      { ref: SCENARIO, renamedKeys: { "document:lager.scan": "document:lager.einlesen" } },
+    );
+    await s.report(s.viewer, { element: "document:lager.einlesen" }, { ref: SCENARIO });
+    await s.report(s.viewer, { element: "document:lager.neu" }, { ref: SCENARIO });
+    await s.ok(s.call(s.expert, "POST", "/api/v1/scenarios/neues-erp/archive"), 200);
+    await s.ok(
+      s.call(s.expert, "POST", "/api/v1/scenarios", { name: "neues-erp", from: "main" }),
+      201,
+    );
+    const reports = await s.list(s.keyuser);
+    expect(
+      reports.map(({ element, ref, gone, name }) => [element, ref, gone, name]).sort(),
+    ).toEqual([
+      ["document:lager.neu", "main", "element", "Neu"],
+      ["document:lager.scan", "main", null, "Ware scannen"],
+    ]);
+    expect(reports.every(({ read: { ref } }) => ref === SCENARIO)).toBe(true);
+  });
+
+  test("the department's own rename", async () => {
+    const s = await world();
+    await s.report(s.viewer, DOCUMENT);
+    await s.server.app.readerReports.followRenames({
+      renamedKeys: { "org:lager": "org:logistik", "org:logistik": "org:versand" },
+    });
+    expect((await s.server.db.select().from(readerReports))[0]?.department).toBe("org:logistik");
+  });
+});
+
+test("a closed report is deleted after 90 days, an open one never", async () => {
+  let now = new Date("2027-03-03T10:00:00Z");
+  const s = await world({ deps: { now: () => now } });
+  for (const text of ["offen", "erledigt"]) await s.report(s.viewer, DOCUMENT, { text });
+  const done = (await s.list(s.keyuser)).find(({ text }) => text === "erledigt");
+  await s.ok(
+    s.call(s.keyuser, "PUT", `/api/v1/reader-reports/${done?.id}/state`, { state: "done" }),
+  );
+  now = new Date("2027-06-01T10:00:00Z");
+  expect(await s.server.app.readerReports.upkeep()).toBe(0);
+  now = new Date("2027-06-02T10:00:00Z");
+  expect(await s.server.app.readerReports.upkeep()).toBe(1);
+  const left = await s.server.db.select().from(readerReports);
+  expect(left.map(({ text }) => text)).toEqual(["offen"]);
+});

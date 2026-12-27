@@ -1,0 +1,532 @@
+import { randomUUID } from "node:crypto";
+import {
+  type AnswerReaderReportRequest,
+  type CreateReaderReportRequest,
+  type OpenReaderReports,
+  type OpenReaderReportsResponse,
+  READER_REPORT_LIMITS,
+  type ReaderReport,
+  type ReaderReportHelp,
+  type ReaderReportState,
+  type ReportableRef,
+  refKind,
+  reportPlace,
+} from "@c4visual/api-contract";
+import { compareStrings, isElementKey, type OrgKey, type RenamedKeys } from "@c4visual/model";
+import { and, eq, inArray, lt, ne, type SQL, sql } from "drizzle-orm";
+import { departmentsWithKeyUser } from "../auth/department-keyusers.ts";
+import type { Principal, Transport } from "../auth/permissions.ts";
+import { RateLimit } from "../auth/public-demo.ts";
+import type { Database } from "../db/client.ts";
+import { proposals, readerReportHelp, readerReports } from "../db/schema.ts";
+import type { RefHistory } from "../documents/history.ts";
+import { ApiProblem } from "../errors.ts";
+import type { ModelService } from "../model/model-service.ts";
+import { loadProposal, loadProposalByRef } from "../proposals/store.ts";
+import { type AuditEvent, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
+import { answeringDepartment, elementAt } from "./owner.ts";
+import { Places } from "./places.ts";
+
+// Reports of readers (ADR-0052): the one writer of `reader_reports`. **Nobody may find out who reported.** `create` gets no user, only a key
+// for the limit that never leaves the memory; it logs nothing, records no audit event and answers nothing. Never add a name, a time
+// or a log line there: `test/reader-report-privacy.test.ts` lists what would give the name back.
+
+type Row = typeof readerReports.$inferSelect;
+
+export interface ReaderReportServiceDeps {
+  readonly db: Database;
+  readonly models: ModelService;
+  readonly history: (head: string) => Promise<RefHistory>;
+  readonly recordAudit: RecordAudit;
+  readonly log: { error(object: object, message: string): void };
+  /** A public demo neither shows nor takes reports. */
+  readonly publicDemo: boolean;
+  readonly now?: () => Date;
+}
+
+const HOUR_MS = 60 * 60_000;
+
+/** How often closed reports are deleted and the others written anew. */
+export const READER_REPORT_UPKEEP_INTERVAL_MS = 24 * HOUR_MS;
+
+const NO_HELP: ReaderReportHelp = { text: null, link: null };
+
+function notFound(): ApiProblem {
+  return new ApiProblem("not_found", "No such report");
+}
+
+export class ReaderReportService {
+  private readonly deps: ReaderReportServiceDeps;
+  private readonly db: Database;
+  private readonly now: () => Date;
+  private readonly places: Places;
+  private readonly limit: RateLimit;
+
+  constructor(deps: ReaderReportServiceDeps) {
+    this.deps = deps;
+    this.db = deps.db;
+    this.now = deps.now ?? (() => new Date());
+    this.places = new Places({ models: deps.models, history: deps.history });
+    this.limit = new RateLimit({
+      limit: READER_REPORT_LIMITS.perHour,
+      windowMs: HOUR_MS,
+      now: () => this.now().getTime(),
+    });
+  }
+
+  /** The day, `daysAgo` days before today (UTC): the only time that is ever stored. */
+  private day(daysAgo = 0): string {
+    return new Date(this.now().getTime() - daysAgo * 24 * HOUR_MS).toISOString().slice(0, 10);
+  }
+
+  // ---------------------------------------------------------------------------------- every reader
+
+  /**
+   * Stores a report. `limitKey` stands for the login session in the limit, in memory only. The version must hold the commit that was
+   * read, and the element or step must be in that commit: a page left open for a day still reports what it shows.
+   */
+  async create(
+    limitKey: string,
+    ref: ReportableRef,
+    input: CreateReaderReportRequest,
+  ): Promise<void> {
+    if (this.deps.publicDemo) {
+      throw new ApiProblem("forbidden", "A public demo takes no reports");
+    }
+    if (!this.limit.take(limitKey)) {
+      throw new ApiProblem("rate_limited", "Too many reports of one session; try again later", {
+        retryAfterSeconds: this.limit.retryAfterSeconds(),
+      });
+    }
+    const { models } = this.deps;
+    const head = await models.resolve(ref);
+    if (head === null) throw new ApiProblem("ref_not_found", `No version ${ref}`);
+    if (input.commit !== head && !(await this.holds(head, input.commit))) {
+      throw new ApiProblem("ref_changed", "The version does not hold the commit that was read");
+    }
+    const read = (await models.compiledCommit(input.commit)).model;
+    const element = elementAt(read, input.element);
+    const step =
+      input.step === undefined || element?.kind !== "process"
+        ? undefined
+        : await this.places.stepOf(input.commit, element, input.step);
+    if (element === undefined || (input.step !== undefined && step === undefined)) {
+      throw new ApiProblem("element_not_found", "No such element or step in the version");
+    }
+    const place = await this.places.at(head, {
+      element: input.element,
+      step: input.step ?? null,
+      commit: input.commit,
+    });
+    const department =
+      place.gone === "element"
+        ? answeringDepartment(read, input.element)
+        : answeringDepartment((await models.compiledCommit(head)).model, place.element);
+    await this.db.transaction(async (tx) => {
+      // Two at once must not pass the limit together.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`c4v:reader-reports ${ref} ${reportPlace(input)}`}, 0))`,
+      );
+      const [held] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(readerReports)
+        .where(
+          and(
+            eq(readerReports.ref, ref),
+            eq(readerReports.state, "open"),
+            eq(readerReports.elementKey, input.element),
+            input.step === undefined
+              ? sql`${readerReports.step} is null`
+              : eq(readerReports.step, input.step),
+          ),
+        );
+      if (Number(held?.count ?? 0) >= READER_REPORT_LIMITS.openPerPlace) {
+        throw new ApiProblem("conflict", "The place holds the most open reports", {
+          limit: "open",
+          max: READER_REPORT_LIMITS.openPerPlace,
+        });
+      }
+      await tx.insert(readerReports).values({
+        id: randomUUID(),
+        kind: input.kind,
+        text: input.text,
+        elementKey: input.element,
+        step: input.step ?? null,
+        readRef: ref,
+        commit: input.commit,
+        ref,
+        department,
+        day: this.day(),
+      });
+    });
+  }
+
+  private async holds(head: string, commit: string): Promise<boolean> {
+    if ((await this.deps.models.resolve(commit)) === null) return false;
+    return this.deps.models.isAncestor(commit, head);
+  }
+
+  /** The open reports of a version by place, without their texts, and the help of the dialog. */
+  async open(ref: ReportableRef): Promise<OpenReaderReportsResponse> {
+    if (this.deps.publicDemo) return { accepts: false, help: NO_HELP, open: [] };
+    const head = await this.deps.models.resolve(ref);
+    if (head === null) throw new ApiProblem("ref_not_found", `No version ${ref}`);
+    await this.settle();
+    const [help, rows] = await Promise.all([
+      this.help(),
+      this.db
+        .select({
+          element: readerReports.elementKey,
+          step: readerReports.step,
+          commit: readerReports.commit,
+          count: sql<number>`count(*)::int`,
+          latest: sql<string>`max(${readerReports.day})::text`,
+        })
+        .from(readerReports)
+        .where(and(eq(readerReports.ref, ref), eq(readerReports.state, "open")))
+        .groupBy(readerReports.elementKey, readerReports.step, readerReports.commit),
+    ]);
+    const open = new Map<string, OpenReaderReports>();
+    for (const { count, latest, ...read } of rows) {
+      const place = await this.places.at(head, read);
+      if (place.gone === "element") continue;
+      // What was said about a step that is gone warns at its process.
+      const step = place.gone === "step" ? undefined : (read.step ?? undefined);
+      const at = { element: place.element, ...(step === undefined ? {} : { step }) };
+      const known = open.get(reportPlace(at));
+      open.set(reportPlace(at), {
+        ...at,
+        count: Number(count) + (known?.count ?? 0),
+        latest: known !== undefined && known.latest > latest ? known.latest : latest,
+      });
+    }
+    return {
+      accepts: true,
+      help,
+      open: [...open.values()].sort((a, b) => compareStrings(reportPlace(a), reportPlace(b))),
+    };
+  }
+
+  // -------------------------------------------------------------------------- who answers for them
+
+  /** Which reports `principal` may read, change and delete: Experts and admins all, KeyUsers their departments'. */
+  private readable(principal: Principal): SQL | undefined {
+    if (principal.role === "expert" || principal.role === "admin") return undefined;
+    if (principal.role !== "keyuser" || principal.departments.length === 0) return sql`false`;
+    return inArray(
+      readerReports.department,
+      principal.departments.map((id) => `org:${id}`),
+    );
+  }
+
+  async list(principal: Principal, ref: ReportableRef | undefined): Promise<ReaderReport[]> {
+    if (this.deps.publicDemo) return [];
+    await this.settle();
+    const rows = await this.db
+      .select()
+      .from(readerReports)
+      .where(
+        and(this.readable(principal), ref === undefined ? undefined : eq(readerReports.ref, ref)),
+      );
+    if (rows.length === 0) return [];
+    const [staffed, answers, heads] = await Promise.all([
+      departmentsWithKeyUser(this.db),
+      this.answersOf(rows),
+      this.headsOf(rows),
+    ]);
+    const reports: ReaderReport[] = [];
+    for (const row of rows) {
+      const head = heads.get(row.ref) ?? row.commit;
+      const { stepName, ...place } = await this.places.at(head, {
+        ...row,
+        element: row.elementKey,
+      });
+      const answering = row.department?.slice("org:".length);
+      reports.push({
+        id: row.id,
+        kind: row.kind,
+        state: row.state,
+        text: row.text,
+        ref: row.ref,
+        ...place,
+        ...(row.step === null ? {} : { step: row.step }),
+        stepName,
+        read: { ref: row.readRef, commit: row.commit },
+        day: row.day,
+        department:
+          answering !== undefined && staffed.has(answering) ? (row.department as OrgKey) : null,
+        answer: answers.get(row.id) ?? null,
+      });
+    }
+    // The newest day first. The random ids then: any other order would tell which came first.
+    return reports.sort((a, b) => compareStrings(b.day, a.day) || compareStrings(a.id, b.id));
+  }
+
+  private async headsOf(rows: readonly Row[]): Promise<ReadonlyMap<string, string | null>> {
+    const refs = [...new Set(rows.map(({ ref }) => ref))];
+    return new Map(
+      await Promise.all(
+        refs.map(async (ref) => [ref, await this.deps.models.resolve(ref)] as const),
+      ),
+    );
+  }
+
+  /** What was made from the reports; a proposal that was declined or withdrawn is no answer any more. */
+  private async answersOf(
+    rows: readonly Row[],
+  ): Promise<ReadonlyMap<string, NonNullable<ReaderReport["answer"]>>> {
+    const numbers = rows.flatMap(({ proposal }) => proposal ?? []);
+    const known =
+      numbers.length === 0
+        ? []
+        : await this.db
+            .select({ number: proposals.number, status: proposals.status })
+            .from(proposals)
+            .where(inArray(proposals.number, [...new Set(numbers)]));
+    const status = new Map(known.map((proposal) => [proposal.number, proposal.status]));
+    const answers = new Map<string, NonNullable<ReaderReport["answer"]>>();
+    for (const { id, proposal, answerCommit } of rows) {
+      if (answerCommit !== null) answers.set(id, { commit: answerCommit, merged: true });
+      else if (proposal !== null) {
+        const is = status.get(proposal);
+        if (is === "open" || is === "merged")
+          answers.set(id, { proposal, merged: is === "merged" });
+      }
+    }
+    return answers;
+  }
+
+  /** Changes a report the caller may read; `not_found` for every other one, whether it exists or not. */
+  private async change(
+    principal: Principal,
+    id: string,
+    values: Partial<typeof readerReports.$inferInsert>,
+  ): Promise<void> {
+    const changed = await this.db
+      .update(readerReports)
+      .set(values)
+      .where(and(eq(readerReports.id, id), this.readable(principal)))
+      .returning({ id: readerReports.id });
+    if (changed.length === 0) throw notFound();
+  }
+
+  async setState(principal: Principal, id: string, state: ReaderReportState): Promise<void> {
+    await this.change(principal, id, {
+      state,
+      closedOn: state === "open" ? null : this.day(),
+    });
+  }
+
+  async pass(principal: Principal, id: string, department: OrgKey | null): Promise<void> {
+    await this.requireReadable(principal, id);
+    if (department !== null) {
+      const main = await this.deps.models.getCompiled("main");
+      if (main === null || elementAt(main.result.model, department)?.kind !== "department") {
+        throw new ApiProblem("element_not_found", `No department ${department} on main`);
+      }
+    }
+    await this.change(principal, id, { department });
+  }
+
+  async answer(principal: Principal, id: string, made: AnswerReaderReportRequest): Promise<void> {
+    await this.requireReadable(principal, id);
+    if ("proposal" in made) {
+      if ((await loadProposal(this.db, made.proposal)) === null) {
+        throw new ApiProblem("proposal_not_found", `No proposal ${made.proposal}`);
+      }
+      await this.change(principal, id, { proposal: made.proposal, answerCommit: null });
+      return;
+    }
+    if ((await this.deps.models.resolve(made.commit)) === null) {
+      throw new ApiProblem("ref_not_found", `No commit ${made.commit}`);
+    }
+    await this.change(principal, id, { proposal: null, answerCommit: made.commit });
+  }
+
+  private async requireReadable(principal: Principal, id: string): Promise<void> {
+    const [row] = await this.db
+      .select({ id: readerReports.id })
+      .from(readerReports)
+      .where(and(eq(readerReports.id, id), this.readable(principal)));
+    if (row === undefined) throw notFound();
+  }
+
+  /** Deletes a report for good; the audit log keeps who did it and which place it was about, never the text. */
+  async delete(principal: Principal, transport: Transport, id: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .delete(readerReports)
+        .where(and(eq(readerReports.id, id), this.readable(principal)))
+        .returning();
+      if (row === undefined) throw notFound();
+      await recordAuditSafely(
+        (event) => this.deps.recordAudit(event, tx),
+        {
+          type: "reader-report-delete",
+          actor: { userId: principal.userId, tokenId: principal.tokenId, transport },
+          report: row.id,
+          element: row.elementKey,
+          step: row.step,
+          state: row.state,
+        },
+        this.deps.log,
+        { report: row.id },
+      );
+    });
+  }
+
+  // -------------------------------------------------------------------------------------- the help
+
+  async help(): Promise<ReaderReportHelp> {
+    const [row] = await this.db
+      .select({ text: readerReportHelp.text, link: readerReportHelp.link })
+      .from(readerReportHelp);
+    return row ?? NO_HELP;
+  }
+
+  async setHelp(
+    principal: Principal,
+    transport: Transport,
+    help: ReaderReportHelp,
+  ): Promise<ReaderReportHelp> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(readerReportHelp)
+        .values({ id: 1, ...help })
+        .onConflictDoUpdate({ target: readerReportHelp.id, set: help });
+      await recordAuditSafely(
+        (event) => this.deps.recordAudit(event, tx),
+        {
+          type: "reader-report-help",
+          actor: { userId: principal.userId, tokenId: principal.tokenId, transport },
+        },
+        this.deps.log,
+        {},
+      );
+    });
+    return help;
+  }
+
+  // ----------------------------------------------------------------------- when a version has ended
+
+  /**
+   * Moves the reports of versions that have ended (ADR-0052 §5): a closed proposal's to its target, a scenario's to `main` once it is
+   * archived or merged. Read from the state of both, before every answer, so nothing depends on having heard of the end.
+   */
+  async settle(): Promise<void> {
+    // A proposal's target may be a scenario that has ended as well.
+    for (let round = 0; round < 3; round++) {
+      const refs = await this.db
+        .selectDistinct({ ref: readerReports.ref })
+        .from(readerReports)
+        .where(ne(readerReports.ref, "main"));
+      let moved = false;
+      for (const { ref } of refs) moved = (await this.settleRef(ref)) || moved;
+      if (!moved) return;
+    }
+  }
+
+  private async settleRef(ref: string): Promise<boolean> {
+    const move = async (to: string, where?: SQL) => {
+      const rows = await this.db
+        .update(readerReports)
+        .set({ ref: to })
+        .where(and(eq(readerReports.ref, ref), where))
+        .returning({ id: readerReports.id });
+      return rows.length > 0;
+    };
+    if (refKind(ref) === "proposal") {
+      const proposal = await loadProposalByRef(this.db, ref);
+      return proposal?.status === "open" ? false : move(proposal?.targetRef ?? "main");
+    }
+    if ((await this.deps.models.resolve(ref)) === null) return move("main");
+    const merged = await this.db
+      .select({ head: proposals.sourceHead })
+      .from(proposals)
+      .where(
+        and(
+          eq(proposals.sourceRef, ref),
+          eq(proposals.status, "merged"),
+          eq(proposals.targetRef, "main"),
+        ),
+      );
+    const main = merged.length === 0 ? null : await this.deps.models.resolve("main");
+    if (main === null) return false;
+    // The scenario goes on after its go-live: only what was read up to then is main's now.
+    const history = await this.deps.history(main);
+    const read = await this.db
+      .selectDistinct({ commit: readerReports.commit })
+      .from(readerReports)
+      .where(eq(readerReports.ref, ref));
+    const live = read.filter(({ commit }) =>
+      merged.some(({ head }) => head !== null && history.reaches(head, commit)),
+    );
+    if (live.length === 0) return false;
+    return move(
+      "main",
+      inArray(
+        readerReports.commit,
+        live.map(({ commit }) => commit),
+      ),
+    );
+  }
+
+  /** A deleted branch settles its reports at once: a scenario of the same name may follow. Never fails the write. */
+  async refUpdated(event: AuditEvent): Promise<void> {
+    if (event.type !== "ref-update" || event.new !== null) return;
+    try {
+      await this.settle();
+    } catch (error) {
+      this.deps.log.error({ err: error, ref: event.ref }, "reader reports not moved");
+    }
+  }
+
+  /** The department of a report follows its rename on `main` (`ModelService.onKeysRenamedOnMain`). */
+  async followRenames(renamed: { readonly renamedKeys: RenamedKeys }): Promise<void> {
+    const pairs = Object.entries(renamed.renamedKeys).filter(([from]) => isElementKey(from, "org"));
+    if (pairs.length === 0) return;
+    const cases = sql.join(
+      pairs.map(([from, to]) => sql`when ${from} then ${to}`),
+      sql` `,
+    );
+    // One statement, so a chain `a → b`, `b → c` moves nothing twice.
+    await this.db
+      .update(readerReports)
+      .set({ department: sql`case ${readerReports.department} ${cases} end` })
+      .where(
+        inArray(
+          readerReports.department,
+          pairs.map(([from]) => from),
+        ),
+      );
+  }
+
+  // ---------------------------------------------------------------------------------------- upkeep
+
+  /**
+   * Once a day: deletes what was closed {@link READER_REPORT_LIMITS}.keptDays ago, and writes the reports of earlier days anew in a random
+   * order. PostgreSQL keeps rows in the order they came, each with the number of its transaction (`ctid`, `xmin`), and other tables tie such
+   * numbers to a time: afterwards both say nothing about the hour of a report (ADR-0052 §3).
+   */
+  async upkeep(): Promise<number> {
+    const deleted = await this.db
+      .delete(readerReports)
+      .where(lt(readerReports.closedOn, this.day(READER_REPORT_LIMITS.keptDays)))
+      .returning({ id: readerReports.id });
+    await this.db.execute(sql`
+      with earlier as (delete from ${readerReports} where ${readerReports.day} < ${this.day()} returning *)
+      insert into ${readerReports} select * from earlier order by random()`);
+    return deleted.length;
+  }
+}
+
+/** The audit port, telling the reports about every ref that ended, after the event is recorded. */
+export function settledAudit(
+  recordAudit: RecordAudit,
+  reports: () => Pick<ReaderReportService, "refUpdated">,
+): RecordAudit {
+  return async (event, tx) => {
+    await recordAudit(event, tx);
+    if (event.type === "ref-update") await reports().refUpdated(event);
+  };
+}

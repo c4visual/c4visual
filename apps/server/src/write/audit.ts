@@ -11,6 +11,7 @@ import type {
   ProposalEditableField,
   ProposalRedactableField,
   ProposalStatus,
+  ReaderReportState,
   TokenScope,
   UserRole,
 } from "@c4visual/api-contract";
@@ -307,6 +308,25 @@ export interface ProcessCommentDeleteEvent {
   readonly reply: string | null;
 }
 
+/**
+ * A report of a reader deleted for good (ADR-0052): its random id, the place it was about and its state, never the text. That
+ * somebody reports is never an event.
+ */
+export interface ReaderReportDeleteEvent {
+  readonly type: "reader-report-delete";
+  readonly actor: AuditActor;
+  readonly report: string;
+  readonly element: string;
+  readonly step: string | null;
+  readonly state: ReaderReportState;
+}
+
+/** An admin changed „Wo gibt es Hilfe?“ (ADR-0052): actor and time only. */
+export interface ReaderReportHelpEvent {
+  readonly type: "reader-report-help";
+  readonly actor: AuditActor;
+}
+
 export interface InterviewInvitationEvent {
   readonly type: "interview-invite" | "interview-cancel" | "interview-proposal-revoke";
   readonly actor: AuditActor;
@@ -413,7 +433,9 @@ export type AuditEvent =
   | LocalAccountEvent
   | ColourProfileEvent
   | ProcessCommentDeleteEvent
-  | PictureEvent;
+  | PictureEvent
+  | ReaderReportDeleteEvent
+  | ReaderReportHelpEvent;
 
 /**
  * The audit port: every ref update, every token, role-mapping and role-assignment change, every

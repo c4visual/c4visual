@@ -197,6 +197,18 @@ import {
   RedactProposalRequest,
   ScenarioProposalResponse,
 } from "./proposals";
+import {
+  AnswerReaderReportRequest,
+  CreateReaderReportRequest,
+  OpenReaderReportsResponse,
+  PassReaderReportRequest,
+  ReaderReportHelp,
+  ReaderReportParams,
+  ReaderReportsParams,
+  ReaderReportsQuery,
+  ReaderReportsResponse,
+  SetReaderReportStateRequest,
+} from "./reader-reports";
 import { RefInfo, RefParams, RefsResponse } from "./refs";
 import {
   ProcessReviewHistory,
@@ -2947,6 +2959,114 @@ export const ROUTES = {
     request: { params: ProcessCommentReplyParams },
     response: NoContent,
     errors: ["comment_not_found"],
+  },
+  // Reports of readers (ADR-0052): something is wrong or missing at an element or a step. From a login session only,
+  // and no answer names who reported. Every role sends one and sees that some are open; who reads them is decided by the
+  // handler, which answers `not_found` for a report the caller may not read.
+  /**
+   * How many reports are open at each place of a version, and the help text of the dialog. All places at once: an address
+   * with one of them would write into the log who looked at it.
+   */
+  openReaderReports: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/reader-reports/open",
+    role: "viewer",
+    tokenScope: "none",
+    status: 200,
+    request: { params: ReaderReportsParams },
+    response: OpenReaderReportsResponse,
+    errors: ["ref_not_found"],
+  },
+  /**
+   * Reports something. The server writes no request line for it (ADR-0052 §3). `ref_changed`: the version does not hold the commit
+   * that was read; `element_not_found`: no such element or step in it; `conflict`: the place holds
+   * `READER_REPORT_LIMITS.openPerPlace` open ones; `rate_limited`: the session sent `perHour` within an hour.
+   */
+  createReaderReport: {
+    method: "POST",
+    path: "/api/v1/refs/:ref/reader-reports",
+    role: "viewer",
+    tokenScope: "none",
+    status: 204,
+    request: { params: ReaderReportsParams, body: CreateReaderReportRequest },
+    response: NoContent,
+    errors: ["ref_not_found", "ref_changed", "element_not_found", "conflict", "rate_limited"],
+  },
+  /** The reports the caller may read, of one version or of all: KeyUsers their departments', Experts and admins every one. */
+  listReaderReports: {
+    method: "GET",
+    path: "/api/v1/reader-reports",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { query: ReaderReportsQuery },
+    response: ReaderReportsResponse,
+    errors: [],
+  },
+  /** Offen, erledigt or verworfen. A closed report is deleted after `READER_REPORT_LIMITS.keptDays`. */
+  setReaderReportState: {
+    method: "PUT",
+    path: "/api/v1/reader-reports/:id/state",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: ReaderReportParams, body: SetReaderReportStateRequest },
+    response: NoContent,
+    errors: ["not_found"],
+  },
+  /** Passes a report to another department of `main` (`element_not_found`) or to the Experts. */
+  passReaderReport: {
+    method: "PUT",
+    path: "/api/v1/reader-reports/:id/department",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: ReaderReportParams, body: PassReaderReportRequest },
+    response: NoContent,
+    errors: ["not_found", "element_not_found"],
+  },
+  /** Remembers the proposal or the commit made from a report, so the app can offer to close it once that is in. */
+  answerReaderReport: {
+    method: "PUT",
+    path: "/api/v1/reader-reports/:id/answer",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: ReaderReportParams, body: AnswerReaderReportRequest },
+    response: NoContent,
+    errors: ["not_found", "proposal_not_found", "ref_not_found"],
+  },
+  /** Deletes a report for good, at any time; one audit event without the text. */
+  deleteReaderReport: {
+    method: "DELETE",
+    path: "/api/v1/reader-reports/:id",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 204,
+    request: { params: ReaderReportParams },
+    response: NoContent,
+    errors: ["not_found"],
+  },
+  /** „Wo gibt es Hilfe?“, shown in the dialog to everyone. */
+  setReaderReportHelp: {
+    method: "PUT",
+    path: "/api/v1/admin/reader-report-help",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    request: { body: ReaderReportHelp },
+    response: ReaderReportHelp,
+    errors: [],
+  },
+  /** The same for the page of Administration, which has no version. */
+  readerReportHelp: {
+    method: "GET",
+    path: "/api/v1/admin/reader-report-help",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: ReaderReportHelp,
+    errors: [],
   },
   /**
    * A value stream's AI review reports (#397, ADR-0045): the newest whole, the list with their

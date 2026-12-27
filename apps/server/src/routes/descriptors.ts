@@ -33,6 +33,8 @@ declare module "fastify" {
      * thrown `ApiProblem` against it ({@link undeclaredProblem}).
      */
     declaredErrors?: readonly ApiErrorCode[];
+    /** Who calls the route stands in no log line ({@link ContractRouteOptions.anonymous}). */
+    anonymous?: true;
   }
 }
 
@@ -254,6 +256,12 @@ export interface ContractRouteOptions extends RouteOptions {
    * budget run (`fileListsTooLarge`, read from the lists' lengths alone), never `bad_request`.
    */
   readonly fileLimits?: FileChangesLimits;
+  /**
+   * Nobody may find out who called the route (ADR-0052): `request.log` is silent, so there is no request line and none with the user
+   * id. The app logs a refusal or failure by route and status alone (`anonymous-routes.ts`), and the load monitor does not name the
+   * route. The handler logs nothing itself.
+   */
+  readonly anonymous?: true;
 }
 
 /**
@@ -320,8 +328,9 @@ export function addContractRoute<R extends ContractRoute>(
         grantAware: route.grantAware,
       }),
       declaredErrors: routeErrorCodes(route),
+      ...(options.anonymous === true ? { anonymous: true } : {}),
     },
-    ...routeOptions(options),
+    ...routeOptions(options.anonymous === true ? { ...options, logLevel: "silent" } : options),
     handler: async (request, reply) => {
       const tooLarge =
         fileLimits === undefined ? undefined : fileListsTooLarge(route, request.body, fileLimits);
@@ -385,7 +394,7 @@ export function undeclaredProblem(
 ): ApiError | null {
   const declared = request.routeOptions.config.declaredErrors;
   if (declared === undefined || declared.includes(problem.code)) return null;
-  const route = `${request.method} ${request.routeOptions.url ?? request.url}`;
+  const route = `${request.method} ${request.routeOptions.url ?? "(no route)"}`;
   const message = `${route} answered the error code ${problem.code}, which its contract does not declare`;
   if (mode === "log") {
     request.log.warn({ code: problem.code, route }, message);

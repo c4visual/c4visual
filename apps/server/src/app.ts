@@ -1,4 +1,5 @@
-import { ROUTES as API, type PublicDemoLinks } from "@c4visual/api-contract";
+import { randomUUID } from "node:crypto";
+import type { PublicDemoLinks } from "@c4visual/api-contract";
 import { type GitRunner, type GitWorkspace, WorkspaceError } from "@c4visual/workspace";
 import { fastifyCompress } from "@fastify/compress";
 import { fastifyCookie } from "@fastify/cookie";
@@ -31,6 +32,7 @@ import {
   scheduleValueStreamReports,
   ValueStreamReportScheduler,
 } from "./ai/value-stream-report-schedule.ts";
+import { registerAnonymousRoutes } from "./anonymous-routes.ts";
 import { AUDIT_PRUNE_INTERVAL_MS, scheduleAuditPrune } from "./audit/prune.ts";
 import { databaseAudit, hasRefUpdate, pruneAuditEvents } from "./audit/store.ts";
 import { type GrantSource, livePrincipalOf, registerAccessControl } from "./auth/access.ts";
@@ -90,6 +92,11 @@ import { workspaceLocaleReader } from "./model/workspace-locale.ts";
 import { documentPictureUses, PictureService } from "./pictures/service.ts";
 import { ProposalService } from "./proposals/proposal-service.ts";
 import { appCommitsAmong, openProposalsTargeting } from "./proposals/store.ts";
+import {
+  READER_REPORT_UPKEEP_INTERVAL_MS,
+  ReaderReportService,
+  settledAudit,
+} from "./reader-reports/service.ts";
 import { registerAiSettingsRoutes } from "./routes/ai-settings.ts";
 import { registerApiTokenRoutes } from "./routes/api-tokens.ts";
 import { registerAuditRoutes } from "./routes/audit.ts";
@@ -124,6 +131,7 @@ import { registerPictureRoutes } from "./routes/pictures.ts";
 import { registerPreferenceRoutes } from "./routes/preferences.ts";
 import { registerProcessCommentRoutes } from "./routes/process-comments.ts";
 import { registerProposalRoutes } from "./routes/proposals.ts";
+import { registerReaderReportRoutes } from "./routes/reader-reports.ts";
 import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
 import { registerScenarioRoutes } from "./routes/scenarios.ts";
@@ -168,6 +176,8 @@ declare module "fastify" {
     readonly mail: MailService;
     /** Who stands behind the texts of documents (documents/approvals.ts, ADR-0049 §7). */
     readonly documentApprovals: DocumentApprovals;
+    /** The reports of readers (reader-reports/service.ts, ADR-0052). */
+    readonly readerReports: ReaderReportService;
     /** Finds words in documents (documents/search.ts, #566). */
     readonly documentSearch: DocumentSearch;
   }
@@ -401,27 +411,36 @@ export const COMPRESSED_TYPES = /^application\/(?:[\w.-]+\+)?json(?:\s*;|$)/i;
 /** Smaller answers go out as they are: compressing them saves less than it costs. */
 export const COMPRESS_THRESHOLD_BYTES = 1024;
 
-/** URLs whose query carries secrets (the OIDC authorization code and state). */
-const SECRET_QUERY_PATHS = new Set<string>([API.oidcCallback.path]);
-
 interface LoggedRequest {
   readonly method?: string;
   readonly url?: string;
+  readonly routeOptions?: { readonly url?: string | undefined };
   readonly host?: string;
   readonly ip?: string;
   readonly socket?: { readonly remotePort?: number } | null;
 }
 
-/** Fastify's default request serializer, minus secret query strings. */
+/** The methods that only read. */
+const READS: ReadonlySet<string | undefined> = new Set(["GET", "HEAD"]);
+
+/**
+ * The address of a request as the log has it. A read is logged by its route: with the user id and the time beside it, its address would say who
+ * opened which document when, and so, on a quiet day, who reported a mistake in it (ADR-0052 §3). It would also hold the
+ * secrets of the OIDC callback. What no route serves is a page of the web app: only the first part of its path.
+ */
+function loggedUrl(request: LoggedRequest): string | undefined {
+  if (!READS.has(request.method)) return request.url;
+  const route = request.routeOptions?.url;
+  if (route !== undefined) return route;
+  const first = /^\/[^/?#]*/.exec(request.url ?? "")?.[0];
+  return first === undefined || first === request.url ? first : `${first}/[…]`;
+}
+
+/** Fastify's default request serializer with {@link loggedUrl}. */
 function serializeRequest(request: LoggedRequest) {
-  let url = request.url;
-  const query = url?.indexOf("?") ?? -1;
-  if (url !== undefined && query !== -1 && SECRET_QUERY_PATHS.has(url.slice(0, query))) {
-    url = `${url.slice(0, query)}?[redacted]`;
-  }
   return {
     method: request.method,
-    url,
+    url: loggedUrl(request),
     host: request.host,
     remoteAddress: request.ip,
     remotePort: request.socket?.remotePort,
@@ -464,6 +483,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       ...(deps.logStream ? { stream: deps.logStream } : {}),
     },
     routerOptions: { maxParamLength: MAX_PARAM_LENGTH },
+    // Fastify counts requests: a missing number would show that somebody just called an anonymous route (ADR-0052).
+    genReqId: () => randomUUID(),
     // C4V_TRUST_PROXY: the proxies whose X-Forwarded-For names the client (`request.ip`).
     trustProxy: config.trustProxy.length === 0 ? false : [...config.trustProxy],
   });
@@ -564,9 +585,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       : { settleMs: deps.documentApprovals.settleMs }),
     ...(deps.now ? { now: deps.now } : {}),
   });
-  const recordAudit = approvedAudit(
-    mirroredAudit(deps.recordAudit ?? databaseAudit(db), mirror),
-    approvals,
+  const recordAudit = settledAudit(
+    approvedAudit(mirroredAudit(deps.recordAudit ?? databaseAudit(db), mirror), approvals),
+    () => readerReports,
   );
   const auditPrune = scheduleAuditPrune({
     prune: () => pruneAuditEvents(db, config.auditRetentionDays),
@@ -647,6 +668,27 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   models.onKeysRenamedOnMain((renamed) => processComments.followRenames(renamed));
+  // Reports of readers (ADR-0052): app data without an author.
+  const readerReports = new ReaderReportService({
+    db,
+    models,
+    history: (head) => approvals.historyOf(head),
+    recordAudit,
+    log: app.log,
+    publicDemo: config.publicDemo !== null,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("readerReports", readerReports);
+  models.onKeysRenamedOnMain((renamed) => readerReports.followRenames(renamed));
+  const readerReportUpkeep = schedule({
+    job: async () => {
+      const deleted = await readerReports.upkeep();
+      if (deleted > 0) app.log.info({ deleted }, "closed reader reports deleted");
+    },
+    intervalMs: READER_REPORT_UPKEEP_INTERVAL_MS,
+    onError: (error) => app.log.error({ err: error }, "reader reports: upkeep failed"),
+  });
+  app.addHook("onClose", () => readerReportUpkeep.stop());
   // Texts without an approval get one from their commit: at startup (onReady), then every hour.
   const approvalSweep = approvals.schedule(deps.documentApprovals?.sweepIntervalMs);
   app.decorate("documentApprovals", approvals);
@@ -699,6 +741,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   deps.loadMonitor?.register(app);
   // Before the routes: every handler's compiles run for its request's user.
   compileCallers.register(app);
+  // Their refusals and failures, without the caller.
+  registerAnonymousRoutes(app);
   // Before every route and handler, so each answer carries them (401s and 404s included).
   registerSecurityHeaders(app);
   // Cookie parsing must be in place before the access-control hook runs.
@@ -716,6 +760,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
 
   app.setErrorHandler((error, request, reply) => {
+    // The request's own log is silent there and holds the user id.
+    const log = request.routeOptions.config.anonymous === true ? app.log : request.log;
     // Deliberate answers; whoever throws a 5xx one has logged its cause.
     if (error instanceof ApiProblem) {
       // A code the contract route does not declare: a 500 in tests and `pnpm dev`.
@@ -745,7 +791,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ) {
       // Management/cancellation helpers also touch retained sessions outside the store facade.
       // Never attach the original SQL error: its parameters or constraint detail can be private.
-      request.log.error({ dependency: "interview_storage" }, "Interview SQL operation failed");
+      log.error({ dependency: "interview_storage" }, "Interview SQL operation failed");
       return reply.code(503).send(
         apiError("service_unavailable", "Interview state storage is unavailable", {
           dependency: "interview_storage",
@@ -759,17 +805,17 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // A database that does not answer: refused, lost or timed-out connections, a
     // statement cancelled for its timeout. "Unavailable, retry", not an internal error.
     if (!requestError && isDatabaseUnavailableError(error)) {
-      request.log.error({ err: error }, "database unavailable");
+      log.error({ err: error }, "database unavailable");
       return reply
         .code(503)
         .send(apiError("service_unavailable", "Database unavailable", { dependency: "database" }));
     }
     if (error instanceof WorkspaceError && error.code === "git-failed") {
-      request.log.error({ err: error }, "git failed");
+      log.error({ err: error }, "git failed");
       return reply.code(503).send(apiError("service_unavailable", "Repository unavailable"));
     }
     if (!requestError || !(error instanceof Error)) {
-      request.log.error({ err: error }, "request failed");
+      log.error({ err: error }, "request failed");
       // A workspace file the server cannot read (#354): the answer names it, for whoever passed
       // a route's role check and may read the ref. Never for a public route or the public
       // demo's visitor. No retry helps: the file is renamed in the repository itself.
@@ -1188,6 +1234,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     stepsBudgetMs: deps.stepsBudgetMs,
   });
   registerProcessCommentRoutes(app, { comments: processComments });
+  registerReaderReportRoutes(app, { reports: readerReports });
   registerMcpRoutes(app, {
     db,
     models,
@@ -1265,6 +1312,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     auditPrune.start();
     await tokenPrune.run();
     tokenPrune.start();
+    await readerReportUpkeep.run();
+    readerReportUpkeep.start();
     await wordImportPrune.run();
     wordImportPrune.start();
     await budgetExpiry.run();

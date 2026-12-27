@@ -974,7 +974,8 @@ export class DocumentApprovals {
     return { models: this.models(), db: this.db };
   }
 
-  private historyOf(head: string, update?: RefMove): Promise<RefHistory> {
+  /** The history of a version, kept for the last heads; the reports of readers read it too (ADR-0052 §5). */
+  historyOf(head: string, update?: RefMove): Promise<RefHistory> {
     let reading = this.histories.get(head);
     if (reading === undefined) {
       reading = RefHistory.read(this.historyDeps(), head, update);

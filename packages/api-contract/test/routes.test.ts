@@ -298,6 +298,16 @@ describe("route table", () => {
       setProcessCommentState: "propose",
       deleteProcessComment: "propose",
       deleteProcessCommentReply: "propose",
+      // ADR-0052: reports without a name; a token has a name and a time of last use.
+      openReaderReports: "none",
+      createReaderReport: "none",
+      listReaderReports: "none",
+      setReaderReportState: "none",
+      passReaderReport: "none",
+      answerReaderReport: "none",
+      deleteReaderReport: "none",
+      setReaderReportHelp: "none",
+      readerReportHelp: "none",
       // ADR-0045: everyone who reads the value stream reads its reports; only a session (an
       // Expert's or admin's) starts one, so an API token never spends the AI budget.
       valueStreamReports: "read",
