@@ -6,6 +6,7 @@ import type {
   CreateCommentRequest,
   ProposalComment,
   ProposalDetail,
+  ProposalReview,
   Session,
 } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -146,6 +147,8 @@ async function open(options: {
   readonly detail?: ProposalDetail;
   readonly comments?: readonly ProposalComment[];
   readonly locale?: "de" | "en";
+  /** Answers the review instead of the server's. */
+  readonly review?: ProposalReview;
 }) {
   const server = proposalServer({
     user: options.session.user,
@@ -157,7 +160,10 @@ async function open(options: {
     url: "/r/main/review/proposals/10",
     session: options.session,
     locale: options.locale,
-    routes: (request) => server.routes(request) ?? refRoutes(request),
+    routes: (request) =>
+      options.review !== undefined && request.url === "/api/v1/proposals/10/review"
+        ? json(200, options.review)
+        : (server.routes(request) ?? refRoutes(request)),
   });
   await screen.findByRole("region", {
     name: options.locale === "en" ? "Conversation" : "Gespräch",
@@ -563,6 +569,22 @@ describe("the Gespräch of a proposal", () => {
     );
     expect(within(panel).getByRole("form", { name: "Kommentar" })).toBeTruthy();
     expect(screen.getByText("in Prüfung")).toBeTruthy();
+  });
+
+  test("a proposal about one document: 'Vorschlag ändern' opens its writing page (#568)", async () => {
+    const key = "document:vertrieb.messe" as const;
+    const diff = {
+      added: [{ key, kind: "document" as const, name: "Messe" }],
+      removed: [],
+      changed: [],
+    };
+    await open({ session: KEYUSER, review: { ...proposalReview(), diff } });
+    const notice = await changesRequestedNotice();
+    await waitFor(() =>
+      expect(
+        within(notice).getByRole("link", { name: "Vorschlag ändern" }).getAttribute("href"),
+      ).toBe("/r/proposal%2F10/e/documents/document%3Avertrieb.messe/edit"),
+    );
   });
 
   test("the author in Expert mode: 'Vorschlag ändern' opens the editor on the proposal's branch", async () => {

@@ -1,0 +1,60 @@
+/* What ProseMirror needs, and the marks of the editor itself (#568). The look of the text is that of the page
+   (documents/document-look.ts). */
+[data-writer] {
+  min-height: 320px;
+  outline: none;
+  white-space: pre-wrap;
+  font-variant-ligatures: none;
+  cursor: text;
+}
+[data-writer] pre {
+  white-space: pre-wrap;
+}
+[data-writer] > * + * {
+  margin-top: 0.75rem;
+}
+[data-writer] ul > li[data-checked] {
+  margin-left: -1.5rem;
+  list-style: none;
+}
+[data-writer] [data-entry] > * + * {
+  margin-top: 0.5rem;
+}
+[data-writer] td p,
+[data-writer] th p {
+  min-width: 3rem;
+}
+[data-writer] .selectedCell {
+  background: var(--c4v-accent-tint);
+}
+[data-writer] .ProseMirror-selectednode {
+  outline: 2px solid var(--c4v-accent-line);
+  outline-offset: 2px;
+}
+[data-writer] .ProseMirror-separator {
+  display: inline;
+  border: none;
+  margin: 0;
+}
+[data-writer].ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+[data-writer].ProseMirror-hideselection {
+  caret-color: transparent;
+}
+[data-writer] .ProseMirror-gapcursor {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+[data-writer].ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+[data-writer] .ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: -2px;
+  width: 20px;
+  border-top: 1px solid var(--c4v-text);
+}

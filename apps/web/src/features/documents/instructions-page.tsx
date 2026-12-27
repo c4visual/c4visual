@@ -34,6 +34,7 @@ import {
   rememberedChoice,
 } from "./instructions-search";
 import { LinkDocumentButton } from "./link-document-dialog";
+import { WriteDocumentButton } from "./write-document-button";
 
 /** At most this many documents found in the texts. */
 const HITS_SHOWN = 30;
@@ -58,6 +59,7 @@ export function InstructionsPage(props: PageProps) {
         actions={
           compiled.data !== undefined && (
             <>
+              <WriteDocumentButton currentRef={props.currentRef} compiled={compiled.data} />
               <LinkDocumentButton currentRef={props.currentRef} compiled={compiled.data} />
               <WordImportButton currentRef={props.currentRef} compiled={compiled.data} />
             </>
@@ -359,12 +361,20 @@ function GroupCard(props: {
       </div>
       <DocumentLinks documents={group.documents} currentRef={currentRef} />
       {group.key !== undefined && isElementKey(group.key, "process") && (
-        <LinkDocumentButton
-          currentRef={currentRef}
-          compiled={props.compiled}
-          process={group.key}
-          inline
-        />
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
+          <WriteDocumentButton
+            currentRef={currentRef}
+            compiled={props.compiled}
+            process={group.key}
+            inline
+          />
+          <LinkDocumentButton
+            currentRef={currentRef}
+            compiled={props.compiled}
+            process={group.key}
+            inline
+          />
+        </div>
       )}
     </section>
   );

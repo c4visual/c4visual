@@ -52,8 +52,10 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `maintainedByOfPlan` never exempts one; they are stored as the operations' `extraPaths`, which
   `ProposalService.append` also asks `authorizeChange` about. `appendOperations` passes their
   paths to `authorizeAppend` before the plan, so a template outside the department costs no
-  compile. The edit routes take the change-set routes' body limit. Pinned in
-  `test/edit-extra-changes.test.ts`.
+  compile. The text of a document among them never takes the place of one that changed unseen (#568): the
+  `planHash` covers what the replaced text held, and `proposeOperations` answers 409 `ref_changed` when it changed on
+  the target since `base`. The edit routes take the change-set routes' body limit. Pinned in
+  `test/edit-extra-changes.test.ts` and `test/edit-documents.test.ts`.
 - **`commitEdits`** (`POST /api/v1/refs/:ref/edits`, expert, scope `commit`): `{ operations,
   extraChanges?, expectedHead, planHash, message? }`. Per attempt: re-plan on the **current** head; a different
   `planHash` (the head moved in a planned file, or the operations are not the previewed ones) is

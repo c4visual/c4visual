@@ -57,6 +57,16 @@ export function wordWritingHelp(locale: Locale): {
   };
 }
 
+/** How to write or correct a document in the app. */
+function writingGuide(locale: Locale): HelpGuide {
+  return guide(
+    locale === "de"
+      ? "de/use/keep-your-department-current#eine-anleitung-schreiben-oder-korrigieren"
+      : "use/keep-your-department-current#write-or-correct-an-instruction",
+    locale,
+  );
+}
+
 /** Current presentation audience, with the scoped interview entry for a roleless identity. */
 export function audienceGuide(context: HelpContext): HelpGuide {
   const { locale, role, audience } = context;
@@ -136,6 +146,7 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
             : "use/keep-your-department-current#bring-in-word-files",
           locale,
         );
+      if (page[2] === "/new") return writingGuide(locale);
       return guide(
         de
           ? "de/use/read-the-architecture#eine-anweisung-lesen-und-drucken"
@@ -213,6 +224,7 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
         locale,
       );
     case "e":
+      if (/^\/documents\/[^/]+\/edit$/.test(page[2] ?? "")) return writingGuide(locale);
       if (/^\/documents(?:\/|$)/.test(page[2] ?? ""))
         return guide(
           de

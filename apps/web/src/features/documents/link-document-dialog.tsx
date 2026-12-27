@@ -5,21 +5,18 @@
  */
 import { DEPARTMENT_DOCUMENT_KINDS, type OrgKey, type ProcessKey } from "@c4visual/model";
 import { LinkIcon } from "lucide-react";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
-import { useAudience } from "../../preferences/audience-provider";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
-import { editPanelAccess } from "../edit/panel-access";
 import type { EditSubmitModes } from "../edit/submit";
-import { useProposalAuthor } from "../process-edit/proposal-author";
 import { OperationDialog } from "../proposals/operation-dialog";
 import type { Compiled } from "../views/compiled";
 import { enumLabel, findElement, usePlainT } from "../views/text";
+import { useDocumentAccess } from "./document-access";
 import {
   documentAddress,
   type LinkDocumentValue,
@@ -28,30 +25,6 @@ import {
   processChoices,
   stepChoices,
 } from "./link-document";
-
-/** How the user may change a department's documents at this ref; `undefined`: not at all, or not in this mode. */
-function useDepartmentAccess(
-  currentRef: string,
-): (department: OrgKey) => EditSubmitModes | undefined {
-  const { audience } = useAudience();
-  const session = useSession().data;
-  const proposal = useProposalAuthor(session, currentRef);
-  const { author, interview } = proposal;
-  return useCallback(
-    (department) =>
-      interview
-        ? undefined
-        : editPanelAccess({
-            role: session?.role,
-            scope: session?.departments ?? [],
-            department,
-            ref: currentRef,
-            audience,
-            ownProposal: author !== undefined && author === session?.user.id,
-          }),
-    [interview, author, session, currentRef, audience],
-  );
-}
 
 interface LinkDocumentProps {
   readonly currentRef: string;
@@ -63,7 +36,7 @@ interface LinkDocumentProps {
 /** The processes the form may offer here, and how the user may change each department's. */
 function useOffer({ currentRef, compiled }: LinkDocumentProps) {
   const { locale } = useLocale();
-  const access = useDepartmentAccess(currentRef);
+  const { access } = useDocumentAccess(currentRef);
   const choices = useMemo(
     () => processChoices(compiled.model, (department) => access(department) !== undefined, locale),
     [compiled.model, access, locale],

@@ -35,8 +35,10 @@ export const SBOM_FILE = "c4visual-vscode.cdx.json";
  * language server (about 0.6 MB). The preview brings it to about 1.8 MB: ELK in the
  * server (elkjs' bundled build, 2.6 MB unminified), the preview's script (React, React Flow, the
  * canvas and both languages' texts, 0.8 MB minified) and IBM Plex (ten font files, 0.18 MB).
+ * 2.75 MiB since #568: the server and the preview each hold all of the app's texts in both languages (about
+ * 0.44 MB packed together), so each story of the web app adds some; no new dependency is in it.
  */
-export const VSIX_BUDGET_BYTES = 2.5 * 1024 * 1024;
+export const VSIX_BUDGET_BYTES = 2.75 * 1024 * 1024;
 
 /** The `.vsix` file name for a manifest: `<name>-<version>.vsix`, as `vsce package` names it. */
 export function vsixFileName(manifest: ExtensionManifest): string {

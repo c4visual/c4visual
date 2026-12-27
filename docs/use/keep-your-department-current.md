@@ -247,6 +247,31 @@ Not every step needs this. Someone from another department doing one step needs 
 it, and a process that starts after yours is a follow-up. [Linked
 processes](../model/linked-processes.md#which-one-fits) helps you choose.
 
+## Write or correct an instruction
+
+You write a work instruction or a test case right in C4visual, as in a word processor, with pictures from the clipboard.
+
+1. Choose **Write a document**: under **Instructions** in the navigation, on a process's page beside the diagram, or at
+   the warning in **My area**. The process and the step are then filled in.
+2. Enter a name under **Name** and choose the **Kind**. **Belongs to** holds the process and the step. **Add another
+   place** takes a second one.
+3. Start with headings, **Work instruction**, **Test case** or **Known error**, or just start writing. A dash or a
+   number with a full stop at the start of a line begins a list.
+4. Paste a screenshot with Ctrl+V, drag a file into the text or choose **Insert picture**. Say in a few words what the
+   picture shows. Take pictures without names and customer data.
+5. **Save …**, then **Send proposal**. Text, pictures and details go for review together.
+
+*Correct a text:* open the document and choose **Edit**. **Change details** renames it or moves it to another step,
+**Delete document** stands below the text. When an Expert has a Rückfrage about your proposal, **Change proposal** leads
+back to your text, and the correction goes into the same proposal.
+
+What you have not saved yet stays in this browser as a draft. When somebody else changed the text in the meantime,
+C4visual shows both versions, and you decide which one counts.
+
+::: tip A test case needs a table
+Steps on the left, the expected result on the right. When it is missing, the editor says so. You can save all the same.
+:::
+
 ## Bring in Word files
 
 Do your instructions lie on a drive as Word files? C4visual makes documents of up to 50 at once, with their
@@ -272,8 +297,8 @@ What could not be proposed stays in the table with its reason. Correct it and se
 the files in the table are discarded.
 
 ::: tip Correct a text afterwards
-Until the editor for documents arrives, an Expert corrects texts in the **Editor**. Or correct the Word file and bring it
-in again: it replaces the text.
+Easiest on the document's page with **Edit** ([Write or correct an instruction](#write-or-correct-an-instruction)).
+Bringing in the Word file again replaces the text.
 :::
 
 ## Link an instruction that lies in another system

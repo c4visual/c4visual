@@ -1,10 +1,11 @@
 import {
+  diffChangeCount,
   type ProposalComment,
   type ProposalNumber,
   ROUTES,
   roleAllows,
 } from "@c4visual/api-contract";
-import type { ElementKey } from "@c4visual/model";
+import { type DocumentKey, type ElementKey, isElementKey, type ModelDiff } from "@c4visual/model";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { MessageSquareIcon } from "lucide-react";
@@ -181,10 +182,18 @@ const TEXTAREA =
 
 // --- Notice ---------------------------------------------------------------------------------------
 
+/** The document a proposal is about when it changes nothing else: its author corrects it on its writing page (#568). */
+function onlyDocument(diff: ModelDiff | undefined): DocumentKey | undefined {
+  if (diff === undefined || diffChangeCount(diff) !== 1) return undefined;
+  const [entry] = [...diff.added, ...diff.changed];
+  return entry !== undefined && isElementKey(entry.key, "document") ? entry.key : undefined;
+}
+
 /**
  * While a Rückfrage is open, its author sees "Rückfrage von <Name> (IT)." under the page header
  * with "Vorschlag ändern" (the proposal's branch: the editor in Expert mode, else Mein Bereich of
- * the proposal's department with "Änderung vorschlagen" open, whose forms add to the proposal) and
+ * the proposal's department with "Änderung vorschlagen" open, whose forms add to the proposal, or the writing page of
+ * the one document it is about) and
  * "Antworten" (focuses the box). The author's comment or commit ends it (the server resets the
  * review state). "Vorschlag ändern" shows only where the viewer may amend the proposal: not for the
  * creator of an interview proposal, whom the server refuses every commit (docs/design/interview.md
@@ -201,6 +210,7 @@ function ChangesRequestedNotice(props: { readonly context: ProposalReviewContext
   const comments = useQuery(proposalCommentsQuery(proposal.number));
   if (!isReplying(session, proposal)) return null;
   const request = openChangesRequest(comments.data?.comments ?? []);
+  const document = onlyDocument(props.context.review?.diff);
   const amends = changesAsAuthor(proposal, session?.user.id) || roleAllows("expert", session?.role);
   return (
     <div
@@ -230,6 +240,14 @@ function ChangesRequestedNotice(props: { readonly context: ProposalReviewContext
               <Link
                 to="/r/$ref/editor"
                 params={{ ref: proposal.ref }}
+                search={otherRefSearch(props.context.currentRef, proposal.ref)}
+              >
+                {t("proposals.review.conversation.notice.change")}
+              </Link>
+            ) : document !== undefined ? (
+              <Link
+                to="/r/$ref/e/documents/$key/edit"
+                params={{ ref: proposal.ref, key: document }}
                 search={otherRefSearch(props.context.currentRef, proposal.ref)}
               >
                 {t("proposals.review.conversation.notice.change")}

@@ -1981,6 +1981,171 @@
       "newTab": "(opens in a new tab)",
       "open": "Open",
       "table": "Table"
+    },
+    "write": {
+      "action": "Write a document",
+      "cancel": "Cancel",
+      "changed": {
+        "help": "On the left is what is saved now, on the right your text. What only one side has is highlighted. C4visual never mixes the two.",
+        "keepMine": "Keep my text",
+        "label": "The text has changed in the meantime.",
+        "later": "Decide later",
+        "mine": "Your text",
+        "note": "Another person saved it while you were writing. Decide which text counts. Nothing is overwritten before that.",
+        "open": "Compare the texts",
+        "takeTheirs": "Take the saved text",
+        "theirs": "Saved now",
+        "title": "Which text counts?"
+      },
+      "close": "Close",
+      "details": {
+        "addTarget": "Add another place",
+        "change": "Change details",
+        "choosePlace": "Choose a department",
+        "chooseSystem": "Choose a system or an interface",
+        "interfaces": "Interfaces",
+        "name": "Name",
+        "nameExample": "Create a purchase order in the ERP",
+        "none": "Without a place the document belongs to the whole department.",
+        "noneSystems": "Without a place the document belongs to the systems as a whole.",
+        "processNumber": "Process, place {{number}}",
+        "removeTarget": "Remove place {{number}}",
+        "stepNumber": "Step, place {{number}}",
+        "systemNumber": "System, place {{number}}",
+        "systems": "IT",
+        "title": "Details"
+      },
+      "draft": {
+        "discard": "Discard draft",
+        "replaced": "This document is open in another tab too, and the draft there is newer. As soon as you go on writing here, your text becomes the draft again.",
+        "restored": "You continue where you stopped on {{time}}."
+      },
+      "edit": "Edit",
+      "editTitle": "Edit {{name}}",
+      "editorHelp": "In lists and tables the Tab key moves the cursor. Press Escape and then Tab to leave the text.",
+      "gone": {
+        "label": "This document no longer exists.",
+        "text": "It was deleted or renamed in {{ref}} in the meantime. Your text stays here. Copy what you need of it."
+      },
+      "insertTable": "Insert table",
+      "leave": {
+        "kept": "Your text is not saved yet. It stays in this browser as a draft and is back when you open the page again.",
+        "lost": "Your text is not saved yet. It is lost when you leave.",
+        "signOut": "Your text is not saved yet. Signing out deletes the drafts in this browser.",
+        "title": "Leave this page?"
+      },
+      "link": {
+        "address": "Address",
+        "apply": "Apply",
+        "help": "A page on the web or a mail address.",
+        "invalid": "Enter an address that starts with https:// or http://, or a mail address.",
+        "label": "Text of the link",
+        "remove": "Remove link",
+        "title": "Link"
+      },
+      "markdown": "Markdown",
+      "markdownOnly": "The editor cannot show this text without changing it. Edit it here as Markdown.",
+      "noTable": "This test case still lacks the table with the steps and their expected results.",
+      "notAllowed": "You cannot write documents here. A department's documents are written by its key users, documents about systems by experts, on main, in a scenario or in an open proposal of your own.",
+      "picture": {
+        "apply": "Apply",
+        "describe": "Describe picture",
+        "description": "Short description",
+        "errors": {
+          "animated": "Animated pictures are not accepted. Take a single picture.",
+          "broken": "The file cannot be read. Save the picture again, for example as a PNG.",
+          "dimensions": "The picture is too large. Make it smaller or crop it to the part that matters.",
+          "failed": "The picture could not be saved. Try again.",
+          "full": "The store for pictures is full. Ask your administrator.",
+          "refused": "An administrator removed this picture for good. It is not accepted again.",
+          "tooLarge": "The picture is too large. The limit is {{max}} MB.",
+          "type": "This is no PNG, JPEG or WebP. Other files cannot be inserted."
+        },
+        "example": "The screen “Create purchase order” with a supplier filled in",
+        "help": "Say in a few words what the picture shows.",
+        "hint": "Whoever cannot see the picture has the description read out.",
+        "insert": "Insert",
+        "more_one": "{{count}} more picture follows.",
+        "more_other": "{{count}} more pictures follow.",
+        "privacy": "Does the picture show names or customer data? Then take one with made-up data.",
+        "title": "Insert picture",
+        "uploading": "Inserting …"
+      },
+      "reason": {
+        "changed": "First decide which text counts",
+        "gone": "No longer in {{ref}}",
+        "name": "The name is missing",
+        "place": "The department is missing",
+        "text": "The text is missing",
+        "tooLarge": "The text is too long (at most 1 MB)",
+        "unchanged": "Nothing changed yet",
+        "url": "The address is not right yet"
+      },
+      "remove": {
+        "action": "Delete document",
+        "help": "The document disappears from its process, step or system, together with its text. Earlier versions stay in the version history.",
+        "title": "Delete document"
+      },
+      "save": {
+        "helpAppend": "The text and the details become one more version of this proposal.",
+        "helpCommit": "The text and the details are saved together.",
+        "helpPropose": "The text and the details go together as a proposal for review.",
+        "ofText": "Change the text of “{{name}}”",
+        "privacy": "Check the text and the pictures for names and customer data. A saved text stays in the version history for good and cannot be deleted for good.",
+        "title": "Save document"
+      },
+      "saveButton": "Save …",
+      "sessionEnded": "Your text stays here. Sign in again in a new tab, then save here.",
+      "subtitle": "Write as in a word processor. Paste pictures straight from the clipboard.",
+      "template": {
+        "before": "Before you start",
+        "cause": "Cause",
+        "data": "Test data",
+        "expected": "Expected result",
+        "help": "What helps",
+        "initial": "Starting state",
+        "message": "Message",
+        "names": {
+          "error": "Known error",
+          "instruction": "Work instruction",
+          "test": "Test case"
+        },
+        "purpose": "Purpose",
+        "question": "Start with headings? Or just start writing.",
+        "step": "Step",
+        "steps": "Steps",
+        "trouble": "If something goes wrong"
+      },
+      "text": "Text of the document",
+      "title": "Write a document",
+      "tools": {
+        "bold": "Bold",
+        "bullets": "Bulleted list",
+        "code": "Code or message",
+        "columnRight": "Column to the right",
+        "describe": "Describe picture",
+        "heading": "Heading {{level}}",
+        "italic": "Italic",
+        "label": "Format the text",
+        "line": "Kind of line",
+        "link": "Link",
+        "ordered": "Numbered list",
+        "picture": "Insert picture",
+        "quote": "Note",
+        "redo": "Redo",
+        "removeColumn": "Delete column",
+        "removeRow": "Delete row",
+        "removeTable": "Delete table",
+        "rowAbove": "Row above",
+        "rowBelow": "Row below",
+        "table": "Insert table",
+        "tableMenu": "Edit table",
+        "tasks": "Checklist",
+        "text": "Text",
+        "undo": "Undo"
+      },
+      "view": "View",
+      "visual": "Text"
     }
   },
   "edit": {

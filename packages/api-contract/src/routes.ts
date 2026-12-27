@@ -524,7 +524,8 @@ export const ROUTES = {
    * target (`invalid_changes`, `base-not-on-target`), the change set is unusable (also a
    * `movedPaths` entry that pairs no deleted path with an upsert of a new path:
    * `invalid-moved-path`), or it introduces errors (inherited ones on moved files and
-   * renamed keys don't block).
+   * renamed keys don't block). `ref_changed`: from operations, a document's text in `extraChanges` changed on
+   * the target since `base`, so nothing is overwritten unasked (#568).
    */
   createProposal: {
     method: "POST",
@@ -534,7 +535,14 @@ export const ROUTES = {
     status: 201,
     request: { body: CreateProposalBody },
     response: ProposalSummary,
-    errors: ["ref_not_found", "invalid_changes", "compile_errors", "invalid_edit", "conflict"],
+    errors: [
+      "ref_not_found",
+      "ref_changed",
+      "invalid_changes",
+      "compile_errors",
+      "invalid_edit",
+      "conflict",
+    ],
   },
   /**
    * Adds a commit to an open proposal: its author within scope, or an Expert or admin. CAS on

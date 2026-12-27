@@ -55,6 +55,7 @@ import {
   ProcessInstructions,
   StepDocumentsMark,
 } from "../documents/process-instructions";
+import { WriteDocumentButton } from "../documents/write-document-button";
 import { OneFormProvider, useOneFormHost } from "../edit/one-form";
 import { SectionSentLine } from "../edit/section-edit";
 import type { EditSubmitted } from "../edit/submit";
@@ -898,15 +899,23 @@ function Journey(props: {
                     visible={visible}
                     className="min-h-0 flex-1"
                     action={
-                      <LinkDocumentButton
-                        key={instructionStep.chosen?.id ?? ""}
-                        currentRef={currentRef}
-                        compiled={props.compiled}
-                        process={props.process.key}
-                        step={instructionStep.chosen?.id}
-                        inline
-                        className="px-[18px] py-3"
-                      />
+                      <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-[18px] py-3 empty:hidden">
+                        <WriteDocumentButton
+                          currentRef={currentRef}
+                          compiled={props.compiled}
+                          process={props.process.key}
+                          step={instructionStep.chosen?.id}
+                          inline
+                        />
+                        <LinkDocumentButton
+                          key={instructionStep.chosen?.id ?? ""}
+                          currentRef={currentRef}
+                          compiled={props.compiled}
+                          process={props.process.key}
+                          step={instructionStep.chosen?.id}
+                          inline
+                        />
+                      </div>
                     }
                   />
                 ),

@@ -59,7 +59,7 @@ adds no extension-specific rules and runs no workspace code.
   it as vsce does (tags ≤ 30 with `__ext_c4v`, `Links.*`, `Branding.*`, the icon asset);
   `test/manifest.test.ts` checks the metadata. The version stays the release's.
 - No `node_modules` in the `.vsix` (`packVsix` refuses). It stays below `VSIX_BUDGET_BYTES`
-  (2.5 MiB: the declaration templates (`@c4visual/dsl/templates`) are part of the bundled language server): a story that bundles more raises it in the same change and says why.
+  (2.75 MiB: the declaration templates (`@c4visual/dsl/templates`) and the app's texts are bundled): a story that bundles more raises it in the same change and says why.
 - The generated grammar in `packages/dsl/src/generated/` stays as Langium writes it;
   `extensionGrammar` adds the `"""` and integer rules at build time and refuses a generated
   grammar that changed shape: follow Langium, drop the step once Langium writes both.

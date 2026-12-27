@@ -1246,6 +1246,30 @@ for Key-Users for their departments and for Experts, in Key-User and Expert mode
   admin marks those that hold nothing but documents and accepts them together after one question; the list then says
   how many were accepted and which stayed open, each with its reason.
 
+## Writing a document
+
+*How do I write it down, or put one sentence right?* „Dokument schreiben“ opens a page of its own (`/r/<ref>/instructions/new`,
+#568) from „Anleitungen“ (its header and each process's card), from the rail beside a process, from the warning C4V-DOC-006
+in Mein Bereich, and for Experts from the page of a system, module or interface of the catalog; the place is filled in.
+„Bearbeiten“ on a document's page opens the same page with its text. For Key-Users for their departments, for Experts
+everywhere, on `main`, in scenarios and in one's own open proposal.
+
+- **„Angaben“:** name, kind, who is responsible, and what the document belongs to, more than one place if needed; for a
+  document in another system its address instead of a text. On a document that is there they are folded into one line.
+- **The text** looks as on the document's page. A toolbar sets headings, bold, italic, links, lists, checklists, notes,
+  messages and tables; the usual keys work, and a dash or a number starts a list. „Markdown“ shows the same text as it is
+  stored.
+- **Pictures** are pasted, dropped or chosen. Each is shown first and asks for a short description; only then is it sent
+  to the store. The dialog reminds of names and customer data.
+- **Three beginnings** over an empty text, headings only: „Arbeitsanweisung“, „Testfall“, „Bekannter Fehler“. A test case
+  without a filled table of steps and expected results gets a hint; it stops nobody from saving.
+- **„Speichern …“** sends text and „Angaben“ as one change: a Key-User proposes, an Expert saves or proposes, on a proposal it
+  is one more version of it. The dialog says that git keeps texts for good. „Dokument löschen“ stands below the text.
+- **One form of Markdown** is written, whatever form the text came in; nothing changed is nothing saved.
+- **What is not saved** stays as a draft in this browser and is back when the page opens again. When somebody else changed
+  the text meanwhile, both whole texts stand beside each other and the person decides which one counts.
+- **After a Rückfrage** on a proposal about one document, „Vorschlag ändern“ leads its author to this page.
+
 ## The page of a document
 
 *How do I do this step, and is the sheet on the wall still the current one?* A work instruction, a test case or a

@@ -53,6 +53,7 @@ import { Route as RRefECommentsRouteImport } from "./../routes/r.$ref.e.comments
 import { Route as RRefEInterfacesRouteImport } from "./../routes/r.$ref.e.interfaces";
 import { Route as RRefEProcessMatrixRouteImport } from "./../routes/r.$ref.e.process-matrix";
 import { Route as RRefInstructionsImportRouteImport } from "./../routes/r.$ref.instructions_.import";
+import { Route as RRefInstructionsNewRouteImport } from "./../routes/r.$ref.instructions_.new";
 import { Route as RRefKpisIndexRouteImport } from "./../routes/r.$ref.kpis.index";
 import { Route as RRefKpisKeyRouteImport } from "./../routes/r.$ref.kpis.$key";
 import { Route as RRefKpisOriginRouteImport } from "./../routes/r.$ref.kpis.origin";
@@ -72,6 +73,7 @@ import { Route as RRefEDocumentsKeyRouteImport } from "./../routes/r.$ref.e.docu
 import { Route as RRefKpisKeyLineageRouteImport } from "./../routes/r.$ref.kpis.$key_.lineage";
 import { Route as RRefProcessIdEditRouteImport } from "./../routes/r.$ref.process.$id_.edit";
 import { Route as RRefReviewProposalsNumberRouteImport } from "./../routes/r.$ref.review.proposals.$number";
+import { Route as RRefEDocumentsKeyEditRouteImport } from "./../routes/r.$ref.e.documents.$key_.edit";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -293,6 +295,11 @@ const RRefInstructionsImportRoute = RRefInstructionsImportRouteImport.update({
   path: "/instructions/import",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefInstructionsNewRoute = RRefInstructionsNewRouteImport.update({
+  id: "/instructions_/new",
+  path: "/instructions/new",
+  getParentRoute: () => RRefRoute,
+} as any);
 const RRefKpisIndexRoute = RRefKpisIndexRouteImport.update({
   id: "/kpis/",
   path: "/kpis/",
@@ -391,6 +398,11 @@ const RRefReviewProposalsNumberRoute =
     path: "/review/proposals/$number",
     getParentRoute: () => RRefRoute,
   } as any);
+const RRefEDocumentsKeyEditRoute = RRefEDocumentsKeyEditRouteImport.update({
+  id: "/e/documents/$key_/edit",
+  path: "/e/documents/$key/edit",
+  getParentRoute: () => RRefRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -436,6 +448,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/instructions/import": typeof RRefInstructionsImportRoute;
+  "/r/$ref/instructions/new": typeof RRefInstructionsNewRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
   "/r/$ref/kpis/origin": typeof RRefKpisOriginRoute;
   "/r/$ref/kpis/reports": typeof RRefKpisReportsRoute;
@@ -456,6 +469,7 @@ export interface FileRoutesByFullPath {
   "/r/$ref/process/$id/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
   "/r/$ref/e/data-sources/": typeof RRefEDataSourcesIndexRoute;
+  "/r/$ref/e/documents/$key/edit": typeof RRefEDocumentsKeyEditRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -496,6 +510,7 @@ export interface FileRoutesByTo {
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/instructions/import": typeof RRefInstructionsImportRoute;
+  "/r/$ref/instructions/new": typeof RRefInstructionsNewRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
   "/r/$ref/kpis/origin": typeof RRefKpisOriginRoute;
   "/r/$ref/kpis/reports": typeof RRefKpisReportsRoute;
@@ -516,6 +531,7 @@ export interface FileRoutesByTo {
   "/r/$ref/process/$id/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
   "/r/$ref/e/data-sources": typeof RRefEDataSourcesIndexRoute;
+  "/r/$ref/e/documents/$key/edit": typeof RRefEDocumentsKeyEditRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -562,6 +578,7 @@ export interface FileRoutesById {
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/instructions_/import": typeof RRefInstructionsImportRoute;
+  "/r/$ref/instructions_/new": typeof RRefInstructionsNewRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
   "/r/$ref/kpis/origin": typeof RRefKpisOriginRoute;
   "/r/$ref/kpis/reports": typeof RRefKpisReportsRoute;
@@ -582,6 +599,7 @@ export interface FileRoutesById {
   "/r/$ref/process/$id_/edit": typeof RRefProcessIdEditRoute;
   "/r/$ref/review/proposals/$number": typeof RRefReviewProposalsNumberRoute;
   "/r/$ref/e/data-sources/": typeof RRefEDataSourcesIndexRoute;
+  "/r/$ref/e/documents/$key_/edit": typeof RRefEDocumentsKeyEditRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -629,6 +647,7 @@ export interface FileRouteTypes {
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/instructions/import"
+    | "/r/$ref/instructions/new"
     | "/r/$ref/kpis/$key"
     | "/r/$ref/kpis/origin"
     | "/r/$ref/kpis/reports"
@@ -648,7 +667,8 @@ export interface FileRouteTypes {
     | "/r/$ref/kpis/$key/lineage"
     | "/r/$ref/process/$id/edit"
     | "/r/$ref/review/proposals/$number"
-    | "/r/$ref/e/data-sources/";
+    | "/r/$ref/e/data-sources/"
+    | "/r/$ref/e/documents/$key/edit";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -689,6 +709,7 @@ export interface FileRouteTypes {
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/instructions/import"
+    | "/r/$ref/instructions/new"
     | "/r/$ref/kpis/$key"
     | "/r/$ref/kpis/origin"
     | "/r/$ref/kpis/reports"
@@ -708,7 +729,8 @@ export interface FileRouteTypes {
     | "/r/$ref/kpis/$key/lineage"
     | "/r/$ref/process/$id/edit"
     | "/r/$ref/review/proposals/$number"
-    | "/r/$ref/e/data-sources";
+    | "/r/$ref/e/data-sources"
+    | "/r/$ref/e/documents/$key/edit";
   id:
     | "__root__"
     | "/"
@@ -754,6 +776,7 @@ export interface FileRouteTypes {
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/instructions_/import"
+    | "/r/$ref/instructions_/new"
     | "/r/$ref/kpis/$key"
     | "/r/$ref/kpis/origin"
     | "/r/$ref/kpis/reports"
@@ -773,7 +796,8 @@ export interface FileRouteTypes {
     | "/r/$ref/kpis/$key_/lineage"
     | "/r/$ref/process/$id_/edit"
     | "/r/$ref/review/proposals/$number"
-    | "/r/$ref/e/data-sources/";
+    | "/r/$ref/e/data-sources/"
+    | "/r/$ref/e/documents/$key_/edit";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -1097,6 +1121,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefInstructionsImportRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/instructions_/new": {
+      id: "/r/$ref/instructions_/new";
+      path: "/instructions/new";
+      fullPath: "/r/$ref/instructions/new";
+      preLoaderRoute: typeof RRefInstructionsNewRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/kpis/": {
       id: "/r/$ref/kpis/";
       path: "/kpis";
@@ -1230,6 +1261,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefReviewProposalsNumberRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/e/documents/$key_/edit": {
+      id: "/r/$ref/e/documents/$key_/edit";
+      path: "/e/documents/$key/edit";
+      fullPath: "/r/$ref/e/documents/$key/edit";
+      preLoaderRoute: typeof RRefEDocumentsKeyEditRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
   }
 }
 
@@ -1329,6 +1367,7 @@ interface RRefRouteChildren {
   RRefEInterfacesRoute: typeof RRefEInterfacesRoute;
   RRefEProcessMatrixRoute: typeof RRefEProcessMatrixRoute;
   RRefInstructionsImportRoute: typeof RRefInstructionsImportRoute;
+  RRefInstructionsNewRoute: typeof RRefInstructionsNewRoute;
   RRefKpisKeyRoute: typeof RRefKpisKeyRoute;
   RRefKpisOriginRoute: typeof RRefKpisOriginRoute;
   RRefKpisReportsRoute: typeof RRefKpisReportsRoute;
@@ -1349,6 +1388,7 @@ interface RRefRouteChildren {
   RRefProcessIdEditRoute: typeof RRefProcessIdEditRoute;
   RRefReviewProposalsNumberRoute: typeof RRefReviewProposalsNumberRoute;
   RRefEDataSourcesIndexRoute: typeof RRefEDataSourcesIndexRoute;
+  RRefEDocumentsKeyEditRoute: typeof RRefEDocumentsKeyEditRoute;
 }
 
 const RRefRouteChildren: RRefRouteChildren = {
@@ -1364,6 +1404,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefEInterfacesRoute: RRefEInterfacesRoute,
   RRefEProcessMatrixRoute: RRefEProcessMatrixRoute,
   RRefInstructionsImportRoute: RRefInstructionsImportRoute,
+  RRefInstructionsNewRoute: RRefInstructionsNewRoute,
   RRefKpisKeyRoute: RRefKpisKeyRoute,
   RRefKpisOriginRoute: RRefKpisOriginRoute,
   RRefKpisReportsRoute: RRefKpisReportsRoute,
@@ -1384,6 +1425,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefProcessIdEditRoute: RRefProcessIdEditRoute,
   RRefReviewProposalsNumberRoute: RRefReviewProposalsNumberRoute,
   RRefEDataSourcesIndexRoute: RRefEDataSourcesIndexRoute,
+  RRefEDocumentsKeyEditRoute: RRefEDocumentsKeyEditRoute,
 };
 
 const RRefRouteWithChildren = RRefRoute._addFileChildren(RRefRouteChildren);

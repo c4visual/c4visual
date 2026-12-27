@@ -10,17 +10,21 @@ interface Unit {
   readonly content: string;
 }
 
+/** A part as it is compared: without what no page shows (`title`, `info`). */
+const shown = (part: unknown): string =>
+  JSON.stringify(part, (key, value) => (key === "title" || key === "info" ? undefined : value));
+
 /** An instruction is often one long list: its steps are compared one by one, and a table's rows. */
 function unitsOf(blocks: readonly Block[]): Unit[] {
   return blocks.flatMap((block, index): Unit[] => {
     const parts = block.kind === "list" ? block.items : block.kind === "table" ? block.rows : [];
-    if (parts.length === 0) return [{ place: String(index), content: JSON.stringify(block) }];
+    if (parts.length === 0) return [{ place: String(index), content: shown(block) }];
     const units = parts.map((part, at) => ({
       place: `${index}.${at}`,
-      content: JSON.stringify([block.kind, part]),
+      content: shown([block.kind, part]),
     }));
     return block.kind === "table"
-      ? [{ place: `${index}.head`, content: JSON.stringify(["head", block.head]) }, ...units]
+      ? [{ place: `${index}.head`, content: shown(["head", block.head]) }, ...units]
       : units;
   });
 }

@@ -1981,6 +1981,171 @@
       "newTab": "(öffnet in neuem Tab)",
       "open": "Offen",
       "table": "Tabelle"
+    },
+    "write": {
+      "action": "Dokument schreiben",
+      "cancel": "Abbrechen",
+      "changed": {
+        "help": "Links steht, was jetzt gespeichert ist, rechts Ihr Text. Farbig hinterlegt ist, was nur auf einer Seite so steht. C4visual mischt die beiden nicht.",
+        "keepMine": "Meinen Text behalten",
+        "label": "Der Text wurde inzwischen geändert.",
+        "later": "Später entscheiden",
+        "mine": "Ihr Text",
+        "note": "Eine andere Person hat ihn gespeichert, während Sie geschrieben haben. Entscheiden Sie, welcher Text gilt. Vorher wird nichts überschrieben.",
+        "open": "Texte vergleichen",
+        "takeTheirs": "Gespeicherten Text übernehmen",
+        "theirs": "Jetzt gespeichert",
+        "title": "Welcher Text gilt?"
+      },
+      "close": "Schließen",
+      "details": {
+        "addTarget": "Weitere Zuordnung",
+        "change": "Angaben ändern",
+        "choosePlace": "Abteilung wählen",
+        "chooseSystem": "System oder Schnittstelle wählen",
+        "interfaces": "Schnittstellen",
+        "name": "Name",
+        "nameExample": "Bestellung im ERP anlegen",
+        "none": "Ohne Zuordnung gehört das Dokument zur ganzen Abteilung.",
+        "noneSystems": "Ohne Zuordnung gehört das Dokument zu den Systemen insgesamt.",
+        "processNumber": "Prozess, Zuordnung {{number}}",
+        "removeTarget": "Zuordnung {{number}} entfernen",
+        "stepNumber": "Schritt, Zuordnung {{number}}",
+        "systemNumber": "System, Zuordnung {{number}}",
+        "systems": "IT",
+        "title": "Angaben"
+      },
+      "draft": {
+        "discard": "Entwurf verwerfen",
+        "replaced": "Dieses Dokument ist auch in einem anderen Tab offen. Der Entwurf dort ist neuer. Sobald Sie hier weiterschreiben, wird Ihr Text wieder der Entwurf.",
+        "restored": "Sie schreiben dort weiter, wo Sie am {{time}} aufgehört haben."
+      },
+      "edit": "Bearbeiten",
+      "editTitle": "{{name}} bearbeiten",
+      "editorHelp": "In Listen und Tabellen bewegt die Tabulatortaste den Cursor. Drücken Sie Escape und danach Tab, um den Text zu verlassen.",
+      "gone": {
+        "label": "Dieses Dokument gibt es nicht mehr.",
+        "text": "In {{ref}} wurde es inzwischen gelöscht oder umbenannt. Ihr Text bleibt hier stehen. Kopieren Sie, was Sie davon brauchen."
+      },
+      "insertTable": "Tabelle einfügen",
+      "leave": {
+        "kept": "Ihr Text ist noch nicht gespeichert. Er bleibt als Entwurf in diesem Browser und ist wieder da, wenn Sie die Seite erneut öffnen.",
+        "lost": "Ihr Text ist noch nicht gespeichert. Beim Verlassen geht er verloren.",
+        "signOut": "Ihr Text ist noch nicht gespeichert. Beim Abmelden werden die Entwürfe in diesem Browser gelöscht.",
+        "title": "Seite verlassen?"
+      },
+      "link": {
+        "address": "Adresse",
+        "apply": "Übernehmen",
+        "help": "Eine Seite im Web oder eine Mailadresse.",
+        "invalid": "Geben Sie eine Adresse ein, die mit https:// oder http:// beginnt, oder eine Mailadresse.",
+        "label": "Text des Links",
+        "remove": "Link entfernen",
+        "title": "Link"
+      },
+      "markdown": "Markdown",
+      "markdownOnly": "Diesen Text kann der Editor nicht aufbereiten, ohne etwas zu verändern. Sie bearbeiten ihn hier als Markdown.",
+      "noTable": "Diesem Testfall fehlt noch die Tabelle mit den Schritten und dem erwarteten Ergebnis.",
+      "notAllowed": "Sie können hier keine Dokumente schreiben. Dokumente einer Abteilung schreiben ihre Key-User, Dokumente zu Systemen die Experten, auf main, in einem Szenario oder in einem eigenen offenen Vorschlag.",
+      "picture": {
+        "apply": "Übernehmen",
+        "describe": "Bild beschreiben",
+        "description": "Kurze Beschreibung",
+        "errors": {
+          "animated": "Bewegte Bilder werden nicht übernommen. Nehmen Sie ein einzelnes Bild.",
+          "broken": "Die Datei lässt sich nicht lesen. Speichern Sie das Bild neu, zum Beispiel als PNG.",
+          "dimensions": "Das Bild ist zu groß. Verkleinern Sie es oder schneiden Sie den Ausschnitt zu, um den es geht.",
+          "failed": "Das Bild konnte nicht gespeichert werden. Versuchen Sie es noch einmal.",
+          "full": "Der Speicher für Bilder ist voll. Wenden Sie sich an Ihre Administration.",
+          "refused": "Dieses Bild hat die Administration endgültig entfernt. Es wird nicht wieder angenommen.",
+          "tooLarge": "Das Bild ist zu groß. Erlaubt sind {{max}} MB.",
+          "type": "Das ist kein PNG, JPEG oder WebP. Andere Dateien lassen sich nicht einfügen."
+        },
+        "example": "Maske „Bestellung anlegen“ mit ausgefülltem Lieferanten",
+        "help": "Beschreiben Sie in wenigen Worten, was das Bild zeigt.",
+        "hint": "Wer das Bild nicht sehen kann, bekommt die Beschreibung vorgelesen.",
+        "insert": "Einfügen",
+        "more_one": "Danach folgt noch {{count}} Bild.",
+        "more_other": "Danach folgen noch {{count}} Bilder.",
+        "privacy": "Sind auf dem Bild Namen oder Kundendaten zu sehen? Nehmen Sie dann ein Bild mit erfundenen Daten.",
+        "title": "Bild einfügen",
+        "uploading": "Wird eingefügt …"
+      },
+      "reason": {
+        "changed": "Erst entscheiden, welcher Text gilt",
+        "gone": "Nicht mehr in {{ref}}",
+        "name": "Es fehlt noch der Name",
+        "place": "Es fehlt noch die Abteilung",
+        "text": "Es fehlt noch der Text",
+        "tooLarge": "Der Text ist zu lang (höchstens 1 MB)",
+        "unchanged": "Noch nichts geändert",
+        "url": "Die Adresse stimmt noch nicht"
+      },
+      "remove": {
+        "action": "Dokument löschen",
+        "help": "Das Dokument verschwindet beim Prozess, beim Schritt oder beim System, und mit ihm sein Text. Frühere Fassungen bleiben in der Versionsgeschichte.",
+        "title": "Dokument löschen"
+      },
+      "save": {
+        "helpAppend": "Der Text und die Angaben kommen als weiterer Stand in diesen Vorschlag.",
+        "helpCommit": "Der Text und die Angaben werden zusammen gespeichert.",
+        "helpPropose": "Der Text und die Angaben gehen zusammen als Vorschlag zur Prüfung.",
+        "ofText": "Text von „{{name}}“ ändern",
+        "privacy": "Prüfen Sie den Text und die Bilder auf Namen und Kundendaten. Ein gespeicherter Text bleibt für immer in der Versionsgeschichte und lässt sich nicht endgültig löschen.",
+        "title": "Dokument speichern"
+      },
+      "saveButton": "Speichern …",
+      "sessionEnded": "Ihr Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
+      "subtitle": "Schreiben wie in einer Textverarbeitung. Bilder fügen Sie direkt aus der Zwischenablage ein.",
+      "template": {
+        "before": "Voraussetzungen",
+        "cause": "Ursache",
+        "data": "Testdaten",
+        "expected": "Erwartetes Ergebnis",
+        "help": "Was hilft",
+        "initial": "Ausgangslage",
+        "message": "Meldung",
+        "names": {
+          "error": "Bekannter Fehler",
+          "instruction": "Arbeitsanweisung",
+          "test": "Testfall"
+        },
+        "purpose": "Wofür",
+        "question": "Mit Überschriften anfangen? Oder schreiben Sie einfach los.",
+        "step": "Schritt",
+        "steps": "Schritte",
+        "trouble": "Wenn etwas nicht klappt"
+      },
+      "text": "Text des Dokuments",
+      "title": "Dokument schreiben",
+      "tools": {
+        "bold": "Fett",
+        "bullets": "Aufzählung",
+        "code": "Code oder Meldung",
+        "columnRight": "Spalte rechts",
+        "describe": "Bild beschreiben",
+        "heading": "Überschrift {{level}}",
+        "italic": "Kursiv",
+        "label": "Text gestalten",
+        "line": "Art der Zeile",
+        "link": "Link",
+        "ordered": "Nummerierte Liste",
+        "picture": "Bild einfügen",
+        "quote": "Hinweis",
+        "redo": "Wiederholen",
+        "removeColumn": "Spalte löschen",
+        "removeRow": "Zeile löschen",
+        "removeTable": "Tabelle löschen",
+        "rowAbove": "Zeile darüber",
+        "rowBelow": "Zeile darunter",
+        "table": "Tabelle einfügen",
+        "tableMenu": "Tabelle bearbeiten",
+        "tasks": "Liste zum Abhaken",
+        "text": "Text",
+        "undo": "Rückgängig"
+      },
+      "view": "Ansicht",
+      "visual": "Text"
     }
   },
   "edit": {

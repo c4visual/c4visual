@@ -40,6 +40,7 @@ import { ApprovalNote, isProposed, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
 import { printedAddress, printWithPictures, QrCode, useLightPrint } from "./document-print";
 import { documentLinkQuery, documentTextQuery, documentVersionsQuery } from "./queries";
+import { EditDocumentButton } from "./write-document-button";
 
 /** The scenario's short name (`erp-2027`) of its ref. */
 const scenarioOf = (ref: string) =>
@@ -173,6 +174,7 @@ function DocumentDetails(props: {
       <div className="contents print:hidden">
         {props.header(
           <>
+            <EditDocumentButton currentRef={currentRef} document={document} />
             {url !== undefined && (
               <Button asChild variant="primary">
                 <a href={url} target="_blank" rel="noopener noreferrer" className="no-underline">

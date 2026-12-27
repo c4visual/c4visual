@@ -6,15 +6,26 @@ import { gfmTaskListItem } from "micromark-extension-gfm-task-list-item";
 
 // A document's text as a tree of what a page may show (ADR-0049 §5): a closed subset of Markdown, read by the
 // same parser the Word reader's output is tested with. Whatever is not in the subset stays the text it is
-// written as. No DOM, so it runs in the worker.
+// written as. No DOM, so it runs in the worker. `title` and `info` are never shown: they are here so that the editor
+// writes them back (`write-markdown.ts`).
 
 export type Inline =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "strong" | "emphasis"; readonly children: readonly Inline[] }
   | { readonly kind: "code"; readonly text: string }
   | { readonly kind: "break" }
-  | { readonly kind: "link"; readonly href: string; readonly children: readonly Inline[] }
-  | { readonly kind: "picture"; readonly hash: string; readonly alt: string };
+  | {
+      readonly kind: "link";
+      readonly href: string;
+      readonly title?: string;
+      readonly children: readonly Inline[];
+    }
+  | {
+      readonly kind: "picture";
+      readonly hash: string;
+      readonly alt: string;
+      readonly title?: string;
+    };
 
 export interface ListItem {
   /** For an entry of a task list: whether it is ticked. */
@@ -42,8 +53,14 @@ export type Block =
       readonly rows: readonly (readonly (readonly Inline[])[])[];
     }
   | { readonly kind: "quote"; readonly blocks: readonly Block[] }
-  | { readonly kind: "code"; readonly text: string }
+  | { readonly kind: "code"; readonly text: string; readonly info?: CodeInfo }
   | { readonly kind: "rule" };
+
+/** What stands behind the first fence of a code block. */
+export interface CodeInfo {
+  readonly lang: string;
+  readonly meta?: string;
+}
 
 type RootContent = ReturnType<typeof fromMarkdown>["children"][number];
 type PhrasingContent = Extract<RootContent, { type: "paragraph" }>["children"][number];
@@ -133,13 +150,23 @@ export function parseMarkdown(text: string): Block[] {
           // An address in a link's label: one text cannot lead to two places.
           return href === undefined || inLink || depth >= MAX_DEPTH
             ? plain(node)
-            : { kind: "link", href, children: inlines(node.children, depth + 1, true) };
+            : {
+                kind: "link",
+                href,
+                ...(node.title ? { title: node.title } : {}),
+                children: inlines(node.children, depth + 1, true),
+              };
         }
         case "image": {
           const hash = PICTURE.exec(node.url)?.[1];
           return hash === undefined
             ? plain(node)
-            : { kind: "picture", hash: hash.toLowerCase(), alt: node.alt ?? "" };
+            : {
+                kind: "picture",
+                hash: hash.toLowerCase(),
+                alt: node.alt ?? "",
+                ...(node.title ? { title: node.title } : {}),
+              };
         }
         default:
           return plain(node);
@@ -155,7 +182,13 @@ export function parseMarkdown(text: string): Block[] {
         case "paragraph":
           return { kind: "paragraph", children: inlines(node.children, depth) };
         case "code":
-          return { kind: "code", text: node.value };
+          return {
+            kind: "code",
+            text: node.value,
+            ...(node.lang
+              ? { info: { lang: node.lang, ...(node.meta ? { meta: node.meta } : {}) } }
+              : {}),
+          };
         case "thematicBreak":
           return { kind: "rule" };
         case "blockquote":

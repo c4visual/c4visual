@@ -70,6 +70,15 @@ existing files.
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
 - The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
 
+### Added
+
+- **Write instructions in C4visual.** „Dokument schreiben“ and „Bearbeiten“ open an editor that works like a simple word
+  processor: headings, lists, tables, and pictures straight from the clipboard. KeyUsers propose their text, Experts
+  save it or propose it. Three beginnings with headings help to start, unsaved text stays in the browser as a draft, and
+  a text somebody else changed meanwhile is never overwritten unasked. The first save of a text written elsewhere brings its
+  Markdown into the one form C4visual writes; what readers see stays the same
+  ([Write or correct an instruction](docs/use/keep-your-department-current.md#write-or-correct-an-instruction), #568).
+
 ### Fixed
 
 - Three rare cases when Word files are brought in and more files of the same import follow (#603). A corrected file now

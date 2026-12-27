@@ -118,6 +118,7 @@ describe("the initial download", () => {
     ["monaco-editor", pkg("monaco-editor", "esm/vs/base/browser/ui/codicons/codicon.css")],
     ["monaco-languageclient", pkg("monaco-languageclient", "lib/index.js")],
     ["@codingame/*", pkg("@codingame/monaco-vscode-api", "services.js")],
+    ["prosemirror-*", pkg("prosemirror-view", "dist/index.js")],
     ["langium", pkg("langium", "lib/index.js", true)],
     [
       "vscode-languageserver-protocol",

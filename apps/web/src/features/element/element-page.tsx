@@ -14,6 +14,7 @@ import { PageHeader } from "../../components/shell/page-header";
 import { useAudience } from "../../preferences/audience-provider";
 import { CatalogTreePanel } from "../catalog/catalog-tree-panel";
 import { SystemDataSourcesButton } from "../catalog/system-tables";
+import { WriteDocumentButton } from "../documents/write-document-button";
 import { useCompiled } from "../views/compiled";
 import { enumLabel, findElement, usePlainT } from "../views/text";
 import { PanelMessage } from "../views/ui/panel";
@@ -79,19 +80,30 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
         }
         actions={
           element === undefined || compiled.data === undefined ? undefined : (
-            <ElementHeaderActions
-              element={element}
-              currentRef={props.currentRef}
-              dataSources={
-                element.kind === "system" && audience === "expert" ? (
-                  <SystemDataSourcesButton
-                    model={compiled.data.model}
-                    system={element.key}
-                    currentRef={props.currentRef}
-                  />
-                ) : undefined
-              }
-            />
+            <>
+              {(element.kind === "system" ||
+                element.kind === "module" ||
+                element.kind === "interface") && (
+                <WriteDocumentButton
+                  currentRef={props.currentRef}
+                  compiled={compiled.data}
+                  about={element.key}
+                />
+              )}
+              <ElementHeaderActions
+                element={element}
+                currentRef={props.currentRef}
+                dataSources={
+                  element.kind === "system" && audience === "expert" ? (
+                    <SystemDataSourcesButton
+                      model={compiled.data.model}
+                      system={element.key}
+                      currentRef={props.currentRef}
+                    />
+                  ) : undefined
+                }
+              />
+            </>
           )
         }
       />

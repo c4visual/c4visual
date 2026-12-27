@@ -1,4 +1,4 @@
-import type { DocumentTextResponse } from "@c4visual/api-contract";
+import type { DocumentPicture } from "@c4visual/api-contract";
 import type { DocumentKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -19,7 +19,7 @@ export function CompareDialog(props: {
   readonly mainKey: DocumentKey;
   readonly scenario: string;
   readonly text: string;
-  readonly pictures: DocumentTextResponse["pictures"];
+  readonly pictures: readonly DocumentPicture[];
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -44,10 +44,17 @@ export function CompareDialog(props: {
               {t(main.isPending ? "documents.text.loading" : "documents.compare.failed")}
             </p>
           ) : (
-            <Sides
-              main={{ text: main.data.text, pictures: main.data.pictures }}
-              here={{ text: props.text, pictures: props.pictures }}
-              scenario={props.scenario}
+            <TextSides
+              left={{
+                title: t("documents.compare.main"),
+                text: main.data.text,
+                pictures: main.data.pictures,
+              }}
+              right={{
+                title: t("documents.compare.scenario", { name: props.scenario }),
+                text: props.text,
+                pictures: props.pictures,
+              }}
             />
           )}
         </div>
@@ -59,24 +66,24 @@ export function CompareDialog(props: {
   );
 }
 
-type Side = Pick<DocumentTextResponse, "pictures"> & { readonly text: string };
+/** One of two texts that stand beside each other. */
+interface Side {
+  readonly title: string;
+  readonly text: string;
+  readonly pictures: readonly DocumentPicture[];
+}
 
-function Sides(props: { readonly main: Side; readonly here: Side; readonly scenario: string }) {
-  const { t } = useTranslation();
-  const main = useMarkdownTree(props.main.text);
-  const here = useMarkdownTree(props.here.text);
+/** Two whole texts beside each other, below each other on a phone, with what only one of them has marked. */
+export function TextSides({ left, right }: { readonly left: Side; readonly right: Side }) {
+  const before = useMarkdownTree(left.text);
+  const after = useMarkdownTree(right.text);
   const marks = useMemo(
-    () => (main == null || here == null ? undefined : differingBlocks(main, here)),
-    [main, here],
+    () => (before == null || after == null ? undefined : differingBlocks(before, after)),
+    [before, after],
   );
   const sides = [
-    { ...props.main, tree: main, marked: marks?.before, title: t("documents.compare.main") },
-    {
-      ...props.here,
-      tree: here,
-      marked: marks?.after,
-      title: t("documents.compare.scenario", { name: props.scenario }),
-    },
+    { ...left, tree: before, marked: marks?.before },
+    { ...right, tree: after, marked: marks?.after },
   ];
   return (
     <div className="grid gap-6 md:grid-cols-2">

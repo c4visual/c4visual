@@ -433,9 +433,9 @@ the DSL path), as the designs' breadcrumb does.
     loaded, the panel says so with the draft's commit (`editor.drafts.unloadable`: the ref
     itself exists, so not its `notFound`), and the header's "Verwerfen" (`dropStale`) removes
     the draft and opens the ref's commit). While the drafts are looked up the panel shows "lädt".
-  - **Leave guards** (`useLeaveGuard`, while the writable working copy has unsaved work): a
+  - **Leave guards** (`useLeaveGuard` of `lib/leave-guard.ts`, while the writable working copy has unsaved work): a
     `beforeunload` listener of its own (also under the memory history of the tests), and
-    `useBlocker` for navigation inside the app that leaves this ref's editor (`leavesEditor`:
+    `useBlocker` for navigation inside the app that leaves this ref's editor (`leavesPage`:
     another page or ref; another `?file=` stays; `/login` after an ended session passes, the
     draft keeps the work; a sign-out does not, but it asks before the session ends, through the
     `SignOutGuard` the leave guard registers in `DraftsProvider`, and its navigation then passes
@@ -956,7 +956,7 @@ ADR-0010's monaco-languageclient).
   - the **initial download** (the entry chunk and, transitively, its static imports: what
     `index.html` loads and preloads; dynamic imports are not followed) holds a module of
     `monaco-editor`, `monaco-languageclient`, `@codingame/*`, `langium`, `vscode-languageserver`,
-    `vscode-languageserver-protocol`, `vscode-jsonrpc` or the bpmn-js Modeler
+    `vscode-languageserver-protocol`, `vscode-jsonrpc`, `prosemirror-*` or the bpmn-js Modeler
     (`bpmn-js/lib/Modeler`, `bpmn-js/dist/bpmn-modeler*`). The bpmn-js NavigatedViewer and its
     modules stay allowed. The error names the import chain from the entry. Module ids are
     checked, not sizes (the spike: sizes say nothing about what slipped in). `@c4visual/dsl`

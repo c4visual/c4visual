@@ -4,7 +4,29 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
-import type { Align, Block, Inline, ListItem } from "./markdown-tree";
+import {
+  alignLook,
+  BULLET_LOOK,
+  CELL_LOOK,
+  CODE_BLOCK_LOOK,
+  CODE_LOOK,
+  HEAD_CELL_LOOK,
+  HEADING_LOOK,
+  HEADING_SIZE,
+  LINK_LOOK,
+  listSpace,
+  NO_PICTURE_LOOK,
+  ORDERED_LOOK,
+  PICTURE_LOOK,
+  QUOTE_LOOK,
+  TABLE_FRAME_LOOK,
+  TABLE_LOOK,
+  TASK_BOX_LOOK,
+  TASK_LINE_LOOK,
+  TASK_LOOK,
+  TEXT_LOOK,
+} from "./document-look";
+import type { Block, Inline, ListItem } from "./markdown-tree";
 import { parseInWorker } from "./parse-markdown";
 
 type StoredPicture = DocumentPicture & { readonly url: string };
@@ -97,13 +119,7 @@ export function MarkdownView({
   };
   return (
     <ShownContext value={shown}>
-      <div
-        className={cn(
-          "break-words",
-          dense ? "space-y-2.5 text-sm leading-6" : "space-y-3 text-base leading-7",
-        )}
-        data-document-text
-      >
+      <div className={cn(TEXT_LOOK, dense && "space-y-2.5 text-sm leading-6")} data-document-text>
         {marked === undefined ? (
           <Blocks blocks={tree} heading={headingLevel} />
         ) : (
@@ -189,7 +205,6 @@ function Blocks({
 }
 
 const DENSE_HEADING_SIZE = ["text-lg", "text-base", "text-sm", "text-sm", "text-sm", "text-sm"];
-const HEADING_SIZE = ["text-2xl", "text-xl", "text-lg", "text-base", "text-base", "text-base"];
 
 function HeadingView({
   block,
@@ -202,13 +217,7 @@ function HeadingView({
   const Heading = `h${Math.min(6, block.level + heading - 1)}` as "h2";
   const sizes = dense ? DENSE_HEADING_SIZE : HEADING_SIZE;
   return (
-    <Heading
-      className={cn(
-        "break-after-avoid font-semibold leading-snug",
-        dense ? "pt-2" : "pt-3",
-        sizes[block.level - 1],
-      )}
-    >
+    <Heading className={cn(HEADING_LOOK, dense && "pt-2", sizes[block.level - 1])}>
       <Inlines nodes={block.children} />
     </Heading>
   );
@@ -244,27 +253,27 @@ function BlockView({
           marked={marked(index)}
         />
       ));
-      const space = block.tight ? "space-y-1" : "space-y-3";
+      const space = listSpace(block.tight);
       if (block.ordered) {
         return (
-          <ol start={block.start} className={`list-decimal pl-7 ${space}`}>
+          <ol start={block.start} className={cn(ORDERED_LOOK, space)}>
             {items}
           </ol>
         );
       }
-      return <ul className={`list-disc pl-7 ${space}`}>{items}</ul>;
+      return <ul className={cn(BULLET_LOOK, space)}>{items}</ul>;
     }
     case "table":
       return <TableView block={block} marked={marked} />;
     case "quote":
       return (
-        <blockquote className="space-y-3 border-border border-l-4 pl-4 text-text-2">
+        <blockquote className={QUOTE_LOOK}>
           <Blocks blocks={block.blocks} heading={heading} />
         </blockquote>
       );
     case "code":
       return (
-        <pre className="overflow-x-auto overflow-y-hidden whitespace-pre-wrap rounded-lg bg-surface-subtle p-3 font-mono text-sm leading-6">
+        <pre className={CODE_BLOCK_LOOK}>
           <code>{block.text}</code>
         </pre>
       );
@@ -300,7 +309,7 @@ function ItemView({
       <BlockView key={index} block={block} heading={heading} />
     ),
   );
-  const space = cn(tight ? "space-y-1" : "space-y-3", marked && `${MARK} px-2`);
+  const space = cn(listSpace(tight), marked && `${MARK} px-2`);
   if (item.checked === undefined) {
     return (
       <li className={space}>
@@ -311,14 +320,14 @@ function ItemView({
   }
   return (
     // The box takes the bullet's place; a number stays, since "step 4" may be named elsewhere.
-    <li className={ordered ? undefined : "-ml-6 list-none"}>
-      <div className="flex items-start gap-2.5">
+    <li className={ordered ? undefined : TASK_LOOK}>
+      <div className={TASK_LINE_LOOK}>
         <input
           type="checkbox"
           disabled
           checked={item.checked}
           aria-label={t(item.checked ? "documents.text.done" : "documents.text.open")}
-          className="mt-1.5 size-4 shrink-0"
+          className={TASK_BOX_LOOK}
         />
         <div className={cn("min-w-0 flex-1", space)}>
           {note}
@@ -329,12 +338,6 @@ function ItemView({
   );
 }
 
-const ALIGN: Record<NonNullable<Align>, string> = {
-  left: "text-left",
-  center: "text-center",
-  right: "text-right",
-};
-
 function TableView({
   block,
   marked,
@@ -343,7 +346,7 @@ function TableView({
   readonly marked: IsMarked;
 }) {
   const { t } = useTranslation();
-  const align = (column: number) => ALIGN[block.align[column] ?? "left"];
+  const align = (column: number) => alignLook(block.align[column]);
   // A row can hold more cells than the head: they are shown, or a part of the text would be missing.
   const columns = block.rows.reduce((most, row) => Math.max(most, row.length), block.head.length);
   return (
@@ -353,9 +356,9 @@ function TableView({
       aria-label={t("documents.text.table")}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
       tabIndex={0}
-      className="relative overflow-x-auto overflow-y-hidden print:overflow-visible"
+      className={TABLE_FRAME_LOOK}
     >
-      <table className="w-full border-collapse text-sm leading-6">
+      <table className={TABLE_LOOK}>
         <thead>
           <tr>
             {block.head.map((cell, column) => (
@@ -364,7 +367,7 @@ function TableView({
                 key={column}
                 scope="col"
                 className={cn(
-                  "border border-border px-3 py-1.5 align-top font-semibold",
+                  HEAD_CELL_LOOK,
                   marked("head") ? "bg-accent-tint" : "bg-surface-subtle",
                   align(column),
                 )}
@@ -389,7 +392,7 @@ function TableView({
                 <td
                   // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
                   key={column}
-                  className={`border border-border px-3 py-1.5 align-top ${align(column)}`}
+                  className={cn(CELL_LOOK, align(column))}
                 >
                   {column === 0 && marked(index) && <MarkedNote />}
                   <Inlines nodes={cell} />
@@ -436,11 +439,7 @@ function InlineView({ node, inLink }: { readonly node: Inline; readonly inLink: 
         </em>
       );
     case "code":
-      return (
-        <code className="rounded bg-surface-subtle px-1 py-0.5 font-mono text-[0.9em]">
-          {node.text}
-        </code>
-      );
+      return <code className={CODE_LOOK}>{node.text}</code>;
     case "break":
       return <br />;
     case "link":
@@ -468,7 +467,7 @@ function LinkView({ node }: { readonly node: Extract<Inline, { kind: "link" }> }
       title={node.href}
       rel="noopener noreferrer"
       {...(mail ? {} : { target: "_blank" })}
-      className="text-accent underline underline-offset-2"
+      className={LINK_LOOK}
     >
       {/* Without a label the address is the label. */}
       {hasContent(node.children) ? <Inlines nodes={node.children} inLink /> : node.href}
@@ -490,7 +489,7 @@ function PictureView({
   if (picture?.state !== "stored" || picture.url === undefined) {
     const key = picture?.state === "removed" ? "removed" : "missing";
     return (
-      <span className="my-1 inline-block rounded-md border border-border border-dashed px-3 py-2 text-sm text-text-muted">
+      <span className={NO_PICTURE_LOOK}>
         {t(`documents.picture.${key}`)}
         {node.alt !== "" && `: ${node.alt}`}
       </span>
@@ -503,7 +502,7 @@ function PictureView({
       alt={node.alt || (inLink ? t("documents.picture.noDescription") : "")}
       width={picture.width}
       height={picture.height}
-      className="h-auto max-w-full rounded-md print:max-h-[220mm] print:w-auto print:object-contain"
+      className={PICTURE_LOOK}
     />
   );
   // A button inside a link would be two things to press in one place.

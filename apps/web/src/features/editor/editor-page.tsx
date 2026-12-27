@@ -35,6 +35,7 @@ import { ApiRequestError, useRefs, useSession } from "../../lib/api";
 import { browserNavigation } from "../../lib/auth";
 import type { StoredDraft } from "../../lib/drafts";
 import { useDrafts } from "../../lib/drafts-context";
+import { useLeaveGuard } from "../../lib/leave-guard";
 import { DEFAULT_REF, refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
@@ -96,7 +97,7 @@ import { answersStore, changedSince, committedStore, hasFileChanges, saveTarget 
 import { SaveDialog, type SavedCommit } from "./save-dialog";
 import { OPEN_DIALOG, useSaveShortcut } from "./save-shortcut";
 import { documentListOf, needsText } from "./store-documents";
-import { type DraftMode, useDraftAutosave, useDraftMode, useLeaveGuard } from "./use-editor-drafts";
+import { type DraftMode, useDraftAutosave, useDraftMode } from "./use-editor-drafts";
 import {
   baseHasFile,
   changedFiles,

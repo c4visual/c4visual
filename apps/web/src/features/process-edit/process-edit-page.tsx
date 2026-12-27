@@ -689,7 +689,7 @@ export function ProcessEditPage(props: {
 /**
  * Whether a blocked navigation opens the sign-in because the session ended (the layout's
  * `useSignInWhenSessionEnds`), not after a sign-out (`signedOut`): the test of the Editor's
- * `leavesEditor`.
+ * `leavesPage` (`lib/leave-guard.ts`).
  */
 function opensSignIn(next: { readonly pathname: string; readonly search: unknown }): boolean {
   if (next.pathname !== LOGIN_PAGE_PATH) return false;

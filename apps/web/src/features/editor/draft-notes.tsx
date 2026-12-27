@@ -2,11 +2,11 @@ import { useTranslation } from "react-i18next";
 import { LeaveDialog as SharedLeaveDialog } from "../../components/leave-dialog";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import type { LeaveRequest } from "../../lib/leave-guard";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime, relativeTime } from "../../lib/relative-time";
 import { draftFileCount, type FoundDraft } from "./editor-drafts";
 import { Note } from "./note";
-import type { LeaveRequest } from "./use-editor-drafts";
 
 /** When a draft was written, as the app says "how long ago" ("vor 20 Min."), full on hover. */
 function useSavedAt(savedAt: string): { readonly text: string; readonly full: string } {

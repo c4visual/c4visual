@@ -4,6 +4,7 @@ import {
   type DocumentList,
   type FileChangeSet,
   type FileSet,
+  isDocumentPath,
 } from "@c4visual/model";
 
 // The `planHash` of `applyOperations` (ADR-0022): a stable hash of the resulting `FileChanges`.
@@ -15,9 +16,9 @@ import {
 /**
  * The SHA-256 (lowercase hex) of the change set's canonical JSON:
  * `{"upsert":[[path, content], …],"delete":[path, …]}`, both sorted by path (UTF-16 code units),
- * encoded as UTF-8. Independent of the order of the entries. When `base` holds the deleted files, their content ids join
- * as `"was":[[path, id], …]`: a file that changed since the preview is not deleted without asking again. A change set
- * without a deletion hashes as before.
+ * encoded as UTF-8. Independent of the order of the entries. When `base` holds the deleted files and the texts of
+ * documents that are replaced, their content ids join as `"was":[[path, id], …]`: a file that changed since the preview
+ * is not deleted, and a text not overwritten, without asking again. Every other change set hashes as before.
  */
 export function planHashOf(
   changes: FileChangeSet,
@@ -28,7 +29,9 @@ export function planHashOf(
     .sort(([a], [b]) => compareStrings(a, b));
   const deleted = [...changes.delete].sort(compareStrings);
   const documents = new Map((base?.documents ?? []).map(({ path, id }) => [path, id]));
-  const was = deleted.flatMap((path) => {
+  // Only a text comes as a whole from the client (`extraChanges`); a planner's edit of a file holds what else is in it.
+  const replaced = upsert.flatMap(([path]) => (isDocumentPath(path) ? [path] : []));
+  const was = [...deleted, ...replaced].flatMap((path) => {
     const text = base?.files.get(path);
     const id = text === undefined ? documents.get(path) : contentIdOf(text);
     return id == null ? [] : [[path, id] as const];
