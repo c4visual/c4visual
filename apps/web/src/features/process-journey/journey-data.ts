@@ -132,6 +132,19 @@ export function bpmnTasks(
   return tasks;
 }
 
+/** The diagram's badges with the number of each step's documents (`BpmnTaskInfo.documents`, ADR-0049). */
+export function withDocuments(
+  tasks: BpmnTaskInfoMap,
+  perStep: ReadonlyMap<string, number>,
+): BpmnTaskInfoMap {
+  if (perStep.size === 0) return tasks;
+  const next = new Map(Object.entries(tasks));
+  // No `mapped` without a step's entry, as `withComments`: a drawn task stays unlinked.
+  for (const [id, documents] of perStep)
+    next.set(id, { ...(next.get(id) ?? { systems: [], data: [] }), documents });
+  return Object.fromEntries(next);
+}
+
 /** The journey step numbers an item of the journey graph serves (`details.steps`). */
 export function stepsOfItem(graph: ViewGraph, id: string): readonly number[] {
   const node = graph.nodes.find((candidate) => candidate.id === id);

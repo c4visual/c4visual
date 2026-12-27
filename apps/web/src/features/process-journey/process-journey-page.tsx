@@ -15,7 +15,8 @@
  * carries that process in the diagram, the list and the details (`linked-process.tsx`), and
  * „Genutzt von“ lists the steps this process describes (`UsedBySection`, #489). The header's
  * status chip sets the review status directly (#402, `ReviewStatusChip`); „Statusverlauf“ below
- * lists its changes (`ReviewHistorySection`).
+ * lists its changes (`ReviewHistorySection`). The rail beside the Flow pane holds the comments and
+ * the instructions of the chosen step (`process-rail.tsx`, #561).
  */
 import {
   BpmnView,
@@ -46,13 +47,21 @@ import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import { type ProcessDocuments, processDocuments } from "../documents/process-documents";
+import {
+  type InstructionStep,
+  PresentationInstruction,
+  ProcessInstructions,
+  StepDocumentsMark,
+} from "../documents/process-instructions";
 import { OneFormProvider, useOneFormHost } from "../edit/one-form";
 import { SectionSentLine } from "../edit/section-edit";
 import type { EditSubmitted } from "../edit/submit";
 import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
 import { isGhost } from "../landscape/drill-down";
+import { EMPTY_DRAFT } from "../process-comments/comment-entry";
 import { openCommentsOn } from "../process-comments/comments-data";
-import { CommentsRow, ProcessCommentsRail } from "../process-comments/comments-rail";
+import { ProcessCommentsPanel } from "../process-comments/comments-panel";
 import {
   PresentationComment,
   StepComments,
@@ -100,11 +109,13 @@ import {
   shownStepFindings,
   stepById,
   stepsOfItem,
+  withDocuments,
 } from "./journey-data";
 import { type JourneySystem, NO_SYSTEM, stepsOnSystem } from "./journey-search";
 import { LinkedProcessCard, LinkedProcessChip } from "./linked-process";
 import { ProcessEditMenu } from "./process-edit-menu";
 import { CoverageChip } from "./process-list-page";
+import { ProcessRail, RailRow } from "./process-rail";
 import { ReviewHistorySection } from "./review-history-section";
 import { ReviewStatusChip } from "./review-status-chip";
 import { StepLinkEdit } from "./step-link-edit";
@@ -558,6 +569,12 @@ function Journey(props: {
   const entry = useStepLinkEntry(currentRef, props.process);
   // Comments on the process and its steps (ADR-0044), on `main` only.
   const comments = useJourneyComments(currentRef, props.process.key);
+  const commentDraft = useRef(EMPTY_DRAFT);
+  // The documents of the process and its steps (ADR-0049), on every ref.
+  const documents = useMemo(
+    () => processDocuments(compiled, props.process),
+    [compiled, props.process],
+  );
   const marks = useFlowMarks(props.overlay, compiled, props.process, currentRef);
   const markLabels = useMemo(
     () => diagnosticLabels(compiled.model, audience, props.overlay.query.data),
@@ -567,6 +584,10 @@ function Journey(props: {
   // The chosen step's id, mirrored to the address; an id the journey does not have chooses none.
   const [chosenId, setChosenId] = useState(props.step);
   const chosenStep = chosenId === undefined ? undefined : stepById(journey, chosenId)?.number;
+  // A task that is only drawn has no details below, but it may have a document (ADR-0049 §2).
+  const drawnTask = chosenId === undefined ? undefined : drawnStep(journey, documents, chosenId);
+  // Counts the choices, for the instructions: the same step chosen again starts them over.
+  const [choice, setChoice] = useState(0);
   // The step whose form is open, and the last submit's status line (step id, what it wrote).
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const [sent, setSent] = useState<
@@ -583,8 +604,10 @@ function Journey(props: {
     () => (props.system === undefined ? NO_STEPS : stepsOnSystem(journey, props.system)),
     [journey, props.system],
   );
-  const preset = chosenStep === undefined && canvasItem === null ? systemSteps : NO_STEPS;
-  const stepNumber = chosenStep ?? systemSteps[0] ?? initialStep(journey);
+  const chosenAny = chosenStep !== undefined || drawnTask !== undefined;
+  const preset = !chosenAny && canvasItem === null ? systemSteps : NO_STEPS;
+  const stepNumber =
+    drawnTask === undefined ? (chosenStep ?? systemSteps[0] ?? initialStep(journey)) : undefined;
   const step = journey.steps.find((candidate) => candidate.number === stepNumber);
   const writeStep = useSelectionParam({
     param: props.step,
@@ -592,15 +615,18 @@ function Journey(props: {
     onOutside: (id) =>
       oneForm.claim(STEP_CHOICE, () => {
         setChosenId(id);
+        setChoice((count) => count + 1);
         setEditing(undefined);
         setCanvasItem(null);
       }),
   });
-  const choose = (number: number) => {
-    const id = journey.steps.find((candidate) => candidate.number === number)?.id;
-    if (id === undefined) return;
+  const chooseId = (id: string) => {
     setChosenId(id);
     writeStep(id);
+  };
+  const choose = (number: number) => {
+    const id = journey.steps.find((candidate) => candidate.number === number)?.id;
+    if (id !== undefined) chooseId(id);
   };
   // Another step closes the form, silently or after "Verwerfen"; the step shown keeps it open.
   const showStep = (number: number, then?: () => void) => {
@@ -608,11 +634,13 @@ function Journey(props: {
       // Choosing the step shown ends the matrix cell's highlight of the other steps, and makes it
       // the chosen one, the target of the presentation's „Kommentar“ (#425).
       if (chosenStep === undefined) choose(number);
+      setChoice((count) => count + 1);
       then?.();
       return;
     }
     oneForm.claim(STEP_CHOICE, () => {
       choose(number);
+      setChoice((count) => count + 1);
       setEditing(undefined);
       then?.();
     });
@@ -628,8 +656,12 @@ function Journey(props: {
   );
 
   const tasks = useMemo(
-    () => withComments(bpmnTasks(journey, compiled, pt, technical), comments.perStep),
-    [journey, compiled, pt, technical, comments.perStep],
+    () =>
+      withDocuments(
+        withComments(bpmnTasks(journey, compiled, pt, technical), comments.perStep),
+        documents.perStep,
+      ),
+    [journey, compiled, pt, technical, comments.perStep, documents.perStep],
   );
   const hovered = hoveredTask === null ? undefined : stepById(journey, hoveredTask);
   // A matrix cell selects its system in the journey pane (a system with modules: its own card).
@@ -649,15 +681,31 @@ function Journey(props: {
             : [],
     [canvasItem, graph, preset, step],
   );
+  const drawnId = canvasItem === null ? drawnTask?.id : undefined;
   const highlighted = useMemo(
-    () => journey.steps.filter((s) => highlightedSteps.includes(s.number)).map((s) => s.id),
-    [journey, highlightedSteps],
+    () =>
+      drawnId === undefined
+        ? journey.steps.filter((s) => highlightedSteps.includes(s.number)).map((s) => s.id)
+        : [drawnId],
+    [journey, highlightedSteps, drawnId],
   );
 
-  const selectTask = (id: string) => {
+  const selectTask = (id: string, then?: () => void) => {
+    const show = () => {
+      setCanvasItem(null);
+      then?.();
+    };
     const found = stepById(journey, id);
-    if (found === undefined) return;
-    showStep(found.number, () => setCanvasItem(null));
+    if (found !== undefined) {
+      showStep(found.number, show);
+    } else if (drawnStep(journey, documents, id) !== undefined) {
+      oneForm.claim(STEP_CHOICE, () => {
+        chooseId(id);
+        setChoice((count) => count + 1);
+        setEditing(undefined);
+        show();
+      });
+    }
   };
   // A ghost of the change overlay is only in the base: it selects nothing.
   const selectItem = (chosen: string | null) => {
@@ -668,11 +716,13 @@ function Journey(props: {
   };
 
   // The step clicked on the diagram or in the list: the target of the rail's comment (#450) and
-  // of the presentation bar's.
+  // of the presentation bar's, and the step whose instructions both show (#561).
   const chosen =
-    chosenStep === undefined || step === undefined
+    drawnTask ??
+    (chosenStep === undefined || step === undefined
       ? undefined
-      : { id: step.id, name: step.name ?? step.id };
+      : { id: step.id, name: step.name ?? step.id });
+  const instructionStep: InstructionStep = { chosen, choice, choose: selectTask };
   // The rail opened or collapsed changes the Flow panel's width: the diagram is fitted to it, as
   // „Alles einpassen“, two frames on, once the view has taken its new size (#450).
   const refitFlow = () => {
@@ -705,6 +755,7 @@ function Journey(props: {
           onSelect={setStep}
           technical={technical}
           comments={comments.perStep}
+          documents={documents.perStep}
         />
       ) : xml.data !== undefined ? (
         // Marked, the diagram keeps its height and the removed tasks and the legend's change line
@@ -742,6 +793,11 @@ function Journey(props: {
                       {...(chosen === undefined ? {} : { step: chosen })}
                     />
                   )}
+                  <PresentationInstruction
+                    currentRef={currentRef}
+                    documents={documents}
+                    step={instructionStep}
+                  />
                   <ReviewStatusChip
                     model={compiled.model}
                     process={props.process}
@@ -784,7 +840,7 @@ function Journey(props: {
             highlighted={highlighted}
             scrollToHighlighted
             onTaskHover={setHoveredTask}
-            onTaskSelect={selectTask}
+            onTaskSelect={(id) => selectTask(id)}
             label={t("explore.journey.bpmnLabel", {
               name: nameOf(compiled.model, journey.process),
             })}
@@ -803,22 +859,49 @@ function Journey(props: {
 
   return (
     <OneFormProvider value={oneForm}>
-      {comments.shown ? (
-        // „Kommentare“ as a rail beside the Flow panel, below it in a narrow window (#450).
-        <CommentsRow
+      {comments.shown || documents.count > 0 || documents.missing ? (
+        // „Kommentare“ and „Anleitungen“ as a rail beside the Flow panel, below it in a narrow
+        // window (#450, #561). Without comments (another ref) only where there is something to read.
+        <RailRow
           flow={flow}
           rail={
-            <ProcessCommentsRail
-              process={props.process.key}
-              comments={comments.comments}
-              failed={comments.failed}
-              mayWrite={comments.mayWrite}
-              {...(chosen === undefined ? {} : { step: chosen })}
-              stepName={(id) => {
-                const found = stepById(journey, id);
-                return found === undefined ? undefined : (found.name ?? found.id);
+            <ProcessRail
+              {...(comments.shown
+                ? {
+                    comments: {
+                      open: comments.comments?.filter(({ state }) => state === "open").length,
+                      panel: (
+                        <ProcessCommentsPanel
+                          process={props.process.key}
+                          comments={comments.comments}
+                          failed={comments.failed}
+                          mayWrite={comments.mayWrite}
+                          draft={commentDraft}
+                          {...(chosen === undefined ? {} : { step: chosen })}
+                          stepName={(id) => {
+                            const found = stepById(journey, id);
+                            return found === undefined
+                              ? drawnStep(journey, documents, id)?.name
+                              : (found.name ?? found.id);
+                          }}
+                          onSelectStep={(id) => selectTask(id)}
+                        />
+                      ),
+                    },
+                  }
+                : {})}
+              instructions={{
+                count: documents.count,
+                panel: (visible) => (
+                  <ProcessInstructions
+                    currentRef={currentRef}
+                    documents={documents}
+                    step={instructionStep}
+                    visible={visible}
+                    className="min-h-0 flex-1"
+                  />
+                ),
               }}
-              onSelectStep={(id) => selectTask(id)}
               onToggle={refitFlow}
             />
           }
@@ -912,6 +995,17 @@ function Journey(props: {
 
 const NO_STEPS: readonly number[] = [];
 
+/** A task with a document that the drawing has and the journey does not: no `step` declares it. */
+function drawnStep(
+  journey: ViewJourney,
+  documents: ProcessDocuments,
+  id: string,
+): { readonly id: string; readonly name: string } | undefined {
+  if (stepById(journey, id) !== undefined) return undefined;
+  const found = documents.groups.find(({ step }) => step?.id === id)?.step;
+  return found?.shown === true ? { id, name: found.name } : undefined;
+}
+
 /** „Systemnamen anzeigen“: the Flow pane's toggle, also in the presentation bar. */
 function SystemNamesToggle(props: { readonly pressed: boolean; readonly onToggle: () => void }) {
   const { t } = useTranslation();
@@ -955,6 +1049,8 @@ function StepList(props: {
   readonly technical: boolean;
   /** Open comments per step id (ADR-0044). */
   readonly comments: Readonly<Record<string, number>>;
+  /** Documents per step id (ADR-0049). */
+  readonly documents: ReadonlyMap<string, number>;
 }) {
   const { t } = useTranslation();
   return (
@@ -988,6 +1084,7 @@ function StepList(props: {
             {step.calls !== undefined && (
               <LinkedProcessChip name={linkedProcessName(props.journey.refs, step.calls)} />
             )}
+            <StepDocumentsMark count={props.documents.get(step.id) ?? 0} />
             {(props.comments[step.id] ?? 0) > 0 && (
               <span
                 className="inline-flex items-center gap-1 rounded border border-border-control px-1.5 text-text-2 text-xs"

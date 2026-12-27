@@ -10,7 +10,7 @@ import {
   type ProcessCommentKind,
 } from "@c4visual/api-contract";
 import type { ProcessKey } from "@c4visual/model";
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useOpenForm } from "../edit/one-form";
@@ -22,6 +22,14 @@ export const COMMENT_TEXTAREA =
 export const COMMENT_SELECT =
   "box-border min-h-9 rounded-lg border border-border-input bg-surface px-2 text-sm text-text";
 
+/** What is typed and not sent yet. Held by the parent of an entry that goes away and comes back. */
+export interface CommentDraft {
+  readonly text: string;
+  readonly kind: ProcessCommentKind;
+}
+
+export const EMPTY_DRAFT: CommentDraft = { text: "", kind: DEFAULT_PROCESS_COMMENT_KIND };
+
 export function CommentEntry(props: {
   readonly process: ProcessKey;
   /** The step's id; absent: the process as a whole. */
@@ -30,6 +38,11 @@ export function CommentEntry(props: {
   readonly label: string;
   /** Takes the focus when it appears (opened from a button). */
   readonly autoFocus?: boolean;
+  /**
+   * Keeps the typed text and kind while the entry is not shown: the rail collapsed, the presentation's popover closed
+   * to read an instruction (#561). „Abbrechen“ and a saved comment empty it.
+   */
+  readonly draft?: RefObject<CommentDraft>;
   /** A cancel button that closes the entry; absent: no cancel. */
   readonly onCancel?: () => void;
   /** After a comment was saved. */
@@ -42,11 +55,12 @@ export function CommentEntry(props: {
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [text, setText] = useState("");
-  const [kind, setKind] = useState<ProcessCommentKind>(DEFAULT_PROCESS_COMMENT_KIND);
-  const [sent, setSent] = useState(false);
+  const own = useRef(EMPTY_DRAFT);
   // The text and kind as typed now: a save that arrives later clears only what it sent.
-  const current = useRef({ text, kind });
+  const current = props.draft ?? own;
+  const [text, setText] = useState(() => current.current.text);
+  const [kind, setKind] = useState(() => current.current.kind);
+  const [sent, setSent] = useState(false);
   current.current = { text, kind };
   const field = useRef<HTMLTextAreaElement>(null);
   const { create } = useCommentWrites();
@@ -68,9 +82,10 @@ export function CommentEntry(props: {
   const send = () => {
     if (!isCommentBody(text) || create.isPending) return;
     const sentText = text;
-    create.mutate(
+    const saved = create.mutateAsync(
       { process: props.process, step: props.step, kind, body: text },
       {
+        // Only while the entry is still shown.
         onSuccess: () => {
           // What was typed after sending stays (#425): the sent text goes, the rest remains.
           const now = current.current.text;
@@ -88,6 +103,14 @@ export function CommentEntry(props: {
           props.onSent?.();
         },
       },
+    );
+    saved.then(
+      () => {
+        // The entry may be gone by now: what was sent must not come back with its draft.
+        if (current.current.text === sentText) current.current = EMPTY_DRAFT;
+      },
+      // Shown by the entry (`create.isError`); the text stays.
+      () => {},
     );
   };
 
@@ -143,7 +166,15 @@ export function CommentEntry(props: {
         </select>
         <span className="flex-1" />
         {props.onCancel !== undefined && (
-          <Button type="button" className="min-h-9" onClick={props.onCancel}>
+          <Button
+            type="button"
+            className="min-h-9"
+            onClick={() => {
+              setText("");
+              current.current = EMPTY_DRAFT;
+              props.onCancel?.();
+            }}
+          >
             {t("explore.comments.entry.cancel")}
           </Button>
         )}

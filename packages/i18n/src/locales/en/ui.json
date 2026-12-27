@@ -1181,6 +1181,8 @@
       "writes": "writes: {{data}}"
     },
     "diagram": "BPMN diagram",
+    "documents_one": "{{count}} instruction",
+    "documents_other": "{{count}} instructions",
     "error": "The BPMN diagram could not be loaded.",
     "keyboardHint": "Tab reaches the element buttons. Activate a selected element again to focus the canvas for existing shortcuts; Tab leaves it. Drawing with the palette or context pad still requires a pointer. Use the task list and form fields to edit links with the keyboard.",
     "kind": {
@@ -1193,6 +1195,7 @@
     },
     "legend": {
       "comments": "open comments",
+      "documents": "has an instruction",
       "label": "Legend",
       "linkedProcess": "linked process",
       "system": "System"
@@ -1870,6 +1873,17 @@
       "noVersion": "Version not known",
       "scenario": "Scenario {{name}}: valid from go-live",
       "version": "As of {{date}} · Version {{id}}"
+    },
+    "process": {
+      "all": "All instructions ({{count}})",
+      "from": "from the process “{{process}}”",
+      "missing": "There is no work instruction for this process yet.",
+      "none": "There are no documents for this process.",
+      "open": "Open",
+      "present": "Instruction",
+      "step": "Step “{{step}}”",
+      "title": "Instructions",
+      "whole": "For the whole process"
     },
     "text": {
       "asWritten": "The text could not be laid out. It is shown here as it is written.",
@@ -3407,11 +3421,6 @@
         "title": "Comments"
       },
       "presentButton": "Comment",
-      "rail": {
-        "collapse": "Collapse comments",
-        "expand": "Expand comments",
-        "expandCount": "Expand comments, {{count}} open"
-      },
       "replies": "Replies",
       "reply": {
         "label": "Your reply",
@@ -4563,6 +4572,13 @@
       "steps_one": "{{count}} step",
       "steps_other": "{{count}} steps",
       "title": "Value streams"
+    },
+    "rail": {
+      "collapse": "Collapse comments and instructions",
+      "collapseInstructions": "Collapse instructions",
+      "expand": "Expand comments and instructions",
+      "expandInstructions": "Expand instructions",
+      "title": "Comments and instructions"
     },
     "removeProcess": {
       "action": "Delete process",

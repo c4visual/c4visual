@@ -63,6 +63,8 @@ export interface BpmnTaskOverlay {
   readonly changes: readonly BpmnChangeKind[];
   /** Open comments on the step (`BpmnTaskInfo.comments`); 0 for none. */
   readonly comments: number;
+  /** Documents of the step (`BpmnTaskInfo.documents`); 0 for none. */
+  readonly documents: number;
   /** Name of the process that describes the step (`BpmnTaskInfo.linkedProcess`). Absent: none. */
   readonly linkedProcess?: string;
 }
@@ -111,7 +113,7 @@ function overlayOf(
 ): BpmnTaskOverlay {
   const data = info?.data ?? [];
   // Without an entry (or its flag) only tasks count as unmapped (the "not linked" marker): an
-  // event or a gateway with only comments is no unlinked step (#425); with one, its flag.
+  // event or a gateway with only comments or documents is no unlinked step (#425); with one, its flag.
   const unmapped = info?.mapped === undefined ? node.task : !info.mapped;
   const findings = findingsOf(info?.findings ?? [], unmapped);
   const severity = findings[0]?.severity;
@@ -130,6 +132,7 @@ function overlayOf(
     ...(severity === undefined ? {} : { severity }),
     changes,
     comments: Math.max(0, Math.floor(info?.comments ?? 0)),
+    documents: Math.max(0, Math.floor(info?.documents ?? 0)),
     ...(info?.linkedProcess === undefined ? {} : { linkedProcess: info.linkedProcess.label }),
   };
 }

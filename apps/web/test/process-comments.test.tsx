@@ -149,15 +149,15 @@ describe("comments on the process page", () => {
       routes,
     });
     await shown(queryClient);
-    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    const panel = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
     // „Kommentare (2)“: the open ones, „2 offen“ for a screen reader.
     await waitFor(() =>
-      expect(within(panel).getByRole("heading", { level: 2 }).textContent).toBe(
+      expect(within(panel).getByRole("tab", { selected: true }).textContent).toBe(
         "Kommentare (2), 2 offen",
       ),
     );
     // Beside the Flow panel, in one row with it.
-    const row = panel.closest("[data-comments-row]") as HTMLElement;
+    const row = panel.closest("[data-rail-row]") as HTMLElement;
     expect(within(row).getByRole("region", { name: "Ablauf" })).toBeTruthy();
     const listed = () =>
       [...panel.querySelectorAll<HTMLElement>("[data-comment]")].map(
@@ -186,7 +186,7 @@ describe("comments on the process page", () => {
       routes,
     });
     await shown(queryClient);
-    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    const panel = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
     const field = await within(panel).findByLabelText("Kommentar zum Prozess");
     expect((within(panel).getByLabelText("Art") as HTMLSelectElement).value).toBe("note");
     await user.click(field);
@@ -222,7 +222,7 @@ describe("comments on the process page", () => {
       routes,
     });
     await shown(queryClient);
-    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    const panel = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
     // No step clicked yet: the process, and no „Bezug“.
     expect(await within(panel).findByLabelText("Kommentar zum Prozess")).toBeTruthy();
     expect(within(panel).queryByLabelText("Bezug")).toBeNull();
@@ -267,20 +267,22 @@ describe("comments on the process page", () => {
     });
     await shown(first.queryClient);
     // Never chosen: collapsed, so the diagram has the Flow panel's whole width.
-    const strip = await screen.findByRole("region", { name: "Kommentare" });
-    expect(strip.dataset.commentsRail).toBe("collapsed");
+    const strip = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
+    expect(strip.dataset.processRail).toBe("collapsed");
     expect(within(strip).queryByLabelText("Kommentar zum Prozess")).toBeNull();
     expect(strip.querySelector("[data-comment]")).toBeNull();
     const expand = await within(strip).findByRole("button", {
-      name: "Kommentare aufklappen, 2 offen",
+      name: "Kommentare und Anleitungen aufklappen, 2 offene Kommentare, 0 Anleitungen",
     });
     expect(expand.getAttribute("aria-expanded")).toBe("false");
     // The keyboard opens it; the focus moves to the collapse button, the diagram is fitted again.
     expand.focus();
     await first.user.keyboard("{Enter}");
-    const panel = screen.getByRole("region", { name: "Kommentare" });
-    expect(panel.dataset.commentsRail).toBe("open");
-    const collapse = within(panel).getByRole("button", { name: "Kommentare einklappen" });
+    const panel = screen.getByRole("region", { name: "Kommentare und Anleitungen" });
+    expect(panel.dataset.processRail).toBe("open");
+    const collapse = within(panel).getByRole("button", {
+      name: "Kommentare und Anleitungen einklappen",
+    });
     expect(collapse.getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement).toBe(collapse);
     expect(within(panel).getByLabelText("Kommentar zum Prozess")).toBeTruthy();
@@ -295,13 +297,17 @@ describe("comments on the process page", () => {
       routes,
     });
     await shown(second.queryClient);
-    const again = await screen.findByRole("region", { name: "Kommentare" });
-    expect(again.dataset.commentsRail).toBe("open");
-    await second.user.click(within(again).getByRole("button", { name: "Kommentare einklappen" }));
-    const collapsed = screen.getByRole("region", { name: "Kommentare" });
-    expect(collapsed.dataset.commentsRail).toBe("collapsed");
+    const again = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
+    expect(again.dataset.processRail).toBe("open");
+    await second.user.click(
+      within(again).getByRole("button", { name: "Kommentare und Anleitungen einklappen" }),
+    );
+    const collapsed = screen.getByRole("region", { name: "Kommentare und Anleitungen" });
+    expect(collapsed.dataset.processRail).toBe("collapsed");
     expect(document.activeElement).toBe(
-      within(collapsed).getByRole("button", { name: "Kommentare aufklappen, 2 offen" }),
+      within(collapsed).getByRole("button", {
+        name: "Kommentare und Anleitungen aufklappen, 2 offene Kommentare, 0 Anleitungen",
+      }),
     );
     expect(localStorage.getItem("c4v.processComments.rail")).toBe("collapsed");
   });
@@ -467,7 +473,7 @@ describe("comments on the process page", () => {
       routes,
     });
     await shown(queryClient);
-    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    const panel = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
     const field = (await within(panel).findByLabelText(
       "Kommentar zum Prozess",
     )) as HTMLTextAreaElement;
@@ -510,7 +516,7 @@ describe("comments on the process page", () => {
       routes,
     });
     await shown(first.queryClient);
-    expect(screen.queryByRole("region", { name: "Kommentare" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Kommentare und Anleitungen" })).toBeNull();
     first.unmount();
 
     const visitor = await renderApp({
@@ -520,7 +526,7 @@ describe("comments on the process page", () => {
       session: session({ role: "viewer", visitor: true }),
     });
     await shown(visitor.queryClient);
-    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    const panel = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
     await waitFor(() => expect(panel.querySelectorAll("[data-comment]")).toHaveLength(2));
     expect(within(panel).queryByLabelText("Kommentar zum Prozess")).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Antworten" })).toBeNull();
@@ -546,7 +552,7 @@ describe("a comment's thread (#425)", () => {
       routes,
     });
     await shown(rendered.queryClient);
-    const panel = await screen.findByRole("region", { name: "Kommentare" });
+    const panel = await screen.findByRole("region", { name: "Kommentare und Anleitungen" });
     return { ...rendered, panel, requests };
   }
 

@@ -9,12 +9,12 @@ import type { BpmnTaskInfoMap } from "@c4visual/diagram-ui";
 import type { ProcessKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { MessageSquarePlusIcon } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useSession } from "../../lib/api";
-import { COMMENT_SELECT, CommentEntry } from "./comment-entry";
+import { COMMENT_SELECT, CommentEntry, EMPTY_DRAFT } from "./comment-entry";
 import {
   COMMENTS_REF,
   mayComment,
@@ -126,6 +126,8 @@ export function PresentationComment(props: {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [onStep, setOnStep] = useState(true);
+  // „Anleitung“ beside it closes the popover: the typed text waits (#561).
+  const draft = useRef(EMPTY_DRAFT);
   const step = onStep ? props.step : undefined;
   return (
     <Popover
@@ -166,6 +168,7 @@ export function PresentationComment(props: {
         {/* No key per target: changing „Bezug“ keeps the text and kind typed so far (#425). */}
         <CommentEntry
           process={props.process}
+          draft={draft}
           {...(step === undefined ? {} : { step: step.id })}
           label={
             step === undefined

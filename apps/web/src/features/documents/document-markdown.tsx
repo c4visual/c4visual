@@ -11,11 +11,16 @@ type StoredPicture = DocumentPicture & { readonly url: string };
 
 /** What the parts of one text share. */
 interface Shown {
+  readonly dense: boolean;
   readonly pictures: ReadonlyMap<string, DocumentPicture>;
   readonly enlarge: (picture: StoredPicture, alt: string) => void;
 }
 
-const ShownContext = createContext<Shown>({ pictures: new Map(), enlarge: () => {} });
+const ShownContext = createContext<Shown>({
+  dense: false,
+  pictures: new Map(),
+  enlarge: () => {},
+});
 
 /** A text and its tree: `undefined` while it is read, `null` when a page cannot draw it. */
 export function useMarkdownTree(text: string): readonly Block[] | null | undefined {
@@ -41,6 +46,7 @@ export function DocumentMarkdown(props: {
   readonly text: string;
   readonly pictures: readonly DocumentPicture[];
   readonly headingLevel?: number;
+  readonly dense?: boolean;
 }) {
   const tree = useMarkdownTree(props.text);
   // A new text is a new view: a picture enlarged in the old one does not stay open.
@@ -50,7 +56,7 @@ export function DocumentMarkdown(props: {
 /**
  * {@link DocumentMarkdown} of a text that was read already. `headingLevel` is the level of the text's first-level
  * headings, one below the heading of the page around it; `marked` the parts that stand out, by their place
- * (`differing-blocks.ts`).
+ * (`differing-blocks.ts`). `dense`: the smaller type of a narrow column beside a diagram.
  */
 export function MarkdownView({
   text,
@@ -58,12 +64,14 @@ export function MarkdownView({
   pictures,
   headingLevel = 2,
   marked,
+  dense = false,
 }: {
   readonly text: string;
   readonly tree: readonly Block[] | null | undefined;
   readonly pictures: readonly DocumentPicture[];
   readonly headingLevel?: number;
   readonly marked?: ReadonlySet<string>;
+  readonly dense?: boolean;
 }) {
   const { t } = useTranslation();
   const [large, setLarge] = useState<{ picture: StoredPicture; alt: string }>();
@@ -83,12 +91,19 @@ export function MarkdownView({
     );
   }
   const shown: Shown = {
+    dense,
     pictures: new Map(pictures.map((picture) => [picture.hash, picture])),
     enlarge: (picture, alt) => setLarge({ picture, alt }),
   };
   return (
     <ShownContext value={shown}>
-      <div className="space-y-3 break-words text-base leading-7" data-document-text>
+      <div
+        className={cn(
+          "break-words",
+          dense ? "space-y-2.5 text-sm leading-6" : "space-y-3 text-base leading-7",
+        )}
+        data-document-text
+      >
         {marked === undefined ? (
           <Blocks blocks={tree} heading={headingLevel} />
         ) : (
@@ -173,7 +188,31 @@ function Blocks({
   ));
 }
 
+const DENSE_HEADING_SIZE = ["text-lg", "text-base", "text-sm", "text-sm", "text-sm", "text-sm"];
 const HEADING_SIZE = ["text-2xl", "text-xl", "text-lg", "text-base", "text-base", "text-base"];
+
+function HeadingView({
+  block,
+  heading,
+}: {
+  readonly block: Extract<Block, { kind: "heading" }>;
+  readonly heading: number;
+}) {
+  const { dense } = useContext(ShownContext);
+  const Heading = `h${Math.min(6, block.level + heading - 1)}` as "h2";
+  const sizes = dense ? DENSE_HEADING_SIZE : HEADING_SIZE;
+  return (
+    <Heading
+      className={cn(
+        "break-after-avoid font-semibold leading-snug",
+        dense ? "pt-2" : "pt-3",
+        sizes[block.level - 1],
+      )}
+    >
+      <Inlines nodes={block.children} />
+    </Heading>
+  );
+}
 
 function BlockView({
   block,
@@ -185,16 +224,8 @@ function BlockView({
   readonly marked?: IsMarked;
 }) {
   switch (block.kind) {
-    case "heading": {
-      const Heading = `h${Math.min(6, block.level + heading - 1)}` as "h2";
-      return (
-        <Heading
-          className={`break-after-avoid pt-3 font-semibold leading-snug ${HEADING_SIZE[block.level - 1]}`}
-        >
-          <Inlines nodes={block.children} />
-        </Heading>
-      );
-    }
+    case "heading":
+      return <HeadingView block={block} heading={heading} />;
     case "paragraph":
       return (
         <p>

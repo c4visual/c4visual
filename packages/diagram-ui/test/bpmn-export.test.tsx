@@ -384,9 +384,9 @@ test("refuses excessive SVG nodes before allocating a DOM tree", () => {
   expect(parse).not.toHaveBeenCalled();
 });
 
-test("a skipped comment chip leaves no room in the export: the row reads as without it (#425)", () => {
-  /** A findings row of 100 px: with the comment chip first, or without it. */
-  const capture = (comments: boolean) => {
+test("skipped chips leave no room in the export: the row reads as without them (#425, #561)", () => {
+  /** A findings row of 100 px, with so many skipped chips first: a comment's, a document's. */
+  const capture = (chips: 0 | 1 | 2) => {
     const source = document.createElement("div");
     const row = document.createElement("div");
     row.className = "flex overflow-hidden";
@@ -401,13 +401,17 @@ test("a skipped comment chip leaves no room in the export: the row reads as with
     ]);
     // The label is 80 px with 6 px padding: it fits in 92 px, not in the 70 px beside the chip.
     let label = DOMRect.fromRect({ x: 6, y: 0, width: 80, height: 16 });
-    if (comments) {
-      const chip = document.createElement("span");
-      chip.className = "bg-accent-tint";
-      chip.dataset.exportSkip = "";
-      chip.textContent = "2";
-      row.append(chip);
-      boxes.set(chip, DOMRect.fromRect({ x: 0, y: 0, width: 26, height: 16 }));
+    if (chips > 0) {
+      // 30 px together with the gaps, one chip or two.
+      for (let index = 0; index < chips; index++) {
+        const chip = document.createElement("span");
+        chip.className = "bg-accent-tint";
+        chip.dataset.exportSkip = "";
+        chip.textContent = "2";
+        row.append(chip);
+        const width = 30 / chips;
+        boxes.set(chip, DOMRect.fromRect({ x: index * width, y: 0, width: width - 4, height: 16 }));
+      }
       boxes.set(finding, DOMRect.fromRect({ x: 30, y: 0, width: 70, height: 16 }));
       label = DOMRect.fromRect({ x: 36, y: 0, width: 80, height: 16 });
     } else boxes.set(finding, DOMRect.fromRect({ x: 0, y: 0, width: 92, height: 16 }));
@@ -439,7 +443,8 @@ test("a skipped comment chip leaves no room in the export: the row reads as with
       vi.restoreAllMocks();
     }
   };
-  const without = capture(false);
+  const without = capture(0);
   expect(without).toEqual(["0", "92", "6"]);
-  expect(capture(true)).toEqual(without);
+  expect(capture(1)).toEqual(without);
+  expect(capture(2)).toEqual(without);
 });

@@ -1181,6 +1181,8 @@
       "writes": "schreibt: {{data}}"
     },
     "diagram": "BPMN-Diagramm",
+    "documents_one": "{{count}} Anleitung",
+    "documents_other": "{{count}} Anleitungen",
     "error": "Das BPMN-Diagramm konnte nicht geladen werden.",
     "keyboardHint": "Tab erreicht die Element-Schaltflächen. Aktivieren Sie ein ausgewähltes Element erneut, um die Zeichenfläche für vorhandene Tastenkürzel zu fokussieren; Tab verlässt sie. Das Zeichnen mit Palette oder Kontextmenü benötigt weiterhin eine Maus. Verknüpfungen bearbeiten Sie per Tastatur in Aufgabenliste und Formularfeldern.",
     "kind": {
@@ -1193,6 +1195,7 @@
     },
     "legend": {
       "comments": "offene Kommentare",
+      "documents": "Anleitung vorhanden",
       "label": "Legende",
       "linkedProcess": "verknüpfter Prozess",
       "system": "System"
@@ -1870,6 +1873,17 @@
       "noVersion": "Stand nicht ermittelbar",
       "scenario": "Szenario {{name}}: gilt ab Go-live",
       "version": "Stand {{date}} · Version {{id}}"
+    },
+    "process": {
+      "all": "Alle Anleitungen ({{count}})",
+      "from": "aus dem Prozess „{{process}}“",
+      "missing": "Für diesen Prozess gibt es noch keine Arbeitsanweisung.",
+      "none": "Zu diesem Prozess gibt es keine Dokumente.",
+      "open": "Öffnen",
+      "present": "Anleitung",
+      "step": "Schritt „{{step}}“",
+      "title": "Anleitungen",
+      "whole": "Zum ganzen Prozess"
     },
     "text": {
       "asWritten": "Der Text ließ sich nicht aufbereiten. Er steht hier so, wie er geschrieben ist.",
@@ -3407,11 +3421,6 @@
         "title": "Kommentare"
       },
       "presentButton": "Kommentar",
-      "rail": {
-        "collapse": "Kommentare einklappen",
-        "expand": "Kommentare aufklappen",
-        "expandCount": "Kommentare aufklappen, {{count}} offen"
-      },
       "replies": "Antworten",
       "reply": {
         "label": "Ihre Antwort",
@@ -4563,6 +4572,13 @@
       "steps_one": "{{count}} Schritt",
       "steps_other": "{{count}} Schritte",
       "title": "Wertströme"
+    },
+    "rail": {
+      "collapse": "Kommentare und Anleitungen einklappen",
+      "collapseInstructions": "Anleitungen einklappen",
+      "expand": "Kommentare und Anleitungen aufklappen",
+      "expandInstructions": "Anleitungen aufklappen",
+      "title": "Kommentare und Anleitungen"
     },
     "removeProcess": {
       "action": "Prozess löschen",

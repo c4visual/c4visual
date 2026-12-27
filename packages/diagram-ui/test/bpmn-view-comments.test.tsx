@@ -53,3 +53,40 @@ describe("BpmnView with open comments", () => {
     expect(taskOverlays([node], { a: { ...empty, comments: 3 } })[0]?.comments).toBe(3);
   });
 });
+
+describe("BpmnView with documents of the steps (ADR-0049, #561)", () => {
+  test("a mark of its own beside the comments, in the description and the legend, never in an export", async () => {
+    const { container } = await renderBpmnView({
+      xml: orderToCashXml,
+      tasks: { ...o2cTasks, Task_Angebot: { ...info("Task_Angebot"), comments: 2, documents: 1 } },
+    });
+    const chip = container.querySelector<HTMLElement>('.c4v-bpmn-slot [data-chip="documents"]');
+    const comments = container.querySelector<HTMLElement>('.c4v-bpmn-slot [data-chip="comments"]');
+    expect(container.querySelectorAll('.c4v-bpmn-slot [data-chip="documents"]')).toHaveLength(1);
+    expect(comments?.nextElementSibling).toBe(chip);
+    // Without a number and with another icon: no second count beside the comments'.
+    expect(chip?.textContent).toBe("");
+    expect(chip?.querySelector("svg")?.innerHTML).not.toBe(
+      comments?.querySelector("svg")?.innerHTML,
+    );
+    expect(chip?.hasAttribute("data-export-skip")).toBe(true);
+    expect(chip?.className).not.toMatch(/(error|warning|info)-/);
+    expect(
+      screen.getByRole("button", {
+        name: "Angebot erstellen",
+        description: "2 offene Kommentare; 1 Anleitung; CRM; liest: Kundenstamm; schreibt: Angebot",
+      }),
+    ).toBeTruthy();
+    const entry = screen
+      .getByRole("list", { name: "Legende" })
+      .querySelector<HTMLElement>('[data-legend="documents"]');
+    expect(entry?.textContent).toBe("Anleitung vorhanden");
+    expect(entry?.hasAttribute("data-export-skip")).toBe(true);
+  });
+
+  test("a drawn task that only has a document stays unlinked", () => {
+    const node = { id: "a", x: 0, y: 0, width: 1, height: 1, task: true };
+    const [overlay] = taskOverlays([node], { a: { systems: [], data: [], documents: 1 } });
+    expect(overlay).toMatchObject({ documents: 1, unmapped: true });
+  });
+});
