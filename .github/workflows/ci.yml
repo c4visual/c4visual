@@ -275,8 +275,8 @@ jobs:
       # What every install does with a release, also one that skips some: the published image of the
       # newest release and of the last one of each earlier minor since the oldest tested
       # (CHANGELOG.md; scripts/upgrade-from.mjs) is filled through its own API, then the
-      # image built above starts on the same volumes and everything has to be there. About a minute
-      # each. On `main` and `v*` tags, and on a pull request that changes the migrations, the schema,
+      # image built above starts on the same volumes and everything has to be there. A minute or
+      # a little more each. On `main` and `v*` tags, and on a pull request that changes the migrations, the schema,
       # what reads stored data, the deployment or this job (scripts/ci-scope.mjs, `upgrade`).
       - name: Upgrade an install of each tested release
         if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.upgrade != 'false'

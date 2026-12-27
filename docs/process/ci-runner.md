@@ -227,8 +227,8 @@ install does with a release, also one that skips some
   that reads stored interviews, reports, proposals, comments, mails, sessions, tokens and git refs, the schemas of
   `packages/api-contract` it checks them with, the replay of edit operations, the
   Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in
-  `ci.yml` (`UPGRADE_FILES` in `scripts/ci-scope.mjs`, printed as `upgrade=true`). It takes about a
-  minute per starting release on an image that is already built.
+  `ci.yml` (`UPGRADE_FILES` in `scripts/ci-scope.mjs`, printed as `upgrade=true`). It takes a
+  minute to a minute and a half per starting release on an image that is already built.
 
 Locally: `pnpm docker-smoke --upgrade-from previous` with a `--project`, `--image` and `--port` of
 your own; it builds the image unless `--no-build` is given and runs as the compose project
