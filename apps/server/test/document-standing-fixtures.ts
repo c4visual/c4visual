@@ -145,12 +145,20 @@ export async function commit(
   return saved.body.commit;
 }
 
-export async function propose(s: Started, files: Record<string, string>, target = "main") {
+export async function propose(
+  s: Started,
+  files: Record<string, string>,
+  target = "main",
+  deleted: readonly string[] = [],
+) {
   const made = await call(s, { cookie: s.expert.cookie }, "POST", "/api/v1/proposals", {
     title: "Änderung",
     target,
     baseCommit: await s.workspace.resolve(target),
-    changes: { upsert: Object.entries(files).map(([path, content]) => ({ path, content })) },
+    changes: {
+      upsert: Object.entries(files).map(([path, content]) => ({ path, content })),
+      delete: deleted,
+    },
     origin: "editor",
   });
   expect(made.status, JSON.stringify(made.body)).toBe(201);

@@ -5,6 +5,7 @@ import {
   documentChanges,
   documentFacts,
   type ElementKey,
+  elementsOfKind,
   type ModelDocument,
   type StepSequences,
 } from "@c4visual/model";
@@ -14,6 +15,7 @@ import type {
   documentFactRows,
   StoredFactPart,
 } from "../db/schema.ts";
+import type { RefHistory } from "./history.ts";
 
 // How a text stands in a version (ADR-0049 §7, #571): which approval or confirmation counts, what it was given for,
 // and what of that is different now. Pure: everything comes from the stored records, the open version and the
@@ -25,6 +27,27 @@ export type ConfirmationRow = typeof documentConfirmations.$inferSelect;
 
 /** A document whose text can be read. */
 export type TextDocument = ModelDocument & { readonly content: string };
+
+export function hasText(document: ModelDocument): document is TextDocument {
+  return document.content !== undefined;
+}
+
+export function textDocuments(model: CompanyModel): TextDocument[] {
+  return elementsOfKind(model, "document").filter(hasText);
+}
+
+export function elementOf(model: CompanyModel, key: string) {
+  return Object.hasOwn(model.elements, key) ? model.elements[key as ElementKey] : undefined;
+}
+
+/** The first of `keys` that is a document of `model`. */
+export function documentIn(model: CompanyModel, keys: Iterable<string>): ModelDocument | undefined {
+  for (const name of keys) {
+    const element = elementOf(model, name);
+    if (element?.kind === "document") return element;
+  }
+  return undefined;
+}
 
 /** A version as it was compiled. */
 export interface Compiled {
@@ -355,4 +378,38 @@ export function basisOf(row: FactRow): DocumentTargetFacts {
     ...(row.step === "" ? {} : { step: row.step }),
     parts: row.parts,
   };
+}
+
+/** Whether a record is one of the text `content` of `document` as that was called in the version at `index`. */
+export function countsAt(history: RefHistory, document: string, content: string, index: number) {
+  return (row: { document: string; content: string; commit: string }) =>
+    row.content === content &&
+    history.contains(row.commit, index) &&
+    history.laterKeys(row.document, row.commit, index).has(document);
+}
+
+/** The weightiest approval of a text in the version at `index`, whatever it was given for. */
+export function bestApproval(
+  history: RefHistory,
+  rows: readonly ApprovalRow[],
+  document: string,
+  content: string,
+  index: number,
+): ApprovalRow | undefined {
+  return rows.filter(countsAt(history, document, content, index)).sort(byWeight)[0];
+}
+
+/** Whether a version still has the process with the step, or the system, a line named. */
+export function isThere(
+  { model, stepSequences }: Compiled,
+  { department }: ModelDocument,
+  target: string,
+  step: string | undefined,
+): boolean {
+  const line = { target: target as never, ...(step === undefined ? {} : { step }) };
+  const [facts] = documentFacts(model, stepSequences, {
+    ...(department === undefined ? {} : { department }),
+    describes: [line],
+  });
+  return facts !== undefined && facts.parts.length > 0;
 }

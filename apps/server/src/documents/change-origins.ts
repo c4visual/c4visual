@@ -18,7 +18,8 @@ import { LruCache } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { PROPOSAL_TRAILER } from "../write/trailers.ts";
 import type { DocumentApprovals } from "./approvals.ts";
-import { commitsTouching, isUnreadable, type RefHistory } from "./history.ts";
+import { commitsTouching, isUnreadable } from "./document-walk.ts";
+import type { RefHistory } from "./history.ts";
 import { asPresent, type Compiled, type StandingChange } from "./standing.ts";
 
 // Since when a step is not what a text was approved for (#571): the commit that brought what is there now, looked for only

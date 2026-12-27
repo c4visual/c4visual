@@ -1,15 +1,29 @@
 # Documents: versions, approvals and facts (ADR-0049 §7)
 
 `documents/` and `routes/documents.ts`: the text of one document in any version, the versions of that text, who
-stands behind each, and what it rests on. `DocumentApprovals` (`approvals.ts`) is the one writer of
-`document_approvals` and `document_facts`.
+stands behind each, and what it rests on.
+
+**Where what is** (#628). The rules are pure modules with tests on rows and graphs written by hand, the rest reads and stores for them:
+
+| File | What | Its tests |
+|---|---|---|
+| `history.ts` | `RefHistory`: what a version contains, the ref's own line, later and earlier names. Pure | `document-history` |
+| `update-records.ts` | `recordsOfUpdate`: what one update records. Pure | `document-update-records` |
+| `standing.ts` | `standingOf`: how a text stands. Pure | `document-standing-rules` |
+| `whose-word.ts` | Whose word approves. Pure | `document-whose-word` |
+| `histories.ts` | Reads a `RefHistory` from git and the audit log, and keeps the last ones | `document-versions` |
+| `document-walk.ts` | The commits that changed a document; its limits (`WalkLimits`) are options | `document-walk` |
+| `text-records.ts` | `TextRecordStore`, the one writer of `document_approvals`, `document_facts` and `document_confirmations`; it says itself when something told before is old | `document-approvals` |
+| `commit-records.ts`, `approval-sweep.ts` | What commits alone tell, and the sweep that stores it | `document-commit-records` |
+| `other-branch.ts`, `printed-codes.ts` | The same document on another branch; what a printed code opens | `document-printed-codes`, `document-approvals-in-proposals` |
+| `approvals.ts` | `DocumentApprovals`: takes the updates in and answers the pages | `document-approvals`, `document-standing-cases` |
 
 **One tap for every channel.** `approvedAudit` wraps the audit port, as `mirroredAudit` does for the mirror: each
 update of `main` or a scenario reaches it once, after its compare-and-swap, with the actor, the old and the new
 commit. A new channel is covered as soon as it records its `ref-update`. It is awaited, so a read after a save
 sees the record, and it never fails the write (`document approvals not recorded`).
 
-**What one update records** (`recordUpdate`), by comparing the two compiled versions:
+**What one update records** (`recordsOfUpdate`), by comparing the two compiled versions:
 
 - a new document or a changed text: one approval with the facts of all its `describes` lines;
 - the same text with a new `describes` line: that line's facts only (`added`), the approval stays;
@@ -35,7 +49,7 @@ by the content id, then checked: the version must contain their commit, and the 
 between that commit and the version, must be the document's (`RefHistory.laterKeys`). So a document that later takes
 a renamed one's old key inherits nothing.
 
-**`RefHistory`** (`history.ts`) reads a head's whole commit graph once (`git rev-list --parents`) and the renames
+**`RefHistory`** (`history.ts`, read by `histories.ts`) holds a head's whole commit graph, read once (`git rev-list --parents`) and the renames
 and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain. A
 name a later rename gives to another element ends for the one that bore it, unless it was still there (a mapped `local`). One on another
 side of a merge is about the same element when the version both sides left from had that name (`Graph.existed`, read
@@ -65,7 +79,7 @@ never for a commit only a proposal holds. A sweep judges heads it saw 30 seconds
 record of a write; should both meet, the write's record replaces the other. A workspace without `.md` files costs
 one `ls-tree` per head. One head or document that fails is logged and costs the others nothing.
 
-**A printed code** (`locate`, route `documentLink`) holds a key and maybe a scenario. A key of `main` is looked up there, else
+**A printed code** (`locateDocument`, route `documentLink`) holds a key and maybe a scenario. A key of `main` is looked up there, else
 what the app renamed it to since (`keysSince`). A key of a scenario means the scenario's document, and `main`'s is its
 counterpart through the version both left from (`across`): while a scenario is open one key can stand for two
 documents. An archived scenario opens nothing, but its renames still lead to `main`.
@@ -77,19 +91,19 @@ first in the order of their weight whose facts match the present ones wins; with
 `documentChanges` (`@c4visual/model`) tells the difference. A line is compared with the facts of its attachment when that came
 after the word; of two attachments beside each other the one that fits. Lines the document has no longer count only while nothing
 recorded that it gave them up and only for a step that is gone. Rows of `document_facts` with a `line` say so and hold no facts:
-`given-up`, which `recordUpdate` writes at every update that leaves a former line without one, also when the text came with a merge, and
+`given-up`, which `recordsOfUpdate` writes at every update that leaves a former line without one, also when the text came with a merge, and
 `kept`, which ends such a row when a merge brought it for a line the document names still. What was given up before that was recorded
 (0.6.0, a push nobody saw, an adopted repository) `sweepGivenUp` looks up in the history after each sweep, only for a text that names a step as
 gone it does not describe. `asPresent` leaves one name of several: the likeliest the version has.
 
 **`statesAt` says what the page says** (`test/document-standing-cases.test.ts` compares them). It reads no older version but where
 `settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts without a record. The states are kept in
-memory by head, target and `revision`: every ref update and every stored record raises it (`recordsChanged`).
+memory by head, target and `revision`: every ref update and every stored record raises it (`TextRecordStore.changed`).
 
 **`textsAt`** is the same for the list of what waits (#573, [what-waits.md](what-waits.md)), with the standing itself. `recordsAt(head)` says whether something was stored since that
-may count there: what an update records counts at its own head only (`recordsChanged(head)`), everything else everywhere.
+may count there: what an update records counts at its own head only (`changed(head)`), everything else everywhere.
 
-**`DocumentConfirmations`** (`confirmations.ts`) is the one writer of `document_confirmations`. No `authorizeChange`: no file changes, as
+**`DocumentConfirmations`** (`confirmations.ts`) takes „Gilt weiterhin“. No `authorizeChange`: no file changes, as
 with process comments. `confirm` in the answer of `documentText` is a hash of the text, the present facts by key and
 the steps shown as gone; the click sends it back, so a change nobody saw is refused.
 

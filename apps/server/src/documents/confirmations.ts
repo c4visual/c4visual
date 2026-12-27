@@ -10,7 +10,7 @@ import { hasKeyUser } from "../auth/department-keyusers.ts";
 import type { AuthContext } from "../auth/grants.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
-import { documentConfirmations, users } from "../db/schema.ts";
+import { users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import type { RecordAudit } from "../write/audit.ts";
@@ -19,7 +19,7 @@ import type { Compiled } from "./standing.ts";
 import { isApprovingRef, speaksForOwner } from "./whose-word.ts";
 
 // „Gilt weiterhin“ (#571): a person says that a text still holds for its step as it is now. App data, so no
-// `authorizeChange`: no file changes. This service is the one writer of `document_confirmations`.
+// `authorizeChange`: no file changes. The row is stored by `TextRecordStore`.
 
 export interface DocumentConfirmationsDeps {
   readonly db: Database;
@@ -115,35 +115,30 @@ export class DocumentConfirmations {
       .select({ displayName: users.displayName, subject: users.subject })
       .from(users)
       .where(eq(users.id, person.userId));
-    await db.transaction(async (tx) => {
-      const stored = await tx
-        .insert(documentConfirmations)
-        .values({
-          document: document.key,
-          content,
-          commit,
-          state: says,
-          personId: person.userId,
-          personName: user?.displayName ?? user?.subject ?? "",
-          at: this.deps.now?.() ?? new Date(),
-          facts: documentFacts(compiled.model, compiled.stepSequences, document),
-        })
-        .onConflictDoNothing()
-        .returning({ id: documentConfirmations.id });
-      if (stored.length === 0) return;
-      await this.deps.recordAudit(
-        {
-          type: "document-confirmation",
-          actor: { userId: person.userId, tokenId: null, transport: "rest" },
-          document: document.key,
-          state: says,
-          ref,
-          commit,
-        },
-        tx,
-      );
-    });
-    approvals.recordsChanged();
+    await approvals.records.confirm(
+      {
+        document: document.key,
+        content,
+        commit,
+        state: says,
+        personId: person.userId,
+        personName: user?.displayName ?? user?.subject ?? "",
+        at: this.deps.now?.() ?? new Date(),
+        facts: documentFacts(compiled.model, compiled.stepSequences, document),
+      },
+      (tx) =>
+        this.deps.recordAudit(
+          {
+            type: "document-confirmation",
+            actor: { userId: person.userId, tokenId: null, transport: "rest" },
+            document: document.key,
+            state: says,
+            ref,
+            commit,
+          },
+          tx,
+        ),
+    );
     return answer(await approvals.approvalAt(ref, commit, document));
   }
 
