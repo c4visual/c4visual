@@ -3,11 +3,14 @@ import { type LocaleResources, resources } from "@c4visual/i18n";
 import { screen, waitFor, within } from "@testing-library/react";
 import { createInstance, type i18n as I18n } from "i18next";
 import { initReactI18next } from "react-i18next";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { type ApiRequest, renderApp, session } from "./helpers";
 import { page, proposal, proposalRoutes } from "./proposal-fixtures";
 import { proposalDetail, proposalReviewRoutes } from "./proposal-review-fixtures";
 import { reviewRoutes } from "./review-fixtures";
+import { holds, queriesSettled, shown } from "./settle";
+
+afterEach(() => void vi.useRealTimers());
 
 const EXPERT = session({ user: { id: "u-dirk", displayName: "Dirk Mertens" }, role: "expert" });
 const KEYUSER = session({
@@ -556,6 +559,42 @@ describe("proposal list", () => {
     expect(proposals.queries).toEqual([
       "createdBy=u-sabine&department=org:einkauf&limit=50&orDepartment=org:vertrieb&sort=updated",
     ]);
+  });
+
+  test("asks again until a late merge check is there, on every loaded page, and then no more", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let checked = false;
+    const { proposals, render } = app({
+      session: EXPERT,
+      proposals: proposalRoutes((query) =>
+        query.has("cursor")
+          ? page([
+              proposal(3, {
+                stale: true,
+                ...(checked ? { conflict: true } : { conflictPending: true }),
+              }),
+            ])
+          : page([proposal(4)], "4"),
+      ),
+    });
+    const { queryClient, user } = await render();
+    await user.click(await screen.findByRole("button", { name: "Weitere laden" }));
+    await shown(() => screen.queryByText("veraltet"));
+    await queriesSettled(queryClient);
+    expect(screen.queryByText("Konflikt")).toBeNull();
+
+    const before = proposals.queries.length;
+    checked = true;
+    // At most the longest wait of `whileConflictPending`.
+    vi.advanceTimersByTime(10_000);
+    await holds(() => proposals.queries.length > before);
+    await shown(() => screen.queryByText("Konflikt"));
+    await queriesSettled(queryClient);
+
+    const after = proposals.queries.length;
+    vi.advanceTimersByTime(10_000);
+    await queriesSettled(queryClient);
+    expect(proposals.queries.length).toBe(after);
   });
 
   test("empty: a short text, and with filters 'Filter zurücksetzen'", async () => {

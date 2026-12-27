@@ -387,7 +387,8 @@ const WARM_UP_FILES: ReadonlyMap<string, string> = new Map([
  * for every test. The interview drafts, submissions and their recovery use that pool too (the
  * app's `interviewPool`), unless a test passes its own `interviewPool` or `compilePool`.
  * The git processes of a repository that a server opens or creates itself flush nothing to disk
- * (`gitRunner`: `unflushed()` of test/git-seed.ts), unless a test passes its own.
+ * (`gitRunner`: `unflushed()` of test/git-seed.ts), unless a test passes its own. A proposal list waits for all its merge
+ * checks (`conflictWaitMs`), so that its answer does not depend on the machine's speed.
  */
 export function useTestServer(hooks: UseTestServerOptions = {}): StartTestServer {
   const newDatabase = useTestDatabases();
@@ -486,6 +487,7 @@ export function useTestServer(hooks: UseTestServerOptions = {}): StartTestServer
       readImport: async (file, limits) => readImportFile(file, limits),
       readWord: async (data, limits) => readWordWithCleanPictures(data, limits),
       gitRunner: unflushed(),
+      conflictWaitMs: Number.POSITIVE_INFINITY,
       ...options.deps,
       ...(options.signInAudit
         ? {}
