@@ -20,6 +20,7 @@ import { useContentLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
 import { refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
+import { useAudience } from "../../preferences/audience-provider";
 import { choiceClass, fieldClass, LABEL } from "../edit/fields";
 import { HeaderButtonIcon } from "../element/element-rail";
 import { openReportsQuery, type ReportPlace, useMayReport, useSendReport } from "./reports-data";
@@ -125,6 +126,12 @@ function ReportForm(
   const { draft, onDraft, send, places, currentRef, commit } = props;
   // Loaded with the page: the dialog itself must ask for nothing.
   const help = useQuery({ ...openReportsQuery(currentRef), enabled: false }).data?.help;
+  const { audience } = useAudience();
+  // The commit is sent as well; as every technical id it shows to Experts.
+  const version = [
+    refDisplayName(currentRef),
+    ...(audience === "expert" ? [shortCommit(commit)] : []),
+  ].join(", ");
   const place = places[draft.place] ?? places[0];
   const ready = draft.kind !== undefined && draft.text.trim() !== "" && !send.isPending;
   const submit = () => {
@@ -233,10 +240,7 @@ function ReportForm(
           </p>
         </div>
         <p className="m-0 text-[13px] text-text-muted">
-          {t("readerReports.whatIsSent", {
-            ref: refDisplayName(currentRef),
-            commit: shortCommit(commit),
-          })}
+          {t("readerReports.whatIsSent", { version })}
         </p>
         {send.isError && <DialogNote role="alert">{t(problemOf(send.error))}</DialogNote>}
       </div>

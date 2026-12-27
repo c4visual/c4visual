@@ -7481,7 +7481,7 @@
       "tooMany": "Sie haben in der letzten Stunde sehr viele Hinweise gesendet. Versuchen Sie es später noch einmal.",
       "write": "Das hat nicht geklappt. Vielleicht hat jemand anderes den Hinweis inzwischen geändert."
     },
-    "read": "{{day}}, gelesen in {{ref}} ({{commit}})",
+    "read": "{{day}}, gelesen in {{version}}",
     "send": "Senden",
     "sending": "Wird gesendet …",
     "sent": {
@@ -7500,7 +7500,7 @@
     "title": "Stimmt nicht oder fehlt?",
     "toDepartment": "an {{name}}",
     "toExperts": "an die Experten",
-    "whatIsSent": "Gesendet werden nur Ihr Text, was Sie oben gewählt haben, die Version, die Sie gerade lesen ({{ref}}, {{commit}}), und das heutige Datum ohne Uhrzeit.",
+    "whatIsSent": "Gesendet werden nur Ihr Text, was Sie oben gewählt haben, die Version, die Sie gerade lesen ({{version}}), und das heutige Datum ohne Uhrzeit.",
     "writtenFrom": "Hinweis ({{kind}}):"
   },
   "ref": {

@@ -6,7 +6,7 @@
   step), [ADR-0044](0044-comments-on-processes-are-app-data.md) (app data anchored by key),
   [ADR-0051](0051-departments-approve-their-own-documents.md) (§4, whether a department has a KeyUser) and
   [ADR-0037](0037-public-read-only-demo.md) (the public demo refuses foreign app data)
-- **Amends:** the server's request log: a `GET` is logged by its route, not by its address (section 3)
+- **Amends:** the server's request log: a request is logged by its route, not by its address (section 3)
 
 ## Context
 
@@ -51,26 +51,31 @@ Storing no name is not enough: every other trace with a person **and** a time or
 - **No row names a person,** also not who closed or passed on a report. The ids are random, the answers are sorted by day and
   then by id.
 - **The place in the table is no clock.** PostgreSQL keeps rows in the order they came and marks each with the number of its
-  transaction, which other tables tie to a time. Once a day the rows of earlier days are written anew in random order
-  in one transaction.
+  transaction, which other tables tie to a time. Every hour all rows are written anew in random order in one transaction, and
+  the old ones, like deleted ones, are removed from the table's file at once.
+- **No other table is a clock.** Sending leaves no mark in the cache of the models, and who opened a proposal is kept without
+  the time (until now with it, which nothing used).
 - **Sending is not audited** and starts no mail.
 - **The server writes no request lines for the route,** also none that says a request was slow or held a database
   connection. A refusal or failure is logged with its route and status, without address, user id and element.
 - **The app loads nothing because somebody reports.** The help text comes with the page, the dialog is no file of its own, and after
   sending the page counts up by itself. A request at that moment would stand in the log with the user id.
 - **Request lines do not say what was read.** They carry the user id and the time, and until now the address with the key of
-  the document. Where one person opened an instruction that day, the log would have named the reporter. So a `GET` is logged by its route
-  (`/api/v1/refs/:ref/documents/:key`), the web app's pages without their path, and request ids are random. All other
-  requests keep their address.
-- **The limit** of 30 reports per session and hour is kept in memory only.
+  the document. Where one person opened an instruction that day, the log would have named the reporter. So a request is logged by its
+  route (`/api/v1/refs/:ref/documents/:key`), the web app's pages without their path, and request ids are random.
+- **The limit** of 30 reports per person and hour is kept in memory only. It counts the person and not the session, or a second sign-in would
+  bring a second limit. Its hours are those of the clock: a wait that began with the first report would tell everyone its second.
 
-**What remains**, and what the guides say:
+**What remains.** The dialog promises „Ihr Name wird nicht gespeichert.“ and no more, and the security overview and the guides say the rest:
 
-- In a small department people may guess, by the day, the words, or because few read a scenario or a proposal.
+- People may guess who wrote a report: from its words, its day, or because few read a scenario or a proposal. The list of who opened a
+  proposal stays, without times.
+- **A report is visible at once.** The log says who used the app when, so an admin who watches the page live and reads the log can work out the
+  person. The owner decided this (2026-12-27): the next reader is to be warned at once, and hiding the moment would not
+  help against the words of a text.
 - The commit says which version was read, so on a day with several commits it narrows the time.
-- The log still says who was signed in that day. A reverse proxy in front of C4visual may keep its own access log with addresses.
-- Whoever runs the server and watches the database or the network at that moment can see a report arrive. No
-  application can prevent that.
+- PostgreSQL's own write-ahead log keeps every write with its time until it is recycled, for whoever administers the database.
+- A reverse proxy in front of C4visual may keep its own access log with addresses.
 
 ### 4. Who reads what
 
@@ -108,9 +113,11 @@ author that may be missing, and one forgotten join would show the text to everyo
 ## Consequences
 
 - There is no reply and no way to ask back. The dialog says so before sending.
-- Abuse cannot be traced. The limits (30 per session and hour, 30 open ones per place) and the deletion are the answer to it.
-- The log is a little poorer for operators: a failing `GET` is found by its route and the error, no longer by its address.
-- One migration: `reader_reports`, `reader_report_help` and two audit event types. The deletion for good does not reach backups.
+- Abuse cannot be traced. The limits (30 per person and hour, 30 open ones per place, 500 per version) and the deletion are the
+  answer to it.
+- The log is a little poorer for operators: a failing request is found by its route and the error, no longer by its address.
+- One migration: `reader_reports`, `reader_report_help`, two audit event types, and `proposal_reads` without its time. The deletion
+  for good does not reach backups.
 - #573 builds the department's list on the same routes.
 
 ## Alternatives considered
@@ -118,7 +125,7 @@ author that may be missing, and one forgotten join would show the text to everyo
 - **Reports with a name, shown to admins only:** the promise would then be a setting, and one look into the database would end it.
 - **A pseudonym or a hash of the user:** whoever has the list of users can compute it.
 - **A receipt to look up an answer:** a second secret on a shared device, for a dialog this is not meant to be.
-- **Delay the report by some hours,** so that nobody watching sees it arrive: the next reader would not be warned, and the
-  person who sent it would see nothing happen.
+- **Show new reports only at the next full hour,** so that nobody watching sees one arrive: the next reader would be warned later, and
+  the words of a text still give their writer away.
 - **A comment without an author:** see above.
 - **Keep the addresses in the log and only shorten its retention:** the log belongs to the operator's Docker or Kubernetes, not to C4visual.

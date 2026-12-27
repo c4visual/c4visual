@@ -305,6 +305,13 @@ schreibt Arbeitsanweisungen. Deshalb legen Sie fest, wer diese Warnung bekommt:
 - **Wer es ändern darf:** Die Seite ist für Admins. Experten können die Datei selbst weiterhin im Editor
   ändern. Jedes Speichern steht im Protokoll und in der Historie von `main`.
 
+## Hilfe für Leser
+
+Mit „Stimmt nicht oder fehlt?“ melden Leser Fehler in Anleitungen. Sie bekommen keine Antwort, darum kann der Dialog sagen,
+wo es sofort Hilfe gibt: **Administration → „Hinweise“**. Tragen Sie einen Text ein, etwa die Telefonnummer der IT-Hotline, einen Link oder
+beides. Ein Link beginnt mit `https://`, `http://` oder `mailto:`. Ohne Eintrag fehlt die Zeile. Was mit den Hinweisen geschieht,
+steht in [Die Hinweise der Leser abarbeiten](../use/keep-your-department-current.md#die-hinweise-der-leser-abarbeiten).
+
 ## Farben
 
 „Einfärben nach“ in der Landschaft färbt die Systeme nach einer Eigenschaft ein, und in der

@@ -146,6 +146,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: value stream reviews | Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it (a person or the weekly schedule), when, and its token counts; each draft proposal made from one of its ideas: the drafted changes, the AI's explanation, the impact, why it was refused, who asked, when, its token counts and the proposal made from it; per scheduled value stream its weekday and its last check | Until deleted from the database; a schedule until an admin turns it off ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number and the kind of event; per waiting interview invitation mail: which invitation and the department's name; per mail about a scheduled value stream review: the person's user id, the value stream's key and name, the review and its score and the score before, or the budget limit that skipped it. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day (one about a scheduled review after eight days); a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry |
+| PostgreSQL: reports of readers | What readers report with „Wrong or missing?“ ([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)): the kind, the text, the element or step, the version that was read, **the day without the time**, the department that answers, the state and the proposal or commit made from it. **Not who reported, closed or passed one on.** And the text and link „Where to get help?“ | Until deleted for good; a closed one goes after 90 days |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
 | PostgreSQL: Word files being brought in | For each open import of one person: the Word files as they are, so also with authors, comments and tracked changes; the text and the cleaned pictures read from them; the files' names. Only that person can open them, no admin and no API token. Nothing of it is a document yet, and no picture is in the store of the pictures | Until the import is saved or discarded, and 24 hours after it was opened at the latest. A server that was stopped deletes them when it starts. A fourth open import of a person discards their oldest |
 | PostgreSQL: pictures of documents | The pictures work instructions, test cases and system guides show, once per content: the drawing without its place, device, time, author and other details, which the server removes before it stores one; the size, who uploaded it first and when. What a picture *shows*, a name on a screenshot for example, stays | Until an admin deletes it: for good, wherever it is named, with the content refused from then on; or when tidying up pictures no document uses. The hash, type, size and dates stay; the content and who uploaded it do not |
@@ -153,7 +154,7 @@ it does for every extension; VS Code's own policies control that
 | PostgreSQL: caches | Compiled models per commit, the texts of documents prepared for the search, and for each open proposal which department may approve it; rebuilt from git on demand | Pruned hourly ([Compiling](running.md#compiling)); a prepared text goes a day after the last version that holds it |
 | Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status | Until used, expired or the next restart |
 | `.env` and secret files on the host | The session secret, the database password, the local admin's password hash, the OIDC client secret, the mirror token, the AI key, the SMTP login | Yours to keep and rotate |
-| Server log (container output) | JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content, and never what somebody searches for in documents: the words travel in the body of the request, not in its address. PostgreSQL shows them only when you turn on its logging of statements with their parameters ([Logs](running.md#logs)) | Your log rotation |
+| Server log (container output) | JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content, and never what somebody searches for in documents: the words travel in the body of the request, not in its address. A request is named by its route, not by its address, so the log says that a person read a document and when, not which one. Sending a report of a reader leaves no line. PostgreSQL shows search words and reports only when you turn on its logging of statements with their parameters ([Logs](running.md#logs)) | Your log rotation |
 
 Secrets are read from the environment (the mirror token, the AI key and the SMTP address with
 its login also from a file) and are never written to the database, sent to the browser or logged. Tokens that C4visual issues
@@ -257,7 +258,7 @@ The public `/LICENSE.txt` and `/THIRD-PARTY-NOTICES.txt` are software licence te
 own: anonymous visitors then read the model as one shared `viewer` with a one-hour session, and
 the server refuses them every change, token, MCP, git, interview and Administration route. The
 server does not start in the mode unless the repository holds the bundled sample company and
-nothing else and the database holds no change proposal, comment on a process, AI value stream
+nothing else and the database holds no change proposal, comment on a process, report of a reader, AI value stream
 report or picture of a document that is not the sample company's, nor together with OIDC, a push mirror, an AI key, a mail server, git over HTTPS, MCP
 sign-in or `C4V_LOCAL_ACCOUNTS=true`. Never turn it on in an install with company data
 ([Public demo mode](public-demo.md), [ADR-0037](../adr/0037-public-read-only-demo.md)).
@@ -521,8 +522,9 @@ value stream and the weekday), redactions, each „Sync now“ of the mirror, ea
 (its kind, the proposal and the recipient, never the address or the text), each test mail,
 each change of a colour profile (its name, never its colours), each deleted comment on a
 process (its id, the process and the reply, never the text), each change of a process's
-review status (the process key, the old and new status, the actor's role and the commit) and each
-picture of a document an admin deleted or allowed again (its hash)
+review status (the process key, the old and new status, the actor's role and the commit), each
+picture of a document an admin deleted or allowed again (its hash), and each report of a reader deleted for good (its place, never
+the text; that somebody reported is never recorded)
 ([What it records](running.md#what-it-records), [ADR-0021](../adr/0021-one-write-path.md)).
 
 - **Who reads it:** admins only, from a login session; an API token cannot. One exception: the
@@ -712,6 +714,10 @@ What C4visual does not do today. Plan around these.
   after the next sign-in, or when an admin ends the sessions and revokes the tokens. There is no
   SCIM and no back-channel logout. With mail configured, a person removed at the IdP also keeps
   getting notification mails until an admin ends their sessions or removes their role.
+- **A report without a name can still be guessed.** People may recognise who wrote it from its words, or because few read a
+  page. It is visible at once, and the server log says who used the app when: an admin who watches a page live and reads the
+  log could work out the person. A reverse proxy may keep a log of its own
+  ([Reports of readers](running.md#in-a-report-of-a-reader)).
 - **Mails cannot be taken back.** A redaction or a deleted comment does not reach a mail that
   was already sent, and mail to a server without TLS (an `smtp://` address without a login,
   when the server offers no STARTTLS) travels unencrypted.

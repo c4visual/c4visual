@@ -113,7 +113,9 @@ test("an Expert writes the document about the system from the report and closes 
   await expect(commit).toBeEnabled();
   await commit.click();
   await expect(saving.getByText(t("edit.sent.committed"), { exact: true })).toBeVisible();
-  await saving.getByRole("button", { name: t("proposals.local.promote.close"), exact: true }).click();
+  await saving
+    .getByRole("button", { name: t("proposals.local.promote.close"), exact: true })
+    .click();
 
   // The app asks; the person decides.
   const closing = page.getByRole("dialog", { name: t("readerReports.close.title"), exact: true });

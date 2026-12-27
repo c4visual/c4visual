@@ -114,6 +114,7 @@ function ReportCard(props: {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const content = useContentLocale();
+  const { audience } = useAudience();
   const { currentRef, report } = props;
   const writes = useReportWrites();
   const compiled = useCompiled(currentRef).data;
@@ -143,8 +144,10 @@ function ReportCard(props: {
         <span>
           {t("readerReports.read", {
             day: formatIsoDate(report.day, locale),
-            ref: refDisplayName(report.read.ref),
-            commit: shortCommit(report.read.commit),
+            version:
+              audience === "expert"
+                ? `${refDisplayName(report.read.ref)} (${shortCommit(report.read.commit)})`
+                : refDisplayName(report.read.ref),
           })}
         </span>
         <span>

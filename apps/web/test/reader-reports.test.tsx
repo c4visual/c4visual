@@ -322,7 +322,8 @@ describe("what is open", () => {
     expect(panel.getByText("Der Knopf heißt <b>Buchen</b>.")).toBeTruthy();
     const [first] = panel.getAllByRole("listitem");
     const card = within(first as HTMLElement);
-    expect(card.getByText(/gelesen in main \(1111111\)/)).toBeTruthy();
+    // The commit is a technical id: Expert mode only.
+    expect(card.getByText(/gelesen in main$/)).toBeTruthy();
     expect(card.getByRole("link", { name: "Dokument korrigieren" }).getAttribute("href")).toBe(
       `${DOCUMENT}/edit?report=${report().id}`,
     );
@@ -384,6 +385,7 @@ test("an Expert writes a document about a system from a report, and the app offe
   const { user, router } = await open(SYSTEM, s, EXPERT);
   const panel = within(await screen.findByRole("region", { name: "Hinweise (1)" }));
   expect(panel.getByText("an die Experten")).toBeTruthy();
+  expect(panel.getByText(/gelesen in main \(1111111\)$/)).toBeTruthy();
   await user.click(panel.getByRole("link", { name: "Dokument schreiben" }));
 
   // The report stays in view, and „Bekannter Fehler“ is the beginning that fits.

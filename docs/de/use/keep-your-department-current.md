@@ -295,6 +295,25 @@ geändert, zeigt C4visual beide Fassungen, und Sie entscheiden, welche gilt.
 Schritte links, erwartetes Ergebnis rechts. Fehlt sie, sagt es der Editor. Speichern können Sie trotzdem.
 :::
 
+## Die Hinweise der Leser abarbeiten
+
+Leser sagen mit **Stimmt nicht oder fehlt?**, wo eine Anleitung falsch ist oder fehlt, ohne ihren Namen. Hinweise zu den Dokumenten, Prozessen und
+Schritten Ihrer Abteilung kommen zu Ihnen. Sie stehen an ihrer Stelle: unter dem Dokument oder neben dem Diagramm unten in **Anleitungen**. Gibt es
+ein Dokument nicht mehr, stehen seine Hinweise am Ende der Seite **Anleitungen**.
+
+1. Lesen Sie den Hinweis. Er sagt, an welchem Tag und in welcher Fassung er geschrieben wurde, aber nicht von wem, und
+   zurückfragen können Sie nicht.
+2. **Dokument korrigieren**, **Dokument schreiben** oder **Prozess bearbeiten** führt direkt zur Änderung. Der Hinweis bleibt
+   beim Schreiben sichtbar.
+3. **Erledigt** schließt ihn ab, **Verwerfen** sagt, dass sich nichts ändern muss. Ist Ihre Änderung übernommen, fragt C4visual, ob der
+   Hinweis damit erledigt ist. Von selbst schließt es keinen.
+
+Hinter den drei Punkten gibt **Weitergeben …** einen Hinweis an eine andere Abteilung oder an die Experten. **Endgültig löschen …** entfernt ihn
+sofort, etwa weil ein Name darin steht. Ein geschlossener Hinweis wird nach 90 Tagen gelöscht.
+
+Geht ein Szenario live oder wird ein Vorschlag übernommen, ziehen die offenen Hinweise mit um. Hinweise zu Systemen, Modulen und Schnittstellen
+gehen an die Experten, ebenso die einer Abteilung ohne Key-User.
+
 ## Word-Dateien einbringen
 
 Liegen Ihre Anleitungen als Word-Dateien auf einem Laufwerk? C4visual macht aus bis zu 50 auf einmal Dokumente, mit

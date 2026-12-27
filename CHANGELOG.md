@@ -68,10 +68,21 @@ existing files.
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
   before the upgrade have no writer (#569).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
+- **The server log names the route of a request instead of its address**, such as `/api/v1/refs/:ref/documents/:key`, and a request id is
+  random. So it no longer says who read which document. A tool that looks for addresses in `req.url` needs the route instead. The time at which
+  somebody last opened a proposal is no longer stored (#572).
 - The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow with the next refresh (#569).
 
 ### Added
 
+- **Readers say that something is wrong or missing, without their name.** „Stimmt nicht oder fehlt?“ („Wrong or missing?“)
+  stands on every document, beside a process's diagram and on the page of a system, module or interface, for every signed-in
+  reader. The key users of the department read the report, for systems and interfaces the Experts, and correct the
+  document or write the missing one straight from it. Everyone else sees only that reports are open. C4visual stores neither the name nor
+  the time, only the day; people may still guess who wrote a report, and an admin who watches live and reads the server log could work it out. An admin
+  can enter where to get help under Administration → „Reports“
+  ([Say that something is wrong or missing](docs/use/read-the-architecture.md#say-that-something-is-wrong-or-missing),
+  [Security overview](docs/operate/security.md), [ADR-0052](docs/adr/0052-readers-report-mistakes-without-a-name.md)) (#572).
 - **Write instructions in C4visual.** „Dokument schreiben“ and „Bearbeiten“ open an editor that works like a simple word
   processor: headings, lists, tables, and pictures straight from the clipboard. KeyUsers propose their text, Experts
   save it or propose it. Three beginnings with headings help to start, unsaved text stays in the browser as a draft, and

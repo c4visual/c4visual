@@ -164,12 +164,8 @@
           "name": "ai_budget_calls_interview_id_ai_interview_usage_interview_id_fk",
           "tableFrom": "ai_budget_calls",
           "tableTo": "ai_interview_usage",
-          "columnsFrom": [
-            "interview_id"
-          ],
-          "columnsTo": [
-            "interview_id"
-          ],
+          "columnsFrom": ["interview_id"],
+          "columnsTo": ["interview_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -177,12 +173,8 @@
           "name": "ai_budget_calls_month_ai_monthly_usage_month_fk",
           "tableFrom": "ai_budget_calls",
           "tableTo": "ai_monthly_usage",
-          "columnsFrom": [
-            "month"
-          ],
-          "columnsTo": [
-            "month"
-          ],
+          "columnsFrom": ["month"],
+          "columnsTo": ["month"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -466,12 +458,8 @@
           "name": "api_tokens_user_id_users_id_fk",
           "tableFrom": "api_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -479,12 +467,8 @@
           "name": "api_tokens_oauth_client_id_oauth_clients_id_fk",
           "tableFrom": "api_tokens",
           "tableTo": "oauth_clients",
-          "columnsFrom": [
-            "oauth_client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["oauth_client_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -494,16 +478,12 @@
         "api_tokens_token_hash_key": {
           "name": "api_tokens_token_hash_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         },
         "api_tokens_refresh_token_hash_key": {
           "name": "api_tokens_refresh_token_hash_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "refresh_token_hash"
-          ]
+          "columns": ["refresh_token_hash"]
         }
       },
       "policies": {},
@@ -905,10 +885,7 @@
       "compositePrimaryKeys": {
         "compiled_models_commit_sha_engine_version_pk": {
           "name": "compiled_models_commit_sha_engine_version_pk",
-          "columns": [
-            "commit_sha",
-            "engine_version"
-          ]
+          "columns": ["commit_sha", "engine_version"]
         }
       },
       "uniqueConstraints": {},
@@ -1057,12 +1034,8 @@
           "name": "document_approvals_person_id_users_id_fk",
           "tableFrom": "document_approvals",
           "tableTo": "users",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1070,12 +1043,8 @@
           "name": "document_approvals_writer_id_users_id_fk",
           "tableFrom": "document_approvals",
           "tableTo": "users",
-          "columnsFrom": [
-            "writer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["writer_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1085,11 +1054,7 @@
         "document_approvals_key": {
           "name": "document_approvals_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "document",
-            "content",
-            "commit"
-          ]
+          "columns": ["document", "content", "commit"]
         }
       },
       "policies": {},
@@ -1195,13 +1160,7 @@
         "document_facts_key": {
           "name": "document_facts_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "document",
-            "content",
-            "commit",
-            "target",
-            "step"
-          ]
+          "columns": ["document", "content", "commit", "target", "step"]
         }
       },
       "policies": {},
@@ -1345,12 +1304,8 @@
           "name": "element_comment_replies_comment_element_comments_id_fk",
           "tableFrom": "element_comment_replies",
           "tableTo": "element_comments",
-          "columnsFrom": [
-            "comment"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comment"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1358,12 +1313,8 @@
           "name": "element_comment_replies_author_users_id_fk",
           "tableFrom": "element_comment_replies",
           "tableTo": "users",
-          "columnsFrom": [
-            "author"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1371,12 +1322,8 @@
           "name": "element_comment_replies_deleted_by_users_id_fk",
           "tableFrom": "element_comment_replies",
           "tableTo": "users",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deleted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1517,12 +1464,8 @@
           "name": "element_comments_author_users_id_fk",
           "tableFrom": "element_comments",
           "tableTo": "users",
-          "columnsFrom": [
-            "author"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1530,12 +1473,8 @@
           "name": "element_comments_state_changed_by_users_id_fk",
           "tableFrom": "element_comments",
           "tableTo": "users",
-          "columnsFrom": [
-            "state_changed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["state_changed_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1543,12 +1482,8 @@
           "name": "element_comments_deleted_by_users_id_fk",
           "tableFrom": "element_comments",
           "tableTo": "users",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deleted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1741,12 +1676,8 @@
           "name": "interview_invitation_mails_interview_id_interviews_id_fk",
           "tableFrom": "interview_invitation_mails",
           "tableTo": "interviews",
-          "columnsFrom": [
-            "interview_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["interview_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1754,12 +1685,8 @@
           "name": "interview_invitation_mails_pending_id_interview_pending_invitations_id_fk",
           "tableFrom": "interview_invitation_mails",
           "tableTo": "interview_pending_invitations",
-          "columnsFrom": [
-            "pending_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["pending_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1880,12 +1807,8 @@
           "name": "interview_pending_invitations_invited_by_users_id_fk",
           "tableFrom": "interview_pending_invitations",
           "tableTo": "users",
-          "columnsFrom": [
-            "invited_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invited_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1958,12 +1881,8 @@
           "name": "interview_proposal_evidence_attempt_id_interview_submission_attempts_id_fk",
           "tableFrom": "interview_proposal_evidence",
           "tableTo": "interview_submission_attempts",
-          "columnsFrom": [
-            "attempt_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["attempt_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1971,12 +1890,8 @@
           "name": "interview_proposal_evidence_proposal_number_proposals_number_fk",
           "tableFrom": "interview_proposal_evidence",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "proposal_number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["proposal_number"],
+          "columnsTo": ["number"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1986,9 +1901,7 @@
         "interview_proposal_evidence_proposal_number_unique": {
           "name": "interview_proposal_evidence_proposal_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "proposal_number"
-          ]
+          "columns": ["proposal_number"]
         }
       },
       "policies": {},
@@ -2155,12 +2068,8 @@
           "name": "interview_sessions_interview_id_interviews_id_fk",
           "tableFrom": "interview_sessions",
           "tableTo": "interviews",
-          "columnsFrom": [
-            "interview_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["interview_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2347,12 +2256,8 @@
           "name": "interview_submission_attempts_interview_id_interview_sessions_interview_id_fk",
           "tableFrom": "interview_submission_attempts",
           "tableTo": "interview_sessions",
-          "columnsFrom": [
-            "interview_id"
-          ],
-          "columnsTo": [
-            "interview_id"
-          ],
+          "columnsFrom": ["interview_id"],
+          "columnsTo": ["interview_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2362,17 +2267,12 @@
         "interview_submission_confirmation": {
           "name": "interview_submission_confirmation",
           "nullsNotDistinct": false,
-          "columns": [
-            "interview_id",
-            "confirmation_id"
-          ]
+          "columns": ["interview_id", "confirmation_id"]
         },
         "interview_submission_proposal_number": {
           "name": "interview_submission_proposal_number",
           "nullsNotDistinct": false,
-          "columns": [
-            "proposal_number"
-          ]
+          "columns": ["proposal_number"]
         }
       },
       "policies": {},
@@ -2481,12 +2381,8 @@
           "name": "interview_turns_interview_id_interview_sessions_interview_id_fk",
           "tableFrom": "interview_turns",
           "tableTo": "interview_sessions",
-          "columnsFrom": [
-            "interview_id"
-          ],
-          "columnsTo": [
-            "interview_id"
-          ],
+          "columnsFrom": ["interview_id"],
+          "columnsTo": ["interview_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2496,10 +2392,7 @@
         "interview_turns_request_key": {
           "name": "interview_turns_request_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "interview_id",
-            "request_id"
-          ]
+          "columns": ["interview_id", "request_id"]
         }
       },
       "policies": {},
@@ -2675,12 +2568,8 @@
           "name": "interviews_user_id_users_id_fk",
           "tableFrom": "interviews",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2688,12 +2577,8 @@
           "name": "interviews_invited_by_users_id_fk",
           "tableFrom": "interviews",
           "tableTo": "users",
-          "columnsFrom": [
-            "invited_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invited_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2768,12 +2653,8 @@
           "name": "local_accounts_user_id_users_id_fk",
           "tableFrom": "local_accounts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2943,12 +2824,8 @@
           "name": "mail_outbox_user_id_users_id_fk",
           "tableFrom": "mail_outbox",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2956,12 +2833,8 @@
           "name": "mail_outbox_proposal_proposals_number_fk",
           "tableFrom": "mail_outbox",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "proposal"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["proposal"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2969,12 +2842,8 @@
           "name": "mail_outbox_actor_users_id_fk",
           "tableFrom": "mail_outbox",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2982,12 +2851,8 @@
           "name": "mail_outbox_comment_proposal_comments_id_fk",
           "tableFrom": "mail_outbox",
           "tableTo": "proposal_comments",
-          "columnsFrom": [
-            "comment"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comment"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3026,12 +2891,8 @@
           "name": "mail_scanned_events_event_id_proposal_events_id_fk",
           "tableFrom": "mail_scanned_events",
           "tableTo": "proposal_events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3190,12 +3051,8 @@
           "name": "oauth_codes_client_id_oauth_clients_id_fk",
           "tableFrom": "oauth_codes",
           "tableTo": "oauth_clients",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["client_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3203,12 +3060,8 @@
           "name": "oauth_codes_user_id_users_id_fk",
           "tableFrom": "oauth_codes",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3270,12 +3123,8 @@
           "name": "oauth_refresh_history_token_id_api_tokens_id_fk",
           "tableFrom": "oauth_refresh_history",
           "tableTo": "api_tokens",
-          "columnsFrom": [
-            "token_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["token_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3386,12 +3235,8 @@
           "name": "pictures_created_by_users_id_fk",
           "tableFrom": "pictures",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3461,12 +3306,8 @@
           "name": "proposal_change_summaries_number_proposals_number_fk",
           "tableFrom": "proposal_change_summaries",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["number"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3583,12 +3424,8 @@
           "name": "proposal_comments_number_proposals_number_fk",
           "tableFrom": "proposal_comments",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["number"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3596,12 +3433,8 @@
           "name": "proposal_comments_author_users_id_fk",
           "tableFrom": "proposal_comments",
           "tableTo": "users",
-          "columnsFrom": [
-            "author"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3609,12 +3442,8 @@
           "name": "proposal_comments_deleted_by_users_id_fk",
           "tableFrom": "proposal_comments",
           "tableTo": "users",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deleted_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3678,12 +3507,8 @@
           "name": "proposal_document_checks_number_proposals_number_fk",
           "tableFrom": "proposal_document_checks",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["number"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3781,12 +3606,8 @@
           "name": "proposal_events_number_proposals_number_fk",
           "tableFrom": "proposal_events",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["number"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3794,12 +3615,8 @@
           "name": "proposal_events_actor_users_id_fk",
           "tableFrom": "proposal_events",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3903,12 +3720,8 @@
           "name": "proposal_operations_number_proposals_number_fk",
           "tableFrom": "proposal_operations",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["number"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3948,12 +3761,8 @@
           "name": "proposal_push_intents_actor_users_id_fk",
           "tableFrom": "proposal_push_intents",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3993,12 +3802,8 @@
           "name": "proposal_reads_number_proposals_number_fk",
           "tableFrom": "proposal_reads",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["number"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4006,12 +3811,8 @@
           "name": "proposal_reads_user_id_users_id_fk",
           "tableFrom": "proposal_reads",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4019,10 +3820,7 @@
       "compositePrimaryKeys": {
         "proposal_reads_number_user_id_pk": {
           "name": "proposal_reads_number_user_id_pk",
-          "columns": [
-            "number",
-            "user_id"
-          ]
+          "columns": ["number", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4124,12 +3922,8 @@
           "name": "proposal_write_intents_number_proposals_number_fk",
           "tableFrom": "proposal_write_intents",
           "tableTo": "proposals",
-          "columnsFrom": [
-            "number"
-          ],
-          "columnsTo": [
-            "number"
-          ],
+          "columnsFrom": ["number"],
+          "columnsTo": ["number"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4137,12 +3931,8 @@
           "name": "proposal_write_intents_actor_users_id_fk",
           "tableFrom": "proposal_write_intents",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4438,12 +4228,8 @@
           "name": "proposals_created_by_users_id_fk",
           "tableFrom": "proposals",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4451,12 +4237,8 @@
           "name": "proposals_merged_by_users_id_fk",
           "tableFrom": "proposals",
           "tableTo": "users",
-          "columnsFrom": [
-            "merged_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merged_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4464,12 +4246,8 @@
           "name": "proposals_closed_by_users_id_fk",
           "tableFrom": "proposals",
           "tableTo": "users",
-          "columnsFrom": [
-            "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["closed_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4479,9 +4257,7 @@
         "proposals_ref_key": {
           "name": "proposals_ref_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "ref"
-          ]
+          "columns": ["ref"]
         }
       },
       "policies": {},
@@ -4722,12 +4498,8 @@
           "name": "role_assignments_user_id_users_id_fk",
           "tableFrom": "role_assignments",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4737,11 +4509,7 @@
         "role_assignments_user_role_department_key": {
           "name": "role_assignments_user_role_department_key",
           "nullsNotDistinct": true,
-          "columns": [
-            "user_id",
-            "role",
-            "department"
-          ]
+          "columns": ["user_id", "role", "department"]
         }
       },
       "policies": {},
@@ -4801,11 +4569,7 @@
         "role_mappings_group_role_department_key": {
           "name": "role_mappings_group_role_department_key",
           "nullsNotDistinct": true,
-          "columns": [
-            "idp_group",
-            "role",
-            "department"
-          ]
+          "columns": ["idp_group", "role", "department"]
         }
       },
       "policies": {},
@@ -4894,12 +4658,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4970,12 +4730,8 @@
           "name": "user_preferences_user_id_users_id_fk",
           "tableFrom": "user_preferences",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5069,10 +4825,7 @@
         "users_provider_subject_key": {
           "name": "users_provider_subject_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "provider",
-            "subject"
-          ]
+          "columns": ["provider", "subject"]
         }
       },
       "policies": {},
@@ -5230,12 +4983,8 @@
           "name": "value_stream_report_drafts_report_id_value_stream_reports_id_fk",
           "tableFrom": "value_stream_report_drafts",
           "tableTo": "value_stream_reports",
-          "columnsFrom": [
-            "report_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["report_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5392,12 +5141,8 @@
           "name": "value_stream_report_mails_user_id_users_id_fk",
           "tableFrom": "value_stream_report_mails",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5405,12 +5150,8 @@
           "name": "value_stream_report_mails_report_id_value_stream_reports_id_fk",
           "tableFrom": "value_stream_report_mails",
           "tableTo": "value_stream_reports",
-          "columnsFrom": [
-            "report_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["report_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5497,12 +5238,8 @@
           "name": "value_stream_report_schedules_last_report_id_value_stream_reports_id_fk",
           "tableFrom": "value_stream_report_schedules",
           "tableTo": "value_stream_reports",
-          "columnsFrom": [
-            "last_report_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["last_report_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -5788,12 +5525,8 @@
           "name": "word_import_files_import_word_imports_id_fk",
           "tableFrom": "word_import_files",
           "tableTo": "word_imports",
-          "columnsFrom": [
-            "import"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["import"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5857,12 +5590,8 @@
           "name": "word_import_pictures_import_word_imports_id_fk",
           "tableFrom": "word_import_pictures",
           "tableTo": "word_imports",
-          "columnsFrom": [
-            "import"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["import"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5870,10 +5599,7 @@
       "compositePrimaryKeys": {
         "word_import_pictures_import_hash_pk": {
           "name": "word_import_pictures_import_hash_pk",
-          "columns": [
-            "import",
-            "hash"
-          ]
+          "columns": ["import", "hash"]
         }
       },
       "uniqueConstraints": {},
@@ -5960,12 +5686,8 @@
           "name": "word_imports_created_by_users_id_fk",
           "tableFrom": "word_imports",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }

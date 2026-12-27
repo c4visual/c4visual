@@ -2937,6 +2937,9 @@ The token roles are in [Editor](#editor).
 
 *Built with #561 without a drawn design; the owner signs it off on that story's screenshots.*
 
+- **Reports of readers** (#572, `features/reader-reports`): the line on open ones is a 13px row, radius 6, `warning-card` with its border and a 16px
+  icon in `warning-text`; the cards are rows of a panel „Hinweise (n)“ with a `warning` chip for the kind, the text at 14px and 36px
+  buttons; the dialog is 520px wide with choice buttons for the two kinds.
 - **Rail:** the comments' rail (360px, #450) with two tabs in its head, 14px, the chosen one 600 with a 2px `accent`
   line on the head's border. With the instructions alone the head is the h2. The strip shows both numbers one below
   the other, a speech bubble and a page, in `accent` when there is one.

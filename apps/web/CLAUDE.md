@@ -156,9 +156,9 @@ Read the note before changing what its line names.
 - [Beispielunternehmen laden](notes/beispielunternehmen-laden.md).
 - [Public demo (ADR-0037)](notes/public-demo.md): its banner or visitor.
 - [Administration: role mappings](notes/administration-role-mappings.md).
-- [Administration: Bilder](notes/administration-bilder.md): `/admin/pictures` or the download of documents.
+- [Administration: Bilder](notes/administration-bilder.md): `/admin/pictures`.
 - [Administration: audit log and all tokens](notes/administration-audit-log-and-all-tokens.md): the audit page or all-tokens list.
-- [Administration: direct roles and offboarding](notes/administration-direct-roles-and-offboarding.md).
+- [Administration: direct roles](notes/administration-direct-roles-and-offboarding.md).
 - [Local accounts (ADR-0038)](notes/local-accounts.md): local accounts or the password pages.
 - [Administration: Personen](notes/administration-personen.md).
 - [Guided edits: the plumbing](notes/guided-edits-the-plumbing.md): guided forms, the edit panel or section edits.
@@ -172,6 +172,7 @@ Read the note before changing what its line names.
 - [Element pages](notes/element-pages.md): an element page's card, rail or header buttons.
 - [Documents](notes/documents.md): `features/documents`, showing Markdown, printing, `/d/$key` or `/admin/work-instructions`.
 - [Writing documents](notes/writing-documents.md): `features/document-editor`.
+- [Reports of readers](notes/reader-reports.md): `features/reader-reports`; no request beside a sent one.
 - [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
 - [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
 - [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.
@@ -189,12 +190,12 @@ Read the note before changing what its line names.
 - [Interview chat and deterministic consent](notes/interview-chat-and-deterministic-consent.md): the interview chat or consent.
 - [Compose interview lifecycle](notes/compose-interview-lifecycle.md): the interview lifecycle, guide screenshots or the README's screenshots.
 - [Betrieb und Portfolio](notes/betrieb-und-portfolio.md): portfolio properties or findings.
-- [Compact property controls](notes/compact-property-controls.md): filter menu, fact lists.
+- [Property controls](notes/compact-property-controls.md).
 - [About C4visual](notes/about-c4visual.md).
 - [Installed help](notes/installed-help.md): the Help entry and guide links.
 - [Release-review polish](notes/release-review-polish.md): language and property formatting.
-- [Accessibility follow-up](notes/accessibility-follow-up.md): accessibility semantics or statement.
+- [Accessibility](notes/accessibility-follow-up.md).
 - [Landscape answers](notes/landscape-answers.md): "Einfärben nach", "Umfeld zeigen" or the edge sheet.
-- [Colour profiles (ADR-0039)](notes/colour-profiles.md): Administration · Farben, the profile select or the profile choice.
+- [Colour profiles (ADR-0039)](notes/colour-profiles.md): Administration · Farben, the profile select.
 - [Linked processes (ADR-0048)](notes/linked-processes.md): a linked step's marker or card, „Genutzt von“ or `?step=`.
 - [Process comments (ADR-0044)](notes/process-comments.md): `features/process-comments`, the comment rail, markers or the overview „Kommentare“.

@@ -20,7 +20,7 @@ start in this mode on anything but the demo company. To try C4visual on your own
   snapshot `snapshot/ist-2026-q3`, with the comparison between them. The view mode (Management,
   Key-User, Expert), the language and the theme work; the choice stays in the visitor's browser.
 - **The search**, also in the texts of the instructions. What a visitor searches for is neither stored nor logged.
-- **Nothing to write with.** No upload, no editor save, no proposal, no comment, no API token, no
+- **Nothing to write with.** No upload, no editor save, no proposal, no comment, no report without a name („Wrong or missing?“), no API token, no
   MCP, no git, no interview, no administration. The server refuses each of these for a visitor,
   whatever the page offers.
 - **No account.** Every visitor is the same viewer, shown as „Gast“ („Guest“). The server stores
@@ -36,7 +36,7 @@ With `C4V_PUBLIC_DEMO=true` the server does not start, and says why, when:
 |---|---|
 | A repository that is not the demo company: another branch, tag or other ref, a changed or added file, a commit beyond the demo's or a history that differs from it | Nothing but the demo may be public. The repository is compared with the demo company of the running version, ref by ref, commit by commit and file by file |
 | An empty repository, without `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Nobody could load the demo company |
-| A database that holds change proposals, comments on processes, AI value stream reports or pictures of documents other than the demo company's own | The demo company has none of these, so they belong to another install, and visitors could read them. [Start over](#upgrades) with both volumes empty: with an empty database alone the documents would have no pictures |
+| A database that holds change proposals, comments on processes, reports of readers, AI value stream reports or pictures of documents other than the demo company's own | The demo company has none of these, so they belong to another install, and visitors could read them. [Start over](#upgrades) with both volumes empty: with an empty database alone the documents would have no pictures |
 | Any `C4V_OIDC_*` variable | Nobody signs in through an identity provider in a public demo |
 | Any `C4V_MIRROR_*` variable | A demo is not mirrored to a git host |
 | `ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY_FILE` | The interview AI costs money per call |
