@@ -78,6 +78,13 @@ function server(texts: Record<string, string>) {
         approval: null,
         target: null,
         basis: [],
+        standing: {
+          changes: [],
+          confirmation: null,
+          comparable: true,
+          noKeyUser: false,
+          confirm: null,
+        },
       });
     }
     if (request.method !== "POST") return undefined;

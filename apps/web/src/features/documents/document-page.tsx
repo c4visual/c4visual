@@ -39,6 +39,7 @@ import { CompareDialog } from "./compare-dialog";
 import { ApprovalNote, isProposed, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
 import { printedAddress, printWithPictures, QrCode, useLightPrint } from "./document-print";
+import { StandingNote, useStandingSheet } from "./document-standing";
 import { documentLinkQuery, documentTextQuery, documentVersionsQuery } from "./queries";
 import { EditDocumentButton } from "./write-document-button";
 
@@ -159,6 +160,7 @@ function DocumentDetails(props: {
   const proposed = isProposed(currentRef, answer.data);
   const version = versions.data?.versions[0];
   const line = useApprovalLine(currentRef, answer.data);
+  const standing = useStandingSheet(document, model, answer.data);
   const department =
     document.department === undefined
       ? t("documents.page.systems")
@@ -218,6 +220,7 @@ function DocumentDetails(props: {
             document={document}
             department={department}
             line={line}
+            standing={standing}
             version={version}
             scenario={sheetScenario}
             address={
@@ -230,7 +233,17 @@ function DocumentDetails(props: {
               approval={approval}
               catalog={document.department === undefined}
               className="mb-5 pb-4 print:hidden"
-            />
+            >
+              {answer.data !== undefined && (
+                <StandingNote
+                  currentRef={currentRef}
+                  document={document}
+                  model={model}
+                  answer={answer.data}
+                  page
+                />
+              )}
+            </ApprovalNote>
           )}
           <OtherVersion
             scenario={scenario}
@@ -445,6 +458,7 @@ function PrintHead(props: {
   readonly document: ModelDocument;
   readonly department: string;
   readonly line: string | null;
+  readonly standing: readonly string[];
   readonly version: { readonly commit: string; readonly at: string } | undefined;
   readonly scenario: string | undefined;
   /** What the code opens; `undefined` for a sheet without one. */
@@ -477,6 +491,9 @@ function PrintHead(props: {
           <p className="font-semibold">{t("documents.print.scenario", { name: props.scenario })}</p>
         )}
         {props.line !== null && <p className="font-semibold">{props.line}</p>}
+        {props.standing.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
         {version === undefined && <p>{t("documents.print.noVersion")}</p>}
         {version !== undefined && (
           <p>

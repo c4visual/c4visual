@@ -1,0 +1,367 @@
+/**
+ * Whether a text still stands for its step as it is now (ADR-0049 §7, #571): the mark „Schritt seit der Freigabe
+ * geändert“ with each change in plain words, since when, and the click „Gilt weiterhin“. The server decides all of it; a
+ * mark is no finding and blocks nothing. Lists ask for all states of a version at once and never wait for them.
+ */
+import {
+  ConfirmDocumentParams,
+  type DocumentChangeOriginsResponse,
+  type DocumentStatesResponse,
+  type DocumentTextResponse,
+  ROUTES,
+} from "@c4visual/api-contract";
+import type { CompanyModel, ModelDocument } from "@c4visual/model";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { HistoryIcon } from "lucide-react";
+import { useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
+import { useLocale } from "../../i18n/use-locale";
+import { ApiRequestError, callApi } from "../../lib/api";
+import { shortCommit } from "../../lib/refs";
+import { cn } from "../../lib/utils";
+import { showsEditEntries } from "../../preferences/audience";
+import { useAudience } from "../../preferences/audience-provider";
+import { formatIsoDate, portfolioWord } from "../portfolio/portfolio";
+import { type Translate, usePlainT } from "../views/text";
+import { DOCUMENT_STATES, documentChangeOriginsQuery, documentStatesQuery } from "./queries";
+
+type Answer = Pick<DocumentTextResponse, "approval" | "standing">;
+type Change = DocumentTextResponse["standing"]["changes"][number];
+type Part = Change["parts"][number];
+type Fact = Part["facts"][number];
+type State = DocumentStatesResponse["documents"][number];
+
+/** „Schritt seit der Freigabe geändert“, or its three siblings: a document of the catalog is about systems. */
+function markText(
+  t: Translate,
+  document: Pick<ModelDocument, "department">,
+  state: "approved" | "taken-over",
+): string {
+  const about = document.department === undefined ? "system" : "step";
+  return t(`documents.standing.${about}.${state === "approved" ? "approved" : "takenOver"}`);
+}
+
+interface ChangeLine {
+  /** As {@link originOf} finds it. */
+  readonly id: string;
+  /** The step or the system it is about. */
+  readonly about: string;
+  readonly text: string;
+}
+
+const idOf = (target: string, step?: string, part?: string, fact?: string) =>
+  JSON.stringify([target, step ?? null, part ?? null, fact ?? null]);
+
+/** Each change as one line: „Bestellen“ and „System: vorher ERP, jetzt Neues ERP“. */
+function changeLines(
+  t: Translate,
+  model: Pick<CompanyModel, "propertyScales">,
+  changes: readonly Change[],
+): ChangeLine[] {
+  const value = (fact: Fact["fact"], { name }: Fact["before"][number]) =>
+    fact === "lifecycle" && name !== undefined
+      ? portfolioWord(t, model, "lifecycle", name)
+      : (name ?? "");
+  const all = (fact: Fact["fact"], list: Fact["before"]) =>
+    fact === "manual"
+      ? t(list.length === 0 ? "documents.standing.no" : "documents.standing.yes")
+      : list.length === 0
+        ? t("documents.standing.nothing")
+        : list.map((one) => value(fact, one)).join(", ");
+  return changes.flatMap(({ target, step, gone, parts }) =>
+    parts.flatMap((part): ChangeLine[] => {
+      if (part.state !== "changed") {
+        const text = gone
+          ? part.step === undefined
+            ? "goneElement"
+            : "goneProcess"
+          : part.state === "gone"
+            ? "goneStep"
+            : "newStep";
+        return [
+          {
+            id: idOf(target, step, part.step),
+            about: part.name,
+            text: t(`documents.standing.${text}`),
+          },
+        ];
+      }
+      return part.facts.map(({ fact, before, after }) => ({
+        id: idOf(target, step, part.step, fact),
+        about: part.name,
+        text: t("documents.standing.change", {
+          fact: t(`documents.standing.fact.${fact}`),
+          before: all(fact, before),
+          after: all(fact, after),
+        }),
+      }));
+    }),
+  );
+}
+
+/** What the printed sheet says about the standing: who confirmed last, the mark, and each change. */
+export function useStandingSheet(
+  document: ModelDocument,
+  model: CompanyModel,
+  answer: Answer | undefined,
+): readonly string[] {
+  const t = usePlainT();
+  const { locale } = useLocale();
+  if (answer === undefined || answer.approval === null) return [];
+  const { changes, confirmation } = answer.standing;
+  return [
+    ...(confirmation === null ? [] : [confirmedText(t, confirmation, locale)]),
+    ...(changes.length === 0 ? [] : [markText(t, document, answer.approval.state)]),
+    ...changeLines(t, model, changes).map(({ about, text }) => `${about} – ${text}`),
+  ];
+}
+
+function confirmedText(
+  t: Translate,
+  { person, at }: NonNullable<Answer["standing"]["confirmation"]>,
+  locale: string,
+): string {
+  const date = formatIsoDate(at.slice(0, 10), locale);
+  return person === null
+    ? t("documents.standing.confirmedUnnamed", { date })
+    : t("documents.standing.confirmed", { person, date });
+}
+
+/**
+ * What stands below the line on the approval: who confirmed last, the mark with its changes, and the click for whoever may
+ * give it. `page`: on the document's own page, which also says since when and offers the click.
+ */
+export function StandingNote(props: {
+  readonly currentRef: string;
+  readonly document: ModelDocument;
+  readonly model: Pick<CompanyModel, "propertyScales">;
+  readonly answer: Answer;
+  readonly page?: boolean;
+}) {
+  const { t } = useTranslation();
+  const pt = usePlainT();
+  const { locale } = useLocale();
+  const { audience } = useAudience();
+  const { currentRef, document, page = false } = props;
+  const { approval, standing } = props.answer;
+  const { changes, confirmation, confirm } = standing;
+  const marked = changes.length > 0;
+  const origins = useQuery({
+    ...documentChangeOriginsQuery(currentRef, document.key),
+    enabled: page && marked,
+  });
+  const lines = useMemo(() => changeLines(pt, props.model, changes), [pt, props.model, changes]);
+  const box = useRef<HTMLDivElement>(null);
+  const click = useConfirmation(currentRef, document, () => box.current?.focus());
+  if (approval === null) return null;
+  const since = {
+    at: (confirmation ?? approval).at,
+    text:
+      confirmation !== null
+        ? ("documents.standing.sinceConfirmation" as const)
+        : approval.state === "approved"
+          ? ("documents.standing.sinceApproval" as const)
+          : ("documents.standing.sinceTakenOver" as const),
+  };
+  const offered = page && confirm !== null && showsEditEntries(audience);
+  return (
+    <div
+      ref={box}
+      tabIndex={-1}
+      className="space-y-2 text-[13px] outline-none"
+      data-document-standing={marked ? "changed" : "holds"}
+    >
+      {confirmation !== null && (
+        <p data-confirmation="">{confirmedText(pt, confirmation, locale)}</p>
+      )}
+      {standing.noKeyUser && approval.state === "taken-over" && (
+        <p className="text-text-muted">{t("documents.standing.noKeyUser")}</p>
+      )}
+      {page && !standing.comparable && (
+        <p className="text-text-muted">{t("documents.standing.nothingToCompare")}</p>
+      )}
+      {marked && (
+        <div className="space-y-2 rounded-md border border-warning-card-border bg-warning-card px-3 py-2.5">
+          <p className="flex items-start gap-1.5 font-semibold text-sm text-warning-text">
+            <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {markText(pt, document, approval.state)}
+          </p>
+          <ul className="m-0 list-none space-y-1 p-0">
+            {lines.map(({ id, about, text }) => (
+              <li key={id} className="break-words">
+                <span className="font-semibold">{about}</span>
+                {" – "}
+                {text}
+                {page && origins.data !== undefined && (
+                  <Since
+                    origin={originOf(origins.data, id)}
+                    otherwise={since}
+                    currentRef={currentRef}
+                    document={document}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+          {offered && (
+            <p className="text-text-2">
+              {t(
+                document.department === undefined
+                  ? "documents.standing.checkSystem"
+                  : "documents.standing.checkStep",
+              )}
+            </p>
+          )}
+          {offered && <ConfirmButton click={click} confirm={confirm} />}
+        </div>
+      )}
+      {!marked && offered && (
+        <div className="space-y-2">
+          <p className="text-text-2">{t("documents.standing.checkText")}</p>
+          <ConfirmButton click={click} confirm={confirm} />
+        </div>
+      )}
+      {/* Said also once the button is gone, since the text may not be confirmable any more. */}
+      <p role="status" className={cn("text-danger-text", !click.isError && "sr-only")}>
+        {click.isError
+          ? t(isOutdated(click.error) ? "documents.standing.outdated" : "documents.standing.failed")
+          : click.isSuccess
+            ? t("documents.standing.done")
+            : ""}
+      </p>
+    </div>
+  );
+}
+
+const isOutdated = (error: unknown) =>
+  error instanceof ApiRequestError && error.code === "conflict";
+
+function originOf({ origins }: DocumentChangeOriginsResponse, id: string) {
+  return (
+    origins.find((one) => idOf(one.target, one.step, one.part, one.fact) === id)?.origin ?? null
+  );
+}
+
+/** „seit 12.03.2027 (Vorschlag 12)“, or since the approval when nobody can say more. */
+function Since(props: {
+  readonly origin: DocumentChangeOriginsResponse["origins"][number]["origin"];
+  /** What is told when nobody can say more. */
+  readonly otherwise: {
+    readonly at: string;
+    readonly text: `documents.standing.since${"Approval" | "Confirmation" | "TakenOver"}`;
+  };
+  readonly currentRef: string;
+  readonly document: ModelDocument;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { origin, otherwise } = props;
+  const date = formatIsoDate((origin?.at ?? otherwise.at).slice(0, 10), locale);
+  return (
+    <span className="text-text-muted" data-since={origin?.commit ?? ""}>
+      {" · "}
+      {t(origin === null ? otherwise.text : "documents.standing.since", {
+        date,
+      })}
+      {origin !== null && (
+        <>
+          {" · "}
+          {origin.proposal === null ? (
+            <Link
+              to="/r/$ref/e/documents/$key"
+              params={{ ref: origin.commit, key: props.document.key }}
+              search={{ scenario: undefined }}
+            >
+              {t("documents.standing.commit", { id: shortCommit(origin.commit) })}
+            </Link>
+          ) : (
+            <Link
+              to="/r/$ref/review/proposals/$number"
+              params={{ ref: props.currentRef, number: String(origin.proposal) }}
+            >
+              {t("documents.standing.proposal", { number: origin.proposal })}
+            </Link>
+          )}
+        </>
+      )}
+    </span>
+  );
+}
+
+type Click = ReturnType<typeof useConfirmation>;
+
+/** The click: it sends what this page was given, so a change nobody saw here is never confirmed. */
+function useConfirmation(currentRef: string, document: ModelDocument, done: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (confirm: string) =>
+      callApi(ROUTES.confirmDocument, {
+        params: ConfirmDocumentParams.parse({ ref: currentRef, key: document.key }),
+        body: { confirm },
+      }),
+    // Also after a refusal: the page then shows what is there now. A proposal for this branch reads it as well.
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          queryKey[0] === "ref" && (queryKey[2] === "document" || queryKey[2] === DOCUMENT_STATES),
+      }),
+    // The button goes away with the answer.
+    onSuccess: done,
+  });
+}
+
+function ConfirmButton(props: { readonly click: Click; readonly confirm: string }) {
+  const { t } = useTranslation();
+  const { click, confirm } = props;
+  return (
+    <Button
+      type="button"
+      variant="primary"
+      disabled={click.isPending}
+      onClick={() => click.mutate(confirm)}
+    >
+      {t("documents.standing.confirm")}
+    </Button>
+  );
+}
+
+/**
+ * How every text of a version stands, by its document's key; `undefined` until it is known. `any`: whether a document
+ * shown has a text of its own at all, since nobody is asked for links.
+ */
+export function useDocumentStates(
+  currentRef: string,
+  any: boolean,
+): { readonly states: ReadonlyMap<string, State> | undefined; readonly pending: boolean } {
+  const { data, isPending } = useQuery({ ...documentStatesQuery(currentRef), enabled: any });
+  const states = useMemo(
+    () =>
+      data === undefined
+        ? undefined
+        : new Map(data.documents.map((state) => [state.document as string, state])),
+    [data],
+  );
+  return { states, pending: any && isPending };
+}
+
+/** The mark of a document in a list, a search result or the palette; nothing for a text that still stands. */
+export function StandingMark(props: {
+  readonly document: ModelDocument;
+  readonly states: ReadonlyMap<string, State> | undefined;
+  readonly className?: string;
+}) {
+  const t = usePlainT();
+  const state = props.states?.get(props.document.key);
+  if (state?.changed !== true || state.state === "proposed") return null;
+  return (
+    <span
+      data-standing-mark=""
+      className={cn("flex items-start gap-1 text-[13px] text-warning-text", props.className)}
+    >
+      <HistoryIcon aria-hidden="true" className="mt-[3px] size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">{markText(t, props.document, state.state)}</span>
+    </span>
+  );
+}

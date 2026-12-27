@@ -2,7 +2,11 @@
 // order, the chosen step's text read in place, what a change of the tab keeps, the marks on the steps, the presentation
 // bar, and the rail on a scenario and in a proposal, where there are no comments. BpmnView is a stub that records its
 // props, as in process-comments.test.tsx.
-import type { DocumentTextResponse, ProcessComment } from "@c4visual/api-contract";
+import type {
+  DocumentStatesResponse,
+  DocumentTextResponse,
+  ProcessComment,
+} from "@c4visual/api-contract";
 import type { BpmnViewHandle, BpmnViewProps } from "@c4visual/diagram-ui";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
@@ -163,6 +167,7 @@ async function open(
     role?: "viewer" | "expert";
     /** The answer to a new comment waits for it. */
     saved?: () => Promise<void>;
+    states?: DocumentStatesResponse["documents"];
   } = {},
 ) {
   const written: unknown[] = [];
@@ -174,6 +179,9 @@ async function open(
     workspace: { result: options.result ?? result, files, commit: COMMIT, documents: texts },
     ...(options.role === undefined ? {} : { session: session({ role: options.role }) }),
     routes: async ({ method, url, body }: ApiRequest) => {
+      if (url.endsWith("/documents/states")) {
+        return json(200, { commit: COMMIT, documents: options.states ?? [] });
+      }
       const text = /\/documents\/([^/]+)$/.exec(url);
       if (text !== null) {
         const document = decodeURIComponent(text[1] ?? "") as DocumentTextResponse["document"];
@@ -204,6 +212,13 @@ async function open(
               : options.approval,
           target: null,
           basis: [],
+          standing: {
+            changes: [],
+            confirmation: null,
+            comparable: true,
+            noKeyUser: false,
+            confirm: null,
+          },
         } satisfies DocumentTextResponse);
       }
       if (!url.startsWith("/api/v1/process-comments")) return undefined;
@@ -525,6 +540,20 @@ describe("„Anleitungen“ in the rail", () => {
       "Schritt „Melden“Alle Anleitungen (2)",
     );
   });
+});
+
+test("a text whose step changed is marked while it is closed; open, the text says it in full", async () => {
+  const { user } = await open({
+    states: [{ document: "document:vertrieb.pruefen", state: "approved", changed: true }],
+  });
+  await user.click(tab(/^Anleitungen/));
+  const card = rail().querySelector('[data-listed-document="document:vertrieb.pruefen"]');
+  await waitFor(() =>
+    expect(card?.querySelector("[data-standing-mark]")?.textContent).toBe(
+      "Schritt seit der Freigabe geändert",
+    ),
+  );
+  expect(rail().querySelectorAll("[data-standing-mark]")).toHaveLength(1);
 });
 
 describe("the marks", () => {

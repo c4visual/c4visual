@@ -691,12 +691,12 @@ const VISITOR_READS = [
   "compare",
   "diagnostics",
   // ADR-0049: a document's text and versions, like the model's other files.
+  // And whether the steps of the texts changed, and since when (#571).
+  "documentChangeOrigins",
   "documentLink",
+  "documentStates",
   "documentText",
   "documentVersions",
-  // #571: whether the steps of the texts changed, and since when.
-  "documentStates",
-  "documentChangeOrigins",
   "element",
   "file",
   "identitySession",
