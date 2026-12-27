@@ -340,7 +340,7 @@ test("one new key on both sides of a merge: list and page agree without the hist
   ).histories.clear();
   s.app.documentApprovals.recordsChanged();
   const list = await states(s);
-  const page = await mark(s);
+  expect(await mark(s)).toEqual(["Bestellen: system Y -> Z"]);
   s.app.documentApprovals.recordsChanged();
   const after = await states(s);
   expect(list).toEqual(after);
