@@ -1,5 +1,5 @@
 import type { DocumentPicture } from "@c4visual/api-contract";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -26,8 +26,9 @@ import {
   TASK_LOOK,
   TEXT_LOOK,
 } from "./document-look";
-import type { Block, Inline, ListItem } from "./markdown-tree";
+import type { Align, Block, Inline, ListItem } from "./markdown-tree";
 import { parseInWorker } from "./parse-markdown";
+import { hasContent } from "./same-text";
 
 type StoredPicture = DocumentPicture & { readonly url: string };
 
@@ -224,22 +225,135 @@ export function Blocks({
 
 const DENSE_HEADING_SIZE = ["text-lg", "text-base", "text-sm", "text-sm", "text-sm", "text-sm"];
 
-function HeadingView({
-  block,
-  heading,
-}: {
-  readonly block: Extract<Block, { kind: "heading" }>;
+// The frames of a heading, a list, its entries, a table and its rows: the comparison (`text-difference-view.tsx`) fills the
+// same ones, so that it shows a text as this page does.
+
+export function HeadingFrame(props: {
+  /** The heading's own level in the text. */
+  readonly level: number;
+  /** The level of the text's first-level headings on the page. */
   readonly heading: number;
+  readonly children: ReactNode;
 }) {
   const { dense } = useContext(ShownContext);
-  const Heading = `h${Math.min(6, block.level + heading - 1)}` as "h2";
+  const Heading = `h${Math.min(6, props.level + props.heading - 1)}` as "h2";
   const sizes = dense ? DENSE_HEADING_SIZE : HEADING_SIZE;
   return (
-    <Heading className={cn(HEADING_LOOK, dense && "pt-2", sizes[block.level - 1])}>
-      <Inlines nodes={block.children} />
+    <Heading className={cn(HEADING_LOOK, dense && "pt-2", sizes[props.level - 1])}>
+      {props.children}
     </Heading>
   );
 }
+
+export function ListFrame(props: {
+  readonly list: Extract<Block, { kind: "list" }>;
+  readonly children: ReactNode;
+}) {
+  const { ordered, start, tight } = props.list;
+  const space = listSpace(tight);
+  if (!ordered) return <ul className={cn(BULLET_LOOK, space)}>{props.children}</ul>;
+  return (
+    <ol start={start} className={cn(ORDERED_LOOK, space)}>
+      {props.children}
+    </ol>
+  );
+}
+
+export function ItemFrame(props: {
+  readonly item: ListItem;
+  readonly list: Extract<Block, { kind: "list" }>;
+  /** The entry's number, where the entries before it do not say it. */
+  readonly number?: number;
+  /** How the whole entry stands out, and how its text does, beside the box of a task. */
+  readonly look?: string | undefined;
+  readonly textLook?: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { item, list, number, look, textLook, children } = props;
+  const value = list.ordered && number !== undefined ? { value: number } : {};
+  const space = cn(listSpace(list.tight), textLook);
+  if (item.checked === undefined) {
+    return (
+      <li {...value} className={cn(space, look)}>
+        {children}
+      </li>
+    );
+  }
+  return (
+    // The box takes the bullet's place; a number stays, since "step 4" may be named elsewhere.
+    <li {...value} className={cn(!list.ordered && TASK_LOOK, look) || undefined}>
+      <div className={TASK_LINE_LOOK}>
+        <input
+          type="checkbox"
+          disabled
+          checked={item.checked}
+          aria-label={t(item.checked ? "documents.text.done" : "documents.text.open")}
+          className={TASK_BOX_LOOK}
+        />
+        <div className={cn("min-w-0 flex-1", space)}>{children}</div>
+      </div>
+    </li>
+  );
+}
+
+export function TableFrame({ children }: { readonly children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a wide table scrolls, and by keyboard only when it can have the focus
+    <div
+      role="group"
+      aria-label={t("documents.text.table")}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
+      tabIndex={0}
+      className={TABLE_FRAME_LOOK}
+    >
+      <table className={TABLE_LOOK}>{children}</table>
+    </div>
+  );
+}
+
+/** The columns of a table. A row can hold more cells than the head: they are shown, or a part of the text would be missing. */
+export const columnsOf = (rows: readonly (readonly unknown[])[]): number =>
+  rows.reduce((most, row) => Math.max(most, row.length), 0);
+
+/** A row, filled up to `columns`; `head` for the one with the names of the columns. */
+export function RowFrame(props: {
+  readonly cells: readonly ReactNode[];
+  readonly columns: number;
+  readonly align: readonly Align[];
+  readonly head?: boolean;
+  /** How the row stands out. */
+  readonly look?: string | undefined;
+}) {
+  const { cells, columns, align, head = false, look } = props;
+  const missing = columns - cells.length;
+  return (
+    <tr className={head ? undefined : cn("break-inside-avoid", look)}>
+      {cells.map((cell, column) => {
+        const side = alignLook(align[column]);
+        return head ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+          <th key={column} scope="col" className={cn(HEAD_CELL_LOOK, look ?? HEAD_TINT, side)}>
+            {cell}
+          </th>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+          <td key={column} className={cn(CELL_LOOK, side)}>
+            {cell}
+          </td>
+        );
+      })}
+      {missing > 0 && (
+        <td
+          colSpan={missing}
+          className={cn("border border-border", head ? HEAD_TINT : "px-3 py-1.5")}
+        />
+      )}
+    </tr>
+  );
+}
+const HEAD_TINT = "bg-surface-subtle";
 
 function BlockView({
   block,
@@ -252,35 +366,34 @@ function BlockView({
 }) {
   switch (block.kind) {
     case "heading":
-      return <HeadingView block={block} heading={heading} />;
+      return (
+        <HeadingFrame level={block.level} heading={heading}>
+          <Inlines nodes={block.children} />
+        </HeadingFrame>
+      );
     case "paragraph":
       return (
         <p>
           <Inlines nodes={block.children} />
         </p>
       );
-    case "list": {
-      const items = block.items.map((item, index) => (
-        <ItemView
-          // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-          key={index}
-          item={item}
-          heading={heading}
-          tight={block.tight}
-          ordered={block.ordered}
-          marked={marked(index)}
-        />
-      ));
-      const space = listSpace(block.tight);
-      if (block.ordered) {
-        return (
-          <ol start={block.start} className={cn(ORDERED_LOOK, space)}>
-            {items}
-          </ol>
-        );
-      }
-      return <ul className={cn(BULLET_LOOK, space)}>{items}</ul>;
-    }
+    case "list":
+      return (
+        <ListFrame list={block}>
+          {block.items.map((item, index) => (
+            <ItemFrame
+              // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+              key={index}
+              item={item}
+              list={block}
+              textLook={marked(index) ? `${MARK} px-2` : undefined}
+            >
+              {marked(index) && <MarkedNote />}
+              <ItemBlocks item={item} tight={block.tight} heading={heading} />
+            </ItemFrame>
+          ))}
+        </ListFrame>
+      );
     case "table":
       return <TableView block={block} marked={marked} />;
     case "quote":
@@ -300,59 +413,23 @@ function BlockView({
   }
 }
 
-function ItemView({
-  item,
-  heading,
-  tight,
-  ordered,
-  marked,
-}: {
+/** What an entry of a list says. */
+export function ItemBlocks(props: {
   readonly item: ListItem;
-  readonly heading: number;
   readonly tight: boolean;
-  readonly ordered: boolean;
-  readonly marked: boolean;
+  readonly heading: number;
 }) {
-  const { t } = useTranslation();
-  const note = marked && <MarkedNote />;
   // A tight item's paragraph is the item itself, without the space around a paragraph.
-  const body = item.blocks.map((block, index) =>
-    tight && block.kind === "paragraph" ? (
+  return props.item.blocks.map((block, index) =>
+    props.tight && block.kind === "paragraph" ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
       <span key={index} className="block">
         <Inlines nodes={block.children} />
       </span>
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-      <BlockView key={index} block={block} heading={heading} />
+      <BlockView key={index} block={block} heading={props.heading} />
     ),
-  );
-  const space = cn(listSpace(tight), marked && `${MARK} px-2`);
-  if (item.checked === undefined) {
-    return (
-      <li className={space}>
-        {note}
-        {body}
-      </li>
-    );
-  }
-  return (
-    // The box takes the bullet's place; a number stays, since "step 4" may be named elsewhere.
-    <li className={ordered ? undefined : TASK_LOOK}>
-      <div className={TASK_LINE_LOOK}>
-        <input
-          type="checkbox"
-          disabled
-          checked={item.checked}
-          aria-label={t(item.checked ? "documents.text.done" : "documents.text.open")}
-          className={TASK_BOX_LOOK}
-        />
-        <div className={cn("min-w-0 flex-1", space)}>
-          {note}
-          {body}
-        </div>
-      </div>
-    </li>
   );
 }
 
@@ -363,67 +440,41 @@ function TableView({
   readonly block: Extract<Block, { kind: "table" }>;
   readonly marked: IsMarked;
 }) {
-  const { t } = useTranslation();
-  const align = (column: number) => alignLook(block.align[column]);
-  // A row can hold more cells than the head: they are shown, or a part of the text would be missing.
-  const columns = block.rows.reduce((most, row) => Math.max(most, row.length), block.head.length);
+  const { align, head, rows } = block;
+  const columns = columnsOf([head, ...rows]);
+  const cells = (row: typeof head, on: boolean) =>
+    row.map((cell, column) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
+      <Fragment key={column}>
+        {column === 0 && on && <MarkedNote />}
+        <Inlines nodes={cell} />
+      </Fragment>
+    ));
+  const look = (on: boolean) => (on ? "bg-accent-tint" : undefined);
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a wide table scrolls, and by keyboard only when it can have the focus
-    <div
-      role="group"
-      aria-label={t("documents.text.table")}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: see above
-      tabIndex={0}
-      className={TABLE_FRAME_LOOK}
-    >
-      <table className={TABLE_LOOK}>
-        <thead>
-          <tr>
-            {block.head.map((cell, column) => (
-              <th
-                // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-                key={column}
-                scope="col"
-                className={cn(
-                  HEAD_CELL_LOOK,
-                  marked("head") ? "bg-accent-tint" : "bg-surface-subtle",
-                  align(column),
-                )}
-              >
-                {column === 0 && marked("head") && <MarkedNote />}
-                <Inlines nodes={cell} />
-              </th>
-            ))}
-            {block.head.length < columns && (
-              <td
-                colSpan={columns - block.head.length}
-                className="border border-border bg-surface-subtle"
-              />
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {block.rows.map((row, index) => (
+    <TableFrame>
+      <thead>
+        <RowFrame
+          head
+          cells={cells(head, marked("head"))}
+          columns={columns}
+          align={align}
+          look={look(marked("head"))}
+        />
+      </thead>
+      <tbody>
+        {rows.map((row, index) => (
+          <RowFrame
             // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-            <tr key={index} className={cn("break-inside-avoid", marked(index) && "bg-accent-tint")}>
-              {row.map((cell, column) => (
-                <td
-                  // biome-ignore lint/suspicious/noArrayIndexKey: see Blocks
-                  key={column}
-                  className={cn(CELL_LOOK, align(column))}
-                >
-                  {column === 0 && marked(index) && <MarkedNote />}
-                  <Inlines nodes={cell} />
-                </td>
-              ))}
-              {row.length < columns && (
-                <td colSpan={columns - row.length} className="border border-border px-3 py-1.5" />
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            key={index}
+            cells={cells(row, marked(index))}
+            columns={columns}
+            align={align}
+            look={look(marked(index))}
+          />
+        ))}
+      </tbody>
+    </TableFrame>
   );
 }
 
@@ -465,14 +516,6 @@ function InlineView({ node, inLink }: { readonly node: Inline; readonly inLink: 
     case "picture":
       return <PictureView node={node} inLink={inLink} />;
   }
-}
-
-function hasContent(nodes: readonly Inline[]): boolean {
-  return nodes.some((node) =>
-    "children" in node
-      ? hasContent(node.children)
-      : node.kind === "picture" || ("text" in node && node.text.trim() !== ""),
-  );
 }
 
 function LinkView({ node }: { readonly node: Extract<Inline, { kind: "link" }> }) {

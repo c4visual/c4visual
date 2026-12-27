@@ -21,7 +21,16 @@ then the page shows the text as it is written. The parser's character names use 
 pages print as before; the shell's parts carry `data-shell-part`. `useLightPrint` takes the `dark` class off while the
 browser prints. The QR code is one SVG path from `uqr`.
 
-**Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has. No Monaco: this page is for every audience.
+**Comparison.** `differing-blocks.ts` marks the blocks, list entries and table rows only one text has; an entry carries the kind and the
+first number of its list. No Monaco: this page is for every audience.
+
+**When two texts say the same** is answered in `same-text.ts` alone (#629). `saysTheSame` is the editor's check and loses nothing. The keys
+(`blockKey`, `itemKey`, `rowKey`, `wordsOf`) are what a reader sees, for both comparisons: line ends, the order of marks, titles, the
+language of a code, a column's side and empty cells at the end of a row are no change. They are kept per part, since a list
+in a list is asked for on every level.
+
+**One set of frames.** `HeadingFrame`, `ListFrame`, `ItemFrame`, `TableFrame` and `RowFrame` of `document-markdown.tsx` are filled by
+the page and by the comparison: never draw a list or a table a second time.
 
 **Beside the diagram** (#561). `process-documents.ts` (pure) lists the documents of a process and its steps in the order
 of `stepSequences`; `process-instructions.tsx` shows them, in the rail of the process page

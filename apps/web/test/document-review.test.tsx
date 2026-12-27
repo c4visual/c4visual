@@ -71,6 +71,7 @@ const guideDiff: ModelDiff = {
 };
 const FORM = { origin: "form" } as const;
 const mixedDiff: ModelDiff = { ...textDiff, added: [{ key: "process:x", kind: "process" }] };
+const lineOf = (element: Element) => element.textContent?.trim();
 const detail = (approval: ProposalApproval | undefined, more: Partial<ProposalDetail> = {}) =>
   proposalDetail({
     departments: [VERTRIEB],
@@ -323,6 +324,70 @@ describe("the review page", () => {
     expect(screen.queryByRole("region", { name: "Was sich ändert" })).toBeNull();
     await user.click(panel.getByRole("button", { name: "Ganzer Text" }));
     expect(panel.getByRole("heading", { name: "Schritte" })).toBeDefined();
+  });
+
+  test("seven documents: five texts at once, the others on demand, a link without a text, a text that fails", async () => {
+    const key = (name: string) => `document:vertrieb.${name}` as const;
+    const entry = (name: string) => ({
+      key: key(name),
+      kind: "document" as const,
+      department: VERTRIEB,
+    });
+    const text = { type: "value" as const, path: ["content"], before: "1", after: "2" };
+    const url = { type: "value" as const, path: ["url"], before: "https://a", after: "https://b" };
+    const names = ["neu1", "neu2", "link", "text", "kaputt", "spaet", "weg"];
+    const diff: ModelDiff = {
+      added: [entry("neu1"), entry("neu2")],
+      changed: [
+        { ...entry("link"), fields: [url] },
+        ...["text", "kaputt", "spaet"].map((name) => ({ ...entry(name), fields: [text] })),
+      ],
+      removed: [entry("weg")],
+    };
+    const server = proposalServer({
+      detail: detail(byDepartment),
+      review: reviewOf(diff, {
+        names: { ...Object.fromEntries(names.map((name) => [key(name), name])), [VERTRIEB]: "V" },
+      }),
+    });
+    const read: string[] = [];
+    const routes = (request: ApiRequest) => {
+      const at = /^\/api\/v1\/refs\/([^/]+)\/documents\/([^/?]+)/.exec(request.url);
+      if (at === null) return server.routes(request);
+      const [commit, name] = [
+        at[1],
+        decodeURIComponent(at[2] ?? "")
+          .split(".")
+          .at(-1),
+      ];
+      read.push(`${commit === TARGET_HEAD ? "alt" : "neu"} ${name}`);
+      return name === "kaputt" && commit === HEAD
+        ? json(500, { code: "internal_error", message: "kaputt" })
+        : json(200, answer(`${commit === TARGET_HEAD ? "Alter" : "Neuer"} Text von ${name}`, OLD));
+    };
+    const { user } = await open(OTHER_KEYUSER, { ...server, routes });
+    const panel = within(await screen.findByRole("region", { name: "Geänderte Dokumente" }));
+    const part = (name: string) =>
+      document.querySelector(`[data-document-change="${key(name)}"]`) as HTMLElement;
+    // Added: the text alone.
+    expect((await panel.findByText("Neuer Text von neu1")).closest("ins")).toBeNull();
+    expect((await within(part("text")).findByText("Neuer")).closest("ins")).not.toBeNull();
+    expect((await within(part("kaputt")).findByRole("alert")).textContent).toBe(
+      "Der Text konnte nicht geladen werden.",
+    );
+    // A link to another system has no text here, and what lies behind the fifth document waits.
+    expect(lineOf(part("link"))).toBe("Ganzes Dokument öffnen");
+    const atOnce = ["alt kaputt", "alt text", "neu kaputt", "neu neu1", "neu neu2", "neu text"];
+    expect([...new Set(read)].sort()).toEqual(atOnce);
+    await user.click(panel.getByRole("button", { name: "Text zeigen: spaet" }));
+    expect((await within(part("spaet")).findByText("Neuer")).closest("ins")).not.toBeNull();
+    await user.click(panel.getByRole("button", { name: "Text zeigen: weg" }));
+    expect(await within(part("weg")).findByText("Dieser Text entfällt:")).toBeDefined();
+    expect(within(part("weg")).getByText("Alter Text von weg")).toBeDefined();
+    expect(within(part("weg")).queryByRole("link", { name: /Ganzes Dokument/ })).toBeNull();
+    expect([...new Set(read)].sort()).toEqual(
+      [...atOnce, "alt spaet", "alt weg", "neu spaet"].sort(),
+    );
   });
 
   test("a Key-User of the department approves in Key-User mode", async () => {

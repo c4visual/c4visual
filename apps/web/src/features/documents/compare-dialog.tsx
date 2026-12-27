@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { DEFAULT_REF } from "../../lib/refs";
 import { differingBlocks } from "./differing-blocks";
 import { MarkdownView, useMarkdownTree } from "./document-markdown";
+import type { Block } from "./markdown-tree";
 import { documentTextQuery } from "./queries";
 
 /**
@@ -79,13 +80,22 @@ export interface Side {
 export function TextSides({ left, right }: { readonly left: Side; readonly right: Side }) {
   const before = useMarkdownTree(left.text);
   const after = useMarkdownTree(right.text);
+  return <BothSides left={{ ...left, tree: before }} right={{ ...right, tree: after }} />;
+}
+
+/** A side whose text was read already, as `useMarkdownTree` says it. */
+type ReadSide = Side & { readonly tree: readonly Block[] | null | undefined };
+
+/** {@link TextSides} of texts that were read already. */
+export function BothSides({ left, right }: { readonly left: ReadSide; readonly right: ReadSide }) {
+  const [before, after] = [left.tree, right.tree];
   const marks = useMemo(
     () => (before == null || after == null ? undefined : differingBlocks(before, after)),
     [before, after],
   );
   const sides = [
-    { ...left, tree: before, marked: marks?.before },
-    { ...right, tree: after, marked: marks?.after },
+    { ...left, marked: marks?.before },
+    { ...right, marked: marks?.after },
   ];
   return (
     <div className="grid gap-6 md:grid-cols-2">

@@ -132,6 +132,8 @@ existing files.
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
+- **„Mit main vergleichen“ marks what reads differently, and nothing else.** A list that got other numbers, or dots instead of
+  numbers, is marked now; a paragraph that is only wrapped differently in its file no longer is.
 
 ## [0.6.0] - 2026-12-27
 
