@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { auditEvents, readerReports } from "../src/db/schema.ts";
 import { LoadMonitor } from "../src/load-monitor.ts";
+import type { TestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 import { DOCUMENT, useReportWorld } from "./reader-report-world.ts";
 
@@ -15,6 +16,16 @@ const world = useReportWorld();
 
 const lines = (logs: readonly string[]) =>
   logs.map((line) => JSON.parse(line) as Record<string, unknown>);
+
+/**
+ * Empties the log once the server's look through the documents at its start is over: it runs in the background and logs what it recorded.
+ * A sweep of no heads waits for the one before it.
+ */
+async function emptyLog({ app, logs }: TestServer) {
+  await app.ready();
+  await app.documentApprovals.sweep([], 0);
+  logs.length = 0;
+}
 
 describe("who reported is stored nowhere", () => {
   test("the table has no column for a person or a time; whoever adds one reads ADR-0052 first", () => {
@@ -108,7 +119,7 @@ describe("the server's log", () => {
   test("a report leaves no line at all, at the most talkative level", async () => {
     const s = await world({ config: { logLevel: "trace" } });
     await s.open(s.viewer);
-    s.server.logs.length = 0;
+    await emptyLog(s.server);
     await s.report(s.viewer, DOCUMENT);
     await s.report(s.viewer, { element: "process:annehmen", step: "buchen" });
     expect(s.server.logs).toEqual([]);
@@ -117,7 +128,7 @@ describe("the server's log", () => {
   test("a refusal and a failure are logged with route and status, without address, user and place", async () => {
     const s = await world();
     await s.report(s.viewer, DOCUMENT);
-    s.server.logs.length = 0;
+    await emptyLog(s.server);
     const route = `POST ${ROUTES.createReaderReport.path}`;
     const refused = async (expected: number, answer: Promise<{ status: number }>) => {
       expect((await answer).status).toBe(expected);
@@ -155,7 +166,7 @@ describe("the server's log", () => {
 
   test("an ordinary request is logged as before: its address, the client and a counted id", async () => {
     const s = await world();
-    s.server.logs.length = 0;
+    await emptyLog(s.server);
     const url = "/api/v1/refs/main/documents/document:lager.scan";
     expect((await s.call(s.viewer, "GET", url)).status).toBe(200);
     await s.report(s.viewer, DOCUMENT);
@@ -185,7 +196,7 @@ describe("the server's log", () => {
     const monitor = new LoadMonitor({ slowMs: 0, now: () => clock++ });
     const s = await world({ deps: { loadMonitor: monitor } });
     await s.open(s.viewer);
-    s.server.logs.length = 0;
+    await emptyLog(s.server);
     await s.report(s.viewer, DOCUMENT);
     expect(s.server.logs).toEqual([]);
   });
