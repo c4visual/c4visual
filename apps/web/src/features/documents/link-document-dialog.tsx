@@ -53,29 +53,45 @@ function useDepartmentAccess(
   );
 }
 
-/**
- * The button that opens the form, with `process` (and `step`) filled in. Nothing where the user may not change any
- * process it could offer.
- */
-export function LinkDocumentButton(props: {
+interface LinkDocumentProps {
   readonly currentRef: string;
   readonly compiled: Compiled;
   readonly process?: ProcessKey | undefined;
   readonly step?: string | undefined;
-  /** A text button inside a card, instead of a button of its own. */
-  readonly inline?: boolean;
-  readonly className?: string;
-}) {
-  const { t } = useTranslation();
-  const { compiled, process } = props;
-  const access = useDepartmentAccess(props.currentRef);
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
+}
+
+/** The processes the form may offer here, and how the user may change each department's. */
+function useOffer({ currentRef, compiled }: LinkDocumentProps) {
   const { locale } = useLocale();
+  const access = useDepartmentAccess(currentRef);
   const choices = useMemo(
     () => processChoices(compiled.model, (department) => access(department) !== undefined, locale),
     [compiled.model, access, locale],
   );
+  return { access, choices };
+}
+
+/**
+ * The button that opens the form, with `process` (and `step`) filled in. Nothing where the user may not change any
+ * process it could offer.
+ */
+export function LinkDocumentButton(
+  props: LinkDocumentProps & {
+    /** A text button inside a card, instead of a button of its own. */
+    readonly inline?: boolean;
+    readonly className?: string;
+    /**
+     * Opens the form elsewhere (`LinkDocumentForm`): for a button that its own save takes away, whose dialog has to
+     * stay to say that it is saved.
+     */
+    readonly onOpen?: (button: HTMLButtonElement) => void;
+  },
+) {
+  const { t } = useTranslation();
+  const { process } = props;
+  const { choices } = useOffer(props);
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const offered =
     process === undefined
       ? choices.length > 0
@@ -83,13 +99,17 @@ export function LinkDocumentButton(props: {
   // An open dialog stays, whatever the save it made changed.
   if (!offered && !open) return null;
   const label = t("documents.link.action");
+  const press = () => {
+    if (props.onOpen === undefined) setOpen(true);
+    else if (button.current !== null) props.onOpen(button.current);
+  };
   return (
     <>
       {props.inline === true ? (
         <button
           ref={button}
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={press}
           className={cn(
             "cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-[13px] text-accent hover:text-accent-hover",
             props.className,
@@ -98,38 +118,49 @@ export function LinkDocumentButton(props: {
           {label}
         </button>
       ) : (
-        <Button ref={button} className={props.className} onClick={() => setOpen(true)}>
+        <Button ref={button} className={props.className} onClick={press}>
           <LinkIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
           {label}
         </Button>
       )}
       {open && (
-        <LinkDocumentDialog
-          {...props}
-          choices={choices}
-          access={access}
-          onClose={() => setOpen(false)}
-          onCloseAutoFocus={(event) => {
-            if (button.current === null) return;
-            event.preventDefault();
-            button.current.focus();
-          }}
-        />
+        <LinkDocumentForm {...props} onClose={() => setOpen(false)} focus={() => button.current} />
       )}
     </>
   );
 }
 
-function LinkDocumentDialog(props: {
-  readonly currentRef: string;
-  readonly compiled: Compiled;
-  readonly process?: ProcessKey | undefined;
-  readonly step?: string | undefined;
-  readonly choices: ReturnType<typeof processChoices>;
-  readonly access: (department: OrgKey) => EditSubmitModes | undefined;
-  readonly onClose: () => void;
-  readonly onCloseAutoFocus: (event: Event) => void;
-}) {
+/** The form's dialog. `focus`: where the focus goes when it closes. */
+export function LinkDocumentForm(
+  props: LinkDocumentProps & {
+    readonly onClose: () => void;
+    readonly focus: () => HTMLElement | null;
+  },
+) {
+  const { access, choices } = useOffer(props);
+  return (
+    <LinkDocumentDialog
+      {...props}
+      choices={choices}
+      access={access}
+      onCloseAutoFocus={(event) => {
+        const target = props.focus();
+        if (target === null) return;
+        event.preventDefault();
+        target.focus();
+      }}
+    />
+  );
+}
+
+function LinkDocumentDialog(
+  props: LinkDocumentProps & {
+    readonly choices: ReturnType<typeof processChoices>;
+    readonly access: (department: OrgKey) => EditSubmitModes | undefined;
+    readonly onClose: () => void;
+    readonly onCloseAutoFocus: (event: Event) => void;
+  },
+) {
   const { t } = useTranslation();
   const pt = usePlainT();
   const content = useContentLocale();

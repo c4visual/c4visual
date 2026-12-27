@@ -73,9 +73,12 @@ export function stepChoices(process: Process, sequences: StepSequences): NamedSt
     .sort((a, b) => place(a) - place(b));
 }
 
-/** The address as it is stored, or `undefined` for one a browser would not open as a page. */
+/**
+ * The address as it is stored, or `undefined` for one a browser would not open as a page. A space, as in the name of a
+ * file, becomes `%20`, as a browser writes it.
+ */
 export function documentAddress(text: string): string | undefined {
-  const value = text.trim();
+  const value = text.trim().replaceAll(" ", "%20");
   if (!/^https?:\/\//i.test(value) || /\s/.test(value)) return undefined;
   return URL.canParse(value) ? value : undefined;
 }

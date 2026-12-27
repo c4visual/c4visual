@@ -57,7 +57,7 @@ import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { departmentOptions, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { DocumentLinks } from "../documents/instructions-page";
-import { LinkDocumentButton } from "../documents/link-document-dialog";
+import { LinkDocumentButton, LinkDocumentForm } from "../documents/link-document-dialog";
 import type { DataFieldStart } from "../edit/edit-form";
 import { EditPanel, type EditPanelOpen, PANEL_FORM } from "../edit/edit-panel";
 import { DATA_FIELD_FORM } from "../edit/forms/data-field-form";
@@ -1470,12 +1470,19 @@ function FindingsPanel(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const labels = diagnosticLabels(props.model, audience);
+  // The form of a warning that its save takes away: it stays here until it is closed.
+  const [linking, setLinking] = useState<
+    { readonly process: ProcessKey; readonly button: HTMLButtonElement } | undefined
+  >();
+  const title = useRef<HTMLSpanElement>(null);
   return (
     <AreaPanel
       label={t("explore.myArea.findings.title")}
       heading={
         <>
-          {t("explore.myArea.findings.title")}
+          <span ref={title} tabIndex={-1}>
+            {t("explore.myArea.findings.title")}
+          </span>
           <span className="font-normal text-text-muted"> · {props.findings.length}</span>
         </>
       }
@@ -1522,12 +1529,24 @@ function FindingsPanel(props: {
                     compiled={props.compiled}
                     process={diagnostic.target as ProcessKey}
                     inline
+                    onOpen={(button) =>
+                      setLinking({ process: diagnostic.target as ProcessKey, button })
+                    }
                     className="mt-1.5 block"
                   />
                 )}
             </span>
           </div>
         ))
+      )}
+      {linking !== undefined && (
+        <LinkDocumentForm
+          currentRef={props.currentRef}
+          compiled={props.compiled}
+          process={linking.process}
+          onClose={() => setLinking(undefined)}
+          focus={() => (linking.button.isConnected ? linking.button : title.current)}
+        />
       )}
     </AreaPanel>
   );

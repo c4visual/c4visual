@@ -16,6 +16,7 @@ import {
   processChoices,
   stepChoices,
 } from "../src/features/documents/link-document";
+import { saveAudience } from "../src/preferences/audience";
 import { type ApiRequest, json, pasteInto, renderApp, session } from "./helpers";
 import { proposal } from "./proposal-fixtures";
 import { BASE_COMMIT } from "./review-fixtures";
@@ -182,6 +183,9 @@ describe("deleting a process that a document describes", () => {
 describe("what the short form offers and sends", () => {
   test("only an address a browser opens as a page", () => {
     expect(documentAddress("  https://dms.example/a?b=1 ")).toBe("https://dms.example/a?b=1");
+    expect(documentAddress("https://dms.example/Ware annehmen.pdf")).toBe(
+      "https://dms.example/Ware%20annehmen.pdf",
+    );
     for (const text of [
       "",
       "dms.example/a",
@@ -265,6 +269,53 @@ describe("„Vorhandenes Dokument verknüpfen“", () => {
     ]);
   });
 
+  test("an Expert's save takes the warning away, and the dialog stays to say so", async () => {
+    const linked = new Map(FILES);
+    linked.set(
+      LAGER,
+      (FILES.get(LAGER) ?? "").replace(
+        "  document test ",
+        '  document scannen "Ware scannen" {\n    kind work_instruction\n    url "https://dms.example/7"\n    describes annehmen\n  }\n  document test ',
+      ),
+    );
+    const after = await compile(linked, documents);
+    const workspace = { result, files: FILES, commit: "2".repeat(40) } as {
+      result: CompileResult;
+      files: ReadonlyMap<string, string>;
+      commit: string;
+    };
+    const { routes } = planning();
+    const { user } = await renderApp({
+      url: "/r/main/my-area?department=org%3Alager",
+      session: session({ role: "expert" }),
+      workspace,
+      routes: async (request) => {
+        if (request.method === "POST" && request.url === "/api/v1/refs/main/edits") {
+          Object.assign(workspace, { result: after, files: linked, commit: "3".repeat(40) });
+          return json(200, { ref: "main", commit: "3".repeat(40), parent: "2".repeat(40) });
+        }
+        return routes(request);
+      },
+    });
+    const findings = within(await screen.findByRole("region", { name: "Zu prüfen" }));
+    await user.click(await findings.findByRole("button", { name: LABEL }));
+    const dialog = within(await screen.findByRole("dialog", { name: LABEL }));
+    await pasteInto(user, dialog.getByLabelText("Name"), "Ware scannen");
+    await pasteInto(
+      user,
+      dialog.getByLabelText("Adresse im anderen System"),
+      "https://dms.example/7",
+    );
+    await previewSettled();
+    await user.click(dialog.getByRole("button", { name: "Speichern" }));
+    await screen.findByText(/main steht jetzt auf/);
+    await holds(() => document.querySelector('[data-code="C4V-DOC-006"]') === null);
+    expect(screen.getByText(/main steht jetzt auf/)).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "Schließen" }));
+    // The button is gone with its warning: the focus stays with the findings.
+    expect(document.activeElement?.textContent).toBe("Zu prüfen");
+  });
+
   test("from the page „Anleitungen“: free, or with the process of a card", async () => {
     const { routes } = planning();
     const { user } = await open("/r/main/instructions?list=tests", routes);
@@ -290,6 +341,22 @@ describe("„Vorhandenes Dokument verknüpfen“", () => {
     const dialog = within(await screen.findByRole("dialog", { name: LABEL }));
     expect(dialog.getByLabelText<HTMLSelectElement>("Prozess").value).toBe("process:annehmen");
     expect(dialog.getByRole("button", { name: "Speichern" })).toBeDefined();
+  });
+
+  test("is not there in Management mode, or for an archived process", async () => {
+    const { routes } = planning();
+    const expert = session({ role: "expert" });
+    saveAudience(expert.user.id, "management");
+    const management = await open("/r/main/instructions?list=tests", routes, "expert");
+    await screen.findByRole("region", { name: "Ware einlagern" });
+    expect(screen.queryByRole("button", { name: LABEL })).toBeNull();
+    management.unmount();
+    saveAudience(expert.user.id, "expert");
+    const { user } = await open("/r/main/instructions?list=tests", routes, "expert");
+    await user.click((await screen.findAllByRole("button", { name: LABEL }))[0] as HTMLElement);
+    const dialog = within(await screen.findByRole("dialog", { name: LABEL }));
+    expect(dialog.queryByRole("option", { name: "Alter Ablauf" })).toBeNull();
+    expect(dialog.getByRole("option", { name: "Verzollen" })).toBeDefined();
   });
 
   test.each([

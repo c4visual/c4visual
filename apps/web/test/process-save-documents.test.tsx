@@ -165,7 +165,7 @@ test("the dialog waits for an answer to each document and sends the deletion", a
   const files = within(screen.getByRole("region", { name: "Dateien" }));
   expect(files.getByText(SCAN).parentElement?.textContent).toContain("gelöscht");
   expect(
-    screen.getByText(/verlieren ihre Zuordnung zu gelöschten Aufgaben: .*Scannen und buchen/),
+    screen.getByText(/verlieren ihre Zuordnung zu diesen Aufgaben: .*Scannen und buchen/),
   ).toBeDefined();
   // The question stays, and another answer works the save out again.
   await user.click(scan.getByRole("radio", { name: "Für die Abteilung behalten" }));

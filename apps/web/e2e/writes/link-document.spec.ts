@@ -6,8 +6,9 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
-import { runId } from "../support/writes";
+import { asAdmin, runId } from "../support/writes";
 
+test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
 
 const id = runId();
@@ -28,17 +29,19 @@ async function openProposal(request: APIRequestContext): Promise<ProposalSummary
   return found;
 }
 
-test.beforeAll(async ({ request }) => {
-  const made = await request.post("/api/v1/scenarios", { data: { name: slug, from: "main" } });
-  expect(made.status(), await made.text()).toBe(201);
+test.beforeAll(async ({ playwright }) => {
+  await asAdmin(playwright, async (admin) => {
+    const made = await admin.post("/api/v1/scenarios", { data: { name: slug, from: "main" } });
+    expect(made.status(), await made.text()).toBe(201);
+  });
 });
-test.afterAll(async ({ request }) => {
-  await request.post(`/api/v1/scenarios/${slug}/archive`, { data: {} });
+test.afterAll(async ({ playwright }) => {
+  await asAdmin(playwright, (admin) =>
+    admin.post(`/api/v1/scenarios/${slug}/archive`, { data: {} }),
+  );
 });
 
 test.describe("as a Key-User", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-
   test("the warning in Mein Bereich becomes a proposal with the process filled in", async ({
     page,
   }, info) => {
@@ -61,25 +64,25 @@ test.describe("as a Key-User", () => {
 
 test("the merge puts the document at the process and takes the warning away", async ({
   page,
-  request,
+  playwright,
 }) => {
-  const proposal = await openProposal(request);
-  const refs = (await (await request.get("/api/v1/refs")).json()) as {
-    refs: { name: string; commit: string }[];
-  };
-  const target = refs.refs.find(({ name }) => name === `scenario/${slug}`)?.commit;
-  const merged = await request.post(`/api/v1/proposals/${proposal.number}/merge`, {
-    data: { expectedHead: proposal.head, expectedTargetHead: target },
+  await asAdmin(playwright, async (request) => {
+    const proposal = await openProposal(request);
+    const refs = (await (await request.get("/api/v1/refs")).json()) as {
+      refs: { name: string; commit: string }[];
+    };
+    const target = refs.refs.find(({ name }) => name === `scenario/${slug}`)?.commit;
+    const merged = await request.post(`/api/v1/proposals/${proposal.number}/merge`, {
+      data: { expectedHead: proposal.head, expectedTargetHead: target },
+    });
+    expect(merged.status(), await merged.text()).toBe(200);
   });
-  expect(merged.status(), await merged.text()).toBe(200);
-  await page.goto(`/r/${REF}/my-area?department=org%3Avertrieb`);
+  await signIn(page, "expert", `/r/${REF}/my-area?department=org%3Avertrieb`);
   await expect(page.getByRole("link", { name: NAME, exact: true })).toBeVisible();
   await expect(finding(page)).toHaveCount(0);
 });
 
 test.describe("as an Expert", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-
   test("deleting the process asks what happens to its document", async ({ page }, info) => {
     await signIn(page, "expert", `/r/${REF}/process/o2c`);
     await page.getByRole("button", { name: t("explore.removeProcess.menu"), exact: true }).click();
