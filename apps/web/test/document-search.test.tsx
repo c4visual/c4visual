@@ -101,7 +101,7 @@ beforeEach(() => localStorage.clear());
 
 describe("„Anleitungen“", () => {
   const field = () => screen.findByRole("searchbox", { name: /Wort im Text/ });
-  const more = () => screen.findByRole("region", { name: "Weitere Treffer" });
+  const more = (name = "Weitere Treffer") => screen.findByRole("region", { name });
 
   test("lists below the names what only a text or another list has, with passage and place", async () => {
     const { user, asked, router } = await open("/r/main/instructions");
@@ -140,7 +140,8 @@ describe("„Anleitungen“", () => {
     expect(screen.getByRole("status").textContent).toContain("Texte werden durchsucht …");
     expect(screen.queryByText(/Kein Dokument passt/)).toBeNull();
     release();
-    const region = await more();
+    const region = await more("Treffer");
+    expect(screen.getByRole("status").textContent).toBe("1 Treffer");
     expect(region.textContent).toContain("Kein Dokument enthält alle Wörter.");
     expect(region.textContent).toContain("die besten 1 von 40 Treffern");
   });

@@ -1928,13 +1928,16 @@
       "all": "Show all results under “Instructions”",
       "best": "These are the best {{count}} of {{total}} results. Another word narrows the search.",
       "failed": "The texts could not be searched",
+      "found_one": "{{count}} result",
+      "found_other": "{{count}} results",
       "help": "Documents of every list, also found by the words in their texts",
       "more_one": "{{count}} more result",
       "more_other": "{{count}} more results",
       "palette": "In instructions",
       "pending": "Searching the texts …",
-      "someWords": "No document has all the words. These have most of them.",
-      "title": "More results"
+      "someWords": "No document has all the words. Shown is what has most of them.",
+      "title": "More results",
+      "titleAlone": "Results"
     },
     "text": {
       "asWritten": "The text could not be laid out. It is shown here as it is written.",

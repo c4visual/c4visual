@@ -250,7 +250,7 @@ describe("the page", () => {
     // No address holds the words: a server and its proxy log addresses.
     expect(router.state.location.href).toBe("/r/main/instructions");
     await pasteInto(user, field, "xyz");
-    expect(screen.getByText(/Kein Dokument passt/)).toBeDefined();
+    expect(await screen.findByText(/Kein Dokument passt/)).toBeDefined();
   });
 
   test("test cases and system guides are one click, those without department and role", async () => {

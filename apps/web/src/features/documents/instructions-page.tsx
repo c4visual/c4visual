@@ -219,10 +219,18 @@ function Instructions({
       </div>
       <p role="status" className="m-0 text-[13px] text-text-muted">
         {[
-          t("documents.list.count", { count: shown.size }),
+          ...(shown.size === 0 && hits.length > 0
+            ? []
+            : [t("documents.list.count", { count: shown.size })]),
           ...(texts.pending ? [t("documents.search.pending")] : []),
           ...(texts.failed ? [t("documents.search.failed")] : []),
-          ...(hits.length > 0 ? [t("documents.search.more", { count: hits.length })] : []),
+          ...(hits.length > 0
+            ? [
+                t(shown.size === 0 ? "documents.search.found" : "documents.search.more", {
+                  count: hits.length,
+                }),
+              ]
+            : []),
         ].join(" · ")}
       </p>
       {groups.length === 0 && (hits.length > 0 || texts.pending) ? null : groups.length === 0 ? (
@@ -248,6 +256,7 @@ function Instructions({
         <DocumentHits
           hits={hits}
           answer={texts.found}
+          alone={shown.size === 0}
           compiled={compiled}
           currentRef={currentRef}
         />
@@ -262,6 +271,8 @@ function DocumentHits(props: {
     readonly document: ModelDocument;
   })[];
   readonly answer: DocumentSearchResponse;
+  /** Nothing was found by a name on the list. */
+  readonly alone: boolean;
   readonly compiled: Compiled;
   readonly currentRef: string;
 }) {
@@ -276,7 +287,7 @@ function DocumentHits(props: {
       className="rounded-xl border border-border bg-surface px-5 py-[18px]"
     >
       <h2 id={heading} className="m-0 font-semibold text-base">
-        {t("documents.search.title")}
+        {t(props.alone ? "documents.search.titleAlone" : "documents.search.title")}
       </h2>
       <p className="m-0 text-[13px] text-text-muted">
         {t(answer.everyWord ? "documents.search.help" : "documents.search.someWords")}

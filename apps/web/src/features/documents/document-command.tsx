@@ -80,7 +80,7 @@ export function DocumentCommandGroup(props: {
               <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
               <span className="flex min-w-0 flex-col py-1.5">
                 <span className="flex min-w-0 items-baseline gap-3">
-                  <b className="truncate" lang={content}>
+                  <b className="max-w-[70%] shrink-0 truncate" lang={content}>
                     <MarkedText pieces={name} />
                   </b>
                   <CommandItemHint>{place}</CommandItemHint>

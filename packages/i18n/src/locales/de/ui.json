@@ -1928,13 +1928,16 @@
       "all": "Alle Treffer unter „Anleitungen“ zeigen",
       "best": "Das sind die besten {{count}} von {{total}} Treffern. Ein weiteres Wort grenzt die Suche ein.",
       "failed": "Die Texte konnten nicht durchsucht werden",
+      "found_one": "{{count}} Treffer",
+      "found_other": "{{count}} Treffer",
       "help": "Dokumente aller Listen, auch nach den Wörtern in ihren Texten gefunden",
       "more_one": "{{count}} weiterer Treffer",
       "more_other": "{{count}} weitere Treffer",
       "palette": "In Anleitungen",
       "pending": "Texte werden durchsucht …",
-      "someWords": "Kein Dokument enthält alle Wörter. Diese enthalten die meisten davon.",
-      "title": "Weitere Treffer"
+      "someWords": "Kein Dokument enthält alle Wörter. Hier stehen die meisten davon.",
+      "title": "Weitere Treffer",
+      "titleAlone": "Treffer"
     },
     "text": {
       "asWritten": "Der Text ließ sich nicht aufbereiten. Er steht hier so, wie er geschrieben ist.",

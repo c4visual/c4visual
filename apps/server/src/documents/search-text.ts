@@ -488,7 +488,7 @@ export function passageOf(
   const visible = plain.split("\n");
   let text = visible[best] ?? "";
   for (let next = best + 1; text.length < PASSAGE_SHORT && next < visible.length; next++)
-    text += ` · ${visible[next]}`;
+    text += `${/[.:!?]$/.test(text) ? "" : " ·"} ${visible[next]}`;
   const ranges = rangesIn(text, words);
   // The window that holds most of the words, the first of several.
   let from = 0;
