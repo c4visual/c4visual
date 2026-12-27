@@ -77,6 +77,8 @@ const READER_PAGES = [
   "use/process-map",
   "use/kpis",
   "use/keep-your-department-current",
+  "use/work-instructions",
+  "use/write-instructions",
   "use/interview",
   "use/review-and-decide",
   "use/scenarios",

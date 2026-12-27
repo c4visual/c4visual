@@ -39,10 +39,13 @@ export function slugify(heading: string): string {
     .replace(/ /g, "-");
 }
 
+/** The files a page offers to download: VitePress serves docs/public/ at the site's root. */
+const DOWNLOADS = "public/files/";
+
 /**
  * The repository path a relative link of `page` (a path below docs/) leads to, as a GitHub URL,
  * when the target is not a page of the site: a file outside docs/, an internal record, a folder or
- * a file that is no Markdown page. `undefined` for a link the site resolves itself.
+ * a file that is no Markdown page and no download. `undefined` for a link the site resolves itself.
  */
 export function repositoryLink(page: string, href: string): string | undefined {
   if (/^[a-z][a-z\d+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("/")) return;
@@ -51,6 +54,7 @@ export function repositoryLink(page: string, href: string): string | undefined {
   if (path === "") return;
   const target = posix.normalize(posix.join(posix.dirname(page), decodeURI(path)));
   if (!target.startsWith("../") && !internal(target) && target.endsWith(".md")) return;
+  if (target.startsWith(DOWNLOADS)) return;
   const file = posix.normalize(`docs/${target}`);
   const kind = path.endsWith("/") || !/\.[a-z0-9]+$/i.test(file) ? "tree" : "blob";
   return `${REPOSITORY}/${kind}/main/${encodeURI(file)}${hash === -1 ? "" : href.slice(hash)}`;
@@ -107,6 +111,7 @@ export function germanAnchor(path: string, anchor: string): string | undefined {
  * Where a relative link of `page` leads on the site, or `undefined` to keep it. The pages are
  * written for GitHub; on the site
  * - a link that leaves the site opens the file on GitHub ({@link repositoryLink});
+ * - a link to a file in docs/public/files/ downloads it from the site;
  * - a German-frame page's links resolve against its English page ({@link englishSource}) and lead
  *   to the German version of a translated page, at its German section ({@link germanAnchor});
  * - from any German page, a link to an English-only page opens its German-frame page,
@@ -126,6 +131,8 @@ export function siteLink(
   let anchor = hash === -1 ? "" : href.slice(hash);
   if (path === "") return;
   let target = posix.normalize(posix.join(posix.dirname(source), decodeURI(path)));
+  // VitePress puts the site's base before a path from the root.
+  if (target.startsWith(DOWNLOADS)) return `/${encodeURI(target.slice("public/".length))}`;
   const linked = SITE_PAGES.get(target);
   if (page.startsWith("de/") && linked !== undefined) {
     if (!linked.german) target = `de/${target}`;

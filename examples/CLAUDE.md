@@ -44,6 +44,9 @@ tutorial and compares the result file by file, so the tutorial and this folder c
   files valid with DI, its KeyUser departments `vertrieb` and `einkauf` and the ids that
   `scripts/demo-proposals.json` names (the seeded proposals and interview), and
   `scenario.patch`'s hunks.
+- The demo company's documents (spec 1.6) stand in `dokumente.c4v` files of their own, so no patch hunk meets them.
+  Their pictures lie in `demo-company-layer/pictures/`, drawn from `pictures.html` by `node scripts/demo-pictures.mjs`,
+  which also corrects the addresses in the texts (`apps/server/test/demo-pictures.test.ts`).
 - The demo layer never changes the demo company. Its patches change existing files only and
   find each hunk by its lines, so edits elsewhere keep them working; an edit inside a hunk's
   lines, or a rule change that moves a finding, means regenerating the patch or updating the

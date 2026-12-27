@@ -41,6 +41,8 @@ const READER_PAGES = [
   "use/process-map",
   "use/kpis",
   "use/keep-your-department-current",
+  "use/work-instructions",
+  "use/write-instructions",
   "use/interview",
   "use/review-and-decide",
   "use/scenarios",
@@ -56,6 +58,7 @@ const GUIDES = [
   "docs/model/import.md",
   "docs/model/expert-tools.md",
   "docs/operate/customization.md",
+  "docs/operate/documents.md",
   "docs/operate/git-and-mirror.md",
   "docs/operate/running.md",
 ].filter((file) => !READER.includes(file));

@@ -98,7 +98,7 @@ src/
                 value-stream-report-mails (#398: who gets a scheduled report's mail, its queue)
   branding/     logo.ts: logoTypeOf (an SVG or PNG logo by its content)
   demo/         the demo company: demo-layer (readDemoLayer: the manifest, the example,
-                parsePatch/applyPatch), load-demo (loadDemo, createDemoLoader),
+                parsePatch/applyPatch), demo-pictures (the pictures its documents name), load-demo (loadDemo, createDemoLoader),
                 public-demo-content (ADR-0037: publicDemoContent, requirePublicDemoContent)
   web/          spa.ts: the built web app (assets, app shell for deep links);
                 security-headers.ts: CSP, nosniff, Referrer-Policy on every answer (the logo's

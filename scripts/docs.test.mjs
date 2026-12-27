@@ -972,6 +972,9 @@ describe("the documentation site (apps/docs)", () => {
       "../../.env.example",
       "https://github.com/c4visual/c4visual/blob/main/.env.example",
     ],
+    // A download comes from the site itself, in both languages.
+    ["use/write-instructions.md", "../public/files/x.docx", "/files/x.docx"],
+    ["de/use/write-instructions.md", "../../public/files/x.docx", "/files/x.docx"],
     // The English site keeps its links.
     ["model/concepts.md", "language.md", undefined],
     ["use/kpis.md", "../model/concepts.md#link-the-kpis-to-their-data", undefined],

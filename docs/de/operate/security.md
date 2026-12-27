@@ -277,7 +277,7 @@ einstündigen Sitzung, und der Server verweigert ihnen jede Route für Änderung
 Interviews und Administration. Der Server startet in diesem Modus nur, wenn das Repository das
 mitgelieferte Beispielunternehmen und sonst nichts enthält und die Datenbank keinen
 Änderungsvorschlag, keinen Kommentar zu einem Prozess, keinen KI-Bewertungsbericht eines
-Wertstroms und kein Bild eines Dokuments enthält, und nie zusammen mit OIDC, einem Push-Mirror, einem KI-Schlüssel, einem
+Wertstroms und kein Bild eines Dokuments enthält, das nicht zum Beispielunternehmen gehört, und nie zusammen mit OIDC, einem Push-Mirror, einem KI-Schlüssel, einem
 Mailserver, Git über HTTPS, der MCP-Anmeldung oder `C4V_LOCAL_ACCOUNTS=true`. Schalten Sie ihn nie in einer Installation mit
 Unternehmensdaten ein
 ([Öffentlicher Demo-Modus](public-demo.md), [ADR-0037](../../adr/0037-public-read-only-demo.md)).

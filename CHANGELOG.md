@@ -42,10 +42,18 @@ existing files.
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: `C4V_PICTURE_MAX_MB` and `C4V_DOCUMENT_PICTURES_MAX_MB` added (optional)
-- Manual steps: none
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none
 
 ### Added
 
+- **Work instructions in the demo company, and guides to bring in your own.** Muster Antriebstechnik has six work
+  instructions, two test cases and a guide to the ERP's error messages, with drawn pictures, and links to procedures kept in
+  another system. Loading the demo brings the pictures too, also beside real data, where they take half a megabyte of the
+  picture store. A demo loaded earlier stays as it is. New guides:
+  [Bring your work instructions in](docs/use/work-instructions.md) for project teams, with a script for a folder of old
+  `.doc` files and scenarios for a new system; [Write an instruction that helps](docs/use/write-instructions.md), one page with
+  Word templates; [Documents and their pictures](docs/operate/documents.md) for admins, to read **before the first
+  import**: every document shows who approved it or took it over (#565).
 - **Link an instruction that lies in another system.** „Vorhandenes Dokument verknüpfen“ takes a name, an address, the kind
   and the process or step. It opens from the warning that a process has no instruction, from the page of a process and
   from „Anleitungen“; a Key-User's entry becomes a proposal

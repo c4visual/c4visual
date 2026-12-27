@@ -30,6 +30,7 @@ describe("demo load contract", () => {
         "compile_errors",
         "invalid_upload",
         "payload_too_large",
+        "picture_store_full",
         "ref_not_found",
       ],
     });
@@ -56,7 +57,7 @@ describe("demo refs contract", () => {
       tokenScope: "commit",
       status: 201,
       response: RefsResponse,
-      errors: ["conflict"],
+      errors: ["conflict", "picture_store_full"],
     });
     expect("request" in ROUTES.loadDemoRefs).toBe(false);
   });

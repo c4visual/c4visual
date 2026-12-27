@@ -1,0 +1,92 @@
+# Documents and their pictures
+
+<p class="lead">For admins: what to settle before the first work instructions come in, where their texts and pictures lie, and how people read them at a shared terminal.</p>
+
+Work instructions, test cases and system guides are texts in git and pictures in the database. How teams bring them in is in
+[Bring your work instructions in](../use/work-instructions.md).
+
+## Before the first import
+
+| Settle | With whom | Why |
+|---|---|---|
+| Names under the texts | Works council, data protection | See [below](#who-approved-a-text-is-visible-to-everyone) |
+| Which documents stay in document control | Quality management | See [below](#what-stays-in-document-control) |
+| Room for the pictures | IT operations | The database and each of its dumps grow with them |
+| Who looks after which documents | Departments, IT | [Who looks after what](../getting-started/rollout.md#who-looks-after-what) |
+
+### Who approved a text is visible to everyone
+
+Every document shows and prints **the name of the person** who approved its text or took it over, with the date.
+Everybody who can sign in and read the model sees it, and it stays when the person has left the company. It says who
+stands behind a text, and it cannot be switched off.
+
+Have a word with the works council *before* the first import, and name the purpose: a reader must know whether the
+department stands behind an instruction. C4visual keeps no list of who read a document
+([Security overview](security.md#what-is-stored-where)).
+
+### What stays in document control
+
+C4visual has versions and approvals, but it is **no controlled document system**: no document numbers, no expiry dates, no
+read confirmations, no training records, no electronic signatures. Where a standard, a customer or an authority
+asks for these, the document stays in the system you have for it, and C4visual links it.
+
+## Names in texts and pictures
+
+| | A text | A picture |
+|---|---|---|
+| Where it lies | In git, with every version | In the database, once per content |
+| Delete it for good | Not possible: git keeps its history, and so do clones and the mirror | **Administration → Pictures**, „Delete for good“; the same picture is then refused |
+| Old backups | Hold it | Hold it until they are rotated out |
+
+- Write *roles, not names* into texts: the purchasing manager, not a person. The import reminds people of this before they
+  send.
+- Take screenshots in a *test system* or with made-up data. C4visual removes the place, the device and the author from a
+  picture file, but not what the picture shows.
+- Word files that are being brought in are kept for 24 hours at most, for that person only.
+
+What to do when somebody asks for the deletion of their data is in
+[Personal data](running.md#personal-data).
+
+## Pictures and their limits
+
+The largest single picture (10 MB) and all of them together (2000 MB) are two settings:
+[Pictures of documents](customization.md#pictures-of-documents). **Administration → Pictures** shows how full the store is
+and removes pictures that no document has used for 30 days. A typical screenshot takes 50 to 300 KB, so 2000 MB hold
+several thousand.
+
+When the store is full, new pictures are refused and everything else goes on.
+
+## The archive of the documents, beside the backup
+
+An Expert downloads all documents of a version with their pictures: Architecture, „Export catalog“, „Documents with
+pictures (.zip)“. Inside are text files (`.md`)
+with the pictures beside them, which open without C4visual.
+
+- *Good for:* reading during an outage, handing over a state to an auditor, keeping the state of a go-live.
+- *No replacement for the backup:* it holds no history, no approvals and no processes, and cannot be brought in again. The
+  [backup](backup.md) needs both halves, the repository and the database: without the database the texts come back
+  without their pictures and without who approved them.
+
+To have instructions at hand during an outage, download the archive once a month and put it where the shift leaders
+can reach it.
+
+## A read-only account for a shared terminal
+
+At a terminal in the warehouse or on the shop floor nobody signs in for one glance at an instruction. Give the terminal an account of its
+own:
+
+1. Create it with the role *Viewer* and nothing else, one per terminal, for example `terminal-warehouse`. With
+   [local accounts](sign-in.md#without-a-company-login) in „Create account“, with a company login as an ordinary account in
+   the group for viewers.
+2. Sign in once at the terminal, open „Instructions“, choose the department and set this page as the start page of the
+   browser. The browser remembers the choice.
+3. A sign-in lasts 12 hours. For a terminal you may want a longer one: [Sessions](customization.md#sessions). The
+   setting holds for everybody, so weigh it against the shared office computers.
+
+::: warning What a viewer can do
+A viewer changes nothing in the model, but reads *all* of it, and may write comments on processes, which then carry the
+name of the terminal. Lock the browser to the address of C4visual (kiosk mode), and use the account nowhere else.
+:::
+
+A printout needs no terminal: its QR code opens the version valid today on any phone that can reach C4visual and whose
+owner signs in.

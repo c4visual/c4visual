@@ -1,0 +1,132 @@
+# Arbeitsanweisungen einbringen
+
+<p class="lead">Für Projektteams und Key-User: von Word-Dateien auf dem Laufwerk zu Anweisungen, die bei ihrem Prozessschritt stehen, auch für ein System, das erst noch kommt.</p>
+
+In C4visual steht eine Anweisung dort, wo gearbeitet wird: beim Schritt des Prozesses. Wer den Prozess liest, findet
+sie, und ein Szenario trägt den neuen Text bis zum Go-live.
+
+![Die Seite Anleitungen mit den Dokumenten des Beispielunternehmens nach Prozess, einem Suchfeld und der Wahl von Abteilung und Rolle](../../img/instructions-de.png "Die Anleitungen des Beispielunternehmens, nach Prozess.")
+
+## Entscheiden, was hierher gehört
+
+| Text | Wohin er gehört |
+|---|---|
+| *Wie ein Schritt im System geht* | Hierher, als **Arbeitsanweisung** beim Schritt |
+| *Wie man einen Schritt nach einer Änderung testet* | Hierher, als **Testfall** beim Schritt |
+| *Bekannte Fehler und Einstellungen eines Systems* | Hierher, als **Systemanleitung** beim System. Die IT pflegt sie |
+| *Ein gelenktes Dokument*: mit Dokumentnummer, Ablaufdatum, Unterschrift oder dem Nachweis, dass es gelesen wurde | In Ihre Dokumentenlenkung. Hier steht nur der Link darauf |
+
+::: warning C4visual ist keine Dokumentenlenkung
+C4visual zeigt, wer einen Text freigegeben oder übernommen hat, und bewahrt jede Version auf. Es kennt keine
+Dokumentnummern, keine Ablaufdaten, keine Lesebestätigungen, keine Schulungsnachweise und keine elektronischen Unterschriften. Verlangt
+eine Norm, ein Kunde oder ein Audit das, bleibt das Dokument in dem System, das Sie dafür nutzen, und Sie
+[verknüpfen es](keep-your-department-current.md#eine-anleitung-verknüpfen-die-in-einem-anderen-system-liegt).
+:::
+
+## Wenn es Anweisungen gibt, aber noch keine Prozesse
+
+Erfassen Sie zuerst die Prozesse. Eine Anweisung ohne Prozess kann nur zur ganzen Abteilung gehören, und niemand
+findet sie bei einem Schritt.
+
+- *Mit den Formularen:* **Neuer Prozess**, dann **Schritte auflisten**. Fünf bis zehn Schritte reichen für den Anfang
+  ([Einen neuen Prozess anlegen](keep-your-department-current.md#einen-neuen-prozess-anlegen)).
+- *Mit dem Interview*, wo der KI-Assistent eingeschaltet ist: Starten Sie ein Interview, fügen Sie den Text einer
+  Anweisung in **Ihre Antwort** ein und bitten Sie um den Prozess dahinter. Nehmen Sie Namen und Kundendaten vorher heraus: Der
+  Text geht an den KI-Anbieter ([Das Abteilungsinterview](interview.md#die-fragen-beantworten)).
+
+Beginnen Sie mit den Prozessen Ihrer Wertströme. Bei diesen sagt C4visual, wo eine Anweisung fehlt.
+
+## Die Word-Dateien vorbereiten
+
+1. *Zuerst aussortieren.* Bringen Sie ein, was genutzt wird und stimmt. Zehn gute Anweisungen helfen mehr als dreihundert
+   alte.
+2. *Alte Dateien umwandeln.* C4visual liest `.docx`, nicht das ältere `.doc`. Das Skript unten wandelt einen ganzen Ordner
+   um.
+3. *Jeder Datei einen guten Namen geben.* Aus dem Dateinamen wird der Name des Dokuments: *Bestellung anlegen.docx*, nicht
+   *AA_0815_v3_final.docx*.
+4. *Namen und Kundendaten prüfen*, auch in Bildschirmfotos. Ein Text bleibt für immer in der Versionsgeschichte
+   ([Dokumente und personenbezogene Daten](../operate/documents.md#namen-in-texten-und-bildern)).
+
+### Einen Ordner mit .doc-Dateien umwandeln
+
+Sie brauchen einen Windows-Rechner mit Word. Kopieren Sie den Ordner vorher und arbeiten Sie mit der Kopie. Öffnen Sie
+*PowerShell*, tragen Sie Ihren Ordner in die erste Zeile ein und fügen Sie alles ein:
+
+```powershell
+$folder = "C:\Anweisungen"
+$word = New-Object -ComObject Word.Application
+$word.DisplayAlerts = 0
+$word.AutomationSecurity = 3   # Makros nie ausführen
+Get-ChildItem -LiteralPath $folder -Recurse -File |
+  Where-Object { $_.Extension -eq ".doc" -and $_.Name -notlike '~$*' } |
+  ForEach-Object {
+    $file = $_.FullName
+    $target = [IO.Path]::ChangeExtension($file, ".docx")
+    if (Test-Path -LiteralPath $target) { Write-Warning "Gibt es schon: $target"; return }
+    try {
+      $document = $word.Documents.Open($file, $false, $true, $false, "-")
+      $document.SaveAs2($target, 16)
+      $document.Close($false)
+    } catch { Write-Warning "Nicht umgewandelt: $file" }
+  }
+$word.Quit()
+```
+
+Danach liegt jede `.docx`-Datei neben ihrer `.doc`-Datei, und die alten Dateien bleiben, wie sie sind. Eine Datei mit
+Passwort wird gemeldet und ausgelassen. Sehen Sie sich zwei oder drei Ergebnisse an, bevor Sie weitermachen.
+
+## Einbringen
+
+[Word-Dateien einbringen](keep-your-department-current.md#word-dateien-einbringen) beschreibt die Seite Schritt für
+Schritt. Für ein ganzes Projekt:
+
+1. *Beginnen Sie mit einem Prozess* und seinen zwei oder drei Anweisungen. Lesen Sie sie neben dem Diagramm, korrigieren
+   Sie bei Bedarf die Word-Dateien und bringen Sie sie noch einmal ein, mit **Text des vorhandenen Dokuments ersetzen**.
+2. *Dann Abteilung für Abteilung.* In einen Import passen bis zu 50 Dateien.
+3. *Ein Experte übernimmt die Vorschläge* eines Imports zusammen
+   ([Die Vorschläge eines Word-Imports zusammen übernehmen](review-and-decide.md#die-vorschläge-eines-word-imports-zusammen-übernehmen)).
+
+Für neue Anweisungen gibt es Word-Vorlagen und eine Seite Anleitung: [Eine Anweisung schreiben, die hilft](write-instructions.md).
+
+## Für ein System schreiben, das erst noch kommt
+
+Solange Sie ein neues ERP vorbereiten, gilt die alte Anweisung. Schreiben Sie die neuen deshalb in einem Szenario:
+
+1. Ein Experte [legt ein Szenario an](scenarios.md#ein-szenario-anlegen), für den Go-live, und ändert dort die Systeme der
+   Schritte.
+2. Öffnen Sie das Szenario in der Liste der Stände und bringen Sie dann Ihre Word-Dateien ein. **Die Dokumente kommen in** nennt
+   das Szenario. Bei einem Dokument, das es schon gibt, wählen Sie **Text des vorhandenen Dokuments ersetzen**: Es
+   behält seinen Platz beim Schritt, nur sein Text im Szenario ändert sich.
+3. Tester und Key-User lesen das Szenario. Auf der Seite eines Dokuments zeigt **Mit main vergleichen**, was sich ändern
+   wird.
+4. Am Tag des Go-live [schlägt ein Experte das Szenario für main vor](scenarios.md#ein-szenario-für-main-vorschlagen) und übernimmt es. Ab
+   dann lesen alle den neuen Text, und der QR-Code auf einem alten Ausdruck führt dorthin.
+
+Korrigiert in der Zwischenzeit jemand den alten Text auf `main`, fragt die nächste
+[Aktualisierung des Szenarios](scenarios.md#ein-szenario-aus-main-aktualisieren), welcher der beiden ganzen Texte bleibt.
+C4visual mischt nie zwei Texte.
+
+### Wenn die Werke nacheinander umstellen
+
+Legen Sie *ein Szenario je Go-live-Termin* an, zum Beispiel *erp-werk-nord-maerz* und *erp-werk-sued-juni*. Jedes enthält
+nur, was sich an seinem Tag ändert, und jedes kommt an seinem Tag nach `main`.
+
+- Arbeitet ein Werk noch im alten System und das andere schon im neuen, gelten beide Anweisungen. Machen Sie daraus zwei
+  Dokumente mit dem Werk im Namen, *Bestellung anlegen (Werk Süd)*, statt eines Textes mit zwei Hälften.
+- Nach dem ersten Go-live aktualisieren Sie das zweite Szenario aus `main`.
+- Mit dem letzten Go-live nimmt ein Experte die Dokumente des alten Systems im **Editor** heraus.
+
+## Nach dem Import: den alten Ordner schließen
+
+Zwei Kopien sagen bald zweierlei. An dem Tag, an dem die Dokumente auf `main` stehen:
+
+1. Stellen Sie den alten Ordner auf *schreibgeschützt*. Löschen Sie ihn noch nicht.
+2. Legen Sie darin einen Link auf die Seite **Anleitungen** ab. Wählen Sie dort vorher Ihre Abteilung: Die Adresse enthält
+   Ihre Auswahl.
+3. Ersetzen Sie Ausdrucke an der Wand durch neue. Ihr QR-Code öffnet die Version, die heute gilt.
+
+## Wie es weitergeht
+
+- [Eine Anweisung schreiben, die hilft](write-instructions.md): eine Seite, mit Word-Vorlagen.
+- [Eine Anweisung lesen und drucken](read-the-architecture.md#eine-anweisung-lesen-und-drucken): für alle, die damit arbeiten.
+- [Dokumente und ihre Bilder](../operate/documents.md): für Admins, vor dem ersten Import.
