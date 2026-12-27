@@ -17,7 +17,6 @@ import {
   documentFolder,
   type EditOperation,
   elementsOfKind,
-  type InterviewOperation,
   isPortablePathSegment,
   isPortableWorkspacePath,
   isSafeWorkspacePath,
@@ -39,10 +38,21 @@ import {
   authorizePlan,
   type EditActing,
   type EditDependencies,
+  planEdits,
   proposeOperations,
 } from "../write/edits.ts";
+import { requireGate } from "../write/gate.ts";
 import { runSteps } from "../write/steps.ts";
-import { documentOf, type Group, groupsOf, joinedBy, ownText, partsOf } from "./groups.ts";
+import {
+  documentOf,
+  type Group,
+  groupsOf,
+  joinedBy,
+  type OpenProposal,
+  ownText,
+  partsOf,
+  replacesTextOf,
+} from "./groups.ts";
 import type { WordImportSave, WordImportService } from "./service.ts";
 
 // The files of a Word import become change proposals (ADR-0049, ADR-0023 update 2026-12-27): one per process, one
@@ -84,11 +94,11 @@ export async function proposeWordImport(
     const proposed = new Set(earlier.flatMap(({ files }) => files));
     if (proposed.size > 0) await save.done([...proposed]);
     const unchanged: string[] = [];
-    const open = (await siblings(deps.db, input)).map(({ operations }) => operations);
+    const open = await siblings(deps.db, input, head);
     const groups = groupsOf(
       input.files.filter(({ file }) => !proposed.has(file)),
       base,
-    ).flatMap((group) => partsOf(group, open));
+    ).flatMap((group) => partsOf(group, open, base));
     const steps = await runSteps(
       groups,
       (group) =>
@@ -132,10 +142,8 @@ async function proposeGroup(
   const folderLocale = (await deps.workspaceLocale()) ?? "de";
   const title = titleOf(group.about, model, locale);
 
-  /** Proposes the files on the target, or adds them to the open proposal, as the documents are there. */
-  const write = async (sibling?: Sibling) => {
-    const there =
-      sibling === undefined ? compiled : await deps.models.readCompiled(sibling.expectedHead);
+  /** What the files change on the target, or on the open proposal, as the documents are there. */
+  const prepare = async (there: CompiledFiles) => {
     const names = new FreeNames(
       [compiled, there],
       await openDocuments(deps.db, target),
@@ -152,24 +160,27 @@ async function proposeGroup(
       const { markdown } = texts.get(row.file) as WordImportFileText;
       return content === undefined || contentIdOf(toStoredText(markdown)) !== content;
     });
-    const same = planned.filter((item) => !changed.includes(item)).map(({ row }) => row.file);
-    const files = changed.map(({ row }) => row.file);
-    if (files.length === 0) return { same, files };
-    const request = requestOf(files);
-    const change = {
-      principal,
-      transport,
-      author: input.author,
+    return {
+      files: changed.map(({ row }) => row.file),
+      same: planned.filter((item) => !changed.includes(item)).map(({ row }) => row.file),
       // Each goes directly behind its process or system, so the last one goes first.
       operations: changed.map(({ operation }) => operation).reverse(),
       extraChanges: {
         upsert: changed.map(({ row, path }) => ({
           path,
-          content: (texts.get(row.file) as WordImportFileText).markdown,
+          content: toStoredText((texts.get(row.file) as WordImportFileText).markdown),
         })),
         delete: [],
       },
     };
+  };
+  const write = async (sibling?: Sibling) => {
+    const { files, same, operations, extraChanges } = await prepare(
+      sibling === undefined ? compiled : await deps.models.readCompiled(sibling.expectedHead),
+    );
+    if (files.length === 0) return { same, files };
+    const request = requestOf(files);
+    const change = { principal, transport, author: input.author, operations, extraChanges };
     const proposal =
       sibling === undefined
         ? await proposeOperations(deps, {
@@ -190,17 +201,31 @@ async function proposeGroup(
           });
     return { same, files, proposal };
   };
+  /** Whether the target would take the files: only then does it help to bring a proposal up to date with it. */
+  const fitsTarget = async () => {
+    try {
+      const { operations, extraChanges } = await prepare(compiled);
+      requireGate((await planEdits(deps.models, head, operations, extraChanges)).gate);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiProblem) return false;
+      throw error;
+    }
+  };
 
   // Files that were corrected and sent later join the proposal that is there already for their place.
-  const open = await siblings(deps.db, input);
-  const joined = joinedBy(
-    group,
-    open.map(({ operations }) => operations),
-    { compiled, rewritten },
-  );
-  const sibling = joined === undefined ? undefined : open[joined];
+  const open = await siblings(deps.db, input, head);
+  const joined = joinedBy(group, open, { compiled, rewritten });
+  let sibling = joined === undefined ? undefined : open[joined];
+  if (sibling !== undefined && !sibling.isCurrent) {
+    const there = await deps.models.readCompiled(sibling.expectedHead);
+    if (replacesNewerText(group, sibling, model, there.result.model)) {
+      sibling = await broughtUpToDate(deps, input, sibling, head);
+    }
+  }
   const { same, files, proposal } = await write(sibling).catch(async (error: unknown) => {
-    if (sibling === undefined || sibling.base === head || !mayBeNewer(error)) throw error;
+    if (sibling === undefined || sibling.isCurrent || !mayBeNewer(error)) throw error;
+    if (!(await fitsTarget())) throw error;
     return write(await broughtUpToDate(deps, input, sibling, head));
   });
   await save.done([...files, ...same]);
@@ -208,13 +233,28 @@ async function proposeGroup(
   return proposal && { number: proposal.number, title: proposal.title, files };
 }
 
+/**
+ * Whether a file replaces a text that the target has gained or changed since the proposal was up to date. Not one that the
+ * proposal replaces itself: there the two have met already, and a person decides at the merge.
+ */
+function replacesNewerText(
+  { rows }: Group,
+  { operations }: Sibling,
+  target: CompanyModel,
+  proposal: CompanyModel,
+): boolean {
+  return rows.some((row) => {
+    if (!("replace" in row) || replacesTextOf(row, operations)) return false;
+    const now = documentOf(target, row.replace);
+    const then = documentOf(proposal, row.replace);
+    return now?.file !== then?.file || now?.content !== then?.content;
+  });
+}
+
 /** An open proposal of the import that a group joins. */
-interface Sibling {
+interface Sibling extends OpenProposal {
   readonly number: number;
   readonly expectedHead: string;
-  /** The commit of the target it is up to date with. */
-  readonly base: string;
-  readonly operations: readonly InterviewOperation[];
 }
 
 /** Whether a proposal may refuse a file only because it lacks what the target has gained since. */
@@ -246,7 +286,7 @@ async function broughtUpToDate(
       expectedHead,
       expectedTargetHead: targetHead,
     });
-    return { ...sibling, expectedHead: commit, base: targetHead };
+    return { ...sibling, expectedHead: commit, isCurrent: true };
   } catch (error) {
     const needsPerson =
       error instanceof ApiProblem &&
@@ -265,10 +305,11 @@ function requestOf(files: readonly string[]): { id: string; hash: string } {
   return { id: randomUUID(), hash: `${REQUEST_PREFIX}${[...files].sort().join(" ")}` };
 }
 
-/** The open proposals of the same import, at their heads, in the order they were made. */
+/** The open proposals of the same import, at their heads, in the order they were made; `targetHead`: where the target is. */
 async function siblings(
   db: Database,
   { id, target, principal }: Pick<ProposeWordImportInput, "id" | "target" | "principal">,
+  targetHead: string,
 ): Promise<Sibling[]> {
   const rows = await db
     .select({
@@ -290,9 +331,14 @@ async function siblings(
     )
     .orderBy(proposals.number, proposalOperations.id);
   const found = new Map<number, Sibling>();
-  for (const row of rows) {
-    const before = found.get(row.number)?.operations ?? [];
-    found.set(row.number, { ...row, operations: [...before, ...row.operations] });
+  for (const { number, expectedHead, base, operations } of rows) {
+    const before = found.get(number)?.operations ?? [];
+    found.set(number, {
+      number,
+      expectedHead,
+      isCurrent: base === targetHead,
+      operations: [...before, ...operations],
+    });
   }
   return [...found.values()];
 }

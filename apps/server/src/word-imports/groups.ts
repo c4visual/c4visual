@@ -61,19 +61,24 @@ function groupsByPlace(rows: readonly WordImportRow[], model: CompanyModel): Gro
   return [...groups.values()];
 }
 
-/** The operations of one open proposal of the import. */
-type Operations = readonly InterviewOperation[];
+/** An open proposal of the import. */
+export interface OpenProposal {
+  readonly operations: readonly InterviewOperation[];
+  /** It has everything the target has. */
+  readonly isCurrent: boolean;
+}
 
 /**
- * The group in parts, when several open proposals already replace texts of its documents: a corrected text goes to the
- * proposal that has the first one, and what none of them has stays with the first part.
+ * The group in parts, when its files belong into several open proposals: a corrected text goes to the proposal that has
+ * the first one, a new document to the one that writes to its place, and what belongs to none stays with the first part.
  */
-export function partsOf(group: Group, open: readonly Operations[]): Group[] {
+export function partsOf(group: Group, open: readonly OpenProposal[], base: GroupingBase): Group[] {
   const parts = new Map<number, WordImportRow[]>();
   const others: WordImportRow[] = [];
   for (const row of group.rows) {
-    const holder = open.findIndex((operations) => replacesTextOf(row, operations));
-    if (holder === -1) others.push(row);
+    const [alone] = groupsByPlace([row], base.compiled.result.model);
+    const holder = alone && neededBy(alone, open, base);
+    if (holder === undefined) others.push(row);
     else parts.set(holder, [...(parts.get(holder) ?? []), row]);
   }
   const [first, ...rest] = [...parts.values()];
@@ -82,29 +87,57 @@ export function partsOf(group: Group, open: readonly Operations[]): Group[] {
 }
 
 /**
- * Which of the open proposals the group joins: one that replaces a text of its documents, one that writes to a place the
- * group writes to as well (the two could not both be merged), or one about the same process, department or system.
+ * Which of the open proposals the group joins: the one it must join, or one about the same process, department or
+ * system. That one only while it is up to date: else the files would be compared with older texts, for no need.
  */
 export function joinedBy(
   group: Group,
-  open: readonly Operations[],
+  open: readonly OpenProposal[],
+  base: GroupingBase,
+): number | undefined {
+  const needed = neededBy(group, open, base);
+  if (needed !== undefined) return needed;
+  const { model } = base.compiled.result;
+  const abouts = aboutsOf(groupsByPlace(group.rows, model), model);
+  return indexOf(
+    open,
+    (one) =>
+      one.isCurrent &&
+      aboutsOf(groupsOfProposal(one, model), model).some((x) => abouts.includes(x)),
+  );
+}
+
+/** One that replaces a text of its documents, or writes to its place: the two could not both be merged. */
+function neededBy(
+  group: Group,
+  open: readonly OpenProposal[],
   base: GroupingBase,
 ): number | undefined {
   const { model } = base.compiled.result;
   const regions = regionsOf(group, base);
-  const abouts = aboutsOf(groupsByPlace(group.rows, model), model);
-  const theirs = open.map((operations) => groupsByPlace(operations.flatMap(rowOf), model));
-  const found = [
-    open.findIndex((operations) => group.rows.some((row) => replacesTextOf(row, operations))),
-    theirs.findIndex((groups) =>
-      groups.some((one) => regionsOf(one, base).some((region) => regions.some(touches(region)))),
-    ),
-    theirs.findIndex((groups) => aboutsOf(groups, model).some((one) => abouts.includes(one))),
-  ];
-  return found.find((index) => index !== -1);
+  return (
+    indexOf(open, (one) => group.rows.some((row) => replacesTextOf(row, one.operations))) ??
+    indexOf(open, (one) =>
+      groupsOfProposal(one, model).some((theirs) =>
+        regionsOf(theirs, base).some((region) => regions.some(touches(region))),
+      ),
+    )
+  );
 }
 
-const replacesTextOf = (row: WordImportRow, operations: Operations): boolean =>
+function indexOf<T>(items: readonly T[], is: (item: T) => boolean): number | undefined {
+  const index = items.findIndex(is);
+  return index === -1 ? undefined : index;
+}
+
+const groupsOfProposal = ({ operations }: OpenProposal, model: CompanyModel): Group[] =>
+  groupsByPlace(operations.flatMap(rowOf), model);
+
+/** Whether the operations give the row's document its text. */
+export const replacesTextOf = (
+  row: WordImportRow,
+  operations: OpenProposal["operations"],
+): boolean =>
   "replace" in row &&
   operations.some((one) => one.op === "setDocumentField" && one.document === row.replace);
 

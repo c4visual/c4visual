@@ -33,15 +33,17 @@ text, the pictures and what is lost of each, and saves them as change proposals 
   stored with Windows line endings (`rewrittenFiles`). A new way to place a document changes `regionsOf` in the same
   change, and is checked with random layouts against `git merge-file`, both ways round, also with files sent later in
   several goes.
-- **Files sent later** (corrected or added) join an open proposal of the same import (`joinedBy`, `appendOperations`): first
-  the one that replaces the text of the same document, then one that writes to their place, then one about the same
-  process, department or system. A group whose texts lie in several open proposals is taken apart first (`partsOf`). They are
-  planned on that proposal's head, so a corrected text replaces the first one there. One case stays: a new document
-  exactly between the places of two open proposals conflicts with one of them.
-- **A proposal that is behind** (`broughtUpToDate`): a file may name a step or a document that is newer than the
-  proposal it joins. When the proposal refuses it and the target has moved, the proposal is refreshed as its
-  author would do it, and the file is tried once more. A refresh that needs a person is refused with the number of the
-  proposal (`ProposalBehindDetails`), and the page says so.
+- **Files sent later** (corrected or added) join an open proposal of the same import (`joinedBy`, `appendOperations`): the
+  one that replaces the text of the same document, then one that writes to their place, then one about the same
+  process, department or system, this last one only while it is up to date with the target. A group whose files belong into
+  several open proposals is taken apart first (`partsOf`). The files are planned on that proposal's head, so a corrected
+  text replaces the first one there. One case stays: a new document exactly between the places of two open proposals
+  conflicts with one of them.
+- **A proposal that is behind** (`broughtUpToDate`) is refreshed before files join it, as its author would do it, in two
+  cases only: the target has changed a text since that a file replaces (`replacesNewerText`; else the file would be compared with
+  the older text), or the proposal refuses the files and the target would take them (`fitsTarget`: a newer step or document).
+  Otherwise it is not touched, because a refresh also ends a "Rückfrage". A refresh that needs a person is refused
+  with the number of the proposal (`ProposalBehindDetails`), and the page says so.
 - **Order in one group:** rights on the folder, whether the folder can be written to at all, names, pictures, the proposal.
   `FreeNames` must always find a name: a condition that refuses every candidate would loop for ever, so what
   concerns the folder is checked before it.

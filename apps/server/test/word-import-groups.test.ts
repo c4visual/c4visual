@@ -1,5 +1,6 @@
 import type { WordImportRow } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
+import type { InterviewOperation } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import { groupsOf, joinedBy, partsOf } from "../src/word-imports/groups.ts";
 
@@ -20,6 +21,7 @@ async function base(files: Readonly<Record<string, string>>, rewritten: readonly
   return { compiled: { files: all, result }, rewritten: new Set(rewritten) };
 }
 
+const current = (...operations: InterviewOperation[]) => ({ operations, isCurrent: true });
 const added = (process?: string): WordImportRow => ({
   file: `new ${process}`,
   name: "Neu",
@@ -130,9 +132,9 @@ test("a later group belongs to the proposal that writes to its place already", a
       url: "https://a.example",
       describes: [{ target: `process:${process}` }],
     }) as const;
-  expect(joinedBy(group, [[operation("p")]], on)).toBe(0);
-  expect(joinedBy(group, [[operation("q")]], on)).toBe(undefined);
-  expect(joinedBy(group, [[{ op: "addRole", department: "org:a", name: "R" }]], on)).toBe(
+  expect(joinedBy(group, [current(operation("p"))], on)).toBe(0);
+  expect(joinedBy(group, [current(operation("q"))], on)).toBe(undefined);
+  expect(joinedBy(group, [current({ op: "addRole", department: "org:a", name: "R" })], on)).toBe(
     undefined,
   );
 });
@@ -156,12 +158,14 @@ test("a corrected text belongs to the proposal that replaces the same one (#603)
   const on = await at("p");
   const [group] = groupsOf([replaced("x")], on);
   if (group === undefined) throw new Error("no group");
-  expect(joinedBy(group, [[replaces("x")]], on)).toBe(0);
-  expect(joinedBy(group, [[replaces("y")]], on)).toBe(undefined);
+  expect(joinedBy(group, [current(replaces("x"))], on)).toBe(0);
+  expect(joinedBy(group, [current(replaces("y"))], on)).toBe(undefined);
   // A document that is gone says nothing about what its proposal is about.
-  expect(joinedBy({ about: undefined, rows: [guide()] }, [[replaces("weg")]], on)).toBe(undefined);
+  expect(joinedBy({ about: undefined, rows: [guide()] }, [current(replaces("weg"))], on)).toBe(
+    undefined,
+  );
   // Two texts of one process go together, as when they are sent at once.
-  expect(joinedBy(group, [[replaces("y")]], await at("q"))).toBe(0);
+  expect(joinedBy(group, [current(replaces("y"))], await at("q"))).toBe(0);
 });
 
 test("texts that two open proposals replace go to theirs, also when their places touch (#603)", async () => {
@@ -176,11 +180,11 @@ test("texts that two open proposals replace go to theirs, also when their places
   const [group, ...others] = groupsOf([replaced("x"), replaced("y"), replaced("z")], on);
   if (group === undefined) throw new Error("no group");
   expect(others).toEqual([]);
-  const open = [[replaces("x")], [replaces("y")]];
-  const parts = partsOf(group, open);
-  expect(parts.map(({ rows }) => rows)).toEqual([[replaced("x"), replaced("z")], [replaced("y")]]);
+  const open = [current(replaces("x")), current(replaces("y"))];
+  const parts = partsOf(group, open, on);
+  expect(parts.map(({ rows }) => rows)).toEqual([[replaced("x")], [replaced("y"), replaced("z")]]);
   expect(parts.map((part) => joinedBy(part, open, on))).toEqual([0, 1]);
-  expect(partsOf(group, open.slice(1))).toEqual([group]);
+  expect(partsOf(group, open.slice(1), on)).toEqual([group]);
   // The place comes before what it is about: beside the one it could not be merged.
   const added: WordImportRow = {
     file: "neu",
@@ -203,5 +207,10 @@ test("texts that two open proposals replace go to theirs, also when their places
     url: "https://a.example",
     describes: [{ target: "process:q" }],
   } as const;
-  expect(q && joinedBy(q, [[about], [beside]], on)).toBe(1);
+  expect(q && joinedBy(q, [current(about), current(beside)], on)).toBe(1);
+  // One that is behind takes only what must go there.
+  const behind = { ...current(about), isCurrent: false };
+  expect(q && joinedBy(q, [current(about)], on)).toBe(0);
+  expect(q && joinedBy(q, [behind], on)).toBeUndefined();
+  expect(joinedBy({ about: undefined, rows: [replaced("z")] }, [behind], on)).toBe(0);
 });

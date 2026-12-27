@@ -688,12 +688,7 @@ describe("the proposals of an import", () => {
     const s = await setup();
     const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n" });
     const first = await s.save(s.keyuser, id, [instruction(files.a, "Vorher", lager)]);
-    await onMain(s, LAGER, (text) =>
-      text.replace(
-        'step scannen "Scannen" { role lagerist }',
-        'step scannen "Scannen" { role lagerist }\n    step wiegen "Wiegen" { role lagerist }',
-      ),
-    );
+    await onMain(s, LAGER, WITH_STEP);
     const second = await s.save(s.keyuser, id, [
       instruction(files.b, "Wiegen", { process: "process:annehmen", step: "wiegen" }),
     ]);
@@ -705,36 +700,111 @@ describe("the proposals of an import", () => {
     expect(await s.read(LAGER)).toContain('describes annehmen step "wiegen"');
   });
 
-  test("a proposal that cannot be brought up to date is named (#603)", async () => {
-    const s = await setup();
-    const { id, files } = await s.bringIn(s.keyuser, { scan: "# Aus Word\n", b: "b\n" });
-    const first = await s.save(s.keyuser, id, [
-      { file: files.scan as string, replace: "document:lager.scan" },
-    ]);
-    // Someone changes the same text by hand, and the process gets a step.
-    await onMain(s, `${ANLEITUNGEN}/scan.md`, () => "# Von Hand\n");
-    await onMain(s, LAGER, (text) =>
-      text.replace(
-        'step scannen "Scannen" { role lagerist }',
-        'step scannen "Scannen" { role lagerist }\n    step wiegen "Wiegen" { role lagerist }',
-      ),
+  const WITH_STEP = (text: string) =>
+    text.replace(
+      'step scannen "Scannen" { role lagerist }',
+      'step scannen "Scannen" { role lagerist }\n    step wiegen "Wiegen" { role lagerist }',
     );
-    const wiegen = (step: string) =>
-      instruction(files.b, "Wiegen", { process: "process:annehmen", step });
-    const second = await s.save(s.keyuser, id, [wiegen("wiegen")]);
+
+  /** The import's open proposal: a new document at the process, and with `scan` its text too. Then main moves. */
+  async function behind(files: Readonly<Record<string, string>>, change: "text" | "step" | "both") {
+    const s = await setup();
+    const brought = await s.bringIn(s.keyuser, { a: "a\n", ...files });
+    const first = await s.save(s.keyuser, brought.id, [
+      instruction(brought.files.a, "Vorher", lager),
+      ...(files.scan === undefined
+        ? []
+        : [{ file: brought.files.scan as string, replace: "document:lager.scan" } as const]),
+    ]);
+    const number = first.proposals[0]?.number as number;
+    if (change !== "step") await onMain(s, `${ANLEITUNGEN}/scan.md`, () => "# Von Hand\n");
+    if (change !== "text") await onMain(s, LAGER, WITH_STEP);
+    const state = async () => {
+      const { proposals } = await s.list(s.expert, `import=${brought.id}`);
+      return proposals.find((one) => one.number === number);
+    };
+    return { ...s, ...brought, number, state };
+  }
+  const atStep = (file: string | undefined, step: string) =>
+    instruction(file, "Wiegen", { process: "process:annehmen", step });
+
+  test("a proposal that cannot be brought up to date is named (#603)", async () => {
+    const s = await behind({ scan: "# Aus Word\n", b: "b\n" }, "both");
+    const before = await s.state();
+    const second = await s.save(s.keyuser, s.id, [atStep(s.files.b, "wiegen")]);
     expect(second.proposals).toEqual([]);
     expect(second.refused).toEqual([
       {
-        files: [files.b],
+        files: [s.files.b],
         error: expect.objectContaining({
           code: "merge_conflict",
-          details: expect.objectContaining({ proposal: first.proposals[0]?.number }),
+          details: expect.objectContaining({ proposal: s.number }),
         }),
       },
     ]);
     // The file is still there, and the proposal is as it was.
     expect(await s.server.db.$count(wordImportFiles)).toBe(1);
-    expect((await s.list(s.expert, `import=${id}`)).proposals).toMatchObject([{ stale: true }]);
+    expect(await s.state()).toEqual(before);
+  });
+
+  test.each(["step", "both"] as const)(
+    "a step that nobody has is no reason to touch the proposal, main moved: %s (#603)",
+    async (change) => {
+      const s = await behind({ scan: "# Aus Word\n", b: "b\n" }, change);
+      const before = await s.state();
+      const { refused } = await s.save(s.keyuser, s.id, [atStep(s.files.b, "nirgends")]);
+      expect(refused.map(({ error }) => error.code)).toEqual(["invalid_edit"]);
+      expect(await s.state()).toEqual(before);
+    },
+  );
+
+  test("a text that main changed meanwhile: compared with main, and the proposals still merge (#603)", async () => {
+    // `old` is the text from before: on main it is a change again.
+    const s = await behind({ old: "# Scannen\n", neu: "# Aus Word\n", b: "b\n" }, "text");
+    const replace = (file: string | undefined): WordImportRow => ({
+      file: file as string,
+      replace: "document:lager.scan",
+    });
+    const alone = await s.save(s.keyuser, s.id, [replace(s.files.old)]);
+    expect(alone).toMatchObject({ unchanged: [], refused: [] });
+    // Nothing of it touches the first proposal, which is behind: it stays as it is.
+    expect(alone.proposals.map(({ number }) => number)).not.toContain(s.number);
+    const corrected = await s.save(s.keyuser, s.id, [replace(s.files.neu)]);
+    expect(corrected.proposals.map(({ number }) => number)).toEqual([alone.proposals[0]?.number]);
+    const { proposals } = await s.list(s.expert, `import=${s.id}`);
+    expect((await s.mergeAll(s.expert, s.id, proposals)).refused).toEqual([]);
+    expect(await s.read(`${ANLEITUNGEN}/scan.md`)).toBe("# Aus Word\n");
+  });
+
+  test("the same together with a new document that belongs into the proposal: it is updated first (#603)", async () => {
+    const s = await behind({ old: "# Scannen\n", b: "b\n" }, "text");
+    const saved = await s.save(s.keyuser, s.id, [
+      instruction(s.files.b, "Danach", lager),
+      { file: s.files.old as string, replace: "document:lager.scan" },
+    ]);
+    expect(saved).toMatchObject({ unchanged: [], refused: [], proposals: [{ number: s.number }] });
+    const { proposals } = await s.list(s.expert, `import=${s.id}`);
+    expect((await s.mergeAll(s.expert, s.id, proposals)).refused).toEqual([]);
+    expect(await s.read(`${ANLEITUNGEN}/scan.md`)).toBe("# Scannen\n");
+  });
+
+  test("a document that is newer than the open proposal it belongs into (#603)", async () => {
+    const s = await behind({ b: "b\n", hof: "# Hof, neu\n" }, "step");
+    await onMain(s, `${ANLEITUNGEN}/hof.md`, () => "# Hof\n");
+    await onMain(s, LAGER, (text) =>
+      text.replace(
+        "  document regeln",
+        '  document hof "Hof" {\n    kind work_instruction\n    file "Anleitungen/hof.md"\n    describes annehmen\n  }\n\n  document regeln',
+      ),
+    );
+    const saved = await s.save(s.keyuser, s.id, [
+      instruction(s.files.b, "Danach", lager),
+      { file: s.files.hof as string, replace: "document:lager.hof" },
+    ]);
+    expect(saved).toMatchObject({ unchanged: [], refused: [], proposals: [{ number: s.number }] });
+    const { proposals } = await s.list(s.expert, `import=${s.id}`);
+    expect((await s.mergeAll(s.expert, s.id, proposals)).refused).toEqual([]);
+    expect(await s.read(`${ANLEITUNGEN}/hof.md`)).toBe("# Hof, neu\n");
   });
 
   test("a server that stopped after a file joined a proposal does not add it twice (#603)", async () => {
