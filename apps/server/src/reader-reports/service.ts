@@ -52,6 +52,9 @@ export interface ReaderReportServiceDeps {
 
 const HOUR_MS = 60 * 60_000;
 
+/** The reports of a version that could not be read are looked up again after this time. */
+const UNREAD_REST_MS = 5 * 60_000;
+
 /** How often closed reports are deleted. */
 export const READER_REPORT_UPKEEP_INTERVAL_MS = 24 * HOUR_MS;
 
@@ -67,6 +70,8 @@ export class ReaderReportService {
   private readonly now: () => Date;
   private readonly places: Places;
   private readonly limit: RateLimit;
+  /** What {@link waiting} told last, by version, and until when a version that could not be read is left alone. */
+  private readonly told = new Map<string, { reports: WaitingReport[]; restsUntil?: number }>();
 
   constructor(deps: ReaderReportServiceDeps) {
     this.deps = deps;
@@ -228,25 +233,50 @@ export class ReaderReportService {
       .where(
         and(this.readable(principal), ref === undefined ? undefined : eq(readerReports.ref, ref)),
       );
-    return (await this.told(rows)).map(({ report }) => report);
+    return (await this.tell(rows)).map(({ report }) => report);
   }
 
-  /** Every open report, for the list of what waits (`waiting/service.ts`), which gives each only to those who may read it. */
+  /**
+   * Every open report, for the list of what waits (`waiting/service.ts`), which gives each only to those who may read it. A version that
+   * cannot be read costs the others nothing: its open reports are told as they were last.
+   */
   async waiting(): Promise<WaitingReport[]> {
     if (this.deps.publicDemo) return [];
     await this.settle();
-    return this.told(
-      // By version: the places of one are found with one model.
-      await this.db
-        .select()
-        .from(readerReports)
-        .where(eq(readerReports.state, "open"))
-        .orderBy(readerReports.ref, readerReports.commit),
-    );
+    const rows = await this.db
+      .select()
+      .from(readerReports)
+      .where(eq(readerReports.state, "open"))
+      .orderBy(readerReports.ref, readerReports.commit);
+    // By version: the places of one are found with one model.
+    const versions = Map.groupBy(rows, ({ ref }) => ref);
+    for (const ref of this.told.keys()) if (!versions.has(ref)) this.told.delete(ref);
+    const found: WaitingReport[] = [];
+    for (const [ref, open] of versions) {
+      const before = this.told.get(ref);
+      if ((before?.restsUntil ?? 0) <= this.now().getTime()) {
+        try {
+          const reports = await this.tell(open);
+          this.told.set(ref, { reports });
+          found.push(...reports);
+          continue;
+        } catch (error) {
+          this.deps.log.error(
+            { err: error, ref },
+            "open reader reports of a version not looked up",
+          );
+          const restsUntil = this.now().getTime() + UNREAD_REST_MS;
+          this.told.set(ref, { reports: before?.reports ?? [], restsUntil });
+        }
+      }
+      const ids = new Set(open.map(({ id }) => id));
+      found.push(...(before?.reports ?? []).filter(({ report }) => ids.has(report.id)));
+    }
+    return found.sort(newestFirst);
   }
 
   /** What is told about `rows`, the newest day first. */
-  private async told(rows: readonly Row[]): Promise<WaitingReport[]> {
+  private async tell(rows: readonly Row[]): Promise<WaitingReport[]> {
     if (rows.length === 0) return [];
     const [staffed, heads] = await Promise.all([
       departmentsWithKeyUser(this.db),
@@ -278,10 +308,7 @@ export class ReaderReportService {
       };
       reports.push({ report, owner: row.department as OrgKey | null });
     }
-    // The newest day first. The random ids then: any other order would tell which came first.
-    return reports.sort(
-      ({ report: a }, { report: b }) => compareStrings(b.day, a.day) || compareStrings(a.id, b.id),
-    );
+    return reports.sort(newestFirst);
   }
 
   private async headsOf(rows: readonly Row[]): Promise<ReadonlyMap<string, string | null>> {
@@ -608,6 +635,10 @@ export class ReaderReportService {
     }
   }
 }
+
+/** The newest day first. The random ids then: any other order would tell which came first. */
+const newestFirst = ({ report: a }: WaitingReport, { report: b }: WaitingReport) =>
+  compareStrings(b.day, a.day) || compareStrings(a.id, b.id);
 
 /** The audit port, telling the reports about every ref update, after the event is recorded. */
 export function settledAudit(

@@ -26,7 +26,7 @@ requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then
 all of it. Only a proposal nobody has judged yet takes longer, about 0.25 s each, one after the other. When a target moves the last answers stay in the list meanwhile.
 
 **Reports** come from `ReaderReportService.waiting`, which hands out all open ones: `isIn` is what keeps them to those who answer for them. The text never
-leaves the service. A look that takes too long or fails leaves those last known in the list, and no second one starts beside it. `Places.at` keeps its answers, so a
+leaves the service. A look that takes too long or fails leaves those last known in the list, and no second one starts beside it. A version that cannot be read rests for five minutes with its own last reports; those of the others stay up to date. `Places.at` keeps its answers, so a
 poll loads no model. No address names a place.
 
 **„Gilt weiterhin“** has a seal only while the step is as it was when the text came in: a later change is for the document's page to show.
