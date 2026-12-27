@@ -146,6 +146,7 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
           ) : (
             <>
               {reportable && <OpenReportsLine currentRef={props.currentRef} matches={here} />}
+              {reportable && <ReportsPanel currentRef={props.currentRef} matches={here} />}
               <ElementDetails
                 elementKey={element.key}
                 stepSequences={compiled.data.stepSequences}
@@ -153,7 +154,6 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
                 diagnostics={compiled.data.diagnostics}
                 currentRef={props.currentRef}
               />
-              {reportable && <ReportsPanel currentRef={props.currentRef} matches={here} />}
               {element.kind === "system" && (
                 <SystemDependentsPanel
                   model={compiled.data.model}

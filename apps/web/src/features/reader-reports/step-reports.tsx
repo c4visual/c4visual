@@ -21,7 +21,7 @@ export function StepReports(props: {
 }) {
   const { t } = useTranslation();
   const { currentRef, compiled, process, documents, step } = props;
-  const here = documents.groups
+  const inGroups = documents.groups
     .filter((group) => step === undefined || group.step?.id === step.id)
     .flatMap((group) => group.documents.map(({ document }) => document));
   const at: NamedPlace = {
@@ -29,7 +29,7 @@ export function StepReports(props: {
     ...(step === undefined ? {} : { step: step.id }),
     label: step === undefined ? process.name : t("documents.process.step", { step: step.name }),
   };
-  const listed = [...new Map(here.map((document) => [document.key, document])).values()];
+  const listed = [...new Map(inGroups.map((document) => [document.key, document])).values()];
   const [only, ...others] = listed;
   const texts = listed.map(({ key, name }): NamedPlace => ({ element: key, label: name }));
   // The one text of a step is what somebody just read; without one, or with several, the step itself.
@@ -39,12 +39,12 @@ export function StepReports(props: {
       : [at, ...texts];
   const ofProcess = (place: ReportPlace) =>
     place.element === process.key && (step === undefined || place.step === step.id);
-  const reports = useReaderReports(currentRef).filter(
-    (report) => ofProcess(report) || listed.some(({ key }) => key === report.element),
-  );
+  const here = (place: ReportPlace) =>
+    ofProcess(place) || listed.some(({ key }) => key === place.element);
+  const reports = useReaderReports(currentRef).filter(here);
   return (
     <div className="flex flex-col gap-3 border-border border-t pt-3" data-step-reports="">
-      <OpenReportsLine currentRef={currentRef} matches={ofProcess} className="mx-[18px]" />
+      <OpenReportsLine currentRef={currentRef} matches={here} className="mx-[18px]" />
       <div className="px-[18px] pb-3 empty:hidden">
         <ReportButton currentRef={currentRef} commit={compiled.commit} places={places} inline />
       </div>
