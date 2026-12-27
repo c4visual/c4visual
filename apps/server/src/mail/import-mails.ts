@@ -151,7 +151,7 @@ async function qualified(
   );
   const kept: { row: OutboxRow; recipient: Recipient; target: string }[] = [];
   const gone: number[] = [];
-  const later = await notNow(rows, [...about.values()]);
+  const later = await notNow(rows, [...about.values()], true);
   for (const row of rows) {
     if (later.has(row.id)) continue;
     const proposal = about.get(row.proposal);

@@ -323,6 +323,35 @@ describe("other versions", () => {
   });
 });
 
+describe("for the weekly mail", () => {
+  test("a new scenario adds nothing: the texts it brings along are counted once", async () => {
+    const w = await world();
+    await w.merge(w.keyuser, await w.propose(w.keyuser, { [SCAN]: "# Geprüft\n" }));
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    await w.list(w.keyuser);
+    const person = { role: "keyuser", departments: ["lager"], via: "session" } as const;
+    const before = (await w.server.app.waiting.everything())(person);
+    expect([...before.counts]).toEqual([["changed", 1]]);
+    await w.ok(w.call(w.expert, "POST", "/api/v1/scenarios", { name: "kopie", from: "main" }), 201);
+    await w.list(w.keyuser);
+    const after = (await w.server.app.waiting.everything())(person);
+    expect(after).toMatchObject({ complete: true, open: { ref: "main", experts: false } });
+    expect([...after.counts]).toEqual([["changed", 1]]);
+    expect(after.ids).toEqual(before.ids);
+  });
+
+  test("reports that cannot be read cost nobody the list", async () => {
+    const w = await world();
+    await w.propose(w.keyuser, { [SCAN]: "# Neu\n" });
+    await w.list(w.keyuser);
+    vi.spyOn(w.server.app.readerReports, "waiting").mockRejectedValue(new Error("no compile"));
+    const answer = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
+    expect(answer.status).toBe(200);
+    expect(WaitingResponse.parse(answer.body)).toMatchObject({ complete: false });
+    expect(await w.count(w.keyuser)).toBe(1);
+  });
+});
+
 describe("who may ask", () => {
   test("KeyUsers for their own departments, Experts for all, nobody else", async () => {
     const w = await world();

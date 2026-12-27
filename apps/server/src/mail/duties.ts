@@ -1,5 +1,5 @@
 import type { MailKind } from "@c4visual/api-contract";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { departmentsWithKeyUser } from "../auth/department-keyusers.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -10,7 +10,7 @@ import {
   proposalMailDuties,
   proposals,
 } from "../db/schema.ts";
-import { approverOf, type KeptAnswer } from "../proposals/approval-answers.ts";
+import { approverOf, isFailed, type KeptAnswer } from "../proposals/approval-answers.ts";
 import { noPendingInterviewSubmission, type ProposalRow } from "../proposals/store.ts";
 import { accountsWithRole, keyUsersOf } from "./recipients.ts";
 
@@ -75,9 +75,19 @@ export interface DutyOptions {
   ) => Promise<boolean>;
 }
 
-/** Notes a proposal that was created just now, in the scan's transaction: the next {@link tellDuties} tells whose it is. */
+/**
+ * Notes a proposal whose creation was read just now, in the scan's transaction: the next {@link tellDuties} tells whose it is. Also over a note
+ * that took it for an old one.
+ */
 export async function noteCreated(tx: Database, number: number, at: Date): Promise<void> {
-  await tx.insert(proposalMailDuties).values({ number, at }).onConflictDoNothing();
+  await tx
+    .insert(proposalMailDuties)
+    .values({ number, at })
+    .onConflictDoUpdate({
+      target: proposalMailDuties.number,
+      set: { at, told: [], silent: false },
+      setWhere: and(isNull(proposalMailDuties.duty), eq(proposalMailDuties.silent, true)),
+    });
 }
 
 /**
@@ -100,10 +110,20 @@ export async function tellDuties(options: DutyOptions): Promise<number> {
       departmentsWithKeyUser(db),
     ]);
     for (const { row, state } of waiting) {
+      const known = answers.get(row.number);
+      // What is only taken note of has time: a stopgap for an answer would use the silence up, and the real one would be news.
+      if (state.silent && (known === undefined || isFailed(known))) continue;
       const late = state.duty === null && now.getTime() - state.at.getTime() >= options.patienceMs;
       const answer: KeptAnswer | undefined =
-        answers.get(row.number) ?? (late ? { expertsOnly: "content" } : undefined);
+        known ?? (late ? { expertsOnly: "content" } : undefined);
       if (answer === undefined) continue;
+      // Most rounds find nothing new: no transaction for each open proposal then.
+      if (
+        !state.silent &&
+        state.duty === dutyOf(answer, staffed) &&
+        state.answer === wordOf(answer)
+      )
+        continue;
       queued += await db.transaction((tx) => tell(tx, options, row, answer, staffed));
     }
   }
@@ -130,16 +150,19 @@ async function takeNote({ db, now, pauseMs }: DutyOptions): Promise<void> {
     }
     await tx.update(mailCursor).set({ dutiesAt: now });
     // Open, never noted, and its creation has been read: from before the upgrade, or from a time without mail. One whose creation
-    // is still to be read is new and comes with the scan.
-    const unread = tx
+    // is still to be read, or not even recorded yet (the row comes first), is new and comes with the scan.
+    const isRead = or(
+      lte(proposalEvents.id, cursor.lastEventId),
+      sql`exists (select 1 from ${mailScannedEvents} where ${mailScannedEvents.eventId} = ${proposalEvents.id})`,
+    );
+    const read = tx
       .select({ one: sql`1` })
       .from(proposalEvents)
       .where(
         and(
           eq(proposalEvents.number, proposals.number),
           eq(proposalEvents.type, "created"),
-          gt(proposalEvents.id, cursor.lastEventId),
-          sql`not exists (select 1 from ${mailScannedEvents} where ${mailScannedEvents.eventId} = ${proposalEvents.id})`,
+          isRead,
         ),
       );
     const old = await tx
@@ -149,7 +172,8 @@ async function takeNote({ db, now, pauseMs }: DutyOptions): Promise<void> {
         and(
           eq(proposals.status, "open"),
           sql`not exists (select 1 from ${proposalMailDuties} where ${proposalMailDuties.number} = ${proposals.number})`,
-          sql`not exists ${unread}`,
+          sql`exists ${read}`,
+          noPendingInterviewSubmission(),
         ),
       );
     if (old.length === 0) return;
@@ -274,10 +298,14 @@ export function isApproval({ kind, duty }: { kind: MailKind; duty: string | null
   return kind === "review-requested" && duty?.startsWith("org:") === true;
 }
 
-/** Of `rows`, by id, those that must not go out at this moment ({@link notNowOf}). */
+/**
+ * Of `rows`, by id, those that must not go out at this moment ({@link notNowOf}). `together`: the rows are one mail, so all of them that
+ * tell whose turn it is wait while that is unknown of one.
+ */
 export type NotNow = (
   rows: readonly (typeof mailOutbox.$inferSelect)[],
   about: readonly ProposalRow[],
+  together?: boolean,
 ) => Promise<ReadonlySet<number>>;
 
 /**
@@ -291,7 +319,7 @@ export function notNowOf(options: {
   readonly now: () => Date;
   readonly patienceMs: number;
 }): NotNow {
-  return async (rows, about) => {
+  return async (rows, about, together = false) => {
     const telling = rows.filter(({ kind }) => tellsDuty(kind));
     if (telling.length === 0) return new Set();
     const open = about.filter(({ status }) => status === "open");
@@ -300,14 +328,20 @@ export function notNowOf(options: {
       departmentsWithKeyUser(options.db),
     ]);
     const isOpen = new Set(open.map(({ number }) => number));
+    const now = options.now().getTime();
+    const isUnknown = ({ proposal, createdAt }: (typeof telling)[number]) =>
+      isOpen.has(proposal) &&
+      !answers.has(proposal) &&
+      now - createdAt.getTime() < 2 * options.patienceMs;
+    if (together && telling.some(isUnknown)) return new Set(telling.map(({ id }) => id));
     return new Set(
       telling
-        .filter(({ proposal, duty, createdAt }) => {
+        .filter((row) => {
           // Closed meanwhile: nobody is asked, and the row goes.
-          if (!isOpen.has(proposal)) return false;
-          const answer = answers.get(proposal);
-          if (answer !== undefined) return dutyOf(answer, staffed) !== (duty ?? "experts");
-          return options.now().getTime() - createdAt.getTime() < 2 * options.patienceMs;
+          if (!isOpen.has(row.proposal)) return false;
+          const answer = answers.get(row.proposal);
+          if (answer === undefined) return isUnknown(row);
+          return dutyOf(answer, staffed) !== (row.duty ?? "experts");
         })
         .map(({ id }) => id),
     );

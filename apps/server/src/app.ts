@@ -182,6 +182,8 @@ declare module "fastify" {
     readonly documentApprovals: DocumentApprovals;
     /** The reports of readers (reader-reports/service.ts, ADR-0052). */
     readonly readerReports: ReaderReportService;
+    /** What waits for whom (#573). */
+    readonly waiting: WaitingService;
     /** Finds words in documents (documents/search.ts, #566). */
     readonly documentSearch: DocumentSearch;
   }
@@ -727,7 +729,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     now: deps.now ?? (() => new Date()),
   });
-  const waiting = new WaitingService({ db, models, proposals, reports: readerReports, texts });
+  const waiting = new WaitingService({
+    db,
+    models,
+    proposals,
+    reports: readerReports,
+    texts,
+    log: app.log,
+  });
+  app.decorate("waiting", waiting);
   app.addHook("onClose", () => texts.stop());
   // Email notifications (ADR-0036): reads the proposals' timeline, so no write path calls it.
   const mail = new MailService({

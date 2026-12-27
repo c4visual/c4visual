@@ -188,6 +188,31 @@ describe("the summary", () => {
     expect(h.sent).toHaveLength(1);
   });
 
+  test("a restart before it went out does not lose it", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    b.entries.push({ id: "x", kind: "changed", of: "lager" });
+    h.advance(7 * DAY);
+    h.fail = "SMTP down";
+    await h.mail.tick();
+    h.fail = null;
+    // The new process knows nothing yet.
+    const entries = b.entries.splice(0);
+    b.state.complete = false;
+    h.advance(5 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    b.entries.push(...entries);
+    b.state.complete = true;
+    h.advance(5 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+  });
+
   test("a Monday that was left out only takes note", async () => {
     const b = board();
     const h = await harness({ waiting: b.waiting });

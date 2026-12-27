@@ -37,6 +37,7 @@ export interface WaitingServiceDeps {
   readonly proposals: Pick<ProposalService, "openForApproval">;
   readonly reports: Pick<ReaderReportService, "waiting">;
   readonly texts: VersionTexts;
+  readonly log: { error(object: object, message: string): void };
 }
 
 /** Who asks: their rights decide which lists they get and which button they see. */
@@ -134,7 +135,7 @@ export class WaitingService {
   }
 
   private async read(open: string | undefined): Promise<Snapshot> {
-    const { db, models, proposals, reports, texts } = this.deps;
+    const { db, models, proposals, reports, texts, log } = this.deps;
     const heads = await models.listBranchHeads();
     const versions = heads
       .filter(({ ref }) => refKind(ref) === "main" || refKind(ref) === "scenario")
@@ -145,7 +146,14 @@ export class WaitingService {
     const [waiting, reported, standing, staffed] = await Promise.all([
       proposals.openForApproval(),
       // A version that is still being compiled for the first time holds up nobody: the next look has them.
-      within(reports.waiting(), TEXTS_WAIT_MS),
+      within(
+        reports.waiting().catch((error: unknown) => {
+          // One version that cannot be read must not cost every department its list.
+          log.error({ err: error }, "open reader reports not looked up");
+          return undefined;
+        }),
+        TEXTS_WAIT_MS,
+      ),
       texts.read(versions, open),
       departmentsWithKeyUser(db),
     ]);
@@ -163,8 +171,6 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
     return await Promise.race([work, late]);
   } finally {
     clearTimeout(timer);
-    // After the answer nobody is told of a failure: the next look asks again.
-    work.catch(() => undefined);
   }
 }
 
@@ -321,7 +327,8 @@ function textsIn(all: Snapshot, ref: string, scope: WaitingScope, person: Waitin
         person: text.person,
         since: (text.since ?? new Date(0)).toISOString(),
       };
-      const ids = [`${kind} ${ref} ${text.document} ${text.word}`];
+      // Without the version: a new scenario brings the same texts along, and nothing was added by that.
+      const ids = [`${kind} ${text.document} ${text.word}`];
       if (kind === "changed") return [{ entry: { kind, ...about }, ids }];
       const owner = keyOf(text.department) ?? undefined;
       const says = wordOf(person, { department: owner }, false);

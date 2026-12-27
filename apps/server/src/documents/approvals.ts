@@ -613,7 +613,9 @@ export class DocumentApprovals {
    */
   async textsAt(ref: string, head: string): Promise<{ compiled: Compiled; texts: TextState[] }> {
     const compiled = await this.models().compiledAside(head);
-    return { compiled, texts: await this.standingsAt(ref, head, null, compiled) };
+    // Nor does its history: many scenarios are looked at one after the other.
+    const history = () => this.histories.get(head) ?? RefHistory.read(this.historyDeps(), head);
+    return { compiled, texts: await this.standingsAt(ref, head, null, compiled, history) };
   }
 
   private async standingsAt(
@@ -621,11 +623,12 @@ export class DocumentApprovals {
     head: string,
     target: string | null,
     compiled: Compiled,
+    history = () => this.historyOf(head),
   ): Promise<TextState[]> {
     const documents = textDocuments(compiled.model);
     if (documents.length === 0) return [];
     const [here, records] = await Promise.all([
-      this.historyOf(head),
+      history(),
       this.recordsOf([...new Set(documents.map(({ content }) => content))]),
     ]);
     /** What git tells of texts without a record, by document: two with one text each have their own. */

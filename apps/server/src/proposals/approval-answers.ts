@@ -35,12 +35,19 @@ export type KeptAnswer =
       readonly expertsOnly: ExpertsOnlyReason;
       /** With `conflict`: the department that could approve the proposal without it. */
       readonly conflictOf?: string;
+      /** It could not be worked out: the Experts look at it meanwhile. Never stored. */
+      readonly failed?: true;
     };
+
+/** What stands for a pair that could not be worked out, until the next try. */
+const FAILED: KeptAnswer = { expertsOnly: "content", failed: true };
 
 /** The newest answer there is, and whether it is for the present heads. */
 export interface LatestAnswer {
   readonly answer: KeptAnswer | undefined;
   readonly current: boolean;
+  /** The present heads could not be worked out: `answer` is an older one, or stands in for one. No client is told it. */
+  readonly failed?: true;
 }
 
 /** After this many milliseconds a moved branch is looked at: several writes in a row make one look. */
@@ -58,6 +65,8 @@ export class ApprovalAnswers {
   private readonly deps: ApprovalAnswersDeps;
   /** The newest pair asked for of each proposal, in the order they were asked. */
   private readonly waiting = new Map<number, ApprovalQuestion & { readonly targetHead: string }>();
+  /** Those of `waiting` about which nothing is known yet: they stand in front. */
+  private readonly unanswered = new Set<number>();
   private readonly failed = new Map<number, { readonly pair: string; readonly until: number }>();
   /** What is being worked out now. */
   private current: string | undefined;
@@ -79,30 +88,32 @@ export class ApprovalAnswers {
   async kept(questions: readonly ApprovalQuestion[]): Promise<ReadonlyMap<number, KeptAnswer>> {
     const latest = await this.latest(questions);
     return new Map(
-      [...latest].flatMap(([number, { answer, current }]) =>
-        answer !== undefined && current ? [[number, answer] as const] : [],
+      [...latest].flatMap(([number, { answer, current, failed }]) =>
+        answer !== undefined && current && failed !== true ? [[number, answer] as const] : [],
       ),
     );
   }
 
   /**
-   * Who decides on `questions` for the mails: as {@link kept}, but one that cannot be worked out is the Experts', so nobody
-   * waits for it for ever.
+   * Who decides on `questions` for the mails: as {@link kept}, but one that cannot be worked out keeps its older answer, else it
+   * is the Experts' ({@link isFailed}), so nobody waits for it for ever.
    */
   async decided(questions: readonly ApprovalQuestion[]): Promise<ReadonlyMap<number, KeptAnswer>> {
-    const answers = new Map(await this.kept(questions));
-    for (const question of questions) {
-      const { number } = question.row;
-      if (answers.has(number) || question.targetHead === null) continue;
-      const pair = pairOf({ ...question, targetHead: question.targetHead });
-      if (this.failed.get(number)?.pair === pair) answers.set(number, { expertsOnly: "content" });
-    }
-    return answers;
+    return new Map(
+      [...(await this.latest(questions))].flatMap(([number, { answer, current }]) =>
+        answer !== undefined && current ? [[number, answer] as const] : [],
+      ),
+    );
+  }
+
+  private hasFailed(question: ApprovalQuestion & { readonly targetHead: string }): boolean {
+    return this.failed.get(question.row.number)?.pair === pairOf(question);
   }
 
   /**
    * As {@link kept}, with the answer for older heads where the present ones are still being worked out: a list then keeps
-   * an entry in its place instead of dropping it for a moment after every write.
+   * an entry in its place instead of dropping it for a moment after every write. One that cannot be worked out keeps its older answer,
+   * else it is the Experts', and nothing more is to come (`current`).
    */
   async latest(questions: readonly ApprovalQuestion[]): Promise<ReadonlyMap<number, LatestAnswer>> {
     const answers = new Map<number, LatestAnswer>();
@@ -136,8 +147,13 @@ export class ApprovalAnswers {
         row?.head === question.head &&
         row.targetHead === question.targetHead &&
         row.version === this.version;
-      if (!current) this.ask(question);
-      answers.set(number, { answer, current });
+      // Before asking: a new try forgets that the last one failed only when it succeeds.
+      const failed = !current && this.hasFailed(question);
+      if (!current) this.ask(question, row === undefined);
+      answers.set(
+        number,
+        failed ? { answer: answer ?? FAILED, current: true, failed } : { answer, current },
+      );
     }
     return answers;
   }
@@ -180,14 +196,22 @@ export class ApprovalAnswers {
     return `${RULE_VERSION}.${this.deps.models.engineVersion}`;
   }
 
-  private ask(question: ApprovalQuestion & { readonly targetHead: string }): void {
+  /** `first`: nothing is known about the proposal yet, so it goes before those that are only looked at again. */
+  private ask(question: ApprovalQuestion & { readonly targetHead: string }, first = false): void {
     if (this.stopped) return;
     const { number } = question.row;
     const pair = pairOf(question);
     if (this.current === pair) return;
     const failure = this.failed.get(number);
     if (failure?.pair === pair && this.deps.now().getTime() < failure.until) return;
-    this.waiting.set(number, question);
+    if (first && !this.waiting.has(number)) {
+      const others = [...this.waiting];
+      const known = others.findIndex(([other]) => !this.unanswered.has(other));
+      others.splice(known === -1 ? others.length : known, 0, [number, question]);
+      this.waiting.clear();
+      for (const [other, waiting] of others) this.waiting.set(other, waiting);
+      this.unanswered.add(number);
+    } else this.waiting.set(number, question);
     this.start();
   }
 
@@ -240,6 +264,7 @@ export class ApprovalAnswers {
     const [question] = this.waiting.values();
     if (question === undefined || this.stopped) return undefined;
     this.waiting.delete(question.row.number);
+    this.unanswered.delete(question.row.number);
     return question;
   }
 
@@ -304,6 +329,10 @@ export function proposalApprovalOf(
     ? { by: "department", department: `org:${answer.department}` as OrgKey, ...rights }
     : { by: "experts", reason: answer.expertsOnly, ...rights };
 }
+
+/** Whether the answer only stands for one that could not be worked out. */
+export const isFailed = (answer: KeptAnswer): boolean =>
+  "expertsOnly" in answer && answer.failed === true;
 
 function pairOf({ row, head, targetHead }: ApprovalQuestion): string {
   return `${row.number} ${head} ${targetHead}`;

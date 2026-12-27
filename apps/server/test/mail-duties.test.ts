@@ -167,6 +167,21 @@ describe("while nobody knows yet who approves it", () => {
   });
 });
 
+describe("a round between the row of a proposal and its creation", () => {
+  test("does not take it for an old one", async () => {
+    const h = await harness();
+    const people = await company(h);
+    // The row comes first, then the branch and the commit, and the event last.
+    const number = await h.proposal(people.anna);
+    h.decisions.set(number, LAGER);
+    await h.mail.tick();
+    expect(await h.db.select().from(proposalMailDuties)).toEqual([]);
+    await h.event(number, "created", people.anna, { commit: COMMIT });
+    await h.mail.tick();
+    expect(await to(h, people, await digest(h))).toEqual(["ben"]);
+  });
+});
+
 describe("somebody else decides now", () => {
   test("a process change added after the first mail: the Experts are told, once", async () => {
     const h = await harness();
@@ -312,6 +327,33 @@ describe("the day of the upgrade", () => {
     expect(await digest(h)).toEqual([]);
   });
 
+  test("nor when who decides is found out only after the first rounds, and one check fails", async () => {
+    const h = await harness();
+    const people = await company(h);
+    // Open for days, as on a real install.
+    const numbers: number[] = [];
+    for (let index = 0; index < 6; index++) numbers.push(await created(h, people.anna, undefined));
+    await h.mail.scan();
+    await before(h);
+    h.advance(20 * HOUR);
+    for (let round = 0; round < 3; round++) {
+      await h.mail.tick();
+      h.advance(12 * MINUTE);
+    }
+    for (const number of numbers) h.decisions.set(number, { ...EXPERTS, failed: true });
+    await h.mail.tick();
+    h.advance(MINUTE);
+    for (const [index, number] of numbers.entries())
+      h.decisions.set(number, index % 2 === 0 ? LAGER : CONFLICT);
+    await h.mail.tick();
+    expect(await digest(h)).toEqual([]);
+    expect(h.audits).toEqual([]);
+    // What changes from then on is told.
+    h.decisions.set(numbers[0] as number, CONFLICT);
+    await h.mail.tick();
+    expect(await to(h, people, await digest(h))).toEqual(["ada", "erik"]);
+  });
+
   test("a mail to the Experts that still waits goes to whoever decides", async () => {
     const h = await harness();
     const people = await company(h);
@@ -415,6 +457,26 @@ describe("a Word import", () => {
       "- Erik hat 4 Vorschläge zu Dokumenten Ihrer Abteilung eingereicht. Sie warten auf Ihre Freigabe.\n",
     );
     expect(german?.text).toContain(`${PUBLIC_URL}/r/main/review?import=${IMPORT}\n`);
+    expect(await digest(h)).toEqual([]);
+  });
+
+  test("stays one mail when main moves right before it goes out", async () => {
+    const h = await harness();
+    const people = await company(h);
+    const numbers: number[] = [];
+    for (let index = 0; index < 6; index++) numbers.push(await created(h, people.anna, LAGER, OF));
+    await h.mail.tick();
+    h.advance(10 * MINUTE);
+    // Half of them are known again for the new head, the others are being worked out.
+    for (const number of numbers.slice(3)) h.decisions.set(number, undefined);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    for (const number of numbers) h.decisions.set(number, LAGER);
+    h.advance(3 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent.map(({ subject }) => subject)).toEqual([
+      "C4visual: 6 Vorschläge aus einem Word-Import",
+    ]);
     expect(await digest(h)).toEqual([]);
   });
 

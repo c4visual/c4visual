@@ -165,6 +165,8 @@ function summaryMail(
     async prepare(rows) {
       const recipient = await summaryRecipient(db, userId);
       const found = recipient === null ? undefined : waitsFor(recipient.person);
+      // Right after a start not everything is known: the claim brings the row back in a moment.
+      if (found?.complete === false) return null;
       // Settled since Monday morning, or no longer theirs.
       if (recipient === null || found?.open === undefined) {
         await done();

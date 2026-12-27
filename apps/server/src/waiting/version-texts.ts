@@ -40,6 +40,8 @@ interface Kept {
   readonly records: string;
   readonly at: number;
   readonly texts: readonly WaitingText[];
+  /** The version could not be read: `texts` are older ones, or none. */
+  readonly failed: boolean;
 }
 
 export interface VersionTextsDeps {
@@ -53,6 +55,9 @@ export const TEXTS_WAIT_MS = 700;
 
 /** Looked at again after this time, whatever changed: a record may have been stored in the very moment a version was read. */
 const MAX_AGE_MS = 10 * 60_000;
+
+/** A version that could not be read (a busy compile pool, a database that was away) is tried again after this time. */
+const FAILED_RETRY_MS = 60_000;
 
 /** Somebody confirmed a text somewhere: the other versions, which may hold the same one, are looked at again this much later. */
 const ELSEWHERE_MS = 30_000;
@@ -82,8 +87,13 @@ export class VersionTexts {
     const known = new Set(versions.map(({ ref }) => ref));
     for (const ref of this.kept.keys()) if (!known.has(ref)) this.kept.delete(ref);
     const missing = versions
-      .filter((version) => !this.isCurrent(version, version.ref === open))
-      .sort((a, b) => Number(b.ref === open) - Number(a.ref === open));
+      .filter((version) => !this.isCurrent(version, version.ref === open) && !this.rests(version))
+      // The one that was looked at longest ago first, so none is passed over for ever.
+      .sort(
+        (a, b) =>
+          Number(b.ref === open) - Number(a.ref === open) ||
+          (this.kept.get(a.ref)?.at ?? 0) - (this.kept.get(b.ref)?.at ?? 0),
+      );
     if (missing.length > 0) {
       const before = [...this.waiting.values()].filter(({ ref }) => ref !== open);
       this.waiting.clear();
@@ -117,10 +127,20 @@ export class VersionTexts {
 
   private isCurrent({ ref, head }: Version, open: boolean): boolean {
     const kept = this.kept.get(ref);
-    if (kept === undefined || kept.head !== head) return false;
+    if (kept === undefined || kept.head !== head || kept.failed) return false;
     const age = this.deps.now().getTime() - kept.at;
     if (kept.records === this.deps.approvals.recordsAt(head)) return age < MAX_AGE_MS;
     return !open && age < ELSEWHERE_MS;
+  }
+
+  /** Whether the version failed a moment ago. */
+  private rests({ ref, head }: Version): boolean {
+    const kept = this.kept.get(ref);
+    return (
+      kept?.failed === true &&
+      kept.head === head &&
+      this.deps.now().getTime() - kept.at < FAILED_RETRY_MS
+    );
   }
 
   /** Until `versions` are worked out, at most `waitMs`. */
@@ -182,15 +202,16 @@ export class VersionTexts {
     // Before reading: what is stored meanwhile makes this answer old.
     const records = approvals.recordsAt(head);
     let texts: readonly WaitingText[];
+    let failed = false;
     try {
       const { compiled, texts: all } = await approvals.textsAt(ref, head);
       texts = all.flatMap((text) => waitingText(compiled, text));
     } catch (error) {
-      // A version that cannot be read has nothing in the list, and nobody waits for it.
+      failed = true;
       log.error({ err: error, ref, commit: head }, "texts of a version not looked up");
       texts = this.kept.get(ref)?.texts ?? [];
     }
-    this.kept.set(ref, { head, records, at: now().getTime(), texts });
+    this.kept.set(ref, { head, records, at: now().getTime(), texts, failed });
   }
 }
 
