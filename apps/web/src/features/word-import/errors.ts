@@ -47,10 +47,6 @@ export function tooLarge(maxBytes: number): WordImportProblem {
 export function readProblem(error: unknown): WordImportProblem {
   if (!(error instanceof ApiRequestError)) return { key: "wordImport.save.failed" };
   switch (error.code) {
-    case "invalid_word_file": {
-      const details = InvalidWordFileDetails.safeParse(error.details);
-      return { key: `wordImport.errors.${details.success ? details.data.reason : "damaged"}` };
-    }
     case "word_import_full": {
       const details = WordImportFullDetails.safeParse(error.details);
       if (!details.success) return { key: "wordImport.save.failed" };
@@ -92,6 +88,11 @@ export function saveProblem(error: Refused | unknown): WordImportProblem {
 
 function general({ code, details }: Refused | ApiRequestError): WordImportProblem {
   switch (code) {
+    // Also when it is saved: nothing is left of a file whose only picture an admin removed meanwhile.
+    case "invalid_word_file": {
+      const parsed = InvalidWordFileDetails.safeParse(details);
+      return { key: `wordImport.errors.${parsed.success ? parsed.data.reason : "damaged"}` };
+    }
     case "forbidden":
       return { key: "wordImport.save.forbidden" };
     case "invalid_edit":

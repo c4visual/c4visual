@@ -233,4 +233,7 @@ test("every refusal has a text of its own kind", () => {
       key: "wordImport.save.proposalBehind",
       number: 12,
     });
+  expect(saveProblem(error("invalid_word_file", { reason: "empty" }))).toEqual({
+    key: "wordImport.errors.empty",
+  });
 });
