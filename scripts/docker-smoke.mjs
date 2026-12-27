@@ -1410,9 +1410,10 @@ async function startWordImport(cookie, label) {
 /** The import {@link startWordImport} left is there for its author, until it is discarded. */
 async function discardWordImport(cookie, id, label) {
   const url = "/api/v1/word-imports";
-  const kept = await request("GET", `${url}/${id}`, { cookie });
+  const { files } = (await request("GET", `${url}/${id}`, { cookie })).json;
+  const text = await request("GET", `${url}/${id}/files/${files[0].id}`, { cookie });
   check(
-    kept.status === 200 && JSON.stringify(kept.json).includes("Bestellung im ERP anlegen"),
+    text.json?.markdown.startsWith("# Bestellung im ERP anlegen"),
     `${label}: the text that was read waits for its author`,
   );
   const discarded = await request("DELETE", `${url}/${id}`, { cookie });
@@ -1524,15 +1525,23 @@ async function openReports(cookie) {
 /** What scripts/upgrade-data.mjs works with. */
 const api = { request, form, check, sql: fixtureSql };
 
+/** The process {@link DOCUMENT} describes, as the examples since 0.5.0 have it; 0.4.x does not. */
+const DESCRIBED_PROCESS = `  process ware_annehmen "Ware annehmen und einlagern" {
+    step annehmen "Lieferung annehmen" {
+      system wms
+    }
+  }
+`;
+
 /**
- * Two files that give an example without documents two work instructions: the one the later examples have
- * ({@link DOCUMENT}), and one of Vertrieb, whose process Order-to-Cash is on a stage and has none.
+ * The files that give an example without documents its first work instruction, the one the later examples
+ * have ({@link DOCUMENT}).
  */
-const FIRST_INSTRUCTIONS = [
+const firstInstruction = (process) => [
   {
     path: "departments/logistik/smoke-anleitungen.c4v",
     content: `department logistik {
-  document lieferung_annehmen "Lieferung annehmen" {
+${process}  document lieferung_annehmen "Lieferung annehmen" {
     kind work_instruction
     file "anleitungen/lieferung-annehmen.md"
     describes ware_annehmen step "annehmen"
@@ -1545,6 +1554,7 @@ const FIRST_INSTRUCTIONS = [
     content: "1. Lieferschein scannen.\n2. Das Etikett für den Lagerplatz wird gedruckt.\n",
   },
 ];
+/** A work instruction of Vertrieb, whose process Order-to-Cash is on a stage and has none. */
 const SALES_INSTRUCTION = [
   {
     path: "departments/vertrieb/smoke-anleitungen.c4v",
@@ -1582,6 +1592,9 @@ async function fillRelease(publicUrl) {
   const { pushed, git } = await gitPush(cookie, uploaded);
   const errors = (await mainDiagnostics(cookie)).filter((row) => row.startsWith("error "));
   const proposals = await createProposals(cookie, pushed);
+  // The mail round reads no event of the last two seconds: with older ones, the server's restart in
+  // createInterviewData queues the mails about them, however fast it is.
+  await fixtureSql("UPDATE proposal_events SET at = at - interval '10 seconds';");
   const interview = await createInterviewData(cookie, userId, { withProcess: true });
   const report = await storeReport(cookie, pushed, userId);
   const pending = await submitHalfway(cookie, interview.process);
@@ -1652,6 +1665,15 @@ async function settledTables(startedAt) {
     tables = later;
   }
   throw new Error("check failed: the work of the first start ends within a minute");
+}
+
+/** The Expert's mails about the proposals wait in the queue: at the latest with the next round, 30 seconds on. */
+async function queuedMails() {
+  for (let tries = 0; tries < 60; tries++) {
+    if ((await fixtureSql("SELECT count(*) FROM mail_outbox;")) !== "0") return;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error("check failed: the Expert's mails about the proposals are queued");
 }
 
 /** Every branch, tag and archived proposal of the stack's repository with its commit. */
@@ -1808,7 +1830,8 @@ async function checkInstructions(before, main) {
   check((await missingInstructions(cookie)) === 0, "upgrade: no warning C4V-DOC-006 appears");
   let head = main;
   if (before.document === null) {
-    head = await commitToMain(cookie, head, FIRST_INSTRUCTIONS);
+    const described = exampleFiles().some(({ content }) => /process ware_annehmen "/.test(content));
+    head = await commitToMain(cookie, head, firstInstruction(described ? "" : DESCRIBED_PROCESS));
     check((await missingInstructions(cookie)) === 0, `${label}: nor in another department`);
     const { approval, basis } = await documentApproval(cookie);
     check(approval.person !== null && basis.length > 0, `${label}: the text has its approval`);
@@ -1902,6 +1925,7 @@ async function upgradeFrom(from, options, pulled) {
     check(released.version === from, `release ${released.version} is running`);
     const before = await fillRelease(common.publicUrl);
     before.version = from;
+    await queuedMails();
     before.refs = await allRefs();
 
     await old.compose(["stop", "c4visual"]);

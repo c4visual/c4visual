@@ -179,7 +179,7 @@ export async function seedAppData(
   );
   const preferences = { theme: "dark", locale: "en", mailActivity: false };
   await send("PUT", "/api/v1/me/preferences", preferences, "the admin's own settings are saved");
-  const process = "process:ware_annehmen";
+  const process = "process:o2c";
   const comment = await send(
     "POST",
     "/api/v1/process-comments",
