@@ -204,76 +204,75 @@ const lager = { process: "process:annehmen", step: "scannen" } as const;
 const ANLEITUNGEN = "departments/lager/Anleitungen";
 
 describe("the proposals of an import", () => {
-  test("one per process, one per department, one per system; they merge in any order", async () => {
-    for (const order of [(n: number) => n, (n: number) => -n]) {
-      const s = await setup();
-      const { id, files } = await s.bringIn(s.expert, {
-        a: "# A\n",
-        b: "# B\n",
-        c: "# C\n",
-        d: "# D\n",
-        e: "# E\n",
-        f: "# F\n",
-        g: "# G\n",
-        h: "# H\n",
-      });
-      const guide = { kind: "system_guide", department: undefined } as const;
-      const saved = await s.save(s.expert, id, [
-        instruction(files.a, "Annahme prüfen", lager),
-        instruction(files.b, "Paket packen", { process: "process:versenden" }),
-        instruction(files.c, "Annahme testen", { ...lager, kind: "test_case" }),
-        instruction(files.d, "Hausordnung"),
-        // Both modules stand in one declaration: two proposals would write to the same place.
-        instruction(files.e, "Lager einrichten", { ...guide, system: "element:erp.lager_modul" }),
-        instruction(files.f, "Einkauf einrichten", {
-          ...guide,
-          system: "element:erp.einkauf_modul",
-        }),
-        instruction(files.g, "LVS neu starten", { ...guide, system: "element:lvs" }),
-        instruction(files.h, "Anmelden", guide),
-      ]);
-      expect(saved).toMatchObject({ unchanged: [], refused: [], waiting: [] });
-      expect(saved.proposals.map(({ title, files: of }) => [title, of])).toEqual([
-        ["Dokumente zum Prozess „Ware annehmen“", [files.a, files.c]],
-        ["Dokumente zum Prozess „Ware versenden“", [files.b]],
-        ["Dokumente der Abteilung „Lager“", [files.d]],
-        ["Dokumente zum System „ERP“", [files.e, files.f]],
-        ["Dokumente zum System „LVS“", [files.g]],
-        ["Dokumente zu den Systemen", [files.h]],
-      ]);
-      // Nothing is on main yet, and nothing is left of the import.
-      expect(await s.workspace.resolve("main")).toBe(s.commits[0]);
-      expect(await s.server.db.$count(wordImports)).toBe(0);
+  test.each([
+    ["the first one first", 1],
+    ["the last one first", -1],
+  ])("one per process, department and system; they merge in any order: %s", async (_, order) => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, {
+      a: "# A\n",
+      b: "# B\n",
+      c: "# C\n",
+      d: "# D\n",
+      e: "# E\n",
+      f: "# F\n",
+      g: "# G\n",
+      h: "# H\n",
+    });
+    const guide = { kind: "system_guide", department: undefined } as const;
+    const saved = await s.save(s.expert, id, [
+      instruction(files.a, "Annahme prüfen", lager),
+      instruction(files.b, "Paket packen", { process: "process:versenden" }),
+      instruction(files.c, "Annahme testen", { ...lager, kind: "test_case" }),
+      instruction(files.d, "Hausordnung"),
+      // Both modules stand in one declaration: two proposals would write to the same place.
+      instruction(files.e, "Lager einrichten", { ...guide, system: "element:erp.lager_modul" }),
+      instruction(files.f, "Einkauf einrichten", {
+        ...guide,
+        system: "element:erp.einkauf_modul",
+      }),
+      instruction(files.g, "LVS neu starten", { ...guide, system: "element:lvs" }),
+      instruction(files.h, "Anmelden", guide),
+    ]);
+    expect(saved).toMatchObject({ unchanged: [], refused: [], waiting: [] });
+    expect(saved.proposals.map(({ title, files: of }) => [title, of])).toEqual([
+      ["Dokumente zum Prozess „Ware annehmen“", [files.a, files.c]],
+      ["Dokumente zum Prozess „Ware versenden“", [files.b]],
+      ["Dokumente der Abteilung „Lager“", [files.d]],
+      ["Dokumente zum System „ERP“", [files.e, files.f]],
+      ["Dokumente zum System „LVS“", [files.g]],
+      ["Dokumente zu den Systemen", [files.h]],
+    ]);
+    // Nothing is on main yet, and nothing is left of the import.
+    expect(await s.workspace.resolve("main")).toBe(s.commits[0]);
+    expect(await s.server.db.$count(wordImports)).toBe(0);
 
-      const { proposals } = await s.list(s.expert, `import=${id}`);
-      expect(proposals).toHaveLength(6);
-      expect(proposals.every((item) => item.documentsOnly && item.import === id)).toBe(true);
-      const merged = await s.mergeAll(
-        s.expert,
-        id,
-        [...proposals].sort((x, y) => order(x.number) - order(y.number)),
-      );
-      expect(merged).toMatchObject({ refused: [], waiting: [] });
-      expect(merged.merged).toHaveLength(6);
-      const names = [
-        ...((await s.read(LAGER)) ?? "").matchAll(/^ {2}(?:process|document) (\w+)/gm),
-      ];
-      expect(names.map((match) => match[1])).toEqual([
-        "hausordnung",
-        "annehmen",
-        "annahme_pruefen",
-        "annahme_testen",
-        "scan",
-        "regeln",
-        "versenden",
-        "paket_packen",
-      ]);
-      // The folder keeps the letter case it has; Windows knows only one of the two.
-      expect(await s.read(`${ANLEITUNGEN}/annahme-pruefen.md`)).toBe("# A\n");
-      expect(await s.read("departments/lager/testfaelle/annahme-testen.md")).toBe("# C\n");
-      expect(await s.read("catalog/anleitungen/lager-einrichten.md")).toBe("# E\n");
-      expect(await s.read("catalog/systems.c4v")).toContain("describes erp.lager_modul\n");
-    }
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals).toHaveLength(6);
+    expect(proposals.every((item) => item.documentsOnly && item.import === id)).toBe(true);
+    const merged = await s.mergeAll(
+      s.expert,
+      id,
+      [...proposals].sort((x, y) => order * (x.number - y.number)),
+    );
+    expect(merged).toMatchObject({ refused: [], waiting: [] });
+    expect(merged.merged).toHaveLength(6);
+    const names = [...((await s.read(LAGER)) ?? "").matchAll(/^ {2}(?:process|document) (\w+)/gm)];
+    expect(names.map((match) => match[1])).toEqual([
+      "hausordnung",
+      "annehmen",
+      "annahme_pruefen",
+      "annahme_testen",
+      "scan",
+      "regeln",
+      "versenden",
+      "paket_packen",
+    ]);
+    // The folder keeps the letter case it has; Windows knows only one of the two.
+    expect(await s.read(`${ANLEITUNGEN}/annahme-pruefen.md`)).toBe("# A\n");
+    expect(await s.read("departments/lager/testfaelle/annahme-testen.md")).toBe("# C\n");
+    expect(await s.read("catalog/anleitungen/lager-einrichten.md")).toBe("# E\n");
+    expect(await s.read("catalog/systems.c4v")).toContain("describes erp.lager_modul\n");
   });
 
   test("two files of the same name get two ids, also beside an earlier import still open", async () => {

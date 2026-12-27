@@ -282,7 +282,7 @@ ihren Bildern. Abtippen müssen Sie nichts.
    der Tabelle. Experten können für eine Systemanleitung auch ein **System** wählen.
 4. **Vorschau** zeigt den Text, wie er erscheinen wird. **Fehlt im Text** listet, was eine Word-Datei enthält und ein
    Dokument nicht, etwa Textfelder oder Fußnoten.
-5. Prüfen Sie Texte und Bilder auf **Namen und Kundendaten**. Texte bleiben für immer in der Versionsgeschichte.
+5. Prüfen Sie Texte und Bilder auf Namen und Kundendaten. Texte bleiben für immer in der Versionsgeschichte.
 6. **12 Dokumente vorschlagen**. Für jeden Prozess und jede Abteilung entsteht ein Vorschlag. Ein Experte prüft sie, danach
    stehen die Dokumente bei ihrem Prozess.
 

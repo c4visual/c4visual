@@ -260,7 +260,7 @@ pictures. Nothing needs to be typed again.
    Experts can also choose a **system** for a guide to it.
 4. **Preview** shows the text as it will appear. **Missing in the text** lists what a Word file holds and a document does
    not, such as text boxes or footnotes.
-5. Check the texts and pictures for **names and customer data**. Texts stay in the version history for good.
+5. Check the texts and pictures for names and customer data. Texts stay in the version history for good.
 6. **Propose 12 documents**. Each process and each department gets one proposal. An Expert reviews them, and then the
    documents stand at their process.
 
