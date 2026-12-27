@@ -188,8 +188,8 @@ interface Gap {
   readonly inline?: string;
 }
 
-/** A line that ends with an empty block: `department lager "Lager" {}`. */
-const EMPTY_BLOCK = /^([ \t]*)(.*\{)([ \t]*)\}$/;
+/** A line whose last braces are empty, with what follows them: `department lager "Lager" {} // seit Mai`. */
+const EMPTY_BLOCK = /^([ \t]*)(.*\{)([ \t]*)(\}[^{}]*)$/;
 
 /** Takes the blocks of `documents` out of `text`, each with its indentation and, when nothing else is on its lines, their break. */
 export function withoutBlocks(
@@ -253,15 +253,17 @@ function remainderOf(
     else {
       gaps.push({ blank, blocks: blocksUpTo(start) });
       blank = [];
-      // One that shared the line had no blank line of its own.
-      const blocks = blocksUpTo(start + line.length);
-      const [, indent, open, inline] = EMPTY_BLOCK.exec(line) ?? [];
+      const [, indent = "", open, inline = "", close] = EMPTY_BLOCK.exec(line) ?? [];
       if (open === undefined) lines.push(line);
       else {
         // As the first document of the block leaves it: each brace on a line of its own.
-        lines.push(`${indent}${open}`, `${indent}}`);
-        gaps.push({ blank: [], blocks, inline: inline ?? "" });
+        const inside = start + indent.length + open.length;
+        blocksUpTo(inside - 1);
+        lines.push(`${indent}${open}`, `${indent}${close}`);
+        gaps.push({ blank: [], blocks: blocksUpTo(inside + inline.length), inline });
       }
+      // One that shared the line otherwise had no blank line of its own.
+      blocksUpTo(start + line.length);
     }
     start += line.length + 1;
   }

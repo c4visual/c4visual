@@ -4,13 +4,14 @@
 
 Jede Änderung eines Key-Users, außer am Status eines Prozesses, und jede Änderung, die ein
 Experte als Vorschlag speichert, wartet auf der Seite **Prüfung**, bis ein Experte sie übernimmt oder ablehnt. `main` bleibt bis dahin
-unverändert.
+unverändert. Über einen Vorschlag, der nichts als Dokumente einer Abteilung ändert, darf auch ein Key-User dieser
+Abteilung entscheiden ([Wer einen Text freigegeben hat](../operate/documents.md#wer-einen-text-freigegeben-hat-sehen-alle)).
 
 ## Bevor Sie beginnen
 
 | | |
 |---|---|
-| *Ihre Rolle* | Übernehmen, Ablehnen, Rückfragen, Konflikte lösen und lokale Elemente übernehmen oder zuordnen brauchen die Rolle Experte oder Admin. Alle anderen lesen die Vorschläge und kommentieren sie; Key-User beantworten außerdem eine Rückfrage, ändern ihre eigenen Vorschläge und ziehen sie zurück. |
+| *Ihre Rolle* | Übernehmen, Ablehnen, Rückfragen, Konflikte lösen und lokale Elemente übernehmen oder zuordnen brauchen die Rolle Experte oder Admin. Key-User dürfen nur dann übernehmen, ablehnen und rückfragen, wenn ein Vorschlag nichts als Dokumente ihrer eigenen Abteilung ändert. Alle anderen lesen die Vorschläge und kommentieren sie; Key-User beantworten außerdem eine Rückfrage, ändern ihre eigenen Vorschläge und ziehen sie zurück. |
 | *Modus Expert* | Wählen Sie oben unter **Ansichtsmodus** **Expert**. Nur dieser Modus zeigt Elementschlüssel, die Dateien, Zweig und Commits eines Vorschlags und den Bereich **Übernahme**. Ein Admin beginnt im Modus **Management**, der außer Kommentaren keine Prüfaktion bietet; ein offener Vorschlag erinnert dann: **Zum Übernehmen oder Ablehnen wechseln Sie oben in den Modus Expert.** |
 | *Woher Vorschläge kommen* | Die Spalte **Herkunft** sagt es: **Formular** (das geführte Formular eines Key-Users), **Prozess-Editor**, **Upload**, **Editor**, **Prüfung** (ein als Vorschlag gesendetes Übernehmen oder Zuordnen), **MCP**, **Git** (ein gepushter Zweig `proposal/*`), **Interview**, **Szenario**, **Tabellen-Import**, **Word-Import** und **KI-Entwurf** (ein Entwurf aus einer Idee der KI-Bewertung eines Wertstroms). |
 

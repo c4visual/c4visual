@@ -108,6 +108,8 @@ mapped group nobody has signed in from gives a department no KeyUser. A disabled
   Experts to approve texts gives nobody the KeyUser role for that department, or keeps its texts in the catalog.
 - A comment next to a document in the `.c4v` file sends a proposal to an Expert, also when removing the document in a form takes its
   comment along. That is rare, and the reason is named.
+- So does the first document of a department whose other declarations all stand on one line (`{ role r "R" }`), because the form has to break
+  that line. Written by the app, a department is either empty or has lines of its own.
 - Merging waits a moment longer while the writer of each new text is looked up, for Experts too: one look into the history as a
   rule, never more than 20.
 - One migration: the kept answers, and who wrote the text in the record of an approval.

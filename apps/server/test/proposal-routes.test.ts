@@ -213,7 +213,7 @@ describe("access", () => {
         ["keyuser", keyuser],
       ] as const) {
         const answer = await call(app, route.method, route.url, credentials, payload);
-        const below = role === "viewer" ? route.role !== "viewer" : route.role === "expert";
+        const below = role === "viewer" && route.role !== "viewer";
         if (below) {
           expect([answer.status, answer.body], `${role} ${route.url}`).toEqual([
             403,

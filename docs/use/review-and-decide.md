@@ -3,13 +3,15 @@
 <p class="lead">For Experts and admins: read a proposal's changes in the model, ask back, update it and merge or decline it; promote or map the departments' local tools; handle the proposals that come from an interview.</p>
 
 Every change a key user makes, except a process's review status, and every change an Expert saves as
-a proposal, waits on the page **Review** until an Expert merges or declines it. `main` stays unchanged until then.
+a proposal, waits on the page **Review** until an Expert merges or declines it. `main` stays unchanged until then. A
+proposal that changes nothing but documents of one department may also be decided by a key user of that
+department ([Who approved a text](../operate/documents.md#who-approved-a-text-is-visible-to-everyone)).
 
 ## Before you start
 
 | | |
 |---|---|
-| *Your role* | Merging, declining, requesting changes, resolving conflicts and promoting or mapping local elements need the role Expert or admin. Everyone else reads the proposals and comments on them; key users also reply to a Rückfrage, change their own proposals and withdraw them. |
+| *Your role* | Merging, declining, requesting changes, resolving conflicts and promoting or mapping local elements need the role Expert or admin. Key users may merge, decline and request changes only when a proposal changes nothing but documents of their own department. Everyone else reads the proposals and comments on them; key users also reply to a Rückfrage, change their own proposals and withdraw them. |
 | *Expert mode* | Choose **Expert** under **View mode** at the top. Only this mode shows element keys, the files, a proposal's branch and commits and the panel **Merge**. An admin starts in **Management** mode, which offers no review action besides comments; an open proposal then reminds you: **To merge or decline, switch to Expert mode at the top.** |
 | *Where proposals come from* | The column **Origin** says it: **Form** (a key user's guided form), **Process editor**, **Upload**, **Editor**, **Review** (a promote or map sent as a proposal), **MCP**, **Git** (a pushed `proposal/*` branch), **Interview**, **Scenario**, **Spreadsheet import**, **Word import** and **AI draft** (a draft from an idea of a value stream's AI review). |
 

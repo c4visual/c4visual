@@ -462,6 +462,18 @@ describe("a file without its document blocks", () => {
     expect(same("  D // c\n", [block(0, 2, 0, 3)], "")).toBe(false);
   });
 
+  test("the braces of an empty block open for a document between them, and for no other", () => {
+    const opened = [block(1, 2, 1, 3)];
+    for (const before of ["a {}\n", "a { }\n"])
+      expect(same("a {\n  D\n}\n", opened, before)).toBe(true);
+    expect(same("  a {\n    D\n  } // c\n", [block(1, 4, 1, 5)], "  a {} // c\n")).toBe(true);
+    expect(same("a {\n  D\n} // c\n", opened, "a {} // d\n")).toBe(false);
+    expect(same("a { }\n", [], "a {}\n")).toBe(false);
+    expect(same("a {\n}\n", [], "a {}\n")).toBe(false);
+    // A document behind the braces says nothing about what stands between them.
+    expect(same("a {} D\n", [block(0, 5, 0, 6)], "a { } D\n", [block(0, 6, 0, 7)])).toBe(false);
+  });
+
   test("the last line break counts, and blocks of another file do not", () => {
     expect(same("a\n", [], "a")).toBe(false);
     const elsewhere = { provenance: { ...block(0, 0, 0, 1).provenance, file: "b" } };
