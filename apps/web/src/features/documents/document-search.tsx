@@ -28,6 +28,8 @@ export function useDocumentSearch(
     /** Whether the version has a document at all: nobody is asked without one. */
     readonly any: boolean;
     readonly documents?: DocumentKey[] | undefined;
+    /** Shown already: neither listed nor counted again. */
+    readonly without?: DocumentKey[] | undefined;
     readonly limit: number;
   },
 ) {

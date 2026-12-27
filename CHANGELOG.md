@@ -132,6 +132,9 @@ existing files.
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
+- The search on „Anleitungen“ also shows the documents that hold a word only in their text when the word stands in many
+  names: names the page lists already no longer take their places under „Weitere Treffer“. A search that waited ten seconds
+  for others answers 503 as before, without a warning in the log each time (#624).
 
 ## [0.6.0] - 2026-12-27
 

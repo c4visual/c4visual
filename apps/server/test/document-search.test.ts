@@ -3,10 +3,16 @@ import { contentIdOf, type DocumentKey } from "@c4visual/model";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { AppDependencies } from "../src/app.ts";
 import { documentTexts } from "../src/db/schema.ts";
-import { SEARCH_FORMAT } from "../src/documents/search-text.ts";
+import {
+  levelOf,
+  SEARCH_FORMAT,
+  searchableText,
+  searchWords,
+} from "../src/documents/search-text.ts";
 import { companyUpload } from "./demo-company.ts";
-import { DEMO_QUERIES, DOCUMENTS, QUERIES } from "./document-search-fixture.ts";
+import { DEMO_QUERIES, DOCUMENTS, QUERIES, WORD_FORMS } from "./document-search-fixture.ts";
 import { type SeedCommit, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -59,10 +65,10 @@ const COMMITS: readonly SeedCommit[] = [
 ];
 const seeded = useSeededRepository(COMMITS);
 
-async function start() {
+async function start(more: Pick<AppDependencies, "documentSearchWaitMs"> = {}) {
   const { commits, copy } = seeded();
   const { repoPath, workspace: opened } = await copy();
-  const server = await startServer({ config: { repoPath }, deps: { workspace: opened } });
+  const server = await startServer({ config: { repoPath }, deps: { workspace: opened, ...more } });
   const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
   const search = (query: string, options: object = {}, ref = "main") =>
     searchAt(server.app, cookie, ref, { query, ...options });
@@ -79,6 +85,14 @@ async function searchAt(app: FastifyInstance, cookie: string, ref: string, body:
   expect(answer.statusCode, answer.body).toBe(200);
   return DocumentSearchResponse.parse(answer.json());
 }
+
+const post = (app: FastifyInstance, cookie: string, query: string) =>
+  app.inject({
+    method: "POST",
+    url: "/api/v1/refs/main/documents/search",
+    headers: { cookie },
+    payload: { query },
+  });
 
 const keyOf = (id: string) => `document:einkauf.${id}` as DocumentKey;
 const keysOf = ({ hits }: DocumentSearchResponse) => hits.map((hit) => hit.document);
@@ -118,18 +132,20 @@ describe("what a search finds", () => {
     expect(missed.length, missed.join("\n")).toBeLessThanOrEqual(2);
   });
 
-  test.each([
-    ["ME21N", "bestellung_anlegen", "ME21N"],
-    ["21n", "bestellung_anlegen", "ME21N"],
-    ["ORA-00942", "erp_fehler", "ORA-00942"],
-    ["00942", "erp_fehler", "ORA-00942"],
-    ["C_ORDER_ID", "erp_fehler", "C_ORDER_ID"],
-    ["ORDER", "erp_fehler", "C_ORDER_ID"],
-  ])("%s is found in %s as %s", async (query, id, word) => {
+  test("codes and parts of them are found, and marked as a whole", async () => {
     const { search } = await start();
-    const { hits } = await search(query);
-    const hit = hits.find((one) => one.document === keyOf(id));
-    expect(foundIn(hit?.passage).join(" ")).toContain(word);
+    for (const [query, id, word] of [
+      ["ME21N", "bestellung_anlegen", "ME21N"],
+      ["21n", "bestellung_anlegen", "ME21N"],
+      ["ORA-00942", "erp_fehler", "ORA-00942"],
+      ["00942", "erp_fehler", "ORA-00942"],
+      ["C_ORDER_ID", "erp_fehler", "C_ORDER_ID"],
+      ["ORDER", "erp_fehler", "C_ORDER_ID"],
+    ] as const) {
+      const { hits } = await search(query);
+      const hit = hits.find((one) => one.document === keyOf(id));
+      expect(foundIn(hit?.passage).join(" "), query).toContain(word);
+    }
   });
 
   test("a part of a compound finds the word", async () => {
@@ -167,6 +183,23 @@ describe("what a search finds", () => {
     const { hits, total } = await search("Bestellung", { limit: 1 });
     expect(hits).toHaveLength(1);
     expect(total).toBeGreaterThan(1);
+  });
+
+  test("what the page shows already takes no place among the hits, and the others keep their order", async () => {
+    const { search } = await start();
+    const all = await search("Bestellung");
+    const names = all.hits.filter(({ inName }) => inName).map((hit) => hit.document);
+    expect(names.length).toBeGreaterThan(1);
+    const limit = names.length;
+    expect(keysOf(await search("Bestellung", { limit }))).toEqual(names);
+    const others = keysOf(all).filter((key) => !names.includes(key));
+    const rest = await search("Bestellung", { limit, without: names });
+    expect(keysOf(rest)).toEqual(others.slice(0, limit));
+    expect(rest.total).toBe(others.length);
+    // A document with every word that is shown already: the others do not come in for having some.
+    const only = await search("Bewegungsart 101");
+    const left = await search("Bewegungsart 101", { without: keysOf(only) });
+    expect(left).toMatchObject({ hits: [], total: 0, everyWord: true });
   });
 
   test("words no document has together: those that have most of them, and it says so", async () => {
@@ -217,40 +250,27 @@ describe("ordinary German words", () => {
     expect((await search("Bestellungen"))[0]).toMatchObject({ inName: true });
   });
 
-  test.each([
-    ["Abschluss", "Den Auftrag abschließen."],
-    ["abschließen", "Nach dem Abschluss drucken."],
-    ["schließen", "Das Tor ist geschlossen."],
-    ["angeschlossen", "Den Scanner anschließen."],
-    ["Freigabe", "Die Bestellung freigeben."],
-    ["Konto", "Konten abstimmen."],
-    ["Firma", "Zwei Firmen."],
-    ["Storno", "Den Beleg stornieren."],
-    ["Email", "Eine E-Mail senden."],
-    ["Nothalt", "Den Not-Halt drücken."],
-    ["SAP-System", "Im SAP System."],
-    ["5000", "Ab 5.000 Euro."],
-    ["5.000", "Ab 5000 Euro."],
-  ])("%s finds „%s“", async (query, text) => {
-    const search = await startWith({ Eins: `${text}\n`, Zwei: "Etwas anderes.\n" });
-    const hits = await search(query);
-    expect(hits.map(({ title }) => title)).toEqual(["Eins"]);
-    expect(foundIn(hits[0]?.passage)).not.toEqual([]);
-  });
-
-  test("a single digit counts where it stands alone", async () => {
-    const search = await startWith({ Eins: "In Halle 5, Regal 13.\n", Zwei: "In Halle 3.\n" });
-    const hits = await search("Halle 3");
-    expect(hits.map(({ title }) => title)).toEqual(["Zwei"]);
-    expect(foundIn(hits[0]?.passage)).toEqual(["Halle", "3"]);
-  });
-
-  test("the marks keep every character whole", async () => {
-    const search = await startWith({
-      Eins: "Vor \u{1D400}\u{1D401}\u{1D402} da\u0308nn Gro\u00ADße.\n",
-    });
-    expect(foundIn((await search("abc"))[0]?.passage)).toEqual(["\u{1D400}\u{1D401}\u{1D402}"]);
-    expect(foundIn((await search("große"))[0]?.passage)).toEqual(["Gro\u00ADße"]);
+  // The words themselves have their tables in `document-search-text.test.ts`.
+  test("PostgreSQL says of every text what `levelOf` says", async () => {
+    const { app, db } = await startServer();
+    const texts = [...new Set(WORD_FORMS.map(([, text]) => text))].map((text) => ({
+      content: contentIdOf(text),
+      format: SEARCH_FORMAT,
+      ...searchableText(`# Eins\n\n${text}\n`),
+    }));
+    await db.insert(documentTexts).values(texts);
+    const contents = texts.map(({ content }) => content);
+    for (const [query] of WORD_FORMS) {
+      const words = searchWords(query);
+      const found = await app.documentSearch.match(contents, words, "");
+      for (const { content, plain, words: folded } of texts) {
+        const levels = words.map((word) => levelOf(folded, word));
+        expect(
+          found.get(content)?.words.map(({ level }) => level) ?? words.map(() => 0),
+          `${query}: ${plain}`,
+        ).toEqual(levels);
+      }
+    }
   });
 });
 
@@ -269,6 +289,73 @@ describe("the index", () => {
       app.documentSearch.inTurn(user, async () => void order.push(name));
     await Promise.all([turn("a", "a1"), turn("a", "a2"), turn("a", "a3"), turn("b", "b1")]);
     expect(order.indexOf("b1")).toBeLessThan(order.indexOf("a3"));
+  });
+
+  test("a search that waited too long for the one before it answers 503, and the next one finds again", async () => {
+    const { app, cookie, search } = await start({ documentSearchWaitMs: 20 });
+    // Its texts are there: this is about the queue of the searches.
+    await search("Bestellung");
+    const gate = Promise.withResolvers<void>();
+    const before = app.documentSearch.inTurn("somebody", () => gate.promise);
+    const busy = await post(app, cookie, "Bestellung");
+    expect(busy.statusCode, busy.body).toBe(503);
+    expect(busy.json()).toEqual({
+      code: "service_unavailable",
+      message: "Too many searches at once; try again",
+    });
+    gate.resolve();
+    await before;
+    expect((await search("Bestellung")).hits).not.toEqual([]);
+  });
+
+  test("so does one that waited too long for others' texts to be prepared", async () => {
+    const { app, cookie, search } = await start({ documentSearchWaitMs: 20 });
+    const gate = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const { blobSizes } = app.models;
+    vi.spyOn(app.models, "blobSizes").mockImplementationOnce(async (contents) => {
+      reached.resolve();
+      await gate.promise;
+      return blobSizes.call(app.models, contents);
+    });
+    const sweep = app.documentSearch.sweep();
+    await reached.promise;
+    const busy = await post(app, cookie, "Bestellung");
+    expect(busy.statusCode, busy.body).toBe(503);
+    gate.resolve();
+    // The filling itself has no such limit.
+    await sweep;
+    expect((await search("Bestellung")).hits).not.toEqual([]);
+  });
+
+  test("nothing is prepared or searched for a client that has gone", async () => {
+    const { app, db } = await start();
+    const compiled = await app.models.getCompiled("main");
+    if (compiled === null) throw new Error("main is not there");
+    const match = vi.spyOn(app.documentSearch, "match");
+    const ask = (gone: boolean) =>
+      app.documentSearch.search(compiled, { query: "Bestellung", limit: 5 }, "one", () => gone);
+    expect(await ask(true)).toEqual({ hits: [], total: 0, everyWord: true });
+    expect(await db.select().from(documentTexts)).toEqual([]);
+    expect(match).not.toHaveBeenCalled();
+    expect((await ask(false)).hits).not.toEqual([]);
+    expect(match).toHaveBeenCalledOnce();
+  });
+
+  test("the passages belong to the turn: the next search waits for them too", async () => {
+    const { app, search } = await start();
+    const done: unknown[] = [];
+    const { inTurn } = app.documentSearch;
+    const spied: typeof inTurn = (user, task) =>
+      inTurn.call(app.documentSearch, user, async () => {
+        const result = await task();
+        done.push(result);
+        return result;
+      }) as ReturnType<typeof task>;
+    vi.spyOn(app.documentSearch, "inTurn").mockImplementation(spied);
+    const { hits } = await search("Bewegungsart 101");
+    expect(hits[0]?.passage).not.toBeNull();
+    expect(done).toMatchObject([{ hits }]);
   });
 
   test("searches every kind of version, each with its own text", async () => {

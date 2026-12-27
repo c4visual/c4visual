@@ -179,3 +179,39 @@ export const DEMO_QUERIES: readonly (readonly [query: string, document: string])
   ["Nothalt Prüfstand", "qualitaet.endpruefung_am_pruefstand"],
   ["Motor nicht bestanden", "qualitaet.endpruefung_am_pruefstand"],
 ];
+
+/**
+ * How German words change, and codes: how well the text has the least of the words (`levelOf`). The SQL of the search
+ * must say the same of each (`document-search.test.ts`).
+ */
+export const WORD_FORMS: readonly (readonly [
+  query: string,
+  text: string,
+  level: 0 | 1 | 2 | 3 | 4 | 5,
+])[] = [
+  ["Abschluss", "Den Auftrag abschließen.", 2],
+  ["abschließen", "Nach dem Abschluss drucken.", 2],
+  ["schließen", "Das Tor ist geschlossen.", 1],
+  ["angeschlossen", "Den Scanner anschließen.", 2],
+  ["Freigabe", "Die Bestellung freigeben.", 2],
+  ["Freigabe", "Ohne Bestellfreigabe.", 3],
+  ["Bestellung", "Bestellungen prüfen.", 4],
+  ["Konto", "Konten abstimmen.", 2],
+  ["Firma", "Zwei Firmen.", 2],
+  ["Storno", "Den Beleg stornieren.", 2],
+  ["Email", "Eine E-Mail senden.", 5],
+  ["Nothalt", "Den Not-Halt drücken.", 5],
+  ["SAP-System", "Im SAP System.", 5],
+  ["5000", "Ab 5.000 Euro.", 5],
+  ["5.000", "Ab 5000 Euro.", 5],
+  ["ME21N", "Transaktion ME21N aufrufen.", 5],
+  ["21n", "Transaktion ME21N aufrufen.", 3],
+  ["00942", "Fehler ORA-00942 im Dialog.", 3],
+  ["ORDER", "Die Spalte C_ORDER_ID.", 3],
+  ["Halle 3", "In Halle 5, Regal 13.", 0],
+  // A digit is searched with the spaces around it, so it never counts as a whole word.
+  ["Halle 3", "In Halle 3.", 3],
+  ["Müller", "Bei Mueller anrufen.", 5],
+  ["100%_", "Zu 100 Prozent.", 5],
+  ["Inventur", "Die Bestellung freigeben.", 0],
+];

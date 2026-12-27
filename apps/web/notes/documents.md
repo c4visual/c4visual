@@ -49,7 +49,7 @@ which needs the step sequences for a role that performs a step by its lane.
 
 **Words inside the texts** (#566). `document-search.tsx` asks the server (`documentSearchQuery`) once nobody has typed for
 `DOCUMENT_SEARCH_DELAY_MS` and gives only the answer to what is typed now. „Anleitungen“ shows as „Weitere Treffer“
-what its groups do not, `document-command.tsx` as the palette's last group what „Elemente“ does not; both stay as fast as
+what its groups do not (it sends them as `without`, so the server's limit counts only the others), `document-command.tsx` as the palette's last group what „Elemente“ does not; both stay as fast as
 before, and the palette's highlight does not move. **The words never enter an address:** the page keeps them in the
 history entry's state (`instructionsQuery`), and the palette hands them over the same way.
 

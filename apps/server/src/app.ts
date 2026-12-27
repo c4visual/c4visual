@@ -329,6 +329,8 @@ export interface AppDependencies {
    * time at startup (hourly), and how long that waits for a write to finish its own record (30 s).
    */
   readonly documentApprovals?: { readonly sweepIntervalMs?: number; readonly settleMs?: number };
+  /** How long a search in documents waits for those before it (#566). Default: ten seconds. */
+  readonly documentSearchWaitMs?: number;
   /**
    * How often API tokens that expired long ago are deleted after the prune at startup.
    * Default: {@link TOKEN_PRUNE_INTERVAL_MS} (daily).
@@ -710,6 +712,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     models: () => models,
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.documentSearchWaitMs === undefined ? {} : { waitMs: deps.documentSearchWaitMs }),
   });
   const searchSweep = search.schedule();
   app.decorate("documentSearch", search);

@@ -10,7 +10,7 @@ import type { Database } from "../db/client.ts";
 import { documentTexts } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
-import { KeyedLock, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
+import { KeyedLock, type KeyWait, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
 import { type Schedule, schedule } from "../schedule.ts";
 import {
   fold,
@@ -43,7 +43,7 @@ const UNUSED_MS = 24 * 60 * 60_000;
 /** At most so many texts, and so many bytes of them, are read from git and written at once. */
 const FILL_BATCH = 50;
 const FILL_BYTES = 2 * 1024 * 1024;
-/** Longer nobody waits for the searches before their own. */
+/** Longer nobody waits in a queue for the searches or the filling before their own. */
 const WAIT_MS = 10_000;
 /** What a document's name counts beside its text, for each word. */
 const NAME_WEIGHT = 2;
@@ -62,12 +62,16 @@ export interface DocumentSearchDeps {
   readonly models: () => ModelService;
   readonly log: SearchLog;
   readonly now?: () => Date;
+  /** How long a search waits in each queue. Default: ten seconds. */
+  readonly waitMs?: number;
 }
 
 export interface DocumentSearchRequest {
   readonly query: string;
   /** Only among these; absent: every document. */
   readonly documents?: readonly DocumentKey[] | undefined;
+  /** Ranked like the others, but left out of the hits and of `total`: the page shows them already. */
+  readonly without?: readonly DocumentKey[] | undefined;
   readonly limit: number;
 }
 
@@ -94,12 +98,14 @@ interface Found {
 }
 
 const NOWHERE: Found = { level: 0, count: 0, heading: false };
+const NOTHING: DocumentSearchResult = { hits: [], total: 0, everyWord: true };
 
 export class DocumentSearch {
   private readonly db: Database;
   private readonly models: () => ModelService;
   private readonly log: SearchLog;
   private readonly now: () => Date;
+  private readonly waitMs: number;
   /**
    * One search and one filling at a time, so nobody's typing uses up the database connections. A person's searches wait
    * for each other first (`user:…`), so everybody else waits for one of them at most.
@@ -112,6 +118,7 @@ export class DocumentSearch {
     this.models = deps.models;
     this.log = deps.log;
     this.now = deps.now ?? (() => new Date());
+    this.waitMs = deps.waitMs ?? WAIT_MS;
   }
 
   // -------------------------------------------------------------------------------- searching
@@ -123,24 +130,40 @@ export class DocumentSearch {
    */
   async search(
     { commit, result }: CompiledRef,
-    { query, documents: among, limit }: DocumentSearchRequest,
+    { query, documents: among, without, limit }: DocumentSearchRequest,
     user: string,
     gone: () => boolean = () => false,
   ): Promise<DocumentSearchResult> {
-    const nothing = { hits: [], total: 0, everyWord: true };
     const words = searchWords(query);
     const wanted = among === undefined ? undefined : new Set<ElementKey>(among);
     const documents = elementsOfKind(result.model, "document").filter(
       ({ key }) => wanted?.has(key) ?? true,
     );
-    if (words.length === 0 || documents.length === 0) return nothing;
-    const contents = await this.fill(commit, documents);
-    const phrase = fold(query).text;
-    const found = await this.inTurn(user, async () =>
-      gone() ? undefined : this.match(contents, words, phrase.trimEnd()),
+    if (words.length === 0 || documents.length === 0) return NOTHING;
+    const contents = await this.inTime(this.fill(commit, documents, { waitMs: this.waitMs, gone }));
+    return this.inTurn(user, async () =>
+      gone()
+        ? NOTHING
+        : this.answer(documents, contents, words, {
+            phrase: fold(query).text,
+            without: new Set<ElementKey>(without),
+            limit,
+          }),
     );
-    if (found === undefined) return nothing;
+  }
 
+  private async answer(
+    documents: readonly ModelDocument[],
+    contents: readonly string[],
+    words: readonly SearchWord[],
+    options: {
+      readonly phrase: string;
+      readonly without: ReadonlySet<ElementKey>;
+      readonly limit: number;
+    },
+  ): Promise<DocumentSearchResult> {
+    const { phrase, without, limit } = options;
+    const found = await this.match(contents, words, phrase.trimEnd());
     const entries = documents.map((document) => {
       const text = document.content === undefined ? undefined : found.get(document.content);
       const name = foldSearched(document.name).text;
@@ -159,7 +182,7 @@ export class DocumentSearch {
       return having === 0 ? 0 : Math.log(1 + entries.length / having);
     });
     const all = weights.reduce((sum, weight) => sum + weight, 0);
-    if (all === 0) return nothing;
+    if (all === 0) return NOTHING;
     const complete = entries.filter((entry) => words.every((_, at) => has(entry, at)));
     const everyWord = complete.length > 0;
     const hits = (
@@ -196,7 +219,9 @@ export class DocumentSearch {
           b.score - a.score ||
           compareStrings(a.document.name, b.document.name) ||
           compareStrings(a.document.key, b.document.key),
-      );
+      )
+      // Only now: what is left out still says how rare a word is, and whether a document has them all.
+      .filter(({ document }) => !without.has(document.key));
     const shown = hits.slice(0, limit);
     const passages = await this.passages(
       shown.flatMap(({ document }) => document.content ?? []),
@@ -217,17 +242,23 @@ export class DocumentSearch {
 
   /** Runs `task` after the searches before it, one of each person at a time. */
   async inTurn<T>(user: string, task: () => Promise<T>): Promise<T> {
-    const wait = { waitMs: WAIT_MS };
+    const wait = { waitMs: this.waitMs };
+    return this.inTime(
+      this.lock.run(`user:${user}`, () => this.lock.run("search", task, wait), wait),
+    );
+  }
+
+  private async inTime<T>(waiting: Promise<T>): Promise<T> {
     try {
-      return await this.lock.run(`user:${user}`, () => this.lock.run("search", task, wait), wait);
+      return await waiting;
     } catch (error) {
       if (!(error instanceof KeyWaitTimeout)) throw error;
       throw new ApiProblem("service_unavailable", "Too many searches at once; try again");
     }
   }
 
-  /** What each text has of the words, by content id; a text that has none of them is left out. */
-  private async match(
+  /** What each text has of the words, by content id; a text that has none of them is left out. Public for its test. */
+  async match(
     contents: readonly string[],
     words: readonly SearchWord[],
     phrase: string,
@@ -312,10 +343,12 @@ export class DocumentSearch {
   /**
    * Puts the texts of `documents` that the index lacks into it and answers their content ids. So a search never
    * depends on what was indexed before: a text just merged, pushed or restored is found by the next search.
+   * A search waits `waitMs` for the filling before it, and makes nothing once its client has gone.
    */
   private async fill(
     commit: string,
     documents: readonly Pick<ModelDocument, "content" | "file">[],
+    { gone = () => false, ...wait }: KeyWait & { readonly gone?: () => boolean } = {},
   ): Promise<string[]> {
     const files = new Map<string, string>();
     for (const { content, file } of documents) {
@@ -333,7 +366,8 @@ export class DocumentSearch {
     };
     if ((await missing()).length === 0) return contents;
     // Asked again under the lock: whoever had it may have made the same ones.
-    await this.lock.run("fill", async () => {
+    const make = async () => {
+      if (gone()) return;
       const lacking = await missing();
       const sizes = await this.models().blobSizes(lacking);
       let batch: string[] = [];
@@ -350,7 +384,8 @@ export class DocumentSearch {
         bytes += size;
       }
       if (batch.length > 0) await this.add(commit, batch, files);
-    });
+    };
+    await this.lock.run("fill", make, wait);
     return contents;
   }
 

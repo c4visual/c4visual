@@ -7,6 +7,7 @@ import {
 import { type ModelDocument, picturesOf } from "@c4visual/model";
 import type { FastifyInstance } from "fastify";
 import { requireAuth } from "../auth/access.ts";
+import { clientKey } from "../auth/client-key.ts";
 import type { DocumentApprovals } from "../documents/approvals.ts";
 import type { ChangeOrigins } from "../documents/change-origins.ts";
 import type { DocumentConfirmations } from "../documents/confirmations.ts";
@@ -117,10 +118,12 @@ export function registerDocumentRoutes(
   addContractRoute(app, API.searchDocuments, async ({ params, body }, request) => {
     const compiled = await models.getCompiled(params.ref);
     if (compiled === null) throw new ApiProblem("ref_not_found", `No ref or commit ${params.ref}`);
+    const { userId, visitor } = requireAuth(request);
     const found = await search.search(
       compiled,
       body,
-      requireAuth(request).userId,
+      // The visitors of a public demo are one user: they queue by address, as their request limit counts.
+      visitor === true ? `visitor:${clientKey(request.ip)}` : userId,
       () => request.raw.socket?.destroyed === true,
     );
     return { commit: compiled.commit, ...found };

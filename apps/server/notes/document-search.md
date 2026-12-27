@@ -36,16 +36,22 @@ position of each character for the marks.
 
 **A word of a search** has forms (as typed, also `ae` for `ä` and the other way round) and stems (without endings, with
 and without the `ge` and `zu` of a verb, `geb`/`gab`). A stem is a substring, so „Bestellungen“ finds „bestellt“.
-Whole words count most, then beginnings, parts, and other forms; `levelOf` and the SQL in `match` must agree. Words with
+Whole words count most, then beginnings, parts, and other forms; `levelOf` and the SQL in `match` must agree (compared in
+`test/document-search.test.ts`; the pure functions have their tables in `test/document-search-text.test.ts`). Words with
 digits or signs are taken as typed, a single digit only where it stands alone („Halle 3“).
 
 **Order:** names that have every word first, as typed or in another form; a name that only shares a beginning
 („Stelle“ and „Bestellung“, `levelInName`) is no hit in the name and counts less than the exact word in a text. Then by how rare a word is, how well and how often the text has it, headings
 and the name. When no document has every word, those with most of them, and the answer says so (`everyWord`).
 
+**What the page shows already** (`without`, #624) is ranked with the others and only then left out, before the cut at
+`limit` and out of `total`: so a word in many names still shows the texts that have it, and the order stays the same.
+
 **The German queries** are in `test/document-search-fixture.ts`: the list names documents by id, so it can move to other
 texts.
 
 **One at a time.** Searches run one after the other, and so do fillings, so somebody's typing never takes the pool's
 connections. A person's searches queue among themselves first (`inTurn`), so nobody waits for more than one of
-somebody else's. After ten seconds the answer is 503; a request whose client has gone is skipped.
+somebody else's; the visitors of a public demo, one user, queue by address. A turn holds the whole search, its passages
+included. After ten seconds in a queue, also the one for a filling, the answer is 503; a request whose client has gone
+is skipped.

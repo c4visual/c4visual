@@ -55,14 +55,34 @@ export const documentChangeOriginsQuery = (ref: string, key: DocumentKey) =>
 export const documentSearchQuery = (
   ref: string,
   query: string,
-  { documents, limit }: { readonly documents?: DocumentKey[] | undefined; readonly limit: number },
+  {
+    documents,
+    without,
+    limit,
+  }: {
+    readonly documents?: DocumentKey[] | undefined;
+    readonly without?: DocumentKey[] | undefined;
+    readonly limit: number;
+  },
 ) =>
   queryOptions({
-    queryKey: [...refQueryKey(ref), "document-search", query, documents ?? null, limit],
+    queryKey: [
+      ...refQueryKey(ref),
+      "document-search",
+      query,
+      documents ?? null,
+      without ?? null,
+      limit,
+    ],
     queryFn: ({ signal }) =>
       callApi(ROUTES.searchDocuments, {
         params: { ref },
-        body: { query, limit, ...(documents === undefined ? {} : { documents }) },
+        body: {
+          query,
+          limit,
+          ...(documents === undefined ? {} : { documents }),
+          ...(without === undefined ? {} : { without }),
+        },
         signal,
       }),
     retry: false,

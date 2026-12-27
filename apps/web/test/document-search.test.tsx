@@ -64,6 +64,29 @@ const FEHLER: Hit = {
     { text: " kommt ORA-00942.", found: false },
   ],
 };
+/** More documents with the word in their names than „Anleitungen“ asks for, and one with it in its text only. */
+const MANY = Array.from({ length: 35 }, (_, index) => `w${index}`);
+const manyFiles = new Map([
+  ["c4visual.json", '{ "dslVersion": "0" }'],
+  ["catalog/catalog.c4v", 'company muster "Muster GmbH" {\n}\n'],
+  [
+    "departments/lager/lager.c4v",
+    `department lager "Lager" {\n${[
+      ...MANY.map((id) => [id, `Wareneingang ${id}`]),
+      ["ordnung", "Hausordnung"],
+    ]
+      .map(
+        ([id, name]) =>
+          `  document ${id} "${name}" { kind work_instruction  url "https://dms.example/${id}" }\n`,
+      )
+      .join("")}}\n`,
+  ],
+]);
+const many = {
+  result: await compile(manyFiles, []),
+  files: manyFiles,
+  commit: workspace.commit,
+};
 const answerOf = (hits: Hit[], more: Partial<DocumentSearchResponse> = {}) => ({
   commit: workspace.commit,
   hits,
@@ -75,8 +98,12 @@ const answerOf = (hits: Hit[], more: Partial<DocumentSearchResponse> = {}) => ({
 /** The app with a server that finds `answer`; `asked` holds the bodies it got, `release` lets it answer. */
 async function open(
   url: string,
-  answer: object | "error" = answerOf([EINGANG, FEHLER]),
+  answer: object | "error" | ((body: DocumentSearchRequest) => object) = answerOf([
+    EINGANG,
+    FEHLER,
+  ]),
   held = false,
+  { states, shown = workspace }: { states?: object[]; shown?: typeof workspace } = {},
 ) {
   const asked: DocumentSearchRequest[] = [];
   let release = () => {};
@@ -84,14 +111,17 @@ async function open(
   const app = await renderApp({
     url,
     session: session({ role: "viewer" }),
-    workspace,
+    workspace: shown,
     routes: async ({ method, url: path, body }) => {
+      if (states !== undefined && path.endsWith("/documents/states"))
+        return json(200, { commit: shown.commit, documents: states });
       if (method !== ROUTES.searchDocuments.method || !path.endsWith("/documents/search"))
         return undefined;
       expect(path).toBe("/api/v1/refs/main/documents/search");
       asked.push(body as DocumentSearchRequest);
       await gate;
-      return answer === "error" ? apiErrorResponse(500, "internal_error") : json(200, answer);
+      if (answer === "error") return apiErrorResponse(503, "service_unavailable");
+      return json(200, typeof answer === "function" ? answer(asked.at(-1) as never) : answer);
     },
   });
   return { ...app, asked, release };
@@ -114,7 +144,9 @@ describe("„Anleitungen“", () => {
     expect(region.querySelector("p mark")?.textContent).toBe("Wareneingang");
     expect(region.textContent).toContain("Beim Wareneingang kommt ORA-00942.");
     expect(screen.getByRole("status").textContent).toBe("1 Dokument · 1 weiterer Treffer");
-    expect(asked).toEqual([{ query: "Wareneingang", limit: 30 }]);
+    expect(asked).toEqual([
+      { query: "Wareneingang", limit: 30, without: ["document:lager.eingang"] },
+    ]);
     // „Zurück“ from the document finds the words again.
     await user.click(links[0] as HTMLElement);
     await screen.findByRole("heading", { level: 1, name: /Bekannte Fehler/ });
@@ -131,6 +163,77 @@ describe("„Anleitungen“", () => {
       "document:lager.probe",
       "document:stoerungen",
     ]);
+  });
+
+  test("with a role only what it performs is searched, and the guides to systems", async () => {
+    const { user, asked } = await open("/r/main/instructions?role=role%3Alager.lagerist");
+    await pasteInto(user, await field(), "Wareneingang");
+    await more();
+    // Not the instruction of the department Einkauf, which no role performs.
+    expect(asked.map(({ documents }) => documents?.toSorted())).toEqual([
+      ["document:lager.eingang", "document:lager.probe", "document:stoerungen"],
+    ]);
+  });
+
+  test("with a state only the texts that stand so are searched, with a department as well only its own", async () => {
+    const states = [
+      { document: "document:lager.eingang", state: "approved", changed: false },
+      { document: "document:lager.probe", state: "approved", changed: true },
+      { document: "document:einkauf.ordnung", state: "taken-over", changed: true },
+      { document: "document:stoerungen", state: "approved", changed: true },
+    ];
+    const answer = answerOf([FEHLER]);
+    const first = await open("/r/main/instructions?state=changed", answer, false, { states });
+    await pasteInto(first.user, await field(), "Wareneingang");
+    await more("Treffer");
+    expect(first.asked.map(({ documents }) => documents?.toSorted())).toEqual([
+      ["document:einkauf.ordnung", "document:lager.probe", "document:stoerungen"],
+    ]);
+    first.unmount();
+    const second = await open(
+      "/r/main/instructions?state=changed&department=org%3Alager",
+      answer,
+      false,
+      { states },
+    );
+    await pasteInto(second.user, await field(), "Wareneingang");
+    await more("Treffer");
+    expect(second.asked.map(({ documents }) => documents?.toSorted())).toEqual([
+      ["document:lager.probe", "document:stoerungen"],
+    ]);
+  });
+
+  test("more names than the limit take no place from a document that has the word in its text", async () => {
+    // As the server: names first, without those shown already, then the cut.
+    const ranked: Hit[] = [
+      ...MANY.map((id) => ({
+        document: `document:lager.${id}` as const,
+        name: [{ text: `Wareneingang ${id}`, found: true }],
+        inName: true,
+        passage: null,
+      })),
+      {
+        document: "document:lager.ordnung",
+        name: plain("Hausordnung"),
+        inName: false,
+        passage: [{ text: "Wareneingang", found: true }],
+      },
+    ];
+    const answer = ({ without, limit }: DocumentSearchRequest) => {
+      const hits = ranked.filter(({ document }) => without?.includes(document) !== true);
+      return answerOf(hits.slice(0, limit), { total: hits.length });
+    };
+    const { user } = await open("/r/main/instructions", answer, false, { shown: many });
+    await pasteInto(user, await field(), "Wareneingang");
+    const region = await more();
+    expect(
+      within(region)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Hausordnung"]);
+    expect(screen.getByRole("status").textContent).toBe("35 Dokumente · 1 weiterer Treffer");
+    // Everything found is listed, so nothing is said about the best of them.
+    expect(region.textContent).not.toContain("die besten");
   });
 
   test("says that it searches, that no text has all words, and that more were found", async () => {

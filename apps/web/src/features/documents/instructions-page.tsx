@@ -5,6 +5,7 @@
  */
 import type { DocumentSearchHit, DocumentSearchResponse } from "@c4visual/api-contract";
 import {
+  type DocumentKey,
   elementsOfKind,
   isElementKey,
   type ModelDocument,
@@ -198,6 +199,8 @@ function Instructions({
       counts.instructions + counts.tests + counts.systems > 0 &&
       (state === undefined || states !== undefined),
     documents,
+    // The server leaves these out before it cuts at the limit, so names never crowd out the texts.
+    without: shown.size === 0 ? undefined : ([...shown] as DocumentKey[]),
     limit: HITS_SHOWN,
   });
   const hits = (found.found?.hits ?? []).flatMap((hit) => {
@@ -383,9 +386,9 @@ function DocumentHits(props: {
           </li>
         ))}
       </ul>
-      {answer.total > answer.hits.length && (
+      {answer.total > props.hits.length && (
         <p className="m-0 mt-3 text-[13px] text-text-muted">
-          {t("documents.search.best", { count: answer.hits.length, total: answer.total })}
+          {t("documents.search.best", { count: props.hits.length, total: answer.total })}
         </p>
       )}
     </section>

@@ -246,6 +246,11 @@ export const DocumentSearchRequest = z.strictObject({
   query: z.string().max(DOCUMENT_SEARCH_LENGTH_MAX),
   /** Only these documents, as a filter of the page left them; absent: all of the version. */
   documents: z.array(DocumentKeySchema).max(10_000).optional(),
+  /**
+   * What the page shows already: searched and ranked like the others, but neither among the hits nor counted in
+   * `total`, so `limit` counts only what is new.
+   */
+  without: z.array(DocumentKeySchema).max(10_000).optional(),
   limit: z.int().min(1).max(DOCUMENT_SEARCH_HITS_MAX).default(20),
 });
 
@@ -273,7 +278,7 @@ export const DocumentSearchResponse = z.object({
   /** The commit the ref stood at. */
   commit: CommitId,
   hits: z.array(DocumentSearchHit).max(DOCUMENT_SEARCH_HITS_MAX),
-  /** How many documents were found, also those beyond `limit`. */
+  /** How many documents were found besides those of `without`, also beyond `limit`. */
   total: z.int().nonnegative(),
   /** `false`: no document has all the words, the hits have most of them. */
   everyWord: z.boolean(),
