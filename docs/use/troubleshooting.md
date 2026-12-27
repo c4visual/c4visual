@@ -48,6 +48,24 @@ See [the proposal path](keep-your-department-current.md#how-a-change-becomes-a-p
 [review](review-and-decide.md), [the editor's save flow](../model/expert-tools.md#save-or-save-as-a-proposal)
 and [the import](../model/import.md).
 
+## A Word file or a picture was refused
+
+The message says why. These are the usual reasons:
+
+| What it says | What to do |
+|---|---|
+| A file of an old Word version (`.doc`) | Open it in Word and save it as `.docx`. For a whole folder there is [a script](work-instructions.md#convert-a-folder-of-doc-files). |
+| Protected with a password, or contains macros | Remove the password, or save it as a Word document without macros. |
+| No text that can be read | The text stands in text boxes. Move it into the page itself. |
+| The file or the picture is too large | The message names the limit. Make the pictures smaller or crop them; your admin can raise the limit. |
+| The store for pictures is full | Only an admin can help: [pictures and their limits](../operate/documents.md#pictures-and-their-limits). |
+
+## I cannot find **Approve**
+
+**Approve** stands only on a proposal that changes nothing but documents of your own department, and only while there is no conflict. If it
+is missing, the line under the title says who decides. You also need the role key user for that department: ask your admin
+([Approve an instruction](keep-your-department-current.md#approve-an-instruction)).
+
 ## The interview is unavailable or another tab owns it
 
 - IT must enable the assistant before a new interview can begin.

@@ -35,8 +35,7 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   nach Konvention in `catalog/schemas/<system>.c4v`: siehe [physische Quellen und das Data
   Warehouse](#physische-quellen-und-das-data-warehouse)), `valueStream` (ein durchgehender Ablauf
   in geordneten Abschnitten, Spezifikation 1.3: siehe [Wertströme und Übergaben](value-streams.md)),
-  `document` (eine Anleitung zu einem System oder einer Schnittstelle, Spezifikation 1.6: siehe [die
-  Referenz](../../reference/language-specification.md#documents-spec-16)) und `propertyScale`. Teilen Sie sie auf, wie
+  `document` (eine Anleitung zu einem System oder einer Schnittstelle, Spezifikation 1.6: siehe [Dokumente](language.md#dokumente)) und `propertyScale`. Teilen Sie sie auf, wie
   Sie möchten; der Referenz-Arbeitsbereich nutzt eine Datei je Art (`systems.c4v`, `masterdata.c4v`,
   `interfaces.c4v` …). Eine `propertyScale` ordnet die Werte einer Eigenschaft vom niedrigsten zum
   höchsten, `propertyScale criticality "niedrig", "mittel", "hoch"`, und die Fähigkeiten-Heatmap

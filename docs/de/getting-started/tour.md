@@ -121,7 +121,7 @@ Melden Sie sich als `management` an.
    anlegen: Der Text öffnet sich neben dem Ablauf, darüber steht, wer ihn übernommen hat. *Finden Sie ein
    Wort in den Texten*: Gehen Sie zurück zu **Anleitungen** und geben Sie oben in das Feld EK-2140 ein, eine Fehlernummer des ERP; unter den Namen
    erscheinen die Textstellen. *Drucken*: Öffnen Sie Bestellung anlegen und wählen Sie **Drucken**. Der QR-Code auf dem Blatt öffnet die
-   Fassung, die an dem Tag gilt ([Eine Anweisung lesen und drucken](../use/read-the-architecture.md#eine-anweisung-lesen-und-drucken)). In der
+   Fassung, die an dem Tag gilt ([Eine Anleitung lesen und drucken](../use/read-the-architecture.md#eine-anleitung-lesen-und-drucken)). In der
    schreibgeschützten Demo heißt die Schaltfläche **Anleitungen aufklappen**, und das Blatt hat keinen QR-Code.
 6. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
    sie pflegt. Ein Klick auf ein Objekt öffnet seine Karte; darunter listet **Felder** die Felder,

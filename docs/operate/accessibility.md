@@ -24,6 +24,9 @@ and this help run inside your installation; reading them contacts no external se
 - **Narrow windows and zoom:** the layout at phone width (390 px) and in the space a laptop
   screen leaves at 200 % zoom.
 
+The pages of the documents and the editor they are written in came after the automated check and have not been through it yet. Browser tests
+type and correct a text and move an enlarged picture with the keyboard.
+
 A review with a screen reader (NVDA, JAWS or VoiceOver) has not been done yet.
 
 ## Keyboard paths
@@ -37,6 +40,8 @@ A review with a screen reader (NVDA, JAWS or VoiceOver) has not been done yet.
   Command+M) switches Tab to moving the focus, so Tab and Shift+Tab leave the editor; F1 lists
   the command as *Toggle Tab Key Moves Focus*. The same holds for both sides of a file
   comparison.
+- In the editor of a document, Tab moves within lists and tables. **Escape** and then Tab leaves the text. Enter in a table goes one row
+  down. An enlarged picture moves with the arrow keys.
 - In a diagram, the cards can be selected with the keyboard and the zoom controls are buttons.
   An element's details list its interfaces as links, so no line of the diagram has to be
   clicked.
@@ -53,6 +58,8 @@ A review with a screen reader (NVDA, JAWS or VoiceOver) has not been done yet.
   cannot be done with the keyboard alone.
 - **The editor's Tab key indents** until Ctrl+M (Control+Shift+M on macOS) switches it, as
   described above.
+- **A picture is as good as its description.** C4visual asks for a few words on each picture in a document, but does not insist: a picture
+  without them has no text for somebody who cannot see it.
 - **Diagrams need sight.** Tables, element details, findings and process descriptions give their
   information as text, but not every relationship a diagram draws has a text equivalent.
 - **No language per field.** Names and descriptions carry no language of their own. An

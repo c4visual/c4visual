@@ -122,6 +122,11 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
         : "operate/customization#warnings-about-missing-work-instructions",
       locale,
     );
+  if (pathname.startsWith("/admin/reader-reports"))
+    return guide(
+      de ? "de/operate/customization#hilfe-für-leser" : "operate/customization#help-for-readers",
+      locale,
+    );
   const page = /^\/r\/[^/]+\/([^/]+)(.*)$/.exec(pathname);
   switch (page?.[1]) {
     case "landscape":
@@ -147,9 +152,16 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
           locale,
         );
       if (page[2] === "/new") return writingGuide(locale);
+      if (page[2] === "/changes")
+        return guide(
+          de
+            ? "de/use/scenarios#welche-anleitungen-betroffen-sind"
+            : "use/scenarios#which-instructions-are-affected",
+          locale,
+        );
       return guide(
         de
-          ? "de/use/read-the-architecture#eine-anweisung-lesen-und-drucken"
+          ? "de/use/read-the-architecture#eine-anleitung-lesen-und-drucken"
           : "use/read-the-architecture#read-and-print-an-instruction",
         locale,
       );
@@ -228,7 +240,7 @@ export function pageGuide(pathname: string, context: HelpContext): HelpGuide {
       if (/^\/documents(?:\/|$)/.test(page[2] ?? ""))
         return guide(
           de
-            ? "de/use/read-the-architecture#eine-anweisung-lesen-und-drucken"
+            ? "de/use/read-the-architecture#eine-anleitung-lesen-und-drucken"
             : "use/read-the-architecture#read-and-print-an-instruction",
           locale,
         );

@@ -44,6 +44,24 @@ Antwort nach einem Interview öffnet weder das gesendete Interview erneut noch g
 zurück. Siehe [Vorschläge verfolgen](keep-your-department-current.md#ihre-vorschläge-verfolgen) und
 [nach dem Interview](interview.md#nach-dem-senden).
 
+## Warum steht über einer Anleitung **Übernommen** und nicht **Freigegeben**?
+
+Ein Experte hat den Text angenommen, und aus der Abteilung hat noch niemand gesagt, dass er stimmt. Arbeiten Sie trotzdem danach. Ein Key-User der
+Abteilung öffnet ihn und wählt **Gilt weiterhin**; dann steht **Freigegeben von … am …** darüber. In einer Abteilung ohne Key-User bleibt es bei
+**Übernommen** ([Was eine Freigabe sagt](keep-your-department-current.md#was-eine-freigabe-sagt)).
+
+## Warum gibt es plötzlich Warnungen zu fehlenden Arbeitsanweisungen?
+
+Ihre Abteilung hat ihre erste Arbeitsanweisung. Von da an nennt C4visual ihre anderen Prozesse auf einem Wertstrom, die noch keine haben. Ein Admin
+kann das für das Unternehmen oder für eine Abteilung ändern
+([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen)).
+
+## Warum bekomme ich keine Antwort auf meinen Hinweis?
+
+Weil niemand weiß, von wem er ist. **Stimmt nicht oder fehlt?** speichert keinen Namen. Steht die Zeile über offene Hinweise nicht mehr auf der Seite,
+ist der Hinweis erledigt. Brauchen Sie jetzt Hilfe, steht vielleicht im Dialog, wo es sie gibt
+([Sagen, dass etwas nicht stimmt oder fehlt](read-the-architecture.md#sagen-dass-etwas-nicht-stimmt-oder-fehlt)).
+
 ## Brauchen wir KI, um das Unternehmen zu modellieren?
 
 Nein. Formulare, Prozess-Editor, Tabellen-Import und Architekturdateien funktionieren ohne den

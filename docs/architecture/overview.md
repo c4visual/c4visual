@@ -90,10 +90,12 @@ catalog/                         # owned by IT/Experts: shared elements
   ot.c4v                         #   shop-floor zones and assets
   value-streams.c4v              #   value streams and their stages (spec 1.3)
   schemas/*.c4v                  #   physical schemas, tables, columns (spec 1.2)
+  **/*.md                        #   texts of guides to systems (spec 1.6)
 departments/
   <department-id>/               # owned by that department (KeyUser scope)
     <any-name>.c4v               #   department block: roles, usage, local elements, processes
     processes/*.bpmn             #   BPMN 2.0 files referenced by its processes
+    **/*.md                      #   texts of its work instructions and test cases (spec 1.6)
 ```
 
 Catalog files may be split and named freely; only the folder decides ownership. See
@@ -113,7 +115,8 @@ flowchart LR
 ```
 
 - **Input:** `FileSet` = POSIX path → content, read by `packages/workspace` from a folder or git
-  ref. The engine itself does no IO.
+  ref, and beside it the list of the documents' texts (path, content id, whether readable): a text is no compile
+  input ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)). The engine itself does no IO.
 - **Output:** `CompileResult { model: CompanyModel, diagnostics: Diagnostic[], stepSequences,
   bpmnCoverage, stats }` (`stepSequences` = BPMN step order and flow graph per process, the input
   of the process rules and the journey view; handovers follow the flows, ADR-0030),
@@ -124,7 +127,8 @@ flowchart LR
   `org:einkauf`, `process:o2c`, `role:vertrieb.innendienst`, `interface:erp_mes_fa`,
   `capability:beschaffung`, `field:kunde.nummer`, `measure:nettoumsatz`,
   `report:monatsbericht` (ADR-0040), `schema:erp_dbo.rechnungskopf.nummer` (ADR-0042),
-  `valueStream:auftragsabwicklung`, `stage:auftragsabwicklung.auftrag` (ADR-0043). Keys are used in URLs, comments, diffs, MCP
+  `valueStream:auftragsabwicklung`, `stage:auftragsabwicklung.auftrag` (ADR-0043),
+  `document:einkauf.bestellung_anlegen` (ADR-0049). Keys are used in URLs, comments, diffs, MCP
   and permissions.
 - **Provenance:** every element knows its file, source range, owning department (or catalog) and
   whether it is `local`.
@@ -336,7 +340,8 @@ engine.
 | Read and settle such reports, KeyUsers those of own department | | ✓ | ✓ | ✓ |
 | Propose changes to own department(s) | | ✓ | ✓ | ✓ |
 | Commit the review status of own department's processes ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)) | | ✓ | ✓ | ✓ |
-| Upload / commit to `main` and scenarios, merge proposals | | | ✓ | ✓ |
+| Merge, decline and ask back on a proposal of nothing but own department's documents ([ADR-0051](../adr/0051-departments-approve-their-own-documents.md), login session only) | | ✓ | ✓ | ✓ |
+| Upload / commit to `main` and scenarios, merge other proposals | | | ✓ | ✓ |
 | Save as proposal instead of committing ("Als Vorschlag speichern") | | | ✓ | ✓ |
 | Create snapshots and scenarios | | | ✓ | ✓ |
 | Load the demo company into an empty install | | | | ✓ |
@@ -568,6 +573,15 @@ same write, never sent to the AI. A process's review status is the property `rev
 its `.c4v` file; a KeyUser of its department commits it directly with exactly one server-planned
 `setProcessReviewStatus` through `authorizeChange`, the gate and compare-and-swap, audited as
 `process-review-status` ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
+
+**Documents.** The declaration is DSL, the text a `.md` file, both in git; pictures, approvals and reports are app data
+([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)). A picture is stored first (`PictureService`) and the text names it
+by its hash. A text comes in from the app's editor, a Word file (`word-imports/`), an upload or git, always through the write path above. Each
+update of `main` or a scenario records who stands behind a new text and what its steps looked like (`DocumentApprovals`); from that the
+server tells „Schritt seit der Freigabe geändert“, the affected documents and what waits. A proposal of nothing but one department's documents
+is decided by its KeyUsers ([ADR-0051](../adr/0051-departments-approve-their-own-documents.md)), worked out from the merge result, never from
+the request. A reader's report stores no person and no time
+([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)).
 
 **Value stream review.** An Expert or admin asks for an AI review of one value stream (REST session
 only, while AI is on): the server builds the stream's review context (`valueStreamReviewContext`

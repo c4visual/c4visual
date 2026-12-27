@@ -258,6 +258,10 @@ workspace without one gets no new finding.
 An archived process (`lifecycle "end_of_life"`, [The .c4v language](language.md#processes-and-bpmn))
 sits on no stage, is no follow-up, predecessor or hint, and gets none of these findings.
 
+A process on a stage can bring one more warning: `C4V-DOC-006`, when it has no work instruction, neither for itself nor for one of its
+steps. By default it appears only in departments that have a work instruction already; an admin can change that
+([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions)).
+
 [Diagnostics](../reference/diagnostics.md) gives each message in full.
 
 ## The maturity score

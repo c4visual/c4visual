@@ -33,7 +33,7 @@ departments/<id>/**/*.bpmn       the BPMN diagrams of that department's processe
   by convention: see [physical sources and the data
   warehouse](#physical-sources-and-the-data-warehouse)), `valueStream` (an end-to-end flow in
   ordered stages, spec 1.3: see [value streams and hand-offs](value-streams.md)), `document` (a guide
-  to a system or an interface, spec 1.6: see [the reference](../reference/language-specification.md#documents-spec-16))
+  to a system or an interface, spec 1.6: see [documents](language.md#documents))
   and `propertyScale`. Split them as you like; the reference workspace uses one file per kind
   (`systems.c4v`, `masterdata.c4v`, `interfaces.c4v` …). A `propertyScale` orders a property's
   values from lowest to highest, `propertyScale criticality "niedrig", "mittel", "hoch"`, and the

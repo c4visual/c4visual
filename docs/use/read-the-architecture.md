@@ -17,6 +17,7 @@ The navigation on the left leads to the main pages. Each answers one question:
 |---|---|
 | **Landscape** | Which systems do we run, and how are they connected? |
 | **Processes** | Which systems does a process use, and where is data passed on by hand? |
+| **Instructions** | How is a step done, how is it tested, and what helps with a system's error messages? |
 | **Master data** | Which system leads the customer, material or supplier data? |
 | **KPIs** | What do we measure, and where does each number come from? |
 | **Capabilities** | What must the company be able to do, and which systems carry it? |
@@ -161,7 +162,8 @@ same colours.
 
 **All details** opens the system's page. Below its details, **What depends on this system?**
 lists what still hangs on it; [See what depends on a system](kpis.md#see-what-depends-on-a-system)
-explains it.
+explains it. Beside them stand the guides to the system, and under **Instructions for the steps in this
+system** the work instructions and test cases of every step that runs in it.
 
 Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
 list. IT reviews them. The **Legend** explains the colours and lines; click **Legend** to hide
@@ -533,7 +535,7 @@ Press <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac), or click the search field, 
 
 | Group | Holds |
 |---|---|
-| **Elements** | Systems, modules, processes, master data and attribute groups, capabilities, departments, sites, legal entities, roles, external actors, interfaces, transaction data, OT zones and assets, KPIs, reports and fields. In **Expert** mode also containers, components and the database tables and columns. |
+| **Elements** | Systems, modules, processes, master data and attribute groups, capabilities, departments, sites, legal entities, roles, external actors, interfaces, transaction data, OT zones and assets, KPIs, reports, fields and documents. In **Expert** mode also containers, components and the database tables and columns. |
 | **Views** | Every page of the navigation, with a short explanation. **Manual handovers** and **Shadow IT** open the diagnostics filtered to them. |
 | **View mode**, **Theme**, **Language** | Switch without reaching for the mouse |
 | **Help** | The guide for your view mode, opened in a new tab |
@@ -631,7 +633,9 @@ present, the header is hidden: end the presentation to export.
 
 For catalog data in the import template's form, open **Architecture**, **Overview** and choose
 **Export catalog**: one workbook, or a CSV of systems, master data, interfaces, capabilities or
-fields. Anyone who may read the model may download it.
+fields. Anyone who may read the model may download it. Experts and admins find **Documents with pictures
+(.zip)** there as well: every document of the open version with its pictures
+([The archive of the documents](../operate/documents.md#the-archive-of-the-documents-beside-the-backup)).
 
 In **Expert** mode **Export** also offers the **AI context pack** as **Markdown (.md)** or
 **JSON (.json)**: the business data model of the open version (master data, transaction data and

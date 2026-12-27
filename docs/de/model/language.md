@@ -51,7 +51,7 @@ eigene Deklaration, innerhalb seines Systems.
 Die Schlüsselwörter von Spezifikation 1.0, etwa `owner` oder `site`, können keine Kennungen sein.
 C4visual sagt es und schlägt eine andere vor (`owner_id`). Die später für Kennzahlen, die
 Datenschicht und Wertströme hinzugekommenen Wörter (`measure`, `field`, `schema`, `valueStream`,
-`stage`, `triggers`, `calls`, ...) bleiben gültige Kennungen
+`stage`, `triggers`, `calls`, `document`, ...) bleiben gültige Kennungen
 ([Spezifikation §2](../../reference/language-specification.md#2-lexical-structure)).
 
 ## Auf andere Elemente verweisen
@@ -354,6 +354,49 @@ process q2o "Quote-to-Order" {
   properties { review_status "approved" }
 }
 ```
+
+## Dokumente
+
+Ein **Dokument** ist eine Arbeitsanweisung, ein Testfall oder eine Anleitung zu einem System. Sein Text ist eine Markdown-Datei (`.md`) neben den
+`.c4v`-Dateien, oder er bleibt in einem anderen System und wird verlinkt. Die Deklaration sagt, worum es in dem Text geht.
+
+Eine Abteilung deklariert ihre Dokumente in ihrem Block. `describes` nennt einen Prozess oder einen Schritt daraus, den Schritt mit seiner
+Kennung in Anführungszeichen:
+
+```c4v
+department purchasing "Einkauf" {
+  document create_order "Bestellung anlegen" {
+    kind work_instruction
+    file "anleitungen/bestellung-anlegen.md"
+    describes p2p step "order"
+  }
+
+  document rate_supplier "Lieferanten bewerten" {
+    kind work_instruction
+    url "https://documents.example/wi/05-02"
+  }
+}
+```
+
+Eine Anleitung zu einem System steht im Katalog:
+
+```c4v
+document erp_errors "ERP: bekannte Fehlermeldungen" {
+  kind system_guide
+  file "anleitungen/erp-fehler.md"
+  describes erp
+}
+```
+
+- **`kind`** ist `work_instruction` oder `test_case` in einer Abteilung, `system_guide` im Katalog.
+- **`file`** ist relativ zur `.c4v`-Datei, im Ordner der Abteilung oder in `catalog/`. An seiner Stelle steht **`url`**, wenn der Text
+  woanders bleibt.
+- **Ohne `describes`** gehört das Dokument zur ganzen Abteilung. Die Zeile darf mehrmals stehen.
+- **Bilder und Freigaben** stehen nicht in den Dateien: C4visual bewahrt sie in seiner Datenbank auf.
+
+Die meisten schreiben Dokumente in der App, und die legt diese Zeilen für sie an
+([Eine Anleitung schreiben oder korrigieren](../use/keep-your-department-current.md#eine-anleitung-schreiben-oder-korrigieren)). Jede Regel steht in
+[Spezifikation §13](../../reference/language-specification.md#documents-spec-16).
 
 ## Kennzahlen, Felder und physische Quellen
 

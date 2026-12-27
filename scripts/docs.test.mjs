@@ -751,7 +751,7 @@ describe("security and data-flow overview", () => {
       .replace(/^Not sent: /, "")
       .replace(/\.$/, "")
       .split(/, (?:and )?/);
-    expect(notSent).toHaveLength(4);
+    expect(notSent).toHaveLength(6);
     for (const item of notSent) expect(mine).toContain(item);
   });
 

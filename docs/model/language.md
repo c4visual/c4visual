@@ -47,7 +47,7 @@ inside its system.
 
 The keywords of spec 1.0, such as `owner` or `site`, cannot be identifiers. C4visual says so and
 proposes another one (`owner_id`). The words added later for KPIs, the data layer and value
-streams (`measure`, `field`, `schema`, `valueStream`, `stage`, `triggers`, `calls`, ...) stay valid identifiers
+streams and documents (`measure`, `field`, `schema`, `valueStream`, `stage`, `triggers`, `calls`, `document`, ...) stay valid identifiers
 ([spec §2](../reference/language-specification.md#2-lexical-structure)).
 
 ## Refer to other elements
@@ -344,6 +344,48 @@ process q2o "Quote-to-Order" {
   properties { review_status "approved" }
 }
 ```
+
+## Documents
+
+A **document** is a work instruction, a test case or a guide to a system. Its text is a Markdown file (`.md`) beside the `.c4v` files, or it
+stays in another system and is linked. The declaration says what the text is about.
+
+A department declares its documents in its block. `describes` names a process, or one step of it by the step's id in quotes:
+
+```c4v
+department purchasing "Purchasing" {
+  document create_order "Create a purchase order" {
+    kind work_instruction
+    file "instructions/create-order.md"
+    describes p2p step "order"
+  }
+
+  document rate_supplier "Rate a supplier" {
+    kind work_instruction
+    url "https://documents.example/wi/05-02"
+  }
+}
+```
+
+A guide to a system stands in the catalog:
+
+```c4v
+document erp_errors "ERP: known error messages" {
+  kind system_guide
+  file "instructions/erp-errors.md"
+  describes erp
+}
+```
+
+- **`kind`** is `work_instruction` or `test_case` in a department, `system_guide` in the catalog.
+- **`file`** is relative to the `.c4v` file, inside the department's own folder or `catalog/`. **`url`** takes its place for a text that
+  stays elsewhere.
+- **Without `describes`** the document belongs to the whole department. The line can stand several times.
+- **Pictures and approvals** are not in the files: C4visual keeps them in its database.
+
+Most people write documents in the app, which makes these lines for them
+([Write or correct an instruction](../use/keep-your-department-current.md#write-or-correct-an-instruction)). Every rule is in
+[specification §13](../reference/language-specification.md#documents-spec-16).
 
 ## KPIs, fields and physical sources
 

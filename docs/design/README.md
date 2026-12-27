@@ -1305,7 +1305,8 @@ behind them are [ADR-0024](../adr/0024-api-tokens-and-git-access.md) (tokens, sc
 | Administration · E-Mail | `/admin/mail` | admin | the Administration tabs, after "Spiegelung"; palette "E-Mail" |
 | Administration · Farben | `/admin/colours` | admin | the Administration tabs, after "E-Mail" |
 | Administration · Arbeitsanweisungen | `/admin/work-instructions` | admin | the Administration tabs, after "Farben"; palette "Arbeitsanweisungen" |
-| Administration · Bilder | `/admin/pictures` | admin | the Administration tabs, the last one |
+| Administration · Bilder | `/admin/pictures` | admin | the Administration tabs, after "Arbeitsanweisungen" |
+| Administration · Hinweise | `/admin/reader-reports` | admin | the Administration tabs, the last one; palette "Hinweise" |
 
 - **Pages without a ref.** These pages show no model data, so they live outside `/r/$ref`, in the
   usual app shell (navigation, top bar, palette). The shell remembers the last ref opened in this

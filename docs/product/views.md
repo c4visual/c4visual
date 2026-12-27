@@ -859,7 +859,7 @@ sentences carries its BPMN id in Plex Mono.
 ### Editor
 
 *Experts edit the DSL directly.* `/r/$ref/editor?file=…&line=…`: a file tree with markers for
-unsaved files and findings, tabs, Monaco, a preview of the element at the cursor (or pinned) drawn
+unsaved files and findings (the workspace files and the `.md` texts of documents, which it opens as plain text), tabs, Monaco, a preview of the element at the cursor (or pinned) drawn
 as in the views, and the diagnostics delta against the loaded commit ("Änderungen | Alle").
 
 | Mode | Sees | Does |

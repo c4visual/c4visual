@@ -228,6 +228,10 @@ in and to the data it reads and writes.
    needed, a **Description (optional)**, then **Send proposal**. The app then shows the process as
    it is in your proposal; the top left shows the proposal's number instead of `main`.
 
+Did you delete a task that has an instruction? The dialog names the documents that lose their assignment. When a
+document belongs to nothing else, decide whether to **Keep it for the department** or **Delete it**. A document you keep gets another step with
+**Change details** on its page.
+
 If you leave with unsaved changes, the app asks **Discard changes?**, and so does **Discard** in the
 bar. **Back to the journey** returns to the process.
 
@@ -275,6 +279,7 @@ processes](../model/linked-processes.md#which-one-fits) helps you choose.
 ## Write or correct an instruction
 
 You write a work instruction or a test case right in C4visual, as in a word processor, with pictures from the clipboard.
+What makes a text helpful is on one page: [Write an instruction that helps](write-instructions.md).
 
 1. Choose **Write a document**: under **Instructions** in the navigation, on a process's page beside the diagram, or at
    the warning in **My area**. The process and the step are then filled in.
@@ -368,7 +373,8 @@ Experts, and so do those of a department without a key user.
 ## Bring in Word files
 
 Do your instructions lie on a drive as Word files? C4visual makes documents of up to 50 at once, with their
-pictures. Nothing needs to be typed again.
+pictures. Nothing needs to be typed again. For a whole project, old `.doc` files or a new system read
+[Bring your work instructions in](work-instructions.md) first.
 
 1. Under **Instructions** in the navigation choose **Bring in Word files**. **The documents go to** names the version,
    `main` or a scenario; change it before you choose files.

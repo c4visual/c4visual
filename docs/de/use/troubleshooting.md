@@ -51,6 +51,24 @@ Siehe [Vorschlagsweg](keep-your-department-current.md#wie-eine-änderung-zum-vor
 [Prüfung](review-and-decide.md), [Speichern im Editor](../model/expert-tools.md) und
 [den Import](../model/import.md).
 
+## Eine Word-Datei oder ein Bild wurde abgelehnt
+
+Die Meldung nennt den Grund. Das sind die häufigsten:
+
+| Was sie sagt | Was Sie tun |
+|---|---|
+| Eine Datei einer alten Word-Version (`.doc`) | Öffnen Sie sie in Word und speichern Sie sie als `.docx`. Für einen ganzen Ordner gibt es [ein Skript](work-instructions.md#einen-ordner-mit-doc-dateien-umwandeln). |
+| Mit einem Passwort geschützt, oder sie enthält Makros | Entfernen Sie das Passwort, oder speichern Sie sie als Word-Dokument ohne Makros. |
+| Kein lesbarer Text | Der Text steht in Textfeldern. Schreiben Sie ihn direkt auf die Seite. |
+| Die Datei oder das Bild ist zu groß | Die Meldung nennt die Grenze. Verkleinern Sie die Bilder oder schneiden Sie sie zu; Ihr Admin kann die Grenze erhöhen. |
+| Der Speicher für Bilder ist voll | Da hilft nur ein Admin: [Bilder und ihre Grenzen](../operate/documents.md#bilder-und-ihre-grenzen). |
+
+## Ich finde **Freigeben** nicht
+
+**Freigeben** steht nur an einem Vorschlag, der nichts als Dokumente Ihrer eigenen Abteilung ändert, und nur ohne Konflikt. Fehlt es, sagt die Zeile
+unter dem Titel, wer entscheidet. Außerdem brauchen Sie die Rolle Key-User für diese Abteilung: Fragen Sie Ihren Admin
+([Eine Anleitung freigeben](keep-your-department-current.md#eine-anleitung-freigeben)).
+
 ## Das Interview ist nicht verfügbar oder gehört einem anderen Tab
 
 - Die IT muss den Assistenten einschalten, bevor ein neues Interview beginnen kann.

@@ -83,7 +83,7 @@ printf '%s\n' "$PAIR"
   lesbarer Form lädt ein Experte mit ihren Bildern herunter: Architektur, „Katalog exportieren“, „Dokumente mit
   Bildern (.zip)“. Das ist eine Kopie zum Lesen, keine Sicherung: Sie enthält keine Historie und lässt sich
   nicht wieder einspielen.
-- **Ein Dump, der entsteht, während jemand Word-Dateien übernimmt, enthält diese Dateien**, wie sie sind, mit
+- **Ein Dump, der entsteht, während jemand Word-Dateien einbringt, enthält diese Dateien**, wie sie sind, mit
   Autoren und Kommentaren. Die App löscht sie innerhalb von 24 Stunden, eine wiederhergestellte beim Start; der
   Dump behält sie, bis er aus der Rotation fällt ([Sicherungen im Sicherheitsüberblick](security.md#sicherung-und-wiederherstellung)).
 

@@ -60,7 +60,7 @@ the reference manifests ([Kubernetes](../operate/install.md#kubernetes)). How to
 | Variable | Default | What it does |
 |---|---|---|
 | `C4V_SESSION_TTL_HOURS` | `12` | How long a session lasts from sign-in, in hours (at most 720). |
-| `C4V_UPLOAD_MAX_MB` | `20` | The largest upload: the uncompressed size of its `.c4v`, `.bpmn` and `c4visual.json` files and the `.md` texts of its documents, in MB (1–200). The reverse proxy must allow request bodies of twice this plus 1 MB. |
+| `C4V_UPLOAD_MAX_MB` | `20` | The largest upload: the uncompressed size of its `.c4v`, `.bpmn` and `c4visual.json` files and the `.md` texts of its documents, in MB (1–200). It also limits each Word file and each spreadsheet somebody brings in. The reverse proxy must allow request bodies of twice this plus 1 MB. |
 | `C4V_UPLOAD_MAX_FILES` | `2000` | The most files or zip entries in one upload (1–100000). |
 | `C4V_PICTURE_MAX_MB` | `10` | The largest picture of a document, in MB (1–50). The reverse proxy must allow request bodies of 1.4 times this plus 1 MB, which the default of `C4V_UPLOAD_MAX_MB` covers. |
 | `C4V_DOCUMENT_PICTURES_MAX_MB` | `2000` | What the pictures of all documents may take together in the database, in MB (1–3500). A new picture over it is refused; stored ones stay. |
@@ -133,7 +133,7 @@ off until an admin turns it on in the app. Before you set a key:
 |---|---|---|
 | `ANTHROPIC_API_KEY` | empty | The provider key. |
 | `ANTHROPIC_API_KEY_FILE` | empty | Or the file inside the container that holds it. Set one of the two. |
-| `C4V_AI_MODEL` | `claude-opus-5-6` | The model of a new install. The install stores it at the first start and keeps it over upgrades; after that the setting „Model“ in the app counts. |
+| `C4V_AI_MODEL` | `claude-opus-5-6` | The model of a new install. The install stores it at the first start and keeps it over upgrades; after that the setting „Model“ in the app counts. [What the default model asks for](../operate/ai-assistant.md#what-the-default-model-asks-for) |
 
 ## Push mirror
 

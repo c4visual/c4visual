@@ -9,6 +9,9 @@ Beginnen Sie mit einer Vorlage. Sie hat die Überschriften, die C4visual erwarte
 
 Danach [bringen Sie die Datei ein](keep-your-department-current.md#word-dateien-einbringen), unter **Anleitungen**, **Word-Dateien einbringen**.
 
+Es geht auch ohne Word: [Schreiben Sie den Text direkt in C4visual](keep-your-department-current.md#eine-anleitung-schreiben-oder-korrigieren). Der
+Editor bietet dieselben Überschriften, und was auf dieser Seite steht, gilt dort genauso.
+
 ## Eine Anweisung je Schritt schreiben
 
 - *Eine Aufgabe, eine Datei.* Eine Bestellung anlegen ist eine Anweisung. Der ganze Einkauf ist keine.
@@ -58,4 +61,4 @@ keine Farbe etwas bedeuten: Schreiben Sie *Vorsicht:*, statt einen Satz rot zu f
 ## Wie es weitergeht
 
 - [Arbeitsanweisungen einbringen](work-instructions.md): viele Dateien, ein neues System, mehrere Werke.
-- [Eine Anweisung lesen und drucken](read-the-architecture.md#eine-anweisung-lesen-und-drucken): wie sie bei den Lesern aussieht.
+- [Eine Anleitung lesen und drucken](read-the-architecture.md#eine-anleitung-lesen-und-drucken): wie sie bei den Lesern aussieht.

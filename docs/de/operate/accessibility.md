@@ -27,6 +27,9 @@ Dienst.
 - **Schmale Fenster und Zoom:** das Layout in Smartphone-Breite (390 px) und in dem Platz, den ein
   Laptop-Bildschirm bei 200 % Zoom lässt.
 
+Die Seiten der Dokumente und der Editor, in dem man sie schreibt, kamen nach der automatischen Prüfung dazu und wurden damit noch nicht geprüft. Browsertests
+schreiben und korrigieren einen Text und verschieben ein vergrößertes Bild mit der Tastatur.
+
 Eine Prüfung mit einem Screenreader (NVDA, JAWS oder VoiceOver) wurde noch nicht durchgeführt.
 
 ## Tastaturwege
@@ -41,6 +44,8 @@ Eine Prüfung mit einem Screenreader (NVDA, JAWS oder VoiceOver) wurde noch nich
   nicht Befehlstaste+M) schaltet Tab auf das Verschieben des Fokus um, sodass Tab und Umschalt+Tab
   den Editor verlassen; F1 listet den Befehl als `Toggle Tab Key Moves Focus`. Dasselbe gilt für
   beide Seiten eines Dateivergleichs.
+- Im Editor eines Dokuments geht Tab durch Listen und Tabellen. **Escape** und dann Tab verlässt den Text. Enter geht in einer Tabelle eine
+  Zeile nach unten. Ein vergrößertes Bild bewegen die Pfeiltasten.
 - In einem Diagramm lassen sich die Karten mit der Tastatur auswählen, und die Zoom-Steuerelemente
   sind Schaltflächen. Die Details eines Elements listen seine Schnittstellen als Links auf, sodass
   keine Linie des Diagramms angeklickt werden muss.
@@ -58,6 +63,8 @@ Eine Prüfung mit einem Screenreader (NVDA, JAWS oder VoiceOver) wurde noch nich
   und anzuordnen ist allein mit der Tastatur nicht möglich.
 - **Die Tab-Taste des Editors rückt ein**, bis Strg+M (Control+Umschalt+M auf macOS) sie
   umschaltet, wie oben beschrieben.
+- **Ein Bild ist so gut wie seine Beschreibung.** C4visual fragt zu jedem Bild in einem Dokument nach ein paar Worten, besteht aber nicht darauf: Ohne sie
+  hat das Bild keinen Text für jemanden, der es nicht sieht.
 - **Diagramme brauchen das Sehen.** Tabellen, Elementdetails, Befunde und Prozessbeschreibungen
   geben ihre Information als Text wieder, aber nicht jede Beziehung, die ein Diagramm zeichnet, hat
   eine Entsprechung als Text.
