@@ -50,7 +50,9 @@ between that commit and the version, must be the document's (`RefHistory.laterKe
 a renamed one's old key inherits nothing.
 
 **`RefHistory`** (`history.ts`, read by `histories.ts`) holds a head's whole commit graph, read once (`git rev-list --parents`) and the renames
-and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain. A
+and moves of the app's own commits. `main`'s stays in memory, with those of the last eight other heads somebody opened (`at`). Background
+work (the sweep, the list of what waits, the reports of readers) reads with `aside`, which keeps four of its own and pushes nothing out.
+Every recorded update of `main` or a scenario with documents reads the history of its new head once, about 7 ms for each 1000 commits (#626). A rename that follows a commit is certain. A
 name a later rename gives to another element ends for the one that bore it, unless it was still there (a mapped `local`). One on another
 side of a merge is about the same element when the version both sides left from had that name (`Graph.existed`, read
 on demand by `settle`); the old name stays possible, since a conflict may have been decided for it, and then the
@@ -75,7 +77,8 @@ at the newest version its text stood in, since a push's record lies on the pushe
 **From the commit alone.** A text without a record (a crash, an adopted or restored repository, a demo ref) is
 `taken-over` by the commit's author, by name only when the email is one person's here. A read answers it at once;
 the sweep stores it, at startup and hourly, for every head of `main`, the scenarios, the snapshots and the demo refs,
-never for a commit only a proposal holds. A sweep judges heads it saw 30 seconds ago, so it never overtakes the
+never for a commit only a proposal holds. The hourly one leaves out a head it has finished within the last day, as long as nothing was stored since about it or
+about any text (`TextRecordStore.at`); what an update of another branch stored can count there too, hence the day. The one at startup looks at all. A sweep judges heads it saw 30 seconds ago, so it never overtakes the
 record of a write; should both meet, the write's record replaces the other. A workspace without `.md` files costs
 one `ls-tree` per head. One head or document that fails is logged and costs the others nothing.
 

@@ -30,12 +30,22 @@ export interface ApprovalSweepDeps {
   readonly records: TextRecordStore;
   readonly commits: CommitRecords;
   readonly log: ApprovalLog;
+  readonly now?: (() => Date) | undefined;
   /** How long a sweep waits before it judges a branch: {@link SETTLE_MS}. */
   readonly settleMs?: number | undefined;
 }
 
 /** Texts remembered as looked up in the history, over all heads. */
 const EXAMINED = 10_000;
+
+/** Heads remembered as finished: more than a company has snapshots and scenarios. */
+const FINISHED = 1000;
+
+/**
+ * How long a finished head is left out. What an update of another branch stored can count there as well, when that branch only now reaches a
+ * commit this head has for long: {@link TextRecordStore.at} does not tell, so each head is looked at once a day in any case.
+ */
+export const FINISHED_FOR_MS = 24 * 60 * 60_000;
 
 /** How often texts without a record are looked for, after the first time at startup. */
 export const APPROVAL_SWEEP_INTERVAL_MS = 60 * 60_000;
@@ -46,15 +56,23 @@ export const APPROVAL_SWEEP_INTERVAL_MS = 60 * 60_000;
  */
 const SETTLE_MS = 30_000;
 
+interface Look {
+  readonly records: string;
+  readonly at: number;
+}
+
 export class ApprovalSweep {
   private readonly models: () => ModelService;
   private readonly histories: Histories;
   private readonly records: TextRecordStore;
   private readonly commits: CommitRecords;
   private readonly log: ApprovalLog;
+  private readonly now: () => Date;
   private readonly settleMs: number;
   /** Texts whose lines were looked up already ({@link sweepGivenUp}). */
   private readonly examined = new LruCache<string, true>(EXAMINED);
+  /** Heads that were looked at completely: when, and what was stored then ({@link TextRecordStore.at}). */
+  private readonly finished = new LruCache<string, Look>(FINISHED);
   private stopped = false;
   /** The sweep running now; the next one waits for it. */
   private sweeping: Promise<void> = Promise.resolve();
@@ -65,6 +83,7 @@ export class ApprovalSweep {
     this.records = deps.records;
     this.commits = deps.commits;
     this.log = deps.log;
+    this.now = deps.now ?? (() => new Date());
     this.settleMs = deps.settleMs ?? SETTLE_MS;
   }
 
@@ -79,10 +98,22 @@ export class ApprovalSweep {
   /** Looks for texts without a record every {@link APPROVAL_SWEEP_INTERVAL_MS}. */
   schedule(intervalMs = APPROVAL_SWEEP_INTERVAL_MS): Schedule {
     return schedule({
-      job: () => this.run(),
+      job: () => this.hourly(),
       intervalMs,
       onError: (error) => this.log.error({ err: error }, "document approvals: sweep failed"),
     });
+  }
+
+  /** {@link run} for the shared heads that were not looked at completely within a day, or about which something was stored since. */
+  async hourly(): Promise<void> {
+    const heads = await this.sharedHeads();
+    const since = this.now().getTime() - FINISHED_FOR_MS;
+    await this.run(
+      heads.filter((head) => {
+        const look = this.finished.get(head);
+        return look === undefined || look.at <= since || look.records !== this.records.at(head);
+      }),
+    );
   }
 
   async stop(): Promise<void> {
@@ -105,23 +136,29 @@ export class ApprovalSweep {
   run(heads?: readonly string[], settleMs = this.settleMs): Promise<void> {
     const run = this.sweeping.then(async () => {
       const models = this.models();
-      const seen = heads ?? (await this.sharedHeads());
+      const seen = new Set(heads ?? (await this.sharedHeads()));
       if (settleMs > 0) await this.pause(settleMs);
-      for (const head of new Set(seen)) {
+      /** The heads that go well, each with what was stored before it was looked at. */
+      const done = new Map<string, Look>();
+      for (const head of seen) {
         if (this.stopped) return;
+        const look = { records: this.records.at(head), at: this.now().getTime() };
         try {
           // One `ls-tree`: a workspace without documents is compiled for nobody.
-          if ((await models.readDocuments(head)).length > 0) await this.sweepHead(head);
+          const empty = (await models.readDocuments(head)).length === 0;
+          if (empty || (await this.sweepHead(head))) done.set(head, look);
         } catch (error) {
           // One old snapshot that cannot be read does not cost the others their records.
           this.log.error({ err: error, commit: head }, "document approvals: sweep failed");
         }
       }
       // Once every head has its records, since those of an older branch say what a newer one gave up.
-      for (const head of new Set(seen)) {
+      for (const head of seen) {
         if (this.stopped) return;
         try {
           await this.sweepGivenUp(head);
+          const look = done.get(head);
+          if (look !== undefined) this.finished.set(head, look);
         } catch (error) {
           this.log.error({ err: error, commit: head }, "document approvals: sweep failed");
         }
@@ -136,11 +173,12 @@ export class ApprovalSweep {
     return refs.filter(({ name }) => isSharedRef(name)).map(({ commit }) => commit);
   }
 
-  private async sweepHead(head: string): Promise<void> {
-    const { result: compiled } = await this.models().readCompiled(head);
+  /** `false` when some of its documents failed or the sweep was stopped. */
+  private async sweepHead(head: string): Promise<boolean> {
+    const compiled = await this.models().compiledAside(head);
     const documents = textDocuments(compiled.model);
-    if (documents.length === 0) return;
-    const history = await this.histories.at(head);
+    if (documents.length === 0) return true;
+    const history = await this.histories.aside(head);
     const contents = [...new Set(documents.map(({ content }) => content))];
     const [approvals, facts] = await Promise.all([
       this.records.approvalsOf(contents),
@@ -171,7 +209,7 @@ export class ApprovalSweep {
     let recorded = 0;
     const failed: unknown[] = [];
     for (const document of documents) {
-      if (this.stopped) return;
+      if (this.stopped) return false;
       try {
         recorded += await record(document);
       } catch (error) {
@@ -188,6 +226,7 @@ export class ApprovalSweep {
       this.records.changed();
       this.log.info({ commit: head, recorded }, "document approvals recorded from commits");
     }
+    return failed.length === 0;
   }
 
   /**
@@ -197,8 +236,8 @@ export class ApprovalSweep {
   private async sweepGivenUp(head: string): Promise<void> {
     const models = this.models();
     if ((await models.readDocuments(head)).length === 0) return;
-    const { result: compiled } = await models.readCompiled(head);
-    const history = await this.histories.at(head);
+    const compiled = await models.compiledAside(head);
+    const history = await this.histories.aside(head);
     const documents = textDocuments(compiled.model);
     const records = await this.records.of([...new Set(documents.map(({ content }) => content))]);
     const standings = await history.settle(() =>
@@ -217,9 +256,10 @@ export class ApprovalSweep {
       const key = `${document.key} ${document.content} ${head}`;
       if (former.length === 0 || this.examined.has(key)) continue;
       if (this.stopped) return;
-      this.examined.set(key, true);
       const rows = await this.givenUpIn(history, document, former);
       await this.records.add([], rows);
+      // Only now: one that failed is looked up again the next time.
+      this.examined.set(key, true);
       if (rows.length > 0) {
         this.log.info({ commit: head, recorded: rows.length }, "document lines found given up");
       }

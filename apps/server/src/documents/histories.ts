@@ -4,6 +4,7 @@ import { and, eq, like, or } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { auditEvents, documentApprovals } from "../db/schema.ts";
 import { appWrittenCommits } from "../model/app-commits.ts";
+import { LruCache } from "../model/lru.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { MOVED_PATH_TRAILER, ORIGIN_TRAILER } from "../write/trailers.ts";
 import { isUnreadable } from "./document-walk.ts";
@@ -16,52 +17,83 @@ export interface HistoryDependencies {
   readonly db: Pick<Database, "select" | "selectDistinct">;
 }
 
-/** Histories kept in memory, one for each head. */
+/** Histories kept for the open pages, one for each head, beside the one of `main`. */
 const HISTORIES = 8;
+
+/** Histories kept for work in the background, which goes from head to head: what it needs again right away. */
+const BESIDE = 4;
+
+type Reading = Promise<RefHistory>;
 
 export class Histories {
   private readonly deps: () => HistoryDependencies;
-  private readonly kept = new Map<string, Promise<RefHistory>>();
+  private readonly kept = new LruCache<string, Reading>(HISTORIES);
+  private readonly beside = new LruCache<string, Reading>(BESIDE);
+  /** The head of `main` with its history, once somebody asked for it: other heads never push it out. */
+  private main: { readonly head: string; reading: Reading | undefined } | undefined;
 
   constructor(deps: () => HistoryDependencies) {
     this.deps = deps;
   }
 
-  /** The history of a version, kept for the last heads. */
-  at(head: string): Promise<RefHistory> {
-    return this.kept.get(head) ?? this.keep(head, readHistory(this.deps(), head));
+  /** The history of a version for an open page, kept for `main` and the last heads. */
+  at(head: string): Reading {
+    return this.known(head) ?? this.keep(head, readHistory(this.deps(), head));
   }
 
-  /** The same for work that looks at many versions one after the other: nothing new is kept for it. */
-  aside(head: string): Promise<RefHistory> {
-    return this.kept.get(head) ?? readHistory(this.deps(), head);
+  /** The same for work in the background: what it reads never pushes out what the open pages need. */
+  aside(head: string): Reading {
+    const known = this.known(head) ?? this.beside.get(head);
+    if (known !== undefined) return known;
+    const reading = readHistory(this.deps(), head);
+    this.beside.set(head, reading);
+    reading.catch(() => {
+      if (this.beside.get(head) === reading) this.beside.delete(head);
+    });
+    return reading;
   }
 
   /**
    * The history of the head `update` just moved a ref to, read anew: somebody may have looked at it before the app had noted its
    * own commit with the renames in it.
    */
-  afterUpdate(update: RefMove): Promise<RefHistory> {
+  afterUpdate(update: RefMove): Reading {
     this.forget(update.to);
     return this.keep(update.to, readHistory(this.deps(), update.to, update));
   }
 
+  /** `main` stands on `head` now. */
+  mainAt(head: string): void {
+    if (this.main?.head === head) return;
+    const reading = this.kept.get(head);
+    this.kept.delete(head);
+    const before = this.main;
+    this.main = { head, reading };
+    if (before?.reading !== undefined) this.kept.set(before.head, before.reading);
+  }
+
   forget(head: string): void {
     this.kept.delete(head);
+    this.beside.delete(head);
+    if (this.main?.head === head) this.main.reading = undefined;
   }
 
   /** As after a restart: for tests. */
   clear(): void {
-    this.kept.clear();
+    for (const cache of [this.kept, this.beside]) cache.clear();
+    if (this.main !== undefined) this.main.reading = undefined;
   }
 
-  private keep(head: string, reading: Promise<RefHistory>): Promise<RefHistory> {
-    this.kept.set(head, reading);
+  private known(head: string): Reading | undefined {
+    return this.main?.head === head ? this.main.reading : this.kept.get(head);
+  }
+
+  private keep(head: string, reading: Reading): Reading {
+    if (this.main?.head === head) this.main.reading = reading;
+    else this.kept.set(head, reading);
     reading.catch(() => {
-      if (this.kept.get(head) === reading) this.kept.delete(head);
+      if (this.known(head) === reading) this.forget(head);
     });
-    const [oldest] = this.kept.keys();
-    if (this.kept.size > HISTORIES && oldest !== undefined) this.kept.delete(oldest);
     return reading;
   }
 }

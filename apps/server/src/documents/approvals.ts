@@ -146,6 +146,7 @@ export class DocumentApprovals {
       records,
       commits,
       log,
+      now: deps.now,
       settleMs: deps.settleMs,
     });
   }
@@ -158,6 +159,7 @@ export class DocumentApprovals {
     if (head === null) return;
     // Somebody may have looked at the head before the app had noted its own commit with the renames in it.
     this.histories.forget(head);
+    if (refKind(ref) === "main") this.histories.mainAt(head);
     this.records.changed(head);
     try {
       if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
@@ -699,8 +701,10 @@ export class DocumentApprovals {
   // --------------------------------------------------------------------------------- sweeping
 
   /** {@link ApprovalSweep.atStart}. */
-  sweepAtStart(): Promise<void> {
-    return this.sweeper.atStart();
+  async sweepAtStart(): Promise<void> {
+    const main = await this.models().resolve("main");
+    if (main !== null) this.histories.mainAt(main);
+    await this.sweeper.atStart();
   }
 
   /** {@link ApprovalSweep.schedule}. */
