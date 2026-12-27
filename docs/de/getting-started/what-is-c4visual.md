@@ -42,14 +42,15 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
    Befunde und den Weg vom Kontext eines Systems hinunter zu seinen Modulen.
 4. *Ändern, geprüft.* Änderungen kommen über geführte Formulare, den Prozess-Editor, das
    Abteilungsinterview, den Editor, einen Tabellen-Import oder Git. Jede wird gegen das ganze Modell
-   geprüft, und die Änderung eines Key-Users wartet als Vorschlag, bis die IT sie übernimmt.
+   geprüft, und die Änderung eines Key-Users wartet als Vorschlag, bis die IT sie übernimmt. Ihre
+   eigenen Anleitungen gibt eine Abteilung selbst frei.
 
 ## Wer was tut
 
 | Rolle | Tut |
 |---|---|
 | Geschäftsführung, Betrachter | Lesen die Landschaft, die Prozesse, die Kennzahlen und die Befunde |
-| Key-User | Halten Prozesse, Rollen, Werkzeuge und Stammdaten ihrer Abteilung aktuell, als Vorschläge; den Status eines Prozesses setzen sie direkt |
+| Key-User | Halten Prozesse, Rollen, Werkzeuge und Stammdaten ihrer Abteilung aktuell, als Vorschläge; den Status eines Prozesses setzen sie direkt, und die Anleitungen ihrer Abteilung schreiben sie und geben sie frei |
 | Abteilungsleitungen | Beschreiben ihre Abteilung in einem Interview, wenn ein Experte oder ein Admin sie einlädt |
 | Experten | Pflegen den Katalog, prüfen und übernehmen die Vorschläge, planen Szenarien |
 | Admins | Installieren und betreiben C4visual, verwalten Anmeldung und Rollen |

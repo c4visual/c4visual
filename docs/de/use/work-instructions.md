@@ -86,8 +86,10 @@ Schritt. Für ein ganzes Projekt:
 1. *Beginnen Sie mit einem Prozess* und seinen zwei oder drei Anweisungen. Lesen Sie sie neben dem Diagramm, korrigieren
    Sie bei Bedarf die Word-Dateien und bringen Sie sie noch einmal ein, mit **Text des vorhandenen Dokuments ersetzen**.
 2. *Dann Abteilung für Abteilung.* In einen Import passen bis zu 50 Dateien.
-3. *Ein Experte übernimmt die Vorschläge* eines Imports zusammen
-   ([Die Vorschläge eines Word-Imports zusammen übernehmen](review-and-decide.md#die-vorschläge-eines-word-imports-zusammen-übernehmen)).
+3. *Dann entscheidet jemand über die Vorschläge.* Ein Key-User der Abteilung liest sie nacheinander und gibt sie frei; dann steht
+   **Freigegeben von … am …** über den Texten. Oder ein Experte übernimmt die eines Imports zusammen
+   ([Die Vorschläge eines Word-Imports zusammen übernehmen](review-and-decide.md#die-vorschläge-eines-word-imports-zusammen-übernehmen));
+   dann steht **Übernommen von … am …** darüber, bis die Abteilung sie bestätigt.
 
 Für neue Anweisungen gibt es Word-Vorlagen und eine Seite Anleitung: [Eine Anweisung schreiben, die hilft](write-instructions.md).
 
@@ -102,12 +104,46 @@ Solange Sie ein neues ERP vorbereiten, gilt die alte Anweisung. Schreiben Sie di
    behält seinen Platz beim Schritt, nur sein Text im Szenario ändert sich.
 3. Tester und Key-User lesen das Szenario. Auf der Seite eines Dokuments zeigt **Mit main vergleichen**, was sich ändern
    wird.
-4. Am Tag des Go-live [schlägt ein Experte das Szenario für main vor](scenarios.md#ein-szenario-für-main-vorschlagen) und übernimmt es. Ab
+4. Die Abteilungen überarbeiten ihre Texte im Szenario und geben sie dort frei
+   ([Den Überblick behalten, was noch fehlt](#den-überblick-behalten-was-noch-fehlt)). Auf `main` gilt der alte Text weiter.
+5. Am Tag des Go-live [schlägt ein Experte das Szenario für main vor](scenarios.md#ein-szenario-für-main-vorschlagen) und übernimmt es. Ab
    dann lesen alle den neuen Text, und der QR-Code auf einem alten Ausdruck führt dorthin.
 
 Korrigiert in der Zwischenzeit jemand den alten Text auf `main`, fragt die nächste
 [Aktualisierung des Szenarios](scenarios.md#ein-szenario-aus-main-aktualisieren), welcher der beiden ganzen Texte bleibt.
 C4visual mischt nie zwei Texte.
+
+### Den Überblick behalten, was noch fehlt
+
+Im Szenario listet **Betroffene Dokumente** die Arbeitsanweisungen, Testfälle und Systemanleitungen, die die Änderung trifft, jede mit
+dem Grund und ihrem Stand ([Welche Anleitungen betroffen sind](scenarios.md#welche-anleitungen-betroffen-sind)).
+
+1. Öffnen Sie die Liste nach jeder Änderung an einem Schritt oder einem System. **Nicht überarbeitet** heißt: Der Schritt ist jetzt ein
+   anderer, und der Text ist noch der alte.
+2. Wählen Sie eine **Abteilung** und schicken Sie ihren Leuten die Adresse der Seite. Sie enthält Ihre Auswahl, also sehen sie
+   ihren eigenen Teil.
+3. Ein Key-User öffnet ein Dokument aus der Liste und korrigiert es, oder er bestätigt es mit **Gilt weiterhin**. Nach der Freigabe
+   steht in der Zeile **Fertig**.
+
+Die Liste hält nichts auf. Ob Sie mit einer offenen Zeile live gehen, entscheidet das Projektteam.
+
+### Den Testtag vorbereiten
+
+1. Stellen Sie in der Liste die **Art** auf **Testfall**. Darunter sagt **Geänderte Prozesse** zu jedem Prozess, wie viele Testfälle er
+   hat. Wo **kein Testfall** steht, entscheiden Sie, ob die Änderung einen wert ist, und schreiben ihn.
+2. Lassen Sie die Testfälle überarbeiten und freigeben wie die Arbeitsanweisungen. Sie beschreiben, was im *neuen* System passieren soll.
+3. **Exportieren** speichert die Liste als Excel, mit den Zeilen, die Sie sehen. Ergänzen Sie Spalten für wer was testet und für das
+   Ergebnis: C4visual hält keine Testergebnisse fest.
+4. Am Testtag öffnet jeder den Testfall im Szenario oder nimmt den Ausdruck mit und vergleicht jeden Schritt mit dem erwarteten
+   Ergebnis.
+5. Stimmt der *Text* nicht? **Stimmt nicht oder fehlt?** auf seiner Seite sagt es der Abteilung. Stimmt das *System* nicht? Das gehört in
+   die Liste Ihres Projekts.
+
+::: tip Mit dem Beispielunternehmen ausprobieren
+Im Szenario `scenario/soll-2027` bekommt der Einkauf ein neues ERP. Dort nennt **Betroffene Dokumente** die Arbeitsanweisung *Bestellung
+anlegen* und ihren Testfall als **Nicht überarbeitet**. Überarbeitet hat sie noch niemand, das können also Sie tun. Die Anweisung zur Freigabe
+mit Unterschrift fehlt in der Liste: Ihr Schritt bleibt, wie er ist.
+:::
 
 ### Wenn die Werke nacheinander umstellen
 

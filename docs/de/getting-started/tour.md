@@ -52,7 +52,8 @@ das Beispielunternehmen in der App lädt, bekommt Modell, Snapshot und Szenario 
   meldet über seine Software statt direkt in die Datenbank des ERP. Dazu ein eigenes DWH (Eigenes
   DWH): Die heutigen Berichte laufen auf einem gehosteten BI-Dienst, dessen Vertrag am 30.09.2027
   endet, und ziehen auf eine eigene Plattform um, zusammen mit dem Monatsbericht des Montagewerks aus
-  Excel.
+  Excel. Und der Einkauf beginnt mit einem neuen ERP (Neues ERP): Der Schritt Bestellung anlegen in Procure-to-Pay läuft
+  dort, also sind seine Arbeitsanweisung und sein Testfall zu überarbeiten.
 - Nur in der vorbereiteten Demo drei offene Vorschläge unter **Prüfung**:
   - #1 von Julia Schneider,
     `Eigenes Werkzeug „Angebotskalkulation.xlsx“ für Vertrieb erfassen, genutzt von Vertriebsinnendienst`,
@@ -190,6 +191,25 @@ Wahlweise: Melden Sie sich als `einkauf` an. Markus Becker sieht den Einkauf in 
 seiner Schatten-IT (der Lieferantenbewertung in Excel) und seinem Vorschlag #2. Unter seinen
 Initialen listet **Meine Interviews** sein Interview als **Gesendet**; geöffnet zeigt es **Vorschlag
 gesendet** und den Vorschlag #3 in Prüfung ([Das Abteilungsinterview](../use/interview.md#nach-dem-senden)).
+
+### Eine Anweisung für das neue ERP überarbeiten
+
+Bleiben Sie als `einkauf` angemeldet. Im Plan für 2027 arbeitet der Einkauf in einem neuen ERP, und eine seiner Anweisungen
+beschreibt noch das alte.
+
+1. Öffnen Sie `scenario/soll-2027` in der Standliste, dann **Mein Bereich** und **Betroffene Dokumente**. Bei Bestellung anlegen steht
+   **Nicht überarbeitet**, ebenso bei ihrem Testfall. Die Anweisung Bestellung freigeben fehlt in der Liste: Ihr Schritt
+   bleibt, wie er ist.
+2. *Öffnen Sie die Anweisung.* Der Kasten über dem Text sagt **Schritt seit der Übernahme geändert** und nennt das System
+   vorher und jetzt.
+3. *Korrigieren Sie sie*: **Bearbeiten**, schreiben, dass die Bestellung im neuen ERP angelegt wird, **Speichern …**, **Speichern und
+   freigeben**. Der Kasten ist weg, und über dem Text steht **Freigegeben von … am …** mit dem Namen von Markus Becker.
+4. *Sehen Sie noch einmal in die Liste*: In der Zeile steht **Fertig**. Der Testfall ist noch offen.
+5. *Als Leser*: Melden Sie sich als `management` an, öffnen Sie dieselbe Anweisung im Szenario und wählen Sie **Stimmt nicht oder fehlt?**. Markus Becker sieht den
+   Hinweis dann unter dem Text, ohne Namen.
+
+[Den eigenen Bereich pflegen](../use/keep-your-department-current.md#bestätigen-dass-eine-anleitung-noch-stimmt) erklärt es ganz. Auf
+`main` hat sich nichts geändert: Dort gilt der alte Text, bis das Szenario live geht.
 
 ## Als Expert: Prüfung und Editor
 

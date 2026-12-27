@@ -42,7 +42,7 @@ existing files.
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: none in the app. Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
 
 ### Changed
 
@@ -108,6 +108,11 @@ existing files.
   a text somebody else changed meanwhile is never overwritten unasked. The first save of a text written elsewhere brings its
   Markdown into the one form C4visual writes; what readers see stays the same
   ([Write or correct an instruction](docs/use/keep-your-department-current.md#write-or-correct-an-instruction), #568).
+- **The demo company shows how instructions stay true while a system changes.** In its scenario `soll-2027` Einkauf starts with a
+  new ERP. The instruction and the test case at the step „Bestellung anlegen“ then read as not revised, so everyone can try the
+  revision, the approval and a reader's report. A demo that is loaded already keeps its old content; the public demo starts over
+  (above). The guides explain the work for departments, readers, project teams and admins
+  ([A tour with the demo company](docs/getting-started/tour.md#revise-an-instruction-for-the-new-erp), #575).
 
 ### Fixed
 

@@ -454,8 +454,8 @@ die heute kein Dokument nennt. Sie zu löschen gibt Platz frei und sperrt nichts
 
 ### In der Freigabe eines Dokuments
 
-Jeder Text eines Dokuments nennt, wer ihn freigegeben oder übernommen hat, für alle, die das Modell lesen, und
-auf seinem Ausdruck. Dieser Eintrag läuft nicht ab, und die App hat keine Aktion, die einen Namen daraus
+Jeder Text eines Dokuments nennt, wer ihn freigegeben oder übernommen und wer ihn zuletzt bestätigt hat, für alle, die das Modell lesen, und
+auf seinem Ausdruck. Diese Einträge laufen nicht ab, die Fassungen nennen auch, wer jeden Text geschrieben hat, und die App hat keine Aktion, die einen Namen daraus
 entfernt: Eine Anweisung in der Fertigung muss noch sagen, wer hinter ihr steht. Sprechen Sie vor den ersten
 Dokumenten mit dem Betriebsrat darüber ([ADR-0049](../../adr/0049-documents-belong-to-processes-and-steps.md)).
 

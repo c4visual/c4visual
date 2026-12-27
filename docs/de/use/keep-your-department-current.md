@@ -314,6 +314,18 @@ Schlägt jemand anders einen Text für Ihre Abteilung vor, ein Experte oder eine
 **Freigeben** fehlt, wenn der Vorschlag auch etwas anderes ändert, zum Beispiel einen Schritt des Prozesses. Eine Zeile unter
 dem Titel sagt, wer dann entscheidet.
 
+### Was eine Freigabe sagt
+
+Mit **Freigeben** oder **Speichern und freigeben** sagen Sie: *Dieser Text stimmt für den Schritt, wie er heute ist.* Von da
+an stehen Ihr Name und das Datum über dem Text, für alle, die ihn lesen, und auf jedem Ausdruck. Eine Freigabe läuft nicht ab.
+
+- *Sie dürfen Ihren eigenen Text freigeben.* C4visual hält fest, wer ihn geschrieben und wer ihn freigegeben hat, und sagt es,
+  wenn das dieselbe Person war.
+- *Wäre ein Fehler teuer oder gefährlich?* Dann lassen Sie eine zweite Person den Text lesen. Wählen Sie **Als Vorschlag
+  speichern**, und ein anderer Key-User Ihrer Abteilung gibt ihn frei.
+- *Auch ein Experte kann einen Text übernehmen.* Dann steht **Übernommen von … am …** darüber: Der Text gilt, aber Ihre
+  Abteilung hat noch nicht gesagt, dass er stimmt. Das sagen Sie mit **Gilt weiterhin** über dem Text.
+
 ## Bestätigen, dass eine Anleitung noch stimmt
 
 Bekommt ein Schritt ein anderes System, eine andere Rolle oder andere Daten, sagen seine Anleitungen es von selbst: **Schritt
@@ -326,6 +338,10 @@ seit der Freigabe geändert**. Gesperrt wird nichts, und der Text gilt weiter. A
 3. *Der Text stimmt noch?* Wählen Sie **Gilt weiterhin**. Danach steht Ihr Name über dem Text, und der Kasten ist weg.
    *Er stimmt nicht mehr?* Wählen Sie **Bearbeiten** und korrigieren Sie ihn. Der neue Text ist dann für den Schritt von
    heute freigegeben.
+
+*Wann ist **Gilt weiterhin** richtig?* Wenn Sie den Text mit dem Schritt verglichen haben und jeder Satz und jedes Bild noch
+passt, etwa weil jetzt eine andere Rolle den Schritt macht und der Text keine nennt. Läuft der Schritt in einem anderen System, sind
+Knöpfe und Bilder selten dieselben: Dann korrigieren Sie den Text.
 
 Derselbe Knopf steht über einem Text, den ein Experte übernommen hat. Damit geben Sie ihn für Ihre Abteilung frei, auch
 wenn sich kein Schritt geändert hat.
@@ -369,7 +385,8 @@ ihren Bildern. Abtippen müssen Sie nichts.
 4. **Vorschau** zeigt den Text, wie er erscheinen wird. **Fehlt im Text** listet, was eine Word-Datei enthält und ein
    Dokument nicht, etwa Textfelder oder Fußnoten.
 5. Prüfen Sie Texte und Bilder auf Namen und Kundendaten. Texte bleiben für immer in der Versionsgeschichte.
-6. **12 Dokumente vorschlagen**. Für jeden Prozess und jede Abteilung entsteht ein Vorschlag. Ein Experte prüft sie, danach
+6. **12 Dokumente vorschlagen**. Für jeden Prozess und jede Abteilung entsteht ein Vorschlag. Ein Key-User der
+   Abteilung gibt sie unter **Prüfung** frei, auch wer die Dateien selbst eingebracht hat, oder ein Experte übernimmt sie. Danach
    stehen die Dokumente bei ihrem Prozess.
 
 Hat die Abteilung schon ein Dokument mit demselben Namen, sagt es die Zeile: **Text des vorhandenen Dokuments ersetzen**

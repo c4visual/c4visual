@@ -49,7 +49,8 @@ app gives the model, the snapshot and the scenario without them.
   through its software instead of straight into the ERP's database. With it comes a DWH of the
   company's own (Eigenes DWH): today's reports run on a hosted BI service whose contract ends on
   2027-09-30 and move to a platform of the company's own, together with the assembly plant's monthly
-  report from Excel.
+  report from Excel. And purchasing starts with a new ERP (Neues ERP): the step Bestellung anlegen in Procure-to-Pay
+  runs there, so its instruction and its test case have to be revised.
 - In the prepared demo only, three open proposals under **Review**:
   - #1 by Julia Schneider,
     `Eigenes Werkzeug „Angebotskalkulation.xlsx“ für Vertrieb erfassen, genutzt von Vertriebsinnendienst`,
@@ -180,6 +181,25 @@ Optional: sign in as `einkauf`. Markus Becker sees Einkauf in **My area** with i
 supplier rating in Excel) and his proposal #2. Under his initials, **My Interviews** lists his
 interview as **Submitted**; opened, it shows **Proposal sent** and the proposal #3, in review
 ([The department interview](../use/interview.md#after-sending)).
+
+### Revise an instruction for the new ERP
+
+Stay signed in as `einkauf`. In the plan for 2027 purchasing works in a new ERP, and one of its instructions still describes
+the old one.
+
+1. Open `scenario/soll-2027` in the version list, then **My area** and **Affected documents**. Bestellung anlegen reads
+   **Not revised**, and so does its test case. The instruction Bestellung freigeben is not in the list: its step stays as
+   it is.
+2. *Open the instruction.* The box above the text says **Step changed since the text was taken over** and names the system before
+   and now.
+3. *Correct it*: **Edit**, write that the order is created in the new ERP, **Save …**, **Save and approve**. The box is gone, and
+   above the text stands **Approved by … on …** with Markus Becker's name.
+4. *Look at the list again*: the row reads **Ready**. The test case is still open.
+5. *As a reader*: sign in as `management`, open the same instruction in the scenario and choose **Wrong or missing?**. Markus Becker then sees the report below the
+   text, without a name.
+
+[Keep your department current](../use/keep-your-department-current.md#confirm-that-an-instruction-still-holds) explains it in full. On
+`main` nothing has changed: there the old text stays valid until the scenario goes live.
 
 ## As Expert: review and editor
 

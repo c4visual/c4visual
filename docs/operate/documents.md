@@ -9,10 +9,25 @@ Work instructions, test cases and system guides are texts in git and pictures in
 
 | Settle | With whom | Why |
 |---|---|---|
-| Names under the texts | Works council, data protection | See [below](#who-approved-a-text-is-visible-to-everyone) |
+| A key user for every department with documents | Departments, IT | Without one nobody can approve its texts, see [below](#who-can-approve-a-text) |
+| Names under the texts, and what readers report | Works council, data protection | See [below](#who-approved-a-text-is-visible-to-everyone) |
+| Where readers get help at once | IT hotline, departments | A report gets no reply: [Help for readers](customization.md#help-for-readers) |
 | Which documents stay in document control | Quality management | See [below](#what-stays-in-document-control) |
 | Room for the pictures | IT operations | The database and each of its dumps grow with them |
 | Who looks after which documents | Departments, IT | [Who looks after what](../getting-started/rollout.md#who-looks-after-what) |
+
+### Who can approve a text
+
+| The text belongs to | Who approves it | What stands above it |
+|---|---|---|
+| A department with a key user | Its key users, also their own texts | **Approved by … on …** |
+| A department without a key user | Nobody. An Expert lets it in and confirms it | **Taken over by … on …** |
+| The catalog: a guide to a system | Experts and admins | **Approved by … on …** |
+
+So give each department that has documents at least one key user, better two for holidays: the role *key user* with
+that department ([Plan roles and departments](sign-in.md#plan-roles-and-departments)). There is no role of its own for
+approving. Whoever has the role may write *and* approve; whoever should not approve must not have it. An Expert can let in
+any text, but in the name of the department only a key user approves.
 
 ### Who approved a text is visible to everyone
 
@@ -28,8 +43,28 @@ right. Most texts from before version 0.6.1 read like this, because only Experts
 ([Confirm that an instruction still holds](../use/keep-your-department-current.md#confirm-that-an-instruction-still-holds)).
 
 Have a word with the works council *before* the first import, and name the purpose: a reader must know who stands
-behind an instruction. C4visual keeps no list of who read a document
-([Security overview](security.md#what-is-stored-where)).
+behind an instruction. These names and dates are kept, all without an end:
+
+- who *wrote* a text and who *approved* it or took it over, for every version;
+- who *confirmed* with **Still valid** that a text holds, and when. The page shows the last confirmation.
+
+They show who worked on which text on which day. Agree that nobody uses them to judge a person's work. C4visual counts nothing
+per person and keeps no list of who read a document ([Security overview](security.md#what-is-stored-where)).
+
+### Readers report mistakes without their name
+
+With **Wrong or missing?** everybody who can read says that a text is wrong or lacking. Speak about this with the works council too.
+
+| Stored | Not stored |
+|---|---|
+| The text of the report and whether something is wrong or missing | The name of the reader, or anything that leads to it |
+| The place and the version that was read | The time |
+| The day | Who settled, dismissed or passed the report on |
+
+**People may still guess who it was**: from the words, or because only three people work with this instruction. The server's log also names who opened which page and when, so an
+admin who watches could work it out ([In a report of a reader](running.md#in-a-report-of-a-reader)). Say so openly when you introduce it.
+The text goes to the department's key users and the Experts; everybody else sees only that a report is open. A
+closed report is deleted after 90 days.
 
 ### What stays in document control
 
@@ -93,7 +128,7 @@ own:
 
 ::: warning What a viewer can do
 A viewer changes nothing in the model, but reads *all* of it, and may write comments on processes, which then carry the
-name of the terminal. Lock the browser to the address of C4visual (kiosk mode), and use the account nowhere else.
+name of the terminal. Reports with **Wrong or missing?** carry no name, so the terminal is a good place for them. Lock the browser to the address of C4visual (kiosk mode), and use the account nowhere else.
 :::
 
 A printout needs no terminal: its QR code opens the version valid today on any phone that can reach C4visual and whose

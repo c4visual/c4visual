@@ -373,8 +373,8 @@ zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rolle
 Die Texte, deren Schritt sich geändert hat, finden Sie unter **Anleitungen**: Wählen Sie **Schritt geändert** neben Abteilung
 und Rolle.
 
-Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen ein Text, der nur übernommen wurde, falsch vor, sagen Sie es
-mit einem [Kommentar](#anmerkungen-in-der-prüfung-festhalten) zu seinem Schritt.
+Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen etwas in einem Text falsch vor, sagen Sie es mit
+**Stimmt nicht oder fehlt?** ([ohne Ihren Namen](#sagen-dass-etwas-nicht-stimmt-oder-fehlt)).
 
 **Fassungen** neben dem Text listet jede Fassung mit ihrem Tag, wer sie geschrieben und wer sie freigegeben hat, auch wenn das
 dieselbe Person war. **Vergleichen** stellt sie dem aktuellen Text gegenüber; Neues ist unterstrichen, Entferntes

@@ -48,7 +48,8 @@ builder.
   [See who leads which master data](docs/use/read-the-architecture.md#see-who-leads-which-master-data)
 - **Departments keep their own part current; IT reviews like a pull request.** A key user
   proposes a change in a guided form, the process editor or an interview with an optional AI
-  assistant; IT sees what it would change in the model before merging it.
+  assistant; IT sees what it would change in the model before merging it. Work instructions and test cases a department
+  approves itself.
   [Picture](docs/img/readme/proposal-review.png) ·
   [Keep your department current](docs/use/keep-your-department-current.md)
 - **Plan the to-be state as a scenario and compare it with today.** A scenario changes a copy of

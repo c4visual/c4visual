@@ -35,7 +35,7 @@ title: C4visual-Dokumentation
   </div>
   <div class="path">
     <h3>Key-User</h3>
-    <p>Prozesse, Werkzeuge und Stammdaten des eigenen Bereichs aktuell halten. Jede Änderung geht als Vorschlag an die IT, außer dem Status eines Prozesses.</p>
+    <p>Prozesse, Werkzeuge und Stammdaten des eigenen Bereichs aktuell halten. Jede Änderung geht als Vorschlag an die IT, außer dem Status eines Prozesses und den Anleitungen, die Ihre Abteilung selbst freigibt.</p>
     <ul>
       <li><a href="use/keep-your-department-current">Den eigenen Bereich pflegen</a></li>
       <li><a href="use/interview">Das Abteilungsinterview</a></li>

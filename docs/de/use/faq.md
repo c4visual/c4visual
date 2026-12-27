@@ -29,7 +29,7 @@ Ansicht zeigt. Rolle und Abteilungszuordnung bestimmen, was der Server erlaubt: 
 | Wer | Liest | Ändert |
 |---|---|---|
 | Eine Person mit einer App-Rolle | Das Unternehmensmodell | Was die Rolle erlaubt |
-| Ein Key-User | Das Unternehmensmodell | Vorschläge nur für die eigenen Abteilungen; den Status der Prozesse ihrer Abteilungen direkt |
+| Ein Key-User | Das Unternehmensmodell | Vorschläge nur für die eigenen Abteilungen; direkt den Status der Prozesse und die Freigabe der Anleitungen der eigenen Abteilungen |
 | Eine zum Interview eingeladene Person ohne Rolle | Nur ihr eigenes Interview | Nur den Vorschlag dieses Interviews, soweit erlaubt |
 
 Siehe [Key-User-Leitfaden](keep-your-department-current.md) und
@@ -38,7 +38,8 @@ Siehe [Key-User-Leitfaden](keep-your-department-current.md) und
 ## Veröffentlicht das Senden eines Vorschlags die Änderung?
 
 Nein. Das Senden legt einen Vorschlag an oder aktualisiert ihn; ein Experte prüft und führt ihn in
-das gemeinsame Modell zusammen. Eine Rückfrage beantworten Sie im Gespräch des Vorschlags. Die
+das gemeinsame Modell zusammen. Eine Ausnahme: Ein Vorschlag, der nur Arbeitsanweisungen und Testfälle Ihrer Abteilung ändert, darf
+auch ein Key-User der Abteilung freigeben. Eine Rückfrage beantworten Sie im Gespräch des Vorschlags. Die
 Antwort nach einem Interview öffnet weder das gesendete Interview erneut noch gibt sie Dateirechte
 zurück. Siehe [Vorschläge verfolgen](keep-your-department-current.md#ihre-vorschläge-verfolgen) und
 [nach dem Interview](interview.md#nach-dem-senden).

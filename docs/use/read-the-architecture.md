@@ -230,6 +230,23 @@ shows. The legend under a diagram calls it **linked process**.
    they also name its **Department**, its **Status** (with **Archived** when the department no longer
    runs it), its **Systems** and the data it **reads** and **writes**.
 2. *Click its name* to open that process. Your browser's Back button brings you back to the step.
+3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
+   its process. A click opens that process at the step. A process no step is linked to has no **Used
+   by**.
+
+The linked process runs *inside* the step, and then the first process continues. The link alone
+makes it neither a predecessor nor a follow-up under **Before / After**, and its systems are not
+part of the **System path** you are looking at.
+
+::: info Data is not checked across the link
+C4visual does not compare what the step reads and writes with the linked process, and it finds no
+manual handover between the two. What the step itself says is checked as always.
+:::
+
+The address of the page names the step you clicked: copy the link, and it opens the process at that
+step. The presentation and the exported picture of the flow show the marks as well; the picture of
+the system path shows systems only. When a step deserves a process of its own is in
+[Linked processes](../model/linked-processes.md).
 
 ### Find a word inside the instructions
 
@@ -276,8 +293,8 @@ Above the text stands who stands behind it:
 
 You find the texts whose step changed under **Instructions**: choose **Step changed** beside the department and the role.
 
-Both of the first two are in force: work by them. If a text that was only taken over looks wrong to you, say so with a
-[comment](#note-remarks-during-a-review) on its step.
+Both of the first two are in force: work by them. If something in a text looks wrong to you, say so with
+**Wrong or missing?** ([without your name](#say-that-something-is-wrong-or-missing)).
 
 **Versions** beside the text lists every version with its day, who wrote it and who approved it, also when that was one
 person. **Compare** puts one beside the current text; new passages are underlined, removed ones struck through. Whoever may
@@ -315,23 +332,6 @@ When a step is described in a [process of its own](#when-a-step-has-a-process-of
 process stand with the step too. A process of a value stream without a work instruction says **There is no work
 instruction for this process yet.** While presenting, **Instruction** in the bar opens the same text over the diagram.
 In a scenario or a proposal there are no comments, so **Instructions** stands there alone, with the text of that version.
-3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
-   its process. A click opens that process at the step. A process no step is linked to has no **Used
-   by**.
-
-The linked process runs *inside* the step, and then the first process continues. The link alone
-makes it neither a predecessor nor a follow-up under **Before / After**, and its systems are not
-part of the **System path** you are looking at.
-
-::: info Data is not checked across the link
-C4visual does not compare what the step reads and writes with the linked process, and it finds no
-manual handover between the two. What the step itself says is checked as always.
-:::
-
-The address of the page names the step you clicked: copy the link, and it opens the process at that
-step. The presentation and the exported picture of the flow show the marks as well; the picture of
-the system path shows systems only. When a step deserves a process of its own is in
-[Linked processes](../model/linked-processes.md).
 
 ### Say that something is wrong or missing
 

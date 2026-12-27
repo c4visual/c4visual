@@ -290,6 +290,17 @@ When somebody else proposes a text for your department, an Expert or a colleague
 You do not see **Approve** when the proposal also changes something else, such as a step of the process. A line under the
 title says who decides then.
 
+### What an approval says
+
+With **Approve** or **Save and approve** you say: *this text is right for the step as it is today.* From then on your name
+and the date stand above the text, for everybody who reads it, and on every printout. An approval has no expiry date.
+
+- *You may approve your own text.* C4visual keeps who wrote it and who approved it, and says so when that was one person.
+- *Would a mistake be expensive or dangerous?* Then let a second person read the text. Choose **Save as proposal**, and
+  another key user of your department approves it.
+- *An Expert can let a text in as well.* It then reads **Taken over by … on …**: the text applies, but your department has
+  not said yet that it is right. **Still valid** above the text says so.
+
 ## Confirm that an instruction still holds
 
 When a step gets another system, another role or other data, its instructions say so by themselves: **Step changed since the
@@ -300,6 +311,10 @@ approval**. Nothing is blocked, and the text stays in force. But somebody of you
 2. Open one. The box above the text says what changed: **System: before … now …**, since when, and with which proposal.
 3. *The text is still right?* Choose **Still valid**. Your name then stands above the text, and the box is gone.
    *It is not?* Choose **Edit** and correct it. The new text is approved for the step as it is now.
+
+*When is **Still valid** right?* When you have read the text against the step and every sentence and every picture still
+fits, for example because another role does the step now and the text names none. When the step runs in another system, the buttons and
+pictures are rarely the same: then correct the text.
 
 The same button stands above a text that an Expert took over. With it you approve the text for your department, also when no step changed.
 
@@ -340,7 +355,8 @@ pictures. Nothing needs to be typed again.
 4. **Preview** shows the text as it will appear. **Missing in the text** lists what a Word file holds and a document does
    not, such as text boxes or footnotes.
 5. Check the texts and pictures for names and customer data. Texts stay in the version history for good.
-6. **Propose 12 documents**. Each process and each department gets one proposal. An Expert reviews them, and then the
+6. **Propose 12 documents**. Each process and each department gets one proposal. A key user of the
+   department approves them under **Review**, also the one who brought the files in, or an Expert takes them over. Then the
    documents stand at their process.
 
 If the department already has a document of the same name, the row says so: **Replace the text of the existing
