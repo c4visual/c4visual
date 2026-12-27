@@ -116,7 +116,7 @@ export function registerWordImportRoutes(
   });
 
   addContractRoute(app, API.proposedDocuments, async ({ query }) => ({
-    documents: (await openDocuments(deps.db, query.target)).map(({ file: _, ...rest }) => rest),
+    documents: await openDocuments(deps.db, query.target),
   }));
 
   addContractRoute(app, API.discardWordImport, async ({ params }, request) => {

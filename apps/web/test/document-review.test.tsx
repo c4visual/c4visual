@@ -21,7 +21,7 @@ import {
 import { myStatusChip } from "../src/features/proposals/my-proposals";
 import { proposalActions, showsSwitchModeHint } from "../src/features/proposals/proposal-actions";
 import { canRequestChanges } from "../src/features/proposals/proposal-conversation";
-import { whileChecking } from "../src/features/proposals/queries";
+import { answersOf, whileChecking, whileConflictPending } from "../src/features/proposals/queries";
 import { type ApiRequest, json } from "./helpers";
 import {
   EXPERT,
@@ -250,6 +250,17 @@ describe("the rules", () => {
     ]);
     expect(whileChecking([{ approval: byDepartment }, {}], 1)).toBe(false);
     expect(whileChecking(undefined, 0)).toBe(false);
+    // The list's „Konflikt“: the same rule, and each query waits only for what its page shows.
+    const pending = [{ conflictPending: true as const }];
+    expect([1, 2, 3, 20].map((answers) => whileConflictPending(pending, answers))).toEqual([
+      1500, 3000, 6000, 10_000,
+    ]);
+    expect(whileConflictPending([{}], 1)).toBe(false);
+    expect(whileConflictPending(undefined, 0)).toBe(false);
+    // A request that fails counts too, so the wait grows while the server is in trouble.
+    expect(
+      whileConflictPending(pending, answersOf({ dataUpdateCount: 1, errorUpdateCount: 2 })),
+    ).toBe(6000);
   });
 });
 

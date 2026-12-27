@@ -230,6 +230,23 @@ shows. The legend under a diagram calls it **linked process**.
    they also name its **Department**, its **Status** (with **Archived** when the department no longer
    runs it), its **Systems** and the data it **reads** and **writes**.
 2. *Click its name* to open that process. Your browser's Back button brings you back to the step.
+3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
+   its process. A click opens that process at the step. A process no step is linked to has no **Used
+   by**.
+
+The linked process runs *inside* the step, and then the first process continues. The link alone
+makes it neither a predecessor nor a follow-up under **Before / After**, and its systems are not
+part of the **System path** you are looking at.
+
+::: info Data is not checked across the link
+C4visual does not compare what the step reads and writes with the linked process, and it finds no
+manual handover between the two. What the step itself says is checked as always.
+:::
+
+The address of the page names the step you clicked: copy the link, and it opens the process at that
+step. The presentation and the exported picture of the flow show the marks as well; the picture of
+the system path shows systems only. When a step deserves a process of its own is in
+[Linked processes](../model/linked-processes.md).
 
 ### Find a word inside the instructions
 
@@ -265,21 +282,22 @@ steps the text belongs to, with their roles and systems.
 
 Above the text stands who stands behind it:
 
-- **Approved by … on …**: the department itself let this text in, or, for a guide to a system, IT.
+- **Approved by … on …**: the department itself approved this text, or, for a guide to a system, IT.
 - **Taken over by … on …**: an Expert accepted the text, also one the department brought in. The department itself has
   not approved it yet. Most texts from before version 0.6.1 read like this, because only Experts and admins accepted
   changes then.
 - **Proposal, not approved yet**: you are looking at a change somebody proposed.
-- **Step changed since the approval** or, for a guide, **System changed since the approval**: the text is as it was, but
+- **Step changed since the approval** (or **Step changed since the text was taken over**) and, for a guide, **System changed since the approval**: the text is as it was, but
   its step has another system, another role or other data now. The lines below say what was before, what is now and since when.
   Read the text with care until the department has checked it. **Last confirmed by … on …** says that somebody did.
 
 You find the texts whose step changed under **Instructions**: choose **Step changed** beside the department and the role.
 
-Both of the first two are in force: work by them. If a text that was only taken over looks wrong to you, say so with a
-[comment](#note-remarks-during-a-review) on its step.
+**Approved** and **Taken over** both count: work by the text. It also counts when its step has changed, but then read it with care. Only a
+proposal does not count yet. If something in a text looks wrong to you, say so with
+**Wrong or missing?** ([without your name](#say-that-something-is-wrong-or-missing)).
 
-**Versions** beside the text lists every version with its day, who wrote it and who approved it, also when that was one
+**Versions** beside the text lists every version with its day, who wrote it (from version 0.6.1 on) and who approved it, also when that was one
 person. **Compare** puts one beside the current text; new passages are underlined, removed ones struck through. Whoever may
 change the document finds **Propose the older version again** there.
 
@@ -315,33 +333,17 @@ When a step is described in a [process of its own](#when-a-step-has-a-process-of
 process stand with the step too. A process of a value stream without a work instruction says **There is no work
 instruction for this process yet.** While presenting, **Instruction** in the bar opens the same text over the diagram.
 In a scenario or a proposal there are no comments, so **Instructions** stands there alone, with the text of that version.
-3. On the page of the linked process, **Used by** lists the steps that are described in it, each with
-   its process. A click opens that process at the step. A process no step is linked to has no **Used
-   by**.
-
-The linked process runs *inside* the step, and then the first process continues. The link alone
-makes it neither a predecessor nor a follow-up under **Before / After**, and its systems are not
-part of the **System path** you are looking at.
-
-::: info Data is not checked across the link
-C4visual does not compare what the step reads and writes with the linked process, and it finds no
-manual handover between the two. What the step itself says is checked as always.
-:::
-
-The address of the page names the step you clicked: copy the link, and it opens the process at that
-step. The presentation and the exported picture of the flow show the marks as well; the picture of
-the system path shows systems only. When a step deserves a process of its own is in
-[Linked processes](../model/linked-processes.md).
 
 ### Say that something is wrong or missing
 
 You found a mistake in an instruction, or a step has none? Say so where you stand. You need no other rights than to read.
 
 1. Choose **Wrong or missing?**: on the page of a document, beside a process's diagram at the foot of **Instructions** (for the step you
-   clicked, also one without an instruction), or on the page of a system, a module or an interface.
+   clicked, also one without an instruction), or on the page of a system, a module or an interface. Beside a diagram, first choose
+   **Expand comments and instructions**, then **Instructions**. On a printout, scan the QR code: it opens the document's page.
 2. Choose **Something is wrong** or **Something is missing** and write a sentence or two. Leave out names and customer
    data. Before you send it, the dialog says everything that goes with it.
-3. **Send**. Those who answer for the place see your report at once.
+3. **Send**. The key users of the department, the Experts and the admins can read your report at once.
 
 **This is no support request. You will get no reply.** If you need help now, look in the dialog: your company may have entered where to
 get it.

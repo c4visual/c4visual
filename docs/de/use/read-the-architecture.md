@@ -264,16 +264,111 @@ den Prozess bei diesem Schritt. Auch die Präsentation und das exportierte Bild 
 Marken; das Bild des Systemwegs zeigt nur Systeme. Wann ein Schritt einen eigenen Prozess verdient,
 steht in [Verknüpfte Prozesse](../model/linked-processes.md).
 
+### Ein Wort in den Anleitungen finden
+
+Sie kennen das Wort auf dem Bildschirm, aber nicht den Namen der Anleitung? *Tippen Sie es in das Feld* auf
+**Anleitungen**: eine Meldungsnummer, einen Transaktionscode oder die Wörter einer Fehlermeldung.
+
+![Die Seite Anleitungen nach der Suche nach EK-2140: die Anleitung zu den Fehlermeldungen des ERP und weitere Dokumente, jedes mit der Stelle, an der die Nummer steht](../../img/instructions-search-de.png "Die Suche nach der Meldungsnummer EK-2140.")
+
+- Was in einem Namen steht, erscheint sofort. Einen Moment später folgen die Dokumente, die die Wörter **in ihrem Text**
+  enthalten, jedes mit der Stelle und den markierten Wörtern. Sie kommen aus allen Listen, auch Testfälle und
+  Anleitungen zu Systemen.
+- *Ein Teil genügt*: *2140* findet *EK-2140*, *freigabe* findet *Bestellfreigabe*. Auch andere Wortformen werden
+  gefunden, *Bestellungen* ebenso wie *Bestellung*.
+- *Mehrere Wörter* grenzen die Suche ein. Enthält kein Dokument alle, sagt C4visual das und zeigt die mit den meisten.
+- Auch Ihre **Abteilung** und Ihre **Rolle** grenzen die Treffer ein. Anleitungen zu Systemen bleiben dabei, denn sie
+  erklären die Fehlermeldungen.
+
+Wörter in Bildern werden nicht gefunden, und von einem Dokument in einem anderen System nur der Name. Wonach Sie
+suchen, wird weder gespeichert noch protokolliert.
+
+### Eine Anweisung lesen und drucken
+
+**Anleitungen** in der Navigation listet jedes Dokument beim Prozess, zu dem es gehört. *Tippen Sie ein Wort* aus der
+Anleitung, dem Prozess oder dem Schritt in das Feld oben
+([Ein Wort in den Anleitungen finden](#ein-wort-in-den-anleitungen-finden)), oder wählen Sie Ihre **Abteilung** und Ihre **Rolle**: Dann
+sehen Sie nur, womit Ihre Rolle arbeitet. C4visual merkt sich beides in diesem Browser. **Testfälle** und **Zu
+Systemen** daneben zeigen die übrigen Dokumente. Die Adresse der Seite enthält Ihre Auswahl; so kann Ihr Intranet auf
+alle Anleitungen des Lagers verlinken.
+
+Ein Dokument steht auch auf der Seite der Rolle, die damit arbeitet, und auf der Seite des Systems oder der
+Schnittstelle, die es beschreibt; die Seite eines Systems listet auch die Dokumente zu seinen Modulen. Die Seite eines Dokuments zeigt den
+Text mit seinen Bildern; *klicken Sie auf ein Bild*, um es zu vergrößern. **Angaben** neben dem Text nennt, wer
+zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rollen und Systemen.
+
+Über dem Text steht, wer hinter ihm steht:
+
+- **Freigegeben von … am …**: Die Abteilung selbst hat diesen Text freigegeben oder, bei einer Systemanleitung, die IT.
+- **Übernommen von … am …**: Ein Experte hat den Text angenommen, auch einen, den die Abteilung eingebracht hat. Die
+  Abteilung selbst hat ihn noch nicht freigegeben. So steht es bei den meisten Texten aus der Zeit vor Version 0.6.1,
+  weil damals nur Experten und Admins Änderungen annahmen.
+- **Vorschlag, noch nicht freigegeben**: Sie sehen eine Änderung, die jemand vorgeschlagen hat.
+- **Schritt seit der Freigabe geändert** (oder **Schritt seit der Übernahme geändert**) und, bei einer Systemanleitung, **System seit der Freigabe geändert**: Der Text
+  ist derselbe, aber sein Schritt hat inzwischen ein anderes System, eine andere Rolle oder andere Daten. Die Zeilen darunter
+  sagen, was vorher war, was jetzt gilt und seit wann. Lesen Sie den Text mit Vorsicht, bis die Abteilung ihn geprüft hat.
+  **Zuletzt bestätigt von … am …** sagt, dass das geschehen ist.
+
+Die Texte, deren Schritt sich geändert hat, finden Sie unter **Anleitungen**: Wählen Sie **Schritt geändert** neben Abteilung
+und Rolle.
+
+**Freigegeben** und **Übernommen** gelten beide: Arbeiten Sie danach. Auch wenn sich der Schritt geändert hat, gilt der Text weiter, lesen Sie
+ihn dann aber mit Vorsicht. Nur ein Vorschlag gilt noch nicht. Kommt Ihnen etwas in einem Text falsch vor, sagen Sie es mit
+**Stimmt nicht oder fehlt?** ([ohne Ihren Namen](#sagen-dass-etwas-nicht-stimmt-oder-fehlt)).
+
+**Fassungen** neben dem Text listet jede Fassung mit ihrem Tag, wer sie geschrieben (ab Version 0.6.1) und wer sie freigegeben hat, auch wenn das
+dieselbe Person war. **Vergleichen** stellt sie dem aktuellen Text gegenüber; Neues ist unterstrichen, Entferntes
+durchgestrichen. Wer das Dokument ändern darf, findet dort **Ältere Fassung wieder vorschlagen**.
+
+Eine gute Anweisung passt auf ein bis zwei Seiten und beschreibt eine Aufgabe. Müssen Sie lange nach Ihrem Schritt
+suchen, sagen Sie es den Autoren auf demselben Weg: [Eine Anweisung schreiben, die hilft](write-instructions.md) ist eine
+Seite für sie.
+
+**Drucken** macht daraus ein Blatt für den Arbeitsplatz: Titel, Stand, dieselbe Zeile zur Freigabe und ein QR-Code.
+*Scannen Sie den Code*, um die Fassung zu öffnen, die heute gilt; sind Sie nicht angemeldet, fragt C4visual danach
+und öffnet dann das Dokument. So sehen Sie, ob das Blatt an der Wand noch das aktuelle ist. Gibt es das Dokument
+nicht mehr, sagt die Seite, dass der Ausdruck nicht mehr gilt.
+
+In einem [Szenario](scenarios.md) zeigt die Seite den Text für die Zukunft. **Mit main vergleichen** stellt ihn neben
+den, der heute gilt, und hebt die Unterschiede hervor.
+
+Ein Dokument, das in einem anderen System liegt, ist mit **extern** gekennzeichnet; **Im anderen System öffnen** führt
+dorthin.
+
+### Eine Anleitung neben dem Diagramm lesen
+
+Auf der Seite eines Prozesses lesen Sie seine Anleitungen neben dem Ablauf, in einer Prüfrunde oder für sich. Ein
+Schritt mit einer Anleitung trägt im Ablauf und in der Liste der Schritte ein kleines Blatt; die Legende nennt es
+**Anleitung vorhanden**.
+
+1. Wählen Sie neben dem Ablauf **Kommentare und Anleitungen aufklappen**, dann den Reiter **Anleitungen**. Die Zahl
+   darin zählt die Dokumente: zuerst die des ganzen Prozesses, dann die seiner Schritte der Reihe nach.
+2. *Klicken Sie auf einen Schritt* im Ablauf oder in der Liste der Schritte: Nur seine Anleitung bleibt und öffnet sich
+   gleich. Hat der Schritt mehrere, *klicken Sie die an*, die Sie brauchen. **Alle Anleitungen** bringt die ganze
+   Liste zurück.
+3. Lesen Sie den Text und wer ihn freigegeben hat, und *klicken Sie auf ein Bild*, um es zu vergrößern. **Öffnen**
+   führt zur Seite des Dokuments; dort drucken Sie es.
+4. Stimmt etwas nicht? Sagen Sie es [ohne Ihren Namen](#sagen-dass-etwas-nicht-stimmt-oder-fehlt), oder wechseln Sie für eine
+   Anmerkung mit Namen zu **Kommentare**: Sie gilt dem Schritt, dessen Anleitung Sie gerade gelesen haben. Was Sie dort
+   schon getippt hatten, ist noch da.
+
+Beschreibt [ein eigener Prozess](#wenn-ein-schritt-einen-eigenen-prozess-hat) einen Schritt, stehen dessen Anleitungen
+auch beim Schritt. Ein Prozess eines Wertstroms ohne Arbeitsanweisung sagt **Für diesen Prozess gibt es noch keine
+Arbeitsanweisung.** Beim Präsentieren öffnet **Anleitung** in der Leiste denselben Text über dem Diagramm. In einem
+Szenario oder Vorschlag gibt es keine Kommentare; dort steht **Anleitungen** allein, mit dem Text dieser Fassung.
+
 ### Sagen, dass etwas nicht stimmt oder fehlt
 
 Sie haben einen Fehler in einer Anleitung gefunden, oder ein Schritt hat keine? Sagen Sie es dort, wo Sie gerade sind. Mehr Rechte als zum
 Lesen brauchen Sie nicht.
 
 1. Wählen Sie **Stimmt nicht oder fehlt?**: auf der Seite eines Dokuments, neben dem Diagramm eines Prozesses unten in
-   **Anleitungen** (für den angeklickten Schritt, auch wenn er keine Anleitung hat) oder auf der Seite eines Systems, Moduls oder einer Schnittstelle.
+   **Anleitungen** (für den angeklickten Schritt, auch wenn er keine Anleitung hat) oder auf der Seite eines Systems, Moduls oder einer Schnittstelle. Neben einem Diagramm
+   wählen Sie zuerst **Kommentare und Anleitungen aufklappen**, dann **Anleitungen**. Auf einem Ausdruck scannen Sie den QR-Code: Er öffnet die
+   Seite des Dokuments.
 2. Wählen Sie **Etwas stimmt nicht** oder **Etwas fehlt** und schreiben Sie ein, zwei Sätze. Bitte keine Namen und keine
    Kundendaten. Vor dem Senden sagt der Dialog alles, was mitgeht.
-3. **Senden**. Wer für die Stelle zuständig ist, sieht Ihren Hinweis sofort.
+3. **Senden**. Die Key-User der Abteilung, die Experten und die Admins können Ihren Hinweis sofort lesen.
 
 **Das ist keine Support-Anfrage. Sie bekommen keine Antwort.** Brauchen Sie jetzt Hilfe, sehen Sie im Dialog nach: Vielleicht hat Ihr
 Unternehmen dort eingetragen, wo es sie gibt.
@@ -324,98 +419,6 @@ wird, und bei einem entfernten oder archivierten. Exporte des Ablaufs zeigen sie
 Ein **Medienbruch** heißt: Zwischen zwei Schritten gehen Daten ohne Schnittstelle von einem System
 ins andere, von Hand. Hier gehen Zeit und Qualität verloren, deshalb lohnt sich der Blick hierher
 zuerst.
-
-### Ein Wort in den Anleitungen finden
-
-Sie kennen das Wort auf dem Bildschirm, aber nicht den Namen der Anleitung? *Tippen Sie es in das Feld* auf
-**Anleitungen**: eine Meldungsnummer, einen Transaktionscode oder die Wörter einer Fehlermeldung.
-
-![Die Seite Anleitungen nach der Suche nach EK-2140: die Anleitung zu den Fehlermeldungen des ERP und weitere Dokumente, jedes mit der Stelle, an der die Nummer steht](../../img/instructions-search-de.png "Die Suche nach der Meldungsnummer EK-2140.")
-
-- Was in einem Namen steht, erscheint sofort. Einen Moment später folgen die Dokumente, die die Wörter **in ihrem Text**
-  enthalten, jedes mit der Stelle und den markierten Wörtern. Sie kommen aus allen Listen, auch Testfälle und
-  Anleitungen zu Systemen.
-- *Ein Teil genügt*: *2140* findet *EK-2140*, *freigabe* findet *Bestellfreigabe*. Auch andere Wortformen werden
-  gefunden, *Bestellungen* ebenso wie *Bestellung*.
-- *Mehrere Wörter* grenzen die Suche ein. Enthält kein Dokument alle, sagt C4visual das und zeigt die mit den meisten.
-- Auch Ihre **Abteilung** und Ihre **Rolle** grenzen die Treffer ein. Anleitungen zu Systemen bleiben dabei, denn sie
-  erklären die Fehlermeldungen.
-
-Wörter in Bildern werden nicht gefunden, und von einem Dokument in einem anderen System nur der Name. Wonach Sie
-suchen, wird weder gespeichert noch protokolliert.
-
-### Eine Anweisung lesen und drucken
-
-**Anleitungen** in der Navigation listet jedes Dokument beim Prozess, zu dem es gehört. *Tippen Sie ein Wort* aus der
-Anleitung, dem Prozess oder dem Schritt in das Feld oben
-([Ein Wort in den Anleitungen finden](#ein-wort-in-den-anleitungen-finden)), oder wählen Sie Ihre **Abteilung** und Ihre **Rolle**: Dann
-sehen Sie nur, womit Ihre Rolle arbeitet. C4visual merkt sich beides in diesem Browser. **Testfälle** und **Zu
-Systemen** daneben zeigen die übrigen Dokumente. Die Adresse der Seite enthält Ihre Auswahl; so kann Ihr Intranet auf
-alle Anleitungen des Lagers verlinken.
-
-Ein Dokument steht auch auf der Seite der Rolle, die damit arbeitet, und auf der Seite des Systems oder der
-Schnittstelle, die es beschreibt; die Seite eines Systems listet auch die Dokumente zu seinen Modulen. Die Seite eines Dokuments zeigt den
-Text mit seinen Bildern; *klicken Sie auf ein Bild*, um es zu vergrößern. **Angaben** neben dem Text nennt, wer
-zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rollen und Systemen.
-
-Über dem Text steht, wer hinter ihm steht:
-
-- **Freigegeben von … am …**: Die Abteilung selbst hat diesen Text freigegeben oder, bei einer Systemanleitung, die IT.
-- **Übernommen von … am …**: Ein Experte hat den Text angenommen, auch einen, den die Abteilung eingebracht hat. Die
-  Abteilung selbst hat ihn noch nicht freigegeben. So steht es bei den meisten Texten aus der Zeit vor Version 0.6.1,
-  weil damals nur Experten und Admins Änderungen annahmen.
-- **Vorschlag, noch nicht freigegeben**: Sie sehen eine Änderung, die jemand vorgeschlagen hat.
-- **Schritt seit der Freigabe geändert** oder, bei einer Systemanleitung, **System seit der Freigabe geändert**: Der Text
-  ist derselbe, aber sein Schritt hat inzwischen ein anderes System, eine andere Rolle oder andere Daten. Die Zeilen darunter
-  sagen, was vorher war, was jetzt gilt und seit wann. Lesen Sie den Text mit Vorsicht, bis die Abteilung ihn geprüft hat.
-  **Zuletzt bestätigt von … am …** sagt, dass das geschehen ist.
-
-Die Texte, deren Schritt sich geändert hat, finden Sie unter **Anleitungen**: Wählen Sie **Schritt geändert** neben Abteilung
-und Rolle.
-
-Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen ein Text, der nur übernommen wurde, falsch vor, sagen Sie es
-mit einem [Kommentar](#anmerkungen-in-der-prüfung-festhalten) zu seinem Schritt.
-
-**Fassungen** neben dem Text listet jede Fassung mit ihrem Tag, wer sie geschrieben und wer sie freigegeben hat, auch wenn das
-dieselbe Person war. **Vergleichen** stellt sie dem aktuellen Text gegenüber; Neues ist unterstrichen, Entferntes
-durchgestrichen. Wer das Dokument ändern darf, findet dort **Ältere Fassung wieder vorschlagen**.
-
-Eine gute Anweisung passt auf ein bis zwei Seiten und beschreibt eine Aufgabe. Müssen Sie lange nach Ihrem Schritt
-suchen, sagen Sie es den Autoren auf demselben Weg: [Eine Anweisung schreiben, die hilft](write-instructions.md) ist eine
-Seite für sie.
-
-**Drucken** macht daraus ein Blatt für den Arbeitsplatz: Titel, Stand, dieselbe Zeile zur Freigabe und ein QR-Code.
-*Scannen Sie den Code*, um die Fassung zu öffnen, die heute gilt; sind Sie nicht angemeldet, fragt C4visual danach
-und öffnet dann das Dokument. So sehen Sie, ob das Blatt an der Wand noch das aktuelle ist. Gibt es das Dokument
-nicht mehr, sagt die Seite, dass der Ausdruck nicht mehr gilt.
-
-In einem [Szenario](scenarios.md) zeigt die Seite den Text für die Zukunft. **Mit main vergleichen** stellt ihn neben
-den, der heute gilt, und hebt die Unterschiede hervor.
-
-Ein Dokument, das in einem anderen System liegt, ist mit **extern** gekennzeichnet; **Im anderen System öffnen** führt
-dorthin.
-
-### Eine Anleitung neben dem Diagramm lesen
-
-Auf der Seite eines Prozesses lesen Sie seine Anleitungen neben dem Ablauf, in einer Prüfrunde oder für sich. Ein
-Schritt mit einer Anleitung trägt im Ablauf und in der Liste der Schritte ein kleines Blatt; die Legende nennt es
-**Anleitung vorhanden**.
-
-1. Wählen Sie neben dem Ablauf **Kommentare und Anleitungen aufklappen**, dann den Reiter **Anleitungen**. Die Zahl
-   darin zählt die Dokumente: zuerst die des ganzen Prozesses, dann die seiner Schritte der Reihe nach.
-2. *Klicken Sie auf einen Schritt* im Ablauf oder in der Liste der Schritte: Nur seine Anleitung bleibt und öffnet sich
-   gleich. Hat der Schritt mehrere, *klicken Sie die an*, die Sie brauchen. **Alle Anleitungen** bringt die ganze
-   Liste zurück.
-3. Lesen Sie den Text und wer ihn freigegeben hat, und *klicken Sie auf ein Bild*, um es zu vergrößern. **Öffnen**
-   führt zur Seite des Dokuments; dort drucken Sie es.
-4. Stimmt etwas nicht? Sagen Sie es [ohne Ihren Namen](#sagen-dass-etwas-nicht-stimmt-oder-fehlt), oder wechseln Sie für eine
-   Anmerkung mit Namen zu **Kommentare**: Sie gilt dem Schritt, dessen Anleitung Sie gerade gelesen haben. Was Sie dort
-   schon getippt hatten, ist noch da.
-
-Beschreibt [ein eigener Prozess](#wenn-ein-schritt-einen-eigenen-prozess-hat) einen Schritt, stehen dessen Anleitungen
-auch beim Schritt. Ein Prozess eines Wertstroms ohne Arbeitsanweisung sagt **Für diesen Prozess gibt es noch keine
-Arbeitsanweisung.** Beim Präsentieren öffnet **Anleitung** in der Leiste denselben Text über dem Diagramm. In einem
-Szenario oder Vorschlag gibt es keine Kommentare; dort steht **Anleitungen** allein, mit dem Text dieser Fassung.
 
 ## Sehen, wer welche Stammdaten führt
 

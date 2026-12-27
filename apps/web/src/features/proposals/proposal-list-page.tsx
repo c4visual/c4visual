@@ -50,7 +50,7 @@ import {
 } from "./proposal-list-search";
 import { isRedacted, REDACTED_TEXT_KEYS } from "./proposal-redact";
 import { ORIGIN_LABELS, originLabel, statusChip, userName } from "./proposal-text";
-import { proposalListQuery } from "./queries";
+import { answersOf, proposalListQuery, whileConflictPending } from "./queries";
 import { ReviewTabs } from "./review-tabs";
 
 const HEAD = "px-2 py-2 font-medium whitespace-nowrap";
@@ -84,7 +84,14 @@ export function ProposalListPage(props: {
     departments: session?.departments ?? [],
   };
   const filters = listFilters(search, audience);
-  const list = useInfiniteQuery(proposalListQuery(filters, viewer));
+  const list = useInfiniteQuery({
+    ...proposalListQuery(filters, viewer),
+    refetchInterval: ({ state }) =>
+      whileConflictPending(
+        state.data?.pages.flatMap(({ proposals }) => proposals),
+        answersOf(state),
+      ),
+  });
   const merged = list.data === undefined ? undefined : listedProposals(list.data.pages);
   // The server's totals: the list's own count, and "Offen · n | Geschlossen · n".
   const totals = merged?.totals;

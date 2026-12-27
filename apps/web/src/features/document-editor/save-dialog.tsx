@@ -32,7 +32,7 @@ import {
   reviewSubmitRequest,
   sendsProposal,
 } from "../proposals/review-submit";
-import type { Compiled } from "../views/compiled";
+import { type Compiled, compiledQuery } from "../views/compiled";
 import { nameOf } from "../views/text";
 import { type AskedProposal, saveText, TextChangedError } from "./save-text";
 
@@ -42,7 +42,7 @@ export interface DocumentChange {
   /** The document that is there already; a new one has none. */
   readonly document: DocumentKey | undefined;
   readonly operations: readonly EditOperation[];
-  /** The text to write, `base` the one it takes the place of. */
+  /** The text to write, `base` the one it takes the place of; it goes into the document's file as it is by then. */
   readonly text: { readonly path: string; readonly content: string } | undefined;
   readonly base: string | null;
   /** What it does to the text, in words; „Text von … ändern“ unless given. */
@@ -76,9 +76,13 @@ export function SaveDocumentDialog(props: {
     () => ({ role: props.writer?.role ?? null, technical: audience === "expert" }),
     [props.writer?.role, audience],
   );
+  const [path, setPath] = useState(text?.path);
   const extraChanges: FileChanges | undefined = useMemo(
-    () => (text === undefined ? undefined : { upsert: [text], delete: [] }),
-    [text],
+    () =>
+      text === undefined
+        ? undefined
+        : { upsert: [{ path: path ?? text.path, content: text.content }], delete: [] },
+    [text, path],
   );
   const { state, retry } = useEditPreview({
     ref: currentRef,
@@ -87,19 +91,41 @@ export function SaveDocumentDialog(props: {
     context,
   });
   const preview = state.status === "ready" ? state.preview : undefined;
-  // The plan is made on the newest version: the text it replaces has to be the one the work started from.
-  const replaces = !alone && document !== undefined && text !== undefined;
-  const there = useQuery({
-    ...documentTextQuery(preview?.baseCommit ?? "", document ?? "document:none"),
-    enabled: replaces && preview !== undefined,
-  });
-  const changed = replaces && there.data !== undefined && there.data.text !== base;
-  const checking = replaces && preview !== undefined && there.data === undefined;
-  useEffect(() => {
-    if (changed) onChanged();
-  }, [changed, onChanged]);
-
   const submit = useEditSubmit({ ref: currentRef, context });
+  // The plan is made on the newest version, which the page may not know yet: the text it replaces there has to be the
+  // one the work started from, and the new one goes into the file that version names.
+  const replaces =
+    !alone &&
+    document !== undefined &&
+    text !== undefined &&
+    preview !== undefined &&
+    submit.submitted === undefined;
+  const newest = preview?.baseCommit ?? "";
+  const there = useQuery({
+    ...documentTextQuery(newest, document ?? "document:none"),
+    enabled: replaces,
+  });
+  const isUnknown = replaces && newest !== compiled.commit;
+  const newer = useQuery({ ...compiledQuery(newest), enabled: isUnknown });
+  const model = isUnknown ? newer.data?.model : compiled.model;
+  const declared = document === undefined ? undefined : model?.elements[document];
+  const file = declared?.kind === "document" ? declared.file : undefined;
+  const changed = replaces && there.data !== undefined && there.data.text !== base;
+  const checking = replaces && (there.data === undefined || file !== path);
+  const unread = there.isError ? there : newer.isError ? newer : undefined;
+  useEffect(() => {
+    if (!changed || document === undefined) return;
+    // The page compares with what it has of this text.
+    const { queryKey } = documentTextQuery(currentRef, document);
+    queryClient.setQueryData(queryKey, there.data);
+    void queryClient.invalidateQueries({ queryKey });
+    onChanged();
+  }, [changed, there.data, currentRef, document, queryClient, onChanged]);
+  useEffect(() => {
+    // Planned again, with the text where it belongs by now.
+    if (replaces && file !== undefined) setPath(file);
+  }, [replaces, file]);
+
   const requests = useRequestIds();
   const asked = useRef<AskedProposal>(undefined);
   const save = useMutation({
@@ -146,11 +172,15 @@ export function SaveDocumentDialog(props: {
     : reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggested;
   const busy = waiting || submit.submitting || save.isPending;
+  const problemOf = (error: unknown) =>
+    editProblem(error, { ...context, ref: currentRef, operations: [] });
   const failed = alone
     ? save.error === null || save.error instanceof TextChangedError
       ? undefined
-      : editProblem(save.error, { ...context, ref: currentRef, operations: [] })
-    : (submit.problem ?? (state.status === "failed" ? state.problem : undefined));
+      : problemOf(save.error)
+    : unread !== undefined
+      ? { ...problemOf(unread.error), retry: true }
+      : (submit.problem ?? (state.status === "failed" ? state.problem : undefined));
   const problem = typeof unsent === "object" ? unsent : failed;
   /** Whether the writer is still the one signed in; else the dialog says why nothing goes out. */
   const isWriter = async () => {
@@ -165,7 +195,7 @@ export function SaveDocumentDialog(props: {
         adoptSession(queryClient, now);
       return true;
     } catch (error) {
-      setUnsent(editProblem(error, { ...context, ref: currentRef, operations: [] }));
+      setUnsent(problemOf(error));
       return false;
     }
   };
@@ -260,9 +290,11 @@ export function SaveDocumentDialog(props: {
                     retry={
                       problem.retry !== true
                         ? undefined
-                        : alone || unsent !== undefined || submit.problem !== undefined
-                          ? () => void send(sending)
-                          : retry
+                        : unsent === undefined && unread !== undefined
+                          ? () => void unread.refetch()
+                          : alone || unsent !== undefined || submit.problem !== undefined
+                            ? () => void send(sending)
+                            : retry
                     }
                   >
                     {editProblemText(problem, textOptions, preview)}

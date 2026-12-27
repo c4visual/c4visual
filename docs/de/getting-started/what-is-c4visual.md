@@ -23,6 +23,7 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
 | *Das führende System aller Stammdaten* | Material-, Kunden- und Lieferantenstamm, aufgeteilt in Attributgruppen, jede mit genau einem führenden System, den Abteilungen, die sie pflegen, und den Systemen, die sie nutzen. |
 | *Woher jede Zahl kommt* | Jede Kennzahl mit ihrem Eigentümer, ihrer Definition und dem Weg ihrer Zahl von der Quelltabelle über das Data Warehouse bis in den Bericht. |
 | *Fachbereiche halten ihren Teil selbst aktuell* | Ein Key-User schlägt eine Änderung in einem geführten Formular, im Prozess-Editor oder in einem Interview mit einem optionalen KI-Assistenten vor. Die IT sieht, was sie im Modell ändern würde, bevor sie sie übernimmt, wie bei einem Pull Request. |
+| *Arbeitsanweisungen dort, wo gearbeitet wird* | Anweisungen und Testfälle stehen beim Schritt des Prozesses, Systemanleitungen beim System. Sie kommen aus Word-Dateien oder werden in der App geschrieben, und die Abteilung gibt sie frei. Ein QR-Code auf dem Ausdruck öffnet die heute gültige Fassung, und alle Leser können sagen, dass etwas nicht stimmt oder fehlt. |
 | *Den Soll-Stand neben dem heutigen* | Ein Szenario ändert eine Kopie des Modells, und die Landschaft zeigt, was es hinzufügt, ändert und entfernt. Ein Snapshot hält einen früheren Stand für spätere Vergleiche fest. |
 | *Ihre Daten bleiben bei Ihnen* | Ihr eigener Server, das Modell in einem Git-Repository darin, Anmeldung über Ihre Unternehmensanmeldung, keine Telemetrie. |
 
@@ -31,7 +32,7 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
 1. *Beschreiben.* Die IT pflegt den Katalog: Systeme, Schnittstellen, Stammdaten mit ihren führenden
    Systemen, Fähigkeiten und den Shopfloor. Jede Abteilung beschreibt ihre Rollen, ihre Prozesse (als
    BPMN-Diagramme) und die Systeme und Werkzeuge, die sie nutzt, auch die Excel-Listen, die die IT
-   nicht kennt.
+   nicht kennt, und ergänzt ihre Arbeitsanweisungen und Testfälle. Die IT ergänzt Anleitungen zu den Systemen.
 2. *Zusammenführen und prüfen.* C4visual führt alles zu einem Unternehmensmodell zusammen, versioniert
    in Git: `main` ist der heutige Stand, Szenarien halten geplante Stände, Snapshots frühere. Es
    findet die Lücken: Medienbrüche, Stammdaten ohne führendes System, Schatten-IT, die auf Prüfung
@@ -41,7 +42,7 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
    und Stammdaten einer Abteilung; der Modus **Expert** die Schnittstellen, die Datenherkunft, die
    Befunde und den Weg vom Kontext eines Systems hinunter zu seinen Modulen.
 4. *Ändern, geprüft.* Änderungen kommen über geführte Formulare, den Prozess-Editor, das
-   Abteilungsinterview, den Editor, einen Tabellen-Import oder Git. Jede wird gegen das ganze Modell
+   Abteilungsinterview, den Dokument-Editor, Word-Dateien, den Editor, einen Tabellen-Import oder Git. Jede wird gegen das ganze Modell
    geprüft, und die Änderung eines Key-Users wartet als Vorschlag, bis die IT sie übernimmt.
    Ihre eigenen Dokumente gibt eine Abteilung selbst frei.
 
@@ -49,8 +50,8 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
 
 | Rolle | Tut |
 |---|---|
-| Geschäftsführung, Betrachter | Lesen die Landschaft, die Prozesse, die Kennzahlen und die Befunde |
-| Key-User | Halten Prozesse, Rollen, Werkzeuge und Stammdaten ihrer Abteilung aktuell, als Vorschläge; den Status eines Prozesses setzen sie direkt |
+| Geschäftsführung, Betrachter | Lesen die Landschaft, die Prozesse, die Anleitungen, die Kennzahlen und die Befunde; sagen, wenn eine Anleitung nicht stimmt oder fehlt |
+| Key-User | Halten Prozesse, Rollen, Werkzeuge und Stammdaten ihrer Abteilung aktuell, als Vorschläge; den Status eines Prozesses setzen sie direkt, und die Anleitungen ihrer Abteilung schreiben sie und geben sie frei |
 | Abteilungsleitungen | Beschreiben ihre Abteilung in einem Interview, wenn ein Experte oder ein Admin sie einlädt |
 | Experten | Pflegen den Katalog, prüfen und übernehmen die Vorschläge, planen Szenarien |
 | Admins | Installieren und betreiben C4visual, verwalten Anmeldung und Rollen |
@@ -58,7 +59,8 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
 ## Was es nicht ist
 
 C4visual beschreibt, wie Systeme, Prozesse und Daten zusammenpassen; es betreibt sie nicht. Es ist
-kein ERP, keine CMDB oder IT-Inventarisierung, keine Process Engine und kein Process-Mining-Werkzeug.
+kein ERP, keine CMDB oder IT-Inventarisierung, keine Process Engine und kein Process-Mining-Werkzeug. Es ist auch keine Dokumentenlenkung: Gelenkte Dokumente
+bleiben, wo sie sind, und C4visual verlinkt sie.
 
 Anders als eine Suite für Unternehmensarchitektur bringt es ein Modell für die Fertigung mit
 (Stammdaten mit führenden Systemen, ISA-95-Ebenen vom ERP bis zur Maschine, Medienbrüche, Schatten-IT)

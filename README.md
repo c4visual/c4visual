@@ -48,9 +48,17 @@ builder.
   [See who leads which master data](docs/use/read-the-architecture.md#see-who-leads-which-master-data)
 - **Departments keep their own part current; IT reviews like a pull request.** A key user
   proposes a change in a guided form, the process editor or an interview with an optional AI
-  assistant; IT sees what it would change in the model before merging it.
+  assistant; IT sees what it would change in the model before merging it. Two things
+  need no IT: a department approves its own work instructions and test cases, and sets the review
+  status of its processes.
   [Picture](docs/img/readme/proposal-review.png) ·
   [Keep your department current](docs/use/keep-your-department-current.md)
+- **Work instructions stand at the step they are about.** Bring them in from Word files or write
+  them in the app; test cases stand there too, and guides stand at their system. A text says when its
+  step has changed since it was approved. A printout carries a QR code to the version valid today.
+  Every reader can say that something is wrong or missing.
+  [Picture](docs/img/instructions-en.png) ·
+  [Bring your work instructions in](docs/use/work-instructions.md)
 - **Plan the to-be state as a scenario and compare it with today.** A scenario changes a copy of
   the model, and the landscape shows what it adds, changes and removes; a snapshot keeps an
   earlier state to compare with later.
@@ -90,8 +98,9 @@ the source code and how to remove it again.
 ## How it works
 
 1. **Describe.** IT keeps the catalog: systems, interfaces, master data with its leading
-   systems, capabilities and the shop floor. Each department describes its roles, its processes
-   (BPMN) and the systems and tools it uses, the Excel lists IT does not know included.
+   systems, capabilities and the shop floor, with guides to the systems. Each department describes
+   its roles, its processes (BPMN) and the systems and tools it uses, the Excel lists IT does not
+   know included, and adds its work instructions and test cases.
 2. **Merge and check.** C4visual merges all of it into one company model, versioned in git:
    `main` is the as-is state, scenarios hold to-be states, snapshots keep earlier ones. It finds
    the gaps: manual handovers, master data without a leading system, shadow IT awaiting review,
@@ -101,22 +110,23 @@ the source code and how to remove it again.
    data; **Expert** mode the interfaces, data lineage, diagnostics and the drill-down from a
    system's context to its modules.
 4. **Change, reviewed.** Changes come in through guided forms, the process editor, the
-   department interview, the DSL editor, an Excel or CSV import or a git push. Each one is
-   checked against the whole model, and a key user's change waits as a change proposal until IT
-   merges it.
+   department interview, the document editor, Word files, the DSL editor, an Excel or CSV import or a git
+   push. Each one is checked against the whole model, and a key user's change waits as a change
+   proposal until IT merges it. A department's own documents need no IT: its key users approve them.
 
 ## Look and feel
 
 The demo company Muster Antriebstechnik as C4visual shows it: a fictional maker of gearboxes,
 geared motors and servo drives with 20 departments along lead-to-cash, 79 processes and 39
-systems beside 9 local tools. Every picture is a screenshot
-the test suite takes of the demo company and keeps current; none shows real data.
+systems beside 9 local tools, with work instructions, test cases and a guide to its ERP. Every
+picture is a screenshot the test suite takes of the demo company and keeps current; none shows real
+data.
 
 | | |
 |---|---|
 | [![The MES's system context: the master data it reads, the OT zone with its terminals and gateway, the tool management beside it, the ERP and the departments that use it](docs/img/readme/system-context.png)](docs/img/readme/system-context.png)<br>**What does the MES talk to?** One click from the landscape opens a system's context, the system in the middle. | [![The process journey of Order-to-Cash: the BPMN diagram with the systems of each step and a manual handover marked](docs/img/process-journey-en.png)](docs/img/process-journey-en.png)<br>**Where does Order-to-Cash change hands by hand?** The process journey marks the Medienbruch. |
 | [![The data ownership matrix showing only the leading systems: one row per master data object by system, with the leading system and the consumers of each](docs/img/readme/master-data-matrix.png)](docs/img/readme/master-data-matrix.png)<br>**Which system leads each piece of master data?** The data ownership matrix, its leading systems. | [![The capability map in German: capabilities coloured by how well systems support them, two gaps](docs/img/capability-map-de.png)](docs/img/capability-map-de.png)<br>**Where does no system support a capability?** The capability map, here in German. |
-| [![My area of the Vertrieb department in Key user mode: its processes, the systems its roles use, its data with their fields and the KPIs and reports it owns, and beside them the guided form for a missing tool with its preview above the findings to review](docs/img/readme/my-area-form.png)](docs/img/readme/my-area-form.png)<br>**How does a department report a tool IT does not know?** A guided form in My area, checked before it is sent. | [![The review page of Julia Schneider's change proposal: what it adds to the model, the merge check and the conversation](docs/img/readme/proposal-review.png)](docs/img/readme/proposal-review.png)<br>**What would this change do to the model?** The review page of a change proposal. |
+| [![My area of the Vertrieb department in Key user mode: its processes and instructions, the systems its roles use, its data with their fields and the KPIs and reports it owns, and beside them the guided form for a missing tool with its preview above the findings to review](docs/img/readme/my-area-form.png)](docs/img/readme/my-area-form.png)<br>**How does a department report a tool IT does not know?** A guided form in My area, checked before it is sent. | [![The review page of Julia Schneider's change proposal: what it adds to the model, the merge check and the conversation](docs/img/readme/proposal-review.png)](docs/img/readme/proposal-review.png)<br>**What would this change do to the model?** The review page of a change proposal. |
 | [![The company landscape compared with the snapshot of Q3: the changes listed beside the diagram](docs/img/compare-snapshot-en.png)](docs/img/compare-snapshot-en.png)<br>**What changed since the last snapshot?** Compare, on the landscape. | [![The DSL editor in dark theme: the file tree with findings per file, a Medienbruch warning in the source](docs/img/readme/editor-dark.png)](docs/img/readme/editor-dark.png)<br>**What does the model say about this file?** The DSL editor with live findings, in dark theme. |
 
 ## Who it is for
@@ -125,10 +135,11 @@ the test suite takes of the demo company and keeps current; none shows real data
 machine builders, component makers, contract manufacturers. IT is a small team, the departments
 know their processes best, and the shop floor matters as much as the office.
 
-**What it replaces:** the Visio landscape, the Excel list of interfaces, the wiki page nobody
-updates and the knowledge that leaves with a colleague. **What it is not:** an ERP, a CMDB or IT
-asset inventory, a process engine or a process mining tool. It describes how systems, processes
-and data fit together; it does not run them.
+**What it replaces:** the Visio landscape, the Excel list of interfaces, the work instructions in Word
+files on a drive, the wiki page nobody updates and the knowledge that leaves with a colleague.
+**What it is not:** an ERP, a CMDB or IT asset inventory, a process engine, a process mining tool or
+a document control system: controlled documents stay where they are, and C4visual links them. It
+describes how systems, processes and data fit together; it does not run them.
 
 **Compared with an enterprise architecture suite:** C4visual comes with a model made for
 manufacturing (master data with leading systems, ISA-95 levels from the ERP down to the PLC,
@@ -186,7 +197,8 @@ Company sponsors appear here with their logo.
   [Read the company architecture](docs/use/read-the-architecture.md)
   ([Die Unternehmensarchitektur lesen](docs/de/use/read-the-architecture.md)).
 
-Every other guide (the review, scenarios and snapshots, the import, the language reference) is in
+Every other guide (work instructions, the review, scenarios and snapshots, the import, the language
+reference) is in
 the [documentation index](docs/README.md).
 
 ## A taste of the DSL
@@ -232,9 +244,9 @@ pnpm lint
 ```
 
 To try the prototype in the browser (needs Docker): `pnpm demo up` starts the app with the demo
-company Muster Antriebstechnik (with a snapshot, a scenario, two open proposals and a finished
-interview with its proposal) and one local account per role, their passwords printed by
-`pnpm demo up`, at <http://127.0.0.1:4100>.
+company Muster Antriebstechnik (with a snapshot, a scenario, two open proposals, a
+finished interview with its proposal, and documents: work instructions, test cases and a system guide)
+and one local account per role, their passwords printed by `pnpm demo up`, at <http://127.0.0.1:4100>.
 `pnpm demo down` stops it and keeps the data, `pnpm demo down --reset` removes it, and
 `pnpm demo status` shows whether it runs and, while it runs, its refs and open proposals. The tour
 through it is [A tour with the demo company](docs/getting-started/tour.md) ([Rundgang mit dem Beispielunternehmen](docs/de/getting-started/tour.md)

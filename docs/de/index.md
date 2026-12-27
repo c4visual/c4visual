@@ -38,6 +38,7 @@ title: C4visual-Dokumentation
     <p>Prozesse, Werkzeuge und Stammdaten des eigenen Bereichs aktuell halten. Jede Änderung geht als Vorschlag an die IT, außer dem Status eines Prozesses und den eigenen Dokumenten der Abteilung.</p>
     <ul>
       <li><a href="use/keep-your-department-current">Den eigenen Bereich pflegen</a></li>
+      <li><a href="use/work-instructions">Arbeitsanweisungen einbringen</a></li>
       <li><a href="use/interview">Das Abteilungsinterview</a></li>
       <li><a href="getting-started/tour">Rundgang mit dem Beispielunternehmen</a></li>
     </ul>

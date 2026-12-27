@@ -39,7 +39,8 @@ shared `time` section.
   as `title`), the comment count, Status (`statusChip`: "in Prüfung", "Rückfrage" in 600 while
   `reviewState` is `changes_requested`, "übernommen" OK, "abgelehnt" and "zurückgezogen"
   neutral; "veraltet" for a stale open proposal, "Konflikt" for an open one whose merge would
-  conflict, `conflict`). Footer: the total ("5 offene Vorschläge ·
+  conflict, `conflict`; while the server still checks a row (`conflictPending`) the page asks again, less and less often,
+  `whileConflictPending`). Footer: the total ("5 offene Vorschläge ·
   zuletzt geändert zuerst", "geschlossene" for Geschlossen, plain for both), the legend
   ("● ungelesen · veraltet: das Ziel hat sich bewegt · Konflikt: die Übernahme hätte Konflikte").
 - **A row's line** (`proposal-line.ts`, texts `proposals.line.*`): from the list item's own
