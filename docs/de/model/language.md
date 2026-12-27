@@ -49,8 +49,8 @@ eigene Deklaration, innerhalb seines Systems.
 - **Keine Semikolons.** Ein `;` am Ende einer Anweisung ist ein Fehler.
 
 Die Schlüsselwörter von Spezifikation 1.0, etwa `owner` oder `site`, können keine Kennungen sein.
-C4visual sagt es und schlägt eine andere vor (`owner_id`). Die später für Kennzahlen, die
-Datenschicht und Wertströme hinzugekommenen Wörter (`measure`, `field`, `schema`, `valueStream`,
+C4visual sagt es und schlägt eine andere vor (`owner_id`). Die später für Kennzahlen, die Datenschicht,
+Wertströme und Dokumente hinzugekommenen Wörter (`measure`, `field`, `schema`, `valueStream`,
 `stage`, `triggers`, `calls`, `document`, ...) bleiben gültige Kennungen
 ([Spezifikation §2](../../reference/language-specification.md#2-lexical-structure)).
 
@@ -364,14 +364,14 @@ Eine Abteilung deklariert ihre Dokumente in ihrem Block. `describes` nennt einen
 Kennung in Anführungszeichen:
 
 ```c4v
-department purchasing "Einkauf" {
-  document create_order "Bestellung anlegen" {
+department sales {
+  document create_quote "Angebot anlegen" {
     kind work_instruction
-    file "anleitungen/bestellung-anlegen.md"
-    describes p2p step "order"
+    file "anleitungen/angebot-anlegen.md"
+    describes q2o step "Task_Quote"
   }
 
-  document rate_supplier "Lieferanten bewerten" {
+  document complaints "Reklamation bearbeiten" {
     kind work_instruction
     url "https://documents.example/wi/05-02"
   }

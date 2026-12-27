@@ -60,13 +60,13 @@ Die Meldung nennt den Grund. Das sind die häufigsten:
 | Eine Datei einer alten Word-Version (`.doc`) | Öffnen Sie sie in Word und speichern Sie sie als `.docx`. Für einen ganzen Ordner gibt es [ein Skript](work-instructions.md#einen-ordner-mit-doc-dateien-umwandeln). |
 | Mit einem Passwort geschützt, oder sie enthält Makros | Entfernen Sie das Passwort, oder speichern Sie sie als Word-Dokument ohne Makros. |
 | Kein lesbarer Text | Der Text steht in Textfeldern. Schreiben Sie ihn direkt auf die Seite. |
-| Die Datei oder das Bild ist zu groß | Die Meldung nennt die Grenze. Verkleinern Sie die Bilder oder schneiden Sie sie zu; Ihr Admin kann die Grenze erhöhen. |
+| Die Datei oder das Bild ist zu groß | Verkleinern Sie die Bilder oder schneiden Sie sie zu. Nennt die Meldung eine Grenze in MB, kann Ihr Admin sie erhöhen. |
 | Der Speicher für Bilder ist voll | Da hilft nur ein Admin: [Bilder und ihre Grenzen](../operate/documents.md#bilder-und-ihre-grenzen). |
 
 ## Ich finde **Freigeben** nicht
 
-**Freigeben** steht nur an einem Vorschlag, der nichts als Dokumente Ihrer eigenen Abteilung ändert, und nur ohne Konflikt. Fehlt es, sagt die Zeile
-unter dem Titel, wer entscheidet. Außerdem brauchen Sie die Rolle Key-User für diese Abteilung: Fragen Sie Ihren Admin
+**Freigeben** steht nur an einem Vorschlag, der nichts als Dokumente Ihrer eigenen Abteilung ändert, und nur ohne Konflikt. Fehlt es, sagt eine Zeile
+unter dem Titel, warum: Jemand anderes entscheidet, es gibt einen Konflikt, oder Sie müssen oben in den Modus **Key-User** wechseln. Außerdem brauchen Sie die Rolle Key-User für diese Abteilung: Fragen Sie Ihren Admin
 ([Eine Anleitung freigeben](keep-your-department-current.md#eine-anleitung-freigeben)).
 
 ## Das Interview ist nicht verfügbar oder gehört einem anderen Tab

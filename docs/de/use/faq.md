@@ -52,13 +52,13 @@ Abteilung öffnet ihn und wählt **Gilt weiterhin**; dann steht **Freigegeben vo
 
 ## Warum gibt es plötzlich Warnungen zu fehlenden Arbeitsanweisungen?
 
-Ihre Abteilung hat ihre erste Arbeitsanweisung. Von da an nennt C4visual ihre anderen Prozesse auf einem Wertstrom, die noch keine haben. Ein Admin
-kann das für das Unternehmen oder für eine Abteilung ändern
+Ihre Abteilung hat ihre erste Arbeitsanweisung. Von da an nennt C4visual ihre anderen Prozesse auf einem Wertstrom, die noch keine haben. Oder ein Admin hat **Immer**
+gewählt. Ein Upgrade allein bringt keine solchen Warnungen. Ein Admin kann das für das Unternehmen oder für eine Abteilung ändern
 ([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen)).
 
 ## Warum bekomme ich keine Antwort auf meinen Hinweis?
 
-Weil niemand weiß, von wem er ist. **Stimmt nicht oder fehlt?** speichert keinen Namen. Steht die Zeile über offene Hinweise nicht mehr auf der Seite,
+Weil C4visual nicht speichert, von wem er ist. Steht die Zeile über offene Hinweise nicht mehr auf der Seite,
 ist der Hinweis erledigt. Brauchen Sie jetzt Hilfe, steht vielleicht im Dialog, wo es sie gibt
 ([Sagen, dass etwas nicht stimmt oder fehlt](read-the-architecture.md#sagen-dass-etwas-nicht-stimmt-oder-fehlt)).
 

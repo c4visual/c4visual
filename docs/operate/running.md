@@ -27,10 +27,12 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
   does not log it), `git failed` (error: a git command failed; the message names the cause, e.g.
   a full disk or a lock file), `repository maintenance failed` (warn, see
   [Repository upkeep](#repository-upkeep)) and `compile cache: prune failed` (warn).
-- Worth a look when they repeat (all error; nobody's work is lost): `document approvals not recorded` and `document approvals: sweep
-  failed` (a text may read „Taken over“ until the hourly check succeeds), `document search: sweep failed` and `document search: texts
-  not indexed` (some texts are not found by their words), `reader reports: upkeep failed` (closed reports stay longer than 90
-  days), `reader reports not moved` and `word imports: prune failed` (Word files stay longer than a day).
+- Worth a look when they repeat (all error; no text is lost): `document approvals not recorded`, `document approvals: some
+  documents not recorded` and `document approvals: sweep failed` (a text the department approved can read „Taken over“ until a key user
+  chooses „Still valid“); `document search: sweep failed` and `document search: texts not indexed` (the next search takes longer);
+  `document search: text not searchable` (this one text is found by its name only); `reader reports: upkeep failed` (closed reports stay
+  longer than 90 days); `reader reports not moved` (reports of an ended scenario or proposal move at the next look); `word imports: prune
+  failed` (Word files stay longer than a day).
 - A start that fails logs `startup failed` (fatal) and the container restarts. For the usual
   database causes the line says what is wrong in plain words: a refused password (changed in
   `.env` after the database volume was created), a database that does not exist, a host that

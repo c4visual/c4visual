@@ -162,8 +162,8 @@ same colours.
 
 **All details** opens the system's page. Below its details, **What depends on this system?**
 lists what still hangs on it; [See what depends on a system](kpis.md#see-what-depends-on-a-system)
-explains it. Beside them stand the guides to the system, and under **Instructions for the steps in this
-system** the work instructions and test cases of every step that runs in it.
+explains it. The details also list the guides to the system. Between the two, **Instructions for the steps in this
+system** lists the work instructions and test cases of every step that runs in it.
 
 Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
 list. IT reviews them. The **Legend** explains the colours and lines; click **Legend** to hide

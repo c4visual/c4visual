@@ -896,7 +896,7 @@ every role, with a count badge of what waits for the viewer (for Experts without
   department, with who uses them, references, findings and an "ähnelt <Element>" hint
   (C4V-LOC-002).
 - **Upload as a proposal:** the upload dialog's preview gains field lines and, for KeyUsers, a
-  title and description instead of the commit message, and sends a proposal. Added elements show
+  title and description instead of the commit message, and sends a proposal. The texts of documents (`.md`) are taken like the other files. Added elements show
   their fields as on the review page (the bounded snapshots, with the same omission notes).
 
 | Mode | Sees | Does |

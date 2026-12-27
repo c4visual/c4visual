@@ -102,10 +102,11 @@ Each request carries:
   keys and names listed above;
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
 
-Not sent: other departments' files, the API key, user accounts, the documents with their texts and pictures and who
+Not sent: other departments' files, the API key, user accounts, the texts and pictures of documents and who
 approved them, the reports of readers, and anything outside the department and the catalog summary.
 
-Documents are work instructions, test cases and guides to systems. What a person pastes into an answer is sent, also when it is the text of an
+Documents are work instructions, test cases and guides to systems. The name of one, its address in another system and the step it belongs to
+stand in the department's `.c4v` files: they are sent when the assistant looks up such a file. What a person pastes into an answer is sent, also when it is the text of an
 instruction.
 
 Before each call to the model, C4visual asks the provider to count the request's tokens, so it can

@@ -169,8 +169,8 @@ Farben.
 
 **Alle Details** öffnet die Seite des Systems. Unter den Details listet **Was hängt an diesem
 System?**, was noch daran hängt; [Sehen, was an einem System
-hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Daneben stehen die Systemanleitungen und unter **Anleitungen zu den
-Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen.
+hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Bei den Details stehen auch die Systemanleitungen. Dazwischen listet
+**Anleitungen zu den Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen.
 
 Gestrichelte Karten mit **lokal (Schatten-IT)** sind Werkzeuge, die ein Fachbereich selbst
 betreibt, etwa eine Excel-Liste. Die IT prüft sie. Die **Legende** erklärt Farben und Linien; ein

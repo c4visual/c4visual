@@ -356,8 +356,9 @@ zurückziehen. Den Rest machen also Sie:
 
 Um ihre eigenen Anleitungen kümmert sich jede Abteilung selbst. Die Systemanleitungen gehören Ihnen, mit bekannten Fehlern und Einstellungen.
 
-1. *Eine schreiben:* Öffnen Sie die Seite des Systems und wählen Sie **Dokument schreiben**, oder bringen Sie eine Word-Datei ein und wählen
-   dabei das **System**. Ihr Speichern gilt als Freigabe: Über der Anleitung steht **Freigegeben von … am …**.
+1. *Eine schreiben:* Öffnen Sie die Seite des Systems und wählen Sie **Dokument schreiben**. Speichern Sie direkt, gilt das als Freigabe: Über der
+   Anleitung steht **Freigegeben von … am …**. Sie können auch eine Word-Datei einbringen und dabei das **System** wählen. Daraus wird ein Vorschlag, und
+   wer ihn übernimmt, gibt die Anleitung frei.
 2. *Eine prüfen:* Bekommt ein System einen anderen Namen oder kommt es in eine andere Phase seines Lebenszyklus, steht über seinen Anleitungen **System seit
    der Freigabe geändert**. Stimmt der Text noch, wählen Sie **Gilt weiterhin**. Sonst korrigieren Sie ihn mit **Bearbeiten**.
 3. *Den Lesern antworten:* Hinweise zu Systemen, Modulen und Schnittstellen kommen zu Ihnen, ebenso die einer Abteilung ohne Key-User. Sie

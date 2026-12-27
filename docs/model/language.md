@@ -46,8 +46,8 @@ inside its system.
 - **No semicolons.** A `;` at the end of a statement is an error.
 
 The keywords of spec 1.0, such as `owner` or `site`, cannot be identifiers. C4visual says so and
-proposes another one (`owner_id`). The words added later for KPIs, the data layer and value
-streams and documents (`measure`, `field`, `schema`, `valueStream`, `stage`, `triggers`, `calls`, `document`, ...) stay valid identifiers
+proposes another one (`owner_id`). The words added later for KPIs, the data layer, value streams
+and documents (`measure`, `field`, `schema`, `valueStream`, `stage`, `triggers`, `calls`, `document`, ...) stay valid identifiers
 ([spec §2](../reference/language-specification.md#2-lexical-structure)).
 
 ## Refer to other elements
@@ -353,14 +353,14 @@ stays in another system and is linked. The declaration says what the text is abo
 A department declares its documents in its block. `describes` names a process, or one step of it by the step's id in quotes:
 
 ```c4v
-department purchasing "Purchasing" {
-  document create_order "Create a purchase order" {
+department sales {
+  document create_quote "Create a quote" {
     kind work_instruction
-    file "instructions/create-order.md"
-    describes p2p step "order"
+    file "instructions/create-quote.md"
+    describes q2o step "Task_Quote"
   }
 
-  document rate_supplier "Rate a supplier" {
+  document complaints "Handle a complaint" {
     kind work_instruction
     url "https://documents.example/wi/05-02"
   }

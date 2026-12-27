@@ -335,8 +335,9 @@ proposal. So you do the rest:
 
 A department looks after its own instructions. The guides to systems are yours, with their known errors and settings.
 
-1. *Write one:* open the page of the system and choose **Write a document**, or bring in a Word file and choose the **system**. Your save
-   counts as the approval: the guide reads **Approved by … on …**.
+1. *Write one:* open the page of the system and choose **Write a document**. When you save it directly, that counts as the approval: the
+   guide reads **Approved by … on …**. You can also bring in a Word file and choose the **system**. That makes a proposal, and accepting it is
+   the approval.
 2. *Check one:* when a system gets another name or reaches another phase of its lifecycle, its guides read **System changed since the
    approval**. If the text is still right, choose **Still valid**. If not, **Edit** it.
 3. *Answer the readers:* reports about systems, modules and interfaces come to you, and so do those of a department without a key user.

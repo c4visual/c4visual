@@ -50,12 +50,13 @@ department opens it and chooses **Still valid**; then it reads **Approved by …
 ## Why did warnings about missing work instructions appear?
 
 Your department has its first work instruction. From then on C4visual names its other processes on a value stream that have none
-yet. An admin can change that for the company or for one department
+yet. Or an admin has chosen **Always**. An upgrade alone brings no such
+warnings. An admin can change this for the company or for one department
 ([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions)).
 
 ## Why do I get no reply to my report?
 
-Because nobody knows who sent it. **Wrong or missing?** stores no name. When the line about open reports is gone from the page, the report
+Because C4visual does not store who sent it. When the line about open reports is gone from the page, the report
 is settled. If you need help now, the dialog may say where to get it
 ([Say that something is wrong or missing](read-the-architecture.md#say-that-something-is-wrong-or-missing)).
 
