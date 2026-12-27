@@ -30,6 +30,7 @@ import {
   type Diagnostic,
   isElementKey,
   type OrgKey,
+  type ProcessKey,
   parseElementKey,
   type Severity,
 } from "@c4visual/model";
@@ -56,6 +57,7 @@ import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { departmentOptions, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { DocumentLinks } from "../documents/instructions-page";
+import { LinkDocumentButton } from "../documents/link-document-dialog";
 import type { DataFieldStart } from "../edit/edit-form";
 import { EditPanel, type EditPanelOpen, PANEL_FORM } from "../edit/edit-panel";
 import { DATA_FIELD_FORM } from "../edit/forms/data-field-form";
@@ -538,6 +540,7 @@ function MyArea(props: {
               findings={area.findings}
               model={model}
               currentRef={currentRef}
+              compiled={compiled}
               onRecordDataFlow={recordDataFlow}
             />
             {proposes && <MyProposalsPanel currentRef={currentRef} model={model} />}
@@ -1450,11 +1453,15 @@ function DocumentFindingLink(props: {
   ) : null;
 }
 
+/** A process on a value stream without a work instruction: linking an existing one answers it (#562). */
+const NO_INSTRUCTION = "C4V-DOC-006";
+
 /** "Zu prüfen · n": the department's findings as cards, in the one diagnostic renderer's words. */
 function FindingsPanel(props: {
   readonly findings: readonly Diagnostic[];
   readonly model: CompanyModel;
   readonly currentRef: string;
+  readonly compiled: Compiled;
   /** "Datenfluss erfassen" on a Medienbruch: only with the edit panel. */
   readonly onRecordDataFlow?: ((finding: Diagnostic) => void) | undefined;
 }) {
@@ -1508,6 +1515,16 @@ function FindingsPanel(props: {
                 </button>
               )}
               <DocumentFindingLink diagnostic={diagnostic} currentRef={props.currentRef} />
+              {diagnostic.code === NO_INSTRUCTION &&
+                isElementKey(diagnostic.target ?? "", "process") && (
+                  <LinkDocumentButton
+                    currentRef={props.currentRef}
+                    compiled={props.compiled}
+                    process={diagnostic.target as ProcessKey}
+                    inline
+                    className="mt-1.5 block"
+                  />
+                )}
             </span>
           </div>
         ))

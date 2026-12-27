@@ -313,7 +313,7 @@ describe("the live findings", () => {
       model: EMPTY_MODEL,
       diagnostics: [orphan, medienbruch, lane, otherLane, marker.error],
     };
-    const orphans = { steps: ["Task_X"], lanes: ["Lane_X"] };
+    const orphans = { steps: ["Task_X"], lanes: ["Lane_X"], tasks: [] };
     expect(liveFindings(before, after, "process:o2c", orphans)).toEqual({
       introduced: [marker.error, otherLane],
       resolved: [fixed],
@@ -333,7 +333,7 @@ describe("the live findings", () => {
       "process:ware_annehmen",
     ]);
     const introduced = (steps: readonly string[]) =>
-      liveFindings({ diagnostics: [] }, compiled, "process:o2c", { steps, lanes: [] })
+      liveFindings({ diagnostics: [] }, compiled, "process:o2c", { steps, lanes: [], tasks: [] })
         .introduced.filter(({ code }) => code === "C4V-PR-010")
         .map(({ target }) => target);
     expect(introduced([])).toHaveLength(2);
@@ -354,10 +354,12 @@ describe("the live findings", () => {
     expect(orphanedLinks(before, { process, document: withoutTask.document })).toEqual({
       steps: ["Task_Auftragsbestaetigung"],
       lanes: [],
+      tasks: [],
     });
     expect(orphanedLinks(before, { process, document: withoutLane.document })).toEqual({
       steps: [],
       lanes: ["Lane_Versand"],
+      tasks: [],
     });
     // A task drawn and linked in this session, then deleted: its step is an orphan too.
     const step = (id: string): ProcessStep => ({ ...(process.steps[0] as ProcessStep), id });
@@ -365,6 +367,7 @@ describe("the live findings", () => {
     expect(orphanedLinks(before, { process: linked, document: loaded.document })).toEqual({
       steps: ["Task_Neu"],
       lanes: [],
+      tasks: [],
     });
     // A link that pointed at nothing in the loaded commit already stays as it is.
     const stale = { ...process, steps: [...process.steps, step("Task_Alt")] };
@@ -373,7 +376,7 @@ describe("the live findings", () => {
         { process: stale, document: loaded.document },
         { process: stale, document: withoutTask.document },
       ),
-    ).toEqual({ steps: ["Task_Auftragsbestaetigung"], lanes: [] });
+    ).toEqual({ steps: ["Task_Auftragsbestaetigung"], lanes: [], tasks: [] });
     expect(orphanedLinks(before, { process: undefined, document: loaded.document })).toEqual(
       NO_ORPHANS,
     );

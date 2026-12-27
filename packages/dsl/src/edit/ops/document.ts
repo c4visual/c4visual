@@ -51,9 +51,9 @@ import { departmentBlocks, isDepartmentFile } from "./department.js";
 import {
   type DescribesLine,
   describesLines,
-  REMOVE_WHOLE,
   targetKey,
   unusedTexts,
+  wholeRemovals,
 } from "./document-lines.js";
 import type { PlanHints } from "./index.js";
 import { anchorIn, type Guard } from "./kpi.js";
@@ -218,14 +218,10 @@ export function planRemoveDocument(
   const copies = findDeclarations(linked, operation.document).filter(
     (match): match is DeclarationMatch<ast.Document> => ast.isDocument(match.node),
   );
-  const files = [...new Set(copies.map(({ file }) => file))].map((file) => ({
-    file,
-    edits: removeNodes(
-      copies.filter((copy) => copy.file === file).map(({ node }) => node),
-      REMOVE_WHOLE,
-    ),
-  }));
-  return createWorkspaceEdit({ files, deletes: unusedTexts(linked, copies, hints) });
+  return createWorkspaceEdit({
+    files: wholeRemovals(copies),
+    deletes: unusedTexts(linked, copies, hints),
+  });
 }
 
 /**

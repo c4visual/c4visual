@@ -508,6 +508,25 @@ describe("a step that goes", () => {
     expect(gone.edit.deletes).toEqual(["departments/lager/anleitungen/buchung.md"]);
   });
 
+  test.each(["", '\n  document c "c" {\n    kind work_instruction\n    url "https://x"\n  }\n'])(
+    "two documents at the start of a block go together (%j behind them)",
+    async (behind) => {
+      const one = (id: string) =>
+        `  document ${id} "${id}" {\n    kind work_instruction\n    url "https://x"\n    describes annehmen step "buchen"\n  }\n`;
+      const files = {
+        ...FILES,
+        "departments/lager/docs.c4v": `department lager {\n${one("a")}\n${one("b")}${behind}}\n`,
+      };
+      const removeDocuments = ["document:lager.a", "document:lager.b", "document:lager.buchung"];
+      const { text } = await apply(remove("buchen", { removeDocuments }), {
+        files,
+        hints: drawn("scannen", "pruefen"),
+        file: "departments/lager/docs.c4v",
+      });
+      expect(text).toBe(`department lager {${behind === "" ? "\n" : behind}}\n`);
+    },
+  );
+
   test("an answer for a document that keeps a line, or in both lists, never removes it", async () => {
     const other = await apply(remove("scannen", { removeDocuments: ["document:lager.scan"] }), {
       hints: drawn("buchen", "pruefen"),

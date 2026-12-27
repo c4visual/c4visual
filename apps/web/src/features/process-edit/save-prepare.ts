@@ -19,14 +19,18 @@ import {
   type CompanyModel,
   type Diagnostic,
   type DiagnosticsDelta,
+  type DocumentKey,
   type DocumentList,
   diagnosticsDelta,
   type EditFailure,
+  elementsOfKind,
   type FileSet,
   introducesErrors,
+  type LastLineAnswer,
   type Process,
   type ProcessKey,
 } from "@c4visual/model";
+import type { AskedDocument } from "../documents/last-documents";
 import { findElement } from "../views/names";
 import { createWorkingCopyClient, type WorkerFactory } from "../working-copy/client";
 import type { RenderSettings, WorkingCopyResponse } from "../working-copy/worker/protocol";
@@ -36,6 +40,8 @@ import { orphanOperations, processFileChanges } from "./save";
 export interface ProcessSaveInput {
   readonly process: ProcessKey;
   readonly bpmnFile: string;
+  /** What the person decided for the documents a preparation asked about. */
+  readonly answer?: LastLineAnswer | undefined;
   /** The loaded commit's files. */
   readonly loaded: FileSet;
   /** The working copy's files: the loaded ones with every applied link change. */
@@ -87,7 +93,13 @@ export interface RefusedProcessSave {
   readonly failure: EditFailure;
 }
 
-export type ProcessSavePreparation = PreparedProcessSave | RefusedProcessSave;
+/** Documents lose their last `describes` line with a step the drawing lost: the dialog asks first (#562). */
+export interface AskingProcessSave {
+  readonly kind: "asks";
+  readonly documents: readonly AskedDocument[];
+}
+
+export type ProcessSavePreparation = PreparedProcessSave | RefusedProcessSave | AskingProcessSave;
 
 async function documentOf(xml: string | undefined): Promise<BpmnDocument | undefined> {
   if (xml === undefined) return undefined;
@@ -146,16 +158,46 @@ export async function prepareProcessSave(input: ProcessSaveInput): Promise<Proce
     const drawnProcess = processIn(compiled.model, process);
     const orphans = orphanedLinks(
       { process: beforeProcess, document: linkedDocument ?? beforeDocument },
-      { process: drawnProcess, document: afterDocument },
+      {
+        process: drawnProcess,
+        document: afterDocument,
+        documents: elementsOfKind(compiled.model, "document"),
+      },
     );
     let result = compiled;
+    let deleted: readonly string[] = [];
     if (orphanCount(orphans) > 0) {
-      const answer = await client.apply(orphanOperations(process, orphans));
+      const given = input.answer ?? {};
+      let answer = await client.apply(orphanOperations(process, orphans, given));
+      // One refusal names the documents of one step only: the rest is found by answering for those, so that the
+      // dialog asks everything at once. What is worked out then is thrown away.
+      const asked: DocumentKey[] = [];
+      while (answer.type === "refused" && answer.failure.reason === "documents_unanswered") {
+        const more = (answer.failure.params.documents as readonly DocumentKey[]).filter(
+          (key) => !asked.includes(key),
+        );
+        if (more.length === 0) break;
+        asked.push(...more);
+        const keepDocuments = [...(given.keepDocuments ?? []), ...asked];
+        answer = await client.apply(
+          orphanOperations(process, orphans, { ...given, keepDocuments }),
+        );
+      }
+      if (asked.length > 0) {
+        return {
+          kind: "asks",
+          documents: asked.map((key) => ({
+            key,
+            name: findElement(compiled.model, key)?.name ?? key,
+          })),
+        };
+      }
       if (answer.type === "refused") return { kind: "refused", failure: answer.failure };
       if (answer.type !== "applied") {
         throw new Error(answer.type === "error" ? answer.message : "dropped");
       }
       result = answer.result;
+      deleted = answer.deleted;
     }
     const saved = client.files();
     const delta = diagnosticsDelta(input.base.diagnostics, result.diagnostics, {});
@@ -163,7 +205,7 @@ export async function prepareProcessSave(input: ProcessSaveInput): Promise<Proce
     return {
       kind: "ready",
       files: saved,
-      changes: processFileChanges(loaded, saved),
+      changes: processFileChanges(loaded, saved, deleted),
       result,
       orphans,
       orphaned: {

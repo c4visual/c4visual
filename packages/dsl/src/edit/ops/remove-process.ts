@@ -12,7 +12,7 @@ import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { removeListItems, removeNodes } from "../primitives.js";
 import { createWorkspaceEdit, type TextEdit } from "../text-edit.js";
 import { isDepartmentFile } from "./department.js";
-import { lostLines, REMOVE_WHOLE, unusedTexts } from "./document-lines.js";
+import { lostLines, unusedTexts, wholeRemovals } from "./document-lines.js";
 import type { PlanHints } from "./index.js";
 import { processTarget } from "./metadata.js";
 
@@ -66,11 +66,7 @@ export function planRemoveProcess(
   const lost = lostLines(linked, department, key, undefined, operation);
   if (isEditFailure(lost)) return lost;
   // Together: a document stands directly after its process, and two removals must not touch.
-  const whole = [...copies, ...lost.removed];
-  for (const file of new Set(whole.map((copy) => copy.file))) {
-    const nodes = whole.filter((copy) => copy.file === file).map(({ node }) => node);
-    add(file, removeNodes(nodes, REMOVE_WHOLE));
-  }
+  for (const { file, edits: gone } of wholeRemovals([...copies, ...lost.removed])) add(file, gone);
   for (const [file, lines] of lost.lines) add(file, removeNodes(lines));
   if (operation.removeReferences === true) {
     for (const { file, ast: root } of linked.files) {

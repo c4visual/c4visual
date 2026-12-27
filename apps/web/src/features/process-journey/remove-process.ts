@@ -11,6 +11,7 @@
 import {
   type CompanyModel,
   compareElementKeys,
+  documentsByElement,
   type ElementKey,
   elementsOfKind,
   type OrgKey,
@@ -56,6 +57,8 @@ export interface RemoveProcessView {
   readonly places: readonly HandOffPlace[];
   /** Its `.bpmn` file, which goes with it. */
   readonly bpmnFile?: string;
+  /** The documents that describe it or one of its steps, by name: they no longer do (#562). */
+  readonly documents: readonly string[];
 }
 
 /** The dialog's data for `key`, or `undefined` for a key that is no process. */
@@ -104,6 +107,9 @@ export function removeProcessView(
     capabilities: [...new Set(process.capabilities)].map(nameOf),
     places: processHandOffView(model, key)?.places ?? [],
     ...(process.bpmnFile === undefined ? {} : { bpmnFile: process.bpmnFile }),
+    documents: [
+      ...new Set((documentsByElement(model)[key] ?? []).map(({ document }) => nameOf(document))),
+    ],
   };
 }
 

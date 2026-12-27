@@ -29,6 +29,7 @@ import {
   rememberChoice,
   rememberedChoice,
 } from "./instructions-search";
+import { LinkDocumentButton } from "./link-document-dialog";
 
 interface PageProps {
   readonly currentRef: string;
@@ -45,6 +46,11 @@ export function InstructionsPage(props: PageProps) {
         eyebrow={t("nav.instructions")}
         title={t("documents.list.title")}
         subtitle={t("documents.list.subtitle")}
+        actions={
+          compiled.data !== undefined && (
+            <LinkDocumentButton currentRef={props.currentRef} compiled={compiled.data} />
+          )
+        }
       />
       <StateMessage
         loading={compiled.isPending}
@@ -241,6 +247,14 @@ function GroupCard(props: {
         )}
       </div>
       <DocumentLinks documents={group.documents} currentRef={currentRef} />
+      {group.key !== undefined && isElementKey(group.key, "process") && (
+        <LinkDocumentButton
+          currentRef={currentRef}
+          compiled={props.compiled}
+          process={group.key}
+          inline
+        />
+      )}
     </section>
   );
 }

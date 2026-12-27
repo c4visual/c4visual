@@ -88,7 +88,7 @@ export interface AppliedOperations {
    * (ADR-0049 §3). Whoever stores the intent stores these.
    */
   readonly operations: readonly InterviewOperation[];
-  /** Stable hash of the batch's `FileChanges` (`files` and `deleted`), 64 hex digits. */
+  /** Stable hash of the batch's `FileChanges` (`files`, `deleted` and what the deleted ones held), 64 hex digits. */
   readonly planHash: string;
   /** The compile of the resulting workspace: `compile(files after the batch)`. */
   readonly result: CompileResult;
@@ -181,7 +181,7 @@ export async function applyOperations(
       renamedKeys,
       summaries: planned.operations.map(summarizeOperation),
       operations: planned.operations,
-      planHash: planHashOf(changes),
+      planHash: planHashOf(changes, { files, documents: options.documents }),
       result,
       introduced: delta.introduced,
       resolved: delta.resolved,

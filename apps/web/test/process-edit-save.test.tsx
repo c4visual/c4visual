@@ -807,7 +807,7 @@ describe("the save's rules", () => {
       { process: o2c, document: before.document },
       { process: o2c, document: after.document },
     );
-    expect(orphans).toEqual({ steps: ["Task_Auftragsbestaetigung"], lanes: [] });
+    expect(orphans).toEqual({ steps: ["Task_Auftragsbestaetigung"], lanes: [], tasks: [] });
     expect(orphanOperations(o2c.key, orphans)).toEqual([
       { op: "removeStep", process: "process:o2c", step: "Task_Auftragsbestaetigung" },
     ]);

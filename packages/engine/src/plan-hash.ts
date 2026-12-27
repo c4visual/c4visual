@@ -1,4 +1,10 @@
-import { compareStrings, type FileChangeSet } from "@c4visual/model";
+import {
+  compareStrings,
+  contentIdOf,
+  type DocumentList,
+  type FileChangeSet,
+  type FileSet,
+} from "@c4visual/model";
 
 // The `planHash` of `applyOperations` (ADR-0022): a stable hash of the resulting `FileChanges`.
 // `commitEdits` commits only if the re-plan on the head has the previewed hash, so two plans with
@@ -9,14 +15,25 @@ import { compareStrings, type FileChangeSet } from "@c4visual/model";
 /**
  * The SHA-256 (lowercase hex) of the change set's canonical JSON:
  * `{"upsert":[[path, content], …],"delete":[path, …]}`, both sorted by path (UTF-16 code units),
- * encoded as UTF-8. Independent of the order of the entries.
+ * encoded as UTF-8. Independent of the order of the entries. When `base` holds the deleted files, their content ids join
+ * as `"was":[[path, id], …]`: a file that changed since the preview is not deleted without asking again. A change set
+ * without a deletion hashes as before.
  */
-export function planHashOf(changes: FileChangeSet): string {
+export function planHashOf(
+  changes: FileChangeSet,
+  base?: { readonly files: FileSet; readonly documents: DocumentList | undefined },
+): string {
   const upsert = changes.upsert
     .map(({ path, content }) => [path, content] as const)
     .sort(([a], [b]) => compareStrings(a, b));
   const deleted = [...changes.delete].sort(compareStrings);
-  return sha256Hex(JSON.stringify({ upsert, delete: deleted }));
+  const documents = new Map((base?.documents ?? []).map(({ path, id }) => [path, id]));
+  const was = deleted.flatMap((path) => {
+    const text = base?.files.get(path);
+    const id = text === undefined ? documents.get(path) : contentIdOf(text);
+    return id == null ? [] : [[path, id] as const];
+  });
+  return sha256Hex(JSON.stringify({ upsert, delete: deleted, ...(was.length > 0 ? { was } : {}) }));
 }
 
 /** SHA-256 (FIPS 180-4) of the UTF-8 encoding of `text`, as 64 lowercase hex digits. */

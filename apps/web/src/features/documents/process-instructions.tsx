@@ -8,7 +8,7 @@ import type { ModelDocument } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, ExternalLinkIcon, FileTextIcon } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
@@ -59,7 +59,12 @@ function placeOf(group: DocumentGroup, { document }: ListedDocument): string {
  * goes to its start only once it is seen.
  */
 export function ProcessInstructions(
-  props: Props & { readonly visible?: boolean; readonly className?: string },
+  props: Props & {
+    readonly visible?: boolean;
+    readonly className?: string;
+    /** What may be done here, under the list (the rail's „Vorhandenes Dokument verknüpfen“). */
+    readonly action?: ReactNode;
+  },
 ) {
   const { t } = useTranslation();
   const { audience } = useAudience();
@@ -164,6 +169,7 @@ export function ProcessInstructions(
           })}
         </section>
       ))}
+      {props.action}
     </div>
   );
 }

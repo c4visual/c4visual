@@ -17,6 +17,7 @@ import {
   type Diagnostic,
   type DiagnosticsDelta,
   diagnosticsDelta,
+  type ModelDocument,
   type Process,
   type ProcessKey,
 } from "@c4visual/model";
@@ -42,14 +43,21 @@ export interface OrphanedLinks {
   readonly steps: readonly string[];
   /** Lane ids (BPMN lanes or participants), sorted. */
   readonly lanes: readonly string[];
+  /**
+   * Tasks the drawing lost that no `step` declares, but a document describes (ADR-0049 §2: a drawn task is a step),
+   * sorted. Also one that is still drawn, but no longer as a task.
+   */
+  readonly tasks: readonly string[];
 }
 
-export const NO_ORPHANS: OrphanedLinks = { steps: [], lanes: [] };
+export const NO_ORPHANS: OrphanedLinks = { steps: [], lanes: [], tasks: [] };
 
 /** One side of the orphan check: the process and its parsed `.bpmn`. */
 export interface ProcessSide {
   readonly process: Process | undefined;
   readonly document: BpmnDocument | undefined;
+  /** The documents of the model the process is from. */
+  readonly documents?: readonly ModelDocument[];
 }
 
 /**
@@ -62,7 +70,8 @@ export interface ProcessSide {
 export function orphanedLinks(before: ProcessSide, after: ProcessSide): OrphanedLinks {
   if (after.process === undefined || after.document === undefined) return NO_ORPHANS;
   const now = unknownLinkIds(after.process, after.document);
-  if (now.steps.length === 0 && now.lanes.length === 0) return NO_ORPHANS;
+  const tasks = lostTasks(before, after);
+  if (now.steps.length === 0 && now.lanes.length === 0 && tasks.length === 0) return NO_ORPHANS;
   const old =
     before.process === undefined || before.document === undefined
       ? NO_ORPHANS
@@ -70,12 +79,32 @@ export function orphanedLinks(before: ProcessSide, after: ProcessSide): Orphaned
   return {
     steps: now.steps.filter((id) => !old.steps.includes(id)),
     lanes: now.lanes.filter((id) => !old.lanes.includes(id)),
+    tasks,
   };
 }
 
-/** How many links the save removes: the orphaned steps and lanes. */
+/** See `OrphanedLinks.tasks`. A line that named nothing in the loaded commit already stays as it is. */
+function lostTasks(before: ProcessSide, after: ProcessSide): readonly string[] {
+  const { process, document } = after;
+  if (process === undefined || document === undefined || before.document === undefined) return [];
+  const tasksOf = (drawing: BpmnDocument) =>
+    new Set(drawing.flowNodes.filter(({ task }) => task).map(({ id }) => id));
+  const was = tasksOf(before.document);
+  const is = tasksOf(document);
+  const declared = new Set(process.steps.map(({ id }) => id));
+  const described = (after.documents ?? []).flatMap(({ describes }) =>
+    describes.flatMap(({ target, step }) =>
+      target === process.key && step !== undefined ? [step] : [],
+    ),
+  );
+  return [...new Set(described)]
+    .filter((id) => was.has(id) && !is.has(id) && !declared.has(id))
+    .sort((a, b) => (a < b ? -1 : 1));
+}
+
+/** How many links the save removes: the orphaned steps, lanes and described tasks. */
 export function orphanCount(orphans: OrphanedLinks): number {
-  return orphans.steps.length + orphans.lanes.length;
+  return orphans.steps.length + orphans.lanes.length + orphans.tasks.length;
 }
 
 /**
@@ -92,6 +121,7 @@ export function liveFindings(
   orphans: OrphanedLinks,
 ): LiveFindings {
   const lanes = new Set(orphans.lanes);
+  const gone = new Set([...orphans.steps, ...orphans.tasks]);
   const dropped = new Set([
     ...orphans.steps.flatMap((id) => stepFindings(after.diagnostics, process, id)),
     ...findingsOfRemovedCalls(after.model, after.diagnostics, process, orphans.steps),
@@ -101,6 +131,14 @@ export function liveFindings(
         diagnostic.target === process &&
         typeof diagnostic.params.bpmnId === "string" &&
         lanes.has(diagnostic.params.bpmnId),
+    ),
+    // The save takes the lines of the documents that name such a step along (ADR-0049 §3).
+    ...after.diagnostics.filter(
+      ({ code, params }) =>
+        code === "C4V-DOC-004" &&
+        params.process === process &&
+        typeof params.step === "string" &&
+        gone.has(params.step),
     ),
   ]);
   const delta = diagnosticsDelta(

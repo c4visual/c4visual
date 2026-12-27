@@ -1837,6 +1837,25 @@
       "descriptionScenario": "Neither today's version nor the scenario {{name}} contains it, so the printout is no longer valid. Ask the department for the current instruction.",
       "title": "This document no longer exists"
     },
+    "last": {
+      "help": "After this change these documents no longer belong to any process or step. Decide what happens to them.",
+      "keep": "Keep it for the department",
+      "remove": "Delete it",
+      "title": "Documents without an assignment"
+    },
+    "link": {
+      "action": "Link an existing document",
+      "choose": "Choose a process",
+      "document": "Document",
+      "help": "The document stays in the system it is in. C4visual shows it at the process and opens it there.",
+      "kind": "Kind",
+      "name": "Name",
+      "process": "Process",
+      "step": "Step",
+      "url": "Address in the other system",
+      "urlInvalid": "The address starts with https:// or http://.",
+      "wholeProcess": "Whole process"
+    },
     "list": {
       "allRoles": "All roles",
       "archived": "archived",
@@ -2255,10 +2274,12 @@
       "proposalDescription": "#{{number}} “{{title}}” is waiting for IT to review it. You find it under “My proposals”. Until it is accepted, My area shows {{ref}}."
     },
     "submit": {
+      "answerDocuments": "Decide about the documents first",
       "append": "Add to proposal",
       "appending": "Adding …",
       "commit": "Save",
       "committing": "Saving …",
+      "fillFields": "Fill in all fields first",
       "fixError": "Fix the error first",
       "propose": "Send proposal",
       "proposeAsExpert": "Save as proposal",
@@ -4631,6 +4652,7 @@
         "capabilities": "It no longer supports a capability: {{capabilities}}.",
         "diagram": "Its diagram is deleted.",
         "diagramFile": "The diagram {{file}} is deleted.",
+        "documents": "The assignment of these documents: {{documents}}",
         "nothing": "Nothing but the process itself.",
         "stages": "It leaves its place on the value stream: {{stages}}.",
         "title": "What ends with the process"
@@ -6176,9 +6198,11 @@
       "links": "Links",
       "linksNone": "No links changed.",
       "manualNow": "now without IT (manual)",
+      "orphanDocuments": "These documents lose their assignment to deleted tasks: {{documents}}",
       "orphanLane": "The lane <lane>{{lane}}</lane> no longer exists. Its role {{role}} is removed.",
       "orphanStep": "<task>{{task}}</task> no longer exists. Its link to {{links}} is removed.",
       "orphanStepBare": "<task>{{task}}</task> no longer exists. Its link is removed.",
+      "orphanTask": "<task>{{task}}</task> is gone. The assignment of the documents to it is removed.",
       "orphans": "Links that will be removed",
       "orphansRefused": "The links of deleted tasks could not be removed. Saving waits until they can be.",
       "reads": "reads {{names}}",

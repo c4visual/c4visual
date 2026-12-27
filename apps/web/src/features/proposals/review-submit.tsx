@@ -39,22 +39,33 @@ export interface ReviewBlockers {
   /** Why the commit (and with it the proposal) is disabled: no preview yet, or the gate. */
   readonly commit?: Extract<
     ResourceKey<"ui">,
-    "edit.submit.waitForPreview" | "edit.submit.fixError"
+    | "edit.submit.waitForPreview"
+    | "edit.submit.fixError"
+    | "edit.submit.answerDocuments"
+    | "edit.submit.fillFields"
   >;
   /** Why "Als Vorschlag senden" is disabled: the commit's reason, or the missing title. */
   readonly propose?: Extract<
     ResourceKey<"ui">,
-    "edit.submit.waitForPreview" | "edit.submit.fixError" | "proposals.local.proposal.titleMissing"
+    | "edit.submit.waitForPreview"
+    | "edit.submit.fixError"
+    | "edit.submit.answerDocuments"
+    | "edit.submit.fillFields"
+    | "proposals.local.proposal.titleMissing"
   >;
 }
 
 /**
  * The blockers of a review dialog's footer: both buttons wait for the preview and the "no new
  * errors" gate (`submitBlocker`); "Als Vorschlag senden" also needs a title `createProposal`
- * takes (`ProposalTitle`: 1-120 characters after trimming, one line).
+ * takes (`ProposalTitle`: 1-120 characters after trimming, one line). `question`: the dialog still asks something.
  */
-export function reviewBlockers(state: EditPreviewState, title: string): ReviewBlockers {
-  const commit = submitBlocker(state.status === "ready" ? state.preview : undefined);
+export function reviewBlockers(
+  state: EditPreviewState,
+  title: string,
+  question?: ReviewBlockers["commit"],
+): ReviewBlockers {
+  const commit = question ?? submitBlocker(state.status === "ready" ? state.preview : undefined);
   if (commit !== undefined) return { commit, propose: commit };
   if (!ProposalTitle.safeParse(title).success) {
     return { propose: "proposals.local.proposal.titleMissing" };

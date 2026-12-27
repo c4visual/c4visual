@@ -1837,6 +1837,25 @@
       "descriptionScenario": "Weder der heutige Stand noch das Szenario {{name}} enthält es. Der Ausdruck gilt also nicht mehr. Fragen Sie die Abteilung nach der aktuellen Anweisung.",
       "title": "Dieses Dokument gibt es nicht mehr"
     },
+    "last": {
+      "help": "Diese Dokumente gehören danach zu keinem Prozess und keinem Schritt mehr. Entscheiden Sie, was mit ihnen geschieht.",
+      "keep": "Für die Abteilung behalten",
+      "remove": "Löschen",
+      "title": "Dokumente ohne Zuordnung"
+    },
+    "link": {
+      "action": "Vorhandenes Dokument verknüpfen",
+      "choose": "Prozess wählen",
+      "document": "Dokument",
+      "help": "Das Dokument bleibt in dem System, in dem es liegt. C4visual zeigt es beim Prozess und öffnet es dort.",
+      "kind": "Art",
+      "name": "Name",
+      "process": "Prozess",
+      "step": "Schritt",
+      "url": "Adresse im anderen System",
+      "urlInvalid": "Die Adresse beginnt mit https:// oder http://.",
+      "wholeProcess": "Ganzer Prozess"
+    },
     "list": {
       "allRoles": "Alle Rollen",
       "archived": "archiviert",
@@ -2255,10 +2274,12 @@
       "proposalDescription": "#{{number}} „{{title}}“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von {{ref}}."
     },
     "submit": {
+      "answerDocuments": "Erst über die Dokumente entscheiden",
       "append": "Zum Vorschlag hinzufügen",
       "appending": "Wird hinzugefügt …",
       "commit": "Speichern",
       "committing": "Wird gespeichert …",
+      "fillFields": "Erst alle Felder ausfüllen",
       "fixError": "Erst den Fehler beheben",
       "propose": "Vorschlag senden",
       "proposeAsExpert": "Als Vorschlag speichern",
@@ -4631,6 +4652,7 @@
         "capabilities": "Er unterstützt danach keine Fähigkeit mehr: {{capabilities}}.",
         "diagram": "Sein Diagramm wird gelöscht.",
         "diagramFile": "Das Diagramm {{file}} wird gelöscht.",
+        "documents": "Die Zuordnung dieser Dokumente: {{documents}}",
         "nothing": "Nichts außer dem Prozess selbst.",
         "stages": "Er verlässt seinen Platz im Wertstrom: {{stages}}.",
         "title": "Was mit dem Prozess endet"
@@ -6176,9 +6198,11 @@
       "links": "Verknüpfungen",
       "linksNone": "Keine Verknüpfungen geändert.",
       "manualNow": "jetzt ohne IT (von Hand)",
+      "orphanDocuments": "Diese Dokumente verlieren ihre Zuordnung zu gelöschten Aufgaben: {{documents}}",
       "orphanLane": "Die Lane <lane>{{lane}}</lane> gibt es nicht mehr. Ihre Rolle {{role}} wird entfernt.",
       "orphanStep": "<task>{{task}}</task> gibt es nicht mehr. Die Verknüpfung mit {{links}} wird entfernt.",
       "orphanStepBare": "<task>{{task}}</task> gibt es nicht mehr. Die Verknüpfung wird entfernt.",
+      "orphanTask": "<task>{{task}}</task> gibt es nicht mehr. Die Zuordnung der Dokumente dazu wird entfernt.",
       "orphans": "Verknüpfungen, die entfernt werden",
       "orphansRefused": "Die Verknüpfungen gelöschter Aufgaben ließen sich nicht entfernen. Gespeichert werden kann erst, wenn das geht.",
       "reads": "liest {{names}}",

@@ -47,6 +47,7 @@ import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import { LinkDocumentButton } from "../documents/link-document-dialog";
 import { type ProcessDocuments, processDocuments } from "../documents/process-documents";
 import {
   type InstructionStep,
@@ -896,6 +897,17 @@ function Journey(props: {
                     step={instructionStep}
                     visible={visible}
                     className="min-h-0 flex-1"
+                    action={
+                      <LinkDocumentButton
+                        key={instructionStep.chosen?.id ?? ""}
+                        currentRef={currentRef}
+                        compiled={props.compiled}
+                        process={props.process.key}
+                        step={instructionStep.chosen?.id}
+                        inline
+                        className="px-[18px] py-3"
+                      />
+                    }
                   />
                 ),
               }}

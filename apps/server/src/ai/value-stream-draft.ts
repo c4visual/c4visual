@@ -308,6 +308,20 @@ export async function planDraft(
   operations: readonly EditOperation[],
   valueStream: ValueStreamKey,
 ): Promise<PlannedDraft> {
+  // `removeStep` only on a process that has a diagram, also on a head the draft was not made on: before the plan, which
+  // would ask about the documents of a step that really goes.
+  const { result: base } = await deps.models.readCompiled(head);
+  for (const [index, operation] of operations.entries()) {
+    if (operation.op !== "removeStep") continue;
+    const element = base.model.elements[operation.process as ElementKey] as
+      | { readonly kind: string; readonly bpmnFile?: string }
+      | undefined;
+    if (element?.kind !== "process" || element.bpmnFile === undefined)
+      return {
+        kind: "refused",
+        refusal: { reason: "step_without_bpmn", index, op: operation.op, key: operation.process },
+      };
+  }
   let plan: EditPlan;
   try {
     plan = await planEdits(deps.models, head, operations);
@@ -324,18 +338,6 @@ export async function planDraft(
         },
       };
     throw error;
-  }
-  // `removeStep` only on a process that has a diagram, also on a head the draft was not made on.
-  for (const [index, operation] of operations.entries()) {
-    if (operation.op !== "removeStep") continue;
-    const element = plan.base.model.elements[operation.process as ElementKey] as
-      | { readonly kind: string; readonly bpmnFile?: string }
-      | undefined;
-    if (element?.kind !== "process" || element.bpmnFile === undefined)
-      return {
-        kind: "refused",
-        refusal: { reason: "step_without_bpmn", index, op: operation.op, key: operation.process },
-      };
   }
   if (plan.paths.length === 0) return { kind: "refused", refusal: { reason: "no_changes" } };
   if (!plan.gate.passes)

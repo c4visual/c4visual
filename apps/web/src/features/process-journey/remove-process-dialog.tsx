@@ -189,6 +189,9 @@ function Ends(props: { readonly view: RemoveProcessView; readonly technical: boo
       t("explore.removeProcess.ends.stages", { stages: view.places.map(placeText).join(", ") }),
     );
   }
+  if (view.documents.length > 0) {
+    lines.push(t("explore.removeProcess.ends.documents", { documents: view.documents.join(", ") }));
+  }
   return (
     <DialogSection title={t("explore.removeProcess.ends.title")}>
       {lines.length === 0 ? (

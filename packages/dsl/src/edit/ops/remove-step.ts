@@ -7,7 +7,7 @@ import type { LinkedWorkspace } from "../../link.js";
 import { isEditFailure, type PlanResult } from "../failure.js";
 import { removeNodes } from "../primitives.js";
 import { createWorkspaceEdit } from "../text-edit.js";
-import { lostLines, REMOVE_WHOLE, unusedTexts } from "./document-lines.js";
+import { lostLines, unusedTexts, wholeRemovals } from "./document-lines.js";
 import type { PlanHints } from "./index.js";
 import { isDrawn, processToEdit } from "./process.js";
 
@@ -41,10 +41,7 @@ export function planRemoveStep(
     files: [
       { file, edits },
       ...[...lost.lines].map(([path, lines]) => ({ file: path, edits: removeNodes(lines) })),
-      ...lost.removed.map((document) => ({
-        file: document.file,
-        edits: removeNodes([document.node], REMOVE_WHOLE),
-      })),
+      ...wholeRemovals(lost.removed),
     ],
     deletes: unusedTexts(linked, lost.removed, hints),
   });

@@ -14,9 +14,16 @@
 
 import { type ProposalSummary, ROUTES } from "@c4visual/api-contract";
 import type { BpmnFlowNode } from "@c4visual/bpmn";
-import type { CompanyModel, Process, ProcessKey, ProcessStep } from "@c4visual/model";
+import {
+  type CompanyModel,
+  elementsOfKind,
+  type LastLineAnswer,
+  type Process,
+  type ProcessKey,
+  type ProcessStep,
+} from "@c4visual/model";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
@@ -28,6 +35,12 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { DeltaTable, deltaRows, MAX_DELTA_ROWS } from "../diagnostics/delta-table";
 import { type DiagnosticLabels, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import {
+  type AskedDocument,
+  type DocumentAnswers,
+  LastDocumentsQuestion,
+  lastLineAnswer,
+} from "../documents/last-documents";
 import { type SaveProblem, saveProblem, saveProblemParams } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { nameOf, qualifiedName } from "../views/names";
@@ -36,6 +49,7 @@ import { Chip } from "../views/ui/panel";
 import { flowsSentence, messageFlowsSentence, typeName, unnamedLane } from "./diagram-names";
 import { idMarks } from "./diagram-sentence";
 import { changeText, type LinkNames, linkText, linkWords, stepChangeWords } from "./link-words";
+import { orphanCount } from "./live-findings";
 import {
   diagramChanges,
   hasChanges,
@@ -88,8 +102,8 @@ export interface ProcessSaveDialogProps {
   readonly processName: string;
   /** The loaded commit's model: names of what the save removes. */
   readonly baseModel: CompanyModel;
-  /** Works out the save once per opening (`prepareProcessSave`). */
-  readonly prepare: () => Promise<ProcessSavePreparation>;
+  /** Works out the save once per opening, and again with an answer it asked for (`prepareProcessSave`). */
+  readonly prepare: (answer?: LastLineAnswer) => Promise<ProcessSavePreparation>;
   readonly onClose: () => void;
   /** The ref moved meanwhile (`ref_changed`, `proposal_changed`): the page updates first. */
   readonly onRefChanged: () => void;
@@ -112,23 +126,28 @@ export function ProcessSaveDialog(props: ProcessSaveDialogProps) {
   );
 }
 
+/** The save flow's preparation, as it runs. */
 type Preparation =
   { readonly kind: "preparing" } | { readonly kind: "failed" } | ProcessSavePreparation;
 
-function usePreparation(prepare: () => Promise<ProcessSavePreparation>): Preparation {
+function usePreparation(
+  prepare: ProcessSaveDialogProps["prepare"],
+  answer: LastLineAnswer | undefined,
+): Preparation {
   const [state, setState] = useState<Preparation>({ kind: "preparing" });
-  // Once per opening (the flow remounts for the next one).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the opening is the trigger
+  // Once per opening (the flow remounts for the next one) and per answer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the opening and the answer are the triggers
   useEffect(() => {
     let current = true;
-    prepare().then(
+    setState({ kind: "preparing" });
+    prepare(answer).then(
       (result) => current && setState(result),
       () => current && setState({ kind: "failed" }),
     );
     return () => {
       current = false;
     };
-  }, []);
+  }, [answer]);
   return state;
 }
 
@@ -140,7 +159,26 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
   const technical = audience === "expert";
   const { mode, currentRef, baseCommit } = props;
   const ref = refDisplayName(currentRef);
-  const preparation = usePreparation(props.prepare);
+  // The documents a preparation asked about stay on screen with their answers; it runs again once all are answered.
+  const [asked, setAsked] = useState<readonly AskedDocument[]>([]);
+  const [answers, setAnswers] = useState<DocumentAnswers>({});
+  const answer = useMemo(
+    () =>
+      lastLineAnswer(
+        asked.map(({ key }) => key),
+        answers,
+      ),
+    [asked, answers],
+  );
+  const preparation = usePreparation(props.prepare, answer);
+  const asking = preparation.kind === "asks" ? preparation.documents : undefined;
+  useEffect(() => {
+    if (asking === undefined) return;
+    setAsked((before) => {
+      const more = asking.filter(({ key }) => before.every((known) => known.key !== key));
+      return more.length === 0 ? before : [...before, ...more];
+    });
+  }, [asking]);
   const ready = preparation.kind === "ready" ? preparation : undefined;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -268,6 +306,17 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
           <GateChip preparation={preparation} />
         </div>
         <GateNote preparation={preparation} labels={labels.after} />
+        {asked.length > 0 && (
+          <LastDocumentsQuestion
+            documents={asked}
+            answers={answers}
+            onAnswer={(key, next) => {
+              setProblem(null);
+              setAnswers((before) => ({ ...before, [key]: next }));
+            }}
+            disabled={pending !== undefined}
+          />
+        )}
 
         {ready !== undefined && (
           <>
@@ -284,6 +333,12 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
                             : "editor.save.change.modified",
                         )}
                       </Chip>
+                    </li>
+                  ))}
+                  {ready.changes.delete.map((path) => (
+                    <li key={path} className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs">{path}</span>
+                      <Chip>{t("editor.save.change.deleted")}</Chip>
                     </li>
                   ))}
                 </ul>
@@ -306,7 +361,7 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
             <DialogSection title={t("processEdit.saveDialog.links")}>
               <LinkList ready={ready} technical={technical} />
             </DialogSection>
-            {(ready.orphans.steps.length > 0 || ready.orphans.lanes.length > 0) && (
+            {orphanCount(ready.orphans) > 0 && (
               <DialogSection title={t("processEdit.saveDialog.orphans")}>
                 <OrphanList ready={ready} technical={technical} />
               </DialogSection>
@@ -686,6 +741,16 @@ function OrphanList(props: { readonly ready: PreparedProcessSave; readonly techn
   const { model } = ready.orphaned;
   const process: Process | undefined = ready.orphaned.process ?? ready.before.process;
   const strong = <b className="text-text" />;
+  const { t } = useTranslation();
+  const gone = new Set([...ready.orphans.steps, ...ready.orphans.tasks]);
+  // Every document whose line goes along, also one that keeps another (#562).
+  const documents = elementsOfKind(model, "document")
+    .filter(({ describes }) =>
+      describes.some(
+        ({ target, step }) => target === process?.key && step !== undefined && gone.has(step),
+      ),
+    )
+    .map(({ name }) => name);
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
       {ready.orphans.steps.map((id) => {
@@ -714,6 +779,18 @@ function OrphanList(props: { readonly ready: PreparedProcessSave; readonly techn
           </p>
         );
       })}
+      {ready.orphans.tasks.map((id) => (
+        <p key={`task:${id}`}>
+          <Trans
+            i18nKey="processEdit.saveDialog.orphanTask"
+            values={{ task: names.node(id) }}
+            components={{ task: strong }}
+          />
+        </p>
+      ))}
+      {documents.length > 0 && (
+        <p>{t("processEdit.saveDialog.orphanDocuments", { documents: documents.join(", ") })}</p>
+      )}
       {ready.orphans.lanes.map((id) => {
         const lane = process?.lanes.find((candidate) => candidate.id === id);
         return (

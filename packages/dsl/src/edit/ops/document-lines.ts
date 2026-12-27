@@ -15,15 +15,14 @@ import { resolveRelativePath } from "../../model-builder.js";
 import { compareStrings, elementKeyOf, referenceKey } from "../../names.js";
 import { type DeclarationMatch, statementsOf } from "../declarations.js";
 import { editFailure } from "../failure.js";
+import { removeNodes } from "../primitives.js";
+import type { FileEdits } from "../text-edit.js";
 import { isDepartmentFile } from "./department.js";
 import type { PlanHints } from "./index.js";
 
 type Workspace = Pick<LinkedWorkspace, "files">;
 
 export type DescribesLine = ast.DescribesStatement | ast.DescribesInterfaceStatement;
-
-/** How a whole declaration goes: with its comments and one adjacent blank line. */
-export const REMOVE_WHOLE = { leadingComments: true, blankLines: "collapse" } as const;
 
 /** The `describes` lines of a document, in written order. */
 export function describesLines(document: ast.Document): DescribesLine[] {
@@ -93,6 +92,20 @@ export function lostLines(
     });
   }
   return { lines, removed };
+}
+
+/**
+ * The edits that remove whole declarations, by file, all of one file together: two that stand next to each other share
+ * the blank line between them, and separate removals would overlap there.
+ */
+export function wholeRemovals(gone: readonly DeclarationMatch<AstNode>[]): FileEdits[] {
+  return [...new Set(gone.map(({ file }) => file))].map((file) => ({
+    file,
+    edits: removeNodes(
+      gone.filter((match) => match.file === file).map(({ node }) => node),
+      { leadingComments: true, blankLines: "collapse" },
+    ),
+  }));
 }
 
 /**

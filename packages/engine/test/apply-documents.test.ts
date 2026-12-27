@@ -68,6 +68,14 @@ test("a document goes with its text, and nothing is left to report", async () =>
   expect(blind.deleted).toEqual([]);
 });
 
+test("the plan of a deletion is another one once the text changed (ADR-0022: confirm again)", async () => {
+  const remove = [{ op: "removeDocument", document: "document:lager.scan" }] as const;
+  const { planHash } = await apply(remove);
+  expect((await apply(remove)).planHash).toBe(planHash);
+  const changed = [documentFileOf(BOTH, "b\n"), documentFileOf(SCAN, "changed\n")];
+  expect((await apply(remove, { documents: changed })).planHash).not.toBe(planHash);
+});
+
 test("a later operation of the batch sees the text as gone", async () => {
   const applied = await apply([
     { op: "removeDocument", document: "document:lager.scan" },
