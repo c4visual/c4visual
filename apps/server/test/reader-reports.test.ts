@@ -439,6 +439,45 @@ describe("a report outlives its version", () => {
     ]);
   });
 
+  test("a new scenario that has the name of a merged one keeps its reports, also after an update from main", async () => {
+    const s = await world();
+    const base = await s.head();
+    const goLive = async () => {
+      const made = await s.ok(
+        s.call(s.expert, "POST", "/api/v1/scenarios/neues-erp/proposals", {
+          title: "Go-live",
+          expectedHead: await s.head(SCENARIO),
+        }),
+        201,
+      );
+      await s.merge(s.expert, made as Awaited<ReturnType<typeof s.propose>>);
+    };
+    await goLive();
+    // The scenario still stands where it went live: what is read there is on main.
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO, text: "erstes" });
+    const refs = async () =>
+      Object.fromEntries((await s.list(s.keyuser)).map(({ text, ref }) => [text, ref]));
+    expect(await refs()).toEqual({ erstes: "main" });
+
+    await s.ok(s.call(s.expert, "POST", "/api/v1/scenarios/neues-erp/archive"), 200);
+    // From an older version, as from a snapshot: the one that was merged contains it.
+    await s.workspace.createBranch(SCENARIO, base);
+    await s.report(s.viewer, DOCUMENT, { ref: SCENARIO, text: "zweites" });
+    expect(await refs()).toEqual({ erstes: "main", zweites: SCENARIO });
+    await s.commit(s.expert, { "catalog/neu.c4v": "// Neu\n" }, { ref: SCENARIO });
+    await s.ok(
+      s.call(s.expert, "POST", "/api/v1/scenarios/neues-erp/refresh", {
+        expectedHead: await s.head(SCENARIO),
+        expectedMainHead: await s.head(),
+      }),
+      200,
+    );
+    expect(await refs()).toEqual({ erstes: "main", zweites: SCENARIO });
+    // Its own go-live takes them along.
+    await goLive();
+    expect(await refs()).toEqual({ erstes: "main", zweites: "main" });
+  });
+
   test("an archived scenario: to main under main's name, and a new one of the same name does not get them", async () => {
     const s = await world();
     await s.commit(

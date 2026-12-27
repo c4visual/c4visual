@@ -29,7 +29,8 @@ gone step at its process.
 
 **When a version ends** `settle` moves its rows by the state of the proposal or scenario, before every read: nothing depends on
 having heard of the end. `settledAudit` also settles when a branch is deleted, since a scenario of the same name may follow. Of a
-scenario merged into `main` that lives on, only what was read up to the go-live (`source_head`) moves.
+scenario merged into `main` that lives on, only what was read up to the go-live (`source_head`) moves. A proposal of an earlier scenario of the same name does not count: its
+`source_head` is not on the line of the living branch (`RefHistory.indexOf`).
 
 **The department** follows a rename (`followRenames`, `onKeysRenamedOnMain`); one that came in meanwhile with the next `upkeep`.
 
