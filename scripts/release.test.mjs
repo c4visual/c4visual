@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import {
+  acceptedRun,
   assertReleaseGates,
   assertTagCommit,
   changelogProblems,
@@ -190,6 +191,23 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
     expect(result.stdout, event).toContain("kubernetes=true\n");
     expect(result.stdout, event).toContain("extension=true\n");
+  }
+});
+
+test("the release takes the green run of main on the tagged commit, and waits for no other", () => {
+  const run = { head_sha: sha, event: "push", status: "completed", conclusion: "success" };
+  const main = { ...run, id: 1, head_branch: "main" };
+  // As with 0.6.0: a run that the tag started was still going when both preflights passed.
+  const ofTag = { ...run, id: 2, head_branch: "v1.2.3", status: "in_progress", conclusion: null };
+  expect(acceptedRun([ofTag, main], "ci.yml", sha)).toBe(main);
+  expect(acceptedRun([main], "ci.yml", sha)).toBe(main);
+  for (const other of [
+    ofTag,
+    { ...main, conclusion: "failure" },
+    { ...main, head_sha: "b".repeat(40) },
+    { ...main, event: "pull_request" },
+  ]) {
+    expect(acceptedRun([other], "ci.yml", sha)).toBeUndefined();
   }
 });
 
@@ -581,6 +599,7 @@ test("the image tag latest moves after the release, only to a stable one that Gi
     'gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name',
     '"$newest" != "$GITHUB_REF_NAME"',
     'node scripts/release.mjs latest "$version" <<< "$images"',
+    "::error::The image tag latest stays where it is",
     'if [[ "$step" == move ]]; then',
     'docker buildx imagetools create --tag "$name:latest" "$name@$digest"',
     'test "sha256:$remote" = "$digest"',

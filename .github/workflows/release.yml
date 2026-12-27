@@ -326,8 +326,12 @@ jobs:
             exit 1
           fi
           # Never to a lower version: an install that follows the tag would refuse its own database.
-          images=$(docker buildx imagetools inspect --format '{{json .Image}}' "$name:latest")
-          step=$(node scripts/release.mjs latest "$version" <<< "$images")
+          # What latest names cannot be read, or is higher: nothing is written.
+          if ! images=$(docker buildx imagetools inspect --format '{{json .Image}}' "$name:latest") ||
+            ! step=$(node scripts/release.mjs latest "$version" <<< "$images"); then
+            echo "::error::The image tag latest stays where it is (the reason is above). The release $version is complete without it."
+            exit 1
+          fi
           # One index as the only source is copied unchanged, so latest has the signed digest.
           if [[ "$step" == move ]]; then
             docker buildx imagetools create --tag "$name:latest" "$name@$digest"

@@ -289,17 +289,24 @@ function api(path) {
     execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
   );
 }
-function successfulRun(repo, workflow, sha) {
-  const runs = api(
-    `repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=100`,
-  ).workflow_runs;
-  const run = runs.find(
+/**
+ * The finished green run of `workflow` on exactly `sha`, of the runs GitHub lists: for CI the one `main` got
+ * from the merge, or one started by hand. A run that is still going is passed over, never waited for.
+ */
+export const acceptedRun = (runs, workflow, sha) =>
+  runs.find(
     (run) =>
       run.head_sha === sha &&
       run.status === "completed" &&
       run.conclusion === "success" &&
       (workflow === "images.yml" || run.event === "push" || run.event === "workflow_dispatch"),
   );
+
+function successfulRun(repo, workflow, sha) {
+  const runs = api(
+    `repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=100`,
+  ).workflow_runs;
+  const run = acceptedRun(runs, workflow, sha);
   if (!run) return null;
   return { ...run, jobs: api(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`).jobs };
 }
