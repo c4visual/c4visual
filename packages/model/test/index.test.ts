@@ -112,6 +112,7 @@ test("the package exports exactly the documented runtime API", () => {
     "diagnosticsDelta",
     "dialectOfTechnology",
     "diff",
+    "documentChanges",
     "documentFacts",
     "documentFileOf",
     "documentFolder",

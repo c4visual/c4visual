@@ -358,6 +358,11 @@ export class RefHistory {
     return (this.since.get(commit) ?? -1) >= index;
   }
 
+  /** The index of the oldest version that contains `commit`, or `undefined`. */
+  oldestWith(commit: string): number | undefined {
+    return this.since.get(commit);
+  }
+
   /** The place of a commit on the line, or `undefined`. */
   indexOf(commit: string): number | undefined {
     const index = this.since.get(commit);
@@ -486,6 +491,23 @@ export class RefHistory {
           }
         }
         found.push({ name: to, since: step.commit, until: undefined, gone: false, likely });
+      }
+      for (const known of names) {
+        // Given to another element: whatever bore the name before was deleted. Not where it was still there, since a `local`
+        // element mapped onto one of the catalog takes the name of that one without ending it.
+        const given =
+          !known.gone &&
+          known.until === undefined &&
+          this.reaches(step.commit, known.since) &&
+          step.commit !== known.since &&
+          [...step.later].some(
+            ([from, to]) =>
+              to === known.name && !names.some((one) => one.name === from && !one.gone),
+          );
+        if (!given) continue;
+        const [before] = this.parentsOf(step.commit);
+        if (steps !== this.graph.keys || before === undefined) continue;
+        if (!this.graph.existed(before, known.name)) known.gone = true;
       }
       names.push(...found);
     }
@@ -804,6 +826,18 @@ async function changing(
     }),
     whole ? Number.POSITIVE_INFINITY : from + LINE_PAGE - 1,
   );
+}
+
+/** The places on the history's line of the newest `limit` commits from `from` on that changed one of `paths`, newest first. */
+export async function commitsTouching(
+  models: HistoryModels,
+  history: RefHistory,
+  from: number,
+  paths: readonly string[],
+  limit: number,
+): Promise<number[]> {
+  const { found } = await changing(models, history, from, paths, null, limit);
+  return found.flatMap(({ commit }) => history.indexOf(commit) ?? []).sort((a, b) => a - b);
 }
 
 interface Candidate {

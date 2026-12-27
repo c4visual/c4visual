@@ -2,6 +2,7 @@
  * The page „Anleitungen“ (#560) as data: which documents belong to which process, department and role. Mein Bereich
  * shows the same groups for its department. Pure functions of the compiled model.
  */
+import type { DocumentStatesResponse } from "@c4visual/api-contract";
 import {
   type CompanyModel,
   compareElementKeys,
@@ -23,6 +24,27 @@ import { departmentsBelow } from "../process-journey/process-map-search";
 export const INSTRUCTION_LISTS = ["instructions", "tests", "systems"] as const;
 
 export type InstructionList = (typeof INSTRUCTION_LISTS)[number];
+
+/**
+ * How a text stands, as the page filters it (#571): approved or taken over for its step as it is now, or `changed`, when
+ * the step or system is another one since.
+ */
+export const INSTRUCTION_STATES = ["approved", "taken-over", "changed"] as const;
+
+export type InstructionState = (typeof INSTRUCTION_STATES)[number];
+
+/** The documents whose text stands as chosen; `undefined`: all, as long as nothing is chosen. */
+export function documentsInState(
+  states: Iterable<DocumentStatesResponse["documents"][number]> | undefined,
+  state: InstructionState | undefined,
+): ReadonlySet<string> | undefined {
+  if (state === undefined) return undefined;
+  return new Set(
+    [...(states ?? [])]
+      .filter((one) => (one.changed ? "changed" : one.state) === state)
+      .map(({ document }) => document),
+  );
+}
 
 /** A document in the group of one process or system. */
 export interface GroupedDocument {
@@ -49,6 +71,8 @@ export interface InstructionFilter {
   /** Only documents of a process or step this role performs. */
   readonly role?: RoleKey | undefined;
   readonly query?: string | undefined;
+  /** Only these ({@link documentsInState}). */
+  readonly among?: ReadonlySet<string> | undefined;
 }
 
 type Workspace = { readonly model: CompanyModel; readonly stepSequences: StepSequences };
@@ -142,6 +166,7 @@ export function instructionGroups(
   const groups = new Map<ElementKey | undefined, GroupedDocument[]>();
   for (const { document, list, roles, targets } of entriesOf(workspace)) {
     if (filter.list === "department" ? list === "systems" : list !== filter.list) continue;
+    if (filter.among?.has(document.key) === false) continue;
     if (list !== "systems") {
       if (departments !== undefined && !departments.has(document.department as OrgKey)) continue;
       if (filter.role !== undefined && !roles.has(filter.role)) continue;

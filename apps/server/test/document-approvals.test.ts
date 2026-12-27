@@ -1443,11 +1443,11 @@ describe("one text recorded twice", () => {
     expect(told(basis)[1]).toEqual(expect.arrayContaining(["system element:neu", "changed true"]));
   });
 
-  test("the same text and line on main and in a scenario: the approval keeps its own facts", async () => {
+  test("the same text and line on main and in a scenario: whoever let it in for the step as it is now is named", async () => {
     const s = await start();
     await scenario(s);
     const lines = einkauf({ describes: BOTH_STEPS });
-    await commit(s, s.expert, SCENARIO, {
+    const forNew = await commit(s, s.expert, SCENARIO, {
       [TEXT_FILE]: "Gleich.\n",
       [EINKAUF]: lines.replace("{ manual }", "{ system neu }"),
     });
@@ -1456,12 +1456,15 @@ describe("one text recorded twice", () => {
       expectedHead: await s.workspace.resolve(SCENARIO),
       expectedMainHead: given,
     });
+    // Kai approved the text for the step by hand: until the scenario arrives that is what main has.
+    expect((await textAt(s, "main")).approval).toMatchObject({ person: "Kai Keyuser" });
     await intoMain(s, s.expert);
     for (const ref of [SCENARIO, "main"]) {
-      const { approval, basis } = await textAt(s, ref);
-      expect(approval, ref).toMatchObject({ person: "Kai Keyuser", commit: given });
-      expect(basis.map(({ commit }) => commit)).toEqual([given, given]);
-      expect(told(basis)[1]?.join(" ")).toContain("manual");
+      const { approval, basis, standing } = await textAt(s, ref);
+      expect(approval, ref).toMatchObject({ person: "Eva Expertin", commit: forNew });
+      expect(basis.map(({ commit }) => commit)).toEqual([forNew, forNew]);
+      expect(told(basis)[1]?.join(" ")).toContain("system element:neu");
+      expect(standing.changes).toEqual([]);
     }
   });
 

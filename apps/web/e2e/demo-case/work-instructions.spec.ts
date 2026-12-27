@@ -1,6 +1,7 @@
 // One case from start to end on the demo company (#565), which later releases extend: Einkauf brings in a Word file for
 // a step of Procure-to-Pay, an Expert merges the proposal, and a viewer finds the instruction, reads it and sees who
-// took it over, on its page and beside the process.
+// took it over, on its page and beside the process. The department says that the text holds; then its step gets another
+// system, the text says so by itself, and the department confirms it again (#571).
 //
 // The Playwright project `demo-case` on a stack of its own (`pnpm e2e --demo -- --project demo-case`, CI job e2e): the
 // case changes `main`, and the guides' screenshots of the other demo stack show `main` as it was loaded.
@@ -10,7 +11,7 @@ import { OIDC_USERS, signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
 import { screenPicture, wordFile } from "../support/word";
-import { confirmMerge } from "../support/writes";
+import { confirmMerge, workspace } from "../support/writes";
 
 // Each test needs what the one before made; after a failure the rest is skipped.
 test.describe.configure({ mode: "serial" });
@@ -29,6 +30,8 @@ const LINES = [
 const COMPANY = t("shell.signIn.oidc.generic");
 
 let proposal = "";
+/** The document's page. */
+let address = "";
 
 async function shot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, {
@@ -141,6 +144,7 @@ test("a viewer finds the instruction, on its page and beside the process", async
   };
   await expect(page.getByRole("heading", { level: 1 })).toContainText(NAME);
   await reads(page);
+  address = new URL(page.url()).pathname;
   await shot(page, info, "4-document");
 
   await page.goto("/r/main/process/p2p");
@@ -150,4 +154,89 @@ test("a viewer finds the instruction, on its page and beside the process", async
   await rail.getByRole("tab", { name: t("documents.process.title") }).click();
   await reads(rail);
   await shot(page, info, "5-beside-the-process");
+});
+
+const KEYUSER = OIDC_USERS["keyuser-einkauf"].name;
+/** A text of the page up to its date. */
+const upToDate = (key: "documents.approval.approved" | "documents.standing.confirmed") =>
+  (t(key, { person: KEYUSER, date: "|" }).split("|")[0] as string).trim();
+
+test("the Key-User says that the text holds: it is approved", async ({ page }, info) => {
+  await signIn(page, "keyuser-einkauf", address, COMPANY);
+  await page.getByRole("button", { name: t("documents.standing.confirm"), exact: true }).click();
+  await expect(page.locator("[data-approval]")).toContainText(
+    upToDate("documents.approval.approved"),
+  );
+  await expect(page.locator("[data-document-standing]")).toHaveAttribute(
+    "data-document-standing",
+    "holds",
+  );
+  // The list of versions beside it names the same person.
+  const versions = page.getByRole("region", { name: t("documents.versions.title"), exact: true });
+  await expect(versions.getByRole("listitem").first()).toContainText(
+    upToDate("documents.approval.approved"),
+  );
+  await shot(page, info, "6-approved");
+});
+
+test("the step gets another system: the text says so, and the department confirms it again", async ({
+  page,
+  browser,
+}, info) => {
+  await signIn(page, "expert", "/r/main/landscape", COMPANY);
+  const { commit, files } = await workspace(page, "main");
+  const path = "departments/einkauf/einkauf.c4v";
+  const before = files.get(path) ?? "";
+  const changed = before.replace(/(step versenden "[^"]*" \{\s+system )edi/, "$1erp.einkauf");
+  expect(changed).not.toBe(before);
+  const made = await page.request.post("/api/v1/proposals", {
+    data: {
+      title: "Bestellungen gehen direkt aus dem ERP hinaus",
+      target: "main",
+      baseCommit: commit,
+      changes: { upsert: [{ path, content: changed }] },
+      origin: "editor",
+    },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  const { number, head } = await made.json();
+  const merged = await page.request.post(`/api/v1/proposals/${number}/merge`, {
+    data: { expectedHead: head, expectedTargetHead: commit },
+  });
+  expect(merged.status(), await merged.text()).toBe(200);
+
+  // Everybody sees it: in „Anleitungen“, found by the state, and on the page with what changed and since when.
+  await page.goto("/r/main/instructions");
+  await page
+    .getByLabel(t("documents.standing.filter.label"), { exact: true })
+    .selectOption({ label: t("documents.standing.filter.changed") });
+  await expect(page).toHaveURL(/state=changed/);
+  const mark = t("documents.standing.step.approved");
+  await expect(page.locator("[data-standing-mark]")).toHaveText([mark]);
+  await shot(page, info, "7-instructions-changed");
+  await page.getByRole("link", { name: NAME, exact: true }).click();
+  const standing = page.locator("[data-document-standing]");
+  await expect(standing.getByText(mark, { exact: true })).toBeVisible();
+  const line = standing.getByRole("listitem");
+  await expect(line).toHaveCount(1);
+  await expect(line).toContainText(STEP);
+  await expect(
+    line.getByRole("link", { name: t("documents.standing.proposal", { number }), exact: true }),
+  ).toBeVisible();
+  // An Expert reads it, but the department has a Key-User who confirms.
+  const click = { name: t("documents.standing.confirm"), exact: true };
+  await expect(page.getByRole("button", click)).toHaveCount(0);
+
+  const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const theirs = await other.newPage();
+  await signIn(theirs, "keyuser-einkauf", address, COMPANY);
+  await expect(theirs.getByRole("button", click)).toBeVisible();
+  await shot(theirs, info, "8-changed");
+  await theirs.getByRole("button", click).click();
+  await expect(theirs.locator("[data-confirmation]")).toContainText(
+    upToDate("documents.standing.confirmed"),
+  );
+  await expect(theirs.getByRole("button", click)).toHaveCount(0);
+  await shot(theirs, info, "9-confirmed");
+  await other.close();
 });

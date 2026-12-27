@@ -32,7 +32,8 @@ between that commit and the version, must be the document's (`RefHistory.laterKe
 a renamed one's old key inherits nothing.
 
 **`RefHistory`** (`history.ts`) reads a head's whole commit graph once (`git rev-list --parents`) and the renames
-and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain. One on another
+and moves of the app's own commits; the last eight heads stay in memory. A rename that follows a commit is certain. A
+name a later rename gives to another element ends for the one that bore it, unless it was still there (a mapped `local`). One on another
 side of a merge is about the same element when the version both sides left from had that name (`Graph.existed`, read
 on demand by `settle`); the old name stays possible, since a conflict may have been decided for it, and then the
 text decides. After conflicting renames on both sides and a further one a name may stay unknown: the text then
@@ -64,6 +65,33 @@ one `ls-tree` per head. One head or document that fails is logged and costs the 
 what the app renamed it to since (`keysSince`). A key of a scenario means the scenario's document, and `main`'s is its
 counterpart through the version both left from (`across`): while a scenario is open one key can stand for two
 documents. An archived scenario opens nothing, but its renames still lead to `main`.
+
+**How a text stands** (`standing.ts`, #571) is one pure function, `standingOf`, for the page (`approvalAt`) and for all texts of a
+version (`statesAt`). It takes the stored records, the compiled version and the names (`VersionNames`: a `RefHistory`, or
+`namesInProposal` for a proposal as it will be once merged). Of all words that count, approvals and confirmations, the
+first in the order of their weight whose facts match the present ones wins; without one the weightiest, and
+`documentChanges` (`@c4visual/model`) tells the difference. A line is compared with the facts of its attachment when that came
+after the word; of two attachments beside each other the one that fits. Lines the document has no longer count only while nothing
+recorded that it gave them up and only for a step that is gone. Rows of `document_facts` with a `line` say so and hold no facts:
+`given-up`, which `recordUpdate` writes at every update that leaves a former line without one, also when the text came with a merge, and
+`kept`, which ends such a row when a merge brought it for a line the document names still. What was given up before that was recorded
+(0.6.0, a push nobody saw, an adopted repository) `sweepGivenUp` looks up in the history after each sweep, only for a text that names a step as
+gone it does not describe. `asPresent` leaves one name of several: the likeliest the version has.
+
+**`statesAt` says what the page says** (`test/document-standing-cases.test.ts` compares them). It reads no older version but where
+`settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts without a record. The states are kept in
+memory by head, target and `revision`: every ref update and every stored record raises it (`recordsChanged`).
+
+**`DocumentConfirmations`** (`confirmations.ts`) is the one writer of `document_confirmations`. No `authorizeChange`: no file changes, as
+with process comments. `confirm` in the answer of `documentText` is a hash of the text, the present facts by key and
+the steps shown as gone; the click sends it back, so a change nobody saw is refused.
+
+**Since when** (`change-origins.ts`): back from the head over the commits of the ref's line that touched the files of the step, until the
+version before one of them does not have what is there now. So a change that went away and came back is told by its last commit. A version that
+cannot be read is passed over. At most `MAX_ORIGIN_VERSIONS` are looked at for a document, compiled through `ModelService.compileOld`, which
+keeps nothing; what they say about processes and systems stays in memory for the next document of the same step. Kept in
+`document_change_origins` (it may be emptied); a kept answer counts only for a version whose own line goes through its `head`, and
+only for the way before it.
 
 **In a proposal** a text word for word as in the branch it is for has the approval from there; one the proposal did not
 touch has that of its own start; every other one has none, also a text of long ago (`beforeProposal`).

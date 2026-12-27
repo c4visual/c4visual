@@ -16,6 +16,26 @@ export const documentVersionsQuery = (ref: string, key: DocumentKey) =>
     queryFn: ({ signal }) => callApi(ROUTES.documentVersions, { params: { ref, key }, signal }),
   });
 
+/** Third part of the key of {@link documentStatesQuery}. */
+export const DOCUMENT_STATES = "document-states";
+
+/** How every text of a version stands (#571): asked beside a list, which never waits for it. */
+export const documentStatesQuery = (ref: string) =>
+  queryOptions({
+    queryKey: [...refQueryKey(ref), DOCUMENT_STATES],
+    queryFn: ({ signal }) => callApi(ROUTES.documentStates, { params: { ref }, signal }),
+    retry: false,
+  });
+
+/** Since when each change of a document's step or system is there. */
+export const documentChangeOriginsQuery = (ref: string, key: DocumentKey) =>
+  queryOptions({
+    queryKey: [...refQueryKey(ref), "document", key, "changes"],
+    queryFn: ({ signal }) =>
+      callApi(ROUTES.documentChangeOrigins, { params: { ref, key }, signal }),
+    retry: false,
+  });
+
 /**
  * The documents that have the words of `query` in their names or texts (#566). The words travel in the body and
  * stand in this query's key only: nowhere they are logged or kept once the page is left.

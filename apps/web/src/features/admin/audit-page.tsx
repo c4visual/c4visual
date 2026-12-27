@@ -74,6 +74,7 @@ const KIND_LABELS = {
   "process-comments": "admin.audit.kind.processComments",
   "review-status": "admin.audit.kind.reviewStatus",
   pictures: "admin.audit.kind.pictures",
+  documents: "admin.audit.kind.documents",
 } as const satisfies Record<AuditKind, string>;
 
 /** Company data goes into the sentences escaped, and is shown unescaped (no HTML from it). */
@@ -602,6 +603,8 @@ function whatValues(
       return {
         process: what.process.startsWith("process:") ? what.process.slice(8) : what.process,
       };
+    case "documentConfirmed":
+      return { document: what.document.replace(/^document:/, "") };
     case "pictureRemoved":
     case "pictureRemovedUnused":
     case "pictureAllowed":

@@ -270,6 +270,11 @@ Above the text stands who stands behind it:
   not approved it yet. Most texts from before version 0.6.1 read like this, because only Experts and admins accepted
   changes then.
 - **Proposal, not approved yet**: you are looking at a change somebody proposed.
+- **Step changed since the approval** or, for a guide, **System changed since the approval**: the text is as it was, but
+  its step has another system, another role or other data now. The lines below say what was before, what is now and since when.
+  Read the text with care until the department has checked it. **Last confirmed by … on …** says that somebody did.
+
+You find the texts whose step changed under **Instructions**: choose **Step changed** beside the department and the role.
 
 Both of the first two are in force: work by them. If a text that was only taken over looks wrong to you, say so with a
 [comment](#note-remarks-during-a-review) on its step.

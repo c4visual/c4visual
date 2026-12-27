@@ -45,6 +45,7 @@ import type { CompileResult } from "@c4visual/engine";
 import type {
   DiffSummary,
   DocumentFactPart,
+  DocumentTargetFacts,
   EditOperation,
   InterviewOperation,
   OperationSummary,
@@ -825,6 +826,9 @@ export interface StoredFactPart extends DocumentFactPart {
   readonly changed: boolean | null;
 }
 
+/** What became of a `describes` line, in a row of {@link documentFactRows} without facts. */
+const DOCUMENT_LINE_MARKS = ["given-up", "kept"] as const;
+
 /**
  * What a text rests on (ADR-0049 §7), one row for each `describes` line: the facts as of `commit`, the
  * commit of its approval, or, with `added`, the one that attached the text to this step, process or
@@ -841,6 +845,12 @@ export const documentFactRows = pgTable(
     /** The step the line names; empty for a whole process and for a system. */
     step: text("step").notNull().default(""),
     added: boolean("added").notNull(),
+    /**
+     * For a row that holds no facts but what became of the line (#571). `given-up`: the document does not name it any more
+     * although the step was still there, so the step no longer concerns the text, also when it goes later. `kept`: a merge
+     * brought such a row, but the document names the line still.
+     */
+    line: text("line", { enum: DOCUMENT_LINE_MARKS }),
     parts: json("parts").$type<readonly StoredFactPart[]>().notNull(),
     /** As in {@link documentApprovals}: read from the commit alone, later. */
     fromCommit: boolean("from_commit").notNull(),
@@ -854,6 +864,73 @@ export const documentFactRows = pgTable(
       table.step,
     ),
     index("document_facts_content_idx").on(table.content),
+    check(
+      "document_facts_line_check",
+      sql`${table.line} is null or ${table.line} in (${sqlList(DOCUMENT_LINE_MARKS)})`,
+    ),
+  ],
+);
+
+/**
+ * „Gilt weiterhin“ (#571): somebody said that a text still holds for what it describes, as of `commit`, the head of the
+ * version it was said on. `facts` are those of all its `describes` lines there, with the keys of then. `state` as in
+ * {@link documentApprovals}: „Übernommen“ when an Expert said it for a department without a KeyUser.
+ */
+export const documentConfirmations = pgTable(
+  "document_confirmations",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    document: text("document").notNull(),
+    content: text("content").notNull(),
+    commit: text("commit").notNull(),
+    state: text("state", { enum: DOCUMENT_APPROVAL_STATES }).notNull(),
+    personId: uuid("person_id").references(() => users.id, { onDelete: "set null" }),
+    /** Their name then, as in {@link documentApprovals}. */
+    personName: text("person_name").notNull(),
+    at: timestamptz("at").notNull(),
+    facts: json("facts").$type<readonly DocumentTargetFacts[]>().notNull(),
+  },
+  (table) => [
+    // A second click on the same version says nothing new.
+    unique("document_confirmations_key").on(
+      table.document,
+      table.content,
+      table.commit,
+      table.personId,
+      table.state,
+    ),
+    index("document_confirmations_content_idx").on(table.content),
+    check(
+      "document_confirmations_state_check",
+      sql`${table.state} in (${sqlList(DOCUMENT_APPROVAL_STATES)})`,
+    ),
+  ],
+);
+
+/**
+ * Which commit brought a change since an approval (documents/change-origins.ts, #571), as found in the history of the
+ * version `head`; `commit` `null`: not found in as many versions as are looked at. Derived from git and kept, since it
+ * compiles older versions; it may be truncated at any time.
+ */
+export const documentChangeOrigins = pgTable(
+  "document_change_origins",
+  {
+    content: text("content").notNull(),
+    /** The commit of the approval or confirmation the text is compared with. */
+    basis: text("basis").notNull(),
+    /** A hash of what changed, from what to what. */
+    change: text("change").notNull(),
+    head: text("head").notNull(),
+    commit: text("commit"),
+    at: timestamptz("at"),
+    proposal: bigint("proposal", { mode: "number" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.content, table.basis, table.change, table.head] }),
+    check(
+      "document_change_origins_commit_check",
+      sql`(${table.commit} is null) = (${table.at} is null)`,
+    ),
   ],
 );
 

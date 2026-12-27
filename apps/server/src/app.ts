@@ -61,6 +61,8 @@ import {
   requirePublicDemoContent,
 } from "./demo/public-demo-content.ts";
 import { approvedAudit, DocumentApprovals } from "./documents/approvals.ts";
+import { ChangeOrigins } from "./documents/change-origins.ts";
+import { DocumentConfirmations } from "./documents/confirmations.ts";
 import { DocumentSearch } from "./documents/search.ts";
 import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
@@ -653,6 +655,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   app.addHook("onClose", async () => {
     await Promise.all([approvals.stop(), approvalSweep.stop()]);
   });
+  // „Gilt weiterhin“, and since when a document's step is another one (#571).
+  const confirmations = new DocumentConfirmations({
+    db,
+    models: () => models,
+    approvals,
+    recordAudit,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const origins = new ChangeOrigins({ db, models: () => models, approvals });
   // The words of the documents (#566): made at startup (onReady), every hour, and by a search that misses one.
   const search = new DocumentSearch({
     db,
@@ -1082,7 +1093,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerPreferenceRoutes(app, { db });
   registerColourProfileRoutes(app, { db, recordAudit });
   registerPictureRoutes(app, { models, pictures, limits: config.pictures });
-  registerDocumentRoutes(app, { models, approvals, pictures, search });
+  registerDocumentRoutes(app, { models, approvals, confirmations, origins, pictures, search });
   registerRoleMappingRoutes(app, { db, recordAudit });
   registerRoleAssignmentRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
   registerLocalAccountRoutes(app, {

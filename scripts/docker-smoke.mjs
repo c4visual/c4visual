@@ -1000,10 +1000,11 @@ async function checkRestoredProposals(
 
 /**
  * The backup and restore of docs/operate/backup.md, into fresh volumes: main, the
- * proposals of {@link createProposals}, a document's picture and the session from before the backup come
- * back.
+ * proposals of {@link createProposals}, a document's picture and confirmation, and the session from before the
+ * backup come back.
  */
 async function backupAndRestore(cookie, commit, proposals, interview, picture, document) {
+  const confirmation = await confirmDocument(cookie);
   // Quiesce all application writes before taking the matching Git/SQL pair.
   await compose(["stop", "c4visual"]);
   const override = path.join(stack.work, "backup-readonly.yaml");
@@ -1146,6 +1147,10 @@ async function backupAndRestore(cookie, commit, proposals, interview, picture, d
   check(
     isDeepStrictEqual(await documentApproval(cookie), document),
     "restore: the approval of a document and its facts are back",
+  );
+  check(
+    isDeepStrictEqual(await documentConfirmation(cookie), confirmation),
+    "restore: the confirmation of a document is back",
   );
   const original = await source.compose(
     backupHelperArgs(override, [
@@ -1386,6 +1391,45 @@ async function documentApproval(cookie) {
 }
 const DOCUMENT = "document:logistik.lieferung_annehmen";
 
+const CONFIRMED = `/api/v1/refs/${encodeURIComponent("scenario/bestaetigt")}`;
+
+/**
+ * „Gilt weiterhin“ (#571) for the work instruction in a scenario, where its step has another system; the admin steps in for
+ * the department without a KeyUser. `null` from a release before 0.6.1, which does not compare the step.
+ */
+async function confirmDocument(cookie) {
+  const body = { name: "bestaetigt", from: "main" };
+  const made = await request("POST", "/api/v1/scenarios", { cookie, body });
+  const { commit, files } = (await request("GET", `${CONFIRMED}/workspace`, { cookie })).json;
+  const STEP = /(step annehmen "[^"]*" \{\s+system )wms/;
+  const file = files.find(({ content }) => STEP.test(content));
+  const upsert = [{ path: file.path, content: file.content.replace(STEP, "$1erp") }];
+  const saved = await request("POST", `${CONFIRMED}/commits`, {
+    cookie,
+    body: { expectedParent: commit, changes: { upsert }, origin: "editor" },
+  });
+  check(made.status === 201 && saved.status === 201, "documents: a scenario changes a step");
+  const { standing } = (await request("GET", `${CONFIRMED}/documents/${DOCUMENT}`, { cookie }))
+    .json;
+  if (standing === undefined) return null;
+  const answer = await request("POST", `${CONFIRMED}/documents/${DOCUMENT}/confirmation`, {
+    cookie,
+    body: { confirm: standing.confirm },
+  });
+  check(
+    standing.changes.length === 1 && answer.status === 200,
+    "documents: the text says that its step changed, and it is confirmed",
+  );
+  return documentConfirmation(cookie);
+}
+
+/** Who confirmed the work instruction in the scenario of {@link confirmDocument}, and that no mark is left. */
+async function documentConfirmation(cookie) {
+  const answer = await request("GET", `${CONFIRMED}/documents/${DOCUMENT}`, { cookie });
+  const { confirmation, changes } = answer.json.standing;
+  return { confirmation, changes };
+}
+
 /** The search in the texts of documents (#566) on the plain PostgreSQL image: a word that only the text has. */
 async function findsDocument(cookie, label) {
   const body = { query: "Etikett Lagerplatz" };
@@ -1410,6 +1454,7 @@ async function fillRelease() {
   const pending = await submitHalfway(cookie, interview.process);
   const picture = await storePicture(cookie);
   const document = await documentApproval(cookie);
+  const confirmation = document === null ? null : await confirmDocument(cookie);
   return {
     cookie,
     account,
@@ -1422,6 +1467,7 @@ async function fillRelease() {
     pending,
     picture,
     document,
+    confirmation,
   };
 }
 
@@ -1475,6 +1521,14 @@ async function checkUpgraded(before) {
       "upgrade: the approval of a document and its facts are unchanged",
     );
     await findsDocument(cookie, "upgrade");
+    const confirmed = await documentConfirmation(cookie);
+    check(
+      before.confirmation === null
+        ? // From 0.6.0: the facts stored then are compared now.
+          confirmed.changes.length === 1
+        : isDeepStrictEqual(confirmed, before.confirmation),
+      "upgrade: a text says whether its step changed since its approval",
+    );
   }
   await readWordFile(cookie, "upgrade");
 

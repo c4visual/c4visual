@@ -137,7 +137,8 @@ change there is deliberate and updates this section.
   on: `DocumentTargetFacts { target, step?, parts }` per `describes` line, each `DocumentFactPart { step?, facts }`
   a step (all of them for a whole process) or the element, each `DocumentFact { fact, key?, name }` of
   `DOCUMENT_FACT_KINDS`. `sameFacts(before, after, renamed)` compares two parts by keys, not by display names,
-  where a fact has a key.
+  where a fact has a key. `documentChanges(model, sequences, document, basis, later)` tells what of a stored basis is
+  different now, `DocumentTargetChange` per line with `changed`, `added` and `gone` parts (#571).
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`

@@ -1,7 +1,12 @@
 import { OrgKeySchema } from "@c4visual/api-contract";
 import { isElementKey, type OrgKey, type RoleKey } from "@c4visual/model";
 import { readPreference, removePreference, writePreference } from "../../preferences/storage";
-import { INSTRUCTION_LISTS, type InstructionList } from "./instructions-data";
+import {
+  INSTRUCTION_LISTS,
+  INSTRUCTION_STATES,
+  type InstructionList,
+  type InstructionState,
+} from "./instructions-data";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -20,10 +25,12 @@ export interface InstructionsSearch {
   readonly role?: RoleKey | undefined;
   /** Absent: the work instructions. */
   readonly list?: Exclude<InstructionList, "instructions"> | undefined;
+  /** How the text stands (#571); absent: all documents, also those kept in another system. */
+  readonly state?: InstructionState | undefined;
 }
 
 export function parseInstructionsSearch(search: Record<string, unknown>): InstructionsSearch {
-  const { list, role } = search;
+  const { list, role, state } = search;
   return {
     department: OrgKeySchema.safeParse(search.department).data,
     role: isElementKey(role, "role") ? role : undefined,
@@ -31,6 +38,7 @@ export function parseInstructionsSearch(search: Record<string, unknown>): Instru
       list !== "instructions" && (INSTRUCTION_LISTS as readonly unknown[]).includes(list)
         ? (list as "tests" | "systems")
         : undefined,
+    state: INSTRUCTION_STATES.find((one) => one === state),
   };
 }
 

@@ -164,7 +164,7 @@ VS Code ([VS-Code-Erweiterung](git-and-mirror.md#vs-code-erweiterung)).
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
 | PostgreSQL: Word-Dateien beim Übernehmen | Je offenem Import einer Person: die Word-Dateien, wie sie sind, also auch mit Autoren, Kommentaren und nachverfolgten Änderungen; der Text und die bereinigten Bilder daraus; die Namen der Dateien. Nur diese Person kann sie öffnen, kein Admin und kein API-Token. Nichts davon ist schon ein Dokument, und kein Bild liegt im Bildspeicher | Bis der Import gespeichert oder verworfen wird, spätestens 24 Stunden nach dem Öffnen. Ein angehaltener Server löscht sie beim Start. Ein vierter offener Import einer Person verwirft ihren ältesten |
 | PostgreSQL: Bilder von Dokumenten | Die Bilder, die Arbeitsanweisungen, Testfälle und Systemanleitungen zeigen, je Inhalt einmal: die Darstellung ohne Ort, Gerät, Zeit, Autor und andere Angaben, die der Server vor dem Speichern entfernt; die Größe, wer es zuerst hochgeladen hat und wann. Was ein Bild *zeigt*, etwa ein Name auf einem Screenshot, bleibt | Bis ein Admin es löscht: endgültig, überall wo es genannt wird, und der Inhalt wird danach abgewiesen; oder beim Aufräumen von Bildern, die kein Dokument nutzt. Hash, Typ, Größe und Zeitpunkte bleiben; der Inhalt und wer es hochgeladen hat, bleiben nicht |
-| PostgreSQL: Freigaben von Dokumenten | Zu jedem Text eines Dokuments, der auf `main` oder in ein Szenario kam: wer ihn gemergt, committet oder gepusht hat, mit dem damaligen Namen, wann, mit welchem Commit und auf welchem Weg, und ob die Abteilung ihn freigegeben hat oder er übernommen wurde; und worauf der Text beruht: der Name seines Schritts, wer ihn ausführt, sein System, seine Daten und Schnittstellen, oder Name und Lebenszyklus des beschriebenen Systems. Ab 0.6.1 auch, wer den Text geschrieben hat, mit dem damaligen Namen. Alle, die das Modell lesen dürfen, sehen es ([ADR-0049](../../adr/0049-documents-belong-to-processes-and-steps.md)) | Dauerhaft, anders als das Audit-Log: Ein Ausdruck muss noch sagen, wer freigegeben hat. Der Name bleibt auch, wenn der Datensatz der Person aus der Datenbank entfernt wird |
+| PostgreSQL: Freigaben von Dokumenten | Zu jedem Text eines Dokuments, der auf `main` oder in ein Szenario kam: wer ihn gemergt, committet oder gepusht hat, mit dem damaligen Namen, wann, mit welchem Commit und auf welchem Weg, und ob die Abteilung ihn freigegeben hat oder er übernommen wurde; und worauf der Text beruht: der Name seines Schritts, wer ihn ausführt, sein System, seine Daten und Schnittstellen, oder Name und Lebenszyklus des beschriebenen Systems. Ab 0.6.1 auch, wer den Text geschrieben hat, mit dem damaligen Namen, und jede Bestätigung mit „Gilt weiterhin“: wer, wann, auf welchem Commit und für welche Fakten. Alle, die das Modell lesen dürfen, sehen es ([ADR-0049](../../adr/0049-documents-belong-to-processes-and-steps.md)) | Dauerhaft, anders als das Audit-Log: Ein Ausdruck muss noch sagen, wer freigegeben hat. Der Name bleibt auch, wenn der Datensatz der Person aus der Datenbank entfernt wird |
 | PostgreSQL: Caches | Kompilierte Modelle je Commit, die für die Suche aufbereiteten Texte der Dokumente und zu jedem offenen Vorschlag, welche Abteilung ihn freigeben darf; bei Bedarf aus Git neu gebaut | Stündlich bereinigt ([Kompilieren](running.md#kompilieren)); ein aufbereiteter Text verschwindet einen Tag nach der letzten Version, die ihn enthält |
 | Arbeitsspeicher des Servers | Uploads, die auf ihre Bestätigung warten, der Status des Mirrors und der Mail | Bis sie verwendet werden oder ablaufen, oder bis zum nächsten Neustart |
 | `.env` und Secret-Dateien auf dem Host | Das Sitzungsgeheimnis, das Datenbankpasswort, der Passwort-Hash des lokalen Admins, das OIDC-Client-Secret, das Mirror-Token, der KI-Schlüssel, die SMTP-Anmeldedaten | Von Ihnen aufzubewahren und zu rotieren |
@@ -567,8 +567,9 @@ Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der 
 Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
 Name, nie seine Farben), jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
 Antwort, nie der Text), jede Änderung des Status eines Prozesses (der Schlüssel des
-Prozesses, alter und neuer Status, die Rolle der Person und der Commit) und jedes Bild eines
-Dokuments, das ein Admin gelöscht oder wieder erlaubt hat (sein Hash)
+Prozesses, alter und neuer Status, die Rolle der Person und der Commit), jedes Bild eines
+Dokuments, das ein Admin gelöscht oder wieder erlaubt hat (sein Hash), und jede Bestätigung, dass der Text eines Dokuments
+noch gilt (der Schlüssel des Dokuments, die Version und wie der Text seitdem heißt, nie der Text)
 ([Was es aufzeichnet](running.md#was-es-festhält), [ADR-0021](../../adr/0021-one-write-path.md)).
 
 - **Wer es liest:** nur Admins, aus einer Anmeldesitzung; ein API-Token kann es nicht. Eine
@@ -600,7 +601,7 @@ außerhalb des Hosts auf ([Sicherung und Wiederherstellung](backup.md)):
 
 Behandeln Sie den Dump als vertraulich: Er enthält Namen, E-Mail-Adressen und Interviewgespräche, bis
 diese bereinigt werden, die Bilder von Dokumenten und dauerhaft die Namen derer, die deren Texte
-freigegeben haben. **Ein Dump, der entsteht, während jemand Word-Dateien
+freigegeben oder bestätigt haben. **Ein Dump, der entsteht, während jemand Word-Dateien
 übernimmt, enthält auch diese Dateien**, mit den Autoren, Kommentaren und nachverfolgten Änderungen darin, und
 was daraus gelesen wurde; sie bleiben in diesem Dump, bis er aus der Rotation fällt, obwohl die App sie
 innerhalb von 24 Stunden löscht. PostgreSQL verwendet den Platz gelöschter Daten wieder und überschreibt ihn nicht
