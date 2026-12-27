@@ -519,6 +519,8 @@ test("nothing is published before the release's own image and .vsix have run", (
   const commands = /^ {10}cd "\$RUNNER_TEMP"\n(?: {10}.+\n)+/m;
   const ofCi = commands.exec(read(".github/workflows/ci.yml"))?.[0];
   expect(ofCi).toContain("extension-host.mjs");
+  // A download that breaks off (curl's exit code 18) is tried again; the checksum follows.
+  expect(ofCi).toMatch(/curl .*--retry 3 --retry-all-errors .*\n.*sha256sum --check\n/);
   expect(commands.exec(build)?.[0]).toBe(ofCi);
 });
 
