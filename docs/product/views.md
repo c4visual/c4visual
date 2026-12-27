@@ -1164,7 +1164,7 @@ reply, admins always.
   page for the department. Under „Zu prüfen“ a finding about a document leads to it, and that a process of a value
   stream has no instruction (C4V-DOC-006) leads to the process.
 - **Element pages:** „Dokumente“ on a role's page lists those of the steps it performs, on a system's page also those of
-  its modules, on a module's page also those of its system.
+  its modules, on a module's page also those of its system. A step's system in the process journey links to that page.
 
 ## The page of a document
 

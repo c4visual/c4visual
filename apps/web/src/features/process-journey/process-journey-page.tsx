@@ -1090,12 +1090,20 @@ function StepDetails(props: {
       </h2>
     </>
   );
-  const rows: [string, string, boolean][] = [
-    [
-      t("explore.journey.step.system"),
-      step.element === undefined ? "–" : label(step.element),
-      true,
-    ],
+  let system: ReactNode = "–";
+  if (step.element !== undefined) {
+    // The guides to a system are on its page, one click from the step (#560).
+    system =
+      findElement(props.compiled.model, step.element) === undefined ? (
+        label(step.element)
+      ) : (
+        <Link to="/r/$ref/e/$key" params={{ ref: props.currentRef, key: step.element }}>
+          {label(step.element)}
+        </Link>
+      );
+  }
+  const rows: [string, ReactNode, boolean][] = [
+    [t("explore.journey.step.system"), system, true],
     [
       t("explore.journey.step.role"),
       step.performer === undefined ? "–" : label(step.performer),

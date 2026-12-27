@@ -287,6 +287,13 @@ describe("the same documents elsewhere", () => {
     );
   });
 
+  test("from a step the guides to its system are one click away, on the system's page", async () => {
+    const { user } = await open("/r/main/process/annehmen");
+    const step = within(await screen.findByRole("region", { name: "Schritt-Details" }));
+    await user.click(step.getByRole("link", { name: "Lagerverwaltung" }));
+    expect(await screen.findByRole("link", { name: "LVS neu starten" })).toBeDefined();
+  });
+
   test.each([
     ["role:lager.leiter", ["Ablauf Ärmellager", "Testfall Mindermenge"]],
     ["element:lvs", ["Akku tauschen", "LVS neu starten"]],
