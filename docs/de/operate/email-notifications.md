@@ -84,7 +84,7 @@ E-Mail verschickt keine davon; die übrigen Änderungen von 0.6.1 gelten auch do
 
 | Neu oder anders | Wer sie bekommt | Die erste kommt |
 |---|---|---|
-| **Ein Dokument wartet auf Freigabe.** Jemand hat eine Änderung vorgeschlagen, die nur Dokumente einer Abteilung betrifft | Die Key-User dieser Abteilung. Bisher bekamen sie keine E-Mail zu Vorschlägen anderer. Experten und Administratoren bekommen diese nur noch, wenn die Abteilung außer dem Verfasser keinen Key-User hat | Beim ersten solchen Vorschlag nach dem Upgrade, etwa zehn Minuten nach dem Senden.  Wer ihn verfasst hat, bekommt keine |
+| **Ein Dokument wartet auf Freigabe.** Jemand hat eine Änderung vorgeschlagen, die nur Dokumente einer Abteilung betrifft | Die Key-User dieser Abteilung. Bisher bekamen sie keine E-Mail zu Vorschlägen anderer. Experten und Administratoren bekommen diese nur noch, wenn die Abteilung außer dem Verfasser keinen Key-User hat | Beim ersten solchen Vorschlag nach dem Upgrade, etwa zehn Minuten nach dem Senden. Wer ihn verfasst hat, bekommt keine |
 | **Ein solcher Vorschlag braucht doch einen Experten**: Er steht im Konflikt, oder jemand hat mehr als Dokumente darin geändert | Experten und Administratoren, einmal je Grund | Wenn das zum ersten Mal geschieht |
 | **Die wöchentliche Zusammenfassung**: wie viel unter „Zu erledigen“ wartet | Key-User, Experten und Administratoren, jeweils nur, wenn für sie seit dem letzten Montag etwas dazugekommen ist | Frühestens am **zweiten** Montag nach dem Upgrade, ab 05:00 UTC (in Deutschland im Winter 6 Uhr, im Sommer 7 Uhr). Der erste Montag merkt sich nur, was wartet |
 

@@ -78,7 +78,7 @@ Does your install send mails already? Then more people get some from 0.6.1 on, a
 
 | New or different | Who gets it | The first one comes |
 |---|---|---|
-| **A document waits for approval.** Somebody proposed a change of nothing but documents of one department | The key users of that department. Until now they got no mail about proposals of other people. Experts and admins get this one only when the department has no key user besides the author | With the first such proposal after the upgrade, some ten minutes after it was sent.  Whoever wrote it gets none |
+| **A document waits for approval.** Somebody proposed a change of nothing but documents of one department | The key users of that department. Until now they got no mail about proposals of other people. Experts and admins get this one only when the department has no key user besides the author | With the first such proposal after the upgrade, some ten minutes after it was sent. Whoever wrote it gets none |
 | **Such a proposal needs an Expert after all**: it is in conflict, or somebody added more than documents | Experts and admins, once for each reason | When it happens for the first time |
 | **The weekly summary**: how much waits under „To do“ („Zu erledigen“) | Key users, Experts and admins, each only when something was added for them since the last Monday | On the **second** Monday after the upgrade at the earliest, from 05:00 UTC (in Germany 6 a.m. in winter, 7 a.m. in summer). The first Monday only takes note |
 
