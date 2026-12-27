@@ -20,8 +20,13 @@ Jedes Dokument zeigt und druckt **den Namen der Person**, die seinen Text freige
 Alle, die sich anmelden und das Modell lesen dürfen, sehen ihn, und er bleibt, wenn die Person das Unternehmen verlassen
 hat. Er sagt, wer hinter einem Text steht, und lässt sich nicht abschalten.
 
+In dieser Version steht bei den meisten Texten einer Abteilung **Übernommen von … am …** mit dem Namen eines
+Experten, auch wenn die Abteilung sie eingebracht hat: Nur Experten und Admins nehmen Änderungen an. **Freigegeben
+von … am …** steht dort, wenn die Person, die den Text angenommen hat, auch Key-User dieser Abteilung ist. Die
+eigene Freigabe der Abteilung folgt in einer späteren Version.
+
 Sprechen Sie *vor* dem ersten Import mit dem Betriebsrat und nennen Sie den Zweck: Wer eine Anweisung liest, muss wissen,
-ob die Abteilung dahintersteht. C4visual führt keine Liste, wer ein Dokument gelesen hat
+wer dahintersteht. C4visual führt keine Liste, wer ein Dokument gelesen hat
 ([Sicherheitsübersicht](security.md#was-wo-gespeichert-ist)).
 
 ### Was in der Dokumentenlenkung bleibt
@@ -51,7 +56,8 @@ Was zu tun ist, wenn jemand die Löschung seiner Daten verlangt, steht unter
 
 Das größte einzelne Bild (10 MB) und alle zusammen (2000 MB) sind zwei Einstellungen:
 [Bilder von Dokumenten](customization.md#bilder-von-dokumenten). **Administration → Bilder** zeigt, wie voll der Speicher
-ist, und entfernt Bilder, die seit 30 Tagen kein Dokument nutzt. Ein übliches Bildschirmfoto braucht 50 bis 300 KB, in
+ist, und lässt Sie Bilder löschen, die heute kein Dokument nennt und die vor mindestens 30 Tagen zuletzt hochgeladen
+wurden. Einer älteren Fassung eines Textes können dann ihre Bilder fehlen. Ein übliches Bildschirmfoto braucht 50 bis 300 KB, in
 2000 MB passen also mehrere tausend.
 
 Ist der Speicher voll, werden neue Bilder abgelehnt, und alles andere geht weiter.

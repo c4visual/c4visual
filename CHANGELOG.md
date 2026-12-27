@@ -37,15 +37,25 @@ existing files.
 
 ## Unreleased
 
+## [0.6.0] - 2026-12-27
+
 ### Upgrade notes
 
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: `C4V_PICTURE_MAX_MB` and `C4V_DOCUMENT_PICTURES_MAX_MB` added (optional)
-- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Two for your tools: scripts that run `c4visual validate` or `c4visual build` with `--max-warnings` need a new number, because value streams bring new warnings (first entry below); update the `c4visual` command line and the VS Code extension to 0.6.0 after the server and before the first document, because older ones report `document` as a syntax error
 
 ### Added
 
+- **New warnings after the upgrade in every install with value streams.** `C4V-DOC-006` names each active process on
+  a stage that has no work instruction, also where no document exists yet. To clear one, bring the instruction in
+  from a Word file or link the one that lies in another system; one of a process that a step calls counts too. No
+  warning blocks a save, a proposal, a push or a merge, and the maturity score does not change. A script that runs
+  `c4visual validate` or `c4visual build` with `--max-warnings` can fail until its number is adjusted. The other
+  findings about documents are `C4V-DOC-001` to `C4V-DOC-005`
+  ([Diagnostics](docs/reference/diagnostics.md#doc-documents)). Only the first is an error: a document whose text does
+  not exist, so no save deletes a text that a document still names. The AI features get none of these findings (#556).
 - **Find words inside instructions.** The search field on „Anleitungen“ and the command palette also find a document by a
   word of its text: a transaction code or an error message as it stands on the screen, a part of a long word, another
   form of it. A hit shows the passage and the process or system. It works in every version, `main`, scenarios,
@@ -93,8 +103,10 @@ existing files.
   ([Read and print an instruction](docs/use/read-the-architecture.md#read-and-print-an-instruction)) (#559).
 - **Who stands behind a text.** From this release on the server records, for every text of a document that comes
   onto `main` or into a scenario, who merged, committed or pushed it, whether the department itself approved it
-  („Freigegeben“) or IT took it over („Übernommen“), and the facts of the step it describes at that moment. Texts
-  that were there before get their record from their commit and count as taken over. The record names a person,
+  („Freigegeben“) or an Expert took it over („Übernommen“), and the facts of the step it describes at that moment. Texts
+  that were there before get their record from their commit and count as taken over. **In this release most texts of a
+  department read „Übernommen“**, also those it brought in itself, because only Experts and admins accept changes; the
+  department's own approval follows in a later release. The record names a person,
   is shown to everyone who reads the model and does not expire
   ([security overview](docs/operate/security.md#what-is-stored-where)). The API answers a document's text and its
   versions for any ref or commit (#558).
@@ -106,8 +118,8 @@ existing files.
   until an admin allows it. An Expert downloads the documents of a version with their pictures as one archive
   (Architecture, „Export catalog“). Two limits are configurable: 10 MB per picture and 2000 MB together. **The
   database and its dumps grow with the pictures**
-  ([Pictures of documents](docs/operate/customization.md#pictures-of-documents)). The pages that show documents
-  and take pictures follow in this release (#557).
+  ([Pictures of documents](docs/operate/customization.md#pictures-of-documents)). Pictures come in with a
+  Word file; to change one, bring the corrected file in again (#557).
 - **The server reads Word files.** A Key-User, Expert or admin can bring in `.docx` files: headings, lists, tables,
   bold, italic, links and pictures become the text of a document, without AI. The answer names what is
   missing, such as text boxes, footnotes and embedded files. File properties, headers, footers, comments and
@@ -119,7 +131,9 @@ existing files.
   process or one of its steps, and a guide to a system, a module or an interface in the catalog. Its text is
   a Markdown file or stays in another system (`url`). The editor completes, explains and renames it, the
   search and the element page show it, and a changed text shows as a changed document when versions are
-  compared. The new words stay free as IDs, so existing files need no change. The AI interview does not
+  compared. The new words stay free as IDs, so existing files need no change. **A server, a `c4visual` command line and a VS Code
+  extension before 0.6.0 refuse files with `document`,** and such a server refuses pushes with Markdown files: upgrade
+  the server first, then the tools. The AI interview does not
   work with documents; it still reads its department's own `.c4v` files as they are (#554).
 - Every client works with the texts of documents. The Expert editor lists them, opens and saves them as plain
   text and moves them; when somebody else changed the same text, you choose one of the two whole versions. The
@@ -129,16 +143,6 @@ existing files.
   files. MCP clients can list, read, check and propose them with `list_files`, `get_file`, `validate_dsl` and
   `propose_change`. Document texts are free text and can leave your install this way, as with a clone or the
   mirror: see [the security overview](docs/operate/security.md#trust-boundaries) (#555).
-
-- Findings about documents (`C4V-DOC-001` to `C4V-DOC-006`), see [Diagnostics](docs/reference/diagnostics.md#doc-documents).
-  Only one is an error: a document whose text does not exist, so no save deletes a text that a document still
-  names. **After the upgrade every install with value streams sees new warnings:** `C4V-DOC-006` names each
-  active process on a stage that has no work instruction, also where no document exists yet. An instruction
-  linked with `url` counts, and so does one of a process that a step calls. No warning blocks a save, a
-  proposal, a push or a merge, and the maturity score does not change. A script that runs
-  `c4visual validate` or `build` with `--max-warnings` can fail until the number is adjusted. The AI features
-  get none of these findings (#556).
-
 - The image has a moving tag, `ghcr.io/c4visual/c4visual:latest`, for container platforms that find an
   update by watching one tag, such as Unraid. It names the newest stable release. Company installs keep
   naming the version, and a backup before each update stays necessary
@@ -149,7 +153,8 @@ existing files.
 - Markdown files (`.md`) below `departments/<id>/` and `catalog/` are workspace files from now on: they
   are saved, reviewed, compared, uploaded and pushed like `.c4v` and `.bpmn` files, and the push mirror
   carries them. They hold the texts of documents (spec 1.6). A repository that already holds such
-  files keeps loading, whatever is in them. Every other `.md` file, such as a README in the root, is
+  files keeps loading, whatever is in them; each file that no `document` names gets a hint (`C4V-DOC-002`), and one
+  that cannot be read a warning (`C4V-DOC-005`). Every other `.md` file, such as a README in the root, is
   ignored as before (#553).
   - An upload saves these files, where it only listed them as ignored. It leaves out one it cannot store
     (not UTF-8, larger than 1 MB, or a name Windows cannot create) and saves the rest. A KeyUser's upload

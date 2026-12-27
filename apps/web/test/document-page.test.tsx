@@ -176,7 +176,7 @@ test("„Übernommen“ explains itself; a push is named, a person that nobody k
   });
   await shown();
   expect(approval()).toBe("Übernommen von Eva am 12.12.2026 (per git)");
-  expect(screen.getByText(/Die Abteilung hat ihn noch nicht freigegeben/)).toBeDefined();
+  expect(screen.getByText(/Die Abteilung selbst hat ihn noch nicht freigegeben/)).toBeDefined();
   document.body.innerHTML = "";
   await open({
     text: answer({ approval: { ...base, state: "taken-over", person: null, channel: null } }),

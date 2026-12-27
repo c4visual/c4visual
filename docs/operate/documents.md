@@ -20,8 +20,13 @@ Every document shows and prints **the name of the person** who approved its text
 Everybody who can sign in and read the model sees it, and it stays when the person has left the company. It says who
 stands behind a text, and it cannot be switched off.
 
-Have a word with the works council *before* the first import, and name the purpose: a reader must know whether the
-department stands behind an instruction. C4visual keeps no list of who read a document
+In this version most texts of a department read **Taken over by … on …**, with the name of an Expert, also those the
+department brought in: only Experts and admins accept changes. **Approved by … on …** stands there when the person
+who accepted the text is also a key user of that department. The department's own approval follows in a later
+version.
+
+Have a word with the works council *before* the first import, and name the purpose: a reader must know who stands
+behind an instruction. C4visual keeps no list of who read a document
 ([Security overview](security.md#what-is-stored-where)).
 
 ### What stays in document control
@@ -51,7 +56,8 @@ What to do when somebody asks for the deletion of their data is in
 
 The largest single picture (10 MB) and all of them together (2000 MB) are two settings:
 [Pictures of documents](customization.md#pictures-of-documents). **Administration → Pictures** shows how full the store is
-and removes pictures that no document has used for 30 days. A typical screenshot takes 50 to 300 KB, so 2000 MB hold
+and lets you delete pictures that no document names today and that were last uploaded at least 30 days ago. An older
+version of a text can then lack its pictures. A typical screenshot takes 50 to 300 KB, so 2000 MB hold
 several thousand.
 
 When the store is full, new pictures are refused and everything else goes on.
