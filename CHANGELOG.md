@@ -42,7 +42,7 @@ existing files.
 - Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
-- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
+- Manual steps: a public demo (`C4V_PUBLIC_DEMO=true`) starts over, its demo company changed ([Upgrades](docs/operate/public-demo.md#upgrades)); company installs: none in the app. Before the upgrade, check who holds the KeyUser role, since it now approves documents, and tell your KeyUsers and the works council about readers' reports and, with mail switched on, the new mails (entries below). Update the `c4visual` command line and the VS Code extension to this release as well: older ones ignore the new setting for warnings about missing work instructions and keep showing all of them (first entry below)
 
 ### Changed
 

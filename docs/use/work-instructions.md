@@ -118,7 +118,8 @@ with the reason and its state ([Which instructions are affected](scenarios.md#wh
    old one.
 2. Choose a **Department** and send its people the address of the page. It holds your choice, so they see their own part.
 3. A key user opens a document from the list and corrects it, or confirms it with **Still valid**. After the approval its
-   row reads **Ready**.
+   row reads **Ready**. In a department without a key user it stays at **Taken over**, also when an Expert has confirmed the text: name a key
+   user there before the go-live.
 
 The list holds up nothing. Whether you go live with an open row is for the project team to decide.
 

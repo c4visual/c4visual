@@ -123,7 +123,8 @@ dem Grund und ihrem Stand ([Welche Anleitungen betroffen sind](scenarios.md#welc
 2. Wählen Sie eine **Abteilung** und schicken Sie ihren Leuten die Adresse der Seite. Sie enthält Ihre Auswahl, also sehen sie
    ihren eigenen Teil.
 3. Ein Key-User öffnet ein Dokument aus der Liste und korrigiert es, oder er bestätigt es mit **Gilt weiterhin**. Nach der Freigabe
-   steht in der Zeile **Fertig**.
+   steht in der Zeile **Fertig**. Hat eine Abteilung keinen Key-User, bleibt sie bei **Übernommen**, auch wenn ein Experte den Text bestätigt
+   hat: Benennen Sie dort vor dem Go-live einen Key-User.
 
 Die Liste hält nichts auf. Ob Sie mit einer offenen Zeile live gehen, entscheidet das Projektteam.
 

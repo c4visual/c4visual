@@ -147,11 +147,11 @@ A snapshot never changes. Experts and admins create scenarios and snapshots; eve
 
 ## As the Vertrieb key user
 
-Sign out, sign in as `vertrieb` and open **My area**: the department Vertrieb with **My processes**,
+Sign out, sign in as `vertrieb` and open **My area**: the department Vertrieb with **To do** on top, **My processes**, **Our instructions**,
 **Who uses what**, **Our data** and **KPIs and reports** on the left, **To review** and **My
 proposals** on the right. Every change is checked before it is sent (the **Preview**, for example
-with **No new errors**) and goes to IT as a proposal; `main` stays unchanged until the merge. Only a
-process's review status is saved directly.
+with **No new errors**) and goes to IT as a proposal; `main` stays unchanged until the merge. Two things need no IT: a process's
+review status, and the instructions of your own department, which you approve yourself.
 [Keep your department current](../use/keep-your-department-current.md) explains every form.
 
 1. *Answer the Rückfrage*: under **My proposals**, #1 about the quote calculation has the status

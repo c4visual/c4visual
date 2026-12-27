@@ -5,7 +5,16 @@
 Work instructions, test cases and system guides are texts in git and pictures in the database. How teams bring them in is in
 [Bring your work instructions in](../use/work-instructions.md).
 
+::: warning Do you upgrade from 0.6.0?
+Three things start with the upgrade, and none has a switch: key users approve the documents of their department, every reader can report
+a mistake without a name, and C4visual keeps who wrote and who confirmed a text. *Before* you upgrade, check who has the role key
+user, and tell the works council. As soon as the new version runs, enter under **Administration → Reports** where readers get help. Which
+mails start is in [Email notifications](email-notifications.md#what-changes-with-release-061).
+:::
+
 ## Before the first import
+
+
 
 | Settle | With whom | Why |
 |---|---|---|
@@ -21,13 +30,12 @@ Work instructions, test cases and system guides are texts in git and pictures in
 | The text belongs to | Who approves it | What stands above it |
 |---|---|---|
 | A department with a key user | Its key users, also their own texts | **Approved by … on …** |
-| A department without a key user | Nobody. An Expert lets it in and confirms it | **Taken over by … on …** |
+| A department without a key user | Nobody. An Expert accepts it and confirms it | **Taken over by … on …** |
 | The catalog: a guide to a system | Experts and admins | **Approved by … on …** |
 
 So give each department that has documents at least one key user, better two for holidays: the role *key user* with
 that department ([Plan roles and departments](sign-in.md#plan-roles-and-departments)). There is no role of its own for
-approving. Whoever has the role may write *and* approve; whoever should not approve must not have it. An Expert can let in
-any text, but in the name of the department only a key user approves.
+approving. Whoever has the role may write *and* approve; whoever should not approve must not have it. An Expert can accept any text, but in the name of the department only a key user approves.
 
 Key users see what waits for them under **To do** in **My area**. With email set up they also get a mail
 when a text waits, and a summary on Mondays
@@ -47,9 +55,9 @@ right. Most texts from before version 0.6.1 read like this, because only Experts
 ([Confirm that an instruction still holds](../use/keep-your-department-current.md#confirm-that-an-instruction-still-holds)).
 
 Have a word with the works council *before* the first import, and name the purpose: a reader must know who stands
-behind an instruction. These names and dates are kept, all without an end:
+behind an instruction. C4visual keeps these names and dates for good:
 
-- who *wrote* a text and who *approved* it or took it over, for every version;
+- who *wrote* a text (from version 0.6.1 on) and who *approved* it or took it over, for every version;
 - who *confirmed* with **Still valid** that a text holds, and when. The page shows the last confirmation.
 
 They show who worked on which text on which day. Agree that nobody uses them to judge a person's work. C4visual counts nothing
@@ -67,8 +75,9 @@ With **Wrong or missing?** everybody who can read says that a text is wrong or l
 
 **People may still guess who it was**: from the words, or because only three people work with this instruction. The server's log also names who opened which page and when, so an
 admin who watches could work it out ([In a report of a reader](running.md#in-a-report-of-a-reader)). Say so openly when you introduce it.
-The text goes to the department's key users and the Experts; everybody else sees only that a report is open. A
-closed report is deleted after 90 days.
+The department's key users and all Experts and admins read the text; everybody else sees only that a report is open. A closed report is
+deleted after 90 days; older backups of the database still hold it. When somebody deletes a report for good, the audit log keeps who did it, but
+not the text.
 
 ### What stays in document control
 

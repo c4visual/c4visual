@@ -80,11 +80,11 @@ Vorschläge“) funktionieren mit und ohne E-Mail.
 ## Was sich mit Version 0.6.1 ändert
 
 Verschickt Ihre Installation schon E-Mails? Dann bekommen ab 0.6.1 mehr Menschen welche, vor allem Ihre **Key-User**. Eine Installation ohne
-E-Mail merkt davon nichts.
+E-Mail verschickt keine davon; die übrigen Änderungen von 0.6.1 gelten auch dort.
 
 | Neu oder anders | Wer sie bekommt | Die erste kommt |
 |---|---|---|
-| **Ein Dokument wartet auf Freigabe.** Jemand hat eine Änderung vorgeschlagen, die nur Dokumente einer Abteilung betrifft | Die Key-User dieser Abteilung. Bisher bekamen sie keine E-Mail zu Vorschlägen anderer. Experten und Administratoren bekommen diese nur noch, wenn die Abteilung keinen Key-User hat | Beim ersten solchen Vorschlag nach dem Upgrade, etwa zehn Minuten nach dem Senden |
+| **Ein Dokument wartet auf Freigabe.** Jemand hat eine Änderung vorgeschlagen, die nur Dokumente einer Abteilung betrifft | Die Key-User dieser Abteilung. Bisher bekamen sie keine E-Mail zu Vorschlägen anderer. Experten und Administratoren bekommen diese nur noch, wenn die Abteilung keinen Key-User hat | Beim ersten solchen Vorschlag nach dem Upgrade, etwa zehn Minuten nach dem Senden. Wer ihn verfasst hat, bekommt keine: Ist das der einzige Key-User der Abteilung, bekommt niemand eine E-Mail |
 | **Ein solcher Vorschlag braucht doch einen Experten**: Er steht im Konflikt, oder jemand hat mehr als Dokumente darin geändert | Experten und Administratoren, einmal je Grund | Wenn das zum ersten Mal geschieht |
 | **Die wöchentliche Zusammenfassung**: wie viel unter „Zu erledigen“ wartet | Key-User, Experten und Administratoren, jeweils nur, wenn für sie seit dem letzten Montag etwas dazugekommen ist | Frühestens am **zweiten** Montag nach dem Upgrade, ab 05:00 UTC (in Deutschland im Winter 6 Uhr, im Sommer 7 Uhr). Der erste Montag merkt sich nur, was wartet |
 
@@ -92,7 +92,8 @@ E-Mail merkt davon nichts.
 gerade auf den Versand wartet, geht noch hinaus, an die Person, die jetzt entscheidet.
 
 *Vor dem Upgrade:* Sagen Sie Ihren Key-Usern, dass diese E-Mails kommen und wofür. Ergänzen Sie Ihr Verzeichnis der
-Verarbeitungstätigkeiten, und informieren Sie den Betriebsrat, falls es einen gibt.
+Verarbeitungstätigkeiten, und informieren Sie den Betriebsrat, falls es einen gibt
+([was er außerdem wissen sollte](documents.md#wer-einen-text-freigegeben-hat-sehen-alle)).
 
 **Wer sie abschaltet, und wo:**
 
@@ -238,4 +239,4 @@ Für die lokale Entwicklung (`pnpm dev`) veröffentlichen Sie zusätzlich den SM
 Entfernen Sie `C4V_SMTP_URL` (oder `C4V_SMTP_URL_FILE`) und `C4V_MAIL_FROM` aus der `.env` und
 starten Sie neu. Solange die Funktion aus ist, wird nichts gesendet. Wird E-Mail wieder
 eingeschaltet, wird verschickt, was in den letzten 24 Stunden geschehen ist; Älteres wird
-übersprungen.
+übersprungen, ebenso, was sich inzwischen daran geändert hat, wer über offene Vorschläge entscheidet.

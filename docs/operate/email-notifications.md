@@ -74,20 +74,19 @@ without mail.
 
 ## What changes with release 0.6.1
 
-Does your install send mails already? Then more people get some from 0.6.1 on, above all your **key users**. An install without mail
-notices nothing.
+Does your install send mails already? Then more people get some from 0.6.1 on, above all your **key users**. An install without mail sends none of these; the other changes of 0.6.1 come there too.
 
 | New or different | Who gets it | The first one comes |
 |---|---|---|
-| **A document waits for approval.** Somebody proposed a change of nothing but documents of one department | The key users of that department. Until now they got no mail about proposals of other people. Experts and admins get this one only when the department has no key user | With the first such proposal after the upgrade, some ten minutes after it was sent |
+| **A document waits for approval.** Somebody proposed a change of nothing but documents of one department | The key users of that department. Until now they got no mail about proposals of other people. Experts and admins get this one only when the department has no key user | With the first such proposal after the upgrade, some ten minutes after it was sent. Whoever wrote it gets none: if that is the department's only key user, nobody gets a mail |
 | **Such a proposal needs an Expert after all**: it is in conflict, or somebody added more than documents | Experts and admins, once for each reason | When it happens for the first time |
 | **The weekly summary**: how much waits under „To do“ („Zu erledigen“) | Key users, Experts and admins, each only when something was added for them since the last Monday | On the **second** Monday after the upgrade at the earliest, from 05:00 UTC (in Germany 6 a.m. in winter, 7 a.m. in summer). The first Monday only takes note |
 
 **The upgrade itself sends no mail** about what is already open that day. You find it under „To do“ and in „Review“ („Prüfung“). A mail that was already waiting to
 be sent still goes out, to whoever decides now.
 
-*Before you upgrade:* tell your key users that these mails will come, and what for. Update your record of processing activities, and tell the
-works council if you have one.
+*Before you upgrade:* tell your key users that these mails will come, and what for. Update your record of processing activities, and tell the works council if you have one
+([what else to tell it](documents.md#who-approved-a-text-is-visible-to-everyone)).
 
 **Who turns them off, and where:**
 

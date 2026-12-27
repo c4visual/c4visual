@@ -263,7 +263,7 @@ You write a work instruction or a test case right in C4visual, as in a word proc
    shows it to somebody else first.
 
 *Correct a text:* open the document and choose **Edit**. **Change details** renames it or moves it to another step,
-**Delete document** stands below the text. When somebody has a Rückfrage about your proposal, **Change proposal** leads
+**Delete document** stands below the text. When somebody asks for changes to your proposal (a Rückfrage), **Change proposal** leads
 back to your text, and the correction goes into the same proposal.
 
 If approving does not work, for example because `main` has just changed, your text is not lost: it waits as a proposal, and
@@ -280,7 +280,7 @@ Steps on the left, the expected result on the right. When it is missing, the edi
 
 When somebody else proposes a text for your department, an Expert or a colleague, you decide whether it is right.
 
-1. Open **Review** in the navigation. Proposals that change nothing but documents carry **documents only**; **Documents
+1. In **My area**, choose **Review and approve** under **To do**. Or open **Review** in the navigation: proposals that change nothing but documents carry **documents only**; **Documents
    only** under **Content** shows just these.
 2. Open the proposal. **Changed documents** shows the text to read: what is new is underlined, what is gone is struck
    through, and a new picture stands beside the old one. **Whole text** shows all of it.
@@ -297,14 +297,15 @@ and the date stand above the text, for everybody who reads it, and on every prin
 
 - *You may approve your own text.* C4visual keeps who wrote it and who approved it, and says so when that was one person.
 - *Would a mistake be expensive or dangerous?* Then let a second person read the text. Choose **Save as proposal**, and
-  another key user of your department approves it.
-- *An Expert can let a text in as well.* It then reads **Taken over by … on …**: the text applies, but your department has
+  another key user of your department approves it. Are you the only one? Then nobody
+  is told by mail: ask a colleague or an Expert yourself to read it.
+- *An Expert can accept a text as well.* It then reads **Taken over by … on …**: the text applies, but your department has
   not said yet that it is right. **Still valid** above the text says so.
 
 ## Confirm that an instruction still holds
 
 When a step gets another system, another role or other data, its instructions say so by themselves: **Step changed since the
-approval**. Nothing is blocked, and the text stays in force. But somebody of your department should look at it.
+approval** (or **Step changed since the text was taken over**). Nothing is blocked, and the text stays in force. But somebody of your department should look at it.
 
 1. Under **Instructions** choose your **Department** and then **Step changed**. The list shows the texts to check;
    **Test cases** beside it has its own.
@@ -490,7 +491,7 @@ can upload them. Most key users do not need this: the forms cover the usual chan
 | *Waits for approval by Sales* | It changes only documents, and the key users of that department can approve it |
 | **Changes requested** | IT or a key user of the department has a question for you ([Answer a Rückfrage](#answer-a-rückfrage)) |
 | **Accepted** | The change applies now; every view shows it |
-| **Declined** | IT closed it; the reason is on the proposal |
+| **Declined** | IT or a key user of the department closed it; the reason is on the proposal |
 | **Withdrawn** | You closed it yourself |
 
 Click a proposal: its page shows **What changes**, the **Check result**, the **Conversation** and

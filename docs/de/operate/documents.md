@@ -5,7 +5,16 @@
 Arbeitsanweisungen, Testfälle und Systemanleitungen sind Texte in Git und Bilder in der Datenbank. Wie die Teams sie
 einbringen, steht in [Arbeitsanweisungen einbringen](../use/work-instructions.md).
 
+::: warning Kommen Sie von Version 0.6.0?
+Drei Dinge beginnen mit dem Upgrade, und keines hat einen Schalter: Key-User geben die Dokumente ihrer Abteilung frei, jeder Leser kann
+ohne Namen einen Fehler melden, und C4visual hält fest, wer einen Text geschrieben und wer ihn bestätigt hat. Prüfen Sie *vorher*, wer die Rolle
+Key-User hat, und informieren Sie den Betriebsrat. Sobald die neue Version läuft, tragen Sie unter **Administration → Hinweise** ein, wo Leser
+Hilfe bekommen. Welche E-Mails beginnen, steht in [E-Mail-Benachrichtigungen](email-notifications.md#was-sich-mit-version-061-ändert).
+:::
+
 ## Vor dem ersten Import
+
+
 
 | Klären | Mit wem | Warum |
 |---|---|---|
@@ -48,9 +57,9 @@ Text noch stimmt, nachdem sich sein Schritt geändert hatte
 ([Bestätigen, dass eine Anleitung noch stimmt](../use/keep-your-department-current.md#bestätigen-dass-eine-anleitung-noch-stimmt)).
 
 Sprechen Sie *vor* dem ersten Import mit dem Betriebsrat und nennen Sie den Zweck: Wer eine Anweisung liest, muss wissen,
-wer dahintersteht. Diese Namen und Daten bleiben gespeichert, alle ohne Ende:
+wer dahintersteht. Diese Namen und Daten speichert C4visual unbefristet:
 
-- wer einen Text *geschrieben* und wer ihn *freigegeben* oder übernommen hat, zu jeder Fassung;
+- wer einen Text *geschrieben* (ab Version 0.6.1) und wer ihn *freigegeben* oder übernommen hat, zu jeder Fassung;
 - wer mit **Gilt weiterhin** *bestätigt* hat, dass ein Text noch stimmt, und wann. Die Seite zeigt die letzte Bestätigung.
 
 Daraus geht hervor, wer an welchem Tag an welchem Text gearbeitet hat. Vereinbaren Sie, dass niemand damit die Arbeit einer Person
@@ -69,8 +78,9 @@ Mit **Stimmt nicht oder fehlt?** sagen alle, die lesen dürfen, dass ein Text fa
 
 **Erraten lässt sich trotzdem manchmal, wer es war**: an den Worten, oder weil nur drei Leute mit dieser Anleitung arbeiten. Auch hält das Protokoll des Servers fest, wer wann
 welche Seite geöffnet hat; ein Admin, der darauf achtet, könnte es herausfinden ([In einem Hinweis eines Lesers](running.md#in-einem-hinweis-eines-lesers)). Sagen
-Sie das offen, wenn Sie es einführen. Den Text sehen die Key-User der Abteilung und die Experten; alle anderen sehen nur, dass ein Hinweis
-offen ist. Ein geschlossener Hinweis wird nach 90 Tagen gelöscht.
+Sie das offen, wenn Sie es einführen. Den Text lesen die Key-User der Abteilung und alle Experten und Admins; alle anderen sehen nur, dass ein Hinweis
+offen ist. Ein geschlossener Hinweis wird nach 90 Tagen gelöscht; ältere Sicherungen der Datenbank enthalten ihn noch. Löscht jemand einen Hinweis
+endgültig, hält das Protokoll fest, wer es war, aber nicht den Text.
 
 ### Was in der Dokumentenlenkung bleibt
 

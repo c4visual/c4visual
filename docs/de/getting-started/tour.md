@@ -154,11 +154,12 @@ alle.
 
 ## Als Key-User Vertrieb
 
-Melden Sie sich ab, als `vertrieb` an und öffnen Sie **Mein Bereich**: die Abteilung Vertrieb mit
-**Meine Prozesse**, **Wer nutzt was**, **Unsere Daten** und **Kennzahlen und Berichte** links, **Zu
+Melden Sie sich ab, als `vertrieb` an und öffnen Sie **Mein Bereich**: die Abteilung Vertrieb mit **Zu erledigen** oben, **Meine Prozesse**, **Unsere Anleitungen**,
+**Wer nutzt was**, **Unsere Daten** und **Kennzahlen und Berichte** links, **Zu
 prüfen** und **Meine Vorschläge** rechts. Jede Änderung wird vor dem Senden geprüft (die **Vorschau**,
 etwa mit **Keine neuen Fehler**) und geht als Vorschlag an die IT; `main` bleibt bis zur Übernahme
-unverändert. Nur den Status eines Prozesses speichert die App direkt.
+unverändert. Zwei Dinge brauchen die IT nicht: den Status eines Prozesses und die Anleitungen der eigenen Abteilung, die Sie
+selbst freigeben.
 [Den eigenen Bereich pflegen](../use/keep-your-department-current.md) erklärt jedes Formular.
 
 1. *Die Rückfrage beantworten*: Unter **Meine Vorschläge** hat #1 zur Angebotskalkulation den Status

@@ -290,7 +290,7 @@ um oder ordnen es einem anderen Schritt zu, **Dokument löschen** steht unter de
 Vorschlag, führt **Vorschlag ändern** wieder zu Ihrem Text, und die Korrektur kommt in denselben Vorschlag.
 
 Klappt das Freigeben nicht, etwa weil sich `main` gerade geändert hat, geht Ihr Text nicht verloren: Er wartet als Vorschlag,
-und der Dialog nennt den Grund. Ein Experte speichert einen Text direkt; dann steht **Übernommen von …** darüber, bis Ihre
+und der Dialog nennt den Grund. Ein Experte speichert einen Text direkt; dann steht **Übernommen von … am …** darüber, bis Ihre
 Abteilung ihn bestätigt.
 
 Was Sie noch nicht gespeichert haben, bleibt als Entwurf in diesem Browser. Hat inzwischen jemand anders den Text
@@ -304,7 +304,7 @@ Schritte links, erwartetes Ergebnis rechts. Fehlt sie, sagt es der Editor. Speic
 
 Schlägt jemand anders einen Text für Ihre Abteilung vor, ein Experte oder eine Kollegin, entscheiden Sie, ob er stimmt.
 
-1. Öffnen Sie **Prüfung** in der Navigation. Vorschläge, die nichts als Dokumente ändern, tragen **nur Dokumente**; **Nur
+1. Wählen Sie in **Mein Bereich** unter **Zu erledigen** **Prüfen und freigeben**. Oder öffnen Sie **Prüfung** in der Navigation: Vorschläge, die nichts als Dokumente ändern, tragen **nur Dokumente**; **Nur
    Dokumente** unter **Inhalt** zeigt nur diese.
 2. Öffnen Sie den Vorschlag. **Geänderte Dokumente** zeigt den Text zum Lesen: Neues ist unterstrichen, Entferntes
    durchgestrichen, und ein neues Bild steht neben dem alten. **Ganzer Text** zeigt alles.
@@ -322,14 +322,15 @@ an stehen Ihr Name und das Datum über dem Text, für alle, die ihn lesen, und a
 - *Sie dürfen Ihren eigenen Text freigeben.* C4visual hält fest, wer ihn geschrieben und wer ihn freigegeben hat, und sagt es,
   wenn das dieselbe Person war.
 - *Wäre ein Fehler teuer oder gefährlich?* Dann lassen Sie eine zweite Person den Text lesen. Wählen Sie **Als Vorschlag
-  speichern**, und ein anderer Key-User Ihrer Abteilung gibt ihn frei.
+  speichern**, und ein anderer Key-User Ihrer Abteilung gibt ihn frei. Sind Sie der einzige? Dann
+  erfährt niemand per E-Mail davon: Bitten Sie selbst eine Kollegin oder einen Experten, den Text zu lesen.
 - *Auch ein Experte kann einen Text übernehmen.* Dann steht **Übernommen von … am …** darüber: Der Text gilt, aber Ihre
   Abteilung hat noch nicht gesagt, dass er stimmt. Das sagen Sie mit **Gilt weiterhin** über dem Text.
 
 ## Bestätigen, dass eine Anleitung noch stimmt
 
 Bekommt ein Schritt ein anderes System, eine andere Rolle oder andere Daten, sagen seine Anleitungen es von selbst: **Schritt
-seit der Freigabe geändert**. Gesperrt wird nichts, und der Text gilt weiter. Aber jemand aus Ihrer Abteilung sollte ihn ansehen.
+seit der Freigabe geändert** (oder **Schritt seit der Übernahme geändert**). Gesperrt wird nichts, und der Text gilt weiter. Aber jemand aus Ihrer Abteilung sollte ihn ansehen.
 
 1. Wählen Sie unter **Anleitungen** Ihre **Abteilung** und dann **Schritt geändert**. Die Liste zeigt die Texte, die zu
    prüfen sind; **Testfälle** daneben hat ihre eigene.
@@ -529,7 +530,7 @@ die üblichen Änderungen ab.
 | *wartet auf Freigabe durch Vertrieb* | Er ändert nur Dokumente, und die Key-User dieser Abteilung können ihn freigeben |
 | **Rückfrage** | Die IT oder ein Key-User der Abteilung hat eine Frage an Sie ([Eine Rückfrage beantworten](#eine-rückfrage-beantworten)) |
 | **übernommen** | Die Änderung gilt jetzt; jede Ansicht zeigt sie |
-| **abgelehnt** | Die IT hat ihn geschlossen; der Grund steht am Vorschlag |
+| **abgelehnt** | Die IT oder ein Key-User der Abteilung hat ihn geschlossen; der Grund steht am Vorschlag |
 | **zurückgezogen** | Sie haben ihn selbst geschlossen |
 
 Klicken Sie auf einen Vorschlag: Seine Seite zeigt **Was sich ändert**, das **Prüfergebnis**, das
