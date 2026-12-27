@@ -137,6 +137,11 @@ existing files.
 
 ### Fixed
 
+- **„Word-Dateien einbringen“ no longer takes a file as sent that was never proposed.** When the import was gone on the
+  server, for example because the same person had opened three newer ones in other tabs, files that had been refused could leave
+  the table under „Vorschläge gesendet“. Now a file leaves it only when the server says that a proposal holds it or that the
+  document already has this text; every other one is read again and keeps what was entered. A file that is too large is
+  refused before the browser reads it (#621).
 - Three rare cases when Word files are brought in and more files of the same import follow (#603). A corrected file now
   goes into the open proposal that already replaces the text of the same document, and no longer makes a second one that
   conflicts with it. A file for a step or a document that is newer than the open proposal it belongs to no longer gets the

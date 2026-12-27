@@ -52,6 +52,9 @@ export interface ImportRow {
   readonly answer?: { readonly document: DocumentKey; readonly replace: boolean };
 }
 
+/** What a name must not hold (`Name` of the contract): a tab that was pasted, half a character. */
+const NOT_IN_NAMES = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]+/gu;
+
 /** The name of the document a file becomes: the file's own without its ending. */
 export function documentName(fileName: string): string {
   // A Mac writes „ä“ as two characters.
@@ -59,9 +62,10 @@ export function documentName(fileName: string): string {
     .normalize("NFC")
     .replace(/\.docx?$/i, "")
     .replaceAll("_", " ")
+    .replaceAll(NOT_IN_NAMES, " ")
     .replaceAll(/\s+/g, " ")
     .trim();
-  return (name === "" ? fileName : name).slice(0, 200);
+  return (name === "" ? fileName : name).slice(0, 200).replaceAll(NOT_IN_NAMES, " ").trim();
 }
 
 export function newRow(key: string, fileName: string, department: OrgKey | ""): ImportRow {
@@ -82,7 +86,8 @@ export function newRow(key: string, fileName: string, department: OrgKey | ""): 
 
 /** What changes with a change: a process and a step belong to a department, a system to a guide. */
 export function changedValue(value: RowValue, change: Partial<RowValue>): RowValue {
-  const next = { ...value, ...change };
+  const merged = { ...value, ...change };
+  const next = { ...merged, name: merged.name.replaceAll(NOT_IN_NAMES, " ") };
   if (next.kind === "system_guide") return { ...next, department: "", process: "", step: "" };
   if (next.department !== value.department && change.process === undefined) {
     return { ...next, process: "", step: "", system: "" };
