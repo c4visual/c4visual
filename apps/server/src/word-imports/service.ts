@@ -310,7 +310,8 @@ export class WordImportService {
     id: string,
     files: readonly WordImportFileText[],
   ): Promise<WordImportFileText[]> {
-    const hashes = [...new Set(files.flatMap(({ pictures }) => pictures.map(({ hash }) => hash)))];
+    // Those the texts name, also one that the import lacks.
+    const hashes = [...new Set(files.flatMap(({ markdown }) => picturesOf(markdown)))];
     const refused = await this.deps.pictures.addCleaned(person, hashes, async (tx, hash) => {
       const [picture] = await tx
         .select({ ...pictureColumns, content: wordImportPictures.content })

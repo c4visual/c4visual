@@ -36,15 +36,17 @@ export interface Reading {
   readonly onFailed: (row: string, problem: WordImportProblem) => void;
   /** The import is gone: every file of it has to be read again, this one as well. */
   readonly onGone: (row: string) => void;
-  /** The session ended: the row waits again until somebody goes on. */
-  readonly onStopped: (row: string, problem: WordImportProblem) => void;
+  /** It was stopped, or the session ended (`problem`): the row waits again until somebody goes on. */
+  readonly onStopped: (row: string, problem?: WordImportProblem) => void;
 }
 
-/** Reads until nothing is left in the queue, the session ends or the page is left. */
+/** Reads until nothing is left in the queue, the session ends or `signal` stops it; the rest stays in the queue. */
 export async function readFiles(reading: Reading): Promise<void> {
   const { queue, files, open, signal } = reading;
   let startedOver = false;
-  for (let row = queue.current.shift(); row !== undefined; row = queue.current.shift()) {
+  while (!signal.aborted) {
+    const row = queue.current.shift();
+    if (row === undefined) return;
     const file = files.get(row);
     if (file === undefined) continue;
     if (file.size === 0) {
@@ -69,10 +71,9 @@ export async function readFiles(reading: Reading): Promise<void> {
       }
       reading.onRead(row, read);
     } catch (error) {
-      if (signal.aborted) return;
-      if (isSessionEnded(error)) {
+      if (signal.aborted || isSessionEnded(error)) {
         queue.current.unshift(row);
-        reading.onStopped(row, saveProblem(error));
+        reading.onStopped(row, signal.aborted ? undefined : saveProblem(error));
         return;
       }
       // Its time was over, or three newer ones took its place.

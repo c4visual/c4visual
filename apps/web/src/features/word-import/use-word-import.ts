@@ -43,7 +43,11 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
   const queue = useRef<string[]>([]);
   const running = useRef(false);
   const counter = useRef(0);
+  /** Until the page is left. */
   const life = useRef<AbortController>(undefined);
+  /** Until the reading is stopped, at the latest with the page. */
+  const reader = useRef<AbortController>(undefined);
+  const isSaving = useRef(false);
   // What the rows are now: the work does not wait for a render, which shows them.
   const current = useRef(rows);
   const update = useCallback((next: (rows: readonly ImportRow[]) => readonly ImportRow[]) => {
@@ -53,7 +57,11 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
 
   useEffect(() => {
     life.current = new AbortController();
-    return () => life.current?.abort();
+    reader.current = new AbortController();
+    return () => {
+      life.current?.abort();
+      reader.current?.abort();
+    };
   }, []);
 
   const change = useCallback(
@@ -82,7 +90,7 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
   const readAll = useCallback(async () => {
     if (running.current) return;
     running.current = true;
-    const { signal } = life.current as AbortController;
+    const { signal } = reader.current as AbortController;
     try {
       await readFiles({
         queue,
@@ -106,7 +114,7 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
         // It goes on when the person is back (`resume`).
         onStopped: (key, why) => {
           change(key, (row) => ({ ...row, state: "waiting" }));
-          setProblem(why);
+          if (why !== undefined) setProblem(why);
         },
       });
     } finally {
@@ -114,16 +122,18 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
     }
   }, [change, readAgain, wait]);
 
-  /** Goes on reading after the session had ended, when the person comes back to this tab. */
+  /** Goes on reading what was stopped; a save does so itself at its end. */
+  const resume = useCallback(() => {
+    if (queue.current.length === 0 || running.current || isSaving.current) return;
+    setProblem(undefined);
+    void readAll();
+  }, [readAll]);
+
+  /** After the session had ended: when the person comes back to this tab. */
   useEffect(() => {
-    const resume = () => {
-      if (queue.current.length === 0 || running.current) return;
-      setProblem(undefined);
-      void readAll();
-    };
     globalThis.addEventListener("focus", resume);
     return () => globalThis.removeEventListener("focus", resume);
-  }, [readAll]);
+  }, [resume]);
 
   /** Adds files, at most as many as an import may hold. */
   const add = useCallback(
@@ -165,14 +175,14 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
     [update],
   );
 
-  /** Stops the work and deletes the import on the server, when the page is left with files in it. */
+  /**
+   * Stops reading and deletes the import on the server, when the page is left with files in it. What is being sent becomes a
+   * proposal still. The page may stay after all, when a sign-out does not work: then it finds the import gone, as any other.
+   */
   const discard = useCallback(() => {
-    queue.current = [];
-    life.current?.abort();
-    life.current = new AbortController();
+    reader.current?.abort();
+    reader.current = new AbortController();
     const id = open.current?.id;
-    open.current = undefined;
-    setSaving(undefined);
     if (id !== undefined) void discardImport(id, wait);
   }, [wait]);
 
@@ -188,10 +198,14 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
 
   /**
    * Files are not in the import any more. Those that a proposal holds leave the table; the others were not proposed, as far
-   * as anybody knows, and are read again.
+   * as anybody knows, and are read again. `isAnswered`: this click has proposed something already.
    */
   const compare = useCallback(
-    (id: string, { open: isOpen, files: there, proposals, proposed }: ImportState) => {
+    (
+      id: string,
+      { open: isOpen, files: there, proposals, proposed }: ImportState,
+      isAnswered: boolean,
+    ) => {
       if (!isOpen) open.current = undefined;
       const isSent = current.current.some(
         ({ file }) => file !== undefined && proposed.has(file.id),
@@ -203,8 +217,8 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
       if (lost.length > 0) readAgain(lost.map(({ key }) => key));
       setSent((before) => {
         const sofar = before?.id === id ? before : undefined;
-        // What an earlier request sent is no answer to this one.
-        if (!isSent) return isOpen ? sofar : undefined;
+        // What an earlier click sent is no answer to this one.
+        if (!isSent) return isOpen || isAnswered ? sofar : undefined;
         return {
           id,
           proposals: [...new Set([...(sofar?.proposals ?? []), ...proposals])],
@@ -218,12 +232,7 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
   const save = useCallback(
     async (request: SaveWordImportRequest) => {
       const id = open.current?.id;
-      if (id === undefined) {
-        // Discarded by a sign-out that did not work.
-        readAgain(current.current.filter(({ file }) => file !== undefined).map(({ key }) => key));
-        void readAll();
-        return;
-      }
+      if (id === undefined) return;
       const { signal } = life.current as AbortController;
       const wanted = new Set(request.files.map(({ file }) => file));
       setProblem(undefined);
@@ -235,14 +244,17 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
         }),
       );
       let ended = false;
+      let isAnswered = false;
+      isSaving.current = true;
       try {
         await saveFiles({
           id,
           request,
           signal,
           wait,
-          onCompared: (state) => compare(id, state),
+          onCompared: (state) => compare(id, state, isAnswered),
           onAnswer: (answer, left) => {
+            isAnswered ||= answer.proposals.length > 0;
             drop(new Set([...answer.proposals.flatMap((one) => one.files), ...answer.unchanged]));
             const refused = new Map(
               answer.refused.flatMap(({ files: of, error }) =>
@@ -273,6 +285,7 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
         ended = isSessionEnded(error);
         setProblem(saveProblem(error));
       } finally {
+        isSaving.current = false;
         if (!signal.aborted) {
           setSaving(undefined);
           // What the server lost, once it is done with the rest.
@@ -287,7 +300,7 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
         }
       }
     },
-    [queryClient, drop, compare, readAgain, readAll, update, wait],
+    [queryClient, drop, compare, readAll, update, wait],
   );
 
   // The server deletes an import with its last file; the next file opens a new one.
@@ -298,7 +311,20 @@ export function useWordImport({ wait = waitForServer }: { readonly wait?: Wait }
     }
   }, [rows, sent]);
 
-  return { rows, change, add, remove, discard, save, importId, leftOut, saving, sent, problem };
+  return {
+    rows,
+    change,
+    add,
+    remove,
+    discard,
+    resume,
+    save,
+    importId,
+    leftOut,
+    saving,
+    sent,
+    problem,
+  };
 }
 
 export type WordImportWork = ReturnType<typeof useWordImport>;

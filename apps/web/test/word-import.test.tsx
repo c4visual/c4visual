@@ -151,6 +151,7 @@ async function page(
   mock: ReturnType<typeof server>,
   who: "keyuser" | "expert" = "keyuser",
   url = "/r/main/instructions/import",
+  logout?: () => Response,
 ) {
   const app = await renderApp({
     url,
@@ -158,6 +159,7 @@ async function page(
     refs: [refInfo("main", "main"), refInfo("scenario/umbau", "scenario")],
     workspace: { result, files: FILES, commit: COMMIT },
     routes: mock.routes,
+    ...(logout === undefined ? {} : { logout }),
   });
   const choose = async (...names: string[]) => {
     const input = await shown(() => document.querySelector<HTMLInputElement>("[data-word-files]"));
@@ -539,7 +541,14 @@ describe("bringing in Word files", () => {
 
     test("when somebody signs out: the page asks first", async () => {
       const mock = server();
-      const { user, choose, router } = await page(mock);
+      let canSignOut = true;
+      let asked = 0;
+      const { user, choose, router } = await page(mock, "keyuser", undefined, () => {
+        asked += 1;
+        return canSignOut
+          ? new Response(null, { status: 204 })
+          : apiErrorResponse(500, "internal_error");
+      });
       await choose("A.docx");
       const signOut = async () => {
         // The menu stays open after the person chose to stay.
@@ -553,9 +562,15 @@ describe("bringing in Word files", () => {
       await user.click((await signOut()).getByRole("button", { name: "Weiter bearbeiten" }));
       expect(rowOf("A.docx")).toBeDefined();
       expect(mock.removed).toEqual([]);
+      // The server does not end the session: the page and its table stay.
+      canSignOut = false;
+      await user.click((await signOut()).getByRole("button", { name: "Verlassen" }));
+      await holds(() => mock.removed.length === 1 && asked === 1);
+      expect(rowOf("A.docx")).toBeDefined();
+      canSignOut = true;
       await user.click((await signOut()).getByRole("button", { name: "Verlassen" }));
       await holds(() => currentPath(router) === "/login");
-      expect(mock.removed).toEqual([""]);
+      expect(mock.removed).toEqual(["", ""]);
     });
   });
 

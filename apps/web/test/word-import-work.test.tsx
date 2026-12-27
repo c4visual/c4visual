@@ -8,7 +8,7 @@ import { describe, expect, test, vi } from "vitest";
 import { BUSY_RETRIES } from "../src/features/word-import/requests";
 import { useWordImport } from "../src/features/word-import/use-word-import";
 import { apiErrorResponse, json } from "./helpers";
-import { holds } from "./settle";
+import { holds, macrotask } from "./settle";
 
 const uuid = (group: number, index: number) =>
   `00000000-0000-4000-${8000 + group}-${String(index).padStart(12, "0")}`;
@@ -28,7 +28,7 @@ interface Server {
   /** The answer to the n-th read, from 1; `ok`: the file is read. */
   readonly read?: (call: number, name: string) => Answer | Promise<Answer>;
   /** The answer to the n-th save; `ok`: all of it is proposal 41. */
-  readonly save?: (call: number, files: string[]) => Answer;
+  readonly save?: (call: number, files: string[]) => Answer | Promise<Answer>;
   /** The files that are still in the import; `null`: it is gone. */
   readonly left?: () => string[] | null;
   /** The files that proposal 41 holds. */
@@ -69,7 +69,7 @@ function start(server: Server = {}) {
       case "POST /:id/proposals": {
         const sent = (body as SaveWordImportRequest).files.map(({ file }) => file);
         saves.push(sent);
-        const answer = server.save?.(saves.length, sent) ?? "ok";
+        const answer = (await server.save?.(saves.length, sent)) ?? "ok";
         if (answer !== "ok") return answer;
         return answerOf({ proposals: [{ number: 41, title: "A", files: sent }] });
       }
@@ -190,6 +190,48 @@ describe("reading", () => {
   });
 });
 
+describe("a page that stays after its import was discarded (a sign-out that did not work)", () => {
+  test("goes on reading where it stopped, into a new import", async () => {
+    let answer = () => {};
+    const second = new Promise<Answer>((resolve) => {
+      answer = () => resolve("ok");
+    });
+    let isGone = false;
+    const work = start({
+      read: (call) => (call === 2 ? second : isGone && call === 3 ? missing() : "ok"),
+    });
+    work.add("A.docx", "B.docx", "C.docx");
+    await holds(() => work.count("POST /:id/files") === 2);
+    act(() => work.hook.current.discard());
+    isGone = true;
+    answer();
+    await holds(() => work.count("DELETE /:id") === 1);
+    await holds(() => work.states().join() !== "A.docx ready,B.docx reading,C.docx waiting");
+    act(() => work.hook.current.resume());
+    await holds(() => work.opened() === 2);
+    await work.areRead();
+    expect(work.states()).toEqual(["A.docx ready", "B.docx ready", "C.docx ready"]);
+  });
+
+  test("still hears what became of the files it was sending, and sends none twice", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const work = start({ save: () => answered.then((): Answer => "ok") });
+    work.add("A.docx");
+    await work.areRead();
+    const saved = work.save();
+    await holds(() => work.saves.length === 1);
+    act(() => work.hook.current.discard());
+    answer();
+    await saved;
+    expect(work.hook.current.rows).toEqual([]);
+    expect(work.hook.current.saving).toBeUndefined();
+    expect(work.saves).toHaveLength(1);
+  });
+});
+
 describe("saving", () => {
   test("while the server still saves, the request is sent again", async () => {
     const work = start({ save: (call) => (call === 1 ? conflict() : "ok") });
@@ -257,14 +299,44 @@ describe("saving", () => {
     expect(work.hook.current.sent?.proposals).toEqual([41]);
   });
 
-  test("a file that is in neither is read into the same import, after the others were sent", async () => {
+  test("what the same click had proposed before the import was gone is still announced", async () => {
     const work = start({
-      save: (call) => (call === 1 ? missing() : "ok"),
-      left: () => [fileId(2)],
+      save: (call, [first, second]) =>
+        call === 1
+          ? answerOf({
+              proposals: [{ number: 41, title: "A", files: [first as string] }],
+              waiting: [second as string],
+            })
+          : missing(),
+      held: () => [fileId(1)],
     });
     work.add("A.docx", "B.docx");
     await work.areRead();
     await work.save();
+    await work.areRead();
+    expect(work.states()).toEqual(["B.docx ready"]);
+    expect(work.hook.current.sent?.proposals).toEqual([41]);
+  });
+
+  test("a file that is in neither is read into the same import, after the others were sent", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const work = start({
+      save: (call) => (call === 1 ? missing() : answered.then((): Answer => "ok")),
+      left: () => [fileId(2)],
+    });
+    work.add("A.docx", "B.docx");
+    await work.areRead();
+    const saved = work.save();
+    await holds(() => work.saves.length === 2);
+    // Coming back to the tab does not start it earlier.
+    act(() => void globalThis.dispatchEvent(new Event("focus")));
+    for (let turn = 0; turn < 3; turn++) await macrotask();
+    expect(work.count("POST /:id/files")).toBe(2);
+    answer();
+    await saved;
     expect(work.saves).toEqual([[fileId(1), fileId(2)], [fileId(2)]]);
     await work.areRead();
     expect(work.states()).toEqual(["A.docx ready"]);

@@ -457,6 +457,9 @@ describe("saving", () => {
       return take([file.id]);
     });
     await expect(save).rejects.toThrow("a picture of the import is gone");
+    // Nor when it was gone before the save.
+    const again = server.app.wordImports.save({ userId }, id, ({ take }) => take([file.id]));
+    await expect(again).rejects.toThrow("a picture of the import is gone");
     expect(await kept(server)).toEqual({ imports: 1, files: 1, importPictures: 1, stored: 0 });
   });
 
