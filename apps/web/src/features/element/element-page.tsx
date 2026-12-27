@@ -14,6 +14,7 @@ import { PageHeader } from "../../components/shell/page-header";
 import { useAudience } from "../../preferences/audience-provider";
 import { CatalogTreePanel } from "../catalog/catalog-tree-panel";
 import { SystemDataSourcesButton } from "../catalog/system-tables";
+import { SystemStepDocuments } from "../documents/system-step-documents";
 import { WriteDocumentButton } from "../documents/write-document-button";
 import { useCompiled } from "../views/compiled";
 import { enumLabel, findElement, usePlainT } from "../views/text";
@@ -138,6 +139,13 @@ export function ElementPage(props: { readonly currentRef: string; readonly eleme
                 diagnostics={compiled.data.diagnostics}
                 currentRef={props.currentRef}
               />
+              {(element.kind === "system" || element.kind === "module") && (
+                <SystemStepDocuments
+                  compiled={compiled.data}
+                  system={element.key}
+                  currentRef={props.currentRef}
+                />
+              )}
               {element.kind === "system" && (
                 <SystemDependentsPanel
                   model={compiled.data.model}

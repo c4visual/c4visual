@@ -25,6 +25,7 @@ import { refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticLabels } from "../diagnostics/render";
+import { AffectedDocumentsLink } from "../documents/affected-documents-link";
 import { changeKeys, ElementChangeList } from "../proposals/element-changes";
 import { ProcessChangesPanel } from "../proposals/process-changes-panel";
 import { ReviewPanel } from "../proposals/review-panel";
@@ -94,6 +95,7 @@ export function ComparisonPanel(props: {
           expert={audience === "expert"}
           onPick={props.onPick}
         />
+        <AffectedDocumentsLink currentRef={props.currentRef} className="text-accent text-sm" />
         <div className="border-border border-t" />
         {query.data !== undefined ? (
           <>
@@ -152,6 +154,11 @@ export function comparisonProblem(
   return t("scenarios.changes.failed");
 }
 
+/** What the meta line says of a comparison. */
+type ComparedCommits = Pick<CompareResponse, "from" | "fromCommittedAt"> & {
+  readonly head: Pick<CompareResponse["head"], "commit">;
+};
+
 /** A group label of the picker's list (MAIN, SNAPSHOTS, SZENARIEN): the ref switcher's look. */
 function ChoiceGroup(props: { readonly first: boolean; readonly children: ReactNode }) {
   return (
@@ -173,10 +180,11 @@ function ChoiceGroup(props: { readonly first: boolean; readonly children: ReactN
  * both refs directly. The meta line: "Gezählt ab dem Abzweig von main am …" or "Direkter
  * Vergleich: <base> → <ref>"; Experts read the compared commits instead.
  */
-function ComparePicker(props: {
+export function ComparePicker(props: {
   readonly currentRef: string;
-  readonly comparison: Comparison;
-  readonly answer: CompareResponse | undefined;
+  /** `undefined`: nothing is chosen yet. */
+  readonly comparison: Comparison | undefined;
+  readonly answer: ComparedCommits | undefined;
   readonly expert: boolean;
   readonly onPick: (choice: string) => void;
 }) {
@@ -184,12 +192,17 @@ function ComparePicker(props: {
   const refs = useRefs();
   const id = useId();
   const { comparison } = props;
-  const value = comparison.mode === "fork" ? FORK_CHOICE : comparison.base;
+  const value =
+    comparison === undefined ? "" : comparison.mode === "fork" ? FORK_CHOICE : comparison.base;
   const choices = compareChoices(props.currentRef, refs.data?.refs ?? []);
   const mainLabel = (choice: string) =>
     t(choice === FORK_CHOICE ? "scenarios.changes.fork" : "scenarios.changes.main");
   const shown =
-    value === FORK_CHOICE || value === "main" ? mainLabel(value) : refDisplayName(value);
+    value === ""
+      ? "–"
+      : value === FORK_CHOICE || value === "main"
+        ? mainLabel(value)
+        : refDisplayName(value);
   const groups: { readonly key: string; readonly label: string; readonly items: ReactNode[] }[] = [
     {
       key: "main",
@@ -251,7 +264,7 @@ function ComparePicker(props: {
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      {props.answer !== undefined && (
+      {props.answer !== undefined && comparison !== undefined && (
         <p className="text-text-muted text-xs leading-[18px]">
           <CompareMeta
             currentRef={props.currentRef}
@@ -269,7 +282,7 @@ function ComparePicker(props: {
 function CompareMeta(props: {
   readonly currentRef: string;
   readonly comparison: Comparison;
-  readonly answer: CompareResponse;
+  readonly answer: ComparedCommits;
   readonly expert: boolean;
   readonly language: string;
 }) {
