@@ -290,7 +290,16 @@ const approvalBase = {
  */
 export const ProposalApproval = z.discriminatedUnion("by", [
   z.object({ by: z.literal("checking"), ...approvalBase }),
-  z.object({ by: z.literal("department"), department: OrgKeySchema, ...approvalBase }),
+  z.object({
+    by: z.literal("department"),
+    department: OrgKeySchema,
+    /**
+     * `true` when the author is the only KeyUser of the department: they may approve it, but the Experts are asked for a second look, so nothing
+     * says that it waits for the department. Left out for every other one (#573).
+     */
+    asksExperts: z.literal(true).optional(),
+    ...approvalBase,
+  }),
   z.object({ by: z.literal("experts"), reason: ExpertsOnlyReason, ...approvalBase }),
 ]);
 

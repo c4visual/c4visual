@@ -69,7 +69,7 @@ import {
   requireLiveProposalLogin,
 } from "../ai/proposal-access.ts";
 import { branchCreatedAt } from "../audit/store.ts";
-import { departmentKeyUsers } from "../auth/department-keyusers.ts";
+import { departmentKeyUsers, hasOtherKeyUser } from "../auth/department-keyusers.ts";
 import {
   authorizeChange,
   type MaintainedByChange,
@@ -3513,10 +3513,18 @@ export class ProposalService {
   ): Promise<ReadonlyMap<number, ProposalApproval>> {
     const open = questions.filter(({ row }) => row.status === "open");
     const kept = await this.approvals.kept(open);
+    const byDepartment = [...kept.values()].some((answer) => "department" in answer);
+    const keyUsers = byDepartment ? await departmentKeyUsers(this.db) : new Map();
     return new Map(
       open.map(({ row }) => [
         row.number,
-        proposalApprovalOf(kept.get(row.number), reader.principal, reader.transport, row.targetRef),
+        proposalApprovalOf(
+          kept.get(row.number),
+          reader.principal,
+          reader.transport,
+          row.targetRef,
+          (department) => !hasOtherKeyUser(keyUsers, department, row.createdBy),
+        ),
       ]),
     );
   }

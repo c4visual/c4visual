@@ -749,6 +749,8 @@ opened that proposal's review. A new kind of timeline event that changes the bra
 - **`latest`** (#573) is what lists and numbers show: the last answer also for older heads, so nothing flickers after a merge; one that
   cannot be worked out keeps its older answer, else stands for the Experts (`failed`). `decided` gives the mails the same for the present heads. Only `kept`
   reaches clients. `refsMoved`, called through the audit port, asks for all open proposals two seconds after a branch moved; those without any answer go first.
+- **`asksExperts`** in the approval clients are told: the author is the department's only KeyUser (`hasOtherKeyUser`), so nothing says that it waits for the department.
+  The right (`allowed`) is another matter.
 - **`conflict_department`**: with a conflict, the department that could approve otherwise. For the list, the numbers and the mails, never a right.
 - `awaitingReview` leaves out what a KeyUser of the department other than the author approves, by the stored answer: no git call.
 - Tests: `document-approval.test.ts` (what counts), `document-approval-routes.test.ts` (who may, what clients are told, 50 proposals).

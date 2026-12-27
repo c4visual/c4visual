@@ -762,7 +762,7 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
 - **„Zu prüfen“** keeps the findings, grouped by what they are about.
 - **At „Prüfung“** Experts and admins have the same list as a tab: documents about systems, departments without a KeyUser, proposals about documents of
   several departments, those whose conflict they resolve, and those the only KeyUser of a department made. The author has these in the own list as
-  well and may approve them there.
+  well and may approve them there; „Meine Vorschläge“ and the review page say „in Prüfung bei der IT“.
 - While the server still works out who approves a proposal the panel says that the list completes itself.
 
 | Mode | Sees | Does |
@@ -782,7 +782,7 @@ opens the full list. A new proposal tops the list.
 | Mode | Sees | Does |
 |---|---|---|
 | Management | Not shown: Management mode hides the section, whatever the role. Key-User and Expert mode show it to KeyUsers, Experts and admins; viewers cannot propose ([ADR-0023](../adr/0023-change-proposal-workflow.md)), so they never get it | Nothing; own proposals are still in [Prüfung](#prüfung-proposals-and-local-elements) |
-| KeyUser | Status chips "in Prüfung bei der IT", for one a department can approve "wartet auf Freigabe durch <Abteilung>" (#570), **"Rückfrage"** with the line "Rückfrage von <Name> · <Zeit>" while a question is open, "übernommen", "abgelehnt", "zurückgezogen" | Opens a proposal to reply, change, refresh or withdraw it |
+| KeyUser | Status chips "in Prüfung bei der IT", for one a department can approve "wartet auf Freigabe durch <Abteilung>" (#570), unless the viewer is its only KeyUser and IT is asked, **"Rückfrage"** with the line "Rückfrage von <Name> · <Zeit>" while a question is open, "übernommen", "abgelehnt", "zurückgezogen" | Opens a proposal to reply, change, refresh or withdraw it |
 | Expert | Not drawn; the same section and chips | Opens a proposal |
 
 ### Process editor

@@ -142,13 +142,22 @@ describe("documents to approve", () => {
       { kind: "approval", proposal: number, conflict: false },
     ]);
     const own = await w.call(w.keyuser, "GET", `/api/v1/proposals/${number}`);
-    expect(own.body).toMatchObject({ approval: { by: "department", allowed: true } });
+    expect(own.body).toMatchObject({
+      approval: { by: "department", asksExperts: true, allowed: true },
+    });
 
     // A colleague joins, and leaves again.
     const kim = await w.person("Kim Lager", [{ role: "keyuser", department: "lager" }]);
     expect((await w.list(w.expert, "experts")).entries).toEqual([]);
     expect(await w.activity(w.expert)).toBe(0);
     expect((await w.list(kim)).entries).toHaveLength(1);
+    const listed = await w.call(w.keyuser, "GET", "/api/v1/proposals");
+    const [shared] = (listed.body as { proposals: { approval: object }[] }).proposals;
+    expect(shared?.approval).toEqual({
+      by: "department",
+      department: "org:lager",
+      allowed: true,
+    });
     await w.server.db.delete(roleAssignments).where(eq(roleAssignments.userId, kim.userId));
     expect(await w.activity(w.expert)).toBe(1);
   });

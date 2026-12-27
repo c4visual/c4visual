@@ -317,13 +317,14 @@ export function approverOf(
 
 /**
  * The answer as the contract tells it to `principal`: who approves the proposal, and whether that includes the caller, asked of
- * the function that authorizes the merge.
+ * the function that authorizes the merge. `asksExperts`: whether the department has nobody else to ask than the author.
  */
 export function proposalApprovalOf(
   answer: KeptAnswer | undefined,
   principal: Principal,
   transport: Transport,
   target: string,
+  asksExperts: (department: string) => boolean,
 ): ProposalApproval {
   const department = answer !== undefined && "department" in answer ? answer.department : undefined;
   const verdict = authorizeChange(principal, {
@@ -336,7 +337,12 @@ export function proposalApprovalOf(
   const rights = verdict.allowed ? { allowed: true } : { allowed: false, refusal: verdict.reason };
   if (answer === undefined) return { by: "checking", ...rights };
   return "department" in answer
-    ? { by: "department", department: `org:${answer.department}` as OrgKey, ...rights }
+    ? {
+        by: "department",
+        department: `org:${answer.department}` as OrgKey,
+        ...(asksExperts(answer.department) ? { asksExperts: true } : {}),
+        ...rights,
+      }
     : { by: "experts", reason: answer.expertsOnly, ...rights };
 }
 
