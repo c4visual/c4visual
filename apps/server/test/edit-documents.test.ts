@@ -156,6 +156,32 @@ describe("documents over the edit routes", () => {
     expect(await workspace.readFile(commit, SCAN)).toBeNull();
   });
 
+  test("a text that changed meanwhile is never overwritten unasked (#568)", async () => {
+    const { expert, keyuser, preview, propose, post, main } = await setup();
+    const rename: EditOperation[] = [
+      { op: "renameDocument", document: "document:lager.scan", name: "Ware einscannen" },
+    ];
+    const mine = { upsert: [{ path: SCAN, content: "# Mein Text\n" }], delete: [] };
+    const shown = EditPreview.parse((await preview(expert.cookie, rename, mine)).body);
+    const between = await post(expert.cookie, "/api/v1/refs/main/commits", {
+      expectedParent: await main(),
+      changes: { upsert: [{ path: SCAN, content: "# Deren Text\n" }], delete: [] },
+      origin: "editor",
+    });
+    expect(between.status, JSON.stringify(between.body)).toBe(201);
+    const committed = await post(expert.cookie, "/api/v1/refs/main/edits", {
+      operations: rename,
+      extraChanges: mine,
+      expectedHead: shown.baseCommit,
+      planHash: shown.planHash,
+    });
+    expect([committed.status, committed.body.code]).toEqual([409, "ref_changed"]);
+    // `propose` names the version from before the other text.
+    const proposed = await propose(keyuser.cookie, rename, mine);
+    expect([proposed.status, proposed.body.code]).toEqual([409, "ref_changed"]);
+    expect((await propose(keyuser.cookie, rename)).status).toBe(201);
+  });
+
   test("a step or a process does not take a document along unasked", async () => {
     const { keyuser, preview, propose } = await setup();
     for (const operation of [

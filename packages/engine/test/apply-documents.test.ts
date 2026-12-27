@@ -76,6 +76,16 @@ test("the plan of a deletion is another one once the text changed (ADR-0022: con
   expect((await apply(remove, { documents: changed })).planHash).not.toBe(planHash);
 });
 
+test("so is the plan that replaces a text, but not one whose other texts changed (#568)", async () => {
+  const rename = [{ op: "renameDocument", document: "document:lager.scan", name: "Neu" }] as const;
+  const extraChanges = { upsert: [{ path: SCAN, content: "mine\n" }], delete: [] };
+  const { planHash } = await apply(rename, { extraChanges });
+  const theirs = [documentFileOf(BOTH, "b\n"), documentFileOf(SCAN, "theirs\n")];
+  expect((await apply(rename, { extraChanges, documents: theirs })).planHash).not.toBe(planHash);
+  const other = [documentFileOf(BOTH, "other\n"), ...documents.filter(({ path }) => path === SCAN)];
+  expect((await apply(rename, { extraChanges, documents: other })).planHash).toBe(planHash);
+});
+
 test("a later operation of the batch sees the text as gone", async () => {
   const applied = await apply([
     { op: "removeDocument", document: "document:lager.scan" },

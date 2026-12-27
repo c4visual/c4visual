@@ -585,7 +585,8 @@ export async function commitEdits(
  *    `base-not-on-target`): the operations are re-planned there, without a `planHash` check (an
  *    Expert reviews the result), so a target that moved since the preview is planned anew.
  * 3. The plan with the extras (`invalid_edit`; an extra change of a planned path is
- *    `invalid_changes` `duplicate-path`).
+ *    `invalid_changes` `duplicate-path`). A document's text among them that changed on the target since `base` is
+ *    `ref_changed`.
  * 4. `authorizeChange` (`propose` onto the target) on every planned path and every `extraChanges`
  *    path (403 `forbidden`, `details { reason, paths }`), with the ADR-0026 exception for a
  *    catalog file the plan changes through `setMaintainedBy` alone. Below the role `expert`
@@ -598,8 +599,8 @@ export async function commitEdits(
  *    message (the title, then one line per summary) and the stored operations: the operations,
  *    their summaries and the `extraChanges` paths (`proposal_operations`).
  *
- * @throws ApiProblem `ref_not_found`, `invalid_changes`, `payload_too_large`, `invalid_edit`,
- *   `forbidden`, `compile_errors`, and the refusals of `ProposalService.create`
+ * @throws ApiProblem `ref_not_found`, `ref_changed`, `invalid_changes`, `payload_too_large`,
+ *   `invalid_edit`, `forbidden`, `compile_errors`, and the refusals of `ProposalService.create`
  */
 export function proposeOperations(
   deps: EditDependencies,
@@ -619,6 +620,7 @@ async function planOperationsProposal(
   const extra = checkedExtras(input.extraChanges, deps.limits);
   const head = await deps.proposals.targetHeadFor(target, input.base);
   const plan = await planEdits(deps.models, head, input.operations, extra?.changes);
+  if (head !== input.base) await requireSameTexts(deps.models, input.base, plan, extra);
   const extraPaths = extra?.paths ?? [];
   const paths = authorizedPaths(plan, extra);
   const maintainedBy = maintainedByOfPlan(input.operations, plan.applied, extraPaths, {
@@ -657,6 +659,28 @@ async function planOperationsProposal(
     operations: { operations: input.operations, summaries, extraPaths },
     maintainedBy,
   });
+}
+
+/**
+ * Refuses a proposal whose text would take the place of one that changed on the target since `base`, the version its
+ * author wrote on (#568): the reviewer would see the other person's words go, and nobody would have decided that.
+ *
+ * @throws ApiProblem `ref_changed`
+ */
+async function requireSameTexts(
+  models: ModelService,
+  base: string,
+  plan: EditPlan,
+  extra: CheckedExtras | undefined,
+): Promise<void> {
+  const texts = (extra?.changes.upsert ?? []).filter(({ path }) => isDocumentPath(path));
+  if (texts.length === 0) return;
+  const idsOf = (documents: DocumentList) => new Map(documents.map(({ path, id }) => [path, id]));
+  const before = idsOf((await models.readCompiled(base)).documents);
+  const now = idsOf(plan.documents);
+  const changed = texts.find(({ path }) => before.get(path) !== now.get(path));
+  if (changed === undefined) return;
+  throw new ApiProblem("ref_changed", `${changed.path} changed since ${base}`);
 }
 
 export interface AppendOperationsInput extends EditActing {
