@@ -6,7 +6,7 @@ import {
 } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { roleAssignments } from "../src/db/schema.ts";
+import { readerReports, roleAssignments } from "../src/db/schema.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 import {
   DOCUMENT,
@@ -437,6 +437,35 @@ describe("for the weekly mail", () => {
     expect(after).toMatchObject({ complete: true, open: { ref: "main", experts: false } });
     expect([...after.counts]).toEqual([["changed", 1]]);
     expect(after.ids).toEqual(before.ids);
+  });
+
+  test("a version that cannot be read keeps its own last reports and costs the others nothing", async () => {
+    const w = await world();
+    await w.report(w.viewer, STEP);
+    await w.report(w.viewer, DOCUMENT, { ref: SCENARIO });
+    await w.list(w.keyuser);
+    expect(await w.count(w.keyuser)).toBe(1);
+    // Another head of the scenario, whose compile fails each time.
+    await w.commit(w.expert, { "departments/lager/neu.c4v": "// neu\n" }, { ref: SCENARIO });
+    const broken = await w.server.app.models.resolve(SCENARIO);
+    const { models } = w.server.app;
+    const compiledAside = models.compiledAside.bind(models);
+    const compiles = vi
+      .spyOn(models, "compiledAside")
+      .mockImplementation((commit) =>
+        commit === broken ? Promise.reject(new Error("no compile")) : compiledAside(commit),
+      );
+    // A new one on `main` shows at once.
+    await w.report(w.viewer, DOCUMENT);
+    const reports = await w.server.app.readerReports.waiting();
+    expect(reports.map(({ report }) => report.ref).sort()).toEqual(["main", "main", SCENARIO]);
+    const tried = compiles.mock.calls.filter(([commit]) => commit === broken).length;
+    expect(tried).toBeGreaterThan(0);
+    // Nor is it tried with every look.
+    await w.server.app.readerReports.waiting();
+    expect(compiles.mock.calls.filter(([commit]) => commit === broken)).toHaveLength(tried);
+    await w.server.db.delete(readerReports).where(eq(readerReports.ref, SCENARIO));
+    expect(await w.server.app.readerReports.waiting()).toHaveLength(2);
   });
 
   test("reports that cannot be read cost nobody the list, which has those last known", async () => {
