@@ -1309,12 +1309,12 @@ describe("submit modes and request bodies", () => {
     expect(submittedText(appended as never, t)).toEqual({
       chip: "Zum Vorschlag hinzugefügt",
       description:
-        "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach prüft die IT weiter.",
+        "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach geht die Prüfung weiter.",
     });
     expect(submittedText(appended as never, I18N.en.t)).toEqual({
       chip: "Added to proposal",
       description:
-        "The change is now another commit of #12 “Messeleads”. IT then continues the review.",
+        "The change is now another commit of #12 “Messeleads”. The review then continues.",
     });
   });
 });

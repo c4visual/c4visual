@@ -4,7 +4,7 @@
  * preview; everything else is previewed as in the other forms (`features/edit`).
  */
 import type { FileChanges } from "@c4visual/api-contract";
-import type { DocumentKey, EditOperation } from "@c4visual/model";
+import type { DocumentKey, EditOperation, OrgKey } from "@c4visual/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,7 +18,7 @@ import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
-import { proposalTitle } from "../editor/save";
+import { PROPOSAL_TITLE_MAX, proposalTitle } from "../editor/save";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
 import {
   ReviewFooter,
@@ -31,6 +31,7 @@ import {
   sendsProposal,
 } from "../proposals/review-submit";
 import type { Compiled } from "../views/compiled";
+import { nameOf } from "../views/text";
 import { saveText, TextChangedError } from "./save-text";
 
 /** What is saved. */
@@ -42,6 +43,8 @@ export interface DocumentChange {
   /** The text to write, `base` the one it takes the place of. */
   readonly text: { readonly path: string; readonly content: string } | undefined;
   readonly base: string | null;
+  /** What it does to the text, in words; „Text von … ändern“ unless given. */
+  readonly summary?: string;
 }
 
 export function SaveDocumentDialog(props: {
@@ -49,6 +52,8 @@ export function SaveDocumentDialog(props: {
   readonly compiled: Compiled;
   readonly change: DocumentChange;
   readonly modes: EditSubmitModes;
+  /** The department the person approves this document for (ADR-0051): „Speichern und freigeben“ is offered. */
+  readonly approves?: OrgKey | undefined;
   readonly role: EditContext["role"];
   /** Asked before anything is sent: the person may have signed in again in another tab. */
   readonly ready: () => Promise<unknown>;
@@ -61,7 +66,9 @@ export function SaveDocumentDialog(props: {
   const { locale } = useLocale();
   const { audience } = useAudience();
   const queryClient = useQueryClient();
-  const { currentRef, compiled, change, modes, onChanged, onSaved } = props;
+  const { currentRef, compiled, change, approves, onChanged, onSaved } = props;
+  const modes: EditSubmitModes =
+    approves === undefined ? props.modes : { primary: "approve", alternative: "propose" };
   const { operations, text, base, document } = change;
   const alone = operations.length === 0;
   const context: EditContext = useMemo(
@@ -121,7 +128,7 @@ export function SaveDocumentDialog(props: {
   };
   const shown =
     preview === undefined ? undefined : editPreviewText(preview, currentRef, textOptions);
-  const ofText = t("documents.write.save.ofText", { name: change.name });
+  const ofText = change.summary ?? t("documents.write.save.ofText", { name: change.name });
   const summaries = [
     ...(shown === undefined ? [] : shownSummaries(shown, MAX_PANEL_SUMMARIES, textOptions).shown),
     ...(document !== undefined && text !== undefined ? [ofText] : []),
@@ -155,18 +162,28 @@ export function SaveDocumentDialog(props: {
     shownTitle.trim() === "" ? ({ propose: "proposals.local.proposal.titleMissing" } as const) : {};
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="flex w-[600px] flex-col">
+      <DialogContent
+        className="flex w-[600px] flex-col"
+        {...(submitted === undefined ? {} : { "aria-describedby": undefined })}
+      >
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("documents.write.save.title")}</DialogTitle>
-          <DialogDescription className="mt-1 text-text-2">
-            {t(
-              modes.primary === "propose"
-                ? "documents.write.save.helpPropose"
-                : modes.primary === "append"
-                  ? "documents.write.save.helpAppend"
-                  : "documents.write.save.helpCommit",
-            )}
-          </DialogDescription>
+          {/* What can be chosen is over once it is saved. */}
+          {submitted === undefined && (
+            <DialogDescription className="mt-1 text-text-2">
+              {approves !== undefined
+                ? t("documents.write.save.helpApprove", {
+                    department: nameOf(compiled.model, approves),
+                  })
+                : t(
+                    modes.primary === "propose"
+                      ? "documents.write.save.helpPropose"
+                      : modes.primary === "append"
+                        ? "documents.write.save.helpAppend"
+                        : "documents.write.save.helpCommit",
+                  )}
+            </DialogDescription>
+          )}
         </div>
         {submitted !== undefined ? (
           <ReviewSent submitted={submitted} currentRef={currentRef} onClose={close} />
@@ -198,6 +215,7 @@ export function SaveDocumentDialog(props: {
               {sendsProposal(modes) && (alone || preview !== undefined) && (
                 <ReviewProposalSection
                   title={shownTitle}
+                  hint={t("documents.write.save.titleHint", { max: PROPOSAL_TITLE_MAX })}
                   onTitle={(next) => {
                     submit.reset();
                     save.reset();
@@ -209,7 +227,11 @@ export function SaveDocumentDialog(props: {
               {problem !== undefined && (
                 <ReviewProblem
                   retry={
-                    problem.retry !== true ? undefined : alone ? () => void send(sending) : retry
+                    problem.retry !== true
+                      ? undefined
+                      : alone || submit.problem !== undefined
+                        ? () => void send(sending)
+                        : retry
                   }
                 >
                   {editProblemText(problem, textOptions, preview)}

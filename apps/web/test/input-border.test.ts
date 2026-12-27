@@ -40,6 +40,7 @@ const INPUT_BORDER_USES: Record<string, { readonly uses: number; readonly what: 
   "apps/web/src/features/diagnostics/diagnostics-page.tsx": { uses: 1, what: "department select" },
   "apps/web/src/features/document-editor/visual-editor.tsx": { uses: 1, what: "line select" },
   "apps/web/src/features/document-editor/write-document-page.tsx": { uses: 1, what: "Markdown" },
+  "apps/web/src/features/documents/document-versions.tsx": { uses: 1, what: "version selects" },
   "apps/web/src/features/documents/instructions-page.tsx": { uses: 1, what: "search field" },
   "apps/web/src/features/edit/fields.tsx": { uses: 1, what: "guided form fields" },
   "apps/web/src/features/editor/blocks-panel.tsx": {

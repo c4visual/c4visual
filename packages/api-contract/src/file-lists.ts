@@ -47,6 +47,7 @@ type FileListKind = "change set" | "upload";
 const FILE_LISTS = new Map<RouteDescriptor, [FileListKind, (body: unknown) => number]>([
   [ROUTES.commitChanges, ["change set", (body) => changeSetEntries(at(body, "changes"))]],
   [ROUTES.createProposal, ["change set", changesOrExtraChanges]],
+  [ROUTES.createAndMergeProposal, ["change set", changesOrExtraChanges]],
   [ROUTES.commitToProposal, ["change set", changesOrExtraChanges]],
   [ROUTES.previewEdits, ["change set", extraChanges]],
   [ROUTES.commitEdits, ["change set", extraChanges]],

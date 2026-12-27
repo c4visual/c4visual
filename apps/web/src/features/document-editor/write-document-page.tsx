@@ -35,7 +35,7 @@ import { useDrafts } from "../../lib/drafts-context";
 import { useLeaveGuard } from "../../lib/leave-guard";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime } from "../../lib/relative-time";
-import { useDocumentAccess } from "../documents/document-access";
+import { approvesDocuments, useDocumentAccess } from "../documents/document-access";
 import { type Block, picturesIn } from "../documents/markdown-tree";
 import { settleInWorker } from "../documents/parse-markdown";
 import { documentTextQuery } from "../documents/queries";
@@ -658,6 +658,7 @@ function Writer(
           compiled={compiled}
           change={change}
           modes={modes}
+          approves={approvesDocuments(value.place, modes, held.session?.departments)}
           role={held.session?.role ?? null}
           ready={() => (held.lost ? held.check() : Promise.resolve())}
           onChanged={onChanged}

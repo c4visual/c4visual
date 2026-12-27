@@ -176,6 +176,7 @@ import {
 import { ProposalReview } from "./proposal-review";
 import {
   CommentParams,
+  CreateAndMergeProposalResponse,
   CreateCommentRequest,
   DeclineProposalRequest,
   EditCommentRequest,
@@ -2836,6 +2837,30 @@ export const ROUTES = {
     request: { body: MergeImportProposalsRequest },
     response: MergeImportProposalsResponse,
     errors: [],
+  },
+  /**
+   * „Speichern und freigeben“ (#570, ADR-0051): `createProposal` and `mergeProposal` in one request, each with all its
+   * checks, its gate and its audit entries. What refuses the create refuses the request and nothing is written. The merge
+   * is onto the version the caller saw (`baseCommit`, `base`), at the head the create made; what refuses it
+   * (`forbidden`, `ref_changed` when the target moved, `compile_errors` …) is in the answer, and the proposal stays open.
+   * From a login session, by an Expert, an admin or a KeyUser who may merge it.
+   */
+  createAndMergeProposal: {
+    method: "POST",
+    path: "/api/v1/proposals/create-and-merge",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 201,
+    request: { body: CreateProposalBody },
+    response: CreateAndMergeProposalResponse,
+    errors: [
+      "ref_not_found",
+      "ref_changed",
+      "invalid_changes",
+      "compile_errors",
+      "invalid_edit",
+      "conflict",
+    ],
   },
   /** Deletes an import with everything in it. `conflict` while it is being saved. */
   discardWordImport: {

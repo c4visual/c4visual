@@ -1,4 +1,5 @@
-import type { ProposalComment, ProposalSummary } from "@c4visual/api-contract";
+import type { ProposalComment, ProposalListItem, ProposalSummary } from "@c4visual/api-contract";
+import type { OrgKey } from "@c4visual/model";
 import { type StatusChip, type StatusChipLabel, statusChip } from "./proposal-text";
 
 // "Meine Vorschläge" on Mein Bereich (KeyUser design): the rules behind each row, apart from the
@@ -7,20 +8,30 @@ import { type StatusChip, type StatusChipLabel, statusChip } from "./proposal-te
 
 /** A chip of "Meine Vorschläge": an open proposal reads "in Prüfung bei der IT" there. */
 export interface MyStatusChip extends Omit<StatusChip, "label"> {
-  readonly label: StatusChipLabel | "proposals.mine.status.open";
+  readonly label:
+    | StatusChipLabel
+    | "proposals.mine.status.open"
+    | "proposals.mine.status.department";
+  /** `department`: the one that approves it. */
+  readonly department?: OrgKey;
 }
 
 /**
  * The status chip of an own proposal: the list's (`statusChip`), with "in Prüfung bei der IT"
- * for an open one without a Rückfrage (docs/design/README.md, "Prüfung", status chips).
+ * for an open one without a Rückfrage (docs/design/README.md, "Prüfung", status chips). Where a department can approve it
+ * (ADR-0051) the chip names it, and while the server still works that out it promises nobody's check.
  */
 export function myStatusChip(
-  proposal: Pick<ProposalSummary, "status" | "reviewState">,
+  proposal: Pick<ProposalSummary, "status" | "reviewState"> & Pick<ProposalListItem, "approval">,
 ): MyStatusChip {
   const chip = statusChip(proposal);
-  return chip.label === "proposals.status.open"
-    ? { ...chip, label: "proposals.mine.status.open" }
-    : chip;
+  if (chip.label !== "proposals.status.open") return chip;
+  const { approval } = proposal;
+  if (approval?.by === "department") {
+    const { department } = approval;
+    return { ...chip, label: "proposals.mine.status.department", department };
+  }
+  return approval?.by === "checking" ? chip : { ...chip, label: "proposals.mine.status.open" };
 }
 
 /** True while an Expert's or admin's Rückfrage on an open proposal waits for its author. */

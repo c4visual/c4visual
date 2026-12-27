@@ -11,6 +11,7 @@ import {
   ROUTES,
   roleAllows,
 } from "@c4visual/api-contract";
+import type { OrgKey } from "@c4visual/model";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -19,6 +20,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { ApiRequestError, callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
+import { TakenOverNote } from "./proposal-action-dialogs";
 import { PROPOSALS_QUERY_KEY } from "./queries";
 
 export interface ImportMarks {
@@ -49,7 +51,9 @@ export function useImportMerge(
 ) {
   const queryClient = useQueryClient();
   const { audience } = useAudience();
-  const role = useSession().data?.role;
+  const session = useSession().data;
+  const role = session?.role;
+  const own = session?.departments ?? [];
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [pending, setPending] = useState<ImportMarks["pending"]>();
   const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
@@ -127,6 +131,15 @@ export function useImportMerge(
     pending,
     run,
     target: offers[0]?.target ?? "",
+    /** The departments of the marked ones whose texts will read „Übernommen von …“ (ADR-0049 §7). */
+    takenOver: [
+      ...new Set(
+        offers
+          .filter(({ number }) => marked.has(number))
+          .flatMap(({ departments }) => departments)
+          .filter((key) => !own.includes(key)),
+      ),
+    ].sort(),
     result: outcome !== undefined && outcome.of === wordImport ? outcome.outcome : undefined,
   };
 }
@@ -177,7 +190,11 @@ export function MarkOne(props: {
 }
 
 /** How many are marked, the button that accepts them, and its one confirmation. */
-export function ImportMergeBar({ merge }: { readonly merge: ReturnType<typeof useImportMerge> }) {
+export function ImportMergeBar(props: {
+  readonly merge: ReturnType<typeof useImportMerge>;
+  readonly departmentName: (key: OrgKey) => string;
+}) {
+  const { merge } = props;
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -214,6 +231,11 @@ export function ImportMergeBar({ merge }: { readonly merge: ReturnType<typeof us
               {t("proposals.import.dialogText")}
             </DialogDescription>
           </div>
+          {merge.takenOver.length > 0 && (
+            <div className="px-[18px] py-4">
+              <TakenOverNote departments={merge.takenOver.map(props.departmentName)} />
+            </div>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
             <Button ref={cancel} onClick={() => setAsking(false)}>
               {t("proposals.import.cancel")}

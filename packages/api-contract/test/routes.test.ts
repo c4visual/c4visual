@@ -289,6 +289,7 @@ describe("route table", () => {
       saveWordImport: "none",
       proposedDocuments: "none",
       mergeImportProposals: "none",
+      createAndMergeProposal: "none",
       discardWordImport: "none",
       // ADR-0044: process comments are read as every read and written as proposal comments.
       listProcessComments: "read",

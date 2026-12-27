@@ -248,3 +248,8 @@ git holds the content and the heads.
   `refusal` (`RefusalReason`) a merge would give. A right only: a conflict or a new error still refuses the merge. A client offers a
   KeyUser „Freigeben“ by `allowed`, never by the role of `mergeProposal` (`keyuser`): that only lets the request reach the server's decision. A refused merge,
   decline or Rückfrage carries `expertsOnly` in `ForbiddenDetails`.
+- **`createAndMergeProposal`** („Speichern und freigeben“, #570): the body of `createProposal`, session only. What refuses the create is the
+  request's error; what refuses the merge is `refused` in a 201 answer (`merged: false`). `internal_error` and `service_unavailable` there
+  mean that nobody knows whether it is merged.
+- **`contents`** (`ProposalContents`, list item and query): `documents` for a proposal about documents only. For showing and filtering,
+  never for a right.

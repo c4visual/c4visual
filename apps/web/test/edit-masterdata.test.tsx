@@ -578,7 +578,7 @@ describe("the Key-User flow", () => {
     ]);
     expect(within(status).getByText("Zum Vorschlag hinzugefügt")).toBeTruthy();
     expect(status.textContent).toContain(
-      "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach prüft die IT weiter.",
+      "Die Änderung ist jetzt ein weiterer Stand von #12 „Messeleads“. Danach geht die Prüfung weiter.",
     );
     expect(
       within(status).getByRole("link", { name: "Vorschlag öffnen" }).getAttribute("href"),

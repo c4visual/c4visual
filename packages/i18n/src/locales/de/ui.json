@@ -1850,12 +1850,15 @@
   "documents": {
     "approval": {
       "approved": "Freigegeben von {{person}} am {{date}}",
+      "approvedOwn": "Text und Freigabe sind von derselben Person.",
       "approvedUnnamed": "Freigegeben am {{date}}",
       "git": "(per git)",
       "none": "Noch nicht freigegeben",
       "proposed": "Vorschlag, noch nicht freigegeben",
       "takenOver": "Übernommen von {{person}} am {{date}}",
-      "takenOverUnnamed": "Übernommen am {{date}}"
+      "takenOverOwn": "Text und Übernahme sind von derselben Person.",
+      "takenOverUnnamed": "Übernommen am {{date}}",
+      "writtenBy": "Geschrieben von {{writer}}."
     },
     "compare": {
       "close": "Schließen",
@@ -1866,6 +1869,28 @@
       "open": "Mit main vergleichen",
       "scenario": "Szenario {{name}}",
       "title": "Vergleich mit main"
+    },
+    "difference": {
+      "added": "Neu:",
+      "changes": "Geänderte Stellen",
+      "description": "Beschreibung des Bildes: bisher „{{before}}“, jetzt „{{after}}“",
+      "legendAdded": "neu",
+      "legendRemoved": "entfernt",
+      "picture": {
+        "added": "Neues Bild",
+        "after": "Neu",
+        "before": "Bisher",
+        "removed": "Entferntes Bild"
+      },
+      "removed": "Entfernt:",
+      "same": "Am Text ändert sich nichts.",
+      "sideBySide": "Diese Texte lassen sich nicht Wort für Wort vergleichen. Sie stehen ganz nebeneinander.",
+      "skippedRows_one": "… {{count}} Zeile unverändert",
+      "skippedRows_other": "… {{count}} Zeilen unverändert",
+      "skipped_one": "… {{count}} Abschnitt unverändert",
+      "skipped_other": "… {{count}} Abschnitte unverändert",
+      "view": "Ansicht",
+      "whole": "Ganzer Text"
     },
     "gone": {
       "description": "Der heutige Stand enthält es nicht mehr. Der Ausdruck gilt also nicht mehr. Fragen Sie die Abteilung nach der aktuellen Anweisung.",
@@ -1982,6 +2007,27 @@
       "open": "Offen",
       "table": "Tabelle"
     },
+    "versions": {
+      "compare": "Vergleichen",
+      "compareWith": "Fassung vom {{date}} mit der aktuellen vergleichen",
+      "current": "aktuell",
+      "dialog": {
+        "again": "Ältere Fassung wieder vorschlagen",
+        "close": "Schließen",
+        "failed": "Eine der beiden Fassungen konnte nicht geladen werden.",
+        "help": "Neu ist unterstrichen, Entferntes durchgestrichen.",
+        "newer": "Neuere Fassung",
+        "older": "Ältere Fassung",
+        "option": "{{date}}, {{person}}",
+        "title": "Fassungen vergleichen"
+      },
+      "failed": "Die Fassungen konnten nicht geladen werden.",
+      "incomplete": "Es gibt ältere Fassungen, die hier fehlen.",
+      "more": "Alle {{count}} Fassungen zeigen",
+      "ofText": "Text von „{{name}}“: wieder die Fassung vom {{date}}",
+      "title": "Fassungen",
+      "unknown": "Wer diese Fassung eingebracht hat, ist nicht bekannt."
+    },
     "write": {
       "action": "Dokument schreiben",
       "cancel": "Abbrechen",
@@ -2087,12 +2133,29 @@
         "title": "Dokument löschen"
       },
       "save": {
+        "approved": "Freigegeben",
+        "approvedText": "Die Änderung gilt jetzt in {{ref}}. Vorschlag #{{number}} hält fest, dass Sie sie geschrieben und freigegeben haben.",
         "helpAppend": "Der Text und die Angaben kommen als weiterer Stand in diesen Vorschlag.",
+        "helpApprove": "Als Key-User von {{department}} können Sie den Text gleich freigeben oder ihn als Vorschlag jemand anderem zeigen.",
         "helpCommit": "Der Text und die Angaben werden zusammen gespeichert.",
         "helpPropose": "Der Text und die Angaben gehen zusammen als Vorschlag zur Prüfung.",
+        "notApproved": "Gesendet, noch nicht freigegeben",
+        "notApprovedText": "Ihr Text ist als Vorschlag #{{number}} gespeichert, und {{ref}} ist unverändert.",
         "ofText": "Text von „{{name}}“ ändern",
         "privacy": "Prüfen Sie den Text und die Bilder auf Namen und Kundendaten. Ein gespeicherter Text bleibt für immer in der Versionsgeschichte und lässt sich nicht endgültig löschen.",
-        "title": "Dokument speichern"
+        "refused": {
+          "changed": "Jemand hat den Vorschlag inzwischen geändert. Sehen Sie ihn sich an und geben Sie ihn dort frei.",
+          "closed": "Der Vorschlag #{{number}} ist schon geschlossen. Seine Seite zeigt, was daraus wurde.",
+          "conflict": "Er steht im Konflikt mit {{ref}}. Die IT muss ihn zuerst aktualisieren.",
+          "errors": "Er brächte neue Fehler in das Modell. Die Seite des Vorschlags nennt sie.",
+          "experts": "Er ändert mehr als die Dokumente Ihrer Abteilung. Deshalb gibt ihn die IT frei.",
+          "failed": "Das Freigeben hat nicht geklappt. Öffnen Sie den Vorschlag und versuchen Sie es dort noch einmal.",
+          "moved": "{{ref}} hat sich gerade geändert. Sehen Sie sich den Vorschlag auf dem neuen Stand an und geben Sie ihn dort frei.",
+          "rights": "Ihre Rechte haben sich geändert. Jemand anderes muss ihn freigeben.",
+          "unknown": "Beim Freigeben ist etwas schiefgegangen. Ob der Text schon gilt, zeigt die Seite des Vorschlags #{{number}}."
+        },
+        "title": "Dokument speichern",
+        "titleHint": "So steht die Änderung in der Prüfung und in der Versionsgeschichte. Höchstens {{max}} Zeichen."
       },
       "saveButton": "Speichern …",
       "sessionEnded": "Ihr Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
@@ -2484,16 +2547,18 @@
     },
     "sent": {
       "appended": "Zum Vorschlag hinzugefügt",
-      "appendedDescription": "Die Änderung ist jetzt ein weiterer Stand von #{{number}} „{{title}}“. Danach prüft die IT weiter.",
+      "appendedDescription": "Die Änderung ist jetzt ein weiterer Stand von #{{number}} „{{title}}“. Danach geht die Prüfung weiter.",
       "committed": "Gespeichert",
       "committedDescription": "{{ref}} steht jetzt auf {{commit}}.",
       "proposal": "Vorschlag gesendet",
-      "proposalDescription": "#{{number}} „{{title}}“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von {{ref}}."
+      "proposalDescription": "#{{number}} „{{title}}“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von {{ref}}."
     },
     "submit": {
       "answerDocuments": "Erst über die Dokumente entscheiden",
       "append": "Zum Vorschlag hinzufügen",
       "appending": "Wird hinzugefügt …",
+      "approve": "Speichern und freigeben",
+      "approving": "Wird freigegeben …",
       "commit": "Speichern",
       "committing": "Wird gespeichert …",
       "fillFields": "Erst alle Felder ausfüllen",
@@ -6520,6 +6585,7 @@
         "caseTwin": "Windows und macOS behandeln {{path}} und {{twin}} als denselben Datei- oder Ordnernamen. Benennen Sie einen der beiden vor dem Übernehmen oder Speichern um.",
         "compileErrors_one": "<b>Neue Fehler auf {{target}}.</b> Die Übernahme brächte inzwischen {{count}} neuen Fehler; die Seite zeigt jetzt die aktuelle Prüfung.",
         "compileErrors_other": "<b>Neue Fehler auf {{target}}.</b> Die Übernahme brächte inzwischen {{count}} neue Fehler; die Seite zeigt jetzt die aktuelle Prüfung.",
+        "expertsOnly": "<b>Diesen Vorschlag kann nur die IT annehmen oder ablehnen.</b> Er ändert inzwischen mehr als die Dokumente einer Abteilung.",
         "failed": "<b>Das hat nicht geklappt.</b> Bitte versuchen Sie es noch einmal.",
         "forbidden": "<b>Dafür fehlen Ihnen die Rechte.</b> Der Server hat die Aktion abgelehnt.",
         "forbiddenPath": "<b>Ein Pfad der Änderung liegt außerhalb des Workspace.</b>",
@@ -6600,6 +6666,45 @@
       "titleEmpty": "Bitte einen Titel angeben.",
       "titleLabel": "Titel"
     },
+    "documents": {
+      "after": "Neue Fassung",
+      "approve": {
+        "button": "Freigeben",
+        "changesRequested": "<b>Eine Rückfrage ist noch nicht beantwortet.</b> Mit dem Freigeben wird der Vorschlag trotzdem geschlossen.",
+        "changesRequestedBy": "<b>Die Rückfrage von {{name}} ist noch nicht beantwortet.</b> Mit dem Freigeben wird der Vorschlag trotzdem geschlossen.",
+        "description": "Die Änderung gilt danach in {{target}}. Über einem neuen Text steht Ihr Name als Freigabe. Zurück geht es nur mit einem neuen Vorschlag.",
+        "own": "Diesen Vorschlag haben Sie selbst angelegt. Am Dokument steht danach, wenn Text und Freigabe von derselben Person sind.",
+        "title": "Vorschlag #{{number}} freigeben?"
+      },
+      "approver": {
+        "catalog": "Diesen Vorschlag übernimmt die IT, denn er ändert den Katalog.",
+        "checking": "Wer diesen Vorschlag freigeben kann, wird gerade geprüft.",
+        "content": "Diesen Vorschlag übernimmt die IT, denn er ändert auch anderes als Dokumente.",
+        "department": "Diesen Vorschlag kann {{department}} freigeben.",
+        "departments": "Diesen Vorschlag übernimmt die IT, denn er ändert Dokumente mehrerer Abteilungen.",
+        "file": "Diesen Vorschlag übernimmt die IT, denn er ändert auch andere Dateien als die der Dokumente.",
+        "scenario": "Diesen Vorschlag übernimmt die IT, denn er bringt ein Szenario ein.",
+        "switchMode": "Zum Freigeben oder Ablehnen wechseln Sie oben in den Modus Key-User.",
+        "text": "Diesen Vorschlag übernimmt die IT, denn einer der Texte gehört zu keinem Dokument oder lässt sich nicht lesen."
+      },
+      "before": "Bisherige Fassung",
+      "chip": "nur Dokumente",
+      "failed": "Der Text konnte nicht geladen werden.",
+      "filter": {
+        "all": "Jeder Inhalt",
+        "label": "Inhalt",
+        "only": "Nur Dokumente"
+      },
+      "noText": "Zu diesem Dokument gibt es hier keinen Text: Er liegt in einem anderen System, oder er lässt sich nicht lesen.",
+      "open": "Ganzes Dokument öffnen",
+      "openNamed": "Ganzes Dokument öffnen: {{name}}",
+      "removedText": "Dieser Text entfällt:",
+      "sent": "#{{number}} „{{title}}“ wartet auf die Freigabe durch {{department}}. Sie finden ihn unter „Meine Vorschläge“. {{ref}} bleibt bis dahin unverändert.",
+      "show": "Text zeigen",
+      "takenOver_one": "Über neuen Texten von {{departments}} steht danach „Übernommen von {{person}}“, bis die Abteilung sie bestätigt.",
+      "takenOver_other": "Über neuen Texten von {{departments}} steht danach „Übernommen von {{person}}“, bis die Abteilungen sie bestätigen.",
+      "title": "Geänderte Dokumente"
+    },
     "import": {
       "all": "Alle markieren, die sich zusammen übernehmen lassen",
       "cancel": "Abbrechen",
@@ -6662,7 +6767,7 @@
       "unavailable": "Diese Interview-Details sind nicht mehr zugänglich."
     },
     "line": {
-      "changesRequested": "Rückfrage der IT",
+      "changesRequested": "Rückfrage",
       "changesRequestedBy": "Rückfrage von {{name}}",
       "declined": "abgelehnt: „{{reason}}“",
       "declinedRedacted": "abgelehnt, die Begründung ist geschwärzt",
@@ -6885,6 +6990,7 @@
       "all": "Alle in Prüfung",
       "empty": "Sie haben noch keine Vorschläge gesendet.",
       "status": {
+        "department": "wartet auf Freigabe durch {{department}}",
         "open": "in Prüfung bei der IT"
       },
       "title": "Meine Vorschläge"
@@ -7045,7 +7151,7 @@
         "wholeDocument": "<b><mono>{{path}}</mono> ist der Text eines Dokuments.</b> Er wird nicht zusammengeführt: Wählen Sie eine Fassung.",
         "wholeFile": "<b><mono>{{path}}</mono> ist ein Diagramm.</b> Es wird nicht als Text zusammengeführt: Wählen Sie eine Fassung."
       },
-      "staleNotice": "<b>{{target}} hat sich geändert.</b> Ihr Vorschlag ändert andere Stellen als {{target}}. Aktualisieren Sie ihn, damit die IT ihn auf dem neuen Stand prüft."
+      "staleNotice": "<b>{{target}} hat sich geändert.</b> Ihr Vorschlag ändert andere Stellen als {{target}}. Aktualisieren Sie ihn, damit er auf dem neuen Stand geprüft wird."
     },
     "review": {
       "changes": {
@@ -7106,7 +7212,7 @@
         "rename": "umbenannt und geändert"
       },
       "conflictChip": "Konflikt",
-      "conflictNotice": "<b>Dieser Vorschlag muss aktualisiert werden.</b> {{target}} hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn, bevor sie ihn übernimmt; Sie müssen nichts tun.",
+      "conflictNotice": "<b>Dieser Vorschlag muss aktualisiert werden.</b> {{target}} hat sich inzwischen geändert, auch an einer Stelle, die der Vorschlag ändert. Die IT aktualisiert ihn; Sie müssen nichts tun.",
       "conversation": {
         "anchor": "zu {{name}}",
         "anchorLabel": "Bezieht sich auf",
@@ -7140,9 +7246,9 @@
         "loadError": "Das Gespräch konnte nicht geladen werden.",
         "loading": "Das Gespräch wird geladen …",
         "notice": {
-          "by": "<b>Rückfrage von {{name}} (IT).</b> Antworten Sie im Gespräch oder ändern Sie den Vorschlag; danach prüft die IT weiter.",
+          "by": "<b>Rückfrage von {{name}}.</b> Antworten Sie im Gespräch oder ändern Sie den Vorschlag; danach geht die Prüfung weiter.",
           "change": "Vorschlag ändern",
-          "it": "<b>Rückfrage der IT.</b> Antworten Sie im Gespräch oder ändern Sie den Vorschlag; danach prüft die IT weiter.",
+          "it": "<b>Zu Ihrem Vorschlag gibt es eine Rückfrage.</b> Antworten Sie im Gespräch oder ändern Sie den Vorschlag; danach geht die Prüfung weiter.",
           "reply": "Antworten",
           "replyOnly": {
             "by": "<b>Rückfrage von {{name}} (IT).</b> Das Interview ist nur noch lesbar. Sie können auf diesen einen offenen Vorschlag antworten; eine Expertin oder ein Experte passt dessen Dateien an.",
@@ -7465,7 +7571,7 @@
       "commit": "Übernehmen",
       "committing": "Wird übernommen …",
       "description": "Die Dateien werden gegen {{ref}} geprüft. Übernommen wird erst nach Ihrer Bestätigung.",
-      "descriptionKeyUser": "Die Dateien werden gegen {{ref}} geprüft. Als Key-User senden Sie sie als Vorschlag; die IT prüft und übernimmt ihn.",
+      "descriptionKeyUser": "Die Dateien werden gegen {{ref}} geprüft. Als Key-User senden Sie sie als Vorschlag, der dann geprüft wird.",
       "descriptionProposal": "Die Dateien werden gegen {{ref}} geprüft und nach Ihrer Bestätigung ein weiterer Stand des Vorschlags.",
       "done": {
         "description": "{{ref}} steht jetzt auf {{commit}}.",
@@ -7570,7 +7676,7 @@
         "appendedDescription": "Die Dateien sind jetzt ein weiterer Stand von #{{number}} „{{title}}“.",
         "appendedTitle": "Zum Vorschlag hinzugefügt",
         "description": "#{{number}} „{{title}}“ wartet auf die Prüfung.",
-        "descriptionKeyUser": "#{{number}} „{{title}}“ wartet auf die Prüfung durch die IT. Sie finden ihn unter „Meine Vorschläge“.",
+        "descriptionKeyUser": "#{{number}} „{{title}}“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“.",
         "open": "Vorschlag öffnen",
         "title": "Vorschlag gesendet"
       },

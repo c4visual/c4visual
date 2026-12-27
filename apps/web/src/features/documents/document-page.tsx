@@ -39,6 +39,7 @@ import { CompareDialog } from "./compare-dialog";
 import { ApprovalNote, isProposed, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
 import { printedAddress, printWithPictures, QrCode, useLightPrint } from "./document-print";
+import { DocumentVersions } from "./document-versions";
 import { documentLinkQuery, documentTextQuery, documentVersionsQuery } from "./queries";
 import { EditDocumentButton } from "./write-document-button";
 
@@ -288,6 +289,9 @@ function DocumentDetails(props: {
               currentRef={currentRef}
             />
           </aside>
+          {hasText && (
+            <DocumentVersions currentRef={currentRef} document={document} compiled={compiled} />
+          )}
         </ElementRail>
       </ElementRow>
       {comparing && main != null && text !== null && scenario !== undefined && (

@@ -749,7 +749,7 @@ opens the full list. A new proposal tops the list.
 | Mode | Sees | Does |
 |---|---|---|
 | Management | Not shown: Management mode hides the section, whatever the role. Key-User and Expert mode show it to KeyUsers, Experts and admins; viewers cannot propose ([ADR-0023](../adr/0023-change-proposal-workflow.md)), so they never get it | Nothing; own proposals are still in [Prüfung](#prüfung-proposals-and-local-elements) |
-| KeyUser | Status chips "in Prüfung bei der IT", **"Rückfrage"** with the line "Rückfrage von <Name> · <Zeit>" while an Expert's question is open, "übernommen", "abgelehnt", "zurückgezogen" | Opens a proposal to reply, change, refresh or withdraw it |
+| KeyUser | Status chips "in Prüfung bei der IT", for one a department can approve "wartet auf Freigabe durch <Abteilung>" (#570), **"Rückfrage"** with the line "Rückfrage von <Name> · <Zeit>" while a question is open, "übernommen", "abgelehnt", "zurückgezogen" | Opens a proposal to reply, change, refresh or withdraw it |
 | Expert | Not drawn; the same section and chips | Opens a proposal |
 
 ### Process editor
@@ -837,11 +837,12 @@ as in the views, and the diagnostics delta against the loaded commit ("Änderung
 
 ### Prüfung: proposals and local elements
 
-*Everyone follows change proposals; Experts review and merge them.* One nav entry "Prüfung" for
+*Everyone follows change proposals; Experts review and merge them, and a department approves those about its documents.* One nav entry "Prüfung" for
 every role, with a count badge of what waits for the viewer, at `/r/$ref/review` with two tabs:
 **Vorschläge** and **Lokale Elemente**. The ref switcher shows a proposal as `#10 · <title>`.
 
-- **Vorschläge:** a list (open or closed; filters by department, origin and target) with number,
+- **Vorschläge:** a list (open or closed; filters by department, content, origin and target; „nur Dokumente“ marks a proposal
+  about documents alone) with number,
   title and summary, author, departments, origin (Upload, Editor, Formular, Prozess-Editor,
   Prüfung, Übernahme, MCP, Git, Interview), target, last update, comment count, an
   unread marker and the status: "in Prüfung", "Rückfrage", "übernommen", "abgelehnt", "zurückgezogen",
@@ -849,6 +850,15 @@ every role, with a count badge of what waits for the viewer, at `/r/$ref/review`
 - **Review page:** the description, the changes per element as field lines (`old → new`,
   `+ item`, `− item`; a changed value scale as a block of its own), the findings delta, the conversation ([comments](#comments-on-proposals))
   and the timeline. A proposal that changes a diagram also shows "Änderungen im Ablauf".
+- **„Geänderte Dokumente“** (#570), first on the review page in every mode: each document with its new name, kind, address or
+  steps in words, then its text as one to read, new words underlined, removed ones struck through, a changed picture beside
+  the old one. „Geänderte Stellen“ leaves out what stayed, „Ganzer Text“ shows all. After the merge it says who approved
+  the text and who wrote it, also when that is one person.
+- **Who approves** ([ADR-0051](../adr/0051-departments-approve-their-own-documents.md)): a KeyUser who may gets „Ablehnen“,
+  „Rückfrage“ and „Freigeben“ in Key-User mode, the one exception to actions in Expert mode only. Everyone else reads which department can,
+  or, on a proposal about documents, why only IT can; in Management mode a KeyUser who may reads that Key-User mode has the buttons. An Expert's button reads „Übernehmen“, and the dialog says that the
+  text then reads „Übernommen von …“; it reads „Freigeben“ where the merge is the approval (a document about a system, or an
+  Expert who is a KeyUser of that department).
 - **Lokale Elemente:** the department-owned `local` elements (shadow IT, C4V-LOC-001) by
   department, with who uses them, references, findings and an "ähnelt <Element>" hint
   (C4V-LOC-002).
@@ -874,7 +884,7 @@ Following [ADR-0023](../adr/0023-change-proposal-workflow.md):
   ("Bezieht sich auf": the whole proposal or a changed element). The diff's comment button per
   element shows the count of its comments and preselects the anchor; the comment shows "zu
   <Element>" (Expert mode adds the key).
-- **Rückfrage:** an Expert or admin marks a comment "Als Rückfrage markieren". The author then
+- **Rückfrage:** an Expert or admin, or a KeyUser who may approve the proposal (ADR-0051), marks a comment "Als Rückfrage markieren". The author then
   sees the Rückfrage chip and the note "Rückfrage von <Name>." on the proposal, with "Vorschlag
   ändern" and "Antworten", and the "Rückfrage" chip in [Meine Vorschläge](#meine-vorschläge),
   until they reply, add a commit or refresh the proposal.
@@ -1243,7 +1253,8 @@ for Key-Users for their departments and for Experts, in Key-User and Expert mode
 - **Saving** makes proposals: one per process, department and system. What was refused stays in the table with its
   reason. „Vorschläge ansehen“ opens the list of proposals of this import.
 - **In „Prüfung“**, filtered by one import, everyone sees all its proposals, open and closed. In Expert mode an Expert or
-  admin marks those that hold nothing but documents and accepts them together after one question; the list then says
+  admin marks those that hold nothing but documents and accepts them together after one question, which names the departments
+  whose texts will read „Übernommen von …“; the list then says
   how many were accepted and which stayed open, each with its reason.
 
 ## Writing a document
@@ -1263,8 +1274,9 @@ everywhere, on `main`, in scenarios and in one's own open proposal.
   to the store. The dialog reminds of names and customer data.
 - **Three beginnings** over an empty text, headings only: „Arbeitsanweisung“, „Testfall“, „Bekannter Fehler“. A test case
   without a filled table of steps and expected results gets a hint; it stops nobody from saving.
-- **„Speichern …“** sends text and „Angaben“ as one change: a Key-User proposes, an Expert saves or proposes, on a proposal it
-  is one more version of it. The dialog says that git keeps texts for good. „Dokument löschen“ stands below the text.
+- **„Speichern …“** sends text and „Angaben“ as one change: a Key-User of the department chooses „Speichern und freigeben“ or
+  „Als Vorschlag speichern“ (#570), an Expert saves or proposes, on a proposal it is one more version of it. The first makes a
+  proposal and merges it at once; when the merge is refused, the proposal stays open and the dialog says why. The dialog says that git keeps texts for good. „Dokument löschen“ stands below the text.
 - **One form of Markdown** is written, whatever form the text came in; nothing changed is nothing saved.
 - **What is not saved** stays as a draft in this browser and is back when the page opens again. When somebody else changed
   the text meanwhile, both whole texts stand beside each other and the person decides which one counts.
@@ -1285,6 +1297,9 @@ system guide ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)
   nicht freigegeben“; every other one has the approval of the version the proposal is for.
 - **„Angaben“** in the rail: who is responsible, the date of the version, and what it belongs to: processes with their
   steps, roles and systems, or systems, modules and interfaces.
+- **„Fassungen“** in the rail (#570): every version with its day, who approved it and who wrote it, or that both are one person.
+  „Vergleichen“ shows two of them as one text with the changes marked, and whoever may change the document proposes the
+  older one again from there, through the save dialog.
 - **In a scenario** the page shows the scenario's text and whether `main` has the same, another or none („Gilt ab
   Go-live“). „Mit main vergleichen“ puts both whole texts beside each other, below each other on a phone, with the
   blocks, steps and table rows highlighted that only one of them has.

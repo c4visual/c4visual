@@ -2,6 +2,7 @@ import type { DocumentApproval, DocumentBasis, DocumentVersion } from "@c4visual
 import { DOCUMENT_VERSIONS_MAX, refKind } from "@c4visual/api-contract";
 import {
   type CompanyModel,
+  type DocumentKey,
   type DocumentTargetFacts,
   documentFacts,
   type ElementKey,
@@ -644,7 +645,7 @@ export class DocumentApprovals {
     const target = proposal === null ? null : await this.models().resolve(proposal.targetRef);
     const base = target === null ? null : await this.models().mergeBase(target, head);
     return {
-      versions: found.map(({ commit, content }, index) => {
+      versions: found.map(({ commit, key, content }, index) => {
         const own = base !== null && !history.reaches(base, commit.commit);
         const row = own ? undefined : rows[index];
         return {
@@ -652,6 +653,7 @@ export class DocumentApprovals {
           at: isoDate(commit.date),
           author: commit.author.name || null,
           content,
+          document: key as DocumentKey,
           approval: row === undefined ? null : (shown.get(row) ?? null),
         };
       }),

@@ -2,6 +2,7 @@ import {
   type Audience,
   OrgKeySchema,
   PROPOSALS_PAGE_MAX,
+  ProposalContents,
   type ProposalListItem,
   ProposalOrigin,
   type ProposalStatus,
@@ -40,6 +41,8 @@ export const ProposalListSearch = z.object({
   target: WritableRef.optional().catch(undefined),
   /** The proposals of one Word import: what its mail and its page open. */
   import: z.uuid().optional().catch(undefined),
+  /** `documents`: only proposals about documents and nothing else (#570). */
+  contents: ProposalContents.optional().catch(undefined),
 });
 
 export type ProposalListSearch = z.infer<typeof ProposalListSearch>;
@@ -67,6 +70,7 @@ export interface ListFilters {
   readonly origin?: ProposalOrigin;
   readonly target?: WritableRef;
   readonly import?: string;
+  readonly contents?: ProposalContents;
 }
 
 /**
@@ -99,6 +103,7 @@ export function listFilters(search: ProposalListSearch, audience: Audience): Lis
     ...(search.origin === undefined ? {} : { origin: search.origin }),
     ...(search.target === undefined ? {} : { target: search.target }),
     ...(search.import === undefined ? {} : { import: search.import }),
+    ...(search.contents === undefined ? {} : { contents: search.contents }),
   };
 }
 
@@ -111,7 +116,8 @@ export function isFiltered(search: ProposalListSearch, audience: Audience): bool
     search.department !== undefined ||
     search.origin !== undefined ||
     search.target !== undefined ||
-    search.import !== undefined
+    search.import !== undefined ||
+    search.contents !== undefined
   );
 }
 
@@ -147,6 +153,7 @@ export function listQuery(filters: ListFilters, viewer: ListViewer): ProposalsQu
     ...(filters.origin === undefined ? {} : { origin: [filters.origin] }),
     ...(filters.target === undefined ? {} : { target: [filters.target] }),
     ...(filters.import === undefined ? {} : { import: filters.import }),
+    ...(filters.contents === undefined ? {} : { contents: filters.contents }),
     sort: "updated",
     // All of an import at once, so that they can be marked together.
     limit: filters.import === undefined ? PROPOSAL_PAGE_SIZE : PROPOSALS_PAGE_MAX,

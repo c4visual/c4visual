@@ -13,7 +13,7 @@ shared `time` section.
   (`sort=updated`, the design's "zuletzt geändert zuerst"); "Weitere laden" fetches the next
   page. Each answer carries the `totals` per status of every filter but the status: the counts.
 - **Filters** (`proposal-list-search.ts`): the URL's `status`, `scope`, `department`, `origin`,
-  `target` (`parseProposalListSearch` drops invalid values, also `?origin=ref`:
+  `target`, `contents` (only documents, shown in every mode) (`parseProposalListSearch` drops invalid values, also `?origin=ref`:
   `PROPOSAL_ORIGINS`); `listFilters` fills in the audience's defaults (`listDefaults`): Expert the open proposals of everyone; Key-User "Meine
   und <Abteilungen>" (scope `mine`: own proposals and those changing the session's departments),
   open and closed; Management (viewers) everyone's, open and closed. A filter set to its default

@@ -101,6 +101,10 @@ describe("the proposals of one Word import", () => {
     const dialog = within(
       await screen.findByRole("dialog", { name: "3 Vorschläge in main übernehmen?" }),
     );
+    // What an Expert's word means for the department's texts (ADR-0049 §7).
+    expect(
+      dialog.getByText(/^Über neuen Texten von Vertrieb steht danach „Übernommen von /),
+    ).toBeDefined();
     // Enter on the button in the list accepts nothing yet.
     await waitFor(() =>
       expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Abbrechen" })),

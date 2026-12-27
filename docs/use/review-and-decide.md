@@ -26,7 +26,7 @@ department ([Who approved a text](../operate/documents.md#who-approved-a-text-is
    **No.**, **Proposal**, **By**, **Departments**, **Origin**, **Target**, **Updated** and
    **Comments**; ● marks what you have not read yet. *Open · 5* and *Closed · 8* count the proposals
    under the other filters.
-3. Narrow the list with **Status**, **Department**, **Origin**, **Target** and **Selection**
+3. Narrow the list with **Status**, **Department**, **Content**, **Origin**, **Target** and **Selection**
    (**All**, **Mine**); **Reset filters** clears them.
 
 The status chips:
@@ -47,6 +47,7 @@ The header names the proposal's number, title, target (*into main*) and author, 
 | Panel | Shows |
 |---|---|
 | **Description** | The author's words. Titles, descriptions and comments are company data and never translated. |
+| **Changed documents** | The text of each new or changed document, to read: new passages underlined, removed ones struck through, a changed picture beside the old one. A changed name, kind, address or step stands above it. **Whole text** shows the unchanged parts too. |
 | **Changes to the model** | Each element under **New**, **Changed** or **Removed**, one line per changed field (old → new, added and removed items). A renamed ID shows as **Renamed**, one change; the references that only follow the new ID are not listed. A changed order of a property's values follows as a block of its own. |
 | **Changes to the flow** | For a changed BPMN diagram, the proposed drawing (read-only) and its added, moved, renamed and relinked steps. A step newly linked to the process that describes it names that process; the process editor also draws it as a call activity, so its type changes with it ([Linked processes](../model/linked-processes.md)). |
 | **Files** | The changed files, each **new**, **changed** or **deleted**. **Show changes** opens a read-only text comparison, comments and formatting included, between two fixed commits; **Open in editor** opens the file. |
@@ -82,6 +83,11 @@ says so. **Merge** in that dialog writes one merge commit on the target; the pro
 keep their authors in the history. The status becomes **Accepted**, the views show the change at
 once, and the audit log records it. No second approval is needed: the merging Expert is the
 review.
+
+When the proposal changes the text of a department's document, the dialog says so: the text then reads **Taken over by … on …**
+until the department confirms it. If you would rather have the department decide, leave the proposal open; the line under the
+title names it. Where your merge is the approval, for a guide to a system or because you are also a key user of the
+department, the button reads **Approve**.
 
 **Merge** is disabled while something stands in the way, and the reason stands beside it:
 

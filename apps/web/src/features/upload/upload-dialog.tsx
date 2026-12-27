@@ -27,6 +27,7 @@ import {
   diagnosticMessage,
 } from "../diagnostics/render";
 import { SeverityCountChips } from "../diagnostics/severity";
+import { useApprovingDepartment } from "../proposals/approving-department";
 import { ElementChangeList } from "../proposals/element-changes";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { useCompiled } from "../views/compiled";
@@ -303,7 +304,9 @@ function UploadFlow({
             </p>
           </div>
         )}
-        {step.kind === "proposed" && <ProposedNote step={step} mode={mode} />}
+        {step.kind === "proposed" && (
+          <ProposedNote step={step} mode={mode} currentRef={currentRef} />
+        )}
         {problemNote}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -427,15 +430,20 @@ function PreviewActions(props: {
 function ProposedNote(props: {
   readonly step: Extract<Step, { kind: "proposed" }>;
   readonly mode: UploadMode;
+  readonly currentRef: string;
 }) {
   const { t } = useTranslation();
   const { proposal, appended } = props.step;
   const values = { number: proposal.number, title: proposal.title };
+  const { currentRef } = props;
+  const department = useApprovingDepartment(appended ? undefined : proposal, currentRef);
   const text = appended
     ? t("review.upload.sent.appendedDescription", values)
-    : props.mode.kind === "branch" && !props.mode.commit
-      ? t("review.upload.sent.descriptionKeyUser", values)
-      : t("review.upload.sent.description", values);
+    : department !== undefined
+      ? t("proposals.documents.sent", { ...values, ref: proposal.target, department })
+      : props.mode.kind === "branch" && !props.mode.commit
+        ? t("review.upload.sent.descriptionKeyUser", values)
+        : t("review.upload.sent.description", values);
   return (
     <div role="status" className="flex flex-col items-start gap-2">
       <Chip tone="ok">
