@@ -134,6 +134,33 @@ The comparison stays in the address, so it follows you to the other pages, and a
 the same comparison. Two versions without a shared history cannot be compared from a branch point;
 the list then asks for a direct comparison.
 
+### Which instructions are affected
+
+When a system, a step or an interface changes, **Affected documents** shows which work instructions, test cases and
+system guides that concerns, and which are ready. The list opens in three places:
+
+- in the list of changes on the landscape,
+- on the page of an open proposal,
+- in **My area** while a scenario is open. Your department is then already chosen.
+
+Each row names the document, the reason and the state. What is still to be done comes first:
+
+| State | Meaning |
+|---|---|
+| **Missing** | The process is new or changed, stands on a value stream and has no work instruction. |
+| **Not revised** | The step is not what it was at the approval, and the text is still the old one. |
+| **Step changed since** | The text was edited or confirmed, and after that the step changed once more. For a system guide it reads **System changed since**. |
+| **Waiting for approval** | An open proposal changes the document. |
+| **Taken over** | The text is there, but the department has not approved it yet. |
+| **Kept elsewhere** | The document is a link into another system. C4visual cannot judge it. |
+| **Ready** | Approved, and the step is still what it was at the approval. |
+
+A document that is gone stands at the end without a state. When somebody has meanwhile changed the same text on `main`,
+the row says so, and **Compare the texts** puts both versions beside each other.
+
+Below stand the changed processes: whether there are test cases, whether all of them are ready, and the status of the
+process. **Export** saves the list as Excel or CSV. The list is a help. It holds up no proposal.
+
 ## Update a scenario from main
 
 **Update from main** brings `main`'s newer commits into the scenario, so that it plans on today's

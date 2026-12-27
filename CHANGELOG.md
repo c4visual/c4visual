@@ -88,6 +88,12 @@ existing files.
   C4visual keeps what a text was approved for since 0.6.0, and compares it from this release on. A new software version
   of a system marks nothing
   ([Confirm that an instruction still holds](docs/use/keep-your-department-current.md#confirm-that-an-instruction-still-holds), #571).
+- **Which documents a change touches, and which are ready.** „Betroffene Dokumente“ lists for a scenario, a proposal or any two
+  versions which work instructions, test cases and system guides to look at, why, and how far each is: missing, not
+  revised, waiting for approval, taken over or ready. It opens from the comparison, from a proposal and from Mein Bereich in a scenario, and
+  exports as Excel and CSV. Changed processes show whether their test cases are ready. The page of a system now also lists the
+  instructions and test cases of the steps that run in it. The list is a help: it creates no finding and blocks nothing
+  ([Which instructions are affected](docs/use/scenarios.md#which-instructions-are-affected), #574).
 - **Write instructions in C4visual.** „Dokument schreiben“ and „Bearbeiten“ open an editor that works like a simple word
   processor: headings, lists, tables, and pictures straight from the clipboard. KeyUsers approve or propose their text, Experts
   save it or propose it. Three beginnings with headings help to start, unsaved text stays in the browser as a draft, and

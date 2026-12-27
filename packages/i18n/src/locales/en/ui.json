@@ -1863,7 +1863,7 @@
       },
       "compareTexts": "Compare the texts",
       "compareTextsOf": "Compare the texts of “{{name}}”",
-      "comparedProposal": "Compared with {{base}} where the proposal began.",
+      "comparedProposal": "Compared with the version of {{base}} that the proposal is based on.",
       "count": {
         "elsewhere_one": "{{count}} kept elsewhere",
         "elsewhere_other": "{{count}} kept elsewhere",

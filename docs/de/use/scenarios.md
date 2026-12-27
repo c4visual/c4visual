@@ -139,6 +139,33 @@ Der Vergleich bleibt in der Adresse, folgt Ihnen also auf die anderen Seiten, un
 öffnet denselben Vergleich. Zwei Stände ohne gemeinsame Geschichte lassen sich nicht vom Abzweig aus
 vergleichen; die Liste bittet dann um einen direkten Vergleich.
 
+### Welche Anleitungen betroffen sind
+
+Ändert sich ein System, ein Schritt oder eine Schnittstelle, zeigt **Betroffene Dokumente**, welche Arbeitsanweisungen,
+Testfälle und Systemanleitungen das trifft und welche schon fertig sind. Die Liste öffnet sich an drei Stellen:
+
+- in der Liste der Änderungen auf der Landschaft,
+- auf der Seite eines offenen Vorschlags,
+- in **Mein Bereich**, solange ein Szenario offen ist. Dann ist Ihre Abteilung schon ausgewählt.
+
+Jede Zeile nennt das Dokument, den Grund und den Stand. Was noch zu tun ist, steht oben:
+
+| Stand | Bedeutung |
+|---|---|
+| **Fehlt** | Der Prozess ist neu oder geändert, steht auf einem Wertstrom und hat keine Arbeitsanweisung. |
+| **Nicht überarbeitet** | Der Schritt ist anders als bei der Freigabe, der Text ist noch der alte. |
+| **Schritt seither geändert** | Der Text wurde bearbeitet oder bestätigt, danach hat sich der Schritt noch einmal geändert. Bei einer Systemanleitung heißt es **System seither geändert**. |
+| **Wartet auf Freigabe** | Ein offener Vorschlag ändert das Dokument. |
+| **Übernommen** | Der Text ist da, aber die Abteilung hat ihn noch nicht freigegeben. |
+| **Liegt woanders** | Das Dokument ist ein Link in ein anderes System. C4visual kann es nicht beurteilen. |
+| **Fertig** | Freigegeben, und der Schritt ist noch so wie bei der Freigabe. |
+
+Ein Dokument, das es nicht mehr gibt, steht am Ende ohne Stand. Hat inzwischen auch jemand auf `main` denselben Text
+geändert, sagt die Zeile das, und **Texte vergleichen** stellt beide Fassungen nebeneinander.
+
+Darunter stehen die geänderten Prozesse: ob es Testfälle gibt, ob alle fertig sind, und der Status des Prozesses.
+**Exportieren** speichert die Liste als Excel oder CSV. Die Liste ist eine Hilfe. Sie hält keinen Vorschlag auf.
+
 ## Ein Szenario aus main aktualisieren
 
 **Aus main aktualisieren** holt die neueren Commits von `main` in das Szenario, sodass es auf dem

@@ -1863,7 +1863,7 @@
       },
       "compareTexts": "Texte vergleichen",
       "compareTextsOf": "Texte von „{{name}}“ vergleichen",
-      "comparedProposal": "Verglichen mit {{base}} an der Stelle, an der der Vorschlag begann.",
+      "comparedProposal": "Verglichen mit dem Stand von {{base}}, auf dem der Vorschlag beruht.",
       "count": {
         "elsewhere_one": "{{count}} liegt woanders",
         "elsewhere_other": "{{count}} liegen woanders",

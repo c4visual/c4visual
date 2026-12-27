@@ -3025,6 +3025,17 @@ The token roles are in [Editor](#editor).
 - **The printed sheet:** the light theme whatever the screen shows; the head with a 32 mm QR code at the right, then the
   text, nothing of the app around it.
 
+## Betroffene Dokumente
+
+*Built with #574 without a drawn design; the coordinating session checked the look on the owner's behalf.*
+
+- **The page** follows „Schnittstellen“: one panel with its heading, the numbers beside it in 13px `text-3`, a row with two selects,
+  the table in 13px. Above it „Vergleichen mit“ as in the comparison's side list, at most 360px wide.
+- **The state** is a chip: `warning` for „Fehlt“, „Nicht überarbeitet“ and „Schritt seither geändert“, `accent` for „Wartet auf
+  Freigabe“ with the link to the proposal below it, `ok` for „Fertig“, neutral for „Übernommen“ and „Liegt woanders“.
+- **Reasons** stand one below the other; of many the first four, the rest on „n weitere Änderungen“.
+- On a phone the table scrolls in its panel; the document and its state come first, so they are visible.
+
 ## External actors in the catalog tree
 
 The catalog tree of

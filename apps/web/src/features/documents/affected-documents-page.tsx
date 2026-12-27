@@ -44,13 +44,24 @@ import { CompareDialog } from "./compare-dialog";
 import { affectedDocumentsQuery, documentTextQuery } from "./queries";
 
 const HEAD = "py-2.5 text-left font-semibold text-text-muted text-xs uppercase tracking-[0.04em]";
-const CELL = "py-2.5 align-top break-words";
+const CELL = "py-2.5 align-top hyphens-auto [overflow-wrap:anywhere]";
 /** Column paddings: 12px between columns, the panel's 16px at both ends. */
 const FIRST = "pr-1.5 pl-4";
 const MIDDLE = "px-1.5";
 const LAST = "pr-4 pl-1.5";
 const paddingOf = (index: number, count: number) =>
   index === 0 ? FIRST : index === count - 1 ? LAST : MIDDLE;
+
+/** The shares of the columns, in percent: the longest state and kind stay on one line at 1440 px. */
+const WIDTHS: Readonly<Record<(typeof AFFECTED_COLUMNS)[number], number>> = {
+  document: 17,
+  state: 14.5,
+  reason: 23.5,
+  place: 12,
+  step: 11,
+  department: 10,
+  kind: 12,
+};
 
 /** Reasons shown of one document until somebody asks for the rest. */
 const REASONS_SHOWN = 4;
@@ -291,11 +302,11 @@ function Documents(props: {
         <div className="relative overflow-x-auto overflow-y-hidden">
           <table
             aria-label={title}
-            className="w-full min-w-[1040px] table-fixed border-collapse text-[13px]"
+            className="w-full min-w-[1120px] table-fixed border-collapse text-[13px]"
           >
             <colgroup>
-              {[19, 14, 27, 14, 11, 9, 9].map((share, index) => (
-                <col key={AFFECTED_COLUMNS[index]} style={{ width: `${(share / 103) * 100}%` }} />
+              {AFFECTED_COLUMNS.map((column) => (
+                <col key={column} style={{ width: `${WIDTHS[column]}%` }} />
               ))}
             </colgroup>
             <thead>
@@ -528,7 +539,7 @@ function Processes(props: {
       <div className="relative overflow-x-auto overflow-y-hidden">
         <table
           aria-label={title}
-          className="w-full min-w-[640px] table-fixed border-collapse text-[13px]"
+          className="w-full min-w-[720px] table-fixed border-collapse text-[13px]"
         >
           <thead>
             <tr className="border-border border-b">

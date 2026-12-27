@@ -53,6 +53,11 @@ what its groups do not, `document-command.tsx` as the palette's last group what 
 before, and the palette's highlight does not move. **The words never enter an address:** the page keeps them in the
 history entry's state (`instructionsQuery`), and the palette hands them over the same way.
 
+**„Betroffene Dokumente“** (#574, `/r/$ref/instructions/changes`). `affected-documents.ts` is the pure part: the address, what is
+compared (`affectedComparison`: `comparisonOf`, for a proposal its target in `fork` mode), the rows, the numbers, the export.
+The server says why and how far (`affectedDocumentsQuery`, never stale-kept, since an approval moves no ref). The facts' wording is `changeLines` of
+`document-standing.tsx`, the picker the comparison panel's `ComparePicker`. `system-step-documents.tsx` is the card on the page of a system.
+
 **A document that loses its place** (#562). `last-documents.tsx` is the one question „behalten oder löschen“, without a
 preselected answer. `OperationDialog` shows it for any operation the server refuses with `documents_unanswered`: the
 refusal names the documents, and the operation gets the answer once each has one, so a document that appeared
