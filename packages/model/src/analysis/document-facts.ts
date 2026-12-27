@@ -141,6 +141,132 @@ function nameOf(model: CompanyModel, key: ElementKey): string {
   return element?.name ?? key.slice(key.indexOf(":") + 1);
 }
 
+/** What an element of an earlier version may be called now, through the renames the app recorded; itself without one. */
+export type LaterKeys = (key: ElementKey) => Iterable<ElementKey>;
+
+const UNRENAMED: LaterKeys = (key) => [key];
+
+/** One kind of fact that is not what it was: all of it before and all of it now, by their present names. */
+export interface DocumentFactChange {
+  readonly fact: DocumentFactKind;
+  readonly before: readonly DocumentFact[];
+  readonly after: readonly DocumentFact[];
+}
+
+/** What became of one step, or of the element itself (`step` absent), since a text was approved. */
+export interface DocumentPartChange {
+  readonly step?: string;
+  /** Its name now, or the last one known of what is gone. */
+  readonly name: string;
+  /** `added`: a step the text was never approved for; `gone`: one that is no more, or the element itself. */
+  readonly state: "changed" | "added" | "gone";
+  /** In the order of {@link DOCUMENT_FACT_KINDS}; none unless `changed`. */
+  readonly facts: readonly DocumentFactChange[];
+}
+
+/** What changed in what one `describes` line names. */
+export interface DocumentTargetChange {
+  /** The element as it is called now; its former key once it is gone. */
+  readonly target: ElementKey;
+  readonly step?: string;
+  /** The element itself is gone, not only a step of it. */
+  readonly gone: boolean;
+  /** At least one, by step id. */
+  readonly parts: readonly DocumentPartChange[];
+}
+
+/**
+ * What a text rested on (`basis`, as stored with its approval) that is different now (ADR-0049 §7): empty when the
+ * text still stands for the present state. Elements count by their keys, so neither a renamed key nor a new display name
+ * of a role, a system or data is a change. A line the document has no longer counts only when what it named is
+ * gone: a step that still exists was merely unlinked. A line of the document without a basis is not compared.
+ */
+export function documentChanges(
+  model: CompanyModel,
+  sequences: StepSequences,
+  document: Pick<ModelDocument, "department" | "describes">,
+  basis: readonly DocumentTargetFacts[],
+  later: LaterKeys = UNRENAMED,
+): DocumentTargetChange[] {
+  const present = documentFacts(model, sequences, document);
+  return basis.flatMap((before): DocumentTargetChange[] => {
+    const names = [...later(before.target)];
+    const step = before.step === undefined ? {} : { step: before.step };
+    const after = present.find((line) => line.step === before.step && names.includes(line.target));
+    if (after !== undefined) {
+      const parts = partChanges(before.parts, after.parts, later);
+      return parts.length === 0 ? [] : [{ target: after.target, ...step, gone: false, parts }];
+    }
+    const target = names.find((name) => Object.hasOwn(model.elements, name));
+    if (target === undefined) {
+      const parts = before.parts.map(gonePart);
+      return parts.length === 0 ? [] : [{ target: before.target, ...step, gone: true, parts }];
+    }
+    const element = model.elements[target];
+    if (before.step === undefined || element?.kind !== "process") return [];
+    const sequence = Object.hasOwn(sequences, element.key) ? sequences[element.key] : undefined;
+    const steps = stepParts(model, element, sequence);
+    const parts = before.parts
+      .filter((part) => steps.every(({ step: id }) => id !== part.step))
+      .map(gonePart);
+    return parts.length === 0 ? [] : [{ target, ...step, gone: false, parts }];
+  });
+}
+
+function gonePart(part: DocumentFactPart): DocumentPartChange {
+  return { ...stepOf(part), name: ownName(part), state: "gone", facts: [] };
+}
+
+function partChanges(
+  before: readonly DocumentFactPart[],
+  after: readonly DocumentFactPart[],
+  later: LaterKeys,
+): DocumentPartChange[] {
+  const changes = after.flatMap((part): DocumentPartChange[] => {
+    const then = before.find(({ step }) => step === part.step);
+    const head = { ...stepOf(part), name: ownName(part) };
+    if (then === undefined) return [{ ...head, state: "added", facts: [] }];
+    const facts = factChanges(then, part, later);
+    return facts.length === 0 ? [] : [{ ...head, state: "changed", facts }];
+  });
+  const gone = before.filter((part) => after.every(({ step }) => step !== part.step));
+  return [...changes, ...gone.map(gonePart)].sort((a, b) =>
+    compareStrings(a.step ?? "", b.step ?? ""),
+  );
+}
+
+const stepOf = ({ step }: DocumentFactPart) => (step === undefined ? {} : { step });
+
+const ownName = ({ step, facts }: DocumentFactPart) =>
+  facts.find(({ fact }) => fact === "name")?.name ?? step ?? "";
+
+/** The kinds of facts in which two states of one step or element differ. */
+function factChanges(
+  before: DocumentFactPart,
+  after: DocumentFactPart,
+  later: LaterKeys,
+): DocumentFactChange[] {
+  return DOCUMENT_FACT_KINDS.flatMap((fact): DocumentFactChange[] => {
+    const now = after.facts.filter((one) => one.fact === fact);
+    const then = before.facts
+      .filter((one) => one.fact === fact)
+      .map((one) => ({ one, still: now.find((other) => isSame(one, other, later)) }));
+    const same =
+      then.every(({ still }) => still !== undefined) &&
+      now.every((one) => then.some(({ still }) => still === one));
+    if (same) return [];
+    // What is still there is told by the name it has now, so only what differs reads differently.
+    return [{ fact, before: then.map(({ one, still }) => still ?? one), after: now }];
+  });
+}
+
+function isSame(before: DocumentFact, after: DocumentFact, later: LaterKeys): boolean {
+  if (before.key === undefined || after.key === undefined) {
+    return before.key === after.key && before.name === after.name;
+  }
+  return [...later(before.key)].includes(after.key);
+}
+
 /**
  * Whether two states of one step or element rest on the same facts. An element counts by its key, so a new
  * display name of a system is no change of the step; `renamed` gives the later key of one of `before`.
@@ -150,10 +276,5 @@ export function sameFacts(
   after: DocumentFactPart,
   renamed: (key: ElementKey) => ElementKey = (key) => key,
 ): boolean {
-  const marks = (part: DocumentFactPart, map: (key: ElementKey) => ElementKey) =>
-    part.facts
-      .map(({ fact, key, name }) => JSON.stringify([fact, key === undefined ? name : map(key)]))
-      .sort()
-      .join("\n");
-  return marks(before, renamed) === marks(after, (key) => key);
+  return factChanges(before, after, (key) => [renamed(key)]).length === 0;
 }
