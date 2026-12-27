@@ -42,7 +42,7 @@ details *following invariant 8*.
   `publicDemoContent` compares the repository with `demoRefsOf(readDemoLayer(C4V_DEMO_DIR))`:
   every ref of `GitWorkspace.listAllRefs()` is one the load creates, each tree has exactly the
   layer's paths (`changedPaths(null, head)`, so a file that is no workspace file counts) with
-  their contents (also the documents' texts, `documentTexts`), each history has the load's number of commits (`commitCount`), and each
+  their contents (the documents' texts by content id, `readDocuments`), each history has the load's number of commits (`commitCount`), and each
   commit of it, followed from the head, has one parent (the root none) and exactly the files the
   load wrote at that step (`DemoRef.history`; else "the history of <ref> differs"), and a step
   that refs share (a snapshot or scenario from another ref) is the same commit in each. The

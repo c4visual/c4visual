@@ -1,3 +1,4 @@
+import { contentIdOf, isDocumentPath } from "@c4visual/model";
 import type { CommitInfo, FileSet, GitWorkspace } from "@c4visual/workspace";
 import { notInArray, type SQL, sql } from "drizzle-orm";
 import type { AnyPgTable } from "drizzle-orm/pg-core";
@@ -107,12 +108,16 @@ async function holdsExactly(
   files: FileSet,
 ): Promise<boolean> {
   const paths = (await workspace.changedPaths(null, commit)).map((change) => change.path);
-  const read = new Map<string, string | null>(await workspace.readFiles(commit));
-  for await (const { path, text } of workspace.documentTexts(commit)) read.set(path, text);
+  const read = await workspace.readFiles(commit);
+  // The texts by content id, which the workspace remembers: the demo's commits share nearly all of them.
+  const texts = await workspace.readDocuments(commit, contentIdOf);
+  const ids = new Map(texts.map(({ path, id }) => [path, id]));
   return (
     paths.length === files.size &&
-    read.size === files.size &&
-    [...files].every(([path, content]) => read.get(path) === content)
+    read.size + texts.length === files.size &&
+    [...files].every(([path, content]) =>
+      isDocumentPath(path) ? ids.get(path) === contentIdOf(content) : read.get(path) === content,
+    )
   );
 }
 

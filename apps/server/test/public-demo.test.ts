@@ -17,7 +17,7 @@ import {
 import { processGitRunner } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import {
   PUBLIC_DEMO_PROVIDER,
   RateLimit,
@@ -42,6 +42,7 @@ import {
   PublicDemoRefusal,
   publicDemoContent,
 } from "../src/demo/public-demo-content.ts";
+import { DocumentApprovals } from "../src/documents/approvals.ts";
 import { ROUTES as SERVER_ROUTES } from "../src/routes/descriptors.ts";
 import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
@@ -49,6 +50,13 @@ import { companyTexts, companyUpload, DEMO_DIR, companyFiles as example } from "
 import { refsMovedOutside, type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
+
+// The seeded repositories never went through a load, so no text of a document has its approval record, and
+// every start would compile the whole company to write them. That is test/document-approvals.test.ts's matter.
+beforeAll(() => {
+  const sweep = vi.spyOn(DocumentApprovals.prototype, "sweepAtStart").mockResolvedValue();
+  return () => sweep.mockRestore();
+});
 
 // The compiler runs on this thread, warmed with the demo company: the visitor's model reads compile it.
 const startServer = useTestServer({ warm: true, compiles: example, compileInProcess: true });
