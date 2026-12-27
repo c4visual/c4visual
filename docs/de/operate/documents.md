@@ -59,8 +59,8 @@ Was zu tun ist, wenn jemand die Löschung seiner Daten verlangt, steht unter
 
 Das größte einzelne Bild (10 MB) und alle zusammen (2000 MB) sind zwei Einstellungen:
 [Bilder von Dokumenten](customization.md#bilder-von-dokumenten). **Administration → Bilder** zeigt, wie voll der Speicher
-ist, und lässt Sie Bilder löschen, die heute kein Dokument nennt und die vor mindestens 30 Tagen zuletzt hochgeladen
-wurden. Einer älteren Fassung eines Textes können dann ihre Bilder fehlen. Ein übliches Bildschirmfoto braucht 50 bis 300 KB, in
+ist, und lässt Sie Bilder löschen, die heute kein Dokument nennt, auch nicht in einem archivierten Szenario (es lässt sich wiederherstellen), und
+die vor mindestens 30 Tagen zuletzt hochgeladen wurden. Einer älteren Fassung eines Textes können dann ihre Bilder fehlen. Ein übliches Bildschirmfoto braucht 50 bis 300 KB, in
 2000 MB passen also mehrere tausend.
 
 Ist der Speicher voll, werden neue Bilder abgelehnt, und alles andere geht weiter.

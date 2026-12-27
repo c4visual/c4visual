@@ -1348,14 +1348,20 @@ export class ModelService {
   /**
    * The `.md` files that name each picture (ADR-0049 §6), by its hash, sorted: at the head of every
    * ref of {@link listRefs}, so on `main`, in the scenarios, the open proposals, the snapshots and the
-   * demo company. Older versions do not count. A file counts wherever it names one, also where
+   * demo company, and of every archived scenario, which can be restored. Older versions do not count. A file counts wherever it names one, also where
    * the text does not show it, so a picture is rather kept than lost. Kept until a ref moves.
    */
   async pictureUses(): Promise<ReadonlyMap<string, readonly string[]>> {
-    const commits = [...new Set((await this.listRefs()).map(({ commit }) => commit))].sort();
+    const workspace = await this.workspace();
+    // The archive after the refs: a scenario archived in between is in one of the two lists.
+    const refs = [
+      ...(await this.listRefs()),
+      ...(await workspace.listArchiveRefs(SCENARIO_ARCHIVE_PREFIX)),
+    ];
+    const commits = [...new Set(refs.map(({ commit }) => commit))].sort();
     const key = commits.join(" ");
     if (this.pictures?.key === key) return this.pictures.uses;
-    const named = await (await this.workspace()).searchMarkdown(commits, "picture:[0-9a-f]{64}");
+    const named = await workspace.searchMarkdown(commits, "picture:[0-9a-f]{64}");
     const files = new Map<string, Set<string>>();
     for (const { path, match } of named) {
       const hash = match.slice("picture:".length).toLowerCase();

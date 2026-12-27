@@ -224,6 +224,9 @@ describe("the texts of a version", () => {
     expect(texts["departments/einkauf/bom.md"]).toBe(TEXT);
     expect(texts["departments/einkauf/crlf.md"]).toBe(TEXT);
     expect(texts["departments/einkauf/latin1.md"]).toBeNull();
+    // As `readDocuments` judges them: by the text as it is stored.
+    expect(texts["departments/einkauf/gross.md"]).toBeNull();
+    expect(texts["departments/einkauf/gerade-noch.md"]).toBe("\n".repeat(LIMIT));
     expect(texts["departments/einkauf/sehr-gross.md"]).toBeNull();
     expect(texts["catalog/gross-9.md"]).toBe(large);
   });

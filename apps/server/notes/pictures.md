@@ -28,7 +28,7 @@ originals in a browser when `clean.ts` changes; the unit tests check the parts, 
 allows it. Tidying up (`mode: "unused"`) does not refuse: a later import may bring the same company logo.
 
 **Uses are read from git each time** (`ModelService.pictureUses`: one `git grep` over the heads of
-`listRefs`, kept until a ref moves), never stored. Heads only: an older version of `main` may still name a
+`listRefs` and of the archived scenarios, which can be restored; kept until a ref moves), never stored. Heads only: an older version of `main` may still name a
 picture that counts as unused, and the page says so. Any `.md` file counts, wherever it names the
 picture. Another kind of text that shows pictures gives the service one more `PictureUses`, and its own
 `purpose` with a total of its own (`PICTURE_PURPOSES`).
@@ -39,6 +39,7 @@ name it since then, so the 30 days start again.
 Every write takes one advisory lock, so uploads at the same time cannot pass the total together.
 
 **Delivery** is a contract route for viewers (`private, no-cache` with an ETag, so a removed picture is gone at
-once), with the logo's policy. **The archive** (`archive.ts`, `zip.ts`) streams: pictures first, then the
+once), with the logo's policy. Browsers ask on every use, so an answer without a body (`If-None-Match`) reads the picture's
+state alone, never its content. **The archive** (`archive.ts`, `zip.ts`) streams: pictures first, then the
 texts, whose links it rewrites, so a picture removed in between is named and not linked. No zip64: the
 largest total (`DOCUMENT_PICTURES_MAX_MB_LIMIT`) fits into 4 GB, and more is refused before the first byte.

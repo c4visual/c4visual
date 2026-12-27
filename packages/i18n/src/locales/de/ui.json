@@ -1009,7 +1009,7 @@
       "lead": {
         "all": "Alle gespeicherten Bilder, das zuletzt hochgeladene zuerst.",
         "removed": "Ihr Inhalt ist weg. Ein Dokument, das eines noch nennt, zeigt „Bild entfernt“.",
-        "unused": "Kein Dokument nennt sie auf main, in einem Szenario, in einem offenen Vorschlag, in einem Snapshot oder im Beispielunternehmen, und sie wurden zuletzt vor mindestens {{days}} Tagen hochgeladen."
+        "unused": "Kein Dokument nennt sie auf main, in einem Szenario (auch nicht in einem archivierten), in einem offenen Vorschlag, in einem Snapshot oder im Beispielunternehmen, und sie wurden zuletzt vor mindestens {{days}} Tagen hochgeladen."
       },
       "list": {
         "all": "Alle",

@@ -2138,7 +2138,8 @@ export const ROUTES = {
   // scenario. Not grantAware: interview grants, KeyUsers and viewers get 403; no MCP tool imports.
   // Each request sends the file again (the server is stateless between preview and submit) and
   // answers `invalid_import` (422, `InvalidImportDetails`) for a file it cannot use and 413
-  // `payload_too_large` for one over `C4V_UPLOAD_MAX_MB`.
+  // `payload_too_large` for one over `C4V_UPLOAD_MAX_MB`; while too many others are read, a
+  // retryable `service_unavailable`.
   /**
    * Reads the file, matches its rows against the ref's head (by ID, then normalized name among
    * catalog elements), turns them into edit operations and plans them (`ImportPreview`): per row
@@ -2155,7 +2156,7 @@ export const ROUTES = {
     status: 200,
     request: { params: ImportTargetParams, body: PreviewImportRequest },
     response: ImportPreview,
-    errors: ["ref_not_found", "invalid_import"],
+    errors: ["ref_not_found", "invalid_import", "service_unavailable"],
   },
   /**
    * Re-plans the file on the ref's current head and commits it as one commit with the origin
@@ -2174,7 +2175,14 @@ export const ROUTES = {
     status: 200,
     request: { params: ImportTargetParams, body: CommitImportRequest },
     response: CommitImportResponse,
-    errors: ["ref_not_found", "ref_changed", "invalid_import", "invalid_changes", "compile_errors"],
+    errors: [
+      "ref_not_found",
+      "ref_changed",
+      "invalid_import",
+      "invalid_changes",
+      "compile_errors",
+      "service_unavailable",
+    ],
   },
   /**
    * Re-plans the file on the target's current head (`base` on its history) and creates a change
@@ -2191,7 +2199,13 @@ export const ROUTES = {
     status: 201,
     request: { params: ImportTargetParams, body: ProposeImportRequest },
     response: ProposalSummary,
-    errors: ["ref_not_found", "invalid_import", "invalid_changes", "compile_errors"],
+    errors: [
+      "ref_not_found",
+      "invalid_import",
+      "invalid_changes",
+      "compile_errors",
+      "service_unavailable",
+    ],
   },
   // A department's import of local tools (ADR-0032 update 2026-11-14): KeyUsers and up over
   // REST, the rows of a systems and an interfaces sheet as `local` elements in
@@ -2212,7 +2226,7 @@ export const ROUTES = {
     status: 200,
     request: { params: ImportTargetParams, body: PreviewLocalImportRequest },
     response: ImportPreview,
-    errors: ["ref_not_found", "element_not_found", "invalid_import"],
+    errors: ["ref_not_found", "element_not_found", "invalid_import", "service_unavailable"],
   },
   /**
    * Re-plans the file on the target's current head (`base` on its history) and creates a change
@@ -2233,6 +2247,7 @@ export const ROUTES = {
       "invalid_import",
       "invalid_changes",
       "compile_errors",
+      "service_unavailable",
     ],
   },
   /**
@@ -2780,7 +2795,8 @@ export const ROUTES = {
   /**
    * The documents of a version as one zip (`DocumentArchiveFile`, an attachment): the Markdown
    * files at their paths and the pictures they name in `pictures/`, with links that work. A picture
-   * that was removed or is not stored is named in the text at its place.
+   * that was removed or is not stored is named in the text at its place. More than a zip file holds
+   * (4 GB) is `payload_too_large`.
    */
   documentArchive: {
     method: "GET",
@@ -2790,7 +2806,7 @@ export const ROUTES = {
     status: 200,
     request: { params: RefParams, query: DocumentArchiveQuery },
     response: DocumentArchiveFile,
-    errors: ["ref_not_found"],
+    errors: ["ref_not_found", "payload_too_large"],
   },
   // Word files on their way to becoming documents (ADR-0049). Login sessions only, and each import only
   // for the person who opened it: for everyone else it does not exist (`word_import_not_found`).
@@ -2828,7 +2844,12 @@ export const ROUTES = {
     status: 201,
     request: { params: WordImportParams, body: AddWordImportFileRequest },
     response: WordImportFileText,
-    errors: ["invalid_word_file", "word_import_not_found", "word_import_full"],
+    errors: [
+      "invalid_word_file",
+      "word_import_not_found",
+      "word_import_full",
+      "service_unavailable",
+    ],
   },
   /** A file of an import with its text. */
   wordImportFile: {
