@@ -212,8 +212,8 @@
   both heads, `CONFLICT_CHECK_CACHE_MAX` = 1000, least recently used first out; a
   `WorkspaceError` leaves it out, and the next list tries again), so a polling list runs no git process for heads that
   did not move. A list waits `CONFLICT_CHECK_WAIT_MS` for them (#569): after a merge every open proposal has a new pair, so the
-  rest runs on, those rows say `conflictPending` instead, and the web asks again until it is gone. A pair whose last check failed
-  is tried by every list but never `pending`, or a client would ask for ever. The test servers wait for every check
+  rest runs on, those rows say `conflictPending` instead, and the web asks again until it is gone. A pair whose check failed
+  `CONFLICT_CHECK_TRIES` = 3 times in a row is still tried by every list but no longer `pending`, or a client would ask for ever. The test servers wait for every check
   (`conflictWaitMs`, `test/helpers.ts`); the wait has its own tests (`conflict-check.test.ts`).
 - **`withdraw`** (the creator, with a role and the `propose` scope; never an interview proposal,
   `forbidden` `role` for everyone) and **`decline`** (reason

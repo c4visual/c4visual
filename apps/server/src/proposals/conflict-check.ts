@@ -19,6 +19,9 @@ export const CONFLICT_CHECKS_IN_FLIGHT = 4;
  */
 export const CONFLICT_CHECK_WAIT_MS = 400;
 
+/** So often a pair is tried before no list says `pending` for it any more: a commit that is gone never gets an outcome. */
+export const CONFLICT_CHECK_TRIES = 3;
+
 /** One check: the target head and the proposal head. */
 export interface ConflictQuestion {
   readonly targetHead: string;
@@ -26,8 +29,8 @@ export interface ConflictQuestion {
 }
 
 /**
- * What a list is told about one question: the outcome; `pending`, it is still being worked out, so ask again; `undefined`,
- * there is none and none is to come.
+ * What a list is told about one question: the outcome; `pending`, there is none yet, so ask again; `undefined`, git could not
+ * tell {@link CONFLICT_CHECK_TRIES} times, so do not wait for it.
  */
 export type ConflictAnswer = boolean | "pending" | undefined;
 
@@ -36,25 +39,29 @@ export interface ConflictCheckOptions {
   readonly max?: number;
   /** Default {@link CONFLICT_CHECK_WAIT_MS}; `Infinity` waits for every check (tests). */
   readonly waitMs?: number;
+  /** Told of a check that failed for another reason than git's answer: a list goes without its mark, never without its rows. */
+  readonly onError?: (error: unknown) => void;
 }
 
 export class ConflictCheck {
   /**
-   * The outcomes by {@link keyOf}. `failed`: the last try had none. Every list tries again, but none promises an answer
-   * (`pending`) before there was one, or a client would ask for ever for a check that never succeeds.
+   * The outcomes by {@link keyOf}; a number: so many tries in a row had none. Every list tries again, but from
+   * {@link CONFLICT_CHECK_TRIES} on none says `pending`, or a client would ask for ever.
    */
-  private readonly outcomes = new Map<string, boolean | "failed">();
+  private readonly outcomes = new Map<string, boolean | number>();
   /** The checks under way, so two lists share one. */
   private readonly pending = new Map<string, Promise<boolean | undefined>>();
   /** The lists' checks that run on. */
   private readonly running = new Set<Promise<void>>();
   private readonly max: number;
   private readonly waitMs: number;
+  private readonly onError: (error: unknown) => void;
   private stopped = false;
 
   constructor(options: ConflictCheckOptions = {}) {
     this.max = options.max ?? CONFLICT_CHECK_CACHE_MAX;
     this.waitMs = options.waitMs ?? CONFLICT_CHECK_WAIT_MS;
+    this.onError = options.onError ?? (() => {});
   }
 
   /** Starts no further check and waits for those under way. */
@@ -73,7 +80,7 @@ export class ConflictCheck {
   ): Promise<boolean | undefined> {
     const key = keyOf(question);
     const cached = this.outcomes.get(key);
-    if (cached !== undefined && cached !== "failed") {
+    if (typeof cached === "boolean") {
       this.remember(key, cached);
       return cached;
     }
@@ -96,14 +103,15 @@ export class ConflictCheck {
       this.remember(key, outcome);
       return outcome;
     } catch (error) {
-      this.remember(key, "failed");
-      if (error instanceof WorkspaceError) return undefined;
-      throw error;
+      const failures = this.outcomes.get(key);
+      this.remember(key, (typeof failures === "number" ? failures : 0) + 1);
+      if (!(error instanceof WorkspaceError)) this.onError(error);
+      return undefined;
     }
   }
 
   /** Keeps `outcome` as the most recently used one. */
-  private remember(key: string, outcome: boolean | "failed"): void {
+  private remember(key: string, outcome: boolean | number): void {
     this.outcomes.delete(key);
     this.outcomes.set(key, outcome);
     if (this.outcomes.size > this.max) {
@@ -120,19 +128,12 @@ export class ConflictCheck {
     workspace: GitWorkspace,
     questions: readonly ConflictQuestion[],
   ): Promise<ConflictAnswer[]> {
-    const outcomes = new Array<ConflictAnswer>(questions.length).fill("pending");
-    let failure: { readonly error: unknown } | undefined;
+    const outcomes = new Array<boolean | undefined>(questions.length).fill(undefined);
     let next = 0;
     const worker = async () => {
       while (next < questions.length && !this.stopped) {
         const index = next++;
-        try {
-          outcomes[index] = await this.conflicts(workspace, questions[index] as ConflictQuestion);
-        } catch (error) {
-          // The others are still asked: a list that comes later would else wait for them for ever.
-          outcomes[index] = undefined;
-          failure ??= { error };
-        }
+        outcomes[index] = await this.conflicts(workspace, questions[index] as ConflictQuestion);
       }
     };
     const all = Promise.all(
@@ -141,13 +142,15 @@ export class ConflictCheck {
     this.running.add(all);
     void all.then(() => this.running.delete(all));
     await this.within(all);
-    if (failure !== undefined) throw failure.error;
-    return outcomes.map((outcome, index) =>
-      outcome === "pending" &&
-      (this.stopped || this.outcomes.get(keyOf(questions[index] as ConflictQuestion)) === "failed")
-        ? undefined
-        : outcome,
+    return outcomes.map(
+      (outcome, index) => outcome ?? this.withoutOutcome(questions[index] as ConflictQuestion),
     );
+  }
+
+  private withoutOutcome(question: ConflictQuestion): "pending" | undefined {
+    const failures = this.outcomes.get(keyOf(question));
+    const givenUp = typeof failures === "number" && failures >= CONFLICT_CHECK_TRIES;
+    return givenUp || this.stopped ? undefined : "pending";
   }
 
   /** Waits for `all`, at most as long as a list may. */

@@ -1,6 +1,7 @@
 import { type GitWorkspace, WorkspaceError } from "@c4visual/workspace";
 import { describe, expect, test } from "vitest";
 import {
+  CONFLICT_CHECK_TRIES,
   CONFLICT_CHECKS_IN_FLIGHT,
   ConflictCheck,
   type ConflictQuestion,
@@ -64,30 +65,27 @@ describe("a list that does not wait", () => {
     expect(merges).toContain(last);
   });
 
-  test("a check that fails late is no longer waited for, though every list tries it again", async () => {
+  test("one failure does not cost the mark: it is tried again, and still waited for", async () => {
     const { workspace, merges, end } = heldMerges();
     const check = new ConflictCheck({ waitMs: 0 });
-    // One error git reports, one nobody expected.
-    for (const [head, error] of [
-      ["a", gone()],
-      ["b", new Error("out of memory")],
-    ] as const) {
-      expect(await check.conflictsOf(workspace, ask(head))).toEqual(["pending"]);
-      await end(head, error);
-      expect(await check.conflictsOf(workspace, ask(head))).toEqual([undefined]);
-      await end(head, "conflicted");
-      expect(await check.conflictsOf(workspace, ask(head))).toEqual([true]);
-    }
-    expect(merges).toEqual(["a", "a", "b", "b"]);
+    await check.conflictsOf(workspace, ask("a"));
+    await end("a", gone());
+    expect(await check.conflictsOf(workspace, ask("a"))).toEqual(["pending"]);
+    await end("a", "conflicted");
+    expect(await check.conflictsOf(workspace, ask("a"))).toEqual([true]);
+    expect(merges).toEqual(["a", "a"]);
   });
 
-  test("an unexpected error keeps none of the other questions from being asked", async () => {
+  test("a check that keeps failing is given up, though every list tries it", async () => {
     const { workspace, merges, end } = heldMerges();
     const check = new ConflictCheck({ waitMs: 0 });
-    const failing = Array.from({ length: CONFLICT_CHECKS_IN_FLIGHT }, (_, at) => `f${at}`);
-    await check.conflictsOf(workspace, ask(...failing, "last"));
-    for (const head of failing) await end(head, new Error("out of memory"));
-    expect(merges).toContain("last");
+    const told: unknown[] = [];
+    for (let list = 0; list < CONFLICT_CHECK_TRIES + 2; list++) {
+      told.push(...(await check.conflictsOf(workspace, ask("a"))));
+      await end("a", gone());
+    }
+    expect(told).toEqual([...Array(CONFLICT_CHECK_TRIES).fill("pending"), undefined, undefined]);
+    expect(merges).toHaveLength(CONFLICT_CHECK_TRIES + 2);
   });
 });
 
@@ -106,17 +104,28 @@ describe("a list that waits for every check", () => {
     expect(merges).toEqual(["a", "b"]);
   });
 
-  test("leaves out what git cannot tell and throws what nobody expected", async () => {
+  test("an error keeps neither the list nor the other rows, and one nobody expected is told", async () => {
     const { workspace, end } = heldMerges();
-    const check = new ConflictCheck({ waitMs: Number.POSITIVE_INFINITY });
-    const list = check.conflictsOf(workspace, ask("a", "b"));
-    await end("a", gone());
-    await end("b", "clean");
-    expect(await list).toEqual([undefined, false]);
-    const broken = check.conflictsOf(workspace, ask("c"));
-    const thrown = expect(broken).rejects.toThrow("out of memory");
-    await end("c", new Error("out of memory"));
-    await thrown;
+    const errors: unknown[] = [];
+    const check = new ConflictCheck({
+      waitMs: Number.POSITIVE_INFINITY,
+      onError: (error) => errors.push(error),
+    });
+    const broken = new Error("out of memory");
+    const told: unknown[] = [];
+    for (let list = 0; list < CONFLICT_CHECK_TRIES; list++) {
+      const answer = check.conflictsOf(workspace, list === 0 ? ask("a", "b", "c") : ask("a", "b"));
+      await end("a", gone());
+      await end("b", broken);
+      if (list === 0) await end("c", "clean");
+      told.push(await answer);
+    }
+    expect(told).toEqual([
+      ["pending", "pending", false],
+      ["pending", "pending"],
+      [undefined, undefined],
+    ]);
+    expect(errors).toEqual([broken, broken, broken]);
   });
 
   test("keeps the most recently used outcomes only", async () => {

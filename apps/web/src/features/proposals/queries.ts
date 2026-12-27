@@ -56,6 +56,14 @@ export function whileConflictPending(
   );
 }
 
+/** How often a query was answered, failures included: else a server in trouble would be asked at the first, shortest wait. */
+export function answersOf(state: {
+  readonly dataUpdateCount: number;
+  readonly errorUpdateCount: number;
+}): number {
+  return state.dataUpdateCount + state.errorUpdateCount;
+}
+
 function askAgain(waiting: boolean | undefined, answers: number): number | false {
   if (waiting !== true) return false;
   return Math.min(CHECK_AGAIN_MS * 2 ** Math.max(0, answers - 1), CHECK_AGAIN_MAX_MS);
@@ -151,7 +159,7 @@ export function myProposalsQuery(userId: string) {
     },
     staleTime: 30_000,
     // Its chips say who decides, so they wait for the answer.
-    refetchInterval: ({ state }) => whileChecking(state.data?.proposals, state.dataUpdateCount),
+    refetchInterval: ({ state }) => whileChecking(state.data?.proposals, answersOf(state)),
   });
 }
 
@@ -170,7 +178,7 @@ export function proposalQuery(number: ProposalNumber) {
     },
     staleTime: 30_000,
     refetchInterval: ({ state }) =>
-      whileChecking(state.data === undefined ? undefined : [state.data], state.dataUpdateCount),
+      whileChecking(state.data === undefined ? undefined : [state.data], answersOf(state)),
   });
 }
 

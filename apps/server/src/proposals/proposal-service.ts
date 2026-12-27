@@ -715,7 +715,10 @@ export class ProposalService {
     this.recordAudit = this.core.recordAudit;
     this.log = this.core.log;
     this.lock = this.core.lock;
-    this.conflictCheck = new ConflictCheck({ waitMs: options.conflictWaitMs });
+    this.conflictCheck = new ConflictCheck({
+      waitMs: options.conflictWaitMs,
+      onError: (error) => this.log.warn({ err: error }, "merge check of a proposal failed"),
+    });
     this.approvals = new ApprovalAnswers(this.core);
     this.recovery = new ProposalRecovery(this.core);
     this.interviews = new InterviewSubmissions(this.core, (input, interview) =>

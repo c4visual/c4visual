@@ -50,7 +50,7 @@ import {
 } from "./proposal-list-search";
 import { isRedacted, REDACTED_TEXT_KEYS } from "./proposal-redact";
 import { ORIGIN_LABELS, originLabel, statusChip, userName } from "./proposal-text";
-import { proposalListQuery, whileConflictPending } from "./queries";
+import { answersOf, proposalListQuery, whileConflictPending } from "./queries";
 import { ReviewTabs } from "./review-tabs";
 
 const HEAD = "px-2 py-2 font-medium whitespace-nowrap";
@@ -89,7 +89,7 @@ export function ProposalListPage(props: {
     refetchInterval: ({ state }) =>
       whileConflictPending(
         state.data?.pages.flatMap(({ proposals }) => proposals),
-        state.dataUpdateCount,
+        answersOf(state),
       ),
   });
   const merged = list.data === undefined ? undefined : listedProposals(list.data.pages);
