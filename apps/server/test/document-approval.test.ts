@@ -276,7 +276,11 @@ const OTHERS: Readonly<Record<string, readonly [reason: string, change: Change]>
   ],
   "the settings of the workspace": [
     "file",
-    { files: { "c4visual.json": WORKSPACE_CONFIG.replace("{", '{ "currency": "CHF",') } },
+    {
+      files: {
+        "c4visual.json": JSON.stringify({ ...JSON.parse(WORKSPACE_CONFIG), currency: "CHF" }),
+      },
+    },
   ],
   "a text that became a link": [
     "file",
