@@ -72,7 +72,7 @@ export function authorizeCommit(
 }
 
 /**
- * Commits a change set from the DSL editor or the BPMN modeler onto `main` or a scenario
+ * Commits a change set from the DSL editor, the BPMN modeler or the writing page of documents onto `main` or a scenario
  * (ADR-0021, overview §7 "Edit"). Stateless: everything is checked again here.
  *
  * 1. `checkFileChanges` with the configured limits: 422 `invalid_changes`, 413
@@ -174,6 +174,7 @@ function refChanged(ref: string, expected: string | null, actual: string | null)
 const SAVE_LABEL: Readonly<Record<CommitOrigin, string>> = {
   editor: "Editor save",
   bpmn: "Process editor save",
+  form: "Document save",
 };
 
 const CHANGE_ORDER: readonly EditFileChange[] = ["added", "modified", "deleted"];

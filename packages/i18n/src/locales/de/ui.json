@@ -2195,6 +2195,8 @@
       },
       "failed": "Die Fassungen konnten nicht geladen werden.",
       "incomplete": "Es gibt ältere Fassungen, die hier fehlen.",
+      "lostPictures_one": "{{count}} Bild dieser Fassung gibt es nicht mehr. An seiner Stelle steht dann ein Hinweis.",
+      "lostPictures_other": "{{count}} Bilder dieser Fassung gibt es nicht mehr. An ihrer Stelle steht dann je ein Hinweis.",
       "more": "Alle {{count}} Fassungen zeigen",
       "ofText": "Text von „{{name}}“: wieder die Fassung vom {{date}}",
       "title": "Fassungen",

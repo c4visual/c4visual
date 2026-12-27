@@ -183,7 +183,7 @@ the table and fills it from the `ref-update` rows the audit log still holds, by 
 **Editor and modeler saves** (`commitChanges`, `routes/commits.ts`, `write/commit-changes.ts`,
 overview §7): `POST /api/v1/refs/:ref/commits` (expert; `main` or `scenario/*`: a proposal ref
 is 400 `bad_request` from the params schema, never `ref_not_found`) takes
-`{ expectedParent, changes, message?, renamedKeys?, origin: editor | bpmn }` and answers 201
+`{ expectedParent, changes, message?, renamedKeys?, origin: editor | bpmn | form }` (`form`: texts of documents alone, checked by the contract) and answers 201
 `{ ref, commit, files }`. Stateless, in this order: `checkFileChanges` with the upload limits
 (422 `invalid_changes`, 413 `payload_too_large` with `details.limit`; body limit twice the
 size limit plus 1 MiB) → `authorizeChange` (`commit` onto the ref over `rest`, every upserted
@@ -195,7 +195,7 @@ and deleted path; 403 `forbidden` with `details.reason`) → the branch exists (
 file are dropped and an empty rest is `no-changes` → `requireGenuineRenames` (a pair that is no
 genuine rename: `invalid_changes` `invalid-renamed-key`) → `requireGate` (renamed keys and moved
 paths mapped; inherited errors never block) → `commitFiles` with CAS on the head (a race is
-`ref_changed`), author `authorOf` the user, origin `editor` or `bpmn`, the
+`ref_changed`), author `authorOf` the user, origin as sent, the
 `C4visual-Renamed-Key` and `C4visual-Moved-Path` trailers, the staged compile cached, the audit
 port. Default message
 `Editor save to <ref>: 1 added, 2 modified, 1 deleted` (`Process editor save` for `bpmn`),

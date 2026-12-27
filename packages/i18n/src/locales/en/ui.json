@@ -2195,6 +2195,8 @@
       },
       "failed": "The versions could not be loaded.",
       "incomplete": "There are older versions that are missing here.",
+      "lostPictures_one": "{{count}} picture of this version is no longer there. A note stands in its place then.",
+      "lostPictures_other": "{{count}} pictures of this version are no longer there. A note stands in place of each then.",
       "more": "Show all {{count}} versions",
       "ofText": "Text of “{{name}}”: the version of {{date}} again",
       "title": "Versions",

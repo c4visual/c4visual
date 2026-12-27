@@ -1,16 +1,16 @@
 /**
- * Saves a change of a document's text alone (#568): no operation declares one, so it goes as a change set, onto the
+ * Saves a change of a document's text alone (#568): no operation declares one (ADR-0022), so it goes as a change set, onto the
  * version the text was compared with. When another person changed the text meanwhile, nothing is sent; when only
  * something else moved, the text goes onto the new version.
  */
 import { EditableRef, ROUTES, WritableRef } from "@c4visual/api-contract";
 import type { DocumentKey } from "@c4visual/model";
 import type { QueryClient } from "@tanstack/react-query";
-import { ApiRequestError, callApi, refQueryKey, refsQuery } from "../../lib/api";
+import { ApiRequestError, callApi, refsQuery } from "../../lib/api";
 import { documentTextQuery } from "../documents/queries";
 import { approvedOutcome, type EditSubmitKind, type EditSubmitted } from "../edit/submit";
+import { refreshAfterSubmit } from "../edit/use-edit";
 import { proposalNumberAt } from "../editor/save";
-import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { compiledQuery } from "../views/compiled";
 
 /** The text is no longer the one the work started from. */
@@ -42,8 +42,8 @@ export interface TextChange {
   readonly kind: EditSubmitKind;
   /** The title of a proposal and the message of the commit. */
   readonly title: string;
-  /** The id of the request that proposes it onto `commit`: the same again for the same change. */
-  readonly requestId: (commit: string) => string;
+  /** The id of the request with this body: the same again for the same one (`useRequestIds`). */
+  readonly requestId: (body: object) => string;
   /** Kept by the caller between two tries. */
   readonly asked: { current: AskedProposal | undefined };
 }
@@ -71,14 +71,14 @@ async function send(
 ): Promise<EditSubmitted> {
   const changes = { upsert: [{ path: place.path, content: text }], delete: [] };
   if (kind === "propose" || kind === "approve") {
-    const body = {
-      requestId: requestId(place.commit),
+    const change = {
       title,
       target: WritableRef.parse(ref),
       baseCommit: place.commit,
       changes,
       origin: "form" as const,
     };
+    const body = { ...change, requestId: requestId(change) };
     if (kind === "approve") {
       return approvedOutcome(await callApi(ROUTES.createAndMergeProposal, { body }));
     }
@@ -87,7 +87,7 @@ async function send(
   if (WritableRef.safeParse(ref).success) {
     const { commit } = await callApi(ROUTES.commitChanges, {
       params: { ref },
-      body: { expectedParent: place.commit, changes, message: title, origin: "editor" },
+      body: { expectedParent: place.commit, changes, message: title, origin: "form" },
     });
     return {
       kind: "commit",
@@ -118,18 +118,16 @@ export async function saveText(
         ? before.place
         : await placeOf(queryClient, change);
     if ("saved" in place) {
-      void queryClient.invalidateQueries({ queryKey: refQueryKey(change.ref) });
       const { saved: commit } = place;
       const ref = EditableRef.parse(change.ref);
-      return { kind: "commit", commit: { ref, commit, parent: commit } };
+      const submitted = { kind: "commit", commit: { ref, commit, parent: commit } } as const;
+      refreshAfterSubmit(queryClient, change.ref, submitted);
+      return submitted;
     }
     if (proposes) asked.current = { title, text, place };
     try {
       const submitted = await send(queryClient, change, place);
-      void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
-      void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
-      if (submitted.kind !== "proposal" || submitted.refused !== undefined)
-        void queryClient.invalidateQueries({ queryKey: refQueryKey(change.ref) });
+      refreshAfterSubmit(queryClient, change.ref, submitted);
       return submitted;
     } catch (error) {
       const moved =

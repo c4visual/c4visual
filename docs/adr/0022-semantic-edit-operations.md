@@ -60,6 +60,8 @@
 - **Updated:** 2026-12-27: a setting in `c4visual.json` is no edit operation
   ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md); see
   [Update 2026-12-27 (settings)](#update-2026-12-27-settings)).
+- **Updated:** 2026-12-27: a change of nothing but a document's text stays a change set (see
+  [Update 2026-12-27 (texts)](#update-2026-12-27-texts)).
 
 ## Current decision
 
@@ -69,7 +71,8 @@ Rewrite it with every update ([the ADR rule](README.md)).
 - **One closed, additive vocabulary** of edit operations (`op`) for forms, the review queue, the BPMN
   panel, the interview, the import and AI drafts. A variant is never renamed, removed or given another
   meaning. The planner in `packages/dsl` turns it into minimal text edits or fails as a whole. A setting in
-  `c4visual.json` is none of them ([Update 2026-12-27 (settings)](#update-2026-12-27-settings)).
+  `c4visual.json` is none of them ([Update 2026-12-27 (settings)](#update-2026-12-27-settings)), nor is a change
+  of a document's text alone ([Update 2026-12-27 (texts)](#update-2026-12-27-texts)).
 - **Authorization is the planned path**, never the department an operation names. "By path" in the table:
   Experts and admins everywhere, a KeyUser in the own department's files. The exceptions are
   [ADR-0026](0026-keyuser-maintained-by.md) (`setMaintainedBy`) and
@@ -744,6 +747,14 @@ change is no variant of the vocabulary.
   removed.
 - **Before:** every change a form makes was one of the variants, and no form changed a setting.
 - What the two have in common is ADR-0021: authorization, the gate, compare-and-swap and the audit.
+
+## Update 2026-12-27 (texts)
+
+Update 2026-12-27 (#623): there is no operation for a document's text. A change of the text alone goes as a change set
+through `commitChanges`, `createProposal` or `commitToProposal`, and one that comes with a changed declaration goes with
+its operations as `extraChanges`: an operation edits a declaration, and this one would change none. For the person and
+the audit log both are one save: the origin is `form`, which `commitChanges` takes for texts of documents alone, a
+request sent again finds the proposal it made, and the same queries are read anew.
 
 ## Consequences
 

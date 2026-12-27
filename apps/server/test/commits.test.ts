@@ -607,6 +607,30 @@ describe("commitChanges", () => {
     UPLOAD_TIMEOUT,
   );
 
+  test(
+    "the text of a document is saved with the origin of the forms, which vouches for nothing else",
+    async () => {
+      const events: RefUpdateEvent[] = [];
+      const { server, base } = await serverOn(based, {
+        deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
+      });
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const body = {
+        expectedParent: base,
+        changes: { upsert: upserts({ "catalog/anleitungen/erp.md": "# ERP\n" }) },
+        origin: "form",
+      };
+      const renamed = { ...body, renamedKeys: { "element:erp": "element:sap" } };
+      expect((await post(server.app, cookie, "main", renamed)).status).toBe(400);
+      expect(events).toEqual([]);
+      expect((await post(server.app, cookie, "main", body)).status).toBe(201);
+      expect(events).toMatchObject([
+        { origin: "form", ref: "main", paths: ["catalog/anleitungen/erp.md"] },
+      ]);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
   test("viewers and keyusers get 403: KeyUsers propose instead", async () => {
     const { server } = await serverOn(empty);
     for (const grants of [

@@ -47,6 +47,8 @@ export interface DocumentChange {
   readonly base: string | null;
   /** What it does to the text, in words; „Text von … ändern“ unless given. */
   readonly summary?: string;
+  /** What the person should know before it goes out. */
+  readonly note?: string | undefined;
 }
 
 export function SaveDocumentDialog(props: {
@@ -136,9 +138,10 @@ export function SaveDocumentDialog(props: {
         base: base ?? "",
         text: text?.content ?? "",
         ...request,
-        requestId: (commit) => requests.idOf([commit, request.title, text?.content]),
+        requestId: requests.idOf,
         asked,
       }),
+    onSuccess: requests.done,
     onError: (error) => {
       if (error instanceof TextChangedError) onChanged();
     },
@@ -269,6 +272,7 @@ export function SaveDocumentDialog(props: {
                 />
               )}
               {preview !== undefined && <Findings preview={preview} model={compiled.model} />}
+              {change.note !== undefined && <DialogNote>{change.note}</DialogNote>}
               {text !== undefined && <DialogNote>{t("documents.write.save.privacy")}</DialogNote>}
               {sendsProposal(modes) && (alone || preview !== undefined) && (
                 <ReviewProposalSection

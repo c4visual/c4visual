@@ -447,7 +447,8 @@ them.
 
 **Editor and modeler save.** The DSL editor and the BPMN modeler (process editor) of an
 Expert save with `commitChanges`: `POST /api/v1/refs/:ref/commits` onto `main` or a scenario with
-`{ expectedParent, changes, message?, renamedKeys?, movedPaths?, origin: editor | bpmn }`, where
+`{ expectedParent, changes, message?, renamedKeys?, movedPaths?, origin: editor | bpmn | form }` (`form`: the texts of documents alone,
+from the page that writes them), where
 `expectedParent` is the commit the client loaded (`null` only for the first save onto a `main`
 that does not exist yet). The server is stateless and checks everything again: `checkFileChanges`
 with the upload limits (422 `invalid_changes`, 413) → `authorizeChange` (`commit` over `rest`:

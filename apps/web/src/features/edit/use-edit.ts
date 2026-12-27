@@ -214,7 +214,6 @@ export type EditSubmitRequest =
    */
   | {
       readonly kind: "propose" | "approve";
-      readonly requestId?: string;
       readonly operations: readonly EditOperation[];
       readonly preview: EditPreview;
       /** The typed title; blank: `suggested`. */
@@ -224,8 +223,6 @@ export type EditSubmitRequest =
       /** Files that come with the operations (the new process's template). */
       readonly extraChanges?: FileChanges;
     };
-
-type ProposeRequest = Extract<EditSubmitRequest, { readonly title: string }>;
 
 /** The proposal open at `ref`, by the ref list (`proposalNumberAt`). */
 async function proposalAt(queryClient: QueryClient, ref: string) {
@@ -239,6 +236,7 @@ async function send(
   queryClient: QueryClient,
   ref: string,
   request: EditSubmitRequest,
+  idOf: RequestIds["idOf"],
 ): Promise<EditSubmitted> {
   if (request.kind === "append") {
     const proposal = await callApi(ROUTES.commitToProposal, {
@@ -254,7 +252,8 @@ async function send(
     });
     return { kind: "commit", commit };
   }
-  const body = operationsProposalRequest({ ...request, target: WritableRef.parse(ref) });
+  const change = operationsProposalRequest({ ...request, target: WritableRef.parse(ref) });
+  const body = { ...change, requestId: idOf(change) };
   if (request.kind === "approve") {
     return approvedOutcome(await callApi(ROUTES.createAndMergeProposal, { body }));
   }
@@ -264,16 +263,18 @@ async function send(
 
 /**
  * The ids of a dialog's requests. The same change sent again, after an answer that was lost, is the same request: it
- * finds the proposal it made.
+ * finds the proposal it made. The server refuses an id it knows with another body, so `idOf` takes the whole body.
  */
-export function useRequestIds(): {
-  readonly idOf: (change: readonly unknown[]) => string;
+interface RequestIds {
+  readonly idOf: (body: object) => string;
   readonly done: () => void;
-} {
+}
+
+export function useRequestIds(): RequestIds {
   const asked = useRef<{ readonly change: string; readonly id: string }>(undefined);
   return {
-    idOf: (parts) => {
-      const change = JSON.stringify(parts);
+    idOf: (body) => {
+      const change = JSON.stringify(body);
       if (asked.current?.change !== change) asked.current = { change, id: newUuid() };
       return asked.current.id;
     },
@@ -281,6 +282,22 @@ export function useRequestIds(): {
       asked.current = undefined;
     },
   };
+}
+
+/** What is read anew once a change is sent, whichever way it went. It runs behind the "sent" state. */
+export function refreshAfterSubmit(
+  queryClient: QueryClient,
+  ref: string,
+  submitted: EditSubmitted,
+): void {
+  void queryClient.invalidateQueries({ queryKey: editPreviewsKey(ref), refetchType: "none" });
+  void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
+  void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
+  // After a refused merge nobody may know whether the ref moved.
+  if (submitted.kind === "proposal" && submitted.refused === undefined) return;
+  void queryClient.invalidateQueries({ queryKey: refQueryKey(ref) });
+  // A value stream's AI reviews judge `main`: its move marks them „veraltet“ (#422).
+  if (ref === "main") void queryClient.invalidateQueries({ queryKey: ["valueStreamReports"] });
 }
 
 /**
@@ -304,20 +321,10 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
   const { ref, context } = input;
   const requests = useRequestIds();
   const mutation = useMutation({
-    mutationFn: (request: EditSubmitRequest) => send(queryClient, ref, request),
-    // The sent state shows at once; the refreshes run behind it.
+    mutationFn: (request: EditSubmitRequest) => send(queryClient, ref, request, requests.idOf),
     onSuccess: (submitted) => {
       requests.done();
-      void queryClient.invalidateQueries({ queryKey: editPreviewsKey(ref), refetchType: "none" });
-      void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
-      void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
-      // After a refused merge nobody may know whether the ref moved.
-      if (submitted.kind !== "proposal" || submitted.refused !== undefined) {
-        void queryClient.invalidateQueries({ queryKey: refQueryKey(ref) });
-        // A value stream's AI reviews judge `main`: its move marks them „veraltet“ (#422).
-        if (ref === "main")
-          void queryClient.invalidateQueries({ queryKey: ["valueStreamReports"] });
-      }
+      refreshAfterSubmit(queryClient, ref, submitted);
     },
     onError: async (error, request) => {
       const found = editProblem(error, { ...context, ref, operations: request.operations });
@@ -339,15 +346,8 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
           }),
     [mutation.error, mutation.variables, context, ref],
   );
-  const requestIdOf = ({ operations, preview, title, extraChanges }: ProposeRequest) =>
-    requests.idOf([operations, preview.baseCommit, title, extraChanges]);
   return {
-    submit: (request) =>
-      mutation.mutate(
-        request.kind === "propose" || request.kind === "approve"
-          ? { ...request, requestId: requestIdOf(request) }
-          : request,
-      ),
+    submit: mutation.mutate,
     retryProposal: () => {
       const last = mutation.variables;
       if (!mutation.isPending && (last?.kind === "propose" || last?.kind === "approve"))

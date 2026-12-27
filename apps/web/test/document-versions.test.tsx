@@ -1,6 +1,6 @@
 // „Fassungen“ on a document's page (#570): who stands behind each version and who wrote it, two of them compared under the
 // name the document had then, and an earlier one proposed again.
-import type { DocumentVersion } from "@c4visual/api-contract";
+import type { DocumentPicture, DocumentVersion } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -59,7 +59,12 @@ const VERSIONS = [
   ),
 ];
 
-async function open(who: "viewer" | "keyuser", versions = VERSIONS, complete = true) {
+async function open(
+  who: "viewer" | "keyuser",
+  versions = VERSIONS,
+  complete = true,
+  pictures: readonly DocumentPicture[] = [],
+) {
   const asked: string[] = [];
   const sent: unknown[] = [];
   const app = await renderApp({
@@ -82,7 +87,7 @@ async function open(who: "viewer" | "keyuser", versions = VERSIONS, complete = t
         document: key,
         commit,
         text: TEXTS[commit],
-        pictures: [],
+        pictures: commit === MIDDLE ? pictures : [],
         approval: null,
         target: null,
         basis: [],
@@ -161,4 +166,19 @@ test("an earlier one is proposed again, with today's text as the one it replaces
       changes: { upsert: [{ path: FILE, content: TEXTS[MIDDLE] }], delete: [] },
     },
   ]);
+});
+
+test("before an earlier one goes out it says how many of its pictures are no longer there", async () => {
+  const picture = (digit: string, state: DocumentPicture["state"]) =>
+    ({ hash: digit.repeat(64), state }) as DocumentPicture;
+  const pictures = [picture("a", "stored"), picture("b", "removed"), picture("c", "missing")];
+  const { user, card } = await open("keyuser", VERSIONS, true, pictures);
+  await user.click(
+    card.getAllByRole("button", { name: /mit der aktuellen vergleichen/ })[0] as HTMLElement,
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Ältere Fassung wieder vorschlagen" }),
+  );
+  const dialog = within(await screen.findByRole("dialog", { name: "Dokument speichern" }));
+  expect(dialog.getByText(/^2 Bilder dieser Fassung gibt es nicht mehr\./)).toBeDefined();
 });

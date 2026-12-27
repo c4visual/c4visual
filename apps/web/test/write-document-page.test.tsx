@@ -388,7 +388,7 @@ describe("a document that is there", () => {
           expectedParent: COMMIT,
           changes: { upsert: [{ path: SCAN, content: "Neu\n" }], delete: [] },
           message: "Text von „Ware scannen“ ändern",
-          origin: "editor",
+          origin: "form",
         },
       },
     ]);
