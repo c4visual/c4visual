@@ -409,8 +409,16 @@ describe("the proposals of an import", () => {
     ]);
     const { body } = await s.call(s.keyuser, "GET", "/proposed-documents?target=main");
     expect(ProposedDocumentsResponse.parse(body).documents).toEqual([
-      { proposal: saved.proposals[0]?.number, document: "document:lager.regeln" },
-      { proposal: replaced.proposals[0]?.number, document: "document:lager.scan" },
+      {
+        proposal: saved.proposals[0]?.number,
+        document: "document:lager.regeln",
+        file: `${ANLEITUNGEN}/regeln.md`,
+      },
+      {
+        proposal: replaced.proposals[0]?.number,
+        document: "document:lager.scan",
+        file: `${ANLEITUNGEN}/scan.md`,
+      },
     ]);
     for (const wordImport of [id, next.id]) {
       const { proposals } = await s.list(s.expert, `import=${wordImport}`);

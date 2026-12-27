@@ -10,6 +10,7 @@ import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
 import { diff, documentFileOf } from "@c4visual/model";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { saveLocale } from "../src/i18n";
 import { type Drafts, guardDrafts, memoryDraftAdapter } from "../src/lib/drafts";
 import {
   type ApiRequest,
@@ -150,6 +151,7 @@ const open = (
     readonly drafts?: Drafts;
     readonly locale?: "de" | "en";
     readonly workspace?: MockWorkspace;
+    readonly workspaceLocale?: "de" | "en";
   } = {},
 ) => {
   const { role = "keyuser", departments = role === "keyuser" ? ["org:lager"] : [], ...rest } = more;
@@ -238,6 +240,64 @@ describe("a new document", () => {
     });
     await user.click(dialog.getByRole("button", { name: "Schließen" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/r/main/instructions"));
+  });
+
+  /** Writes "Ware scannen" and answers what is sent as its declaration. */
+  async function declared(
+    { sent, routes }: ReturnType<typeof server>,
+    more: Parameters<typeof open>[2] = {},
+  ) {
+    const { locale = "de" } = more;
+    // Chosen by the person: else the page would speak the workspace's language.
+    saveLocale(locale);
+    const { user } = await open(NEW, routes, { ...more, locale });
+    const save = locale === "en" ? "Save …" : "Speichern …";
+    await pasteInto(user, await screen.findByRole("textbox", { name: "Name" }), "Ware scannen");
+    await write(user, "Neu\n");
+    const button = () => screen.getAllByRole<HTMLButtonElement>("button", { name: save })[0];
+    await waitFor(() => expect(button()?.disabled).toBe(false));
+    await user.click(button() as HTMLElement);
+    const dialog = within(await screen.findByRole("dialog"));
+    await previewSettled();
+    const primary = /^(Als Vorschlag speichern|Save as proposal)$/;
+    await user.click(await dialog.findByRole("button", { name: primary }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const [operation] = (sent[0]?.body.operations ?? []) as { id: string; file: string }[];
+    return { id: operation?.id, file: operation?.file };
+  }
+
+  test("its folder follows the workspace's language, not the person's", async () => {
+    expect(await declared(server({}), { locale: "en", workspaceLocale: "de" })).toEqual({
+      id: "ware_scannen",
+      file: "departments/lager/anleitungen/ware-scannen.md",
+    });
+  });
+
+  test("a workspace in English has English folders for everybody", async () => {
+    expect((await declared(server({}), { workspaceLocale: "en" })).file).toBe(
+      "departments/lager/instructions/ware-scannen.md",
+    );
+  });
+
+  test("two of one name do not meet when both proposals are merged", async () => {
+    const made = server({});
+    const routes = async (request: ApiRequest) =>
+      request.url === "/api/v1/proposed-documents?target=main"
+        ? json(200, {
+            documents: [
+              { proposal: 7, document: "document:lager.ware_scannen", name: "Ware scannen" },
+              {
+                proposal: 8,
+                document: "document:lager.regeln",
+                file: "departments/lager/anleitungen/ware-scannen-2.md",
+              },
+            ],
+          })
+        : made.routes(request);
+    expect(await declared({ ...made, routes })).toEqual({
+      id: "ware_scannen_3",
+      file: "departments/lager/anleitungen/ware-scannen-3.md",
+    });
   });
 
   test("a test case without its table gets a hint that stops nobody", async () => {
@@ -356,6 +416,94 @@ describe("a document that is there", () => {
     expect(sent[0]?.body.changes).toEqual({
       upsert: [{ path: SCAN, content: "Meins\n" }],
       delete: [],
+    });
+  });
+
+  /** Gives the document a new name and a new text, and opens the dialog that saves both. */
+  async function renameAndWrite(routes: ReturnType<typeof server>["routes"]) {
+    const { user } = await open(EDIT, routes, { role: "expert" });
+    await write(user, "Meins\n");
+    await user.click(screen.getByRole("button", { name: "Angaben ändern" }));
+    await pasteInto(user, screen.getByRole("textbox", { name: "Name" }), " am Tor");
+    return user;
+  }
+
+  test("nor with a new name: the page says so and lets the person choose", async () => {
+    const texts = { [SCAN]: "Alt\n" };
+    const { sent, routes } = server(texts);
+    const user = await renameAndWrite(routes);
+    texts[SCAN] = "Deren Text\n";
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    await user.click(saveButton());
+    await screen.findByText("Der Text wurde inzwischen geändert.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(saveButton().disabled).toBe(true);
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Texte vergleichen" }));
+    const both = within(await screen.findByRole("dialog", { name: "Welcher Text gilt?" }));
+    await user.click(both.getByRole("button", { name: "Meinen Text behalten" }));
+    const dialog = await openSave(user);
+    await user.click(await dialog.findByRole("button", { name: "Speichern" }));
+    await dialog.findByText("Gespeichert");
+    expect(sent[0]?.body).toMatchObject({
+      operations: [{ op: "renameDocument", name: "Ware scannen am Tor" }],
+      extraChanges: { upsert: [{ path: SCAN, content: "Meins\n" }] },
+    });
+  });
+
+  test("a stored text that cannot be read is a problem with a way on, not a wait without end", async () => {
+    const { sent, routes } = server({ [SCAN]: "Alt\n" });
+    let fails = true;
+    const user = await renameAndWrite(async (request) =>
+      fails && request.url.startsWith(`/api/v1/refs/${COMMIT}/documents/`)
+        ? apiErrorResponse(404, "element_not_found")
+        : routes(request),
+    );
+    const dialog = await openSave(user);
+    const retry = await dialog.findByRole("button", { name: "Erneut versuchen" });
+    fails = false;
+    await user.click(retry);
+    await user.click(await dialog.findByRole("button", { name: "Speichern" }));
+    await dialog.findByText("Gespeichert");
+    expect(sent).toHaveLength(1);
+  });
+
+  test("the text goes into the file that the newest version names", async () => {
+    const newer = "5".repeat(40);
+    const moved = "departments/lager/anleitungen/tor/scan.md";
+    const files = new Map(FILES);
+    const path = "departments/lager/lager.c4v";
+    files.set(
+      path,
+      (FILES.get(path) as string).replace("anleitungen/scan", "anleitungen/tor/scan"),
+    );
+    const there = await compile(files, [documentFileOf(moved, "Alt\n")]);
+    const { sent, routes } = server({ [SCAN]: "Alt\n" });
+    const user = await renameAndWrite(async (request) => {
+      // The page still has the older version; the plan is made on the newer one.
+      if (request.url === `/api/v1/refs/${newer}/model`)
+        return json(200, {
+          commit: newer,
+          model: there.model,
+          stepSequences: there.stepSequences,
+          bpmnCoverage: there.bpmnCoverage,
+        });
+      const answer = await routes(request);
+      return request.url.endsWith("/edits/preview") && answer !== undefined
+        ? json(200, { ...(await answer.json()), baseCommit: newer })
+        : answer;
+    });
+    const dialog = await openSave(user);
+    await waitFor(() =>
+      expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Speichern" }).disabled).toBe(
+        false,
+      ),
+    );
+    await user.click(dialog.getByRole("button", { name: "Speichern" }));
+    await dialog.findByText("Gespeichert");
+    expect(sent[0]?.body).toMatchObject({
+      expectedHead: newer,
+      extraChanges: { upsert: [{ path: moved, content: "Meins\n" }] },
     });
   });
 
