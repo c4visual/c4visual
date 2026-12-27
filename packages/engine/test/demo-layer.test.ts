@@ -1016,13 +1016,16 @@ describe("examples/demo-company-layer: manifest", () => {
     expect(refs.get("main")).toEqual(workspace);
   });
 
-  test("the patches change existing workspace files only and apply hunk by hunk once", () => {
-    for (const patch of ["predecessor.patch", "scenario.patch"]) {
+  test("the patches change workspace files hunk by hunk once, and only the scenario adds one", () => {
+    for (const [patch, added] of [
+      ["predecessor.patch", []],
+      ["scenario.patch", ["catalog/erp-neu.c4v"]],
+    ] as const) {
       const changed = [...parsePatch(demoFile(patch)).keys()].sort();
       expect(changed.length).toBeGreaterThan(0);
       for (const path of changed) expect(classifyFile(path).kind).not.toBe("ignored");
       const patched = applyPatch(company, demoFile(patch));
-      expect([...patched.keys()]).toEqual([...company.keys()]);
+      expect([...patched.keys()]).toEqual([...company.keys(), ...added]);
       expect(changedPaths(company, patched)).toEqual(changed);
     }
   });
@@ -1069,6 +1072,33 @@ describe("examples/demo-company-layer: what the refs show", () => {
     const o2c = elements["process:o2c"] as Process;
     const journey = processJourney(scenario.model, o2c, sequenceOf(scenario, o2c.key));
     expect(journey.handovers.filter((h) => h.medienbruch)).toEqual([]);
+  });
+
+  test("the scenario's new ERP: Einkauf writes its orders there, everything after them stays in the ERP", () => {
+    const { elements } = scenario.model;
+    expect(main.model.elements["element:erp_neu"]).toBeUndefined();
+    expect(elements["element:erp_neu"]).toMatchObject({
+      name: "Neues ERP",
+      properties: { lifecycle: "planned" },
+    });
+    expect(elements["interface:erp_neu_erp"]).toMatchObject({
+      source: "element:erp_neu",
+      target: "element:erp",
+      bidirectional: true,
+      carries: ["data:lieferant", "data:material", "data:bestellung"],
+    });
+    // Of today's ERP only the site of the consolidation differs, of p2p only the step that writes the order.
+    const erp = (result: CompileResult) => result.model.elements["element:erp"] as System;
+    expect(erp(scenario).properties).toEqual(erp(main).properties);
+    const systems = (result: CompileResult) =>
+      (result.model.elements["process:p2p"] as Process).steps.map(({ id, system }) => [id, system]);
+    expect(systems(main).find(([id]) => id === "bestellen")).toEqual([
+      "bestellen",
+      "element:erp.einkauf",
+    ]);
+    expect(systems(scenario)).toEqual(
+      systems(main).map(([id, system]) => [id, id === "bestellen" ? "element:erp_neu" : system]),
+    );
   });
 
   test("the scenario's step Eigenständiges Berichtswesen: the reports move to the company's own BI", () => {
@@ -1313,7 +1343,8 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
           : [],
       )[0];
     // main adds the WMS → carrier portal interface a step calls (a catalog one, no shadow IT);
-    // the scenario removes a Medienbruch, and its steps use one catalog system or interface fewer.
+    // the scenario removes a Medienbruch and one of the steps' systems, and the new ERP adds a
+    // system and a handover without a Medienbruch.
     expect(support(predecessor)).toEqual([
       { criterion: "stepsWithSystem", met: 117, total: 117 },
       { criterion: "handoversWithoutMedienbruch", met: 30, total: 35 },
@@ -1326,8 +1357,8 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
     ]);
     expect(support(scenario)).toEqual([
       { criterion: "stepsWithSystem", met: 117, total: 117 },
-      { criterion: "handoversWithoutMedienbruch", met: 30, total: 34 },
-      { criterion: "systemsNotLocal", met: 53, total: 60 },
+      { criterion: "handoversWithoutMedienbruch", met: 31, total: 35 },
+      { criterion: "systemsNotLocal", met: 54, total: 61 },
     ]);
     expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.4, 7.9]);
     expect(scores(scenario).map((entry) => entry[1])).toEqual([8.4, 7.9]);
@@ -1401,10 +1432,31 @@ describe("applyPatch", () => {
     expect(() => applyPatch(new Map(), patch)).toThrow(/does not exist/);
   });
 
-  test("refuses new files and wrong line counts", () => {
-    expect(() => parsePatch("--- /dev/null\n+++ b/catalog/neu.c4v\n@@ -0,0 +1 @@\n+neu\n")).toThrow(
-      /existing file/,
+  test("adds a new file, which must not exist and is one hunk of new lines", () => {
+    const added = "--- /dev/null\n+++ b/catalog/neu.c4v\n@@ -0,0 +1,2 @@\n+neu\n+zwei\n";
+    expect([...applyPatch(files("eins\n"), added)]).toEqual([
+      ["catalog/a.c4v", "eins\n"],
+      ["catalog/neu.c4v", "neu\nzwei\n"],
+    ]);
+    expect(() => applyPatch(new Map([["catalog/neu.c4v", "da\n"]]), added)).toThrow(
+      /exists already/,
     );
+    expect(() => applyPatch(new Map(), `${added}@@ -0,0 +3 @@\n+drei\n`)).toThrow(/one hunk/);
+    expect(() =>
+      applyPatch(new Map(), "--- /dev/null\n+++ b/catalog/neu.c4v\n@@ -1 +1 @@\n-alt\n+neu\n"),
+    ).toThrow(/one hunk/);
+  });
+
+  test("refuses deleted and renamed files and wrong line counts", () => {
+    for (const [from, to] of [
+      ["a/x.c4v", "/dev/null"],
+      ["a/x.c4v", "b/y.c4v"],
+      ["/dev/null", "/dev/null"],
+    ]) {
+      expect(() => parsePatch(`--- ${from}\n+++ ${to}\n@@ -1 +1 @@\n-a\n+b\n`)).toThrow(
+        /changed and new files/,
+      );
+    }
     expect(() => parsePatch("--- a/x.c4v\n+++ b/x.c4v\n@@ -1,2 +1,2 @@\n-a\n+b\n")).toThrow(
       /line counts/,
     );
