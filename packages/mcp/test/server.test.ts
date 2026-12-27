@@ -7,6 +7,8 @@ import {
   WRITE_TOOL_NAMES,
 } from "@c4visual/mcp";
 import { afterAll, describe, expect, test } from "vitest";
+import { listProposalsTool } from "../src/tools/list-proposals";
+import { proposeChangeTool } from "../src/tools/propose-change";
 import { DOCUMENT_TEXT_NOTE } from "../src/tools/tool";
 import { addedComment, connect, createdProposal, exampleContext, PROPOSAL_STORE } from "./helpers";
 
@@ -87,6 +89,13 @@ test("the server introduces itself and the model to the client", () => {
   ]) {
     expect(SERVER_INSTRUCTIONS).toContain(name);
   }
+  // Who decides on a proposal: for documents a key user of the department may too (ADR-0051).
+  expect(SERVER_INSTRUCTIONS).toMatch(/an Expert, or a key user of the department/);
+  expect(SERVER_INSTRUCTIONS).not.toMatch(/a proposal that an Expert reviews/);
+  for (const tool of [proposeChangeTool, listProposalsTool])
+    expect(tool.definition.description, tool.name).not.toMatch(
+      /Expert reviews|review by an Expert/,
+    );
 });
 
 test("the proposal, compare and write tools are described for LLMs like the read tools, every argument too", async () => {

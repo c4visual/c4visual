@@ -30,7 +30,7 @@ export interface PlaceDependencies {
   readonly history: (head: string) => Promise<RefHistory>;
 }
 
-/** Places kept in memory; an answer for the same commits never changes. */
+/** Places kept in memory, until {@link Places.forget}. */
 const KEPT = 5000;
 
 /** Models held: the version a report belongs to, the one that was read, and the one both left from. */
@@ -45,6 +45,14 @@ export class Places {
 
   constructor(deps: PlaceDependencies) {
     this.deps = deps;
+  }
+
+  /**
+   * A ref moved, and the app has recorded its commit with the renames in it: whoever asked between the two got an answer without
+   * them. For every version, since a report may have been read in the commit that is recorded now.
+   */
+  forget(): void {
+    this.standing.clear();
   }
 
   /** Where it stands in the version `head`. Never fails for a commit that cannot be read any more: then the key itself counts. */

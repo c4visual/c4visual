@@ -487,7 +487,7 @@ export const proposals = pgTable(
     origin: text("origin", { enum: PROPOSAL_ORIGINS }).notNull(),
     /** What the origin refers to, e.g. the interview; `null` if nothing. */
     originRef: text("origin_ref"),
-    /** Operation proposal retries are scoped to the creator and the original parsed body. */
+    /** A create sent again (`requestId`) finds its proposal: scoped to the creator and the original parsed body. */
     requestId: uuid("request_id"),
     requestHash: text("request_hash"),
     /**

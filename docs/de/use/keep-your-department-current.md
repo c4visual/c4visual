@@ -394,8 +394,9 @@ ihren Bildern. Abtippen müssen Sie nichts.
 4. **Vorschau** zeigt den Text, wie er erscheinen wird. **Fehlt im Text** listet, was eine Word-Datei enthält und ein
    Dokument nicht, etwa Textfelder oder Fußnoten.
 5. Prüfen Sie Texte und Bilder auf Namen und Kundendaten. Texte bleiben für immer in der Versionsgeschichte.
-6. **12 Dokumente vorschlagen**. Für jeden Prozess und jede Abteilung entsteht ein Vorschlag. Ein Experte prüft sie, danach
-   stehen die Dokumente bei ihrem Prozess.
+6. **12 Dokumente vorschlagen**. Für jeden Prozess und jede Abteilung entsteht ein Vorschlag. Sie oder ein anderer Key-User
+   der Abteilung [geben sie frei](#eine-anleitung-freigeben), oder ein Experte übernimmt sie. Danach stehen die Dokumente bei
+   ihrem Prozess. Systemanleitungen gibt ein Experte frei.
 
 Hat die Abteilung schon ein Dokument mit demselben Namen, sagt es die Zeile: **Text des vorhandenen Dokuments ersetzen**
 oder **Als weiteres Dokument anlegen**. Steckt es noch in einem offenen Vorschlag, führt ein Link dorthin.

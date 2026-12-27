@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { showsEditEntries } from "../../preferences/audience";
+import { useAudience } from "../../preferences/audience-provider";
 import type { EditSubmitted } from "../edit/submit";
 import { Note } from "../editor/note";
 import { useReaderReports, useReportWrites } from "./reports-data";
@@ -88,9 +90,10 @@ export function CloseReportDialog(props: {
   );
 }
 
-/** On the page of a merged proposal: the open reports it was made from. */
+/** On the page of a merged proposal: the open reports it was made from, in Management mode to read only. */
 export function AnsweredReports(props: { readonly proposal: number; readonly merged: boolean }) {
   const { t } = useTranslation();
+  const acts = showsEditEntries(useAudience().audience);
   const { setState } = useReportWrites();
   const reports = useReaderReports(undefined, props.merged).filter(
     ({ state, answer }) => state === "open" && answer?.proposal === props.proposal,
@@ -100,12 +103,14 @@ export function AnsweredReports(props: { readonly proposal: number; readonly mer
     <Note
       key={report.id}
       action={
-        <Button
-          disabled={setState.isPending}
-          onClick={() => setState.mutate({ id: report.id, state: "done" })}
-        >
-          {t("readerReports.close.confirm")}
-        </Button>
+        acts && (
+          <Button
+            disabled={setState.isPending}
+            onClick={() => setState.mutate({ id: report.id, state: "done" })}
+          >
+            {t("readerReports.close.confirm")}
+          </Button>
+        )
       }
     >
       <b className="text-text">{t("readerReports.answer.fromReport", { name: report.name })}</b>{" "}

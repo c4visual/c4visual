@@ -14,7 +14,8 @@ those who answer for them.
   a public demo.
 - `open-reports.tsx`: „2 Hinweise offen“, `print:hidden`. `matches` picks the places a page stands for.
 - `report-cards.tsx`: `ReportsPanel` below a page, `LostReportsPanel` on „Anleitungen“ for what has no page any more, `ReportList` for #573
-  (`named` says what each is about). `Corrections` are the ways from a report to the change.
+  (`named` says what each is about). `Corrections` are the ways from a report to the change. In
+  Management mode a card, and the note on a merged proposal, only read (`showsEditEntries`).
 - `step-reports.tsx`: at the foot of „Anleitungen“ beside the diagram. A step's only text is preselected, else the step. A drawn task
   without a `step` can be chosen there even without a document (`drawnStep`, `process-journey-page.tsx`).
 - `report-answer.tsx`: `?report=` on the writing page shows the report and marks „Bekannter Fehler“; after the save the

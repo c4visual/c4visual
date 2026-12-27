@@ -1,7 +1,8 @@
 /**
  * The writing page of a document (#568): a new one (`/r/$ref/instructions/new`) or the text and the declaration of one
  * that is there (`/r/$ref/e/documents/$key/edit`). It follows the role, whatever mode shows it, and keeps its work: in
- * this browser as a draft, through an ended session, and against another person's change of the same text.
+ * this browser as a draft, through an ended session, against another person's change of the same text, and when nothing can
+ * be saved here any more: then the text stays to be copied.
  */
 import { type DocumentPicture, pictureUrl, refKind } from "@c4visual/api-contract";
 import {
@@ -13,8 +14,8 @@ import {
   type ProcessKey,
   textBytes,
 } from "@c4visual/model";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Navigate, useNavigate } from "@tanstack/react-router";
 import type { Node } from "prosemirror-model";
 import {
   type ReactNode,
@@ -31,10 +32,12 @@ import { LeaveDialog } from "../../components/leave-dialog";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { ApiRequestError } from "../../lib/api";
 import { useDrafts } from "../../lib/drafts-context";
 import { useLeaveGuard } from "../../lib/leave-guard";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime } from "../../lib/relative-time";
+import { CopyButton } from "../account/dialog-parts";
 import { approvesDocuments, useDocumentAccess } from "../documents/document-access";
 import { type Block, picturesIn } from "../documents/markdown-tree";
 import { settleInWorker } from "../documents/parse-markdown";
@@ -74,6 +77,8 @@ import {
   type DocumentDraft,
   draftSlot,
   type FoundDraft,
+  presentKey,
+  renamedDraftQuery,
   useFoundDraft,
   useKeptDraft,
 } from "./document-draft";
@@ -98,15 +103,22 @@ interface PageProps {
   readonly report?: string | undefined;
 }
 
+/** Why nothing can be saved here (any more): the proposal is closed, the version gone, or the right to write there. */
+type Ended = "proposal" | "version" | "rights";
+
+const isGone = (error: unknown) =>
+  error instanceof ApiRequestError && error.code === "ref_not_found";
+
 export function WriteDocumentPage(props: PageProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  const queryClient = useQueryClient();
   const { currentRef, documentKey, start } = props;
   const compiled = useCompiled(currentRef);
   // Unsaved work: then a session that ends does not take it away (`useHeldSession`).
   const working = useRef(false);
   const held = useHeldSession(working);
-  const { access, pending } = useDocumentAccess(currentRef, held);
+  const { access, pending, failed } = useDocumentAccess(currentRef, held);
   // The document as the page opened with it: one that is deleted meanwhile does not take the work along.
   const opened = useRef<ModelDocument>(undefined);
   const found =
@@ -123,7 +135,19 @@ export function WriteDocumentPage(props: PageProps) {
       ? ["new", start.system, start.process, start.step]
       : ["edit", documentKey],
   );
-  const draft = useFoundDraft(drafts, user, slot);
+  const own = useFoundDraft(drafts, user, slot);
+  const renamed = useQuery(
+    renamedDraftQuery({
+      queryClient,
+      drafts,
+      user: own === null ? user : undefined,
+      currentRef,
+      model: compiled.data?.model,
+      document,
+    }),
+  );
+  const draft =
+    own === null && document !== undefined ? (renamed.isError ? null : renamed.data) : own;
   const hasText = document?.file !== undefined;
   const text = useQuery({
     ...documentTextQuery(currentRef, document?.key ?? "document:none"),
@@ -132,7 +156,7 @@ export function WriteDocumentPage(props: PageProps) {
   const title =
     documentKey === undefined
       ? t("documents.write.title")
-      : t("documents.write.editTitle", { name: document?.name ?? "" });
+      : t("documents.write.editTitle", { name: document?.name ?? draft?.draft.value.name ?? "" });
   const header = (actions?: ReactNode) => (
     <PageHeader
       eyebrow={t("nav.instructions")}
@@ -141,6 +165,59 @@ export function WriteDocumentPage(props: PageProps) {
       actions={actions}
     />
   );
+  const candidates: Place[] =
+    document !== undefined
+      ? [document.department ?? "catalog"]
+      : compiled.data === undefined
+        ? []
+        : placesOf(compiled.data.model, start, locale);
+  const places = candidates.filter((place) => access(place) !== undefined);
+  const inProposal = refKind(currentRef) === "proposal";
+  const ended: Ended | undefined =
+    isGone(compiled.error) || isGone(text.error)
+      ? inProposal
+        ? "proposal"
+        : "version"
+      : // Without an answer nothing has ended: a draft is not offered to be thrown away then.
+        compiled.data === undefined || pending || failed || places.length > 0
+        ? undefined
+        : // Still a Key-User there: then only the proposal can have ended.
+          inProposal &&
+            candidates.some(
+              (place) => place !== "catalog" && held.session?.departments.includes(place) === true,
+            )
+          ? "proposal"
+          : "rights";
+  const missing =
+    documentKey !== undefined && compiled.data !== undefined && document === undefined;
+  // What the editor opened with. Once it is there it stays, whatever ends meanwhile: only its page holds the work.
+  const started = useRef<{ readonly places: readonly Place[]; readonly found: FoundDraft | null }>(
+    undefined,
+  );
+  const [dropped, setDropped] = useState(false);
+  if (
+    started.current === undefined &&
+    (missing || ended !== undefined) &&
+    user !== undefined &&
+    !dropped &&
+    draft != null &&
+    draft.draft.text.trim() !== ""
+  ) {
+    return (
+      <KeptDraft
+        header={header()}
+        currentRef={currentRef}
+        why={ended ?? "gone"}
+        documentKey={missing ? documentKey : undefined}
+        user={user}
+        found={draft}
+        onDrop={() => {
+          setDropped(true);
+          void drafts.replace(user, slot, undefined);
+        }}
+      />
+    );
+  }
   const message = (key: "notAllowed" | "gone") => (
     <>
       {header()}
@@ -153,9 +230,8 @@ export function WriteDocumentPage(props: PageProps) {
   );
   if (
     compiled.data === undefined ||
-    pending ||
-    draft === undefined ||
-    (hasText && text.data === undefined)
+    (started.current === undefined &&
+      (pending || draft === undefined || (hasText && text.data === undefined)))
   ) {
     return (
       <>
@@ -169,14 +245,11 @@ export function WriteDocumentPage(props: PageProps) {
       </>
     );
   }
-  if (documentKey !== undefined && document === undefined) return message("gone");
-  const { model } = compiled.data;
-  const places: Place[] =
-    document === undefined
-      ? placesOf(model, start, locale).filter((place) => access(place) !== undefined)
-      : [document.department ?? "catalog"];
-  if (places.length === 0 || (document !== undefined && access(places[0] as Place) === undefined))
-    return message("notAllowed");
+  if (missing) return message("gone");
+  if (started.current === undefined) {
+    if (places.length === 0) return message("notAllowed");
+    started.current = { places, found: draft ?? null };
+  }
   return (
     <Loaded
       {...props}
@@ -185,17 +258,105 @@ export function WriteDocumentPage(props: PageProps) {
       compiled={compiled.data}
       document={document}
       gone={document !== undefined && found?.kind !== "document"}
-      places={places}
+      ended={ended}
+      places={places.length === 0 ? started.current.places : places}
       modesOf={access}
       stored={hasText ? (text.data?.text ?? null) : null}
       pictures={text.data?.pictures ?? []}
-      found={draft}
+      found={started.current.found}
       slot={slot}
       held={held}
       working={working}
     />
   );
 }
+
+/** What this browser kept of a text whose page is no more: to be copied, or taken to where its document is now. */
+function KeptDraft(props: {
+  readonly header: ReactNode;
+  readonly currentRef: string;
+  readonly why: Ended | "gone";
+  /** The document that is not in this version (any more) under this key. */
+  readonly documentKey: string | undefined;
+  readonly user: string;
+  readonly found: FoundDraft;
+  readonly onDrop: () => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const content = useContentLocale();
+  const queryClient = useQueryClient();
+  const drafts = useDrafts();
+  const { currentRef, documentKey, found, user, why } = props;
+  const today = useQuery({
+    queryKey: ["document-draft", user, currentRef, documentKey, "today"],
+    queryFn: async () => {
+      const key = await presentKey(queryClient, currentRef, documentKey ?? "");
+      if (key === undefined) return null;
+      // A draft that is there already is not overwritten.
+      const there = await drafts.list(user, draftSlot(currentRef, ["edit", key]));
+      return there?.length === 0 ? key : null;
+    },
+    enabled: documentKey !== undefined,
+    networkMode: "always",
+    gcTime: 0,
+  });
+  if (today.data != null) {
+    return (
+      <Navigate
+        to="/r/$ref/e/documents/$key/edit"
+        params={{ ref: currentRef, key: today.data }}
+        search={(before) => before}
+        replace
+      />
+    );
+  }
+  const { text } = found.draft;
+  return (
+    <>
+      {props.header}
+      {documentKey !== undefined && today.isPending ? (
+        <p role="status" className="text-sm text-text-muted">
+          {t("documents.text.loading")}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <Note>
+            <b className="text-text">
+              {why === "gone" ? t("documents.write.gone.label") : t("documents.write.ended.label")}
+            </b>{" "}
+            {why !== "gone" &&
+              `${t(`documents.write.ended.${why}`, { ref: refDisplayName(currentRef) })} `}
+            {t("documents.write.draft.toCopy", {
+              time: fullTime(new Date(found.savedAt), locale),
+            })}
+          </Note>
+          <section
+            aria-label={t("documents.write.text")}
+            className="min-w-0 rounded-xl border border-border bg-surface"
+          >
+            <div className="px-[18px] py-4">
+              <textarea
+                readOnly
+                aria-label={t("documents.write.text")}
+                lang={content}
+                value={text}
+                className={MARKDOWN_FIELD}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-[18px] py-3">
+              <Button onClick={props.onDrop}>{t("documents.write.draft.discard")}</Button>
+              <CopyButton text={text} name={t("documents.write.text")} />
+            </div>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
+
+const MARKDOWN_FIELD =
+  "min-h-[420px] w-full resize-y rounded-lg border border-border-input bg-surface p-3 font-mono text-sm text-text leading-6";
 
 /** Who can answer for a new document: every department with something in it, and IT when it is about a system. */
 function placesOf(model: CompanyModel, start: NewDocumentStart, locale: string): Place[] {
@@ -210,6 +371,8 @@ type LoadedProps = PageProps & {
   readonly document: ModelDocument | undefined;
   /** The document is not in this version any more. */
   readonly gone: boolean;
+  /** Nothing can be saved here any more: why. */
+  readonly ended: Ended | undefined;
   readonly places: readonly Place[];
   readonly modesOf: ReturnType<typeof useDocumentAccess>["access"];
   /** The text as it is stored now; `null` for a new document, one with an address, and a file nobody can read. */
@@ -477,17 +640,22 @@ function Writer(
   );
   const tree = useMemo(() => (shown.mode === "visual" ? treeOf(shown.doc) : undefined), [shown]);
   const noTable = value.kind === "test_case" && tree !== undefined && lacksExpectedResults(tree);
-  const reason = props.gone
-    ? "documents.write.reason.gone"
-    : tooLarge
-      ? "documents.write.reason.tooLarge"
-      : changed
-        ? "documents.write.reason.changed"
-        : lacks !== undefined
-          ? (`documents.write.reason.${lacks}` as const)
-          : document !== undefined && !dirty
-            ? "documents.write.reason.unchanged"
-            : undefined;
+  // After the save its version may well be closed: that takes nothing away.
+  const ended = saved ? undefined : props.ended;
+  const reason =
+    ended !== undefined
+      ? "documents.write.reason.ended"
+      : props.gone
+        ? "documents.write.reason.gone"
+        : tooLarge
+          ? "documents.write.reason.tooLarge"
+          : changed
+            ? "documents.write.reason.changed"
+            : lacks !== undefined
+              ? (`documents.write.reason.${lacks}` as const)
+              : document !== undefined && !dirty
+                ? "documents.write.reason.unchanged"
+                : undefined;
   const waits = document === undefined && place === undefined && lacks === undefined;
   const buttons = (id: string) => (
     <>
@@ -543,13 +711,20 @@ function Writer(
             {t("documents.write.draft.replaced")}
           </Note>
         )}
-        {props.gone && (
+        {ended !== undefined && (
+          <Note>
+            <b className="text-text">{t("documents.write.ended.label")}</b>{" "}
+            {t(`documents.write.ended.${ended}`, { ref: refDisplayName(currentRef) })}{" "}
+            {t("documents.write.ended.copy")}
+          </Note>
+        )}
+        {props.gone && ended === undefined && (
           <Note>
             <b className="text-text">{t("documents.write.gone.label")}</b>{" "}
             {t("documents.write.gone.text", { ref: refDisplayName(currentRef) })}
           </Note>
         )}
-        {changed && !props.gone && (
+        {changed && !props.gone && ended === undefined && (
           <Note
             action={
               stored !== null && (
@@ -621,7 +796,7 @@ function Writer(
                   onChange={(event) =>
                     setWriting({ mode: "markdown", text: event.currentTarget.value })
                   }
-                  className="min-h-[420px] w-full resize-y rounded-lg border border-border-input bg-surface p-3 font-mono text-sm text-text leading-6"
+                  className={MARKDOWN_FIELD}
                 />
               </div>
             )}
@@ -668,7 +843,7 @@ function Writer(
           </Panel>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {document !== undefined && !props.gone && (
+          {document !== undefined && !props.gone && ended === undefined && (
             <Button className="mr-auto" disabled={saved} onClick={() => setRemoving(true)}>
               {t("documents.write.remove.action")}
             </Button>
@@ -684,8 +859,7 @@ function Writer(
           change={change}
           modes={modes}
           approves={approvesDocuments(value.place, modes, held.session?.departments)}
-          role={held.session?.role ?? null}
-          ready={() => (held.lost ? held.check() : Promise.resolve())}
+          writer={held.session}
           onChanged={onChanged}
           onSaved={onSaved}
           onClose={closed}
@@ -729,7 +903,9 @@ function Writer(
         title={t(kept ? "documents.write.leave.title" : "editor.leave.discardTitle")}
         description={t(
           kept
-            ? "documents.write.leave.kept"
+            ? props.gone || ended !== undefined
+              ? "documents.write.leave.toCopy"
+              : "documents.write.leave.kept"
             : leave.request?.signOut === true
               ? "documents.write.leave.signOut"
               : "documents.write.leave.lost",
