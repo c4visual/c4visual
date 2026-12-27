@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import {
+  CreateAndMergeProposalResponse,
   type ForbiddenDetails,
   MergeProposalResponse,
   ProposalDetail,
@@ -340,6 +342,182 @@ describe("a KeyUser approves documents of the own department", () => {
   });
 });
 
+describe("saving and approving in one step", () => {
+  const body = async (s: Started, files: Readonly<Record<string, string>>, target = "main") => ({
+    title: "Anleitung",
+    target,
+    baseCommit: await s.head(target),
+    changes: {
+      upsert: Object.entries(files).map(([path, content]) => ({ path, content })),
+      delete: [],
+    },
+    origin: "form",
+  });
+  const save = async (s: Started, who: Person | { readonly token: string }, payload: object) => {
+    const answer = await s.call(who, "POST", "/api/v1/proposals/create-and-merge", payload);
+    return answer.status === 201 ? CreateAndMergeProposalResponse.parse(answer.body) : answer;
+  };
+  const operations = async (s: Started, requestId?: string) => ({
+    source: "operations",
+    title: "Packen",
+    target: "main",
+    base: await s.head("main"),
+    ...(requestId === undefined ? {} : { requestId }),
+    operations: [
+      {
+        op: "addDocument",
+        department: "org:lager",
+        name: "Packen",
+        kind: "work_instruction",
+        file: "departments/lager/packen.md",
+        describes: [{ target: "process:versenden" }],
+      },
+    ],
+    extraChanges: {
+      upsert: [{ path: "departments/lager/packen.md", content: "# Packen\n" }],
+      delete: [],
+    },
+  });
+  const count = async (s: Started) => {
+    const { body: answer } = await s.call(s.expert, "GET", "/api/v1/proposals");
+    return ProposalsResponse.parse(answer).totals;
+  };
+
+  test("on main and on a scenario: history, audit log and approval as for every proposal", async () => {
+    const s = await setup();
+    for (const target of ["main", SCENARIO]) {
+      const saved = await save(s, s.keyuser, await body(s, TEXT, target));
+      expect(saved).toMatchObject({
+        merged: true,
+        commit: await s.head(target),
+        proposal: { status: "merged", target, createdBy: { id: s.keyuser.userId } },
+      });
+      const { proposal } = saved as CreateAndMergeProposalResponse;
+      expect(await s.workspace.readFile(target, SCAN)).toBe(TEXT[SCAN]);
+      const { events } = await s.detail(s.expert, proposal.number);
+      expect(events.map(({ type, by }) => [type, by?.id])).toEqual([
+        ["created", s.keyuser.userId],
+        ["merged", s.keyuser.userId],
+      ]);
+      const log = await s.server.db
+        .select({ ref: auditEvents.ref, origin: auditEvents.origin, actor: auditEvents.actorId })
+        .from(auditEvents)
+        .where(eq(auditEvents.type, "ref-update"))
+        .orderBy(auditEvents.id);
+      expect(log.slice(-3)).toEqual([
+        { ref: proposal.ref, origin: "form", actor: s.keyuser.userId },
+        { ref: target, origin: "merge", actor: s.keyuser.userId },
+        { ref: proposal.ref, origin: "merge", actor: s.keyuser.userId },
+      ]);
+      const text = await s.call(
+        s.viewer,
+        "GET",
+        `/api/v1/refs/${encodeURIComponent(target)}/documents/document:lager.scan`,
+      );
+      expect(text.body.approval).toMatchObject({
+        state: "approved",
+        person: "Lena",
+        writer: "Lena",
+        sameAsWriter: true,
+      });
+    }
+  });
+
+  test("a new document from the form; the same request twice makes one proposal", async () => {
+    const s = await setup();
+    const payload = await operations(s, randomUUID());
+    const first = await save(s, s.keyuser, payload);
+    expect(first).toMatchObject({ merged: true, commit: await s.head("main") });
+    const again = await save(s, s.keyuser, payload);
+    expect(again).toMatchObject({ merged: true, commit: await s.head("main") });
+    expect(await count(s)).toEqual({ open: 0, merged: 1, declined: 0, withdrawn: 0 });
+  });
+
+  test("the gate refuses: nothing is written", async () => {
+    const s = await setup();
+    const before = await s.head("main");
+    const broken = await save(s, s.keyuser, {
+      ...(await body(s, {})),
+      changes: { upsert: [], delete: [SCAN] },
+    });
+    expect(broken).toMatchObject({ status: 422, body: { code: "compile_errors" } });
+    expect(await s.head("main")).toBe(before);
+    expect((await count(s)).open).toBe(0);
+  });
+
+  test("the version has moved: the proposal stays open and the answer says why", async () => {
+    const s = await setup();
+    const payloads = [await body(s, TEXT), await operations(s)];
+    expect(
+      (await s.merge(s.expert, await s.propose(s.expert, { "catalog/neu.c4v": "// neu\n" })))
+        .status,
+    ).toBe(200);
+    const moved = await s.head("main");
+    for (const payload of payloads) {
+      const saved = await save(s, s.keyuser, payload);
+      expect(saved).toMatchObject({
+        merged: false,
+        proposal: { status: "open" },
+        refused: { code: "ref_changed" },
+      });
+      const { proposal } = saved as CreateAndMergeProposalResponse;
+      expect(await s.head("main")).toBe(moved);
+      expect((await s.detail(s.keyuser, proposal.number)).status).toBe("open");
+    }
+  });
+
+  test("whoever may not approve gets an open proposal, a token nothing", async () => {
+    const s = await setup();
+    const before = await s.head("main");
+    const mixed = await save(s, s.keyuser, await body(s, { ...MIXED, ...TEXT }));
+    expect(mixed).toMatchObject({
+      merged: false,
+      proposal: { status: "open" },
+      refused: { code: "forbidden", details: { reason: "role", expertsOnly: "content" } },
+    });
+    // Another department's file is refused as on every create, and nothing is made.
+    expect(await save(s, s.stranger, await body(s, TEXT))).toMatchObject({ status: 403 });
+    expect(await save(s, s.viewer, await body(s, TEXT))).toMatchObject({ status: 403 });
+    const { token } = await createApiToken(s.server.db, {
+      userId: s.expert.userId,
+      name: "skript",
+      expiresInDays: 30,
+      scopes: ["read", "propose", "commit"],
+    });
+    expect(await save(s, { token }, await body(s, TEXT))).toMatchObject({
+      status: 403,
+      body: { code: "session_required" },
+    });
+    expect(await s.head("main")).toBe(before);
+    expect((await count(s)).open).toBe(1);
+  });
+
+  test("a repeated request never lets in what somebody added since", async () => {
+    const s = await setup();
+    const payload = await operations(s, randomUUID());
+    const main = payload.base;
+    // The first one made the proposal, and its merge was refused.
+    const made = await s.call(s.keyuser, "POST", "/api/v1/proposals", payload);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const { number, head } = ProposalSummary.parse(made.body);
+    const added = await s.call(s.expert, "POST", `/api/v1/proposals/${number}/commits`, {
+      expectedHead: head,
+      changes: {
+        upsert: [{ path: "departments/lager/packen.md", content: "# Anders\n" }],
+        delete: [],
+      },
+      origin: "editor",
+    });
+    expect(added.status, JSON.stringify(added.body)).toBe(200);
+    expect(await save(s, s.keyuser, payload)).toMatchObject({
+      merged: false,
+      proposal: { number },
+      refused: { code: "proposal_changed" },
+    });
+    expect(await s.head("main")).toBe(main);
+  });
+});
+
 describe("what a KeyUser does not approve", () => {
   /** Merge, decline and Rückfrage as `who`; nothing may have changed afterwards. */
   const refusedAll = async (
@@ -499,6 +677,55 @@ describe("what a KeyUser does not approve", () => {
     await s.workspace.createBranch("proposal/77", head as string);
     const answer = await s.merge(s.keyuser, { number: 77, head: head as string, target: "main" });
     expect([answer.status, answer.body.code]).toEqual([422, "compile_errors"]);
+  });
+});
+
+describe("which proposals are about documents only", () => {
+  test("marked and filtered, open and closed, from files and from operations", async () => {
+    const s = await setup();
+    const more = Object.fromEntries(
+      ["a", "b", "c"].map((id) => [`departments/lager/${id}.md`, `# ${id}\n`]),
+    );
+    const blocks = Object.keys(more)
+      .map((path) => path.slice(-4, -3))
+      .map(
+        (id) => `  document ${id} "${id}" {\n    kind work_instruction\n    file "${id}.md"\n  }\n`,
+      )
+      .join("");
+    const about = [
+      await s.propose(s.keyuser, TEXT),
+      await s.propose(s.keyuser, { ...more, [LAGER]: lager.replace(/\}\n$/, `${blocks}}\n`) }),
+      await s.operate(s.keyuser, [
+        { op: "renameDocument", document: "document:lager.regeln", name: "Hausregeln" },
+      ]),
+      // About a system: Experts approve it, and it is about documents all the same.
+      await s.propose(s.expert, {
+        "catalog/anleitungen.c4v": (BASE["catalog/anleitungen.c4v"] as string).replace("/2", "/4"),
+      }),
+    ].map(({ number }) => number);
+    const others = [
+      await s.propose(s.keyuser, { ...MIXED, ...TEXT }),
+      await s.operate(s.keyuser, [
+        { op: "setDescription", element: "process:annehmen", description: "Rampe" },
+        { op: "renameDocument", document: "document:lager.regeln", name: "Andere Regeln" },
+      ]),
+      await s.propose(s.expert, { "catalog/neu.c4v": "// neu\n" }),
+    ].map(({ number }) => number);
+    expect((await s.decline(s.expert, about[0] as number)).status).toBe(200);
+    const read = async (query: string) =>
+      ProposalsResponse.parse((await s.call(s.viewer, "GET", `/api/v1/proposals${query}`)).body);
+    // Before and after the background answers are there.
+    for (let round = 0; round < 2; round++) {
+      const all = await read("");
+      expect(all.proposals.map(({ number }) => number)).toEqual([...about, ...others].toReversed());
+      expect(
+        all.proposals.filter(({ contents }) => contents === "documents").map((one) => one.number),
+      ).toEqual(about.toReversed());
+      const filtered = await read("?contents=documents");
+      expect(filtered.proposals.map(({ number }) => number)).toEqual(about.toReversed());
+      expect(filtered.totals).toEqual({ open: 3, merged: 0, declined: 1, withdrawn: 0 });
+      await s.settled();
+    }
   });
 });
 
