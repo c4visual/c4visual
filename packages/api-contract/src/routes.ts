@@ -1962,7 +1962,8 @@ export const ROUTES = {
    * (`not-empty`) or a push mirror is configured (`mirror-configured`); nothing is written then.
    * Only these refusals are `conflict`. Every step is checked in memory before the first write,
    * with its write path's code and details: `compile_errors`, `invalid_upload` or
-   * `payload_too_large` (the upload limits) write nothing either. Only a concurrent write can
+   * `payload_too_large` (the upload limits) write nothing either, nor does `picture_store_full` (the
+   * demo's documents bring their pictures). Only a concurrent write can
    * still fail a later step, and the steps before it stay: `ref_changed` (another write moved a
    * ref, or created the snapshot or scenario, while the load ran: `{ ref }` for those) or
    * `ref_not_found` (a step's source vanished). Admins only, over REST.
@@ -1980,6 +1981,7 @@ export const ROUTES = {
       "compile_errors",
       "invalid_upload",
       "payload_too_large",
+      "picture_store_full",
       "ref_not_found",
     ],
   },
@@ -1990,8 +1992,8 @@ export const ROUTES = {
    * `refs/demo/`, in one ref transaction, all or nothing. The company's own refs stay untouched,
    * a push mirror never sees the demo, and no write path, push or route moves a demo ref. Answers
    * the ref list after the load. `conflict` with `DemoRefsRefusedDetails` (`demo-present`): a demo
-   * ref exists already, also when another load created one meanwhile; nothing is written then.
-   * Admins only, over REST.
+   * ref exists already, also when another load created one meanwhile; `picture_store_full`: no room
+   * for the demo's pictures. No ref is written then. Admins only, over REST.
    */
   loadDemoRefs: {
     method: "POST",
@@ -2000,7 +2002,7 @@ export const ROUTES = {
     tokenScope: "commit",
     status: 201,
     response: RefsResponse,
-    errors: ["conflict"],
+    errors: ["conflict", "picture_store_full"],
   },
   /**
    * "Als Vorschlag für main" (ADR-0023 update 2026-11-12): a new proposal `proposal/<n>`

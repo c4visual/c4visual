@@ -972,6 +972,9 @@ describe("the documentation site (apps/docs)", () => {
       "../../.env.example",
       "https://github.com/c4visual/c4visual/blob/main/.env.example",
     ],
+    // A download comes from the site itself, in both languages.
+    ["use/write-instructions.md", "../public/files/x.docx", "/files/x.docx"],
+    ["de/use/write-instructions.md", "../../public/files/x.docx", "/files/x.docx"],
     // The English site keeps its links.
     ["model/concepts.md", "language.md", undefined],
     ["use/kpis.md", "../model/concepts.md#link-the-kpis-to-their-data", undefined],
@@ -1197,6 +1200,9 @@ test("every page and anchor of the app's help links (apps/web/src/lib/help.ts) e
     ),
   ];
   expect(literals.length).toBeGreaterThan(20);
+  const downloads = [...source.matchAll(/"(files\/[a-z-]+\.docx)"/g)].map(([, file]) => file);
+  expect(downloads).toHaveLength(2);
+  for (const file of downloads) expect(existsSync(url(`docs/public/${file}`)), file).toBe(true);
   for (const [, page, anchor] of literals) {
     const file = `docs/${page}.md`;
     expect(existsSync(url(file)), page).toBe(true);

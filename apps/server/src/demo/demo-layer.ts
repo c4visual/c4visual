@@ -44,7 +44,7 @@ export const DemoManifest = z.strictObject({
 
 export type DemoManifest = z.infer<typeof DemoManifest>;
 
-/** A commit step with its files: the example's workspace files, its patch applied. */
+/** A commit step with its files: the example's workspace files and its documents' texts, patched. */
 export interface DemoCommit {
   readonly kind: "commit";
   readonly ref: string;
@@ -71,9 +71,9 @@ export type DemoStep = DemoCommit | DemoSnapshot | DemoScenario;
 
 /**
  * The demo layer in `dir`, ready to load: the manifest's steps, each commit step with the files
- * it uploads (the example's workspace files, `c4visual.json`, `*.c4v` and `*.bpmn`, read with
- * `FolderWorkspace`, so its README stays out, with the step's patch applied). Everything is read
- * and checked here, before a loader writes anything.
+ * it uploads: the example's workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`) and the texts of
+ * its documents (`*.md` below `catalog/` and `departments/<id>/`, so its README stays out), with the
+ * step's patch applied. Everything is read and checked here, before a loader writes anything.
  *
  * @throws Error for a missing or invalid manifest, example or patch (a broken install)
  */
@@ -82,7 +82,7 @@ export async function readDemoLayer(dir: string): Promise<readonly DemoStep[]> {
   const manifest = DemoManifest.parse(
     JSON.parse(await readFile(resolve(root, "demo.json"), "utf8")),
   );
-  const example = await new FolderWorkspace(resolve(root, manifest.example)).readFiles();
+  const example = await readExample(resolve(root, manifest.example));
   if (example.size === 0) throw new Error(`The demo example ${manifest.example} has no files`);
   const steps: DemoStep[] = [];
   for (const step of manifest.steps) {
@@ -97,6 +97,17 @@ export async function readDemoLayer(dir: string): Promise<readonly DemoStep[]> {
     steps.push({ kind: "commit", ref: step.ref, message: step.message, files });
   }
   return steps;
+}
+
+/** The files of the workspace in `dir` that a load commits, sorted by path: also the documents' texts. */
+async function readExample(dir: string): Promise<FileSet> {
+  const folder = new FolderWorkspace(dir);
+  const files = new Map(await folder.readFiles());
+  for (const { path } of await folder.listDocuments()) {
+    const text = await folder.readDocumentText(path);
+    if (text !== undefined) files.set(path, text);
+  }
+  return new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
 /** One hunk of a unified diff: the lines it expects and the lines it writes instead. */

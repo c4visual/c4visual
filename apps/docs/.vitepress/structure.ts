@@ -88,6 +88,18 @@ export const PARTS: readonly Part[] = [
         german: true,
       },
       {
+        path: "use/work-instructions",
+        en: "Bring your work instructions in",
+        de: "Arbeitsanweisungen einbringen",
+        german: true,
+      },
+      {
+        path: "use/write-instructions",
+        en: "Write an instruction that helps",
+        de: "Eine Anweisung schreiben, die hilft",
+        german: true,
+      },
+      {
         path: "use/interview",
         en: "The department interview",
         de: "Das Abteilungsinterview",
@@ -178,6 +190,12 @@ export const PARTS: readonly Part[] = [
         path: "operate/backup",
         en: "Backup and restore",
         de: "Sichern und wiederherstellen",
+        german: true,
+      },
+      {
+        path: "operate/documents",
+        en: "Documents and their pictures",
+        de: "Dokumente und ihre Bilder",
         german: true,
       },
       { path: "operate/security", en: "Security", de: "Sicherheit", german: true },

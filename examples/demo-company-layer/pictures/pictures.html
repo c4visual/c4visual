@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- The pictures of the demo company's documents, drawn: no real software, company or person.
+     `node scripts/demo-pictures.mjs` takes each figure as <id>.png and corrects its address in the texts. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bilder des Beispielunternehmens</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #fff; color: #1d2733; font: 15px/1.4 Inter, "Segoe UI", Arial, sans-serif; }
+  figure { width: 860px; margin: 0 0 32px; padding: 14px; background: #e9edf1; }
+  .window { background: #fff; border: 1px solid #9aa7b4; border-radius: 6px; overflow: hidden; }
+  .title { display: flex; justify-content: space-between; padding: 8px 14px; background: #2f4a63; color: #fff; font-weight: 600; }
+  .bar { display: flex; gap: 8px; padding: 8px 14px; background: #f3f5f7; border-bottom: 1px solid #cfd6dd; }
+  .button { padding: 4px 12px; border: 1px solid #9aa7b4; border-radius: 4px; background: #fff; }
+  .main { background: #2f6f9f; border-color: #2f6f9f; color: #fff; }
+  .body { padding: 14px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+  .field { display: grid; grid-template-columns: 152px 1fr; align-items: center; }
+  .field b { font-weight: 500; color: #4b5a68; }
+  .box { min-height: 29px; padding: 3px 8px; border: 1px solid #b6c0ca; border-radius: 3px; background: #fff; }
+  .must { background: #fff6d8; border-color: #c79a1b; }
+  .off { background: #eef1f4; color: #5f6c78; }
+  .wrong { border: 2px solid #b3261e; background: #fdecea; }
+  .star { color: #a33; }
+  table { width: 100%; margin-top: 14px; border-collapse: collapse; }
+  th, td { padding: 6px 8px; border: 1px solid #cfd6dd; text-align: left; }
+  th { background: #f3f5f7; font-weight: 600; color: #4b5a68; }
+  .right { text-align: right; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 2px solid #2f6f9f; }
+  .tabs span { padding: 5px 12px; background: #eef1f4; border-radius: 4px 4px 0 0; }
+  .tabs .on { background: #2f6f9f; color: #fff; }
+  .note { margin-top: 12px; padding: 8px 12px; border-left: 4px solid #2e7d4f; background: #e9f5ee; }
+  .bad { border-color: #b3261e; background: #fdecea; }
+  .warn { border-color: #c79a1b; background: #fff6d8; }
+  i.n { display: inline-block; width: 23px; height: 23px; margin-right: 5px; border-radius: 50%; background: #c2410c; color: #fff; font: 600 14px/23px Inter, "Segoe UI", Arial, sans-serif; text-align: center; vertical-align: middle; }
+  .pair { display: flex; justify-content: center; gap: 36px; }
+  .scanner { width: 340px; padding: 16px 14px 20px; border-radius: 26px; background: #26313c; }
+  .scanner .screen { min-height: 366px; padding: 12px; border-radius: 6px; background: #fff; }
+  .scanner h4 { margin: -12px -12px 12px; padding: 8px 12px; border-radius: 6px 6px 0 0; background: #35624a; color: #fff; font-size: 15px; }
+  .scanner .field { grid-template-columns: 1fr; margin-bottom: 9px; }
+  .scanner .button { display: block; margin-top: 12px; padding: 8px; text-align: center; }
+  .paper { padding: 26px 34px 30px; background: #fff; border: 1px solid #b6c0ca; }
+  .paper h3 { margin: 0 0 14px; font-size: 21px; }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 24px; }
+  .sign div { padding: 10px 12px 8px; border: 1px solid #6d7a86; }
+  .sign .line { height: 48px; margin: 0 0 4px; padding: 0; border: 0; border-bottom: 1px solid #1d2733; }
+  .title span:last-child { font-weight: 400; opacity: .85; }
+</style>
+</head>
+<body>
+
+<figure id="erp-bestellung">
+  <div class="window">
+    <div class="title"><span>ERP · Einkauf · Bestellung anlegen</span><span>Stammwerk</span></div>
+    <div class="bar"><span class="button main"><i class="n">4</i>Sichern</span><span class="button">Prüfen</span><span class="button">Abbrechen</span></div>
+    <div class="body">
+      <div class="fields">
+        <div class="field"><b><i class="n">1</i>Lieferant</b><span class="box must">70125 · Musterlager GmbH</span></div>
+        <div class="field"><b>Bestelldatum</b><span class="box off">14.09.2026</span></div>
+        <div class="field"><b><i class="n">2</i>Lieferwerk</b><span class="box must">Stammwerk</span></div>
+        <div class="field"><b>Bestellnummer</b><span class="box off">wird vergeben</span></div>
+      </div>
+      <table>
+        <tr><th>Pos.</th><th><i class="n">3</i>Material</th><th>Bezeichnung</th><th class="right">Menge</th><th>ME</th><th class="right">Preis je Stück</th><th>Liefertermin</th></tr>
+        <tr><td>10</td><td>LA-6208</td><td>Rillenkugellager 6208</td><td class="right">200</td><td>Stück</td><td class="right">4,85 EUR</td><td>05.10.2026</td></tr>
+        <tr><td>20</td><td>LA-6310</td><td>Rillenkugellager 6310</td><td class="right">80</td><td>Stück</td><td class="right">11,40 EUR</td><td>05.10.2026</td></tr>
+        <tr><td>30</td><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>
+      </table>
+      <p class="right" style="margin:12px 0 0">Nettowert: <b>1.882,00 EUR</b></p>
+    </div>
+  </div>
+</figure>
+
+<figure id="freigabeblatt">
+  <div class="paper">
+    <h3>Freigabe einer Bestellung</h3>
+    <div class="fields">
+      <div class="field"><b>Bestellnummer</b><span class="box">4500012871</span></div>
+      <div class="field"><b>Lieferant</b><span class="box">Musterguss AG</span></div>
+      <div class="field"><b><i class="n">1</i>Nettowert</b><span class="box">62.400,00 EUR</span></div>
+      <div class="field"><b>Liefertermin</b><span class="box">16.11.2026</span></div>
+      <div class="field"><b>Bedarf</b><span class="box">Gehäuse Baureihe 90</span></div>
+      <div class="field"><b><i class="n">2</i>Anlagen</b><span class="box">Angebotsvergleich, 3 Seiten</span></div>
+    </div>
+    <div class="sign">
+      <div><p class="line"></p><i class="n">3</i>Einkaufsleitung<br>ab 5.000 EUR</div>
+      <div><p class="line"></p><i class="n">4</i>Geschäftsführung<br>zusätzlich ab 50.000 EUR</div>
+    </div>
+  </div>
+</figure>
+
+<figure id="erp-neuteil">
+  <div class="window">
+    <div class="title"><span>ERP · Material ändern · GE-90-114 Gehäuse Baureihe 90</span><span>Neuteil, noch gesperrt</span></div>
+    <div class="body">
+      <div class="tabs"><span>Grunddaten</span><span class="on">Disposition</span><span>Arbeitsplan</span><span>Einkauf</span><span>Außenhandel</span><span>Vertrieb</span></div>
+      <div class="fields">
+        <div class="field"><b>Beschaffungsart <span class="star">*</span></b><span class="box must">Kaufteil</span></div>
+        <div class="field"><b>Disponentengruppe <span class="star">*</span></b><span class="box must">D03 Guss</span></div>
+        <div class="field"><b>Dispositionsart <span class="star">*</span></b><span class="box must">Bedarfsgesteuert</span></div>
+        <div class="field"><b>Losgröße <span class="star">*</span></b><span class="box must">40 Stück</span></div>
+        <div class="field"><b>Lieferzeit <span class="star">*</span></b><span class="box must">45 Arbeitstage</span></div>
+        <div class="field"><b>Lagerort <span class="star">*</span></b><span class="box must">Zentrallager</span></div>
+        <div class="field"><b>Sicherheitsbestand</b><span class="box">10 Stück</span></div>
+        <div class="field"><b>Bemerkung</b><span class="box">&nbsp;</span></div>
+      </div>
+      <div class="note warn"><span class="star">*</span> Pflichtfeld: Ohne diese Angaben lässt sich der Artikel nicht zur Verwendung freigeben.</div>
+    </div>
+  </div>
+</figure>
+
+<figure id="lvs-wareneingang">
+  <div class="pair">
+    <div class="scanner"><div class="screen">
+      <h4>LVS · Wareneingang</h4>
+      <div class="field"><b><i class="n">1</i>Lieferschein scannen</b><span class="box must">LS-88214</span></div>
+      <div class="field"><b>Bestellung</b><span class="box off">4500012866</span></div>
+      <div class="field"><b>Lieferant</b><span class="box off">Musterlager GmbH</span></div>
+      <div class="field"><b>Offene Positionen</b><span class="box off">2</span></div>
+      <span class="button main">Weiter</span>
+    </div></div>
+    <div class="scanner"><div class="screen">
+      <h4>LVS · Position 10</h4>
+      <div class="field"><b>Material</b><span class="box off">LA-6208 Rillenkugellager</span></div>
+      <div class="field"><b>Bestellt</b><span class="box off">200 Stück</span></div>
+      <div class="field"><b><i class="n">2</i>Gezählt</b><span class="box must">200 Stück</span></div>
+      <div class="field"><b>Zustand</b><span class="box">in Ordnung</span></div>
+      <span class="button main"><i class="n">3</i>Buchen und Etikett drucken</span>
+    </div></div>
+  </div>
+</figure>
+
+<figure id="erp-kundenauftrag">
+  <div class="window">
+    <div class="title"><span>ERP · Vertrieb · Kundenauftrag anlegen</span><span>mit Bezug auf Angebot 20034417</span></div>
+    <div class="bar"><span class="button main"><i class="n">4</i>Sichern</span><span class="button">Kreditlimit anzeigen</span><span class="button">Abbrechen</span></div>
+    <div class="body">
+      <div class="fields">
+        <div class="field"><b><i class="n">1</i>Auftragsart</b><span class="box must">Serienauftrag mit Abrufplan</span></div>
+        <div class="field"><b>Auftraggeber</b><span class="box off">10482 · Beispiel Fördertechnik AG</span></div>
+        <div class="field"><b><i class="n">2</i>Kundenbestellung</b><span class="box must">B-2026-0917</span></div>
+        <div class="field"><b>Lieferwerk</b><span class="box must">Montagewerk</span></div>
+        <div class="field"><b><i class="n">3</i>Wunschtermin</b><span class="box must">18.12.2026</span></div>
+        <div class="field"><b>Lieferbedingung</b><span class="box">ab Werk</span></div>
+      </div>
+      <table>
+        <tr><th>Pos.</th><th>Typenschlüssel</th><th>Bezeichnung</th><th class="right">Menge</th><th class="right">Nettowert</th></tr>
+        <tr><td>10</td><td>GM90-I25-B3-K1</td><td>Getriebemotor Baureihe 90, i = 25, Fußausführung</td><td class="right">48</td><td class="right">71.520,00 EUR</td></tr>
+        <tr><td>20</td><td>GM90-ZUB-DS</td><td>Drehmomentstütze Baureihe 90</td><td class="right">48</td><td class="right">2.976,00 EUR</td></tr>
+      </table>
+    </div>
+  </div>
+</figure>
+
+<figure id="pruefstand">
+  <div class="window">
+    <div class="title"><span>Prüfstand 2 · Endprüfung</span><span>Seriennummer GM90-260914-031</span></div>
+    <div class="body" style="display:grid;grid-template-columns:400px 1fr;gap:18px">
+      <svg viewBox="0 0 400 250" width="400" height="250" role="img" aria-label="Verlauf der Öltemperatur">
+        <rect x="42" y="12" width="348" height="200" fill="#f7f9fa" stroke="#b6c0ca"/>
+        <path d="M42 62H390" stroke="#b3261e" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="384" y="56" text-anchor="end" font-size="13" fill="#b3261e">Grenze 80 °C</text>
+        <path d="M42 190C90 150 130 124 190 108S310 90 390 87" fill="none" stroke="#2f6f9f" stroke-width="3"/>
+        <text x="36" y="66" text-anchor="end" font-size="13">80</text>
+        <text x="36" y="194" text-anchor="end" font-size="13">20</text>
+        <text x="42" y="230" font-size="13">0 min</text>
+        <text x="390" y="230" text-anchor="end" font-size="13">30 min</text>
+        <text x="216" y="246" text-anchor="middle" font-size="13" fill="#4b5a68">Öltemperatur unter Nennlast</text>
+      </svg>
+      <div>
+        <table style="margin-top:0">
+          <tr><th><i class="n">1</i>Messwert</th><th class="right">Ist</th><th class="right">Grenze</th></tr>
+          <tr><td>Geräusch</td><td class="right">66 dB(A)</td><td class="right">70 dB(A)</td></tr>
+          <tr><td>Öltemperatur</td><td class="right">71 °C</td><td class="right">80 °C</td></tr>
+          <tr><td>Drehmoment</td><td class="right">612 Nm</td><td class="right">≥ 600 Nm</td></tr>
+          <tr><td>Stromaufnahme</td><td class="right">7,9 A</td><td class="right">8,4 A</td></tr>
+        </table>
+        <div class="note"><i class="n">2</i><b>Bestanden</b> · alle Werte in den Grenzen</div>
+        <p style="margin:14px 0 0"><span class="button main"><i class="n">3</i>Protokoll sichern</span></p>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<figure id="erp-fehler-ek-2140">
+  <div class="window">
+    <div class="title"><span>ERP · Einkauf · Bestellung anlegen</span><span>Montagewerk</span></div>
+    <div class="body">
+      <div class="note bad" style="margin:0 0 14px"><b>EK-2140</b> · Lieferant 70288 ist für das Lieferwerk Montagewerk nicht freigegeben. Die Bestellung wurde nicht gesichert.</div>
+      <div class="fields">
+        <div class="field"><b>Lieferant</b><span class="box wrong">70288 · Beispiel Elektronik s.r.o.</span></div>
+        <div class="field"><b>Bestelldatum</b><span class="box off">14.09.2026</span></div>
+        <div class="field"><b>Lieferwerk</b><span class="box wrong">Montagewerk</span></div>
+        <div class="field"><b>Bestellnummer</b><span class="box off">nicht vergeben</span></div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<figure id="lvs-teillieferung">
+  <div class="pair">
+    <div class="scanner"><div class="screen">
+      <h4>LVS · Position 10</h4>
+      <div class="field"><b>Material</b><span class="box off">LA-6208 Rillenkugellager</span></div>
+      <div class="field"><b>Bestellt</b><span class="box off">200 Stück</span></div>
+      <div class="field"><b>Gezählt</b><span class="box must">120 Stück</span></div>
+      <div class="field"><b>Rest</b><span class="box must">Nachlieferung erwarten</span></div>
+      <span class="button main">Buchen und Etikett drucken</span>
+    </div></div>
+    <div class="scanner"><div class="screen">
+      <h4>LVS · Gebucht</h4>
+      <div class="note" style="margin-top:0">Wareneingang über 120 Stück gebucht.</div>
+      <div class="field" style="margin-top:14px"><b>Bestellung</b><span class="box off">4500012866</span></div>
+      <div class="field"><b>Noch offen</b><span class="box off">80 Stück</span></div>
+      <div class="field"><b>Status der Position</b><span class="box off">teilweise geliefert</span></div>
+    </div></div>
+  </div>
+</figure>
+
+</body>
+</html>

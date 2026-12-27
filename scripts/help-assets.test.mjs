@@ -39,6 +39,7 @@ beforeAll(async () => {
     ["assets/use_read-the-architecture.md.Q1w2.lean.js", "export {};"],
     ["assets/process-journey-en.Bt_Vbefa.png", "PNG"],
     ["assets/IBMPlexSans-Regular-Latin1.DYPusg7z.woff2", "font"],
+    ["files/work-instruction-template.docx", "DOCX"],
     ["favicon.svg", "<svg/>"],
     ["hashmap.json", "{}"],
     ["vp-icons.css", ""],

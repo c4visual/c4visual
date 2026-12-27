@@ -250,7 +250,7 @@ own: anonymous visitors then read the model as one shared `viewer` with a one-ho
 the server refuses them every change, token, MCP, git, interview and Administration route. The
 server does not start in the mode unless the repository holds the bundled sample company and
 nothing else and the database holds no change proposal, comment on a process, AI value stream
-report or picture of a document, nor together with OIDC, a push mirror, an AI key, a mail server, git over HTTPS, MCP
+report or picture of a document that is not the sample company's, nor together with OIDC, a push mirror, an AI key, a mail server, git over HTTPS, MCP
 sign-in or `C4V_LOCAL_ACCOUNTS=true`. Never turn it on in an install with company data
 ([Public demo mode](public-demo.md), [ADR-0037](../adr/0037-public-read-only-demo.md)).
 

@@ -118,6 +118,23 @@ KI-Assistent eingeschaltet ist, holt ein Experte mit **KI-Bewertung erstellen** 
 Meinung ein und lädt die Leute, die einen schwachen Prozess ausführen, mit **Interview zu diesem
 Prozess** ein.
 
+## Wer sich worum kümmert
+
+Jede Art von Inhalt hat genau eine zuständige Stelle, und jede baut auf der vorigen auf. Beginnen Sie oben:
+
+| Reihenfolge | Inhalt | Wer sich kümmert | Beginnen, wenn |
+|---|---|---|---|
+| 1 | *Katalog*: Systeme, Schnittstellen, Stammdaten, Wertströme | Die IT, als Experten | Die Installation läuft |
+| 2 | *Prozesse*: Schritte, Rollen, genutzte Systeme | Die Key-User der Abteilung; ein Experte prüft | Die Abteilung und ihre Systeme im Katalog stehen |
+| 3 | *Arbeitsanweisungen und Testfälle* | Die Abteilung, der der Prozess gehört; ein Experte übernimmt sie | Der Prozess mit seinen Schritten auf seinem Wertstrom steht |
+| 4 | *Systemanleitungen*: bekannte Fehler, Einstellungen | Die IT, als Experten | Das System im Katalog steht |
+| 5 | *Bilder in Dokumenten* | Wer den Text schreibt; ein Admin behält den Platz im Blick und löscht eines endgültig | Zusammen mit dem Text |
+
+Warten Sie nicht, bis eine Zeile vollständig ist: Eine Abteilung geht durch alle hindurch, während die nächste mit ihren
+Prozessen beginnt. Wie viele Word-Dateien auf einmal hineinkommen, auch für ein neues ERP, steht in
+[Arbeitsanweisungen einbringen](../use/work-instructions.md). Vor der ersten liest die IT
+[Dokumente und ihre Bilder](../operate/documents.md): Jedes Dokument zeigt, wer es freigegeben hat.
+
 ## Den Interviews ein Projektbriefing mitgeben
 
 Gehören die Interviews dazu, ein Unternehmen kennenzulernen, etwa in den ersten 100 Tagen eines

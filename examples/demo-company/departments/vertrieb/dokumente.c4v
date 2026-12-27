@@ -1,0 +1,8 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department vertrieb {
+  document va_o2c "Vom Auftrag zum Geldeingang: Übersicht" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/01-02"
+    describes o2c
+  }
+}

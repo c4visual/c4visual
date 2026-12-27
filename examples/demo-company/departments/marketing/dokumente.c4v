@@ -1,0 +1,8 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department marketing {
+  document va_lead_gewinnen "Messekontakte erfassen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/02-01"
+    describes lead_gewinnen
+  }
+}

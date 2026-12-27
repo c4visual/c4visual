@@ -1211,6 +1211,7 @@ for Key-Users for their departments and for Experts, in Key-User and Expert mode
   cannot be read says why and stops no other.
 - **A document of the same name** in the department: its text is replaced, or a second one is made. The first is suggested
   unless the row names another process. One that is still in an open proposal is named with a link.
+- **To write a new one:** links to the Word template and the one-page guide (`/help`, #565).
 - **Before saving** a sentence asks to check texts and pictures for names and customer data.
 - **Saving** makes proposals: one per process, department and system. What was refused stays in the table with its
   reason. „Vorschläge ansehen“ opens the list of proposals of this import.

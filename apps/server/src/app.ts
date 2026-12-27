@@ -54,6 +54,7 @@ import { ProcessCommentService } from "./comments/service.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
+import { readDemoPictures } from "./demo/demo-pictures.ts";
 import {
   PublicDemoCommits,
   requireNoForeignAppData,
@@ -1100,6 +1101,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     uploads: { models, staged, limits: config.upload, proposals },
     scenarios: { models, workspace, recordAudit },
     models,
+    pictures,
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
@@ -1219,9 +1221,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         config.demoDir,
         config.publicDemo.adminLogin,
       );
-      // Nor on a database with another install's proposals, comments or AI reports, which a
-      // visitor would read (#420).
-      await requireNoForeignAppData(db);
+      // Nor on a database with another install's proposals, comments, AI reports or pictures, which
+      // a visitor would read (#420).
+      await requireNoForeignAppData(db, await readDemoPictures(config.demoDir));
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
       app.log.warn(

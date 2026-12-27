@@ -42,7 +42,8 @@ export interface DemoRouteDependencies extends DemoDependencies {
  * itself again on its own write path. 201 with the ref list after the load; 409 `conflict` with
  * `DemoRefusedDetails` once a ref exists or a push mirror is configured, before anything is
  * written. A failing step answers its write path's code and details (`ref_changed`,
- * `compile_errors`, `invalid_upload`, `payload_too_large`, `ref_not_found`), never `conflict`.
+ * `compile_errors`, `invalid_upload`, `payload_too_large`, `picture_store_full`, `ref_not_found`), never
+ * `conflict`.
  * In the quick start (`quickStartLogins`), a successful load ends by creating its logins.
  */
 export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependencies): void {
@@ -93,6 +94,7 @@ export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependen
       {
         models: deps.models,
         workspace: deps.workspace,
+        pictures: deps.pictures,
         recordAudit: deps.recordAudit,
         demoDir: deps.demoDir,
       },

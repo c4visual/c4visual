@@ -1,0 +1,33 @@
+// The department's documents (spec 1.6): texts kept here, and links to procedures in the company's
+// document control.
+department einkauf {
+  document bestellung_anlegen "Bestellung anlegen" {
+    kind work_instruction
+    file "anleitungen/bestellung-anlegen.md"
+    describes p2p step "bestellen"
+  }
+
+  document bestellung_freigeben "Bestellung freigeben" {
+    kind work_instruction
+    file "anleitungen/bestellung-freigeben.md"
+    describes p2p step "freigabe"
+  }
+
+  document bestellung_testen "Testfall: Bestellung anlegen" {
+    kind test_case
+    file "testfaelle/bestellung-anlegen.md"
+    describes p2p step "bestellen"
+  }
+
+  document va_beschaffung_komponenten "Zukaufkomponenten anfragen und bemustern" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/05-02"
+    describes beschaffung_komponenten
+  }
+
+  document va_bestellvorschlaege "Bestellvorschläge bearbeiten" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/05-03"
+    describes bestellvorschlaege
+  }
+}

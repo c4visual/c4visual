@@ -42,7 +42,7 @@ details *following invariant 8*.
   `publicDemoContent` compares the repository with `demoRefsOf(readDemoLayer(C4V_DEMO_DIR))`:
   every ref of `GitWorkspace.listAllRefs()` is one the load creates, each tree has exactly the
   layer's paths (`changedPaths(null, head)`, so a file that is no workspace file counts) with
-  their contents, each history has the load's number of commits (`commitCount`), and each
+  their contents (the documents' texts by content id, `readDocuments`), each history has the load's number of commits (`commitCount`), and each
   commit of it, followed from the head, has one parent (the root none) and exactly the files the
   load wrote at that step (`DemoRef.history`; else "the history of <ref> differs"), and a step
   that refs share (a snapshot or scenario from another ref) is the same commit in each. The
@@ -51,8 +51,8 @@ details *following invariant 8*.
   refused: a public demo is upgraded by loading it again into empty volumes. Then
   `requireNoForeignAppData(db)`: any row in `proposals`, `element_comments`,
   `element_comment_replies`, `value_stream_reports`, `value_stream_report_drafts` or `pictures` refuses the
-  start too (#420, #557). The visitor reads them and their authors from PostgreSQL, the load creates
-  none, and the reconcile
+  start too (#420, #557), but for the pictures of the image's own demo layer, told by their hashes (#565). The visitor reads them and their authors from PostgreSQL, the load creates
+  no other, and the reconcile
   that follows keeps closed rows of another install's database (only the repository replaced).
 - **Reads by commit id.** `ModelService` runs with `verifiedCommits` in the mode (app.ts, a
   `PublicDemoCommits` set in `onReady` from the content check and again after a demo load by

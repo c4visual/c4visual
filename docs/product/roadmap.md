@@ -30,6 +30,10 @@ next. It is a direction, not a promise of dates.
 - **Editing and review.** Experts edit the DSL in the browser editor, in VS Code or over git;
   KeyUsers use guided forms and the process editor. Changes go through change proposals with
   review, comments and a Rückfrage; one write path checks every channel.
+- **Work instructions.** Work instructions, test cases and guides to systems as documents with pictures, at
+  their process, step or system; found by department and role, read beside the diagram, printed with a QR
+  code that opens today's version, with who approved or took over each text; brought in from Word files as
+  proposals, with a text of its own per scenario ([guide](../use/work-instructions.md)).
 - **Interview assistant.** An optional AI assistant interviews a department, or the people who
   run one of its processes, and drafts its processes, roles, systems, KPIs, reports and their
   places on the value streams as one proposal; it is off until an admin turns it on, and its
@@ -53,6 +57,9 @@ next. It is a direction, not a promise of dates.
 
 ## Ideas for later
 
+- **Work instructions:** the department's own approval, a mark when a step has changed since then, an editor
+  for the texts, reporting a mistake on the document's page; a draft of a process straight from its
+  documents.
 - **Interop:** Structurizr DSL and JSON import; PlantUML, Mermaid, Structurizr JSON and
   ArchiMate export.
 - **More views:** OT zones and conduits; an org chart with system usage; create, read and write
@@ -67,7 +74,7 @@ next. It is a direction, not a promise of dates.
   processes and steps, department
   renames, app data that follows renamed keys, server-side drafts, a four-eyes switch for `main`,
   service accounts.
-- **Language:** a `sameAs` alias for local elements, documents and decisions attached to elements,
-  translated display names.
+- **Language:** a `sameAs` alias for local elements, decisions attached to elements, translated
+  display names.
 - **Technical:** drizzle-kit 1.0, the IIS and AD FS checks on real hosts, stronger tints for the ordered
   scales of the capability map.

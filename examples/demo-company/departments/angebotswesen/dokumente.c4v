@@ -1,0 +1,14 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department angebotswesen {
+  document va_angebot_kalkulieren "Angebote konfigurieren und kalkulieren" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/03-01"
+    describes angebot_kalkulieren
+  }
+
+  document va_angebot_freigeben "Angebote freigeben: Grenzen und Vertretung" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/03-02"
+    describes angebot_freigeben
+  }
+}

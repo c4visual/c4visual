@@ -21,6 +21,7 @@ companies, places, vendors and URLs are fictional.
 | `demo.json` | The manifest: the steps in order, with ref names, commit messages and the snapshot note |
 | `predecessor.patch` | Unified diff on the demo company: the predecessor state |
 | `scenario.patch` | Unified diff on the demo company: the scenario's overlay |
+| `pictures/` | The pictures the company's documents name, see [below](#the-pictures) |
 | `import/` | Excel/CSV samples for the import: `systeminventar.xlsx` (three sheets) and `systeme.csv` (`;`, Windows-1252), saved by Excel; [its README](import/README.md) lists what each row does |
 
 ## The manifest
@@ -30,7 +31,7 @@ which a loader runs in order on an empty repository:
 
 | `kind` | Fields | Effect |
 |---|---|---|
-| `commit` | `ref`, `patch` (optional), `message` | One commit onto `ref` with the demo company, `patch` applied when given. It writes the company's workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`) whose content differs from the head of `ref` (all of them on an empty `main`) through the upload write path: an overlay, so it never deletes a file. The company's `README.md` is not committed, because the upload path and `FileChanges` accept workspace files only |
+| `commit` | `ref`, `patch` (optional), `message` | One commit onto `ref` with the demo company, `patch` applied when given. It writes the company's workspace files (`c4visual.json`, `*.c4v`, `*.bpmn` and the documents' texts, `*.md` below `catalog/` and `departments/<id>/`) whose content differs from the head of `ref` (all of them on an empty `main`) through the upload write path: an overlay, so it never deletes a file. The company's `README.md` is not committed, because a Markdown file in the root is no workspace file |
 | `snapshot` | `name`, `ref`, `note` (optional) | Tags the head of `ref` as `snapshot/<name>`, with `note` as the tag message |
 | `scenario` | `name`, `from` | Starts `scenario/<name>` at the head of `from` |
 
@@ -109,16 +110,28 @@ cp -r <repo>/examples/demo-company base && rm base/README.md && cp -r base soll
 git diff --no-index base soll | sed -e 's#a/base/#a/#g' -e 's#b/soll/#b/#g' -e '/^index /d'   > <repo>/examples/demo-company-layer/scenario.patch
 ```
 
+## The pictures
+
+Git holds no pictures ([ADR-0049](../../docs/adr/0049-documents-belong-to-processes-and-steps.md) §6), so
+they lie here and not in the workspace. A load puts every `pictures/*.png` into the picture store before its
+first commit. A text names a picture by the SHA-256 of the file, `![…](picture:<hash>)`.
+
+They are drawn: `pictures/pictures.html` holds one `<figure>` per picture, with no real software, company or
+person in it. After a change there, run `node scripts/demo-pictures.mjs`: it takes the pictures again and
+corrects their addresses in the texts of the demo company. `apps/server/test/demo-pictures.test.ts` checks that
+each text finds its pictures and that no picture is left over.
+
 ## Expected diagnostics
 
 `packages/engine/test/demo-layer.test.ts` replays the manifest on the demo company and asserts
 **exactly** these findings per ref (code, severity and target), cross-checked against the tables
-and counts below, like the golden test. The company's four linked processes (`calls`, spec 1.5) are
-the same on all three refs: neither patch touches them, and they add or resolve no finding on any.
+and counts below, like the golden test. The company's four linked processes (`calls`, spec 1.5) and its
+documents (spec 1.6) are the same on all three refs: neither patch touches them, and they add or resolve no
+finding on any.
 
 ### `snapshot/ist-2026-q3`
 
-0 errors, 60 warnings, 25 infos: the same findings as `main`. The predecessor differs from `main` by
+0 errors, 33 warnings, 25 infos: the same findings as `main`. The predecessor differs from `main` by
 the interface `wms_spedition` only, which no finding is about; the physical schemas
 (`catalog/schemas/`) are there already, with the same eight SRC findings (C4V-SRC-005 at
 `schema:bi_mart.dim_kunde`, C4V-SRC-020 at `schema:crm_dbo`, the five C4V-SRC-003 and the
@@ -127,11 +140,11 @@ C4V-SRC-009 of the ERP's copies and the stock value).
 ### `main`
 
 The demo company: exactly the expected diagnostics of
-[its README](../demo-company/README.md#expected-diagnostics) (0 errors, 60 warnings, 25 infos).
+[its README](../demo-company/README.md#expected-diagnostics) (0 errors, 33 warnings, 25 infos).
 
 ### `scenario/soll-2027`
 
-0 errors, 56 warnings, 25 infos. The scenario resolves these four findings of `main` and
+0 errors, 29 warnings, 25 infos. The scenario resolves these four findings of `main` and
 introduces none; the other findings of `main` stay as they are, the two SRC findings of the
 hosted service's DWH (C4V-SRC-005, C4V-SRC-020) and the stock value without a source column
 (C4V-SRC-009) among them. The five C4V-SRC-003 infos move with their tables: the own DWH loads

@@ -257,7 +257,7 @@ Registry; [building it from source](#build-the-image-from-source) instead is pos
      foot of the ref switcher. It loads the same demo read-only as `demo/main`,
      `demo/ist-2026-q3` and `demo/soll-2027`, listed under „Demo“: your own refs stay as they
      are, nobody can edit, push or clone the demo, and the push mirror never sends it to your git
-     host. It loads once and stays in the repository
+     host. Its pictures take about half a megabyte of your picture store. It loads once and stays in the repository
      ([ADR-0035](../adr/0035-read-only-demo-refs.md)).
 
    **Starting over** (a test install, or after the demo): this deletes the company repository and

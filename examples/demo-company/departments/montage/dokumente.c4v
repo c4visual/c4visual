@@ -1,0 +1,8 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department montage {
+  document va_montage "Getriebemotoren montieren" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/08-03"
+    describes montage
+  }
+}

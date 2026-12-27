@@ -3606,7 +3606,8 @@
         "failed": "Das Beispielunternehmen ließ sich nicht vollständig laden. Was bis dahin geladen war, bleibt in der Historie; Einzelheiten stehen im Protokoll des Servers.",
         "forbidden": "Nur Administratoren können das Beispielunternehmen laden.",
         "mirrorConfigured": "Das Beispielunternehmen lässt sich nicht laden, solange eine Spiegelung eingerichtet ist: Sie würde es in das Git der Firma übertragen.",
-        "notEmpty": "Das Beispielunternehmen lässt sich nur in eine leere Installation laden. Dieses Repository enthält schon Daten."
+        "notEmpty": "Das Beispielunternehmen lässt sich nur in eine leere Installation laden. Dieses Repository enthält schon Daten.",
+        "picturesFull": "Der Speicher für die Bilder der Dokumente ist voll, deshalb wurde nichts geladen. Schaffen Sie unter Administration → Bilder Platz und versuchen Sie es noch einmal."
       },
       "loading": "Wird geladen …",
       "note": "Für Testinstallationen. Die Daten bleiben dauerhaft in der Historie; neu beginnen geht nur mit neuen Volumes.",
@@ -8466,6 +8467,7 @@
       "exists": "Ein Dokument mit diesem Namen gibt es in der Abteilung schon.",
       "existsCatalog": "Ein Dokument mit diesem Namen gibt es im Katalog schon.",
       "existsLabel": "Was aus {{file}} wird",
+      "guide": "Eine Anweisung schreiben, die hilft",
       "inProposal": "Steckt noch in einem offenen Vorschlag:",
       "keep": "Weiter bearbeiten",
       "kindOf": "Art von {{file}}",
@@ -8514,12 +8516,14 @@
       "table": "Dateien dieses Imports",
       "target": "Die Dokumente kommen in",
       "targetFixed": "Solange Dateien in der Tabelle stehen, bleibt es bei diesem Stand.",
+      "template": "Word-Vorlage (.docx)",
       "title": "Word-Dateien einbringen",
       "tooMany": "Ein Import nimmt höchstens {{max}} Dateien auf. Nicht aufgenommen: {{names}}.",
       "unchanged_one": "Eine Datei war unverändert und brauchte keinen Vorschlag.",
       "unchanged_other": "{{count}} Dateien waren unverändert und brauchten keinen Vorschlag.",
       "waiting": "Wartet",
-      "wholeProcess": "Ganzer Prozess"
+      "wholeProcess": "Ganzer Prozess",
+      "writing": "Eine neue Anweisung schreiben:"
     },
     "proposal": {
       "department": "Dokumente der Abteilung „{{name}}“",

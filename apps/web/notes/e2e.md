@@ -579,6 +579,7 @@ not be renamed or narrowed without updating this table.
 | 19 | Local accounts | `demo/local-accounts.spec.ts` (`--demo`): "the admin creates a Key-User account and gets its one-time password once", "the Key-User signs in, sets a new password first and sends a proposal" |
 | 20 | Demo company | `demo/demo-load.spec.ts` (`--demo`) |
 | 22 | The page of a document | `writes/documents.spec.ts`: the text read in the worker under the CSP, a picture enlarged inside the window on a desktop and a phone, the sheet as an A4 PDF, a printed code after a rename and before the sign-in, a scenario's text beside main's |
+| 24 | A work instruction from start to end | `demo-case/work-instructions.spec.ts` (`--demo -- --project demo-case`, a stack of its own because it changes the demo's `main`): a Key-User brings in a Word file for a step of `p2p`, an Expert merges it, a viewer finds and reads it. Later releases extend this case |
 | 21 | Pictures of documents | `writes/pictures.spec.ts`: "an admin sees a picture, deletes it for good and allows it again"; the download of a version's documents in "an Expert downloads the documents of a version as one archive" |
 | 23 | Word files | `writes/word-import.spec.ts`: "ten Word files become proposals of a scenario and are accepted together", "on a phone the page never scrolls sideways" |
 

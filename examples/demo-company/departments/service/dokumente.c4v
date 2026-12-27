@@ -1,0 +1,20 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department service {
+  document va_ersatzteilauftrag "Ersatzteilaufträge abwickeln" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/12-01"
+    describes ersatzteilauftrag
+  }
+
+  document va_wartung "Wartung beim Kunden durchführen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/12-02"
+    describes wartung
+  }
+
+  document va_serviceeinsatz "Serviceeinsätze planen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/12-03"
+    describes serviceeinsatz
+  }
+}
