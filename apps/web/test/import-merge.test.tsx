@@ -1,7 +1,7 @@
 // The proposals of one Word import in the review list (#564): the filter its mail opens, the marks, and accepting several
 // in one go.
 import type { MergeImportProposalsRequest, ProposalListItem } from "@c4visual/api-contract";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
 import { page, proposal, proposalRoutes } from "./proposal-fixtures";
@@ -176,6 +176,77 @@ describe("the proposals of one Word import", () => {
     );
     await shown(() => screen.queryByText("Dafür fehlen Ihnen die Rechte."));
     expect(screen.queryByText(/übernommen\./)).toBeNull();
+  });
+
+  const accept = async (user: Awaited<ReturnType<typeof app>>["user"]) => {
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    await user.click(screen.getByRole("button", { name: /Vorschläge übernehmen$/ }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Übernehmen" }),
+    );
+  };
+  const isMarked = (number: number) =>
+    screen.queryByRole<HTMLInputElement>("checkbox", { name: `Vorschlag #${number} markieren` })
+      ?.checked;
+
+  test("a server that keeps every proposal waiting is asked once, and all stay marked", async () => {
+    const { merges, user } = await app(({ proposals }) =>
+      json(200, { merged: [], refused: [], waiting: proposals.map(({ number }) => number) }),
+    );
+    await accept(user);
+    await shown(() => screen.queryByText(/^Das hat nicht geklappt. Die übrigen Vorschläge/));
+    expect(merges).toHaveLength(1);
+    expect([21, 22, 23].map(isMarked)).toEqual([true, true, true]);
+    expect(screen.queryByText(/übernommen\./)).toBeNull();
+  });
+
+  test("each refusal has its own reason", async () => {
+    const details = { conflicts: [{ path: "a.c4v", kind: "content" }] };
+    const refusals: [code: string, details: unknown, text: RegExp][] = [
+      ["proposal_changed", undefined, /^#21 Er hat sich geändert, seit die Liste/],
+      ["proposal_not_open", undefined, /^#22 Er ist schon geschlossen/],
+      ["proposal_not_found", undefined, /^#23 Er ist schon geschlossen/],
+      ["merge_conflict", details, /^#24 Er steht im Konflikt mit main/],
+      ["compile_errors", undefined, /^#25 Er brächte neue Fehler/],
+      ["ref_changed", undefined, /^#26 main wird gerade von anderen geändert/],
+      ["conflict", { reason: "not-only-documents" }, /^#27 Er enthält mehr als Dokumente/],
+      ["conflict", undefined, /^#28 Das hat nicht geklappt/],
+      ["invalid_changes", { reason: "no-changes" }, /^#29 main enthält ihn schon/],
+      ["invalid_changes", { reason: "path", path: "x" }, /^#30 Das hat nicht geklappt/],
+      ["internal_error", undefined, /^#31 Das hat nicht geklappt/],
+    ];
+    const { user } = await app(
+      () =>
+        json(200, {
+          merged: [],
+          refused: refusals.map(([code, details], at) => ({
+            number: 21 + at,
+            error: { code, message: "x", ...(details === undefined ? {} : { details }) },
+          })),
+          waiting: [],
+        }),
+      "expert",
+      undefined,
+      refusals.map((_, at) => item(21 + at)),
+    );
+    await accept(user);
+    const list = (await shown(() => screen.queryByText("Offen geblieben:"))).nextElementSibling;
+    const said = [...(list?.children ?? [])].map(({ textContent }) => textContent);
+    expect(said).toHaveLength(refusals.length);
+    for (const [at, [, , text]] of refusals.entries()) expect(said[at]).toMatch(text);
+  });
+
+  test("a marked proposal that is closed meanwhile loses its mark", async () => {
+    const list = [...LIST];
+    const { queryClient, user } = await app(() => json(500, {}), "expert", undefined, list);
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    expect(screen.getByRole("button", { name: "3 Vorschläge übernehmen" })).toBeDefined();
+    list[1] = item(22, { status: "merged", documentsOnly: undefined });
+    await act(() => queryClient.invalidateQueries());
+    await shown(() => screen.queryByRole("button", { name: "2 Vorschläge übernehmen" }));
+    expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
   });
 
   test("the list without the filter offers no marks", async () => {

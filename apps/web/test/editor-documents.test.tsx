@@ -10,7 +10,7 @@ import type { CodeEditorProps } from "../src/features/editor/monaco/code-editor"
 import { discardConfirmed } from "./discard";
 import { editorSettled, warmUpEditor } from "./editor-warm-up";
 import { apiErrorResponse, json, renderApp, session } from "./helpers";
-import { shown } from "./settle";
+import { queriesSettled, shown } from "./settle";
 import { workingCopySettled } from "./working-copy-probe";
 
 const surface = vi.hoisted(() => ({
@@ -241,6 +241,71 @@ describe("changing", () => {
     expect(row(target)).toBeTruthy();
     expect(editorProps().files.get(target)).toBe(TEXT);
     expect(screen.getByText(/1 Datei ungespeichert/)).toBeTruthy();
+  });
+
+  test("a folder moves with all its texts or not at all", async () => {
+    const paths = Array.from({ length: 8 }, (_, at) => `catalog/viele/${at}.md`);
+    const documents = new Map<string, string | null>([
+      ...TEXTS,
+      ...paths.map((p) => [p, `${p}\n`] as const),
+    ]);
+    let failing = true;
+    // In the second batch: the first six are there already when it fails.
+    const last = `/files/${encodeURIComponent(paths[7] as string)}`;
+    await openEditor(SYSTEMS, {
+      workspace: { ...WORKSPACE, documents },
+      routes: ({ url }) =>
+        failing && url.endsWith(last) ? apiErrorResponse(500, "internal_error") : undefined,
+    });
+    const dialog = rename("catalog/viele", "catalog/alle");
+    expect(await shown(() => within(dialog).queryByText(/ließen sich nicht laden/))).toBeTruthy();
+    expect(row("catalog/viele")).toBeTruthy();
+    expect(document.querySelector('[data-path="catalog/alle"]')).toBeNull();
+    expect(screen.queryByText(/\d Dateien? ungespeichert/)).toBeNull();
+
+    failing = false;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Umbenennen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.querySelector('[data-path="catalog/viele"]')).toBeNull();
+    for (const path of paths) {
+      expect(editorProps().files.get(path.replace("viele", "alle"))).toBe(`${path}\n`);
+    }
+    expect(screen.getByText(/8 Dateien ungespeichert/)).toBeTruthy();
+  });
+
+  test("a move that is cancelled while its text loads moves nothing", async () => {
+    let answer: (response: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const { queryClient } = await openEditor(SYSTEMS, {
+      routes: ({ url }) => (FILE_ROUTE.test(url) ? held : undefined),
+    });
+    const dialog = rename(EDI, "catalog/edi-stoerungen.md");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => {
+      answer(json(200, { commit: COMMIT, path: EDI, content: TEXT }));
+      await held;
+    });
+    await queriesSettled(queryClient);
+    expect(row(EDI)).toBeTruthy();
+    expect(document.querySelector('[data-path="catalog/edi-stoerungen.md"]')).toBeNull();
+    expect(screen.queryByText(/\d Dateien? ungespeichert/)).toBeNull();
+  });
+
+  test("a server before 0.6 lists no documents: the editor shows none and creates none", async () => {
+    await openEditor(SYSTEMS, { workspace: { ...WORKSPACE, documents: "before-0.6" } });
+    expect(row(SYSTEMS)).toBeTruthy();
+    expect(document.querySelector('[role="treeitem"][data-path$=".md"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Neue Datei" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByRole("textbox", { name: "Pfad" }), {
+      target: { value: "catalog/neu.md" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Anlegen" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(document.querySelector('[data-path="catalog/neu.md"]')).toBeNull();
   });
 
   test("a new document starts empty and can be typed at once", async () => {
