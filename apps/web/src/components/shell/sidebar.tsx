@@ -6,17 +6,18 @@ import {
   activityLabel,
   useProposalActivityCount,
 } from "../../features/proposals/activity-badge";
+import { useWaitingCount } from "../../features/waiting/queries";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { Brand, BrandFooter } from "./brand";
-import { isActiveEntry, navEntriesFor, REVIEW_ENTRY_ID } from "./navigation";
+import { isActiveEntry, MY_AREA_ENTRY_ID, navEntriesFor, REVIEW_ENTRY_ID } from "./navigation";
 
 /**
  * Main navigation: brand, then the views, the editor (Expert mode) and the review pages at the
  * current ref. `rail` is the 64px icon rail of the `Editor` designs (the user's collapse setting
  * from 780px; the narrow sheet shows the labelled entries): icons with
  * their names as accessible name and tooltip. "Prüfung" carries the count badge of the viewer's
- * proposal activity (`ActivityBadge`). The wide sidebar ends with the company name
+ * proposal activity (`ActivityBadge`), "Mein Bereich" the one of what waits for their departments. The wide sidebar ends with the company name
  * (`BrandFooter`); on the rail the name is the logo's tooltip. With
  * `onToggleRail` (the sidebar from 780px, not the narrow sheet) a 32px icon button at its foot
  * collapses it to the rail and expands it again, "Menü einklappen" / "Menü ausklappen";
@@ -37,6 +38,7 @@ export function Sidebar({
   const { audience } = useAudience();
   const routeIds = useMatches({ select: (matches) => matches.map((match) => match.routeId) });
   const activity = useProposalActivityCount();
+  const waiting = useWaitingCount(currentRef)?.count;
   return (
     <nav
       id={id}
@@ -54,8 +56,16 @@ export function Sidebar({
         const active = isActiveEntry(view, routeIds);
         const Icon = view.icon;
         const label = t(view.label);
-        const badge = view.id === REVIEW_ENTRY_ID ? activity : undefined;
-        const name = activityLabel(t, label, badge);
+        const badge =
+          view.id === REVIEW_ENTRY_ID
+            ? activity
+            : view.id === MY_AREA_ENTRY_ID
+              ? waiting
+              : undefined;
+        const name =
+          view.id === MY_AREA_ENTRY_ID && badge !== undefined && badge > 0
+            ? t("waiting.navLabel", { label, count: badge })
+            : activityLabel(t, label, badge);
         return (
           <Link
             key={view.id}

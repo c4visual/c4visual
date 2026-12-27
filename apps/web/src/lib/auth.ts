@@ -103,6 +103,14 @@ export async function requireSession(
  * decides what a new session means (`adoptSession`). `undefined`: still no session, or no answer.
  */
 export async function probeSession(queryClient: QueryClient): Promise<Session | undefined> {
+  return (await signedInNow(queryClient).catch(() => null)) ?? undefined;
+}
+
+/**
+ * Who is signed in now, asked before something goes out in a person's name: `null` for nobody.
+ * Rejects without an answer.
+ */
+export async function signedInNow(queryClient: QueryClient): Promise<Session | null> {
   try {
     return await queryClient.fetchQuery({
       queryKey: [...sessionQuery.queryKey, "probe"],
@@ -111,8 +119,9 @@ export async function probeSession(queryClient: QueryClient): Promise<Session | 
       gcTime: 0,
       retry: false,
     });
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (isUnauthenticated(error)) return null;
+    throw error;
   }
 }
 

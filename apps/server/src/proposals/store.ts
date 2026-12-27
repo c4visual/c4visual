@@ -35,11 +35,13 @@ import {
 import { readInterviewProposalListEvidence } from "../ai/interview-proposal-evidence.ts";
 import { interviewProposalSummaries } from "../ai/interview-proposal-summaries.ts";
 import { type InterviewProposalAccess, interviewProposalCondition } from "../ai/proposal-access.ts";
+import type { DepartmentKeyUsers } from "../auth/department-keyusers.ts";
 import type { Database } from "../db/client.ts";
 import {
   interviewSubmissionAttempts,
   proposalChangeSummaries,
   proposalComments,
+  proposalDocumentChecks,
   proposalEvents,
   proposalOperations,
   proposalReads,
@@ -891,22 +893,36 @@ export interface ActivityFilter {
   readonly reader: string;
   /** The caller reviews (expert, admin): count what awaits review, else 0. */
   readonly reviewer: boolean;
+  /**
+   * The KeyUsers of the departments (ids): what one of them approves (`proposal_document_checks`) awaits no reviewer, unless only its
+   * author could.
+   */
+  readonly approving: DepartmentKeyUsers;
   /** Only proposals with one of these `origin_ref`s (a grant-only reader, ADR-0023). */
   readonly originRefs?: readonly string[] | undefined;
 }
 
 /**
  * The counts of `ProposalActivity` in one query: open proposals without a review state that
- * someone else created (for a reviewer), and the reader's own proposals that are unread for
+ * someone else created and no department approves (for a reviewer), and the reader's own proposals that are unread for
  * them ({@link unreadFor}).
  */
 export async function countActivity(
   db: Database,
   filter: ActivityFilter,
 ): Promise<{ awaitingReview: number; mineWithNews: number }> {
-  const { reader } = filter;
+  const { reader, approving } = filter;
+  // `u` is the only KeyUser of the department `d`, `null` where there are several.
+  const departments = [...approving].map(([d, users]) => ({
+    d,
+    u: users.size === 1 ? [...users][0] : null,
+  }));
+  const byDepartment =
+    departments.length === 0
+      ? sql``
+      : sql` and not exists (select 1 from ${proposalDocumentChecks} as "checks" join jsonb_to_recordset(${JSON.stringify(departments)}::jsonb) as "staffed" (d text, u text) on "staffed"."d" = "checks"."department" where "checks"."number" = ${proposals.number} and "staffed"."u" is distinct from ${proposals.createdBy}::text)`;
   const awaiting = filter.reviewer
-    ? sql`count(*) filter (where ${proposals.status} = 'open' and ${proposals.reviewState} is null and ${proposals.createdBy}::text <> ${reader})`
+    ? sql`count(*) filter (where ${proposals.status} = 'open' and ${proposals.reviewState} is null and ${proposals.createdBy}::text <> ${reader}${byDepartment})`
     : sql`0`;
   const [counts] = await db
     .select({

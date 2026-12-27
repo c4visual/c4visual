@@ -248,6 +248,12 @@ choices are in the `model` of `main`, the warnings in its diagnostics.
 `setReaderReportHelp` are `admin`. All of them from a login session only (`tokenScope: none`), so the public demo's visitor is refused by rule.
 **No answer names a person or a time**, and no address names a place. `ReportableRef`: `main`, scenarios and proposals.
 
+## What waits (#573)
+
+`src/waiting.ts`: `waiting` (`GET /refs/:ref/waiting?for=`, a department or `experts`) and `waitingCount`, both `keyuser` and session only, since the list
+holds readers' reports; `:ref` is a `WritableRef`. `WaitingEntry` is one union for every kind, later ones included; `ref` is `null` for a kind that belongs to no
+version. `complete: false`: the server still works something out, ask again soon.
+
 ## Process comments (ADR-0044)
 
 `src/process-comments.ts`: `listProcessComments` and `processCommentCounts` (`read`),

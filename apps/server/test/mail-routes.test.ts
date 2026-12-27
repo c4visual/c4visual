@@ -283,6 +283,9 @@ describe("the switches, the audit log and the interview's consent", () => {
       data: { commit },
       at: new Date(Date.now() - 11 * 60_000),
     });
+    // Who decides on it is worked out in the background (ADR-0051), before the mail is due as a rule.
+    await get(server, "/api/v1/proposals", admin.cookie);
+    await server.app.proposals.approvalsSettled();
     await server.app.mail.tick();
 
     // Older than the digest window: queued and sent in the same round, to the admin only.

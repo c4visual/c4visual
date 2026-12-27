@@ -66,15 +66,21 @@ export function ProcessRail(props: {
     readonly count: number;
     readonly panel: (visible: boolean) => ReactNode;
   };
+  /** Open at this tab, whatever this browser remembers, and without changing what it remembers. */
+  readonly openAt?: RailTab;
   /** After the rail opened or collapsed: the page fits the diagram to its new width. */
   readonly onToggle: () => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const { comments, instructions } = props;
-  const [open, setOpen] = useState(() => readPreference(OPEN_PREFERENCE) === "open");
-  const [chosenTab, setChosenTab] = useState<RailTab>(() =>
-    readPreference(TAB_PREFERENCE) === "instructions" ? "instructions" : "comments",
+  const [open, setOpen] = useState(
+    () => props.openAt !== undefined || readPreference(OPEN_PREFERENCE) === "open",
+  );
+  const [chosenTab, setChosenTab] = useState<RailTab>(
+    () =>
+      props.openAt ??
+      (readPreference(TAB_PREFERENCE) === "instructions" ? "instructions" : "comments"),
   );
   const tab = comments === undefined ? "instructions" : chosenTab;
   const [opened, setOpened] = useState(open);

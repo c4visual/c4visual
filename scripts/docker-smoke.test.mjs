@@ -3,7 +3,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { isDocumentPath } from "../packages/model/src/document-files.ts";
 import {
   backupBundleArgs,
@@ -17,6 +17,7 @@ import {
   parseBlobIds,
   parseChecksums,
   processStart,
+  reportAsReader,
 } from "./docker-smoke.mjs";
 
 test("defaults: build, port 3999, project c4visual-smoke, image c4visual:smoke, tear down", () => {
@@ -222,6 +223,36 @@ test("the documents are checked against the example, so an older release without
   for (const name of ["fillRelease", "createProposals", "gitPush"]) {
     expect(body(name), name).not.toMatch(/\.md\b/);
   }
+});
+
+test("a reader's report: at the ERP of an example without documents, and no route only when the server says so", async () => {
+  const example = fileURLToPath(new URL("../examples/muster-fertigung", import.meta.url));
+  expect(exampleFiles(example).some(({ content }) => /^\s*system erp "/m.test(content))).toBe(true);
+  const sent = [];
+  let refusal;
+  vi.stubGlobal("fetch", async (_url, { method, body }) => {
+    if (method === "GET") return Response.json({ open: [{ count: 1 }] });
+    sent.push(JSON.parse(body).element);
+    return refusal === undefined
+      ? new Response(null, { status: 204 })
+      : Response.json({ code: refusal, message: "No" }, { status: 404 });
+  });
+  const log = vi.spyOn(console, "log").mockReturnValue();
+  try {
+    expect(await reportAsReader("", "c", null)).toEqual([{ count: 1 }]);
+    expect(await reportAsReader("", "c", { approval: null, basis: [] })).toEqual([{ count: 1 }]);
+    expect(sent).toEqual(["element:erp", "document:logistik.lieferung_annehmen"]);
+    refusal = "not_found";
+    expect(await reportAsReader("", "c", null)).toBeNull();
+    refusal = "element_not_found";
+    await expect(reportAsReader("", "c", null)).rejects.toThrow("element_not_found");
+  } finally {
+    log.mockRestore();
+    vi.unstubAllGlobals();
+  }
+  // The upgrade's example, not this checkout's, says whether there is a document.
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  expect(source).toContain("await reportAsReader(cookie, before.main, before.document)");
 });
 
 test("processStart reads field 22 of /proc/<pid>/stat, whatever the command's name holds", () => {

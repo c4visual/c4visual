@@ -497,7 +497,7 @@ heraus.
 ### E-Mail-Benachrichtigungen
 
 Ist Mail eingerichtet, verwendet C4visual die E-Mail-Adresse aus der Anmeldung einer Person für
-drei Arten von Mails: zu Vorschlägen, die Einladung zu einem Interview (auch an eine Adresse, deren
+vier Arten von Mails: zu Vorschlägen, eine wöchentliche Zusammenfassung dessen, was wartet, die Einladung zu einem Interview (auch an eine Adresse, deren
 Person sich noch nicht angemeldet hat, wie der Experte oder Admin sie eingegeben hat) und die
 wöchentlichen Wertstrom-Bewertungen. Was eine Mail enthält, wer eine erhält und
 was die Datenbank aufbewahrt, steht unter

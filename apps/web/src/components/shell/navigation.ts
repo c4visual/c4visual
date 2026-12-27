@@ -166,6 +166,9 @@ export const ARCHITECTURE_TABLES = [
   readonly roles?: readonly string[];
 }[];
 
+/** The id of "Mein Bereich", the entry with the number of what waits for the viewer's departments (#573). */
+export const MY_AREA_ENTRY_ID = "myArea" satisfies ViewEntry["id"];
+
 /** The id of "Stammdaten", the entry the palette lists its tab "Bewegungsdaten" after. */
 export const MASTER_DATA_ENTRY_ID = "masterData" satisfies ViewEntry["id"];
 

@@ -290,7 +290,16 @@ const approvalBase = {
  */
 export const ProposalApproval = z.discriminatedUnion("by", [
   z.object({ by: z.literal("checking"), ...approvalBase }),
-  z.object({ by: z.literal("department"), department: OrgKeySchema, ...approvalBase }),
+  z.object({
+    by: z.literal("department"),
+    department: OrgKeySchema,
+    /**
+     * `true` when the author is the only KeyUser of the department: they may approve it, but the Experts are asked for a second look, so nothing
+     * says that it waits for the department. Left out for every other one (#573).
+     */
+    asksExperts: z.literal(true).optional(),
+    ...approvalBase,
+  }),
   z.object({ by: z.literal("experts"), reason: ExpertsOnlyReason, ...approvalBase }),
 ]);
 
@@ -548,11 +557,13 @@ export const CommitMessage = z.string().trim().min(1).max(4000).regex(NO_NUL, "N
  * rename refactoring maps the base findings through them, and the commit gets one
  * `C4visual-Renamed-Key` trailer per entry; the editor's recorded moves map the findings of a
  * moved file, also of one edited as well (`invalid_changes` `invalid-moved-path` for an entry that
- * pairs no deleted path with an upsert of a new path).
+ * pairs no deleted path with an upsert of a new path). `requestId`: the same body sent again by the same person, after an
+ * answer that was lost, answers the proposal the first one made; with another body it is `conflict`.
  */
 export const CreateProposalRequest = z.strictObject({
   /** Left out, or `changes`: a change set (`CreateOperationsProposalRequest` is the other source). */
   source: z.literal("changes").optional(),
+  requestId: z.uuid().optional(),
   title: ProposalTitle,
   description: ProposalDescription.optional(),
   target: WritableRef,

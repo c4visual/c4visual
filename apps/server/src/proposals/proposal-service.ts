@@ -41,6 +41,7 @@ import {
   type ScenarioFollowState,
   type ScenarioProposalFollow,
   type ScenarioProposalResponse,
+  type SessionUser,
 } from "@c4visual/api-contract";
 import {
   type CompanyModel,
@@ -68,6 +69,7 @@ import {
   requireLiveProposalLogin,
 } from "../ai/proposal-access.ts";
 import { branchCreatedAt } from "../audit/store.ts";
+import { departmentKeyUsers, hasOtherKeyUser } from "../auth/department-keyusers.ts";
 import {
   authorizeChange,
   type MaintainedByChange,
@@ -108,7 +110,13 @@ import {
   recordReviewStatusChanges,
 } from "../write/review-status-log.ts";
 import { PROPOSAL_TRAILER } from "../write/trailers.ts";
-import { ApprovalAnswers, type ApprovalQuestion, proposalApprovalOf } from "./approval-answers.ts";
+import {
+  ApprovalAnswers,
+  type ApprovalQuestion,
+  approverOf,
+  type KeptAnswer,
+  proposalApprovalOf,
+} from "./approval-answers.ts";
 import {
   type CommentRecord,
   commentIdOf,
@@ -653,6 +661,29 @@ export interface ProposalRefLabel {
  * recovery of half-done writes ({@link ProposalRecovery}) and the interview's submission
  * ({@link InterviewSubmissions}), on what all three share ({@link ProposalCore}).
  */
+/** An open proposal as the list of what waits needs it. */
+export interface OpenForApproval {
+  readonly row: ProposalRow;
+  readonly author: SessionUser;
+  /** Who decides on it; `undefined` while nothing is known. */
+  readonly answer: KeptAnswer | undefined;
+  /** Whether `answer` is for the present heads; else the new one is being worked out. */
+  readonly current: boolean;
+  /** All it changes are documents, as far as is known. */
+  readonly aboutDocuments: boolean;
+  /** Who asked the open Rückfrage, and when. */
+  readonly question: { readonly by: SessionUser; readonly at: string } | undefined;
+}
+
+/** Open proposals looked at for the list of what waits: far more than any install has open. */
+const OPEN_PROPOSALS_MAX = 2000;
+
+const questionOf = (row: ProposalRow, branches: ReadonlyMap<string, string>): ApprovalQuestion => ({
+  row,
+  head: branches.get(row.ref) ?? row.headCommit,
+  targetHead: branches.get(row.targetRef) ?? null,
+});
+
 export class ProposalService {
   private readonly core: ProposalCore;
   private readonly interviews: InterviewSubmissions;
@@ -692,6 +723,58 @@ export class ProposalService {
   /** Waits until every asked question of who approves a proposal is answered: for tests. */
   approvalsSettled(): Promise<void> {
     return this.approvals.idle();
+  }
+
+  /**
+   * The open proposals that a list of what waits is made of (#573), oldest first, each with who decides on it as far as that is known
+   * (`ApprovalAnswers.latest`): one listing of the branches, no compile and no merge.
+   */
+  async openForApproval(): Promise<OpenForApproval[]> {
+    await this.recovery.finishMergesOnList();
+    const records = await listProposalRecords(this.db, {
+      status: ["open"],
+      limit: OPEN_PROPOSALS_MAX,
+    });
+    if (records.length === 0) return [];
+    const branches = await this.branchHeads();
+    const [latest, facts] = await Promise.all([
+      this.approvals.latest(records.map(({ row }) => questionOf(row, branches))),
+      loadListRowFacts(
+        this.db,
+        records.map(({ row }) => row).filter(({ reviewState }) => reviewState !== null),
+      ),
+    ]);
+    return records
+      .map((record): OpenForApproval => {
+        const { row } = record;
+        const { answer, current = false } = latest.get(row.number) ?? {};
+        return {
+          row,
+          author: record.createdBy,
+          answer,
+          current,
+          aboutDocuments: record.aboutDocuments || approverOf(answer) !== undefined,
+          question: facts.changesRequests.get(row.number),
+        };
+      })
+      .reverse();
+  }
+
+  /** Who decides on the open proposals `rows` at their present heads, for the mails: one still being worked out is absent. */
+  async decided(rows: readonly ProposalRow[]): Promise<ReadonlyMap<number, KeptAnswer>> {
+    if (rows.length === 0) return new Map();
+    const branches = await this.branchHeads();
+    return this.approvals.decided(rows.map((row) => questionOf(row, branches)));
+  }
+
+  /** A branch moved: the answers of the open proposals are worked out again soon, whether or not somebody looks. */
+  refsMoved(): void {
+    this.approvals.refsMoved(() => this.openForApproval());
+  }
+
+  private async branchHeads(): Promise<ReadonlyMap<string, string>> {
+    const branches = await (await this.workspace()).listBranches();
+    return new Map(branches.map(({ name, commit }) => [name, commit]));
   }
 
   /** Stops the work in the background and waits for what is under way. */
@@ -1438,9 +1521,9 @@ export class ProposalService {
 
   /**
    * The reader's proposal activity (in-app notifications, ADR-0023): `awaitingReview`, the open
-   * proposals without an open 'Rückfrage' that someone else created (Experts and admins; 0 for
-   * every other reader), and `mineWithNews`, the reader's own proposals that are unread for them.
-   * One query, no git call, after the half-done merges are finished as for {@link list}
+   * proposals without an open 'Rückfrage' that someone else created and that no KeyUser but their author approves
+   * (ADR-0051, as last worked out; Experts and admins; 0 for every other reader), and `mineWithNews`, the reader's own proposals that are unread for them.
+   * No git call, after the half-done merges are finished as for {@link list}
    * ({@link ProposalRecovery.finishMergesOnList}), so a merged proposal never counts as awaiting
    * review. Read rights as for {@link list}: a grant-only principal counts only its own grant's
    * proposals.
@@ -1451,9 +1534,11 @@ export class ProposalService {
     const { principal, transport } = reader;
     authorize(principal, { action: "read", paths: [], transport });
     await this.recovery.finishMergesOnList();
+    const reviewer = principal.role !== null && hasRole(principal.role, "expert");
     return countActivity(this.db, {
       reader: principal.userId,
-      reviewer: principal.role !== null && hasRole(principal.role, "expert"),
+      reviewer,
+      approving: reviewer ? await departmentKeyUsers(this.db) : new Map(),
       originRefs: readableOriginRefs(principal, transport) ?? undefined,
     });
   }
@@ -3428,10 +3513,18 @@ export class ProposalService {
   ): Promise<ReadonlyMap<number, ProposalApproval>> {
     const open = questions.filter(({ row }) => row.status === "open");
     const kept = await this.approvals.kept(open);
+    const byDepartment = [...kept.values()].some((answer) => "department" in answer);
+    const keyUsers = byDepartment ? await departmentKeyUsers(this.db) : new Map();
     return new Map(
       open.map(({ row }) => [
         row.number,
-        proposalApprovalOf(kept.get(row.number), reader.principal, reader.transport, row.targetRef),
+        proposalApprovalOf(
+          kept.get(row.number),
+          reader.principal,
+          reader.transport,
+          row.targetRef,
+          (department) => !hasOtherKeyUser(keyUsers, department, row.createdBy),
+        ),
       ]),
     );
   }

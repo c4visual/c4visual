@@ -129,7 +129,7 @@ export const proposalFields = {
   stale: flag.describe("The target moved since it was created or refreshed."),
   commentCount: count.describe("Comments in its thread (get_proposal lists them)."),
   changesRequested: flag.describe(
-    "An Expert's 'Rückfrage' (request for changes) is open: answer it, e.g. with propose_change and `proposal`.",
+    "A reviewer's 'Rückfrage' (request for changes) is open: answer it, e.g. with propose_change and `proposal`.",
   ),
 };
 

@@ -19,12 +19,15 @@ address and gets no mail.
 
 | What happened | Who gets a mail |
 |---|---|
-| A new proposal (from the app, an MCP client, a git push or an interview) | every Expert and admin, not its author |
+| A new proposal (from the app, an MCP client, a git push or an interview) | every Expert and admin, not its author. A proposal that changes nothing but documents of one department goes to the **key users of that department** instead. If the author is its only key user, or it has none, the Experts and admins get it |
+| Somebody else has to decide on an open proposal now, because a commit was added or its target moved | those who decide now, once for each proposal |
+| A proposal its department could approve conflicts with its target | every Expert and admin, once for each proposal |
+| Something new came under „To do“ in the last week | the key users of the department; for documents about systems and departments without a key user the Experts and admins. **One summary on Monday**, with numbers only |
 | Somebody who may decide on the proposal marked a comment as Rückfrage („Changes requested“): an Expert, an admin or, for documents of their department, a key user | the proposal's author |
 | Someone else commented | the author |
 | The author replied | everyone who asked a Rückfrage on that proposal |
 | The proposal was accepted or declined | the author |
-| Someone brought in Word files | every Expert and admin, not the person who brought them in: **one mail for the whole import**, with the number of proposals and a link to them |
+| Someone brought in Word files | the key users of the departments concerned, else every Expert and admin, not the person who brought them in: **one mail for the whole import**, with the number of proposals and a link to them |
 | Proposals of a Word import were accepted or declined | their author, collected in the same way |
 | An Expert updated the proposal to the current state (a refresh) | the author |
 | An Expert or admin invited someone to an interview | the invited person: their account's address, or the address an invitation for someone who has not signed in yet waits for |
@@ -33,7 +36,8 @@ address and gets no mail.
 
 - **Never about one's own action**, and only to people who may open the proposal: their role is
   checked when the mail is queued and again when it is sent. A review request also goes out only
-  while the person is still an Expert or admin and the proposal is still open.
+  while the proposal is still open and the person still decides on it. C4visual needs a moment to work out who does; if it cannot within ten
+  minutes, it asks the Experts.
 - **One mail per person and proposal in 10 minutes.** Everything that happens on one proposal
   within 10 minutes arrives as one mail, 10 minutes after the first event. A Rückfrage with three
   comments is one mail, not three. The proposals of one Word import count as one here: at most one mail per person
@@ -47,10 +51,15 @@ address and gets no mail.
   changes to my proposal“ („Per E-Mail Bescheid geben, wenn es zu meinem Vorschlag eine Rückfrage
   gibt“) when they start the interview. It is off by default, and it covers only the Rückfrage.
 - **Each person turns mails off** in the account menu (their initials, top right) →
-  „Notifications“ („Benachrichtigungen“): one switch for review requests (Experts and admins),
+  „Notifications“ („Benachrichtigungen“): one switch for review requests and the weekly summary (key users, Experts and admins),
   one for activity on their own proposals. Both are on by default. An interview participant
   without another role who did not tick the box sees no switch there, only that no mail was
   agreed.
+
+- **The weekly summary** comes on Mondays from 05:00 UTC, and only when something was added since the Monday before: a document to approve, a Rückfrage, a
+  reader's report, a changed step. It names how many of each wait, on `main` and in scenarios together, and has one link. It never contains a title, a text, a report or
+  a name. Reports and changed steps send no mail of their own. The first Monday after the upgrade, after you turned mail on or after a person got their role
+  only takes note of what waits.
 
 - **An interview invitation** goes out once, shortly after the invitation, while it still waits:
   not for a KeyUser's own interview, not once the person has begun, not after a revoke or the
@@ -69,7 +78,7 @@ address and gets no mail.
   quiet week (`main` unchanged) or a schedule that rests while the assistant is off. Both are in
   the person's language, else the workspace's.
 
-The in-app notifications (the badge at „Review“, the unread markers, „My proposals“) work with or
+The in-app notifications (the numbers at „Review“ and „My area“, „To do“, the unread markers, „My proposals“) work with or
 without mail.
 
 ## What changes with release 0.6.1
@@ -188,7 +197,8 @@ The log lines are `mail sent`, `mail delivery failed` (with the server's answer,
   mail was queued, with its kind, the proposal and the recipient, and each test mail with the
   admin who sent it. It never records an address or a mail's text.
 - The **outbox** in the database holds, per waiting notification, the person's user id, the
-  proposal's number and the kind; no address and no text. A sent entry is deleted after a day, a
+  proposal's number, the kind and whose turn it is; no address and no text. For each open proposal it keeps who was told, for the
+  weekly summary per person the Monday and short check sums of what waited then. A sent entry is deleted after a day, a
   waiting one with its person or proposal. A waiting invitation mail holds only which invitation
   and the department's name; it is deleted once sent or with its invitation, and its queueing is
   in the audit log (kind „Interviews“), without the address. A waiting mail about a scheduled
@@ -227,4 +237,4 @@ local development (`pnpm dev`) publish the SMTP port as well (`-p 127.0.0.1:1025
 
 Remove `C4V_SMTP_URL` (or `C4V_SMTP_URL_FILE`) and `C4V_MAIL_FROM` from `.env` and restart.
 Nothing is sent while it is off. When mail is turned on again, what happened in the last 24 hours
-is still mailed; anything older is skipped.
+is still mailed; anything older is skipped, and so is what changed meanwhile about who decides on open proposals.

@@ -29,7 +29,7 @@ export const listProposalsTool = defineTool({
   name: "list_proposals",
   title: "List proposals",
   description: [
-    "Lists change proposals (proposed changes that an Expert reviews and merges), newest first. Default: the open ones; `mine` keeps the ones you created, `changesRequested` the ones where a reviewer's 'Rückfrage' (request for changes) waits for an answer.",
+    "Lists change proposals (proposed changes on which a person decides in the app), newest first. Default: the open ones; `mine` keeps the ones you created, `changesRequested` the ones where a reviewer's 'Rückfrage' (request for changes) waits for an answer.",
     "Read one with get_proposal (description, timeline, review comments); read its files with list_files and get_file with `ref` = the proposal's ref; add to an open proposal of yours with propose_change and `proposal`.",
     "Returns { proposals: [{ number, ref, title, status, target, origin, departments?, catalog?, by, mine?, createdAt, updatedAt, head, stale?, commentCount, changesRequested?, unread? }], nextCursor?, names }: departments = org keys of the departments whose files it changes, and those its setMaintainedBy operations name while it changes a catalog file; unread = something happened since you last read it.",
     'Example: list_proposals {"mine":true} -> {"proposals":[{"number":42,"ref":"proposal/42","title":"Einkauf nutzt das Lieferantenportal","status":"open","target":"main","origin":"mcp","departments":["org:einkauf"],"by":"Anna Huber","mine":true,"createdAt":"2026-11-06T09:12:00.000Z","updatedAt":"2026-11-06T10:30:00.000Z","head":"7d3e…","commentCount":1,"changesRequested":true,"unread":true}],"names":{"org:einkauf":"Einkauf"}}',

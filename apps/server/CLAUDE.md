@@ -128,6 +128,7 @@ src/comments/        process comments (ADR-0044)
 src/reader-reports/  reports of readers (ADR-0052)
 src/pictures/        documents' pictures (ADR-0049)
 src/documents/       documents' approvals and facts, search
+src/waiting/         what waits for whom (#573)
 src/word-imports/    Word files being brought in (ADR-0049)
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
@@ -174,6 +175,7 @@ Read the note before changing what its line names.
 - [Reports of readers (ADR-0052)](notes/reader-reports.md): `reader-reports/` or an `anonymous` route.
 - [Pictures of documents](notes/pictures.md): `pictures/`.
 - [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
+- [What waits](notes/what-waits.md): `waiting/`.
 - [Search in documents](notes/document-search.md): `documents/search*`.
 - [Snapshots (ADR-0004)](notes/snapshots.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): `mail/`.

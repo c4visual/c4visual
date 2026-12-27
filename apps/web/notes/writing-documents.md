@@ -38,6 +38,15 @@ taken.
 **Drafts** (`document-draft.ts`) use the store of the `.c4v` editor (`lib/drafts.ts`) under a slot of their own, one per
 document and version, and per place for new ones; a sign-out removes them too. They hold the text the work started from.
 
+The editor stays once it is open (`started`): when the proposal is closed, the version gone or the right to write there over
+(`ended`), saving is off, a note says why, and the text can be copied. Opened later, such an address and that of a deleted
+document show the draft to copy (`KeptDraft`). A draft of a renamed document moves to the present key, from the old address
+and from the new one (`renamedDraftQuery`, by the answer of `documentLink`), never over a draft that is there.
+
+**Who saves:** before every save the dialog asks who is signed in (`signedInNow`). For somebody else than the person it opened for,
+or nobody, nothing is sent: „Speichern und freigeben“ records its sender as writer and approver. The same change sent
+again, after an answer that was lost, carries the same `requestId` (`useRequestIds`), so it finds the proposal it made.
+
 **Pictures** go to the store when „Einfügen“ is pressed, before the text is saved: an unused one is tidied up after
 30 days. The dialog shows the file as a `data:` address, since the CSP allows no `blob:`. A paste with words in it is text,
 though Word puts a picture beside it.

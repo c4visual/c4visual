@@ -738,6 +738,39 @@ the visual order. No new colour or shape.
   (ADR-0026). Unchecking the last department shows "danach: keine Abteilung"; the leading system
   and the attributes stay IT's.
 
+### Zu erledigen
+
+*What waits for my department?* A panel on top of Mein Bereich (#573), across its whole width, for the department's KeyUsers and for
+Experts and admins, in Key-User and Expert mode. Its entries, by kind in this order, each with the way to where it is settled:
+
+1. **Zur Freigabe:** proposals the department can approve, „Prüfen und freigeben“. One that conflicts with its target stays, without that
+   button, and says that an Expert resolves the conflict first.
+2. **Offene Rückfragen** on such proposals, with the person who has to answer.
+3. **Hinweise von Lesern** ([Reports of readers](#reports-of-readers)), one entry for each element or step. Never the text.
+4. **Schritt geändert, Text prüfen:** approved texts whose step changed since; in a department without a KeyUser also taken-over ones an
+   Expert confirmed.
+5. **Zusammen mit dem Schritt geändert:** texts an Expert took over in the very commit that changed their step, with „Gilt weiterhin“. When the
+   step has changed once more since, the entry says so and leads to the document, where it can be confirmed.
+
+- An entry goes once it is settled. More than five of a kind fold behind „Alle n anzeigen“.
+- **All other taken-over texts are only a number**, with a link for each list of „Anleitungen“ and state, the filter set. They are
+  an offer, not a task: with nothing else left the panel says „Nichts wartet.“ and still shows them.
+- **The list belongs to the open version.** One line for each other one, `main` or a scenario, names how many proposals, places with reports and texts with
+  a changed step wait there, and opens Mein Bereich in it. A proposal or a snapshot has no list.
+- **The number at „Mein Bereich“** in the sidebar counts the entries of all departments the viewer is a KeyUser of.
+  A line names each other department of the viewer in which something waits.
+- **„Zu prüfen“** keeps the findings, grouped by what they are about.
+- **At „Prüfung“** Experts and admins have the same list as a tab: documents about systems, departments without a KeyUser, proposals about documents of
+  several departments, those whose conflict they resolve, and those the only KeyUser of a department made. The author has these in the own list as
+  well and may approve them there; „Meine Vorschläge“ and the review page say „in Prüfung bei der IT“.
+- While the server still works out who approves a proposal the panel says that the list completes itself.
+
+| Mode | Sees | Does |
+|---|---|---|
+| Management | One line for a KeyUser of the department that Key-User mode shows it; no panel, no number, no tab | Switches the mode |
+| KeyUser | The panel of the own departments and the number | Approves, answers, confirms |
+| Expert | The panel of every department, the tab at „Prüfung“ | Resolves conflicts, confirms for systems and departments without a KeyUser |
+
 ### Meine Vorschläge
 
 *A KeyUser sees what happened to their proposals.* A section of Mein Bereich with the latest own
@@ -749,7 +782,7 @@ opens the full list. A new proposal tops the list.
 | Mode | Sees | Does |
 |---|---|---|
 | Management | Not shown: Management mode hides the section, whatever the role. Key-User and Expert mode show it to KeyUsers, Experts and admins; viewers cannot propose ([ADR-0023](../adr/0023-change-proposal-workflow.md)), so they never get it | Nothing; own proposals are still in [Prüfung](#prüfung-proposals-and-local-elements) |
-| KeyUser | Status chips "in Prüfung bei der IT", for one a department can approve "wartet auf Freigabe durch <Abteilung>" (#570), **"Rückfrage"** with the line "Rückfrage von <Name> · <Zeit>" while a question is open, "übernommen", "abgelehnt", "zurückgezogen" | Opens a proposal to reply, change, refresh or withdraw it |
+| KeyUser | Status chips "in Prüfung bei der IT", for one a department can approve "wartet auf Freigabe durch <Abteilung>" (#570), unless the viewer is its only KeyUser and IT is asked, **"Rückfrage"** with the line "Rückfrage von <Name> · <Zeit>" while a question is open, "übernommen", "abgelehnt", "zurückgezogen" | Opens a proposal to reply, change, refresh or withdraw it |
 | Expert | Not drawn; the same section and chips | Opens a proposal |
 
 ### Process editor
@@ -838,8 +871,8 @@ as in the views, and the diagnostics delta against the loaded commit ("Änderung
 ### Prüfung: proposals and local elements
 
 *Everyone follows change proposals; Experts review and merge them, and a department approves those about its documents.* One nav entry "Prüfung" for
-every role, with a count badge of what waits for the viewer, at `/r/$ref/review` with two tabs:
-**Vorschläge** and **Lokale Elemente**. The ref switcher shows a proposal as `#10 · <title>`.
+every role, with a count badge of what waits for the viewer (for Experts without what a department approves), at `/r/$ref/review` with the tabs
+**Vorschläge** and **Lokale Elemente**, for Experts and admins also **[Zu erledigen](#zu-erledigen)**. The ref switcher shows a proposal as `#10 · <title>`.
 
 - **Vorschläge:** a list (open or closed; filters by department, content, origin and target; „nur Dokumente“ marks a proposal
   about documents alone) with number,
@@ -1205,7 +1238,7 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   anything else; a new one; one whose own text changed. When `main` changed the text of a listed document as well, the row says so,
   also after the scenario was updated from `main` and kept its own text, with „Texte vergleichen“; so does the row of a document the scenario removed. A moved shape, another order and a renamed key touch nothing.
 - **One state for each**, the first that applies: „Liegt woanders“ (`url`), „Wartet auf Freigabe“ (an open proposal for this
-  version changes it, with a link; in the list of a proposal every document it changes itself), „Nicht überarbeitet“ (it shows the mark, and since the
+  version changes it, with a link; in the list of a proposal every document it changes itself, except what a proposal made from a scenario has unchanged from there), „Nicht überarbeitet“ (it shows the mark, and since the
   older version nobody changed or confirmed the text), „Schritt seither geändert“, „Übernommen“, „Fertig“. A text that is missing or cannot be read is „Nicht überarbeitet“ and says why. „Was der Stand bedeutet“ below the table explains each. A removed document stands last without one.
 - **„Fehlt“:** a changed process on a value stream without a work instruction, whatever is chosen about the warnings
   ([below](#who-is-warned-about-missing-work-instructions)).

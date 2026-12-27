@@ -82,6 +82,9 @@ gone it does not describe. `asPresent` leaves one name of several: the likeliest
 `settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts without a record. The states are kept in
 memory by head, target and `revision`: every ref update and every stored record raises it (`recordsChanged`).
 
+**`textsAt`** is the same for the list of what waits (#573, [what-waits.md](what-waits.md)), with the standing itself. `recordsAt(head)` says whether something was stored since that
+may count there: what an update records counts at its own head only (`recordsChanged(head)`), everything else everywhere.
+
 **`DocumentConfirmations`** (`confirmations.ts`) is the one writer of `document_confirmations`. No `authorizeChange`: no file changes, as
 with process comments. `confirm` in the answer of `documentText` is a hash of the text, the present facts by key and
 the steps shown as gone; the click sends it back, so a change nobody saw is refused.
@@ -102,4 +105,7 @@ with the target is done anew. A text or a declaration that differs counts, a new
 (`model/document-updates.ts`) tells which texts `main` had changed as well before the last update.
 
 **In a proposal** a text word for word as in the branch it is for has the approval from there; one the proposal did not
-touch has that of its own start; every other one has none, also a text of long ago (`beforeProposal`).
+touch has that of its own start; every other one has none, also a text of long ago (`beforeProposal`). In a proposal made from a
+scenario a text word for word as at `source_head` was let in there and keeps that state; what the scenario got since counts once the proposal
+follows. "Betroffene Dokumente" marks as waiting only what differs from the target and from `source_head` in the same field (`differAlike`).
+Who may approve such a proposal is another question (ADR-0051).

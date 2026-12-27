@@ -17,18 +17,23 @@ Abteilung entscheiden ([Wer einen Text freigegeben hat](../operate/documents.md#
 
 ## Finden, was auf Sie wartet
 
-1. Öffnen Sie **Prüfung** in der Navigation; das Abzeichen zählt, was für Sie neu ist. Die Seite hat
-   die Reiter **Vorschläge**, **Lokale Elemente** und, für Experten und Admins, solange der
+1. Öffnen Sie **Prüfung** in der Navigation; das Abzeichen zählt, was für Sie neu ist, ohne die Vorschläge, die eine Abteilung selbst freigibt. Die Seite hat
+   die Reiter **Vorschläge**, **Zu erledigen** (siehe unten), **Lokale Elemente** und, für Experten und Admins, solange der
    KI-Assistent eingeschaltet ist, **Interviews** (bei ausgeschaltetem Assistenten bleibt er, solange
    eine Einladung noch offen ist, damit Sie sie widerrufen können). Hat Ihr Admin E-Mail eingerichtet, erreichen Sie ein neuer Vorschlag und die
    Antwort eines Autors auf Ihre Rückfrage auch per Mail; Sie schalten das im Kontomenü unter
-   **Benachrichtigungen** ab.
+   **Benachrichtigungen** ab. Ein Vorschlag, den eine Abteilung freigibt, geht stattdessen an ihre Key-User; Sie bekommen eine Mail, wenn er in einen
+   Konflikt gerät oder jemand mehr als Dokumente darin ändert.
 2. Die Liste zeigt die offenen Vorschläge aller Abteilungen, die zuletzt aktualisierten zuerst, mit
    **Nr.**, **Vorschlag**, **Von**, **Abteilungen**, **Herkunft**, **Ziel**, **Aktualisiert** und
    **Kommentare**; ● markiert, was Sie noch nicht gelesen haben. *Offen · 5* und *Geschlossen · 8*
    zählen die Vorschläge unter den übrigen Filtern.
 3. Grenzen Sie die Liste mit **Status**, **Abteilung**, **Inhalt**, **Herkunft**, **Ziel** und **Auswahl**
    (**Alle**, **Meine**) ein; **Filter zurücksetzen** hebt die Filter auf.
+
+**Zu erledigen** zeigt, wofür keine Abteilung zuständig ist: Vorschläge und geänderte Texte zu Systemen und von Abteilungen ohne Key-User, Hinweise von
+Lesern zu Systemen und Schnittstellen, Vorschläge zu Dokumenten, deren Konflikt nur Sie lösen können, und Vorschläge, für die es in der Abteilung keinen zweiten Key-User gibt, der sie ansehen könnte. Es funktioniert wie die Liste, die eine Abteilung in
+**Mein Bereich** hat ([Abarbeiten, was wartet](keep-your-department-current.md#abarbeiten-was-wartet)).
 
 Die Status-Chips:
 
@@ -378,7 +383,8 @@ wird. MCP-Clients lesen dieselbe Liste mit `list_process_comments`
 | Commits hinzufügen, ohne Konflikt aktualisieren | | Eigene Vorschläge (nicht aus einem Interview), eigene Abteilung | ✓ |
 | Zurückziehen | | Eigene Vorschläge (nicht aus einem Interview) | Eigene Vorschläge (nicht aus einem Interview) |
 | Titel und Beschreibung bearbeiten | | Eigene Vorschläge (nicht aus einem Interview) | ✓ |
-| Rückfrage, ablehnen, übernehmen, Konflikte lösen | | | ✓ |
+| Rückfrage, ablehnen, übernehmen | | Nur Dokumente der eigenen Abteilung | ✓ |
+| Konflikte lösen | | | ✓ |
 | Lokale Elemente übernehmen und zuordnen | | | ✓ |
 | Zum Interview einladen | | | ✓ |
 | Kommentare anderer löschen | | | Admin |

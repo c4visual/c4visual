@@ -1250,6 +1250,67 @@ describe("the operator guides agree with the code (#430)", () => {
     }
   });
 
+  test("who decides on a document's proposal: a key user of the department too (ADR-0051)", () => {
+    // Each place told an Expert's review for every proposal of its kind, documents included.
+    const threat = (file) =>
+      read(file)
+        .split("\n")
+        .find((text) => /^\| .*Prompt[- ]injection/i.test(text)) ?? "";
+    const paragraph = (file, start) =>
+      (
+        read(file)
+          .split(/\n(?:\n|\d\. )/)
+          .find((text) => text.includes(start)) ?? ""
+      ).replace(/\s+/g, " ");
+    for (const { prefix, locale } of GUIDE_LOCALES) {
+      const german = locale === "de";
+      const { wordImport } = JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`));
+      const department = `${prefix}use/keep-your-department-current.md`;
+      for (const [place, text] of [
+        ["threat model", threat(`${prefix}operate/security.md`)],
+        [
+          "MCP clients",
+          paragraph(
+            `${prefix}model/expert-tools.md`,
+            german
+              ? "KI-Assistenten und andere MCP-Clients"
+              : "AI assistants and other MCP clients",
+          ),
+        ],
+        ["Word import", wordImport.page.saveHelp],
+        [
+          "Word import guide",
+          paragraph(
+            department,
+            german ? "**12 Dokumente vorschlagen**" : "**Propose 12 documents**",
+          ),
+        ],
+      ]) {
+        expect(text, `${prefix} ${place}`).toMatch(german ? /Experte/ : /expert/i);
+        expect(text, `${prefix} ${place}`).toMatch(/key-?\s?user/i);
+      }
+      expect(wordImport.page.subtitle).toMatch(german ? /Abteilung/ : /department/);
+    }
+  });
+
+  test("what a public demo refuses in the database names the confirmations of documents", () => {
+    for (const { prefix, locale } of GUIDE_LOCALES) {
+      const [reports, confirmations] =
+        locale === "de" ? [/Hinweise? /, /Bestätigung/] : [/reports? of/, /confirmation/];
+      const row = read(`${prefix}operate/public-demo.md`)
+        .split("\n")
+        .find((text) => /^\| (?:A database that|Eine Datenbank, die)/.test(text));
+      const overview = read(`${prefix}operate/security.md`)
+        .split("\n\n")
+        .find((text) => text.includes("`C4V_PUBLIC_DEMO=true`") && text.startsWith("**"));
+      for (const text of [row, overview]) {
+        expect(text, prefix).toMatch(reports);
+        expect(text, prefix).toMatch(confirmations);
+      }
+    }
+    expect(read("docs/adr/0037-public-read-only-demo.md")).toMatch(/confirmation of a document/);
+  });
+
   test("the PostgreSQL connection on Kubernetes is not said to stay on the host", () => {
     expect(read("docs/operate/security.md")).toMatch(/crosses nodes/);
     expect(read("docs/de/operate/security.md")).toMatch(/zwischen Knoten/);

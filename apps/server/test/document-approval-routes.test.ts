@@ -433,6 +433,31 @@ describe("saving and approving in one step", () => {
     expect(await count(s)).toEqual({ open: 0, merged: 1, declined: 0, withdrawn: 0 });
   });
 
+  test("a text alone, sent again after a lost answer: one proposal, merged once", async () => {
+    const s = await setup();
+    const payload = { ...(await body(s, TEXT)), requestId: randomUUID() };
+    // The first request made the proposal and never got to its merge.
+    const made = await s.call(s.keyuser, "POST", "/api/v1/proposals", payload);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const { number } = made.body;
+    expect(await s.call(s.keyuser, "POST", "/api/v1/proposals", payload)).toMatchObject({
+      status: 201,
+      body: { number },
+    });
+    expect(await count(s)).toMatchObject({ open: 1, merged: 0 });
+    const finished = await save(s, s.keyuser, payload);
+    const commit = await s.head("main");
+    expect(finished).toMatchObject({ merged: true, commit, proposal: { number } });
+    expect(await save(s, s.keyuser, payload)).toEqual(finished);
+    expect(await s.head("main")).toBe(commit);
+    const other = { ...payload, title: "Andere Anleitung" };
+    expect(await save(s, s.keyuser, other)).toMatchObject({
+      status: 409,
+      body: { code: "conflict" },
+    });
+    expect(await count(s)).toEqual({ open: 0, merged: 1, declined: 0, withdrawn: 0 });
+  });
+
   test("the gate refuses: nothing is written", async () => {
     const s = await setup();
     const before = await s.head("main");

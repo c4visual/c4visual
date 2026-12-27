@@ -11,7 +11,7 @@ One C4visual install serves one company ([ADR-0001](../adr/0001-self-hosted-sing
 | Actor / system | Interaction |
 |---|---|
 | **Management** (role `viewer`) | Reads landscape, capability map, process map and overviews; comments on processes |
-| **KeyUser** (role `keyuser`, scoped to departments) | Reads everything; proposes changes to their department; sets its processes' review status ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)) |
+| **KeyUser** (role `keyuser`, scoped to departments) | Reads everything; proposes changes to their department; approves its documents ([ADR-0051](../adr/0051-departments-approve-their-own-documents.md)); sets its processes' review status ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)) |
 | **Expert** (role `expert`) | Uploads/edits DSL and BPMN, reviews proposals, merges, manages scenarios |
 | **Admin** (role `admin`) | Users, role mapping, departments, settings, AI enablement |
 | OIDC provider | Login: Microsoft Entra ID, Keycloak, ADFS, any OIDC-compliant IdP |
@@ -392,7 +392,7 @@ paths, transport })` with `action` `read | propose | commit | merge`.
   speichern". KeyUsers propose, except a process's review status in their own department, which
   they commit directly ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)). AI
   and MCP always propose (invariant 10): MCP and the interview never write directly to `main` or a scenario; their result is committed to a proposal
-  branch, and an Expert merges it. An interview proposal gets a light review: the department head
+  branch, and a person merges it: an Expert, or a KeyUser when it changes nothing but documents of their department (below). An interview proposal gets a light review: the department head
   confirms the summary at the end of the interview, and the Expert merges the one proposal with
   its plain-language summary in one click (ADR-0017). An admin "protect main" switch is
   backlog.

@@ -280,7 +280,7 @@ function ReviewLayout(props: {
   );
 }
 
-/** Who approves a proposal about documents, for everyone who does not see „Freigeben“ (ADR-0051). */
+/** Who approves a proposal about documents, for everyone who does not see „Freigeben“ (ADR-0051), and who is asked instead (#573). */
 function ApproverNote(props: {
   readonly proposal: ProposalDetail;
   readonly review: ProposalReview | undefined;
@@ -294,13 +294,16 @@ function ApproverNote(props: {
     <p
       role="status"
       data-notice="approver"
-      className="rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
+      className="rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px] first-letter:uppercase"
     >
       {line.key === "department"
         ? t("proposals.documents.approver.department", {
             department: props.names.element(line.department),
           })
-        : t(`proposals.documents.approver.${line.key}`)}
+        : line.key === "asksExperts"
+          ? // The words of the chip in „Meine Vorschläge“.
+            t("proposals.mine.status.open")
+          : t(`proposals.documents.approver.${line.key}`)}
     </p>
   );
 }

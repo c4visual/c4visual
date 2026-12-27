@@ -23,7 +23,8 @@ every statement; whatever it excludes is `not_found`, like an unknown id. A depa
 
 **Where it stands** (`places.ts`): `element_key`, `step`, `read_ref` and `commit` are what was read and never change. `Places` finds the element
 of today through `RefHistory` (`DocumentApprovals.historyOf`), across the merge base when the version does not hold the
-commit (an archived scenario). `standingAt` is enough for `open`; `at` adds the names. `gone` is `element` or `step`; `open` counts one of a
+commit (an archived scenario). Its answers stay in memory until the next recorded ref update (`forget`): before that nobody knows the
+commit's renames. `standingAt` is enough for `open`; `at` adds the names. `gone` is `element` or `step`; `open` counts one of a
 gone step at its process.
 
 **When a version ends** `settle` moves its rows by the state of the proposal or scenario, before every read: nothing depends on
@@ -33,7 +34,8 @@ scenario merged into `main` that lives on, only what was read up to the go-live 
 **The department** follows a rename (`followRenames`, `onKeysRenamedOnMain`); one that came in meanwhile with the next `upkeep`.
 
 **What was made of it:** the client sends the proposal or commit (`answerReaderReport`) after it saved. `merged` offers to close
-the report; nothing closes one by itself.
+the report; nothing closes one by itself. A commit or a merged proposal is an answer only while the head of the version the report belongs to
+contains it (`answersOf`): what was corrected in a scenario that was given up is not in `main`.
 
 **Tests:** `reader-reports.test.ts`, `reader-report-privacy.test.ts`, their company in `reader-report-world.ts`; the public demo in
 `public-demo.test.ts`.

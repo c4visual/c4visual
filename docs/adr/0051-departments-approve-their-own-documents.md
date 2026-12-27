@@ -84,7 +84,10 @@ Documents about systems, modules and interfaces stand in the catalog, so only Ex
   whether the caller may, else with the reason `authorizeChange` gives.
 - **The answer is kept for the pair of heads** (the proposal's and its target's) in PostgreSQL and computed in the background.
   Lists and pages read the kept answer and never compile. Without one for the present pair the proposal reads
-  „wird geprüft“ (being checked) and counts for the Experts. It is a copy that can be made again at any time: merging,
+  „wird geprüft“ (being checked). The numbers and „Zu erledigen“ keep the last answer meanwhile, and a proposal without any
+  counts for the Experts. A moved branch asks for new answers by itself, whether or not somebody looks (#573).
+  With a conflict the server keeps which department could approve the proposal without it: the same rule, judged against the version the
+  proposal left its target at. It gives no right. It is a copy that can be made again at any time: merging,
   declining and asking back always decide anew.
 - Most proposals need no compile: a changed file outside one department's folder settles it.
 
@@ -120,8 +123,9 @@ mapped group nobody has signed in from gives a department no KeyUser. A disabled
 - **A pushed proposal can carry the history of a scenario** while its files differ from `main` in documents only. Merging it
   marks that history as merged. Only Experts and admins push (ADR-0024), so the KeyUser accepts nothing an Expert has not
   prepared; the origin alone tells a scenario's own proposal.
-- The mails about a new proposal still go to Experts, and their number at „Prüfung“ still counts every
-  open proposal, until #573 tells the department instead.
+- The mails about a new proposal go to whoever decides on it ([ADR-0036, update 2026-12-27](0036-email-notifications.md#update-2026-12-27--whoever-decides-hears-of-it-and-a-weekly-summary)),
+  and the Experts' number at „Prüfung“ leaves out what a department approves (#573). A proposal by a department's only KeyUser goes to the Experts for a
+  second look and counts for them; who may approve it does not change.
 
 ## Alternatives considered
 

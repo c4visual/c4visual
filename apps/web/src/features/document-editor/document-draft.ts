@@ -3,10 +3,14 @@
  * (`lib/drafts.ts`): one for each document and version, and one for each place a new document is written for. It holds
  * what the work started from, so a change somebody else made meanwhile is found and nothing is overwritten.
  */
+import { refKind } from "@c4visual/api-contract";
+import { type CompanyModel, isElementKey, type ModelDocument } from "@c4visual/model";
+import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import type { Drafts } from "../../lib/drafts";
-import type { DocumentValue } from "./document-change";
+import type { Drafts, StoredDraft } from "../../lib/drafts";
+import { documentLinkQuery } from "../documents/queries";
+import type { DocumentValue, Place } from "./document-change";
 
 const Value = z.object({
   name: z.string(),
@@ -31,14 +35,97 @@ export interface DocumentDraft {
   readonly text: string;
 }
 
+const SLOT = "document ";
+
 /** The key of a draft beside those of the editor, whose are the refs' own names. */
 export function draftSlot(currentRef: string, page: readonly (string | undefined)[]): string {
-  return `document ${JSON.stringify([currentRef, ...page.map((part) => part ?? "")])}`;
+  return `${SLOT}${JSON.stringify([currentRef, ...page.map((part) => part ?? "")])}`;
+}
+
+/** The document a slot of `currentRef` is of; `undefined` for a new one, another version and the editor's. */
+function documentOf(slot: string, currentRef: string): string | undefined {
+  if (!slot.startsWith(SLOT)) return undefined;
+  const [ref, page, key] = JSON.parse(slot.slice(SLOT.length)) as string[];
+  return ref === currentRef && page === "edit" ? key : undefined;
 }
 
 export interface FoundDraft {
   readonly draft: DocumentDraft;
   readonly savedAt: string;
+}
+
+// From any version of the app: what does not fit is none.
+function foundIn(stored: StoredDraft | undefined): FoundDraft | null {
+  const read = Draft.safeParse(stored?.changes);
+  return stored !== undefined && read.success
+    ? { draft: read.data as DocumentDraft, savedAt: stored.savedAt }
+    : null;
+}
+
+/** The key of `document` in the version today, also under a name of long ago; `undefined` where nothing tells. */
+export async function presentKey(
+  queryClient: QueryClient,
+  currentRef: string,
+  document: string,
+): Promise<string | undefined> {
+  const kind = refKind(currentRef);
+  if ((kind !== "main" && kind !== "scenario") || !isElementKey(document, "document"))
+    return undefined;
+  const scenario = kind === "main" ? undefined : currentRef.slice("scenario/".length);
+  const places = await queryClient
+    // Without an answer at once the page goes on: nobody waits for a network that is away.
+    .fetchQuery({
+      ...documentLinkQuery(document, scenario),
+      retry: false,
+      networkMode: "always",
+    })
+    .catch(() => undefined);
+  return (kind === "main" ? places?.main : places?.scenario)?.document;
+}
+
+/**
+ * The draft of `document` from before it was renamed, or its department was: it lies under the key the document had
+ * then, and moves to the present one. `null`: there is none. Idle while anything of it is unknown.
+ */
+export function renamedDraftQuery(options: {
+  readonly queryClient: QueryClient;
+  readonly drafts: Drafts;
+  readonly user: string | undefined;
+  readonly currentRef: string;
+  readonly model: CompanyModel | undefined;
+  readonly document: ModelDocument | undefined;
+}) {
+  const { queryClient, drafts, user, currentRef, model, document } = options;
+  const find =
+    user === undefined || model === undefined || document === undefined
+      ? skipToken
+      : async (): Promise<FoundDraft | null> => {
+          for (const stored of (await drafts.list(user)) ?? []) {
+            const old = documentOf(stored.ref, currentRef);
+            if (old === undefined || model.elements[old as ModelDocument["key"]] !== undefined)
+              continue;
+            const found = foundIn(stored);
+            if (found === null) continue;
+            if ((await presentKey(queryClient, currentRef, old)) !== document.key) continue;
+            const place: Place = document.department ?? "catalog";
+            const { seed, value } = found.draft;
+            const draft = { ...found.draft, seed: { ...seed, place }, value: { ...value, place } };
+            const slot = draftSlot(currentRef, ["edit", document.key]);
+            // First the new one: a browser that refuses it keeps the old.
+            if (await drafts.replace(user, slot, { ...stored, ref: slot, changes: draft }))
+              await drafts.replace(user, stored.ref, undefined);
+            return { ...found, draft };
+          }
+          return null;
+        };
+  return queryOptions({
+    queryKey: ["document-draft", user, currentRef, document?.key],
+    queryFn: find,
+    networkMode: "always",
+    // Once, as the page opens.
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+  });
 }
 
 /** The draft of a page, looked up once; `undefined` while that lasts, `null` for none. */
@@ -57,16 +144,7 @@ export function useFoundDraft(
     let live = true;
     void drafts.list(user, slot).then((list) => {
       if (!live) return;
-      const stored = list?.[0];
-      // From any version of the app: what does not fit is none.
-      const read = Draft.safeParse(stored?.changes);
-      setFound({
-        slot,
-        draft:
-          stored !== undefined && read.success
-            ? { draft: read.data as DocumentDraft, savedAt: stored.savedAt }
-            : null,
-      });
+      setFound({ slot, draft: foundIn(list?.[0]) });
     });
     return () => {
       live = false;

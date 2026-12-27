@@ -104,7 +104,7 @@
       "panel": "E-Mail",
       "retry": "Erneut versuchen",
       "review": "Prüfanfragen",
-      "reviewHint": "Ein neuer Vorschlag wartet auf Prüfung, oder jemand hat auf Ihre Rückfrage geantwortet.",
+      "reviewHint": "Ein neuer Vorschlag wartet auf Prüfung oder Freigabe, oder jemand hat auf Ihre Rückfrage geantwortet. Dazu höchstens einmal in der Woche eine Zusammenfassung dessen, was unter „Zu erledigen“ steht.",
       "saveError": "Das hat nicht geklappt. Versuchen Sie es erneut.",
       "saved": "Gespeichert.",
       "subtitle": "Welche E-Mails C4visual Ihnen schickt.",
@@ -540,6 +540,7 @@
         "declined": "Ablehnung",
         "merged": "Übernahme",
         "refreshed": "Aktualisierung",
+        "review-conflict": "Konflikt",
         "review-requested": "neuer Vorschlag"
       },
       "more": "Weitere laden",
@@ -2235,11 +2236,19 @@
       "draft": {
         "discard": "Entwurf verwerfen",
         "replaced": "Dieses Dokument ist auch in einem anderen Tab offen. Der Entwurf dort ist neuer. Sobald Sie hier weiterschreiben, wird Ihr Text wieder der Entwurf.",
-        "restored": "Sie schreiben dort weiter, wo Sie am {{time}} aufgehört haben."
+        "restored": "Sie schreiben dort weiter, wo Sie am {{time}} aufgehört haben.",
+        "toCopy": "Ihr Entwurf vom {{time}} liegt noch in diesem Browser. Kopieren Sie, was Sie davon brauchen."
       },
       "edit": "Bearbeiten",
       "editTitle": "{{name}} bearbeiten",
       "editorHelp": "In Listen und Tabellen bewegt die Tabulatortaste den Cursor. Drücken Sie Escape und danach Tab, um den Text zu verlassen.",
+      "ended": {
+        "copy": "Ihr Text bleibt hier stehen. Kopieren Sie, was Sie davon brauchen.",
+        "label": "Hier können Sie nicht mehr speichern.",
+        "proposal": "Der Vorschlag ist inzwischen geschlossen.",
+        "rights": "Sie dürfen hier nicht mehr schreiben.",
+        "version": "Die Version {{ref}} gibt es nicht mehr."
+      },
       "gone": {
         "label": "Dieses Dokument gibt es nicht mehr.",
         "text": "In {{ref}} wurde es inzwischen gelöscht oder umbenannt. Ihr Text bleibt hier stehen. Kopieren Sie, was Sie davon brauchen."
@@ -2249,7 +2258,8 @@
         "kept": "Ihr Text ist noch nicht gespeichert. Er bleibt als Entwurf in diesem Browser und ist wieder da, wenn Sie die Seite erneut öffnen.",
         "lost": "Ihr Text ist noch nicht gespeichert. Beim Verlassen geht er verloren.",
         "signOut": "Ihr Text ist noch nicht gespeichert. Beim Abmelden werden die Entwürfe in diesem Browser gelöscht.",
-        "title": "Seite verlassen?"
+        "title": "Seite verlassen?",
+        "toCopy": "Ihr Text ist nicht gespeichert und lässt sich hier nicht mehr speichern. Er bleibt als Entwurf in diesem Browser. Öffnen Sie diese Adresse noch einmal, um ihn zu kopieren."
       },
       "link": {
         "address": "Adresse",
@@ -2290,6 +2300,7 @@
       },
       "reason": {
         "changed": "Erst entscheiden, welcher Text gilt",
+        "ended": "Hier nicht mehr möglich",
         "gone": "Nicht mehr in {{ref}}",
         "name": "Es fehlt noch der Name",
         "place": "Es fehlt noch die Abteilung",
@@ -2310,9 +2321,11 @@
         "helpApprove": "Als Key-User von {{department}} können Sie den Text gleich freigeben oder ihn als Vorschlag jemand anderem zeigen.",
         "helpCommit": "Der Text und die Angaben werden zusammen gespeichert.",
         "helpPropose": "Der Text und die Angaben gehen zusammen als Vorschlag zur Prüfung.",
+        "nobody": "Ihre Sitzung ist beendet. Es wurde nichts gesendet, und der Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
         "notApproved": "Gesendet, noch nicht freigegeben",
         "notApprovedText": "Ihr Text ist als Vorschlag #{{number}} gespeichert, und {{ref}} ist unverändert.",
         "ofText": "Text von „{{name}}“ ändern",
+        "otherPerson": "In diesem Browser ist jetzt eine andere Person angemeldet. Es wurde nichts gesendet, und der Text bleibt hier stehen. Melden Sie sich in einem neuen Tab wieder an und speichern Sie dann hier.",
         "privacy": "Prüfen Sie den Text und die Bilder auf Namen und Kundendaten. Ein gespeicherter Text bleibt für immer in der Versionsgeschichte und lässt sich nicht endgültig löschen.",
         "refused": {
           "changed": "Jemand hat den Vorschlag inzwischen geändert. Sehen Sie ihn sich an und geben Sie ihn dort frei.",
@@ -4658,6 +4671,20 @@
       },
       "findings": {
         "empty": "Nichts zu prüfen.",
+        "kind": {
+          "capabilities": "Fähigkeiten",
+          "dataSources": "Datenquellen",
+          "documents": "Dokumente",
+          "files": "Dateien und Angaben",
+          "interfaces": "Schnittstellen",
+          "kpis": "Kennzahlen",
+          "local": "Lokale Elemente",
+          "masterData": "Stammdaten",
+          "processes": "Prozesse",
+          "shopFloor": "Shopfloor",
+          "systems": "Systeme",
+          "valueStreams": "Wertströme"
+        },
         "openDocument": "Dokument öffnen",
         "openProcess": "Prozess öffnen",
         "recordDataFlow": "Datenfluss erfassen",
@@ -6253,6 +6280,7 @@
     }
   },
   "mail": {
+    "approval": "{{actor}} hat den Vorschlag eingereicht. Er ändert nur Dokumente Ihrer Abteilung und wartet auf Ihre Freigabe.",
     "event": {
       "author-replied": "{{actor}} hat auf die Rückfrage geantwortet.",
       "changes-requested": "{{actor}} hat eine Rückfrage gestellt.",
@@ -6260,16 +6288,22 @@
       "declined": "{{actor}} hat den Vorschlag abgelehnt.",
       "merged": "{{actor}} hat den Vorschlag übernommen.",
       "refreshed": "{{actor}} hat den Vorschlag auf den aktuellen Stand gebracht.",
+      "review-conflict": "Der Vorschlag steht im Konflikt mit dem aktuellen Stand. Bitte lösen Sie den Konflikt, dann kann die Abteilung den Vorschlag freigeben.",
       "review-requested": "{{actor}} hat den Vorschlag eingereicht. Er wartet auf Prüfung."
     },
     "footer": {
       "activity": "Sie erhalten diese E-Mail, weil es um Ihren Vorschlag in {{product}} geht. Abbestellen unter Konto → Benachrichtigungen:",
+      "department": "Sie erhalten diese E-Mail, weil Sie in {{product}} die Dokumente Ihrer Abteilung freigeben. Abbestellen unter Konto → Benachrichtigungen:",
       "interview": "Sie erhalten diese E-Mail, weil Sie beim Start des Interviews der Benachrichtigung zu Rückfragen zugestimmt haben. Abbestellen unter Konto → Benachrichtigungen:",
       "review": "Sie erhalten diese E-Mail, weil Sie in {{product}} Vorschläge prüfen. Abbestellen unter Konto → Benachrichtigungen:"
     },
     "greeting": "Guten Tag {{name}},",
     "greetingNoName": "Guten Tag,",
     "import": {
+      "approval": {
+        "one": "{{actor}} hat einen Vorschlag zu einem Dokument Ihrer Abteilung eingereicht. Er wartet auf Ihre Freigabe.",
+        "other": "{{actor}} hat {{count}} Vorschläge zu Dokumenten Ihrer Abteilung eingereicht. Sie warten auf Ihre Freigabe."
+      },
       "event": {
         "declined": {
           "one": "{{actor}} hat einen Vorschlag abgelehnt.",
@@ -6278,6 +6312,10 @@
         "merged": {
           "one": "{{actor}} hat einen Vorschlag übernommen.",
           "other": "{{actor}} hat {{count}} Vorschläge übernommen."
+        },
+        "review-conflict": {
+          "one": "Ein Vorschlag steht im Konflikt mit dem aktuellen Stand. Bitte lösen Sie den Konflikt.",
+          "other": "{{count}} Vorschläge stehen im Konflikt mit dem aktuellen Stand. Bitte lösen Sie die Konflikte."
         },
         "review-requested": {
           "one": "{{actor}} hat einen Vorschlag eingereicht. Er wartet auf Prüfung.",
@@ -6309,6 +6347,35 @@
     "someone": "Jemand",
     "subject": "{{product}}: Vorschlag #{{number}} „{{title}}“",
     "subjectRedacted": "{{product}}: Vorschlag #{{number}} (Titel geschwärzt)",
+    "summary": {
+      "footer": "Sie erhalten diese E-Mail höchstens einmal in der Woche, weil Sie sich in {{product}} um Dokumente kümmern. Abbestellen unter Konto → Benachrichtigungen, Schalter „Prüfanfragen“:",
+      "intro": "seit der letzten Woche ist etwas dazugekommen. Das wartet jetzt unter „Zu erledigen“:",
+      "kind": {
+        "approval": {
+          "one": "ein Vorschlag mit Dokumenten zur Freigabe",
+          "other": "{{count}} Vorschläge mit Dokumenten zur Freigabe"
+        },
+        "changed": {
+          "one": "ein Dokument, dessen Schritt oder System sich geändert hat",
+          "other": "{{count}} Dokumente, deren Schritt oder System sich geändert hat"
+        },
+        "question": {
+          "one": "eine offene Rückfrage",
+          "other": "{{count}} offene Rückfragen"
+        },
+        "report": {
+          "one": "eine Stelle mit offenen Hinweisen",
+          "other": "{{count}} Stellen mit offenen Hinweisen"
+        },
+        "revised": {
+          "one": "ein Dokument, das zusammen mit seinem Schritt oder System geändert wurde",
+          "other": "{{count}} Dokumente, die zusammen mit ihrem Schritt oder System geändert wurden"
+        }
+      },
+      "link": "„Zu erledigen“ öffnen",
+      "subject_one": "{{product}}: ein Eintrag zu erledigen",
+      "subject_other": "{{product}}: {{count}} Einträge zu erledigen"
+    },
     "test": {
       "body": "Diese Testmail zeigt, dass {{product}} E-Mails verschicken kann. Sie wurde in der Administration unter E-Mail ausgelöst.",
       "link": "Zur Administration",
@@ -8980,6 +9047,110 @@
       "files": "{{count}} Dateien sind kein gültiges UTF-8, deshalb kann C4visual sie nicht prüfen: {{paths}}. Speichern Sie eine Datei nicht, solange sie � zeigt, sonst gehen die ursprünglichen Zeichen verloren. Klicken Sie in der Statusleiste von VS Code auf die Codierung, wählen Sie „Mit Codierung erneut öffnen“ und die tatsächliche Codierung der Datei, oft Western (Windows 1252), danach „Mit Codierung speichern“ und UTF-8. Bis dahin können andere Dateien Befunde zeigen, die daraus folgen."
     }
   },
+  "waiting": {
+    "action": {
+      "approve": "Prüfen und freigeben",
+      "compare": "Text prüfen",
+      "look": "Ansehen",
+      "read": "Lesen",
+      "resolve": "Konflikt lösen"
+    },
+    "all": "Alle {{count}} anzeigen",
+    "approval": {
+      "by": "Vorschlag {{number}} von {{author}}",
+      "byUnnamed": "Vorschlag {{number}}",
+      "conflict": "Der Text wurde inzwischen auch anderswo geändert. Zuerst löst ein Experte den Konflikt.",
+      "conflictDepartment": "Sobald der Konflikt gelöst ist, kann die Abteilung den Vorschlag freigeben.",
+      "conflictExperts": "Lösen Sie zuerst den Konflikt. Danach können Sie den Vorschlag übernehmen."
+    },
+    "changed": {
+      "since": "Zuletzt von {{person}} am {{date}} bestätigt oder freigegeben",
+      "sinceUnnamed": "Zuletzt am {{date}} bestätigt oder freigegeben"
+    },
+    "checking": "Einiges wird noch geprüft. Die Liste ergänzt sich gleich.",
+    "conflict": "Konflikt",
+    "elsewhere": {
+      "changedAny_one": "ein Dokument mit geändertem Schritt oder System",
+      "changedAny_other": "{{count}} Dokumente mit geändertem Schritt oder System",
+      "changed_one": "ein Dokument mit geändertem Schritt",
+      "changed_other": "{{count}} Dokumente mit geändertem Schritt",
+      "line": "Auch in <open>{{ref}}</open> wartet etwas: {{list}}.",
+      "proposals_one": "ein Vorschlag",
+      "proposals_other": "{{count}} Vorschläge",
+      "reports_one": "Hinweise an einer Stelle",
+      "reports_other": "Hinweise an {{count}} Stellen"
+    },
+    "empty": "Nichts wartet.",
+    "error": "Die Liste konnte nicht geladen werden.",
+    "fewer": "Weniger anzeigen",
+    "hidden": {
+      "switch": "Zum Modus Key-User wechseln",
+      "text": "Was für Ihre Abteilung wartet, zeigt der Modus Key-User."
+    },
+    "kind": {
+      "approval": "Zur Freigabe",
+      "changed": "Schritt geändert, Text prüfen",
+      "question": "Offene Rückfragen",
+      "report": "Hinweise von Lesern",
+      "revised": "Zusammen mit dem Schritt geändert"
+    },
+    "kindOfAny": {
+      "changed": "Schritt oder System geändert, Text prüfen",
+      "revised": "Zusammen mit Schritt oder System geändert"
+    },
+    "loading": "Wird geladen …",
+    "navLabel": "{{label}}, {{count}} zu erledigen",
+    "otherDepartment_one": "In Ihrer Abteilung <open>{{name}}</open> wartet ein Eintrag.",
+    "otherDepartment_other": "In Ihrer Abteilung <open>{{name}}</open> warten {{count}} Einträge.",
+    "page": {
+      "role": "Diese Liste ist für Experten und Admins. Was für Ihre Abteilung wartet, steht unter „Mein Bereich“.",
+      "subtitle": "Dokumente über Systeme und von Abteilungen ohne Key-User, und Vorschläge zu Dokumenten, deren Konflikt Sie lösen",
+      "version": "In dieser Version wird nichts freigegeben. Öffnen Sie main oder ein Szenario."
+    },
+    "question": {
+      "answers": "Es antwortet: {{author}}",
+      "answersUnnamed": "Es antwortet, wer den Vorschlag gemacht hat",
+      "asked": "Rückfrage von {{asker}}",
+      "askedUnnamed": "Rückfrage"
+    },
+    "report": {
+      "gone": {
+        "element": "gibt es in dieser Version nicht mehr",
+        "step": "den Schritt gibt es nicht mehr"
+      },
+      "inProposal": "zu einem offenen Vorschlag",
+      "open_one": "Ein offener Hinweis vom {{date}}",
+      "open_other": "{{count}} offene Hinweise, der letzte vom {{date}}",
+      "unnamedStep": "Schritt ohne Namen"
+    },
+    "revised": {
+      "outdated": "Das Dokument oder das, was es beschreibt, hat sich gerade geändert. Lesen Sie es noch einmal.",
+      "step": {
+        "again": "Danach hat sich der Schritt noch einmal geändert. Was sich geändert hat, steht beim Dokument.",
+        "by": "{{person}} hat am {{date}} Text und Schritt zusammen geändert",
+        "byUnnamed": "Text und Schritt wurden am {{date}} zusammen geändert"
+      },
+      "system": {
+        "again": "Danach hat sich das System noch einmal geändert. Was sich geändert hat, steht beim Dokument.",
+        "by": "{{person}} hat am {{date}} Text und System zusammen geändert",
+        "byUnnamed": "Text und System wurden am {{date}} zusammen geändert"
+      }
+    },
+    "title": "Zu erledigen",
+    "unconfirmed": {
+      "changedStep": "{{list}}, Schritt geändert",
+      "changedSystem": "{{list}}, System geändert",
+      "count_one": "Ein übernommenes Dokument hat die Abteilung noch nicht bestätigt.",
+      "count_other": "{{count}} übernommene Dokumente hat die Abteilung noch nicht bestätigt.",
+      "experts_one": "Ein übernommenes Dokument hat noch niemand bestätigt.",
+      "experts_other": "{{count}} übernommene Dokumente hat noch niemand bestätigt.",
+      "list": {
+        "instructions": "Arbeitsanweisungen",
+        "systems": "Anleitungen zu Systemen",
+        "tests": "Testfälle"
+      }
+    }
+  },
   "wordImport": {
     "errors": {
       "conflict": "Der Import wird gerade gespeichert.",
@@ -9090,7 +9261,7 @@
       "replaceHelp": "Art und Zuordnung des vorhandenen Dokuments bleiben.",
       "rest_one": "Eine Datei wurde nicht vorgeschlagen. Der Grund steht in der Tabelle.",
       "rest_other": "{{count}} Dateien wurden nicht vorgeschlagen. Die Gründe stehen in der Tabelle.",
-      "saveHelp": "Für jeden Prozess, jede Abteilung und jedes System entsteht ein Vorschlag. Experten prüfen und übernehmen ihn.",
+      "saveHelp": "Für jeden Prozess, jede Abteilung und jedes System entsteht ein Vorschlag. Dokumente einer Abteilung gibt einer ihrer Key-User frei oder übernimmt ein Experte, Systemanleitungen gibt ein Experte frei.",
       "save_one": "{{count}} Dokument vorschlagen",
       "save_other": "{{count}} Dokumente vorschlagen",
       "saving": "{{done}} von {{count}} Dokumenten vorgeschlagen",
@@ -9100,7 +9271,7 @@
       "sessionText": "Ihre Sitzung ist beendet. Melden Sie sich in einem anderen Tab erneut an und machen Sie dann hier weiter. Wenn Sie sich auf dieser Seite anmelden, gehen die Dateien in der Tabelle verloren.",
       "sessionTitle": "Sitzung beendet",
       "stepOf": "Schritt von {{file}}",
-      "subtitle": "Aus Word-Dateien werden Dokumente mit Text und Bildern. Zuerst sind es Vorschläge, die ein Experte prüft.",
+      "subtitle": "Aus Word-Dateien werden Dokumente mit Text und Bildern. Zuerst sind es Vorschläge, über die die Abteilung oder ein Experte entscheidet.",
       "systemOf": "System von {{file}}",
       "table": "Dateien dieses Imports",
       "target": "Die Dokumente kommen in",

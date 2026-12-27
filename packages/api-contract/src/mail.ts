@@ -25,8 +25,9 @@ export const MailRequiredVariable = z.enum(MAIL_REQUIRED_VARIABLES);
 export type MailRequiredVariable = z.infer<typeof MailRequiredVariable>;
 
 /**
- * What a notification is about (ADR-0036 "Who gets what"). To the reviewers (Experts and admins):
- * `review-requested`, a new proposal; `author-replied`, the author answered their Rückfrage. To
+ * What a notification is about (ADR-0036 "Who gets what"). To whoever decides on it (Experts and admins, or the KeyUsers of the
+ * department that approves it, ADR-0051): `review-requested`, a proposal waits. To Experts and admins: `review-conflict`, a proposal
+ * of a department conflicts with its target. To who asked: `author-replied`, the author answered their Rückfrage. To
  * the proposal's author: `changes-requested` (a Rückfrage), `commented` (a comment by someone
  * else), `merged`, `declined` and `refreshed` (someone else brought the proposal up to date).
  */
@@ -38,6 +39,7 @@ export const MAIL_KINDS = [
   "merged",
   "declined",
   "refreshed",
+  "review-conflict",
 ] as const;
 
 export const MailKind = z.enum(MAIL_KINDS);
@@ -45,8 +47,8 @@ export const MailKind = z.enum(MAIL_KINDS);
 export type MailKind = z.infer<typeof MailKind>;
 
 /**
- * The two switches of Konto → "Benachrichtigungen": `review` covers `review-requested` and
- * `author-replied` (what waits for a reviewer), `activity` everything on one's own proposals.
+ * The two switches of Konto → "Benachrichtigungen": `review` covers `review-requested`, `review-conflict` and
+ * `author-replied` (what waits for a reviewer) and the weekly summary, `activity` everything on one's own proposals.
  */
 export const MAIL_TOPICS = ["review", "activity"] as const;
 
@@ -54,7 +56,9 @@ export type MailTopic = (typeof MAIL_TOPICS)[number];
 
 /** The switch a kind belongs to. */
 export function mailTopicOf(kind: MailKind): MailTopic {
-  return kind === "review-requested" || kind === "author-replied" ? "review" : "activity";
+  return kind === "review-requested" || kind === "review-conflict" || kind === "author-replied"
+    ? "review"
+    : "activity";
 }
 
 /**

@@ -944,7 +944,9 @@ for you.
 
 AI assistants and other MCP clients read the company architecture and propose changes through
 C4visual's MCP server. They see what your role sees, and they never change `main` or a scenario
-directly: a change they make is a proposal that an Expert reviews and merges.
+directly: a change they make is a proposal, and a person decides on it, never the client. That is an Expert, or a key
+user of the department in the app when the proposal changes nothing but documents of that department
+([Who writes where](../operate/security.md#sign-in-and-permissions)).
 
 ### Which AI an MCP client uses
 

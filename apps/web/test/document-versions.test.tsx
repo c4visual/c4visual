@@ -138,7 +138,7 @@ test("any two are compared, an old one under the name it had; a reader proposes 
 });
 
 test("an earlier one is proposed again, with today's text as the one it replaces", async () => {
-  const { user, card, sent } = await open("keyuser");
+  const { user, card, sent, startSession } = await open("keyuser");
   await user.click(
     card.getAllByRole("button", { name: /mit der aktuellen vergleichen/ })[0] as HTMLElement,
   );
@@ -146,7 +146,12 @@ test("an earlier one is proposed again, with today's text as the one it replaces
     await screen.findByRole("button", { name: "Ältere Fassung wieder vorschlagen" }),
   );
   const dialog = within(await screen.findByRole("dialog", { name: "Dokument speichern" }));
-  expect(dialog.getByRole("button", { name: "Speichern und freigeben" })).toBeDefined();
+  // Not in the name of somebody who signed in in another tab meanwhile.
+  const mine = session({ role: "keyuser", departments: ["org:lager"] });
+  startSession({ ...mine, user: { id: "u-kim", displayName: "Kim" } });
+  await user.click(dialog.getByRole("button", { name: "Speichern und freigeben" }));
+  expect((await dialog.findByRole("alert")).textContent).toMatch(/eine andere Person angemeldet/);
+  startSession(mine);
   await user.click(dialog.getByRole("button", { name: "Als Vorschlag speichern" }));
   await dialog.findByText("Vorschlag gesendet");
   expect(sent).toMatchObject([

@@ -1,26 +1,486 @@
-import { expect, test } from "vitest";
-import { awaitedLater } from "./waiting.ts";
+import {
+  ProposalActivity,
+  WaitingCountResponse,
+  type WaitingEntry,
+  WaitingResponse,
+} from "@c4visual/api-contract";
+import { eq } from "drizzle-orm";
+import { describe, expect, test, vi } from "vitest";
+import { roleAssignments } from "../src/db/schema.ts";
+import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
+import {
+  DOCUMENT,
+  LAGER,
+  lager,
+  type Person,
+  SCAN,
+  SCENARIO,
+  STEP,
+  useReportWorld,
+} from "./reader-report-world.ts";
 
-// The helpers of test/waiting.ts that the opt-in PostgreSQL tests use without a server.
+// „Zu erledigen“ (#573) over REST: what stands in the list of a department and of the Experts, what makes it go, and the numbers.
+vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+const reportWorld = useReportWorld();
 
-test("awaitedLater: a rejection before the later await is not unhandled, and the await still gets it", async () => {
-  const unhandled: unknown[] = [];
-  const record = (reason: unknown) => {
-    unhandled.push(reason);
+const MAIN = "/api/v1/refs/main/waiting";
+const at = (ref: string) => `/api/v1/refs/${encodeURIComponent(ref)}/waiting`;
+/** The step buys another system in: the mark of every text about it. */
+const withSystem = lager.replace("{ manual }", "{ system erp }");
+
+async function world() {
+  const w = await reportWorld({ deps: { documentApprovals: { settleMs: 0 } } });
+  await w.server.app.documentApprovals.sweep(undefined, 0);
+  const settled = () => w.server.app.proposals.approvalsSettled();
+  const list = async (who: Person, scope = "org:lager", ref = "main") => {
+    // The first look asks for what is not known yet.
+    await w.call(who, "GET", `${at(ref)}?for=${scope}`);
+    await settled();
+    const answer = await w.call(who, "GET", `${at(ref)}?for=${scope}`);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const parsed = WaitingResponse.parse(answer.body);
+    expect(parsed.complete).toBe(true);
+    return parsed;
   };
-  process.on("unhandledRejection", record);
-  try {
-    const failure = new Error("Rejected before the test awaits it");
-    const pending = awaitedLater(Promise.reject(failure));
-    // Node reports a rejection nobody handles once the microtasks of its turn ran: the next turn
-    // of the event loop is past that.
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(unhandled).toEqual([]);
-    await expect(pending).rejects.toBe(failure);
-    // A value passes through unchanged.
-    const value = { state: "submitted" };
-    expect(await awaitedLater(Promise.resolve(value))).toBe(value);
-  } finally {
-    process.off("unhandledRejection", record);
-  }
+  const count = async (who: Person, ref = "main") => {
+    const answer = await w.call(who, "GET", `${at(ref)}/count`);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    return WaitingCountResponse.parse(answer.body).count;
+  };
+  const activity = async (who: Person) => {
+    const answer = await w.call(who, "GET", "/api/v1/proposals/activity");
+    return ProposalActivity.parse(answer.body).awaitingReview;
+  };
+  return { ...w, list, count, activity, settled };
+}
+
+const kinds = (entries: readonly WaitingEntry[]) => entries.map(({ kind }) => kind);
+
+describe("documents to approve", () => {
+  test("stand in the department's list until they are merged, and do not count for the Experts", async () => {
+    const w = await world();
+    expect(await w.list(w.keyuser)).toMatchObject({
+      entries: [],
+      // The text came with the first commit: nobody of the department has said that it holds.
+      unconfirmed: { count: 1, changed: 0 },
+      elsewhere: [],
+    });
+    const proposal = await w.propose(w.expert, { [SCAN]: "# Scannen, neu\n" });
+    const { entries } = await w.list(w.keyuser);
+    expect(entries).toEqual([
+      {
+        kind: "approval",
+        ref: "main",
+        department: "org:lager",
+        proposal: proposal.number,
+        title: "Anleitung",
+        author: "Emil Expert",
+        updatedAt: expect.any(String),
+        conflict: false,
+        byDepartment: true,
+      },
+    ]);
+    expect(await w.count(w.keyuser)).toBe(1);
+    expect(await w.activity(w.admin)).toBe(0);
+    expect((await w.list(w.admin, "experts")).entries).toEqual([]);
+    // An Expert sees the department's list as it is, and has no number of their own at it.
+    expect((await w.list(w.admin)).entries).toHaveLength(1);
+    expect(await w.count(w.admin)).toBe(0);
+
+    await w.merge(w.keyuser, proposal);
+    expect(await w.list(w.keyuser)).toMatchObject({ entries: [], unconfirmed: { count: 0 } });
+    expect(await w.count(w.keyuser)).toBe(0);
+  });
+
+  test("a process change makes it the Experts'", async () => {
+    const w = await world();
+    await w.propose(w.keyuser, { [SCAN]: "# Neu\n", [LAGER]: withSystem });
+    expect((await w.list(w.keyuser)).entries).toEqual([]);
+    expect(await w.activity(w.expert)).toBe(1);
+    // Not about documents alone: the list of proposals has it, not this one.
+    expect((await w.list(w.expert, "experts")).entries).toEqual([]);
+  });
+
+  test("two on the same document: the second conflicts, counts for the Experts and is the department's after the refresh", async () => {
+    const w = await world();
+    const first = await w.propose(w.expert, { [SCAN]: "# Eins\n" });
+    const second = await w.propose(w.expert, { [SCAN]: "# Zwei\n" });
+    expect(kinds((await w.list(w.keyuser)).entries)).toEqual(["approval", "approval"]);
+    await w.merge(w.keyuser, first);
+    const { entries } = await w.list(w.keyuser);
+    expect(entries).toMatchObject([{ kind: "approval", proposal: second.number, conflict: true }]);
+    expect(await w.count(w.keyuser)).toBe(1);
+    expect(await w.activity(w.admin)).toBe(1);
+    expect((await w.list(w.expert, "experts")).entries).toMatchObject([
+      { proposal: second.number, conflict: true, department: "org:lager" },
+    ]);
+
+    await w.ok(
+      w.call(w.expert, "POST", `/api/v1/proposals/${second.number}/refresh`, {
+        expectedHead: second.head,
+        expectedTargetHead: await w.head(),
+        resolutions: [{ path: SCAN, take: "proposal" }],
+      }),
+      200,
+    );
+    expect((await w.list(w.keyuser)).entries).toMatchObject([
+      { proposal: second.number, conflict: false },
+    ]);
+    expect(await w.activity(w.admin)).toBe(0);
+    expect((await w.list(w.expert, "experts")).entries).toEqual([]);
+  });
+
+  test("one by the department's only KeyUser is the Experts' turn, and stays in the department's list", async () => {
+    const w = await world();
+    const { number } = await w.propose(w.keyuser, { [SCAN]: "# Bitte einmal lesen\n" });
+    expect((await w.list(w.expert, "experts")).entries).toMatchObject([
+      { kind: "approval", proposal: number, department: "org:lager", byDepartment: false },
+    ]);
+    expect(await w.activity(w.expert)).toBe(1);
+    // They may still approve it themselves.
+    expect((await w.list(w.keyuser)).entries).toMatchObject([
+      { kind: "approval", proposal: number, conflict: false },
+    ]);
+    const own = await w.call(w.keyuser, "GET", `/api/v1/proposals/${number}`);
+    expect(own.body).toMatchObject({
+      approval: { by: "department", asksExperts: true, allowed: true },
+    });
+
+    // A colleague joins, and leaves again.
+    const kim = await w.person("Kim Lager", [{ role: "keyuser", department: "lager" }]);
+    expect((await w.list(w.expert, "experts")).entries).toEqual([]);
+    expect(await w.activity(w.expert)).toBe(0);
+    expect((await w.list(kim)).entries).toHaveLength(1);
+    const listed = await w.call(w.keyuser, "GET", "/api/v1/proposals");
+    const [shared] = (listed.body as { proposals: { approval: object }[] }).proposals;
+    expect(shared?.approval).toEqual({
+      by: "department",
+      department: "org:lager",
+      allowed: true,
+    });
+    await w.server.db.delete(roleAssignments).where(eq(roleAssignments.userId, kim.userId));
+    expect(await w.activity(w.expert)).toBe(1);
+  });
+
+  test("with a Rückfrage it waits for its author, who is named", async () => {
+    const w = await world();
+    const proposal = await w.propose(w.expert, { [SCAN]: "# Neu\n" });
+    await w.list(w.keyuser);
+    await w.ok(
+      w.call(w.keyuser, "POST", `/api/v1/proposals/${proposal.number}/comments`, {
+        body: "Welche Maske?",
+        requestsChanges: true,
+      }),
+      201,
+    );
+    const { entries } = await w.list(w.keyuser);
+    expect(entries).toMatchObject([
+      {
+        kind: "question",
+        proposal: proposal.number,
+        author: "Emil Expert",
+        asked: { by: "Lena Lager" },
+      },
+    ]);
+    expect(JSON.stringify(entries)).not.toContain("Maske");
+  });
+
+  test("while the answer for new heads is worked out an entry keeps its place", async () => {
+    const w = await world();
+    await w.propose(w.expert, { [SCAN]: "# Neu\n" });
+    await w.list(w.keyuser);
+    await w.commit(w.expert, { "catalog/teile.c4v": 'system neu "Neu" { category erp }\n' });
+    const answer = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
+    const parsed = WaitingResponse.parse(answer.body);
+    expect(parsed.entries).toHaveLength(1);
+    expect(parsed.complete).toBe(false);
+    expect(await w.activity(w.admin)).toBe(0);
+    await w.settled();
+  });
+});
+
+describe("texts whose step changed", () => {
+  test("an approved one is listed until somebody says that it still holds", async () => {
+    const w = await world();
+    await w.merge(w.keyuser, await w.propose(w.keyuser, { [SCAN]: "# Scannen, geprüft\n" }));
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    const { entries } = await w.list(w.keyuser);
+    expect(entries).toEqual([
+      {
+        kind: "changed",
+        ref: "main",
+        department: "org:lager",
+        document: "document:lager.scan",
+        name: "Ware scannen",
+        person: "Lena Lager",
+        since: expect.any(String),
+      },
+    ]);
+    const text = await w.call(w.keyuser, "GET", "/api/v1/refs/main/documents/document:lager.scan");
+    const { confirm } = (text.body as { standing: { confirm: string } }).standing;
+    await w.ok(
+      w.call(w.keyuser, "POST", "/api/v1/refs/main/documents/document:lager.scan/confirmation", {
+        confirm,
+      }),
+      200,
+    );
+    expect((await w.list(w.keyuser)).entries).toEqual([]);
+    expect(await w.count(w.keyuser)).toBe(0);
+  });
+
+  test("one an Expert changed together with its step has the click beside it, for the department only", async () => {
+    const w = await world();
+    await w.commit(w.expert, { [LAGER]: withSystem, [SCAN]: "# Scannen im ERP\n" });
+    const { entries, unconfirmed } = await w.list(w.keyuser);
+    expect(entries).toMatchObject([
+      {
+        kind: "revised",
+        document: "document:lager.scan",
+        person: "Emil Expert",
+        changed: false,
+        confirm: expect.any(String),
+      },
+    ]);
+    expect(unconfirmed).toEqual({ count: 0, changed: 0, places: [] });
+    expect((await w.list(w.admin)).entries).toMatchObject([{ kind: "revised", confirm: null }]);
+    const [entry] = entries;
+    await w.ok(
+      w.call(w.keyuser, "POST", "/api/v1/refs/main/documents/document:lager.scan/confirmation", {
+        confirm: entry?.kind === "revised" ? entry.confirm : "",
+      }),
+      200,
+    );
+    expect((await w.list(w.keyuser)).entries).toEqual([]);
+  });
+
+  test("nor does the list confirm a second change of the step, which it does not show", async () => {
+    const w = await world();
+    await w.commit(w.expert, { [LAGER]: withSystem, [SCAN]: "# Scannen im ERP\n" });
+    await w.commit(w.expert, { [LAGER]: withSystem.replace("system erp", "system erp.wm") });
+    expect((await w.list(w.keyuser)).entries).toMatchObject([
+      { kind: "revised", changed: true, confirm: null },
+    ]);
+    // The document's page shows the change, and there it can be confirmed.
+    const text = await w.call(w.keyuser, "GET", "/api/v1/refs/main/documents/document:lager.scan");
+    const { standing } = text.body as { standing: { confirm: string; changes: unknown[] } };
+    expect(standing.changes).toHaveLength(1);
+    await w.ok(
+      w.call(w.keyuser, "POST", "/api/v1/refs/main/documents/document:lager.scan/confirmation", {
+        confirm: standing.confirm,
+      }),
+      200,
+    );
+    expect((await w.list(w.keyuser)).entries).toEqual([]);
+  });
+
+  test("a text a KeyUser approved before they left is settled by an Expert's word", async () => {
+    const w = await world();
+    await w.merge(w.keyuser, await w.propose(w.keyuser, { [SCAN]: "# Geprüft\n" }));
+    await w.server.db.delete(roleAssignments).where(eq(roleAssignments.userId, w.keyuser.userId));
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    expect((await w.list(w.expert, "experts")).entries).toMatchObject([{ kind: "changed" }]);
+    const text = await w.call(w.expert, "GET", "/api/v1/refs/main/documents/document:lager.scan");
+    await w.ok(
+      w.call(w.expert, "POST", "/api/v1/refs/main/documents/document:lager.scan/confirmation", {
+        confirm: (text.body as { standing: { confirm: string } }).standing.confirm,
+      }),
+      200,
+    );
+    expect(await w.list(w.expert, "experts")).toMatchObject({
+      entries: [],
+      unconfirmed: { count: 0 },
+    });
+  });
+
+  test("a text taken over without its step is only counted, with the mark and without", async () => {
+    const w = await world();
+    await w.commit(w.expert, { [SCAN]: "# Vom Experten\n" });
+    expect(await w.list(w.keyuser)).toMatchObject({
+      entries: [],
+      unconfirmed: { count: 1, changed: 0 },
+    });
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    expect(await w.list(w.keyuser)).toMatchObject({
+      entries: [],
+      unconfirmed: { count: 1, changed: 1 },
+    });
+    expect(await w.count(w.keyuser)).toBe(0);
+  });
+
+  test("without a KeyUser the Experts have the list, and an Expert's word counts", async () => {
+    const w = await world();
+    await w.server.db.delete(roleAssignments).where(eq(roleAssignments.userId, w.keyuser.userId));
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    const scope = "experts";
+    expect(await w.list(w.expert, scope)).toMatchObject({
+      entries: [],
+      unconfirmed: { count: 1, changed: 1 },
+    });
+    const confirm = async () => {
+      const text = await w.call(w.expert, "GET", "/api/v1/refs/main/documents/document:lager.scan");
+      await w.ok(
+        w.call(w.expert, "POST", "/api/v1/refs/main/documents/document:lager.scan/confirmation", {
+          confirm: (text.body as { standing: { confirm: string } }).standing.confirm,
+        }),
+        200,
+      );
+    };
+    await confirm();
+    expect(await w.list(w.expert, scope)).toMatchObject({ entries: [], unconfirmed: { count: 0 } });
+    await w.commit(w.expert, { [LAGER]: withSystem.replace("system erp", "system erp.wm") });
+    expect((await w.list(w.expert, scope)).entries).toMatchObject([
+      { kind: "changed", department: "org:lager", person: "Emil Expert" },
+    ]);
+  });
+});
+
+describe("reports of readers", () => {
+  test("one entry for each place, only for those who answer for it", async () => {
+    const w = await world();
+    await w.report(w.viewer, STEP);
+    await w.report(w.viewer, STEP, { text: "Und der Scanner fehlt." });
+    await w.report(w.viewer, DOCUMENT);
+    await w.report(w.viewer, { element: "element:erp" });
+    const { entries } = await w.list(w.keyuser);
+    expect(entries).toHaveLength(2);
+    expect(entries).toContainEqual({
+      kind: "report",
+      ref: "main",
+      department: "org:lager",
+      at: "main",
+      element: "process:annehmen",
+      step: "scannen",
+      name: "Ware annehmen",
+      stepName: "Scannen",
+      count: 2,
+      latest: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+      gone: null,
+    });
+    // Never the text: the place itself has it, for the same people.
+    expect(JSON.stringify(entries)).not.toContain("Scanner");
+    expect((await w.list(w.expert, "experts")).entries).toMatchObject([
+      { kind: "report", element: "element:erp", department: null },
+    ]);
+  });
+});
+
+describe("other versions", () => {
+  test("on main a KeyUser sees that two instructions wait in a scenario", async () => {
+    const w = await world();
+    const zweite = lager.replace(
+      "  local system",
+      '  document buchen "Ware buchen" {\n    kind work_instruction\n    file "buchen.md"\n    describes annehmen\n  }\n\n  local system',
+    );
+    await w.commit(
+      w.expert,
+      { [LAGER]: zweite, "departments/lager/buchen.md": "# Buchen\n" },
+      { ref: SCENARIO },
+    );
+    await w.propose(w.keyuser, { [SCAN]: "# Eins\n" }, { target: SCENARIO });
+    await w.propose(w.keyuser, { "departments/lager/buchen.md": "# Zwei\n" }, { target: SCENARIO });
+    await w.report(w.viewer, DOCUMENT, { ref: SCENARIO });
+    await w.commit(
+      w.expert,
+      { [LAGER]: zweite.replace("{ manual }", "{ system erp }") },
+      { ref: SCENARIO },
+    );
+    const main = await w.list(w.keyuser);
+    expect(main.entries).toEqual([]);
+    expect(main.elsewhere).toEqual([{ ref: SCENARIO, proposals: 2, reports: 1, changed: 2 }]);
+    expect(await w.count(w.keyuser)).toBe(0);
+    const there = await w.list(w.keyuser, "org:lager", SCENARIO);
+    expect(kinds(there.entries)).toEqual(["approval", "approval", "report"]);
+    expect(there.unconfirmed).toEqual({
+      count: 2,
+      changed: 2,
+      places: [{ department: "org:lager", list: "instructions", count: 2, changed: 2 }],
+    });
+    expect(there.elsewhere).toEqual([]);
+    expect(await w.count(w.keyuser, SCENARIO)).toBe(3);
+  });
+});
+
+describe("the texts nobody has confirmed", () => {
+  test("are counted by where „Anleitungen“ lists them", async () => {
+    const w = await world();
+    await w.commit(w.expert, {
+      [LAGER]: lager.replace(
+        "  local system",
+        '  document probe "Probe" {\n    kind test_case\n    file "probe.md"\n    describes annehmen\n  }\n\n  local system',
+      ),
+      "departments/lager/probe.md": "# Probe\n",
+    });
+    const place = { department: "org:lager", count: 1, changed: 0 };
+    expect((await w.list(w.keyuser)).unconfirmed).toEqual({
+      count: 2,
+      changed: 0,
+      places: [
+        { ...place, list: "instructions" },
+        { ...place, list: "tests" },
+      ],
+    });
+  });
+});
+
+describe("for the weekly mail", () => {
+  test("a new scenario adds nothing: the texts it brings along are counted once", async () => {
+    const w = await world();
+    await w.merge(w.keyuser, await w.propose(w.keyuser, { [SCAN]: "# Geprüft\n" }));
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    await w.list(w.keyuser);
+    const person = { role: "keyuser", departments: ["lager"], via: "session" } as const;
+    const before = (await w.server.app.waiting.everything())(person);
+    expect([...before.counts]).toEqual([["changed", 1]]);
+    await w.ok(w.call(w.expert, "POST", "/api/v1/scenarios", { name: "kopie", from: "main" }), 201);
+    await w.list(w.keyuser);
+    const after = (await w.server.app.waiting.everything())(person);
+    expect(after).toMatchObject({ complete: true, open: { ref: "main", experts: false } });
+    expect([...after.counts]).toEqual([["changed", 1]]);
+    expect(after.ids).toEqual(before.ids);
+  });
+
+  test("reports that cannot be read cost nobody the list, which has those last known", async () => {
+    const w = await world();
+    await w.propose(w.keyuser, { [SCAN]: "# Neu\n" });
+    await w.report(w.viewer, STEP);
+    await w.list(w.keyuser);
+    vi.spyOn(w.server.app.readerReports, "waiting").mockRejectedValue(new Error("no compile"));
+    const answer = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
+    expect(answer.status).toBe(200);
+    expect(WaitingResponse.parse(answer.body)).toMatchObject({ complete: false });
+    expect(await w.count(w.keyuser)).toBe(2);
+    // Nobody waits for them for ever.
+    const later = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
+    expect(WaitingResponse.parse(later.body)).toMatchObject({ complete: true });
+  });
+});
+
+describe("who may ask", () => {
+  test("KeyUsers for their own departments, Experts for all, nobody else", async () => {
+    const w = await world();
+    const zoll = await w.person("Zoe Zoll", [{ role: "keyuser", department: "zoll" }]);
+    const ask = async (who: Person, scope: string) =>
+      (await w.call(who, "GET", `${MAIN}?for=${scope}`)).status;
+    expect(await ask(zoll, "org:zoll")).toBe(200);
+    expect(await ask(zoll, "org:lager")).toBe(403);
+    expect(await ask(zoll, "experts")).toBe(403);
+    expect(await ask(w.viewer, "org:lager")).toBe(403);
+    expect(await ask(w.expert, "org:zoll")).toBe(200);
+    expect(await ask(w.expert, "alles")).toBe(400);
+    expect(
+      (await w.call(w.expert, "GET", `${at("scenario/gibt-es-nicht")}?for=experts`)).status,
+    ).toBe(404);
+    // Of two departments the number is the sum.
+    await w.server.db
+      .insert(roleAssignments)
+      .values({ userId: zoll.userId, role: "keyuser", department: "lager" });
+    await w.propose(w.keyuser, { [SCAN]: "# Neu\n" });
+    await w.list(zoll);
+    const answer = await w.call(zoll, "GET", `${MAIN}/count`);
+    expect(WaitingCountResponse.parse(answer.body)).toEqual({
+      count: 1,
+      departments: [{ department: "org:lager", count: 1 }],
+      complete: true,
+    });
+  });
 });

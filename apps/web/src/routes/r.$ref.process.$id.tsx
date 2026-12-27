@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback } from "react";
 import {
   type JourneySystem,
+  parseJourneyRailSearch,
   parseJourneyStepSearch,
   parseJourneySystemSearch,
 } from "../features/process-journey/journey-search";
@@ -10,11 +11,12 @@ import { type ChangesSearch, parseChangesSearch } from "../features/scenarios/ch
 
 /**
  * `changes`: the change overlay; `system`: the steps a matrix cell opens highlighted; `step`: the
- * step the page shows.
+ * step the page shows; `rail`: the tab the rail opens at.
  */
 interface JourneySearch extends ChangesSearch {
   readonly system?: JourneySystem | undefined;
   readonly step?: string | undefined;
+  readonly rail?: "instructions" | undefined;
 }
 
 function parseJourneySearch(search: Record<string, unknown>): JourneySearch {
@@ -22,6 +24,7 @@ function parseJourneySearch(search: Record<string, unknown>): JourneySearch {
     ...parseChangesSearch(search),
     ...parseJourneySystemSearch(search),
     ...parseJourneyStepSearch(search),
+    ...parseJourneyRailSearch(search),
   };
 }
 
@@ -39,7 +42,7 @@ export const Route = createFileRoute("/r/$ref/process/$id")({
 
 function ProcessJourneyRoute() {
   const { ref, id } = Route.useParams();
-  const { changes, system, step } = Route.useSearch();
+  const { changes, system, step, rail } = Route.useSearch();
   const navigate = Route.useNavigate();
   const onStepChange = useCallback(
     (next: string | undefined) =>
@@ -58,6 +61,7 @@ function ProcessJourneyRoute() {
       onStepChange={onStepChange}
       {...(system === undefined ? {} : { system })}
       {...(step === undefined ? {} : { step })}
+      {...(rail === undefined ? {} : { rail })}
     />
   );
 }

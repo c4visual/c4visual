@@ -82,6 +82,9 @@ export function wordParts(input: WordInput): Record<string, string | Uint8Array>
   };
 }
 
+/** The time of every entry: without one the zip holds the clock, and the same file twice differs. */
+const ENTRY_TIME = "2026-01-01T00:00:00";
+
 export function zipped(parts: Readonly<Record<string, string | Uint8Array>>): Uint8Array {
   return zipSync(
     Object.fromEntries(
@@ -90,6 +93,7 @@ export function zipped(parts: Readonly<Record<string, string | Uint8Array>>): Ui
         typeof data === "string" ? strToU8(data) : data,
       ]),
     ),
+    { mtime: ENTRY_TIME },
   );
 }
 

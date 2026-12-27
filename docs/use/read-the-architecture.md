@@ -22,7 +22,7 @@ The navigation on the left leads to the main pages. Each answers one question:
 | **Capabilities** | What must the company be able to do, and which systems carry it? |
 | **Architecture** | Every element with its details, the interfaces and processes as tables, costs and contract dates |
 | **Diagnostics** | What did C4visual find that deserves attention? |
-| **Review** | Which changes have departments proposed? Everyone may read them; IT's Experts decide. |
+| **Review** | Which changes have departments proposed? Everyone may read them; IT's Experts decide, for a department's documents its key users too. |
 
 Everyone also sees **My area**: a department's roles, systems, processes and master data, for key
 users their own department's. In **Expert** mode the **Editor** is added.

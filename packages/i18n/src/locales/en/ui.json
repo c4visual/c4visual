@@ -104,7 +104,7 @@
       "panel": "Email",
       "retry": "Try again",
       "review": "Review requests",
-      "reviewHint": "A new proposal waits for review, or the author replied after you requested changes.",
+      "reviewHint": "A new proposal waits for review or approval, or the author replied after you requested changes. Also, at most once a week, a summary of what is under “To do”.",
       "saveError": "That did not work. Try again.",
       "saved": "Saved.",
       "subtitle": "Which emails C4visual sends you.",
@@ -540,6 +540,7 @@
         "declined": "decline",
         "merged": "acceptance",
         "refreshed": "update",
+        "review-conflict": "conflict",
         "review-requested": "new proposal"
       },
       "more": "Load more",
@@ -2235,11 +2236,19 @@
       "draft": {
         "discard": "Discard draft",
         "replaced": "This document is open in another tab too, and the draft there is newer. As soon as you go on writing here, your text becomes the draft again.",
-        "restored": "You continue where you stopped on {{time}}."
+        "restored": "You continue where you stopped on {{time}}.",
+        "toCopy": "Your draft of {{time}} is still in this browser. Copy what you need of it."
       },
       "edit": "Edit",
       "editTitle": "Edit {{name}}",
       "editorHelp": "In lists and tables the Tab key moves the cursor. Press Escape and then Tab to leave the text.",
+      "ended": {
+        "copy": "Your text stays here. Copy what you need of it.",
+        "label": "You can no longer save here.",
+        "proposal": "The proposal has been closed in the meantime.",
+        "rights": "You may no longer write here.",
+        "version": "The version {{ref}} no longer exists."
+      },
       "gone": {
         "label": "This document no longer exists.",
         "text": "It was deleted or renamed in {{ref}} in the meantime. Your text stays here. Copy what you need of it."
@@ -2249,7 +2258,8 @@
         "kept": "Your text is not saved yet. It stays in this browser as a draft and is back when you open the page again.",
         "lost": "Your text is not saved yet. It is lost when you leave.",
         "signOut": "Your text is not saved yet. Signing out deletes the drafts in this browser.",
-        "title": "Leave this page?"
+        "title": "Leave this page?",
+        "toCopy": "Your text is not saved and can no longer be saved here. It stays in this browser as a draft. Open this address again to copy it."
       },
       "link": {
         "address": "Address",
@@ -2290,6 +2300,7 @@
       },
       "reason": {
         "changed": "First decide which text counts",
+        "ended": "No longer possible here",
         "gone": "No longer in {{ref}}",
         "name": "The name is missing",
         "place": "The department is missing",
@@ -2310,9 +2321,11 @@
         "helpApprove": "As a key user of {{department}} you can approve the text right away, or show it to somebody else as a proposal.",
         "helpCommit": "The text and the details are saved together.",
         "helpPropose": "The text and the details go together as a proposal for review.",
+        "nobody": "Your session has ended. Nothing was sent, and the text stays here. Sign in again in a new tab, then save here.",
         "notApproved": "Sent, not approved yet",
         "notApprovedText": "Your text is saved as proposal #{{number}}, and {{ref}} is unchanged.",
         "ofText": "Change the text of “{{name}}”",
+        "otherPerson": "In this browser, another person is signed in now. Nothing was sent, and the text stays here. Sign in again in a new tab, then save here.",
         "privacy": "Check the text and the pictures for names and customer data. A saved text stays in the version history for good and cannot be deleted for good.",
         "refused": {
           "changed": "Somebody has changed the proposal in the meantime. Look at it and approve it there.",
@@ -4658,6 +4671,20 @@
       },
       "findings": {
         "empty": "Nothing to review.",
+        "kind": {
+          "capabilities": "Capabilities",
+          "dataSources": "Data sources",
+          "documents": "Documents",
+          "files": "Files and entries",
+          "interfaces": "Interfaces",
+          "kpis": "KPIs",
+          "local": "Local elements",
+          "masterData": "Master data",
+          "processes": "Processes",
+          "shopFloor": "Shop floor",
+          "systems": "Systems",
+          "valueStreams": "Value streams"
+        },
         "openDocument": "Open document",
         "openProcess": "Open process",
         "recordDataFlow": "Record data flow",
@@ -6253,6 +6280,7 @@
     }
   },
   "mail": {
+    "approval": "{{actor}} submitted the proposal. It changes documents of your department only and waits for your approval.",
     "event": {
       "author-replied": "{{actor}} replied to the requested changes.",
       "changes-requested": "{{actor}} requested changes.",
@@ -6260,16 +6288,22 @@
       "declined": "{{actor}} declined the proposal.",
       "merged": "{{actor}} accepted the proposal.",
       "refreshed": "{{actor}} brought the proposal up to date.",
+      "review-conflict": "The proposal conflicts with the current state. Please resolve the conflict; the department can approve the proposal then.",
       "review-requested": "{{actor}} submitted the proposal. It waits for review."
     },
     "footer": {
       "activity": "You get this email because it is about your proposal in {{product}}. Turn it off under Account → Notifications:",
+      "department": "You get this email because you approve your department's documents in {{product}}. Turn it off under Account → Notifications:",
       "interview": "You get this email because you agreed to notifications about requested changes when you started the interview. Turn it off under Account → Notifications:",
       "review": "You get this email because you review proposals in {{product}}. Turn it off under Account → Notifications:"
     },
     "greeting": "Hello {{name}},",
     "greetingNoName": "Hello,",
     "import": {
+      "approval": {
+        "one": "{{actor}} submitted one proposal about a document of your department. It waits for your approval.",
+        "other": "{{actor}} submitted {{count}} proposals about documents of your department. They wait for your approval."
+      },
       "event": {
         "declined": {
           "one": "{{actor}} declined one proposal.",
@@ -6278,6 +6312,10 @@
         "merged": {
           "one": "{{actor}} accepted one proposal.",
           "other": "{{actor}} accepted {{count}} proposals."
+        },
+        "review-conflict": {
+          "one": "One proposal conflicts with the current state. Please resolve the conflict.",
+          "other": "{{count}} proposals conflict with the current state. Please resolve the conflicts."
         },
         "review-requested": {
           "one": "{{actor}} submitted one proposal. It waits for review.",
@@ -6309,6 +6347,35 @@
     "someone": "Someone",
     "subject": "{{product}}: proposal #{{number}} “{{title}}”",
     "subjectRedacted": "{{product}}: proposal #{{number}} (title redacted)",
+    "summary": {
+      "footer": "You get this email at most once a week because you look after documents in {{product}}. Turn it off under Account → Notifications, switch “Review requests”:",
+      "intro": "something was added since last week. This is waiting under “To do” now:",
+      "kind": {
+        "approval": {
+          "one": "one proposal with documents to approve",
+          "other": "{{count}} proposals with documents to approve"
+        },
+        "changed": {
+          "one": "one document whose step or system has changed",
+          "other": "{{count}} documents whose step or system has changed"
+        },
+        "question": {
+          "one": "one proposal with requested changes",
+          "other": "{{count}} proposals with requested changes"
+        },
+        "report": {
+          "one": "one place with open reports",
+          "other": "{{count}} places with open reports"
+        },
+        "revised": {
+          "one": "one document that was changed together with its step or system",
+          "other": "{{count}} documents that were changed together with their step or system"
+        }
+      },
+      "link": "Open “To do”",
+      "subject_one": "{{product}}: one item to do",
+      "subject_other": "{{product}}: {{count}} items to do"
+    },
     "test": {
       "body": "This test email shows that {{product}} can send emails. It was sent from Administration, Email.",
       "link": "Open Administration",
@@ -8980,6 +9047,110 @@
       "files": "{{count}} files are not valid UTF-8, so C4visual cannot check them: {{paths}}. Do not save a file while it shows �, or the original characters are lost. Click the encoding in VS Code's status bar, choose “Reopen with Encoding” and the file's real encoding, often Western (Windows 1252), then “Save with Encoding” and UTF-8. Until then, other files may show findings that follow from them."
     }
   },
+  "waiting": {
+    "action": {
+      "approve": "Review and approve",
+      "compare": "Check the text",
+      "look": "View",
+      "read": "Read",
+      "resolve": "Resolve the conflict"
+    },
+    "all": "Show all {{count}}",
+    "approval": {
+      "by": "Proposal {{number}} by {{author}}",
+      "byUnnamed": "Proposal {{number}}",
+      "conflict": "The text was also changed elsewhere meanwhile. An Expert resolves the conflict first.",
+      "conflictDepartment": "Once the conflict is resolved, the department can approve the proposal.",
+      "conflictExperts": "Resolve the conflict first. Then you can merge the proposal."
+    },
+    "changed": {
+      "since": "Last confirmed or approved by {{person}} on {{date}}",
+      "sinceUnnamed": "Last confirmed or approved on {{date}}"
+    },
+    "checking": "Some things are still being checked. The list completes itself shortly.",
+    "conflict": "Conflict",
+    "elsewhere": {
+      "changedAny_one": "one document whose step or system has changed",
+      "changedAny_other": "{{count}} documents whose step or system has changed",
+      "changed_one": "one document whose step has changed",
+      "changed_other": "{{count}} documents whose step has changed",
+      "line": "Something also waits in <open>{{ref}}</open>: {{list}}.",
+      "proposals_one": "one proposal",
+      "proposals_other": "{{count}} proposals",
+      "reports_one": "reports at one place",
+      "reports_other": "reports at {{count}} places"
+    },
+    "empty": "Nothing is waiting.",
+    "error": "The list could not be loaded.",
+    "fewer": "Show fewer",
+    "hidden": {
+      "switch": "Switch to Key user mode",
+      "text": "What waits for your department is shown in Key user mode."
+    },
+    "kind": {
+      "approval": "To approve",
+      "changed": "Step changed, check the text",
+      "question": "Requested changes",
+      "report": "Reports from readers",
+      "revised": "Changed together with the step"
+    },
+    "kindOfAny": {
+      "changed": "Step or system changed, check the text",
+      "revised": "Changed together with the step or system"
+    },
+    "loading": "Loading …",
+    "navLabel": "{{label}}, {{count}} to do",
+    "otherDepartment_one": "One item waits in your department <open>{{name}}</open>.",
+    "otherDepartment_other": "{{count}} items wait in your department <open>{{name}}</open>.",
+    "page": {
+      "role": "This list is for Experts and admins. What waits for your department is under “My area”.",
+      "subtitle": "Documents about systems and of departments without a key user, and document proposals whose conflict you resolve",
+      "version": "Nothing is approved in this version. Open main or a scenario."
+    },
+    "question": {
+      "answers": "To answer: {{author}}",
+      "answersUnnamed": "To answer: whoever made the proposal",
+      "asked": "Asked by {{asker}}",
+      "askedUnnamed": "Asked"
+    },
+    "report": {
+      "gone": {
+        "element": "no longer in this version",
+        "step": "the step no longer exists"
+      },
+      "inProposal": "about an open proposal",
+      "open_one": "One open report from {{date}}",
+      "open_other": "{{count}} open reports, the latest from {{date}}",
+      "unnamedStep": "step without a name"
+    },
+    "revised": {
+      "outdated": "The document, or what it describes, has just changed. Read it again.",
+      "step": {
+        "again": "The step changed once more after that. The document says what changed.",
+        "by": "{{person}} changed the text and the step together on {{date}}",
+        "byUnnamed": "The text and the step were changed together on {{date}}"
+      },
+      "system": {
+        "again": "The system changed once more after that. The document says what changed.",
+        "by": "{{person}} changed the text and the system together on {{date}}",
+        "byUnnamed": "The text and the system were changed together on {{date}}"
+      }
+    },
+    "title": "To do",
+    "unconfirmed": {
+      "changedStep": "{{list}}, step changed",
+      "changedSystem": "{{list}}, system changed",
+      "count_one": "The department has not confirmed one taken-over document yet.",
+      "count_other": "The department has not confirmed {{count}} taken-over documents yet.",
+      "experts_one": "Nobody has confirmed one taken-over document yet.",
+      "experts_other": "Nobody has confirmed {{count}} taken-over documents yet.",
+      "list": {
+        "instructions": "Work instructions",
+        "systems": "System guides",
+        "tests": "Test cases"
+      }
+    }
+  },
   "wordImport": {
     "errors": {
       "conflict": "The import is being saved.",
@@ -9090,7 +9261,7 @@
       "replaceHelp": "The kind and the place of the existing document stay.",
       "rest_one": "One file was not proposed. The table says why.",
       "rest_other": "{{count}} files were not proposed. The table says why.",
-      "saveHelp": "Each process, each department and each system gets one proposal. Experts review and accept it.",
+      "saveHelp": "Each process, each department and each system gets one proposal. A department's documents are approved by one of its key users or accepted by an expert, guides to systems are approved by an expert.",
       "save_one": "Propose {{count}} document",
       "save_other": "Propose {{count}} documents",
       "saving": "{{done}} of {{count}} documents proposed",
@@ -9100,7 +9271,7 @@
       "sessionText": "Your session has ended. Sign in again in another tab, then go on here. If you sign in on this page, the files in the table are lost.",
       "sessionTitle": "Session ended",
       "stepOf": "Step of {{file}}",
-      "subtitle": "Word files become documents with their text and pictures. First they are proposals that an expert reviews.",
+      "subtitle": "Word files become documents with their text and pictures. First they are proposals that the department or an expert decides on.",
       "systemOf": "System of {{file}}",
       "table": "Files of this import",
       "target": "The documents go to",

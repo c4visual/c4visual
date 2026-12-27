@@ -173,6 +173,7 @@ Read the note before changing what its line names.
 - [Documents](notes/documents.md): `features/documents`, Markdown, printing, `/d/$key` or `/admin/work-instructions`.
 - [Writing](notes/writing-documents.md), [reviewing them](notes/reviewing-documents.md).
 - [Reports of readers](notes/reader-reports.md): `features/reader-reports`.
+- [„Zu erledigen“](notes/what-waits.md): `features/waiting`.
 - [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
 - [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
 - [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.

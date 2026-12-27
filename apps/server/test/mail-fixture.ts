@@ -12,7 +12,9 @@ import {
   users,
 } from "../src/db/schema.ts";
 import { MailService } from "../src/mail/mail-service.ts";
+import type { WaitingForAll } from "../src/mail/summaries.ts";
 import type { MailMessage } from "../src/mail/transport.ts";
+import type { KeptAnswer } from "../src/proposals/approval-answers.ts";
 import { insertEvent, insertProposal } from "../src/proposals/store.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import type { useTestDatabases } from "./helpers.ts";
@@ -34,6 +36,8 @@ export interface MailHarness {
   readonly mail: MailService;
   readonly sent: MailMessage[];
   readonly audits: AuditEvent[];
+  /** Who decides on a proposal (ADR-0051); without an entry the Experts, with `undefined` nobody knows yet. */
+  readonly decisions: Map<number, KeptAnswer | undefined>;
   readonly logs: { level: string; object: object; message: string }[];
   /** Moves the clock. */
   advance(ms: number): void;
@@ -68,6 +72,11 @@ interface HarnessOptions {
   readonly locale?: "de" | "en";
   readonly product?: string | null;
   readonly settleMs?: number;
+  readonly waiting?: WaitingForAll;
+  /** On this database instead of one of its own. */
+  readonly db?: Database;
+  /** The first round has not run: the test runs it. */
+  readonly idle?: boolean;
 }
 
 /** The harness on databases of the file's own `useTestDatabases()`. */
@@ -79,7 +88,7 @@ async function startHarness(
   newDatabase: TestDatabases,
   options: HarnessOptions,
 ): Promise<MailHarness> {
-  const { db } = await newDatabase();
+  const db = options.db ?? (await newDatabase()).db;
   let now = new Date("2026-11-14T08:00:00.000Z").getTime();
   const sent: MailMessage[] = [];
   const audits: AuditEvent[] = [];
@@ -87,6 +96,7 @@ async function startHarness(
   const log = (level: string) => (object: object, message: string) => {
     logs.push({ level, object, message });
   };
+  const decisions: MailHarness["decisions"] = new Map();
   let nextNumber = 1;
   const state = {
     fail: null as string | null,
@@ -102,6 +112,16 @@ async function startHarness(
     recordAudit: async (event) => {
       audits.push(event);
     },
+    decided: async (rows) =>
+      new Map(
+        rows.flatMap(({ number }): [number, KeptAnswer][] => {
+          const answer = decisions.has(number)
+            ? decisions.get(number)
+            : ({ expertsOnly: "content" } as const);
+          return answer === undefined ? [] : [[number, answer]];
+        }),
+      ),
+    ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
     workspaceLocale: async () => {
       if (state.crash) throw new Error("the round ended here");
       return options.locale;
@@ -115,12 +135,13 @@ async function startHarness(
     settleMs: options.settleMs ?? 0,
   });
   // The first round only sets the cursor (nothing from before is mailed).
-  await mail.tick();
+  if (options.idle !== true) await mail.tick();
   const harnessed: MailHarness = {
     db,
     mail,
     sent,
     audits,
+    decisions,
     logs,
     advance: (ms) => {
       now += ms;

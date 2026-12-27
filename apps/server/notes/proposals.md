@@ -741,10 +741,17 @@ opened that proposal's review. A new kind of timeline event that changes the bra
 - **Save and approve** (#570, `create-and-merge.ts`, route `createAndMergeProposal`): the create of `createProposal`, then `ProposalService.merge`
   at the commit this request made and onto the version the person saw (`baseCommit`, `base`). After the create nothing is thrown: a
   client that saw an error would send the text again. An error that is no refusal answers `internal_error`, since the target may have moved; `mergedAlready`
-  (`merge-import.ts`) asks the proposal first. A repeated request (`requestId`) never merges a commit somebody added since.
+  (`merge-import.ts`) asks the proposal first. A repeated request (`requestId`, of operations or of a
+  change set) finds its proposal and never merges a commit somebody added since.
 - **`contents: "documents"`** of a list entry, and its filter (`aboutDocumentsOnly` in `store.ts`): one SQL expression over the kept answer, the stored
   change summary (up to 50 lines when all are documents) and the stored operations. For showing only. It is made of scalar
   subqueries on purpose: as `exists`, PostgreSQL read every stored summary for each list.
 - **`auth/department-keyusers.ts`** says whether a department has a KeyUser who is still here (ADR-0051 §4): use it wherever Experts step in.
-- `awaitingReview` still counts every open proposal for Experts, until #573 tells the department instead.
+- **`latest`** (#573) is what lists and numbers show: the last answer also for older heads, so nothing flickers after a merge; one that
+  cannot be worked out keeps its older answer, else stands for the Experts (`failed`). `decided` gives the mails the same for the present heads. Only `kept`
+  reaches clients. `refsMoved`, called through the audit port, asks for all open proposals two seconds after a branch moved; those without any answer go first.
+- **`asksExperts`** in the approval clients are told: the author is the department's only KeyUser (`hasOtherKeyUser`), so nothing says that it waits for the department.
+  The right (`allowed`) is another matter.
+- **`conflict_department`**: with a conflict, the department that could approve otherwise. For the list, the numbers and the mails, never a right.
+- `awaitingReview` leaves out what a KeyUser of the department other than the author approves, by the stored answer: no git call.
 - Tests: `document-approval.test.ts` (what counts), `document-approval-routes.test.ts` (who may, what clients are told, 50 proposals).

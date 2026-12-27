@@ -33,6 +33,12 @@ import { Places } from "./places.ts";
 
 type Row = typeof readerReports.$inferSelect;
 
+/** An open report with the department its row names, also when that has no KeyUser. */
+export interface WaitingReport {
+  readonly report: ReaderReport;
+  readonly owner: OrgKey | null;
+}
+
 export interface ReaderReportServiceDeps {
   readonly db: Database;
   readonly models: ModelService;
@@ -222,13 +228,32 @@ export class ReaderReportService {
       .where(
         and(this.readable(principal), ref === undefined ? undefined : eq(readerReports.ref, ref)),
       );
+    return (await this.told(rows)).map(({ report }) => report);
+  }
+
+  /** Every open report, for the list of what waits (`waiting/service.ts`), which gives each only to those who may read it. */
+  async waiting(): Promise<WaitingReport[]> {
+    if (this.deps.publicDemo) return [];
+    await this.settle();
+    return this.told(
+      // By version: the places of one are found with one model.
+      await this.db
+        .select()
+        .from(readerReports)
+        .where(eq(readerReports.state, "open"))
+        .orderBy(readerReports.ref, readerReports.commit),
+    );
+  }
+
+  /** What is told about `rows`, the newest day first. */
+  private async told(rows: readonly Row[]): Promise<WaitingReport[]> {
     if (rows.length === 0) return [];
-    const [staffed, answers, heads] = await Promise.all([
+    const [staffed, heads] = await Promise.all([
       departmentsWithKeyUser(this.db),
-      this.answersOf(rows),
       this.headsOf(rows),
     ]);
-    const reports: ReaderReport[] = [];
+    const answers = await this.answersOf(rows, heads);
+    const reports: WaitingReport[] = [];
     for (const row of rows) {
       const head = heads.get(row.ref) ?? row.commit;
       const { stepName, ...place } = await this.places.at(head, {
@@ -236,7 +261,7 @@ export class ReaderReportService {
         element: row.elementKey,
       });
       const answering = row.department?.slice("org:".length);
-      reports.push({
+      const report: ReaderReport = {
         id: row.id,
         kind: row.kind,
         state: row.state,
@@ -250,10 +275,13 @@ export class ReaderReportService {
         department:
           answering !== undefined && staffed.has(answering) ? (row.department as OrgKey) : null,
         answer: answers.get(row.id) ?? null,
-      });
+      };
+      reports.push({ report, owner: row.department as OrgKey | null });
     }
     // The newest day first. The random ids then: any other order would tell which came first.
-    return reports.sort((a, b) => compareStrings(b.day, a.day) || compareStrings(a.id, b.id));
+    return reports.sort(
+      ({ report: a }, { report: b }) => compareStrings(b.day, a.day) || compareStrings(a.id, b.id),
+    );
   }
 
   private async headsOf(rows: readonly Row[]): Promise<ReadonlyMap<string, string | null>> {
@@ -265,26 +293,40 @@ export class ReaderReportService {
     );
   }
 
-  /** What was made from the reports; a proposal that was declined or withdrawn is no answer any more. */
+  /**
+   * What was made from the reports. No answer any more: a proposal that was declined or withdrawn, and a change that the version the
+   * report belongs to now does not contain, such as one of a scenario that was given up.
+   */
   private async answersOf(
     rows: readonly Row[],
+    heads: ReadonlyMap<string, string | null>,
   ): Promise<ReadonlyMap<string, NonNullable<ReaderReport["answer"]>>> {
     const numbers = rows.flatMap(({ proposal }) => proposal ?? []);
     const known =
       numbers.length === 0
         ? []
         : await this.db
-            .select({ number: proposals.number, status: proposals.status })
+            .select({
+              number: proposals.number,
+              status: proposals.status,
+              commit: proposals.mergeCommit,
+            })
             .from(proposals)
             .where(inArray(proposals.number, [...new Set(numbers)]));
-    const status = new Map(known.map((proposal) => [proposal.number, proposal.status]));
+    const made = new Map(known.map((proposal) => [proposal.number, proposal]));
+    const isIn = async (ref: string, commit: string | null): Promise<boolean> => {
+      const head = heads.get(ref) ?? null;
+      return head !== null && commit !== null && (await this.deps.history(head)).contains(commit);
+    };
     const answers = new Map<string, NonNullable<ReaderReport["answer"]>>();
-    for (const { id, proposal, answerCommit } of rows) {
-      if (answerCommit !== null) answers.set(id, { commit: answerCommit, merged: true });
-      else if (proposal !== null) {
-        const is = status.get(proposal);
-        if (is === "open" || is === "merged")
-          answers.set(id, { proposal, merged: is === "merged" });
+    for (const { id, ref, proposal, answerCommit } of rows) {
+      if (answerCommit !== null) {
+        if (await isIn(ref, answerCommit)) answers.set(id, { commit: answerCommit, merged: true });
+      } else if (proposal !== null) {
+        const { status, commit = null } = made.get(proposal) ?? {};
+        if (status === "open") answers.set(id, { proposal, merged: false });
+        else if (status === "merged" && (await isIn(ref, commit)))
+          answers.set(id, { proposal, merged: true });
       }
     }
     return answers;
@@ -503,9 +545,14 @@ export class ReaderReportService {
     return [...names].find(isDepartment) ?? otherwise;
   }
 
-  /** A deleted branch settles its reports at once: a scenario of the same name may follow. Never fails the write. */
+  /**
+   * Places told before are told anew ({@link Places.forget}). A deleted branch settles its reports at once: a scenario of the same
+   * name may follow. Never fails the write.
+   */
   async refUpdated(event: AuditEvent): Promise<void> {
-    if (event.type !== "ref-update" || event.new !== null) return;
+    if (event.type !== "ref-update") return;
+    this.places.forget();
+    if (event.new !== null) return;
     try {
       await this.settle();
     } catch (error) {
@@ -562,7 +609,7 @@ export class ReaderReportService {
   }
 }
 
-/** The audit port, telling the reports about every ref that ended, after the event is recorded. */
+/** The audit port, telling the reports about every ref update, after the event is recorded. */
 export function settledAudit(
   recordAudit: RecordAudit,
   reports: () => Pick<ReaderReportService, "refUpdated">,

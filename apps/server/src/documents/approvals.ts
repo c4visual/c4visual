@@ -92,6 +92,13 @@ export interface TextApproval {
   readonly standing: Standing | undefined;
 }
 
+/** One text of a version: how it stands, and what that is told from. */
+export interface TextState {
+  readonly document: TextDocument;
+  readonly state: DocumentStates[number]["state"];
+  readonly standing: Standing | undefined;
+}
+
 const NOBODY: TextApproval = {
   approval: null,
   confirmation: null,
@@ -130,6 +137,9 @@ const MAX_COMMITS = 10_000;
 
 /** Commits looked up for the writers of one update, one `git log` each: the write waits for them. */
 const MAX_WRITER_LOOKUPS = 20;
+
+/** Heads remembered with what their update recorded. */
+const UPDATED_HEADS = 200;
 
 /** Histories kept in memory, one for each head. */
 const HISTORIES = 8;
@@ -174,6 +184,10 @@ export class DocumentApprovals {
   private readonly examined = new LruCache<string, true>(EXAMINED);
   /** Counts what was stored about texts, so no state older than a record is answered. */
   private revision = 0;
+  /** The same without what an update of a branch records: that is about the update's own head only ({@link recordsAt}). */
+  private words = 0;
+  /** How often something was recorded for the head of an update. */
+  private readonly updated = new LruCache<string, number>(UPDATED_HEADS);
   private stopped = false;
   /** The sweep running now; the next one waits for it. */
   private sweeping: Promise<void> = Promise.resolve();
@@ -194,7 +208,7 @@ export class DocumentApprovals {
     if (head === null) return;
     // Somebody may have looked at the head before the app had noted its own commit with the renames in it.
     this.histories.delete(head);
-    this.recordsChanged();
+    this.recordsChanged(head);
     try {
       if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
       // Set onto commits that exist already: nobody let a text in, so the commits themselves tell.
@@ -361,7 +375,7 @@ export class DocumentApprovals {
       approval.writerId = writer?.id ?? null;
       approval.writerName = writer?.name ?? null;
     }
-    await this.store(newApprovals, newFacts);
+    await this.store(newApprovals, newFacts, head);
     if (newApprovals.length + newFacts.length > 0) {
       this.log.info(
         { ref: event.ref, commit: head, approvals: newApprovals.length, facts: newFacts.length },
@@ -461,11 +475,11 @@ export class DocumentApprovals {
   private async store(
     approvals: readonly (typeof documentApprovals.$inferInsert)[],
     facts: readonly (typeof documentFactRows.$inferInsert)[],
-    /** `false`: the caller stores more and says so once at its end. */
-    tell = true,
+    /** The head of the update the rows are about; `false`: the caller stores more and says so once at its end. */
+    tell?: string | false,
   ): Promise<void> {
     if (approvals.length + facts.length === 0) return;
-    if (tell) this.recordsChanged();
+    if (tell !== false) this.recordsChanged(tell);
     await this.db.transaction(async (tx) => {
       for (const row of approvals) {
         // A record made from the commit alone gives way to the one of the write; no other changes.
@@ -501,12 +515,22 @@ export class DocumentApprovals {
           });
       }
     });
-    if (tell) this.recordsChanged();
+    if (tell !== false) this.recordsChanged(tell);
   }
 
-  /** Something was stored about a text: states told before are told anew. */
-  recordsChanged(): void {
+  /**
+   * Something was stored about a text: states told before are told anew. `head`: by the update of a branch to it, so only this
+   * version has it.
+   */
+  recordsChanged(head?: string): void {
     this.revision += 1;
+    if (head === undefined) this.words += 1;
+    else this.updated.set(head, (this.updated.get(head) ?? 0) + 1);
+  }
+
+  /** Changes when something was stored that may count in the version `head`: with it, what is known about its texts is old. */
+  recordsAt(head: string): string {
+    return `${this.words}.${this.updated.get(head) ?? 0}`;
   }
 
   // --------------------------------------------------------------------------------- reading
@@ -549,16 +573,17 @@ export class DocumentApprovals {
 
   /**
    * How every text of the version `head` stands (#571), as {@link approvalAt} tells it for one, from the stored records and
-   * this version alone, and kept until a record is stored or, for a proposal, its target moves. A text without a record reads „Übernommen“: the
-   * sweep gives it one.
+   * this version alone, and kept until a record is stored or, for a proposal, its target moves or it follows its scenario. A text
+   * without a record reads „Übernommen“: the sweep gives it one.
    */
   async statesAt(ref: string, head: string): Promise<DocumentStates> {
     const proposal = refKind(ref) === "proposal" ? await loadProposalByRef(this.db, ref) : null;
     const target = proposal === null ? null : await this.models().resolve(proposal.targetRef);
-    const key = `${this.revision} ${head} ${target ?? ""}`;
+    const source = proposal?.sourceHead ?? null;
+    const key = `${this.revision} ${head} ${target ?? ""} ${source ?? ""}`;
     let states = this.states.get(key);
     if (states === undefined) {
-      states = this.readStates(ref, head, target);
+      states = this.readStates(ref, head, target, source);
       this.states.set(key, states);
       const mine = states;
       states.catch(() => {
@@ -572,18 +597,49 @@ export class DocumentApprovals {
     ref: string,
     head: string,
     target: string | null,
+    source: string | null,
   ): Promise<DocumentStates> {
-    const models = this.models();
-    const compiled = await models.compiledCommit(head);
+    const compiled = await this.models().compiledCommit(head);
+    return (await this.standingsAt(ref, head, { target, source }, compiled)).map(
+      ({ document, state, standing }) => ({
+        document: document.key,
+        state,
+        changed: (standing?.changes.length ?? 0) > 0,
+      }),
+    );
+  }
+
+  /**
+   * How every text of the version `head` of `main` or a scenario stands, for the list of what waits (#573): as {@link statesAt}, with what
+   * the state is told from. Nothing of it is kept here, and the model does not push out those of the open pages.
+   */
+  async textsAt(ref: string, head: string): Promise<{ compiled: Compiled; texts: TextState[] }> {
+    const compiled = await this.models().compiledAside(head);
+    // Nor does its history: many scenarios are looked at one after the other.
+    const history = () => this.histories.get(head) ?? RefHistory.read(this.historyDeps(), head);
+    return {
+      compiled,
+      texts: await this.standingsAt(ref, head, { target: null, source: null }, compiled, history),
+    };
+  }
+
+  private async standingsAt(
+    ref: string,
+    head: string,
+    /** Of a proposal: the head it is for, and the one of the scenario it was made from. */
+    { target, source }: { readonly target: string | null; readonly source: string | null },
+    compiled: Compiled,
+    history = () => this.historyOf(head),
+  ): Promise<TextState[]> {
     const documents = textDocuments(compiled.model);
     if (documents.length === 0) return [];
     const [here, records] = await Promise.all([
-      this.historyOf(head),
+      history(),
       this.recordsOf([...new Set(documents.map(({ content }) => content))]),
     ]);
     /** What git tells of texts without a record, by document: two with one text each have their own. */
     const looked = new Map<string, TextRecords>();
-    const sides = target === null ? undefined : await this.sidesOf(here, target);
+    const sides = target === null ? undefined : await this.sidesOf(here, target, source);
     const work = () =>
       documents.map((document) => {
         const known = sides === undefined ? { names: here } : sides.known(document);
@@ -606,12 +662,12 @@ export class DocumentApprovals {
     const unknown = found.some(({ known, standing }) => known !== null && standing === undefined);
     const shared = !unknown || (await this.isShared(ref, head));
     return found.map(({ document, known, standing }) => ({
-      document: document.key,
+      document,
       state:
         known === null
           ? "proposed"
           : (standing?.approval.state ?? (shared ? "taken-over" : "proposed")),
-      changed: (standing?.changes.length ?? 0) > 0,
+      standing,
     }));
   }
 
@@ -649,15 +705,16 @@ export class DocumentApprovals {
   }
 
   /** What {@link beforeProposal} finds, for every document of a proposal at once. */
-  private async sidesOf(here: RefHistory, target: string) {
+  private async sidesOf(here: RefHistory, target: string, source: string | null) {
     const models = this.models();
     const base = await models.mergeBase(target, here.head);
     if (base === null) return { there: undefined, known: () => null };
-    const [there, own, then, now] = await Promise.all([
+    const [there, own, then, now, scenario] = await Promise.all([
       this.historyOf(target),
       models.compiledCommit(here.head),
       models.compiledCommit(base),
       models.compiledCommit(target),
+      source === null ? null : models.compiledCommit(source),
     ]);
     const names = namesInProposal(here, there, base);
     return {
@@ -672,7 +729,11 @@ export class DocumentApprovals {
           otherModel: now.model,
         });
         if (sides.now?.content === document.content) return { names };
-        return sides.then?.content === document.content ? { names: here } : null;
+        if (sides.then?.content === document.content) return { names: here };
+        if (source === null || scenario === null) return null;
+        const models = { ownModel: own.model, baseModel: scenario.model };
+        const inScenario = formerly(document.key, { here, base: source, ...models });
+        return inScenario?.content === document.content ? { names: here } : null;
       },
     };
   }
@@ -692,8 +753,8 @@ export class DocumentApprovals {
 
   /**
    * A text of a proposal as it was let in before: in the version the proposal is for, or, when that has another text
-   * by now, in the proposal's own. `null` when the proposal adds or changes it, also back to a text of long ago:
-   * that one was approved for its time, and nobody has let it in again.
+   * by now, in the proposal's own. In a proposal made from a scenario a text as the scenario had it was let in there. `null` when
+   * the proposal adds or changes it, also back to a text of long ago: that one was approved for its time, and nobody has let it in again.
    */
   private async beforeProposal(
     ref: string,
@@ -711,7 +772,12 @@ export class DocumentApprovals {
     if (now !== undefined && hasText(now) && now.content === document.content) {
       return { ref: proposal.targetRef, head: target, base, document: now };
     }
-    return then?.content === document.content ? { ref, head, base, document } : null;
+    const own = { ref, head, base, document };
+    if (then?.content === document.content) return own;
+    const source = proposal.sourceHead;
+    if (source === null) return null;
+    const { then: inScenario } = await this.across(document.key, head, source, source);
+    return inScenario?.content === document.content ? own : null;
   }
 
   /**
@@ -860,10 +926,11 @@ export class DocumentApprovals {
     for (const [index, approval] of (await this.shown(known)).entries()) {
       shown.set(known[index] as ApprovalRow, approval);
     }
-    // What a proposal wrote itself is let in by nobody yet, also when it is a text of long ago.
+    // What a proposal wrote itself is let in by nobody yet, also when it is a text of long ago; what its scenario brought was, there.
     const proposal = refKind(ref) === "proposal" ? await loadProposalByRef(this.db, ref) : null;
     const target = proposal === null ? null : await this.models().resolve(proposal.targetRef);
     const base = target === null ? null : await this.models().mergeBase(target, head);
+    const letIn = [base, proposal?.sourceHead ?? null].filter((version) => version !== null);
     // The text at hand by whom its page names: the word that was given for its step as it is now goes first (#571).
     const [newest] = found;
     const current =
@@ -872,7 +939,8 @@ export class DocumentApprovals {
         : null;
     return {
       versions: found.map(({ commit, key, content }, index) => {
-        const own = base !== null && !history.reaches(base, commit.commit);
+        const own =
+          base !== null && !letIn.some((version) => history.reaches(version, commit.commit));
         const row = own ? undefined : rows[index];
         return {
           commit: commit.commit,
@@ -1518,28 +1586,39 @@ interface Sides {
 /** What {@link DocumentApprovals.across} finds, from versions that are read already. */
 function counterparts(
   key: string,
-  { here, there, base, ...models }: Sides,
+  sides: Sides,
 ): { then: ModelDocument | undefined; now: ModelDocument | undefined } {
-  const among = (model: CompanyModel, keys: Iterable<string>) => {
-    for (const name of keys) {
-      const element = elementOf(model, name);
-      if (element?.kind === "document") return element;
-    }
-    return undefined;
-  };
-  const then = among(
-    models.baseModel,
+  const { there, base, baseModel, otherModel } = sides;
+  const then = formerly(key, sides);
+  if (then !== undefined)
+    return { then, now: documentIn(otherModel, there.laterKeys(then.key, base)) };
+  const known = elementOf(baseModel, key);
+  return { then, now: known === undefined ? documentIn(otherModel, [key]) : undefined };
+}
+
+/** The document `key` of a version as it was in `base`, an older one of the same history. */
+function formerly(
+  key: string,
+  { here, base, ownModel, baseModel }: Pick<Sides, "here" | "base" | "ownModel" | "baseModel">,
+): ModelDocument | undefined {
+  return documentIn(
+    baseModel,
     // A name whose element has another one here belongs to that one.
     here
       .earlierKeys(key, base)
       .flatMap(({ name, instead }) =>
-        instead.some((one) => elementOf(models.ownModel, one) !== undefined) ? [] : [name],
+        instead.some((one) => elementOf(ownModel, one) !== undefined) ? [] : [name],
       ),
   );
-  if (then !== undefined)
-    return { then, now: among(models.otherModel, there.laterKeys(then.key, base)) };
-  const known = elementOf(models.baseModel, key);
-  return { then, now: known === undefined ? among(models.otherModel, [key]) : undefined };
+}
+
+/** The first of `keys` that is a document of `model`. */
+function documentIn(model: CompanyModel, keys: Iterable<string>): ModelDocument | undefined {
+  for (const name of keys) {
+    const element = elementOf(model, name);
+    if (element?.kind === "document") return element;
+  }
+  return undefined;
 }
 
 /**

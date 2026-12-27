@@ -1,4 +1,4 @@
-import type { MailKind } from "@c4visual/api-contract";
+import type { MailKind, WaitingKind } from "@c4visual/api-contract";
 import { getResources, type Locale, type LocaleResources } from "@c4visual/i18n";
 
 // What a notification mail says (ADR-0036 "Content"): the `mail` section of the `ui` namespace
@@ -13,11 +13,13 @@ type MailTexts = LocaleResources["ui"]["mail"];
 export const MAIL_EXCERPT_LENGTH = 200;
 
 /** Why the recipient gets the mail: the footer's sentence. */
-export type MailReason = "review" | "activity" | "interview";
+export type MailReason = "review" | "department" | "activity" | "interview";
 
 /** One line of a digest: who did what, and the start of the comment it is about. */
 export interface DigestItem {
   readonly kind: MailKind;
+  /** A `review-requested` for the KeyUsers of a department: the document waits for their approval (ADR-0051). */
+  readonly approval?: boolean;
   /** The acting user's display name; `null`: unknown ("Jemand"). */
   readonly actor: string | null;
   /** The comment's text as stored; `null`: none, or the comment is deleted. */
@@ -113,7 +115,7 @@ export function renderDigest(input: DigestInput): RenderedMail {
     { ...values, count: input.items.length },
   );
   const lines = input.items.map((item) => ({
-    sentence: fill(texts.event[item.kind], {
+    sentence: fill(item.approval === true ? texts.approval : texts.event[item.kind], {
       actor: item.actor === null ? texts.someone : oneLine(item.actor),
     }),
     excerpt: item.comment === null || item.comment === "" ? null : commentExcerpt(item.comment),
@@ -160,7 +162,9 @@ export function renderDigest(input: DigestInput): RenderedMail {
 
 /** Who did what to how many proposals of an import. */
 export interface ImportMailLine {
-  readonly kind: "review-requested" | "merged" | "declined";
+  readonly kind: "review-requested" | "review-conflict" | "merged" | "declined";
+  /** As {@link DigestItem.approval}. */
+  readonly approval?: boolean;
   /** The acting user's display name; `null`: unknown ("Jemand"). */
   readonly actor: string | null;
   readonly count: number;
@@ -185,7 +189,7 @@ export function renderImportMail(input: ImportMailInput): RenderedMail {
   const texts = all.import;
   const values = { product: input.product };
   const toReview = input.lines
-    .filter(({ kind }) => kind === "review-requested")
+    .filter(({ kind }) => kind === "review-requested" || kind === "review-conflict")
     .reduce((sum, { count }) => sum + count, 0);
   const subject =
     toReview === 0
@@ -198,12 +202,13 @@ export function renderImportMail(input: ImportMailInput): RenderedMail {
       ? all.greetingNoName
       : fill(all.greeting, { name: oneLine(input.recipient) });
   const intro = toReview === 0 ? texts.intro : texts.introReview;
-  const sentences = input.lines.map(({ kind, actor, count }) =>
-    fill(count === 1 ? texts.event[kind].one : texts.event[kind].other, {
+  const sentences = input.lines.map(({ kind, approval, actor, count }) => {
+    const sentence = approval === true ? texts.approval : texts.event[kind];
+    return fill(count === 1 ? sentence.one : sentence.other, {
       actor: actor === null ? all.someone : oneLine(actor),
       count,
-    }),
-  );
+    });
+  });
   const footer = fill(all.footer[input.reason], values);
   return {
     subject: fill(subject, { ...values, count: toReview }),
@@ -226,6 +231,56 @@ export function renderImportMail(input: ImportMailInput): RenderedMail {
       `<p>${escapeHtml(intro)}</p>`,
       "<ul>",
       ...sentences.map((sentence) => `<li>${escapeHtml(sentence)}</li>`),
+      "</ul>",
+      `<p><a href="${escapeHtml(input.url)}">${escapeHtml(texts.link)}</a></p>`,
+      `<p style="font-size: 12px;">${escapeHtml(footer)} <a href="${escapeHtml(input.settingsUrl)}">${escapeHtml(input.settingsUrl)}</a></p>`,
+    ]),
+  };
+}
+
+/** The weekly summary of what waits (#573): the number of each kind, never a title, a text or a name. */
+export function renderSummary(input: {
+  readonly locale: Locale;
+  readonly product: string;
+  readonly recipient: string | null;
+  /** In the order of the list; at least one. */
+  readonly counts: readonly { readonly kind: WaitingKind; readonly count: number }[];
+  readonly url: string;
+  readonly settingsUrl: string;
+}): RenderedMail {
+  const all: MailTexts = getResources(input.locale, "ui").mail;
+  const texts = all.summary;
+  const total = input.counts.reduce((sum, { count }) => sum + count, 0);
+  const values = { product: input.product, count: total };
+  const greeting =
+    input.recipient === null
+      ? all.greetingNoName
+      : fill(all.greeting, { name: oneLine(input.recipient) });
+  const lines = input.counts.map(({ kind, count }) =>
+    fill(count === 1 ? texts.kind[kind].one : texts.kind[kind].other, { count }),
+  );
+  const footer = fill(texts.footer, values);
+  return {
+    subject: fill(total === 1 ? texts.subject_one : texts.subject_other, values),
+    text: [
+      greeting,
+      "",
+      texts.intro,
+      "",
+      ...lines.map((line) => `- ${line}`),
+      "",
+      `${texts.link}: ${input.url}`,
+      "",
+      "-- ",
+      footer,
+      input.settingsUrl,
+      "",
+    ].join("\n"),
+    html: page(input.locale, [
+      `<p>${escapeHtml(greeting)}</p>`,
+      `<p>${escapeHtml(texts.intro)}</p>`,
+      "<ul>",
+      ...lines.map((line) => `<li>${escapeHtml(line)}</li>`),
       "</ul>",
       `<p><a href="${escapeHtml(input.url)}">${escapeHtml(texts.link)}</a></p>`,
       `<p style="font-size: 12px;">${escapeHtml(footer)} <a href="${escapeHtml(input.settingsUrl)}">${escapeHtml(input.settingsUrl)}</a></p>`,

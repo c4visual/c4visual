@@ -1,0 +1,37 @@
+# What waits: „Zu erledigen“ (#573)
+
+`waiting/service.ts` and `routes/waiting.ts` (`waiting`, `waitingCount`): the list of a department (`for=org:lager`) or of the Experts
+(`for=experts`), the number at „Mein Bereich“, and what the weekly mail counts.
+
+**It decides nothing and records nothing.** Who approves a proposal says `proposals/approval-answers.ts`, how a text stands
+`documents/standing.ts`, who answers for a report `reader-reports/owner.ts`, whether a department has a KeyUser
+`auth/department-keyusers.ts`. One snapshot of all of it (`read`) serves every question; `foundIn` picks a list from it.
+
+**Whose turn a proposal is** depends on its author as well (`hasOtherKeyUser`): one by the only KeyUser of a department stands in the list of the Experts and
+in the department's. For reports and texts a department with one KeyUser has somebody.
+
+**A new kind of entry** is a member of `WaitingEntry` (`packages/api-contract/src/waiting.ts`), its place in `WAITING_KINDS`, a
+function beside `proposalsIn`, `reportsIn` and `textsIn`, and a row in the web's `waiting-panel.tsx`; the mail has a text for each kind. `ref` may be
+`null`: then it belongs to no version. Never a second list beside this one.
+
+**It compiles nothing inside a request.** `VersionTexts` (`version-texts.ts`) looks at the open versions one after the other, behind the
+requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then has the older texts and `complete: false`; the client asks again.
+- What is kept counts for its head and `DocumentApprovals.recordsAt(head)`: an update of one branch does not make the others old. After a click on „Gilt weiterhin“
+  the other versions follow within `ELSEWHERE_MS`.
+- A look that failed is no answer (`failed`): `complete` stays `false`, and it is tried again after a minute. After `MAX_FAILURES` in a row the
+  version is left out, and the reports likewise, or one broken scenario would keep every list and mail waiting.
+- `textsAt` uses `compiledAside` and keeps no history, so twenty scenarios do not push out what the open pages need.
+
+**How long until everything is known** (measured with 500 documents in 11 versions, 50 proposals and 22 reports): 1.4 s after a restart, and the first answer has
+all of it. Only a proposal nobody has judged yet takes longer, about 0.25 s each, one after the other. When a target moves the last answers stay in the list meanwhile.
+
+**Reports** come from `ReaderReportService.waiting`, which hands out all open ones: `isIn` is what keeps them to those who answer for them. The text never
+leaves the service. A look that takes too long or fails leaves those last known in the list, and no second one starts beside it. `Places.at` keeps its answers, so a
+poll loads no model. No address names a place.
+
+**„Gilt weiterhin“** has a seal only while the step is as it was when the text came in: a later change is for the document's page to show.
+
+**The ids of the mail** (`Found.ids`) leave the version of a text out, or a new scenario would make every text new.
+
+Tests: `waiting.test.ts` (what is listed and what makes it go, over REST), `waiting-versions.test.ts`, `waiting-speed.test.ts` (500 documents, 50 proposals,
+four scenarios, with the answers about the proposals in the database, as an install has them).

@@ -192,8 +192,7 @@ function VersionsDialog(props: {
           }}
           modes={modes}
           approves={approvesDocuments(place, modes, session?.departments)}
-          role={session?.role ?? null}
-          ready={() => Promise.resolve()}
+          writer={session}
           onChanged={props.onChanged}
           onSaved={() => {}}
           onClose={(submitted) => (submitted === undefined ? setAgain(false) : props.onClose())}

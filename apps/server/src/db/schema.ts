@@ -487,7 +487,7 @@ export const proposals = pgTable(
     origin: text("origin", { enum: PROPOSAL_ORIGINS }).notNull(),
     /** What the origin refers to, e.g. the interview; `null` if nothing. */
     originRef: text("origin_ref"),
-    /** Operation proposal retries are scoped to the creator and the original parsed body. */
+    /** A create sent again (`requestId`) finds its proposal: scoped to the creator and the original parsed body. */
     requestId: uuid("request_id"),
     requestHash: text("request_hash"),
     /**
@@ -1138,6 +1138,8 @@ export const proposalDocumentChecks = pgTable(
     department: text("department"),
     /** An `ExpertsOnlyReason`. Text without a check: a reason of a newer version counts as no answer. */
     expertsOnly: text("experts_only"),
+    /** With `conflict`: the department that could approve it if it did not conflict with its target (#573). */
+    conflictDepartment: text("conflict_department"),
     checkedAt: timestamptz("checked_at").notNull(),
   },
   (table) => [
@@ -1886,6 +1888,11 @@ export const mailOutbox = pgTable(
       .notNull()
       .references(() => proposals.number, { onDelete: "cascade" }),
     kind: text("kind", { enum: MAIL_KINDS }).notNull(),
+    /**
+     * As what the person is told about a proposal that waits (`review-requested`, `review-conflict`): `proposal_mail_duties.duty` at that
+     * moment. `null` for every other kind, and for a row from before #573, which went to the Experts.
+     */
+    duty: text("duty"),
     /** Who did it; `null` once that user is gone. Never the recipient. */
     actor: uuid("actor").references(() => users.id, { onDelete: "set null" }),
     /** The comment a `commented`, `changes-requested` or `author-replied` row is about. */
@@ -1918,9 +1925,51 @@ export const mailCursor = pgTable(
   {
     id: boolean("id").primaryKey().default(true),
     lastEventId: bigint("last_event_id", { mode: "number" }).notNull(),
+    /** When `mail/duties.ts` last looked who decides on the open proposals: after a long pause it only takes note. */
+    dutiesAt: timestamptz("duties_at"),
   },
   (table) => [check("mail_cursor_one_row", sql`${table.id}`)],
 );
+
+/**
+ * Who was told that an open proposal waits for them (#573, ADR-0036 update 2026-12-27, `mail/duties.ts`): one row per open
+ * proposal while mail is on, deleted once it is closed. A duty is `experts`, `conflict` (the Experts, because a proposal of a
+ * department conflicts with its target) or a department (`org:lager`).
+ */
+export const proposalMailDuties = pgTable("proposal_mail_duties", {
+  number: bigint("number", { mode: "number" })
+    .primaryKey()
+    .references(() => proposals.number, { onDelete: "cascade" }),
+  /** Whose turn it was when last looked; `null`: nobody has been looked up yet. */
+  duty: text("duty"),
+  /** What the server had decided about the proposal then, whether or not the department has a KeyUser. */
+  answer: text("answer"),
+  /** Every duty that got its mail: none gets a second one. */
+  told: text("told").array().notNull().default(sql`'{}'::text[]`),
+  /** The next look only takes note: the proposal was open before anybody could be told. */
+  silent: boolean("silent").notNull().default(false),
+  /** When the proposal was created: the window of its first mail starts here. */
+  at: timestamptz("at").notNull(),
+});
+
+/**
+ * The weekly summary of what waits (#573, ADR-0036 update 2026-12-27, `mail/summaries.ts`): one row per person who may
+ * get it. No text, no address: `seen` holds short hashes of the entries that waited the week before.
+ */
+export const workSummaryMails = pgTable("work_summary_mails", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** The Monday that was handled last. */
+  week: timestamptz("week").notNull(),
+  /** What waited then; `null`: not looked up yet, so the next Monday only takes note. */
+  seen: text("seen").array(),
+  /** Since when a mail waits to be sent; `null`: none does. */
+  queuedAt: timestamptz("queued_at"),
+  attempts: integer("attempts").notNull().default(0),
+  /** Not before this: a running delivery's claim, or the backoff after a failure. */
+  nextAttemptAt: timestamptz("next_attempt_at"),
+});
 
 /**
  * The events above `mail_cursor` whose recipients are in the outbox (ADR-0036), written with
