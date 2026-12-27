@@ -21,6 +21,8 @@ here.
   (`apps/server/src/ai/interview-draft-plan.ts`, `scopedOperation`).
 - **No delete.** `removeProcess` (ADR-0022 update 2026-12-06) is left out of the vocabulary
   (`isInterviewOperationKind`): deleting a process is the process page's and the editor's.
+- **No documents yet.** The document operations (ADR-0022 update 2026-12-27) follow in 0.6.2. `removeStep` is in the vocabulary
+  as `InterviewRemoveStepSchema`: the server answers for a document that loses its place ("it stays"), never the AI.
 - **No called process.** `linkStep` is in the vocabulary as `InterviewLinkStepSchema`, without
   `calls` (ADR-0022 update 2026-12-23): the strict schema answers `invalid_input`. The server refuses
   it again where a draft does not pass these tools (`refuseCalledProcess`, and in free text).

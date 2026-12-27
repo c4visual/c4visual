@@ -243,6 +243,11 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     `unknownLinkIds` finds in the drawing but not in the loaded commit (C4V-PR-002, an error)
     are removed there (`orphanOperations`: `removeStep`,
     `setLanePerformer` with `null`); a refusal (`file_has_errors`) blocks the save with a note.
+    **Documents** (#562, ADR-0025 update 2026-12-27): `orphanedLinks` also gives `tasks`, drawn tasks without a `step`
+    that a document describes and the drawing lost. When a document would lose its last line, the preparation is
+    `asks` with every such document (it answers provisionally until none is left to ask), the dialog shows
+    `LastDocumentsQuestion`, and `prepare(answer)` runs again. The texts that go come from the worker's
+    `deleted`, since no `FileSet` holds them.
     `processFileChanges` then sends what differs from the loaded files: the `.c4v` when links
     changed (or orphans went), the `.bpmn` only when the drawing changed (ADR-0025). The gate:
     `diagnosticsDelta` of the loaded commit's compile and the prepared one, `introducesErrors`.
@@ -590,7 +595,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   apply's drawing included). `LinkWorkingCopy.compiled` is the worker's newest compile
   (`useWorkingCopy(...).compiled`, applies and updates alike) while the links or the drawing
   differ from the loaded commit, so the badges (markers), the coverage chip and the panel follow
-  the drawing too. `removedLinks` (`orphanedLinks(before, after)`, `{ steps, lanes }`: the
+  the drawing too. `removedLinks` (`orphanedLinks(before, after)`, `{ steps, lanes, tasks }`: the
   `unknownLinkIds` of the working copy's process in the drawing, minus those already unknown at
   the loaded commit): the steps whose task the drawing deleted (also a task drawn and linked in
   this session) and the mappings of deleted lanes or pools, the links the save removes (the save's

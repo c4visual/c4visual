@@ -157,6 +157,9 @@ operations, never text edits; the server plans them on the ref's head.
 - **`removeProcess`** (ADR-0022 update 2026-12-06): `process` (a process key) and
   `removeReferences?` (a boolean: the own department's `triggers`, `notTriggers` and steps'
   `calls` go along). A department operation, not in the interview's vocabulary.
+- **Documents** (ADR-0022 update 2026-12-27, #562): `addDocument`, `renameDocument`, `setDocumentField`, `removeDocument`.
+  Exactly one of `file` (a `.md` workspace path) and `url`; `describes` holds `{ target, step? }`, each once. `removeStep`
+  and `removeProcess` take `keepDocuments?` and `removeDocuments?`; `InterviewRemoveStepSchema` is `removeStep` without them.
 - **`archiveProcess`** and **`restoreProcess`** (ADR-0022 update 2026-12-06, #272): `process` (a
   process key) only. Department operations, not in the interview's vocabulary.
 - **Key-user field schemas** (ADR-0041): `KeyUserAddFieldSchema` (`addField` with

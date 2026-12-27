@@ -558,7 +558,8 @@ beside them.
   „Weitere Aktionen“ (⋯) menu next to the diagram action holds „Prozess löschen“ (#264): a confirmation that names the process, lists
   what still names it (the own department's references, taken along when ticked; another
   department's, which that department removes; its steps' calls are named with the step) and what ends with it, then the guided edit
-  `removeProcess`. Beside it „Prozess archivieren“ (#272) sets `lifecycle "end_of_life"`
+  `removeProcess`. A document that belongs to nothing else afterwards is asked about: kept for the department or
+  deleted, nothing preselected (#562); so does the process editor's save for a deleted task. Beside it „Prozess archivieren“ (#272) sets `lifecycle "end_of_life"`
   (`archiveProcess`): the process leaves the cards, the map and the hand-offs, its header shows
   „Archiviert“, and the menu offers „Prozess wiederherstellen“ (`restoreProcess`). Its confirmation
   names the active processes that still follow on it or call it in a step (they get C4V-VS-009 or
@@ -1192,6 +1193,11 @@ reads the instruction of a step beside the diagram and comments on the step with
   and text in a popover.
 - **In scenarios and proposals** the rail holds the instructions alone, with that version's texts and approvals; without
   a document or a finding there is no rail.
+
+**„Vorhandenes Dokument verknüpfen“** (#562): a short form with name, kind, process or step and the address in the other
+system, for whoever may change the process's department (a Key-User proposes, an Expert saves), in Key-User and Expert
+mode. It opens from the warning C4V-DOC-006 in Mein Bereich, from the rail beside a process, and from „Anleitungen“ (its
+header, or a process's card), with the process filled in where there is one.
 
 ## The page of a document
 

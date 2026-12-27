@@ -54,10 +54,13 @@
   **Builds on:** [ADR-0021](0021-one-write-path.md) (write path: `FileChanges`,
   `authorizeChange`, the gate, origins and trailers) and
   [ADR-0023](0023-change-proposal-workflow.md) (proposals).
+- **Updated:** 2026-12-27: the document operations `addDocument`, `renameDocument`, `setDocumentField` and
+  `removeDocument`, the answer for documents that lose their place (`keepDocuments`, `removeDocuments`), and what a
+  deleted file held in the `planHash` (see [Update 2026-12-27](#update-2026-12-27-documents)).
 
 ## Current decision
 
-What holds after the update of 2026-12-23, in short; the sections named are the detail and the record.
+What holds after the update of 2026-12-27, in short; the sections named are the detail and the record.
 Rewrite it with every update ([the ADR rule](README.md)).
 
 - **One closed, additive vocabulary** of edit operations (`op`) for forms, the review queue, the BPMN
@@ -77,6 +80,7 @@ Rewrite it with every update ([the ADR rule](README.md)).
 | First set | `setDescription`, `ensureDepartment`, `addRole`, `updateRole`, `addUsage`, `removeUsage`, `addLocalSystem`, `addLocalInterface`, `addProcess` (with `reviewStatus`), `removeDeclaration`, `linkStep` (with `calls`), `setLanePerformer`, `removeStep`, `setProcessBpmn` | by path |
 | Department and process data | `setDepartmentPartOf`, `setDepartmentSites`, `setProcessCategory`, `setProcessCapabilities` (existing statements only, `null` or an empty list clears) | by path |
 | Process | `renameProcess`, `removeProcess`, `archiveProcess`, `restoreProcess`, `setProcessReviewStatus` (alone it may be [committed directly](0046-keyusers-commit-process-review-status.md)) | by path; delete and archive never in the interview |
+| Documents | `addDocument`, `renameDocument`, `setDocumentField`, `removeDocument` ([ADR-0049](0049-documents-belong-to-processes-and-steps.md)) | by path: a department's by its KeyUsers, the catalog's guides by Experts and admins; not in the interview yet |
 | Hand-offs | `setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff` | by path (the file of the process) |
 | KPIs and reports | `addMeasure`, `addReport`, `setMeasureField`, `setReportField` | by path |
 | Review queue | `promoteLocal`, `mapLocal` (origin `review`, renamed keys as trailers) | Experts and admins |
@@ -91,6 +95,9 @@ Rewrite it with every update ([the ADR rule](README.md)).
   gate. A draft from a report's idea uses `VALUE_STREAM_DRAFT_OPERATIONS` only.
 - **Deleting breaks references visibly:** another department's reference stays and the gate refuses; the
   own department's go along only when asked (`removeReferences`).
+- **A document never goes or loses its place unasked:** `removeStep` and `removeProcess` take the `describes` lines
+  along; a document that would lose its last one needs the person's answer in the operation, else
+  `documents_unanswered`. Where nobody can be asked, it stays for the department.
 
 ## Context
 
@@ -680,6 +687,38 @@ tests (formatting and comments kept, invariant 4). No new variant.
   the same operation sets the step's system.
 - **MCP:** `propose_change` takes files, not operations. DSL text with `calls` passes the same path
   check and the same gate.
+
+## Update 2026-12-27 (documents)
+
+Within this ADR's scope, for [ADR-0049](0049-documents-belong-to-processes-and-steps.md) (#562):
+
+- **Four variants.** `addDocument` (`department?`, `name`, `id?`, `kind`, exactly one of `file` and `url`,
+  `describes?`), `renameDocument`, `setDocumentField` (exactly one of `kind`, `file`, `url`, `describes`; `file` and
+  `url` replace each other) and `removeDocument`. A target is `{ target, step? }`.
+- **The text is no field of the operation.** It comes as an extra change at `file`, so the declaration and the text
+  are one commit or proposal. Without it the gate reports the missing text.
+- **Where a new document goes:** directly after the process its first target names, in the catalog after the system or
+  interface. Without a target before the first declaration of the department's block, in the catalog before the first
+  declaration of the first file that declares a system. Always into an existing file. So proposals for different
+  processes, and one for the whole department, merge one after the other.
+- **A planner may delete a Markdown file:** with the last document that names it, also when `url` takes the place of
+  `file`. The engine keeps the texts beside the files, since a `FileSet` never holds one.
+- **`removeStep` and `removeProcess` take the `describes` lines along** that they would leave behind. The planner learns
+  the drawn tasks as a hint: a step that is still drawn keeps its lines, and so does one whose drawing cannot be
+  read. `removeStep` also takes them for a drawn task that never had a `step` and has left the drawing.
+- **The answer.** Both operations take `keepDocuments` and `removeDocuments`, lists of document keys. A document that
+  loses its last line and is in neither list refuses the operation with the new reason `documents_unanswered`
+  (`{ documents }`). In both lists it stays. An answer for a document that keeps a line changes nothing.
+- **Where nobody can be asked** the answer is "it stays", written into the operation so that the summary and the review
+  name the document: the engine does it for the interview, whose intent stores it, and the language server for
+  „Prozess löschen“. The AI sends no answer: `InterviewRemoveStepSchema` has none, and a draft from a report's idea
+  that carries one is refused. Its `removeStep` leaves the task drawn, so the line stays.
+- **The interview does not use the document operations yet** (0.6.2), and its free text declares no document.
+- **The `planHash` covers what a deleted file held.** So an Expert confirms again when a text or a diagram that goes was
+  changed since the preview. A plan without a deletion has the hash it had.
+
+Stored operations, proposals and drafts keep their meaning: every field is optional, and a workspace without
+documents plans as before.
 
 ## Consequences
 

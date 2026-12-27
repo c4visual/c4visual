@@ -216,6 +216,13 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   refuses it (`interview-draft-plan.ts`: "Deleting a process belongs to the process page").
   Tests: `test/remove-process-auth.test.ts`, the refusal in
   `test/interview-draft-scope.test.ts`; a process that steps call: `test/step-calls-auth.test.ts`.
+- The document operations (ADR-0022 update 2026-12-27, #562) plan the department's or the catalog's `.c4v` file and the
+  deleted `.md`, checked like any planned path. A new text comes as `extraChanges`; without it C4V-DOC-001 stops the
+  proposal. `removeStep` and `removeProcess` without an answer for a document that loses its last line are 422
+  `invalid_edit` `documents_unanswered`, also when that document appeared after the preview. The interview refuses the document
+  operations and a sent answer, drops a sent `keepDocuments`, stores the engine's own answer in the intent, and refuses
+  free text that declares or changes a document (`documentStatements`). Tests: `test/edit-documents.test.ts`,
+  `test/interview-documents.test.ts`, `test/value-stream-drafts.test.ts`.
 - `linkStep`'s `calls` (ADR-0022 update 2026-12-23, #488) plans the calling process's department file
   only: a KeyUser links the own department's steps to any department's process and gets 403
   `department` for another department's step; the preview's `names` holds the called process. The
