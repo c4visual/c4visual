@@ -1,6 +1,6 @@
 // What the toolbar and the keys of the visual editor do to a document (#568), without a browser: each case starts from a
 // text and ends with the Markdown that is saved.
-import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
+import { type Command, EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { expect, test } from "vitest";
 import {
@@ -55,12 +55,11 @@ function editor(text: string, at: string, to = at) {
     set selection(selection: EditorState["selection"]) {
       view.dispatch(view.state.tr.setSelection(selection));
     },
-    run: (command: (typeof TABLE_COMMANDS)["rowBelow"]) =>
-      command(view.state, view.dispatch, view as unknown as EditorView),
+    run: (command: Command) => command(view.state, view.dispatch, view as unknown as EditorView),
     key(key: string, more: Partial<KeyboardEvent> = {}) {
       const event = { key, keyCode: 0, ...more } as KeyboardEvent;
       return view.state.plugins.some((plugin) =>
-        plugin.props.handleKeyDown?.call(plugin, view as unknown as EditorView, event),
+        plugin.props.handleKeyDown?.call(plugin as never, view as unknown as EditorView, event),
       );
     },
     type: (words: string) => view.dispatch(view.state.tr.insertText(words)),

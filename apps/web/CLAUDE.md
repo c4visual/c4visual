@@ -120,7 +120,7 @@ src/features/proposals/  Prüfung: list, review page, Gespräch, actions, refres
 src/features/edit/       guided-form plumbing, edit panel, forms, section edits, "Neuer Prozess"
 src/features/editor/     Expert DSL editor: files, save, rebase, drafts, preview, Monaco, LSP
 src/features/working-copy/   live compile of unsaved changes (worker + language server)
-src/features/word-import/  many Word files at once
+src/features/word-import/, document-editor/  many Word files; writing a document
 src/features/scenarios/  scenarios, snapshots, comparison, scenario sync
 src/features/account/, admin/, demo/, interviews/   their pages
 src/lib/                 api client, auth, drafts, query client, refs and small helpers
@@ -150,11 +150,11 @@ Read the note before changing what its line names.
 - [Administration: AI assistant](notes/administration-ai-assistant.md).
 - [Interview project briefing (ADR-0017)](notes/interview-project-briefing.md): the Projektbriefing panels or their audit and notice texts.
 - [Administration: Spiegelung](notes/administration-spiegelung.md).
-- [Email notifications (ADR-0036)](notes/email-notifications.md): the notification and mail pages.
+- [Email notifications (ADR-0036)](notes/email-notifications.md): their pages.
 - [Scenarios and snapshots](notes/scenarios-and-snapshots.md): the ref switcher or scenario dialogs.
 - [Scenario diff view](notes/scenario-diff-view.md): comparison, the change overlay or ghosts.
 - [Beispielunternehmen laden](notes/beispielunternehmen-laden.md).
-- [Public demo (ADR-0037)](notes/public-demo.md): the public-demo banner or visitor.
+- [Public demo (ADR-0037)](notes/public-demo.md): its banner or visitor.
 - [Administration: role mappings](notes/administration-role-mappings.md).
 - [Administration: Bilder](notes/administration-bilder.md): `/admin/pictures` or the download of documents.
 - [Administration: audit log and all tokens](notes/administration-audit-log-and-all-tokens.md): the audit page or all-tokens list.
@@ -171,6 +171,7 @@ Read the note before changing what its line names.
 - [„Was hängt an diesem System?“](notes/system-dependents.md): a system page's dependents, its Überblick link or tile.
 - [Element pages](notes/element-pages.md): an element page's card, rail or header buttons.
 - [Documents](notes/documents.md): `features/documents`, showing Markdown, printing or `/d/$key`.
+- [Writing documents](notes/writing-documents.md): `features/document-editor`.
 - [„Herkunft der Zahlen“](notes/lineage-diagram.md): the lineage diagram page or its „Herkunft als Diagramm“ links.
 - [Kennzahlen and Berichte](notes/kpis.md): the KPI catalogue, the report inventory, their pages or Mein Bereich's KPI card and forms.
 - [Stammdaten fields and records](notes/stammdaten-fields-and-records.md): the Stammdaten tabs, „Felder“, Bewegungsdaten, record pages, the data model diagram or Mein Bereich's field card and form.
@@ -191,7 +192,7 @@ Read the note before changing what its line names.
 - [Compact property controls](notes/compact-property-controls.md): the filter menu or fact lists.
 - [About C4visual](notes/about-c4visual.md).
 - [Installed help](notes/installed-help.md): the Help entry and guide links.
-- [Release-review polish](notes/release-review-polish.md): the language and property formatting it settles.
+- [Release-review polish](notes/release-review-polish.md): language and property formatting.
 - [Accessibility follow-up](notes/accessibility-follow-up.md): accessibility semantics or statement.
 - [Landscape answers](notes/landscape-answers.md): "Einfärben nach", "Umfeld zeigen" or the edge sheet.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): Administration · Farben, the profile select or the profile choice.

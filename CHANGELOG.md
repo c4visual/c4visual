@@ -37,6 +37,22 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Added
+
+- **Write instructions in C4visual.** „Dokument schreiben“ and „Bearbeiten“ open an editor that works like a simple word
+  processor: headings, lists, tables, and pictures straight from the clipboard. KeyUsers propose their text, Experts
+  save it or propose it. Three beginnings with headings help to start, unsaved text stays in the browser as a draft, and
+  a text somebody else changed meanwhile is never overwritten unasked. The first save of a text written elsewhere brings its
+  Markdown into the one form C4visual writes; what readers see stays the same
+  ([Write or correct an instruction](docs/use/keep-your-department-current.md#write-or-correct-an-instruction), #568).
+
 ## [0.6.0] - 2026-12-27
 
 ### Upgrade notes

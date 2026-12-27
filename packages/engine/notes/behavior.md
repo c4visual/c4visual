@@ -73,7 +73,8 @@
 - **Texts of documents** (ADR-0049, #562): a `FileSet` never holds a Markdown file. `planInOrder` keeps the paths of
   `ApplyOptions.documents` beside the files: a planned deletion of one goes into `deleted`, the later operations see it as
   gone, and the compile gets the list without it. Without the list no operation deletes a text. Extra changes bring a
-  new text. The `planHash` covers the content ids of deleted files.
+  new text. The `planHash` covers the content ids of deleted files
+  and of the documents' texts that `extraChanges` replace (#568).
 - **The interview's answer:** with `ApplyOptions.interview` a document that loses its last `describes` line stays
   (`planKeepingDocuments`); `AppliedOperations.operations` are the operations with that answer, which the server stores.
 - **Summaries** (`summarizeOperation`): `{ op, params }` for `edit.summary.<op>` in

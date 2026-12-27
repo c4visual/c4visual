@@ -956,7 +956,7 @@ ADR-0010's monaco-languageclient).
   - the **initial download** (the entry chunk and, transitively, its static imports: what
     `index.html` loads and preloads; dynamic imports are not followed) holds a module of
     `monaco-editor`, `monaco-languageclient`, `@codingame/*`, `langium`, `vscode-languageserver`,
-    `vscode-languageserver-protocol`, `vscode-jsonrpc` or the bpmn-js Modeler
+    `vscode-languageserver-protocol`, `vscode-jsonrpc`, `prosemirror-*` or the bpmn-js Modeler
     (`bpmn-js/lib/Modeler`, `bpmn-js/dist/bpmn-modeler*`). The bpmn-js NavigatedViewer and its
     modules stay allowed. The error names the import chain from the entry. Module ids are
     checked, not sizes (the spike: sizes say nothing about what slipped in). `@c4visual/dsl`

@@ -717,6 +717,11 @@ Within this ADR's scope, for [ADR-0049](0049-documents-belong-to-processes-and-s
 - **The `planHash` covers what a deleted file held.** So an Expert confirms again when a text or a diagram that goes was
   changed since the preview. A plan without a deletion has the hash it had.
 
+- **Nor is a text overwritten unasked** (#568). The `planHash` also covers what the text held that an extra change
+  replaces, so an Expert confirms again when it changed since the preview. A proposal from operations is refused with
+  `ref_changed` when such a text changed on the target since its `base`. A change of a text alone is no operation: it goes as
+  a change set on the version it was read from.
+
 Stored operations, proposals and drafts keep their meaning: every field is optional, and a workspace without
 documents plans as before.
 

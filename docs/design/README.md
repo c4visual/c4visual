@@ -2949,6 +2949,21 @@ The token roles are in [Editor](#editor).
 - **In „Prüfung“:** the same bar above the list with „Vorschläge eines Word-Imports“, checkboxes as the first column, and the
   confirmation in the merge dialog's look.
 
+## Writing a document
+
+*Built with #568 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **Page:** the header with „Schließen“ and the primary „Speichern …“, the reason of a disabled one beside them in 13px
+  `text-3`; the same row again below the text. Then „Angaben“ as a panel with the guided forms' fields in two columns, folded
+  into one line with „Angaben ändern“ for a document that is there, then the card with the text.
+- **Toolbar:** sticky on top of the card, 36px icon buttons (lucide, 16px) without borders in groups, the active ones in the
+  accent colours, a native select for the kind of line. In a table its button opens a menu with the row and column
+  actions, so that nothing below moves. One stop for Tab, arrows inside.
+- **Text:** exactly the document page's look (`documents/document-look.ts`). A selected picture has a 2px `accent-line` outline.
+- **Beginnings:** a `surface-subtle` note over an empty text with three secondary buttons.
+- **„Bild einfügen“:** a 560px dialog with the picture on `surface-subtle`, one field and the neutral note.
+- **„Welcher Text gilt?“:** the comparison dialog of the document's page with three answers, „Meinen Text behalten“ primary.
+
 ## The page of a document
 
 *Built with #559 without a drawn design; the owner signs it off on that story's screenshots.*

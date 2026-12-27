@@ -268,6 +268,32 @@ Nicht jeder Schritt braucht das. Macht jemand aus einer anderen Abteilung einen 
 genügt dessen Rolle daran, und ein Prozess, der nach Ihrem beginnt, ist ein Nachfolger. [Verknüpfte
 Prozesse](../model/linked-processes.md#was-passt-wann) hilft bei der Wahl.
 
+## Eine Anleitung schreiben oder korrigieren
+
+Eine Arbeitsanweisung oder einen Testfall schreiben Sie direkt in C4visual, wie in einer Textverarbeitung, mit Bildern aus der
+Zwischenablage.
+
+1. Wählen Sie **Dokument schreiben**: unter **Anleitungen** in der Navigation, auf der Seite eines Prozesses neben dem
+   Diagramm oder bei der Warnung in **Mein Bereich**. Prozess und Schritt sind dann schon ausgefüllt.
+2. Geben Sie dem Dokument unter **Name** einen Namen und wählen Sie die **Art**. Unter **Gehört zu** stehen der Prozess und der Schritt.
+   **Weitere Zuordnung** nimmt einen zweiten dazu.
+3. Fangen Sie mit Überschriften an, **Arbeitsanweisung**, **Testfall** oder **Bekannter Fehler**, oder schreiben Sie einfach
+   los. Ein Strich oder „1.“ am Anfang einer Zeile beginnt eine Liste.
+4. Fügen Sie ein Bildschirmfoto mit Strg+V ein, ziehen Sie eine Datei in den Text oder wählen Sie **Bild einfügen**.
+   Beschreiben Sie in wenigen Worten, was das Bild zeigt. Nehmen Sie Bilder ohne Namen und Kundendaten.
+5. **Speichern …**, dann **Vorschlag senden**. Text, Bilder und Angaben gehen zusammen zur Prüfung.
+
+*Einen Text korrigieren:* Öffnen Sie das Dokument und wählen Sie **Bearbeiten**. Über **Angaben ändern** benennen Sie es
+um oder ordnen es einem anderen Schritt zu, **Dokument löschen** steht unter dem Text. Hat ein Experte eine Rückfrage zu Ihrem
+Vorschlag, führt **Vorschlag ändern** wieder zu Ihrem Text, und die Korrektur kommt in denselben Vorschlag.
+
+Was Sie noch nicht gespeichert haben, bleibt als Entwurf in diesem Browser. Hat inzwischen jemand anders den Text
+geändert, zeigt C4visual beide Fassungen, und Sie entscheiden, welche gilt.
+
+::: tip Ein Testfall braucht eine Tabelle
+Schritte links, erwartetes Ergebnis rechts. Fehlt sie, sagt es der Editor. Speichern können Sie trotzdem.
+:::
+
 ## Word-Dateien einbringen
 
 Liegen Ihre Anleitungen als Word-Dateien auf einem Laufwerk? C4visual macht aus bis zu 50 auf einmal Dokumente, mit
@@ -293,8 +319,9 @@ Was nicht vorgeschlagen werden konnte, bleibt mit dem Grund in der Tabelle. Korr
 einmal. Wenn Sie die Seite verlassen, werden die Dateien in der Tabelle verworfen.
 
 ::: tip Einen Text nachträglich korrigieren
-Bis der Editor für Dokumente kommt, korrigiert ein Experte Texte im **Editor**. Oder Sie korrigieren die Word-Datei und
-bringen sie noch einmal ein: Sie ersetzt den Text.
+Am einfachsten auf der Seite des Dokuments mit **Bearbeiten**
+([Eine Anleitung schreiben oder korrigieren](#eine-anleitung-schreiben-oder-korrigieren)). Bringen Sie die Word-Datei
+noch einmal ein, ersetzt sie den Text.
 :::
 
 ## Eine Anleitung verknüpfen, die in einem anderen System liegt

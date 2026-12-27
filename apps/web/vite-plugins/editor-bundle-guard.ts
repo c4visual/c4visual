@@ -105,6 +105,8 @@ export function forbiddenPackage(moduleId: string): string | undefined {
   if (pkg === undefined) return undefined;
   if (FORBIDDEN_PACKAGES.includes(pkg.name)) return pkg.name;
   if (pkg.name.startsWith("@codingame/")) return "@codingame/*";
+  // The editor of documents (#568): it loads with its page.
+  if (pkg.name.startsWith("prosemirror-")) return "prosemirror-*";
   if (pkg.name === "bpmn-js" && /^(lib\/Modeler(\.js)?|dist\/bpmn-modeler[^/]*)$/.test(pkg.path)) {
     return "bpmn-js/lib/Modeler";
   }
