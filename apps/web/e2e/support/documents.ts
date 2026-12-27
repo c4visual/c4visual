@@ -1,6 +1,6 @@
 /** What the specs about documents (ADR-0049) create: a commit with their texts, and a picture. */
 import { crc32, deflateSync } from "node:zlib";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { expect } from "./test";
 
 /** A grey PNG of the given size, another one for each run. */
@@ -49,4 +49,15 @@ export async function commit(
     },
   });
   expect(answer.status(), await answer.text()).toBe(201);
+}
+
+/** Opens an instruction of the demo company on `main` and waits for its picture, which the load brought. */
+export async function expectDemoPicture(page: Page) {
+  await page.goto(
+    `/r/main/e/documents/${encodeURIComponent("document:einkauf.bestellung_anlegen")}`,
+  );
+  const picture = page.getByRole("img", { name: /^Maske „Bestellung anlegen“/ });
+  await expect
+    .poll(() => picture.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBe(1290);
 }

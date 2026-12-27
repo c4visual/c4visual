@@ -28,6 +28,10 @@ const DOCS = file("../../../docs/");
 const base =
   process.env.C4V_DOCS_BASE ?? (process.env.npm_lifecycle_event === "dev" ? "/help/" : "/");
 
+// A `.docx` is a file to download (docs/public/files), no page: neither the check for dead links nor the
+// router in the browser may take it for one.
+Object.assign(process.env, { VITE_EXTRA_EXTENSIONS: "docx" });
+
 // The wordmark: „C4“ in the brand-mark colour, „visual“ in the text colour (as apps/web's Wordmark).
 const wordmark =
   '<span class="c4v-wordmark" aria-label="C4visual"><span class="c4v-wordmark-c4">C4</span>visual</span>';
