@@ -5,7 +5,7 @@
  * line on the approval and a QR code instead of the header and the rail. In a scenario the page shows the
  * scenario's version and says how `main` stands to it.
  */
-import { type DocumentApproval, type DocumentPlace, refKind } from "@c4visual/api-contract";
+import { type DocumentPlace, refKind } from "@c4visual/api-contract";
 import {
   type CompanyModel,
   type DocumentKey,
@@ -32,10 +32,11 @@ import { externalHttpHref } from "../element/external-url";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { useOtherRefSearch } from "../scenarios/ref-search";
 import { useCompiled } from "../views/compiled";
-import { dslPath, enumLabel, findElement, nameOf, type Translate, usePlainT } from "../views/text";
+import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { CompareDialog } from "./compare-dialog";
+import { ApprovalNote, isProposed, useApprovalLine } from "./document-approval";
 import { DocumentMarkdown } from "./document-markdown";
 import { printedAddress, printWithPictures, QrCode, useLightPrint } from "./document-print";
 import { documentLinkQuery, documentTextQuery, documentVersionsQuery } from "./queries";
@@ -120,7 +121,6 @@ function DocumentDetails(props: {
   readonly header: (buttons: ReactNode) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const pt = usePlainT();
   const { locale } = useLocale();
   const content = useContentLocale();
   const { currentRef, document, compiled } = props;
@@ -155,9 +155,9 @@ function DocumentDetails(props: {
   );
   const text = answer.data?.text ?? null;
   const approval = answer.data?.approval ?? null;
-  const proposed = refKind(currentRef) === "proposal" && text !== null && approval === null;
+  const proposed = isProposed(currentRef, answer.data);
   const version = versions.data?.versions[0];
-  const line = answer.data === undefined ? null : approvalLine(pt, approval, proposed, locale);
+  const line = useApprovalLine(currentRef, answer.data);
   const department =
     document.department === undefined
       ? t("documents.page.systems")
@@ -223,20 +223,12 @@ function DocumentDetails(props: {
             }
           />
           {line !== null && text !== null && (
-            <div className="mb-5 space-y-1 border-border border-b pb-4 text-[13px] print:hidden">
-              <p className="font-semibold text-sm" data-approval="">
-                {line}
-              </p>
-              {approval?.state === "taken-over" && (
-                <p className="text-text-muted">
-                  {t(
-                    document.department === undefined
-                      ? "documents.page.takenOverHelpCatalog"
-                      : "documents.page.takenOverHelp",
-                  )}
-                </p>
-              )}
-            </div>
+            <ApprovalNote
+              line={line}
+              approval={approval}
+              catalog={document.department === undefined}
+              className="mb-5 pb-4 print:hidden"
+            />
           )}
           <OtherVersion
             scenario={scenario}
@@ -307,28 +299,6 @@ function DocumentDetails(props: {
       )}
     </>
   );
-}
-
-/** „Freigegeben von …“, „Übernommen von …“, or that nobody has let the text in yet. */
-function approvalLine(
-  t: Translate,
-  approval: DocumentApproval | null,
-  proposed: boolean,
-  locale: string,
-): string {
-  if (approval === null)
-    return t(proposed ? "documents.approval.proposed" : "documents.approval.none");
-  const { person, channel } = approval;
-  const date = formatIsoDate(approval.at.slice(0, 10), locale);
-  const git = channel === "git" ? ` ${t("documents.approval.git")}` : "";
-  if (approval.state === "approved") {
-    return person === null
-      ? t("documents.approval.approvedUnnamed", { date }) + git
-      : t("documents.approval.approved", { person, date }) + git;
-  }
-  return person === null
-    ? t("documents.approval.takenOverUnnamed", { date }) + git
-    : t("documents.approval.takenOver", { person, date }) + git;
 }
 
 const NOTE = "mb-5 rounded-md bg-info-bg px-3 py-2 text-[13px] text-info-text print:hidden";

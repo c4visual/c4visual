@@ -57,6 +57,12 @@ export interface BpmnTaskInfo {
    */
   readonly comments?: number;
   /**
+   * Documents that tell how the step is done (ADR-0049): a neutral chip with a page in the top row,
+   * beside the comments, and the number in the task's description. A help for the reader beside the
+   * drawing: never drawn into an export. Absent or 0: no chip.
+   */
+  readonly documents?: number;
+  /**
    * The process that describes this step (`calls`, ADR-0048), named as the audience reads it: a
    * neutral chip with an icon in the top row, whatever the element's BPMN type, and a part of the
    * description. Part of the model, so exports draw it. Absent: no chip.

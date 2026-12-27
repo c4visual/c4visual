@@ -305,7 +305,7 @@ for (const locale of LOCALES) {
       await fixReviewHistory(page);
       await page.goto("/r/main/process/o2c");
       await expect(page.getByRole("heading", { level: 1, name: "Order-to-Cash" })).toBeVisible();
-      const panel = page.getByRole("region", { name: tr("explore.comments.title"), exact: true });
+      const panel = page.getByRole("region", { name: tr("explore.rail.title"), exact: true });
       // The rail starts collapsed in a browser that never opened it: the guide shows it open.
       await panel.getByRole("button", { expanded: false }).click();
       await expect(panel.locator("[data-comment]")).toHaveCount(3);

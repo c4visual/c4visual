@@ -37,6 +37,7 @@ describe("taskOverlays", () => {
         findings: [],
         changes: [],
         comments: 0,
+        documents: 0,
       },
     ]);
   });

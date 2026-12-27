@@ -46,6 +46,13 @@ existing files.
 
 ### Added
 
+- **Instructions beside the diagram.** On the page of a process, „Anleitungen“ stands beside „Kommentare“: click a step
+  and read its instruction next to the flow, with its pictures and who approved it, then note a comment on that step
+  without leaving the page. Steps with an instruction carry a mark in the diagram and in the list of steps. While
+  presenting, „Anleitung“ in the bar opens the text over the diagram; scenarios and proposals show their own texts. A
+  comment typed so far now also stays when its field is closed for a moment
+  ([Read an instruction beside the diagram](docs/use/read-the-architecture.md#read-an-instruction-beside-the-diagram))
+  (#561).
 - **„Anleitungen“ in the navigation.** Every work instruction, test case and system guide by process, found by a word, by
   department or by role, two clicks from the first page. The address holds the choice, so an intranet can link to the
   instructions of one department. Mein Bereich lists the department's own under „Unsere Anleitungen“ and leads from a

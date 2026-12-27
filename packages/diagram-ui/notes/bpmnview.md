@@ -231,6 +231,14 @@ canvas marker, no effect on "not linked". The legend names the chip while a step
 part of the model, so it has no `data-export-skip` and `exportKey` holds its label: a changed link
 retires a captured export handle.
 
+## Documents of a step (ADR-0049, #561)
+
+`BpmnTaskInfo.documents` (how many documents tell how the step is done, from the page) gives the overlay a neutral chip
+with a written page (`DocumentIcon`) and no number, right after the comments, and „n Anleitungen“ in the task's
+description; the legend names it. Like the comments it carries `data-export-skip`, does not shorten the linked process's
+chip and leaves an unmapped task unmapped. Two skipped chips beside each other free their room once
+(`export-decoration.ts`).
+
 ## Open comments on a step (ADR-0044)
 
 `BpmnTaskInfo.comments` (open comments of the step, from the page) gives the overlay a neutral

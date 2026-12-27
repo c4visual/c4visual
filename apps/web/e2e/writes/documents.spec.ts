@@ -2,8 +2,8 @@
 // a picture shows and enlarges inside the window, the printed sheet stands alone on A4, a printed code opens the
 // document after a rename and after a sign-in, and a scenario's text stands beside main's. Everything carries the
 // run's id and is removed at the end.
-import { crc32, deflateSync } from "node:zlib";
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { commit, drawing } from "../support/documents";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
 import { runId } from "../support/writes";
@@ -17,33 +17,6 @@ const TEXT = `departments/vertrieb/${id}.md`;
 const key = (name: string) => `document:vertrieb.${name}`;
 const NAME = `Angebot prüfen ${id}`;
 const [WIDTH, HEIGHT] = [1600, 1200];
-
-/** A grey picture larger than the window, another one for each run. */
-function drawing(): Buffer {
-  const chunk = (type: string, content: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type, "latin1"), content]);
-    const frame = Buffer.alloc(8);
-    frame.writeUInt32BE(content.length, 0);
-    frame.writeUInt32BE(crc32(body), 4);
-    return Buffer.concat([frame.subarray(0, 4), body, frame.subarray(4)]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(WIDTH, 0);
-  header.writeUInt32BE(HEIGHT, 4);
-  header.set([8, 0], 8);
-  const seed = crc32(Buffer.from(`${id} ${Date.now()}`));
-  const rows = Buffer.alloc(HEIGHT * (1 + WIDTH), 0xd0);
-  for (let y = 0; y < HEIGHT; y++) {
-    rows[y * (1 + WIDTH)] = 0;
-    for (let x = 0; x < 32; x++) rows[y * (1 + WIDTH) + 1 + x] = (seed >>> x) & 1 ? 0x40 : 0xb0;
-  }
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header),
-    chunk("IDAT", deflateSync(rows)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
 
 const declaration = (name: string) => `department vertrieb {
   process ${id} "Angebote ${id}" {
@@ -73,32 +46,12 @@ Die Pr&uuml;fung dauert **zwei Minuten**. <b>Kein HTML</b>
 | darüber | Vertriebsleitung |
 `;
 
-async function commit(
-  request: APIRequestContext,
-  ref: string,
-  changes: { upsert?: object[]; delete?: string[] },
-  more: object = {},
-) {
-  const refs = (await (await request.get("/api/v1/refs")).json()) as {
-    refs: { name: string; commit: string }[];
-  };
-  const answer = await request.post(`/api/v1/refs/${encodeURIComponent(ref)}/commits`, {
-    data: {
-      expectedParent: refs.refs.find(({ name }) => name === ref)?.commit,
-      origin: "editor",
-      changes,
-      ...more,
-    },
-  });
-  expect(answer.status(), await answer.text()).toBe(201);
-}
-
 const heading = (page: Page) =>
   page.getByRole("heading", { level: 2, name: "Vorbereitung", exact: true });
 
 test.beforeAll(async ({ request }) => {
   const stored = await request.post("/api/v1/pictures", {
-    data: { data: drawing().toString("base64") },
+    data: { data: drawing(id, WIDTH, HEIGHT).toString("base64") },
   });
   expect(stored.status(), await stored.text()).toBe(201);
   hash = ((await stored.json()) as { hash: string }).hash;

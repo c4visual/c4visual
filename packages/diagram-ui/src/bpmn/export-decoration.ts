@@ -98,11 +98,13 @@ export function vectorDecoration(
       );
       add(intersect(clip, rect));
     }
-    // The room of a skipped child (app data such as the open comments chip, ADR-0044) up to the
+    // The room of a skipped child (such as the open comments chip, ADR-0044, or a step's documents) up to the
     // next shown sibling on its line, gap included: the siblings after it on that line move left
     // by it, so the export looks as if the chip had never been there.
     let room = 0;
     let line: number | undefined;
+    // Skipped children beside each other give their room up to the same sibling: counted once.
+    let freedFor: Element | undefined;
     const children = [...element.children];
     for (const child of element.childNodes) {
       if (child.nodeType === Node.ELEMENT_NODE) {
@@ -113,7 +115,13 @@ export function vectorDecoration(
             .slice(children.indexOf(child as Element) + 1)
             .find((sibling) => !skipped(sibling));
           const nextBox = next?.getBoundingClientRect();
-          if (nextBox !== undefined && nextBox.y === box.y && nextBox.x > box.x) {
+          if (
+            next !== freedFor &&
+            nextBox !== undefined &&
+            nextBox.y === box.y &&
+            nextBox.x > box.x
+          ) {
+            freedFor = next;
             room += nextBox.x - box.x;
             line = box.y;
           }
@@ -262,7 +270,7 @@ function skipped(element: Element): boolean {
   return (
     element.localName === "button" ||
     element.hasAttribute("hidden") ||
-    // App data beside the model (open comments, ADR-0044): never in an export.
+    // Beside the drawing (open comments, ADR-0044; a step's documents, #561): never in an export.
     element.hasAttribute("data-export-skip") ||
     element.classList.contains("sr-only")
   );

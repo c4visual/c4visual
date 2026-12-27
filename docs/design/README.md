@@ -2906,6 +2906,20 @@ The token roles are in [Editor](#editor).
 - **Mein Bereich:** „Unsere Anleitungen“ under „Meine Prozesse“, the processes as the small list labels of „Kennzahlen
   und Berichte“.
 
+## Instructions beside the diagram
+
+*Built with #561 without a drawn design; the owner signs it off on that story's screenshots.*
+
+- **Rail:** the comments' rail (360px, #450) with two tabs in its head, 14px, the chosen one 600 with a 2px `accent`
+  line on the head's border. With the instructions alone the head is the h2. The strip shows both numbers one below
+  the other, a speech bubble and a page, in `accent` when there is one.
+- **List:** the places („Zum ganzen Prozess“, „Schritt …“) as 13px `text-muted` headings; each document a row with a
+  chevron, its name at 14px 600, kind and called process in `text-muted` under it, „Öffnen“ at the right, `border`
+  lines between.
+- **Text:** `DocumentMarkdown` in its dense size: `text-sm` with 24px lines, headings from 18px down.
+- **Mark:** the comment chip's frame (`surface`, `border-control`) around a written page, without a number.
+- **Presenting:** a popover 560px wide, the same list and text.
+
 ## The page of a document
 
 *Built with #559 without a drawn design; the owner signs it off on that story's screenshots.*

@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useSession } from "../../lib/api";
-import { COMMENT_SELECT, CommentEntry } from "./comment-entry";
+import { COMMENT_SELECT, CommentEntry, useCommentDraft } from "./comment-entry";
 import {
   COMMENTS_REF,
   mayComment,
@@ -125,14 +125,20 @@ export function PresentationComment(props: {
   const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [onStep, setOnStep] = useState(true);
+  // The step whose comment was turned to the process („Bezug“): another step starts on it.
+  const [processFor, setProcessFor] = useState<string | undefined>(undefined);
+  // „Anleitung“ beside it closes the popover: the typed text and its „Bezug“ wait (#561).
+  const draft = useCommentDraft();
+  const onStep = props.step !== undefined && processFor !== props.step.id;
   const step = onStep ? props.step : undefined;
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) setOnStep(true);
+        if (!next) return;
+        draft.seen();
+        if (draft.text.trim() === "") setProcessFor(undefined);
       }}
     >
       <PopoverTrigger asChild>
@@ -153,7 +159,9 @@ export function PresentationComment(props: {
             <select
               id={`${id}-target`}
               value={onStep ? "step" : "process"}
-              onChange={(event) => setOnStep(event.currentTarget.value === "step")}
+              onChange={(event) =>
+                setProcessFor(event.currentTarget.value === "step" ? undefined : props.step?.id)
+              }
               className={COMMENT_SELECT}
             >
               <option value="step">
@@ -166,6 +174,7 @@ export function PresentationComment(props: {
         {/* No key per target: changing „Bezug“ keeps the text and kind typed so far (#425). */}
         <CommentEntry
           process={props.process}
+          draft={draft}
           {...(step === undefined ? {} : { step: step.id })}
           label={
             step === undefined

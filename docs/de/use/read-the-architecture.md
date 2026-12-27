@@ -274,7 +274,7 @@ vorschlägt.
 ![Die Kommentare zu Order-to-Cash nach einer Prüfung: ein Änderungswunsch zu einem Schritt mit einer Antwort, eine Frage zu einem anderen Schritt und ein Hinweis zum Prozess, jeweils mit ihrem Status, neben dem Ablauf, darüber das Feld für einen neuen Kommentar](../../img/process-comments-de.png "Kommentare zu Order-to-Cash, in einer Prüfung festgehalten.")
 
 1. **Kommentare** neben dem Ablauf listet die Kommentare zum Prozess und zu seinen Schritten; die
-   Zahl in der Überschrift zählt die offenen. **Offene** zeigt die offenen, **Alle** jeden. Der
+   Zahl im Reiter zählt die offenen. **Offene** zeigt die offenen, **Alle** jeden. Der
    Kommentar zu einem Schritt nennt seinen Schritt: Ein Klick zeigt diesen Schritt. In einem
    schmalen Fenster steht **Kommentare** unter dem Ablauf.
 2. Zum Kommentieren schreiben Sie in das Feld oben in **Kommentare**, wählen die **Art**
@@ -287,10 +287,11 @@ vorschlägt.
 4. Beim Präsentieren öffnet **Kommentar** in der Leiste das Feld, ohne die Präsentation zu verlassen:
    zum angeklickten Schritt oder zum Prozess (**Bezug**).
 
-Zuerst ist **Kommentare** ein schmaler Streifen neben dem Ablauf mit der Zahl der offenen
-Kommentare, sodass das Diagramm die ganze Breite bekommt. **Kommentare aufklappen** öffnet sie und
-passt das Diagramm in den schmaleren Ablauf ein; **Kommentare einklappen** faltet sie wieder zu.
-Ihr Browser merkt sich die Wahl.
+Zuerst ist **Kommentare** ein schmaler Streifen neben dem Ablauf mit der Zahl der offenen Kommentare und
+der [Anleitungen](#eine-anleitung-neben-dem-diagramm-lesen), sodass das Diagramm die ganze Breite
+bekommt. **Kommentare und Anleitungen aufklappen** öffnet ihn und passt das Diagramm in den schmaleren
+Ablauf ein; **Kommentare und Anleitungen einklappen** faltet ihn wieder zu. Ihr Browser merkt sich die
+Wahl und den Reiter.
 
 Unter einem Kommentar fügt **Antworten** eine kurze Antwort hinzu. Experten, Admins und die Key-User
 der Abteilung des Prozesses setzen den **Status**: **offen**, **erledigt** oder **verworfen**; der
@@ -332,6 +333,27 @@ den, der heute gilt, und hebt die Unterschiede hervor.
 
 Ein Dokument, das in einem anderen System liegt, ist mit **extern** gekennzeichnet; **Im anderen System öffnen** führt
 dorthin.
+
+### Eine Anleitung neben dem Diagramm lesen
+
+Auf der Seite eines Prozesses lesen Sie seine Anleitungen neben dem Ablauf, in einer Prüfrunde oder für sich. Ein
+Schritt mit einer Anleitung trägt im Ablauf und in der Liste der Schritte ein kleines Blatt; die Legende nennt es
+**Anleitung vorhanden**.
+
+1. Wählen Sie neben dem Ablauf **Kommentare und Anleitungen aufklappen**, dann den Reiter **Anleitungen**. Die Zahl
+   darin zählt die Dokumente: zuerst die des ganzen Prozesses, dann die seiner Schritte der Reihe nach.
+2. *Klicken Sie auf einen Schritt* im Ablauf oder in der Liste der Schritte: Nur seine Anleitung bleibt und öffnet sich
+   gleich. Hat der Schritt mehrere, *klicken Sie die an*, die Sie brauchen. **Alle Anleitungen** bringt die ganze
+   Liste zurück.
+3. Lesen Sie den Text und wer ihn freigegeben hat, und *klicken Sie auf ein Bild*, um es zu vergrößern. **Öffnen**
+   führt zur Seite des Dokuments; dort drucken Sie es.
+4. Stimmt etwas nicht? Wechseln Sie zu **Kommentare**: Ihre Anmerkung gilt dem Schritt, dessen Anleitung Sie gerade
+   gelesen haben. Was Sie dort schon getippt hatten, ist noch da.
+
+Beschreibt [ein eigener Prozess](#wenn-ein-schritt-einen-eigenen-prozess-hat) einen Schritt, stehen dessen Anleitungen
+auch beim Schritt. Ein Prozess eines Wertstroms ohne Arbeitsanweisung sagt **Für diesen Prozess gibt es noch keine
+Arbeitsanweisung.** Beim Präsentieren öffnet **Anleitung** in der Leiste denselben Text über dem Diagramm. In einem
+Szenario oder Vorschlag gibt es keine Kommentare; dort steht **Anleitungen** allein, mit dem Text dieser Fassung.
 
 ## Sehen, wer welche Stammdaten führt
 

@@ -1112,15 +1112,16 @@ open?* Comments are app data beside the model ([ADR-0044](../adr/0044-comments-o
 they live in PostgreSQL, never in git, and belong to `main`'s processes, so the process page shows
 them on `main` only.
 
-- **On the process page:** the rail „Kommentare (n)“ beside the Flow pane (n the open ones), so a
+- **On the process page:** the tab „Kommentare (n)“ of the rail beside the Flow pane (n the open ones), so a
   remark is noted without scrolling away from the diagram (#450). On top the quick entry: one field
   and the kind as a select, „Hinweis“ by default, Ctrl+Enter sends; on the step clicked on the
   diagram (or in the step list), „Bezug“ turns it to the process, else on the process. Below it
   „Offene | Alle“ and every comment with its kind and state as chips (never colour alone), its
   step (a link that shows the step), author and time, „Prozess seither geändert“, its replies and
   the actions the answer allows (state select, „Antworten“, „Löschen“); beside the diagram the
-  list scrolls inside the rail. Collapsed, it is a narrow strip with the open count and
-  „Kommentare aufklappen“; open, „Kommentare einklappen“ (both buttons with `aria-expanded`). It
+  list scrolls inside the rail. Collapsed, the rail is a narrow strip with the open count, the number of documents and
+  „Kommentare und Anleitungen aufklappen“; open, „Kommentare und Anleitungen einklappen“ (both buttons with
+  `aria-expanded`). It
   starts collapsed, so the diagram fits on first view; opening or collapsing it fits the diagram
   to the Flow pane's new width, and the choice is this browser's (`c4v.processComments.rail`). In
   a window narrower than 1280px the rail sits below the Flow pane.
@@ -1165,6 +1166,32 @@ reply, admins always.
   stream has no instruction (C4V-DOC-006) leads to the process.
 - **Element pages:** „Dokumente“ on a role's page lists those of the steps it performs, on a system's page also those of
   its modules, on a module's page also those of its system. A step's system in the process journey links to that page.
+
+## Instructions beside the diagram
+
+*How is this step done, and is that still right?* Whoever goes through a process, alone or in a review session,
+reads the instruction of a step beside the diagram and comments on the step without leaving the page (#561).
+
+- **The rail beside the Flow pane** has a second tab, „Anleitungen (n)“, n the documents of the process and its steps,
+  each once. It collapses, wraps and is remembered as with the comments; the tab is remembered in this browser too.
+- **Nothing chosen:** the documents of the whole process, then those of its steps in the order they run. **A step
+  chosen** on the diagram or in the step list: only its documents, a single one with its text; „Alle Anleitungen“
+  shows the whole list again. A document opened in the whole list chooses its step. A drawn task that no `step`
+  declares is chosen as well when it has a document; it has no step details.
+- **The text** as on the document's page, with pictures that enlarge and the line on the approval; „Öffnen“ leads
+  to that page. A document with a `url` links to the other system.
+- **A step that calls a process** (ADR-0048) also lists that process's documents, „aus dem Prozess …“.
+- **Between the tabs** the chosen step and a comment typed so far stay, so a remark on what was just read is noted on
+  that step. Typed text, its „Bezug“ and a running save also stay while the rail is collapsed and while the
+  presentation shows an instruction.
+- **The mark:** a neutral chip with a page and without a number, beside the comment chip, in the diagram and the step
+  list; the legend names it „Anleitung vorhanden“. Exports never draw it.
+- **Without an instruction:** a process with C4V-DOC-006 reads „Für diesen Prozess gibt es noch keine
+  Arbeitsanweisung.“ A step without one says nothing about it.
+- **Presenting:** „Anleitung“ in the floating bar beside „Kommentar“, on a process that has a document: the same list
+  and text in a popover.
+- **In scenarios and proposals** the rail holds the instructions alone, with that version's texts and approvals; without
+  a document or a finding there is no rail.
 
 ## The page of a document
 

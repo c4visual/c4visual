@@ -96,7 +96,7 @@ function chip(page: Page, status: string) {
 }
 
 function comments(page: Page) {
-  return page.getByRole("region", { name: t("explore.comments.title"), exact: true });
+  return page.getByRole("region", { name: t("explore.rail.title"), exact: true });
 }
 
 test("the department's keyuser sets the status with one commit of its own and comments on a step", async ({
@@ -190,7 +190,11 @@ test("the expert answers the comment and sets it to done; main has one commit mo
   await signIn(page, "expert", `/r/main/process/${PROCESS.id}`);
   await comments(page)
     .getByRole("button", {
-      name: t("explore.comments.rail.expandCount", { count: 1 }),
+      name: [
+        t("explore.rail.expand"),
+        t("bpmn.comments", { count: 1 }),
+        t("bpmn.documents", { count: 0 }),
+      ].join(", "),
       exact: true,
     })
     .click();

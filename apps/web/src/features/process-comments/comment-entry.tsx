@@ -22,6 +22,61 @@ export const COMMENT_TEXTAREA =
 export const COMMENT_SELECT =
   "box-border min-h-9 rounded-lg border border-border-input bg-surface px-2 text-sm text-text";
 
+/**
+ * What is typed, and its save. An entry has its own; the parent of one that goes away and comes back holds it instead
+ * (the presentation's popover, closed to read an instruction, #561): the text, a running save and its failure are all
+ * still there, so nothing is lost and nothing is sent twice.
+ */
+export function useCommentDraft() {
+  const [text, setText] = useState("");
+  const [kind, setKind] = useState<ProcessCommentKind>(DEFAULT_PROCESS_COMMENT_KIND);
+  const [sent, setSent] = useState(false);
+  // The text as typed now: a save that arrives later clears only what it sent.
+  const current = useRef(text);
+  current.current = text;
+  const { create } = useCommentWrites();
+  return {
+    text,
+    kind,
+    sent,
+    create,
+    setKind,
+    write: (next: string) => {
+      setText(next);
+      setSent(false);
+    },
+    clear: () => {
+      setText("");
+      setKind(DEFAULT_PROCESS_COMMENT_KIND);
+      setSent(false);
+      create.reset();
+    },
+    /** „Kommentar gespeichert.“ was read. */
+    seen: () => setSent(false),
+    send: (process: ProcessKey, step: string | undefined, onSent: () => void) => {
+      if (!isCommentBody(text) || create.isPending) return;
+      create.mutate(
+        { process, step, kind, body: text },
+        {
+          onSuccess: () => {
+            // What was typed after sending stays (#425): the sent text goes, the rest remains.
+            const now = current.current;
+            const untouched = now === text;
+            setText(
+              untouched ? "" : now.startsWith(text) ? now.slice(text.length).trimStart() : now,
+            );
+            if (untouched) setKind(DEFAULT_PROCESS_COMMENT_KIND);
+            setSent(true);
+            onSent();
+          },
+        },
+      );
+    },
+  };
+}
+
+export type CommentDraft = ReturnType<typeof useCommentDraft>;
+
 export function CommentEntry(props: {
   readonly process: ProcessKey;
   /** The step's id; absent: the process as a whole. */
@@ -30,6 +85,8 @@ export function CommentEntry(props: {
   readonly label: string;
   /** Takes the focus when it appears (opened from a button). */
   readonly autoFocus?: boolean;
+  /** The parent's draft; absent: the entry's own, which goes with it. */
+  readonly draft?: CommentDraft;
   /** A cancel button that closes the entry; absent: no cancel. */
   readonly onCancel?: () => void;
   /** After a comment was saved. */
@@ -42,14 +99,10 @@ export function CommentEntry(props: {
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [text, setText] = useState("");
-  const [kind, setKind] = useState<ProcessCommentKind>(DEFAULT_PROCESS_COMMENT_KIND);
-  const [sent, setSent] = useState(false);
-  // The text and kind as typed now: a save that arrives later clears only what it sent.
-  const current = useRef({ text, kind });
-  current.current = { text, kind };
+  const own = useCommentDraft();
+  const draft = props.draft ?? own;
+  const { text, kind, sent, create } = draft;
   const field = useRef<HTMLTextAreaElement>(null);
-  const { create } = useCommentWrites();
   useOpenForm(
     props.openForm?.id,
     props.openForm && {
@@ -65,31 +118,11 @@ export function CommentEntry(props: {
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
 
-  const send = () => {
-    if (!isCommentBody(text) || create.isPending) return;
-    const sentText = text;
-    create.mutate(
-      { process: props.process, step: props.step, kind, body: text },
-      {
-        onSuccess: () => {
-          // What was typed after sending stays (#425): the sent text goes, the rest remains.
-          const now = current.current.text;
-          const untouched = now === sentText;
-          setText(
-            untouched
-              ? ""
-              : now.startsWith(sentText)
-                ? now.slice(sentText.length).trimStart()
-                : now,
-          );
-          if (untouched) setKind(DEFAULT_PROCESS_COMMENT_KIND);
-          setSent(true);
-          field.current?.focus();
-          props.onSent?.();
-        },
-      },
-    );
-  };
+  const send = () =>
+    draft.send(props.process, props.step, () => {
+      field.current?.focus();
+      props.onSent?.();
+    });
 
   return (
     <form
@@ -111,8 +144,7 @@ export function CommentEntry(props: {
         maxLength={COMMENT_BODY_MAX}
         placeholder={t("explore.comments.entry.placeholder")}
         onChange={(event) => {
-          setText(event.currentTarget.value);
-          setSent(false);
+          draft.write(event.currentTarget.value);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -131,7 +163,7 @@ export function CommentEntry(props: {
           value={kind}
           onChange={(event) => {
             const value = event.currentTarget.value;
-            setKind(PROCESS_COMMENT_KINDS.find((entry) => entry === value) ?? "note");
+            draft.setKind(PROCESS_COMMENT_KINDS.find((entry) => entry === value) ?? "note");
           }}
           className={COMMENT_SELECT}
         >
@@ -143,7 +175,14 @@ export function CommentEntry(props: {
         </select>
         <span className="flex-1" />
         {props.onCancel !== undefined && (
-          <Button type="button" className="min-h-9" onClick={props.onCancel}>
+          <Button
+            type="button"
+            className="min-h-9"
+            onClick={() => {
+              draft.clear();
+              props.onCancel?.();
+            }}
+          >
             {t("explore.comments.entry.cancel")}
           </Button>
         )}
