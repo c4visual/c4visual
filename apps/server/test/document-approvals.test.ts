@@ -10,8 +10,16 @@ import { contentIdOf } from "@c4visual/model";
 import { type GitRunner, processGitRunner } from "@c4visual/workspace";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { auditEvents, documentApprovals, documentFactRows, users } from "../src/db/schema.ts";
+import { createApiToken } from "../src/auth/api-tokens.ts";
+import {
+  auditEvents,
+  documentApprovals,
+  documentFactRows,
+  roleAssignments,
+  users,
+} from "../src/db/schema.ts";
 import { storeAppCommit } from "../src/model/app-commits.ts";
+import type { RefUpdateEvent } from "../src/write/audit.ts";
 import { client } from "./git-client.ts";
 import { PUSH_TIMEOUT, pushing } from "./git-push-fixtures.ts";
 import { useSeededRepository, writeCommits } from "./git-seed.ts";
@@ -91,11 +99,11 @@ async function start(options: { settleMs?: number; runner?: GitRunner } = {}) {
   };
 }
 type Started = Awaited<ReturnType<typeof start>>;
-type Person = { readonly cookie: string };
+type Person = { readonly cookie: string } | { readonly token: string };
 
 async function call(
   { app }: Pick<Started, "app">,
-  { cookie }: Person,
+  who: Person,
   method: "GET" | "POST",
   url: string,
   payload?: object,
@@ -103,7 +111,7 @@ async function call(
   const answer = await app.inject({
     method,
     url,
-    headers: { cookie },
+    headers: "token" in who ? { authorization: `Bearer ${who.token}` } : { cookie: who.cookie },
     ...(payload === undefined ? {} : { payload }),
   });
   return { status: answer.statusCode, body: answer.json() };
@@ -371,6 +379,10 @@ describe("who let a text in", () => {
       const p = await pushing(startServer, { seeded });
       try {
         await client(p.work, ["config", "user.name", "Jemand Anderes"]);
+        // An Expert who is the department's KeyUser too: the push counts as their word, marked as one (ADR-0049 §5).
+        await p.server.db
+          .insert(roleAssignments)
+          .values({ userId: p.userId, role: "keyuser", department: "einkauf" });
         await p.commit({ [TEXT_FILE]: "Zwischenstand.\n" });
         await p.commit({ [TEXT_FILE]: "Gepusht.\n" });
         const pushed = await p.push(["main"]);
@@ -380,6 +392,7 @@ describe("who let a text in", () => {
         expect(row).toMatchObject({
           commit: await p.repository.resolve("main"),
           transport: "git",
+          state: "approved",
           fromCommit: false,
         });
         const [user] = await p.server.db
@@ -427,6 +440,196 @@ describe("who let a text in", () => {
     expect(
       (await call(s, s.expert, "GET", `${refUrl("scenario/weg")}/documents/${DOCUMENT}`)).body,
     ).toMatchObject({ code: "ref_not_found" });
+  });
+});
+
+describe("whose word it is", () => {
+  /** `main` moved to a commit with a new text, told as `event` says; the record of it. */
+  const told = async (s: Started, text: string, event: Partial<RefUpdateEvent>) => {
+    const old = (await s.workspace.resolve("main")) as string;
+    const [head] = (await writeCommits(s.repoPath, [
+      { ref: "main", parent: old, files: { [TEXT_FILE]: text } },
+    ])) as [string];
+    await s.app.documentApprovals.refUpdated({
+      type: "ref-update",
+      actor: { userId: s.both.userId, tokenId: null, transport: "rest" },
+      origin: "merge",
+      ref: "main",
+      old,
+      new: head,
+      paths: [TEXT_FILE],
+      ...event,
+    });
+    return (await rows(s)).find((row) => row.commit === head);
+  };
+
+  test("a commit and a merge over REST with an API token take the text over, whoever owns the token", async () => {
+    const s = await start();
+    const { token } = await createApiToken(s.server.db, {
+      userId: s.both.userId,
+      name: "Skript",
+      expiresInDays: 1,
+      scopes: ["read", "propose", "commit"],
+    });
+    await commit(s, { token }, "main", {
+      [TEXT_FILE]: "Vom Skript.\n",
+      "catalog/stoerungen.md": "Vom Skript.\n",
+    });
+    const taken = { state: "taken-over", person: "Kai Keyuser", channel: "rest" };
+    expect((await textAt(s, "main")).approval).toMatchObject(taken);
+    expect((await textAt(s, "main", "document:stoerungen")).approval).toMatchObject(taken);
+    const proposed = await propose(s, s.expert, { token }, { [TEXT_FILE]: "Vorgeschlagen.\n" });
+    await proposed.merge();
+    expect((await textAt(s, "main")).approval).toMatchObject(taken);
+    // The same person from a login session.
+    await commit(s, s.both, "main", { [TEXT_FILE]: "Vom Einkauf.\n" });
+    expect((await textAt(s, "main")).approval).toMatchObject({ ...taken, state: "approved" });
+  });
+
+  test("what each channel records", async () => {
+    const s = await start();
+    const by = (transport: "rest" | "git" | "mcp", tokenId: string | null) => ({
+      actor: { userId: s.both.userId, tokenId, transport },
+    });
+    const states: unknown[] = [];
+    for (const event of [by("rest", null), by("rest", "t"), by("git", "t"), by("mcp", "t")]) {
+      states.push((await told(s, `Text ${states.length}.\n`, event))?.state);
+    }
+    expect(states).toEqual(["approved", "taken-over", "approved", "taken-over"]);
+  });
+
+  test("a merge repaired after a crash and one nobody made are no approval of the department", async () => {
+    const s = await start();
+    expect(await told(s, "Repariert.\n", { recovered: true })).toMatchObject({
+      state: "taken-over",
+      personId: s.both.userId,
+      fromCommit: false,
+    });
+    expect(await told(s, "Vom Server.\n", { actor: null })).toMatchObject({
+      state: "taken-over",
+      personId: null,
+      personName: null,
+      transport: null,
+    });
+  });
+
+  test("a record that fails loses neither the save nor its audit entry", async () => {
+    const s = await start();
+    const { documentApprovals: approvals, models } = s.app;
+    const record = approvals.refUpdated.bind(approvals);
+    const failing = vi.spyOn(approvals, "refUpdated").mockImplementation(async (event) => {
+      const reading = vi.spyOn(models, "readCompiled").mockRejectedValue(new Error("kaputt"));
+      await record(event).finally(() => reading.mockRestore());
+    });
+    const saved = await commit(s, s.both, "main", { [TEXT_FILE]: "Neu.\n" });
+    failing.mockRestore();
+    const recorded = async () => (await rows(s)).find((row) => row.commit === saved);
+    expect(await recorded()).toBeUndefined();
+    const events = await s.server.db
+      .select({ actor: auditEvents.actorId })
+      .from(auditEvents)
+      .where(eq(auditEvents.newCommit, saved));
+    expect(events).toEqual([{ actor: s.both.userId }]);
+    // The sweep makes one from the commit: taken over, since git does not say which role the person had.
+    await s.app.documentApprovals.sweep();
+    expect(await recorded()).toMatchObject({ state: "taken-over", fromCommit: true });
+  });
+});
+
+describe("who wrote the text", () => {
+  const SECOND = "departments/einkauf/zweite.md";
+  const LENA = { name: "Lena", email: "lena@example.com" };
+  const LARS = { name: "Lars", email: "lars@example.com" };
+  const written = async (s: Started, head: string) =>
+    Object.fromEntries(
+      (await rows(s))
+        .filter((row) => row.commit === head)
+        .map(({ document, writerId, writerName }) => [
+          document.slice("document:einkauf.".length),
+          [writerId, writerName],
+        ]),
+    );
+  const account = async (s: Started, name: string, email: string) => {
+    const person = await s.person(name, [{ role: "keyuser", department: "einkauf" }]);
+    await s.server.db.update(users).set({ email }).where(eq(users.id, person.userId));
+    return person;
+  };
+  /** Two documents with a text of their own, and a push of `commits` on top. */
+  const push = async (
+    s: Started,
+    commits: Omit<Parameters<typeof writeCommits>[1][number], "ref">[],
+  ) => {
+    const base = await commit(s, s.expert, "main", {
+      [EINKAUF]: withSecond("zweite", "zweite.md"),
+      [SECOND]: "Alt.\n",
+    });
+    const made = await writeCommits(
+      s.repoPath,
+      commits.map(
+        (one, index) => ({ ...one, ref: "main", parent: index === 0 ? base : index - 1 }) as never,
+      ),
+    );
+    const head = made.at(-1) as string;
+    await s.app.documentApprovals.refUpdated({
+      type: "ref-update",
+      actor: { userId: s.both.userId, tokenId: "t", transport: "git" },
+      origin: "git",
+      ref: "main",
+      old: base,
+      new: head,
+      paths: [EINKAUF, TEXT_FILE, SECOND],
+    });
+    return head;
+  };
+
+  test("a push of several commits by two authors: for each text the last one who changed it", async () => {
+    const s = await start();
+    const lena = await account(s, "Lena", LENA.email);
+    const head = await push(s, [
+      { parent: null, files: { [TEXT_FILE]: "Entwurf.\n" }, author: LARS },
+      { parent: null, files: { [TEXT_FILE]: "Fertig.\n" }, author: LENA },
+      { parent: null, files: { [SECOND]: "Neu.\n" }, author: LARS },
+    ]);
+    // Lars has no account here: the commit says his name.
+    expect(await written(s, head)).toEqual({
+      bestellen: [lena.userId, "Lena"],
+      zweite: [null, "Lars"],
+    });
+  });
+
+  test("two accounts with one address: nobody can say which of them it was", async () => {
+    const s = await start();
+    await account(s, "Lena", LENA.email);
+    await account(s, "Lena (alt)", LENA.email.toUpperCase());
+    const head = await push(s, [
+      { parent: null, files: { [TEXT_FILE]: "Neu.\n", [SECOND]: "Neu.\n" }, author: LENA },
+    ]);
+    const { bestellen, zweite } = await written(s, head);
+    expect(bestellen?.[0]).toBeNull();
+    expect(zweite).toEqual(bestellen);
+  });
+
+  test("a proposal two people wrote on: each text has its own writer, neither the one who merged", async () => {
+    const s = await start();
+    const lena = await account(s, "Lena", LENA.email);
+    const lars = await account(s, "Lars", LARS.email);
+    const proposal = await propose(s, lena, s.both, {
+      [EINKAUF]: withSecond("zweite", "zweite.md"),
+      [SECOND]: "Neu.\n",
+    });
+    const more = await writeCommits(s.repoPath, [
+      {
+        ref: `proposal/${proposal.number}`,
+        parent: proposal.head,
+        files: { [TEXT_FILE]: "Neu.\n" },
+        author: LARS,
+      },
+    ]);
+    const merged = await merge(s, s.both, proposal.number, more[0] as string);
+    expect(await written(s, merged)).toEqual({
+      bestellen: [lars.userId, "Lars"],
+      zweite: [lena.userId, "Lena"],
+    });
   });
 });
 

@@ -172,7 +172,9 @@ own tokens in the app; admins see every token and revoke any of them.
      `proposal/*`; „Commit“ („Ändern“, Experts and admins) saves directly to `main` and
      scenarios, creates scenarios and snapshots, merges or declines proposals and pushes `main`
      and `scenario/*` with git. The dialog warns that a token with „Commit“ changes `main`
-     without review; create one only where that is needed.
+     without review; create one only where that is needed. The text of a document saved or merged with a token through the API
+     reads „Übernommen von …“ (taken over by), never „Freigegeben“ (approved), whoever owns the token. A git push
+     counts as the word of the person who pushes.
 3. „Token created“ („Token angelegt“) shows the token **once**, with what to paste: the Claude
    Code command, the URL and header for other MCP clients, and for Experts and admins the git
    lines. C4visual keeps only a hash of the token and cannot show it again: a lost token is

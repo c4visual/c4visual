@@ -21,6 +21,8 @@
   for it (section 8; see [Update 2026-12-27](#update-2026-12-27-who-gets-c4v-doc-006))
 - **Updated:** 2026-12-27, a text is approved for a state of its step
   ([below](#update-2026-12-27-approved-for-this-state-of-the-step))
+- **Updated:** 2026-12-27, with an API token over REST a text is only taken over
+  ([below](#update-2026-12-27-an-api-token-gives-nobodys-word))
 
 ## Context
 
@@ -184,7 +186,8 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
   department has not said that it is right.
 - **Whose word counts.** An admin counts as an Expert. An Expert or admin who also holds the KeyUser role
   for the owning department counts as its KeyUser. The roles are those C4visual knew at that moment,
-  which for a company login are those of the last sign-in.
+  which for a company login are those of the last sign-in. A login session and a git push count, an API token over REST
+  does not ([update](#update-2026-12-27-an-api-token-gives-nobodys-word)).
 - In release 0.6.0 only Experts and admins merged, so most texts of a department read „Übernommen von …“. Since 0.6.1
   the KeyUsers of the department merge a proposal that changes nothing but its documents
   ([ADR-0051](0051-departments-approve-their-own-documents.md), #569).
@@ -324,6 +327,23 @@ step has changed. This extends section 7 and corrects one of its rules.
   can come back.
 - A new release may learn new kinds of facts. A stored record that does not know a kind must not be compared for it,
   or every text would be marked after the upgrade.
+
+## Update 2026-12-27 (an API token gives nobody's word)
+
+Update 2026-12-27 (release 0.6.1, #627): section 7 did not say what a commit or a merge over REST with an API token records when
+the token's owner is a KeyUser of the department, or an Expert for a document of the catalog. The app recorded „Freigegeben“, with nothing
+that names the token.
+
+- **Now:** it records „Übernommen von …“ with the owner's name. Only a login session gives the department's word, or IT's, as for „Gilt
+  weiterhin“ and for a KeyUser's merge ([ADR-0051](0051-departments-approve-their-own-documents.md) §2).
+- **Why:** behind a token stands a script or an AI as often as a person, and „Freigegeben“ says that somebody read the text.
+- **A git push stays as it is** (sections 5 and 7): it also comes with a token, but a person pushes what they wrote or merged, and
+  the page marks it as „per git“.
+- MCP never commits or merges, so it records nothing. Should it ever reach a branch, the text is taken over.
+- **What is stored stays**, also a text recorded as „Freigegeben“ through a token before. The KeyUser turns a text that was taken over
+  into an approved one with one click („Gilt weiterhin“).
+- One function says whose word approves, for the record, for „Gilt weiterhin“ and for what a proposal tells its reader before the merge
+  (`approval.approves`).
 
 ## Consequences
 

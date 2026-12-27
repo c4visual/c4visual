@@ -15,6 +15,12 @@ const item = (number: number, more: Partial<ProposalListItem> = {}) =>
     origin: "import",
     import: IMPORT,
     documentsOnly: true,
+    approval: {
+      by: "department",
+      department: "org:vertrieb",
+      allowed: true,
+      approves: { departments: [], catalog: true },
+    },
     ...more,
   });
 const LIST = [

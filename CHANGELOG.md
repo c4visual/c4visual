@@ -73,6 +73,9 @@ existing files.
   Konto → „Benachrichtigungen“ with „Prüfanfragen“. Tell your KeyUsers before the upgrade, and update your record of processing
   activities ([Email notifications](docs/operate/email-notifications.md),
   [ADR-0036](docs/adr/0036-email-notifications.md#update-2026-12-27--whoever-decides-hears-of-it-and-a-weekly-summary)) (#573).
+- **A script that saves or merges the text of a document with an API token approves nothing any more.** The text reads „Übernommen von …“ also when
+  the token's owner is a KeyUser of the department, or an Expert for a document about a system. A login session approves as
+  before, and so does a git push. What is recorded already stays as it is (#627).
 - The number at „Prüfung“ no longer counts proposals that a department approves itself. They are still in the list. One in conflict counts again (#573).
 - „Zu prüfen“ in Mein Bereich groups the findings by what they are about (#573).
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
