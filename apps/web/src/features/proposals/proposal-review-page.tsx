@@ -423,6 +423,17 @@ function ReviewHeader(props: {
               {t("proposals.review.openViews")}
             </Link>
           </Button>
+          {open && (
+            <Button asChild>
+              <Link
+                to="/r/$ref/instructions/changes"
+                params={{ ref: viewsRef(proposal) }}
+                search={toRef(viewsRef(proposal))}
+              >
+                {t("documents.affected.title")}
+              </Link>
+            </Button>
+          )}
           {props.actions}
         </div>
       }

@@ -615,6 +615,39 @@ export class DocumentApprovals {
     }));
   }
 
+  /**
+   * Those of `documents`, texts of the version `head`, that somebody confirmed there in a commit the older version `since` does not
+   * have: a word given for the state of that version says nothing about what changed after it.
+   */
+  async confirmedSince(
+    head: string,
+    since: string,
+    documents: readonly ModelDocument[],
+  ): Promise<ReadonlySet<string>> {
+    const texts = documents.filter(hasText);
+    if (texts.length === 0) return new Set();
+    const rows = await this.db
+      .select()
+      .from(documentConfirmations)
+      .where(inArray(documentConfirmations.content, [...new Set(texts.map((one) => one.content))]));
+    if (rows.length === 0) return new Set();
+    const [here, there] = await Promise.all([this.historyOf(head), this.historyOf(since)]);
+    const newer = rows.filter(({ commit }) => here.contains(commit) && !there.contains(commit));
+    return here.settle(
+      () =>
+        new Set(
+          texts
+            .filter(({ key, content }) =>
+              newer.some(
+                (row) =>
+                  row.content === content && here.laterKeys(row.document, row.commit).has(key),
+              ),
+            )
+            .map(({ key }) => key),
+        ),
+    );
+  }
+
   /** What {@link beforeProposal} finds, for every document of a proposal at once. */
   private async sidesOf(here: RefHistory, target: string) {
     const models = this.models();

@@ -1,4 +1,4 @@
-import { ROUTES } from "@c4visual/api-contract";
+import { type CompareMode, ROUTES } from "@c4visual/api-contract";
 import type { DocumentKey } from "@c4visual/model";
 import { queryOptions } from "@tanstack/react-query";
 import { callApi, refQueryKey } from "../../lib/api";
@@ -25,6 +25,18 @@ export const documentStatesQuery = (ref: string) =>
     queryKey: [...refQueryKey(ref), DOCUMENT_STATES],
     queryFn: ({ signal }) => callApi(ROUTES.documentStates, { params: { ref }, signal }),
     retry: false,
+  });
+
+/** Third part of the key of {@link affectedDocumentsQuery}. */
+export const AFFECTED_DOCUMENTS = "affected-documents";
+
+export const affectedDocumentsQuery = (base: string, head: string, mode: CompareMode) =>
+  queryOptions({
+    queryKey: [...refQueryKey(head), AFFECTED_DOCUMENTS, base, mode],
+    queryFn: ({ signal }) =>
+      callApi(ROUTES.affectedDocuments, { query: { base, head, mode }, signal }),
+    // An approval or a proposal changes a state without a commit.
+    staleTime: 0,
   });
 
 /** Since when each change of a document's step or system is there. */

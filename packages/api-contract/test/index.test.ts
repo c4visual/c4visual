@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 // packages/api-contract/CLAUDE.md in the same change.
 test("the package exports exactly the documented runtime API", () => {
   expect(Object.keys(contract).sort()).toEqual([
+    "AFFECTED_DOCUMENT_STATES",
     "AI_AVAILABILITY_STATES",
     "AI_CONNECTION_CHECK_INTERVAL_SECONDS",
     "AI_CONNECTION_OUTCOMES",
@@ -32,6 +33,11 @@ test("the package exports exactly the documented runtime API", () => {
     "AdminApiTokensResponse",
     "AdminPicture",
     "AdminUser",
+    "AffectedDocumentReasonSchema",
+    "AffectedDocumentSchema",
+    "AffectedDocumentState",
+    "AffectedDocumentsResponse",
+    "AffectedProcessSchema",
     "AiAvailability",
     "AiBudgetExhaustedDetails",
     "AiConnectionCheckRequest",

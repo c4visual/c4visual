@@ -23,7 +23,7 @@
  * of "Meine Prozesse" (`NewProcessDialog`). Only one form is open (`one-form.tsx`): opening
  * one over another one's input asks "Änderungen verwerfen?".
  */
-import { OrgKeySchema, ROUTES, roleAllows, type UserRole } from "@c4visual/api-contract";
+import { OrgKeySchema, ROUTES, refKind, roleAllows, type UserRole } from "@c4visual/api-contract";
 import {
   type CompanyModel,
   type DataKey,
@@ -56,6 +56,7 @@ import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { departmentOptions, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import { AffectedDocumentsLink } from "../documents/affected-documents-link";
 import { DocumentLinks } from "../documents/instructions-page";
 import { LinkDocumentButton, LinkDocumentForm } from "../documents/link-document-dialog";
 import { WriteDocumentButton } from "../documents/write-document-button";
@@ -426,6 +427,11 @@ function MyArea(props: {
             {/* The department select and „Änderung vorschlagen“; processes open from the
                 „Prozesse“ panel. */}
             {props.departmentSelect}
+            {refKind(currentRef) === "scenario" && (
+              <Button asChild>
+                <AffectedDocumentsLink currentRef={currentRef} department={area.key} />
+              </Button>
+            )}
             {editModes !== undefined && (
               <Button variant="primary" onClick={openPanel}>
                 {t("edit.panel.open")}

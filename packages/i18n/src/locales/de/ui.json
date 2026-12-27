@@ -1850,6 +1850,102 @@
     "pictureRemoved": "Bild entfernt"
   },
   "documents": {
+    "affected": {
+      "ask": "Wählen Sie, womit dieser Stand verglichen wird. Dann steht hier, welche Dokumente die Änderung betrifft.",
+      "column": {
+        "department": "Abteilung",
+        "document": "Dokument",
+        "kind": "Art",
+        "place": "Prozess oder System",
+        "reason": "Grund",
+        "state": "Stand",
+        "step": "Schritt"
+      },
+      "compareTexts": "Texte vergleichen",
+      "compareTextsOf": "Texte von „{{name}}“ vergleichen",
+      "comparedProposal": "Verglichen mit dem Stand von {{base}}, auf dem der Vorschlag beruht.",
+      "count": {
+        "elsewhere_one": "{{count}} liegt woanders",
+        "elsewhere_other": "{{count}} liegen woanders",
+        "missing_one": "{{count}} fehlt",
+        "missing_other": "{{count}} fehlen",
+        "notRevised_one": "{{count}} nicht überarbeitet",
+        "notRevised_other": "{{count}} nicht überarbeitet",
+        "ready_one": "{{count}} fertig",
+        "ready_other": "{{count}} fertig",
+        "removed_one": "{{count}} entfernt",
+        "removed_other": "{{count}} entfernt",
+        "stepChanged_one": "bei {{count}} Schritt oder System seither geändert",
+        "stepChanged_other": "bei {{count}} Schritt oder System seither geändert",
+        "takenOver_one": "{{count}} übernommen",
+        "takenOver_other": "{{count}} übernommen",
+        "waiting_one": "{{count}} wartet auf Freigabe",
+        "waiting_other": "{{count}} warten auf Freigabe"
+      },
+      "empty": "Die Änderung betrifft kein Dokument.",
+      "emptyFiltered": "Kein betroffenes Dokument passt zu dieser Auswahl.",
+      "failed": "Die Liste konnte nicht geladen werden. Laden Sie die Seite neu.",
+      "fileName": "betroffene-dokumente",
+      "kindAll": "Alle Arten",
+      "legend": "Was der Stand bedeutet",
+      "less": "Weniger zeigen",
+      "loading": "Die Liste wird erstellt …",
+      "missing": "Keine Arbeitsanweisung",
+      "more_one": "{{count}} weitere Änderung",
+      "more_other": "{{count}} weitere Änderungen",
+      "processes": {
+        "added": "Neu",
+        "change": "Änderung",
+        "changed": "Geändert",
+        "help": "Prozesse, die neu sind, deren Schritte sich geändert haben oder denen jetzt eine Arbeitsanweisung fehlt.",
+        "process": "Prozess",
+        "status": "Status",
+        "tests": "Testfälle",
+        "testsNone": "kein Testfall",
+        "testsPart_one": "{{count}} Testfall, noch nicht fertig",
+        "testsPart_other": "{{count}} Testfälle, davon {{ready}} fertig",
+        "testsReady_one": "{{count}} Testfall, fertig",
+        "testsReady_other": "{{count}} Testfälle, alle fertig",
+        "title": "Geänderte Prozesse",
+        "uncovered": "Arbeitsanweisung fehlt jetzt"
+      },
+      "reason": {
+        "added": "Das Dokument ist neu.",
+        "baseText": "Der Text wurde inzwischen auch auf {{base}} geändert.",
+        "element": "{{name}} wurde geändert.",
+        "missingAdded": "Der Prozess ist neu und steht auf einem Wertstrom.",
+        "missingChanged": "Der Prozess wurde geändert und steht auf einem Wertstrom.",
+        "missingUncovered": "Der Prozess steht auf einem Wertstrom und hat seit dieser Änderung keine Arbeitsanweisung.",
+        "noText": "Der Text fehlt oder lässt sich nicht lesen.",
+        "removed": "Das Dokument wurde entfernt.",
+        "text": "Der Text wurde geändert."
+      },
+      "state": {
+        "elsewhere": "Liegt woanders",
+        "missing": "Fehlt",
+        "notRevised": "Nicht überarbeitet",
+        "ready": "Fertig",
+        "stepChanged": "Schritt seither geändert",
+        "systemChanged": "System seither geändert",
+        "takenOver": "Übernommen",
+        "waiting": "Wartet auf Freigabe"
+      },
+      "stateHelp": {
+        "elsewhere": "Der Text liegt in einem anderen System. C4visual kann ihn nicht beurteilen.",
+        "missing": "Der Prozess steht auf einem Wertstrom und hat keine Arbeitsanweisung.",
+        "notRevised": "Der Schritt oder das System ist anders als bei der Freigabe, und seither hat niemand den Text geändert oder bestätigt. Auch ein Text, der fehlt oder sich nicht lesen lässt, steht hier.",
+        "ready": "Freigegeben, und der Schritt ist noch so wie bei der Freigabe.",
+        "stepChanged": "Der Text wurde bearbeitet oder bestätigt. Danach hat sich der Schritt oder das System noch einmal geändert.",
+        "takenOver": "Der Text ist da, aber die Abteilung hat ihn noch nicht freigegeben.",
+        "waiting": "Ein offener Vorschlag ändert dieses Dokument."
+      },
+      "subtitle": "Welche Dokumente eine Änderung betrifft, warum, und welche schon fertig sind.",
+      "systemSteps": {
+        "help": "Arbeitsanweisungen und Testfälle der Schritte, die in diesem System laufen.",
+        "title": "Anleitungen zu den Schritten in diesem System"
+      },
+      "title": "Betroffene Dokumente"
+    },
     "approval": {
       "approved": "Freigegeben von {{person}} am {{date}}",
       "approvedOwn": "Text und Freigabe sind von derselben Person.",

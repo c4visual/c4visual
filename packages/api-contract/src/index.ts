@@ -235,6 +235,14 @@ export {
   ValidationIssue,
 } from "./descriptor";
 export {
+  AFFECTED_DOCUMENT_STATES,
+  type AffectedDocumentEntry,
+  AffectedDocumentReasonSchema,
+  AffectedDocumentSchema,
+  AffectedDocumentState,
+  AffectedDocumentsResponse,
+  type AffectedProcessEntry,
+  AffectedProcessSchema,
   ConfirmDocumentParams,
   ConfirmDocumentRequest,
   ConfirmDocumentResponse,

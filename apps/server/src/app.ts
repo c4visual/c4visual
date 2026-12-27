@@ -1138,7 +1138,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     credentials,
     loginThrottle,
   });
-  registerCompareRoutes(app, { db, models, workspace });
+  registerCompareRoutes(app, { db, models, workspace, approvals });
   registerEditRoutes(app, { db, models, proposals, limits: config.upload, recordAudit });
   // Import from a spreadsheet (ADR-0032): Experts and admins, onto main or a scenario.
   // A worker starts with each file and ends with it. One reader for both kinds, so one file at a time.

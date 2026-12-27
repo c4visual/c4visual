@@ -124,6 +124,24 @@ export class CompileCache {
   }
 
   /**
+   * The result for `commit` as {@link get} finds it, but not kept in memory: for a look at many versions (every open
+   * proposal's), which must not push out the models the open pages need.
+   */
+  async getAside(commit: string, compile: () => Promise<CompileResult>): Promise<CompileResult> {
+    if (this.memory.has(commit)) return this.get(commit, compile);
+    const stored = await this.fetch(commit);
+    if (stored !== undefined) {
+      this.counts.databaseHits++;
+      await this.markUsed(commit, this.now());
+      return stored.result;
+    }
+    const result = await compile();
+    this.counts.compiles++;
+    await this.store(commit, result);
+    return result;
+  }
+
+  /**
    * Stores a result computed elsewhere, e.g. the staged compile of an upload once it is committed:
    * the new commit's tree is exactly the files that were compiled.
    */

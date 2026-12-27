@@ -210,6 +210,7 @@ describe("route table", () => {
       createSnapshot: "commit",
       // A read of two compiled refs.
       compare: "read",
+      affectedDocuments: "read",
       // Public: the company branding for the sign-in page.
       branding: "none",
       // The scenario refresh writes the scenario (commit); its conflicts and its gate

@@ -25,7 +25,12 @@ import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { formatIsoDate, portfolioWord } from "../portfolio/portfolio";
 import { type Translate, usePlainT } from "../views/text";
-import { DOCUMENT_STATES, documentChangeOriginsQuery, documentStatesQuery } from "./queries";
+import {
+  AFFECTED_DOCUMENTS,
+  DOCUMENT_STATES,
+  documentChangeOriginsQuery,
+  documentStatesQuery,
+} from "./queries";
 
 type Answer = Pick<DocumentTextResponse, "approval" | "standing">;
 type Change = DocumentTextResponse["standing"]["changes"][number];
@@ -43,7 +48,7 @@ function markText(
   return t(`documents.standing.${about}.${state === "approved" ? "approved" : "takenOver"}`);
 }
 
-interface ChangeLine {
+export interface ChangeLine {
   /** As {@link originOf} finds it. */
   readonly id: string;
   /** The step or the system it is about. */
@@ -55,7 +60,7 @@ const idOf = (target: string, step?: string, part?: string, fact?: string) =>
   JSON.stringify([target, step ?? null, part ?? null, fact ?? null]);
 
 /** Each change as one line: „Bestellen“ and „System: vorher ERP, jetzt Neues ERP“. */
-function changeLines(
+export function changeLines(
   t: Translate,
   model: Pick<CompanyModel, "propertyScales">,
   changes: readonly Change[],
@@ -311,7 +316,10 @@ function useConfirmation(currentRef: string, document: ModelDocument, done: () =
     onSettled: () =>
       queryClient.invalidateQueries({
         predicate: ({ queryKey }) =>
-          queryKey[0] === "ref" && (queryKey[2] === "document" || queryKey[2] === DOCUMENT_STATES),
+          queryKey[0] === "ref" &&
+          (queryKey[2] === "document" ||
+            queryKey[2] === DOCUMENT_STATES ||
+            queryKey[2] === AFFECTED_DOCUMENTS),
       }),
     // The button goes away with the answer.
     onSuccess: done,

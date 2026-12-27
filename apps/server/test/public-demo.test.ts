@@ -688,6 +688,7 @@ const EVERY_ROUTE: ReadonlyArray<{
 
 /** What the visitor reads: every other route with a role refuses it. Sorted by name. */
 const VISITOR_READS = [
+  "affectedDocuments",
   "compare",
   "diagnostics",
   // ADR-0049: a document's text and versions, like the model's other files.
