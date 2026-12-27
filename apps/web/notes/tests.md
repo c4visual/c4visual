@@ -18,6 +18,10 @@
   `import.meta.glob(…, { query: "?raw" })`): `compiledExample()`, `exampleCompiled()`,
   `EXAMPLE_FILES`, `EXAMPLE_COMMIT`. `test/setup.ts` stubs what React Flow needs in jsdom, so the
   view pages render their nodes (`.react-flow__node[data-id=<key>]`).
+- The workspace route always lists documents, as a real server does: those the test gives, else those that belong to the files
+  (`test/workspace-documents.ts`, the example's also after a file of it changed), else an empty list.
+  `documents: "before-0.6"` is the answer of an older server. `test/marked-i18n.ts` has the marked resources for „no hard-coded
+  strings“; the documents' pages share `document-fixtures.ts`, writing one `write-document-fixtures.ts`.
 - **Shared workers.** Test files share a few workers (at most 6) and their modules
   (`isolate: false`, project `web`); files with a `vi.mock` go into the isolated project
   `web-mocking` (`MOCKING` in `vitest.config.ts`), because a module mock only applies to modules
