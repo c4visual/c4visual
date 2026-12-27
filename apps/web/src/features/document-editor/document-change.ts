@@ -123,13 +123,27 @@ export function missingIn(value: DocumentValue, hasText: boolean): Missing | und
   return hasText ? undefined : "text";
 }
 
-/** The operations that make the document `seed` into `value`; none for a change of its text alone. */
+const sameTarget = (a: DocumentTarget) => (b: DocumentTarget) =>
+  a.target === b.target && a.step === b.step;
+
+/**
+ * The operations that bring what was changed from `seed` to `value` onto the document as it is `now`; none for a change
+ * of its text alone. A place somebody else added meanwhile stays, and one they took away does not come back.
+ */
 export function changeOperations(
   document: DocumentKey,
   seed: DocumentValue,
   value: DocumentValue,
+  now: DocumentValue = seed,
 ): EditOperation[] {
-  const [before, now] = [describesOf(seed.targets), describesOf(value.targets)];
+  const [before, after] = [describesOf(seed.targets), describesOf(value.targets)];
+  const there = describesOf(now.targets);
+  const others = there.filter((target) => !before.some(sameTarget(target)));
+  const gone = before.filter((target) => !there.some(sameTarget(target)));
+  const describes = [
+    ...after.filter((target) => !gone.some(sameTarget(target))),
+    ...others.filter((target) => !after.some(sameTarget(target))),
+  ];
   const address = value.url === undefined ? undefined : documentAddress(value.url);
   return [
     ...(value.name.trim() === seed.name.trim()
@@ -141,9 +155,9 @@ export function changeOperations(
     ...(address === undefined || address === seed.url
       ? []
       : [{ op: "setDocumentField", document, url: address } as const]),
-    ...(JSON.stringify(before) === JSON.stringify(now)
+    ...(JSON.stringify(before) === JSON.stringify(after)
       ? []
-      : [{ op: "setDocumentField", document, describes: now } as const]),
+      : [{ op: "setDocumentField", document, describes } as const]),
   ];
 }
 

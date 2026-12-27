@@ -247,6 +247,7 @@ function Loaded(props: LoadedProps) {
   );
 }
 
+/** For a text that is read to its end, or until its time is over. */
 const NEVER = new AbortController().signal;
 
 /** What is being written, in the one way or the other. */
@@ -277,11 +278,11 @@ function Writer(
   const user = held.session?.user.id;
 
   // ------------------------------------------------------------------------------ what is written
-  const [seed] = useState<DocumentValue>(
-    () =>
-      found?.draft.seed ??
-      (document === undefined ? newValue(model, props.start, places) : valueOfDocument(document)),
-  );
+  const current = document === undefined ? undefined : findElement(model, document.key);
+  const declared = current?.kind === "document" ? current : document;
+  const fresh = () =>
+    declared === undefined ? newValue(model, props.start, places) : valueOfDocument(declared);
+  const [seed, setSeed] = useState<DocumentValue>(() => found?.draft.seed ?? fresh());
   const [value, setValue] = useState(found?.draft.value ?? seed);
   const writes = value.url === undefined && (document === undefined || from.text !== null);
   // The text it takes the place of, and that text as the app would write it: the same again is no change.
@@ -324,13 +325,6 @@ function Writer(
     setRefused(settled === null);
     setEdition((number) => number + 1);
   };
-  const discard = () => {
-    setValue(seed);
-    start(from.text ?? "", from.settled);
-    setBase({ stored: from.text, settled: from.settled?.written ?? from.text ?? "" });
-    setDraftNote(false);
-  };
-
   // -------------------------------------------------------------------- another person's change
   const { stored } = props;
   const changed = !saved && writes && document !== undefined && stored !== base.stored;
@@ -341,6 +335,16 @@ function Writer(
     setBase({ stored, settled: settled?.written ?? stored });
     if (take === "theirs") start(stored, settled);
     setComparing(false);
+  };
+  /** Back to the document as it is now, which may have changed since the draft was written. */
+  const discard = async () => {
+    const settled = await settleInWorker(stored ?? "", NEVER).catch(() => null);
+    const next = fresh();
+    setSeed(next);
+    setValue(next);
+    setBase({ stored, settled: settled?.written ?? stored ?? "" });
+    start(stored ?? "", settled);
+    setDraftNote(false);
   };
 
   // --------------------------------------------------------------------------------- the two views
@@ -398,10 +402,14 @@ function Writer(
       return;
     }
     const inText = writes && written !== base.settled && written !== base.stored;
-    const operations = changeOperations(document.key, seed, value);
+    const operations = changeOperations(
+      document.key,
+      seed,
+      value,
+      declared && valueOfDocument(declared),
+    );
     if (!inText && operations.length === 0) return;
-    const current = findElement(model, document.key);
-    const file = (current?.kind === "document" ? current : document).file ?? "";
+    const file = declared?.file ?? "";
     setChange({
       name,
       document: document.key,
@@ -494,7 +502,7 @@ function Writer(
           <Note
             action={
               <>
-                <Button onClick={discard}>{t("documents.write.draft.discard")}</Button>
+                <Button onClick={() => void discard()}>{t("documents.write.draft.discard")}</Button>
                 <Button onClick={() => setDraftNote(false)}>{t("editor.drafts.dismiss")}</Button>
               </>
             }

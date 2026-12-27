@@ -118,6 +118,21 @@ test("only what somebody changed is sent", () => {
   ]);
 });
 
+test("a place somebody else added meanwhile stays, one they took away stays away", () => {
+  const seed = valueOfDocument(scan());
+  const [scannen] = seed.targets;
+  if (scannen === undefined) throw new Error("no target");
+  const mine = { ...seed, targets: [...seed.targets, { ...scannen, step: "" }] };
+  const theirs = { ...seed, targets: [{ ...scannen, step: "buchen" }] };
+  expect(changeOperations("document:lager.scan", seed, mine, theirs)).toEqual([
+    {
+      op: "setDocumentField",
+      document: "document:lager.scan",
+      describes: [{ target: "process:annehmen" }, { target: "process:annehmen", step: "buchen" }],
+    },
+  ]);
+});
+
 test("another department has other processes, and the catalog another kind", () => {
   const moved = withPlace(valueOfDocument(scan()), "catalog");
   expect(moved).toMatchObject({ kind: "system_guide", targets: [{ target: "", step: "" }] });

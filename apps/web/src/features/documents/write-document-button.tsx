@@ -3,18 +3,21 @@
  * „Bearbeiten“ on a document's page. Each shows by itself only where the user may write such a document. The page is a
  * chunk of its own, so this file must not import it.
  */
-import type { DocumentTarget, ModelDocument, ProcessKey } from "@c4visual/model";
+import {
+  type DocumentTarget,
+  elementsOfKind,
+  type ModelDocument,
+  type ProcessKey,
+} from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { PenLineIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { HeaderButtonIcon } from "../element/element-rail";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { useDocumentAccess } from "./document-access";
-import { processChoices } from "./link-document";
 
 export function WriteDocumentButton(props: {
   readonly currentRef: string;
@@ -28,7 +31,6 @@ export function WriteDocumentButton(props: {
   readonly className?: string;
 }) {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const { access } = useDocumentAccess(props.currentRef);
   const { model } = props.compiled;
   const element = props.about ?? props.process;
@@ -36,7 +38,7 @@ export function WriteDocumentButton(props: {
   const offered =
     found === undefined
       ? access("catalog") !== undefined ||
-        processChoices(model, (department) => access(department) !== undefined, locale).length > 0
+        elementsOfKind(model, "department").some(({ key }) => access(key) !== undefined)
       : found.kind === "process"
         ? access(found.department) !== undefined
         : found.provenance.local !== true && access("catalog") !== undefined;
