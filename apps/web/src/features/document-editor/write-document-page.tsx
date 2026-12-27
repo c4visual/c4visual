@@ -372,6 +372,8 @@ function Writer(
     return newDocumentPlace(value, model, paths, locale);
   }, [document, files.data, value, model, locale]);
   const [change, setChange] = useState<DocumentChange>();
+  // The new document as it was sent: once it is saved, its place counts as taken.
+  const sent = useRef<DocumentKey>(undefined);
   const tooLarge = textBytes(text) > MAX_DOCUMENT_BYTES;
   const missing = missingIn(value, !writes || text.trim() !== "");
   // What the document lacks of a text only matters for a new one: an emptied one is the person's decision.
@@ -385,6 +387,7 @@ function Writer(
     if (document === undefined) {
       const operation = place === undefined ? undefined : addOperation(value, place);
       if (operation === undefined || place === undefined) return;
+      sent.current = place.key;
       setChange({
         name,
         document: undefined,
@@ -425,8 +428,8 @@ function Writer(
     if (submitted === undefined) return;
     if (held.lost) held.release();
     if (document !== undefined) void toDocument(document.key);
-    else if (submitted.kind === "proposal" || place === undefined) void toList();
-    else void toDocument(place.key);
+    else if (submitted.kind === "proposal" || sent.current === undefined) void toList();
+    else void toDocument(sent.current);
   };
   const [removing, setRemoving] = useState(false);
 
@@ -455,15 +458,25 @@ function Writer(
             ? "documents.write.reason.unchanged"
             : undefined;
   const waits = document === undefined && place === undefined && lacks === undefined;
-  const save = (
-    <Button
-      variant="primary"
-      disabled={reason !== undefined || waits || modes === undefined || switching}
-      aria-describedby={reason === undefined ? undefined : "write-reason"}
-      onClick={() => void openSave()}
-    >
-      {t("documents.write.saveButton")}
-    </Button>
+  const buttons = (id: string) => (
+    <>
+      {reason !== undefined && (
+        <span id={id} className="text-[13px] text-text-3">
+          {t(reason, { ref: refDisplayName(currentRef) })}
+        </span>
+      )}
+      <Button onClick={() => void (document === undefined ? toList() : toDocument(document.key))}>
+        {t("documents.write.close")}
+      </Button>
+      <Button
+        variant="primary"
+        disabled={reason !== undefined || waits || modes === undefined || switching}
+        aria-describedby={reason === undefined ? undefined : id}
+        onClick={() => void openSave()}
+      >
+        {t("documents.write.saveButton")}
+      </Button>
+    </>
   );
   const about = [
     enumLabel(pt, "documentKind", value.kind),
@@ -474,21 +487,7 @@ function Writer(
   ];
   return (
     <>
-      {props.header(
-        <>
-          {reason !== undefined && (
-            <span id="write-reason" className="text-[13px] text-text-3">
-              {t(reason, { ref: refDisplayName(currentRef) })}
-            </span>
-          )}
-          <Button
-            onClick={() => void (document === undefined ? toList() : toDocument(document.key))}
-          >
-            {t("documents.write.close")}
-          </Button>
-          {save}
-        </>,
-      )}
+      {props.header(buttons("write-reason"))}
       <div className="flex flex-col gap-4">
         {held.ended && dirty && <SessionEndedNote text={t("documents.write.sessionEnded")} />}
         {draftNote && found !== null && dirty && (
@@ -635,13 +634,15 @@ function Writer(
             <PanelMessage>{t("documents.page.noText")}</PanelMessage>
           </Panel>
         )}
-        {document !== undefined && !props.gone && (
-          <div className="flex justify-end">
-            <Button disabled={saved} onClick={() => setRemoving(true)}>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {document !== undefined && !props.gone && (
+            <Button className="mr-auto" disabled={saved} onClick={() => setRemoving(true)}>
               {t("documents.write.remove.action")}
             </Button>
-          </div>
-        )}
+          )}
+          {/* A long text ends far below the header. */}
+          {buttons("write-reason-below")}
+        </div>
       </div>
       {change !== undefined && modes !== undefined && (
         <SaveDocumentDialog

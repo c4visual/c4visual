@@ -7,6 +7,8 @@ import type { DocumentPicture } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
 import {
   BoldIcon,
+  CaptionsIcon,
+  ChevronDownIcon,
   CodeIcon,
   ImageIcon,
   ItalicIcon,
@@ -37,6 +39,12 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
 import { TEXT_LOOK } from "../documents/document-look";
 import {
@@ -282,7 +290,7 @@ const HELP_ID = "document-writer-help";
 // -------------------------------------------------------------------------------------- toolbar
 
 const TOOL =
-  "inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent bg-transparent px-2 text-[13px] text-text-2 hover:bg-surface-subtle hover:text-text disabled:pointer-events-none disabled:opacity-40 aria-pressed:border-accent-line aria-pressed:bg-accent-tint aria-pressed:text-accent";
+  "inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent bg-transparent px-2 text-[13px] text-text-2 hover:bg-surface-subtle hover:text-text disabled:pointer-events-none disabled:opacity-40 aria-pressed:border-accent-line aria-pressed:bg-accent-tint aria-pressed:text-accent data-active:border-accent-line data-active:bg-accent-tint data-active:text-accent";
 
 type ToolKey = Extract<ResourceKey<"ui">, `documents.write.tools.${string}`>;
 
@@ -298,8 +306,6 @@ function Toolbar(props: {
   const { state, disabled, run } = props;
   const bar = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(0);
-  const inTable = isInTable(state);
-  const picture = selectedPicture(state);
   const controls = () => [
     ...(bar.current?.querySelectorAll<HTMLElement>(
       "button:not(:disabled), select:not(:disabled)",
@@ -397,7 +403,14 @@ function Toolbar(props: {
       {tool("documents.write.tools.picture", ImageIcon, props.onPicture, {
         enabled: !disabled && state.selection.$from.parent.type !== schema.nodes.code_block,
       })}
-      {tool("documents.write.tools.table", TableIcon, insertTable(["", ""], 2))}
+      {tool("documents.write.tools.describe", CaptionsIcon, props.onDescribe, {
+        enabled: !disabled && selectedPicture(state) !== undefined,
+      })}
+      {isInTable(state) ? (
+        <TableTool state={state} disabled={disabled} run={run} />
+      ) : (
+        tool("documents.write.tools.table", TableIcon, insertTable(["", ""], 2))
+      )}
       {tool("documents.write.tools.quote", QuoteIcon, toggleQuote, {
         pressed: isIn(state, schema.nodes.quote),
       })}
@@ -407,40 +420,56 @@ function Toolbar(props: {
       {line}
       {tool("documents.write.tools.undo", UndoIcon, undo)}
       {tool("documents.write.tools.redo", RedoIcon, redo)}
-      {(inTable || picture !== undefined) && (
-        <div className="flex basis-full flex-wrap items-center gap-0.5 border-border border-t pt-1.5">
-          {picture !== undefined && (
-            <TextTool label={t("documents.write.tools.describe")} onPress={props.onDescribe} />
-          )}
-          {inTable &&
-            (Object.keys(TABLE_COMMANDS) as (keyof typeof TABLE_COMMANDS)[]).map((name) => (
-              <TextTool
-                key={name}
-                label={t(`documents.write.tools.${name}`)}
-                disabled={!can(TABLE_COMMANDS[name])}
-                onPress={() => run(TABLE_COMMANDS[name])}
-              />
-            ))}
-        </div>
-      )}
     </div>
   );
 }
 
-function TextTool(props: {
-  readonly label: string;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
+/** In a table its button opens what can be done with the rows and columns; elsewhere it puts a table in. */
+function TableTool(props: {
+  readonly state: EditorState;
+  readonly disabled: boolean;
+  readonly run: (command: Command) => void;
 }) {
+  const { t } = useTranslation();
+  const chosen = useRef(false);
+  const label = t("documents.write.tools.tableMenu");
   return (
-    <button
-      type="button"
-      className={cn(TOOL, "px-2.5")}
-      disabled={props.disabled}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={props.onPress}
-    >
-      {props.label}
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          // As wide as the button it takes the place of, so that nothing beside it moves.
+          className={cn(TOOL, "gap-0.5 px-0.5")}
+          title={label}
+          aria-label={label}
+          disabled={props.disabled}
+          data-active=""
+        >
+          <TableIcon aria-hidden="true" className="size-4" strokeWidth={1.9} />
+          <ChevronDownIcon aria-hidden="true" className="size-3" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        onCloseAutoFocus={(event) => {
+          // After a choice the text has the focus again.
+          if (chosen.current) event.preventDefault();
+          chosen.current = false;
+        }}
+      >
+        {(Object.keys(TABLE_COMMANDS) as (keyof typeof TABLE_COMMANDS)[]).map((name) => (
+          <DropdownMenuItem
+            key={name}
+            disabled={!TABLE_COMMANDS[name](props.state)}
+            onSelect={() => {
+              chosen.current = true;
+              props.run(TABLE_COMMANDS[name]);
+            }}
+          >
+            {t(`documents.write.tools.${name}`)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
