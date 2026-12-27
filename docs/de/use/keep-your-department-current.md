@@ -322,8 +322,7 @@ an stehen Ihr Name und das Datum über dem Text, für alle, die ihn lesen, und a
 - *Sie dürfen Ihren eigenen Text freigeben.* C4visual hält fest, wer ihn geschrieben und wer ihn freigegeben hat, und sagt es,
   wenn das dieselbe Person war.
 - *Wäre ein Fehler teuer oder gefährlich?* Dann lassen Sie eine zweite Person den Text lesen. Wählen Sie **Als Vorschlag
-  speichern**, und ein anderer Key-User Ihrer Abteilung gibt ihn frei. Sind Sie der einzige? Dann
-  erfährt niemand per E-Mail davon: Bitten Sie selbst eine Kollegin oder einen Experten, den Text zu lesen.
+  speichern**: Das fragt die anderen Key-User Ihrer Abteilung oder, wenn es keinen anderen gibt, die Experten.
 - *Auch ein Experte kann einen Text übernehmen.* Dann steht **Übernommen von … am …** darüber: Der Text gilt, aber Ihre
   Abteilung hat noch nicht gesagt, dass er stimmt. Das sagen Sie mit **Gilt weiterhin** über dem Text.
 

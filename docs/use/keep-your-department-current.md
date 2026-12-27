@@ -296,9 +296,8 @@ With **Approve** or **Save and approve** you say: *this text is right for the st
 and the date stand above the text, for everybody who reads it, and on every printout. An approval has no expiry date.
 
 - *You may approve your own text.* C4visual keeps who wrote it and who approved it, and says so when that was one person.
-- *Would a mistake be expensive or dangerous?* Then let a second person read the text. Choose **Save as proposal**, and
-  another key user of your department approves it. Are you the only one? Then nobody
-  is told by mail: ask a colleague or an Expert yourself to read it.
+- *Would a mistake be expensive or dangerous?* Then let a second person read the text. Choose **Save as proposal**: it asks the other
+  key users of your department, or the Experts when there is no other one.
 - *An Expert can accept a text as well.* It then reads **Taken over by … on …**: the text applies, but your department has
   not said yet that it is right. **Still valid** above the text says so.
 
