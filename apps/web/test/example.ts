@@ -39,14 +39,16 @@ export const EXAMPLE_FILES = byPath(raw);
 export const EXAMPLE_DOCUMENTS = byPath(texts);
 nameDocuments(EXAMPLE_FILES, EXAMPLE_DOCUMENTS);
 
+/** The same as the compiler takes them. */
+export const EXAMPLE_DOCUMENT_LIST = documentList(
+  [...EXAMPLE_DOCUMENTS].map(([path, text]) => documentFileOf(path, text)),
+);
+
 export const EXAMPLE_COMMIT = "1111111111111111111111111111111111111111";
 
 // Compiled while the first test file that needs it loads, once per test worker (test files share
 // their worker, see vitest.config.ts), so no test spends its timeout on it.
-const compiled: CompileResult = await compile(
-  EXAMPLE_FILES,
-  documentList([...EXAMPLE_DOCUMENTS].map(([path, text]) => documentFileOf(path, text))),
-);
+const compiled: CompileResult = await compile(EXAMPLE_FILES, EXAMPLE_DOCUMENT_LIST);
 
 // The first layout in a worker loads ELK and runs it cold, several times slower than the next
 // ones; on a busy CI runner that landed inside the first view test's find* waits. One
