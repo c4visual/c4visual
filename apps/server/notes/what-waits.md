@@ -7,6 +7,9 @@
 `documents/standing.ts`, who answers for a report `reader-reports/owner.ts`, whether a department has a KeyUser
 `auth/department-keyusers.ts`. One snapshot of all of it (`read`) serves every question; `foundIn` picks a list from it.
 
+**Whose turn a proposal is** depends on its author as well (`hasOtherKeyUser`): one by the only KeyUser of a department stands in the list of the Experts and
+in the department's. For reports and texts a department with one KeyUser has somebody.
+
 **A new kind of entry** is a member of `WaitingEntry` (`packages/api-contract/src/waiting.ts`), its place in `WAITING_KINDS`, a
 function beside `proposalsIn`, `reportsIn` and `textsIn`, and a row in the web's `waiting-panel.tsx`; the mail has a text for each kind. `ref` may be
 `null`: then it belongs to no version. Never a second list beside this one.

@@ -51,6 +51,9 @@ Abteilung bestätigt hat, zum Beispiel nach einem Word-Import. Sie können sie b
 Die Liste gehört zu dem Stand, den Sie geöffnet haben. Wartet auch in einem Szenario oder auf `main` etwas, steht das in einer Zeile am Ende, und sie
 führt dorthin.
 
+Sind Sie der einzige Key-User Ihrer Abteilung und möchten, dass jemand anderes einen Text vorher liest? Speichern Sie ihn als Vorschlag. Die Experten finden
+ihn dann in ihrer Liste, und Sie können ihn weiterhin selbst freigeben.
+
 Hat Ihr Admin E-Mail eingerichtet, erfahren Sie per Mail, wenn ein Dokument Ihre Freigabe braucht. Montags kommt außerdem eine kurze Zusammenfassung, wenn
 etwas Neues auf die Liste gekommen ist, nur mit Zahlen. Beides schalten Sie im Kontomenü unter **Benachrichtigungen** mit **Prüfanfragen** ab.
 

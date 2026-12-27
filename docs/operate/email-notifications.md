@@ -19,7 +19,7 @@ address and gets no mail.
 
 | What happened | Who gets a mail |
 |---|---|
-| A new proposal (from the app, an MCP client, a git push or an interview) | every Expert and admin, not its author. A proposal that changes nothing but documents of one department goes to the **key users of that department** instead, if it has any |
+| A new proposal (from the app, an MCP client, a git push or an interview) | every Expert and admin, not its author. A proposal that changes nothing but documents of one department goes to the **key users of that department** instead. If the author is its only key user, or it has none, the Experts and admins get it |
 | Somebody else has to decide on an open proposal now, because a commit was added or its target moved | those who decide now, once for each proposal |
 | A proposal its department could approve conflicts with its target | every Expert and admin, once for each proposal |
 | Something new came under „To do“ in the last week | the key users of the department; for documents about systems and departments without a key user the Experts and admins. **One summary on Monday**, with numbers only |

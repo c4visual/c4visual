@@ -31,7 +31,7 @@ department ([Who approved a text](../operate/documents.md#who-approved-a-text-is
    (**All**, **Mine**); **Reset filters** clears them.
 
 **To do** lists what no department answers for: proposals and changed texts about systems and of departments without a key user, reports of readers about
-systems and interfaces, and document proposals whose conflict only you can resolve. It works like the list a department has in **My area**
+systems and interfaces, document proposals whose conflict only you can resolve, and proposals for which the department has no second key user to look at them. It works like the list a department has in **My area**
 ([Work through what waits](keep-your-department-current.md#work-through-what-waits)).
 
 The status chips:

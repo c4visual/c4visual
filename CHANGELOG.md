@@ -66,7 +66,7 @@ existing files.
   have. Whoever should not approve texts must not hold the KeyUser role for that department
   ([Security overview](docs/operate/security.md), [ADR-0051](docs/adr/0051-departments-approve-their-own-documents.md)) (#569).
 - **Installs with mail switched on: other people get mails about new proposals than before.** When a department can approve a proposal,
-  its KeyUsers get the mail, and Experts and admins do not. Until now KeyUsers got none about proposals of others. Experts and admins get one mail when such a
+  its KeyUsers get the mail, and Experts and admins do not. What a department's only KeyUser proposes still goes to the Experts and admins. Until now KeyUsers got none about proposals of others. Experts and admins get one mail when such a
   proposal runs into a conflict or changes more than documents later, and everything else as before. New is a summary on Mondays, for KeyUsers, Experts and
   admins, only when something was added under „Zu erledigen“: numbers and a link, never a title, a text, a report or a name.
   **The upgrade itself sends nothing:** proposals that are open that day are only taken note of, and so is the first Monday. Everyone turns both off under

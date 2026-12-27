@@ -103,14 +103,14 @@ describe("documents to approve", () => {
 
   test("two on the same document: the second conflicts, counts for the Experts and is the department's after the refresh", async () => {
     const w = await world();
-    const first = await w.propose(w.keyuser, { [SCAN]: "# Eins\n" });
-    const second = await w.propose(w.keyuser, { [SCAN]: "# Zwei\n" });
+    const first = await w.propose(w.expert, { [SCAN]: "# Eins\n" });
+    const second = await w.propose(w.expert, { [SCAN]: "# Zwei\n" });
     expect(kinds((await w.list(w.keyuser)).entries)).toEqual(["approval", "approval"]);
     await w.merge(w.keyuser, first);
     const { entries } = await w.list(w.keyuser);
     expect(entries).toMatchObject([{ kind: "approval", proposal: second.number, conflict: true }]);
     expect(await w.count(w.keyuser)).toBe(1);
-    expect(await w.activity(w.expert)).toBe(1);
+    expect(await w.activity(w.admin)).toBe(1);
     expect((await w.list(w.expert, "experts")).entries).toMatchObject([
       { proposal: second.number, conflict: true, department: "org:lager" },
     ]);
@@ -126,8 +126,31 @@ describe("documents to approve", () => {
     expect((await w.list(w.keyuser)).entries).toMatchObject([
       { proposal: second.number, conflict: false },
     ]);
-    expect(await w.activity(w.expert)).toBe(0);
+    expect(await w.activity(w.admin)).toBe(0);
     expect((await w.list(w.expert, "experts")).entries).toEqual([]);
+  });
+
+  test("one by the department's only KeyUser is the Experts' turn, and stays in the department's list", async () => {
+    const w = await world();
+    const { number } = await w.propose(w.keyuser, { [SCAN]: "# Bitte einmal lesen\n" });
+    expect((await w.list(w.expert, "experts")).entries).toMatchObject([
+      { kind: "approval", proposal: number, department: "org:lager", byDepartment: false },
+    ]);
+    expect(await w.activity(w.expert)).toBe(1);
+    // They may still approve it themselves.
+    expect((await w.list(w.keyuser)).entries).toMatchObject([
+      { kind: "approval", proposal: number, conflict: false },
+    ]);
+    const own = await w.call(w.keyuser, "GET", `/api/v1/proposals/${number}`);
+    expect(own.body).toMatchObject({ approval: { by: "department", allowed: true } });
+
+    // A colleague joins, and leaves again.
+    const kim = await w.person("Kim Lager", [{ role: "keyuser", department: "lager" }]);
+    expect((await w.list(w.expert, "experts")).entries).toEqual([]);
+    expect(await w.activity(w.expert)).toBe(0);
+    expect((await w.list(kim)).entries).toHaveLength(1);
+    await w.server.db.delete(roleAssignments).where(eq(roleAssignments.userId, kim.userId));
+    expect(await w.activity(w.expert)).toBe(1);
   });
 
   test("with a Rückfrage it waits for its author, who is named", async () => {
@@ -155,14 +178,14 @@ describe("documents to approve", () => {
 
   test("while the answer for new heads is worked out an entry keeps its place", async () => {
     const w = await world();
-    await w.propose(w.keyuser, { [SCAN]: "# Neu\n" });
+    await w.propose(w.expert, { [SCAN]: "# Neu\n" });
     await w.list(w.keyuser);
     await w.commit(w.expert, { "catalog/teile.c4v": 'system neu "Neu" { category erp }\n' });
     const answer = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
     const parsed = WaitingResponse.parse(answer.body);
     expect(parsed.entries).toHaveLength(1);
     expect(parsed.complete).toBe(false);
-    expect(await w.activity(w.expert)).toBe(0);
+    expect(await w.activity(w.admin)).toBe(0);
     await w.settled();
   });
 });

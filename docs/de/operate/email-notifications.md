@@ -20,7 +20,7 @@ E-Mail.
 
 | Was geschehen ist | Wer eine E-Mail bekommt |
 |---|---|
-| Ein neuer Vorschlag (aus der App, von einem MCP-Client, über git-Push oder aus einem Interview) | jeder Experte und Administrator, nicht der Verfasser. Ein Vorschlag, der nur Dokumente einer Abteilung ändert, geht stattdessen an die **Key-User dieser Abteilung**, wenn sie welche hat |
+| Ein neuer Vorschlag (aus der App, von einem MCP-Client, über git-Push oder aus einem Interview) | jeder Experte und Administrator, nicht der Verfasser. Ein Vorschlag, der nur Dokumente einer Abteilung ändert, geht stattdessen an die **Key-User dieser Abteilung**. Ist der Verfasser ihr einziger Key-User oder hat sie keinen, bekommen ihn die Experten und Administratoren |
 | Über einen offenen Vorschlag entscheidet jetzt jemand anderes, weil etwas dazukam oder sich sein Ziel bewegt hat | wer jetzt entscheidet, einmal je Vorschlag |
 | Ein Vorschlag, den die Abteilung freigeben könnte, steht im Konflikt mit seinem Ziel | jeder Experte und Administrator, einmal je Vorschlag |
 | In der letzten Woche ist etwas unter „Zu erledigen“ dazugekommen | die Key-User der Abteilung; bei Dokumenten über Systeme und bei Abteilungen ohne Key-User die Experten und Administratoren. **Eine Zusammenfassung am Montag**, nur mit Zahlen |

@@ -11,7 +11,11 @@ import {
   type WaitingScope,
 } from "@c4visual/api-contract";
 import { compareStrings, type OrgKey } from "@c4visual/model";
-import { departmentsWithKeyUser } from "../auth/department-keyusers.ts";
+import {
+  type DepartmentKeyUsers,
+  departmentKeyUsers,
+  hasOtherKeyUser,
+} from "../auth/department-keyusers.ts";
 import type { AuthContext } from "../auth/grants.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
@@ -51,8 +55,8 @@ interface Snapshot {
   /** `current`: as they are now, not as last looked up. */
   readonly reports: { readonly open: readonly WaitingReport[]; readonly current: boolean };
   readonly texts: Awaited<ReturnType<VersionTexts["read"]>>;
-  /** The departments (ids) with a KeyUser. */
-  readonly staffed: ReadonlySet<string>;
+  /** The departments (ids) with a KeyUser, and who that is. */
+  readonly staffed: DepartmentKeyUsers;
 }
 
 /** An entry with what tells it from others, so that the weekly mail knows a new one. */
@@ -189,7 +193,7 @@ export class WaitingService {
       proposals.openForApproval(),
       this.openReports(),
       texts.read(versions, open),
-      departmentsWithKeyUser(db),
+      departmentKeyUsers(db),
     ]);
     return { versions, proposals: waiting, reports: reported, texts: standing, staffed };
   }
@@ -224,7 +228,7 @@ const keyOf = (id: string | null | undefined) =>
 function isIn(
   scope: WaitingScope,
   department: string | null | undefined,
-  staffed: ReadonlySet<string>,
+  staffed: Pick<DepartmentKeyUsers, "has">,
 ): boolean {
   if (scope === "experts") return department == null || !staffed.has(department);
   return department === idOf(scope);
@@ -236,7 +240,7 @@ function isIn(
  */
 function kindOf(
   { department, state, changed, revised, confirmed }: WaitingText,
-  staffed: ReadonlySet<string>,
+  staffed: Pick<DepartmentKeyUsers, "has">,
 ): "changed" | "revised" | "unconfirmed" | undefined {
   if (state === "approved") return changed ? "changed" : undefined;
   if (department !== undefined && !staffed.has(department)) {
@@ -287,10 +291,13 @@ function proposalsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
   return all.proposals.flatMap(({ row, author, answer, aboutDocuments, question }): Found[] => {
     if (row.targetRef !== ref || answer === undefined) return [];
     const approver = approverOf(answer);
+    // The only KeyUser of a department may approve their own text, but the Experts are asked for a second look, as in the mails.
+    const byDepartment =
+      approver !== undefined && hasOtherKeyUser(all.staffed, approver.department, row.createdBy);
     const forExperts =
       approver === undefined
         ? aboutDocuments && "expertsOnly" in answer && EXPERTS_DOCUMENTS.has(answer.expertsOnly)
-        : approver.conflict || !all.staffed.has(approver.department);
+        : approver.conflict || !byDepartment;
     const mine =
       scope === "experts"
         ? forExperts
@@ -320,7 +327,7 @@ function proposalsIn(all: Snapshot, ref: string, scope: WaitingScope): Found[] {
           ...about,
           updatedAt: row.updatedAt.toISOString(),
           conflict: "expertsOnly" in answer && answer.expertsOnly === "conflict",
-          byDepartment: approver !== undefined && all.staffed.has(approver.department),
+          byDepartment,
         },
         ids: [`approval ${row.number}`],
       },

@@ -35,6 +35,7 @@ import {
 import { readInterviewProposalListEvidence } from "../ai/interview-proposal-evidence.ts";
 import { interviewProposalSummaries } from "../ai/interview-proposal-summaries.ts";
 import { type InterviewProposalAccess, interviewProposalCondition } from "../ai/proposal-access.ts";
+import type { DepartmentKeyUsers } from "../auth/department-keyusers.ts";
 import type { Database } from "../db/client.ts";
 import {
   interviewSubmissionAttempts,
@@ -892,8 +893,11 @@ export interface ActivityFilter {
   readonly reader: string;
   /** The caller reviews (expert, admin): count what awaits review, else 0. */
   readonly reviewer: boolean;
-  /** The departments (ids) with a KeyUser: what one of them approves (`proposal_document_checks`) awaits no reviewer. */
-  readonly approving: readonly string[];
+  /**
+   * The KeyUsers of the departments (ids): what one of them approves (`proposal_document_checks`) awaits no reviewer, unless only its
+   * author could.
+   */
+  readonly approving: DepartmentKeyUsers;
   /** Only proposals with one of these `origin_ref`s (a grant-only reader, ADR-0023). */
   readonly originRefs?: readonly string[] | undefined;
 }
@@ -908,13 +912,15 @@ export async function countActivity(
   filter: ActivityFilter,
 ): Promise<{ awaitingReview: number; mineWithNews: number }> {
   const { reader, approving } = filter;
+  // `u` is the only KeyUser of the department `d`, `null` where there are several.
+  const departments = [...approving].map(([d, users]) => ({
+    d,
+    u: users.size === 1 ? [...users][0] : null,
+  }));
   const byDepartment =
-    approving.length === 0
+    departments.length === 0
       ? sql``
-      : sql` and not exists (select 1 from ${proposalDocumentChecks} as "checks" where "checks"."number" = ${proposals.number} and "checks"."department" in (${sql.join(
-          approving.map((id) => sql`${id}`),
-          sql`, `,
-        )}))`;
+      : sql` and not exists (select 1 from ${proposalDocumentChecks} as "checks" join jsonb_to_recordset(${JSON.stringify(departments)}::jsonb) as "staffed" (d text, u text) on "staffed"."d" = "checks"."department" where "checks"."number" = ${proposals.number} and "staffed"."u" is distinct from ${proposals.createdBy}::text)`;
   const awaiting = filter.reviewer
     ? sql`count(*) filter (where ${proposals.status} = 'open' and ${proposals.reviewState} is null and ${proposals.createdBy}::text <> ${reader}${byDepartment})`
     : sql`0`;

@@ -124,7 +124,8 @@ mapped group nobody has signed in from gives a department no KeyUser. A disabled
   marks that history as merged. Only Experts and admins push (ADR-0024), so the KeyUser accepts nothing an Expert has not
   prepared; the origin alone tells a scenario's own proposal.
 - The mails about a new proposal go to whoever decides on it ([ADR-0036, update 2026-12-27](0036-email-notifications.md#update-2026-12-27--whoever-decides-hears-of-it-and-a-weekly-summary)),
-  and the Experts' number at „Prüfung“ leaves out what a department approves (#573).
+  and the Experts' number at „Prüfung“ leaves out what a department approves (#573). A proposal by a department's only KeyUser goes to the Experts for a
+  second look and counts for them; who may approve it does not change.
 
 ## Alternatives considered
 

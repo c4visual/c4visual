@@ -750,5 +750,5 @@ opened that proposal's review. A new kind of timeline event that changes the bra
   cannot be worked out keeps its older answer, else stands for the Experts (`failed`). `decided` gives the mails the same for the present heads. Only `kept`
   reaches clients. `refsMoved`, called through the audit port, asks for all open proposals two seconds after a branch moved; those without any answer go first.
 - **`conflict_department`**: with a conflict, the department that could approve otherwise. For the list, the numbers and the mails, never a right.
-- `awaitingReview` leaves out what a department with a KeyUser approves, by the stored answer: no git call.
+- `awaitingReview` leaves out what a KeyUser of the department other than the author approves, by the stored answer: no git call.
 - Tests: `document-approval.test.ts` (what counts), `document-approval-routes.test.ts` (who may, what clients are told, 50 proposals).

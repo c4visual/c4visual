@@ -48,6 +48,9 @@ example after a Word import. You can confirm them, but nobody waits for it, so t
 
 The list belongs to the version you have open. If something waits in a scenario or on `main` as well, a line at the end says so and leads there.
 
+Are you the only key user of your department, and want somebody else to read a text first? Save it as a proposal. The Experts then find it in their list, and you
+can still approve it yourself.
+
 If your admin has set up email, you hear by mail when a document needs your approval. On Mondays you also get a short summary if
 something new came to the list, with numbers only. You turn both off in the account menu under **Notifications** with **Review requests**.
 

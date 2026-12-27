@@ -69,7 +69,7 @@ import {
   requireLiveProposalLogin,
 } from "../ai/proposal-access.ts";
 import { branchCreatedAt } from "../audit/store.ts";
-import { departmentsWithKeyUser } from "../auth/department-keyusers.ts";
+import { departmentKeyUsers } from "../auth/department-keyusers.ts";
 import {
   authorizeChange,
   type MaintainedByChange,
@@ -1521,7 +1521,7 @@ export class ProposalService {
 
   /**
    * The reader's proposal activity (in-app notifications, ADR-0023): `awaitingReview`, the open
-   * proposals without an open 'Rückfrage' that someone else created and that no department with a KeyUser approves
+   * proposals without an open 'Rückfrage' that someone else created and that no KeyUser but their author approves
    * (ADR-0051, as last worked out; Experts and admins; 0 for every other reader), and `mineWithNews`, the reader's own proposals that are unread for them.
    * No git call, after the half-done merges are finished as for {@link list}
    * ({@link ProposalRecovery.finishMergesOnList}), so a merged proposal never counts as awaiting
@@ -1538,7 +1538,7 @@ export class ProposalService {
     return countActivity(this.db, {
       reader: principal.userId,
       reviewer,
-      approving: reviewer ? [...(await departmentsWithKeyUser(this.db))] : [],
+      approving: reviewer ? await departmentKeyUsers(this.db) : new Map(),
       originRefs: readableOriginRefs(principal, transport) ?? undefined,
     });
   }

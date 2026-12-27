@@ -129,6 +129,67 @@ describe("a proposal a department can approve", () => {
   });
 });
 
+describe("a proposal by the only KeyUser of its department", () => {
+  const EINKAUF = { department: "einkauf" } as const;
+
+  test("asks the Experts for a second look; one an Expert made stays the department's", async () => {
+    const h = await harness();
+    const people = await company(h);
+    const own = await created(h, people.clara, EINKAUF);
+    const other = await created(h, people.erik, EINKAUF);
+    await h.mail.tick();
+    const sent = await digest(h);
+    const about = (number: number) => sent.filter(({ subject }) => subject.includes(`#${number} `));
+    expect(await to(h, people, about(own))).toEqual(["ada", "erik"]);
+    expect(about(own)[0]?.text).toContain("Er wartet auf Prüfung.");
+    expect(await to(h, people, about(other))).toEqual(["clara"]);
+  });
+
+  test("a second KeyUser who comes later, or the other one who leaves, is no news", async () => {
+    const h = await harness();
+    const people = await company(h);
+    const number = await created(h, people.clara, EINKAUF);
+    const shared = await created(h, people.anna, LAGER);
+    await h.mail.tick();
+    expect(await digest(h)).toHaveLength(3);
+    await h.person({ name: "Dora", role: "keyuser", department: "einkauf" });
+    await h.db.update(users).set({ mailPaused: true }).where(eq(users.id, people.ben));
+    h.advance(HOUR);
+    await h.mail.tick();
+    expect(await digest(h)).toEqual([]);
+    // What changes about the proposals afterwards is told, once for each side.
+    h.decisions.set(number, { ...CONFLICT, conflictOf: "einkauf" });
+    h.decisions.set(shared, EXPERTS);
+    await h.mail.tick();
+    expect(await to(h, people, await digest(h))).toEqual(["ada", "ada", "erik", "erik"]);
+  });
+
+  test("their Word import is one mail for each Expert", async () => {
+    const h = await harness();
+    const people = await company(h);
+    const originRef = "22222222-2222-4222-8222-222222222222";
+    for (let index = 0; index < 4; index++)
+      await created(h, people.clara, EINKAUF, { origin: "import", originRef });
+    await h.mail.tick();
+    const sent = await digest(h);
+    expect(await to(h, people, sent)).toEqual(["ada", "erik"]);
+    expect(sent[0]?.text).toContain(
+      "- Clara hat 4 Vorschläge eingereicht. Sie warten auf Prüfung.\n",
+    );
+  });
+
+  test("the upgrade sends nothing about those that are open", async () => {
+    const h = await harness();
+    const people = await company(h);
+    for (let index = 0; index < 5; index++) await created(h, people.clara, EINKAUF);
+    await h.mail.scan();
+    await h.db.delete(proposalMailDuties);
+    h.advance(48 * HOUR);
+    await h.mail.tick();
+    expect(await digest(h)).toEqual([]);
+  });
+});
+
 describe("while nobody knows yet who approves it", () => {
   test("no mail is queued, and the first one keeps its window", async () => {
     const h = await harness();

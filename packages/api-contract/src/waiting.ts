@@ -64,7 +64,7 @@ export const WaitingEntry = z.discriminatedUnion("kind", [
     updatedAt: IsoDateTime,
     /** It conflicts with its target: an Expert resolves that first, and only then somebody can approve it. */
     conflict: z.boolean(),
-    /** The department approves it, once nothing conflicts; `false`: the Experts decide. */
+    /** Whose turn it is once nothing conflicts: a KeyUser of the department other than the author, or (`false`) the Experts. No right. */
     byDepartment: z.boolean(),
   }),
   z.object({

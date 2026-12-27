@@ -1,6 +1,10 @@
 import type { MailKind } from "@c4visual/api-contract";
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
-import { departmentsWithKeyUser } from "../auth/department-keyusers.ts";
+import {
+  type DepartmentKeyUsers,
+  departmentKeyUsers,
+  hasOtherKeyUser,
+} from "../auth/department-keyusers.ts";
 import type { Database } from "../db/client.ts";
 import {
   mailCursor,
@@ -38,10 +42,14 @@ export function tellsDuty(kind: MailKind): boolean {
 export const kindOfDuty = (duty: Duty): MailKind =>
   duty === "conflict" ? "review-conflict" : "review-requested";
 
-/** Whose turn it is. A department without a KeyUser leaves it to the Experts, with a conflict or without. */
-export function dutyOf(answer: KeptAnswer, staffed: ReadonlySet<string>): Duty {
+/**
+ * Whose turn it is. A department without a KeyUser leaves it to the Experts, with a conflict or without, and so does one whose only
+ * KeyUser made the proposal: somebody else is to look at it.
+ */
+export function dutyOf(answer: KeptAnswer, author: string, keyUsers: DepartmentKeyUsers): Duty {
   const approver = approverOf(answer);
-  if (approver === undefined || !staffed.has(approver.department)) return "experts";
+  if (approver === undefined || !hasOtherKeyUser(keyUsers, approver.department, author))
+    return "experts";
   return approver.conflict ? "conflict" : `org:${approver.department}`;
 }
 
@@ -127,9 +135,9 @@ export async function tellDuties(options: DutyOptions): Promise<number> {
     .orderBy(proposals.number);
   let queued = 0;
   if (waiting.length > 0) {
-    const [answers, staffed] = await Promise.all([
+    const [answers, keyUsers] = await Promise.all([
       options.decided(waiting.map(({ row }) => row)),
-      departmentsWithKeyUser(db),
+      departmentKeyUsers(db),
     ]);
     options.patience.settle(answers, new Set(waiting.map(({ row }) => row.number)));
     for (const { row, state } of waiting) {
@@ -146,11 +154,11 @@ export async function tellDuties(options: DutyOptions): Promise<number> {
       // Most rounds find nothing new: no transaction for each open proposal then.
       if (
         !state.silent &&
-        state.duty === dutyOf(answer, staffed) &&
+        state.duty === dutyOf(answer, row.createdBy, keyUsers) &&
         state.answer === wordOf(answer)
       )
         continue;
-      queued += await db.transaction((tx) => tell(tx, options, row, answer, staffed));
+      queued += await db.transaction((tx) => tell(tx, options, row, answer, keyUsers));
     }
   }
   return queued;
@@ -230,13 +238,13 @@ async function tell(
   options: DutyOptions,
   row: ProposalRow,
   answer: KeptAnswer,
-  staffed: ReadonlySet<string>,
+  keyUsers: DepartmentKeyUsers,
 ): Promise<number> {
   const { number } = row;
   const thisRow = eq(proposalMailDuties.number, number);
   const [state] = await tx.select().from(proposalMailDuties).where(thisRow).for("update");
   if (state === undefined) return 0;
-  const duty = dutyOf(answer, staffed);
+  const duty = dutyOf(answer, row.createdBy, keyUsers);
   const word = wordOf(answer);
   if (!state.silent && state.duty === duty && state.answer === word) return 0;
   const told = new Set(state.told);
@@ -349,11 +357,11 @@ export function notNowOf(options: {
     const telling = rows.filter(({ kind }) => tellsDuty(kind));
     if (telling.length === 0) return new Set();
     const open = about.filter(({ status }) => status === "open");
-    const [answers, staffed] = await Promise.all([
+    const [answers, keyUsers] = await Promise.all([
       options.decided(open),
-      departmentsWithKeyUser(options.db),
+      departmentKeyUsers(options.db),
     ]);
-    const isOpen = new Set(open.map(({ number }) => number));
+    const isOpen = new Map(open.map(({ number, createdBy }) => [number, createdBy]));
     const now = options.now();
     const isUnknown = ({ proposal }: (typeof telling)[number]) =>
       isOpen.has(proposal) &&
@@ -364,10 +372,11 @@ export function notNowOf(options: {
       telling
         .filter((row) => {
           // Closed meanwhile: nobody is asked, and the row goes.
-          if (!isOpen.has(row.proposal)) return false;
+          const author = isOpen.get(row.proposal);
+          if (author === undefined) return false;
           const answer = answers.get(row.proposal);
           if (answer === undefined) return isUnknown(row);
-          return dutyOf(answer, staffed) !== (row.duty ?? "experts");
+          return dutyOf(answer, author, keyUsers) !== (row.duty ?? "experts");
         })
         .map(({ id }) => id),
     );

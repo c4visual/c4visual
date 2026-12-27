@@ -32,7 +32,7 @@ Abteilung entscheiden ([Wer einen Text freigegeben hat](../operate/documents.md#
    (**Alle**, **Meine**) ein; **Filter zurücksetzen** hebt die Filter auf.
 
 **Zu erledigen** zeigt, wofür keine Abteilung zuständig ist: Vorschläge und geänderte Texte zu Systemen und von Abteilungen ohne Key-User, Hinweise von
-Lesern zu Systemen und Schnittstellen und Vorschläge zu Dokumenten, deren Konflikt nur Sie lösen können. Es funktioniert wie die Liste, die eine Abteilung in
+Lesern zu Systemen und Schnittstellen, Vorschläge zu Dokumenten, deren Konflikt nur Sie lösen können, und Vorschläge, für die es in der Abteilung keinen zweiten Key-User gibt, der sie ansehen könnte. Es funktioniert wie die Liste, die eine Abteilung in
 **Mein Bereich** hat ([Abarbeiten, was wartet](keep-your-department-current.md#abarbeiten-was-wartet)).
 
 Die Status-Chips:

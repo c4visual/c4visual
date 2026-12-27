@@ -279,11 +279,14 @@ Since [ADR-0051](0051-departments-approve-their-own-documents.md) a department a
 still went to the Experts (story #573).
 
 **Whose turn it is.** Each open proposal is somebody's: the **Experts'** and admins', a **department's**, when it changes nothing
-but its documents and it has a KeyUser, or the Experts' **because of a conflict**, when the department could approve it otherwise.
+but its documents and it has a KeyUser other than the proposal's author, or the Experts' **because of a conflict**, when the department could approve it otherwise.
 The server decides it as ADR-0051 says, from the kept answer for the present heads.
 
 - **Whoever's turn it is gets the mail about a new proposal**, not its author. An Expert gets none for what a department
   approves, unless they are a KeyUser of it.
+- **What the only KeyUser of a department proposes is the Experts' turn**, as before this update. Whoever saves a text as a proposal wants a second
+  look, and there is nobody else in the department to give it. This asks the Experts and takes nothing away: the author may still approve it
+  ([ADR-0051](0051-departments-approve-their-own-documents.md) §2), and „Speichern und freigeben“ asks nobody.
 - **When a later commit or a moved target changes whose turn it is**, those now responsible get that mail, **once for each
   proposal and side**, however often it goes back and forth. A conflict is a side of its own with a mail of its own (`review-conflict`). After
   the refresh it is the department's again, which has had its mail.

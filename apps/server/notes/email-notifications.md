@@ -115,6 +115,8 @@ each open proposal: `duty` (`experts`, `conflict`, `org:<id>`), the `answer` it 
   read (the upgrade, mail switched on, days without mail) and for all rows after a pause (`mail_cursor.duties_at`). Only a real answer uses
   the silence up, never a stopgap or an older one (`isFailed`): that mistake sent a mail for every open proposal on the day of the upgrade.
 - The row of a proposal exists before its `created` event. Never take a proposal without that event for an old one.
+- `dutyOf` takes the author: a department whose only KeyUser made the proposal leaves it to the Experts (`hasOtherKeyUser`). The list and the number at „Prüfung“
+  follow the same rule. Never use it for a right.
 - The answer changes with a commit or the target; that a department got or lost its KeyUser changes `duty` alone and is no news.
 - `notNowOf` is the second look before sending: rows whose people have nothing to decide any more, or of whom that is just being worked out, stay.
   For an import `together`: all or none, or it would become several mails.

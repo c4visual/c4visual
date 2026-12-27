@@ -761,7 +761,8 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
   A line names each other department of the viewer in which something waits.
 - **„Zu prüfen“** keeps the findings, grouped by what they are about.
 - **At „Prüfung“** Experts and admins have the same list as a tab: documents about systems, departments without a KeyUser, proposals about documents of
-  several departments, and those whose conflict they resolve.
+  several departments, those whose conflict they resolve, and those the only KeyUser of a department made. The author has these in the own list as
+  well and may approve them there.
 - While the server still works out who approves a proposal the panel says that the list completes itself.
 
 | Mode | Sees | Does |
