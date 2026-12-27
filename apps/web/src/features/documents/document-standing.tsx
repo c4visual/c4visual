@@ -246,7 +246,7 @@ function originOf({ origins }: DocumentChangeOriginsResponse, id: string) {
   );
 }
 
-/** „seit 12.03.2027 (Vorschlag 12)“, or since the approval when nobody can say more. */
+/** „seit 12.03.2027 · Vorschlag 12“ or a link to the version that brought the change, or since the approval when nobody can say more. */
 function Since(props: {
   readonly origin: DocumentChangeOriginsResponse["origins"][number]["origin"];
   /** What is told when nobody can say more. */
@@ -259,6 +259,7 @@ function Since(props: {
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  const { audience } = useAudience();
   const { origin, otherwise } = props;
   const date = formatIsoDate((origin?.at ?? otherwise.at).slice(0, 10), locale);
   return (
@@ -276,7 +277,10 @@ function Since(props: {
               params={{ ref: origin.commit, key: props.document.key }}
               search={{ scenario: undefined }}
             >
-              {t("documents.standing.commit", { id: shortCommit(origin.commit) })}
+              {/* An id is for Experts only. */}
+              {audience === "expert"
+                ? t("documents.standing.commit", { id: shortCommit(origin.commit) })
+                : t("documents.standing.version")}
             </Link>
           ) : (
             <Link

@@ -198,12 +198,13 @@ test("the mark names each change in plain words, and since when with the way the
   await waitFor(() => expect(document.querySelectorAll("[data-since]")).toHaveLength(3));
   expect(lines()).toEqual([
     "Bestellung anlegen – System: vorher Altes ERP, jetzt ERP · seit 08.01.2027 · Vorschlag 12",
-    "Bestellung anlegen – Von Hand: vorher ja, jetzt nein · seit 09.01.2027 · Version bbbbbbb",
+    "Bestellung anlegen – Von Hand: vorher ja, jetzt nein · seit 09.01.2027 · Version ansehen",
     "Bestellung anlegen – Liest: vorher nichts, jetzt Lieferant · seit der Freigabe am 12.12.2026",
   ]);
   expect(screen.getByRole("link", { name: "Vorschlag 12" }).getAttribute("href")).toBe(
     "/r/main/review/proposals/12",
   );
+  expect(screen.queryByText(/bbbbbbb/)).toBeNull();
   // Nobody who may not confirm is offered it.
   expect(screen.queryByRole("button", { name: "Gilt weiterhin" })).toBeNull();
   // The sheet says it as well.
@@ -338,4 +339,21 @@ test("a document found by its text is marked, on the page and in the palette", a
       "System seit der Übernahme geändert",
     ),
   );
+});
+
+test("an Expert sees the version's id at the link", async () => {
+  await open({
+    role: "expert",
+    standing: { changes: SYSTEM },
+    origins: [
+      {
+        target: "process:p2p",
+        step: "bestellen",
+        part: "bestellen",
+        fact: "manual",
+        origin: { commit: "b".repeat(40), at: "2027-01-09T09:00:00.000Z", proposal: null },
+      },
+    ],
+  });
+  expect(await screen.findByRole("link", { name: "Version bbbbbbb" })).toBeTruthy();
 });
