@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ARCHITECTURES = ["amd64", "arm64"];
+/** Its archive stays as release/scan-amd64.tar: `docker load` makes it `c4visual-scan:amd64`. */
+export const STARTED_ARCHITECTURE = "amd64";
 /** Validate the real image index, each architecture's labels and its two attestations. */
 export function inspectOci(index, blob, version, sha) {
   const descriptors = [];
@@ -248,7 +250,8 @@ function main(args) {
       errors.push(`${architecture}: ${error.message}`);
     } finally {
       docker(["rm", "--force", materializer]);
-      rmSync(scanArchive, { force: true });
+      // The workflow starts the scanned image of the runner's own architecture before anything is published.
+      if (architecture !== STARTED_ARCHITECTURE) rmSync(scanArchive, { force: true });
     }
   }
   console.log(JSON.stringify({ ...proof, scansPassed: errors.length === 0, scanErrors: errors }));

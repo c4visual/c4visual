@@ -25,6 +25,7 @@ import {
   inspectDockerArchive,
   inspectOci,
   materializationArgs,
+  STARTED_ARCHITECTURE,
 } from "./release-image.mjs";
 
 const sha = "a".repeat(40);
@@ -172,7 +173,7 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
   ]);
   for (const name of REQUIRED_CI) expect(ids[name], name).toBeDefined();
   // The smoke tests of kubernetes and extension depend on the scope's output of the job's name,
-  // which every run that is not a pull request sets to true (a push to main, a v tag): the gate
+  // which every run that is not a pull request sets to true (a push to main): the gate
   // never takes a skipped step for a run.
   const kubernetes = ci.slice(
     ci.indexOf(`  ${ids["Kubernetes manifests and kind smoke test"]}:\n`),
@@ -182,7 +183,7 @@ test("the required CI jobs are ci.yml's, and none of them skips its checks on ma
   expect(extension).toContain(
     "        id: smoke\n        if: steps.scope.outputs.extension != 'false'\n",
   );
-  expect(ci).toMatch(/^ {4}tags: \["v\*"\]$/m);
+  expect(ci).not.toMatch(/^ {4}tags:/m);
   const script = fileURLToPath(new URL("./ci-scope.mjs", import.meta.url));
   for (const event of ["push", "workflow_dispatch"]) {
     const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
@@ -443,7 +444,7 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   expect(build).toContain('"$GITHUB_SHA" "$GITHUB_REPOSITORY"');
   expect(publish).toContain(")).imageReference");
   expect(publish).not.toContain('image="ghcr.io/');
-  expect(build).toContain("          sbom: true");
+  expect(build).toContain("          sbom: generator=");
   expect(build).toContain("          provenance: mode=max");
   expect(build).toContain("ci-images/skopeo");
   expect(build).not.toContain("apt-get install");
@@ -472,6 +473,34 @@ test("workflow manual path cannot write/push/sign or request OIDC; tag path is i
   expect(publish).toContain("gh release create");
   expect(publish).toContain("release_flags=(--prerelease)");
   expect(publish).toContain(`"\${release_flags[@]}"`);
+});
+
+test("nothing is published before the release's own image and .vsix have run", () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const [build, publish] = read(".github/workflows/release.yml").split("\n  publish:\n");
+  const at = (text) => {
+    expect(build.split(text), text).toHaveLength(2);
+    return build.indexOf(text);
+  };
+  // The scanned archive of the OCI export, never a second build.
+  const order = [
+    at("node scripts/release-image.mjs release/c4visual-image.oci.tar"),
+    at("node scripts/release.mjs assets"),
+    at(`docker load --input release/scan-${STARTED_ARCHITECTURE}.tar`),
+    at(`node scripts/docker-smoke.mjs --no-build --image c4visual-scan:${STARTED_ARCHITECTURE}`),
+    at("cmp apps/vscode/dist/c4visual-vscode-*.vsix release/assets/c4visual-vscode-*.vsix"),
+    at('/apps/vscode/smoke/extension-host.mjs"'),
+  ];
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(materializationArgs(STARTED_ARCHITECTURE).at(-1)).toBe(
+    `docker-archive:/tmp/scan.tar:c4visual-scan:${STARTED_ARCHITECTURE}`,
+  );
+  expect(publish).toMatch(/^ {4}needs: build$/m);
+  // One VS Code for both checks: the commands of ci.yml's job `extension`.
+  const commands = /^ {10}cd "\$RUNNER_TEMP"\n(?: {10}.+\n)+/m;
+  const ofCi = commands.exec(read(".github/workflows/ci.yml"))?.[0];
+  expect(ofCi).toContain("extension-host.mjs");
+  expect(commands.exec(build)?.[0]).toBe(ofCi);
 });
 
 test("the publisher pushes by digest, signs, adds the version tag, and creates the release last", () => {

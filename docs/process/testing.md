@@ -121,7 +121,7 @@ list once it authorizes and gates first.
   other command runs the stack's own tag and never pulls.
 - `scripts/quick-start-smoke.mjs` runs the quick start after `docker-smoke`'s own checks.
 - **The upgrade test** (`docker-smoke --upgrade-from tested`,
-  [ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)) runs on `main`, on tags and on pull requests
+  [ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)) runs on `main` and on pull requests
   that change a file of `UPGRADE_FILES` (`scripts/ci-scope.mjs`). It compares every stored
   row, and fails on a table without one: new stored data joins its seeding (`fillRelease`,
   `checkUpgraded`, `scripts/upgrade-data.mjs`) or, when losing it costs nobody anything,

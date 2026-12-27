@@ -20,7 +20,7 @@
 //   and `e2e`, with each runner's Docker daemon keeping the layer cache, which their last step
 //   trims to the size of the daemon's own garbage collection;
 // - `docker` also upgrades an install of each tested release to the image it built
-//   (scripts/docker-smoke.mjs --upgrade-from tested) on `main`, on tags and on the pull requests
+//   (scripts/docker-smoke.mjs --upgrade-from tested) on `main` and on the pull requests
 //   scripts/ci-scope.mjs names (`upgrade`);
 // - `docker` also runs `dbt parse` on the dbt export's fixture project in the CI-only image of
 //   ci-images/dbt (scripts/dbt-parse.mjs, ADR-0016);
@@ -28,7 +28,7 @@
 //   (scripts/k8s-smoke.mjs) on `main` and on the pull requests scripts/ci-scope.mjs names
 //   (`kubernetes`), and ends by deleting the cluster and trimming the build cache;
 // - `extension` installs the built .vsix in a real VS Code (apps/vscode/smoke/extension-host.mjs) on
-//   `main`, on tags and on the pull requests scripts/ci-scope.mjs names (`extension`);
+//   `main` and on the pull requests scripts/ci-scope.mjs names (`extension`);
 // - on `main`, `verify` builds the VS Code extension and uploads its `.vsix` as the artifact
 //   `c4visual-vscode`, then the command line with its notices and npm
 //   inventory as the artifact `c4visual-cli`;
@@ -99,11 +99,11 @@ const RUNNER = expression(
   "vars.CI_RUNNER == 'self-hosted' && fromJSON('[\"self-hosted\", \"c4visual\"]') || 'ubuntu-latest'",
 );
 
-test("CI runs once per commit: main, release tags, pull requests and manual runs", () => {
+test("CI runs once per commit: main, pull requests and manual runs, never for a tag", () => {
+  // The release waits for the run on `main` of the tagged commit (REQUIRED_CI); a run of the tag gated nothing.
   expect(block("on")).toEqual([
     "  push:",
     "    branches: [main]",
-    '    tags: ["v*"]',
     "  pull_request:",
     "    types: [opened, synchronize, reopened, ready_for_review]",
     "  workflow_dispatch:",

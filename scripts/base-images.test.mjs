@@ -163,6 +163,9 @@ test("release.yml pins the build tools by digest", () => {
   expect(workflow).toMatch(
     /^ {10}driver-opts: image=moby\/buildkit:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/m,
   );
+  expect(workflow).toMatch(
+    /^ {10}sbom: generator=docker\.io\/docker\/buildkit-syft-scanner:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/m,
+  );
   // The runner's job-completed hook trims the build cache; no fifth copy of its limit.
   expect(workflow).not.toContain("builder prune");
 });

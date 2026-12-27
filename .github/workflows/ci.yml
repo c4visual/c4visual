@@ -2,13 +2,13 @@ name: CI
 
 # One run per commit: pull requests (story branches, Dependabot) and `main` after a merge. A
 # push to a branch without a PR starts nothing; "Run workflow" (workflow_dispatch) runs CI on any
-# branch by hand. Owner-created v tags also run the full checks. A draft pull request runs
+# branch by hand. A `v*` tag starts none: the release needs the green run on `main` of the same
+# commit (scripts/release.mjs, `preflight`), and a second one would gate nothing. A draft pull request runs
 # nothing: every job is skipped until the PR is marked ready for review (ready_for_review), so a
 # story's work in progress and its review round cost no runner time (2026-11-15).
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -276,7 +276,7 @@ jobs:
       # newest release and of the last one of each earlier minor since the oldest tested
       # (CHANGELOG.md; scripts/upgrade-from.mjs) is filled through its own API, then the
       # image built above starts on the same volumes and everything has to be there. About a minute
-      # each. On `main` and `v*` tags, and on a pull request that changes the migrations, the schema,
+      # each. On `main`, and on a pull request that changes the migrations, the schema,
       # what reads stored data, the deployment or this job (scripts/ci-scope.mjs, `upgrade`).
       - name: Upgrade an install of each tested release
         if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.upgrade != 'false'
