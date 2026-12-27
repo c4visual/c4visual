@@ -16,6 +16,9 @@
   of 2026-12-26 say what changes. The later stories update
   [ADR-0022](0022-semantic-edit-operations.md) and [ADR-0025](0025-bpmn-modeler-saves.md) (#562) and
   [ADR-0023](0023-change-proposal-workflow.md) (#553)
+- **Amended:** 2026-12-27 by [ADR-0050](0050-missing-instruction-warning-follows-the-department.md):
+  C4V-DOC-006 appears only where the department has a work instruction of its own, or where the settings ask
+  for it (section 8; see [Update 2026-12-27](#update-2026-12-27-who-gets-c4v-doc-006))
 
 ## Context
 
@@ -240,7 +243,9 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
   it, and it must not block a change of the process.
 - **C4V-DOC-006** is reported once per process that is not archived, whatever its category. An
   instruction linked with `url` counts, and so does one of a process that a step calls. A test case alone
-  does not.
+  does not. By default only the processes of a department that has a work instruction of its own get it;
+  `workInstructionWarnings` in `c4visual.json` says otherwise for the company or one department
+  ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md)).
 - **The AI gets no C4V-DOC finding** in this version, neither in the review of a value stream
   ([ADR-0045](0045-value-stream-ai-review-report.md)) nor in the interview
   ([ADR-0017](0017-interview-assistant.md)). They say nothing about the design of a process, and an existing
@@ -249,9 +254,10 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
 **New findings after an upgrade.** Spec 1.3 to 1.5 promised that an existing workspace keeps exactly its
 findings. Spec 1.6 does not:
 
-- **C4V-DOC-006 also appears where no document exists yet**, on every process of a value stream. The gap is
-  the finding: shown only after the first document, it would stay hidden in the companies that need it
-  most. It is limited to the value streams, the processes a company has already called important.
+- **C4V-DOC-006** appeared in 0.6.0 also where no document existed yet, on every process of a value stream.
+  From spec 1.7 an existing workspace without a work instruction does not get it, unless it asks for it
+  ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md)). It stays limited to the value
+  streams, the processes a company has already called important.
 - **C4V-DOC-002 and C4V-DOC-005** appear where Markdown files already lie below a department's folder or
   `catalog/`. No channel of the app could write one, so on a server only an adopted or restored repository
   has them. A folder checked with the CLI or VS Code may hold them as well.
@@ -280,6 +286,20 @@ More will attach to a step later. Each ADR that adds something answers five ques
 - Read confirmations, training records, expiry dates, document numbers, Word layout, electronic
   signatures. **C4visual does not replace a controlled document system.** A document kept there is linked
   with `url`.
+
+## Update 2026-12-27 (who gets C4V-DOC-006)
+
+Update 2026-12-27 ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md), spec 1.7, #604):
+section 8 decided that C4V-DOC-006 appears on every process of a value stream without a work instruction,
+also where no document exists yet. ADR-0050 reverses this.
+
+- **Now:** a department gets the warning once it has a work instruction of its own. The company, or an entry
+  for one department, can say *always* or *never* instead.
+- **Before:** "The gap is the finding: shown only after the first document, it would stay hidden in the
+  companies that need it most."
+- **Why:** a warning about something a department does not do teaches people to skip warnings.
+- Which process lacks an instruction, the severity, the message and the other C4V-DOC findings stay. The page
+  of such a process still says that it has no work instruction.
 
 ## Consequences
 
@@ -314,7 +334,8 @@ More will attach to a step later. Each ADR that adds something answers five ques
 - **A status in git** (`status approved` in the `.c4v` file): anyone who edits the file could approve,
   the status would survive a change of the text, and it could not tell „Freigegeben“ from „Übernommen“.
 - **C4V-DOC-006 only from the first document on**, as the hints of value streams wait for the first value
-  stream: those hints wait because a company may not use value streams at all. C4V-DOC-006 looks only at
-  processes on a value stream, so that company already uses them (section 8).
+  stream. Rejected here at first, because a company with value streams has already said which processes are
+  important. [ADR-0050](0050-missing-instruction-warning-follows-the-department.md) takes it up again, per
+  department.
 - **A code of its own for a missing `kind`:** the forms could then repair such a file. But only text
   written by hand can lack it, the gate refuses it, and the person who wrote it sees the finding at once.

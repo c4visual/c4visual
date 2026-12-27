@@ -105,6 +105,7 @@ import { registerEditRoutes } from "./routes/edits.ts";
 import { registerGitRoutes } from "./routes/git.ts";
 import { registerHealthRoutes } from "./routes/health.ts";
 import { registerImportRoutes } from "./routes/imports.ts";
+import { registerInstructionWarningsRoutes } from "./routes/instruction-warnings.ts";
 import { registerInterviewBriefingRoutes } from "./routes/interview-briefing.ts";
 import { registerInterviewDraftRoutes } from "./routes/interview-drafts.ts";
 import { registerInterviewProposalRoutes } from "./routes/interview-proposals.ts";
@@ -1098,6 +1099,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerModelRoutes(app, { models, proposals });
   registerUploadRoutes(app, { db, models, staged, limits: config.upload, proposals });
   registerCommitRoutes(app, { db, models, limits: config.upload });
+  registerInstructionWarningsRoutes(app, { db, models, limits: config.upload });
   registerScenarioRoutes(app, {
     db,
     models,

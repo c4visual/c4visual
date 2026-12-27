@@ -423,6 +423,7 @@ describe("audit log page", () => {
       "Spiegelung",
       "E-Mail",
       "Farben",
+      "Arbeitsanweisungen",
       "Bilder",
     ]);
     expect(within(tabs).getByRole("link", { name: "Protokoll" }).getAttribute("aria-current")).toBe(

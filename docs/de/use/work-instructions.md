@@ -34,7 +34,10 @@ findet sie bei einem Schritt.
   Anweisung in **Ihre Antwort** ein und bitten Sie um den Prozess dahinter. Nehmen Sie Namen und Kundendaten vorher heraus: Der
   Text geht an den KI-Anbieter ([Das Abteilungsinterview](interview.md#die-fragen-beantworten)).
 
-Beginnen Sie mit den Prozessen Ihrer Wertströme. Bei diesen sagt C4visual, wo eine Anweisung fehlt.
+Beginnen Sie mit den Prozessen Ihrer Wertströme. Die Seite eines solchen Prozesses sagt, wenn er keine Arbeitsanweisung
+hat. Sobald Ihre Abteilung die erste hat, warnt auch **Mein Bereich** bei jedem ihrer Prozesse auf einem Wertstrom, dem
+eine fehlt. Ihr Admin kann diese Warnungen von Anfang an einschalten oder ausschalten
+([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen)).
 
 ## Die Word-Dateien vorbereiten
 

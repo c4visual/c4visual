@@ -775,7 +775,10 @@ candidate. The file holds no SQL of a model, no records, no samples and no count
   (`examples/muster-fertigung/catalog/systems.c4v`); `--json` adds `folder`, and its `file`s
   are relative to the folder. A commit that has no such folder is an error (exit code `2`).
 - `--max-warnings <n>` (validate, build) fails with more than `n` warnings; `--max-warnings 0`
-  fails on any warning.
+  fails on any warning. Which departments get C4V-DOC-006, the warning about a missing work instruction, is a
+  setting in `c4visual.json`
+  ([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions));
+  a command line before 0.6.1 ignores it.
 - `--today <YYYY-MM-DD>` (validate) is the reference date of the two findings that depend on the
   day: vendor support that has ended for a system processes still use (C4V-VAL-008) and a
   contract end within its notice period (C4V-VAL-009), both infos about the well-known properties

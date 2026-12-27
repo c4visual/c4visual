@@ -57,6 +57,20 @@ meanwhile is asked about too. The save dialog of the process editor asks from it
 shows (`editPanelAccess` of the process's department) and opens the short form: on C4V-DOC-006 in Mein Bereich, in the
 rail, on „Anleitungen“ in the header and on each process card. `link-document.ts` is the pure part.
 
+**Who is told about a missing work instruction** (#604, ADR-0050). The page of a process says that one is missing whatever
+is chosen: `processDocuments` takes `missing` from `processesWithoutInstruction(model)`, never from C4V-DOC-006. Mein
+Bereich, the diagnostics and the counts follow the finding. Administration · Arbeitsanweisungen
+(`/admin/work-instructions`, `features/admin/work-instructions-page.tsx`, the rules and the request in
+`work-instructions.ts`) reads `compiledQuery("main")` alone: the setting is in the model, the numbers are the findings of
+the same commit.
+- The choices are a draft over the model. What differs from `main` is the change (`changedWarnings`), so an entry that
+  `main` holds meanwhile is none, and a department that is gone drops out. One „Speichern“ sends the changed ones as one
+  commit, because each commit on `main` makes the AI reviews „veraltet“.
+- The save stays pending until `main` is read again. When that fails the draft stays: the old model would show the old
+  choices as if nothing had been saved.
+- C4V-FILE-005 on `main` means an empty model, not a company without departments: the page then offers no choices.
+- A comparison and a proposal's line name the change in words (`features/proposals/setting-text.ts`).
+
 **„Word-Dateien einbringen“** (`/r/$ref/instructions/import`, #564, `features/word-import`). `rows.ts` is the pure part: what a
 change of kind, department or process clears, several rows at once, the document of the same name (each for one row
 only), the request. `use-word-import.ts` does the work: it opens the import with the first file, never on load, because a

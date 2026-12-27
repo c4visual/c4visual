@@ -34,7 +34,10 @@ finds it at a step.
   answer** and ask for the process behind it. Take out names and customer data first: the text goes to the AI provider
   ([The department interview](interview.md#answer-the-questions)).
 
-Start with the processes on your value streams. For each of these, C4visual tells you when an instruction is missing.
+Start with the processes on your value streams. The page of such a process tells you when it has no work instruction.
+Once your department has its first one, **My area** also warns about each of its processes on a value stream that has none.
+Your admin can switch these warnings on from the start, or off
+([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions)).
 
 ## Prepare the Word files
 

@@ -3,6 +3,7 @@ import {
   DIFF_SUMMARY_ELEMENT_CHANGES,
   DIFF_SUMMARY_SCALE_CHANGES,
   type ElementKind,
+  INSTRUCTION_WARNINGS,
   INTERVIEW_OPERATION_KINDS,
   KIND_NAMESPACE,
 } from "@c4visual/model";
@@ -57,10 +58,22 @@ const fiscalYearChange = z.strictObject({
   before: month,
   after: month,
 });
+const instructionWarnings = z.enum(INSTRUCTION_WARNINGS).nullable();
+/**
+ * Of the company, or of the one department with its name. `department` is a plain string pattern: MCP
+ * clients get this schema as JSON Schema, which knows no custom types.
+ */
+const instructionWarningsChange = z.strictObject({
+  setting: z.literal("workInstructionWarnings"),
+  department: z.templateLiteral(["org:", z.string()]).optional(),
+  name: z.string().optional(),
+  before: instructionWarnings,
+  after: instructionWarnings,
+});
 
 /** A change to an effective workspace setting in a model comparison. */
 export const WorkspaceSettingChangeSchema = z
-  .discriminatedUnion("setting", [currencyChange, fiscalYearChange])
+  .discriminatedUnion("setting", [currencyChange, fiscalYearChange, instructionWarningsChange])
   .readonly();
 
 const settingSummary = { change: z.literal("workspaceSettingChanged") };
@@ -68,6 +81,7 @@ const WorkspaceSettingSummarySchema = z
   .discriminatedUnion("setting", [
     currencyChange.extend(settingSummary),
     fiscalYearChange.extend(settingSummary),
+    instructionWarningsChange.extend(settingSummary),
   ])
   .readonly();
 

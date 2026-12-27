@@ -15,8 +15,8 @@ plain words, [Diagnostics](diagnostics.md).
 | [16](#16-grammar-summary-informative) | The grammar in short |
 | [17](#17-example-kpis-reports-and-fields-spec-11)–[21](#21-example-documents-spec-16) | Five complete examples |
 
-Status: **spec 1.6**, the language of release 0.6.0 and later; release 0.5.0 brought spec 1.5,
-release 0.4.0 spec 1.4, and the first release (0.1.1) shipped spec 1.2. The Langium grammar
+Status: **spec 1.7**, the language of release 0.6.1 and later; release 0.6.0 brought spec 1.6,
+release 0.5.0 spec 1.5, release 0.4.0 spec 1.4, and the first release (0.1.1) shipped spec 1.2. The Langium grammar
 `packages/dsl/src/c4visual.langium` is the normative syntax; this document describes the
 semantics. The executable reference is
 [examples/muster-fertigung](../../examples/muster-fertigung/README.md).
@@ -83,12 +83,21 @@ marked so in this reference; it starts with the soft keywords of §2. Every work
 1.0 to 1.5 keeps compiling with the same meaning. **Its findings can grow**, unlike with the versions
 before, but never by an error:
 
-- C4V-DOC-006 (warning): a process on a stage of a value stream has no work instruction. It also appears
-  where no document exists yet.
+- C4V-DOC-006 (warning): a process on a stage of a value stream has no work instruction. In spec 1.6 it
+  also appeared where no document existed yet; spec 1.7 changes that.
 - C4V-DOC-002 (info) and C4V-DOC-005 (warning): only where Markdown files already lie below a
   department's folder or `catalog/`, which were ignored before.
 
 [§21](#21-example-documents-spec-16) is a complete example.
+
+**Version label (spec 1.7).** The workspace settings can say which departments are told about missing work
+instructions, with `workInstructionWarnings` in `c4visual.json` (§3,
+[ADR-0050](../adr/0050-missing-instruction-warning-follows-the-department.md)). This is written as
+**spec 1.7**, marked so in this reference. It adds no keyword and no diagnostic, and every workspace written
+for spec 1.0 to 1.6 keeps compiling with the same meaning. **This version removes findings**: without the
+setting, C4V-DOC-006 now appears only in departments that have a work instruction of their own (§13). A
+workspace never gets a finding from it that spec 1.6 did not report. `"company": "always"` brings back
+exactly those of spec 1.6.
 
 ## 1. Goals and principles
 
@@ -250,7 +259,8 @@ catalog/**/*.md                  texts of the documents about systems (spec 1.6)
   any other value, the currency is EUR. The optional `"fiscalYearStart"` (spec 1.1) is the month
   the fiscal year starts in, a whole number from `1` (January) to `12` (`"fiscalYearStart": 4` for
   a fiscal year from April); without it, or with any other value, the fiscal year is the calendar
-  year. The KPIs (§12) are reported in it; nothing in a compile reads a date (ADR-0009).
+  year. The KPIs (§12) are reported in it; nothing in a compile reads a date (ADR-0009). The optional
+  `"workInstructionWarnings"` (spec 1.7) says which departments get C4V-DOC-006, below.
 - **Catalog files** may contain the top-level declarations `company`, `actor`, `system`,
   `masterData`, `transactionData`, `interface`, `capability`, `zone`, `asset`, `schema` (spec 1.2,
   §8), `valueStream` (spec 1.3, §13), `document` (spec 1.6, §13) and `propertyScale` (§5). Split and
@@ -282,6 +292,38 @@ catalog/**/*.md                  texts of the documents about systems (spec 1.6)
   of the server, not a diagnostic: the app, uploads and `git push` refuse a change that writes
   such a path (an existing one can still be read, deleted and moved away); the compiler reads
   whatever a folder holds, except a Markdown file with such a name (C4V-DOC-005, spec 1.6).
+
+### Warnings about missing work instructions (spec 1.7)
+
+`"workInstructionWarnings"` in `c4visual.json` says where a missing work instruction is a warning (C4V-DOC-006,
+§13), for the whole company and for single departments:
+
+```json
+{
+  "dslVersion": "0",
+  "defaultLocale": "de",
+  "workInstructionWarnings": {
+    "company": "automatic",
+    "departments": { "vertrieb": "never", "service": "always" }
+  }
+}
+```
+
+| Value | C4V-DOC-006 for a process of the department |
+|---|---|
+| `"automatic"` | Once the department has a work instruction of its own (§13). This is the default |
+| `"always"` | From the start |
+| `"never"` | Not at all |
+
+- **`"company"`** holds for every department without an entry of its own. Without it, or with any other
+  value, it is `"automatic"`.
+- **`"departments"`** names departments by their id, the name of their folder. A department without an entry,
+  or with any other value, has the company's choice. A department inside another one (`partOf`) has the
+  company's as well, not the choice of the department above it.
+- The three values are written exactly so, in lower case. A wrong value, an unknown member and a department
+  that does not exist are ignored without a finding.
+- Every version of the workspace has its own file, so a scenario keeps its choice until it is refreshed.
+- A tool for spec 1.6 or older ignores the setting and reports C4V-DOC-006 as spec 1.6 does.
 
 ## 4. Names, namespaces and references
 
@@ -1939,8 +1981,17 @@ document erp_fehler "Bekannte Fehler im ERP" {
   first stage in the order of the value streams. A `work_instruction` for the process or one of its steps
   answers it, also with `url`, and so does one of a process that a step `calls`. A `test_case` does not.
   A document with a finding of its own, such as a missing file or a step that is gone, still answers: one
-  mistake gives one finding. Unlike the hints of value streams it does not wait for a first document. Processes outside the value
-  streams get no such finding, and the maturity score does not change.
+  mistake gives one finding. Processes outside the value streams get no such finding, and the maturity score
+  does not change.
+- **Which departments get C4V-DOC-006** (spec 1.7): the one that owns the process decides. By default it gets
+  the finding once it has **a work instruction of its own**: a document it declares with the `kind`
+  `work_instruction`, with `file` or `url`. It counts whatever it describes, also without `describes`, for an
+  archived process or with a finding of its own. A `test_case` does not count, nor does a document of the
+  catalog or of another department. An instruction of a process that a step `calls` answers the calling
+  process and does not count for its department. The settings can say `always` or `never` instead, for the
+  company or for one department
+  ([§3](#warnings-about-missing-work-instructions-spec-17)). So the first work instruction of a department
+  can bring the finding to its other processes on value streams.
 - **C4V-DOC-003** (warning, at the document, once per process): it describes an archived process, or a step
   of one.
 - **Removing** a described process or step in a form or in the process editor removes its `describes` line
@@ -2174,7 +2225,8 @@ document erp_fehler "Bekannte Fehler im ERP" {
     documents that describe it, by the document's key. A target relates the document only when `describes`
     accepts it at that place (§16). Every other one, such as a process of another department or a `local`
     system, stays in the model as written but relates nothing: it answers no C4V-DOC-006 and gets no
-    C4V-DOC-003 or C4V-DOC-004. The document still counts as one with a `describes` line.
+    C4V-DOC-003 or C4V-DOC-004. The document still counts as one with a `describes` line, and a work
+    instruction still counts as one of the department that declares it (spec 1.7, §13).
 
 ## 15. Diagnostics
 
@@ -2253,7 +2305,7 @@ C4V-DOC-002 and no C4V-DOC-005, and C4V-DOC-001 only for what the `.c4v` file sh
 | C4V-DOC-003 | warning | A document describes an archived process (`lifecycle` `end_of_life`), or a step of one; once per document and process (spec 1.6, §13) |
 | C4V-DOC-004 | warning | A `describes … step` line names a step that neither the `.c4v` file nor the drawing has; silent while the BPMN file the process names is missing or cannot be read (spec 1.6, §13) |
 | C4V-DOC-005 | warning | A Markdown file below `departments/<id>/` or `catalog/` that cannot be read: not UTF-8, larger than 1 MiB or with a name the server refuses (`unreadable`: `encoding`, `size`, `name`); the only finding about the file (spec 1.6, §3) |
-| C4V-DOC-006 | warning | A process that is not archived and is placed on a stage of a value stream has no work instruction, neither for itself nor for a step, nor does a process it calls; once per process, with its first stage (spec 1.6, §13) |
+| C4V-DOC-006 | warning | A process that is not archived and is placed on a stage of a value stream has no work instruction, neither for itself nor for a step, nor does a process it calls; once per process, with its first stage (spec 1.6, §13). From spec 1.7 only where its department has a work instruction of its own, or as `workInstructionWarnings` in `c4visual.json` says (§3) |
 | C4V-CAP-001 | info | Leaf capability without a supporting system or module (gap); parent capabilities aggregate their children |
 | C4V-OT-001 | warning | OT element (level ≤ 2) connected directly to a level-4 system |
 | C4V-KPI-001 | warning | Measure without `description`: the KPI has no agreed definition (§12, spec 1.1) |
@@ -3561,12 +3613,16 @@ department qualitaet "Qualität" {
 
 The model derives the rest ([ADR-0048](../adr/0048-a-step-calls-a-process.md)). „Ware prüfen“ is used
 by two steps, `pruefen` in „Retoure annehmen“ and `pruefen` in „Wareneingang buchen“; „Ware einlagern“
-by one, `einlagern` in „Wareneingang buchen“. Without the `calls` lines the workspace would get C4V-DOC-006 for
-„Wareneingang buchen“, whose instruction (spec 1.6) is the one for „Ware prüfen“, and three infos: the hand-off hints C4V-VS-004 between „Wareneingang buchen“ and „Ware prüfen“, one in each
+by one, `einlagern` in „Wareneingang buchen“. Without the `calls` lines the workspace would get three
+infos: the hand-off hints C4V-VS-004 between „Wareneingang buchen“ and „Ware prüfen“, one in each
 direction (each writes what the other reads), and C4V-VS-006 for „Ware einlagern“, a core process
 without a stage. The calls answer them, but they are no follow-ups: „Ware prüfen“ has neither a
 predecessor nor a follow-up. It names a stage here only to show the two hints, so the maturity score
 expects a predecessor for it (§13); a called process normally names none, as „Ware einlagern“ does.
+
+The calls answer a warning as well (spec 1.6): the instruction for „Ware prüfen“ is also the one for
+„Wareneingang buchen“. Without the calls and with the setting `"always"` (§3, spec 1.7) that process would
+get C4V-DOC-006. By default it would not, because Logistik has no work instruction of its own.
 
 ## 21. Example: documents (spec 1.6)
 
@@ -3753,5 +3809,6 @@ are `document:erp_fehler`, `document:einkauf.erp_anmelden`, `document:einkauf.be
 `document:einkauf.bestellung_testen` and `document:logistik.lieferung_annehmen`. The step „Bestellung
 anlegen“ has one document, its process two: the one of its step and the test case. Without
 `bestellung_anlegen` the process would get C4V-DOC-006, because a test case is no instruction and
-„Im ERP anmelden“ describes no process. Without `lieferung_annehmen`, „Wareneingang buchen“ would get it
-too, although the linked text itself is not in C4visual.
+„Im ERP anmelden“ describes no process: Einkauf still has an instruction of its own. `lieferung_annehmen` is
+the only one of Logistik, although the linked text itself is not in C4visual. Without it, „Wareneingang
+buchen“ would get C4V-DOC-006 only with the setting `"always"` (§3, spec 1.7).

@@ -3,6 +3,9 @@ import {
   currencyCode,
   type Diagnostic,
   fiscalYearStartMonth,
+  type InstructionWarningSettings,
+  type InstructionWarnings,
+  isInstructionWarnings,
   type SourcePosition,
   type SourceRange,
 } from "@c4visual/model";
@@ -74,18 +77,161 @@ export function workspaceFiscalYearStart(config: string | undefined): number | u
     : undefined;
 }
 
+const INSTRUCTION_WARNINGS_KEY = "workInstructionWarnings";
+
 /**
- * The model's members from the workspace settings (spec §3): `currency` and `fiscalYearStart`,
- * each only when `c4visual.json` names a valid one.
+ * `workInstructionWarnings` of the workspace settings (spec §3, spec 1.7): who is told about missing
+ * work instructions, departments by key and sorted. A value that is none of the three words counts as
+ * not written; `undefined` when no valid choice is left.
+ */
+export function workspaceInstructionWarnings(
+  config: string | undefined,
+): InstructionWarningSettings | undefined {
+  if (config === undefined) return undefined;
+  const root = parseJson(config.charCodeAt(0) === BYTE_ORDER_MARK ? config.slice(1) : config);
+  const setting = isObject(root) ? own(root, INSTRUCTION_WARNINGS_KEY) : undefined;
+  if (!isObject(setting)) return undefined;
+  const company = own(setting, "company");
+  const written = own(setting, "departments");
+  const departments = Object.entries(isObject(written) ? written : {})
+    .filter((entry): entry is [string, InstructionWarnings] => isInstructionWarnings(entry[1]))
+    .map(([id, choice]) => [`org:${id}`, choice] as const)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  if (!isInstructionWarnings(company) && departments.length === 0) return undefined;
+  return {
+    ...(isInstructionWarnings(company) ? { company } : {}),
+    ...(departments.length === 0 ? {} : { departments: Object.fromEntries(departments) }),
+  };
+}
+
+/** New choices: the company's, and those of departments by id, `null` for "as the company". */
+export interface InstructionWarningsEdit {
+  readonly company?: InstructionWarnings;
+  readonly departments?: ReadonlyMap<string, InstructionWarnings | null>;
+}
+
+/**
+ * The text of `c4visual.json` with the choices of `edit`. Only the member `workInstructionWarnings` is
+ * written, one line per department in a file with line breaks; every other character
+ * stays, and so does what the member holds beside the changed choices. The same text when nothing
+ * changes; `undefined` when `text` is no JSON object.
+ */
+export function setInstructionWarnings(
+  text: string,
+  edit: InstructionWarningsEdit,
+): string | undefined {
+  if (text.charCodeAt(0) === BYTE_ORDER_MARK) {
+    const rest = setInstructionWarnings(text.slice(1), edit);
+    return rest === undefined ? undefined : text[0] + rest;
+  }
+  const root = parseJson(text);
+  if (!isObject(root)) return undefined;
+  const written = own(root, INSTRUCTION_WARNINGS_KEY);
+  const before = isObject(written) ? written : {};
+  const old = own(before, "departments");
+  const departments = new Map(Object.entries(isObject(old) ? old : {}));
+  let changed = false;
+  for (const [id, choice] of edit.departments ?? []) {
+    if (choice === null ? !departments.has(id) : departments.get(id) === choice) continue;
+    changed = true;
+    if (choice === null) departments.delete(id);
+    else departments.set(id, choice);
+  }
+  const company = own(before, "company");
+  // "automatic" is what a file without the choice says already.
+  const newCompany = edit.company !== undefined && edit.company !== (company ?? "automatic");
+  if (!changed && !newCompany) return text;
+  const after = new Map(Object.entries(before));
+  if (newCompany) after.set("company", edit.company);
+  if (departments.size > 0) after.set("departments", Object.fromEntries(departments));
+  else if (changed) after.delete("departments");
+  return withMember(text, INSTRUCTION_WARNINGS_KEY, Object.fromEntries(after));
+}
+
+/** `text` with the root's member `key` set to `value`: the one `JSON.parse` reads, else a new last one. */
+function withMember(text: string, key: string, value: unknown): string {
+  const { members, close } = rootMembers(text);
+  const [first] = members;
+  // The white space before the first member: a line break and an indent, or a space on one line.
+  const gap = first === undefined ? "\n  " : text.slice(text.indexOf("{") + 1, first.start);
+  const indent = /\r?\n([ \t]*)$/.exec(gap)?.[1];
+  const written =
+    indent === undefined
+      ? JSON.stringify(value)
+      : JSON.stringify(value, null, indent || "  ").replaceAll(
+          "\n",
+          `${gap.includes("\r\n") ? "\r\n" : "\n"}${indent}`,
+        );
+  const existing = members.findLast((member) => member.key === key);
+  if (existing !== undefined)
+    return text.slice(0, existing.valueStart) + written + text.slice(existing.end);
+  const member = `${JSON.stringify(key)}: ${written}`;
+  const last = members.at(-1);
+  return last === undefined
+    ? `${text.slice(0, text.indexOf("{") + 1)}${gap}${member}\n${text.slice(close)}`
+    : `${text.slice(0, last.end)},${gap || " "}${member}${text.slice(last.end)}`;
+}
+
+interface Member {
+  readonly key: string;
+  /** Offsets of its name, of its value and of the character after the value. */
+  readonly start: number;
+  readonly valueStart: number;
+  readonly end: number;
+}
+
+/** The members of the root object of valid JSON as written, duplicates included, and its closing brace. */
+function rootMembers(text: string): {
+  readonly members: readonly Member[];
+  readonly close: number;
+} {
+  const members: Member[] = [];
+  let depth = 0;
+  let name: { readonly key: string; readonly start: number } | undefined;
+  let valueStart = -1;
+  /** The offset after the last character that is no white space. */
+  let end = 0;
+  const finish = () => {
+    if (name !== undefined) members.push({ ...name, valueStart, end });
+    name = undefined;
+    valueStart = -1;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i] as string;
+    if (/\s/.test(char)) continue;
+    if (depth === 1 && (char === "," || char === "}")) finish();
+    if (depth === 1 && char === "}") return { members, close: i };
+    if (depth === 1 && name !== undefined && valueStart === -1 && char !== ":") valueStart = i;
+    const start = i;
+    if (char === '"') {
+      for (i++; text[i] !== '"'; i++) if (text[i] === "\\") i++;
+      if (depth === 1 && name === undefined)
+        name = { key: JSON.parse(text.slice(start, i + 1)) as string, start };
+    } else if (char === "{" || char === "[") depth++;
+    else if (char === "}" || char === "]") depth--;
+    end = i + 1;
+  }
+  return { members, close: text.length };
+}
+
+function own(object: Readonly<Record<string, unknown>>, key: string): unknown {
+  return Object.hasOwn(object, key) ? object[key] : undefined;
+}
+
+/**
+ * The model's members from the workspace settings (spec §3): `currency`, `fiscalYearStart` and
+ * `workInstructionWarnings`, each only when `c4visual.json` names a valid one.
  */
 export function workspaceSettings(
   config: string | undefined,
-): Pick<CompanyModel, "currency" | "fiscalYearStart"> {
+): Pick<CompanyModel, "currency" | "fiscalYearStart" | "workInstructionWarnings"> {
   const currency = workspaceCurrency(config);
   const fiscalYearStart = workspaceFiscalYearStart(config);
+  const workInstructionWarnings = workspaceInstructionWarnings(config);
   return {
     ...(currency === undefined ? {} : { currency }),
     ...(fiscalYearStart === undefined ? {} : { fiscalYearStart }),
+    ...(workInstructionWarnings === undefined ? {} : { workInstructionWarnings }),
   };
 }
 

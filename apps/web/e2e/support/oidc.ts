@@ -102,8 +102,16 @@ export async function signIn(
       .or(page.getByRole("button", { name: button }));
     await company.click();
   }
+  await signInAtProvider(page, username);
+  await expect(page).toHaveURL(new RegExp(`${literal(path)}$`));
+}
+
+/**
+ * The IdP's own page of {@link signIn}: waits until the app has sent the browser there and signs `username`
+ * in. For an address that leads on by itself (`/d/<key>`): the caller waits for where it ends.
+ */
+export async function signInAtProvider(page: Page, username: OidcUsername): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`^${literal(oidcUrl())}/realms/c4v/authorize\\?`));
   await page.getByLabel(MOCK_SIGN_IN.username).fill(username);
   await page.getByRole("button", { name: MOCK_SIGN_IN.submit, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${literal(path)}$`));
 }

@@ -78,7 +78,7 @@ flowchart LR
 ## 3. The company workspace (repo layout)
 
 ```
-c4visual.json                    # { "dslVersion": "0", "defaultLocale": "de" }
+c4visual.json                    # { "dslVersion": "0", "defaultLocale": "de" } and the other settings
 catalog/                         # owned by IT/Experts: shared elements
   organization.c4v               #   company, legal entities, sites
   systems.c4v                    #   systems with modules/containers
@@ -336,6 +336,7 @@ engine.
 | Save as proposal instead of committing ("Als Vorschlag speichern") | | | ✓ | ✓ |
 | Create snapshots and scenarios | | | ✓ | ✓ |
 | Load the demo company into an empty install | | | | ✓ |
+| Set who is warned about missing work instructions on its page, one commit to `main` ([ADR-0050](../adr/0050-missing-instruction-warning-follows-the-department.md); Experts can edit the file) | | | | ✓ |
 | Users, role mapping, departments, settings, AI | | | | ✓ |
 
 Interview invitees (ADR-0017) hold no role and so no column: they hold a transport-bound

@@ -1,4 +1,7 @@
 {
   "dslVersion": "0",
-  "defaultLocale": "de"
+  "defaultLocale": "de",
+  "workInstructionWarnings": {
+    "company": "always"
+  }
 }

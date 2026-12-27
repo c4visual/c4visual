@@ -11,6 +11,7 @@ import { type EditTextOptions, NO_NAMES } from "../edit/labels";
 import { summaryText } from "../edit/preview-text";
 import { hasOpenChangesRequest } from "./my-proposals";
 import { isRedacted } from "./proposal-redact";
+import { instructionWarningsText, settingDepartment } from "./setting-text";
 
 // The second line of a proposal row: in the "Prüfung" list under the title (Review design)
 // and in "Meine Vorschläge" (KeyUser design), from the list's own fields, so no row reads its
@@ -100,6 +101,19 @@ export function diffSummaryText(line: DiffSummary, options: Pick<EditTextOptions
     return options.t(`edit.diffSummary.${line.change}`, { property: line.property });
   }
   if (line.change === "workspaceSettingChanged") {
+    if (line.setting === "workInstructionWarnings") {
+      const name = settingDepartment(line);
+      const values = {
+        before: instructionWarningsText(line.before, options.t),
+        after: instructionWarningsText(line.after, options.t),
+      };
+      return name === undefined
+        ? options.t("edit.diffSummary.workspaceSettingChanged.workInstructionWarnings", values)
+        : options.t("edit.diffSummary.workspaceSettingChanged.workInstructionWarningsOf", {
+            name,
+            ...values,
+          });
+    }
     return options.t(`edit.diffSummary.workspaceSettingChanged.${line.setting}`, {
       before: line.before,
       after: line.after,

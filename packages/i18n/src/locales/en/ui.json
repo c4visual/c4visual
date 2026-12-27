@@ -1134,7 +1134,8 @@
       "people": "People",
       "pictures": "Pictures",
       "roleAssignments": "Direct roles",
-      "roleMappings": "Role mapping"
+      "roleMappings": "Role mapping",
+      "workInstructions": "Work instructions"
     },
     "unassign": {
       "cancel": "Cancel",
@@ -1143,6 +1144,40 @@
       "localAdmin": "The local admin gets it back at their next sign-in.",
       "self": "It is your own: you lose the administration unless another role gives it to you.",
       "title": "Remove role?"
+    },
+    "workInstructions": {
+      "changedMeanwhile": "main has changed in the meantime. Save again.",
+      "choice": {
+        "always": "Always",
+        "automatic": "Automatic",
+        "never": "Never"
+      },
+      "company": "Whole company",
+      "companyHint": "Applies to every department without a choice of its own.",
+      "count_one": "{{count}} warning",
+      "count_other": "{{count}} warnings",
+      "departmentGone": "One of the departments no longer exists on main. The list is up to date.",
+      "departments": "Departments",
+      "discard": "Discard",
+      "hint": {
+        "always": "The warnings appear from the start.",
+        "automatic": "A department gets the warnings once it has a work instruction of its own.",
+        "never": "No warning appears."
+      },
+      "inherit": "As the company ({{choice}})",
+      "noDepartments": "There are no departments yet.",
+      "noMain": "There is no workspace yet.",
+      "none": "No warnings",
+      "note": "The page of a process on a value stream still says when a work instruction is missing. A scenario takes over the choice when it is refreshed.",
+      "save": "Save",
+      "saved": "Saved. The warnings are up to date.",
+      "saving": "Saving …",
+      "selectLabel": "Warnings for {{department}}",
+      "subtitle": "Set which departments get a warning when a process on a value stream has no work instruction.",
+      "title": "Warnings about missing work instructions",
+      "unsaved_one": "{{count}} change not saved",
+      "unsaved_other": "{{count}} changes not saved",
+      "unusable": "The file c4visual.json cannot be read. An Expert can correct it in the editor."
     }
   },
   "audience": {
@@ -1961,7 +1996,9 @@
       "stepRenamed": "Rename the step “{{from}}” in {{name}} to “{{step}}”",
       "workspaceSettingChanged": {
         "currency": "Change workspace currency from {{before}} to {{after}}",
-        "fiscalYearStart": "Move the fiscal-year start from month {{before}} to month {{after}}"
+        "fiscalYearStart": "Move the fiscal-year start from month {{before}} to month {{after}}",
+        "workInstructionWarnings": "Change the warnings about missing work instructions for the company from “{{before}}” to “{{after}}”",
+        "workInstructionWarningsOf": "Change the warnings about missing work instructions for {{name}} from “{{before}}” to “{{after}}”"
       }
     },
     "errors": {
@@ -6879,9 +6916,12 @@
           "yes": "yes"
         },
         "workspaceSettings": {
+          "asTheCompany": "as the company",
           "currency": "Currency",
           "fiscalYearStart": "Fiscal-year start",
-          "title": "Workspace settings"
+          "title": "Workspace settings",
+          "workInstructionWarnings": "Warnings about missing work instructions",
+          "workInstructionWarningsOf": "Warnings about missing work instructions ({{name}})"
         }
       },
       "closed": {

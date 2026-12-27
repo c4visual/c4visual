@@ -23,7 +23,9 @@
   [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow)) and the section
   [Current decision](#current-decision); 2026-12-26, Markdown files
   ([ADR-0049](0049-documents-belong-to-processes-and-steps.md); see
-  [Update 2026-12-26](#update-2026-12-26-markdown-files)); 2026-12-27, a KeyUser merges a proposal that holds
+  [Update 2026-12-26](#update-2026-12-26-markdown-files)); 2026-12-27, a floor for admins
+  ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md); see
+  [Update 2026-12-27](#update-2026-12-27-a-floor-for-admins)); 2026-12-27, a KeyUser merges a proposal that holds
   nothing but documents of the own department ([ADR-0051](0051-departments-approve-their-own-documents.md); see
   [Update 2026-12-27](#update-2026-12-27-documents-of-a-department))
 - **Exception:** [ADR-0035](0035-read-only-demo-refs.md#not-a-write-channel): the load of the read-only demo refs `refs/demo/*` writes the image's demo layer outside
@@ -60,7 +62,8 @@ Rewrite it with every update ([the ADR rule](README.md)).
   [ADR-0041](0041-keyuser-fields-of-department-data.md), ADR-0046 and ADR-0051. A workflow's floor beside it only
   narrows: "Experts and admins only" goes through `requireReviewer`, "REST only" through
   `requireRest`; the other floors stay with their step and are listed in
-  [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow).
+  [Update 2026-12-24](#update-2026-12-24-role-floors-of-a-workflow), the one for admins in
+  [Update 2026-12-27](#update-2026-12-27-a-floor-for-admins).
 - **One audit port** records every ref update, 365 days by default.
 
 ## Context
@@ -681,6 +684,20 @@ Update 2026-12-26 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), 
 - **Case twins:** a text already in the repository is a twin only for another text. An old README in a
   folder spelled otherwise never refuses the save or the merge of a `.c4v` file.
 - **Before:** `c4visual.json`, `*.c4v` and `*.bpmn` were the only workspace files.
+
+## Update 2026-12-27 (a floor for admins)
+
+Update 2026-12-27 ([ADR-0050](0050-missing-instruction-warning-follows-the-department.md), #604): the route
+`setInstructionWarnings` changes one setting in `c4visual.json` on `main`. Beside loading the demo company, it
+is the only write of workspace content for admins only.
+
+- **The floor:** the route's role `admin`, from a login session only. It narrows, as every floor does:
+  `authorizeChange` is asked for the `commit` as well.
+- **It protects the page, not the file.** Experts commit `c4visual.json` as before, in the editor, by upload
+  and over git.
+- **Everything else stays:** the server plans the change, plans it again when `main` has moved, and checks
+  the gate. One save is one commit with the origin `form` and one `ref-update` event.
+- **Before:** the floors were for KeyUsers and up, for Experts and admins, or for the author.
 
 ## Update 2026-12-27 (documents of a department)
 

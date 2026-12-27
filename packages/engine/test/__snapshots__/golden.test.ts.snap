@@ -4962,5 +4962,8 @@ Die Fakturierung übernimmt der Vertriebsinnendienst.",
       ],
     },
   },
+  "workInstructionWarnings": {
+    "company": "always",
+  },
 }
 `;
