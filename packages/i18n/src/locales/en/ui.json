@@ -524,6 +524,7 @@
         "pictures": "Pictures",
         "processComments": "Process comments",
         "proposals": "Proposals",
+        "readerReports": "Reports from readers",
         "reviewStatus": "Process status",
         "roleAssignments": "Direct roles",
         "roleMappings": "Role mapping",
@@ -623,6 +624,8 @@
         "proposalEdited": "changed in proposal {{proposal}}: {{fields}}",
         "proposalMerged": "merged proposal {{proposal}} into <code>{{ref}}</code>",
         "proposalRedacted": "redacted in proposal {{proposal}}: {{fields}}",
+        "readerReportDeleted": "deleted a report about {{place}} for good",
+        "readerReportHelp": "changed the help in the dialog “Wrong or missing?”",
         "refChanged": "changed <code>{{ref}}</code>",
         "refCreated": "created <code>{{ref}}</code>",
         "refDeleted": "deleted <code>{{ref}}</code>",
@@ -1063,6 +1066,18 @@
       "uses": "Named in:"
     },
     "publicDemoVisitor": "Public demo visitor",
+    "readerReports": {
+      "help": "Where to get help?",
+      "helpHint": "Shown in the dialog. Without an entry the line is left out.",
+      "link": "Link",
+      "linkInvalid": "Enter an address that starts with https://, http:// or mailto:.",
+      "note": "The reports themselves stand at their document, step or system. Who wrote them is stored nowhere.",
+      "saved": "Saved.",
+      "subtitle": "With “Wrong or missing?” readers report mistakes and gaps without their name. Tell them here where to get help at once.",
+      "text": "Text",
+      "textExample": "IT hotline, phone 4711",
+      "title": "Reports from readers"
+    },
     "remove": {
       "cancel": "Cancel",
       "confirm": "Remove",
@@ -1135,6 +1150,7 @@
       "mirror": "Mirror",
       "people": "People",
       "pictures": "Pictures",
+      "readerReports": "Reports",
       "roleAssignments": "Direct roles",
       "roleMappings": "Role mapping",
       "workInstructions": "Work instructions"
@@ -7654,6 +7670,98 @@
       "proposals": "Proposals",
       "proposalsCount": "Proposals · {{count}}"
     }
+  },
+  "readerReports": {
+    "about": "It is about",
+    "action": {
+      "correct": "Correct the document",
+      "delete": "Delete for good …",
+      "dismiss": "Dismiss",
+      "done": "Done",
+      "element": "Open in editor",
+      "more": "More actions for this report",
+      "pass": "Pass on …",
+      "process": "Edit process",
+      "reopen": "Open again"
+    },
+    "answer": {
+      "fromReport": "Made from a report about “{{name}}”.",
+      "merged": "The change made from this report is in. Is it settled?",
+      "open": "A proposal was made from this report. It is not merged yet.",
+      "proposal": "Proposal #{{number}}"
+    },
+    "button": "Wrong or missing?",
+    "cancel": "Cancel",
+    "close": {
+      "confirm": "Report is settled",
+      "help": "The text is saved. As long as the report is open, every reader sees that something is wrong or missing.",
+      "keep": "Leave it open",
+      "title": "Does this settle the report?"
+    },
+    "delete": {
+      "confirm": "Delete for good",
+      "help": "The report is then gone for everyone and does not come back. The audit log records who deleted it, but not its text. It stays in backups of the database until you delete those.",
+      "title": "Delete this report for good?"
+    },
+    "gone": {
+      "element": "What this is about no longer exists in {{ref}}.",
+      "step": "This step no longer exists in {{ref}}."
+    },
+    "help": "Where to get help?",
+    "hideClosed": "Hide closed ones",
+    "kind": {
+      "missing": "Something is missing",
+      "wrong": "Something is wrong"
+    },
+    "kindQuestion": "What is it?",
+    "left_one": "{{count}} character left",
+    "left_other": "{{count}} characters left",
+    "lostHint": "The document or element they are about no longer exists here.",
+    "lost_one": "{{count}} report without a place",
+    "lost_other": "{{count}} reports without a place",
+    "noName": "Your name is not stored.",
+    "noPersonalData": "Please leave out names and customer data.",
+    "noSupport": "This is no support request. You will get no reply.",
+    "open_one": "{{count}} report open, from {{date}}",
+    "open_other": "{{count}} reports open, the latest from {{date}}",
+    "panelHint": "From readers, without names. Only those who answer for this see the texts.",
+    "panel_one": "Reports ({{count}})",
+    "panel_other": "Reports ({{count}})",
+    "pass": {
+      "confirm": "Pass on",
+      "experts": "Experts",
+      "help": "The report goes to the key users of the department. If it has none, the Experts see it.",
+      "title": "Pass this report on",
+      "to": "To"
+    },
+    "problem": {
+      "failed": "That did not work. Your text is still here, please try again.",
+      "outdated": "This version has changed. Load the page again and check whether it is still true.",
+      "placeFull": "So many reports are open here that no more can be added. Those who answer for it know.",
+      "tooMany": "You sent a great many reports in the last hour. Try again later.",
+      "write": "That did not work. Somebody else may have changed the report in the meantime."
+    },
+    "read": "{{day}}, read in {{version}}",
+    "send": "Send",
+    "sending": "Sending …",
+    "sent": {
+      "close": "Close",
+      "text": "Those who answer for this see it now. Until it is settled, everyone sees at this place that a report is open.",
+      "title": "Thank you, your report has arrived."
+    },
+    "showClosed_one": "Show {{count}} closed one",
+    "showClosed_other": "Show {{count}} closed ones",
+    "state": {
+      "dismissed": "Dismissed",
+      "done": "Done",
+      "open": "Open"
+    },
+    "text": "What is wrong or missing?",
+    "title": "Wrong or missing?",
+    "toDepartment": "to {{name}}",
+    "toExperts": "to the Experts",
+    "whatIsSent": "Only this is sent: your text, what you chose above, the version you are reading ({{version}}) and today’s date without the time.",
+    "writtenFrom": "Report ({{kind}}):"
   },
   "ref": {
     "asIs": "As-is",

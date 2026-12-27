@@ -1440,6 +1440,24 @@ async function findsDocument(cookie, label) {
   );
 }
 
+/**
+ * Reports a gap at the example's work instruction (ADR-0052) and answers how many are open there; `null` from a release
+ * before 0.6.1, which has no such route.
+ */
+async function reportAsReader(cookie, commit) {
+  const url = "/api/v1/refs/main/reader-reports";
+  const body = { kind: "missing", text: "Wohin mit der Palette?", element: DOCUMENT, commit };
+  const sent = await request("POST", url, { cookie, body });
+  if (sent.status === 404) return null;
+  check(sent.status === 204, "a reader's report is stored");
+  return openReports(cookie);
+}
+
+/** The open reports of `main` by place, as every reader sees them. */
+async function openReports(cookie) {
+  return (await request("GET", "/api/v1/refs/main/reader-reports/open", { cookie })).json.open;
+}
+
 /** Fills the running release through its own API; returns what the upgrade must keep. */
 async function fillRelease() {
   const cookie = await login();
@@ -1455,6 +1473,7 @@ async function fillRelease() {
   const picture = await storePicture(cookie);
   const document = await documentApproval(cookie);
   const confirmation = document === null ? null : await confirmDocument(cookie);
+  const reports = await reportAsReader(cookie, pushed);
   return {
     cookie,
     account,
@@ -1468,6 +1487,7 @@ async function fillRelease() {
     picture,
     document,
     confirmation,
+    reports,
   };
 }
 
@@ -1531,6 +1551,11 @@ async function checkUpgraded(before) {
     );
   }
   await readWordFile(cookie, "upgrade");
+  const reports = before.reports ?? (await reportAsReader(cookie, before.main));
+  check(
+    reports.length === 1 && isDeepStrictEqual(await openReports(cookie), reports),
+    "upgrade: a reader's report is open at its document",
+  );
 
   let head = before.main;
   for (const { number, head: expectedHead } of [

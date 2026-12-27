@@ -279,6 +279,13 @@ instructions, so you decide who gets this warning: **Administration → „Work 
 - **Who may change it:** the page is for admins. Experts can still change the file itself in the editor. Each
   save is in the audit log and in the history of `main`.
 
+## Help for readers
+
+With „Wrong or missing?“ („Stimmt nicht oder fehlt?“) readers report mistakes in instructions. They get no reply, so the
+dialog can say where to get help at once: **Administration → „Reports“** („Hinweise“). Enter a text, such as the phone number
+of the IT hotline, a link, or both. A link starts with `https://`, `http://` or `mailto:`. Without an entry the line is left
+out. What happens with the reports is in [Work through the reports of readers](../use/keep-your-department-current.md#work-through-the-reports-of-readers).
+
 ## Colours
 
 „Colour by“ („Einfärben nach“) on the landscape colours the systems by a property, and on the

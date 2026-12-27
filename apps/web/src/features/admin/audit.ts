@@ -292,6 +292,9 @@ export type AuditWhat =
       readonly key: "pictureRemoved" | "pictureRemovedUnused" | "pictureAllowed";
       readonly hash: string;
     }
+  /** A report of a reader deleted for good (ADR-0052): the place it was about, never its text. */
+  | { readonly key: "readerReportDeleted"; readonly place: string }
+  | { readonly key: "readerReportHelp" }
   | { readonly key: "unknown" };
 
 const PICTURE_WHAT = {
@@ -496,6 +499,17 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
       return entry.documentConfirmation == null
         ? { key: "unknown" }
         : { key: "documentConfirmed", document: entry.documentConfirmation.document };
+    case "reader-report-help":
+      return { key: "readerReportHelp" };
+    case "reader-report-delete":
+      return entry.readerReport == null
+        ? { key: "unknown" }
+        : {
+            key: "readerReportDeleted",
+            place: [entry.readerReport.element, entry.readerReport.step]
+              .filter((part) => part !== null)
+              .join(" · "),
+          };
     case "picture":
       return entry.picture == null
         ? { key: "unknown" }

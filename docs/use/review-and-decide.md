@@ -361,6 +361,8 @@ process page; **rejected** says it will not be done. MCP clients read the same l
 | Set a process comment's state | | Processes of own department | ✓ |
 | Set a process's review status, without a proposal | | Processes of own department | ✓ |
 | Read the overview **Comments** | | | ✓ |
+| Report with **Wrong or missing?** without a name | ✓ | ✓ | ✓ |
+| Read, settle, pass on and delete those reports | | Own department | ✓ |
 
 The server enforces these rules, whatever the view mode shows. An API token with the scopes read and
 propose never merges, declines or resolves, also for an Expert.

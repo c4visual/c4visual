@@ -75,6 +75,7 @@ const KIND_LABELS = {
   "review-status": "admin.audit.kind.reviewStatus",
   pictures: "admin.audit.kind.pictures",
   documents: "admin.audit.kind.documents",
+  "reader-reports": "admin.audit.kind.readerReports",
 } as const satisfies Record<AuditKind, string>;
 
 /** Company data goes into the sentences escaped, and is shown unescaped (no HTML from it). */
@@ -609,6 +610,8 @@ function whatValues(
     case "pictureRemovedUnused":
     case "pictureAllowed":
       return { hash: what.hash };
+    case "readerReportDeleted":
+      return { place: what.place };
     case "colourProfileCreated":
     case "colourProfileUpdated":
     case "colourProfileDeleted":
@@ -636,6 +639,7 @@ function whatValues(
     case "mailTested":
     case "signedInLocal":
     case "signedInOidc":
+    case "readerReportHelp":
     case "unknown":
       return {};
   }

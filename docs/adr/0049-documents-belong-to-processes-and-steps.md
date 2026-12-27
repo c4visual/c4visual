@@ -278,7 +278,7 @@ More will attach to a step later. Each ADR that adds something answers five ques
 | Which department or role answers for it? | The department that owns the process; IT in the catalog |
 | What makes it valid? | The version on `main`, with an approval for its text and the facts of its step; for a document with `url`, the other system |
 | When does it end? | With its declaration. No expiry date; from 0.6.1 it says by itself that its step has changed |
-| How is a mistake reported? | In 0.6.0 as a comment on the process or step on `main` (ADR-0044); for a system guide or a document of the whole department there is no way yet. From 0.6.1 on the document's page (#572) |
+| How is a mistake reported? | In 0.6.0 as a comment on the process or step on `main` (ADR-0044); for a system guide or a document of the whole department there is no way yet. From 0.6.1 on at the document, step or system itself, without a name ([ADR-0052](0052-readers-report-mistakes-without-a-name.md)) |
 
 ## Not in this version
 

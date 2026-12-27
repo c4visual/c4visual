@@ -386,6 +386,8 @@ wird. MCP-Clients lesen dieselbe Liste mit `list_process_comments`
 | Den Status eines Prozesskommentars setzen | | Prozesse der eigenen Abteilung | ✓ |
 | Den Status eines Prozesses setzen, ohne Vorschlag | | Prozesse der eigenen Abteilung | ✓ |
 | Die Übersicht **Kommentare** lesen | | | ✓ |
+| Mit **Stimmt nicht oder fehlt?** einen Hinweis geben, ohne Namen | ✓ | ✓ | ✓ |
+| Diese Hinweise lesen, erledigen, weitergeben und löschen | | Eigene Abteilung | ✓ |
 
 Der Server setzt diese Regeln durch, was auch immer der Ansichtsmodus zeigt. Ein API-Token mit den
 Bereichen Lesen und Vorschlagen übernimmt, lehnt ab und löst nie etwas, auch nicht für einen Experten.

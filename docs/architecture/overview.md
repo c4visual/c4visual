@@ -60,7 +60,8 @@ flowchart LR
   documents). Can be rebuilt from git, except the app data:
   users and roles, local accounts, MCP connections, proposal metadata and comments, comments on
   processes and steps (`element_comments`, [ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)),
-  colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
+  the reports of readers, without who sent them (`reader_reports`,
+  [ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)), colour profiles (`colour_profiles`, [ADR-0039](../adr/0039-colour-profiles-are-app-settings.md)), AI
   settings, the pictures and approvals of documents (`pictures`, `document_approvals`, `document_facts`,
   `document_confirmations`,
   [ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)), Word files on their way to becoming
@@ -331,6 +332,8 @@ engine.
 |---|:-:|:-:|:-:|:-:|
 | Read the whole company model, all refs | ✓ | ✓ | ✓ | ✓ |
 | Comment | ✓ | ✓ | ✓ | ✓ |
+| Report a mistake without a name ([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)) | ✓ | ✓ | ✓ | ✓ |
+| Read and settle such reports, KeyUsers those of own department | | ✓ | ✓ | ✓ |
 | Propose changes to own department(s) | | ✓ | ✓ | ✓ |
 | Commit the review status of own department's processes ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)) | | ✓ | ✓ | ✓ |
 | Upload / commit to `main` and scenarios, merge proposals | | | ✓ | ✓ |

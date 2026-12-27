@@ -6,8 +6,8 @@ import { InterviewBriefingAction, InterviewBriefingVersionNumber } from "./inter
 import { LocalAccountAction } from "./local-accounts";
 import { MailKind } from "./mail";
 import { PictureAction, PictureHash } from "./pictures";
-import { IsoDateTime, queryList } from "./primitives";
-import { ProcessCommentId, ProcessKeySchema } from "./process-comments";
+import { ElementKeySchema, IsoDateTime, queryList } from "./primitives";
+import { ProcessCommentId, ProcessKeySchema, ProcessStepId } from "./process-comments";
 import {
   CommentId,
   ProposalEditableField,
@@ -15,6 +15,7 @@ import {
   ProposalRedactableField,
   ProposalStatus,
 } from "./proposals";
+import { ReaderReportId, ReaderReportState } from "./reader-reports";
 import { UserRole } from "./roles";
 import { TokenScope } from "./scopes";
 
@@ -47,8 +48,10 @@ import { TokenScope } from "./scopes";
  * changes of a process's review status (`process-review-status`, #402, ADR-0046: the process
  * key, the old and new status, the actor's role, the ref and the commit; never the process's
  * name) and pictures an admin removed or allowed again (`picture`, ADR-0049: the action and the
- * hash) and documents somebody confirmed with „Gilt weiterhin“ (`document-confirmation`, #571: the document's key, the
- * ref, its head and how the text reads since; never the text or its name). One event per action except collapsed failed sign-ins.
+ * hash), documents somebody confirmed with „Gilt weiterhin“ (`document-confirmation`, #571: the document's key, the
+ * ref, its head and how the text reads since; never the text or its name), reports of readers deleted for good
+ * (`reader-report-delete`, ADR-0052: id, place and state, never the text; that somebody reports is never recorded)
+ * and changes of the help shown to them (`reader-report-help`). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -83,6 +86,8 @@ export const AUDIT_EVENT_TYPES = [
   "process-review-status",
   "picture",
   "document-confirmation",
+  "reader-report-delete",
+  "reader-report-help",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -98,7 +103,8 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `mail` = `mail-queue` and `mail-test` (ADR-0036); `local-accounts` = `local-account` (ADR-0038);
  * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
  * (ADR-0044); `review-status` = `process-review-status` (#402); `pictures` = `picture` (ADR-0049);
- * `documents` = `document-confirmation` (#571).
+ * `documents` = `document-confirmation` (#571); `reader-reports` = `reader-report-delete` and
+ * `reader-report-help` (ADR-0052).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -117,6 +123,7 @@ export const AUDIT_KINDS = [
   "review-status",
   "pictures",
   "documents",
+  "reader-reports",
 ] as const;
 
 export const AuditKind = z.enum(AUDIT_KINDS);
@@ -469,6 +476,16 @@ export const AuditDocumentConfirmation = z.object({
 
 export type AuditDocumentConfirmation = z.infer<typeof AuditDocumentConfirmation>;
 
+/** The report of a reader a `reader-report-delete` event deleted (ADR-0052): never its text. */
+export const AuditReaderReport = z.object({
+  id: ReaderReportId,
+  element: ElementKeySchema,
+  step: ProcessStepId.nullable(),
+  state: ReaderReportState,
+});
+
+export type AuditReaderReport = z.infer<typeof AuditReaderReport>;
+
 /**
  * One audit event. Every event has `actor` (`null`: the server itself, e.g. tokens revoked at
  * startup because their sign-in provider is gone), `token` (when an API token acted) and
@@ -485,7 +502,8 @@ export type AuditDocumentConfirmation = z.infer<typeof AuditDocumentConfirmation
  * `process-comment-delete` events `processComment`, `value-stream-report` events
  * `valueStreamReport`, `value-stream-report-schedule` events `valueStreamReportSchedule` and
  * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`, `picture` events
- * `picture`, `document-confirmation` events `ref`, `new` (the head) and `documentConfirmation`.
+ * `picture`, `document-confirmation` events `ref`, `new` (the head) and `documentConfirmation`,
+ * `reader-report-delete` events `readerReport`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -543,6 +561,8 @@ export const AuditEntry = z.object({
   picture: AuditPicture.nullable().optional(),
   /** Set on a `document-confirmation` event only (#571); left out on every other event. */
   documentConfirmation: AuditDocumentConfirmation.nullable().optional(),
+  /** Set on a `reader-report-delete` event only (ADR-0052); left out on every other event. */
+  readerReport: AuditReaderReport.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

@@ -19,6 +19,8 @@ Beschriftungen der Oberfläche stehen in `„…“`, so wie die deutsche Oberfl
 - Die Logs enthalten Benutzer-IDs, nie Namen, Passwörter, Tokens oder Modellinhalte. Die
   `remoteAddress` jeder Anfrage ist die verbindende Adresse: hinter dem Reverse Proxy die des
   Proxys, es sei denn, `C4V_TRUST_PROXY` nennt ihn ([Reverse Proxy](install.md#reverse-proxy)).
+- Ein [Hinweis eines Lesers](#in-einem-hinweis-eines-lesers) hinterlässt keine Zeile für seine Anfrage. Ein abgelehnter oder
+  fehlgeschlagener steht als `refused` mit Route und Status im Log, ohne Person und Adresse.
 - Eine Warnung wert sind: `audit record failed` (error: ein Protokolleintrag konnte nicht
   gespeichert werden, die Änderung, die er festhält, bleibt bestehen), `mirror push failed` (warn:
   siehe [Push-Spiegelung](git-and-mirror.md#push-spiegelung)),
@@ -353,6 +355,9 @@ Nach den Arten des Filters „Art“:
 - **„Prozesskommentare“:** jeder gelöschte Kommentar an einem Prozess oder jede gelöschte
   Antwort: die Person, die ID des Kommentars, die der Antwort und der Prozess, nie der Text
   ([Kommentare an Prozessen](../../adr/0044-comments-on-processes-are-app-data.md)).
+- **„Hinweise von Lesern“:** jeder endgültig gelöschte Hinweis, mit der Person, die ihn gelöscht hat, und der Stelle, um die es
+  ging, nie der Text; und jede Änderung von „Wo gibt es Hilfe?“. Dass jemand einen Hinweis gesendet hat, wird nicht
+  festgehalten.
 
 Ein Eintrag, der fehlschlägt, wird auf der Stufe error protokolliert (`audit record failed`), und die
 Änderung, die er festhält, bleibt bestehen.
@@ -463,6 +468,18 @@ werden in der Datenbank geleert, und jedes Löschen ist ein Ereignis im Protokol
 Prozess, nie der Text). Diese Kommentare erreichen nie eine E-Mail oder den KI-Anbieter
 ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)). Datenbanksicherungen von vorher
 enthalten den Text noch, bis sie ausrotiert sind.
+
+### In einem Hinweis eines Lesers
+
+Mit „Stimmt nicht oder fehlt?“ meldet jeder Leser einen Fehler oder eine Lücke ohne seinen Namen
+([ADR-0052](../../adr/0052-readers-report-mistakes-without-a-name.md)). Weder Name noch Adresse noch Uhrzeit werden gespeichert, nur der
+Tag. Im Text selbst kann ein Name stehen: Ein Key-User der Abteilung, ein Experte oder ein Admin löscht einen solchen Hinweis mit
+„Endgültig löschen …“ im Menü des Hinweises. Das Protokoll hält das Löschen ohne den Text fest. Datenbanksicherungen von vorher
+enthalten ihn noch, bis sie ausrotiert sind.
+
+Wer einen Hinweis geschrieben hat, lässt sich trotzdem erraten, an seinen Worten oder am Zeitpunkt. Das Server-Log nennt, wer wann welche Seite
+geöffnet hat: Auch ein Admin, der eine Seite live beobachtet und das Log liest, könnte darauf kommen. Sagen Sie das bei der Einführung, auch dem Betriebsrat. Steht ein Reverse
+Proxy davor, prüfen Sie, was dessen Zugriffslog aufbewahrt.
 
 ### Git behält seine Historie
 

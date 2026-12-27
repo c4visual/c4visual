@@ -35,6 +35,7 @@ const COMMIT = "5555555555555555555555555555555555555555";
 const HASH = "b".repeat(64);
 const SCENARIO = "scenario/neues-erp";
 const PROPOSAL = "proposal/7";
+const SNAPSHOT = "snapshot/ist";
 
 /** Drawn from the right to the left in the file: the order is the flow's, not the file's or the ids'. */
 const BPMN = `<?xml version="1.0" encoding="UTF-8"?>
@@ -536,8 +537,9 @@ describe("„Anleitungen“ in the rail", () => {
     const steps = screen.getByRole("region", { name: "Ablauf" });
     await user.click(within(steps).getByRole("button", { name: /Melden/ }));
     expect(cards()).toEqual([]);
+    // Under it only the way to say that one is missing (#572).
     expect(within(rail()).getByRole("group", { name: "Anleitungen" }).textContent).toBe(
-      "Schritt „Melden“Alle Anleitungen (2)",
+      "Schritt „Melden“Alle Anleitungen (2)Stimmt nicht oder fehlt?",
     );
   });
 });
@@ -576,7 +578,7 @@ describe("the marks", () => {
 });
 
 describe("where comments are not shown", () => {
-  test("a scenario's rail holds the instructions alone, a process without any has none", async () => {
+  test("a scenario's rail holds the instructions alone, also for a process without any, where one can be reported", async () => {
     const { unmount } = await open({ ref: SCENARIO });
     const region = screen.getByRole("region", { name: "Anleitungen" });
     expect(within(region).getByRole("heading", { level: 2 }).textContent).toBe("Anleitungen (7)");
@@ -588,8 +590,13 @@ describe("where comments are not shown", () => {
     ).toBe("/r/scenario%2Fneues-erp/e/documents/document%3Avertrieb.pruefen");
     unmount();
     const other = await open({ ref: SCENARIO, process: "still" });
-    expect(document.querySelector("[data-process-rail]")).toBeNull();
+    const empty = screen.getByRole("region", { name: "Anleitungen" });
+    expect(within(empty).getByRole("button", { name: "Stimmt nicht oder fehlt?" })).toBeTruthy();
     other.unmount();
+    // A snapshot can be neither corrected nor reported on.
+    const old = await open({ ref: SNAPSHOT, process: "still" });
+    expect(document.querySelector("[data-process-rail]")).toBeNull();
+    old.unmount();
     await open({ ref: SCENARIO, process: "leer" });
     expect(document.querySelector("[data-no-instruction]")).toBeTruthy();
   });

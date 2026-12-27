@@ -72,6 +72,14 @@ existing files.
 
 ### Added
 
+- **Readers say that something is wrong or missing, without their name.** „Stimmt nicht oder fehlt?“ („Wrong or missing?“)
+  stands on every document, beside a process's diagram and on the page of a system, module or interface, for every signed-in
+  reader. The key users of the department read the report, for systems and interfaces the Experts, and correct the
+  document or write the missing one straight from it. Everyone else sees only that reports are open. C4visual stores neither the name nor
+  the time, only the day; people may still guess who wrote a report, and an admin who watches live and reads the server log could work it out. An admin
+  can enter where to get help under Administration → „Reports“
+  ([Say that something is wrong or missing](docs/use/read-the-architecture.md#say-that-something-is-wrong-or-missing),
+  [Security overview](docs/operate/security.md), [ADR-0052](docs/adr/0052-readers-report-mistakes-without-a-name.md)) (#572).
 - **Review and approve a document.** A proposal shows a changed instruction as text to read, with new and removed passages
   marked and a changed picture beside the old one. A KeyUser of the department approves it there, asks back or declines, and
   finishes an own correction in one step with „Speichern und freigeben“. Everyone else sees which department can approve.

@@ -28,6 +28,7 @@ import { Route as AdminMailRouteImport } from "./../routes/admin.mail";
 import { Route as AdminMirrorRouteImport } from "./../routes/admin.mirror";
 import { Route as AdminPeopleRouteImport } from "./../routes/admin.people";
 import { Route as AdminPicturesRouteImport } from "./../routes/admin.pictures";
+import { Route as AdminReaderReportsRouteImport } from "./../routes/admin.reader-reports";
 import { Route as AdminRoleAssignmentsRouteImport } from "./../routes/admin.role-assignments";
 import { Route as AdminRoleMappingsRouteImport } from "./../routes/admin.role-mappings";
 import { Route as AdminWorkInstructionsRouteImport } from "./../routes/admin.work-instructions";
@@ -169,6 +170,11 @@ const AdminPeopleRoute = AdminPeopleRouteImport.update({
 const AdminPicturesRoute = AdminPicturesRouteImport.update({
   id: "/pictures",
   path: "/pictures",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminReaderReportsRoute = AdminReaderReportsRouteImport.update({
+  id: "/reader-reports",
+  path: "/reader-reports",
   getParentRoute: () => AdminRoute,
 } as any);
 const AdminRoleAssignmentsRoute = AdminRoleAssignmentsRouteImport.update({
@@ -428,6 +434,7 @@ export interface FileRoutesByFullPath {
   "/admin/mirror": typeof AdminMirrorRoute;
   "/admin/people": typeof AdminPeopleRoute;
   "/admin/pictures": typeof AdminPicturesRoute;
+  "/admin/reader-reports": typeof AdminReaderReportsRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
   "/admin/work-instructions": typeof AdminWorkInstructionsRoute;
@@ -493,6 +500,7 @@ export interface FileRoutesByTo {
   "/admin/mirror": typeof AdminMirrorRoute;
   "/admin/people": typeof AdminPeopleRoute;
   "/admin/pictures": typeof AdminPicturesRoute;
+  "/admin/reader-reports": typeof AdminReaderReportsRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
   "/admin/work-instructions": typeof AdminWorkInstructionsRoute;
@@ -560,6 +568,7 @@ export interface FileRoutesById {
   "/admin/mirror": typeof AdminMirrorRoute;
   "/admin/people": typeof AdminPeopleRoute;
   "/admin/pictures": typeof AdminPicturesRoute;
+  "/admin/reader-reports": typeof AdminReaderReportsRoute;
   "/admin/role-assignments": typeof AdminRoleAssignmentsRoute;
   "/admin/role-mappings": typeof AdminRoleMappingsRoute;
   "/admin/work-instructions": typeof AdminWorkInstructionsRoute;
@@ -630,6 +639,7 @@ export interface FileRouteTypes {
     | "/admin/mirror"
     | "/admin/people"
     | "/admin/pictures"
+    | "/admin/reader-reports"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
     | "/admin/work-instructions"
@@ -695,6 +705,7 @@ export interface FileRouteTypes {
     | "/admin/mirror"
     | "/admin/people"
     | "/admin/pictures"
+    | "/admin/reader-reports"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
     | "/admin/work-instructions"
@@ -761,6 +772,7 @@ export interface FileRouteTypes {
     | "/admin/mirror"
     | "/admin/people"
     | "/admin/pictures"
+    | "/admin/reader-reports"
     | "/admin/role-assignments"
     | "/admin/role-mappings"
     | "/admin/work-instructions"
@@ -956,6 +968,13 @@ declare module "@tanstack/react-router" {
       path: "/pictures";
       fullPath: "/admin/pictures";
       preLoaderRoute: typeof AdminPicturesRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/reader-reports": {
+      id: "/admin/reader-reports";
+      path: "/reader-reports";
+      fullPath: "/admin/reader-reports";
+      preLoaderRoute: typeof AdminReaderReportsRouteImport;
       parentRoute: typeof AdminRoute;
     };
     "/admin/role-assignments": {
@@ -1317,6 +1336,7 @@ interface AdminRouteChildren {
   AdminMirrorRoute: typeof AdminMirrorRoute;
   AdminPeopleRoute: typeof AdminPeopleRoute;
   AdminPicturesRoute: typeof AdminPicturesRoute;
+  AdminReaderReportsRoute: typeof AdminReaderReportsRoute;
   AdminRoleAssignmentsRoute: typeof AdminRoleAssignmentsRoute;
   AdminRoleMappingsRoute: typeof AdminRoleMappingsRoute;
   AdminWorkInstructionsRoute: typeof AdminWorkInstructionsRoute;
@@ -1333,6 +1353,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminMirrorRoute: AdminMirrorRoute,
   AdminPeopleRoute: AdminPeopleRoute,
   AdminPicturesRoute: AdminPicturesRoute,
+  AdminReaderReportsRoute: AdminReaderReportsRoute,
   AdminRoleAssignmentsRoute: AdminRoleAssignmentsRoute,
   AdminRoleMappingsRoute: AdminRoleMappingsRoute,
   AdminWorkInstructionsRoute: AdminWorkInstructionsRoute,

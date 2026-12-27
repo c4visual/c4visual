@@ -524,6 +524,7 @@
         "pictures": "Bilder",
         "processComments": "Prozesskommentare",
         "proposals": "Vorschläge",
+        "readerReports": "Hinweise von Lesern",
         "reviewStatus": "Prozessstatus",
         "roleAssignments": "Direkte Rollen",
         "roleMappings": "Rollen-Zuordnung",
@@ -623,6 +624,8 @@
         "proposalEdited": "hat in Vorschlag {{proposal}} geändert: {{fields}}",
         "proposalMerged": "hat Vorschlag {{proposal}} in <code>{{ref}}</code> übernommen",
         "proposalRedacted": "hat in Vorschlag {{proposal}} geschwärzt: {{fields}}",
+        "readerReportDeleted": "hat einen Hinweis zu {{place}} endgültig gelöscht",
+        "readerReportHelp": "hat die Hilfe im Dialog „Stimmt nicht oder fehlt?“ geändert",
         "refChanged": "hat <code>{{ref}}</code> geändert",
         "refCreated": "hat <code>{{ref}}</code> angelegt",
         "refDeleted": "hat <code>{{ref}}</code> gelöscht",
@@ -1063,6 +1066,18 @@
       "uses": "Genannt in:"
     },
     "publicDemoVisitor": "Gast der öffentlichen Demo",
+    "readerReports": {
+      "help": "Wo gibt es Hilfe?",
+      "helpHint": "Steht im Dialog. Ohne Eintrag fehlt die Zeile.",
+      "link": "Link",
+      "linkInvalid": "Geben Sie eine Adresse ein, die mit https://, http:// oder mailto: beginnt.",
+      "note": "Die Hinweise selbst stehen bei ihrem Dokument, Schritt oder System. Wer sie geschrieben hat, wird nirgends gespeichert.",
+      "saved": "Gespeichert.",
+      "subtitle": "Leser melden mit „Stimmt nicht oder fehlt?“ Fehler und Lücken, ohne ihren Namen. Sagen Sie ihnen hier, wo sie sofort Hilfe bekommen.",
+      "text": "Text",
+      "textExample": "Hotline der IT, Telefon 4711",
+      "title": "Hinweise von Lesern"
+    },
     "remove": {
       "cancel": "Abbrechen",
       "confirm": "Entfernen",
@@ -1135,6 +1150,7 @@
       "mirror": "Spiegelung",
       "people": "Personen",
       "pictures": "Bilder",
+      "readerReports": "Hinweise",
       "roleAssignments": "Direkte Rollen",
       "roleMappings": "Rollen-Zuordnung",
       "workInstructions": "Arbeitsanweisungen"
@@ -7654,6 +7670,98 @@
       "proposals": "Vorschläge",
       "proposalsCount": "Vorschläge · {{count}}"
     }
+  },
+  "readerReports": {
+    "about": "Es geht um",
+    "action": {
+      "correct": "Dokument korrigieren",
+      "delete": "Endgültig löschen …",
+      "dismiss": "Verwerfen",
+      "done": "Erledigt",
+      "element": "Im Editor öffnen",
+      "more": "Weitere Aktionen zum Hinweis",
+      "pass": "Weitergeben …",
+      "process": "Prozess bearbeiten",
+      "reopen": "Wieder öffnen"
+    },
+    "answer": {
+      "fromReport": "Entstanden aus einem Hinweis zu „{{name}}“.",
+      "merged": "Die Änderung aus diesem Hinweis ist übernommen. Ist er damit erledigt?",
+      "open": "Aus diesem Hinweis ist ein Vorschlag entstanden, der noch nicht übernommen ist.",
+      "proposal": "Vorschlag #{{number}}"
+    },
+    "button": "Stimmt nicht oder fehlt?",
+    "cancel": "Abbrechen",
+    "close": {
+      "confirm": "Hinweis ist erledigt",
+      "help": "Der Text ist gespeichert. Solange der Hinweis offen ist, sehen alle Leser, dass etwas nicht stimmt oder fehlt.",
+      "keep": "Offen lassen",
+      "title": "Ist der Hinweis damit erledigt?"
+    },
+    "delete": {
+      "confirm": "Endgültig löschen",
+      "help": "Der Hinweis ist danach für alle weg und kommt nicht wieder. Das Protokoll hält fest, wer ihn gelöscht hat, aber nicht seinen Text. In Sicherungen der Datenbank bleibt er, bis Sie diese löschen.",
+      "title": "Hinweis endgültig löschen?"
+    },
+    "gone": {
+      "element": "In {{ref}} gibt es das nicht mehr, worum es hier geht.",
+      "step": "Diesen Schritt gibt es in {{ref}} nicht mehr."
+    },
+    "help": "Wo gibt es Hilfe?",
+    "hideClosed": "Geschlossene ausblenden",
+    "kind": {
+      "missing": "Etwas fehlt",
+      "wrong": "Etwas stimmt nicht"
+    },
+    "kindQuestion": "Was ist es?",
+    "left_one": "Noch {{count}} Zeichen",
+    "left_other": "Noch {{count}} Zeichen",
+    "lostHint": "Das Dokument oder Element, um das es geht, gibt es hier nicht mehr.",
+    "lost_one": "{{count}} Hinweis ohne Stelle",
+    "lost_other": "{{count}} Hinweise ohne Stelle",
+    "noName": "Ihr Name wird nicht gespeichert.",
+    "noPersonalData": "Bitte keine Namen und keine Kundendaten.",
+    "noSupport": "Das ist keine Support-Anfrage. Sie bekommen keine Antwort.",
+    "open_one": "{{count}} Hinweis offen, vom {{date}}",
+    "open_other": "{{count}} Hinweise offen, zuletzt am {{date}}",
+    "panelHint": "Von Lesern, ohne Namen. Nur wer dafür zuständig ist, sieht die Texte.",
+    "panel_one": "Hinweise ({{count}})",
+    "panel_other": "Hinweise ({{count}})",
+    "pass": {
+      "confirm": "Weitergeben",
+      "experts": "Experten",
+      "help": "Der Hinweis geht an die Key-User der Abteilung. Hat sie keine, sehen ihn die Experten.",
+      "title": "Hinweis weitergeben",
+      "to": "An"
+    },
+    "problem": {
+      "failed": "Das hat nicht geklappt. Ihr Text ist noch da, versuchen Sie es noch einmal.",
+      "outdated": "Diese Version hat sich geändert. Laden Sie die Seite neu und sehen Sie nach, ob es noch stimmt.",
+      "placeFull": "Hier sind schon so viele Hinweise offen, dass keiner mehr dazukommen kann. Die Zuständigen wissen Bescheid.",
+      "tooMany": "Sie haben in der letzten Stunde sehr viele Hinweise gesendet. Versuchen Sie es später noch einmal.",
+      "write": "Das hat nicht geklappt. Vielleicht hat jemand anderes den Hinweis inzwischen geändert."
+    },
+    "read": "{{day}}, gelesen in {{version}}",
+    "send": "Senden",
+    "sending": "Wird gesendet …",
+    "sent": {
+      "close": "Schließen",
+      "text": "Wer dafür zuständig ist, sieht ihn jetzt. An dieser Stelle steht für alle, dass ein Hinweis offen ist, bis er erledigt ist.",
+      "title": "Danke, Ihr Hinweis ist da."
+    },
+    "showClosed_one": "{{count}} geschlossenen anzeigen",
+    "showClosed_other": "{{count}} geschlossene anzeigen",
+    "state": {
+      "dismissed": "Verworfen",
+      "done": "Erledigt",
+      "open": "Offen"
+    },
+    "text": "Was stimmt nicht oder fehlt?",
+    "title": "Stimmt nicht oder fehlt?",
+    "toDepartment": "an {{name}}",
+    "toExperts": "an die Experten",
+    "whatIsSent": "Gesendet werden nur Ihr Text, was Sie oben gewählt haben, die Version, die Sie gerade lesen ({{version}}), und das heutige Datum ohne Uhrzeit.",
+    "writtenFrom": "Hinweis ({{kind}}):"
   },
   "ref": {
     "asIs": "Ist-Stand",

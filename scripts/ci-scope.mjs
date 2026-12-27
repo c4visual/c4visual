@@ -274,6 +274,7 @@ export const UPGRADE_FILES = [
   "apps/server/src/proposals/**",
   "apps/server/src/pictures/**",
   "apps/server/src/documents/**",
+  "apps/server/src/reader-reports/**",
   "apps/server/src/word-imports/**",
   "packages/api-contract/src/**",
   "packages/workspace/src/git/**",

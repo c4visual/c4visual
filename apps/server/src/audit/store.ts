@@ -13,6 +13,7 @@ import {
   AuditPicture,
   AuditProcessComment,
   type AuditQuery,
+  AuditReaderReport,
   AuditReviewStatus,
   type AuditTransport,
   type AuditUser,
@@ -154,6 +155,7 @@ function rowOf(event: AuditEvent): NewAuditRow {
     case "ai-settings-change":
     case "mirror-sync":
     case "mail-test":
+    case "reader-report-help":
       return { ...acting, details: {} };
     case "ai-connection-check":
       // The outcome only: never the key, the model or a provider text.
@@ -232,6 +234,17 @@ function rowOf(event: AuditEvent): NewAuditRow {
       };
     case "picture":
       return { ...acting, details: { action: event.action, hash: event.hash } };
+    case "reader-report-delete":
+      // Never the text (ADR-0052).
+      return {
+        ...acting,
+        details: {
+          id: event.report,
+          element: event.element,
+          step: event.step,
+          state: event.state,
+        },
+      };
     case "document-confirmation":
       // The key only: never the document's name or text (#571).
       return {
@@ -323,6 +336,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
   "review-status": eq(auditEvents.type, "process-review-status"),
   pictures: eq(auditEvents.type, "picture"),
   documents: eq(auditEvents.type, "document-confirmation"),
+  "reader-reports": inArray(auditEvents.type, ["reader-report-delete", "reader-report-help"]),
 };
 
 /** Display names compare without case and accents, the same on every host. */
@@ -576,6 +590,7 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(event.type === "document-confirmation"
       ? { documentConfirmation: documentConfirmationOf(details) }
       : {}),
+    ...(event.type === "reader-report-delete" ? { readerReport: readerReportOf(details) } : {}),
     ...(event.type === "process-comment-delete"
       ? { processComment: processCommentOf(details) }
       : {}),
@@ -649,6 +664,12 @@ function documentConfirmationOf(
 ): AuditEntry["documentConfirmation"] {
   const confirmation = AuditDocumentConfirmation.safeParse(details);
   return confirmation.success ? confirmation.data : null;
+}
+
+/** The report of a `reader-report-delete` event (ADR-0052): never its text. */
+function readerReportOf(details: Record<string, unknown>): AuditEntry["readerReport"] {
+  const report = AuditReaderReport.safeParse(details);
+  return report.success ? report.data : null;
 }
 
 /** The process, statuses and role of a `process-review-status` event (#402). */

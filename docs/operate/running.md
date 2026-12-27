@@ -18,6 +18,8 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
 - Logs carry user ids, never names, passwords, tokens or model content. Each request's
   `remoteAddress` is the connecting address: behind the reverse proxy the proxy's, unless
   `C4V_TRUST_PROXY` names it ([Reverse proxy](install.md#reverse-proxy)).
+- A [report of a reader](#in-a-report-of-a-reader) leaves no request line. One that was refused or failed is logged as `refused`
+  with the route and the status, without a person or an address.
 - Worth an alert: `audit record failed` (error: an audit event could not be stored, the change it
   records stands), `mirror push failed` (warn: see [Push mirror](git-and-mirror.md#push-mirror)),
   `health check: database unavailable` and `database unavailable` (error: the database did not
@@ -318,6 +320,8 @@ By the types of the „Type“ filter:
 - **„Process comments“** („Prozesskommentare“): each deleted comment on a process or reply: the
   person, the comment's id, the reply's id and the process, never the text
   ([Comments on processes](../adr/0044-comments-on-processes-are-app-data.md)).
+- **„Reports from readers“** („Hinweise von Lesern“): each report deleted for good, with the person who deleted it and the
+  place it was about, never the text; and each change of „Where to get help?“. That somebody sent a report is not recorded.
 
 A record that fails is logged at error (`audit record failed`) and the change it records stands.
 
@@ -421,6 +425,18 @@ each delete is one event in the audit log (who and which process, never the text
 comments never reach a mail or the AI provider
 ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)). Database backups made before
 still hold the text until they are rotated out.
+
+### In a report of a reader
+
+With „Wrong or missing?“ („Stimmt nicht oder fehlt?“) every reader reports a mistake or a gap without their name
+([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)). Neither the name nor the address nor the time is stored, only the
+day. The text itself may hold a name: a key user of the department, an Expert or an admin deletes such a report with
+„Delete for good …“ („Endgültig löschen …“) in the menu of the report. The audit log records the deletion
+without the text. Database backups made before still hold it until they are rotated out.
+
+People may still guess who wrote a report, from its words or its moment. The server log names who opened which page and when, so an admin
+who watches a page live and reads the log could work it out as well. Say so when you introduce it, also to the works council. If a reverse proxy stands in front, check what its access
+log keeps.
 
 ### Git keeps its history
 
