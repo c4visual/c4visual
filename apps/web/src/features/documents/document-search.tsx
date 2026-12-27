@@ -39,7 +39,7 @@ export function useDocumentSearch(
   const current = asked && settled === query;
   const answer = useQuery({ ...documentSearchQuery(ref, query, options), enabled: current });
   return {
-    pending: asked && (!current || answer.isPending),
+    pending: asked && (!current || answer.isPending || answer.isPlaceholderData),
     failed: current && answer.isError,
     found: current ? answer.data : undefined,
   };

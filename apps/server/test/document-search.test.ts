@@ -308,26 +308,6 @@ describe("the index", () => {
     expect((await search("Bestellung")).hits).not.toEqual([]);
   });
 
-  test("so does one that waited too long for others' texts to be prepared", async () => {
-    const { app, cookie, search } = await start({ documentSearchWaitMs: 20 });
-    const gate = Promise.withResolvers<void>();
-    const reached = Promise.withResolvers<void>();
-    const { blobSizes } = app.models;
-    vi.spyOn(app.models, "blobSizes").mockImplementationOnce(async (contents) => {
-      reached.resolve();
-      await gate.promise;
-      return blobSizes.call(app.models, contents);
-    });
-    const sweep = app.documentSearch.sweep();
-    await reached.promise;
-    const busy = await post(app, cookie, "Bestellung");
-    expect(busy.statusCode, busy.body).toBe(503);
-    gate.resolve();
-    // The filling itself has no such limit.
-    await sweep;
-    expect((await search("Bestellung")).hits).not.toEqual([]);
-  });
-
   test("nothing is prepared or searched for a client that has gone", async () => {
     const { app, db } = await start();
     const compiled = await app.models.getCompiled("main");

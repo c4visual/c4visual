@@ -203,6 +203,25 @@ describe("„Anleitungen“", () => {
     ]);
   });
 
+  test("another list asks again, and what was found stays until the answer is there", async () => {
+    const { user, asked } = await open("/r/main/instructions", ({ without }) =>
+      answerOf(without === undefined ? [EINGANG, FEHLER] : [FEHLER]),
+    );
+    await pasteInto(user, await field(), "Wareneingang");
+    const region = await more();
+    await user.click(screen.getByRole("button", { name: /Testfälle/ }));
+    // The same element all the time.
+    expect(region.isConnected).toBe(true);
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await waitFor(() =>
+      expect([...region.querySelectorAll("li a")].map((link) => link.textContent)).toContain(
+        "Wareneingang",
+      ),
+    );
+    // No name on that list has the word, so nothing is left out.
+    expect(asked[1]).not.toHaveProperty("without");
+  });
+
   test("more names than the limit take no place from a document that has the word in its text", async () => {
     // As the server: names first, without those shown already, then the cut.
     const ranked: Hit[] = [

@@ -10,7 +10,7 @@ import type { Database } from "../db/client.ts";
 import { documentTexts } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
-import { KeyedLock, type KeyWait, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
+import { KeyedLock, KeyWaitTimeout } from "../proposals/keyed-lock.ts";
 import { type Schedule, schedule } from "../schedule.ts";
 import {
   fold,
@@ -43,7 +43,7 @@ const UNUSED_MS = 24 * 60 * 60_000;
 /** At most so many texts, and so many bytes of them, are read from git and written at once. */
 const FILL_BATCH = 50;
 const FILL_BYTES = 2 * 1024 * 1024;
-/** Longer nobody waits in a queue for the searches or the filling before their own. */
+/** Longer nobody waits in a queue for the searches before their own. */
 const WAIT_MS = 10_000;
 /** What a document's name counts beside its text, for each word. */
 const NAME_WEIGHT = 2;
@@ -140,7 +140,7 @@ export class DocumentSearch {
       ({ key }) => wanted?.has(key) ?? true,
     );
     if (words.length === 0 || documents.length === 0) return NOTHING;
-    const contents = await this.inTime(this.fill(commit, documents, { waitMs: this.waitMs, gone }));
+    const contents = await this.fill(commit, documents, gone);
     return this.inTurn(user, async () =>
       gone()
         ? NOTHING
@@ -243,14 +243,8 @@ export class DocumentSearch {
   /** Runs `task` after the searches before it, one of each person at a time. */
   async inTurn<T>(user: string, task: () => Promise<T>): Promise<T> {
     const wait = { waitMs: this.waitMs };
-    return this.inTime(
-      this.lock.run(`user:${user}`, () => this.lock.run("search", task, wait), wait),
-    );
-  }
-
-  private async inTime<T>(waiting: Promise<T>): Promise<T> {
     try {
-      return await waiting;
+      return await this.lock.run(`user:${user}`, () => this.lock.run("search", task, wait), wait);
     } catch (error) {
       if (!(error instanceof KeyWaitTimeout)) throw error;
       throw new ApiProblem("service_unavailable", "Too many searches at once; try again");
@@ -343,12 +337,13 @@ export class DocumentSearch {
   /**
    * Puts the texts of `documents` that the index lacks into it and answers their content ids. So a search never
    * depends on what was indexed before: a text just merged, pushed or restored is found by the next search.
-   * A search waits `waitMs` for the filling before it, and makes nothing once its client has gone.
+   * Whoever waits here waits until it is there, however long: an answer without these texts would be wrong. Nothing is
+   * made for a client that has gone meanwhile.
    */
   private async fill(
     commit: string,
     documents: readonly Pick<ModelDocument, "content" | "file">[],
-    { gone = () => false, ...wait }: KeyWait & { readonly gone?: () => boolean } = {},
+    gone: () => boolean = () => false,
   ): Promise<string[]> {
     const files = new Map<string, string>();
     for (const { content, file } of documents) {
@@ -385,7 +380,7 @@ export class DocumentSearch {
       }
       if (batch.length > 0) await this.add(commit, batch, files);
     };
-    await this.lock.run("fill", make, wait);
+    await this.lock.run("fill", make);
     return contents;
   }
 

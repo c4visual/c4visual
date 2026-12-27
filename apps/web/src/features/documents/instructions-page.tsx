@@ -386,7 +386,7 @@ function DocumentHits(props: {
           </li>
         ))}
       </ul>
-      {answer.total > props.hits.length && (
+      {answer.total > answer.hits.length && (
         <p className="m-0 mt-3 text-[13px] text-text-muted">
           {t("documents.search.best", { count: props.hits.length, total: answer.total })}
         </p>

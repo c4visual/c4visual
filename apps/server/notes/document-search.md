@@ -53,5 +53,5 @@ texts.
 **One at a time.** Searches run one after the other, and so do fillings, so somebody's typing never takes the pool's
 connections. A person's searches queue among themselves first (`inTurn`), so nobody waits for more than one of
 somebody else's; the visitors of a public demo, one user, queue by address. A turn holds the whole search, its passages
-included. After ten seconds in a queue, also the one for a filling, the answer is 503; a request whose client has gone
-is skipped.
+included. After ten seconds in a queue the answer is 503; a request whose client has gone is skipped. The
+wait for a filling has no such limit: right after an upgrade or a large push a late answer is better than none.

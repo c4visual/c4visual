@@ -1,6 +1,6 @@
-import { type CompareMode, ROUTES } from "@c4visual/api-contract";
+import { type CompareMode, type DocumentSearchResponse, ROUTES } from "@c4visual/api-contract";
 import type { DocumentKey } from "@c4visual/model";
-import { queryOptions } from "@tanstack/react-query";
+import { hashKey, queryOptions } from "@tanstack/react-query";
 import { callApi, refQueryKey } from "../../lib/api";
 
 /** A document's text at a ref, with its pictures and who stands behind it. */
@@ -48,6 +48,13 @@ export const documentChangeOriginsQuery = (ref: string, key: DocumentKey) =>
     retry: false,
   });
 
+const documentSearchKey = (
+  ref: string,
+  query: string,
+  documents: DocumentKey[] | undefined,
+  limit: number,
+) => [...refQueryKey(ref), "document-search", query, documents ?? null, limit];
+
 /**
  * The documents that have the words of `query` in their names or texts (#566). The words travel in the body and
  * stand in this query's key only: nowhere they are logged or kept once the page is left.
@@ -66,14 +73,7 @@ export const documentSearchQuery = (
   },
 ) =>
   queryOptions({
-    queryKey: [
-      ...refQueryKey(ref),
-      "document-search",
-      query,
-      documents ?? null,
-      without ?? null,
-      limit,
-    ],
+    queryKey: [...documentSearchKey(ref, query, documents, limit), without ?? null],
     queryFn: ({ signal }) =>
       callApi(ROUTES.searchDocuments, {
         params: { ref },
@@ -85,6 +85,13 @@ export const documentSearchQuery = (
         },
         signal,
       }),
+    // The same search beside another list of the page: its hits stay until the answer is there.
+    placeholderData: (previous: DocumentSearchResponse | undefined, before) =>
+      before !== undefined &&
+      hashKey(before.queryKey.slice(0, -1)) ===
+        hashKey(documentSearchKey(ref, query, documents, limit))
+        ? previous
+        : undefined,
     retry: false,
     gcTime: 60_000,
   });
