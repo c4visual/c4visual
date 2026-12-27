@@ -1,0 +1,6 @@
+// Documents about systems (spec 1.6): IT writes them, everyone reads them.
+document erp_fehlermeldungen "ERP: bekannte Fehlermeldungen" {
+  kind system_guide
+  file "anleitungen/erp-fehlermeldungen.md"
+  describes erp
+}

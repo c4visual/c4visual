@@ -1,0 +1,14 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department aussendienst {
+  document va_lead_qualifizieren "Leads qualifizieren" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/02-02"
+    describes lead_qualifizieren
+  }
+
+  document va_verkaufschance "Verkaufschancen im CRM führen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/02-03"
+    describes verkaufschance
+  }
+}

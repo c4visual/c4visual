@@ -30,18 +30,21 @@ export type DemoProblemKey =
   | "explore.demo.errors.notEmpty"
   | "explore.demo.errors.mirrorConfigured"
   | "explore.demo.errors.forbidden"
+  | "explore.demo.errors.picturesFull"
   | "explore.demo.errors.failed";
 
 /**
  * The error note of a failed load: the two refusals (`conflict` with `DemoRefusedDetails`, before
- * anything is written), a missing role, or else `failed`: a concurrent write stopped a step
- * (`ref_changed`, `ref_not_found`) and the steps before it stay, or the server did not answer.
+ * anything is written), a missing role, a full picture store (also before), or else `failed`: a
+ * concurrent write stopped a step (`ref_changed`, `ref_not_found`) and the steps before it stay, or
+ * the server did not answer.
  * `compile_errors`, `invalid_upload` and `payload_too_large` come before any write and
  * also map to `failed`, which holds there because nothing was loaded.
  */
 export function demoProblem(error: unknown): DemoProblemKey {
   if (!(error instanceof ApiRequestError)) return "explore.demo.errors.failed";
   if (error.code === "forbidden") return "explore.demo.errors.forbidden";
+  if (error.code === "picture_store_full") return "explore.demo.errors.picturesFull";
   if (error.code === "conflict") {
     const details = DemoRefusedDetails.safeParse(error.details);
     if (details.success) {

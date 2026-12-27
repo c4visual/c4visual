@@ -1,5 +1,5 @@
 import type { CommitInfo, FileSet, GitWorkspace } from "@c4visual/workspace";
-import { sql } from "drizzle-orm";
+import { notInArray, type SQL, sql } from "drizzle-orm";
 import type { AnyPgTable } from "drizzle-orm/pg-core";
 import type { Database } from "../db/client.ts";
 import {
@@ -10,6 +10,7 @@ import {
   valueStreamReportDrafts,
   valueStreamReports,
 } from "../db/schema.ts";
+import type { CleanedPicture } from "../pictures/service.ts";
 import type { DemoStep } from "./demo-layer.ts";
 import { readDemoLayer } from "./demo-layer.ts";
 
@@ -96,14 +97,18 @@ export type PublicDemoContent =
   /** Anything else; `reason` is one English sentence for the startup refusal, without contents. */
   | { readonly kind: "other"; readonly reason: string };
 
-/** Whether `commit`'s tree holds exactly `files` (every path counts, also a non-workspace file). */
+/**
+ * Whether `commit`'s tree holds exactly `files` with the documents' texts among them (every path
+ * counts, also a non-workspace file).
+ */
 async function holdsExactly(
   workspace: GitWorkspace,
   commit: string,
   files: FileSet,
 ): Promise<boolean> {
   const paths = (await workspace.changedPaths(null, commit)).map((change) => change.path);
-  const read = await workspace.readFiles(commit);
+  const read = new Map<string, string | null>(await workspace.readFiles(commit));
+  for await (const { path, text } of workspace.documentTexts(commit)) read.set(path, text);
   return (
     paths.length === files.size &&
     read.size === files.size &&
@@ -250,24 +255,29 @@ export async function requirePublicDemoContent(
 /**
  * Refuses to start a public demo on a database that holds another install's app data a visitor
  * would read (#420): change proposals, comments on processes and their replies (ADR-0044), AI
- * value stream reports and their drafts (ADR-0045), pictures of documents (ADR-0049). The repository
- * check does not see them: with only the repository replaced, or `DATABASE_URL` pointing at an earlier install's database, a
- * visitor would read their titles, texts and authors. The demo's load creates none of them and a
- * public demo has no AI key, so any row is another install's.
+ * value stream reports and their drafts (ADR-0045), pictures of documents (ADR-0049) other than
+ * `demoPictures`. The repository check does not see them: with only the repository replaced, or
+ * `DATABASE_URL` pointing at an earlier install's database, a visitor would read their titles, texts
+ * and authors. The demo's load creates none of them but its own pictures, told by their hashes, and a
+ * public demo has no AI key, so any other row is another install's.
  *
  * @throws PublicDemoRefusal
  */
-export async function requireNoForeignAppData(db: Database): Promise<void> {
-  const holds = async (table: AnyPgTable): Promise<boolean> =>
-    (await db.select({ one: sql<number>`1` }).from(table).limit(1)).length > 0;
+export async function requireNoForeignAppData(
+  db: Database,
+  demoPictures: readonly Pick<CleanedPicture, "hash">[],
+): Promise<void> {
+  const holds = async (table: AnyPgTable, where?: SQL): Promise<boolean> =>
+    (await db.select({ one: sql<number>`1` }).from(table).where(where).limit(1)).length > 0;
   const found: string[] = [];
   if (await holds(proposals)) found.push("change proposals");
   if ((await holds(elementComments)) || (await holds(elementCommentReplies)))
     found.push("comments");
   if ((await holds(valueStreamReports)) || (await holds(valueStreamReportDrafts)))
     found.push("AI value stream reports");
-  // The demo company's own pictures come with #565, which then compares them by their hashes.
-  if (await holds(pictures)) found.push("pictures of documents");
+  const own = demoPictures.map(({ hash }) => hash);
+  if (await holds(pictures, own.length === 0 ? undefined : notInArray(pictures.hash, own)))
+    found.push("pictures of documents");
   if (found.length > 0) {
     throw new PublicDemoRefusal(
       `the database holds ${found.join(", ")}, which the demo company does not have; start the ` +

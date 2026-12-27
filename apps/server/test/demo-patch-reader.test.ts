@@ -1,6 +1,3 @@
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { FolderWorkspace } from "@c4visual/workspace";
 import { describe, expect, test } from "vitest";
 import {
   demoFile,
@@ -9,6 +6,7 @@ import {
   readManifest,
 } from "../../../packages/engine/test/demo-layer.ts";
 import { applyPatch, parsePatch, readDemoLayer } from "../src/demo/demo-layer.ts";
+import { DEMO_DIR, companyUpload as example } from "./demo-company.ts";
 
 // One patch reader for the demo layer: the server's loader (`src/demo/demo-layer.ts`) and
 // the engine's demo-layer test (`packages/engine/test/demo-layer.ts`) each read the layer's
@@ -17,9 +15,7 @@ import { applyPatch, parsePatch, readDemoLayer } from "../src/demo/demo-layer.ts
 // and on broken variants of them, so it fails as soon as they give different results (files or
 // error messages), and the engine needs no new dependency.
 
-const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
 const manifest = readManifest();
-const example = await new FolderWorkspace(resolve(DEMO_DIR, manifest.example)).readFiles();
 const patches = manifest.steps.flatMap((step) =>
   step.kind === "commit" && step.patch !== undefined ? [step.patch] : [],
 );

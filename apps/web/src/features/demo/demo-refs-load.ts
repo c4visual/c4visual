@@ -35,16 +35,18 @@ export type DemoRefsProblemKey =
   | "explore.demo.beside.errors.present"
   | "explore.demo.beside.errors.empty"
   | "explore.demo.beside.errors.forbidden"
+  | "explore.demo.errors.picturesFull"
   | "explore.demo.beside.errors.failed";
 
 /**
  * The error note of a failed load: the refusal (`conflict` with `DemoRefsRefusedDetails`: the demo
- * is present, or the repository is empty), a missing role, or else `failed`. Every failure writes
- * nothing: the refs come in one transaction.
+ * is present, or the repository is empty), a missing role, a full picture store, or else `failed`.
+ * Every failure writes nothing: the refs come in one transaction.
  */
 export function demoRefsProblem(error: unknown): DemoRefsProblemKey {
   if (!(error instanceof ApiRequestError)) return "explore.demo.beside.errors.failed";
   if (error.code === "forbidden") return "explore.demo.beside.errors.forbidden";
+  if (error.code === "picture_store_full") return "explore.demo.errors.picturesFull";
   if (error.code === "conflict") {
     const details = DemoRefsRefusedDetails.safeParse(error.details);
     if (details.success) {

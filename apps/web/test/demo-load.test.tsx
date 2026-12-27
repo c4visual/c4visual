@@ -99,6 +99,9 @@ describe("the rules", () => {
         "explore.demo.errors.failed",
       );
     }
+    expect(demoProblem(new ApiRequestError("picture_store_full", 409, "x"))).toBe(
+      "explore.demo.errors.picturesFull",
+    );
     expect(demoProblem(new Error("boom"))).toBe("explore.demo.errors.failed");
     // Only a failed step may have written something.
     expect(demoMayHaveWritten(conflict("not-empty"))).toBe(false);

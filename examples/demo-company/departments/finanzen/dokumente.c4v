@@ -1,0 +1,8 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department finanzen {
+  document va_mahnwesen "Zahlungseingang und Mahnstufen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/11-04"
+    describes mahnwesen
+  }
+}

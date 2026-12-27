@@ -3,9 +3,11 @@ import type { FileSet, GitWorkspace, Signature } from "@c4visual/workspace";
 import type { Principal } from "../auth/permissions.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
+import type { PictureService } from "../pictures/service.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { withTrailers } from "../write/trailers.ts";
 import { type DemoStep, readDemoLayer } from "./demo-layer.ts";
+import { readDemoPictures, storeDemoPictures } from "./demo-pictures.ts";
 import { DEMO_TRANSPORT, type DemoLog } from "./load-demo.ts";
 
 // The demo beside real data (ADR-0035): the demo company of "Beispielunternehmen laden"
@@ -18,6 +20,8 @@ import { DEMO_TRANSPORT, type DemoLog } from "./load-demo.ts";
 export interface DemoRefsDependencies {
   /** The ref list after the load (`ModelService.listRefs`). */
   readonly models: Pick<ModelService, "listRefs">;
+  /** The picture store: the demo's documents name its pictures. */
+  readonly pictures: Pick<PictureService, "addCleaned">;
   /** The company repository: the demo refs, the commits and their one ref transaction. */
   readonly workspace: () => Promise<GitWorkspace>;
   /** The audit port: one `ref-update` event (origin `ref`) per created demo ref. */
@@ -124,17 +128,19 @@ async function buildDemoHeads(
  *    would block for good. The web hides the action there too; the server decides (invariant 8).
  * 2. The demo layer is read and its patches applied in memory (`readDemoLayer`); a broken layer
  *    writes nothing (500, logged).
- * 3. The commits are written as the caller (`buildDemoHeads`), on no ref yet; then every demo ref
+ * 3. The layer's pictures go into the company's picture store (`storeDemoPictures`), where they count
+ *    as used while a demo ref names them; a full store refuses (`picture_store_full`).
+ * 4. The commits are written as the caller (`buildDemoHeads`), on no ref yet; then every demo ref
  *    is created in one create-only ref transaction (`createDemoRefs`). A demo ref another load
  *    created meanwhile refuses as in 1, and the commits stay unreachable.
- * 4. Each created demo ref is audited as a ref creation (origin `ref`, old `null`, no paths): the
+ * 5. Each created demo ref is audited as a ref creation (origin `ref`, old `null`, no paths): the
  *    demo writes no company content, only the image's demo layer.
  *
  * No push mirror refusal: the mirror never pushes `refs/demo/*` (ADR-0031, ADR-0035). No gate:
  * the demo layer is the one `loadDemo` gates on an empty install, which the engine's demo-layer
  * test compiles. Returns the ref list after the load.
  *
- * @throws ApiProblem `conflict` with `DemoRefsRefusedDetails`
+ * @throws ApiProblem `conflict` with `DemoRefsRefusedDetails`, `picture_store_full`
  */
 export async function loadDemoRefs(
   deps: DemoRefsDependencies,
@@ -145,6 +151,8 @@ export async function loadDemoRefs(
   if ((await workspace.listDemoRefs()).length > 0) throw demoPresent();
   if (!(await workspace.hasRefs())) throw repositoryEmpty();
   const steps = await readDemoLayer(deps.demoDir);
+  const pictures = await readDemoPictures(deps.demoDir);
+  await storeDemoPictures(deps.pictures, input.principal, pictures, log);
   const heads = await buildDemoHeads(workspace, steps, input.author);
   const created = await workspace.createDemoRefs(
     new Map([...heads].map(([name, head]) => [`refs/${name}`, head.commit])),

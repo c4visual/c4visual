@@ -1,0 +1,14 @@
+// The department's documents (spec 1.6): links to procedures in the company's document control.
+department konstruktion {
+  document va_variantenkonstruktion "Neue Varianten in den Baukasten aufnehmen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/07-01"
+    describes variantenkonstruktion
+  }
+
+  document va_aenderungswesen "Konstruktionsänderungen durchführen" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/07-03"
+    describes aenderungswesen
+  }
+}

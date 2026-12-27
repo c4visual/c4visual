@@ -6,7 +6,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   ROUTES as API,
   ApiError,
@@ -15,7 +14,7 @@ import {
   roleAllows,
   Session,
 } from "@c4visual/api-contract";
-import { FolderWorkspace, processGitRunner } from "@c4visual/workspace";
+import { processGitRunner } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -37,6 +36,7 @@ import {
   users,
 } from "../src/db/schema.ts";
 import { readDemoLayer } from "../src/demo/demo-layer.ts";
+import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import {
   demoRefsOf,
   PublicDemoRefusal,
@@ -45,12 +45,10 @@ import {
 import { ROUTES as SERVER_ROUTES } from "../src/routes/descriptors.ts";
 import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
+import { companyTexts, companyUpload, DEMO_DIR, companyFiles as example } from "./demo-company.ts";
 import { refsMovedOutside, type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
-
-const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
-const example = await new FolderWorkspace(join(DEMO_DIR, "../demo-company")).readFiles();
 
 // The compiler runs on this thread, warmed with the demo company: the visitor's model reads compile it.
 const startServer = useTestServer({ warm: true, compiles: example, compileInProcess: true });
@@ -142,7 +140,7 @@ describe("the content rule", () => {
       ["refs/heads/scenario/soll-2027", 3],
       ["refs/tags/snapshot/ist-2026-q3", 1],
     ]);
-    expect(refs[0]?.files).toEqual(example);
+    expect(refs[0]?.files).toEqual(companyUpload);
   });
 
   test("an empty repository is empty, the loaded demo is the demo", async () => {
@@ -183,6 +181,13 @@ describe("the content rule", () => {
     ).toBe("refs/heads/main differs from the demo company of this version");
     expect(
       await reasonAfter([{ ref: "main", parent: mainHead(), files: { [file]: "// changed\n" } }]),
+    ).toBe("refs/heads/main differs from the demo company of this version");
+    // So does a document's text, which no compile reads.
+    const [text] = companyTexts.keys();
+    expect(
+      await reasonAfter([
+        { ref: "main", parent: mainHead(), files: { [text as string]: "changed\n" } },
+      ]),
     ).toBe("refs/heads/main differs from the demo company of this version");
     // The same files again after a commit that held something else: the history still holds it.
     expect(
@@ -369,6 +374,34 @@ describe("start-up", () => {
     );
     expect(error).toBeInstanceOf(PublicDemoRefusal);
     expect((error as Error).message).toContain("the database holds pictures of documents");
+  });
+
+  test("starts with the demo's own pictures, which a visitor sees", async () => {
+    const { shared } = demo();
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    const now = new Date();
+    const own = await readDemoPictures(DEMO_DIR);
+    await server.db.insert(pictures).values(
+      own.map(({ content, ...picture }) => ({
+        ...picture,
+        purpose: "document" as const,
+        bytes: content.length,
+        content,
+        createdAt: now,
+        uploadedAt: now,
+      })),
+    );
+    await server.app.ready();
+    const { cookie } = await visit(server.app);
+    const picture = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/pictures/${own[0]?.hash}`,
+      headers: { cookie },
+    });
+    expect(picture.statusCode).toBe(200);
   });
 
   test("starts on the demo, with one visitor who is a viewer and nothing more", async () => {

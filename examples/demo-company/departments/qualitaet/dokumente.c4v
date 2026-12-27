@@ -1,0 +1,15 @@
+// The department's documents (spec 1.6): texts kept here, and links to procedures in the company's
+// document control.
+department qualitaet {
+  document endpruefung_am_pruefstand "Endprüfung am Prüfstand" {
+    kind work_instruction
+    file "anleitungen/endpruefung-am-pruefstand.md"
+    describes endpruefung step "Task_Pruefen"
+  }
+
+  document va_reklamation "Kundenreklamationen nach 8D bearbeiten" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/10-02"
+    describes reklamation
+  }
+}

@@ -1,0 +1,15 @@
+// The department's documents (spec 1.6): texts kept here, and links to procedures in the company's
+// document control.
+department arbeitsvorbereitung {
+  document neuteil_anlegen "Neuteil anlegen" {
+    kind work_instruction
+    file "anleitungen/neuteil-anlegen.md"
+    describes artikel_anlegen
+  }
+
+  document va_fertigung_planen "Fertigungsaufträge planen und freigeben" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/06-01"
+    describes fertigung_planen
+  }
+}

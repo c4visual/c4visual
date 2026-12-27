@@ -3606,7 +3606,8 @@
         "failed": "The demo company could not be loaded completely. What was loaded until then stays in the history; the server log has the details.",
         "forbidden": "Only admins can load the demo company.",
         "mirrorConfigured": "The demo company cannot be loaded while a mirror is set up: it would copy it to the company's git host.",
-        "notEmpty": "The demo company loads only into an empty install. This repository holds data already."
+        "notEmpty": "The demo company loads only into an empty install. This repository holds data already.",
+        "picturesFull": "The store for pictures of documents is full, so nothing was loaded. Make room under Administration → Pictures and try again."
       },
       "loading": "Loading …",
       "note": "For test installs. The data stays in the history for good; starting over needs new volumes.",

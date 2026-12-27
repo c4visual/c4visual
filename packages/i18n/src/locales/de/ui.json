@@ -3606,7 +3606,8 @@
         "failed": "Das Beispielunternehmen ließ sich nicht vollständig laden. Was bis dahin geladen war, bleibt in der Historie; Einzelheiten stehen im Protokoll des Servers.",
         "forbidden": "Nur Administratoren können das Beispielunternehmen laden.",
         "mirrorConfigured": "Das Beispielunternehmen lässt sich nicht laden, solange eine Spiegelung eingerichtet ist: Sie würde es in das Git der Firma übertragen.",
-        "notEmpty": "Das Beispielunternehmen lässt sich nur in eine leere Installation laden. Dieses Repository enthält schon Daten."
+        "notEmpty": "Das Beispielunternehmen lässt sich nur in eine leere Installation laden. Dieses Repository enthält schon Daten.",
+        "picturesFull": "Der Speicher für die Bilder der Dokumente ist voll, deshalb wurde nichts geladen. Schaffen Sie unter Administration → Bilder Platz und versuchen Sie es noch einmal."
       },
       "loading": "Wird geladen …",
       "note": "Für Testinstallationen. Die Daten bleiben dauerhaft in der Historie; neu beginnen geht nur mit neuen Volumes.",

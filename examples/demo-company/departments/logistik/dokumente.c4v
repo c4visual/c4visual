@@ -1,0 +1,22 @@
+// The department's documents (spec 1.6): texts kept here, and links to procedures in the company's
+// document control.
+department logistik {
+  document lieferung_annehmen "Lieferung annehmen" {
+    kind work_instruction
+    file "anleitungen/lieferung-annehmen.md"
+    describes wareneingang step "annehmen"
+  }
+
+  document teillieferung_testen "Testfall: Wareneingang mit Teillieferung" {
+    kind test_case
+    file "testfaelle/teillieferung.md"
+    describes wareneingang step "annehmen"
+    describes wareneingang step "buchen"
+  }
+
+  document va_materialbereitstellung "Material kommissionieren" {
+    kind work_instruction
+    url "https://dokumente.muster.example/va/09-02"
+    describes materialbereitstellung
+  }
+}
