@@ -95,6 +95,9 @@ test("an expert's AI review becomes a draft, a proposal and, reviewed, a commit"
 }) => {
   await signIn(page, "expert", "/r/main/process");
   const base = await workspace(page, "main");
+  // The map stands above the panel: when it appears after the click that opens the panel, it pushes the panel down,
+  // and the next click lands beside its button.
+  await expect(page.locator("[data-process-map-corner]")).toBeVisible();
   await page.getByRole("button", { name: /^Reifegrad/ }).click();
   const panel = page.getByRole("region", {
     name: t("explore.processMap.maturity.title", { stream: STREAM }),
