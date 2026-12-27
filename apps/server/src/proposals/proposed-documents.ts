@@ -1,21 +1,16 @@
 import type { ProposedDocument } from "@c4visual/api-contract";
-import { type DocumentKey, type InterviewOperation, suggestId } from "@c4visual/model";
+import { documentKey, type InterviewOperation, suggestId } from "@c4visual/model";
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { proposalOperations, proposals } from "../db/schema.ts";
 import { noPendingInterviewSubmission } from "./store.ts";
-
-/** A document an open proposal adds or changes, with the file its text gets there. */
-export interface OpenDocument extends ProposedDocument {
-  readonly file?: string;
-}
 
 /**
  * The documents that the open proposals for `target` add or change, by proposal and in the order of their
  * operations (ADR-0049). Read from the stored operations: a proposal made of files (upload, editor, git push) says
  * nothing here.
  */
-export async function openDocuments(db: Database, target: string): Promise<OpenDocument[]> {
+export async function openDocuments(db: Database, target: string): Promise<ProposedDocument[]> {
   const rows = await db
     .select({ number: proposals.number, operations: proposalOperations.operations })
     .from(proposalOperations)
@@ -28,7 +23,7 @@ export async function openDocuments(db: Database, target: string): Promise<OpenD
       ),
     )
     .orderBy(asc(proposals.number), asc(proposalOperations.id));
-  const found = new Map<string, OpenDocument>();
+  const found = new Map<string, ProposedDocument>();
   for (const { number, operations } of rows) {
     for (const operation of operations) {
       const document = documentOf(operation);
@@ -40,7 +35,7 @@ export async function openDocuments(db: Database, target: string): Promise<OpenD
   return [...found.values()];
 }
 
-function documentOf(operation: InterviewOperation): Omit<OpenDocument, "proposal"> | undefined {
+function documentOf(operation: InterviewOperation): Omit<ProposedDocument, "proposal"> | undefined {
   switch (operation.op) {
     case "addDocument": {
       const { department, name, file } = operation;
@@ -64,11 +59,4 @@ function documentOf(operation: InterviewOperation): Omit<OpenDocument, "proposal
     default:
       return undefined;
   }
-}
-
-/** The key of a document of a department (`org:<id>`), without one of the catalog. */
-export function documentKey(department: string | undefined, id: string): DocumentKey {
-  return department === undefined
-    ? `document:${id}`
-    : `document:${department.slice("org:".length)}.${id}`;
 }

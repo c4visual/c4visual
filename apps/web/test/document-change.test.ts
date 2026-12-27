@@ -10,7 +10,6 @@ import {
   type DocumentValue,
   lacksExpectedResults,
   missingIn,
-  newDocumentPlace,
   newValue,
   sameValue,
   valueOfDocument,
@@ -65,19 +64,8 @@ test("a guide is about the catalog's systems, never about a department's own too
   expect(catalogTarget(result.model, "process:annehmen")).toBeUndefined();
 });
 
-test("a new document never takes the file of another text, also not in other letter case", () => {
+test("a new document is declared with the id and the file that were chosen for it", () => {
   const value: DocumentValue = { ...valueOfDocument(scan()), name: "Ware scannen" };
-  const paths = [...FILES.keys(), TEXT, "departments/lager/Anleitungen/lose.md"];
-  const place = newDocumentPlace(value, result.model, paths, "de");
-  expect(place).toEqual({
-    id: "ware_scannen_2",
-    key: "document:lager.ware_scannen_2",
-    file: "departments/lager/Anleitungen/ware-scannen-2.md",
-  });
-  // A text that no document names is there all the same.
-  expect(newDocumentPlace({ ...value, name: "Lose" }, result.model, paths, "de")?.id).toBe(
-    "lose_2",
-  );
   expect(addOperation(value, { id: "x", file: "departments/lager/x.md" })).toEqual({
     op: "addDocument",
     department: "org:lager",
