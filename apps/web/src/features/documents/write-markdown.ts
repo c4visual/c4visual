@@ -7,7 +7,7 @@ import type { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { gfmTaskListItemToMarkdown } from "mdast-util-gfm-task-list-item";
 import { type Options, toMarkdown } from "mdast-util-to-markdown";
-import type { Align, Block, Inline, ListItem } from "./markdown-tree";
+import { type Align, type Block, type Inline, type ListItem, readMarkdown } from "./markdown-tree";
 
 type Root = ReturnType<typeof fromMarkdown>;
 type Content = Root["children"][number];
@@ -176,7 +176,7 @@ export function nested(runs: readonly Run[]): Inline[] {
 function settled(blocks: readonly Block[]): Block[] {
   const line = (nodes: readonly Inline[], lineBreaks: boolean) =>
     nested(tidy(runsOf(nodes), lineBreaks));
-  return blocks.flatMap((block): Block[] => {
+  const settle = (block: Block): Block[] => {
     switch (block.kind) {
       case "paragraph": {
         const children = line(block.children, true);
@@ -215,7 +215,8 @@ function settled(blocks: readonly Block[]): Block[] {
       case "rule":
         return [block];
     }
-  });
+  };
+  return blocks.flatMap(settle);
 }
 
 /** Whether an entry of a list can be written without a blank line in it. */
@@ -223,7 +224,11 @@ function isTight({ blocks }: ListItem): boolean {
   return blocks.every((block, index) => {
     if (index === 0) return true;
     if (blocks[index - 1]?.kind !== "paragraph" || block.kind !== "list") return false;
-    return block.tight && (!block.ordered || block.start === 1) && block.items[0]?.blocks[0] !== undefined;
+    return (
+      block.tight &&
+      (!block.ordered || block.start === 1) &&
+      block.items[0]?.blocks[0] !== undefined
+    );
   });
 }
 
@@ -257,7 +262,7 @@ function phrasing(nodes: readonly Inline[]): Phrasing[] {
 }
 
 function contents(blocks: readonly Block[]): Content[] {
-  return blocks.map((block): Content => {
+  const content = (block: Block): Content => {
     switch (block.kind) {
       case "heading":
         return {
@@ -296,7 +301,8 @@ function contents(blocks: readonly Block[]): Content[] {
       case "rule":
         return { type: "thematicBreak" };
     }
-  });
+  };
+  return blocks.map(content);
 }
 
 const DELIMITER: Record<NonNullable<Align> | "none", string> = {
@@ -366,7 +372,11 @@ function said(blocks: readonly Block[]): unknown[] {
           items: block.items.map((item) => ({ ...item, blocks: said(item.blocks) })),
         };
       case "table":
-        return { ...block, head: block.head.map(line), rows: block.rows.map((row) => row.map(line)) };
+        return {
+          ...block,
+          head: block.head.map(line),
+          rows: block.rows.map((row) => row.map(line)),
+        };
       default:
         return block;
     }
@@ -375,4 +385,19 @@ function said(blocks: readonly Block[]): unknown[] {
 
 export function saysTheSame(a: readonly Block[], b: readonly Block[]): boolean {
   return JSON.stringify(said(a)) === JSON.stringify(said(b));
+}
+
+export interface SettledText {
+  readonly tree: Block[];
+  /** The text in the one form the app writes. */
+  readonly written: string;
+}
+
+/** A text as the visual editor takes it; `null` for one a page cannot draw or that would lose something. */
+export function settledText(text: string): SettledText | null {
+  const tree = readMarkdown(text);
+  if (tree === null) return null;
+  const written = writeMarkdown(tree);
+  const again = readMarkdown(written);
+  return again !== null && saysTheSame(tree, again) ? { tree, written } : null;
 }

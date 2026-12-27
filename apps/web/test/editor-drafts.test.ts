@@ -12,7 +12,7 @@ import {
   findDraft,
   readStoreChanges,
 } from "../src/features/editor/editor-drafts";
-import { leavesEditor, useDraftAutosave } from "../src/features/editor/use-editor-drafts";
+import { useDraftAutosave } from "../src/features/editor/use-editor-drafts";
 import {
   createWorkingCopyStore,
   editFile,
@@ -29,6 +29,7 @@ import {
   memoryDraftAdapter,
   type StoredDraft,
 } from "../src/lib/drafts";
+import { leavesPage } from "../src/lib/leave-guard";
 import { fakeChannels } from "./draft-channels";
 
 const A = `4f2c9a1${"0".repeat(33)}`;
@@ -359,16 +360,16 @@ describe("leaving the editor", () => {
   const editor = { pathname: "/r/main/editor", search: { file: "c4visual.json" } };
 
   test("another page or ref leaves; another file of the editor does not", () => {
-    expect(leavesEditor(editor, { pathname: "/r/main/editor", search: {} })).toBe(false);
-    expect(leavesEditor(editor, { pathname: "/r/main/landscape", search: {} })).toBe(true);
-    expect(leavesEditor(editor, { pathname: "/r/scenario%2Fx/editor", search: {} })).toBe(true);
+    expect(leavesPage(editor, { pathname: "/r/main/editor", search: {} })).toBe(false);
+    expect(leavesPage(editor, { pathname: "/r/main/landscape", search: {} })).toBe(true);
+    expect(leavesPage(editor, { pathname: "/r/scenario%2Fx/editor", search: {} })).toBe(true);
   });
 
   test("the sign-in after an ended session passes, a sign-out does not", () => {
-    expect(
-      leavesEditor(editor, { pathname: "/login", search: { returnTo: "/r/main/editor" } }),
-    ).toBe(false);
-    expect(leavesEditor(editor, { pathname: "/login", search: { signedOut: true } })).toBe(true);
+    expect(leavesPage(editor, { pathname: "/login", search: { returnTo: "/r/main/editor" } })).toBe(
+      false,
+    );
+    expect(leavesPage(editor, { pathname: "/login", search: { signedOut: true } })).toBe(true);
   });
 });
 

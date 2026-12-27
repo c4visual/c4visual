@@ -26,8 +26,7 @@ export const CODE_BLOCK_LOOK =
   "overflow-x-auto overflow-y-hidden whitespace-pre-wrap rounded-lg bg-surface-subtle p-3 font-mono text-sm leading-6";
 export const CODE_LOOK = "rounded bg-surface-subtle px-1 py-0.5 font-mono text-[0.9em]";
 export const LINK_LOOK = "text-accent underline underline-offset-2";
-export const TABLE_FRAME_LOOK =
-  "relative overflow-x-auto overflow-y-hidden print:overflow-visible";
+export const TABLE_FRAME_LOOK = "relative overflow-x-auto overflow-y-hidden print:overflow-visible";
 export const TABLE_LOOK = "w-full border-collapse text-sm leading-6";
 export const CELL_LOOK = "border border-border px-3 py-1.5 align-top";
 export const HEAD_CELL_LOOK = `${CELL_LOOK} font-semibold`;

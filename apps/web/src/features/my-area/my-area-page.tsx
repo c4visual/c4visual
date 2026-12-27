@@ -58,6 +58,7 @@ import { useAudience } from "../../preferences/audience-provider";
 import { departmentOptions, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
 import { DocumentLinks } from "../documents/instructions-page";
 import { LinkDocumentButton, LinkDocumentForm } from "../documents/link-document-dialog";
+import { WriteDocumentButton } from "../documents/write-document-button";
 import type { DataFieldStart } from "../edit/edit-form";
 import { EditPanel, type EditPanelOpen, PANEL_FORM } from "../edit/edit-panel";
 import { DATA_FIELD_FORM } from "../edit/forms/data-field-form";
@@ -1524,16 +1525,23 @@ function FindingsPanel(props: {
               <DocumentFindingLink diagnostic={diagnostic} currentRef={props.currentRef} />
               {diagnostic.code === NO_INSTRUCTION &&
                 isElementKey(diagnostic.target ?? "", "process") && (
-                  <LinkDocumentButton
-                    currentRef={props.currentRef}
-                    compiled={props.compiled}
-                    process={diagnostic.target as ProcessKey}
-                    inline
-                    onOpen={(button) =>
-                      setLinking({ process: diagnostic.target as ProcessKey, button })
-                    }
-                    className="mt-1.5 block"
-                  />
+                  <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
+                    <WriteDocumentButton
+                      currentRef={props.currentRef}
+                      compiled={props.compiled}
+                      process={diagnostic.target as ProcessKey}
+                      inline
+                    />
+                    <LinkDocumentButton
+                      currentRef={props.currentRef}
+                      compiled={props.compiled}
+                      process={diagnostic.target as ProcessKey}
+                      inline
+                      onOpen={(button) =>
+                        setLinking({ process: diagnostic.target as ProcessKey, button })
+                      }
+                    />
+                  </span>
                 )}
             </span>
           </div>

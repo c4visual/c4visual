@@ -115,7 +115,8 @@ export const setLine = (level: number): Command =>
 
 export const isIn = (state: EditorState, type: NodeType): boolean => {
   const { $from } = state.selection;
-  for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type === type) return true;
+  for (let depth = $from.depth; depth > 0; depth--)
+    if ($from.node(depth).type === type) return true;
   return false;
 };
 
@@ -162,7 +163,8 @@ export function linkAt(
     const end = begin + node.nodeSize;
     if (mark === undefined) return;
     if (found?.to === begin && found.href === mark.attrs.href) found.to = end;
-    else if (found === undefined || found.to < from) found = { href: mark.attrs.href, from: begin, to: end };
+    else if (found === undefined || found.to < from)
+      found = { href: mark.attrs.href, from: begin, to: end };
   });
   return found !== undefined && found.from <= to && found.to >= from ? found : undefined;
 }
@@ -348,9 +350,7 @@ function inOneLine(slice: Slice): Slice {
     if (!node.isTextblock) return true;
     if (lines++ > 0 && node.content.size > 0) line = line.addToEnd(schema.text(" "));
     node.forEach((child) => {
-      line = line.append(
-        Fragment.from(child.type === nodes.line_break ? schema.text(" ") : child),
-      );
+      line = line.append(Fragment.from(child.type === nodes.line_break ? schema.text(" ") : child));
     });
     return false;
   });

@@ -3,8 +3,8 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { parseMarkdown } from "../src/features/documents/markdown-tree";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
+import { parseMarkdown } from "../src/features/documents/markdown-tree";
 import { saysTheSame, writeMarkdown } from "../src/features/documents/write-markdown";
 
 const HASH = "0123456789abcdef".repeat(4);
@@ -36,12 +36,24 @@ describe("the texts of the example companies", () => {
 
 describe("one form", () => {
   test.each([
-    ["marks and lists", "* eins\n* __zwei__\n\n1) a\n2) _b_\n", "- eins\n- **zwei**\n\n1. a\n2. *b*\n"],
+    [
+      "marks and lists",
+      "* eins\n* __zwei__\n\n1) a\n2) _b_\n",
+      "- eins\n- **zwei**\n\n1. a\n2. *b*\n",
+    ],
     ["a line broken in the file", "Ein Satz\nauf zwei Zeilen.\n", "Ein Satz auf zwei Zeilen.\n"],
     ["a break somebody wanted", "eins  \nzwei\n", "eins\\\nzwei\n"],
     ["a heading with a line under it", "Titel\n=====\n", "# Titel\n"],
-    ["a table with padding", "|A  |  B|\n|:--|--:|\n|1|2|\n", "| A | B |\n| :-- | --: |\n| 1 | 2 |\n"],
-    ["a table's short row", "| A | B |\n|---|---|\n| 1 |\n", "| A | B |\n| --- | --- |\n| 1 |  |\n"],
+    [
+      "a table with padding",
+      "|A  |  B|\n|:--|--:|\n|1|2|\n",
+      "| A | B |\n| :-- | --: |\n| 1 | 2 |\n",
+    ],
+    [
+      "a table's short row",
+      "| A | B |\n|---|---|\n| 1 |\n",
+      "| A | B |\n| --- | --- |\n| 1 |  |\n",
+    ],
     ["a list that starts at 4", "4. vier\n5. fünf\n", "4. vier\n5. fünf\n"],
     ["a task list", "* [x] fertig\n* [ ] offen\n", "- [x] fertig\n- [ ] offen\n"],
     [
@@ -49,9 +61,17 @@ describe("one form", () => {
       `1. Maske öffnen\n\n   ![Maske](picture:${HASH})\n2. Sichern\n`,
       `1. Maske öffnen\n\n   ![Maske](picture:${HASH})\n\n2. Sichern\n`,
     ],
-    ["a code block with its language", "~~~sql title\nSELECT *\n~~~\n", "```sql title\nSELECT *\n```\n"],
+    [
+      "a code block with its language",
+      "~~~sql title\nSELECT *\n~~~\n",
+      "```sql title\nSELECT *\n```\n",
+    ],
     ["a line across", "a\n\n---\n\nb\n", "a\n\n***\n\nb\n"],
-    ["the title of a link", "[x](https://a.example/b 'Titel')\n", '[x](https://a.example/b "Titel")\n'],
+    [
+      "the title of a link",
+      "[x](https://a.example/b 'Titel')\n",
+      '[x](https://a.example/b "Titel")\n',
+    ],
     ["nothing", " \n\n", ""],
   ])("%s", (_name, text, form) => {
     expect(written(text)).toBe(form);
@@ -78,7 +98,32 @@ test("random texts of everything there is", () => {
     return Math.floor((seed / 2147483648) * below);
   };
   const pick = <T>(all: readonly T[]): T => all[next(all.length)] as T;
-  const words = ["Bestellung", "a", "*", "**", "_x_", "#", "1.", "-", "|", "`", "[", "](", "!", "<b>", "&amp;", "\\", "„x“", "100 %", "+", "~", ":", ">", "=", "---"];
+  const words = [
+    "Bestellung",
+    "a",
+    "*",
+    "**",
+    "_x_",
+    "#",
+    "1.",
+    "-",
+    "|",
+    "`",
+    "[",
+    "](",
+    "!",
+    "<b>",
+    "&amp;",
+    "\\",
+    "„x“",
+    "100 %",
+    "+",
+    "~",
+    ":",
+    ">",
+    "=",
+    "---",
+  ];
   const inline = (depth: number): string => {
     const parts = Array.from({ length: 1 + next(4) }, () => {
       const kind = depth > 2 ? 0 : next(9);
@@ -109,9 +154,14 @@ test("random texts of everything there is", () => {
     if (kind === 5) return blocks(depth + 1, "\n\n").replace(/^/gm, "> ");
     if (kind === 6) {
       const row = () => `| ${line()} | ${line()} |`;
-      return [row(), pick(["|---|---|", "|:-:|--:|"]), ...Array.from({ length: next(3) }, row)].join("\n");
+      return [
+        row(),
+        pick(["|---|---|", "|:-:|--:|"]),
+        ...Array.from({ length: next(3) }, row),
+      ].join("\n");
     }
-    if (kind === 7) return `\`\`\`${pick(["", "sql", "js x=1"])}\n${pick(["a\n  b", "", "``` "])}\n\`\`\``;
+    if (kind === 7)
+      return `\`\`\`${pick(["", "sql", "js x=1"])}\n${pick(["a\n  b", "", "``` "])}\n\`\`\``;
     if (kind === 8) return `${line()}\n${pick(["===", "---"])}`;
     return inline(0);
   };

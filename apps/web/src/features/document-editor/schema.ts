@@ -57,7 +57,8 @@ const headingLevel = (element: HTMLElement) => ({
   level: Number(element.dataset.level ?? element.tagName.slice(1)),
 });
 
-const isNormalWeight = (element: HTMLElement) => /^(?:normal|[1-5]00)$/.test(element.style.fontWeight);
+const isNormalWeight = (element: HTMLElement) =>
+  /^(?:normal|[1-5]00)$/.test(element.style.fontWeight);
 
 export const schema = new Schema({
   nodes: {
@@ -244,7 +245,7 @@ function marksOf(run: Run): Mark[] {
 }
 
 function inlineNodes(line: readonly Inline[]): Node[] {
-  return runsOf(line).flatMap((run): Node[] => {
+  const nodesOf = (run: Run): Node[] => {
     const { piece } = run;
     switch (piece.kind) {
       case "text":
@@ -257,11 +258,12 @@ function inlineNodes(line: readonly Inline[]): Node[] {
         return [nodes.picture.create({ hash, alt, title }, null, marksOf(run))];
       }
     }
-  });
+  };
+  return runsOf(line).flatMap(nodesOf);
 }
 
 function blockNodes(blocks: readonly Block[]): Node[] {
-  const found = blocks.map((block): Node => {
+  const nodeOf = (block: Block): Node => {
     switch (block.kind) {
       case "paragraph":
         return nodes.paragraph.create(null, inlineNodes(block.children));
@@ -304,7 +306,8 @@ function blockNodes(blocks: readonly Block[]): Node[] {
         );
       }
     }
-  });
+  };
+  const found = blocks.map(nodeOf);
   return found.length === 0 ? [nodes.paragraph.create()] : found;
 }
 

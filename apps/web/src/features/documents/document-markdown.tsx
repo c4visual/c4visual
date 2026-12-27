@@ -119,10 +119,7 @@ export function MarkdownView({
   };
   return (
     <ShownContext value={shown}>
-      <div
-        className={cn(TEXT_LOOK, dense && "space-y-2.5 text-sm leading-6")}
-        data-document-text
-      >
+      <div className={cn(TEXT_LOOK, dense && "space-y-2.5 text-sm leading-6")} data-document-text>
         {marked === undefined ? (
           <Blocks blocks={tree} heading={headingLevel} />
         ) : (
@@ -220,9 +217,7 @@ function HeadingView({
   const Heading = `h${Math.min(6, block.level + heading - 1)}` as "h2";
   const sizes = dense ? DENSE_HEADING_SIZE : HEADING_SIZE;
   return (
-    <Heading
-      className={cn(HEADING_LOOK, dense && "pt-2", sizes[block.level - 1])}
-    >
+    <Heading className={cn(HEADING_LOOK, dense && "pt-2", sizes[block.level - 1])}>
       <Inlines nodes={block.children} />
     </Heading>
   );
@@ -444,11 +439,7 @@ function InlineView({ node, inLink }: { readonly node: Inline; readonly inLink: 
         </em>
       );
     case "code":
-      return (
-        <code className={CODE_LOOK}>
-          {node.text}
-        </code>
-      );
+      return <code className={CODE_LOOK}>{node.text}</code>;
     case "break":
       return <br />;
     case "link":

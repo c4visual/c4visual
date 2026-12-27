@@ -152,7 +152,7 @@
   `editor-drafts.test.ts` (project `web`: the draft adapters' contract, in memory and in
   IndexedDB through the dev dependency `fake-indexeddb`, the IndexedDB connection opened again
   after a failed, throwing or blocked open and a `close`, on open requests the test settles, the guard,
-  `draftOf`, `readStoreChanges`, `findDraft`, `leavesEditor`, and `useDraftAutosave` through
+  `draftOf`, `readStoreChanges`, `findDraft`, `leavesPage`, and `useDraftAutosave` through
   `renderHook` with fake timers: another ref's or user's working copy, or the hook turned off,
   while a write is pending writes it at once; the channel signal on the fake hub of
   `draft-channels.ts` and `replaced`/`keepHere` across two tabs),
