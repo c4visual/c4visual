@@ -5815,6 +5815,28 @@
     },
     "greeting": "Hello {{name}},",
     "greetingNoName": "Hello,",
+    "import": {
+      "event": {
+        "declined": {
+          "one": "{{actor}} declined one proposal.",
+          "other": "{{actor}} declined {{count}} proposals."
+        },
+        "merged": {
+          "one": "{{actor}} accepted one proposal.",
+          "other": "{{actor}} accepted {{count}} proposals."
+        },
+        "review-requested": {
+          "one": "{{actor}} submitted one proposal. It waits for review.",
+          "other": "{{actor}} submitted {{count}} proposals. They wait for review."
+        }
+      },
+      "intro": "there is news about the documents you brought in from Word files:",
+      "introReview": "Word files are to become documents:",
+      "link": "Open the proposals of this import",
+      "subject": "{{product}}: news about your Word import",
+      "subjectReview_one": "{{product}}: one proposal from a Word import",
+      "subjectReview_other": "{{product}}: {{count}} proposals from a Word import"
+    },
     "introRedacted_one": "there is news about proposal #{{number}} (title redacted):",
     "introRedacted_other": "there are {{count}} news items about proposal #{{number}} (title redacted):",
     "intro_one": "there is news about proposal #{{number}} “{{title}}”:",
@@ -8381,6 +8403,12 @@
       "table_of_contents": "Table of contents",
       "text_box": "Text boxes",
       "tracked_change": "Tracked changes (read as if accepted)"
+    },
+    "proposal": {
+      "department": "Documents of the department “{{name}}”",
+      "process": "Documents for the process “{{name}}”",
+      "system": "Documents about the system “{{name}}”",
+      "systems": "Documents about the systems"
     }
   }
 }

@@ -1,6 +1,12 @@
+import { DOCUMENT_KINDS } from "@c4visual/model";
 import { z } from "zod";
+import { DocumentKeySchema } from "./documents";
+import { DepartmentKey, LandscapeKeySchema, Name, ProcessKeySchema, StepId } from "./edits";
+import { ApiError } from "./errors";
 import { PictureHash, UploadedPicture } from "./pictures";
-import { IsoDateTime } from "./primitives";
+import { UiLocale } from "./preferences";
+import { CommitId, IsoDateTime, WritableRef } from "./primitives";
+import { ProposalNumber } from "./proposals";
 import { InvalidWordFileReason, WordLost } from "./word-files";
 
 // Word files on their way to becoming documents (ADR-0049): the server reads each into Markdown and
@@ -75,6 +81,105 @@ export const WordImport = z.object({
 });
 
 export type WordImport = z.infer<typeof WordImport>;
+
+const NewDocumentRow = z
+  .strictObject({
+    file: z.uuid(),
+    name: Name,
+    kind: z.enum(DOCUMENT_KINDS),
+    /** The department it belongs to; left out for a guide of the catalog. */
+    department: DepartmentKey.optional(),
+    /** A process of that department; left out: the document belongs to the department as a whole. */
+    process: ProcessKeySchema.optional(),
+    step: StepId.optional(),
+    /** A catalog guide's system or module; left out: it belongs to the systems as a whole. */
+    system: LandscapeKeySchema.optional(),
+  })
+  .refine((row) => row.process === undefined || row.department !== undefined, {
+    message: "A process needs its department",
+    path: ["process"],
+  })
+  .refine((row) => row.step === undefined || row.process !== undefined, {
+    message: "A step needs its process",
+    path: ["step"],
+  })
+  .refine((row) => row.system === undefined || row.department === undefined, {
+    message: "A department's document describes no system",
+    path: ["system"],
+  });
+
+/** The file becomes the text of a document that is already there; what the document says of itself stays. */
+const ReplacedDocumentRow = z.strictObject({ file: z.uuid(), replace: DocumentKeySchema });
+
+/** What one file of an import becomes. */
+export const WordImportRow = z.union([ReplacedDocumentRow, NewDocumentRow]);
+
+export type WordImportRow = z.infer<typeof WordImportRow>;
+
+const each = <T>(rows: readonly T[], of: (row: T) => string | undefined): boolean => {
+  const values = rows.map(of).filter((value) => value !== undefined);
+  return new Set(values).size === values.length;
+};
+
+/**
+ * Body of `saveWordImport`: the files that become documents, and what each becomes. Files that are left out stay in
+ * the import. `base` is the commit the page showed; the proposals are planned on the target's head.
+ */
+export const SaveWordImportRequest = z.strictObject({
+  target: WritableRef,
+  base: CommitId,
+  /** The language of the proposals' titles. */
+  locale: UiLocale,
+  files: z
+    .array(WordImportRow)
+    .min(1)
+    .max(WORD_IMPORT_LIMITS.files)
+    .refine((rows) => each(rows, ({ file }) => file), "Each file once")
+    .refine(
+      (rows) => each(rows, (row) => ("replace" in row ? row.replace : undefined)),
+      "Each document is replaced once",
+    ),
+});
+
+export type SaveWordImportRequest = z.infer<typeof SaveWordImportRequest>;
+
+/**
+ * Answer of `saveWordImport`. Every file of the request is in exactly one of the lists. The server works for a
+ * limited time and answers what it got done: a client sends the `waiting` files again until none is left. Files
+ * that became proposals or were unchanged are gone from the import; the others stay in it.
+ */
+export const SaveWordImportResponse = z.object({
+  proposals: z.array(
+    z.object({ number: ProposalNumber, title: z.string(), files: z.array(z.uuid()).min(1) }),
+  ),
+  /** Replaced documents that already have exactly this text: nothing to propose. */
+  unchanged: z.array(z.uuid()),
+  /** What was refused, one entry per proposal that was not made. The others are not affected. */
+  refused: z.array(z.object({ files: z.array(z.uuid()).min(1), error: ApiError })),
+  waiting: z.array(z.uuid()),
+});
+
+export type SaveWordImportResponse = z.infer<typeof SaveWordImportResponse>;
+
+export const ProposedDocumentsQuery = z.strictObject({ target: WritableRef });
+
+/** A document that an open proposal adds or changes. */
+export const ProposedDocument = z.object({
+  proposal: ProposalNumber,
+  document: DocumentKeySchema,
+  /** The name it gets; left out for a document that is already there. */
+  name: z.string().optional(),
+});
+
+export type ProposedDocument = z.infer<typeof ProposedDocument>;
+
+/**
+ * Answer of `proposedDocuments`, by proposal. Only proposals made with the document operations say what they hold
+ * (imports, forms, the interview), not those made of files.
+ */
+export const ProposedDocumentsResponse = z.object({ documents: z.array(ProposedDocument) });
+
+export type ProposedDocumentsResponse = z.infer<typeof ProposedDocumentsResponse>;
 
 /** The answer of `wordImportPicture`: the picture's bytes, as `picture` sends them. */
 export const WordImportPictureFile = z.custom<Uint8Array>(

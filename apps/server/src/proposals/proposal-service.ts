@@ -11,6 +11,7 @@ import {
   type ForbiddenDetails,
   type InvalidChangesReason,
   type MergeConflictDetails,
+  type MixedImportProposalDetails,
   type Origin,
   PROPOSAL_EDITABLE_FIELDS,
   PROPOSAL_REDACTABLE_FIELDS,
@@ -152,6 +153,7 @@ import {
   changesBetween,
   headMissing,
   mergeOf,
+  onlyDocuments,
   proposalMoves,
   proposalRenamedKeys,
   type ReviewHeads,
@@ -188,6 +190,7 @@ import {
   timelineOf,
   updateEventData,
   updateProposal,
+  wordImportOf,
 } from "./store.ts";
 
 // The one writer of proposal branches and their archive refs (ADR-0023 "One writer"). REST
@@ -359,6 +362,12 @@ export interface MergeProposalInput extends Acting {
   readonly expectedTargetHead: string;
   /** Default: the title and a line naming the proposal. The trailers are appended. */
   readonly message?: string | undefined;
+  /**
+   * Set when several proposals of a Word import are merged in one go (`mergeImportProposals`): only one of this
+   * import that holds nothing but documents, since nobody opened its review (`proposal_not_found`, `conflict` with
+   * `MixedImportProposalDetails`).
+   */
+  readonly wordImport?: string | undefined;
 }
 
 /** A merged proposal and its merge commit (the target's new head). */
@@ -1600,6 +1609,7 @@ export class ProposalService {
       createdBy: query.createdBy,
       orDepartments: query.orDepartment?.map((key) => key.slice("org:".length)),
       reviewState: query.reviewState,
+      wordImport: query.import,
       originRefs,
       ...(reader?.proposalAccess
         ? {
@@ -1668,6 +1678,7 @@ export class ProposalService {
         ...(row.status === "declined" && row.closeReason !== null
           ? { closeReason: row.closeReason }
           : {}),
+        ...(facts.documentsOnly.has(row.number) ? { documentsOnly: true as const } : {}),
       };
     });
     const last = page.at(-1);
@@ -1966,6 +1977,9 @@ export class ProposalService {
         paths: [],
         transport,
       });
+      if (input.wordImport !== undefined && wordImportOf(row) !== input.wordImport) {
+        throw new ApiProblem("proposal_not_found", `#${row.number} is not of this import`);
+      }
       const workspace = await this.workspace();
       const { head, targetHead } = await this.branchAndTarget(workspace, row);
       if (head === null || head !== input.expectedHead) {
@@ -2008,6 +2022,13 @@ export class ProposalService {
         proposalMoves(workspace, range, appCommits),
       ]);
       const { files, gate } = changesBetween(fromSide, toSide, renamedKeys, moves);
+      if (input.wordImport !== undefined) {
+        const { documentsOnly } = await loadListRowFacts(this.db, [row]);
+        if (!documentsOnly.has(row.number) || !onlyDocuments(fromSide, toSide, files)) {
+          const details: MixedImportProposalDetails = { reason: "not-only-documents" };
+          throw new ApiProblem("conflict", `#${row.number} holds more than documents`, details);
+        }
+      }
       requireGate(gate);
       await this.models.requireNoMergeCaseTwin(merge, workspacePaths(toSide));
       // The target moves only for a proposal whose close can finish.

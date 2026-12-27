@@ -8,7 +8,13 @@ import {
   type ProposalSummary,
   type SessionUser,
 } from "@c4visual/api-contract";
-import type { DiffSummary, InterviewOperation, OperationSummary, OrgKey } from "@c4visual/model";
+import {
+  type DiffSummary,
+  type InterviewOperation,
+  isDocumentOperationKind,
+  type OperationSummary,
+  type OrgKey,
+} from "@c4visual/model";
 import {
   and,
   arrayOverlaps,
@@ -468,6 +474,8 @@ export interface ProposalFilter {
   readonly reviewState?: readonly string[] | undefined;
   /** Only proposals with one of these `origin_ref`s (a grant-only reader, ADR-0023). */
   readonly originRefs?: readonly string[] | undefined;
+  /** Only the proposals of this Word import ({@link wordImportOf}). */
+  readonly wordImport?: string | undefined;
   readonly interviewReader?: {
     readonly userId: string;
     readonly access: InterviewProposalAccess;
@@ -528,6 +536,9 @@ function filterConditions(filter: ProposalFilter, withStatus: boolean): SQL[] {
         ProposalRow["reviewState"]
       >[]),
     );
+  }
+  if (filter.wordImport !== undefined) {
+    conditions.push(eq(proposals.origin, "import"), eq(proposals.originRef, filter.wordImport));
   }
   if (filter.originRefs) {
     // An empty list matches nothing (`in ()` is not SQL).
@@ -627,6 +638,11 @@ export interface ListRowFacts {
   readonly changesRequests: ReadonlyMap<number, ProposalChangesRequest>;
   /** By user id. */
   readonly closers: ReadonlyMap<string, SessionUser>;
+  /**
+   * The open proposals of a Word import that hold nothing but documents, as far as the stored operations say: every
+   * one is a document operation, and no commit of files came later.
+   */
+  readonly documentsOnly: ReadonlySet<number>;
 }
 
 export async function loadListRowFacts(
@@ -711,7 +727,17 @@ export async function loadListRowFacts(
       count: diff.count,
     });
   }
+  const documentsOnly = new Set(
+    rows
+      .filter((row) => row.status === "open" && wordImportOf(row) !== undefined)
+      .map(({ number }) => number)
+      .filter(
+        (number) => !fromFiles.has(number) && batches.some((batch) => batch.number === number),
+      ),
+  );
   for (const batch of batches) {
+    if (!batch.summaries.every(({ op }) => isDocumentOperationKind(op)))
+      documentsOnly.delete(batch.number);
     if (fromFiles.has(batch.number)) continue;
     const entry = changeSummaries.get(batch.number) ?? { summaries: [], count: 0 };
     const room = PROPOSAL_LIST_SUMMARIES_MAX - entry.summaries.length;
@@ -745,6 +771,7 @@ export async function loadListRowFacts(
       ]),
     ),
     closers: new Map(closers.map((user) => [user.id, user])),
+    documentsOnly,
   };
 }
 
@@ -851,6 +878,11 @@ export async function counterChangesOf(
 export function counteredBy(row: Pick<ProposalRow, "origin" | "originRef">): number | undefined {
   if (row.origin !== "review" || row.originRef === null) return undefined;
   return /^[1-9][0-9]{0,15}$/.test(row.originRef) ? Number(row.originRef) : undefined;
+}
+
+/** The Word import that made the proposal (ADR-0049). A spreadsheet's has the same origin and no `originRef`. */
+export function wordImportOf(row: Pick<ProposalRow, "origin" | "originRef">): string | undefined {
+  return row.origin === "import" && row.originRef !== null ? row.originRef : undefined;
 }
 
 /**
@@ -1048,5 +1080,6 @@ export function summaryOf(record: ProposalRecord, heads: ProposalHeads): Proposa
       ? {}
       : { source: { ref: row.sourceRef, head: row.sourceHead } }),
     ...(counteredBy(row) === undefined ? {} : { counters: counteredBy(row) }),
+    ...(wordImportOf(row) === undefined ? {} : { import: wordImportOf(row) }),
   };
 }

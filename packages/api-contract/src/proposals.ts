@@ -8,6 +8,7 @@ import {
   RenamedKeysSchema,
 } from "./changes";
 import { DiffSummarySchema, OperationSummarySchema } from "./edit-summaries";
+import { ApiError } from "./errors";
 import {
   CommitId,
   ElementKeySchema,
@@ -188,6 +189,8 @@ export const ProposalSummary = z.object({
    * `createCounterChange`, ADR-0023 update 2026-11-15); left out for every other proposal.
    */
   counters: ProposalNumber.optional(),
+  /** The Word import that made it, with the other proposals of the same one (ADR-0049); left out for every other. */
+  import: z.uuid().optional(),
 });
 
 export type ProposalSummary = z.infer<typeof ProposalSummary>;
@@ -339,6 +342,8 @@ export const ProposalsQuery = z
     createdBy: z.string().min(1).max(256).optional(),
     orDepartment: queryList(OrgKeySchema).optional(),
     reviewState: queryList(ProposalReviewState).optional(),
+    /** The proposals of one Word import. */
+    import: z.uuid().optional(),
     sort: ProposalSort.optional(),
     cursor: z.string().min(1).max(512).optional(),
     limit: queryInt(1, PROPOSALS_PAGE_MAX).optional(),
@@ -434,6 +439,11 @@ export const ProposalListItem = ProposalSummary.extend({
    * `redacted`); left out for every other status and after a startup reconcile.
    */
   closeReason: z.string().optional(),
+  /**
+   * `true` for an open proposal of a Word import that holds nothing but documents: `mergeImportProposals` takes it.
+   * Left out for every other one.
+   */
+  documentsOnly: z.literal(true).optional(),
 });
 
 export type ProposalListItem = z.infer<typeof ProposalListItem>;
@@ -598,6 +608,42 @@ export const MergeProposalResponse = z.object({
 });
 
 export type MergeProposalResponse = z.infer<typeof MergeProposalResponse>;
+
+/**
+ * Body of `mergeImportProposals`: proposals of one Word import, each at the head the Expert saw. They are merged in
+ * this order.
+ */
+export const MergeImportProposalsRequest = z.strictObject({
+  import: z.uuid(),
+  proposals: z
+    .array(z.strictObject({ number: ProposalNumber, expectedHead: CommitId }))
+    .min(1)
+    .max(PROPOSALS_PAGE_MAX)
+    .refine(
+      (items) => new Set(items.map(({ number }) => number)).size === items.length,
+      "Each proposal once",
+    ),
+});
+
+export type MergeImportProposalsRequest = z.infer<typeof MergeImportProposalsRequest>;
+
+/** `details` of `conflict` for a proposal that holds more than documents: it is merged from its review page. */
+export const MixedImportProposalDetails = z.object({ reason: z.literal("not-only-documents") });
+
+export type MixedImportProposalDetails = z.infer<typeof MixedImportProposalDetails>;
+
+/**
+ * Answer of `mergeImportProposals`: every proposal of the request is in exactly one of the lists. The server works
+ * for a limited time and answers what it got done: a client sends the `waiting` ones again until none is left.
+ */
+export const MergeImportProposalsResponse = z.object({
+  merged: z.array(z.object({ number: ProposalNumber, commit: CommitId })),
+  /** What stays open, and why. The others are not affected. */
+  refused: z.array(z.object({ number: ProposalNumber, error: ApiError })),
+  waiting: z.array(ProposalNumber),
+});
+
+export type MergeImportProposalsResponse = z.infer<typeof MergeImportProposalsResponse>;
 
 /**
  * A comment's text: plain text, 1-4000 characters, not only whitespace, no NUL. Kept as written

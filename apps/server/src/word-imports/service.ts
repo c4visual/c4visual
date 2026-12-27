@@ -20,6 +20,7 @@ import type { Database } from "../db/client.ts";
 import { wordImportFiles, wordImportPictures, wordImports } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
+import { KeyedLock } from "../proposals/keyed-lock.ts";
 import type { ReadWordFunction } from "../write/import-reader.ts";
 
 // Word files on their way to becoming documents (ADR-0049): working data of one person, in PostgreSQL until
@@ -67,6 +68,19 @@ const pictureColumns = {
   bytes: wordImportPictures.bytes,
 };
 
+/** An import while it is being saved ({@link WordImportService.save}). */
+export interface WordImportSave {
+  /** Its files in the order they were added. */
+  readonly files: readonly WordImportFileText[];
+  /**
+   * Puts the pictures of these files into the picture store, all or none, and answers the files as they may become
+   * documents: without a picture that an admin removed for good since the file was read, which is listed as lost.
+   */
+  take(ids: readonly string[]): Promise<WordImportFileText[]>;
+  /** These files are documents of a proposal now: they leave the import, which goes with its last file. */
+  done(ids: readonly string[]): Promise<void>;
+}
+
 export class WordImportService {
   private readonly db: Database;
   private readonly deps: WordImportServiceDeps;
@@ -74,6 +88,8 @@ export class WordImportService {
   private readonly now: () => Date;
   /** Imports being saved: neither a prune nor a second save touches them. One process per install. */
   private readonly saving = new Set<string>();
+  /** Per target: ids and files are chosen and their proposal is made by one request at a time (`propose.ts`). */
+  readonly choosing = new KeyedLock();
 
   constructor(deps: WordImportServiceDeps) {
     this.db = deps.db;
@@ -221,6 +237,16 @@ export class WordImportService {
     return found;
   }
 
+  /** Takes a file out of the import, with the pictures only it shows. */
+  async removeFile(person: Person, id: string, file: string): Promise<void> {
+    await this.file(person, id, file);
+    if (this.saving.has(id)) throw new ApiProblem("conflict", "The import is being saved");
+    await this.db.transaction(async (tx) => {
+      await this.find(person, id, tx);
+      await this.dropFiles(tx, id, [file]);
+    });
+  }
+
   /** Deletes the import with everything in it. */
   async discard(person: Person, id: string): Promise<void> {
     await this.find(person, id);
@@ -229,19 +255,17 @@ export class WordImportService {
   }
 
   /**
-   * Saves the import: its pictures enter the picture store, all or none, then `write` gets the texts and
-   * makes documents of them, then everything of the import is deleted. A picture that an admin removed for good
-   * since the file was read is left out and listed. When `write` fails the import stays, to be saved again;
-   * the pictures stay in the store too, because `write` may have named some, and an admin finds the
-   * others under "unused".
+   * Holds the import while `work` makes documents of its files, so that neither a prune nor a second save touches
+   * it. What `work` finished leaves the import at once ({@link WordImportSave.done}); everything else stays, also
+   * when `work` fails, to be saved again. A picture whose document was not made stays in the store, where an admin
+   * finds it under "unused".
    *
-   * @throws ApiProblem `word_import_not_found`, `conflict` while it is being saved, `picture_store_full`;
-   *   whatever `write` throws
+   * @throws ApiProblem `word_import_not_found`, `conflict` while it is being saved; whatever `work` throws
    */
   async save<T>(
     person: Person,
     id: string,
-    write: (files: readonly WordImportFileText[]) => Promise<T>,
+    work: (save: WordImportSave) => Promise<T>,
   ): Promise<T> {
     if (this.saving.has(id)) {
       await this.find(person, id);
@@ -251,28 +275,74 @@ export class WordImportService {
     try {
       await this.find(person, id);
       const files = await this.texts(id);
-      const hashes = [
-        ...new Set(files.flatMap(({ pictures }) => pictures.map(({ hash }) => hash))),
-      ];
-      const refused = await this.deps.pictures.addCleaned(person, hashes, async (tx, hash) => {
-        const [picture] = await tx
-          .select({ ...pictureColumns, content: wordImportPictures.content })
-          .from(wordImportPictures)
-          .where(and(eq(wordImportPictures.import, id), eq(wordImportPictures.hash, hash)));
-        return picture;
+      return await work({
+        files,
+        take: (ids) =>
+          this.withStoredPictures(
+            person,
+            id,
+            files.filter((file) => ids.includes(file.id)),
+          ),
+        done: (ids) =>
+          this.db.transaction(async (tx) => {
+            await this.dropFiles(tx, id, ids);
+            if ((await tx.$count(wordImportFiles, eq(wordImportFiles.import, id))) === 0)
+              await tx.delete(wordImports).where(eq(wordImports.id, id));
+          }),
       });
-      const written = await write(
-        files.map((file) => ({
-          ...file,
-          ...withoutPictures(file, refused),
-          pictures: file.pictures.filter(({ hash }) => !refused.has(hash)),
-        })),
-      );
-      await this.db.delete(wordImports).where(eq(wordImports.id, id));
-      return written;
     } finally {
       this.saving.delete(id);
     }
+  }
+
+  private async withStoredPictures(
+    person: Person,
+    id: string,
+    files: readonly WordImportFileText[],
+  ): Promise<WordImportFileText[]> {
+    const hashes = [...new Set(files.flatMap(({ pictures }) => pictures.map(({ hash }) => hash)))];
+    const refused = await this.deps.pictures.addCleaned(person, hashes, async (tx, hash) => {
+      const [picture] = await tx
+        .select({ ...pictureColumns, content: wordImportPictures.content })
+        .from(wordImportPictures)
+        .where(and(eq(wordImportPictures.import, id), eq(wordImportPictures.hash, hash)));
+      return picture;
+    });
+    return files.map((file) => ({
+      ...file,
+      ...withoutPictures(file, refused),
+      pictures: file.pictures.filter(({ hash }) => !refused.has(hash)),
+    }));
+  }
+
+  /** Deletes files of an import and the pictures no other file of it shows, and gives their room back. */
+  private async dropFiles(tx: Database, id: string, ids: readonly string[]): Promise<void> {
+    const gone = await tx
+      .delete(wordImportFiles)
+      .where(and(eq(wordImportFiles.import, id), inArray(wordImportFiles.id, [...ids])))
+      .returning({ bytes: wordImportFiles.bytes, markdown: wordImportFiles.markdown });
+    const left = await tx
+      .select({ markdown: wordImportFiles.markdown })
+      .from(wordImportFiles)
+      .where(eq(wordImportFiles.import, id));
+    const shown = [...new Set(left.flatMap(({ markdown }) => picturesOf(markdown)))];
+    const pictures = await tx
+      .delete(wordImportPictures)
+      .where(
+        and(
+          eq(wordImportPictures.import, id),
+          shown.length === 0 ? undefined : notInArray(wordImportPictures.hash, shown),
+        ),
+      )
+      .returning({ bytes: wordImportPictures.bytes });
+    const freed = [
+      ...gone.flatMap(({ bytes, markdown }) => [bytes, Buffer.byteLength(markdown)]),
+      ...pictures.map(({ bytes }) => bytes),
+    ].reduce((sum, bytes) => sum + bytes, 0);
+    await tx
+      .update(wordImports)
+      .set({ bytes: sql`greatest(0, ${wordImports.bytes} - ${freed})` })
+      .where(eq(wordImports.id, id));
   }
 
   /** Deletes the imports whose time is over; answers how many. */

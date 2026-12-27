@@ -5815,6 +5815,28 @@
     },
     "greeting": "Guten Tag {{name}},",
     "greetingNoName": "Guten Tag,",
+    "import": {
+      "event": {
+        "declined": {
+          "one": "{{actor}} hat einen Vorschlag abgelehnt.",
+          "other": "{{actor}} hat {{count}} Vorschläge abgelehnt."
+        },
+        "merged": {
+          "one": "{{actor}} hat einen Vorschlag übernommen.",
+          "other": "{{actor}} hat {{count}} Vorschläge übernommen."
+        },
+        "review-requested": {
+          "one": "{{actor}} hat einen Vorschlag eingereicht. Er wartet auf Prüfung.",
+          "other": "{{actor}} hat {{count}} Vorschläge eingereicht. Sie warten auf Prüfung."
+        }
+      },
+      "intro": "zu den Dokumenten, die Sie aus Word-Dateien eingebracht haben, gibt es Neuigkeiten:",
+      "introReview": "aus Word-Dateien sollen Dokumente werden:",
+      "link": "Vorschläge dieses Imports öffnen",
+      "subject": "{{product}}: Neuigkeiten zu Ihrem Word-Import",
+      "subjectReview_one": "{{product}}: ein Vorschlag aus einem Word-Import",
+      "subjectReview_other": "{{product}}: {{count}} Vorschläge aus einem Word-Import"
+    },
     "introRedacted_one": "zum Vorschlag #{{number}} (Titel geschwärzt) gibt es eine Neuigkeit:",
     "introRedacted_other": "zum Vorschlag #{{number}} (Titel geschwärzt) gibt es {{count}} Neuigkeiten:",
     "intro_one": "zum Vorschlag #{{number}} „{{title}}“ gibt es eine Neuigkeit:",
@@ -8381,6 +8403,12 @@
       "table_of_contents": "Inhaltsverzeichnis",
       "text_box": "Textfelder",
       "tracked_change": "Nachverfolgte Änderungen (gelesen, als wären sie angenommen)"
+    },
+    "proposal": {
+      "department": "Dokumente der Abteilung „{{name}}“",
+      "process": "Dokumente zum Prozess „{{name}}“",
+      "system": "Dokumente zum System „{{name}}“",
+      "systems": "Dokumente zu den Systemen"
     }
   }
 }

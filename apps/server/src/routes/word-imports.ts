@@ -1,21 +1,23 @@
 import { ROUTES as API } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
-import { principalOf } from "../auth/access.ts";
+import { principalOf, transportOf } from "../auth/access.ts";
+import { authorOf } from "../auth/author.ts";
 import type { UploadConfig } from "../config.ts";
+import { openDocuments } from "../proposals/proposed-documents.ts";
 import { IMAGE_CONTENT_SECURITY_POLICY } from "../web/security-headers.ts";
-import type { WordImportService } from "../word-imports/service.ts";
+import { type ProposeWordImportDependencies, proposeWordImport } from "../word-imports/propose.ts";
 import { addContractRoute, BODY_OVERHEAD } from "./descriptors.ts";
 
 const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
  * Word files on their way to becoming documents (ADR-0049): one person's import, its files, texts and
- * pictures. Every route takes the caller's own imports only. Saving one comes with the import page (#564).
+ * pictures. Every route takes the caller's own imports only. Saving one makes change proposals.
  * Logs hold ids and numbers, never a file's name.
  */
 export function registerWordImportRoutes(
   app: FastifyInstance,
-  deps: { readonly imports: WordImportService; readonly uploads: UploadConfig },
+  deps: Omit<ProposeWordImportDependencies, "log" | "limits"> & { readonly uploads: UploadConfig },
 ): void {
   const { imports, uploads } = deps;
 
@@ -83,6 +85,39 @@ export function registerWordImportRoutes(
     },
     { compress: false },
   );
+
+  addContractRoute(app, API.removeWordImportFile, async ({ params }, request) => {
+    await imports.removeFile(principalOf(request), params.id, params.file);
+    return undefined;
+  });
+
+  addContractRoute(app, API.saveWordImport, async ({ params, body }, request) => {
+    const principal = principalOf(request);
+    const saved = await proposeWordImport(
+      { ...deps, limits: uploads, log: request.log },
+      {
+        ...body,
+        id: params.id,
+        principal,
+        transport: transportOf(request),
+        author: await authorOf(deps.db, principal.userId),
+      },
+    );
+    request.log.info(
+      {
+        wordImport: params.id,
+        proposals: saved.proposals.map(({ number }) => number),
+        refused: saved.refused.map(({ error }) => error.code),
+        waiting: saved.waiting.length,
+      },
+      "word import saved",
+    );
+    return saved;
+  });
+
+  addContractRoute(app, API.proposedDocuments, async ({ query }) => ({
+    documents: (await openDocuments(deps.db, query.target)).map(({ file: _, ...rest }) => rest),
+  }));
 
   addContractRoute(app, API.discardWordImport, async ({ params }, request) => {
     await imports.discard(principalOf(request), params.id);

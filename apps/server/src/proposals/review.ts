@@ -143,6 +143,21 @@ export function changesBetween(
   return { files, gate: writeGate(fromSide?.result ?? null, toSide.result, options) };
 }
 
+/** Whether the change adds, changes or removes documents and their texts, and nothing else. */
+export function onlyDocuments(
+  from: CompiledFiles,
+  to: CompiledFiles,
+  files: readonly { readonly path: string }[],
+): boolean {
+  const { added, removed, changed, propertyScales } = diff(from.result.model, to.result.model);
+  const keys = [...added, ...removed, ...changed].map(({ key }) => key);
+  return (
+    propertyScales === undefined &&
+    keys.every((key) => key.startsWith("document:")) &&
+    files.every(({ path }) => path.endsWith(".c4v") || isDocumentPath(path))
+  );
+}
+
 /**
  * The commits the app wrote on a proposal branch ({@link appCommitsOf}), each `true` when it was
  * planned from edit operations (its renamed keys are the planner's) and `false` for a change set
