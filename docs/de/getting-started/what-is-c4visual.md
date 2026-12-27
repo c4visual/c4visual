@@ -42,8 +42,8 @@ Installation je Unternehmen, und ist Open Source unter der MIT-Lizenz.
    Befunde und den Weg vom Kontext eines Systems hinunter zu seinen Modulen.
 4. *Ändern, geprüft.* Änderungen kommen über geführte Formulare, den Prozess-Editor, das
    Abteilungsinterview, den Editor, einen Tabellen-Import oder Git. Jede wird gegen das ganze Modell
-   geprüft, und die Änderung eines Key-Users wartet als Vorschlag, bis die IT sie übernimmt. Ihre
-   eigenen Anleitungen gibt eine Abteilung selbst frei.
+   geprüft, und die Änderung eines Key-Users wartet als Vorschlag, bis die IT sie übernimmt.
+   Ihre eigenen Dokumente gibt eine Abteilung selbst frei.
 
 ## Wer was tut
 

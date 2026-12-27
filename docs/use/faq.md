@@ -36,8 +36,7 @@ See [the key user guide](keep-your-department-current.md) and [the interview gui
 ## Does sending a proposal publish it?
 
 No. Sending creates or updates a proposal; an Expert reviews it before merging it into the shared
-model. One exception: a key user of your department may approve a proposal that changes nothing but your department's
-instructions and test cases. A request for changes is answered in the proposal's conversation. An interview participant's
+model. A key user of the department may approve a proposal that changes nothing but its documents. A request for changes is answered in the proposal's conversation. An interview participant's
 reply does not reopen the submitted interview or restore file-editing rights. See
 [following proposals](keep-your-department-current.md#follow-your-proposals) and
 [after an interview](interview.md#after-sending).
