@@ -9,7 +9,14 @@
  * (`editOrigin`).
  */
 
-import { type EditPreview, ProposalTitle, type UserRole } from "@c4visual/api-contract";
+import {
+  type ApiError,
+  type EditPreview,
+  ForbiddenDetails,
+  type ProposalSummary,
+  ProposalTitle,
+  type UserRole,
+} from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId } from "react";
@@ -30,6 +37,7 @@ import {
 import type { EditPreviewState, EditSubmitRequest } from "../edit/use-edit";
 import { PROPOSAL_TITLE_MAX } from "../editor/save";
 import { Chip } from "../views/ui/panel";
+import { useApprovingDepartment } from "./approving-department";
 
 const FIELD =
   "box-border min-h-10 rounded-lg border border-border-input bg-surface px-2.5 text-sm text-text";
@@ -96,6 +104,8 @@ export function ReviewProposalSection(props: {
   readonly title: string;
   readonly onTitle: (title: string) => void;
   readonly disabled: boolean;
+  /** Under the field, where the dialog has other buttons than „Als Vorschlag senden“. */
+  readonly hint?: string;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -116,7 +126,7 @@ export function ReviewProposalSection(props: {
           className={FIELD}
         />
         <span id={`${id}-title-hint`} className="text-text-muted text-xs">
-          {t("proposals.local.proposal.titleHint", { max: PROPOSAL_TITLE_MAX })}
+          {props.hint ?? t("proposals.local.proposal.titleHint", { max: PROPOSAL_TITLE_MAX })}
         </span>
       </div>
     </DialogSection>
@@ -146,7 +156,7 @@ export function reviewSubmitRequest(
   suggested: string,
 ): EditSubmitRequest {
   const { operations, preview } = ready;
-  return kind === "propose"
+  return kind === "propose" || kind === "approve"
     ? { kind, operations, preview, title, suggested }
     : { kind, operations, preview };
 }
@@ -213,7 +223,8 @@ export function ReviewFooter(props: {
   const reason = blockers.commit ?? (sendsProposal(modes) ? blockers.propose : undefined);
   const reasonId = `${id}-reason`;
   const button = (kind: EditSubmitKind, primary: boolean) => {
-    const blocker = kind === "propose" ? blockers.propose : blockers.commit;
+    const makesProposal = kind === "propose" || kind === "approve";
+    const blocker = makesProposal ? blockers.propose : blockers.commit;
     const label =
       props.labels?.[kind] ??
       (primary || kind !== "propose" ? SUBMIT_LABELS[kind] : SUBMIT_LABELS.proposeAsExpert);
@@ -249,48 +260,121 @@ export function ReviewFooter(props: {
  * hinzugefügt") with "Schließen"; for a new proposal "Vorschlag gesendet", its number and title,
  * "Schließen" and "Vorschlag öffnen", as the upload dialog's.
  */
-export function ReviewSent(props: {
+export function ReviewSent(props: SentProps) {
+  const { submitted } = props;
+  if (submitted.kind === "proposal" && submitted.refused !== undefined) {
+    return <NotApproved {...props} proposal={submitted.proposal} refused={submitted.refused} />;
+  }
+  return <Sent {...props} />;
+}
+
+interface SentProps {
   readonly submitted: EditSubmitted;
   readonly currentRef: string;
   readonly onClose: () => void;
-}) {
+}
+
+/** „Speichern und freigeben“ saved the proposal but did not get it in: what holds now, why, and the way on. */
+function NotApproved(
+  props: SentProps & { readonly proposal: ProposalSummary; readonly refused: ApiError },
+) {
+  const { t } = useTranslation();
+  const { proposal, refused } = props;
+  const reason = refusedReason(refused);
+  const values = { ref: proposal.target, number: proposal.number };
+  // Closed by somebody, or nobody knows: then the first sentence would not be true.
+  const open = reason !== "closed" && reason !== "unknown";
+  return (
+    <>
+      <div
+        className="flex flex-col items-start gap-2 px-[18px] py-4"
+        role="status"
+        data-refused={refused.code}
+      >
+        <Chip>{t(open ? "documents.write.save.notApproved" : "edit.sent.proposal")}</Chip>
+        <p className="text-[13px] text-text-2">
+          {open && `${t("documents.write.save.notApprovedText", values)} `}
+          {t(`documents.write.save.refused.${reason}`, values)}
+        </p>
+      </div>
+      <ProposalButtons {...props} />
+    </>
+  );
+}
+
+/** Why a proposal that was made at once was not merged, as a key of `documents.write.save.refused`. */
+export function refusedReason({ code, details }: ApiError) {
+  switch (code) {
+    case "ref_changed":
+      return "moved";
+    case "proposal_changed":
+      return "changed";
+    case "merge_conflict":
+      return "conflict";
+    case "compile_errors":
+      return "errors";
+    case "proposal_not_open":
+      return "closed";
+    case "internal_error":
+    case "service_unavailable":
+      return "unknown";
+    case "forbidden": {
+      const parsed = ForbiddenDetails.safeParse(details);
+      return parsed.success && parsed.data.expertsOnly !== undefined ? "experts" : "rights";
+    }
+    default:
+      return "failed";
+  }
+}
+
+function ProposalButtons(
+  props: Omit<SentProps, "submitted"> & { readonly proposal: ProposalSummary },
+) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
+      <Button onClick={props.onClose}>{t("proposals.local.promote.close")}</Button>
+      <Button variant="primary" asChild>
+        <Link
+          to="/r/$ref/review/proposals/$number"
+          params={{ ref: props.currentRef, number: String(props.proposal.number) }}
+          onClick={props.onClose}
+        >
+          {t("proposals.local.proposal.open")}
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+function Sent(props: SentProps) {
   const { t } = useTranslation();
   const { submitted } = props;
   const shown = submittedText(submitted, t);
+  const proposal = submitted.kind === "proposal" ? submitted.proposal : undefined;
+  const department = useApprovingDepartment(proposal, props.currentRef);
+  const values = { number: proposal?.number, title: proposal?.title, ref: props.currentRef };
   const description =
-    submitted.kind === "proposal"
-      ? t("proposals.local.proposal.sent", {
-          number: submitted.proposal.number,
-          title: submitted.proposal.title,
-          ref: props.currentRef,
-        })
-      : shown.description;
+    proposal === undefined
+      ? shown.description
+      : department === undefined
+        ? t("proposals.local.proposal.sent", values)
+        : t("proposals.documents.sent", { ...values, department });
   return (
     <>
       <div className="flex flex-col items-start gap-2 px-[18px] py-4" role="status">
         <Chip tone="ok">{shown.chip}</Chip>
         <p className="text-[13px] text-text-2">{description}</p>
       </div>
-      <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-        {submitted.kind === "proposal" ? (
-          <>
-            <Button onClick={props.onClose}>{t("proposals.local.promote.close")}</Button>
-            <Button variant="primary" asChild>
-              <Link
-                to="/r/$ref/review/proposals/$number"
-                params={{ ref: props.currentRef, number: String(submitted.proposal.number) }}
-                onClick={props.onClose}
-              >
-                {t("proposals.local.proposal.open")}
-              </Link>
-            </Button>
-          </>
-        ) : (
+      {proposal !== undefined ? (
+        <ProposalButtons {...props} proposal={proposal} />
+      ) : (
+        <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button variant="primary" onClick={props.onClose}>
             {t("proposals.local.promote.close")}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }

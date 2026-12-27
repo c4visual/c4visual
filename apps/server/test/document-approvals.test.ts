@@ -881,6 +881,12 @@ describe("renames on both sides of a merge", () => {
       ["Zwei.\n", "Eins.\n", "Alt.\n"].map(contentIdOf),
     );
     expect(complete).toBe(true);
+    // Each version can be read again under the key it had then.
+    const texts = await Promise.all(
+      versions.map(({ commit, document }) => textAt(s, commit, document)),
+    );
+    expect(texts.map(({ text }) => text)).toEqual(["Zwei.\n", "Eins.\n", "Alt.\n"]);
+    expect(versions.at(-1)?.document).toBe("document:einkauf.bestellen");
   });
 
   test.each(["alt", "zalt"])(

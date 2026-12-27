@@ -1051,7 +1051,7 @@ export const proposalOperations = pgTable(
 /**
  * What a proposal with a commit of files changes, for its row in the lists: the first
  * lines of the model diff from its base to `commit` (`summarizeDiff` of `@c4visual/model`, at most
- * `PROPOSAL_LIST_SUMMARIES_MAX`) and how many lines the diff has (0: it changes no element and
+ * `PROPOSAL_LIST_SUMMARIES_MAX`, more when all are about documents) and how many lines the diff has (0: it changes no element and
  * no value scale; a changed scale is a line, a row stored by an older version keeps its count). One
  * row per proposal, written with the commit and replaced by the next one, so a list reads it
  * without a compile. Derived from the branch content; a proposal made of operations only has

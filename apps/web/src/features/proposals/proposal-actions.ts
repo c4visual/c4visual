@@ -9,6 +9,7 @@ import {
   type Audience,
   CompileErrorsDetails,
   type EditProposalRequest,
+  ForbiddenDetails,
   hasRole,
   InvalidChangesDetails,
   MergeConflictDetails,
@@ -24,10 +25,12 @@ import {
   type TokenScope,
   type UserRole,
 } from "@c4visual/api-contract";
+import type { OrgKey } from "@c4visual/model";
 import { ApiRequestError } from "../../lib/api";
 import { refusalOf } from "../../lib/refusal";
 import { showsEditEntries } from "../../preferences/audience";
 import { changesAsAuthor } from "./author-rights";
+import { approvesAsKeyUser } from "./document-review";
 import { HEAD_MISSING_KEY } from "./proposal-text";
 
 /** Who looks at the proposal: the session's role and user, and the audience mode. */
@@ -35,15 +38,20 @@ export interface ActionViewer {
   readonly role: UserRole | null | undefined;
   readonly userId: string | undefined;
   readonly audience: Audience;
+  /** The departments the person is a KeyUser of. */
+  readonly departments?: readonly OrgKey[];
 }
 
 /** Which actions the header offers. */
 export interface ProposalActionSet {
-  /** "Übernehmen": Experts and admins in Expert mode (disabled with a reason while it cannot merge). */
+  /**
+   * "Übernehmen": Experts and admins in Expert mode (disabled with a reason while it cannot merge). Also a KeyUser who may
+   * approve it, in Key-User mode (`approvesAsKeyUser`); how it reads says `mergeWord`.
+   */
   readonly merge: boolean;
-  /** "Ablehnen" with a reason: Experts and admins in Expert mode. */
+  /** "Ablehnen" with a reason: whoever sees `merge`. */
   readonly decline: boolean;
-  /** "Rückfrage": Experts and admins in Expert mode, not on their own proposal (ADR-0023). */
+  /** "Rückfrage": whoever sees `merge`, not on their own proposal (ADR-0023). */
   readonly requestChanges: boolean;
   /**
    * "Zurückziehen": the author (a keyuser or above), not in Management mode; never on an interview
@@ -60,7 +68,7 @@ export interface ProposalActionSet {
 
 /**
  * Whether the role reviews every proposal: Experts and admins. The routes let a KeyUser in as well, whose right depends on the
- * proposal (`approval`, ADR-0051); the page offers it with #570.
+ * proposal (`approval`, ADR-0051; `approvesAsKeyUser`).
  */
 function reviews(role: ActionViewer["role"]): boolean {
   return role != null && hasRole(role, "expert");
@@ -78,7 +86,7 @@ const NONE: ProposalActionSet = {
  * The actions of an open proposal for the viewer, from the role ({@link reviews}, `withdrawProposal`,
  * `editProposal`) and the author. Closed proposals take
  * none. Management mode carries no actions; Key-User mode keeps only the author's "Zurückziehen"
- * and "Titel bearbeiten"; Expert mode shows the reviewer's actions to Experts and admins, an Expert author keeping them too (an author never
+ * and "Titel bearbeiten", and the reviewer's actions for a KeyUser who may approve the proposal (ADR-0051); Expert mode shows the reviewer's actions to Experts and admins, an Expert author keeping them too (an author never
  * asks themself a Rückfrage: the server refuses it). An interview proposal (`origin: interview`)
  * has no "Zurückziehen", also for its author: after the submit its participant reads and comments
  * only (ADR-0017), so a reviewer closes it with "Ablehnen"; `changesAsAuthor` holds that
@@ -87,13 +95,16 @@ const NONE: ProposalActionSet = {
  * mode, a reviewer where the reviewer's actions show, so an interview proposal's author has none.
  */
 export function proposalActions(
-  proposal: Pick<ProposalSummary, "status" | "createdBy" | "origin">,
+  proposal: Pick<ProposalSummary, "status" | "createdBy" | "origin"> &
+    Pick<ProposalDetail, "approval">,
   viewer: ActionViewer,
 ): ProposalActionSet {
   if (proposal.status !== "open" || !showsEditEntries(viewer.audience)) return NONE;
   const author = viewer.userId !== undefined && proposal.createdBy.id === viewer.userId;
   const expertMode = viewer.audience === "expert";
-  const merge = expertMode && reviews(viewer.role);
+  const reviewer = expertMode && reviews(viewer.role);
+  const { departments = [] } = viewer;
+  const merge = reviewer || approvesAsKeyUser(proposal.approval, { ...viewer, departments });
   const decline = merge;
   return {
     merge,
@@ -103,7 +114,7 @@ export function proposalActions(
       changesAsAuthor(proposal, viewer.userId) &&
       roleAllows(ROUTES.withdrawProposal.role, viewer.role),
     editTexts:
-      (merge || changesAsAuthor(proposal, viewer.userId)) &&
+      (reviewer || changesAsAuthor(proposal, viewer.userId)) &&
       roleAllows(ROUTES.editProposal.role, viewer.role),
   };
 }
@@ -113,13 +124,20 @@ export function proposalActions(
  * Expert." (one neutral line and no button, as the empty landscape's upload hint):
  * an open proposal, a viewer whose role reviews (Experts and admins), and a mode
  * that shows them neither "Übernehmen" nor "Ablehnen" (Management, an admin's start mode, and
- * Key-User). The actions stay Expert mode's (docs/design/README.md "Prüfung", Audience modes).
+ * Key-User). The actions stay Expert mode's (docs/design/README.md "Prüfung", Audience modes), except for somebody who may
+ * approve the proposal as a KeyUser: they see them already.
  */
 export function showsSwitchModeHint(
-  proposal: Pick<ProposalSummary, "status">,
-  viewer: Pick<ActionViewer, "role" | "audience">,
+  proposal: Pick<ProposalSummary, "status"> & Pick<ProposalDetail, "approval">,
+  viewer: Pick<ActionViewer, "role" | "audience" | "departments">,
 ): boolean {
-  return proposal.status === "open" && viewer.audience !== "expert" && reviews(viewer.role);
+  const { departments = [] } = viewer;
+  return (
+    proposal.status === "open" &&
+    viewer.audience !== "expert" &&
+    reviews(viewer.role) &&
+    !approvesAsKeyUser(proposal.approval, { ...viewer, departments })
+  );
 }
 
 /**
@@ -180,6 +198,7 @@ export type ActionProblemKey =
   | "unsafePath"
   | "caseTwin"
   | "nothingToMerge"
+  | "expertsOnly"
   | ForbiddenProblemKey
   | "invalidReason"
   | "invalidTexts"
@@ -330,6 +349,11 @@ export function actionProblem(
       return problem("nothingToMerge", target, true);
     }
     case "forbidden": {
+      // Somebody changed more than documents since the page was loaded (ADR-0051).
+      const details = ForbiddenDetails.safeParse(error.details);
+      if (details.success && details.data.expertsOnly !== undefined) {
+        return problem("expertsOnly", target, true);
+      }
       const { key, scope } = forbiddenProblem(error.details);
       const refused = problem(key, target, false);
       return scope === undefined ? refused : { ...refused, params: { target, scope } };

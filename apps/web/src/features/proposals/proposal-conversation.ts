@@ -1,5 +1,6 @@
 import {
   type ProposalComment,
+  type ProposalDetail,
   type ProposalReview,
   type ProposalSummary,
   roleAllows,
@@ -62,15 +63,17 @@ export function canComment(
 
 /**
  * "Als Rückfrage markieren": Experts and admins on an open proposal they did not create (a
- * Rückfrage goes to the author; the server refuses it from anyone else with `forbidden`).
+ * Rückfrage goes to the author; the server refuses it from anyone else with `forbidden`), and a KeyUser who may approve it
+ * (ADR-0051).
  */
 export function canRequestChanges(
   viewer: ConversationViewer | undefined,
-  proposal: Pick<ProposalSummary, "status" | "createdBy">,
+  proposal: Pick<ProposalSummary, "status" | "createdBy"> & Pick<ProposalDetail, "approval">,
 ): boolean {
+  const approves = proposal.approval?.by === "department" && proposal.approval.allowed;
   return (
     canComment(viewer, proposal) &&
-    roleAllows("expert", viewer?.role) &&
+    (roleAllows("expert", viewer?.role) || approves) &&
     !isAuthor(viewer, proposal)
   );
 }

@@ -100,7 +100,7 @@ function StarterStreamForm(props: {
   const send = (kind: EditSubmitKind) => {
     if (state.status !== "ready") return;
     const request: EditSubmitRequest =
-      kind === "propose"
+      kind === "propose" || kind === "approve"
         ? {
             kind,
             operations: state.operations,

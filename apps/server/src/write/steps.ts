@@ -45,7 +45,7 @@ export async function runSteps<Item, Done>(
 }
 
 /** The error as a request of its own would answer it. */
-function stepError(error: unknown, log: Pick<FastifyBaseLogger, "error">): ApiError {
+export function stepError(error: unknown, log: Pick<FastifyBaseLogger, "error">): ApiError {
   if (error instanceof ApiProblem) return apiError(error.code, error.message, error.details);
   if (error instanceof CompilePoolError) {
     return apiError("service_unavailable", "Compiler temporarily unavailable", {

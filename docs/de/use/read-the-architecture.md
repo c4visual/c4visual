@@ -355,6 +355,10 @@ und Rolle.
 Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen ein Text, der nur übernommen wurde, falsch vor, sagen Sie es
 mit einem [Kommentar](#anmerkungen-in-der-prüfung-festhalten) zu seinem Schritt.
 
+**Fassungen** neben dem Text listet jede Fassung mit ihrem Tag, wer sie geschrieben und wer sie freigegeben hat, auch wenn das
+dieselbe Person war. **Vergleichen** stellt sie dem aktuellen Text gegenüber; Neues ist unterstrichen, Entferntes
+durchgestrichen. Wer das Dokument ändern darf, findet dort **Ältere Fassung wieder vorschlagen**.
+
 Eine gute Anweisung passt auf ein bis zwei Seiten und beschreibt eine Aufgabe. Müssen Sie lange nach Ihrem Schritt
 suchen, sagen Sie es den Autoren auf demselben Weg: [Eine Anweisung schreiben, die hilft](write-instructions.md) ist eine
 Seite für sie.

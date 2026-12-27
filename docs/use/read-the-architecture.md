@@ -279,6 +279,10 @@ You find the texts whose step changed under **Instructions**: choose **Step chan
 Both of the first two are in force: work by them. If a text that was only taken over looks wrong to you, say so with a
 [comment](#note-remarks-during-a-review) on its step.
 
+**Versions** beside the text lists every version with its day, who wrote it and who approved it, also when that was one
+person. **Compare** puts one beside the current text; new passages are underlined, removed ones struck through. Whoever may
+change the document finds **Propose the older version again** there.
+
 A good instruction fits on one or two pages and describes one task. If you have to scroll for long to find your step,
 tell its authors the same way: [Write an instruction that helps](write-instructions.md) is one page for them.
 

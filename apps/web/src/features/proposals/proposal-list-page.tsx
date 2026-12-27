@@ -1,6 +1,7 @@
 import {
   OrgKeySchema,
   PROPOSAL_ORIGINS,
+  ProposalContents,
   type ProposalListItem,
   ProposalOrigin,
   refKind,
@@ -245,6 +246,14 @@ export function ProposalListPage(props: {
                 onChange={(department) => update({ department })}
               />
             )}
+            <FilterSelect<ProposalContents>
+              label={t("proposals.documents.filter.label")}
+              value={filters.contents}
+              allLabel={t("proposals.documents.filter.all")}
+              options={[{ value: "documents", label: t("proposals.documents.filter.only") }]}
+              parse={(value) => parsed(ProposalContents.safeParse(value))}
+              onChange={(contents) => update({ contents })}
+            />
             {shows.origin && (
               <FilterSelect<ProposalOrigin>
                 label={t("proposals.list.filter.origin.label")}
@@ -265,7 +274,9 @@ export function ProposalListPage(props: {
           {wordImport !== undefined && (
             <div className="flex flex-wrap items-center gap-3 border-border border-b bg-surface-subtle px-4 py-3">
               <span className="font-semibold text-[13px]">{t("proposals.import.title")}</span>
-              {together.offered && <ImportMergeBar merge={together} />}
+              {together.offered && (
+                <ImportMergeBar merge={together} departmentName={departmentName} />
+              )}
               <span className="flex-1" />
               <Button onClick={() => update({ import: undefined })}>
                 {t("proposals.import.clear")}
@@ -525,6 +536,12 @@ function ProposalTable(props: {
                   >
                     {isRedacted(proposal, "title") ? t(REDACTED_TEXT_KEYS.title) : proposal.title}
                   </Link>
+                  {proposal.contents === "documents" && (
+                    <>
+                      {" "}
+                      <Chip className="whitespace-nowrap">{t("proposals.documents.chip")}</Chip>
+                    </>
+                  )}
                   {line.kind !== "none" && (
                     <span className="block text-text-3" data-line="">
                       <ProposalLineText

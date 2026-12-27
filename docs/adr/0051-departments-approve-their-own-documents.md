@@ -61,6 +61,10 @@ Documents about systems, modules and interfaces stand in the catalog, so only Ex
 - **Their own proposal too.** In a small department the writer is often the only one who knows. The record of the approval
   holds who wrote the text beside who approved it, and the versions of the document say when that is one person.
   Nobody asks back on their own proposal, as before.
+- **Saving and approving in one step** (#570). „Speichern und freigeben“ makes a proposal and merges it in one request
+  (`createAndMergeProposal`). It is the create and the merge one after the other, each with all its checks, its gate and its audit
+  entries; the merge is onto the version the person wrote on and at the commit this request made. When it is refused the proposal
+  stays open. So there is no second way into `main`, and history shows a proposal like every other.
 - **From a login session only.** A KeyUser's API token, MCP and a git push approve nothing, also a token that kept the
   scope `commit` from an earlier Expert role. AI never approves (invariant 10).
 - **Everything else of a merge stays:** the "no new errors" gate, the compare-and-swap on both heads, the merge commit with

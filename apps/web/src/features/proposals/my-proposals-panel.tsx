@@ -124,7 +124,9 @@ function MyProposalRow(props: {
         </span>
       </span>
       <Chip tone={chip.tone} className={cn("whitespace-nowrap", chip.strong && "font-semibold")}>
-        {t(chip.label)}
+        {chip.label === "proposals.mine.status.department"
+          ? t(chip.label, { department: props.departmentName(chip.department ?? "") })
+          : t(chip.label)}
       </Chip>
     </>
   );

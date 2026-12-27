@@ -52,6 +52,8 @@ is taken, never the document's beginning. `complete` is also false when the docu
 no recorded rename leads to (`cameFromElsewhere`), or the history is longer than what is read. A listed version is judged
 at the newest version its text stood in, since a push's record lies on the pushed head.
 
+**A version's key** (`DocumentVersion.document`) is the one it had then, so that its text can be read at its commit after a rename.
+
 **From the commit alone.** A text without a record (a crash, an adopted or restored repository, a demo ref) is
 `taken-over` by the commit's author, by name only when the email is one person's here. A read answers it at once;
 the sweep stores it, at startup and hourly, for every head of `main`, the scenarios, the snapshots and the demo refs,

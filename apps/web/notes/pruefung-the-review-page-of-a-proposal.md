@@ -102,6 +102,7 @@ Texts:
 - **Side column (384px):** Übernahme (Expert only; `mergeCheck(review)`: `ready`, `conflict` with
   the files and their `CONFLICT_LABELS`, `errors`, `targetGone`, `closed` with the merge commit),
   then Verlauf (every `ProposalEvent` in words, Expert with the commit).
+- **„Geänderte Dokumente“** (`documentChanges` slot, first in the main column): [Reviewing documents](reviewing-documents.md).
 - **Slots** (`ProposalReviewSlots`, all optional; the route passes `PROPOSAL_REVIEW_SLOTS` of
   `review-slots.tsx`, where each story adds its own): `actions` (header, after the views link:
   web-proposal-actions, below), `notices` (the actions' note; the Rückfrage note, "main hat sich

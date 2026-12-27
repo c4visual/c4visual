@@ -335,6 +335,16 @@ function queryInt(min: number, max: number) {
     .pipe(z.number().int().min(min).max(max));
 }
 
+/**
+ * What a proposal is about, as far as is stored about it. `documents`: all it changes in the model are documents, those of a
+ * department or of the catalog. A comment or a drawing that changed along with them may be missed for a moment. Only for showing and filtering; who may approve it says `approval`.
+ */
+export const PROPOSAL_CONTENTS = ["documents"] as const;
+
+export const ProposalContents = z.enum(PROPOSAL_CONTENTS);
+
+export type ProposalContents = z.infer<typeof ProposalContents>;
+
 /** Largest page of `listProposals`; also the default when `limit` is left out. */
 export const PROPOSALS_PAGE_MAX = 100;
 
@@ -368,6 +378,8 @@ export const ProposalsQuery = z
     reviewState: queryList(ProposalReviewState).optional(),
     /** The proposals of one Word import. */
     import: z.uuid().optional(),
+    /** Only proposals with these `contents`. */
+    contents: ProposalContents.optional(),
     sort: ProposalSort.optional(),
     cursor: z.string().min(1).max(512).optional(),
     limit: queryInt(1, PROPOSALS_PAGE_MAX).optional(),
@@ -468,6 +480,8 @@ export const ProposalListItem = ProposalSummary.extend({
    * Left out for every other one.
    */
   documentsOnly: z.literal(true).optional(),
+  /** Open or closed: `documents` for one that is about documents only (`PROPOSAL_CONTENTS`). Left out for every other one. */
+  contents: ProposalContents.optional(),
   /** Open only: who approves it, as in the detail. */
   approval: ProposalApproval.optional(),
 });
@@ -634,6 +648,19 @@ export const MergeProposalResponse = z.object({
 });
 
 export type MergeProposalResponse = z.infer<typeof MergeProposalResponse>;
+
+/**
+ * Answer of `createAndMergeProposal` („Speichern und freigeben“): the proposal was made, and merged (`merged`, with the
+ * merge commit) or not: then `refused` is what the merge would have answered, and the proposal stays as it is
+ * (`proposal.status`: open, unless a repeated request finds it closed). `internal_error` and `service_unavailable` are no
+ * refusal: the merge may have happened, and only the proposal's page tells.
+ */
+export const CreateAndMergeProposalResponse = z.discriminatedUnion("merged", [
+  z.object({ merged: z.literal(true), proposal: ProposalSummary, commit: CommitId }),
+  z.object({ merged: z.literal(false), proposal: ProposalSummary, refused: ApiError }),
+]);
+
+export type CreateAndMergeProposalResponse = z.infer<typeof CreateAndMergeProposalResponse>;
 
 /**
  * Body of `mergeImportProposals`: proposals of one Word import, each at the head the Expert saw. They are merged in

@@ -9,7 +9,8 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { callApi } from "../../lib/api";
+import { useLocale } from "../../i18n/use-locale";
+import { callApi, useSession } from "../../lib/api";
 import { INPUT } from "../scenarios/create-ref-dialogs";
 import { hasOpenChangesRequest, openChangesRequest } from "./my-proposals";
 import {
@@ -40,6 +41,24 @@ interface DialogProps {
   readonly onClose: () => void;
   /** A refusal that reloads (`ActionProblem.reload`): the dialog closes, the page shows it. */
   readonly onReloadProblem: (problem: ActionProblem) => void;
+}
+
+const NOTE = "rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]";
+
+/** What an Expert should know before a department's text is taken over (ADR-0049 §7). */
+export function TakenOverNote(props: { readonly departments: readonly string[] }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const me = useSession().data?.user;
+  return (
+    <p className={NOTE} data-merge-note="taken-over">
+      {t("proposals.documents.takenOver", {
+        count: props.departments.length,
+        departments: new Intl.ListFormat(locale).format(props.departments),
+        person: me === undefined ? "" : userName(me),
+      })}
+    </p>
+  );
 }
 
 /** A refusal inside a dialog: a neutral note (`surface-subtle`), not a finding. */
@@ -121,12 +140,20 @@ export function MergeDialog(
   props: DialogProps & {
     /** What "Übernehmen" sends; `undefined` while the dialog is closed. */
     readonly request: MergeProposalRequest | undefined;
+    /** „Freigeben“ instead of „Übernehmen“ (`mergeWord`). */
+    readonly word: "approve" | "merge";
+    /** The departments whose texts will read „Übernommen von …“ (`takenOverFrom`), by name. */
+    readonly takenOver: readonly string[];
   },
 ) {
   const { t } = useTranslation();
   const noteId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
-  const { proposal, request } = props;
+  const { proposal, request, takenOver } = props;
+  const approve = props.word === "approve";
+  const texts = approve ? "proposals.documents.approve" : "proposals.actions.merge";
+  const me = useSession().data?.user;
+  const own = approve && me !== undefined && proposal.createdBy.id === me.id;
   const action = useCloseAction(
     props,
     (body: MergeProposalRequest) =>
@@ -151,17 +178,19 @@ export function MergeDialog(
       >
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>
-            {t("proposals.actions.merge.title", {
+            {t(`${texts}.title`, {
               number: proposal.number,
               target: proposal.target,
             })}
           </DialogTitle>
           <DialogDescription className="mt-1">
-            {t("proposals.actions.merge.description", { target: proposal.target })}
+            {t(`${texts}.description`, { target: proposal.target })}
           </DialogDescription>
         </div>
-        {(asked || action.problem !== null) && (
+        {(asked || own || takenOver.length > 0 || action.problem !== null) && (
           <div className="flex flex-col gap-4 px-[18px] py-4">
+            {takenOver.length > 0 && <TakenOverNote departments={takenOver} />}
+            {own && <p className={NOTE}>{t("proposals.documents.approve.own")}</p>}
             {asked && (
               <p
                 id={noteId}
@@ -171,8 +200,8 @@ export function MergeDialog(
                 <Trans
                   i18nKey={
                     by === undefined
-                      ? "proposals.actions.merge.changesRequested"
-                      : "proposals.actions.merge.changesRequestedBy"
+                      ? (`${texts}.changesRequested` as const)
+                      : (`${texts}.changesRequestedBy` as const)
                   }
                   values={by === undefined ? {} : { name: userName(by.author) }}
                   components={{ b: <b className="font-semibold" /> }}
@@ -193,8 +222,12 @@ export function MergeDialog(
             onClick={() => request !== undefined && void action.run(request)}
           >
             {action.pending
-              ? t("proposals.actions.merge.pending")
-              : t("proposals.actions.merge.confirm")}
+              ? t(approve ? "edit.submit.approving" : "proposals.actions.merge.pending")
+              : t(
+                  approve
+                    ? "proposals.documents.approve.button"
+                    : "proposals.actions.merge.confirm",
+                )}
           </Button>
         </div>
       </DialogContent>

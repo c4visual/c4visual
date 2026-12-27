@@ -1,10 +1,17 @@
 import { createHash } from "node:crypto";
-import { ROUTES as API, type FileChangesLimits } from "@c4visual/api-contract";
+import {
+  ROUTES as API,
+  type CreateProposalBody,
+  type FileChangesLimits,
+  type ProposalSummary,
+} from "@c4visual/api-contract";
+import type { Signature } from "@c4visual/workspace";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { principalOf, requireTokenScope, transportOf } from "../auth/access.ts";
 import { authorOf } from "../auth/author.ts";
 import type { Database } from "../db/client.ts";
 import type { ModelService } from "../model/model-service.ts";
+import { mergeCreated } from "../proposals/create-and-merge.ts";
 import { mergeImportProposals } from "../proposals/merge-import.ts";
 import type { Acting, ProposalService } from "../proposals/proposal-service.ts";
 import { conflictsEtag } from "../proposals/refresh.ts";
@@ -140,52 +147,80 @@ export function registerProposalRoutes(
     return followed;
   });
 
+  const create = async (
+    body: CreateProposalBody,
+    request: FastifyRequest,
+    author: Signature,
+  ): Promise<ProposalSummary> => {
+    const acting = actingOf(request);
+    if (body.source === "operations") {
+      const { requestId, ...content } = body;
+      const proposalRequest =
+        requestId === undefined
+          ? undefined
+          : {
+              id: requestId,
+              hash: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
+            };
+      const origin = editOrigin(body.operations);
+      const created = await proposeOperations(deps, {
+        ...acting,
+        author,
+        target: body.target,
+        base: body.base,
+        title: body.title,
+        request: proposalRequest,
+        note: body.note,
+        operations: body.operations,
+        extraChanges: body.extraChanges,
+        origin,
+      });
+      request.log.info(
+        { number: created.number, origin, operations: body.operations.length },
+        "operations proposed",
+      );
+      return created;
+    }
+    return proposals.create({
+      ...acting,
+      author,
+      target: body.target,
+      baseCommit: body.baseCommit,
+      title: body.title,
+      description: body.description,
+      origin: body.origin,
+      changes: body.changes,
+      message: body.message,
+      renamedKeys: body.renamedKeys,
+      movedPaths: body.movedPaths,
+    });
+  };
+
   addContractRoute(
     app,
     API.createProposal,
+    async ({ body }, request) =>
+      create(body, request, await authorOf(deps.db, principalOf(request).userId)),
+    { bodyLimit, fileLimits: deps.limits },
+  );
+
+  // „Speichern und freigeben“ (ADR-0051): the create above, then the merge below, nothing else.
+  addContractRoute(
+    app,
+    API.createAndMergeProposal,
     async ({ body }, request) => {
       const acting = actingOf(request);
-      if (body.source === "operations") {
-        const { requestId, ...content } = body;
-        const proposalRequest =
-          requestId === undefined
-            ? undefined
-            : {
-                id: requestId,
-                hash: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
-              };
-        const origin = editOrigin(body.operations);
-        const created = await proposeOperations(deps, {
+      const author = await authorOf(deps.db, acting.principal.userId);
+      const created = await create(body, request, author);
+      return mergeCreated(
+        { proposals, log: request.log },
+        {
           ...acting,
-          author: await authorOf(deps.db, acting.principal.userId),
-          target: body.target,
-          base: body.base,
-          title: body.title,
-          request: proposalRequest,
-          note: body.note,
-          operations: body.operations,
-          extraChanges: body.extraChanges,
-          origin,
-        });
-        request.log.info(
-          { number: created.number, origin, operations: body.operations.length },
-          "operations proposed",
-        );
-        return created;
-      }
-      return proposals.create({
-        ...acting,
-        author: await authorOf(deps.db, acting.principal.userId),
-        target: body.target,
-        baseCommit: body.baseCommit,
-        title: body.title,
-        description: body.description,
-        origin: body.origin,
-        changes: body.changes,
-        message: body.message,
-        renamedKeys: body.renamedKeys,
-        movedPaths: body.movedPaths,
-      });
+          author,
+          proposal: created,
+          seen: body.source === "operations" ? body.base : body.baseCommit,
+        },
+      );
     },
     { bodyLimit, fileLimits: deps.limits },
   );
