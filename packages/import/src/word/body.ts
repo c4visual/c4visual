@@ -710,7 +710,8 @@ class BodyReader {
     this.run = undefined;
     if (paragraph === undefined) return;
     if (paragraph.joined) {
-      this.carried.push(...paragraph.inlines);
+      // One by one: a paragraph may hold more of them than a call takes arguments.
+      for (const inline of paragraph.inlines) this.carried.push(inline);
       return;
     }
     const inlines = [...this.carried, ...paragraph.inlines];

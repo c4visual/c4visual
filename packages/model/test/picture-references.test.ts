@@ -118,6 +118,11 @@ describe("replacePictures", () => {
     // Quadratic work on it would run into the test's own time limit.
     expect(mark(text)).toBe(text);
   });
+
+  test("takes any number of list items on one line, and stays fast on the lines that follow", () => {
+    const before = `${"- ".repeat(170_000)}x\n${"y\n".repeat(300_000)}\n`;
+    expect(mark(`${before}![x](picture:${A})`) === `${before}<x|a>`).toBe(true);
+  });
 });
 
 test("picturesOf names each picture once, in the order of the text", () => {
