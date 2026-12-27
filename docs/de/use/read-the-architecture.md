@@ -339,8 +339,10 @@ zuständig ist und zu welchen Prozessschritten der Text gehört, mit ihren Rolle
 
 Über dem Text steht, wer hinter ihm steht:
 
-- **Freigegeben von … am …**: Die Abteilung selbst hat diesen Text eingebracht oder, bei einer Systemanleitung, die IT.
-- **Übernommen von … am …**: Die IT hat den Text eingebracht. Die Abteilung hat ihn noch nicht freigegeben.
+- **Freigegeben von … am …**: Die Abteilung selbst hat diesen Text freigegeben oder, bei einer Systemanleitung, die IT.
+- **Übernommen von … am …**: Ein Experte hat den Text angenommen, auch einen, den die Abteilung eingebracht hat. Die
+  Abteilung selbst hat ihn noch nicht freigegeben. In dieser Version steht das bei den meisten Texten einer Abteilung,
+  weil nur Experten und Admins Änderungen annehmen; die eigene Freigabe der Abteilung folgt in einer späteren Version.
 - **Vorschlag, noch nicht freigegeben**: Sie sehen eine Änderung, die jemand vorgeschlagen hat.
 
 Die ersten beiden gelten: Arbeiten Sie danach. Kommt Ihnen ein Text, der nur übernommen wurde, falsch vor, sagen Sie es

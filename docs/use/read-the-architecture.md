@@ -266,7 +266,9 @@ steps the text belongs to, with their roles and systems.
 Above the text stands who stands behind it:
 
 - **Approved by … on …**: the department itself let this text in, or, for a guide to a system, IT.
-- **Taken over by … on …**: IT brought the text in. The department has not approved it yet.
+- **Taken over by … on …**: an Expert accepted the text, also one the department brought in. The department itself has
+  not approved it yet. In this version most texts of a department read like this, because only Experts and admins
+  accept changes; the department's own approval follows in a later version.
 - **Proposal, not approved yet**: you are looking at a change somebody proposed.
 
 Both of the first two are in force: work by them. If a text that was only taken over looks wrong to you, say so with a

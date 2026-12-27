@@ -1890,7 +1890,7 @@
       "otherOnMain": "Heute gilt auf main ein anderer Text.",
       "sameOnMain": "Derselbe Text gilt heute auf main.",
       "systems": "IT",
-      "takenOverHelp": "Übernommen heißt: Die IT hat den Text eingebracht. Die Abteilung hat ihn noch nicht freigegeben.",
+      "takenOverHelp": "Übernommen heißt: Ein Experte hat den Text angenommen. Die Abteilung selbst hat ihn noch nicht freigegeben.",
       "takenOverHelpCatalog": "Übernommen heißt: Der Text wurde eingebracht, aber noch von keinem Experten freigegeben.",
       "version": "Stand",
       "wholeDepartment": "Die Abteilung insgesamt"

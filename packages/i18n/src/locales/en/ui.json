@@ -1890,7 +1890,7 @@
       "otherOnMain": "Another text is valid on main today.",
       "sameOnMain": "The same text is valid on main today.",
       "systems": "IT",
-      "takenOverHelp": "Taken over means: IT brought the text in. The department has not approved it yet.",
+      "takenOverHelp": "Taken over means: an Expert accepted the text. The department itself has not approved it yet.",
       "takenOverHelpCatalog": "Taken over means: the text was brought in, but no Expert has approved it yet.",
       "version": "Version of",
       "wholeDepartment": "The department as a whole"
