@@ -1,6 +1,7 @@
 import {
   type Audience,
   OrgKeySchema,
+  PROPOSALS_PAGE_MAX,
   type ProposalListItem,
   ProposalOrigin,
   type ProposalStatus,
@@ -37,6 +38,8 @@ export const ProposalListSearch = z.object({
   department: OrgKeySchema.optional().catch(undefined),
   origin: ProposalOrigin.optional().catch(undefined),
   target: WritableRef.optional().catch(undefined),
+  /** The proposals of one Word import: what its mail and its page open. */
+  import: z.uuid().optional().catch(undefined),
 });
 
 export type ProposalListSearch = z.infer<typeof ProposalListSearch>;
@@ -63,14 +66,20 @@ export interface ListFilters {
   readonly department?: OrgKey;
   readonly origin?: ProposalOrigin;
   readonly target?: WritableRef;
+  readonly import?: string;
 }
 
 /**
  * Defaults per audience mode (docs/design/README.md, "Prüfung"): Experts review the open
  * proposals of everyone; Key-Users see their own and their departments' proposals, open and
- * closed; Management (and viewers) see the same list for all departments.
+ * closed; Management (and viewers) see the same list for all departments. Of one Word import everyone sees every
+ * proposal, whatever became of it.
  */
-export function listDefaults(audience: Audience): Pick<ListFilters, "status" | "scope"> {
+export function listDefaults(
+  audience: Audience,
+  search: Pick<ProposalListSearch, "import"> = {},
+): Pick<ListFilters, "status" | "scope"> {
+  if (search.import !== undefined) return { status: "all", scope: "all" };
   switch (audience) {
     case "expert":
       return { status: "open", scope: "all" };
@@ -82,25 +91,27 @@ export function listDefaults(audience: Audience): Pick<ListFilters, "status" | "
 }
 
 export function listFilters(search: ProposalListSearch, audience: Audience): ListFilters {
-  const defaults = listDefaults(audience);
+  const defaults = listDefaults(audience, search);
   return {
     status: search.status ?? defaults.status,
     scope: search.scope ?? defaults.scope,
     ...(search.department === undefined ? {} : { department: search.department }),
     ...(search.origin === undefined ? {} : { origin: search.origin }),
     ...(search.target === undefined ? {} : { target: search.target }),
+    ...(search.import === undefined ? {} : { import: search.import }),
   };
 }
 
 /** True when the list shows less than the audience's defaults: "Filter zurücksetzen" applies. */
 export function isFiltered(search: ProposalListSearch, audience: Audience): boolean {
-  const defaults = listDefaults(audience);
+  const defaults = listDefaults(audience, search);
   return (
     (search.status !== undefined && search.status !== defaults.status) ||
     (search.scope !== undefined && search.scope !== defaults.scope) ||
     search.department !== undefined ||
     search.origin !== undefined ||
-    search.target !== undefined
+    search.target !== undefined ||
+    search.import !== undefined
   );
 }
 
@@ -135,8 +146,10 @@ export function listQuery(filters: ListFilters, viewer: ListViewer): ProposalsQu
     ...(filters.department === undefined ? {} : { department: [filters.department] }),
     ...(filters.origin === undefined ? {} : { origin: [filters.origin] }),
     ...(filters.target === undefined ? {} : { target: [filters.target] }),
+    ...(filters.import === undefined ? {} : { import: filters.import }),
     sort: "updated",
-    limit: PROPOSAL_PAGE_SIZE,
+    // All of an import at once, so that they can be marked together.
+    limit: filters.import === undefined ? PROPOSAL_PAGE_SIZE : PROPOSALS_PAGE_MAX,
   };
   if (filters.scope === "all") return base;
   return {

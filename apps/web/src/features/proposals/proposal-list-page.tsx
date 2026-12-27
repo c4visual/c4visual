@@ -24,6 +24,14 @@ import { departmentOptions, diagnosticLabels } from "../diagnostics/render";
 import { UploadButton } from "../upload/upload-provider";
 import { useCompiled } from "../views/compiled";
 import { Chip, Segmented } from "../views/ui/panel";
+import {
+  type ImportMarks,
+  ImportMergeBar,
+  ImportMergeResult,
+  MarkAll,
+  MarkOne,
+  useImportMerge,
+} from "./import-merge";
 import { localReviewCount } from "./local-elements";
 import { changesLine, keyUserLine } from "./proposal-line";
 import { ProposalLineText, When } from "./proposal-line-text";
@@ -40,7 +48,7 @@ import {
   statusTotal,
 } from "./proposal-list-search";
 import { isRedacted, REDACTED_TEXT_KEYS } from "./proposal-redact";
-import { ORIGIN_LABELS, statusChip, userName } from "./proposal-text";
+import { ORIGIN_LABELS, originLabel, statusChip, userName } from "./proposal-text";
 import { proposalListQuery } from "./queries";
 import { ReviewTabs } from "./review-tabs";
 
@@ -86,7 +94,9 @@ export function ProposalListPage(props: {
   const labels = diagnosticLabels(model, "management");
   const departmentName = (key: OrgKey) => labels.element(key);
 
-  const defaults = listDefaults(audience);
+  const defaults = listDefaults(audience, search);
+  const wordImport = filters.import;
+  const together = useImportMerge(wordImport, merged?.proposals ?? []);
   // The mode's controls, plus the control of any filter the URL sets that the mode would hide
   // (a link shared from Expert mode): every filter that narrows the list stays visible.
   const shows = {
@@ -129,6 +139,7 @@ export function ProposalListPage(props: {
         departmentName={departmentName}
         model={model}
         locale={locale}
+        marks={together.offered ? together : undefined}
       />
     );
   }
@@ -251,6 +262,17 @@ export function ProposalListPage(props: {
               <TargetSelect value={filters.target} onChange={(target) => update({ target })} />
             )}
           </div>
+          {wordImport !== undefined && (
+            <div className="flex flex-wrap items-center gap-3 border-border border-b bg-surface-subtle px-4 py-3">
+              <span className="font-semibold text-[13px]">{t("proposals.import.title")}</span>
+              {together.offered && <ImportMergeBar merge={together} />}
+              <span className="flex-1" />
+              <Button onClick={() => update({ import: undefined })}>
+                {t("proposals.import.clear")}
+              </Button>
+            </div>
+          )}
+          <ImportMergeResult result={together.result} currentRef={currentRef} />
           {body}
           {merged !== undefined && (merged.proposals.length > 0 || merged.hasMore) && (
             <div className="flex flex-wrap items-center gap-3 border-border border-t px-4 py-2.5 text-text-muted text-xs leading-[18px]">
@@ -417,6 +439,8 @@ function ProposalTable(props: {
   readonly departmentName: (key: OrgKey) => string;
   readonly model: CompanyModel | undefined;
   readonly locale: string;
+  /** Of a Word import: which of its proposals are marked to be accepted together. */
+  readonly marks?: ImportMarks | undefined;
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
@@ -428,6 +452,11 @@ function ProposalTable(props: {
       <table className="w-full border-collapse text-[13px] leading-[19px]">
         <thead>
           <tr className="text-left text-text-muted text-xs">
+            {props.marks !== undefined && (
+              <th scope="col" className="w-8 py-2 pr-0 pl-4">
+                <MarkAll marks={props.marks} />
+              </th>
+            )}
             <th scope="col" className="w-3 py-2 pr-0 pl-4">
               <span className="sr-only">{t("proposals.list.column.unread")}</span>
             </th>
@@ -479,6 +508,11 @@ function ProposalTable(props: {
                 className="border-border border-t"
                 data-proposal={proposal.number}
               >
+                {props.marks !== undefined && (
+                  <td className="w-8 py-3 pr-0 pl-4 align-top">
+                    <MarkOne marks={props.marks} proposal={proposal} />
+                  </td>
+                )}
                 <td className="w-3 py-3 pr-0 pl-4 align-top">{proposal.unread && <UnreadDot />}</td>
                 <td className={cn(CELL, "whitespace-nowrap")}>
                   <span className="text-text-3">#{proposal.number}</span>
@@ -520,9 +554,7 @@ function ProposalTable(props: {
                     : userName(proposal.createdBy)}
                 </td>
                 {departmentsColumn && <td className={CELL}>{departments.join(", ")}</td>}
-                <td className={cn(CELL, "whitespace-nowrap")}>
-                  {t(ORIGIN_LABELS[proposal.origin])}
-                </td>
+                <td className={cn(CELL, "whitespace-nowrap")}>{t(originLabel(proposal))}</td>
                 {expert && (
                   <td className={cn(CELL, "whitespace-nowrap")}>
                     <span className="font-mono text-xs">{proposal.target}</span>

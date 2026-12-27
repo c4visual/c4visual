@@ -158,6 +158,81 @@ export function renderDigest(input: DigestInput): RenderedMail {
   };
 }
 
+/** Who did what to how many proposals of an import. */
+export interface ImportMailLine {
+  readonly kind: "review-requested" | "merged" | "declined";
+  /** The acting user's display name; `null`: unknown ("Jemand"). */
+  readonly actor: string | null;
+  readonly count: number;
+}
+
+/** What a mail about the proposals of a Word import says (ADR-0036 update 2026-12-27): numbers, no titles. */
+export interface ImportMailInput {
+  readonly locale: Locale;
+  readonly product: string;
+  readonly recipient: string | null;
+  /** At least one. */
+  readonly lines: readonly ImportMailLine[];
+  /** The list of proposals, filtered by the import. */
+  readonly url: string;
+  readonly settingsUrl: string;
+  readonly reason: MailReason;
+}
+
+/** The one mail of a person about the proposals of a Word import. */
+export function renderImportMail(input: ImportMailInput): RenderedMail {
+  const all: MailTexts = getResources(input.locale, "ui").mail;
+  const texts = all.import;
+  const values = { product: input.product };
+  const toReview = input.lines
+    .filter(({ kind }) => kind === "review-requested")
+    .reduce((sum, { count }) => sum + count, 0);
+  const subject =
+    toReview === 0
+      ? texts.subject
+      : toReview === 1
+        ? texts.subjectReview_one
+        : texts.subjectReview_other;
+  const greeting =
+    input.recipient === null
+      ? all.greetingNoName
+      : fill(all.greeting, { name: oneLine(input.recipient) });
+  const intro = toReview === 0 ? texts.intro : texts.introReview;
+  const sentences = input.lines.map(({ kind, actor, count }) =>
+    fill(count === 1 ? texts.event[kind].one : texts.event[kind].other, {
+      actor: actor === null ? all.someone : oneLine(actor),
+      count,
+    }),
+  );
+  const footer = fill(all.footer[input.reason], values);
+  return {
+    subject: fill(subject, { ...values, count: toReview }),
+    text: [
+      greeting,
+      "",
+      intro,
+      "",
+      ...sentences.map((sentence) => `- ${sentence}`),
+      "",
+      `${texts.link}: ${input.url}`,
+      "",
+      "-- ",
+      footer,
+      input.settingsUrl,
+      "",
+    ].join("\n"),
+    html: page(input.locale, [
+      `<p>${escapeHtml(greeting)}</p>`,
+      `<p>${escapeHtml(intro)}</p>`,
+      "<ul>",
+      ...sentences.map((sentence) => `<li>${escapeHtml(sentence)}</li>`),
+      "</ul>",
+      `<p><a href="${escapeHtml(input.url)}">${escapeHtml(texts.link)}</a></p>`,
+      `<p style="font-size: 12px;">${escapeHtml(footer)} <a href="${escapeHtml(input.settingsUrl)}">${escapeHtml(input.settingsUrl)}</a></p>`,
+    ]),
+  };
+}
+
 /** "Testmail an mich senden": one sentence and a link to Administration → "E-Mail". */
 export function renderTestMail(input: {
   readonly locale: Locale;
