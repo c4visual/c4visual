@@ -32,6 +32,8 @@
   refused it for new errors (see [Update 2026-11-16](#update-2026-11-16))
 - **Updated:** 2026-12-26, the texts of documents are taken whole (see
   [Update 2026-12-26](#update-2026-12-26))
+- **Updated:** 2026-12-27, an import of Word files makes several proposals, and an Expert merges marked ones of
+  one import in one go (see [Update 2026-12-27](#update-2026-12-27))
 - **Updated:** 2026-12-02, writes a failure can leave halfway: the archive ref and the branch
   deletion in one ref transaction, each write's database records in one transaction, a write
   intent before an append, refresh or follow moves the branch, a push never moves a half-merged
@@ -829,3 +831,33 @@ document (a `.md` file below `departments/<id>/` or `catalog/`) is taken whole, 
   is. A counter-change cannot write such a text back, nor one whose name the app never writes: it leaves
   them out and names them (`omitted`).
 - **Before:** every `.md` file merged by lines, as it still does outside those folders.
+
+## Update 2026-12-27
+
+Update 2026-12-27 ([ADR-0049](0049-documents-belong-to-processes-and-steps.md), #564): up to 50 Word files become
+documents in one go, and nobody opens 30 review pages for them.
+
+- **Several proposals, never a commit**, for an Expert too: one per process, one per department for its documents
+  without a process, one per system (its modules included), one for the systems as a whole. Two proposals that write
+  to the same place in a `.c4v` file would conflict, and a document goes directly behind what it describes. So the
+  proposals of one import merge in any order.
+- **Each is an operation proposal** (ADR-0022) with the texts as its extra files, its own gate and its own
+  authorization. Its origin is `import`, and `originRef` is the id of the import; a spreadsheet's import has none. The
+  API answers it as `import`, and the list of proposals can be filtered by it.
+- **Ids and file names** are chosen by the server, unique on the target and among the documents of open operation
+  proposals for it, by one request at a time. A proposal made of files (upload, editor, git push) is not looked into:
+  a clash with one of those shows at the merge, as ever.
+- **One that is refused stops no other.** Its files stay in the import with the reason. A request starts new steps for
+  20 seconds and answers what is left, which the client sends again; so no proxy gives up on a long answer, and a
+  closed browser loses nothing that was not sent.
+- **Merging several in one go** (`mergeImportProposals`): an Expert or admin, from a login session, marks proposals in
+  the list filtered by one import. The server merges them one after the other through the same `merge` as a review page:
+  each at the head the Expert saw, onto the target as it is then, with the gate, a merge commit and the audit entries of
+  its own. One that conflicts or is refused stays open and is named with its reason.
+- **Only proposals that hold nothing but documents**, because nobody opens their review. This is decided from what is
+  recorded: every commit of the proposal was planned from document operations alone and came with no file but texts, and
+  the change of the model shows documents only. A later commit from the editor, a push or a resolved conflict takes a
+  proposal out of this; it is merged from its review page.
+
+Rejected: one proposal for the whole import (a single conflict or a question about one text would hold up fifty) and
+merging as part of the import (nobody but the person who brings them in would have seen them).

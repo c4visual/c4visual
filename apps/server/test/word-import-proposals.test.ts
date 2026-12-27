@@ -61,10 +61,36 @@ const BASE: Readonly<Record<string, string>> = {
   "departments/zoll/zoll.c4v":
     'department zoll "Zoll" {\n  role zoellner "Zoll"\n\n  process verzollen "Verzollen" {\n  }\n}\n',
 };
+/** Declarations without a line between them, a text that is missing, and a name Windows reserves. */
+const CLOSE: Readonly<Record<string, string>> = {
+  "catalog/systems.c4v":
+    'system erp "ERP" { category erp }\nsystem lvs "LVS" {\n  category wms\n}\nsystem mes "MES" { category mes }',
+  "departments/con/con.c4v":
+    'department con "Controlling" {\n  process planen "Planen" {\n  }\n}\n',
+  "departments/eins/eins.c4v": `department eins "Eins" {
+  process e1 "E1" {
+  }
+  document x "X" { kind work_instruction url "https://dms.example/1" describes e1 }
+  document y "Y" { kind work_instruction url "https://dms.example/2" describes e2 }
+  process e2 "E2" {
+  }
+
+  process e3 "E3" {
+  }
+
+  document alt "Alt" {
+    kind work_instruction
+    file "anleitungen/etikett.md"
+    describes e3
+  }
+}
+`,
+};
 const seeded = useSeededRepository(
   [
     { ref: "main", parent: null, files: BASE },
     { ref: "scenario/umbau", parent: 0, files: { "catalog/extra.c4v": "// Umbau\n" } },
+    { ref: "scenario/eng", parent: 0, files: CLOSE },
   ],
   { answerRepeats: true, followRefs: true },
 );
@@ -138,7 +164,7 @@ async function setup(options: { stepsBudgetMs?: number; uploadBytes?: number } =
   ) => {
     const answer = await call(who, "POST", `/word-imports/${id}/proposals`, {
       target,
-      base: commits[target === "main" ? 0 : 1],
+      base: commits[["main", "scenario/umbau", "scenario/eng"].indexOf(target)],
       locale: "de",
       files,
     });
@@ -412,20 +438,110 @@ describe("the proposals of an import", () => {
     }
   });
 
+  test("proposals that would write to neighbouring lines are one, so the rest merge in any order", async () => {
+    const s = await setup();
+    const eins = { department: "org:eins" } as const;
+    const guide = { kind: "system_guide", department: undefined } as const;
+    const { id, files } = await s.bringIn(s.expert, {
+      x: "x\n",
+      y: "y\n",
+      neu: "neu\n",
+      drei: "drei\n",
+      lvs: "lvs\n",
+      mes: "mes\n",
+    });
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        // Their lines get a file in place of the address, and a new document goes between them.
+        { file: files.x as string, replace: "document:eins.x" },
+        { file: files.y as string, replace: "document:eins.y" },
+        instruction(files.neu, "Neu", { ...eins, process: "process:e1" }),
+        instruction(files.drei, "Drei", { ...eins, process: "process:e3" }),
+        // The last line of the file has no line break.
+        instruction(files.lvs, "LVS", { ...guide, system: "element:lvs" }),
+        instruction(files.mes, "MES", { ...guide, system: "element:mes" }),
+      ],
+      "scenario/eng",
+    );
+    expect(saved.refused).toEqual([]);
+    expect(saved.proposals.map(({ title, files: of }) => [title, of.length])).toEqual([
+      ["Dokumente der Abteilung „Eins“", 3],
+      ["Dokumente zum Prozess „E3“", 1],
+      ["Dokumente zu den Systemen", 2],
+    ]);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    const merged = await s.mergeAll(s.expert, id, proposals);
+    expect(merged.refused).toEqual([]);
+    const text = await s.read("departments/eins/eins.c4v", "scenario/eng");
+    expect(text).toContain('file "anleitungen/x.md"');
+    expect(text).toContain('file "anleitungen/y.md"');
+  });
+
+  test("a text that a document names and nobody has is not given to another one", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { neu: "neu\n", alt: "alt\n" });
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        instruction(files.neu, "Etikett", { department: "org:eins", process: "process:e2" }),
+        { file: files.alt as string, replace: "document:eins.alt" },
+      ],
+      "scenario/eng",
+    );
+    expect(saved.proposals).toHaveLength(2);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect((await s.mergeAll(s.expert, id, proposals)).refused).toEqual([]);
+    expect(await s.read("departments/eins/anleitungen/etikett.md", "scenario/eng")).toBe("alt\n");
+    expect(await s.read("departments/eins/anleitungen/etikett-2.md", "scenario/eng")).toBe("neu\n");
+  });
+
+  test("a department whose folder Windows cannot have is refused at once, and so is one nobody knows", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { a: "a\n", b: "b\n", c: "c\n" });
+    const saved = await s.save(
+      s.expert,
+      id,
+      [
+        instruction(files.a, "A", { department: "org:con", process: "process:planen" }),
+        instruction(files.b, "B", { department: "org:aux" }),
+        instruction(files.c, "C", { department: "org:eins" }),
+      ],
+      "scenario/eng",
+    );
+    expect(saved.refused.map(({ error }) => [error.code, error.details])).toEqual([
+      ["invalid_changes", { reason: "unsafe-path", path: "departments/con/x.md" }],
+      ["element_not_found", { element: "org:aux" }],
+    ]);
+    expect(saved.proposals).toHaveLength(1);
+    // A Key-User of another department learns only that it is not theirs.
+    const other = await s.bringIn(s.keyuser, { a: "a\n" });
+    const theirs = await s.save(
+      s.keyuser,
+      other.id,
+      [instruction(other.files.a, "A", { department: "org:con" })],
+      "scenario/eng",
+    );
+    expect(theirs.refused.map(({ error }) => error.code)).toEqual(["forbidden"]);
+  });
+
   test("a server that stopped after the proposal makes no second one", async () => {
     const s = await setup();
-    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n" });
+    const { id, files } = await s.bringIn(s.keyuser, { a: "a\n", b: "b\n" });
     const rows = [instruction(files.a, "Einmal")];
     const [file] = await s.server.db.select().from(wordImportFiles);
-    const [row] = await s.server.db.select().from(wordImports);
     const first = await s.save(s.keyuser, id, rows);
     // As if the file had not left the import yet.
-    await s.server.db.insert(wordImports).values(row as typeof wordImports.$inferInsert);
     const { position: _, ...stored } = file as typeof wordImportFiles.$inferSelect;
     await s.server.db.insert(wordImportFiles).values(stored);
-    const second = await s.save(s.keyuser, id, rows);
-    expect(second.proposals).toEqual(first.proposals);
-    expect((await s.list(s.expert, "")).totals.open).toBe(1);
+    // Now with another file for the same department.
+    const second = await s.save(s.keyuser, id, [...rows, instruction(files.b, "Zweimal")]);
+    expect(second.proposals.map(({ files: of }) => of)).toEqual([[files.a], [files.b]]);
+    expect(second.proposals[0]).toEqual(first.proposals[0]);
+    expect((await s.list(s.expert, "")).totals.open).toBe(2);
+    expect(await s.server.db.$count(wordImports)).toBe(0);
   });
 
   test("pictures reach the store only with a proposal that may be made", async () => {

@@ -128,9 +128,7 @@ async function page(
     routes: mock.routes,
   });
   const choose = async (...names: string[]) => {
-    const input = await shown(() =>
-      document.querySelector<HTMLInputElement>("[data-word-files]"),
-    );
+    const input = await shown(() => document.querySelector<HTMLInputElement>("[data-word-files]"));
     const before = mock.reads.length;
     fireEvent.change(input, { target: { files: names.map(word) } });
     await holds(() => mock.reads.length === before + names.length);
@@ -211,11 +209,8 @@ describe("bringing in Word files", () => {
     await user.click(screen.getByRole("checkbox", { name: "A.docx markieren" }));
     await user.click(screen.getByRole("checkbox", { name: "B.docx markieren" }));
     const bar = within(screen.getByRole("region", { name: "Für 2 markierte Dateien" }));
-    await user.selectOptions(bar.getByLabelText("Art der markierten Dateien"), "Testfall");
-    await user.selectOptions(
-      bar.getByLabelText("Abteilung oder Prozess der markierten Dateien"),
-      "Verzollen",
-    );
+    await user.selectOptions(bar.getByLabelText("Art"), "Testfall");
+    await user.selectOptions(bar.getByLabelText("Abteilung oder Prozess"), "Verzollen");
     await user.click(bar.getByRole("button", { name: "Übernehmen" }));
     for (const file of ["A.docx", "B.docx"]) {
       expect(rowOf(file).getByLabelText<HTMLSelectElement>(/^Prozess/).value).toBe(
@@ -225,8 +220,8 @@ describe("bringing in Word files", () => {
     await user.click(screen.getByRole("checkbox", { name: "A.docx markieren" }));
     await user.click(screen.getByRole("checkbox", { name: "B.docx markieren" }));
     await user.click(screen.getByRole("checkbox", { name: "C.docx markieren" }));
-    const other = within(screen.getByRole("region", { name: "Für 1 markierte Dateien" }));
-    await user.selectOptions(other.getByLabelText("System der markierten Dateien"), "ERP");
+    const other = within(screen.getByRole("region", { name: "Für 1 markierte Datei" }));
+    await user.selectOptions(other.getByLabelText("System"), "ERP");
     await user.click(other.getByRole("button", { name: "Übernehmen" }));
     await user.click(saveButton());
     await holds(() => mock.saves.length === 1);

@@ -12,7 +12,7 @@ unverändert.
 |---|---|
 | *Ihre Rolle* | Übernehmen, Ablehnen, Rückfragen, Konflikte lösen und lokale Elemente übernehmen oder zuordnen brauchen die Rolle Experte oder Admin. Alle anderen lesen die Vorschläge und kommentieren sie; Key-User beantworten außerdem eine Rückfrage, ändern ihre eigenen Vorschläge und ziehen sie zurück. |
 | *Modus Expert* | Wählen Sie oben unter **Ansichtsmodus** **Expert**. Nur dieser Modus zeigt Elementschlüssel, die Dateien, Zweig und Commits eines Vorschlags und den Bereich **Übernahme**. Ein Admin beginnt im Modus **Management**, der außer Kommentaren keine Prüfaktion bietet; ein offener Vorschlag erinnert dann: **Zum Übernehmen oder Ablehnen wechseln Sie oben in den Modus Expert.** |
-| *Woher Vorschläge kommen* | Die Spalte **Herkunft** sagt es: **Formular** (das geführte Formular eines Key-Users), **Prozess-Editor**, **Upload**, **Editor**, **Prüfung** (ein als Vorschlag gesendetes Übernehmen oder Zuordnen), **MCP**, **Git** (ein gepushter Zweig `proposal/*`), **Interview**, **Szenario**, **Tabellen-Import** und **KI-Entwurf** (ein Entwurf aus einer Idee der KI-Bewertung eines Wertstroms). |
+| *Woher Vorschläge kommen* | Die Spalte **Herkunft** sagt es: **Formular** (das geführte Formular eines Key-Users), **Prozess-Editor**, **Upload**, **Editor**, **Prüfung** (ein als Vorschlag gesendetes Übernehmen oder Zuordnen), **MCP**, **Git** (ein gepushter Zweig `proposal/*`), **Interview**, **Szenario**, **Tabellen-Import**, **Word-Import** und **KI-Entwurf** (ein Entwurf aus einer Idee der KI-Bewertung eines Wertstroms). |
 
 ## Finden, was auf Sie wartet
 
@@ -96,6 +96,21 @@ nicht nötig: Der übernehmende Experte ist die Prüfung.
 Eine Übernahme prüft, dass sich weder der Vorschlag noch das Ziel bewegt hat, während Sie gelesen
 haben. Hat sich eines bewegt, wird nichts übernommen, und die Seite sagt **Der Vorschlag hat sich
 geändert.** oder **main hat sich geändert.** Lesen Sie den neuen Stand und übernehmen Sie erneut.
+
+### Die Vorschläge eines Word-Imports zusammen übernehmen
+
+Wer viele Word-Dateien einbringt, macht viele Vorschläge auf einmal. Sie bekommen darüber eine E-Mail, und ihr Link öffnet
+die Liste nur mit diesem Import. **Vorschläge ansehen** auf der Seite des Imports tut dasselbe.
+
+1. Öffnen Sie ein oder zwei Vorschläge und sehen Sie sich Texte und Bilder an.
+2. Wechseln Sie in den **Experten**-Modus und markieren Sie die Vorschläge in der Liste, oder alle mit dem Kästchen im
+   Kopf der Tabelle.
+3. **8 Vorschläge übernehmen** fragt einmal nach und nennt das Ziel.
+
+C4visual prüft und übernimmt einen nach dem anderen, jeden mit eigenem Merge-Commit und eigenem Eintrag im Audit-Log.
+Einer, der im Konflikt steht oder einen Fehler brächte, bleibt offen; die Liste sagt, welcher und warum. Ein Kästchen
+haben nur Vorschläge, die nichts als Dokumente enthalten. Hat jemand einem Vorschlag etwas anderes hinzugefügt,
+übernehmen Sie ihn auf seiner Seite.
 
 ### Eine Übernahme zurücknehmen
 

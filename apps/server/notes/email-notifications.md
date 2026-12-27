@@ -101,3 +101,9 @@ routine: check the recipient again (else delete), render (`renderValueStreamRepo
 the app rounds them, `/r/main/process?stream=<id>&report=<id>`; `renderValueStreamReportSkipped`: the limit,
 `/admin/ai-settings`), send, set `sent_at`. No `mail-queue` audit event. Tests:
 `test/value-stream-report-schedule.test.ts`, `test/mail-queues.test.ts`.
+
+**One mail about a Word import (ADR-0036, update 2026-12-27, #564).** `mail/import-mails.ts`: outbox rows of the kinds
+`review-requested`, `merged` and `declined` about proposals of one import (`origin` `import` with an `originRef`) make one
+mail per person and import; `deliver` sends these first and leaves them out of the digests (`notOfImport`). Same window,
+claim, backoff, drop and `recipientOf` per row; no column or table of its own. `renderImportMail` says who did what to how
+many, without titles; the link is `/r/<target>/review?import=<id>`. Tests: `test/mail-imports.test.ts`.

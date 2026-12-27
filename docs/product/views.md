@@ -1199,6 +1199,25 @@ system, for whoever may change the process's department (a Key-User proposes, an
 mode. It opens from the warning C4V-DOC-006 in Mein Bereich, from the rail beside a process, and from „Anleitungen“ (its
 header, or a process's card), with the process filled in where there is one.
 
+## Word files
+
+*We have 300 instructions as Word files.* „Word-Dateien einbringen“ on „Anleitungen“ (`/r/<ref>/instructions/import`, #564),
+for Key-Users for their departments and for Experts, in Key-User and Expert mode, on `main` and in scenarios.
+
+- **The version** the documents go into stands above the table: the one that is open, to be changed while no file is
+  chosen.
+- **The table:** a row per file with its name, kind, what it belongs to and what the text lacks; „Vorschau“ shows the text
+  with its pictures. Kind, department, process and system can be set for all marked rows at once. A file that
+  cannot be read says why and stops no other.
+- **A document of the same name** in the department: its text is replaced, or a second one is made. The first is suggested
+  unless the row names another process. One that is still in an open proposal is named with a link.
+- **Before saving** a sentence asks to check texts and pictures for names and customer data.
+- **Saving** makes proposals: one per process, department and system. What was refused stays in the table with its
+  reason. „Vorschläge ansehen“ opens the list of proposals of this import.
+- **In „Prüfung“**, filtered by one import, everyone sees all its proposals, open and closed. In Expert mode an Expert or
+  admin marks those that hold nothing but documents and accepts them together after one question; the list then says
+  how many were accepted and which stayed open, each with its reason.
+
 ## The page of a document
 
 *How do I do this step, and is the sheet on the wall still the current one?* A work instruction, a test case or a

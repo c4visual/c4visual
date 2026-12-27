@@ -256,6 +256,22 @@ is made by the server, not by a person who waits for it, so the Experts hear of 
   notification. **Audit:** no `mail-queue` event (it names a proposal); the review itself is the
   `value-stream-report` event, with the server as its actor.
 
+## Update 2026-12-27 — one mail for a Word import
+
+An import of fifty Word files makes up to fifty proposals
+([ADR-0023, update 2026-12-27](0023-change-proposal-workflow.md#update-2026-12-27)), and each asked every Expert and
+admin for a review by a mail of its own.
+
+- **Collected per person and import** instead of per proposal: `review-requested` for the reviewers, `merged` and
+  `declined` for the author. The window is the digest's: 10 minutes after the first event, and at most one mail per
+  person and import in 10 minutes. A comment, a Rückfrage, a reply and a refresh stay mails about their proposal.
+- **Content:** who did what to how many proposals, no title, and one link to the list of proposals filtered by the
+  import.
+- **Who, checked again when it is sent:** every proposal as before, so one that was closed meanwhile is not counted. The
+  switches are the same. `mail-queue` is audited per proposal as before.
+- **No new table and no new setting:** the outbox rows are the same; only which of them make one mail differs. Rows that
+  wait during the upgrade go out as they would have.
+
 ## Consequences
 
 - An install that sets no `C4V_SMTP_URL` behaves exactly as before: no outbound connection, no

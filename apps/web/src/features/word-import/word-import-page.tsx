@@ -82,7 +82,6 @@ export function WordImportPage({ currentRef }: { readonly currentRef: string }) 
   const { t } = useTranslation();
   const compiled = useCompiled(currentRef);
   const { departments, writable } = useImportDepartments(currentRef, compiled.data);
-  // What was there when the page opened: a save that refetches the model must not take the table away.
   return (
     <>
       <PageHeader
@@ -256,7 +255,7 @@ function WordImport(props: { readonly currentRef: string; readonly compiled: Com
                 disabled={busy || reading > 0 || incomplete > 0 || ready.length === 0}
                 onClick={save}
               >
-                {t("wordImport.page.save", { count: ready.length })}
+                {t("wordImport.page.save", { count: readable.length })}
               </Button>
               <span role="status" className="flex-[1_1_320px] text-[13px] text-text-3">
                 {saving !== undefined

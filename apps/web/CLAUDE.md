@@ -120,6 +120,7 @@ src/features/proposals/  Prüfung: list, review page, Gespräch, actions, refres
 src/features/edit/       guided-form plumbing, edit panel, forms, section edits, "Neuer Prozess"
 src/features/editor/     Expert DSL editor: files, save, rebase, drafts, preview, Monaco, LSP
 src/features/working-copy/   live compile of unsaved changes (worker + language server)
+src/features/word-import/  many Word files at once
 src/features/scenarios/  scenarios, snapshots, comparison, scenario sync
 src/features/account/, admin/, demo/, interviews/   their pages
 src/lib/                 api client, auth, drafts, query client, refs and small helpers

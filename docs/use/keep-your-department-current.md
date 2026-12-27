@@ -246,6 +246,35 @@ Not every step needs this. Someone from another department doing one step needs 
 it, and a process that starts after yours is a follow-up. [Linked
 processes](../model/linked-processes.md#which-one-fits) helps you choose.
 
+## Bring in Word files
+
+Do your instructions lie on a drive as Word files? C4visual makes documents of up to 50 at once, with their
+pictures. Nothing needs to be typed again.
+
+1. Under **Instructions** in the navigation choose **Bring in Word files**. **The documents go to** names the version,
+   `main` or a scenario; change it before you choose files.
+2. **Choose files** and select them all. C4visual reads one after the other. A file it cannot read says why, for example
+   because it is an old `.doc` file; the others go on.
+3. Say what each becomes: the **Name**, the **Kind** and the department with its process and step. If the document is about
+   the whole department, leave **No process**. To set several at once, mark them and use the bar above the table.
+   Experts can also choose a **system** for a guide to it.
+4. **Preview** shows the text as it will appear. **Missing in the text** lists what a Word file holds and a document does
+   not, such as text boxes or footnotes.
+5. Check the texts and pictures for **names and customer data**. Texts stay in the version history for good.
+6. **Propose 12 documents**. Each process and each department gets one proposal. An Expert reviews them, and then the
+   documents stand at their process.
+
+If the department already has a document of the same name, the row says so: **Replace the text of the existing
+document** or **Add it as another document**. If it is still waiting in an open proposal, the row links to it.
+
+What could not be proposed stays in the table with its reason. Correct it and send it again. When you leave the page
+the files in the table are discarded.
+
+::: tip Correct a text afterwards
+Until the editor for documents arrives, an Expert corrects texts in the **Editor**. Or correct the Word file and bring it
+in again: it replaces the text.
+:::
+
 ## Link an instruction that lies in another system
 
 Your instructions may stay where they are, for example in your document management. C4visual then shows them at the
