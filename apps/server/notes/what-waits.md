@@ -22,6 +22,9 @@ requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then
   version is left out, and the reports likewise, or one broken scenario would keep every list and mail waiting.
 - `textsAt` uses `compiledAside` and keeps no history, so twenty scenarios do not push out what the open pages need.
 
+**How long until everything is known** (measured with 500 documents in 11 versions, 50 proposals and 22 reports): 1.4 s after a restart, and the first answer has
+all of it. Only a proposal nobody has judged yet takes longer, about 0.25 s each, one after the other. When a target moves the last answers stay in the list meanwhile.
+
 **Reports** come from `ReaderReportService.waiting`, which hands out all open ones: `isIn` is what keeps them to those who answer for them. The text never
 leaves the service. A look that takes too long or fails leaves those last known in the list, and no second one starts beside it. `Places.at` keeps its answers, so a
 poll loads no model. No address names a place.
@@ -31,4 +34,4 @@ poll loads no model. No address names a place.
 **The ids of the mail** (`Found.ids`) leave the version of a text out, or a new scenario would make every text new.
 
 Tests: `waiting.test.ts` (what is listed and what makes it go, over REST), `waiting-versions.test.ts`, `waiting-speed.test.ts` (500 documents, 50 proposals,
-ten scenarios).
+four scenarios, with the answers about the proposals in the database, as an install has them).

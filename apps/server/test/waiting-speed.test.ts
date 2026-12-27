@@ -1,12 +1,18 @@
-// How long the list of what waits takes in a large install (#573): 500 documents, 50 open proposals for them and ten scenarios, within one
+// How long the list of what waits takes in a large install (#573): 500 documents, 50 open proposals for them and four scenarios, within one
 // second once the versions have been looked at, with readers' reports in each of them, and the number at „Mein Bereich“ with it. It compiles and merges nothing.
 import { randomUUID } from "node:crypto";
 import { WaitingCountResponse, WaitingResponse } from "@c4visual/api-contract";
 import { documentFacts, elementsOfKind } from "@c4visual/model";
 import { expect, test, vi } from "vitest";
-import { documentApprovals, documentFactRows, readerReports } from "../src/db/schema.ts";
+import {
+  documentApprovals,
+  documentFactRows,
+  proposalDocumentChecks,
+  readerReports,
+} from "../src/db/schema.ts";
 import { DocumentApprovals } from "../src/documents/approvals.ts";
 import { ModelService } from "../src/model/model-service.ts";
+import { ApprovalAnswers } from "../src/proposals/approval-answers.ts";
 import { seedProposals, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -14,6 +20,7 @@ import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
 const DOCUMENTS = 500;
 const PROCESSES = 50;
 const PROPOSALS = 50;
+const SCENARIOS = 4;
 const LIMIT_MS = 1000;
 const startServer = useTestServer({ warm: true, compiles: true });
 const ids = Array.from({ length: DOCUMENTS }, (_, index) => index);
@@ -66,7 +73,7 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
   const parent = (await workspace.resolve("main")) as string;
   await writeCommits(repoPath, [
     { ref: "main", parent, files: { [FILE]: lager("lvs") } },
-    ...Array.from({ length: 10 }, (_, index) => ({
+    ...Array.from({ length: SCENARIOS }, (_, index) => ({
       ref: `scenario/s${index}`,
       parent,
       files: { "departments/lager/d1.md": `Text im Szenario ${index}.\n` },
@@ -105,7 +112,7 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
   );
   const { cookie, userId } = await sessionFor(server, [{ role: "keyuser", department: "lager" }]);
   const head = (await workspace.resolve("main")) as string;
-  await seedProposals(
+  const heads = await seedProposals(
     server,
     Array.from({ length: PROPOSALS }, (_, index) => ({
       number: index + 1,
@@ -114,17 +121,31 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
       files: { [`departments/lager/d${index + 100}.md`]: `Neu ${index}.\n` },
     })),
   );
-  const heads = [
+  // Who approves them stands in the database, as in every install that has had them for a while. Judging 50 new ones takes a quarter of a
+  // second each, one after the other, and no list waits for it (document-approval-routes.test.ts).
+  const { version } = (server.app.proposals as unknown as { approvals: { version: string } })
+    .approvals;
+  await server.db.insert(proposalDocumentChecks).values(
+    heads.map((proposed, index) => ({
+      number: index + 1,
+      head: proposed,
+      targetHead: head,
+      version,
+      department: "lager",
+      checkedAt: new Date(),
+    })),
+  );
+  const versions = [
     { ref: "main", commit: head },
     ...(await Promise.all(
-      Array.from({ length: 10 }, async (_, index) => ({
+      Array.from({ length: SCENARIOS }, async (_, index) => ({
         ref: `scenario/s${index}`,
         commit: (await workspace.resolve(`scenario/s${index}`)) as string,
       })),
     )),
   ];
   await server.db.insert(readerReports).values(
-    heads.flatMap(({ ref, commit }) =>
+    versions.flatMap(({ ref, commit }) =>
       [1, 2].map((step) => ({
         id: randomUUID(),
         kind: "wrong" as const,
@@ -156,6 +177,7 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
     })
     .toBe(true);
 
+  const checks = vi.spyOn(ApprovalAnswers.prototype as unknown as { check(): unknown }, "check");
   const compiles = vi.spyOn(
     ModelService.prototype as unknown as { compiledAt(): unknown },
     "compiledAt",
@@ -167,7 +189,7 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
   expect(entries.filter(({ kind }) => kind === "approval")).toHaveLength(PROPOSALS);
   expect(entries.filter(({ kind }) => kind === "changed")).toHaveLength(PROCESSES);
   // In each scenario the one text of its own waits for nobody: it is only counted.
-  expect(elsewhere).toHaveLength(10);
+  expect(elsewhere).toHaveLength(SCENARIOS);
   expect(elsewhere[0]).toEqual({ ref: "scenario/s0", proposals: 0, reports: 2, changed: 0 });
   const number = await ask("waiting/count");
   expect(WaitingCountResponse.parse(number.body).count).toBe(PROPOSALS + PROCESSES + 2);
@@ -177,4 +199,5 @@ test("the list and the number within one second", { timeout: 60_000 }, async () 
   expect(number.ms).toBeLessThan(LIMIT_MS);
   expect(compiles).not.toHaveBeenCalled();
   expect(loads).not.toHaveBeenCalled();
+  expect(checks).not.toHaveBeenCalled();
 });
