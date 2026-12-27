@@ -1178,6 +1178,11 @@ database schema migrates, whether the PostgreSQL image changes, which configurat
 which manual steps there are (`unchanged` and `none` are written out). Read them for every
 release you skip over, too.
 
+**You may skip releases.** The server applies all pending database migrations in order, whatever version
+you come from. An upgrade in one step is tested from version 0.4.0 on: each release starts on the data of
+the last release of every minor version since then. From an older version it works the same way but is not
+tested, so take the backup of step 1 and, if you can, try the upgrade on a restored copy first.
+
 1. Read the release notes and **take a backup** ([Backup and restore](backup.md#take-a-backup)). Database migrations only go forward; a
    rollback means restoring that backup. An older version refuses to start on a database that a
    newer version migrated: with `restart: unless-stopped` its container then restarts in a loop,

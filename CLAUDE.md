@@ -189,7 +189,7 @@ pnpm generate          # turbo → Langium codegen in packages/dsl
 pnpm dev               # turbo → web + server in watch mode
 pnpm --filter @c4visual/<pkg> <script>   # one package; the documentation site is c4visual-docs
 pnpm check-licenses    # licences and named exceptions (docs/process/dependencies.md)
-pnpm docker-smoke      # build the image, run compose.yaml and the quick start; --upgrade-from <version|previous>
+pnpm docker-smoke      # build the image, run compose.yaml and the quick start; --upgrade-from <tested|previous|version>
 pnpm e2e               # Playwright against compose.yaml; --retake-guides takes docs/img/ again
                        # parallel sessions give both their own --project <name> --image <tag> --port <n>
 pnpm k8s-smoke         # the Kubernetes base in a kind cluster; its own --cluster, --image, --port
