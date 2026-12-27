@@ -19,7 +19,7 @@ export interface MyStatusChip extends Omit<StatusChip, "label"> {
 /**
  * The status chip of an own proposal: the list's (`statusChip`), with "in Prüfung bei der IT"
  * for an open one without a Rückfrage (docs/design/README.md, "Prüfung", status chips). Where a department can approve it
- * (ADR-0051) the chip names it, and while the server still works that out it promises nobody's check.
+ * (ADR-0051) the chip names it, unless the author is its only KeyUser and the Experts are asked (#573), and while the server still works that out it promises nobody's check.
  */
 export function myStatusChip(
   proposal: Pick<ProposalSummary, "status" | "reviewState"> & Pick<ProposalListItem, "approval">,
@@ -27,7 +27,7 @@ export function myStatusChip(
   const chip = statusChip(proposal);
   if (chip.label !== "proposals.status.open") return chip;
   const { approval } = proposal;
-  if (approval?.by === "department") {
+  if (approval?.by === "department" && approval.asksExperts !== true) {
     const { department } = approval;
     return { ...chip, label: "proposals.mine.status.department", department };
   }

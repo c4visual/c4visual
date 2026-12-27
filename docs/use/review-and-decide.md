@@ -17,17 +17,22 @@ department ([Who approved a text](../operate/documents.md#who-approved-a-text-is
 
 ## Find what waits for you
 
-1. Open **Review** in the navigation; its badge counts what is new for you. The page has the tabs
-   **Proposals**, **Local elements** and, for Experts and admins while the AI assistant is on,
+1. Open **Review** in the navigation; its badge counts what is new for you, without the proposals a department approves itself. The page has the tabs
+   **Proposals**, **To do** (below), **Local elements** and, for Experts and admins while the AI assistant is on,
    **Interviews** (with the assistant off it stays as long as an invitation is still open, so you
    can revoke it). If your admin has set up email, a new proposal and an author's reply to your Rückfrage also reach you by mail;
-   you turn these off in the account menu under **Notifications**.
+   you turn these off in the account menu under **Notifications**. A proposal that a department approves goes to its key users instead; you get one mail if it
+   runs into a conflict, or if somebody adds more than documents to it.
 2. The list shows the open proposals of all departments, the most recently updated first, with
    **No.**, **Proposal**, **By**, **Departments**, **Origin**, **Target**, **Updated** and
    **Comments**; ● marks what you have not read yet. *Open · 5* and *Closed · 8* count the proposals
    under the other filters.
 3. Narrow the list with **Status**, **Department**, **Content**, **Origin**, **Target** and **Selection**
    (**All**, **Mine**); **Reset filters** clears them.
+
+**To do** lists what no department answers for: proposals and changed texts about systems and of departments without a key user, reports of readers about
+systems and interfaces, document proposals whose conflict only you can resolve, and proposals for which the department has no second key user to look at them. It works like the list a department has in **My area**
+([Work through what waits](keep-your-department-current.md#work-through-what-waits)).
 
 The status chips:
 

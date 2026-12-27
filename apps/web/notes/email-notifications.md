@@ -10,7 +10,7 @@ Built from approved parts only (docs/design/README.md "Konto · Benachrichtigung
   (`ROUTES.myMail`) says whether the server sends mails and the caller's own address; while it
   does not, the page says so and shows no switch. An account without a role and without
   `interviewConsent` sees the `noConsent` line instead of the switches.
-  "Prüfanfragen" only for the reviewing roles (`ROUTES.mergeProposal.role`), "Aktivität zu
+  "Prüfanfragen" for KeyUsers, Experts and admins (`ROUTES.mergeProposal.role`, since a KeyUser approves documents), "Aktivität zu
   meinen Vorschlägen" for everyone; its hint names what the server sends: every kind of activity
   (`activityHint`) with a role, only the Rückfrage on the interview's proposal
   (`activityHintInterview`) without one. A switch is on unless the stored preference is `false`

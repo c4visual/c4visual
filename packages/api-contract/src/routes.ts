@@ -282,7 +282,7 @@ import {
   ValueStreamReportsQuery,
   ValueStreamReportsResponse,
 } from "./value-stream-reports";
-
+import { WaitingCountResponse, WaitingParams, WaitingQuery, WaitingResponse } from "./waiting";
 /**
  * Every route of the API. The server registers one handler per entry; the keys are stable names
  * for code, tests and docs. Per-ref routes carry the ref in the path (`/api/v1/refs/:ref/…`),
@@ -3342,6 +3342,31 @@ export const ROUTES = {
     request: { params: ProcessReviewHistoryParams },
     response: ProcessReviewHistory,
     errors: ["ref_not_found", "not_found"],
+  },
+  /**
+   * „Zu erledigen“ (#573): what waits for a department (`for=org:lager`: its KeyUsers, Experts and admins) or for the Experts
+   * (`for=experts`) in a version, and in numbers in the other open ones. Compiles nothing: `complete` says whether everything was known.
+   */
+  waiting: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/waiting",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WaitingParams, query: WaitingQuery },
+    response: WaitingResponse,
+    errors: ["ref_not_found"],
+  },
+  /** How many entries wait for the departments the caller is a KeyUser of: the number at „Mein Bereich“. */
+  waitingCount: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/waiting/count",
+    role: "keyuser",
+    tokenScope: "none",
+    status: 200,
+    request: { params: WaitingParams },
+    response: WaitingCountResponse,
+    errors: ["ref_not_found"],
   },
 } as const satisfies Readonly<Record<string, RouteDescriptor>>;
 

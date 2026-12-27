@@ -221,6 +221,8 @@ export function takenOverFrom(
 export type ApproverLine =
   | { readonly key: "department"; readonly department: OrgKey }
   | { readonly key: "checking" }
+  /** Its department could, but the author is the only KeyUser there: the Experts are asked. */
+  | { readonly key: "asksExperts" }
   /** Somebody who may approve it, in Management mode. */
   | { readonly key: "switchMode" }
   | {
@@ -236,6 +238,12 @@ export function approverLine(
   if (proposal.status !== "open" || approval === undefined) return undefined;
   if (approvesAsKeyUser(approval, { ...viewer, audience: "keyuser" })) {
     if (!showsEditEntries(viewer.audience)) return { key: "switchMode" };
+  }
+  if (approval.by === "department" && approval.asksExperts === true) {
+    // Also beside the author's „Freigeben“: it does not wait for them. An Expert reads it at the button.
+    return viewer.role != null && hasRole(viewer.role, "expert")
+      ? undefined
+      : { key: "asksExperts" };
   }
   if (approval.by === "department") {
     return approvesAsKeyUser(approval, viewer)

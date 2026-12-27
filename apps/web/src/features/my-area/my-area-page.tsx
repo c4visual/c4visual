@@ -84,10 +84,13 @@ import { type Compiled, useCompiled } from "../views/compiled";
 import { dslPath, findElement, nameOf, qualifiedName, usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, PanelMessage, SEVERITY_TEXT } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
+import { seesWaiting } from "../waiting/queries";
+import { WaitingHiddenNote, WaitingPanel } from "../waiting/waiting-panel";
 import {
   type DepartmentArea,
   departmentArea,
   departmentDocuments,
+  findingGroups,
   type MaintainedGroup,
   myAreaDepartment,
 } from "./my-area-data";
@@ -441,6 +444,18 @@ function MyArea(props: {
         }
       />
       <StartInterview key={area.key} department={area.key} currentRef={currentRef} />
+      {!showsEditEntries(audience) &&
+        session?.departments.includes(area.key) === true &&
+        seesWaiting(session, currentRef, area.key) && <WaitingHiddenNote />}
+      {showsEditEntries(audience) && seesWaiting(session, currentRef, area.key) && (
+        <WaitingPanel
+          key={panelKey}
+          currentRef={currentRef}
+          scope={area.key}
+          model={model}
+          commit={compiled.commit}
+        />
+      )}
       {/* Content and rail side by side from a 68rem wide page; below it the rail follows the grid. */}
       <div className="@container">
         <div
@@ -1497,59 +1512,72 @@ function FindingsPanel(props: {
       {props.findings.length === 0 ? (
         <Quiet>{t("explore.myArea.findings.empty")}</Quiet>
       ) : (
-        props.findings.map((diagnostic, index) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
-            key={index}
-            data-code={diagnostic.code}
-            className={cn("flex gap-2.5 rounded-lg border p-3", FINDING_CARD[diagnostic.severity])}
-          >
-            <span
-              className={cn(
-                "min-w-[72px] font-semibold text-xs",
-                SEVERITY_TEXT[diagnostic.severity],
-              )}
-            >
-              {pt(`diagnostics.severity.${diagnostic.severity}`)}
-            </span>
-            {/* The message wraps at its spaces; a single word wider than the card breaks inside it,
-                as it has to be read in full. */}
-            <span className="min-w-0 break-words text-[13px]">
-              {diagnosticMessage(locale, diagnostic, labels)}
-              {labels.technical && (
-                <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
-              )}
-              {diagnostic.code === MEDIENBRUCH && props.onRecordDataFlow !== undefined && (
-                <button
-                  type="button"
-                  onClick={() => props.onRecordDataFlow?.(diagnostic)}
-                  className="mt-1.5 block cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover"
-                >
-                  {t("explore.myArea.findings.recordDataFlow")}
-                </button>
-              )}
-              <DocumentFindingLink diagnostic={diagnostic} currentRef={props.currentRef} />
-              {diagnostic.code === NO_INSTRUCTION &&
-                isElementKey(diagnostic.target ?? "", "process") && (
-                  <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
-                    <WriteDocumentButton
-                      currentRef={props.currentRef}
-                      compiled={props.compiled}
-                      process={diagnostic.target as ProcessKey}
-                      inline
-                    />
-                    <LinkDocumentButton
-                      currentRef={props.currentRef}
-                      compiled={props.compiled}
-                      process={diagnostic.target as ProcessKey}
-                      inline
-                      onOpen={(button) =>
-                        setLinking({ process: diagnostic.target as ProcessKey, button })
-                      }
-                    />
-                  </span>
+        findingGroups(props.findings).map(({ kind, findings }) => (
+          <div key={kind} className="flex flex-col gap-2" data-finding-kind={kind}>
+            <h3 className="m-0 font-semibold text-[13px] text-text-2">
+              {t(`explore.myArea.findings.kind.${kind}`)}
+              <span className="font-normal text-text-muted"> · {findings.length}</span>
+            </h3>
+            {findings.map((diagnostic, index) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
+                key={index}
+                data-code={diagnostic.code}
+                className={cn(
+                  "flex gap-2.5 rounded-lg border p-3",
+                  FINDING_CARD[diagnostic.severity],
                 )}
-            </span>
+              >
+                <span
+                  className={cn(
+                    "min-w-[72px] font-semibold text-xs",
+                    SEVERITY_TEXT[diagnostic.severity],
+                  )}
+                >
+                  {pt(`diagnostics.severity.${diagnostic.severity}`)}
+                </span>
+                {/* The message wraps at its spaces; a single word wider than the card breaks inside it,
+                as it has to be read in full. */}
+                <span className="min-w-0 break-words text-[13px]">
+                  {diagnosticMessage(locale, diagnostic, labels)}
+                  {labels.technical && (
+                    <span className="ml-2 font-mono text-text-muted text-xs">
+                      {diagnostic.code}
+                    </span>
+                  )}
+                  {diagnostic.code === MEDIENBRUCH && props.onRecordDataFlow !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => props.onRecordDataFlow?.(diagnostic)}
+                      className="mt-1.5 block cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover"
+                    >
+                      {t("explore.myArea.findings.recordDataFlow")}
+                    </button>
+                  )}
+                  <DocumentFindingLink diagnostic={diagnostic} currentRef={props.currentRef} />
+                  {diagnostic.code === NO_INSTRUCTION &&
+                    isElementKey(diagnostic.target ?? "", "process") && (
+                      <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5 empty:hidden">
+                        <WriteDocumentButton
+                          currentRef={props.currentRef}
+                          compiled={props.compiled}
+                          process={diagnostic.target as ProcessKey}
+                          inline
+                        />
+                        <LinkDocumentButton
+                          currentRef={props.currentRef}
+                          compiled={props.compiled}
+                          process={diagnostic.target as ProcessKey}
+                          inline
+                          onOpen={(button) =>
+                            setLinking({ process: diagnostic.target as ProcessKey, button })
+                          }
+                        />
+                      </span>
+                    )}
+                </span>
+              </div>
+            ))}
           </div>
         ))
       )}

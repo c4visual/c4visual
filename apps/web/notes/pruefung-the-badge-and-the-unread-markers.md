@@ -9,7 +9,7 @@ In-app only (ADR-0023): the client polls, the server never connects out.
   TanStack Query pauses it while the tab is hidden. The sidebar asks only with a session.
 - **Badge** (`activity-badge.tsx`, Review/KeyUser designs): on the "Prüfung" sidebar entry
   (`REVIEW_ENTRY_ID`), `activityCount` = `awaitingReview + mineWithNews` (they never overlap:
-  the review count leaves out the viewer's own); `accent-tint` / `accent`, 12px 600, 18px high,
+  the review count leaves out the viewer's own and what a department approves, #573); `accent-tint` / `accent`, 12px 600, 18px high,
   radius 9, a 2px `sidebar` ring; at the end of the wide entry, at the icon's top right on the
   64px rail. No badge for 0, while loading or after an error. The number is `aria-hidden`; the
   entry's name carries it ("Prüfung, 2 neu", `proposals.activity.navLabel`; on the rail the

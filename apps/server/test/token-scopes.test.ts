@@ -306,6 +306,8 @@ describe("route token scopes (ADR-0024)", () => {
       "userAccess",
       "userPreferences",
       "valueStreamReportSchedules",
+      "waiting",
+      "waitingCount",
       "wordImport",
       "wordImportFile",
       "wordImportOriginal",

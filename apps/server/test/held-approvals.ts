@@ -11,5 +11,6 @@ export function useHeldApprovals(): void {
     vi.spyOn(ApprovalAnswers.prototype as unknown as { ask(): void }, "ask").mockImplementation(
       () => {},
     );
+    vi.spyOn(ApprovalAnswers.prototype, "refsMoved").mockImplementation(() => {});
   });
 }

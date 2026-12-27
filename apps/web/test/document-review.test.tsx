@@ -42,6 +42,7 @@ const [OLD, NEW] = ["a", "b"].map((letter) => letter.repeat(64)) as [string, str
 const KEY = "document:vertrieb.auftrag";
 const VERTRIEB = "org:vertrieb" as const;
 const byDepartment: ProposalApproval = { by: "department", department: VERTRIEB, allowed: true };
+const asksExperts: ProposalApproval = { ...byDepartment, asksExperts: true };
 const onlyExperts = (reason: "content" | "catalog", allowed = false): ProposalApproval => ({
   by: "experts",
   reason,
@@ -234,6 +235,8 @@ describe("the rules", () => {
     const label = (approval?: ProposalApproval) =>
       myStatusChip(detail(approval, { reviewState: undefined })).label;
     expect(label(byDepartment)).toBe("proposals.mine.status.department");
+    // Its author is the only KeyUser there: it does not wait for them (#573).
+    expect(label(asksExperts)).toBe("proposals.mine.status.open");
     expect(label({ by: "checking", allowed: false })).toBe("proposals.status.open");
     expect(label(onlyExperts("content"))).toBe("proposals.mine.status.open");
     expect(label()).toBe("proposals.mine.status.open");
@@ -339,6 +342,15 @@ describe("the review page", () => {
         { write: "merge", body: { expectedHead: HEAD, expectedTargetHead: TARGET_HEAD } },
       ]),
     );
+  });
+
+  test("the only Key-User of the department reads that IT looks at it, and may approve it all the same", async () => {
+    await show(SABINE_KEYUSER, { detail: detail(asksExperts), review: reviewOf(textDiff) });
+    expect(await screen.findByRole("button", { name: "Freigeben" })).toBeDefined();
+    expect(document.querySelector('[data-notice="approver"]')?.textContent).toBe(
+      "in Prüfung bei der IT",
+    );
+    expect(screen.queryByText(/kann Vertrieb freigeben/)).toBeNull();
   });
 
   test("an Expert takes over, and reads what that means for the text", async () => {

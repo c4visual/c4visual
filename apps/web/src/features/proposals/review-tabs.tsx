@@ -3,13 +3,16 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "../../lib/api";
+import { showsEditEntries } from "../../preferences/audience";
+import { useAudience } from "../../preferences/audience-provider";
 import { canManageInvitations, isRevocableInvitation } from "../interviews/invitations";
 import { invitationListQuery } from "../interviews/queries";
 import { otherRefSearch } from "../scenarios/ref-search";
 import { Segmented } from "../views/ui/panel";
+import { seesExpertsWaiting } from "../waiting/queries";
 
-/** The review tabs; Interviews is available to Experts/admins while AI is available. */
-export type ReviewTab = "proposals" | "local" | "interviews";
+/** The review tabs; „Zu erledigen“ is for Experts and admins, Interviews is available to Experts/admins while AI is available. */
+export type ReviewTab = "proposals" | "waiting" | "local" | "interviews";
 
 /** A tab's count: how many it shows (the server's totals for Vorschläge). */
 export interface TabCount {
@@ -35,6 +38,11 @@ export function ReviewTabs(props: {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const interviews = useInterviewsTab(props.active === "interviews");
+  const { audience } = useAudience();
+  const session = useSession().data;
+  // The list of a department stands in Mein Bereich; this one is what has no department to answer for it.
+  const waiting =
+    props.active === "waiting" || (seesExpertsWaiting(session) && showsEditEntries(audience));
   return (
     <div className="self-start">
       <Segmented<ReviewTab>
@@ -47,6 +55,7 @@ export function ReviewTabs(props: {
                 ? t("proposals.tabs.proposals")
                 : t("proposals.tabs.proposalsCount", { count: props.proposals.count }),
           },
+          ...(waiting ? [{ value: "waiting" as const, label: t("waiting.title") }] : []),
           {
             value: "local",
             label:
@@ -68,9 +77,11 @@ export function ReviewTabs(props: {
                   params: { ref: "main" },
                   search: otherRefSearch(props.currentRef, "main"),
                 }
-              : tab === "local"
-                ? { to: "/r/$ref/review/local", params: { ref: props.currentRef } }
-                : { to: "/r/$ref/review", params: { ref: props.currentRef } },
+              : tab === "waiting"
+                ? { to: "/r/$ref/review/waiting", params: { ref: props.currentRef } }
+                : tab === "local"
+                  ? { to: "/r/$ref/review/local", params: { ref: props.currentRef } }
+                  : { to: "/r/$ref/review", params: { ref: props.currentRef } },
           );
         }}
       />

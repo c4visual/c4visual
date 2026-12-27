@@ -46,6 +46,13 @@ export function parseJourneyStepSearch(search: Record<string, unknown>): {
   return { step: valid ? step : undefined };
 }
 
+/** `?rail=instructions`: the rail opens at „Anleitungen“, where the reports of a step stand, whatever this browser remembers (#573). */
+export function parseJourneyRailSearch(search: Record<string, unknown>): {
+  readonly rail: "instructions" | undefined;
+} {
+  return { rail: search.rail === "instructions" ? "instructions" : undefined };
+}
+
 /**
  * The journey step numbers `system` stands for: the steps that run on it or one of its parts
  * (`ViewJourneyStep.system`), or the steps on no system.

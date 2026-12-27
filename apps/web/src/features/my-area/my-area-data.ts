@@ -226,3 +226,36 @@ export function departmentArea(compiled: Compiled, department: OrgKey): Departme
     findings,
   };
 }
+
+/** What a finding is about, in the words of a department: the area of its code, the technical ones together. */
+const FINDING_KINDS = {
+  PR: "processes",
+  DOC: "documents",
+  MD: "masterData",
+  IF: "interfaces",
+  KPI: "kpis",
+  LOC: "local",
+  VS: "valueStreams",
+  SYS: "systems",
+  CAP: "capabilities",
+  OT: "shopFloor",
+  SRC: "dataSources",
+} as const;
+
+export type FindingKind = (typeof FINDING_KINDS)[keyof typeof FINDING_KINDS] | "files";
+
+export interface FindingGroup {
+  readonly kind: FindingKind;
+  readonly findings: readonly Diagnostic[];
+}
+
+/** The findings by kind (#573), each group in their order, the group with the first finding first. */
+export function findingGroups(findings: readonly Diagnostic[]): readonly FindingGroup[] {
+  const groups = new Map<FindingKind, Diagnostic[]>();
+  for (const finding of findings) {
+    const area = finding.code.split("-")[1] as keyof typeof FINDING_KINDS;
+    const kind = FINDING_KINDS[area] ?? "files";
+    groups.set(kind, [...(groups.get(kind) ?? []), finding]);
+  }
+  return [...groups].map(([kind, of]) => ({ kind, findings: of }));
+}

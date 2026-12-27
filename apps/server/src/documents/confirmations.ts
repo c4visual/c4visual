@@ -161,9 +161,9 @@ const isBranch = (ref: string) => refKind(ref) === "main" || refKind(ref) === "s
  * a KeyUser of the owning department, and by an Expert for a document of the catalog; „Übernommen“ by an Expert for a
  * department that has no KeyUser.
  */
-function wordOf(
-  { role, departments, via }: Person,
-  { department }: ModelDocument,
+export function wordOf(
+  { role, departments, via }: Pick<Person, "role" | "departments" | "via">,
+  { department }: Pick<ModelDocument, "department">,
   noKeyUser: boolean,
 ): DocumentApprovalState | undefined {
   if (via !== "session" || role === null) return undefined;
@@ -183,10 +183,10 @@ function isOpen({ approval, standing }: TextApproval, says: DocumentApprovalStat
  * Stands for a text with the facts it is confirmed for, and for what was shown as gone; elements by their keys, so a key
  * renamed while the page is open refuses the click, which one more look settles.
  */
-function sealOf(
+export function sealOf(
   { model, stepSequences }: Compiled,
   document: ModelDocument,
-  { standing }: TextApproval,
+  { standing }: Pick<TextApproval, "standing">,
 ): string {
   const facts = documentFacts(model, stepSequences, document).map(({ target, step, parts }) => [
     target,

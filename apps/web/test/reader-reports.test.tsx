@@ -473,6 +473,22 @@ describe("what is open", () => {
     await waitFor(() => expect(document.activeElement?.id).toBe("content"));
   });
 
+  test("the way from „Zu erledigen“ opens the rail at the reports, in a browser that never opened it (#573)", async () => {
+    expect(localStorage.getItem("c4v.processComments.rail")).toBeNull();
+    const at = report({ element: "process:annehmen", step: "scannen" });
+    const s = server({ reports: [at] });
+    await open(`${PROCESS}?rail=instructions&step=scannen`, s, KEYUSER);
+    const card = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>("[data-reader-report]");
+      if (found === null) throw new Error("no report");
+      return found;
+    });
+    expect(card.closest("[hidden]")).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Hinweise (1)");
+    // What this browser remembers stays as it was.
+    expect(localStorage.getItem("c4v.processRail.tab")).toBeNull();
+  });
+
   test("another step has fewer reports: the list does not take the focus", async () => {
     localStorage.setItem("c4v.processComments.rail", "open");
     localStorage.setItem("c4v.processRail.tab", "instructions");

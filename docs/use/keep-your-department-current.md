@@ -10,6 +10,7 @@ starts where you change something.
 Choose **My area** on the left. The page shows your department:
 
 - at the top its roles, people and sites;
+- below them **To do**: [what waits for your department](#work-through-what-waits);
 - on the left **My processes**, **Our instructions**, **Who uses what**, **Our data** and **KPIs and reports**;
 - on the right **To review** and **My proposals**.
 
@@ -26,9 +27,32 @@ Before you change anything, check three things at the top:
 3. The version at the top left is `main` (today's state) or a scenario. A proposal made in a
    scenario goes to that scenario, not to `main`. A snapshot is read-only: choose `main` again.
 
-**To review** collects your department's findings, such as a Medienbruch (a manual handover
-between systems) in one of your processes, or a tool of your own that IT does not know yet. This
-is where you see first what needs doing.
+**To review** collects your department's findings by what they are about, such as a Medienbruch (a manual handover
+between systems) in one of your processes, or a tool of your own that IT does not know yet.
+
+## Work through what waits
+
+**To do** at the top of **My area** lists what your department has to settle. The number beside **My area** in the navigation counts it, for all
+your departments together.
+
+| Under | You find | What you do |
+|---|---|---|
+| **To approve** | Proposals that change nothing but your documents | **Review and approve** ([Approve an instruction](#approve-an-instruction)). With **Conflict** an Expert has to resolve that first; then you can approve |
+| **Requested changes** | Such proposals with an open question | Answer, if your name stands there. Otherwise you see who has to |
+| **Reports from readers** | Places where somebody found a mistake | **View** and settle them ([Work through the reports of readers](#work-through-the-reports-of-readers)) |
+| **Step changed, check the text** | Approved instructions whose step is another one now | **Check the text** ([Confirm that an instruction still holds](#confirm-that-an-instruction-still-holds)) |
+| **Changed together with the step** | Instructions an Expert changed together with their step | **Read**, and choose **Still valid** if it is right |
+
+An entry goes as soon as it is settled. The line below names the documents an Expert took over that nobody of your department has confirmed yet, for
+example after a Word import. You can confirm them, but nobody waits for it, so the number leaves them out.
+
+The list belongs to the version you have open. If something waits in a scenario or on `main` as well, a line at the end says so and leads there.
+
+Are you the only key user of your department, and want somebody else to read a text first? Save it as a proposal. The Experts then find it in their list, and you
+can still approve it yourself.
+
+If your admin has set up email, you hear by mail when a document needs your approval. On Mondays you also get a short summary if
+something new came to the list, with numbers only. You turn both off in the account menu under **Notifications** with **Review requests**.
 
 In **Diagnostics**, choose **Record data flow** on a manual handover to open your department’s form with the systems and data filled in. **Review successor** takes you to the suggested process hand-off where you can confirm or decline it.
 

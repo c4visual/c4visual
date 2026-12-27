@@ -674,6 +674,12 @@ export class ModelService {
     return (await this.workspace()).mergeBase(a, b);
   }
 
+  /** The branches with their heads: one git process, no dates and authors as in {@link listRefs}. */
+  async listBranchHeads(): Promise<{ readonly ref: string; readonly head: string }[]> {
+    const branches = await (await this.workspace()).listBranches();
+    return branches.map(({ name, commit }) => ({ ref: name, head: commit }));
+  }
+
   /** The head of the newest archive of `scenario/<slug>`, or `null`. */
   async archivedScenarioHead(slug: string): Promise<string | null> {
     let newest: { readonly generation: number; readonly commit: string } | null = null;

@@ -18,8 +18,7 @@ error names the variable, never a value). nodemailer 10 (MIT-0), a server depend
   the cursor. A missing id holds it until the following event's read row is more than 24 hours
   old. A backdated repair therefore leaves time for an earlier writer to commit, while an id
   left unused after a rollback eventually drops out of the scan.
-- **Who** (`mail/recipients.ts`): `created` → the accounts whose effective role is Expert or
-  admin, without the actor; `commented` by someone else → the author (`changes-requested` or
+- **Who** (`mail/recipients.ts`): `created` → only noted (`noteCreated`), see „Whose turn it is“ below; `commented` by someone else → the author (`changes-requested` or
   `commented`); `commented` by the author → everyone with a standing Rückfrage comment
   (`author-replied`); `merged`, `declined`, and `refreshed` by someone else → the author.
   `recipientOf` needs an address (`users.email`), the account not paused (`users.mail_paused`:
@@ -27,8 +26,8 @@ error names the variable, never a value). nodemailer 10 (MIT-0), a server depend
   switch not `false` (`user_preferences.mail_review` / `mail_activity`; `null` is on), and the
   right to open the proposal: `authorizeChange` `read` with a role (the review URL), else the
   interview participant's live proposal access (`/interviews/<id>/proposal`: not revoked, the
-  proposal `open`, no `close_intent`, as `ai/proposal-access.ts`). `review-requested` also needs
-  the Expert or admin role and an `open` proposal. The author of an interview's
+  proposal `open`, no `close_intent`, as `ai/proposal-access.ts`). `review-requested` and `review-conflict` also need
+  the row's `duty` (the Expert or admin role, or the KeyUser role for that department) and an `open` proposal. The author of an interview's
   proposal gets `changes-requested` only, and only with `interviews.mail_notifications` (stored
   by the begin route from `BeginInterviewRequest.mailNotifications`, only while mail is on). It
   runs at queue time and again at delivery; a row that no longer qualifies is deleted.
@@ -107,3 +106,24 @@ the app rounds them, `/r/main/process?stream=<id>&report=<id>`; `renderValueStre
 mail per person and import; `deliver` sends these first and leaves them out of the digests (`notOfImport`). Same window,
 claim, backoff, drop and `recipientOf` per row; no column or table of its own. `renderImportMail` says who did what to how
 many, without titles; the link is `/r/<target>/review?import=<id>`. Tests: `test/mail-imports.test.ts`.
+
+**Whose turn it is (ADR-0036, update 2026-12-27, #573).** `mail/duties.ts`, after each `scan`. `proposal_mail_duties` has one row for
+each open proposal: `duty` (`experts`, `conflict`, `org:<id>`), the `answer` it came from, and the duties already `told`.
+- `tellDuties` asks `ProposalService.decided` for all open ones, and opens a transaction only where something differs. A new duty takes back
+  the unsent rows of the former one (`mail_outbox.duty`), forgets that it was told if nobody of it had the mail, and queues once for each duty.
+- **`silent`: the next answer is only taken note of.** `takeNote` sets it for open proposals without a row whose `created` event was
+  read (the upgrade, mail switched on, days without mail) and for all rows after a pause (`mail_cursor.duties_at`). Only a real answer uses
+  the silence up, never a stopgap or an older one (`isFailed`): that mistake sent a mail for every open proposal on the day of the upgrade.
+- The row of a proposal exists before its `created` event. Never take a proposal without that event for an old one.
+- `dutyOf` takes the author: a department whose only KeyUser made the proposal leaves it to the Experts (`hasOtherKeyUser`). The list and the number at „Prüfung“
+  follow the same rule. Never use it for a right.
+- The answer changes with a commit or the target; that a department got or lost its KeyUser changes `duty` alone and is no news.
+- `notNowOf` is the second look before sending: rows whose people have nothing to decide any more, or of whom that is just being worked out, stay.
+  For an import `together`: all or none, or it would become several mails.
+- `Patience`: how long an answer has been missing counts from this process's first look, in memory, never from the proposal's creation.
+- Tests: `test/mail-duties.test.ts`; the harness's `decisions` says who decides.
+
+**The weekly summary (#573).** `mail/summaries.ts`, one row per person in `work_summary_mails`. The first round after Monday 05:00 UTC compares the
+hashes of `WaitingService.everything` with `seen`; something new sets `queued_at`. `prepare` reads recipient and numbers again. Nothing is
+decided from an incomplete list, neither the look nor the mail: after a start it knows nothing yet. One that stays incomplete for `PATIENCE_MS` costs
+that week's summary and leaves `seen` as it was. Tests: `test/mail-summaries.test.ts`.

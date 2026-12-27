@@ -3,7 +3,7 @@
  * whole process. What is reported can be the step or one of its documents; the person chooses.
  */
 import type { Process } from "@c4visual/model";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProcessDocuments } from "../documents/process-documents";
 import type { InstructionStep } from "../documents/process-instructions";
@@ -19,6 +19,8 @@ export function StepReports(props: {
   readonly process: Process;
   readonly documents: ProcessDocuments;
   readonly step: InstructionStep["chosen"];
+  /** Somebody came for the reports: they come into view once they are there. */
+  readonly reveal?: boolean;
 }) {
   const { t } = useTranslation();
   const { currentRef, compiled, process, documents, step } = props;
@@ -45,6 +47,15 @@ export function StepReports(props: {
   const reports = useReaderReports(currentRef).filter(here);
   const root = useRef<HTMLDivElement>(null);
   const focus = useFocusAfterCard(reports.length, () => root.current);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const revealed = useRef(props.reveal !== true);
+  const isThere = reports.length > 0;
+  useEffect(() => {
+    if (revealed.current || !isThere) return;
+    revealed.current = true;
+    heading.current?.scrollIntoView?.({ block: "nearest" });
+    heading.current?.focus({ preventScroll: true });
+  }, [isThere]);
   return (
     <div
       ref={root}
@@ -59,7 +70,11 @@ export function StepReports(props: {
       </div>
       {reports.length > 0 && (
         <section aria-label={t("readerReports.panel", { count: reports.length })}>
-          <h3 className="m-0 border-border border-t px-[18px] pt-3 font-semibold text-sm">
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="m-0 outline-none border-border border-t px-[18px] pt-3 font-semibold text-sm"
+          >
             {t("readerReports.panel", { count: reports.length })}
           </h3>
           {/* Another step is another list, not a shorter one. */}

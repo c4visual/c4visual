@@ -11,7 +11,7 @@ import {
   ROUTES,
 } from "@c4visual/api-contract";
 import type { CompanyModel, ModelDocument } from "@c4visual/model";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { HistoryIcon } from "lucide-react";
 import { useMemo, useRef } from "react";
@@ -25,6 +25,7 @@ import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { formatIsoDate, portfolioWord } from "../portfolio/portfolio";
 import { type Translate, usePlainT } from "../views/text";
+import { refreshWaiting } from "../waiting/queries";
 import {
   AFFECTED_DOCUMENTS,
   DOCUMENT_STATES,
@@ -303,6 +304,20 @@ function Since(props: {
 
 type Click = ReturnType<typeof useConfirmation>;
 
+/** After „Gilt weiterhin“: how the texts stand is asked anew in every version, and so is what waits (#573). */
+export function refreshStandings(queryClient: QueryClient): Promise<unknown> {
+  return Promise.all([
+    refreshWaiting(queryClient),
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "ref" &&
+        (queryKey[2] === "document" ||
+          queryKey[2] === DOCUMENT_STATES ||
+          queryKey[2] === AFFECTED_DOCUMENTS),
+    }),
+  ]);
+}
+
 /** The click: it sends what this page was given, so a change nobody saw here is never confirmed. */
 function useConfirmation(currentRef: string, document: ModelDocument, done: () => void) {
   const queryClient = useQueryClient();
@@ -313,14 +328,7 @@ function useConfirmation(currentRef: string, document: ModelDocument, done: () =
         body: { confirm },
       }),
     // Also after a refusal: the page then shows what is there now. A proposal for this branch reads it as well.
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        predicate: ({ queryKey }) =>
-          queryKey[0] === "ref" &&
-          (queryKey[2] === "document" ||
-            queryKey[2] === DOCUMENT_STATES ||
-            queryKey[2] === AFFECTED_DOCUMENTS),
-      }),
+    onSettled: () => refreshStandings(queryClient),
     // The button goes away with the answer.
     onSuccess: done,
   });

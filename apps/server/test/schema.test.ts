@@ -65,6 +65,7 @@ describe("migrations", () => {
       "proposal_comments",
       "proposal_document_checks",
       "proposal_events",
+      "proposal_mail_duties",
       "proposal_operations",
       "proposal_push_intents",
       "proposal_reads",
@@ -84,6 +85,7 @@ describe("migrations", () => {
       "word_import_files",
       "word_import_pictures",
       "word_imports",
+      "work_summary_mails",
     ]);
   });
 

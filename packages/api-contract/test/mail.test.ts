@@ -99,6 +99,7 @@ describe("email notifications contract (ADR-0036)", () => {
     expect(Object.fromEntries(MAIL_KINDS.map((kind) => [kind, mailTopicOf(kind)]))).toEqual({
       "review-requested": "review",
       "author-replied": "review",
+      "review-conflict": "review",
       "changes-requested": "activity",
       commented: "activity",
       merged: "activity",
