@@ -178,10 +178,9 @@ export function SaveDocumentDialog(props: {
     ? save.error === null || save.error instanceof TextChangedError
       ? undefined
       : problemOf(save.error)
-    : (submit.problem ??
-      (state.status === "failed"
-        ? state.problem
-        : unread && { ...problemOf(unread.error), retry: true }));
+    : unread !== undefined
+      ? { ...problemOf(unread.error), retry: true }
+      : (submit.problem ?? (state.status === "failed" ? state.problem : undefined));
   const problem = typeof unsent === "object" ? unsent : failed;
   /** Whether the writer is still the one signed in; else the dialog says why nothing goes out. */
   const isWriter = async () => {
@@ -291,10 +290,10 @@ export function SaveDocumentDialog(props: {
                     retry={
                       problem.retry !== true
                         ? undefined
-                        : alone || unsent !== undefined || submit.problem !== undefined
-                          ? () => void send(sending)
-                          : unread !== undefined
-                            ? () => void unread.refetch()
+                        : unsent === undefined && unread !== undefined
+                          ? () => void unread.refetch()
+                          : alone || unsent !== undefined || submit.problem !== undefined
+                            ? () => void send(sending)
                             : retry
                     }
                   >

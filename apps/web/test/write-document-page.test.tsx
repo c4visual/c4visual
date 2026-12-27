@@ -8,6 +8,7 @@ import type {
 } from "@c4visual/api-contract";
 import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
 import { diff, documentFileOf } from "@c4visual/model";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { saveLocale } from "../src/i18n";
@@ -300,6 +301,23 @@ describe("a new document", () => {
     });
   });
 
+  test("offline the dialog opens all the same, and nothing is locked", async () => {
+    const { routes } = server({});
+    const { user } = await open(NEW, routes);
+    await pasteInto(user, await screen.findByRole("textbox", { name: "Name" }), "Ware scannen");
+    await write(user, "Neu\n");
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    onlineManager.setOnline(false);
+    try {
+      await user.click(saveButton());
+      await screen.findByRole("dialog", { name: "Dokument speichern" });
+      const field = document.querySelector<HTMLTextAreaElement>("textarea[aria-label=Markdown]");
+      expect(field?.disabled).toBe(false);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   test("a test case without its table gets a hint that stops nobody", async () => {
     const { routes } = server({});
     const { user } = await open(NEW, routes);
@@ -449,6 +467,19 @@ describe("a document that is there", () => {
       operations: [{ op: "renameDocument", name: "Ware scannen am Tor" }],
       extraChanges: { upsert: [{ path: SCAN, content: "Meins\n" }] },
     });
+  });
+
+  test("the dialog opened again plans on the version as it is by then", async () => {
+    const { routes } = server({ [SCAN]: "Alt\n" });
+    let plans = 0;
+    const user = await renameAndWrite(async (request) => {
+      if (request.url.endsWith("/edits/preview")) plans += 1;
+      return routes(request);
+    });
+    const dialog = await openSave(user);
+    await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+    await openSave(user);
+    expect(plans).toBe(2);
   });
 
   test("a stored text that cannot be read is a problem with a way on, not a wait without end", async () => {

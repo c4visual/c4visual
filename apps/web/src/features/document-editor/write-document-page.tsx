@@ -46,6 +46,7 @@ import { settleInWorker } from "../documents/parse-markdown";
 import { documentTextQuery } from "../documents/queries";
 import { type SettledText, writeMarkdown } from "../documents/write-markdown";
 import type { EditSubmitted } from "../edit/submit";
+import { editPreviewsKey } from "../edit/use-edit";
 import { Note } from "../editor/note";
 import { type HeldSession, useHeldSession } from "../process-edit/held-session";
 import { SessionEndedNote } from "../process-edit/page-notes";
@@ -60,7 +61,7 @@ import { enumLabel, findElement, nameOf, usePlainT } from "../views/text";
 import { Panel, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { departmentChoices } from "../word-import/rows";
-import { documentsBesideQuery } from "./beside";
+import { besideQuery, pathsOf } from "./beside";
 import { ChangedDialog } from "./changed-dialog";
 import { insertTable } from "./commands";
 import { DetailsForm } from "./details-form";
@@ -543,21 +544,21 @@ function Writer(
   /** Where the new document goes, also beside those that wait in open proposals. */
   const placeOfNew = async () => {
     if (value.place === "" || files.data === undefined) return undefined;
-    const proposed = await queryClient
-      .fetchQuery(documentsBesideQuery(currentRef))
+    const beside = await queryClient
+      .fetchQuery(besideQuery(currentRef))
       // Without an answer it goes on: two of one name are then found at the merge.
-      .catch(() => []);
-    const paths = [
-      ...files.data.files.keys(),
-      ...(files.data.documents ?? []).map(({ path }) => path),
-    ];
+      .catch(() => undefined);
     return newDocumentPlace(
       {
         name: value.name,
         department: value.place === "catalog" ? undefined : value.place,
         kind: value.kind,
       },
-      takenByDocuments([model], paths, proposed),
+      takenByDocuments(
+        [model, ...(beside?.models ?? [])],
+        [...pathsOf(files.data), ...(beside?.paths ?? [])],
+        beside?.proposed ?? [],
+      ),
       held.session?.defaultLocale,
     );
   };
@@ -610,7 +611,10 @@ function Writer(
     if (opening) return;
     setOpening(true);
     try {
-      setChange(await changeToSave());
+      const next = await changeToSave();
+      // Planned on the version as it is now, not as it was when the dialog was open before.
+      queryClient.removeQueries({ queryKey: editPreviewsKey(currentRef) });
+      setChange(next);
     } finally {
       setOpening(false);
     }
