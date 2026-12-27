@@ -90,6 +90,7 @@ project:
    they read **Taken over by … on …** until the department confirms them.
 
 For new instructions there are Word templates and a one-page guide: [Write an instruction that helps](write-instructions.md).
+A new text or a small correction needs no Word file: [write it in C4visual](keep-your-department-current.md#write-or-correct-an-instruction).
 
 ## Write for a system that is still to come
 

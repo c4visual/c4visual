@@ -13,7 +13,7 @@ text ──readMarkdown──► Block[] ──docOf──► ProseMirror docume
 
 There is no second reader or writer of Markdown, and `schema.ts` allows exactly the closed subset (ADR-0049 §5), so a paste
 loses what is not in it. A new kind of block goes into the tree, the page, the schema, `docOf`/`treeOf` and
-`write-markdown.ts`, and into the random texts of `test/write-markdown.test.ts`, which checks the whole way.
+`write-markdown.ts`, and into the random texts of `test/random-markdown.ts`, with which `write-markdown.test.ts` checks the whole way.
 
 **One form.** `writeMarkdown` writes as the Word reader does (`packages/import/src/word/markdown.ts`), through
 `mdast-util-to-markdown`. `title` of a link and `info` of a code block are kept though no page shows them.
@@ -28,8 +28,8 @@ nothing lost; Tiptap 161 KiB, lost 3 and inserts a `<style>`; Lexical 182 KiB, l
 **Saving** (`save-dialog.tsx`). A new document and a changed declaration are operations with the text as `extraChanges`,
 previewed and sent as every form's. The preview is made on the newest version, which the page may not know yet: the text
 there must be the one the work started from, and the new one goes into the file which that version names. The text
-alone is no operation: `save-text.ts` sends a change set onto the version whose text is still that one, again when only
-something else moved. In both ways another person's change of the text ends in the note „Der Text wurde inzwischen
+alone is no operation (ADR-0022, update on texts): `save-text.ts` sends a change set onto the version whose text is still
+that one, again when only something else moved. Its origin is `form` as well, and `refreshAfterSubmit` serves both ways. In both ways another person's change of the text ends in the note „Der Text wurde inzwischen
 geändert“, never in an overwrite; a text that is there already counts as saved (a lost answer); the server refuses what slips in between (ADR-0022, `planHash` and `ref_changed`).
 
 **The form keeps its seed** (`document-change.ts`): it compares with what it was filled from, never with a newer model.

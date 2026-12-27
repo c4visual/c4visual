@@ -9,6 +9,9 @@ Start from a template. Its headings are the ones C4visual expects, and nothing i
 
 Then [bring the file in](keep-your-department-current.md#bring-in-word-files) under **Instructions**, **Bring in Word files**.
 
+You can also do without Word: [write the text right in C4visual](keep-your-department-current.md#write-or-correct-an-instruction). The
+editor offers the same headings, and the advice on this page holds there too.
+
 ## Write one instruction per step
 
 - *One task, one file.* Create a purchase order is one instruction. The whole purchasing department is none.

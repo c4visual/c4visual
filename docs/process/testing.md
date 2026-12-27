@@ -77,7 +77,8 @@ the files of a row in one pull request. A test of a single script has no row.
 | `scripts/diagnostic-renderer.test.mjs` | Only `packages/diagnostic-text` renders diagnostic messages ([ADR-0029](../adr/0029-diagnostic-text-package.md)) |
 | `scripts/release.test.mjs` | Lines of `.github/workflows/release.yml` (the dry run's missing writes, the publisher's order, the copy and its digest checks, the `release-publication` artifact), `scripts/release.mjs`'s checks, and that `CHANGELOG.md`'s Unreleased section is valid release notes ([release.md](release.md#release-notes)) |
 | `scripts/release-publication.test.mjs` | The absence checks of `scripts/release-publication.mjs` (no GitHub release, no registry version tag) that the publisher's preflight runs |
-| `apps/server/test/migration-journal.test.ts` | The migration journal and `apps/server/test/migration-hashes.json`: entries strictly increasing in `idx` and `when` (an install skips a migration that sorts before its last applied one), each with its `when` and file hash. A new migration adds its entry; a committed one never changes, neither its file nor its `when` (the downgrade guard refuses a database whose applied `when` values the build does not know). New stored data also joins the [upgrade test](#tests-on-a-running-stack), which no test enforces |
+| `apps/server/test/migration-journal.test.ts` | The migration journal and `apps/server/test/migration-hashes.json`: entries strictly increasing in `idx` and `when` (an install skips a migration that sorts before its last applied one), each with its `when` and file hash. A new migration adds its entry; a committed one never changes, neither its file nor its `when` (the downgrade guard refuses a database whose applied `when` values the build does not know). New stored data also joins the [upgrade test](#tests-on-a-running-stack), which fails on a table it does not fill |
+| `apps/server/test/schema-snapshot.test.ts` | `apps/server/src/db/schema.ts` and the newest drizzle snapshot: a changed schema without its migration fails |
 
 ### The architecture check
 
@@ -119,11 +120,12 @@ list once it authorizes and gates first.
   `compose.build.yaml` over the stack's file (`scripts/compose-stack.mjs`), for the build only. Every
   other command runs the stack's own tag and never pulls.
 - `scripts/quick-start-smoke.mjs` runs the quick start after `docker-smoke`'s own checks.
-- **The upgrade test** (`docker-smoke --upgrade-from previous`,
+- **The upgrade test** (`docker-smoke --upgrade-from tested`,
   [ci-runner.md](ci-runner.md#the-jobs-docker-and-e2e)) runs on `main`, on tags and on pull requests
-  that change a file of `UPGRADE_FILES` (`scripts/ci-scope.mjs`). New stored data that a later version
-  must still read joins its seeding (`fillRelease`, `checkUpgraded`); a new place that reads it joins
-  `UPGRADE_FILES`.
+  that change a file of `UPGRADE_FILES` (`scripts/ci-scope.mjs`). It compares every stored
+  row, and fails on a table without one: new stored data joins its seeding (`fillRelease`,
+  `checkUpgraded`, `scripts/upgrade-data.mjs`) or, when losing it costs nobody anything,
+  `UNSEEDED_TABLES` with the reason. A new place that reads stored data joins `UPGRADE_FILES`.
 - `node scripts/compile-loop.mjs [--runs 20] [--compiles 400] [--node-flag F]` checks a machine for
   native crashes of Node in the server's compile worker, without any API call; it runs in the image too.
   It posts the workspace's files and the list of its documents, as the server does.

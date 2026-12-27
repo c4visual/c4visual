@@ -10,6 +10,7 @@ import { requireAuth } from "../auth/access.ts";
 import type { DocumentApprovals } from "../documents/approvals.ts";
 import type { ChangeOrigins } from "../documents/change-origins.ts";
 import type { DocumentConfirmations } from "../documents/confirmations.ts";
+import { locateDocument } from "../documents/printed-codes.ts";
 import type { DocumentSearch } from "../documents/search.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
@@ -102,7 +103,11 @@ export function registerDocumentRoutes(
   });
 
   addContractRoute(app, API.documentLink, async ({ params, query }) => {
-    const found = await approvals.locate(params.key, query.scenario);
+    const found = await locateDocument(
+      { models, histories: approvals.histories },
+      params.key,
+      query.scenario,
+    );
     const place = (ref: string, document: ModelDocument | undefined) =>
       document === undefined
         ? null

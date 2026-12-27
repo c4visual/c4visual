@@ -6,7 +6,8 @@ import type {
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
+import { refsQuery } from "../src/lib/api";
 import { saveAudience } from "../src/preferences/audience";
 import {
   type ApiRequest,
@@ -17,7 +18,7 @@ import {
   renderApp,
   session,
 } from "./helpers";
-import { proposal, page as proposalPage } from "./proposal-fixtures";
+import { page as proposalPage } from "./proposal-fixtures";
 import { holds, shown } from "./settle";
 
 const FILES: ReadonlyMap<string, string> = new Map([
@@ -59,8 +60,9 @@ function server(
     documents?: object[];
     /** What the import holds when it is read again: the files' ids, or `null` when it is gone. */
     left?: () => string[] | null;
-    /** How many proposals the list says the import has. */
-    proposed?: number;
+    /** The files that the import's proposals hold, by number. */
+    held?: () => Record<number, string[]>;
+    maxFileBytes?: number;
   } = {},
 ) {
   const saves: SaveWordImportRequest[] = [];
@@ -76,6 +78,7 @@ function server(
         id: IMPORT,
         createdAt: "2026-12-27T08:00:00.000Z",
         expiresAt: "2999-12-28T07:00:00.000Z",
+        ...(options.maxFileBytes === undefined ? {} : { maxFileBytes: options.maxFileBytes }),
         files: [],
       });
     }
@@ -117,11 +120,18 @@ function server(
             files: left.map((id) => ({ id, name: "x.docx", bytes: 1, pictures: [], lost: [] })),
           });
     }
+    if (method === "GET" && url === `${path}/proposals`) {
+      const proposals = Object.entries(options.held?.() ?? {});
+      return json(200, {
+        proposals: proposals.map(([number, of]) => ({
+          number: Number(number),
+          title: "Dokumente",
+          files: of,
+        })),
+      });
+    }
     if (method === "GET" && url.startsWith("/api/v1/proposals?")) {
-      return json(
-        200,
-        proposalPage(Array.from({ length: options.proposed ?? 0 }, (_, n) => proposal(50 + n))),
-      );
+      return json(200, proposalPage([]));
     }
     if (method === "DELETE" && url.startsWith(path)) {
       removed.push(url.slice(path.length));
@@ -141,6 +151,7 @@ async function page(
   mock: ReturnType<typeof server>,
   who: "keyuser" | "expert" = "keyuser",
   url = "/r/main/instructions/import",
+  logout?: () => Response,
 ) {
   const app = await renderApp({
     url,
@@ -148,6 +159,7 @@ async function page(
     refs: [refInfo("main", "main"), refInfo("scenario/umbau", "scenario")],
     workspace: { result, files: FILES, commit: COMMIT },
     routes: mock.routes,
+    ...(logout === undefined ? {} : { logout }),
   });
   const choose = async (...names: string[]) => {
     const input = await shown(() => document.querySelector<HTMLInputElement>("[data-word-files]"));
@@ -399,6 +411,8 @@ describe("bringing in Word files", () => {
       const mock = server({
         answer: ({ files }, call) => {
           if (call === 1) throw new TypeError("connection lost");
+          // The server had proposed the first file, which left the import.
+          if (call === 2) return missing();
           return {
             proposals: [{ number: 51, title: "B", files: files.map(({ file }) => file) }],
             unchanged: [],
@@ -407,7 +421,7 @@ describe("bringing in Word files", () => {
           };
         },
         left: () => [idOf(2)],
-        proposed: 2,
+        held: () => ({ 50: [idOf(1)] }),
       });
       const { user, choose } = await page(mock);
       await choose("A.docx", "B.docx");
@@ -415,6 +429,7 @@ describe("bringing in Word files", () => {
       await user.click(saveButton());
       await shown(() => screen.queryByText("2 Vorschläge gesendet"));
       expect(mock.saves.map(({ files }) => files.map(({ file }) => file))).toEqual([
+        [idOf(1), idOf(2)],
         [idOf(1), idOf(2)],
         [idOf(2)],
       ]);
@@ -440,7 +455,7 @@ describe("bringing in Word files", () => {
       const process = () => rowOf("A.docx").getByLabelText<HTMLSelectElement>(/^Prozess/);
       await user.selectOptions(process(), "Ware packen");
       await user.click(saveButton());
-      await shown(() => screen.queryByText(/Der Import war abgelaufen/));
+      await shown(() => screen.queryByText(/Der Server hat nicht mehr alle Dateien/));
       await holds(() => mock.reads.length === 2 && !saveButton().disabled);
       expect(mock.opened()).toBe(2);
       expect(process().value).toBe("process:packen");
@@ -448,6 +463,42 @@ describe("bringing in Word files", () => {
       await user.click(saveButton());
       await shown(() => screen.queryByText("1 Vorschlag gesendet"));
       expect(mock.saves[1]?.files).toMatchObject([{ file: idOf(2), process: "process:packen" }]);
+    });
+
+    test("when a newer import took its place after some were proposed: the refused ones are not taken as sent (#621)", async () => {
+      const mock = server({
+        answer: ({ files }, call) =>
+          call === 1
+            ? {
+                proposals: [{ number: 41, title: "A", files: [files[0]?.file as string] }],
+                unchanged: [],
+                refused: [
+                  {
+                    files: [files[1]?.file as string],
+                    error: { code: "merge_conflict", message: "x", details: { proposal: 7 } },
+                  },
+                ],
+                waiting: [],
+              }
+            : missing(),
+        left: () => null,
+        held: () => ({ 41: [idOf(1)] }),
+      });
+      const { user, choose } = await page(mock);
+      await choose("A.docx", "B.docx");
+      await holds(() => !saveButton().disabled);
+      const name = rowOf("B.docx").getByRole<HTMLInputElement>("textbox");
+      fireEvent.change(name, { target: { value: "Mein Name" } });
+      await user.click(saveButton());
+      await shown(() => screen.queryByText("1 Vorschlag gesendet"));
+      expect(rowOf("B.docx").getByRole("alert").textContent).toContain("#7");
+      await user.click(saveButton());
+      await shown(() => screen.queryByText(/Der Server hat nicht mehr alle Dateien/));
+      await holds(() => mock.reads.length === 3 && !saveButton().disabled);
+      expect(mock.reads).toEqual(["A.docx", "B.docx", "B.docx"]);
+      expect(mock.opened()).toBe(2);
+      expect(rowOf("B.docx").getByRole<HTMLInputElement>("textbox").value).toBe("Mein Name");
+      expect(screen.queryByText(/gesendet$/)).toBeNull();
     });
 
     test("when the session ends: the table stays and says what to do", async () => {
@@ -461,9 +512,43 @@ describe("bringing in Word files", () => {
       expect(currentPath(router)).toBe("/r/main/instructions/import");
     });
 
+    test("when the app notices that the session ended: a dialog and a note hold the table until somebody signed in", async () => {
+      const mock = server();
+      const app = await page(mock);
+      const { user, choose, router } = app;
+      await choose("A.docx");
+      const process = () => rowOf("A.docx").getByLabelText<HTMLSelectElement>(/^Prozess/);
+      await user.selectOptions(process(), "Ware packen");
+      const note = () => screen.queryByRole("link", { name: "In neuem Tab anmelden" });
+      expect(note()).toBeNull();
+      app.endSession();
+      // Anything the shell asks for in the background answers 401 now.
+      void app.queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
+      const dialog = await shown(() => screen.queryByRole("dialog", { name: "Sitzung beendet" }));
+      await user.click(within(dialog).getByRole("button", { name: "Weiter bearbeiten" }));
+      await shown(note);
+      expect(currentPath(router)).toBe("/r/main/instructions/import");
+      expect(process().value).toBe("process:packen");
+      expect(mock.removed).toEqual([]);
+      // Signed in again in another tab.
+      app.startSession(session({ role: "keyuser", departments: ["org:lager"] }));
+      fireEvent.focus(window);
+      await holds(() => note() === null);
+      await user.click(saveButton());
+      await shown(() => screen.queryByText("1 Vorschlag gesendet"));
+      expect(mock.saves[0]?.files).toMatchObject([{ file: idOf(1), process: "process:packen" }]);
+    });
+
     test("when somebody signs out: the page asks first", async () => {
       const mock = server();
-      const { user, choose, router } = await page(mock);
+      let canSignOut = true;
+      let asked = 0;
+      const { user, choose, router } = await page(mock, "keyuser", undefined, () => {
+        asked += 1;
+        return canSignOut
+          ? new Response(null, { status: 204 })
+          : apiErrorResponse(500, "internal_error");
+      });
       await choose("A.docx");
       const signOut = async () => {
         // The menu stays open after the person chose to stay.
@@ -477,9 +562,15 @@ describe("bringing in Word files", () => {
       await user.click((await signOut()).getByRole("button", { name: "Weiter bearbeiten" }));
       expect(rowOf("A.docx")).toBeDefined();
       expect(mock.removed).toEqual([]);
+      // The server does not end the session: the page and its table stay.
+      canSignOut = false;
+      await user.click((await signOut()).getByRole("button", { name: "Verlassen" }));
+      await holds(() => mock.removed.length === 1 && asked === 1);
+      expect(rowOf("A.docx")).toBeDefined();
+      canSignOut = true;
       await user.click((await signOut()).getByRole("button", { name: "Verlassen" }));
       await holds(() => currentPath(router) === "/login");
-      expect(mock.removed).toEqual([""]);
+      expect(mock.removed).toEqual(["", ""]);
     });
   });
 
@@ -513,6 +604,23 @@ describe("bringing in Word files", () => {
     expect(document.activeElement).toBe(remove("Drucker.docx"));
     await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Dateien wählen" }));
+  });
+
+  test("a file over the server's limit is not read at all, and a pasted tab does not stay in a name", async () => {
+    const mock = server({ maxFileBytes: 3 * 1024 * 1024 });
+    await page(mock);
+    const input = await shown(() => document.querySelector<HTMLInputElement>("[data-word-files]"));
+    const large = new File(["x"], "Film.docx");
+    Object.defineProperty(large, "size", { value: 3 * 1024 * 1024 + 1 });
+    const load = vi.spyOn(large, "arrayBuffer");
+    fireEvent.change(input, { target: { files: [large, word("A.docx")] } });
+    await shown(() => screen.queryByText("Die Datei ist zu groß (höchstens 3 MB)."));
+    await holds(() => mock.reads.length === 1 && !saveButton().disabled);
+    expect(mock.reads).toEqual(["A.docx"]);
+    expect(load).not.toHaveBeenCalled();
+    const name = rowOf("A.docx").getByRole<HTMLInputElement>("textbox");
+    fireEvent.change(name, { target: { value: "Ware\tannehmen" } });
+    expect(name.value).toBe("Ware annehmen");
   });
 
   test("the fifty-first file is left out by name", async () => {

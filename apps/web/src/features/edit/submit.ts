@@ -122,7 +122,6 @@ export function commitEditsRequest(input: {
  * zeichnen"). The server re-plans on the target's head and sets the origin (`form`, `review`).
  */
 export function operationsProposalRequest(input: {
-  readonly requestId?: string;
   readonly target: WritableRef;
   readonly operations: readonly EditOperation[];
   readonly preview: EditPreview;
@@ -134,7 +133,6 @@ export function operationsProposalRequest(input: {
   const note = input.note?.trim() ?? "";
   return {
     source: "operations",
-    ...(input.requestId === undefined ? {} : { requestId: input.requestId }),
     title: proposalTitle(input.title, input.suggested),
     target: input.target,
     base: input.preview.baseCommit,

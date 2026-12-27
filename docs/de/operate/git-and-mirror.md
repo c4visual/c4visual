@@ -53,7 +53,8 @@ und wie Admins sie widerrufen: [API-Tokens](running.md#api-tokens).
 - **Was ein Klon sieht:** die Zweige `main`, `scenario/*` und `proposal/*` und die Tags
   `snapshot/*`. Archivierte Vorschläge (`refs/archive/*`), das schreibgeschützte Beispiel
   (`refs/demo/*`) und alle anderen Refs werden nicht angeboten. Das hält Klone übersichtlich; es
-  ist keine Geheimhaltung, denn jeder Leser darf jeden Ref lesen.
+  ist keine Geheimhaltung, denn jeder Leser darf jeden Ref lesen. Die Texte der Dokumente sind Dateien (`.md`)
+  im Klon; ihre Bilder und Freigaben liegen in der Datenbank und fehlen dort.
 - **Protokolle:** das Smart-HTTP-Protokoll von Git in den Versionen v0 und v2 (Header
   `Git-Protocol`; v2 ist seit Git 2.26 die Voreinstellung), sodass jeder aktuelle Git-Client
   funktioniert. Das Dumb-HTTP-Protokoll wird nicht angeboten.
@@ -173,7 +174,8 @@ bis Sie sowohl eine URL als auch ein Token setzen.
 
 - **Die Spiegelung ist keine Sicherung von PostgreSQL.** Sie enthält nur die Architekturdateien und
   die Historie der gespiegelten Refs: keine Benutzer, Rollen, Sitzungen, API-Tokens, Kommentare,
-  Metadaten oder Zweige von Vorschlägen, kein Protokoll und keine Interviewdaten. Sichern Sie mit
+  Metadaten oder Zweige von Vorschlägen, kein Protokoll und keine Interviewdaten. Von den Arbeitsanweisungen enthält sie die Texte, nicht ihre Bilder und nicht,
+  wer sie freigegeben hat. Sichern Sie mit
   `git bundle` und `pg_dump`, wie unter [Sichern und wiederherstellen](backup.md)
   beschrieben; die Spiegelung ersetzt das nicht.
 - **Das externe Repository legt die Landkarte offen.** Wer es lesen kann, sieht jedes System, jede

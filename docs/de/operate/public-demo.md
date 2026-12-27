@@ -17,7 +17,7 @@ der kürzere Weg.
 - **Ein Banner auf jeder Seite:** „Öffentliche Demo:“ und „Beispielunternehmen, nur lesen“, mit
   einem Link zum Repository von C4visual.
 - **Jede Ansicht des Beispielunternehmens:** die Landschaft, die Prozesse, die Stammdaten-Karte und
-  -Matrix, die Fähigkeiten, die Diagnosen, `main`, das Szenario `scenario/soll-2027` und den
+  -Matrix, die Fähigkeiten, die Anleitungen mit ihren Bildern, die Diagnosen, `main`, das Szenario `scenario/soll-2027` und den
   Snapshot `snapshot/ist-2026-q3`, mit dem Vergleich zwischen ihnen. Der Ansichtsmodus (Management,
   Key-User, Experte), die Sprache und das Farbschema funktionieren; die Wahl bleibt im Browser des
   Besuchers.

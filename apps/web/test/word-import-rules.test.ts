@@ -74,11 +74,15 @@ describe("what a row holds", () => {
     // From a Mac: „ü“ as two characters.
     expect(documentName("Gera\u0308t_pru\u0308fen.docx")).toBe("Gerät prüfen");
     expect(documentName(`${"x".repeat(250)}.docx`)).toHaveLength(200);
+    // A name takes no control character and no half of a pair, which a cut would leave.
+    expect(documentName("Ware\u0007annehmen.docx")).toBe("Ware annehmen");
+    expect(documentName(`${"x".repeat(199)}😀.docx`)).toBe("x".repeat(199));
   });
 
   test("a process goes with its department, a step with its process, a system with a guide", () => {
     const value = row("a", { process: "process:annehmen", step: "s" }).value;
     expect(changedValue(value, { name: "Neu" })).toMatchObject({ step: "s" });
+    expect(changedValue(value, { name: "Ware\tneu " }).name).toBe("Ware neu ");
     expect(changedValue(value, { process: "process:packen" })).toMatchObject({ step: "" });
     expect(changedValue(value, { department: "org:buero" })).toMatchObject({
       process: "",
@@ -229,4 +233,7 @@ test("every refusal has a text of its own kind", () => {
       key: "wordImport.save.proposalBehind",
       number: 12,
     });
+  expect(saveProblem(error("invalid_word_file", { reason: "empty" }))).toEqual({
+    key: "wordImport.errors.empty",
+  });
 });

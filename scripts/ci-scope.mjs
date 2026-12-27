@@ -261,7 +261,7 @@ export const EXTENSION_FILES = [
 
 /**
  * The files whose change runs the upgrade test on a pull request: the migrations and the schema;
- * the code that reads stored interviews, reports, proposals, sessions, tokens and git refs, with
+ * the code that reads stored interviews, reports, proposals, comments, mails, sessions, tokens and git refs, with
  * the zod schemas it checks them with; the replay of a stored interview's operations; what
  * starts on the old volumes (the image, compose.yaml with PostgreSQL's digest); the test's own
  * scripts.
@@ -276,6 +276,8 @@ export const UPGRADE_FILES = [
   "apps/server/src/documents/**",
   "apps/server/src/reader-reports/**",
   "apps/server/src/word-imports/**",
+  "apps/server/src/comments/**",
+  "apps/server/src/mail/**",
   "packages/api-contract/src/**",
   "packages/workspace/src/git/**",
   "packages/model/src/process-description.ts",
@@ -289,6 +291,7 @@ export const UPGRADE_FILES = [
   "compose.build.yaml",
   "scripts/docker-smoke.mjs",
   "scripts/upgrade-from.mjs",
+  "scripts/upgrade-data.mjs",
   "scripts/compose-stack.mjs",
 ];
 

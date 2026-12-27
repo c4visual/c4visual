@@ -42,6 +42,7 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { OLDEST_TESTED_RELEASE } from "./upgrade-from.mjs";
 
 const url = (file) => new URL(`../${file}`, import.meta.url);
 const read = (file) => readFileSync(url(file), "utf8");
@@ -751,7 +752,7 @@ describe("security and data-flow overview", () => {
       .replace(/^Not sent: /, "")
       .replace(/\.$/, "")
       .split(/, (?:and )?/);
-    expect(notSent).toHaveLength(4);
+    expect(notSent).toHaveLength(6);
     for (const item of notSent) expect(mine).toContain(item);
   });
 
@@ -1403,6 +1404,16 @@ describe("the operator guides agree with the code (#430)", () => {
       expect(read(page), page).toContain(`\n${tokens}`);
       // The mail guide names the step that stops a leaver's mails by its number.
       expect(read(`${folder}/email-notifications.md`).replace(/\s+/g, " ")).toContain(mailStep);
+    }
+  });
+
+  test("the install guide and the release runbook name the oldest release the upgrade is tested from", () => {
+    for (const [page, sentence] of [
+      ["docs/operate/install.md", `is tested from version ${OLDEST_TESTED_RELEASE} on`],
+      ["docs/de/operate/install.md", `ist ab Version ${OLDEST_TESTED_RELEASE} getestet`],
+      ["docs/process/release.md", `**oldest tested release**, today ${OLDEST_TESTED_RELEASE}:`],
+    ]) {
+      expect(read(page).replace(/\s+/g, " "), page).toContain(sentence);
     }
   });
 

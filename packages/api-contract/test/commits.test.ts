@@ -38,7 +38,7 @@ describe("commitChanges", () => {
     );
   });
 
-  test("takes main or a scenario, a change set on a parent, and editor or bpmn", () => {
+  test("takes main or a scenario, a change set on a parent, and an origin", () => {
     const parsed = parseRequest(ROUTES.commitChanges, {
       params: { ref: "scenario/erp-2027" },
       body: { ...BODY, renamedKeys: { "element:erp": "element:sap" }, message: " Rename " },
@@ -61,7 +61,22 @@ describe("commitChanges", () => {
     expect(
       CommitChangesRequest.safeParse({ ...BODY, expectedParent: null, origin: "bpmn" }).success,
     ).toBe(true);
-    expect(COMMIT_ORIGINS).toEqual(["editor", "bpmn"]);
+    expect(COMMIT_ORIGINS).toEqual(["editor", "bpmn", "form"]);
+  });
+
+  test("form is for the texts of documents alone, without anything a planner would have to vouch for", () => {
+    const upsert = [{ path: "departments/lager/anleitungen/scan.md", content: "# Scan\n" }];
+    const text = { ...BODY, changes: { upsert }, origin: "form" };
+    expect(CommitChangesRequest.safeParse(text).success).toBe(true);
+    for (const more of [
+      { changes: { upsert: [...upsert, ...BODY.changes.upsert] } },
+      { changes: { upsert, delete: ["catalog/alt.md"] } },
+      { renamedKeys: { "element:erp": "element:sap" } },
+      { movedPaths: { "catalog/a.md": "catalog/b.md" } },
+    ]) {
+      const request = { params: { ref: "main" }, body: { ...text, ...more } };
+      expect(issuesOf(parseRequest(ROUTES.commitChanges, request))).toEqual([["body", ["origin"]]]);
+    }
   });
 
   test("takes the editor's recorded moves; the handler checks them", () => {

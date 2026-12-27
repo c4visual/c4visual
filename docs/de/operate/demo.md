@@ -8,6 +8,9 @@ durch, die über echte Unternehmensdaten schreibt. Für einen Blick auf einem Re
 [Schnellstart](../getting-started/quick-start.md): eine Datei, das Beispielunternehmen und eine
 Anmeldung je Rolle, ohne Checkout.
 
+In jeder bringt das Beispielunternehmen seine Dokumente mit: Arbeitsanweisungen, zwei Testfälle und eine Anleitung zu seinem ERP, neun davon mit Text
+und Bildern. Das Laden legt die Bilder in die Datenbank.
+
 ## Eine eigene, vorbereitete Demo aus einem Checkout
 
 Diese Variante liefert die benannten Demonstrationskonten, vorbereitete Vorschläge und ein

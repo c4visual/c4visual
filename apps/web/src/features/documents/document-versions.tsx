@@ -176,6 +176,7 @@ function VersionsDialog(props: {
   const current = useVersionText(document, versions[0]);
   const text = old.data?.text;
   const base = current.data?.text;
+  const lost = (old.data?.pictures ?? []).filter(({ state }) => state !== "stored").length;
   if (again && modes !== undefined && text != null && base != null) {
     return (
       <Suspense fallback={null}>
@@ -189,6 +190,7 @@ function VersionsDialog(props: {
             text: { path: document.file ?? "", content: text },
             base,
             summary: t("documents.versions.ofText", { name: document.name, date: date(older) }),
+            note: lost === 0 ? undefined : t("documents.versions.lostPictures", { count: lost }),
           }}
           modes={modes}
           approves={approvesDocuments(place, modes, session?.departments)}

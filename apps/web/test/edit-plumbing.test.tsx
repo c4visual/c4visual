@@ -443,6 +443,45 @@ describe("refusals at submit and lost answers", () => {
     expect(sent[1]).toEqual(sent[0]);
   });
 
+  test("the request ID is that of the whole body: the same change keeps it, a changed one gets a new one", async () => {
+    const ids: unknown[] = [];
+    const { result } = renderEdit((request) => {
+      if (request.url === PREVIEW_URL) return json(200, preview());
+      if (request.method === "POST" && request.url === PROPOSALS_URL) {
+        ids.push((request.body as CreateOperationsProposalRequest).requestId);
+        // The fifth is let through; every other answer is lost on its way.
+        return ids.length === 5
+          ? json(201, proposal(21))
+          : json(502, { code: "internal_error", message: "lost response" });
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(result.current.preview.state.status).toBe("ready"));
+    const state = ready(result.current.preview.state);
+    const first = {
+      kind: "propose",
+      operations: state.operations,
+      preview: state.preview,
+      title: "CRM",
+      suggested: "x",
+    } as const;
+    const noted = { ...first, note: "Bitte bis Freitag" };
+    const titled = { ...noted, title: "CRM neu" };
+    const other = { ...titled, operations: [{ ...DESCRIPTION, description: "Anders" }] };
+    for (const [index, request] of [first, first, noted, titled, titled, titled, other].entries()) {
+      act(() => result.current.submit.submit(request));
+      await waitFor(() => {
+        expect(ids).toHaveLength(index + 1);
+        expect(result.current.submit.submitting).toBe(false);
+      });
+    }
+    const [one, again, withNote, withTitle, saved, afterwards, withOther] = ids;
+    expect(again).toBe(one);
+    expect(saved).toBe(withTitle);
+    // Once it went through, the same words are another proposal.
+    expect(new Set([one, withNote, withTitle, afterwards, withOther]).size).toBe(5);
+  });
+
   test("a failed propose never shows another proposal with the same title as sent", async () => {
     const lists: string[] = [];
     const { result } = renderEdit((request) => {

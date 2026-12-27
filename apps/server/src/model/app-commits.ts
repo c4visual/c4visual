@@ -49,8 +49,9 @@ const WRITE_ORIGINS: ReadonlySet<Origin> = new Set<Origin>([
 
 /**
  * The origins of a commit planned from edit operations (ADR-0022): `commitEdits` and
- * `commitImport` (ADR-0032) set them, never the client, when they commit straight onto `main` or a
- * scenario (the routes of `FileChanges` commits take `editor` and `bpmn` only, `COMMIT_ORIGINS`).
+ * `commitImport` (ADR-0032) set them when they commit straight onto `main` or a scenario. A client may name only
+ * `form` there, and only for texts of documents without renamed keys or moves (`CommitChangesRequest` refuses the rest):
+ * nothing in such a commit has to be vouched for. That restriction must stay.
  * On a proposal ref a client may name `form` and `review` for a change set from files
  * (`CLIENT_ORIGINS`), so there only a `proposal_operations` row proves a plan
  * (`plannedCommitsAmong`).

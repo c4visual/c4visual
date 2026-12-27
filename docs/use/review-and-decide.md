@@ -60,8 +60,9 @@ The header names the proposal's number, title, target (*into main*) and author, 
 | **Merge** | The merge check, such as *Checked against main, commit 3f2a91c*, **No conflicts**, **No new errors** |
 | **Conversation**, **History** | The comments, and who created, changed, updated, merged or declined the proposal, with every commit |
 
-**Open in the views** shows the landscape, journeys and matrices in the proposal's state; the
-version at the top left then reads `#12 · title` instead of `main`.
+**Open in the views** shows the landscape, journeys and matrices in the proposal's state; the version at the top left then reads `#12 · title` instead of `main`. **Affected documents** lists the
+instructions, test cases and guides the proposal touches, and which are ready
+([Which instructions are affected](scenarios.md#which-instructions-are-affected)).
 
 ## Comment and ask back
 
@@ -329,6 +330,19 @@ proposal. So you do the rest:
 3. **Update** and resolve conflicts as for any proposal; a second interview of the same department
    usually conflicts with the first after it is merged.
 4. **Merge**, or **Decline** with a reason. Either ends the person's access to the proposal.
+
+## Look after the guides to systems
+
+A department looks after its own instructions. The guides to systems are yours, with their known errors and settings.
+
+1. *Write one:* open the page of the system and choose **Write a document**. When you save it directly, that counts as the approval: the
+   guide reads **Approved by … on …**. You can also bring in a Word file and choose the **system**. That makes a proposal, and accepting it is
+   the approval.
+2. *Check one:* when a system gets another name or reaches another phase of its lifecycle, its guides read **System changed since the
+   approval**. If the text is still right, choose **Still valid**. If not, **Edit** it.
+3. *Answer the readers:* reports about systems, modules and interfaces come to you, and so do those of a department without a key user.
+   They stand on the page they are about and under **To do** in **Review**. How to settle one is in
+   [Work through the reports of readers](keep-your-department-current.md#work-through-the-reports-of-readers).
 
 ## Work through the comments on processes
 

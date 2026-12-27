@@ -17,6 +17,7 @@ Die Navigation links führt zu den Hauptseiten. Jede beantwortet eine Frage:
 |---|---|
 | **Landschaft** | Welche Systeme betreiben wir, und wie hängen sie zusammen? |
 | **Prozesse** | Welche Systeme nutzt ein Prozess, und wo werden Daten von Hand weitergegeben? |
+| **Anleitungen** | Wie macht man einen Schritt, wie testet man ihn, und was hilft bei den Fehlermeldungen eines Systems? |
 | **Stammdaten** | Welches System führt die Kunden-, Material- oder Lieferantendaten? |
 | **Kennzahlen** | Was messen wir, und woher kommt jede Zahl? |
 | **Fähigkeiten** | Was muss das Unternehmen können, und welche Systeme tragen das? |
@@ -168,7 +169,8 @@ Farben.
 
 **Alle Details** öffnet die Seite des Systems. Unter den Details listet **Was hängt an diesem
 System?**, was noch daran hängt; [Sehen, was an einem System
-hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es.
+hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Bei den Details stehen auch die Systemanleitungen. Dazwischen listet
+**Anleitungen zu den Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen.
 
 Gestrichelte Karten mit **lokal (Schatten-IT)** sind Werkzeuge, die ein Fachbereich selbst
 betreibt, etwa eine Excel-Liste. Die IT prüft sie. Die **Legende** erklärt Farben und Linien; ein
@@ -283,7 +285,7 @@ Sie kennen das Wort auf dem Bildschirm, aber nicht den Namen der Anleitung? *Tip
 Wörter in Bildern werden nicht gefunden, und von einem Dokument in einem anderen System nur der Name. Wonach Sie
 suchen, wird weder gespeichert noch protokolliert.
 
-### Eine Anweisung lesen und drucken
+### Eine Anleitung lesen und drucken
 
 **Anleitungen** in der Navigation listet jedes Dokument beim Prozess, zu dem es gehört. *Tippen Sie ein Wort* aus der
 Anleitung, dem Prozess oder dem Schritt in das Feld oben
@@ -567,7 +569,7 @@ drücken Sie <kbd>Enter</kbd>; <kbd>Esc</kbd> schließt sie.
 
 | Gruppe | Enthält |
 |---|---|
-| **Elemente** | Systeme, Module, Prozesse, Stammdaten und Attributgruppen, Fähigkeiten, Abteilungen, Werke, Gesellschaften, Rollen, externe Akteure, Schnittstellen, Bewegungsdaten, OT-Zonen und Anlagen, Kennzahlen, Berichte und Felder. Im Modus **Expert** auch Container, Komponenten und die Datenbanktabellen und -spalten. |
+| **Elemente** | Systeme, Module, Prozesse, Stammdaten und Attributgruppen, Fähigkeiten, Abteilungen, Werke, Gesellschaften, Rollen, externe Akteure, Schnittstellen, Bewegungsdaten, OT-Zonen und Anlagen, Kennzahlen, Berichte, Felder und Dokumente. Im Modus **Expert** auch Container, Komponenten und die Datenbanktabellen und -spalten. |
 | **Ansichten** | Jede Seite der Navigation, mit einer kurzen Erklärung. **Medienbrüche** und **Schatten-IT** öffnen die Diagnosen, auf sie gefiltert. |
 | **Ansichtsmodus**, **Design**, **Sprache** | Umschalten, ohne zur Maus zu greifen |
 | **Hilfe** | Der Leitfaden zu Ihrem Ansichtsmodus, in einem neuen Tab |
@@ -672,7 +674,9 @@ Beenden Sie sie zum Exportieren.
 Für Katalogdaten in der Form der Importvorlage öffnen Sie **Architektur**, **Überblick** und wählen
 **Katalog exportieren**: eine Arbeitsmappe oder eine CSV-Datei mit Systemen, Stammdaten,
 Schnittstellen, Fähigkeiten oder Feldern. Alle, die das Modell lesen dürfen, dürfen sie
-herunterladen.
+herunterladen. Experten und Admins finden dort auch **Dokumente mit Bildern (.zip)**: alle Dokumente des
+geöffneten Stands mit ihren Bildern
+([Das Archiv der Dokumente](../operate/documents.md#das-archiv-der-dokumente-neben-der-sicherung)).
 
 Im Modus **Expert** bietet **Exportieren** auch das **KI-Kontextpaket** als **Markdown (.md)** oder
 **JSON (.json)**: das fachliche Datenmodell des offenen Stands (Stammdaten, Bewegungsdaten und

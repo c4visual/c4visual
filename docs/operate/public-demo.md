@@ -16,7 +16,7 @@ start in this mode on anything but the demo company. To try C4visual on your own
 - **A banner on every page:** „Öffentliche Demo:“ „Beispielunternehmen, nur lesen“ („Public demo:“
   „sample company, read-only“) with a link to the C4visual repository.
 - **Every view of the demo company:** the landscape, the processes, the Stammdaten map and
-  matrix, the capabilities, the diagnostics, `main`, the scenario `scenario/soll-2027` and the
+  matrix, the capabilities, the instructions with their pictures, the diagnostics, `main`, the scenario `scenario/soll-2027` and the
   snapshot `snapshot/ist-2026-q3`, with the comparison between them. The view mode (Management,
   Key-User, Expert), the language and the theme work; the choice stays in the visitor's browser.
 - **The search**, also in the texts of the instructions. What a visitor searches for is neither stored nor logged.

@@ -297,6 +297,8 @@ test("a pull request runs the upgrade test when it changes the database, its rea
     "compose.yaml",
     "scripts/docker-smoke.mjs",
     "scripts/upgrade-from.mjs",
+    "scripts/upgrade-data.mjs",
+    "apps/server/src/mail/duties.ts",
   ]) {
     expect(runsUpgrade(["packages/model/src/index.ts", file]), file).toBe(true);
     // The step needs the job's image, which a docs-only pull request does not build.

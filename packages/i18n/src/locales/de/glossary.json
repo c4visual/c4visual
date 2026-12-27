@@ -153,6 +153,9 @@
       "description": "Kunde, Lieferant, Spediteur und andere Externe",
       "term": "Externer Akteur"
     },
+    "affectedDocuments": {
+      "term": "Betroffene Dokumente"
+    },
     "aiReview": {
       "description": "Stärken, Schwächen und Ideen zum Prozessdesign eines Wertstroms, von der KI geschrieben",
       "term": "KI-Bewertung"
@@ -305,6 +308,9 @@
       "description": "Abschnitte eines Wertstroms × Abteilungen mit ihren Prozessen; Management- und Unterstützungsprozesse in Bändern",
       "term": "Prozesslandkarte"
     },
+    "readerReport": {
+      "term": "Hinweis (eines Lesers)"
+    },
     "reviewStatus": {
       "description": "Wie weit die Modellierung eines Prozesses ist: Entwurf, In Abstimmung, Abgestimmt oder Überarbeitung nötig",
       "term": "Status"
@@ -337,6 +343,9 @@
       "description": "Tätigkeit, verknüpft mit System und Daten",
       "term": "Prozessschritt"
     },
+    "stepChangedSinceApproval": {
+      "term": "Schritt seit der Freigabe geändert"
+    },
     "supportProcess": {
       "description": "Prozesskategorie für die Prozesslandkarte",
       "term": "Unterstützungsprozess"
@@ -361,6 +370,9 @@
       "description": "Dokument, das beschreibt, wie ein Schritt oder ein Prozess getestet wird",
       "term": "Testfall"
     },
+    "toDo": {
+      "term": "Zu erledigen"
+    },
     "transactionData": {
       "description": "Geschäftsvorgänge (Aufträge, Lieferungen, Rechnungen)",
       "term": "Bewegungsdaten"
@@ -376,6 +388,9 @@
     "valueStream": {
       "description": "Durchgängiger Ablauf des Unternehmens in geordneten Abschnitten, etwa Order-to-Cash",
       "term": "Wertstrom"
+    },
+    "waitingForApproval": {
+      "term": "Wartet auf Freigabe"
     },
     "workInstruction": {
       "description": "Dokument, das beschreibt, wie ein Schritt oder ein Prozess ausgeführt wird",

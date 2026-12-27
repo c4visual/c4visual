@@ -2195,6 +2195,8 @@
       },
       "failed": "The versions could not be loaded.",
       "incomplete": "There are older versions that are missing here.",
+      "lostPictures_one": "{{count}} picture of this version is no longer there. A note stands in its place then.",
+      "lostPictures_other": "{{count}} pictures of this version are no longer there. A note stands in place of each then.",
       "more": "Show all {{count}} versions",
       "ofText": "Text of “{{name}}”: the version of {{date}} again",
       "title": "Versions",
@@ -9292,7 +9294,7 @@
       "systems": "Documents about the systems"
     },
     "save": {
-      "again": "The import had expired. The files are read again and what you entered stays. Send them again afterwards.",
+      "again": "The server no longer has all the files. They are read again and what you entered stays. Send them again afterwards.",
       "errors": "The proposal would bring new errors into the model. An expert can look into it in the editor.",
       "failed": "That did not work. Please try again.",
       "forbidden": "You do not have the rights for this. Key users bring in documents for their own departments; guides to systems are for experts.",

@@ -80,6 +80,9 @@ existing files.
 - „Zu prüfen“ in Mein Bereich groups the findings by what they are about (#573).
 - The versions of a document keep who wrote the text beside who approved it, and whether that is one person. Approvals from
   before the upgrade have no writer (#569).
+- **You may skip releases.** This release is tested with the data of 0.6.0, 0.5.1 and 0.4.5, and the install guide says so:
+  tested from 0.4.0 on. An older install upgrades the same way, untested: take the backup and, if you can, try a copy first
+  ([Upgrade](docs/operate/install.md#upgrade)) (#619).
 - The API answers for each open proposal who approves it (`approval`), and merging and declining take the role `keyuser` (#569).
 - The list of proposals answers sooner after a merge: a row's „Konflikt“ can follow a moment later, by itself (#569, #630).
 
@@ -134,12 +137,19 @@ existing files.
 
 ### Fixed
 
+- **„Word-Dateien einbringen“ no longer takes a file as sent that was never proposed.** When the import was gone on the
+  server, for example because the same person had opened three newer ones in other tabs, files that had been refused could leave
+  the table under „Vorschläge gesendet“. Now a file leaves it only when the server says that a proposal holds it or that the
+  document already has this text; every other one is read again and keeps what was entered. A file that is too large is
+  refused before the browser reads it (#621).
 - Three rare cases when Word files are brought in and more files of the same import follow (#603). A corrected file now
   goes into the open proposal that already replaces the text of the same document, and no longer makes a second one that
   conflicts with it. A file for a step or a document that is newer than the open proposal it belongs to no longer gets the
   answer that the step does not exist: the proposal is updated first, and where only an expert can do that, the
   page names the proposal. And when the server stops right after a file joined a proposal, the next try does not add the
   file a second time.
+- **„Mit main vergleichen“ marks what reads differently, and nothing else.** A list that got other numbers, or dots instead of
+  numbers, is marked now; a paragraph that is only wrapped differently in its file no longer is.
 - Word files come in closer to what Word shows (#632). A numbered step behind a table row that was deleted with tracked
   changes keeps its right number, text that a paragraph style hides stays hidden also where a character style is
   set in it, a picture's description such as „A: Startmaske“ is no longer taken for a file path, and the path of the

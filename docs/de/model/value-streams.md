@@ -269,6 +269,10 @@ Ein archivierter Prozess (`lifecycle "end_of_life"`, [Die Sprache .c4v](language
 liegt auf keinem Abschnitt, ist kein Folge- oder Vorgängerprozess und kein Hinweis und bekommt keinen
 dieser Befunde.
 
+Ein Prozess auf einem Abschnitt kann eine weitere Warnung bringen: `C4V-DOC-006`, wenn er keine Arbeitsanweisung hat, weder für sich selbst noch
+für einen seiner Schritte. Ohne andere Einstellung erscheint sie nur in Abteilungen, die schon eine Arbeitsanweisung haben; ein Admin kann das
+ändern ([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen)).
+
 [Diagnostics](../../reference/diagnostics.md) nennt jede Meldung vollständig.
 
 ## Der Reifegrad

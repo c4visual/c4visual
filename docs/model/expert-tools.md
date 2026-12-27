@@ -205,7 +205,9 @@ The row under the tabs names the declaration the cursor is in (`system erp`).
 „New file“ („Neue Datei“) above the tree asks for a „Path“: `c4visual.json`, a `.c4v` file below
 `catalog/`, a `.c4v` or `.bpmn` file below `departments/<id>/`, or the text of a document, a `.md` file
 below either folder ([documents](../reference/language-specification.md#documents-spec-16)). A
-document's text opens as plain text.
+document's text opens as plain text. The writing page of the app (**Edit** on a document's page) writes one form of Markdown: the first
+save there can change the form of a text you wrote by hand, such as its bullets and blank lines. What readers see stays the
+same.
 
 A file's actions in the tree offer „Rename or move“ („Umbenennen oder verschieben“, F2 in the tree)
 and „Delete“ („Löschen“, Del). A folder works the same way: F2 or Del on its row, or „File actions“
@@ -815,6 +817,9 @@ Compared main (commit 3f2a…) with scenario/erp-2027 (commit 9c41…) in the gi
 
 Changes to the model: 1 added, 1 removed, 1 changed.
 ```
+
+A text of a document that differs shows as its document, changed. A setting that differs shows with its place, such as
+`~ c4visual.json.currency: "EUR" → "USD"`.
 
 Each element prints with `+` (added), `-` (removed) or `~` (changed), its kind and its path, and a
 changed element lists its changed fields below it. An element renamed with C4visual (F2 in the
